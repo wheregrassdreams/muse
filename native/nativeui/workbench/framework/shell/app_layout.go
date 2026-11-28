@@ -229,6 +229,14 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 	return visible
 }
 
+// HeaderInset is how far the content's header moves right while the panel is
+// folded away, so its controls clear the window's traffic lights: none when
+// the panel is open, its most when the panel is gone.
+func HeaderInset(panelWidth, full float32) float32 {
+	progress := 1 - clamp(panelWidth/positive(full, 156), 0, 1)
+	return collapsedHeaderInset * progress
+}
+
 func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	if l.ports.RenderCanvas == nil {
 		return
@@ -238,8 +246,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	// traffic lights; once it is open the sidebar itself owns that space.
 	// Follow the panel's animated width instead of its target boolean so the
 	// tab strip slides with the sidebar rather than jumping when it closes.
-	progress := 1 - clamp(panelWidth/positive(frame.PanelWidth, 156), 0, 1)
-	trafficInset := collapsedHeaderInset * progress
+	trafficInset := HeaderInset(panelWidth, frame.PanelWidth)
 	tabsRow := func(background ui.Color, height float32, horizontal float32) {
 		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal)
 		if background != (ui.Color{}) {
@@ -256,7 +263,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	if frame.HomeCanvas {
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
 			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Padding(0, 0, 0, trafficInset).Children(func() {
+			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 				l.ports.RenderCanvas(c, false)
 			})
 		})
