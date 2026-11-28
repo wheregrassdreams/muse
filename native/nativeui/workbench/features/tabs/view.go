@@ -217,10 +217,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 							}
 						})
 					})
-					// The overflow edge is always visible: it tells the user
-					// that more tabs sit to either side.
-					overflowEdge(c, model.Surface, false)
-					overflowEdge(c, model.Surface, true)
 				})
 			} else {
 				strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).Clip().
@@ -245,6 +241,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Spacer(c).DragWindow()
 	})
+	if showTabs && stripWidth > available {
+		// Painted after every child so the scroll content cannot cover it.
+		overflowEdge(c, model.Surface, false)
+		overflowEdge(c, model.Surface, true)
+	}
 }
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the

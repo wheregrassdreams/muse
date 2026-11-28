@@ -115,6 +115,7 @@ const (
 	cardFade                 = 34
 	excerptRuneLimit         = 240
 	gridGap                  = 16
+	homeHeaderH              = 76
 
 	// Icon-only buttons need an accessible name; the view model has no place
 	// for one, so the labels are stable and package-local.
@@ -130,33 +131,43 @@ const (
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	ui.Column(c).Fill().Padding(18, 24, 20, 24).Gap(18).Children(func() {
-		header(c, model, dark, dispatch)
+	ui.Box(c).Fill().Clip().Children(func() {
 		if len(model.Cards) == 0 {
-			emptyState(c, model, dark, dispatch)
+			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+				emptyState(c, model, dark, dispatch)
+			})
+			homeHeader(c, model, dark, dispatch)
 			return
 		}
-		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).FillWidth().Grow(1).MinHeight(0).
-				ScrollbarInsets(0, 0, 0, 0).Children(func() {
-				ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
-					switch model.Mode {
-					case List:
-						listView(c, model.Cards, dark, dispatch)
-					default:
-						gridView(c, model.Cards, dark, dispatch)
-					}
-				})
-			})
-			if model.ScrollEdge {
-				scrollY := float32(0)
-				if model.Scroll != nil {
-					scrollY = model.Scroll.Y
+		ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
+			ScrollbarInsets(0, 0, 0, 0).TrackScroll(model.Scroll).Children(func() {
+			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+				switch model.Mode {
+				case List:
+					listView(c, model.Cards, dark, dispatch)
+				default:
+					gridView(c, model.Cards, dark, dispatch)
 				}
-				scrollable := model.Scroll != nil && model.Scroll.MaxY > 0 && model.Scroll.Y > 0
-				scrollEdge(c, dark, scrollY, scrollable, model.ScrollEdgeCache)
-			}
+			})
 		})
+		if model.ScrollEdge {
+			scrollY := float32(0)
+			if model.Scroll != nil {
+				scrollY = model.Scroll.Y
+			}
+			scrollable := model.Scroll != nil && model.Scroll.MaxY > 0 && model.Scroll.Y > 0
+			scrollEdge(c, dark, scrollY, scrollable, model.ScrollEdgeCache)
+		}
+		homeHeader(c, model, dark, dispatch)
+	})
+}
+
+// homeHeader floats the fixed header above the scrolling cards so they run
+// under it and to the window edges, instead of being clipped below it.
+func homeHeader(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH).
+		Padding(18, 24, 0, 24).Children(func() {
+		header(c, model, dark, dispatch)
 	})
 }
 
@@ -465,7 +476,7 @@ func ghostGrid(c *ui.Context, dark bool) {
 // scrollEdge fades the cards under the fixed collection header.
 func scrollEdge(c *ui.Context, dark bool, scrollY float32, scrollable bool, cache *windowcontrols.FadeCache) {
 	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
-		Enabled: true, Blur: true, Height: 0, ScrollY: scrollY, Tint: theme.Canvas(dark),
+		Enabled: true, Blur: true, Height: homeHeaderH, ScrollY: scrollY, Tint: theme.Canvas(dark),
 		Scrollable: scrollable,
 	})
 }
