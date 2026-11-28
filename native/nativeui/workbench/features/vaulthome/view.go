@@ -7,6 +7,7 @@ package vaulthome
 import (
 	"strings"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
@@ -115,6 +116,7 @@ const (
 	cardFade                 = 34
 	excerptRuneLimit         = 240
 	gridGap                  = 16
+	homeHeaderH              = 76
 
 	// Icon-only buttons need an accessible name; the view model has no place
 	// for one, so the labels are stable and package-local.
@@ -130,39 +132,40 @@ const (
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	ui.Column(c).Fill().Padding(18, 24, 20, 24).Gap(18).Children(func() {
-		header(c, model, dark, dispatch)
+	ui.Box(c).Fill().Clip().Children(func() {
 		if len(model.Cards) == 0 {
-			emptyState(c, model, dark, dispatch)
+			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+				emptyState(c, model, dark, dispatch)
+			})
+			headerOverlay(c, model, dark, dispatch)
 			return
 		}
-		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).FillWidth().Grow(1).MinHeight(0).
-				ScrollbarInsets(0, 0, 0, 0).TrackScroll(model.Scroll).Children(func() {
-				scrollY := float32(0)
-				if model.Scroll != nil {
-					scrollY = model.Scroll.Y
+		ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
+			ScrollbarInsets(0, 0, 0, 0).TrackScroll(model.Scroll).Children(func() {
+			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+				switch model.Mode {
+				case List:
+					listView(c, model.Cards, dark, dispatch)
+				default:
+					gridView(c, model.Cards, dark, dispatch)
 				}
-				content := ui.Column(c).FillWidth().Padding(0, 0, 12, 0)
-				content.Effect(windowcontrols.ScrollMask(windowcontrols.ScrollMaskOptions{
-					Top: scrollY, Reach: 44, Cover: 1,
-				})).Children(func() {
-					switch model.Mode {
-					case List:
-						listView(c, model.Cards, dark, dispatch)
-					default:
-						gridView(c, model.Cards, dark, dispatch)
-					}
-				})
 			})
-			if model.ScrollEdge {
-				scrollY := float32(0)
-				if model.Scroll != nil {
-					scrollY = model.Scroll.Y
-				}
-				scrollable := model.Scroll != nil && model.Scroll.MaxY > 0 && model.Scroll.Y > 0
-				scrollEdge(c, dark, scrollY, scrollable, model.ScrollEdgeCache)
-			}
+		})
+		headerOverlay(c, model, dark, dispatch)
+	})
+}
+
+// headerOverlay is Craft's bar: the cards scroll under a progressive
+// backdrop blur instead of being faded or clipped at the header.
+func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH).
+		Material(glass.Blur{
+			Radius: 18,
+			Mask:   &ui.LinearGradient{Angle: 180, From: ui.RGBA(0, 0, 0, 1), To: ui.Transparent},
+		})
+	bar.Children(func() {
+		ui.Box(c).Padding(18, 24, 0, 24).Children(func() {
+			header(c, model, dark, dispatch)
 		})
 	})
 }
