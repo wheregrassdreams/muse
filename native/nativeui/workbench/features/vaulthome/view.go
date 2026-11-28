@@ -389,9 +389,13 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	b.Children(func() {
-		notepreview.Render(c, notepreview.Model{
-			Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-			Options: card.Preview, Dark: dark, Scale: scale,
+		// The preview keeps its bitmap: a card's border changing under the
+		// pointer then repaints the card, not every line it holds.
+		ui.Box(c).FillWidth().Cache().Children(func() {
+			notepreview.Render(c, notepreview.Model{
+				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
+				Options: card.Preview, Dark: dark, Scale: scale,
+			})
 		})
 		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).
 			IgnoreInput(true).
