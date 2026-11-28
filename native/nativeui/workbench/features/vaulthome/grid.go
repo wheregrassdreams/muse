@@ -32,7 +32,7 @@ const (
 	gridPadTop = homeHeaderH + 18
 	// gridCardMinWidth is the narrowest a card gets before the grid drops a
 	// column, and gridColsMax the most columns it grows to.
-	gridCardMinWidth = 240
+	gridCardMinWidth = 200
 	gridColsMax      = 5
 	// gridMoveDuration is how long a card takes to reach its new place.
 	gridMoveDuration = 240 * time.Millisecond
