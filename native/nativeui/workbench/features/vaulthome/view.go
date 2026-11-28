@@ -7,7 +7,6 @@ package vaulthome
 import (
 	"strings"
 
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
@@ -135,7 +134,8 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			return
 		}
 		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Scroll(c).Key("vaulthome-scroll-" + model.Title).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).FillWidth().Grow(1).MinHeight(0).
+				ScrollbarInsets(0, 0, 0, 0).Children(func() {
 				ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
 					switch model.Mode {
 					case List:
@@ -318,8 +318,9 @@ func noteCard(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 	case b.Pressed():
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 	case b.Hovered():
-		b.BorderColor(c.Theme().Accent.Alpha(0.55)).
-			Shadow(0, 6, 16, -8, ui.RGBA(0, 0, 0, 0.12))
+		// A large blurred shadow here forced the whole scroll to repaint on
+		// every hover frame. The accent border is enough of a cue.
+		b.BorderColor(c.Theme().Accent.Alpha(0.55))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	b.Children(func() {
@@ -455,8 +456,8 @@ func ghostGrid(c *ui.Context, dark bool) {
 
 // scrollEdge fades the cards under the fixed collection header.
 func scrollEdge(c *ui.Context, background ui.Color) {
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(26).PassThrough().
-		Material(glass.ScrollEdge{Background: background})
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
+		LinearGradient(ui.LinearGradient{Angle: 180, From: background.Alpha(0.6), To: background.Alpha(0)})
 }
 
 func emptyFade(c *ui.Context, dark bool) {
