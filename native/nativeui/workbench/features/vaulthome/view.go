@@ -7,7 +7,6 @@ package vaulthome
 import (
 	"strings"
 
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
@@ -114,6 +113,10 @@ const (
 	excerptRuneLimit         = 240
 	gridGap                  = 16
 	homeHeaderH              = 76
+	// The cards blur as they slide under the bar and are sharp again this
+	// far below it.
+	homeEdgeReach = 30
+	homeEdgeBlur  = 10
 
 	// Icon-only buttons need an accessible name; the view model has no place
 	// for one, so the labels are stable and package-local.
@@ -129,11 +132,7 @@ const (
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	// The pane sits within a few levels of the cards, as Craft's does: a
-	// frost over white cards on a much darker page would read as a band no
-	// matter how it is blurred. It stays translucent, so the window's
-	// material and the desktop still show through it.
-	ui.Box(c).Fill().Clip().Background(theme.Paper(dark).Alpha(0.62)).Children(func() {
+	ui.Box(c).Fill().Clip().Children(func() {
 		if len(model.Cards) == 0 {
 			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
 				emptyState(c, model, dark, dispatch)
@@ -143,6 +142,23 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		body := ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
 			ScrollbarInsets(0, 8, 0, 0).TrackScroll(model.Scroll)
+		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
+			// The band grows as the cards slide up: at rest it is only the
+			// bar's own height, so the first row never fades for nothing.
+			band := homeHeaderH + min(model.Scroll.Y, homeEdgeReach)
+			if _, height := c.Size(); height > 0 {
+				frac := min(band/height, 0.5)
+				body = body.
+					GradedBlur(homeEdgeBlur, ui.LinearGradient{
+						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
+						Start: 0, End: frac,
+					}).
+					MaskLinearGradient(ui.LinearGradient{
+						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
+						Start: 0, End: frac,
+					})
+			}
+		}
 		body.Children(func() {
 			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 0, 36).Children(func() {
 				switch model.Mode {
@@ -158,15 +174,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 }
 
 // headerOverlay places the bar's controls over the scrolling cards. The bar
-// paints nothing itself: the cards blur as they slide under it (see Render),
-// which keeps every pixel's alpha, so the window's transparent material still
-// shows through exactly as it does elsewhere.
+// paints nothing itself: the cards give up their alpha as they slide under
+// it (see Render), so the window's own background shows through and no
+// surface can read as a block of its own colour.
 func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
-	const fade = 20
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH + fade).IgnoreInput(true).
-		Material(glass.Blur{Radius: 20, Mask: &ui.LinearGradient{
-			Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent, Start: 0.72, End: 1,
-		}})
 	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH)
 	bar.Children(func() {
 		ui.Box(c).Padding(18, 24, 0, 24).Children(func() {
