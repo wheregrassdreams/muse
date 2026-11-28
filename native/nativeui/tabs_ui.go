@@ -6,6 +6,7 @@ import (
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
+	"muse/theme"
 	"muse/workspace"
 )
 
@@ -39,6 +40,15 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		CanBack:    a.navigationHistory != nil && a.navigationHistory.CanMove(-1),
 		CanForward: a.navigationHistory != nil && a.navigationHistory.CanMove(1),
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
+		Scroll: &a.tabsScroll,
+	}
+	switch style {
+	case tabs.Chrome:
+		model.Surface = theme.Chrome(c.Theme().Dark)
+	case tabs.Inline:
+		model.Surface = theme.Paper(c.Theme().Dark)
+	default:
+		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
 	for _, tab := range a.workspaceState.Tabs {
 		model.Tabs = append(model.Tabs, tabs.Tab{

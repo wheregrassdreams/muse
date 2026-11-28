@@ -35,6 +35,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(len(notes)),
 		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll,
+		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
 		EmptyTitle:        locales.CollectionEmptyTitle(),

@@ -309,14 +309,14 @@ func TestHeaderFadeSetting(t *testing.T) {
 	if !a.headerFade {
 		t.Fatal("the fade is off by default")
 	}
-	if err := tt.Click("顶部模糊"); err != nil {
+	if err := tt.Click("滚动边缘"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.headerFade {
 		t.Fatal("the row's label did not turn the fade off")
 	}
-	if err := tt.Click("顶部模糊"); err != nil {
+	if err := tt.Click("滚动边缘"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
