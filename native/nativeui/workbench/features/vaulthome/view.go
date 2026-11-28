@@ -12,7 +12,6 @@ import (
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	"muse/theme"
 )
 
@@ -72,8 +71,6 @@ type ViewModel struct {
 	EmptyTitle, EmptyMessage string
 	// ScrollEdge softens cards that scroll under the fixed header.
 	ScrollEdge bool
-	// ScrollEdgeCache shares the header fade's shader values with the host.
-	ScrollEdgeCache *windowcontrols.FadeCache
 	// NewLabel and OpenLabel name the empty state's actions.
 	NewLabel, OpenLabel string
 }
@@ -132,7 +129,10 @@ const (
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	ui.Box(c).Fill().Clip().Children(func() {
+	// Craft's content pane is a surface of its own, opaque: the window's
+	// material stays in the sidebar, and nothing below the cards can show
+	// through to make the header read as a block over a dark desktop.
+	ui.Box(c).Fill().Clip().Background(theme.Page(dark)).Children(func() {
 		if len(model.Cards) == 0 {
 			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
 				emptyState(c, model, dark, dispatch)
@@ -140,9 +140,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			headerOverlay(c, model, dark, dispatch)
 			return
 		}
-		ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
-			ScrollbarInsets(0, 0, 0, 0).TrackScroll(model.Scroll).Children(func() {
-			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+		body := ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
+			ScrollbarInsets(0, 8, 0, 0).TrackScroll(model.Scroll)
+		body.Children(func() {
+			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 0, 36).Children(func() {
 				switch model.Mode {
 				case List:
 					listView(c, model.Cards, dark, dispatch)
@@ -155,14 +156,27 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	})
 }
 
-// headerOverlay is Craft's bar: the cards scroll under a progressive
-// backdrop blur instead of being faded or clipped at the header.
+// headerOverlay is Craft's frosted bar: the pane's own surface over the
+// scrolling cards, with a blur that fades out at the bar's bottom edge. The
+// pane behind is opaque, so the surface always matches it and the bar can
+// never read as a lighter block over a dark desktop.
 func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
-	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH).
-		Material(glass.Blur{
-			Radius: 18,
-			Mask:   &ui.LinearGradient{Angle: 180, From: ui.RGBA(0, 0, 0, 1), To: ui.Transparent},
+	const fade = 22
+	height := float32(homeHeaderH + fade)
+	mask := &ui.LinearGradient{
+		Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
+		Start: 0.55, End: 1,
+	}
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(height).IgnoreInput(true).
+		Material(glass.Blur{Radius: 18, Mask: mask})
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(height).IgnoreInput(true).
+		LinearGradient(ui.LinearGradient{
+			Angle: 180,
+			From:  theme.Page(dark).Alpha(0.72),
+			To:    theme.Page(dark).Alpha(0),
+			Start: 0.78, End: 1,
 		})
+	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH)
 	bar.Children(func() {
 		ui.Box(c).Padding(18, 24, 0, 24).Children(func() {
 			header(c, model, dark, dispatch)
@@ -469,14 +483,6 @@ func ghostGrid(c *ui.Context, dark bool) {
 			ghost(226)
 			ghost(318)
 		})
-	})
-}
-
-// scrollEdge fades the cards under the fixed collection header.
-func scrollEdge(c *ui.Context, dark bool, scrollY float32, scrollable bool, cache *windowcontrols.FadeCache) {
-	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
-		Enabled: true, Blur: true, Height: 0, ScrollY: scrollY, Tint: theme.Canvas(dark),
-		Scrollable: scrollable,
 	})
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo"
 	documentsave "muse/application/document"
@@ -137,6 +138,26 @@ func (a *App) startupFromEnvironment() {
 		if commands := a.noteEditor(); commands != nil {
 			commands.NavigationCommands().ScrollToOffset(offset)
 		}
+	}
+	// Scrolling demo pages happens after their first layout, which clamps the
+	// offset to the content it has then.
+	if offset, err := strconv.Atoi(os.Getenv("MUSE_HOME_SCROLL")); err == nil && offset >= 0 {
+		home := float32(offset)
+		time.AfterFunc(600*time.Millisecond, func() {
+			mygo.RunOnMain(func() {
+				a.homeScroll.Y = home
+				a.invalidate()
+			})
+		})
+	}
+	if offset, err := strconv.Atoi(os.Getenv("MUSE_SIDEBAR_SCROLL")); err == nil && offset >= 0 {
+		sidebar := float32(offset)
+		time.AfterFunc(600*time.Millisecond, func() {
+			mygo.RunOnMain(func() {
+				a.sidebarScroll.Y = sidebar
+				a.invalidate()
+			})
+		})
 	}
 	switch os.Getenv("MUSE_PANEL") {
 	case "properties":

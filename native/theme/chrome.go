@@ -13,6 +13,17 @@ func Canvas(dark bool) ui.Color {
 	return ui.Hex("#e5e5e5")
 }
 
+// Page is the surface a content pane paints behind its cards. It sits a
+// step lighter than Canvas, near the cards themselves, so a frosted header
+// over them changes tone as little as Craft's does; the sidebar keeps the
+// window's own canvas.
+func Page(dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#1d1d1d")
+	}
+	return ui.Hex("#f2f2f2")
+}
+
 // Chrome is the separate tab-strip surface used above a flush editor. It is
 // deliberately distinct from Canvas so the strip reads as a bar, not as the
 // window's base background left exposed.
