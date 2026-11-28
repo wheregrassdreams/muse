@@ -1,7 +1,6 @@
 package vaulthome
 
 import (
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -13,8 +12,11 @@ import (
 type GridState struct {
 	handle ui.Handle
 	width  float32
-	pos    map[string]gridPoint
-	moves  map[string]gridMove
+	// pad is how far the page's margins grew for the grid's column count:
+	// the header indents by it too, so the two stay aligned.
+	pad   float32
+	pos   map[string]gridPoint
+	moves map[string]gridMove
 }
 
 // gridPoint is where a card's column puts it, in the grid's space.
@@ -33,7 +35,7 @@ const (
 	// growing them out of the range.
 	gridCardWidth    = 180
 	gridCardMinWidth = 150
-	gridCardMaxWidth = 200
+	gridCardMaxWidth = 230
 	gridColsMax      = 6
 	// gridMoveDuration is how long a card takes to reach its new place.
 	gridMoveDuration = 240 * time.Millisecond
@@ -42,15 +44,20 @@ const (
 	cardA4 = 0.7071
 )
 
-// gridCols returns how many columns fit in width: the fewest whose cards stay
-// at or under the widest, so cards grow with the window until one more
-// column fits and then step down.
+// gridCols returns how many columns fit in width: the fewest whose cards
+// stay at or under the widest, so the cards grow with the window until one
+// more column fits, and only then step down.
 func gridCols(width float32) int {
 	if width <= 0 {
 		return 1
 	}
-	n := int(math.Ceil(float64((width + gridGap) / (gridCardMaxWidth + gridGap))))
-	n = min(max(n, 1), gridColsMax)
+	n := 1
+	for n < gridColsMax {
+		if width-float32(n-1)*gridGap <= float32(n)*gridCardMaxWidth {
+			break
+		}
+		n++
+	}
 	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
 	for n > 1 && cardW(n) < gridCardMinWidth {
 		n--
@@ -65,8 +72,9 @@ type gridSlot struct {
 	h    float32
 }
 
-// gridLayout places cards in width: each joins the shortest column, as a
-// masonry keeps them, and every column is a card wide minus the gaps.
+// gridLayout places cards in width, the room the page has before its margins
+// grow by gridPad: each joins the shortest column, as a masonry keeps them,
+// and every column is a card wide minus the gaps.
 func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, cols int) {
 	cols = gridCols(width)
 	cardW = (width - float32(cols-1)*gridGap) / float32(cols)

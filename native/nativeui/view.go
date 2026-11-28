@@ -438,7 +438,7 @@ func (a *App) workbenchFrame() shellui.Frame {
 		toggleIcon, toggleLabel = componenticons.PanelLeftClose(), locales.AiSidebarHide()
 	}
 	return shellui.Frame{
-		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 224,
+		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
 		FlatCanvas:     a.flat && !a.homeVisible,

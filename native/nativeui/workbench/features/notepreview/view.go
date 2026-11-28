@@ -22,7 +22,7 @@ type Model struct {
 }
 
 const (
-	BodyFontSize = 10.5
+	BodyFontSize = 10
 	PreviewPad   = 0.01
 )
 
