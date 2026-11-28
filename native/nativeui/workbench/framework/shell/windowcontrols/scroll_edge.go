@@ -12,19 +12,37 @@ type ScrollEdgeOptions struct {
 	ScrollY    float32
 	Tint       ui.Color
 	Background ui.Color
+	// Bleed extends the edge beyond its parent on both sides, for surfaces
+	// whose content is inset (the sidebar's note list).
+	Bleed float32
+	// Scrollable suppresses the edge unless the content can actually scroll.
+	Scrollable bool
 }
 
 // RenderScrollEdge paints the requested edge. The simple edge is a single
 // low-alpha gradient; the blurred edge reuses the existing multi-layer header
 // fade shader (8/3/1 DIP blur + veil) so content stays readable underneath.
 func RenderScrollEdge(c *ui.Context, cache *FadeCache, opts ScrollEdgeOptions) {
-	if !opts.Enabled {
+	if !opts.Enabled || !opts.Scrollable {
 		return
 	}
-	if opts.Blur {
-		RenderHeaderFade(c, cache, true, opts.Height, opts.ScrollY, opts.Tint)
+	paint := func() {
+		if opts.Blur {
+			RenderHeaderFade(c, cache, true, opts.Height, opts.ScrollY, opts.Tint)
+			return
+		}
+		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(46).IgnoreInput(true).
+			LinearGradient(ui.LinearGradient{Angle: 180, From: opts.Background.Alpha(0.6), To: opts.Background.Alpha(0)})
+	}
+	if opts.Bleed > 0 {
+		height := float32(46)
+		if opts.Blur {
+			height = opts.Height + FadeReach
+		}
+		host := ui.Box(c).Absolute().Top(0).Left(-opts.Bleed).Right(-opts.Bleed).
+			Height(height).PassThrough()
+		host.Children(paint)
 		return
 	}
-	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(46).IgnoreInput(true).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: opts.Background.Alpha(0.6), To: opts.Background.Alpha(0)})
+	paint()
 }
