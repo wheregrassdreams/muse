@@ -1,6 +1,7 @@
 package vaulthome
 
 import (
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -34,8 +35,8 @@ const (
 	// between the least and most, adding or dropping columns rather than
 	// growing them out of the range.
 	gridCardWidth    = 280
-	gridCardMinWidth = 200
-	gridCardMaxWidth = 300
+	gridCardMinWidth = 220
+	gridCardMaxWidth = 320
 	gridColsMax      = 6
 	// cardA4 is a card's width over its height: the proportions of a page of
 	// A4, so a preview reads as a sheet of paper at any size.
@@ -49,14 +50,13 @@ func gridCols(width float32) int {
 	if width <= 0 {
 		return 1
 	}
-	n := int(((width + gridGap) / (gridCardWidth + gridGap)) + 0.5)
+	// The fewest columns whose cards stay at or under the widest: cards
+	// grow with the window until one more column fits, then step down.
+	n := int(math.Ceil(float64((width + gridGap) / (gridCardMaxWidth + gridGap))))
 	n = min(max(n, 1), gridColsMax)
 	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
 	for n > 1 && cardW(n) < gridCardMinWidth {
 		n--
-	}
-	for n < gridColsMax && cardW(n) > gridCardMaxWidth {
-		n++
 	}
 	return n
 }
@@ -72,7 +72,7 @@ func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) 
 	heights := make([]float32, cols)
 	rects = make([]gridRect, len(cards))
 	for i := range cards {
-		h := cardW / cardA4
+		h := cardHeight(cards[i], cardW)
 		col := 0
 		for j := 1; j < cols; j++ {
 			if heights[j] < heights[col] {
@@ -94,6 +94,21 @@ func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) 
 		height -= gridGap
 	}
 	return rects, height
+}
+
+// cardHeight is how tall a card is: as tall as its note reads, within the
+// proportions of a sheet, so short notes make short cards and long ones stop
+// at a page.
+func cardHeight(card Card, width float32) float32 {
+	const chrome = 72 // the card's padding, eyebrow and title
+	chars := 0
+	if card.Doc != nil {
+		chars = len(card.Doc.Source)
+	}
+	perLine := max(width/6.0, 8)
+	lines := float32(chars) / perLine
+	h := chrome + lines*17
+	return min(max(h, width*0.55), width/cardA4)
 }
 
 // place returns where key shows this frame: its target, or on the way there

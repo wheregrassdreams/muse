@@ -238,7 +238,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	// traffic lights; once it is open the sidebar itself owns that space.
 	// Follow the panel's animated width instead of its target boolean so the
 	// tab strip slides with the sidebar rather than jumping when it closes.
-	progress := 1 - clamp(panelWidth/positive(frame.PanelWidth, 236), 0, 1)
+	progress := 1 - clamp(panelWidth/positive(frame.PanelWidth, 208), 0, 1)
 	trafficInset := collapsedHeaderInset * progress
 	tabsRow := func(background ui.Color, height float32, horizontal float32) {
 		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal)
@@ -463,7 +463,7 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 			}
 			foldAt, openAt := frame.PanelFoldAt, frame.PanelOpenAt
 			if foldAt <= 0 {
-				foldAt = 160
+				foldAt = 120
 			}
 			if openAt <= 0 {
 				openAt = 36

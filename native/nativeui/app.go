@@ -323,7 +323,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		flat:                      false,
 		tabsInside:                true,
 		panelWidth:                268,
-		panelW:                    236,
+		panelW:                    208,
 		homeVisible:               true,
 		activeCollection:          library.IDRecent,
 		previewDocs:               make(map[string]*mdoc.Doc),
@@ -919,7 +919,7 @@ func (a *App) togglePanel(surface shellui.Surface) {
 	} else {
 		a.panel, a.panelOpen = surface, true
 		if a.panelWidth <= 0 {
-			a.panelWidth = 236
+			a.panelWidth = 208
 		}
 		a.panelW = a.panelWidth
 	}
