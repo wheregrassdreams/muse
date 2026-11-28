@@ -198,6 +198,10 @@ func (r *Runtime) openWindow() *mygo.Window {
 		TrafficLightPosition: o.TrafficLightPosition,
 		HideWindowButtons:    o.HideWindowButtons,
 	})
+	// The window's material stays clear while the app is in the background:
+	// the translucent shell should not turn into an opaque grey window the
+	// moment another app takes the keyboard.
+	r.window.SetActiveAppearance(true)
 	if o.InstallMenu != nil {
 		o.InstallMenu(r.window)
 	}
