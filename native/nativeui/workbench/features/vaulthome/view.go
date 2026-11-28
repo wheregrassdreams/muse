@@ -324,8 +324,8 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 						card, slot := cards[i], slots[i]
 						// A card whose column moved slides there: its slot is
 						// fixed by the layout, the translate carries it.
-						tx, ty := state.translate(card.Path, slot.x, slot.y, now)
-						if tx != 0 || ty != 0 {
+						tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
+						if onWay {
 							moving = true
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
