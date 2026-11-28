@@ -37,6 +37,8 @@ type Appearance struct {
 	Locale           string
 	LocaleConfigured bool
 	HeaderFade       bool
+	FlatEditor       bool
+	TabsInside       bool
 	WindowBlur       bool
 	WindowOpacity    float64
 	SmoothPageJumps  bool
@@ -91,6 +93,8 @@ const (
 	AccentChanged
 	LocaleChanged
 	HeaderFadeChanged
+	FlatEditorChanged
+	TabsInsideChanged
 	WindowBlurChanged
 	WindowOpacityChanged
 	SmoothPageJumpsChanged
@@ -239,6 +243,14 @@ func renderAppearance(c *ui.Context, model Appearance, dispatch func(Action)) {
 		divider(c)
 		toggle(c, locales.MenuHeaderFade(), locales.SettingsHeaderFadeDetail(), model.HeaderFade, func(value bool) {
 			emit(dispatch, Action{Kind: HeaderFadeChanged, Enabled: value})
+		})
+		divider(c)
+		toggle(c, locales.SettingsFlatEditor(), locales.SettingsFlatEditorDetail(), model.FlatEditor, func(value bool) {
+			emit(dispatch, Action{Kind: FlatEditorChanged, Enabled: value})
+		})
+		divider(c)
+		toggle(c, locales.SettingsTabsInside(), locales.SettingsTabsInsideDetail(), model.TabsInside, func(value bool) {
+			emit(dispatch, Action{Kind: TabsInsideChanged, Enabled: value})
 		})
 		divider(c)
 		toggle(c, locales.SettingsWindowBlur(), locales.SettingsWindowBlurDetail(), model.WindowBlur, func(value bool) {

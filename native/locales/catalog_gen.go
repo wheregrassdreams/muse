@@ -561,9 +561,7 @@ func SettingsHeaderFadeDetail() string {
 
 // SettingsWindowBlur says "窗口背景模糊"
 // in the language the app shows.
-func SettingsWindowBlur() string {
-	return Catalog.Format(i18n.Locale(), "settingsWindowBlur", nil)
-}
+func SettingsWindowBlur() string { return Catalog.Format(i18n.Locale(), "settingsWindowBlur", nil) }
 
 // SettingsWindowBlurDetail says "显示系统背景的模糊效果，并允许窗口背景透出。"
 // in the language the app shows.
@@ -571,13 +569,33 @@ func SettingsWindowBlurDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsWindowBlurDetail", nil)
 }
 
-// SettingsWindowOpacity says "编辑区底色不透明度"
+// SettingsFlatEditor says "编辑区铺满窗口"
+// in the language the app shows.
+func SettingsFlatEditor() string { return Catalog.Format(i18n.Locale(), "settingsFlatEditor", nil) }
+
+// SettingsFlatEditorDetail says "关闭悬浮卡片，让编辑区铺满画布。"
+// in the language the app shows.
+func SettingsFlatEditorDetail() string {
+	return Catalog.Format(i18n.Locale(), "settingsFlatEditorDetail", nil)
+}
+
+// SettingsTabsInside says "标签栏放在编辑区内"
+// in the language the app shows.
+func SettingsTabsInside() string { return Catalog.Format(i18n.Locale(), "settingsTabsInside", nil) }
+
+// SettingsTabsInsideDetail says "关闭后使用编辑区上方的独立标签栏。"
+// in the language the app shows.
+func SettingsTabsInsideDetail() string {
+	return Catalog.Format(i18n.Locale(), "settingsTabsInsideDetail", nil)
+}
+
+// SettingsWindowOpacity says "窗口背景不透明度"
 // in the language the app shows.
 func SettingsWindowOpacity() string {
 	return Catalog.Format(i18n.Locale(), "settingsWindowOpacity", nil)
 }
 
-// SettingsWindowOpacityDetail says "控制编辑区底色在系统模糊背景上的不透明度；文字和图片保持不透明。默认 0.7。"
+// SettingsWindowOpacityDetail says "…"
 // in the language the app shows.
 func SettingsWindowOpacityDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsWindowOpacityDetail", nil)
@@ -760,6 +778,62 @@ func WorkspaceSearchHint() string { return Catalog.Format(i18n.Locale(), "worksp
 func SearchMatchCount(count int) string {
 	return Catalog.Format(i18n.Locale(), "searchMatchCount", map[string]any{"count": count})
 }
+
+// CollectionInbox says "收件箱"
+// in the language the app shows.
+func CollectionInbox() string { return Catalog.Format(i18n.Locale(), "collectionInbox", nil) }
+
+// CollectionAll says "全部笔记"
+// in the language the app shows.
+func CollectionAll() string { return Catalog.Format(i18n.Locale(), "collectionAll", nil) }
+
+// CollectionRecent says "最近打开"
+// in the language the app shows.
+func CollectionRecent() string { return Catalog.Format(i18n.Locale(), "collectionRecent", nil) }
+
+// CollectionArchive says "归档"
+// in the language the app shows.
+func CollectionArchive() string { return Catalog.Format(i18n.Locale(), "collectionArchive", nil) }
+
+// CollectionTypes says "类型"
+// in the language the app shows.
+func CollectionTypes() string { return Catalog.Format(i18n.Locale(), "collectionTypes", nil) }
+
+// CollectionNotes says "笔记"
+// in the language the app shows.
+func CollectionNotes() string { return Catalog.Format(i18n.Locale(), "collectionNotes", nil) }
+
+// CollectionEmptyNotes says "还没有笔记"
+// in the language the app shows.
+func CollectionEmptyNotes() string { return Catalog.Format(i18n.Locale(), "collectionEmptyNotes", nil) }
+
+// CollectionHome says "集合首页"
+// in the language the app shows.
+func CollectionHome() string { return Catalog.Format(i18n.Locale(), "collectionHome", nil) }
+
+// CollectionSearchPlaceholder says "搜索这些笔记…"
+// in the language the app shows.
+func CollectionSearchPlaceholder() string {
+	return Catalog.Format(i18n.Locale(), "collectionSearchPlaceholder", nil)
+}
+
+// CollectionEmptyTitle says "还没有笔记"
+// in the language the app shows.
+func CollectionEmptyTitle() string { return Catalog.Format(i18n.Locale(), "collectionEmptyTitle", nil) }
+
+// CollectionEmptyMessage says "新建一篇，或从文件打开。"
+// in the language the app shows.
+func CollectionEmptyMessage() string {
+	return Catalog.Format(i18n.Locale(), "collectionEmptyMessage", nil)
+}
+
+// CollectionNewNote says "新建笔记"
+// in the language the app shows.
+func CollectionNewNote() string { return Catalog.Format(i18n.Locale(), "collectionNewNote", nil) }
+
+// CollectionOpenFile says "打开文件"
+// in the language the app shows.
+func CollectionOpenFile() string { return Catalog.Format(i18n.Locale(), "collectionOpenFile", nil) }
 
 // WorkspaceNoteCount says "{count, plural, other {# 篇笔记}}"
 // in the language the app shows.

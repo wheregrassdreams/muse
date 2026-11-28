@@ -196,7 +196,7 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, hover func(bool)) {
 	Render(c, ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
-		Anchor: anchor, Viewport: viewport, Width: 380, Height: 300, OverlayHovered: overlayHovered,
+		Anchor: anchor, Viewport: viewport, Width: 340, Height: 460, OverlayHovered: overlayHovered,
 		Document: doc, MarkdownOptions: options,
 	}, func(action Action) {
 		if action.Kind == HoverChanged && hover != nil {

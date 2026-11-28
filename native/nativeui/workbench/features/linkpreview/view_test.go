@@ -49,8 +49,11 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 		Render(c, model, nil)
 	}, 700, 500)
 	tester.Frame()
-	if !tester.HasText("Target note") || !tester.HasText("Preview body.") {
-		t.Fatalf("Markdown preview is missing its title or rendered body: %q", tester.Texts())
+	if !tester.HasText("Preview heading") || !tester.HasText("Preview body.") {
+		t.Fatalf("Markdown preview is missing its heading or rendered body: %q", tester.Texts())
+	}
+	if tester.HasText("Target note") {
+		t.Fatalf("Markdown preview duplicated the note title above its H1: %q", tester.Texts())
 	}
 }
 

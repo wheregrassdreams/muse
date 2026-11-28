@@ -1,61 +1,448 @@
-// Package vaulthome renders the vault landing page. It owns the view
-// model and action vocabulary; the application shell handles those actions.
+// Package vaulthome renders a collection's home page: the notes of one
+// collection as a searchable card grid or a compact list. It is a pure view:
+// the application supplies the view model and handles the typed actions this
+// package emits. It owns no application state.
 package vaulthome
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"muse/nativeui/workbench/features/notepreview"
+	componenticons "muse/nativeui/workbench/framework/components/icons"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/theme"
 )
 
-type Action uint8
+// Mode is the presentation of a collection's notes.
+type Mode uint8
 
 const (
-	NewDocument Action = iota + 1
+	// Grid shows notes as cards in two columns.
+	Grid Mode = iota
+	// List shows notes as compact one-line rows.
+	List
+)
+
+// Card is one note on a collection home.
+type Card struct {
+	// Path identifies the note. OpenNote carries it back to the caller.
+	Path string
+	// Title is the note's display title.
+	Title string
+	// Tags are kept for callers and future tag UI; the card itself shows
+	// the title and the rendered body only.
+	Tags []string
+	// Doc is the note's parsed Markdown. A nil Doc shows the title only.
+	Doc *markdownui.Doc
+	// Meta is the quiet eyebrow above the title, normally the note's
+	// top-level folder.
+	Meta string
+	// Preview supplies the Markdown renderer's environment, such as
+	// BaseDir, AssetRoot, ResolveImage and ImageCacheStore. The card sets
+	// its own preview typography and clears editor callbacks.
+	Preview markdownui.Options
+	// Variant is the card's position in the collection. The grid sets it so
+	// neighboring cards deliberately land on slightly different paper
+	// heights.
+	Variant int
+}
+
+// ViewModel is everything a collection home draws.
+type ViewModel struct {
+	// Title names the collection, as 收件箱 or a vault folder.
+	Title string
+	// CountLabel is the muted count below the title, as "12 篇笔记".
+	CountLabel string
+	// Mode selects the grid or the list.
+	Mode Mode
+	// Search is the current local filter text.
+	Search string
+	// SearchPlaceholder labels an empty search field.
+	SearchPlaceholder string
+	// Cards are the filtered notes of the collection, in order.
+	Cards []Card
+	// Scroll is the overview body's own scroll state. Supplying it keeps the
+	// home position from being shared with the editor's scroll state.
+	Scroll *ui.ScrollState
+	// EmptyTitle and EmptyMessage fill the empty state; either may be
+	// empty.
+	EmptyTitle, EmptyMessage string
+	// NewLabel and OpenLabel name the empty state's actions.
+	NewLabel, OpenLabel string
+}
+
+// ActionKind is what a collection home asks the application to do.
+type ActionKind uint8
+
+const (
+	// OpenNote opens the note at Path as a tab.
+	OpenNote ActionKind = iota + 1
+	// SetGrid switches the page to the card grid.
+	SetGrid
+	// SetList switches the page to the compact list.
+	SetList
+	// SearchChanged replaces the local filter with Query.
+	SearchChanged
+	// NewNote creates a note in the collection.
+	NewNote
+	// OpenFile opens the system file picker.
 	OpenFile
 )
 
-type ViewModel struct {
-	NewLabel, OpenLabel string
-	NewShortcut         string
-	NewIcon, OpenIcon   *ui.SVG
+// Action carries exactly the values its Kind uses.
+type Action struct {
+	Kind  ActionKind
+	Path  string
+	Query string
 }
 
-func DefaultViewModel(newIcon, openIcon *ui.SVG) ViewModel {
-	return ViewModel{
-		NewLabel: locales.DocumentNew(), OpenLabel: locales.FilesOpenFileMenu(),
-		NewShortcut: "⌘ N", NewIcon: newIcon, OpenIcon: openIcon,
-	}
-}
+const (
+	headerGap                = 12
+	titleMinWidth            = 150
+	searchWidth              = 160
+	searchMinWidth           = 150
+	cardMinHeight            = 320
+	cardAspect       float32 = 0.80
+	cardPadding              = 20
+	cardRadius               = 14
+	previewFontSize          = 11.5
+	cardFade                 = 34
+	excerptRuneLimit         = 240
+	gridGap                  = 16
 
+	// Icon-only buttons need an accessible name; the view model has no place
+	// for one, so the labels are stable and package-local.
+	gridAccessibleLabel = "Grid view"
+	listAccessibleLabel = "List view"
+	searchAccessible    = "Search"
+	newNoteAccessible   = "New note"
+)
+
+// Render draws the collection home: a fixed header with the collection's
+// title, count, new-note control and search, then a scrolling body of cards
+// or rows. Actions are emitted through dispatch, which may be nil in a
+// read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
-	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Gap(12).Children(func() {
-		action(c, model.NewLabel, model.NewIcon, model.NewShortcut, NewDocument, dispatch)
-		action(c, model.OpenLabel, model.OpenIcon, "", OpenFile, dispatch)
+	dark := c.Theme().Dark
+	ui.Column(c).Fill().Padding(18, 24, 20, 24).Gap(18).Children(func() {
+		header(c, model, dark, dispatch)
+		if len(model.Cards) == 0 {
+			emptyState(c, model, dark, dispatch)
+			return
+		}
+		ui.Scroll(c).Key("vaulthome-scroll-" + model.Title).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
+				switch model.Mode {
+				case List:
+					listView(c, model.Cards, dark, dispatch)
+				default:
+					gridView(c, model.Cards, dark, dispatch)
+				}
+			})
+		})
 	})
 }
 
-func action(c *ui.Context, label string, icon *ui.SVG, shortcut string, kind Action, dispatch func(Action)) {
-	t := c.Theme()
-	b := ui.ButtonBase(c).Width(240).Height(56).Shrink(0).Padding(10).Radius(12).Label(label)
+// header draws the collection's title and count beside the new-note control,
+// the mode toggle and the local search field. It stays put while the overview
+// scrolls.
+func header(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	ui.Row(c).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(headerGap).Children(func() {
+		newNoteButton(c, dark, dispatch)
+		ui.Column(c).Grow(1).MinWidth(titleMinWidth).Gap(2).Children(func() {
+			if model.Title != "" {
+				ui.Text(c, model.Title).FontSize(30).FontWeight(650).LineHeight(1.15).
+					TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+			}
+			if model.CountLabel != "" {
+				ui.Text(c, model.CountLabel).FontSize(13).LineHeight(1.3).
+					TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
+			}
+		})
+		ui.Row(c).Shrink(0).Gap(2).AlignItems(ui.Center).Children(func() {
+			modeButton(c, componenticons.Grid(), gridAccessibleLabel, model.Mode == Grid, SetGrid, dark, dispatch)
+			modeButton(c, componenticons.List(), listAccessibleLabel, model.Mode == List, SetList, dark, dispatch)
+		})
+		searchField(c, model, dark, dispatch)
+	})
+}
+
+// newNoteButton is Craft's circular add affordance beside the collection
+// title. It is intentionally the only accent-filled control on the page.
+func newNoteButton(c *ui.Context, dark bool, dispatch func(Action)) {
+	b := ui.ButtonBase(c).Size(28, 28).Radius(14).Shrink(0).
+		Role(ui.RoleButton).Label(newNoteAccessible).Cursor(ui.CursorPointer).
+		Background(theme.SidebarSelected(dark))
+	if b.Hovered() {
+		b.Background(c.Theme().Accent)
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: NewNote}) })
+	b.Children(func() {
+		color := theme.SidebarText(dark)
+		if b.Hovered() {
+			color = c.Theme().AccentText
+		}
+		ui.Icon(c, componenticons.Plus()).Size(14, 14).TextColor(color)
+	})
+}
+
+// modeButton is a 28 DIP icon button; the active mode carries the selected
+// sidebar tint.
+func modeButton(c *ui.Context, icon *ui.SVG, label string, active bool, kind ActionKind, dark bool, dispatch func(Action)) {
+	b := ui.ButtonBase(c).Size(28, 28).Radius(7).Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
+	if active {
+		b.Background(theme.SidebarSelected(dark))
+	} else if b.Hovered() {
+		b.Background(theme.SidebarSelected(dark))
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
+	b.Children(func() {
+		color := theme.SidebarIcon(dark)
+		if active {
+			color = theme.SidebarText(dark)
+		}
+		ui.Icon(c, icon).Size(15, 15).TextColor(color)
+	})
+}
+
+// searchField is the local filter: a 15 DIP magnifier over a borderless text
+// input, above a 1 DIP rule. Typing emits SearchChanged.
+func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	label := model.SearchPlaceholder
+	if label == "" {
+		label = searchAccessible
+	}
+	query := model.Search
+	ui.Row(c).Width(searchWidth).MinWidth(searchMinWidth).Shrink(1).Height(30).
+		AlignItems(ui.Center).Gap(7).
+		Padding(0, 0, 4, 0).BorderWidth(0, 0, 1, 0).BorderColor(theme.Divider(dark)).
+		Children(func() {
+			ui.Icon(c, componenticons.Search()).Size(15, 15).TextColor(theme.SidebarIcon(dark))
+			field := ui.TextInputBase(c, &query).Grow(1).FontSize(13).
+				TextColor(theme.SidebarText(dark)).Label(label)
+			field.Placeholder(model.SearchPlaceholder).PlaceholderColor(theme.Eyebrow(dark))
+			if query != model.Search {
+				emit(dispatch, Action{Kind: SearchChanged, Query: query})
+			}
+		})
+}
+
+// gridView lays the cards out as two independent columns, so cards of
+// different heights nest like Craft's overview rather than forcing a rigid
+// equal-height row.
+func gridView(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+	cards = append([]Card(nil), cards...)
+	for i := range cards {
+		cards[i].Variant = i
+	}
+	left, right := masonryColumns(cards)
+	column := func(items []Card) {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+			for _, card := range items {
+				noteCard(c, card, dark, dispatch)
+			}
+		})
+	}
+	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+		column(left)
+		column(right)
+	})
+}
+
+// masonryColumns greedily assigns each card to the currently shorter column.
+// The estimate is only for distribution; card heights remain content-driven.
+func masonryColumns(cards []Card) ([]Card, []Card) {
+	left := make([]Card, 0, len(cards)/2+1)
+	right := make([]Card, 0, len(cards)/2+1)
+	leftHeight, rightHeight := 0, 0
+	for _, card := range cards {
+		height := estimateCardHeight(card)
+		if leftHeight <= rightHeight {
+			left = append(left, card)
+			leftHeight += height
+		} else {
+			right = append(right, card)
+			rightHeight += height
+		}
+	}
+	return left, right
+}
+
+func estimateCardHeight(card Card) int {
+	return int(360 / cardAspectFor(card))
+}
+
+// cardAspectFor keeps every overview card portrait (height > width) and lets
+// the ratio shift a little with the note's length, the way Craft's cards
+// deliberately vary enough to read as a waterfall.
+func cardAspectFor(card Card) float32 {
+	ratio := cardAspect
+	// A small deterministic spread makes the two columns stagger like paper
+	// cards rather than sitting on a rigid grid. It is intentionally tied to
+	// the path, not random, so the same collection always looks the same.
+	var hash uint32
+	for i := 0; i < len(card.Path); i++ {
+		hash = hash*31 + uint32(card.Path[i])
+	}
+	ratio -= float32(hash%4) * 0.022
+	ratio -= float32(card.Variant%3) * 0.045
+	if card.Doc != nil {
+		ratio -= float32(min(len(card.Doc.Blocks), 6)) * 0.012
+	}
+	if !notepreview.HasLeadingH1(card.Doc) {
+		ratio += 0.01
+	}
+	return ratio
+}
+
+// noteCard is one whole-note button rendered as a miniature of the note: a
+// quiet folder eyebrow, then the note's own content. When the note starts
+// with an H1 that heading is the card title, so the card never repeats a
+// separate title above it. Notes without a leading H1 fall back to the vault
+// title at the same visual level.
+func noteCard(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
+	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
+		AspectRatio(cardAspectFor(card)).Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
+		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
+		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	switch {
 	case b.Pressed():
-		b.Background(t.SurfacePressed)
+		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 	case b.Hovered():
-		b.Background(t.SurfaceHover)
+		b.BorderColor(c.Theme().Accent.Alpha(0.55)).
+			Shadow(0, 6, 16, -8, ui.RGBA(0, 0, 0, 0.12))
 	}
-	b.OnClick(func() {
-		if dispatch != nil {
-			dispatch(kind)
+	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
+	b.Children(func() {
+		notepreview.Render(c, notepreview.Model{
+			Doc: card.Doc, Title: card.Title, Meta: card.Meta,
+			Options: card.Preview, Dark: dark,
+		})
+		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).
+			IgnoreInput(true).
+			LinearGradient(ui.LinearGradient{
+				Angle: 180,
+				From:  theme.Paper(dark).Alpha(0),
+				To:    theme.Paper(dark),
+			})
+	})
+}
+
+func listView(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+	ui.Column(c).FillWidth().Gap(8).Children(func() {
+		for _, card := range cards {
+			noteRow(c, card, dark, dispatch)
 		}
 	})
+}
+
+// noteRow is the compact list form: a title and one clipped plain-text line.
+func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
+	b := ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
+		Padding(12, 18).Radius(12).AlignItems(ui.Start).
+		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
+		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
+	switch {
+	case b.Pressed():
+		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
+	case b.Hovered():
+		b.BorderColor(theme.Divider(dark))
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	b.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12).Children(func() {
-			ui.Icon(c, icon).Size(18, 18).TextColor(t.TextMuted)
-			ui.Text(c, label).FontSize(16).FontWeight(600).TextColor(t.Text)
-			ui.Spacer(c)
-			if shortcut != "" {
-				ui.Text(c, shortcut).FontSize(12).TextColor(t.TextMuted)
+		ui.Column(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
+			ui.Text(c, card.Title).FontSize(15).FontWeight(600).LineHeight(1.35).
+				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+			if text := excerpt(card.Doc); text != "" {
+				ui.Text(c, text).FontSize(13).LineHeight(1.45).
+					TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
 			}
 		})
 	})
+}
+
+// excerpt turns a note into a short, readable paragraph fragment. Headings,
+// tables, code and images are skipped so an overview card never shows a
+// half-drawn table or a bare list marker.
+func excerpt(doc *markdownui.Doc) string {
+	if doc == nil {
+		return ""
+	}
+	parts := make([]string, 0, 2)
+	for _, block := range doc.Blocks {
+		if len(parts) >= 2 {
+			break
+		}
+		if block.Kind != markdownui.Paragraph {
+			continue
+		}
+		var b strings.Builder
+		for _, span := range block.Inlines {
+			b.WriteString(span.Text)
+		}
+		text := strings.Join(strings.Fields(b.String()), " ")
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	text := strings.Join(parts, " ")
+	if text == "" {
+		text = strings.Join(strings.Fields(doc.PlainText()), " ")
+	}
+	r := []rune(text)
+	if len(r) > excerptRuneLimit {
+		text = strings.TrimSpace(string(r[:excerptRuneLimit])) + "…"
+	}
+	return text
+}
+
+func emptyState(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	ui.Column(c).FillWidth().Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(10).
+		Children(func() {
+			if model.EmptyTitle != "" {
+				ui.Text(c, model.EmptyTitle).FontSize(20).FontWeight(650).LineHeight(1.3).
+					TextColor(theme.SidebarText(dark)).TextAlign(ui.Center).Wrap()
+			}
+			if model.EmptyMessage != "" {
+				ui.Text(c, model.EmptyMessage).FontSize(14).LineHeight(1.55).
+					TextColor(c.Theme().TextMuted).TextAlign(ui.Center).Wrap().MaxWidth(440)
+			}
+			ui.Column(c).Padding(16, 0, 0, 0).Gap(10).Children(func() {
+				emptyButton(c, model.NewLabel, componenticons.New(), NewNote, dark, dispatch)
+				emptyButton(c, model.OpenLabel, componenticons.OpenFile(), OpenFile, dark, dispatch)
+			})
+		})
+}
+
+// emptyButton keeps the old landing page's 240 by 56 action shape, restated
+// with the redesigned paper surfaces.
+func emptyButton(c *ui.Context, label string, icon *ui.SVG, kind ActionKind, dark bool, dispatch func(Action)) {
+	if label == "" {
+		return
+	}
+	b := ui.ButtonBase(c).Width(240).Height(56).Shrink(0).Padding(10).Radius(12).
+		Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer).Background(theme.Paper(dark)).
+		Border(1, theme.PaperBorder(dark))
+	switch {
+	case b.Pressed():
+		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
+	case b.Hovered():
+		b.BorderColor(theme.Divider(dark))
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
+	b.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12).Children(func() {
+			ui.Icon(c, icon).Size(18, 18).TextColor(theme.SidebarIcon(dark))
+			ui.Text(c, label).FontSize(16).FontWeight(600).
+				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+			ui.Spacer(c)
+		})
+	})
+}
+
+func emit(dispatch func(Action), action Action) {
+	if dispatch != nil {
+		dispatch(action)
+	}
 }

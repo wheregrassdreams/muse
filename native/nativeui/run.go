@@ -103,11 +103,27 @@ func (a *App) startupFromEnvironment() {
 	case "dark":
 		mygo.Theme.SetSource(mygo.ThemeDark)
 	}
+	if os.Getenv("MUSE_FLAT") == "1" {
+		a.flat = true
+		a.flatForced = true
+		a.configureActiveNote(0)
+	}
+	if os.Getenv("MUSE_PANEL_CLOSED") == "1" {
+		a.panelOpen, a.panelW = false, 0
+	}
+	if os.Getenv("MUSE_TABS_OUTSIDE") == "1" {
+		a.tabsInside = false
+		a.tabsForced = true
+		a.configureActiveNote(0)
+	}
 	if root := os.Getenv("MUSE_WORKSPACE"); root != "" {
 		a.setWorkspace(root)
 	}
 	if path := os.Getenv("MUSE_OPEN"); path != "" {
-		a.requestOpen(path)
+		a.openNoteInTab(path)
+	}
+	if os.Getenv("MUSE_HOME") == "1" {
+		a.homeVisible = true
 	}
 	if os.Getenv("MUSE_SETTINGS") == "1" && a.settingsPanel != nil {
 		a.settingsPanel.OpenAt(settings.AppearancePage)

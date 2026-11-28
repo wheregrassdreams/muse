@@ -34,6 +34,17 @@ func must(id string) *ui.SVG {
 }
 
 func New() *ui.SVG            { return must("square-pen") }
+func Home() *ui.SVG           { return must("house") }
+func Inbox() *ui.SVG          { return must("inbox") }
+func Clock() *ui.SVG          { return must("clock") }
+func Archive() *ui.SVG        { return must("archive") }
+func Grid() *ui.SVG           { return must("layout-grid") }
+func List() *ui.SVG           { return must("list") }
+func Coffee() *ui.SVG         { return must("coffee") }
+func Calendar() *ui.SVG       { return must("calendar") }
+func Checklist() *ui.SVG      { return must("list-checks") }
+func Plus() *ui.SVG           { return must("plus") }
+func Note() *ui.SVG           { return must("file-text") }
 func OpenFile() *ui.SVG       { return must("file-up") }
 func FolderOpen() *ui.SVG     { return must("folder-open") }
 func Files() *ui.SVG          { return must("files") }
@@ -60,9 +71,15 @@ func ChevronLeft() *ui.SVG    { return must("chevron-left") }
 func Info() *ui.SVG           { return must("info") }
 func More() *ui.SVG           { return must("ellipsis") }
 func ChevronDown() *ui.SVG    { return must("chevron-down") }
-func PanelLeftClose() *ui.SVG { return must("panel-left-close") }
-func PanelLeftOpen() *ui.SVG  { return must("panel-left-open") }
-func ArrowUp() *ui.SVG        { return must("arrow-up") }
-func Stop() *ui.SVG           { return must("square") }
-func Trash() *ui.SVG          { return must("trash") }
-func TrashOpen() *ui.SVG      { return must("trash-2") }
+
+// The sidebar toggle uses Lucide's stock panel-left glyph. The three-line
+// window variant in the reference is not part of Lucide (or the other
+// open-source sets we checked), so we prefer the upstream asset over a
+// hand-drawn approximation.
+func PanelLeftClose() *ui.SVG { return must("panel-left") }
+func PanelLeftOpen() *ui.SVG  { return must("panel-left") }
+
+func ArrowUp() *ui.SVG   { return must("arrow-up") }
+func Stop() *ui.SVG      { return must("square") }
+func Trash() *ui.SVG     { return must("trash") }
+func TrashOpen() *ui.SVG { return must("trash-2") }
