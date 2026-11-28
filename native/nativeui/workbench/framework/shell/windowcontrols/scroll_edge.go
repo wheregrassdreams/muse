@@ -17,6 +17,8 @@ type ScrollEdgeOptions struct {
 	Bleed float32
 	// Scrollable suppresses the edge unless the content can actually scroll.
 	Scrollable bool
+	// Veil adds the tint veil over the blur. Off for transparent headers.
+	Veil bool
 }
 
 // RenderScrollEdge paints the requested edge. The simple edge is a single
@@ -28,7 +30,7 @@ func RenderScrollEdge(c *ui.Context, cache *FadeCache, opts ScrollEdgeOptions) {
 	}
 	paint := func() {
 		if opts.Blur {
-			RenderHeaderFade(c, cache, true, opts.Height, opts.ScrollY, opts.Tint)
+			renderHeaderFade(c, cache, true, opts.Height, opts.ScrollY, opts.Tint, opts.Veil)
 			return
 		}
 		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(46).IgnoreInput(true).
