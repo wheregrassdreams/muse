@@ -6,6 +6,7 @@ import (
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/vaulthome"
+	shellui "muse/nativeui/workbench/framework/shell"
 )
 
 // renderCollectionHome draws the overview of the selected collection. It is
@@ -35,6 +36,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(len(notes)),
 		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
+		HeaderInset:       shellui.HeaderInset(a.panelW, a.panelWidth),
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
