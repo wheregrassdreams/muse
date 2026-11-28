@@ -288,7 +288,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		column := func(items []Card) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
 				for _, card := range items {
-					noteCard(c, card, dark, 0, dispatch)
+					noteCard(c, card, dark, 0, 0, dispatch)
 				}
 			})
 		}
@@ -323,7 +323,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		// Absolute children of the grid sit at the scroll's own origin, above
 		// its padding: offset them by the page's margin, top and sides.
 		ui.Box(c).Absolute().Left(r.x + gridPadX).Top(r.y + gridPadTop).Width(r.w).Children(func() {
-			noteCard(c, card, dark, r.w, dispatch)
+			noteCard(c, card, dark, r.w, r.h, dispatch)
 		})
 	}
 	box.Height(max(bottom, height) + gridPadTop)
@@ -364,15 +364,21 @@ func cardAspectFor(card Card) float32 {
 // with an H1 that heading is the card title, so the card never repeats a
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width float32, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispatch func(Action)) {
 	scale := float32(1)
 	if width > 0 {
 		scale = min(max(width/gridCardWidth, 0.72), 1.15)
 	}
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
-		AspectRatio(cardA4).Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
+		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
 		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
+	if height > 0 {
+		// As tall as its note reads, within a sheet's proportions.
+		b = b.Height(height)
+	} else {
+		b = b.AspectRatio(cardA4)
+	}
 	switch {
 	case b.Pressed():
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
