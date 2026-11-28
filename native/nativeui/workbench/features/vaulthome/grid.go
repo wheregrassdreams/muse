@@ -96,9 +96,9 @@ func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) 
 	return rects, height
 }
 
-// cardHeight is how tall a card is: as tall as its note reads, within the
-// proportions of a sheet, so short notes make short cards and long ones stop
-// at a page.
+// cardHeight is how tall a card is: at least a sheet's own height, taller as
+// its note reads, and no taller than a page. A short note keeps the paper's
+// proportions and shows its blank space, as Craft's cards do.
 func cardHeight(card Card, width float32) float32 {
 	const chrome = 72 // the card's padding, eyebrow and title
 	chars := 0
@@ -108,7 +108,7 @@ func cardHeight(card Card, width float32) float32 {
 	perLine := max(width/6.0, 8)
 	lines := float32(chars) / perLine
 	h := chrome + lines*17
-	return min(max(h, width*0.55), width/cardA4)
+	return min(max(h, width*1.15), width/cardA4)
 }
 
 // place returns where key shows this frame: its target, or on the way there
