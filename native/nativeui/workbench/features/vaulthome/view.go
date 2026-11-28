@@ -305,7 +305,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 	}
 	if width <= 0 {
 		windowW, _ := c.Size()
-		width = max(windowW-2*24-208, gridCardMinWidth)
+		width = max(windowW-2*24-156, gridCardMinWidth)
 	}
 	state.width = width
 	slots, cardW, cols := gridLayout(cards, width)
