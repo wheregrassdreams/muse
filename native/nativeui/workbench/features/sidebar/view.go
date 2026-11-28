@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	"muse/theme"
 )
 
@@ -43,6 +44,9 @@ type ViewModel struct {
 	Labels      Labels
 	// ScrollEdge softens the note list as it scrolls under the fixed rows.
 	ScrollEdge bool
+	// Scroll and ScrollEdgeCache keep the edge's offset and shader values.
+	Scroll          *ui.ScrollState
+	ScrollEdgeCache *windowcontrols.FadeCache
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -176,7 +180,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		divider(c)
 		eyebrow(c, labels.Notes)
-		notes(c, model.Notes, labels, model.ScrollEdge, dispatch)
+		notes(c, model.Notes, labels, model.ScrollEdge, model.Scroll, model.ScrollEdgeCache, dispatch)
 		footer(c, labels, dispatch)
 	})
 }
@@ -411,9 +415,9 @@ func noteRow(c *ui.Context, note Note, dispatch func(Action)) {
 }
 
 // notes scrolls independently and fills the room the fixed sections leave.
-func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, dispatch func(Action)) {
+func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, scroll *ui.ScrollState, cache *windowcontrols.FadeCache, dispatch func(Action)) {
 	ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(scroll).Children(func() {
 			if len(list) == 0 {
 				ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
 					ui.Text(c, labels.EmptyNotes).FontSize(12).
@@ -429,9 +433,15 @@ func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, dispatch 
 			})
 		})
 		if scrollEdge {
-			colour := theme.Canvas(c.Theme().Dark)
-			ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
-				LinearGradient(ui.LinearGradient{Angle: 180, From: colour.Alpha(0.6), To: colour.Alpha(0)})
+			scrollY := float32(0)
+			if scroll != nil {
+				scrollY = scroll.Y
+			}
+			scrollable := scroll != nil && scroll.MaxY > 0 && scroll.Y > 0
+			windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
+				Enabled: true, Blur: true, Height: 0, ScrollY: scrollY,
+				Tint: theme.Canvas(c.Theme().Dark), Bleed: 10, Scrollable: scrollable,
+			})
 		}
 	})
 }

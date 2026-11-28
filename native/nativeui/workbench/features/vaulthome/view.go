@@ -153,7 +153,8 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				if model.Scroll != nil {
 					scrollY = model.Scroll.Y
 				}
-				scrollEdge(c, dark, scrollY, model.ScrollEdgeCache)
+				scrollable := model.Scroll != nil && model.Scroll.MaxY > 0 && model.Scroll.Y > 0
+				scrollEdge(c, dark, scrollY, scrollable, model.ScrollEdgeCache)
 			}
 		})
 	})
@@ -462,9 +463,10 @@ func ghostGrid(c *ui.Context, dark bool) {
 }
 
 // scrollEdge fades the cards under the fixed collection header.
-func scrollEdge(c *ui.Context, dark bool, scrollY float32, cache *windowcontrols.FadeCache) {
+func scrollEdge(c *ui.Context, dark bool, scrollY float32, scrollable bool, cache *windowcontrols.FadeCache) {
 	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
 		Enabled: true, Blur: true, Height: 0, ScrollY: scrollY, Tint: theme.Canvas(dark),
+		Scrollable: scrollable,
 	})
 }
 

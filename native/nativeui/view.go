@@ -502,7 +502,7 @@ func (a *App) renderScrollEdge(c *ui.Context, background ui.Color, flat bool) {
 	}
 	if flat {
 		windowcontrols.RenderScrollEdge(c, nil, windowcontrols.ScrollEdgeOptions{
-			Enabled: true, Background: background,
+			Enabled: true, Background: background, Scrollable: true,
 		})
 		return
 	}
@@ -514,6 +514,7 @@ func (a *App) renderScrollEdge(c *ui.Context, background ui.Color, flat bool) {
 	}
 	windowcontrols.RenderScrollEdge(c, &a.headerFadeCache, windowcontrols.ScrollEdgeOptions{
 		Enabled: true, Blur: true, Height: editorHeaderH, ScrollY: scrollY, Tint: background,
+		Scrollable: scrollY > 0,
 	})
 }
 
