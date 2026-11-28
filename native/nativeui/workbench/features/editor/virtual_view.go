@@ -499,6 +499,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	root := ui.Column(c).Fill()
 	root.Children(func() {
 		sc := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
+		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
+			sc = e.opts.Edge(sc, e.scroll.Y, e.viewH)
+		}
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
 			ui.Column(c).FillWidth().Height(h).Shrink(0).Children(func() {

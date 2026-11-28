@@ -21,7 +21,6 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
 	appearance "muse/theme"
 
@@ -483,7 +482,6 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)
-			a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark), false)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -492,30 +490,27 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	// move into the tab strip, and the note starts at the top of the paper.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, true)
-		a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark), true)
 	})
 }
 
-func (a *App) renderScrollEdge(c *ui.Context, background ui.Color, flat bool) {
-	if !a.headerFadeEnabled() {
-		return
+// editorEdge softens the page where it slides under the editor's header: the
+// note's own pixels blur and give up their alpha, so the paper underneath
+// shows through and no surface is painted over the text.
+func (a *App) editorEdge(scroll ui.Element, scrollY, viewH float32) ui.Element {
+	if viewH <= 0 {
+		return scroll
 	}
-	if flat {
-		windowcontrols.RenderScrollEdge(c, nil, windowcontrols.ScrollEdgeOptions{
-			Enabled: true, Background: background, Scrollable: true,
+	band := editorHeaderH + min(scrollY, 24)
+	frac := min(band/viewH, 0.5)
+	return scroll.
+		GradedBlur(10, ui.LinearGradient{
+			Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
+			Start: 0, End: frac,
+		}).
+		MaskLinearGradient(ui.LinearGradient{
+			Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
+			Start: 0, End: frac,
 		})
-		return
-	}
-	scrollY := float32(0)
-	if commands := a.noteEditor(); commands != nil {
-		if scroller, ok := commands.(interface{ ScrollY() float32 }); ok {
-			scrollY = scroller.ScrollY()
-		}
-	}
-	windowcontrols.RenderScrollEdge(c, &a.headerFadeCache, windowcontrols.ScrollEdgeOptions{
-		Enabled: true, Blur: true, Height: editorHeaderH, ScrollY: scrollY, Tint: background,
-		Scrollable: scrollY > 0, Veil: true,
-	})
 }
 
 func (a *App) headerFadeEnabled() bool {

@@ -119,6 +119,11 @@ type Options struct {
 	// Header is an optional document header that scrolls with the body.
 	Header       func(*ui.Context)
 	HeaderHeight float32
+	// Edge, unless nil, decorates the page's scroll container: the app
+	// passes it, so the edge treatment lives outside the editor and can
+	// change without the editor knowing which effect it is. It is handed
+	// the container and the page's scrolling, and returns what to draw.
+	Edge func(scroll ui.Element, scrollY, viewH float32) ui.Element
 	// BaseDir resolves the relative paths of images.
 	BaseDir   string
 	AssetRoot string
