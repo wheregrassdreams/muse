@@ -21,6 +21,7 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
+	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
 	appearance "muse/theme"
 
@@ -482,7 +483,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)
-			a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark))
+			a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark), false)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -491,16 +492,29 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	// move into the tab strip, and the note starts at the top of the paper.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, true)
-		a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark))
+		a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark), true)
 	})
 }
 
-func (a *App) renderScrollEdge(c *ui.Context, background ui.Color) {
+func (a *App) renderScrollEdge(c *ui.Context, background ui.Color, flat bool) {
 	if !a.headerFadeEnabled() {
 		return
 	}
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: background.Alpha(0.6), To: background.Alpha(0)})
+	if flat {
+		windowcontrols.RenderScrollEdge(c, nil, windowcontrols.ScrollEdgeOptions{
+			Enabled: true, Background: background,
+		})
+		return
+	}
+	scrollY := float32(0)
+	if commands := a.noteEditor(); commands != nil {
+		if scroller, ok := commands.(interface{ ScrollY() float32 }); ok {
+			scrollY = scroller.ScrollY()
+		}
+	}
+	windowcontrols.RenderScrollEdge(c, &a.headerFadeCache, windowcontrols.ScrollEdgeOptions{
+		Enabled: true, Blur: true, Height: editorHeaderH, ScrollY: scrollY, Tint: background,
+	})
 }
 
 func (a *App) headerFadeEnabled() bool {
