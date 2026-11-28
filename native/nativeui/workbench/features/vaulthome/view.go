@@ -304,29 +304,41 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		width = state.width
 	}
 	if width <= 0 {
-		// The first frame, before the box is laid out: the window's width
-		// less the page's padding, close enough to measure from next frame.
 		windowW, _ := c.Size()
-		width = max(windowW-2*24-236, gridCardMinWidth)
+		width = max(windowW-2*24-208, gridCardMinWidth)
 	}
 	state.width = width
-	rects, height := gridLayout(cards, width)
-
-	now := c.Now()
-	bottom := float32(0)
-	for i, card := range cards {
-		r, moving := state.place(card.Path, rects[i], now)
-		bottom = max(bottom, r.y+r.h)
-		if moving {
-			c.After(16 * time.Millisecond)
-		}
-		// Absolute children of the grid sit at the scroll's own origin, above
-		// its padding: offset them by the page's margin, top and sides.
-		ui.Box(c).Absolute().Left(r.x + gridPadX).Top(r.y + gridPadTop).Width(r.w).Children(func() {
-			noteCard(c, card, dark, r.w, r.h, dispatch)
-		})
+	slots, cardW, cols := gridLayout(cards, width)
+	rows := make([][]int, cols)
+	for i, slot := range slots {
+		rows[slot.col] = append(rows[slot.col], i)
 	}
-	box.Height(max(bottom, height) + gridPadTop)
+	now := c.Now()
+	moving := false
+	box.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+			for col := 0; col < cols; col++ {
+				col := col
+				ui.Column(c).Width(cardW).Shrink(0).Gap(gridGap).Children(func() {
+					for _, i := range rows[col] {
+						card, slot := cards[i], slots[i]
+						// A card whose column moved slides there: its slot is
+						// fixed by the layout, the translate carries it.
+						tx, ty := state.translate(card.Path, slot.x, slot.y, now)
+						if tx != 0 || ty != 0 {
+							moving = true
+						}
+						ui.Box(c).Translate(tx, ty).Children(func() {
+							noteCard(c, card, dark, cardW, slot.h, dispatch)
+						})
+					}
+				})
+			}
+		})
+	})
+	if moving {
+		c.After(16 * time.Millisecond)
+	}
 }
 
 // masonryColumns greedily assigns each card to the currently shorter column.
