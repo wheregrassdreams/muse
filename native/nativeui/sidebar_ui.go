@@ -22,7 +22,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		VaultName:  filepath.Base(a.root),
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
 		Labels:     sidebar.DefaultLabels(),
-		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll, ScrollEdgeCache: &a.headerFadeCache,
+		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
