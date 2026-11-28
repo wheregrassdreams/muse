@@ -451,8 +451,17 @@ func emptyState(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)
 			})
 		}
 		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Clip().Children(func() {
-			ghostGrid(c, dark)
-			emptyFade(c, dark)
+			// The ghosts fade by their own alpha, not under a painted canvas:
+			// a translucent window would show that canvas as a rectangle with
+			// hard corners. The mask is the same fade, done to the content.
+			ui.Box(c).Absolute().Fill().IgnoreInput(true).
+				MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+					{Color: ui.Transparent, At: 0},
+					{Color: ui.RGB(0, 0, 0), At: 0.18},
+					{Color: ui.RGB(0, 0, 0), At: 0.68},
+					{Color: ui.Transparent, At: 1},
+				}}).
+				Children(func() { ghostGrid(c, dark) })
 			ui.Column(c).Absolute().Fill().Justify(ui.Center).AlignItems(ui.Center).Gap(7).Children(func() {
 				if model.EmptyTitle != "" {
 					ui.Text(c, model.EmptyTitle).FontSize(18).FontWeight(650).LineHeight(1.3).
@@ -486,14 +495,6 @@ func ghostGrid(c *ui.Context, dark bool) {
 			ghost(318)
 		})
 	})
-}
-
-func emptyFade(c *ui.Context, dark bool) {
-	colour := theme.Canvas(dark)
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(140).IgnoreInput(true).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: colour, To: colour.Alpha(0)})
-	ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(300).IgnoreInput(true).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: colour.Alpha(0), To: colour})
 }
 
 // emptyLink is a compact ghost action, unlike the old 240x56 white pills.

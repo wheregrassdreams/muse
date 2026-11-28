@@ -206,7 +206,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				viewport.Children(func() {
 					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight)
 					if model.Scroll != nil {
-						scroll.TrackScroll(model.Scroll)
+						scroll = scroll.TrackScroll(model.Scroll)
+						// The strip fades out at the edge it can still
+						// scroll toward: by its own alpha, so nothing is
+						// painted over the tabs' surface.
+						scroll = scroll.MaskLinearGradient(tabEdgeMask(available, model.Scroll))
 					}
 					scroll.Children(func() {
 						strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).
@@ -241,11 +245,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Spacer(c).DragWindow()
 	})
-	if showTabs && stripWidth > available {
-		// Painted after every child so the scroll content cannot cover it.
-		overflowEdge(c, model.Surface, false)
-		overflowEdge(c, model.Surface, true)
-	}
 }
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
@@ -262,21 +261,23 @@ func allocateTabs(c *ui.Context, tabs []Tab, available float32) []float32 {
 	return widths
 }
 
-func overflowEdge(c *ui.Context, surface ui.Color, right bool) {
-	if surface.A == 0 {
-		surface = c.Theme().Background
-	}
-	box := ui.Box(c).Absolute().Top(0).Bottom(0).Width(26).IgnoreInput(true)
-	if right {
-		box.Right(0)
+// tabEdgeMask fades the strip where it overflows into the bar's background:
+// 26 DIPs on the side it can still scroll toward, none on the other.
+func tabEdgeMask(available float32, scroll *ui.ScrollState) ui.LinearGradient {
+	black, clear := ui.RGB(0, 0, 0), ui.Transparent
+	edge := min(26/max(available, 1), 0.5)
+	var stops []ui.GradientStop
+	if scroll.X > 0.5 {
+		stops = append(stops, ui.GradientStop{Color: clear, At: 0}, ui.GradientStop{Color: black, At: edge})
 	} else {
-		box.Left(0)
+		stops = append(stops, ui.GradientStop{Color: black, At: 0})
 	}
-	angle := float32(90)
-	if right {
-		angle = 270
+	if scroll.MaxX-scroll.X > 0.5 {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1 - edge}, ui.GradientStop{Color: clear, At: 1})
+	} else {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1})
 	}
-	box.LinearGradient(ui.LinearGradient{Angle: angle, From: surface.Alpha(0.9), To: surface.Alpha(0)})
+	return ui.LinearGradient{Angle: 90, Stops: stops}
 }
 
 func measureText(c *ui.Context, text string) float32 {
