@@ -47,10 +47,13 @@ func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 	}
 }
 
-func TestCanvasInsetsTitleBarControlsAfterPanelCloses(t *testing.T) {
+func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return Frame{PanelOpen: open, PanelWidth: width} },
+		RenderTabs: func(c *ui.Context) {
+			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
+		},
 		RenderCanvas: func(c *ui.Context, _ bool) {
 			ui.Box(c).Key("canvas-marker").Label("canvas-marker").Size(1, 1)
 		},
@@ -58,17 +61,21 @@ func TestCanvasInsetsTitleBarControlsAfterPanelCloses(t *testing.T) {
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 100})
 	tester.Frame()
-	opened, ok := tester.Find("canvas-marker")
-	if !ok || opened.X != 257 {
-		t.Fatalf("open canvas x = %+v, want 257px", opened)
+	openedCard, ok := tester.Find("canvas-marker")
+	if !ok || openedCard.X != 257 {
+		t.Fatalf("open card x = %+v, want 257px", openedCard)
 	}
 	open = false
 	tester.Frame()
 	tester.Advance(220 * time.Millisecond)
-	closed, ok := tester.Find("canvas-marker")
-	wantClosed := float32(CanvasInset + collapsedHeaderInset + 1)
-	if !ok || closed.X != wantClosed {
-		t.Fatalf("closed canvas x = %+v, want %.0fpx (8px canvas inset + collapsed header inset + border)", closed, wantClosed)
+	closedCard, cardOK := tester.Find("canvas-marker")
+	closedTabs, tabsOK := tester.Find("tabs-marker")
+	if !cardOK || closedCard.X != 9 {
+		t.Fatalf("closed card x = %+v, want 9px (8px canvas inset + border)", closedCard)
+	}
+	wantTabs := float32(9 + collapsedHeaderInset)
+	if !tabsOK || closedTabs.X != wantTabs {
+		t.Fatalf("closed tabs x = %+v, want %.0fpx (card inset + collapsed header inset)", closedTabs, wantTabs)
 	}
 }
 
@@ -482,11 +489,8 @@ func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
 	}
 	tester.Frame()
 	closedToggle, ok := tester.Find("sidebar")
-	if !ok || closedToggle.X != collapsedPanelToggleX {
-		t.Fatalf("closed toggle = %+v, want x=%.1f (clear of the traffic lights)", closedToggle, collapsedPanelToggleX)
-	}
-	if openToggle.X != 6 {
-		t.Fatalf("open toggle = %+v, want x=6", openToggle)
+	if !ok || closedToggle.X != collapsedPanelToggleX || openToggle.X != collapsedPanelToggleX {
+		t.Fatalf("toggle positions open=%+v closed=%+v, want both x=%.1f", openToggle, closedToggle, collapsedPanelToggleX)
 	}
 	if open {
 		t.Fatal("toggle click did not close panel")
