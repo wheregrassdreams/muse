@@ -72,10 +72,6 @@ type ViewModel struct {
 	// Grid keeps where the cards showed last frame, so a reflow slides them
 	// to their new places. A nil Grid lays the grid out without that.
 	Grid *GridState
-	// HeaderInset moves the header right while the sidebar is folded, so its
-	// controls clear the window's traffic lights. The cards keep the page's
-	// own margin.
-	HeaderInset float32
 	// ScrollEdge softens cards that scroll under the fixed header.
 	ScrollEdge bool
 	// NewLabel and OpenLabel name the empty state's actions.
@@ -187,7 +183,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
 	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH)
 	bar.Children(func() {
-		ui.Box(c).Padding(18, 24, 0, 24+model.HeaderInset).Children(func() {
+		ui.Box(c).Padding(18, 24, 0, 24).Children(func() {
 			header(c, model, dark, dispatch)
 		})
 	})
