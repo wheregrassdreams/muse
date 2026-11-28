@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
 	applicationvault "muse/application/vault"
@@ -500,8 +499,8 @@ func (a *App) renderScrollEdge(c *ui.Context, background ui.Color) {
 	if !a.headerFadeEnabled() {
 		return
 	}
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(26).PassThrough().
-		Material(glass.ScrollEdge{Background: background})
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
+		LinearGradient(ui.LinearGradient{Angle: 180, From: background.Alpha(0.6), To: background.Alpha(0)})
 }
 
 func (a *App) headerFadeEnabled() bool {

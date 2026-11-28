@@ -8,7 +8,6 @@
 package sidebar
 
 import (
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
@@ -430,8 +429,9 @@ func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, dispatch 
 			})
 		})
 		if scrollEdge {
-			ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(22).PassThrough().
-				Material(glass.ScrollEdge{Background: theme.Canvas(c.Theme().Dark)})
+			colour := theme.Canvas(c.Theme().Dark)
+			ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
+				LinearGradient(ui.LinearGradient{Angle: 180, From: colour.Alpha(0.6), To: colour.Alpha(0)})
 		}
 	})
 }
