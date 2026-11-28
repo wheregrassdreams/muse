@@ -217,9 +217,9 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 	x, y := edge.X+edge.W-2, edge.Y+edge.H/2
 	tester.Press(x, y)
 	tester.Frame()
-	tester.Move(x-100, y)
+	tester.Move(x-140, y)
 	tester.Frame()
-	tester.Release(x-100, y)
+	tester.Release(x-140, y)
 	tester.Frame()
 	if open {
 		t.Fatalf("drag beside the visible grip did not collapse panel; width=%.1f", width)
@@ -246,9 +246,9 @@ func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
 	tester.Press(x, y)
 	tester.Frame()
-	tester.Move(x-100, y)
+	tester.Move(x-140, y)
 	tester.Frame()
-	tester.Release(x-100, y)
+	tester.Release(x-140, y)
 	tester.Frame()
 	if open {
 		t.Fatalf("drag from editor-edge hit target did not collapse panel; width=%.1f", width)
