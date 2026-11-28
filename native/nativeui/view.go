@@ -440,7 +440,7 @@ func (a *App) workbenchFrame() shellui.Frame {
 	}
 	return shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 224,
-		PanelMaxWidth: 440, PanelFoldAt: 200, PanelOpenAt: 36,
+		PanelMaxWidth: 440, PanelFoldAt: 160, PanelOpenAt: 36,
 		PanelResizeTop: 88,
 		FlatCanvas:     a.flat && !a.homeVisible,
 		TabsOutside:    !a.tabsInside,
