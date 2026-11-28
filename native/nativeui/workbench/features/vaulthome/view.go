@@ -116,8 +116,8 @@ const (
 	homeHeaderH              = 76
 	// The cards keep their alpha as they blur under the bar, so the band is
 	// short and never paints a surface of its own.
-	homeEdgeReach = 12
-	homeEdgeBlur  = 12
+	homeEdgeReach = 30
+	homeEdgeBlur  = 14
 
 	// Icon-only buttons need an accessible name; the view model has no place
 	// for one, so the labels are stable and package-local.
@@ -148,7 +148,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				Header:   homeHeaderH,
 				Reach:    homeEdgeReach,
 				Blur:     homeEdgeBlur,
-				Cover:    0,
+				Cover:    0.85,
 				Progress: min(model.Scroll.Y/32, 1),
 			}))
 		}

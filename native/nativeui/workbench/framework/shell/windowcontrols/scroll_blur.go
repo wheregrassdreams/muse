@@ -61,21 +61,24 @@ func LayerEffect(pos vec2) vec4 {
 	if Progress <= 0.0 || Reach <= 0.0 {
 		return c
 	}
-	// The bar hides everything above its bottom edge, so the fade and the
-	// blur live in the short band just below it: the header's own text
-	// never sits over blurred cards, and no content dissolves further down
-	// the page than this band.
+	// The bar hides everything above its bottom edge; below it the content
+	// comes back over Reach pixels, most faded at the edge and untouched at
+	// the end. Cover is how much of its alpha the edge may take, always
+	// short of all of it, so the content dissolves into the page instead of
+	// disappearing from it.
 	t := clamp((pos.y-Header)/max(Reach, 1.0), 0.0, 1.0)
-	gone := (1.0 - t*t) * Progress
+	edge := 1.0 - t
+	gone := edge * edge * Cover * Progress
 	if gone <= 0.0 {
 		return c
 	}
-	r := Blur * gone
+	r := Blur * edge * Progress
 	if r < 0.35 {
 		return c * (1.0 - gone)
 	}
-	// blurAt keeps the content's alpha: only the bar covers it, never a
-	// tint, so the window's transparency is preserved everywhere.
+	// blurAt averages premultiplied pixels, so the content keeps its alpha:
+	// the desktop behind the window shows through exactly as it does
+	// elsewhere, and no overlay can read as a band of its own colour.
 	return blurAt(pos, r) * (1.0 - gone)
 }
 `)
