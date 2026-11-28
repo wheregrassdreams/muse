@@ -22,7 +22,7 @@ type Model struct {
 }
 
 const (
-	BodyFontSize = 11.5
+	BodyFontSize = 10.5
 	PreviewPad   = 0.01
 )
 
@@ -56,8 +56,8 @@ func Render(c *ui.Context, model Model) {
 		// The note page treats a single source newline as a space; the preview
 		// must do the same or short cards look like loose poetry.
 		opts.SoftBreaksAsSpaces = true
-		opts.ImageMaxWidth = 280 * scale
-		opts.ImageMaxHeight = 160 * scale
+		opts.ImageMaxWidth = 240 * scale
+		opts.ImageMaxHeight = 140 * scale
 		opts.CompactTables = true
 		opts.RenderBlock = nil
 		opts.OnBlockClick = nil

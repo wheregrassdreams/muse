@@ -367,11 +367,12 @@ func cardAspectFor(card Card) float32 {
 func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispatch func(Action)) {
 	scale := float32(1)
 	if width > 0 {
-		scale = min(max(width/gridCardWidth, 0.72), 1.15)
+		scale = min(max(width/gridCardWidth, 0.8), 1.05)
 	}
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
 		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
 		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
+		Shadow(0, 1, 6, 0, ui.RGBA(0, 0, 0, 0.16)).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	if height > 0 {
 		// As tall as its note reads, within a sheet's proportions.
@@ -416,6 +417,7 @@ func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
 		Padding(12, 18).Radius(12).AlignItems(ui.Start).
 		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
+		Shadow(0, 1, 6, 0, ui.RGBA(0, 0, 0, 0.16)).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	switch {
 	case b.Pressed():
