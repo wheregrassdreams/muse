@@ -11,6 +11,7 @@ import (
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	"muse/theme"
 )
 
@@ -70,6 +71,8 @@ type ViewModel struct {
 	EmptyTitle, EmptyMessage string
 	// ScrollEdge softens cards that scroll under the fixed header.
 	ScrollEdge bool
+	// ScrollEdgeCache shares the header fade's shader values with the host.
+	ScrollEdgeCache *windowcontrols.FadeCache
 	// NewLabel and OpenLabel name the empty state's actions.
 	NewLabel, OpenLabel string
 }
@@ -146,7 +149,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				})
 			})
 			if model.ScrollEdge {
-				scrollEdge(c, theme.Canvas(dark))
+				scrollY := float32(0)
+				if model.Scroll != nil {
+					scrollY = model.Scroll.Y
+				}
+				scrollEdge(c, dark, scrollY, model.ScrollEdgeCache)
 			}
 		})
 	})
@@ -455,9 +462,10 @@ func ghostGrid(c *ui.Context, dark bool) {
 }
 
 // scrollEdge fades the cards under the fixed collection header.
-func scrollEdge(c *ui.Context, background ui.Color) {
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(46).IgnoreInput(true).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: background.Alpha(0.6), To: background.Alpha(0)})
+func scrollEdge(c *ui.Context, dark bool, scrollY float32, cache *windowcontrols.FadeCache) {
+	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
+		Enabled: true, Blur: true, Height: 0, ScrollY: scrollY, Tint: theme.Canvas(dark),
+	})
 }
 
 func emptyFade(c *ui.Context, dark bool) {
