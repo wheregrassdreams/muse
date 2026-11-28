@@ -245,6 +245,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		if background != (ui.Color{}) {
 			row.Background(background)
 		}
+		row.DragWindow()
 		row.Children(func() {
 			if l.ports.RenderTabs != nil {
 				l.ports.RenderTabs(c)
@@ -319,7 +320,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 			}
 			card.Children(func() {
 				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 0, 0, trafficInset).Children(func() {
+					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 0, 0, trafficInset).DragWindow().Children(func() {
 						if l.ports.RenderTabs != nil {
 							l.ports.RenderTabs(c)
 							ui.Spacer(c)
