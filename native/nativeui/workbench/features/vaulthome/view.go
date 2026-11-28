@@ -181,7 +181,22 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 // it (see Render), so the window's own background shows through and no
 // surface can read as a block of its own colour.
 func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
+	// The bar floats above the scroll, so a wheel over its empty room would
+	// reach nothing: it scrolls the page itself, or the cards could not be
+	// scrolled up while the pointer rests on the header.
 	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(homeHeaderH)
+	if model.Scroll != nil {
+		bar = bar.HandleInput(func(ev ui.InputEvent) bool {
+			if ev.Kind != ui.InputScroll {
+				return false
+			}
+			s := model.Scroll
+			to := s.Y + ev.DY
+			to = min(max(to, 0), s.MaxY)
+			s.ScrollTo(s.X, to, ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut})
+			return true
+		})
+	}
 	bar.Children(func() {
 		ui.Box(c).Padding(18, 24, 0, 24).Children(func() {
 			header(c, model, dark, dispatch)
