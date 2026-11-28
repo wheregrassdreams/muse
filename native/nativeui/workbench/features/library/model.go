@@ -28,15 +28,22 @@ const (
 	Archive
 	// Folder holds non-archived notes below one top-level folder.
 	Folder
+	// Type holds non-archived notes whose frontmatter names the type,
+	// "Note" for one that names none.
+	Type
 )
 
-// Collection IDs. Folder collection IDs are "folder:" plus the folder name.
+// Collection IDs. Folder collection IDs are "folder:" plus the folder name,
+// and type collection IDs "type:" plus the type in lower case.
 const (
 	IDInbox   = "inbox"
 	IDAll     = "all"
 	IDRecent  = "recent"
 	IDArchive = "archive"
-	folderID  = "folder:"
+
+	// typeID prefixes a type collection's ID.
+	typeID   = "type:"
+	folderID = "folder:"
 )
 
 // Note is one vault document projected for list and grid views. Values are
@@ -73,7 +80,8 @@ type Snapshot struct {
 	Root        string
 	Notes       []Note
 	Collections []Collection
-	// Types lists the folder collections sorted by label.
+	// Types holds one collection per note type in the frontmatter, "Note"
+	// for notes that name none, sorted by label.
 	Types []Collection
 }
 
@@ -179,22 +187,57 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		folderNotes[note.Folder] = append(folderNotes[note.Folder], i)
 	}
 	for _, name := range names {
-		collection := Collection{
+		snapshot.Collections = append(snapshot.Collections, Collection{
 			ID:     folderID + name,
 			Label:  name,
 			Kind:   Folder,
 			Folder: name,
 			Notes:  folderNotes[name],
+		})
+	}
+
+	// Types come from the frontmatter, not from the folders: "type: Note" is
+	// the one every note has unless it says otherwise.
+	typeNotes := make(map[string][]int)
+	labels := make(map[string]string)
+	for i, note := range snapshot.Notes {
+		if note.Archived {
+			continue
 		}
-		snapshot.Collections = append(snapshot.Collections, collection)
+		key := strings.ToLower(strings.TrimSpace(note.Type))
+		if key == "" {
+			key = "note"
+		}
+		if _, ok := labels[key]; !ok {
+			labels[key] = titleType(note.Type)
+		}
+		typeNotes[key] = append(typeNotes[key], i)
+	}
+	typeKeys := make([]string, 0, len(typeNotes))
+	for key := range typeNotes {
+		typeKeys = append(typeKeys, key)
+	}
+	sort.Slice(typeKeys, func(i, j int) bool { return lessFolder(labels[typeKeys[i]], labels[typeKeys[j]]) })
+	for _, key := range typeKeys {
+		collection := Collection{
+			ID:    typeID + key,
+			Label: labels[key],
+			Kind:  Type,
+			Notes: typeNotes[key],
+		}
 		snapshot.Types = append(snapshot.Types, collection)
 	}
 	return snapshot
 }
 
-// Collection returns the collection with the given ID.
+// Collection returns the collection with the given ID, a type's included.
 func (s Snapshot) Collection(id string) (Collection, bool) {
 	for _, collection := range s.Collections {
+		if collection.ID == id {
+			return collection, true
+		}
+	}
+	for _, collection := range s.Types {
 		if collection.ID == id {
 			return collection, true
 		}
@@ -217,6 +260,17 @@ func (s Snapshot) NotesFor(collectionID string) []Note {
 		}
 	}
 	return notes
+}
+
+// titleType is a frontmatter type as a label: "journal" and "JOURNAL" both
+// read "Journal", and one that names nothing is "Note".
+func titleType(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "Note"
+	}
+	lower := strings.ToLower(raw)
+	return strings.ToUpper(lower[:1]) + lower[1:]
 }
 
 // topFolder returns the first path segment of a vault-relative slash path.

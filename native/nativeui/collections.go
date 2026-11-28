@@ -150,6 +150,8 @@ func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
 		return componenticons.Clock()
 	case library.Archive:
 		return componenticons.Archive()
+	case library.Type:
+		return componenticons.File()
 	default:
 		if a.navIconPicker != nil && collection.Folder != "" {
 			if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {

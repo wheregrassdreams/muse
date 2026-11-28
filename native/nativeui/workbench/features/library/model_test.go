@@ -155,6 +155,8 @@ func TestBuildProjection(t *testing.T) {
 		"folder:ArchiveOnly": {},
 		"folder:Journal":     {"Journal/Trip.md"},
 		"folder:Projects":    {"Projects/Alpha.md", "Projects/Beta.md", "Projects/Sub/Deep.md"},
+		"type:note":          {"Projects/Sub/Deep.md", "Inbox.md", "Notes.MD", "Journal/Trip.md"},
+		"type:project":       {"Projects/Alpha.md", "Projects/Beta.md"},
 	}
 	for id, want := range wantCollections {
 		got := notePaths(snapshot.NotesFor(id))
@@ -163,15 +165,17 @@ func TestBuildProjection(t *testing.T) {
 		}
 	}
 
-	wantTypeIDs := []string{"folder:ArchiveOnly", "folder:Journal", "folder:Projects"}
+	wantTypeIDs := []string{"type:note", "type:project"}
 	if got := collectionIDs(snapshot.Types); !reflect.DeepEqual(got, wantTypeIDs) {
 		t.Fatalf("type IDs = %#v, want %#v", got, wantTypeIDs)
 	}
-	for i, c := range snapshot.Types {
-		folder := wantTypeIDs[i][len("folder:"):]
-		if c.Label != folder || c.Folder != folder || c.Kind != Folder {
+	for _, c := range snapshot.Types {
+		if c.Kind != Type || c.Folder != "" {
 			t.Errorf("type %q = %#v", c.ID, c)
 		}
+	}
+	if got, want := []string{snapshot.Types[0].Label, snapshot.Types[1].Label}, []string{"Note", "Project"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("type labels = %#v, want %#v", got, want)
 	}
 
 	alpha := findNote(t, snapshot, "Projects/Alpha.md")
