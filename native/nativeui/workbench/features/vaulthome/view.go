@@ -6,6 +6,7 @@ package vaulthome
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
@@ -68,6 +69,9 @@ type ViewModel struct {
 	// EmptyTitle and EmptyMessage fill the empty state; either may be
 	// empty.
 	EmptyTitle, EmptyMessage string
+	// Grid keeps where the cards showed last frame, so a reflow slides them
+	// to their new places. A nil Grid lays the grid out without that.
+	Grid *GridState
 	// ScrollEdge softens cards that scroll under the fixed header.
 	ScrollEdge bool
 	// NewLabel and OpenLabel name the empty state's actions.
@@ -160,12 +164,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		}
 		body.Children(func() {
-			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 0, 36).Children(func() {
+			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 24, 24).Children(func() {
 				switch model.Mode {
 				case List:
 					listView(c, model.Cards, dark, dispatch)
 				default:
-					gridView(c, model.Cards, dark, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, dispatch)
 				}
 			})
 		})
@@ -273,23 +277,54 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // gridView lays the cards out as two independent columns, so cards of
 // different heights nest like Craft's overview rather than forcing a rigid
 // equal-height row.
-func gridView(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch func(Action)) {
 	cards = append([]Card(nil), cards...)
 	for i := range cards {
 		cards[i].Variant = i
 	}
-	left, right := masonryColumns(cards)
-	column := func(items []Card) {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
-			for _, card := range items {
-				noteCard(c, card, dark, dispatch)
-			}
+	if state == nil {
+		// Without state the grid still lays out, without the reflow
+		// animation: both columns, cards flowing top to bottom.
+		left, right := masonryColumns(cards)
+		column := func(items []Card) {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+				for _, card := range items {
+					noteCard(c, card, dark, dispatch)
+				}
+			})
+		}
+		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+			column(left)
+			column(right)
+		})
+		return
+	}
+	box := ui.Box(c).FillWidth().Bind(&state.handle)
+	width := state.handle.Bounds(c).W
+	if width <= 0 {
+		width = state.width
+	}
+	if width <= 0 {
+		// The first frame, before the box is laid out: the window's width
+		// less the page's padding, close enough to measure from next frame.
+		windowW, _ := c.Size()
+		width = max(windowW-2*24-236, gridCardMinWidth)
+	}
+	state.width = width
+	rects, height := gridLayout(cards, width)
+	now := c.Now()
+	bottom := float32(0)
+	for i, card := range cards {
+		r, moving := state.place(card.Path, rects[i], now)
+		bottom = max(bottom, r.y+r.h)
+		if moving {
+			c.After(16 * time.Millisecond)
+		}
+		ui.Box(c).Absolute().Left(r.x).Top(r.y).Width(r.w).Children(func() {
+			noteCard(c, card, dark, dispatch)
 		})
 	}
-	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
-		column(left)
-		column(right)
-	})
+	box.Height(max(bottom, height))
 }
 
 // masonryColumns greedily assigns each card to the currently shorter column.

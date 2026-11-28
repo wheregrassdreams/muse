@@ -34,7 +34,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	}
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(len(notes)),
-		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll,
+		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
@@ -58,6 +58,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 		case vaulthome.SearchChanged:
 			a.homeSearch = action.Query
 			a.homeScroll = ui.ScrollState{}
+			a.homeGrid = vaulthome.GridState{}
 			a.invalidate()
 		case vaulthome.NewNote:
 			if a.root != "" {
