@@ -10,6 +10,7 @@ import (
 type FadeCache struct {
 	blurValues *shader.Values
 	veilValues *shader.Values
+	maskValues *shader.Values
 }
 
 // FadeReach is how far the fade reaches below the header, in DIPs.
@@ -67,6 +68,35 @@ func Fragment(dst vec4, pos vec2) vec4 {
 	return vec4(Tint*a, a)
 }
 `)
+
+// headerMaskShader keeps the backdrop's colour and fades only its alpha, so
+// the content dissolves into whatever material is actually behind it.
+var headerMaskShader = shader.MustCompile(`package main
+
+var Band float
+var Solid float
+var Hold float
+var End float
+var Cover float
+var Decay float
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	t := clamp((pos.y-Solid)/max(Band-Solid, 1.0), 0.0, 1.0)
+	x := clamp((t-Hold)/max(End-Hold, 0.001), 0.0, 1.0)
+	k := (exp(-Decay*x) - exp(-Decay)) / (1.0 - exp(-Decay)) * Cover
+	c := backdropSample(pos)
+	return vec4(c.rgb, c.a*k)
+}
+`)
+
+var (
+	maskBandU  = headerMaskShader.Uniform("Band")
+	maskSolidU = headerMaskShader.Uniform("Solid")
+	maskHoldU  = headerMaskShader.Uniform("Hold")
+	maskEndU   = headerMaskShader.Uniform("End")
+	maskCoverU = headerMaskShader.Uniform("Cover")
+	maskDecayU = headerMaskShader.Uniform("Decay")
+)
 
 var (
 	blurBandU  = headerBlurShader.Uniform("Band")
@@ -143,6 +173,36 @@ func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, s
 		Float(veilGoneU, fadeVeilGone).
 		Float(veilCoverU, cover)
 	headerVeilShader.Draw(p, r, shader.Options{Values: cache.veilValues})
+}
+
+// RenderHeaderMask fades the backdrop's alpha under a floating header without
+// tinting or blurring it. Use it over transparent window material.
+func RenderHeaderMask(c *ui.Context, cache *FadeCache, headerHeight, scrollY float32) {
+	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(headerHeight + FadeReach).PassThrough().
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			paintHeaderMask(p, cache, r, headerHeight, scrollY)
+		})
+}
+
+func paintHeaderMask(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32) {
+	cover := min(max(scrollY/headerFadeRamp, 0), 1)
+	if cover <= 0 {
+		return
+	}
+	if cache == nil {
+		cache = &FadeCache{}
+	}
+	if cache.maskValues == nil {
+		cache.maskValues = headerMaskShader.NewValues()
+	}
+	cache.maskValues.
+		Float(maskBandU, r.H).
+		Float(maskSolidU, headerHeight*headerFadeSolid).
+		Float(maskHoldU, 0).
+		Float(maskEndU, 1).
+		Float(maskCoverU, cover).
+		Float(maskDecayU, headerFadeDecay)
+	headerMaskShader.Draw(p, r, shader.Options{Values: cache.maskValues})
 }
 
 func veilStops(tint ui.Color, cover, strength, solid, band float32) []ui.GradientStop {

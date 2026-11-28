@@ -19,6 +19,8 @@ type ScrollEdgeOptions struct {
 	Scrollable bool
 	// Veil adds the tint veil over the blur. Off for transparent headers.
 	Veil bool
+	// Mask fades the backdrop's alpha instead of drawing a tint or blur.
+	Mask bool
 }
 
 // RenderScrollEdge paints the requested edge. The simple edge is a single
@@ -29,6 +31,10 @@ func RenderScrollEdge(c *ui.Context, cache *FadeCache, opts ScrollEdgeOptions) {
 		return
 	}
 	paint := func() {
+		if opts.Mask {
+			RenderHeaderMask(c, cache, opts.Height, opts.ScrollY)
+			return
+		}
 		if opts.Blur {
 			renderHeaderFade(c, cache, true, opts.Height, opts.ScrollY, opts.Tint, opts.Veil)
 			return
@@ -38,7 +44,7 @@ func RenderScrollEdge(c *ui.Context, cache *FadeCache, opts ScrollEdgeOptions) {
 	}
 	if opts.Bleed > 0 {
 		height := float32(46)
-		if opts.Blur {
+		if opts.Blur || opts.Mask {
 			height = opts.Height + FadeReach
 		}
 		host := ui.Box(c).Absolute().Top(0).Left(-opts.Bleed).Right(-opts.Bleed).
