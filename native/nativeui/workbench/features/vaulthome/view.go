@@ -413,21 +413,38 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	b.Children(func() {
+		// The preview fades out at the card's foot so a cut line never shows.
+		// It is a mask on the text, not a sheet over it: a sheet would float
+		// above the scroll and take the wheel where it covers the cards.
+		inner := height - 2*cardPadding
+		if height <= 0 {
+			inner = 0
+		}
+		fade := float32(0)
+		if inner > 0 {
+			fade = min(cardFade/inner, 0.6)
+		}
 		// The preview keeps its bitmap: a card's border changing under the
 		// pointer then repaints the card, not every line it holds.
-		ui.Box(c).FillWidth().Cache().Children(func() {
+		box := ui.Box(c).FillWidth().Cache()
+		if inner > 0 {
+			box = box.Height(inner).MinHeight(0).Clip()
+		}
+		if fade > 0 {
+			box = box.MaskLinearGradient(ui.LinearGradient{
+				Angle: 180,
+				From:  ui.RGB(0, 0, 0),
+				To:    ui.Transparent,
+				Start: 1 - fade,
+				End:   1,
+			})
+		}
+		box.Children(func() {
 			notepreview.Render(c, notepreview.Model{
 				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
 				Options: card.Preview, Dark: dark, Scale: scale,
 			})
 		})
-		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).
-			IgnoreInput(true).
-			LinearGradient(ui.LinearGradient{
-				Angle: 180,
-				From:  theme.Paper(dark).Alpha(0),
-				To:    theme.Paper(dark),
-			})
 	})
 }
 
