@@ -312,6 +312,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 	}
 	state.width = width
 	rects, height := gridLayout(cards, width)
+
 	now := c.Now()
 	bottom := float32(0)
 	for i, card := range cards {
@@ -320,11 +321,13 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		if moving {
 			c.After(16 * time.Millisecond)
 		}
-		ui.Box(c).Absolute().Left(r.x).Top(r.y).Width(r.w).Children(func() {
+		// Absolute children of the grid sit at the scroll's own origin, above
+		// its padding: offset them by the page's margin, top and sides.
+		ui.Box(c).Absolute().Left(r.x + gridPadX).Top(r.y + gridPadTop).Width(r.w).Children(func() {
 			noteCard(c, card, dark, dispatch)
 		})
 	}
-	box.Height(max(bottom, height))
+	box.Height(max(bottom, height) + gridPadTop)
 }
 
 // masonryColumns greedily assigns each card to the currently shorter column.
