@@ -138,8 +138,15 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 			ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).FillWidth().Grow(1).MinHeight(0).
-				ScrollbarInsets(0, 0, 0, 0).Children(func() {
-				ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
+				ScrollbarInsets(0, 0, 0, 0).TrackScroll(model.Scroll).Children(func() {
+				scrollY := float32(0)
+				if model.Scroll != nil {
+					scrollY = model.Scroll.Y
+				}
+				content := ui.Column(c).FillWidth().Padding(0, 0, 12, 0)
+				content.Effect(windowcontrols.ScrollMask(windowcontrols.ScrollMaskOptions{
+					Top: scrollY, Reach: 44, Cover: 1,
+				})).Children(func() {
 					switch model.Mode {
 					case List:
 						listView(c, model.Cards, dark, dispatch)
