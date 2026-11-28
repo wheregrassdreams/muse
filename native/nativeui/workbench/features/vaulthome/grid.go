@@ -13,24 +13,21 @@ import (
 type GridState struct {
 	handle ui.Handle
 	width  float32
-	pos    map[string]gridRect
+	pos    map[string]gridPoint
 	moves  map[string]gridMove
 }
 
-// gridRect is where a card shows, in the grid's space.
-type gridRect struct{ x, y, w, h float32 }
+// gridPoint is where a card's column puts it, in the grid's space.
+type gridPoint struct{ x, y float32 }
 
-// gridMove is a card on its way from one place to another.
+// gridMove is a card on its way from one place to another: how far it still
+// is from where its column now puts it, and when it started.
 type gridMove struct {
-	from, to gridRect
-	start    time.Time
+	dx, dy float32
+	start  time.Time
 }
 
 const (
-	// gridPadX and gridPadTop are the page's margins around the grid: the
-	// cards are placed from the scroll's own origin, so they carry them.
-	gridPadX   = 24
-	gridPadTop = homeHeaderH + 18
 	// gridCardWidth is the width a card aims for; the grid keeps them
 	// between the least and most, adding or dropping columns rather than
 	// growing them out of the range.
@@ -38,20 +35,20 @@ const (
 	gridCardMinWidth = 150
 	gridCardMaxWidth = 200
 	gridColsMax      = 6
-	// cardA4 is a card's width over its height: the proportions of a page of
-	// A4, so a preview reads as a sheet of paper at any size.
-	cardA4 = 0.7071
 	// gridMoveDuration is how long a card takes to reach its new place.
 	gridMoveDuration = 240 * time.Millisecond
+	// cardA4 is a card's width over its height: the proportions of a page of
+	// A4, which is the tallest a card gets.
+	cardA4 = 0.7071
 )
 
-// gridCols returns how many columns of gridCardMinWidth fit in width.
+// gridCols returns how many columns fit in width: the fewest whose cards stay
+// at or under the widest, so cards grow with the window until one more
+// column fits and then step down.
 func gridCols(width float32) int {
 	if width <= 0 {
 		return 1
 	}
-	// The fewest columns whose cards stay at or under the widest: cards
-	// grow with the window until one more column fits, then step down.
 	n := int(math.Ceil(float64((width + gridGap) / (gridCardMaxWidth + gridGap))))
 	n = min(max(n, 1), gridColsMax)
 	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
@@ -61,16 +58,23 @@ func gridCols(width float32) int {
 	return n
 }
 
-// gridLayout places cards in width: each goes to the shortest column, as a
+// gridSlot is where a card goes: its column's place and its own height.
+type gridSlot struct {
+	col  int
+	x, y float32
+	h    float32
+}
+
+// gridLayout places cards in width: each joins the shortest column, as a
 // masonry keeps them, and every column is a card wide minus the gaps.
-func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) {
-	cols := gridCols(width)
-	cardW := (width - float32(cols-1)*gridGap) / float32(cols)
+func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, cols int) {
+	cols = gridCols(width)
+	cardW = (width - float32(cols-1)*gridGap) / float32(cols)
 	if cardW < 1 {
 		cardW = 1
 	}
 	heights := make([]float32, cols)
-	rects = make([]gridRect, len(cards))
+	slots = make([]gridSlot, len(cards))
 	for i := range cards {
 		h := cardHeight(cards[i], cardW)
 		col := 0
@@ -79,21 +83,15 @@ func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) 
 				col = j
 			}
 		}
-		rects[i] = gridRect{
-			x: float32(col) * (cardW + gridGap),
-			y: heights[col],
-			w: cardW,
-			h: h,
+		slots[i] = gridSlot{
+			col: col,
+			x:   float32(col) * (cardW + gridGap),
+			y:   heights[col],
+			h:   h,
 		}
 		heights[col] += h + gridGap
 	}
-	for _, v := range heights {
-		height = max(height, v)
-	}
-	if height > 0 {
-		height -= gridGap
-	}
-	return rects, height
+	return slots, cardW, cols
 }
 
 // cardHeight is how tall a card is: at least a sheet's own height, taller as
@@ -111,38 +109,28 @@ func cardHeight(card Card, width float32) float32 {
 	return min(max(h, width*1.15), width/cardA4)
 }
 
-// place returns where key shows this frame: its target, or on the way there
-// from where it last showed, eased out.
-func (s *GridState) place(key string, target gridRect, now time.Time) (gridRect, bool) {
+// translate returns how far key still is from where its column now puts it,
+// and starts a move when that changed, easing out over gridMoveDuration.
+func (s *GridState) translate(key string, x, y float32, now time.Time) (float32, float32) {
 	if s.pos == nil {
-		s.pos = make(map[string]gridRect)
+		s.pos = make(map[string]gridPoint)
 		s.moves = make(map[string]gridMove)
 	}
 	if move, ok := s.moves[key]; ok {
 		k := float32(now.Sub(move.start)) / float32(gridMoveDuration)
 		if k >= 1 {
 			delete(s.moves, key)
-			s.pos[key] = target
-			return target, false
+			s.pos[key] = gridPoint{x: x, y: y}
+			return 0, 0
 		}
-		k = 1 - (1-k)*(1-k)*(1-k)
-		r := gridRect{
-			x: move.from.x + (move.to.x-move.from.x)*k,
-			y: move.from.y + (move.to.y-move.from.y)*k,
-			w: target.w, h: target.h,
-		}
-		s.pos[key] = r
-		return r, true
+		rest := 1 - k*k*k
+		return move.dx * rest, move.dy * rest
 	}
-	cur, ok := s.pos[key]
-	if !ok {
-		s.pos[key] = target
-		return target, false
+	old, seen := s.pos[key]
+	s.pos[key] = gridPoint{x: x, y: y}
+	if !seen || (old.x == x && old.y == y) {
+		return 0, 0
 	}
-	if cur.x == target.x && cur.y == target.y && cur.w == target.w {
-		s.pos[key] = target
-		return target, false
-	}
-	s.moves[key] = gridMove{from: cur, to: target, start: now}
-	return s.place(key, target, now)
+	s.moves[key] = gridMove{dx: old.x - x, dy: old.y - y, start: now}
+	return s.moves[key].dx, s.moves[key].dy
 }
