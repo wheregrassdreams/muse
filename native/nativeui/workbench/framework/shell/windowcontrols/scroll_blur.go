@@ -1,6 +1,8 @@
 package windowcontrols
 
 import (
+	"math"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 )
@@ -31,6 +33,31 @@ type ScrollBlurOptions struct {
 	Progress float32
 }
 
+// blurTaps is how many samples one pixel of the edge takes. A disc of this
+// many, spread over the kernel's whole radius rather than a single ring,
+// reads as a blur; a ring of eight reads as copies of the glyphs, the
+// astigmatic ghost the edge had.
+const blurTaps = 21
+
+// blurKernel is the unit disc's samples, as pairs of x and y, and their
+// Gaussian weights, summed to one.
+var blurOffset, blurWeight = func() (offset [blurTaps * 2]float32, weight [blurTaps]float32) {
+	var sum float32
+	for i := 0; i < blurTaps; i++ {
+		// A sunflower's seeds: evenly spread over the disc, not on a ring.
+		r := math.Sqrt((float64(i) + 0.5) / blurTaps)
+		a := float64(i) * 2.399963229728653 // the golden angle
+		offset[i*2], offset[i*2+1] = float32(math.Cos(a)*r), float32(math.Sin(a)*r)
+		w := float32(math.Exp(-2.4 * r * r))
+		weight[i] = w
+		sum += w
+	}
+	for i := range weight {
+		weight[i] /= sum
+	}
+	return offset, weight
+}()
+
 var scrollBlurShader = shader.MustCompile(`package main
 
 var Header float
@@ -38,22 +65,17 @@ var Reach float
 var Blur float
 var Cover float
 var Progress float
+var Offset [42]float
+var Weight [21]float
 
-// blurAt samples the content once blurred by r, with a small disc kernel: a
-// center tap, four on the axes and four on the diagonals. The content is
-// premultiplied, so averaging the taps blends color and alpha together.
+// blurAt samples the content once blurred by r: a Gaussian over the disc,
+// premultiplied like the content itself.
 func blurAt(pos vec2, r float) vec4 {
-	q := r * 0.7
-	c := layerSample(pos)
-	c += layerSample(pos+vec2(r, 0)) * 0.55
-	c += layerSample(pos+vec2(-r, 0)) * 0.55
-	c += layerSample(pos+vec2(0, r)) * 0.55
-	c += layerSample(pos+vec2(0, -r)) * 0.55
-	c += layerSample(pos+vec2(q, q)) * 0.35
-	c += layerSample(pos+vec2(-q, q)) * 0.35
-	c += layerSample(pos+vec2(q, -q)) * 0.35
-	c += layerSample(pos+vec2(-q, -q)) * 0.35
-	return c * (1.0 / 4.6)
+	c := vec4(0, 0, 0, 0)
+	for i := 0; i < 21; i++ {
+		c += layerSample(pos+vec2(Offset[i*2], Offset[i*2+1])*r) * Weight[i]
+	}
+	return c
 }
 
 func LayerEffect(pos vec2) vec4 {
@@ -66,6 +88,12 @@ func LayerEffect(pos vec2) vec4 {
 	// the end. Cover is how much of its alpha the edge may take, always
 	// short of all of it, so the content dissolves into the page instead of
 	// disappearing from it.
+	// Above the bar's bottom edge the content is gone outright: no faint
+	// ghost of a card may sit behind the bar's own text. The floor below
+	// keeps it from dissolving completely in the band under the bar.
+	if pos.y < Header {
+		return c * (1.0 - Progress)
+	}
 	t := clamp((pos.y-Header)/max(Reach, 1.0), 0.0, 1.0)
 	edge := 1.0 - t
 	gone := edge * edge * Cover * Progress
@@ -94,6 +122,8 @@ func ScrollBlur(o ScrollBlurOptions) shader.Effect {
 			"Blur":     o.Blur,
 			"Cover":    o.Cover,
 			"Progress": o.Progress,
+			"Offset":   blurOffset[:],
+			"Weight":   blurWeight[:],
 		},
 		MaxSampleOffset: ui.Point{X: margin, Y: margin},
 	})
