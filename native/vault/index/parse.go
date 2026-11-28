@@ -26,6 +26,12 @@ func parseDocument(path, source string) *Document {
 				d.CreatedAt = strings.TrimSpace(field.Value)
 			case "updated_at":
 				d.UpdatedAt = strings.TrimSpace(field.Value)
+			default:
+				// Accept `archived` plus the legacy `archive` alias, matching
+				// keys case-insensitively. Only explicit truthy scalars count.
+				if strings.EqualFold(field.Key, "archived") || strings.EqualFold(field.Key, "archive") {
+					d.Archived = truthyScalar(field.Value)
+				}
 			}
 		}
 	}
@@ -337,6 +343,16 @@ func yamlList(s string) []string {
 		}
 	}
 	return out
+}
+
+// truthyScalar reports whether a frontmatter scalar explicitly marks a
+// document state as on. Arbitrary non-empty strings are not truthy.
+func truthyScalar(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true", "yes", "1":
+		return true
+	}
+	return false
 }
 func yamlScalar(s string) string {
 	s = strings.TrimSpace(s)

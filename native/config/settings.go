@@ -17,14 +17,19 @@ const (
 // Preferences contains application-wide settings that are persisted together.
 // Runtime state and UI callbacks belong to the application/presentation layers.
 type Preferences struct {
-	Theme            ThemeMode `json:"theme,omitempty"`
-	Accent           string    `json:"accent,omitempty"`
-	WindowBlur       bool      `json:"windowBlur"`
-	WindowOpacity    float64   `json:"windowOpacity"`
-	AIEnabled        bool      `json:"aiEnabled,omitempty"`
-	SmoothPageJumps  bool      `json:"smoothPageJumps,omitempty"`
-	Locale           string    `json:"locale,omitempty"`
-	LocaleConfigured bool      `json:"localeConfigured,omitempty"`
+	Theme           ThemeMode `json:"theme,omitempty"`
+	Accent          string    `json:"accent,omitempty"`
+	WindowBlur      bool      `json:"windowBlur"`
+	WindowOpacity   float64   `json:"windowOpacity"`
+	AIEnabled       bool      `json:"aiEnabled,omitempty"`
+	SmoothPageJumps bool      `json:"smoothPageJumps,omitempty"`
+	// FlatEditor makes the editor fill the canvas instead of floating as a
+	// card. TabsInside keeps the tab strip on the editor surface; turning it
+	// off gives the classic chrome strip above the editor.
+	FlatEditor       bool   `json:"flatEditor"`
+	TabsInside       bool   `json:"tabsInside"`
+	Locale           string `json:"locale,omitempty"`
+	LocaleConfigured bool   `json:"localeConfigured,omitempty"`
 }
 
 // EditorSettings contains persisted editor options. Pointer booleans preserve
@@ -73,7 +78,7 @@ func DefaultAssistantTools() AssistantTools {
 func (s AssistantSettings) UsesMagpie() bool { return s.Provider == AssistantProviderMagpie }
 
 func DefaultPreferences() Preferences {
-	return Preferences{Theme: ThemeSystem, WindowBlur: true, WindowOpacity: 0.7}
+	return Preferences{Theme: ThemeSystem, WindowBlur: true, WindowOpacity: 0.7, TabsInside: true}
 }
 
 func DefaultEditorSettings() EditorSettings { return EditorSettings{Keymap: "default"} }

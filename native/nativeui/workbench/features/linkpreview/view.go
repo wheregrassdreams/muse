@@ -11,7 +11,9 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown"
+	"muse/nativeui/workbench/features/notepreview"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/theme"
 )
 
 type Kind uint8
@@ -138,8 +140,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		key, label = "wiki-image-link-preview", locales.ImageLinkPreviewTitle()
 	}
 	box := ui.Box(c).Key(key).Label(label).Absolute().Left(boxRect.X).Top(boxRect.Y).
-		Width(boxRect.W).Height(boxRect.H).Radius(10).Background(t.Background).Border(1, t.Border).
-		Shadow(0, 10, 28, -5, ui.RGBA(0, 0, 0, 0.24)).Clip()
+		Width(boxRect.W).Height(boxRect.H).Radius(14).Background(theme.Paper(t.Dark)).
+		Border(1, theme.PaperBorder(t.Dark)).
+		Shadow(0, 12, 30, -6, ui.RGBA(0, 0, 0, 0.22)).Clip()
 	hovered := box.Hovered()
 	if hovered != model.OverlayHovered && dispatch != nil {
 		dispatch(Action{Kind: HoverChanged, Hovered: hovered})
@@ -181,12 +184,20 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 }
 
 func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme) {
-	ui.Column(c).Fill().Padding(14, 16).Gap(7).Children(func() {
-		ui.Text(c, model.Title).FontSize(15).FontWeight(650).SingleLine().Ellipsis("…")
-		ui.Text(c, model.Path).FontSize(10.5).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-		ui.Box(c).FillWidth().Height(1).Background(t.Border)
-		markdownui.View(c, model.Document, model.MarkdownOptions).Fill()
+	ui.Column(c).Fill().Padding(12).Children(func() {
+		notepreview.Render(c, notepreview.Model{
+			Doc: model.Document, Title: model.Title, Meta: noteFolder(model.Path),
+			Options: model.MarkdownOptions, Dark: t.Dark,
+		})
 	})
+}
+
+func noteFolder(path string) string {
+	path = filepath.ToSlash(path)
+	if i := strings.IndexByte(path, '/'); i > 0 {
+		return path[:i]
+	}
+	return ""
 }
 
 // Place positions the card beside its trigger, preferring below then above,

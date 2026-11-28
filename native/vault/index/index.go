@@ -25,9 +25,12 @@ type Document struct {
 	Revision                        document.Revision
 	Type, CreatedAt, UpdatedAt      string
 	Aliases, Tags                   []string
-	Headings                        []links.Heading
-	Blocks                          []links.BlockID
-	Links                           []links.Link
+	// Archived reports a frontmatter `archived` (or legacy `archive`) field
+	// whose value is an explicit truthy scalar.
+	Archived bool
+	Headings []links.Heading
+	Blocks   []links.BlockID
+	Links    []links.Link
 }
 
 // Metadata returns the stable document value projection used by search and

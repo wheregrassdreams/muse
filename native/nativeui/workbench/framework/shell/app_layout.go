@@ -9,7 +9,18 @@ import (
 	appearance "muse/theme"
 )
 
-const panelWindowControlInset = float32(56)
+const (
+	panelWindowControlInset = float32(56)
+	// With the panel folded the titlebar has to make room for both the native
+	// traffic lights and the floating panel toggle. The old inset only counted
+	// the lights, so the toggle and the tab row overlapped them.
+	collapsedPanelToggleX = panelWindowControlInset + 12
+	collapsedHeaderInset  = collapsedPanelToggleX + 26 + 8
+	// TabsHeight is the global document-tab strip above the editor area.
+	TabsHeight float32 = 44
+	// CanvasInset is the floating editor card's margin inside the canvas.
+	CanvasInset float32 = 8
+)
 
 // Surface identifies the workbench surface currently hosted in the context
 // panel. Feature policy remains with the provider of the surface renderer.
@@ -23,14 +34,21 @@ const (
 )
 
 type Frame struct {
-	PanelOpen        bool
-	PanelWidth       float32
-	PanelMinWidth    float32
-	PanelMaxWidth    float32
-	PanelFoldAt      float32
-	PanelOpenAt      float32
-	PanelResizeTop   float32
-	FlatCanvas       bool
+	PanelOpen      bool
+	PanelWidth     float32
+	PanelMinWidth  float32
+	PanelMaxWidth  float32
+	PanelFoldAt    float32
+	PanelOpenAt    float32
+	PanelResizeTop float32
+	FlatCanvas     bool
+	// TabsOutside draws the tab strip as separate chrome above the editor
+	// instead of keeping it on the editor surface/card.
+	TabsOutside bool
+	// HomeCanvas places the canvas content directly on the canvas instead of
+	// the floating editor card. The collection home uses it; editors leave it
+	// false (the zero value) so the card stays the default.
+	HomeCanvas       bool
 	WindowBlur       bool
 	WindowOpacity    float32
 	Surface          Surface
@@ -66,14 +84,16 @@ type Action struct {
 // frame. The shell positions surfaces and owns the panel resize gesture; the
 // root supplies surface renderers and applies resulting geometry actions.
 type LayoutPorts struct {
-	Frame           func() Frame
-	RenderPanel     func(*ui.Context, Surface)
-	RenderCanvas    func(*ui.Context, bool)
-	RenderInspector func(*ui.Context)
-	RenderOverlays  func(*ui.Context)
-	PanelWidth      func(float32)
-	ObserveInput    func(ui.InputEvent)
-	Dispatch        func(Action)
+	Frame              func() Frame
+	RenderPanel        func(*ui.Context, Surface)
+	RenderTabs         func(*ui.Context)
+	RenderCanvas       func(*ui.Context, bool)
+	RenderEditorHeader func(*ui.Context)
+	RenderInspector    func(*ui.Context)
+	RenderOverlays     func(*ui.Context)
+	PanelWidth         func(float32)
+	ObserveInput       func(ui.InputEvent)
+	Dispatch           func(Action)
 }
 
 type Layout struct {
@@ -189,7 +209,7 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 	if l.ports.PanelWidth != nil {
 		l.ports.PanelWidth(visible)
 	}
-	panelBackground := c.Theme().Background
+	panelBackground := appearance.Canvas(c.Theme().Dark)
 	if frame.WindowBlur {
 		panelBackground = ui.Transparent
 	}
@@ -214,41 +234,102 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		return
 	}
 	theme := c.Theme()
-	left := float32(0)
-	padRight, padBottom := float32(0), float32(0)
-	if !frame.FlatCanvas {
-		left, padRight, padBottom = 8, 8, 8
-		left += max(c.TitleBar().Left-panelWindowControlInset, 0) * (1 - clamp(panelWidth/positive(frame.PanelWidth, 268), 0, 1))
+	// When the panel is folded away the canvas must leave room for the native
+	// traffic lights; once it is open the sidebar itself owns that space.
+	trafficInset := float32(0)
+	if !frame.PanelOpen {
+		trafficInset = collapsedHeaderInset
 	}
-	padded := ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(padRight, padBottom, padBottom, left)
-	padded.Children(func() {
-		if frame.FlatCanvas {
-			editorBackground := theme.Background
-			if frame.WindowBlur {
-				editorBackground = WindowBackground(theme.Dark)
+	tabsRow := func(background ui.Color, height float32, horizontal float32) {
+		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal)
+		if background != (ui.Color{}) {
+			row.Background(background)
+		}
+		row.Children(func() {
+			if l.ports.RenderTabs != nil {
+				l.ports.RenderTabs(c)
+				ui.Spacer(c)
 			}
-			ui.Column(c).Key("shell-editor-canvas").Fill().Clip().Background(editorBackground).Children(func() {
-				l.ports.RenderCanvas(c, true)
-				l.resizeHandle(c, frame, 0)
+		})
+	}
+	if frame.HomeCanvas {
+		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
+			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
+			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Padding(0, 0, 0, trafficInset).Children(func() {
+				l.ports.RenderCanvas(c, false)
+			})
+		})
+		return
+	}
+	if frame.FlatCanvas {
+		if !frame.TabsOutside {
+			// Tabs on the editor paper: the whole canvas is one continuous
+			// sheet. The tab row must live *inside* the paper column, not
+			// above it, or the window background shows as a grey band.
+			ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).
+				Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 8, 0, trafficInset+4).Children(func() {
+					if l.ports.RenderTabs != nil {
+						l.ports.RenderTabs(c)
+						ui.Spacer(c)
+					}
+				})
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
+					l.ports.RenderCanvas(c, true)
+					l.resizeHandle(c, frame, 0)
+				})
 			})
 			return
 		}
-		cardBackground := theme.Background
-		if frame.WindowBlur {
-			cardBackground = WindowBackground(theme.Dark)
+		// Browser-like chrome strip above a flush editor. The active tab is
+		// paper and sits on the strip's bottom edge, so it joins the editor;
+		// history and document actions move into the editor's own header.
+		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
+			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, trafficInset)
+			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
+					if l.ports.RenderEditorHeader != nil {
+						l.ports.RenderEditorHeader(c)
+					}
+				})
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
+					l.ports.RenderCanvas(c, true)
+					l.resizeHandle(c, frame, 0)
+				})
+			})
+		})
+		return
+	}
+	// Card chrome. Tabs can sit inside the card or on the canvas above it.
+	ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
+		if frame.TabsOutside {
+			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
 		}
-		card := ui.Column(c).Key("shell-editor-card").Fill().Radius(14).Clip().Background(cardBackground)
-		if theme.Dark {
-			card.Border(1, ui.RGBA(236, 236, 240, 0.12)).
-				Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.2)).
-				Shadow(0, 4, 6, -3, ui.RGBA(0, 0, 0, 0.24))
-		} else {
-			card.Border(1, ui.RGBA(0, 0, 0, 0.06)).
-				Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.07)).
-				Shadow(0, 1, 6, 0, ui.RGBA(0, 0, 0, 0.035))
-		}
-		card.Children(func() {
-			l.ports.RenderCanvas(c, false)
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(CanvasInset, CanvasInset, CanvasInset, trafficInset+CanvasInset).Children(func() {
+			cardBackground := appearance.Paper(theme.Dark)
+			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(14).Clip().Background(cardBackground)
+			if theme.Dark {
+				card.Border(1, appearance.PaperBorder(true)).
+					Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.2)).
+					Shadow(0, 8, 18, -8, ui.RGBA(0, 0, 0, 0.4))
+			} else {
+				card.Border(1, appearance.PaperBorder(false)).
+					Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
+					Shadow(0, 8, 18, -10, ui.RGBA(0, 0, 0, 0.10))
+			}
+			card.Children(func() {
+				if !frame.TabsOutside {
+					ui.Row(c).Height(TabsHeight).Shrink(0).Children(func() {
+						if l.ports.RenderTabs != nil {
+							l.ports.RenderTabs(c)
+							ui.Spacer(c)
+						}
+					})
+				}
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
+					l.ports.RenderCanvas(c, false)
+				})
+			})
 		})
 	})
 }
@@ -259,13 +340,16 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 		return
 	}
 	x := float32(6)
-	if bar := c.TitleBar(); bar.Left+6 > x {
-		x = bar.Left + 6
+	switch {
+	case !frame.PanelOpen:
+		x = collapsedPanelToggleX
+	case c.TitleBar().Left+6 > x:
+		x = c.TitleBar().Left + 6
 	}
-	top := float32(18)
-	if frame.FlatCanvas {
-		top = max(c.TitleBar().Height, 44)/2 - 13
-	}
+	// Keep the panel toggle on the titlebar centre line in every canvas mode.
+	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
+	// down whenever the home overview or a card was shown.
+	top := max(c.TitleBar().Height, 44)/2 - 13
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
 		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(label)
 	if button.Hovered() {
@@ -321,10 +405,7 @@ func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
 // WindowBackground returns the tint used over the native window material and
 // for the editor surface that sits above it.
 func WindowBackground(dark bool) ui.Color {
-	if dark {
-		return ui.Hex("#1a1a1a")
-	}
-	return ui.Hex("#ffffff")
+	return appearance.Canvas(dark)
 }
 
 func windowOpacity(value float32) float32 {

@@ -66,8 +66,9 @@ func TestCanvasInsetsTitleBarControlsAfterPanelCloses(t *testing.T) {
 	tester.Frame()
 	tester.Advance(220 * time.Millisecond)
 	closed, ok := tester.Find("canvas-marker")
-	if !ok || closed.X != 53 {
-		t.Fatalf("closed canvas x = %+v, want 53px (8px canvas inset plus title-bar space beyond the 56px control area)", closed)
+	wantClosed := float32(CanvasInset + collapsedHeaderInset + 1)
+	if !ok || closed.X != wantClosed {
+		t.Fatalf("closed canvas x = %+v, want %.0fpx (8px canvas inset + collapsed header inset + border)", closed, wantClosed)
 	}
 }
 
@@ -457,7 +458,7 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 	}
 }
 
-func TestPanelToggleKeepsItsPositionAcrossOpenState(t *testing.T) {
+func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
 	layout := NewLayout(LayoutPorts{
@@ -481,8 +482,11 @@ func TestPanelToggleKeepsItsPositionAcrossOpenState(t *testing.T) {
 	}
 	tester.Frame()
 	closedToggle, ok := tester.Find("sidebar")
-	if !ok || closedToggle.X != openToggle.X {
-		t.Fatalf("toggle moved from x=%.1f to %+v", openToggle.X, closedToggle)
+	if !ok || closedToggle.X != collapsedPanelToggleX {
+		t.Fatalf("closed toggle = %+v, want x=%.1f (clear of the traffic lights)", closedToggle, collapsedPanelToggleX)
+	}
+	if openToggle.X != 6 {
+		t.Fatalf("open toggle = %+v, want x=6", openToggle)
 	}
 	if open {
 		t.Fatal("toggle click did not close panel")

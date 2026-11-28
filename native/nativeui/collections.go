@@ -1,0 +1,201 @@
+package nativeui
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"muse/locales"
+	mdoc "muse/markdown"
+	library "muse/nativeui/workbench/features/library"
+	"muse/nativeui/workbench/features/linkpreview"
+	componenticons "muse/nativeui/workbench/framework/components/icons"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+)
+
+// refreshLibrary rebuilds the collection-first projection only when the vault
+// revision or the recent list changed. The projection is pure; this method
+// owns the cache key and invalidation of derived previews.
+func (a *App) refreshLibrary() {
+	if a == nil {
+		return
+	}
+	recents := a.libraryRecentPaths()
+	recentKey := strings.Join(recents, "\n")
+	if a.libraryReady && a.libraryRoot == a.root &&
+		a.libraryFilesRevision == a.vaultSnapshot.FilesRevision &&
+		a.libraryIndexRevision == a.vaultSnapshot.IndexRevision &&
+		a.libraryRecentKey == recentKey {
+		return
+	}
+	var port library.VaultPort
+	if a.vault != nil {
+		port = a.vault
+	}
+	a.librarySnapshot = library.Build(a.root, port, recents)
+	a.libraryRoot = a.root
+	a.libraryFilesRevision = a.vaultSnapshot.FilesRevision
+	a.libraryIndexRevision = a.vaultSnapshot.IndexRevision
+	a.libraryRecentKey = recentKey
+	a.libraryReady = true
+	a.previewDocs = make(map[string]*mdoc.Doc)
+	if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
+		a.activeCollection = library.IDRecent
+		if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
+			a.activeCollection = library.IDAll
+		}
+	}
+}
+
+func (a *App) libraryRecentPaths() []string {
+	if a == nil || a.recentItems == nil {
+		return nil
+	}
+	entries := a.recentItems.LiveNotes(a.root, 8)
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if relative, ok := a.vaultRelativePath(entry.Path); ok {
+			paths = append(paths, relative)
+		}
+	}
+	return paths
+}
+
+func (a *App) markRecent(path string) {
+	if a == nil || a.recentItems == nil || strings.TrimSpace(path) == "" {
+		return
+	}
+	_ = a.recentItems.Add(path, false)
+}
+
+// selectCollection is the navigation entry point for the collection-first
+// sidebar. It returns to the overview even when notes are already open.
+func (a *App) selectCollection(id string) {
+	if a == nil || strings.TrimSpace(id) == "" {
+		return
+	}
+	if _, ok := a.librarySnapshot.Collection(id); !ok {
+		return
+	}
+	a.activeCollection = id
+	a.homeVisible = true
+	a.homeSearch = ""
+	a.homeScroll = ui.ScrollState{}
+	a.invalidate()
+}
+
+func (a *App) showHome() {
+	if a == nil {
+		return
+	}
+	a.homeVisible = true
+	a.invalidate()
+}
+
+func (a *App) activeDirectory() string {
+	if a == nil {
+		return ""
+	}
+	if collection, ok := a.activeCollectionModel(); ok && collection.Kind == library.Folder && collection.Folder != "" {
+		return filepath.Join(a.root, collection.Folder)
+	}
+	return a.root
+}
+
+func (a *App) activeCollectionModel() (library.Collection, bool) {
+	if a == nil {
+		return library.Collection{}, false
+	}
+	return a.librarySnapshot.Collection(a.activeCollection)
+}
+
+func (a *App) activeCollectionNotes() []library.Note {
+	notes := a.librarySnapshot.NotesFor(a.activeCollection)
+	query := strings.ToLower(strings.TrimSpace(a.homeSearch))
+	if query == "" {
+		return notes
+	}
+	filtered := make([]library.Note, 0, len(notes))
+	for _, note := range notes {
+		if strings.Contains(strings.ToLower(note.Title), query) || strings.Contains(strings.ToLower(note.Body), query) {
+			filtered = append(filtered, note)
+		}
+	}
+	return filtered
+}
+
+func (a *App) collectionLabel(collection library.Collection) string {
+	switch collection.Kind {
+	case library.Inbox:
+		return locales.CollectionInbox()
+	case library.All:
+		return locales.CollectionAll()
+	case library.Recent:
+		return locales.CollectionRecent()
+	case library.Archive:
+		return locales.CollectionArchive()
+	default:
+		return collection.Label
+	}
+}
+
+func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
+	switch collection.Kind {
+	case library.Inbox:
+		return componenticons.Inbox()
+	case library.All:
+		return componenticons.Grid()
+	case library.Recent:
+		return componenticons.Clock()
+	case library.Archive:
+		return componenticons.Archive()
+	default:
+		if a.navIconPicker != nil && collection.Folder != "" {
+			if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {
+				return icon
+			}
+		}
+		return componenticons.Folder()
+	}
+}
+
+func (a *App) noteIcon(note library.Note) *ui.SVG {
+	if a == nil || a.navIconPicker == nil || note.Path == "" {
+		return componenticons.Note()
+	}
+	absolute := filepath.Join(a.root, filepath.FromSlash(note.Path))
+	if id := a.navIconPicker.IconID(absolute); id != "" {
+		if icon, ok := componenticons.Lookup(id); ok {
+			return icon
+		}
+	}
+	return componenticons.Note()
+}
+
+func (a *App) previewDoc(note library.Note) *mdoc.Doc {
+	if a.previewDocs == nil {
+		a.previewDocs = make(map[string]*mdoc.Doc)
+	}
+	if doc, ok := a.previewDocs[note.Path]; ok {
+		return doc
+	}
+	doc := mdoc.Parse(linkpreview.PreviewSource(note.Body, 0))
+	a.previewDocs[note.Path] = doc
+	return doc
+}
+
+// previewOptions is the hover-preview environment reused by overview cards:
+// the same image resolution and read-only Markdown pipeline, with the card
+// setting its own smaller body size.
+func (a *App) previewOptions(note library.Note) markdownui.Options {
+	base := a.root
+	if note.Path != "" {
+		base = filepath.Dir(filepath.Join(a.root, filepath.FromSlash(note.Path)))
+	}
+	return markdownui.Options{
+		BodyFontSize: 11.5, Padding: 0.01, BaseDir: base, AssetRoot: a.root,
+		ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+		ResolveImage: a.resolveVaultImage, OnAsync: a.invalidate,
+	}
+}

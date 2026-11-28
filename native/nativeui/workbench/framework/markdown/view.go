@@ -44,6 +44,13 @@ type Options struct {
 	// ContentWidth caps the column at this many DIPs and centers it; 0
 	// fills the window, as a native preview did before the editor existed.
 	ContentWidth float32
+	// ImageMaxWidth and ImageMaxHeight cap image size inside a preview while
+	// preserving the source aspect ratio. Zero means no preview cap.
+	ImageMaxWidth, ImageMaxHeight float32
+	// CompactTables uses smaller table type and cell padding so a preview can
+	// show a table without the equal columns squeezing every cell into a
+	// vertical stack.
+	CompactTables bool
 	// BaseDir resolves relative image paths; "" uses the working directory.
 	BaseDir string
 	// AssetRoot is an optional vault root used after BaseDir lookup fails.
@@ -349,6 +356,12 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 	if cols == 0 {
 		return
 	}
+	font := s.o.BodyFontSize - 1
+	padY, padX, minH := float32(7), float32(13), float32(34)
+	if s.o.CompactTables {
+		font = max(s.o.BodyFontSize-2, 8)
+		padY, padX, minH = 3, 5, 20
+	}
 	ui.Column(c).FillWidth().Border(1, TableRuleColor(t.Dark)).Radius(5).Clip().Children(func() {
 		for ri, row := range b.Rows {
 			head := ri == 0
@@ -366,8 +379,8 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 					if ri < len(b.Rows)-1 {
 						bottom = 1
 					}
-					box := ui.Column(c).Grow(1).MinHeight(34).
-						Padding(7, 13).BorderWidth(0, right, bottom, 0).
+					box := ui.Column(c).Grow(1).MinHeight(minH).
+						Padding(padY, padX).BorderWidth(0, right, bottom, 0).
 						BorderColor(TableRuleColor(t.Dark))
 					if e := s.o.CellEdit; e != nil && e.Row == ri && e.Col == ci {
 						box.Children(func() {
@@ -385,19 +398,19 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 					} else {
 						box.Children(func() {
 							if cell.HasMath {
-								w := (s.inlineWidth()-2)/float32(cols) - 26
+								w := (s.inlineWidth()-2)/float32(cols) - 2*padX
 								weight := 0
 								if head {
 									weight = 600
 								}
-								renderInlineMath(c, cell.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: w}, s.o.BodyFontSize-1, weight, 1.7)
+								renderInlineMath(c, cell.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: w}, font, weight, 1.7)
 								if s.o.OnCell != nil {
 									box.OnClick(func() { s.o.OnCell(ri, ci) }).Cursor(ui.CursorText)
 								}
 								return
 							}
 							el := ui.RichText(c, uiSpans(c, cell.Inlines, s)...).
-								FontSize(s.o.BodyFontSize - 1).Wrap().LineHeight(1.6).
+								FontSize(font).Wrap().LineHeight(1.6).
 								TextAlign(cellAlign(b.Align, ci))
 							if head {
 								el.FontWeight(600)
@@ -482,6 +495,14 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 	if fw > maxW {
 		fh = fh * maxW / fw
 		fw = maxW
+	}
+	if s.o.ImageMaxWidth > 0 && fw > s.o.ImageMaxWidth {
+		fh = fh * s.o.ImageMaxWidth / fw
+		fw = s.o.ImageMaxWidth
+	}
+	if s.o.ImageMaxHeight > 0 && fh > s.o.ImageMaxHeight {
+		fw = fw * s.o.ImageMaxHeight / fh
+		fh = s.o.ImageMaxHeight
 	}
 	ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 		ui.Image(c, bmp).Size(fw, fh)

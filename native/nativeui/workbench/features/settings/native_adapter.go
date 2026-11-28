@@ -30,6 +30,7 @@ type NativePorts struct {
 	Assistant     AssistantSettingsPort
 	Keymap        func() string
 	ApplyEditor   func(Editor)
+	ApplyLayout   func(flat, tabsInside bool)
 	ApplyTheme    func(ThemeMode)
 	Notify        func(string)
 	Invalidate    func()
@@ -82,6 +83,9 @@ func (a *NativeAdapter) Load() error {
 	if a.ports.ApplyEditor != nil {
 		a.ports.ApplyEditor(editorFromConfig(editor))
 	}
+	if a.ports.ApplyLayout != nil {
+		a.ports.ApplyLayout(preferences.FlatEditor, preferences.TabsInside)
+	}
 	return errors.Join(preferencesErr, editorErr)
 }
 
@@ -104,6 +108,7 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 			Theme: themeFromConfig(a.preferences.Theme), Accents: accents(),
 			AccentID:   appearance.Normalize(a.preferences.Accent),
 			HeaderFade: a.headerFade, FontSize: a.fontSize, LineHeight: a.lineHeight,
+			FlatEditor: a.preferences.FlatEditor, TabsInside: a.preferences.TabsInside,
 			WindowBlur: a.preferences.WindowBlur, WindowOpacity: a.preferences.WindowOpacity,
 			SmartTypography: boolValue(a.editor.SmartTypography),
 			Locale:          a.preferences.Locale, LocaleConfigured: a.preferences.LocaleConfigured,
@@ -167,6 +172,18 @@ func (a *NativeAdapter) Dispatch(action Action) {
 		a.headerFade = action.Enabled
 		if a.ports.Invalidate != nil {
 			a.ports.Invalidate()
+		}
+	case FlatEditorChanged:
+		a.preferences.FlatEditor = action.Enabled
+		a.persistPreferences()
+		if a.ports.ApplyLayout != nil {
+			a.ports.ApplyLayout(a.preferences.FlatEditor, a.preferences.TabsInside)
+		}
+	case TabsInsideChanged:
+		a.preferences.TabsInside = action.Enabled
+		a.persistPreferences()
+		if a.ports.ApplyLayout != nil {
+			a.ports.ApplyLayout(a.preferences.FlatEditor, a.preferences.TabsInside)
 		}
 	case WindowBlurChanged:
 		a.preferences.WindowBlur = action.Enabled

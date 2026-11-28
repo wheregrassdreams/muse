@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
 	applicationvault "muse/application/vault"
 	vaultfileapp "muse/application/vault/files"
 	doctypes "muse/document/types"
@@ -18,11 +19,10 @@ import (
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/explorer"
 	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
-	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
+	appearance "muse/theme"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -40,17 +40,19 @@ func (a *App) initializeWorkbench() {
 	a.workbench = shellui.NewWorkbenchHost(shellui.Composition{
 		Frame: a.workbenchFrame,
 		Surfaces: map[shellui.Surface]shellui.SurfaceRenderer{
-			shellui.SurfaceFiles:   func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceFiles, a.renderFilesSurface) },
+			shellui.SurfaceFiles:   func(c *ui.Context) { a.renderSidebar(c) },
 			shellui.SurfaceOutline: func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceOutline, a.outlineView) },
 			shellui.SurfaceSearch:  func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceSearch, a.findReplace.Render) },
 			shellui.SurfaceAgent: func(c *ui.Context) {
 				a.renderPanelSurface(c, shellui.SurfaceAgent, func(c *ui.Context) { a.assistant.Render(c) })
 			},
 		},
-		RenderCanvas:    a.renderEditorCanvas,
-		RenderInspector: func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
-		RenderOverlays:  a.renderOverlays,
-		PanelWidth:      func(width float32) { a.panelW = width },
+		RenderCanvas:       a.renderEditorCanvas,
+		RenderTabs:         a.renderTabsBar,
+		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeader(c, true) },
+		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
+		RenderOverlays:     a.renderOverlays,
+		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{
 			SelectSurface: func(surface shellui.Surface) { a.togglePanel(surface) },
 			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
@@ -230,7 +232,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			if a.vault != nil {
 				_ = a.workspaceSearch.CloseSearch(port, input)
 			}
-			a.requestOpen(action.Recent.Path)
+			a.openNoteInTab(action.Recent.Path)
 		case searchui.OpenResult:
 			outcome := a.workspaceSearch.Navigate(port, a.documentRepository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
 			if outcome.Err != nil {
@@ -320,6 +322,7 @@ func (a *App) View(c *ui.Context) {
 		}
 	}
 	a.pollWorkspaceSearch(c)
+	a.refreshLibrary()
 	a.linkIndexTick(c)
 	root := c.Root()
 	rootBounds := root.Bounds()
@@ -437,8 +440,10 @@ func (a *App) workbenchFrame() shellui.Frame {
 	return shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 224,
 		PanelMaxWidth: 440, PanelFoldAt: 200, PanelOpenAt: 36,
-		PanelResizeTop: canvasPadding + cardBorder + editorHeaderH,
-		FlatCanvas:     a.flat, Surface: a.shellSurface(),
+		PanelResizeTop: 88,
+		FlatCanvas:     a.flat && !a.homeVisible,
+		TabsOutside:    !a.tabsInside,
+		HomeCanvas:     a.homeVisible, Surface: a.shellSurface(),
 		Window: a.win, HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: toggleLabel, PanelToggleIcon: toggleIcon,
@@ -469,37 +474,22 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 		a.renderWorkspace(c, flat)
 		return
 	}
-	if a.root != "" && a.documentPath() == "" && a.documentSource() == "" {
-		vaulthome.Render(c, vaulthome.DefaultViewModel(componenticons.New(), componenticons.OpenFile()), func(action vaulthome.Action) {
-			switch action {
-			case vaulthome.NewDocument:
-				a.newFileIn(a.root)
-			case vaulthome.OpenFile:
-				a.openFileDialog()
-			}
-		})
+	if a.homeVisible {
+		a.renderCollectionHome(c)
 		return
 	}
 	a.configureEditorTopInset(c, flat)
 	if !flat {
-		a.renderEditorHeader(c, false)
-		a.renderWorkspace(c, false)
+		ui.Column(c).Fill().Children(func() {
+			a.renderWorkspace(c, false)
+			a.renderEditorHeaderOverlay(c)
+		})
 		return
 	}
+	// Flat mode has no editor header: history, info and the document menu
+	// move into the tab strip, and the note starts at the top of the paper.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, true)
-		var scrollY float32
-		if editor := a.noteEditor(); editor != nil && editor.NavigationCommands() != nil {
-			scrollY = editor.NavigationCommands().ScrollY()
-		}
-		fadeEnabled := a.headerFadeEnabled()
-		tint := c.Theme().Background
-		if !fadeEnabled {
-			tint = a.editorSurfaceTint(c)
-		}
-		windowcontrols.RenderHeaderFade(c, &a.headerFadeCache, fadeEnabled,
-			max(float32(44), c.TitleBar().Height), scrollY, tint)
-		a.renderEditorHeader(c, true)
 	})
 }
 
@@ -520,6 +510,26 @@ func (a *App) renderEditorHeader(c *ui.Context, flat bool) {
 	if a != nil {
 		noteeditor.RenderHeader(c, a.editorHeaderModel(c, flat), a.dispatchEditorHeader)
 	}
+}
+
+// renderEditorHeaderOverlay keeps the document header out of the layout and
+// reveals it only while the pointer is over the top strip of the floating
+// card. The strip already sits above the metadata header's top spacing, so
+// showing it never shifts or covers the note.
+func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
+	if a == nil || c == nil {
+		return
+	}
+	probe := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
+		Key("editor-header-probe")
+	if !a.editorHeaderHovered && !probe.Hovered() {
+		return
+	}
+	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
+		Background(appearance.Paper(c.Theme().Dark)).
+		BorderWidth(0, 0, 1, 0).BorderColor(appearance.Divider(c.Theme().Dark))
+	bar.Children(func() { a.renderEditorHeader(c, false) })
+	a.editorHeaderHovered = bar.Hovered()
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {

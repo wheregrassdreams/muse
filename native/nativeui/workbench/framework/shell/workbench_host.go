@@ -19,14 +19,16 @@ type ActionPorts struct {
 // shared editor canvas and overlays, and translates shell actions into typed
 // application actions.
 type Composition struct {
-	Frame           func() Frame
-	Surfaces        map[Surface]SurfaceRenderer
-	RenderCanvas    func(*ui.Context, bool)
-	RenderInspector func(*ui.Context)
-	RenderOverlays  func(*ui.Context)
-	PanelWidth      func(float32)
-	ObserveInput    func(ui.InputEvent)
-	Actions         ActionPorts
+	Frame              func() Frame
+	Surfaces           map[Surface]SurfaceRenderer
+	RenderTabs         func(*ui.Context)
+	RenderCanvas       func(*ui.Context, bool)
+	RenderEditorHeader func(*ui.Context)
+	RenderInspector    func(*ui.Context)
+	RenderOverlays     func(*ui.Context)
+	PanelWidth         func(float32)
+	ObserveInput       func(ui.InputEvent)
+	Actions            ActionPorts
 }
 
 type WorkbenchHost struct {
@@ -43,12 +45,14 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 				render(c)
 			}
 		},
-		RenderCanvas:    composition.RenderCanvas,
-		RenderInspector: composition.RenderInspector,
-		RenderOverlays:  composition.RenderOverlays,
-		PanelWidth:      composition.PanelWidth,
-		ObserveInput:    composition.ObserveInput,
-		Dispatch:        host.dispatch,
+		RenderTabs:         composition.RenderTabs,
+		RenderCanvas:       composition.RenderCanvas,
+		RenderEditorHeader: composition.RenderEditorHeader,
+		RenderInspector:    composition.RenderInspector,
+		RenderOverlays:     composition.RenderOverlays,
+		PanelWidth:         composition.PanelWidth,
+		ObserveInput:       composition.ObserveInput,
+		Dispatch:           host.dispatch,
 	})
 	return host
 }

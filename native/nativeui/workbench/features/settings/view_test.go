@@ -72,3 +72,24 @@ func TestAssistantSaveAndCapabilityActions(t *testing.T) {
 		t.Fatalf("actions = %+v, want save-assistant", actions)
 	}
 }
+
+func TestLayoutTogglesEmitTypedActions(t *testing.T) {
+	var actions []Action
+	state := newController()
+	tester := ui.NewTester(func(c *ui.Context) {
+		render(c, state, ViewModel{Appearance: Appearance{TabsInside: true}}, func(action Action) {
+			actions = append(actions, action)
+		})
+	}, 820, 760)
+	tester.Frame()
+	if err := tester.Click(locales.SettingsFlatEditor()); err != nil {
+		t.Fatal(err)
+	}
+	if err := tester.Click(locales.SettingsTabsInside()); err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 2 || actions[0].Kind != FlatEditorChanged || !actions[0].Enabled ||
+		actions[1].Kind != TabsInsideChanged || actions[1].Enabled {
+		t.Fatalf("actions = %+v, want flat=true and tabs-inside=false", actions)
+	}
+}

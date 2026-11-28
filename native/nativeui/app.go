@@ -54,6 +54,7 @@ import (
 	explorer "muse/nativeui/workbench/features/explorer"
 	imagedocumentui "muse/nativeui/workbench/features/imagedocument"
 	imagepreviewui "muse/nativeui/workbench/features/imagepreview"
+	library "muse/nativeui/workbench/features/library"
 	linkpreview "muse/nativeui/workbench/features/linkpreview"
 	"muse/nativeui/workbench/features/mermaidpreview"
 	naviconpicker "muse/nativeui/workbench/features/naviconpicker"
@@ -147,13 +148,36 @@ type App struct {
 	navigationHistory *workspaceapp.DocumentHistory
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
 	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
-	flat bool
+	flat       bool
+	flatForced bool
+	// tabsInside keeps the tab strip on the editor surface. When false the
+	// strip is a separate chrome bar above the editor.
+	tabsInside bool
+	tabsForced bool
+	// homeVisible shows the active collection's overview instead of the
+	// editor. Tabs stay alive behind it; selecting a tab returns to the note.
+	homeVisible bool
+	// collection-first sidebar state
+	librarySnapshot      library.Snapshot
+	libraryRoot          string
+	libraryFilesRevision uint64
+	libraryIndexRevision uint64
+	libraryRecentKey     string
+	libraryReady         bool
+	activeCollection     string
+	homeSearch           string
+	homeMode             int
+	homeScroll           ui.ScrollState
+	previewDocs          map[string]*mdoc.Doc
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。
 	// The component cache retains its shader resources for this window lifetime.
 	headerFadeCache windowcontrols.FadeCache
 	themeApplied    int
+	// editorHeaderHovered keeps the floating document header alive while the
+	// pointer is over the header itself, not only over the probe strip.
+	editorHeaderHovered bool
 
 	// context panel
 	panel      shellui.Surface
@@ -292,9 +316,13 @@ func NewWithDependencies(deps Dependencies) *App {
 		panel:                     shellui.SurfaceFiles,
 		focusedPanel:              commands.PanelIDEditor,
 		panelOpen:                 true,
-		flat:                      true,
+		flat:                      false,
+		tabsInside:                true,
 		panelWidth:                268,
 		panelW:                    268,
+		homeVisible:               true,
+		activeCollection:          library.IDRecent,
+		previewDocs:               make(map[string]*mdoc.Doc),
 		themeApplied:              -1,
 		directoryCatalog:          vaultfileapp.NewDirectoryCatalog(),
 		navigationHistory:         workspaceapp.NewDocumentHistory(),
@@ -346,7 +374,7 @@ func NewWithDependencies(deps Dependencies) *App {
 				a.invalidate()
 			})
 		},
-		OnFile:   func(path string) { a.requestOpen(path) },
+		OnFile:   func(path string) { a.openNoteInTab(path) },
 		OnFolder: func(path string) { a.setWorkspace(path) },
 		OnSave: func(path string) {
 			if a.documentSave != nil {
@@ -486,6 +514,16 @@ func NewWithDependencies(deps Dependencies) *App {
 			a.configureActiveNote(0)
 			a.invalidate()
 		},
+		ApplyLayout: func(flat, tabsInside bool) {
+			if !a.flatForced {
+				a.flat = flat
+			}
+			if !a.tabsForced {
+				a.tabsInside = tabsInside
+			}
+			a.configureActiveNote(0)
+			a.invalidate()
+		},
 		ApplyTheme: func(settingsui.ThemeMode) {
 			a.themeApplied = -1
 			a.invalidate()
@@ -526,7 +564,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Vault: a.vault, Windows: a.windows,
 		OnOpen: func(path string) {
 			a.selectedPath = path
-			a.requestOpen(path)
+			a.openNoteInTab(path)
 		},
 		OnClose: a.invalidate,
 	})
@@ -581,6 +619,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if restoreErr != nil {
 		plan, err = session.Restore(initial)
 	} else {
+		plan.State = dedupeRestoredTabs(plan.State)
 		plan, err = session.Restore(plan.State)
 	}
 	if err != nil {
@@ -621,7 +660,46 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		a.activePane = workspace.PaneID(workspaceapp.DefaultPaneID)
 	}
 	a.workspaceState = session.Snapshot()
+	if a.documentPath() != "" || a.documentSource() != "" {
+		a.homeVisible = false
+	}
 	a.configureActiveNote(0)
+}
+
+// dedupeRestoredTabs collapses single-document tabs that point at the same
+// file. Older builds could persist duplicates when a note was opened once by
+// path and once from the recent list; split tabs are left alone.
+func dedupeRestoredTabs(state workspace.State) workspace.State {
+	seen := make(map[string]workspace.TabID, len(state.Tabs))
+	kept := make([]workspace.Tab, 0, len(state.Tabs))
+	for _, tab := range state.Tabs {
+		panes := tab.Panes()
+		if len(panes) == 1 && panes[0].Document.Path != "" {
+			key := filepath.Clean(panes[0].Document.Path)
+			if first, ok := seen[key]; ok {
+				if state.ActiveTab == tab.ID {
+					state.ActiveTab = first
+				}
+				continue
+			}
+			seen[key] = tab.ID
+		}
+		kept = append(kept, tab)
+	}
+	state.Tabs = kept
+	if len(kept) > 0 {
+		found := false
+		for _, tab := range kept {
+			if tab.ID == state.ActiveTab {
+				found = true
+				break
+			}
+		}
+		if !found {
+			state.ActiveTab = kept[len(kept)-1].ID
+		}
+	}
+	return state
 }
 
 // openWorkspacePane translates one application restore descriptor into a
@@ -697,9 +775,6 @@ func (a *App) editorOptions() editorui.Options {
 				a.fileTreeState.SetDragOperationDisplay(explorer.DragOperationDisplay{Kind: explorer.DragOperationInsertIntoEditor})
 			}
 		},
-	}
-	if a.flat {
-		options.TopInset = editorHeaderH
 	}
 	if a == nil || a.settingsPanel == nil {
 		return options
@@ -905,6 +980,7 @@ func (a *App) newDoc() {
 		}
 	}
 	a.selectedPath = ""
+	a.homeVisible = false
 	a.invalidate()
 }
 
@@ -927,7 +1003,7 @@ func (a *App) newFileIn(directory string) {
 				Directory: directory, Name: locales.DocumentUntitled(), Extension: ".md", Content: []byte(source),
 			})
 		},
-		Open:       a.requestOpen,
+		Open:       a.openNoteInTab,
 		OnError:    func(err error) { a.notice(locales.CommonCreateFailed(err.Error())) },
 		Invalidate: a.invalidate,
 	})
@@ -974,6 +1050,8 @@ func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
+	a.homeVisible = false
+	a.markRecent(path)
 	if doctypes.IsImagePath(path) {
 		a.openImageDocument(path, true)
 		return
@@ -1028,9 +1106,6 @@ func (a *App) configureActiveNote(_ int) {
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code
 	current.Header, current.HeaderHeight, current.HideFrontmatter = settings.Header, settings.HeaderHeight, settings.HideFrontmatter
 	current.TopInset = 0
-	if a.flat {
-		current.TopInset = settings.TopInset
-	}
 	commands.PresentationCommands().Configure(current)
 }
 
@@ -1040,14 +1115,10 @@ func (a *App) configureEditorTopInset(c *ui.Context, flat bool) {
 		return
 	}
 	settings := commands.PresentationCommands().Settings()
-	inset := float32(0)
-	if flat {
-		inset = a.headerH(c)
-	}
-	if settings.TopInset == inset {
+	if settings.TopInset == 0 {
 		return
 	}
-	settings.TopInset = inset
+	settings.TopInset = 0
 	commands.PresentationCommands().Configure(settings)
 }
 
@@ -1098,7 +1169,7 @@ func (a *App) openDroppedDocuments(paths []string) {
 			return
 		}
 		if doctypes.IsEditablePath(path) {
-			a.requestOpen(path)
+			a.openNoteInTab(path)
 			return
 		}
 	}
@@ -1800,7 +1871,7 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 	switch action.Kind {
 	case explorer.OpenEntry:
 		a.selectedPath = action.ID
-		a.requestOpen(action.ID)
+		a.openNoteInTab(action.ID)
 		return
 	case explorer.OpenRecent:
 		if action.Recent.Path == "" {
@@ -1810,7 +1881,7 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 			a.setWorkspace(action.Recent.Path)
 		} else {
 			a.selectedPath = action.Recent.Path
-			a.requestOpen(action.Recent.Path)
+			a.openNoteInTab(action.Recent.Path)
 		}
 		return
 	case explorer.StartDrag:

@@ -73,3 +73,27 @@ func TestNativeHostOwnsPreferencePersistenceAndRuntimeProjection(t *testing.T) {
 		t.Fatalf("persisted editor settings=%+v", repository.editor)
 	}
 }
+
+func TestLayoutPreferencesApplyAndPersist(t *testing.T) {
+	repository := &memorySettingsRepository{preferences: config.DefaultPreferences(), editor: config.DefaultEditorSettings()}
+	var flat, tabsInside bool
+	host := NewNativeHost(NativePorts{
+		Configuration: repository,
+		ApplyLayout:   func(f, inside bool) { flat, tabsInside = f, inside },
+	})
+	if err := host.Load(); err != nil {
+		t.Fatal(err)
+	}
+	host.Dispatch(Action{Kind: FlatEditorChanged, Enabled: true})
+	host.Dispatch(Action{Kind: TabsInsideChanged, Enabled: false})
+	runtime := host.Runtime()
+	if !runtime.Appearance.FlatEditor || runtime.Appearance.TabsInside {
+		t.Fatalf("layout runtime=%+v", runtime.Appearance)
+	}
+	if !flat || tabsInside {
+		t.Fatalf("applied layout=(%v,%v)", flat, tabsInside)
+	}
+	if !repository.preferences.FlatEditor || repository.preferences.TabsInside {
+		t.Fatalf("persisted layout=%+v", repository.preferences)
+	}
+}
