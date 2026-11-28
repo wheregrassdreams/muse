@@ -104,19 +104,18 @@ type Action struct {
 }
 
 const (
-	headerGap                = 12
-	titleMinWidth            = 150
-	searchWidth              = 160
-	searchMinWidth           = 150
-	cardMinHeight            = 320
-	cardAspect       float32 = 0.80
-	cardPadding              = 20
-	cardRadius               = 14
-	previewFontSize          = 11.5
-	cardFade                 = 34
-	excerptRuneLimit         = 240
-	gridGap                  = 16
-	homeHeaderH              = 76
+	headerGap        = 12
+	titleMinWidth    = 150
+	searchWidth      = 160
+	searchMinWidth   = 150
+	cardMinHeight    = 320
+	cardPadding      = 20
+	cardRadius       = 14
+	previewFontSize  = 11.5
+	cardFade         = 34
+	excerptRuneLimit = 240
+	gridGap          = 16
+	homeHeaderH      = 76
 	// The cards blur as they slide under the bar and are sharp again this
 	// far below it.
 	homeEdgeReach = 30
@@ -289,7 +288,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		column := func(items []Card) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
 				for _, card := range items {
-					noteCard(c, card, dark, dispatch)
+					noteCard(c, card, dark, 0, dispatch)
 				}
 			})
 		}
@@ -324,7 +323,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 		// Absolute children of the grid sit at the scroll's own origin, above
 		// its padding: offset them by the page's margin, top and sides.
 		ui.Box(c).Absolute().Left(r.x + gridPadX).Top(r.y + gridPadTop).Width(r.w).Children(func() {
-			noteCard(c, card, dark, dispatch)
+			noteCard(c, card, dark, r.w, dispatch)
 		})
 	}
 	box.Height(max(bottom, height) + gridPadTop)
@@ -353,27 +352,11 @@ func estimateCardHeight(card Card) int {
 	return int(360 / cardAspectFor(card))
 }
 
-// cardAspectFor keeps every overview card portrait (height > width) and lets
-// the ratio shift a little with the note's length, the way Craft's cards
-// deliberately vary enough to read as a waterfall.
+// cardAspectFor is every overview card's width over its height: a page of
+// A4, so a card reads as a sheet at any size and its preview keeps the same
+// proportions.
 func cardAspectFor(card Card) float32 {
-	ratio := cardAspect
-	// A small deterministic spread makes the two columns stagger like paper
-	// cards rather than sitting on a rigid grid. It is intentionally tied to
-	// the path, not random, so the same collection always looks the same.
-	var hash uint32
-	for i := 0; i < len(card.Path); i++ {
-		hash = hash*31 + uint32(card.Path[i])
-	}
-	ratio -= float32(hash%4) * 0.022
-	ratio -= float32(card.Variant%3) * 0.045
-	if card.Doc != nil {
-		ratio -= float32(min(len(card.Doc.Blocks), 6)) * 0.012
-	}
-	if !notepreview.HasLeadingH1(card.Doc) {
-		ratio += 0.01
-	}
-	return ratio
+	return cardA4
 }
 
 // noteCard is one whole-note button rendered as a miniature of the note: a
@@ -381,9 +364,13 @@ func cardAspectFor(card Card) float32 {
 // with an H1 that heading is the card title, so the card never repeats a
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width float32, dispatch func(Action)) {
+	scale := float32(1)
+	if width > 0 {
+		scale = min(max(width/gridCardWidth, 0.72), 1.15)
+	}
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
-		AspectRatio(cardAspectFor(card)).Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
+		AspectRatio(cardA4).Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
 		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	switch {
@@ -398,7 +385,7 @@ func noteCard(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 	b.Children(func() {
 		notepreview.Render(c, notepreview.Model{
 			Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-			Options: card.Preview, Dark: dark,
+			Options: card.Preview, Dark: dark, Scale: scale,
 		})
 		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).
 			IgnoreInput(true).

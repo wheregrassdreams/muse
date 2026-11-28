@@ -16,6 +16,9 @@ type Model struct {
 	Meta    string
 	Options markdownui.Options
 	Dark    bool
+	// Scale grows or shrinks the typography with the card: 1 at a card of
+	// the reference width, less in a narrower one.
+	Scale float32
 }
 
 const (
@@ -31,26 +34,30 @@ func Render(c *ui.Context, model Model) {
 	if model.Doc == nil {
 		return
 	}
+	scale := model.Scale
+	if scale <= 0 {
+		scale = 1
+	}
 	ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 		if model.Meta != "" {
-			ui.Text(c, model.Meta).FontSize(9.5).FontWeight(600).LineHeight(1.2).
+			ui.Text(c, model.Meta).FontSize(9.5 * scale).FontWeight(600).LineHeight(1.2).
 				TextColor(theme.Eyebrow(model.Dark)).SingleLine().Ellipsis("…")
 			ui.Box(c).Height(5)
 		}
 		if !HasLeadingH1(model.Doc) && model.Title != "" {
-			ui.Text(c, model.Title).FontSize(22).FontWeight(650).LineHeight(1.3).
+			ui.Text(c, model.Title).FontSize(22 * scale).FontWeight(650).LineHeight(1.3).
 				TextColor(theme.SidebarText(model.Dark)).Wrap().MaxLines(2).Ellipsis("…")
 			ui.Box(c).Height(7)
 		}
 		opts := model.Options
-		opts.BodyFontSize = BodyFontSize
+		opts.BodyFontSize = BodyFontSize * scale
 		opts.Padding = PreviewPad
 		opts.ContentWidth = 0
 		// The note page treats a single source newline as a space; the preview
 		// must do the same or short cards look like loose poetry.
 		opts.SoftBreaksAsSpaces = true
-		opts.ImageMaxWidth = 280
-		opts.ImageMaxHeight = 160
+		opts.ImageMaxWidth = 280 * scale
+		opts.ImageMaxHeight = 160 * scale
 		opts.CompactTables = true
 		opts.RenderBlock = nil
 		opts.OnBlockClick = nil
