@@ -58,20 +58,25 @@ func blurAt(pos vec2, r float) vec4 {
 
 func LayerEffect(pos vec2) vec4 {
 	c := layerAt(pos)
-	if Progress <= 0.0 {
+	if Progress <= 0.0 || Reach <= 0.0 {
 		return c
 	}
+	// The bar hides everything above its bottom edge, so the fade and the
+	// blur live in the short band just below it: the header's own text
+	// never sits over blurred cards, and no content dissolves further down
+	// the page than this band.
 	t := clamp((pos.y-Header)/max(Reach, 1.0), 0.0, 1.0)
-	if t >= 1.0 {
+	gone := (1.0 - t*t) * Progress
+	if gone <= 0.0 {
 		return c
 	}
-	edge := 1.0 - smoothstep(0.0, 1.0, t)
-	fade := 1.0 - edge*Cover*Progress
-	r := Blur * edge * Progress
+	r := Blur * gone
 	if r < 0.35 {
-		return c * fade
+		return c * (1.0 - gone)
 	}
-	return blurAt(pos, r) * fade
+	// blurAt keeps the content's alpha: only the bar covers it, never a
+	// tint, so the window's transparency is preserved everywhere.
+	return blurAt(pos, r) * (1.0 - gone)
 }
 `)
 

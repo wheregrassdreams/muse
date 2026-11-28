@@ -143,12 +143,17 @@ func (a *App) startupFromEnvironment() {
 	// offset to the content it has then.
 	if offset, err := strconv.Atoi(os.Getenv("MUSE_HOME_SCROLL")); err == nil && offset >= 0 {
 		home := float32(offset)
-		time.AfterFunc(600*time.Millisecond, func() {
-			mygo.RunOnMain(func() {
-				a.homeScroll.Y = home
-				a.invalidate()
-			})
-		})
+		go func() {
+			// The first frames still lay the home out and may clamp the
+			// offset away; keep setting it until it sticks.
+			for i := 0; i < 10; i++ {
+				time.Sleep(300 * time.Millisecond)
+				mygo.RunOnMain(func() {
+					a.homeScroll.Y = home
+					a.invalidate()
+				})
+			}
+		}()
 	}
 	if offset, err := strconv.Atoi(os.Getenv("MUSE_SIDEBAR_SCROLL")); err == nil && offset >= 0 {
 		sidebar := float32(offset)
