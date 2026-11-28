@@ -398,45 +398,80 @@ func excerpt(doc *markdownui.Doc) string {
 }
 
 func emptyState(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
-	ui.Column(c).FillWidth().Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(10).
-		Children(func() {
-			if model.EmptyTitle != "" {
-				ui.Text(c, model.EmptyTitle).FontSize(20).FontWeight(650).LineHeight(1.3).
-					TextColor(theme.SidebarText(dark)).TextAlign(ui.Center).Wrap()
-			}
-			if model.EmptyMessage != "" {
-				ui.Text(c, model.EmptyMessage).FontSize(14).LineHeight(1.55).
-					TextColor(c.Theme().TextMuted).TextAlign(ui.Center).Wrap().MaxWidth(440)
-			}
-			ui.Column(c).Padding(16, 0, 0, 0).Gap(10).Children(func() {
-				emptyButton(c, model.NewLabel, componenticons.New(), NewNote, dark, dispatch)
-				emptyButton(c, model.OpenLabel, componenticons.OpenFile(), OpenFile, dark, dispatch)
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(14).Children(func() {
+		if model.EmptyMessage != "" {
+			ui.Box(c).FillWidth().Padding(9, 14).Radius(8).
+				Background(theme.Paper(dark).Alpha(0.35)).
+				Border(1, theme.PaperBorder(dark).Alpha(0.5)).Children(func() {
+				ui.Text(c, model.EmptyMessage).FontSize(12.5).LineHeight(1.5).
+					TextColor(c.Theme().TextMuted).TextAlign(ui.Center).Wrap()
+			})
+		}
+		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Clip().Children(func() {
+			ghostGrid(c, dark)
+			emptyFade(c, dark)
+			ui.Column(c).Absolute().Fill().Justify(ui.Center).AlignItems(ui.Center).Gap(7).Children(func() {
+				if model.EmptyTitle != "" {
+					ui.Text(c, model.EmptyTitle).FontSize(18).FontWeight(650).LineHeight(1.3).
+						TextColor(theme.SidebarText(dark)).TextAlign(ui.Center).Wrap()
+				}
+				ui.Row(c).Gap(10).Children(func() {
+					emptyLink(c, model.NewLabel, componenticons.New(), NewNote, dark, dispatch)
+					emptyLink(c, model.OpenLabel, componenticons.OpenFile(), OpenFile, dark, dispatch)
+				})
 			})
 		})
+	})
 }
 
-// emptyButton keeps the old landing page's 240 by 56 action shape, restated
-// with the redesigned paper surfaces.
-func emptyButton(c *ui.Context, label string, icon *ui.SVG, kind ActionKind, dark bool, dispatch func(Action)) {
+// ghostGrid is a quiet paper silhouette of the collection grid. It is purely
+// decorative; the fade below dissolves it into the canvas.
+func ghostGrid(c *ui.Context, dark bool) {
+	ghost := func(height float32) {
+		ui.Box(c).FillWidth().Height(height).Radius(cardRadius).
+			Background(theme.Paper(dark).Alpha(0.38)).
+			Border(1, theme.PaperBorder(dark).Alpha(0.45)).
+			IgnoreInput(true)
+	}
+	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+			ghost(286)
+			ghost(204)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+			ghost(226)
+			ghost(318)
+		})
+	})
+}
+
+func emptyFade(c *ui.Context, dark bool) {
+	colour := theme.Canvas(dark)
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(140).IgnoreInput(true).
+		LinearGradient(ui.LinearGradient{Angle: 180, From: colour, To: colour.Alpha(0)})
+	ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(300).IgnoreInput(true).
+		LinearGradient(ui.LinearGradient{Angle: 180, From: colour.Alpha(0), To: colour})
+}
+
+// emptyLink is a compact ghost action, unlike the old 240x56 white pills.
+func emptyLink(c *ui.Context, label string, icon *ui.SVG, kind ActionKind, dark bool, dispatch func(Action)) {
 	if label == "" {
 		return
 	}
-	b := ui.ButtonBase(c).Width(240).Height(56).Shrink(0).Padding(10).Radius(12).
-		Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer).Background(theme.Paper(dark)).
-		Border(1, theme.PaperBorder(dark))
-	switch {
-	case b.Pressed():
+	b := ui.ButtonBase(c).Height(30).Shrink(0).Padding(0, 8).Radius(7).
+		Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
+	if b.Hovered() {
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	case b.Hovered():
-		b.BorderColor(theme.Divider(dark))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12).Children(func() {
-			ui.Icon(c, icon).Size(18, 18).TextColor(theme.SidebarIcon(dark))
-			ui.Text(c, label).FontSize(16).FontWeight(600).
-				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
-			ui.Spacer(c)
+		ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+			tint := theme.SidebarText(dark)
+			if kind == OpenFile {
+				tint = theme.SidebarIcon(dark)
+			}
+			ui.Icon(c, icon).Size(14, 14).TextColor(tint)
+			ui.Text(c, label).FontSize(12.5).FontWeight(550).TextColor(tint)
 		})
 	})
 }

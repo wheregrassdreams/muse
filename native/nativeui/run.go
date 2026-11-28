@@ -125,6 +125,11 @@ func (a *App) startupFromEnvironment() {
 	if os.Getenv("MUSE_HOME") == "1" {
 		a.homeVisible = true
 	}
+	if name := os.Getenv("MUSE_COLLECTION"); name != "" {
+		// The library snapshot is populated during the first render; set the
+		// target directly so the first home frame opens the requested tab.
+		a.activeCollection, a.homeVisible = name, true
+	}
 	if os.Getenv("MUSE_SETTINGS") == "1" && a.settingsPanel != nil {
 		a.settingsPanel.OpenAt(settings.AppearancePage)
 	}
