@@ -38,15 +38,21 @@ func (a *App) renderSidebar(c *ui.Context) {
 		}
 	}
 	for _, collection := range a.librarySnapshot.Collections {
-		item := sidebar.Collection{
-			ID: collection.ID, Label: a.collectionLabel(collection),
-			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
-		}
 		if collection.Kind == library.Folder {
-			model.Types = append(model.Types, item)
+			// Folders are a way through the vault, not types of note; the
+			// sidebar lists types under their own heading.
 			continue
 		}
-		model.Collections = append(model.Collections, item)
+		model.Collections = append(model.Collections, sidebar.Collection{
+			ID: collection.ID, Label: a.collectionLabel(collection),
+			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+		})
+	}
+	for _, collection := range a.librarySnapshot.Types {
+		model.Types = append(model.Types, sidebar.Collection{
+			ID: collection.ID, Label: a.collectionLabel(collection),
+			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+		})
 	}
 	for _, note := range a.librarySnapshot.NotesFor(a.activeCollection) {
 		model.Notes = append(model.Notes, sidebar.Note{
