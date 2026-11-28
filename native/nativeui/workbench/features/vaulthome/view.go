@@ -476,8 +476,8 @@ func ghostGrid(c *ui.Context, dark bool) {
 // scrollEdge fades the cards under the fixed collection header.
 func scrollEdge(c *ui.Context, dark bool, scrollY float32, scrollable bool, cache *windowcontrols.FadeCache) {
 	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
-		Enabled: true, Blur: true, Height: homeHeaderH, ScrollY: scrollY, Tint: theme.Canvas(dark),
-		Scrollable: scrollable, Veil: false,
+		Enabled: true, Mask: true, Height: homeHeaderH, ScrollY: scrollY,
+		Scrollable: scrollable,
 	})
 }
 

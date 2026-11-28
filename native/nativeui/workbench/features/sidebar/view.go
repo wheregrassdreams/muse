@@ -439,8 +439,8 @@ func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, scroll *u
 			}
 			scrollable := scroll != nil && scroll.MaxY > 0 && scroll.Y > 0
 			windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
-				Enabled: true, Blur: true, Height: 0, ScrollY: scrollY,
-				Tint: theme.Canvas(c.Theme().Dark), Bleed: 10, Scrollable: scrollable, Veil: false,
+				Enabled: true, Mask: true, Height: 0, ScrollY: scrollY,
+				Bleed: 10, Scrollable: scrollable,
 			})
 		}
 	})
