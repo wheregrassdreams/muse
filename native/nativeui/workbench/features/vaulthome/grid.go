@@ -22,11 +22,10 @@ type GridState struct {
 // gridPoint is where a card's column puts it, in the grid's space.
 type gridPoint struct{ x, y float32 }
 
-// gridMove is a card on its way from one place to another: how far it still
-// is from where its column now puts it, and when it started.
+// gridMove is a card on its way from one place to another.
 type gridMove struct {
-	dx, dy float32
-	start  time.Time
+	from, to gridPoint
+	start    time.Time
 }
 
 const (
@@ -117,28 +116,56 @@ func cardHeight(card Card, width float32) float32 {
 	return min(max(h, width*1.15), width/cardA4)
 }
 
-// translate returns how far key still is from where its column now puts it,
-// and starts a move when that changed, easing out over gridMoveDuration.
-func (s *GridState) translate(key string, x, y float32, now time.Time) (float32, float32) {
+// place returns how far key still is from where its column now puts it, and
+// whether it is on its way. The card's place is kept as where it shows, not
+// where it is headed, so a column change mid-slide retargets from what the
+// eye sees instead of jumping there.
+func (s *GridState) place(key string, x, y float32, now time.Time) (dx, dy float32, moving bool) {
 	if s.pos == nil {
 		s.pos = make(map[string]gridPoint)
 		s.moves = make(map[string]gridMove)
 	}
+	target := gridPoint{x: x, y: y}
+	cur, seen := s.pos[key]
+	if !seen {
+		s.pos[key] = target
+		return 0, 0, false
+	}
 	if move, ok := s.moves[key]; ok {
+		if move.to != target {
+			// The layout changed under it: carry on from where it shows.
+			move = gridMove{from: cur, to: target, start: now}
+			s.moves[key] = move
+		}
 		k := float32(now.Sub(move.start)) / float32(gridMoveDuration)
 		if k >= 1 {
 			delete(s.moves, key)
-			s.pos[key] = gridPoint{x: x, y: y}
-			return 0, 0
+			s.pos[key] = target
+			return 0, 0, false
 		}
-		rest := 1 - k*k*k
-		return move.dx * rest, move.dy * rest
+		e := 1 - (1-k)*(1-k)*(1-k)
+		cur = gridPoint{
+			x: move.from.x + (move.to.x-move.from.x)*e,
+			y: move.from.y + (move.to.y-move.from.y)*e,
+		}
+		s.pos[key] = cur
+		if abs32(cur.x-x) < 0.25 && abs32(cur.y-y) < 0.25 {
+			delete(s.moves, key)
+			s.pos[key] = target
+			return 0, 0, false
+		}
+		return cur.x - x, cur.y - y, true
 	}
-	old, seen := s.pos[key]
-	s.pos[key] = gridPoint{x: x, y: y}
-	if !seen || (old.x == x && old.y == y) {
-		return 0, 0
+	if cur == target {
+		return 0, 0, false
 	}
-	s.moves[key] = gridMove{dx: old.x - x, dy: old.y - y, start: now}
-	return s.moves[key].dx, s.moves[key].dy
+	s.moves[key] = gridMove{from: cur, to: target, start: now}
+	return cur.x - x, cur.y - y, true
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
