@@ -236,10 +236,10 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	theme := c.Theme()
 	// When the panel is folded away the canvas must leave room for the native
 	// traffic lights; once it is open the sidebar itself owns that space.
-	trafficInset := float32(0)
-	if !frame.PanelOpen {
-		trafficInset = collapsedHeaderInset
-	}
+	// Follow the panel's animated width instead of its target boolean so the
+	// tab strip slides with the sidebar rather than jumping when it closes.
+	progress := 1 - clamp(panelWidth/positive(frame.PanelWidth, 268), 0, 1)
+	trafficInset := collapsedHeaderInset * progress
 	tabsRow := func(background ui.Color, height float32, horizontal float32) {
 		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal)
 		if background != (ui.Color{}) {
@@ -305,7 +305,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		if frame.TabsOutside {
 			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(CanvasInset, CanvasInset, CanvasInset, trafficInset+CanvasInset).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(CanvasInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
 			cardBackground := appearance.Paper(theme.Dark)
 			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(14).Clip().Background(cardBackground)
 			if theme.Dark {
@@ -319,7 +319,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 			}
 			card.Children(func() {
 				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Children(func() {
+					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 0, 0, trafficInset).Children(func() {
 						if l.ports.RenderTabs != nil {
 							l.ports.RenderTabs(c)
 							ui.Spacer(c)
@@ -339,13 +339,9 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	if label == "" || icon == nil {
 		return
 	}
-	x := float32(6)
-	switch {
-	case !frame.PanelOpen:
-		x = collapsedPanelToggleX
-	case c.TitleBar().Left+6 > x:
-		x = c.TitleBar().Left + 6
-	}
+	// One fixed x keeps the glyph still while the sidebar slides; it is
+	// already clear of the traffic lights in both states.
+	x := collapsedPanelToggleX
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
