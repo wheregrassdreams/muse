@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	"muse/theme"
 )
 
@@ -159,6 +158,10 @@ const (
 	rowHeight        = 28
 	rowRadius        = 7
 	footerHeight     = 32
+	// The rows blur as they slide under the section header, sharp again this
+	// far below it.
+	sidebarEdgeReach = 14
+	sidebarEdgeBlur  = 6
 )
 
 // Render draws the sidebar into the area its parent gives it: the full height
@@ -418,15 +421,21 @@ func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, scroll *u
 	ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(scroll)
 		if scrollEdge && scroll != nil && scroll.Y > 0.5 {
-			// The rows dissolve into the section header instead of being cut
-			// by a painted band: the effect touches the rows only, never the
-			// window's translucent background.
-			body = body.Effect(windowcontrols.ScrollBlur(windowcontrols.ScrollBlurOptions{
-				Reach:    14,
-				Blur:     6,
-				Cover:    0.6,
-				Progress: min(scroll.Y/24, 1),
-			}))
+			// The rows blur and give up their alpha into the window's own
+			// background: no band is painted, so a translucent sidebar keeps
+			// the desktop's colour under its edge.
+			if _, height := c.Size(); height > 0 {
+				frac := min(min(scroll.Y, sidebarEdgeReach)/height, 0.5)
+				body = body.
+					GradedBlur(sidebarEdgeBlur, ui.LinearGradient{
+						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
+						Start: 0, End: frac,
+					}).
+					MaskLinearGradient(ui.LinearGradient{
+						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
+						Start: 0, End: frac,
+					})
+			}
 		}
 		body.Children(func() {
 			if len(list) == 0 {
