@@ -109,7 +109,7 @@ const (
 	tabPadX     float32 = 7
 	tabGap      float32 = 6
 	tabInnerGap float32 = 5
-	tabIcon     float32 = 12
+	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
 	tabMaxWidth float32 = 160
 	tabClose    float32 = 12
@@ -184,6 +184,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
 		Padding(0, barPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
+	// Empty parts of the tab strip (above/below tabs and after the plus) drag
+	// the window. The tab and button children keep their own hit targets.
+	bar.DragWindow()
 	bar.Children(func() {
 		if model.Mode == Flat {
 			if model.ShowHistory {
