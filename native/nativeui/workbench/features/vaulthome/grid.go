@@ -30,10 +30,16 @@ const (
 	// cards are placed from the scroll's own origin, so they carry them.
 	gridPadX   = 24
 	gridPadTop = homeHeaderH + 18
-	// gridCardMinWidth is the narrowest a card gets before the grid drops a
-	// column, and gridColsMax the most columns it grows to.
+	// gridCardWidth is the width a card aims for; the grid keeps them
+	// between the least and most, adding or dropping columns rather than
+	// growing them out of the range.
+	gridCardWidth    = 280
 	gridCardMinWidth = 200
-	gridColsMax      = 5
+	gridCardMaxWidth = 300
+	gridColsMax      = 6
+	// cardA4 is a card's width over its height: the proportions of a page of
+	// A4, so a preview reads as a sheet of paper at any size.
+	cardA4 = 0.7071
 	// gridMoveDuration is how long a card takes to reach its new place.
 	gridMoveDuration = 240 * time.Millisecond
 )
@@ -43,8 +49,16 @@ func gridCols(width float32) int {
 	if width <= 0 {
 		return 1
 	}
-	n := int((width + gridGap) / (gridCardMinWidth + gridGap))
-	return min(max(n, 1), gridColsMax)
+	n := int(((width + gridGap) / (gridCardWidth + gridGap)) + 0.5)
+	n = min(max(n, 1), gridColsMax)
+	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
+	for n > 1 && cardW(n) < gridCardMinWidth {
+		n--
+	}
+	for n < gridColsMax && cardW(n) > gridCardMaxWidth {
+		n++
+	}
+	return n
 }
 
 // gridLayout places cards in width: each goes to the shortest column, as a
@@ -57,8 +71,8 @@ func gridLayout(cards []Card, width float32) (rects []gridRect, height float32) 
 	}
 	heights := make([]float32, cols)
 	rects = make([]gridRect, len(cards))
-	for i, card := range cards {
-		h := cardW / cardAspectFor(card)
+	for i := range cards {
+		h := cardW / cardA4
 		col := 0
 		for j := 1; j < cols; j++ {
 			if heights[j] < heights[col] {
