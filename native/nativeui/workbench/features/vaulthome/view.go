@@ -477,7 +477,7 @@ func ghostGrid(c *ui.Context, dark bool) {
 func scrollEdge(c *ui.Context, dark bool, scrollY float32, scrollable bool, cache *windowcontrols.FadeCache) {
 	windowcontrols.RenderScrollEdge(c, cache, windowcontrols.ScrollEdgeOptions{
 		Enabled: true, Blur: true, Height: homeHeaderH, ScrollY: scrollY, Tint: theme.Canvas(dark),
-		Scrollable: scrollable,
+		Scrollable: scrollable, Veil: false,
 	})
 }
 

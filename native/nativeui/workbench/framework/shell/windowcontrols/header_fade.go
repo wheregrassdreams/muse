@@ -87,6 +87,13 @@ var (
 // RenderHeaderFade draws a pass-through header strip and its scroll fade.
 // The renderer depends only on UI primitives and values supplied by its host.
 func RenderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeight, scrollY float32, tint ui.Color) {
+	renderHeaderFade(c, cache, enabled, headerHeight, scrollY, tint, true)
+}
+
+// renderHeaderFade is the shared body; veil=false keeps only the blur, for
+// surfaces whose header is already transparent and would otherwise get a
+// flat tint band.
+func renderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeight, scrollY float32, tint ui.Color, veil bool) {
 	if !enabled {
 		ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(headerHeight).PassThrough().
 			Background(tint)
@@ -94,11 +101,11 @@ func RenderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeigh
 	}
 	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(headerHeight + FadeReach).PassThrough().
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			paintHeaderFade(p, cache, r, headerHeight, scrollY, tint)
+			paintHeaderFade(p, cache, r, headerHeight, scrollY, tint, veil)
 		})
 }
 
-func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32, tint ui.Color) {
+func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32, tint ui.Color, veil bool) {
 	cover := min(max(scrollY/headerFadeRamp, 0), 1)
 	if cover <= 0 {
 		return
@@ -124,7 +131,7 @@ func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, s
 			Float(blurDecayU, headerFadeDecay)
 		headerBlurShader.Draw(p, r, shader.Options{Values: cache.blurValues, BackdropBlur: layer.blur})
 	}
-	if headerFadeVeil <= 0 {
+	if !veil || headerFadeVeil <= 0 {
 		return
 	}
 	cache.veilValues.
