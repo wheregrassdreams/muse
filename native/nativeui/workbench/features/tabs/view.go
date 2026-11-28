@@ -204,7 +204,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			if stripWidth > available {
 				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
 				viewport.Children(func() {
-					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight)
+					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
 					if model.Scroll != nil {
 						scroll = scroll.TrackScroll(model.Scroll)
 					}
@@ -271,7 +271,7 @@ func allocateTabs(c *ui.Context, tabs []Tab, available float32) []float32 {
 // still scroll toward: a shadow says there is more without a surface of its
 // own, so it reads the same over a translucent window.
 func tabEdgeShadow(c *ui.Context, right bool) {
-	box := ui.Box(c).Absolute().Top(0).Bottom(0).Width(18).IgnoreInput(true)
+	box := ui.Box(c).Absolute().Top(0).Bottom(0).Width(10).IgnoreInput(true)
 	angle := float32(90)
 	if right {
 		box.Right(0)
@@ -280,7 +280,7 @@ func tabEdgeShadow(c *ui.Context, right bool) {
 		box.Left(0)
 	}
 	box.LinearGradient(ui.LinearGradient{
-		Angle: angle, From: ui.RGBA(0, 0, 0, 0.10), To: ui.Transparent,
+		Angle: angle, From: ui.RGBA(0, 0, 0, 0.07), To: ui.Transparent,
 	})
 }
 
