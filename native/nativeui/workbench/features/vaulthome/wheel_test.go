@@ -37,4 +37,21 @@ func TestWheelOverCardScrolls(t *testing.T) {
 	if scroll.Y <= 0 {
 		t.Fatalf("wheel over a card did not scroll: y=%v max=%v", scroll.Y, scroll.MaxY)
 	}
+	// Up over the header, which floats above the cards: the wheel must reach
+	// the scroll there too, or the page cannot be scrolled back up.
+	scroll.Y = 300
+	tester.Frame()
+	for i := 0; i < 10; i++ {
+		tester.Advance(40 * time.Millisecond)
+		tester.Frame()
+	}
+	before := scroll.Y
+	tester.Wheel(400, 30, 0, -120)
+	for i := 0; i < 10; i++ {
+		tester.Advance(40 * time.Millisecond)
+		tester.Frame()
+	}
+	if scroll.Y >= before {
+		t.Fatalf("wheel over the header did not scroll up: %v to %v", before, scroll.Y)
+	}
 }
