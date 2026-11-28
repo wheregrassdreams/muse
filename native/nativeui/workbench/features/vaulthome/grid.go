@@ -34,9 +34,9 @@ const (
 	// gridCardWidth is the width a card aims for; the grid keeps them
 	// between the least and most, adding or dropping columns rather than
 	// growing them out of the range.
-	gridCardWidth    = 220
-	gridCardMinWidth = 190
-	gridCardMaxWidth = 240
+	gridCardWidth    = 180
+	gridCardMinWidth = 150
+	gridCardMaxWidth = 200
 	gridColsMax      = 6
 	// cardA4 is a card's width over its height: the proportions of a page of
 	// A4, so a preview reads as a sheet of paper at any size.

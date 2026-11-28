@@ -379,13 +379,10 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 	} else {
 		b = b.AspectRatio(cardA4)
 	}
-	switch {
-	case b.Pressed():
+	// Hover paints nothing: a colour change under the pointer animates a
+	// frame, which makes the wheel's glide stutter as cards pass beneath it.
+	if b.Pressed() {
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	case b.Hovered():
-		// A large blurred shadow here forced the whole scroll to repaint on
-		// every hover frame. The accent border is enough of a cue.
-		b.BorderColor(c.Theme().Accent.Alpha(0.55))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	b.Children(func() {
