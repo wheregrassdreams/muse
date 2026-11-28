@@ -75,6 +75,11 @@ type ViewModel struct {
 	ShowInfo  bool
 	ShowMore  bool
 	MoreItems []MenuItem
+	// Scroll keeps the horizontal strip's scrolling in the host's state.
+	Scroll *ui.ScrollState
+	// Surface is the colour behind the strip, which the overflow edges fade
+	// into. Unset falls back to the theme background.
+	Surface ui.Color
 }
 
 // ActionKind names a user intent.
@@ -179,7 +184,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			stripWidth += w
 		}
 		stripWidth += float32(len(widths)-1) * tabGap
-		stripWidth = min(stripWidth, available)
 	}
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
@@ -197,13 +201,36 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			homeButton(c, model.HomeActive, dark, dispatch)
 		}
 		if showTabs {
-			strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).Clip().
-				Gap(tabGap).AlignItems(ui.Center)
-			strip.Children(func() {
-				for i, tab := range model.Tabs {
-					tabView(c, tab, widths[i], dark, model.Style, dispatch)
-				}
-			})
+			if stripWidth > available {
+				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
+				viewport.Children(func() {
+					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight)
+					if model.Scroll != nil {
+						scroll.TrackScroll(model.Scroll)
+					}
+					scroll.Children(func() {
+						strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).
+							Gap(tabGap).AlignItems(ui.Center)
+						strip.Children(func() {
+							for i, tab := range model.Tabs {
+								tabView(c, tab, widths[i], dark, model.Style, dispatch)
+							}
+						})
+					})
+					// The overflow edge is always visible: it tells the user
+					// that more tabs sit to either side.
+					overflowEdge(c, model.Surface, false)
+					overflowEdge(c, model.Surface, true)
+				})
+			} else {
+				strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).Clip().
+					Gap(tabGap).AlignItems(ui.Center)
+				strip.Children(func() {
+					for i, tab := range model.Tabs {
+						tabView(c, tab, widths[i], dark, model.Style, dispatch)
+					}
+				})
+			}
 		}
 		plusButton(c, dispatch)
 		if model.Mode == Flat {
@@ -220,39 +247,35 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	})
 }
 
-// allocateTabs gives every tab a width that fits available, shrinking long
-// titles together before the strip clips.
+// allocateTabs gives every tab its natural width. The strip scrolls when the
+// sum exceeds the viewport instead of shrinking or clipping titles away.
 func allocateTabs(c *ui.Context, tabs []Tab, available float32) []float32 {
 	widths := make([]float32, len(tabs))
-	var natural float32
 	for i, tab := range tabs {
 		w := measureText(c, tab.Title) + 2*tabPadX + tabIcon + 2*tabInnerGap + tabClose
 		if tab.Dirty {
 			w += tabInnerGap + tabDot
 		}
 		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
-		natural += widths[i]
-	}
-	if len(tabs) == 0 {
-		return widths
-	}
-	gaps := float32(len(tabs)-1) * tabGap
-	if natural+gaps <= available {
-		return widths
-	}
-	room := available - gaps
-	minTotal := float32(len(tabs)) * tabMinWidth
-	if room <= minTotal || natural <= minTotal {
-		for i := range widths {
-			widths[i] = tabMinWidth
-		}
-		return widths
-	}
-	scale := (room - minTotal) / (natural - minTotal)
-	for i := range widths {
-		widths[i] = tabMinWidth + (widths[i]-tabMinWidth)*scale
 	}
 	return widths
+}
+
+func overflowEdge(c *ui.Context, surface ui.Color, right bool) {
+	if surface.A == 0 {
+		surface = c.Theme().Background
+	}
+	box := ui.Box(c).Absolute().Top(0).Bottom(0).Width(26).IgnoreInput(true)
+	if right {
+		box.Right(0)
+	} else {
+		box.Left(0)
+	}
+	angle := float32(90)
+	if right {
+		angle = 270
+	}
+	box.LinearGradient(ui.LinearGradient{Angle: angle, From: surface.Alpha(0.9), To: surface.Alpha(0)})
 }
 
 func measureText(c *ui.Context, text string) float32 {

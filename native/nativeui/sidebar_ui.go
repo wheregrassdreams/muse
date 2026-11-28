@@ -18,10 +18,11 @@ func (a *App) renderSidebar(c *ui.Context) {
 		return
 	}
 	model := sidebar.ViewModel{
-		AppName:   "Muse",
-		VaultName: filepath.Base(a.root),
-		ShowAI:    a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
-		Labels:    sidebar.DefaultLabels(),
+		AppName:    "Muse",
+		VaultName:  filepath.Base(a.root),
+		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
+		Labels:     sidebar.DefaultLabels(),
+		ScrollEdge: a.headerFadeEnabled(),
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"

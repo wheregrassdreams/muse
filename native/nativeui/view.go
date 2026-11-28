@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
 	applicationvault "muse/application/vault"
@@ -482,6 +483,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)
+			a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark))
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -490,7 +492,16 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	// move into the tab strip, and the note starts at the top of the paper.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, true)
+		a.renderScrollEdge(c, appearance.Paper(c.Theme().Dark))
 	})
+}
+
+func (a *App) renderScrollEdge(c *ui.Context, background ui.Color) {
+	if !a.headerFadeEnabled() {
+		return
+	}
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(26).PassThrough().
+		Material(glass.ScrollEdge{Background: background})
 }
 
 func (a *App) headerFadeEnabled() bool {

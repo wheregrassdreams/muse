@@ -7,6 +7,7 @@ package vaulthome
 import (
 	"strings"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
@@ -68,6 +69,8 @@ type ViewModel struct {
 	// EmptyTitle and EmptyMessage fill the empty state; either may be
 	// empty.
 	EmptyTitle, EmptyMessage string
+	// ScrollEdge softens cards that scroll under the fixed header.
+	ScrollEdge bool
 	// NewLabel and OpenLabel name the empty state's actions.
 	NewLabel, OpenLabel string
 }
@@ -131,15 +134,20 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			emptyState(c, model, dark, dispatch)
 			return
 		}
-		ui.Scroll(c).Key("vaulthome-scroll-" + model.Title).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
-				switch model.Mode {
-				case List:
-					listView(c, model.Cards, dark, dispatch)
-				default:
-					gridView(c, model.Cards, dark, dispatch)
-				}
+		ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			ui.Scroll(c).Key("vaulthome-scroll-" + model.Title).FillWidth().Grow(1).MinHeight(0).Children(func() {
+				ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Children(func() {
+					switch model.Mode {
+					case List:
+						listView(c, model.Cards, dark, dispatch)
+					default:
+						gridView(c, model.Cards, dark, dispatch)
+					}
+				})
 			})
+			if model.ScrollEdge {
+				scrollEdge(c, theme.Canvas(dark))
+			}
 		})
 	})
 }
@@ -443,6 +451,12 @@ func ghostGrid(c *ui.Context, dark bool) {
 			ghost(318)
 		})
 	})
+}
+
+// scrollEdge fades the cards under the fixed collection header.
+func scrollEdge(c *ui.Context, background ui.Color) {
+	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(26).PassThrough().
+		Material(glass.ScrollEdge{Background: background})
 }
 
 func emptyFade(c *ui.Context, dark bool) {

@@ -8,6 +8,7 @@
 package sidebar
 
 import (
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
@@ -41,6 +42,8 @@ type ViewModel struct {
 	Types       []Collection
 	Notes       []Note
 	Labels      Labels
+	// ScrollEdge softens the note list as it scrolls under the fixed rows.
+	ScrollEdge bool
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -174,7 +177,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		divider(c)
 		eyebrow(c, labels.Notes)
-		notes(c, model.Notes, labels, dispatch)
+		notes(c, model.Notes, labels, model.ScrollEdge, dispatch)
 		footer(c, labels, dispatch)
 	})
 }
@@ -409,21 +412,27 @@ func noteRow(c *ui.Context, note Note, dispatch func(Action)) {
 }
 
 // notes scrolls independently and fills the room the fixed sections leave.
-func notes(c *ui.Context, list []Note, labels Labels, dispatch func(Action)) {
-	ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		if len(list) == 0 {
-			ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
-				ui.Text(c, labels.EmptyNotes).FontSize(12).
-					TextColor(c.Theme().TextMuted.Alpha(0.8)).Wrap()
-			})
-			return
-		}
-		ui.Column(c).FillWidth().Gap(1).Children(func() {
-			for _, note := range list {
-				note := note
-				noteRow(c, note, dispatch)
+func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, dispatch func(Action)) {
+	ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+		ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			if len(list) == 0 {
+				ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
+					ui.Text(c, labels.EmptyNotes).FontSize(12).
+						TextColor(c.Theme().TextMuted.Alpha(0.8)).Wrap()
+				})
+				return
 			}
+			ui.Column(c).FillWidth().Gap(1).Children(func() {
+				for _, note := range list {
+					note := note
+					noteRow(c, note, dispatch)
+				}
+			})
 		})
+		if scrollEdge {
+			ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(22).PassThrough().
+				Material(glass.ScrollEdge{Background: theme.Canvas(c.Theme().Dark)})
+		}
 	})
 }
 

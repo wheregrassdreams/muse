@@ -111,7 +111,7 @@ func MenuSearchWorkspace() string { return Catalog.Format(i18n.Locale(), "menuSe
 // in the language the app shows.
 func MenuFlatStyle() string { return Catalog.Format(i18n.Locale(), "menuFlatStyle", nil) }
 
-// MenuHeaderFade says "顶部模糊"
+// MenuHeaderFade says "滚动边缘"
 // in the language the app shows.
 func MenuHeaderFade() string { return Catalog.Format(i18n.Locale(), "menuHeaderFade", nil) }
 
@@ -553,7 +553,7 @@ func SettingsSearchMatchPulseDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsSearchMatchPulseDetail", nil)
 }
 
-// SettingsHeaderFadeDetail says "…"
+// SettingsHeaderFadeDetail says "内容滚到头部或标签栏下方时渐隐；关掉后为硬边。"
 // in the language the app shows.
 func SettingsHeaderFadeDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsHeaderFadeDetail", nil)

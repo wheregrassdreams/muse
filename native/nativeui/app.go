@@ -168,6 +168,7 @@ type App struct {
 	homeSearch           string
 	homeMode             int
 	homeScroll           ui.ScrollState
+	tabsScroll           ui.ScrollState
 	previewDocs          map[string]*mdoc.Doc
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
