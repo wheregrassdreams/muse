@@ -64,6 +64,7 @@ import (
 	findreplaceui "muse/nativeui/workbench/features/search/findreplace"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	settingsui "muse/nativeui/workbench/features/settings"
+	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/diagnostics"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
@@ -168,6 +169,7 @@ type App struct {
 	homeSearch           string
 	homeMode             int
 	homeScroll           ui.ScrollState
+	homeGrid             vaulthome.GridState
 	tabsScroll           ui.ScrollState
 	sidebarScroll        ui.ScrollState
 	previewDocs          map[string]*mdoc.Doc

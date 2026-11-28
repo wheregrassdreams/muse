@@ -10,6 +10,7 @@ import (
 	mdoc "muse/markdown"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/linkpreview"
+	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
@@ -82,6 +83,7 @@ func (a *App) selectCollection(id string) {
 	a.homeVisible = true
 	a.homeSearch = ""
 	a.homeScroll = ui.ScrollState{}
+	a.homeGrid = vaulthome.GridState{}
 	a.invalidate()
 }
 
