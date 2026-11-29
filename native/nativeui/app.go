@@ -134,14 +134,18 @@ type App struct {
 	workspaceLifecycle         *shellui.WorkspaceLifecycle
 	workspaceState             workspace.State
 	activePane                 workspace.PaneID
-	imagePreview               imagepreviewui.Host
-	imageDocument              *imagedocumentui.Controller
-	documentSave               *noteeditor.SaveActions
-	quickOpen                  *quickopenui.Controller
-	mermaidPreviewHandle       hostingui.Handle
-	backlinksHandle            hostingui.Handle
-	linkPreview                linkpreview.Host
-	navIconPicker              *naviconpicker.Host
+	// paneDocuments is the persistence workflow of every live pane surface.
+	// A pane's content creates it and that content's close releases it, so a
+	// workflow never outlives the pane it saves.
+	paneDocuments        map[workspace.PaneID]*paneDocument
+	imagePreview         imagepreviewui.Host
+	imageDocument        *imagedocumentui.Controller
+	documentSave         *noteeditor.SaveActions
+	quickOpen            *quickopenui.Controller
+	mermaidPreviewHandle hostingui.Handle
+	backlinksHandle      hostingui.Handle
+	linkPreview          linkpreview.Host
+	navIconPicker        *naviconpicker.Host
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -354,6 +358,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		commandPalette:            commandpalette.NewHost(),
 		activeLinkIndex:           &vaultlinkapp.ActiveLinkIndex{},
 		documents:                 documentdialogs.NewHandle(),
+		paneDocuments:             make(map[workspace.PaneID]*paneDocument),
 	}
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
@@ -738,19 +743,28 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		}
 		note = loaded
 	}
+	var owner *noteeditor.Content
 	content, err := noteeditor.NewNativeContent(request.PaneID, note, request.CursorOffset,
 		noteeditor.Dependencies{
 			Documents: a.documentRepository, Recovery: a.documentRecovery,
 			History: a.documentHistory, Events: a.documentEvents,
 		}, noteeditor.NativeEditorOptions{Editor: a.editorOptions()}, func(action noteeditor.Action) {
-			if action.Kind == noteeditor.DocumentChanged && a.activeLinkIndex != nil {
-				a.activeLinkIndex.ScheduleDocument(action.Snapshot.Path, action.Snapshot.DiskSource, time.Now())
+			switch action.Kind {
+			case noteeditor.DocumentChanged:
+				if a.activeLinkIndex != nil {
+					a.activeLinkIndex.ScheduleDocument(action.Snapshot.Path, action.Snapshot.DiskSource, time.Now())
+				}
+			case noteeditor.ContentClosed:
+				// Disposal stops this pane's workflow. The identity check keeps
+				// a replaced surface from releasing its successor.
+				a.releasePaneDocument(action.PaneID, owner)
 			}
 			a.invalidate()
 		})
 	if err != nil {
 		return hostingui.Handle{}, err
 	}
+	owner = content
 	if modal := content.ModalCommands(); modal != nil && a.settingsPanel != nil {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
 	}
@@ -761,6 +775,8 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		content.Close()
 		return hostingui.Handle{}, err
 	}
+	// The pane owns its own save workflow from the moment its content exists.
+	a.registerPaneDocument(request.PaneID, content)
 	if request.Focused {
 		a.activePane = request.PaneID
 		a.configureActiveNote(0)
@@ -985,49 +1001,12 @@ func (a *App) navigateIndexed(path string, offset int) {
 	}
 }
 
+// documentWorkflows binds the application workflow to the focused pane. Work
+// that is inherently about "the current document" (explicit save, save as,
+// recovery and history dialogs) goes through this; the frame tick uses each
+// pane's own workflow from paneDocuments instead.
 func (a *App) documentWorkflows() documentsave.SessionWorkflows {
-	commands := a.noteEditor()
-	return documentsave.SessionWorkflows{
-		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
-		Editing: noteeditor.WorkflowEditingPort(commands),
-		Save: func(path, source string, expected document.Revision) error {
-			if commands == nil {
-				return documentsave.ErrWorkflowUnavailable
-			}
-			if _, err := commands.SaveExact(path, source, expected); err != nil {
-				return err
-			}
-			// A successful application-captured write becomes the pane's new
-			// baseline: when the buffer still shows exactly that source it is
-			// no longer dirty, and the durable revision replaces the stale one.
-			commands.Rebase(path, document.RevisionOf(source), source)
-			return nil
-		},
-		Replace: a.replaceActiveDocument,
-	}
-}
-
-// replaceActiveDocument installs a source the document workflow selected —
-// an external revision, a recovery draft, a history version, or the copy the
-// user chose to keep. The pane stays the owner of the buffer; this only
-// opens the replacement through the same generation-handled transition.
-func (a *App) replaceActiveDocument(path, source string, dirty bool) error {
-	commands := a.noteEditor()
-	if commands == nil {
-		return documentsave.ErrWorkflowUnavailable
-	}
-	if err := commands.Open(document.NewNote(path, source, document.RevisionOf(source)), 0); err != nil {
-		return err
-	}
-	if dirty {
-		commands.MarkDirty()
-	}
-	a.homeVisible = false
-	a.selectedPath = path
-	a.configureActiveNote(0)
-	a.queueLinkIndexSnapshot()
-	a.invalidate()
-	return nil
+	return a.paneWorkflow(a.noteEditor())
 }
 
 func (a *App) save() {
