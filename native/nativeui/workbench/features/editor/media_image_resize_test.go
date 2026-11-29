@@ -153,7 +153,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 		}
 	}
 	hit = h.e.imageHits[0]
-	_, _, _, grip := media.ToolRects(hit.box, h.e.lk.size)
+	grip := media.GripRect(hit.box, h.e.lk.size)
 	x, y := grip.X+grip.W/2, grip.Y+grip.H/2
 	startWidth := hit.obj.w
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: x, Y: y})
@@ -171,7 +171,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 		t.Fatal("cancel did not restore the original image view")
 	}
 	hit = h.e.imageHits[0]
-	_, _, _, grip = media.ToolRects(hit.box, h.e.lk.size)
+	grip = media.GripRect(hit.box, h.e.lk.size)
 	x, y = grip.X+grip.W/2, grip.Y+grip.H/2
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: x, Y: y})
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 40, Y: y + 20})
@@ -225,8 +225,10 @@ func TestImageHoverPreviewPassesResolvedPathWithoutChangingSource(t *testing.T) 
 		t.Fatal("no rendered image region")
 	}
 	hit := h.e.imageHits[0]
-	preview, _, _, _ := media.ToolRects(hit.box, h.e.lk.size)
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: preview.X + preview.W/2, Y: preview.Y + preview.H/2})
+	// A missing picture previews from its body, the path the old preview chip
+	// also ran; the action row's own button is covered by the editor chrome
+	// tests.
+	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2})
 	if got != filepath.Join(dir, "sample file.png") {
 		t.Fatalf("preview callback got %q", got)
 	}
@@ -272,11 +274,9 @@ func TestStandaloneImageAlignmentSurvivesSourceReveal(t *testing.T) {
 			}
 			hit := h.e.imageHits[0]
 			if tc.left {
-				h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2)
-				h.frame()
-				hit = h.e.imageHits[0]
-				_, _, align, _ := media.ToolRects(hit.box, h.e.lk.size)
-				h.tt.ClickAt(align.X+align.W/2, align.Y+align.H/2)
+				// The UI no longer offers left alignment: drive the kept branch
+				// directly so a future block-level layout still has coverage.
+				h.e.toggleImageAlignment(hit)
 				h.frame()
 				hit = h.e.imageHits[0]
 			}

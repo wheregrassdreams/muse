@@ -66,7 +66,7 @@ func TestTheImageResizeGripIsOneRoundedL(t *testing.T) {
 		inset = 6
 		bend  = 4
 	)
-	_, _, _, grip := media.ToolRects(h.e.imageHits[0].box, h.e.lk.size)
+	grip := media.GripRect(h.e.imageHits[0].box, h.e.lk.size)
 	x := float64(h.e.elemRect.X + grip.X + grip.W - inset - 1)
 	y := float64(h.e.elemRect.Y + grip.Y - h.e.scroll.Y + grip.H - inset - 1)
 	img := h.tt.Image()

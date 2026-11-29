@@ -18,6 +18,9 @@ import (
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	"muse/nativeui/workbench/features/editor/feedback"
 	render "muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/blockactions"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 )
 
@@ -705,6 +708,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		if e.autoScroll() {
 			c.After(16 * time.Millisecond)
 		}
+		// The image under the pointer carries the shared block action row at
+		// its top-right. It is built before the table's chrome, so a menu the
+		// table opens still sits above it.
+		e.imageActionsView(c, b)
 		// The rail floats over the document's right edge, and follows the pointer
 		// there as an overlay does.
 		tableUI := e.tableUI()
@@ -734,6 +741,63 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	// handle leaves neither the bar nor the block it carried in the editor.
 	e.blockDrag.session.Settle()
 	return root
+}
+
+// imageActionRowWidth is the room the image actions need inside the picture:
+// two buttons, the gap between them, and the row's inset on either side.
+const imageActionRowWidth = 2*actionbutton.DefaultSize + blockactions.Gap + 2*blockactions.DefaultPadding
+
+// imageActionsView floats a hovered image's actions at its top-right corner in
+// the shared block action row. It runs in the build pass, so a button's click is
+// applied by the frame that draws the button.
+//
+// The box comes from the last paint, which publishes the image hits, and is
+// converted from the document's coordinates to the window's: an overlay lives
+// in the window, not in the scrolled page.
+func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
+	hit, ok := e.imageChromeHit()
+	if !ok || hit.obj == nil {
+		return
+	}
+	// A row that does not fit inside the picture would spill over the text
+	// beside it: a picture too narrow to hold its two buttons shows none.
+	if hit.box.W < imageActionRowWidth {
+		return
+	}
+	bounds := ui.Rect{
+		X: viewport.X + hit.box.X,
+		Y: viewport.Y - e.scroll.Y + hit.box.Y,
+		W: hit.box.W,
+		H: hit.box.H,
+	}
+	// The document's painter clips to the viewport; a window overlay does not,
+	// so an image whose top edge has scrolled away keeps its corner row out of
+	// the window's own chrome.
+	if bounds.Y < viewport.Y {
+		return
+	}
+	path, leaf := hit.obj.imagePath, hit.leaf
+	// A click lands on a button, which takes the press's focus; the editor
+	// keeps the keyboard for the action, as a chip inside the text did.
+	blockactions.Render(c, blockactions.Model{
+		Bounds: bounds,
+		Dark:   e.lk.dark,
+		Actions: []blockactions.Action{
+			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
+				e.Focus()
+				if e.opts.OnImagePreview != nil {
+					e.opts.OnImagePreview(path)
+				}
+			}},
+			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+				e.Focus()
+				if leaf != nil {
+					e.toggleSource(leaf)
+				}
+			}},
+		},
+		Visible: true,
+	})
 }
 
 // vaultItemInsertionOffset intentionally returns no value outside the active

@@ -151,21 +151,16 @@ func TestAPictureHasASourceControlToo(t *testing.T) {
 	if got := disp(); got != "￼" {
 		t.Fatalf("the picture draws %q, want the object alone", got)
 	}
-	chip := pictureControl(h, pic)
-	h.tt.Move(chip.X+6, chip.Y+4)
-	h.frame()
-	h.tt.ClickAt(chip.X+6, chip.Y+4)
+	if !pressPictureTag(h) {
+		t.Fatal("the drawing picture has no source control")
+	}
 	h.frame()
 	if got := disp(); !strings.Contains(got, "![图](a.png)") {
 		t.Fatalf("the control showed %q, want the tag", got)
 	}
-	for _, l := range h.e.leaves {
-		if h.e.pictureBlock(l) {
-			chip = pictureControl(h, l)
-			break
-		}
+	if !pressPictureTag(h) {
+		t.Fatal("the revealed picture has no way back")
 	}
-	h.tt.ClickAt(chip.X+6, chip.Y+4)
 	h.frame()
 	if got := disp(); got != "￼" {
 		t.Fatalf("the control put back %q, want the picture again", got)

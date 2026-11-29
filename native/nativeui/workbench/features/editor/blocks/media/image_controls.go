@@ -148,6 +148,8 @@ func ResizeImageSource(host ImageResizeHost, image ImageSource, width, intrinsic
 
 // ImageAlignmentState tracks host-local presentation overrides by source
 // offset. Standalone images default to centered; false means explicitly left.
+// A block image is always centred: no UI path stores false, and the left
+// branch is kept for a future block-level layout.
 type ImageAlignmentState struct {
 	centered map[int]bool
 }
@@ -181,6 +183,8 @@ func (s *ImageAlignmentState) Centered(sourceOffset int) bool {
 	return !exists || centered
 }
 
+// Toggle flips an image between centred and left. It is kept for a future
+// block-level layout: a block image is centred and no UI path calls it.
 func (s *ImageAlignmentState) Toggle(sourceOffset int) bool {
 	if s == nil || sourceOffset < 0 {
 		return true

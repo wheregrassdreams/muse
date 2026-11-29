@@ -73,6 +73,27 @@ func (e *Editor) imageAt(x, y float32) (imageHit, bool) {
 	return imageHit{}, false
 }
 
+// imageChromeHit returns the image whose chrome is shown: the one under the
+// pointer, or the one being resized, whose handle must stay under the pointer
+// that took it even as the pointer leaves the picture. The build and paint
+// passes share this one rule.
+func (e *Editor) imageChromeHit() (imageHit, bool) {
+	if hit, ok := e.imageAt(e.pointerX, e.pointerY); ok {
+		return hit, true
+	}
+	d := e.imageDrag
+	if d == nil || d.hit.obj == nil {
+		return imageHit{}, false
+	}
+	for i := len(e.imageHits) - 1; i >= 0; i-- {
+		hit := e.imageHits[i]
+		if hit.obj != nil && hit.obj.imageSource.From == d.hit.obj.imageSource.From && hit.obj.imageSource.To == d.hit.obj.imageSource.To {
+			return hit, true
+		}
+	}
+	return imageHit{}, false
+}
+
 // copyImageObject places an Obsidian-compatible internal embed on the
 // Markdown clipboard, keeping the original asset file in place.
 func (e *Editor) copyImageObject(path string) {
@@ -103,10 +124,16 @@ func (e *Editor) CopyImageObject(path string) {
 	e.copyImageObject(path)
 }
 
+// imageAlignCenter reports whether a standalone image is centred. A block image
+// is always centred: the state defaults to centred, and nothing in the UI
+// stores left any more (see toggleImageAlignment, kept for a future layout).
 func (e *Editor) imageAlignCenter(sourceFrom int) bool {
 	return e.imageAlignments.Centered(sourceFrom)
 }
 
+// toggleImageAlignment is kept for a future block-level layout: a block image
+// is centred and nothing in the UI offers left alignment, so no UI path reaches
+// it today.
 func (e *Editor) toggleImageAlignment(hit imageHit) {
 	if hit.obj == nil || !hit.obj.block || hit.obj.imageSource.From < 0 {
 		return

@@ -49,62 +49,11 @@ func SizedImageDimensions(baseW, baseH float32, size ImageSize, width float32) (
 	return fw, fh
 }
 
-// ToolRects returns the stable hit regions for image controls and resize grip.
-func ToolRects(box ui.Rect, size float32) (preview, source, align, grip ui.Rect) {
+// GripRect returns an image's resize handle: a square at its lower-right
+// corner, big enough to press and small enough to stay out of the picture. The
+// image's actions are not here: they are the shared block action row, drawn
+// from the editor's build pass.
+func GripRect(box ui.Rect, size float32) ui.Rect {
 	button := max(size*1.4, 22)
-	preview = ui.Rect{X: box.X + box.W - button*3 - 6, Y: box.Y + 4, W: button, H: button}
-	align = ui.Rect{X: box.X + box.W - button*2 - 4, Y: box.Y + 4, W: button, H: button}
-	source = ui.Rect{X: box.X + box.W - button - 2, Y: box.Y + 4, W: button, H: button}
-	grip = ui.Rect{X: box.X + box.W - button, Y: box.Y + box.H - button, W: button, H: button}
-	return
-}
-
-// ImageToolAction is the semantic result of hit-testing an image affordance.
-type ImageToolAction uint8
-
-const (
-	ImageToolNone ImageToolAction = iota
-	ImageToolPreview
-	ImageToolSource
-	ImageToolAlign
-	ImageToolResize
-)
-
-// ImageToolAt resolves a pointer against an image's control regions. The host
-// decides which editor operation or application callback handles the result.
-func ImageToolAt(box ui.Rect, size, x, y float32, block bool) ImageToolAction {
-	preview, source, align, grip := ToolRects(box, size)
-	switch {
-	case preview.Contains(x, y):
-		return ImageToolPreview
-	case source.Contains(x, y):
-		return ImageToolSource
-	case block && align.Contains(x, y):
-		return ImageToolAlign
-	case grip.Contains(x, y):
-		return ImageToolResize
-	default:
-		return ImageToolNone
-	}
-}
-
-// ImageToolButton is a backend-neutral presentation instruction for one image
-// tool. The editor renderer supplies actual colors, borders, and text shaping.
-type ImageToolButton struct {
-	Bounds ui.Rect
-	Label  string
-}
-
-// ImageToolButtons returns the visible media controls in paint order.
-func ImageToolButtons(box ui.Rect, size float32, block, centered bool) []ImageToolButton {
-	preview, source, align, _ := ToolRects(box, size)
-	buttons := []ImageToolButton{{Bounds: preview, Label: "↗"}}
-	if block {
-		label := "↤"
-		if centered {
-			label = "↔"
-		}
-		buttons = append(buttons, ImageToolButton{Bounds: align, Label: label})
-	}
-	return append(buttons, ImageToolButton{Bounds: source, Label: "</>"})
+	return ui.Rect{X: box.X + box.W - button, Y: box.Y + box.H - button, W: button, H: button}
 }

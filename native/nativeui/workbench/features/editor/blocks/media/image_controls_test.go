@@ -82,18 +82,14 @@ func TestImageResizeGestureClampsPreviewWidth(t *testing.T) {
 	}
 }
 
-func TestImageToolPresentationAndHitTargetsAgree(t *testing.T) {
+func TestGripRectSitsAtTheLowerRightCorner(t *testing.T) {
 	box := ui.Rect{X: 20, Y: 30, W: 300, H: 180}
-	buttons := ImageToolButtons(box, 16, true, false)
-	if len(buttons) != 3 || buttons[1].Label != "↤" {
-		t.Fatalf("standalone image tools = %#v", buttons)
+	grip := GripRect(box, 16)
+	if grip.W != grip.H || grip.W < 22 {
+		t.Fatalf("grip = %+v, want a square at least 22 DIP wide", grip)
 	}
-	if got := ImageToolAt(box, 16, buttons[0].Bounds.X+1, buttons[0].Bounds.Y+1, true); got != ImageToolPreview {
-		t.Fatalf("preview hit = %v", got)
-	}
-	_, _, _, grip := ToolRects(box, 16)
-	if got := ImageToolAt(box, 16, grip.X+1, grip.Y+1, false); got != ImageToolResize {
-		t.Fatalf("resize hit = %v", got)
+	if grip.X+grip.W != box.X+box.W || grip.Y+grip.H != box.Y+box.H {
+		t.Fatalf("grip %+v does not end at the image's lower-right corner %+v", grip, box)
 	}
 }
 
