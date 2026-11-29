@@ -510,6 +510,12 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		if inner > 0 {
 			box = box.Height(inner).MinHeight(0).Clip()
 		}
+		// A card shows a picture of its note, not a page of its own: a wheel
+		// over the preview turns the overview, never something inside the
+		// card, and a click on it opens the note like a click on the card's
+		// margin. The bounded height stays — it is what keeps the preview
+		// from shaping the whole note.
+		box = box.IgnoreInput(true)
 		if fade > 0 {
 			box = box.MaskLinearGradient(ui.LinearGradient{
 				Angle: 180,
