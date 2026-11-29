@@ -65,6 +65,18 @@ const (
 	// slices that thin out.
 	blockGhostFadeH     float32 = 24
 	blockGhostFadeSteps int     = 8
+	// blockGhostMaxW and blockGhostMaxH cap what a drag carries: a block
+	// larger than either shrinks to fit, so a big table follows the hand as a
+	// thumbnail instead of a sheet as wide as the window. blockGhostShare is
+	// how much of the window the cap may take, so a small window keeps its
+	// margin even under the constant.
+	blockGhostMaxW  float32 = 560
+	blockGhostMaxH  float32 = 420
+	blockGhostShare float32 = 0.7
+	// blockGhostRasterCap is the most a bitmap's larger axis may be, in
+	// pixels: a thumbnail loses nothing below that, and a huge table would
+	// otherwise cost a texture of tens of megabytes.
+	blockGhostRasterCap float32 = 1600
 )
 
 // blockGripDrag is the value a grip drags: the block's first line. A block
@@ -103,13 +115,22 @@ type blockDragState struct {
 // source, so a paragraph goes as its whole text, a picture as its pixels and a
 // table as its grid.
 //
-// w and h are the size the ghost shows, clamped to the window; cutH says the
-// block is taller than that, and that its end fades out where the window cut
-// it. rect is where the last frame put it in the window.
+// w and h are the size the ghost shows: the block's own, or smaller when the
+// block is over the cap, so that a block too large to carry is a thumbnail of
+// itself. scale is what the block's box was multiplied by to get there, 1 for
+// a block under the cap. rasterW and rasterH are the bitmap's size, never
+// smaller than what shows so that the thumbnail is not drawn from a crop.
+//
+// cutH says the window itself is smaller than the capped ghost, which is then
+// cut as it always was and its end fades out. rect is where the last frame put
+// it in the window.
 type blockGhost struct {
 	lineStart int
 	canvas    *ui.Canvas
+	rasterW   float32
+	rasterH   float32
 	w, h      float32
+	scale     float32
 	cutH      bool
 	rect      ui.Rect
 }
@@ -448,26 +469,27 @@ func (e *Editor) blockDragBarView(c *ui.Context) {
 // pointer, never from the block's own corner, and it takes no input: what is
 // under it is still the document.
 //
-// The size is the block's own, so a ghost is the block and not a card about it.
-// A block larger than the window is cut, not scaled down: its end fades out
-// (see paintBlockGhost) rather than shrinking the text to nothing.
+// The size starts at the block's own, so a ghost is the block and not a card
+// about it. A block over the cap is scaled down to it, keeping its shape: a
+// table too big to carry follows the hand as a thumbnail. Only a window too
+// small for even the capped ghost cuts it, and its end then fades out (see
+// paintBlockGhost).
 func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
 	box, ok := e.blockGhostBox()
 	if !ok {
 		return
 	}
 	winW, winH := c.Size()
-	w := min(box.W, winW-2*blockGhostMargin)
-	h := min(box.H, winH-2*blockGhostMargin)
+	w, h, scale, cutH := blockGhostSize(box.W, box.H, winW, winH)
 	if w <= 0 || h <= 0 {
 		return
 	}
 	g := &e.blockDrag.ghost
-	if g.lineStart != e.blockDrag.from || g.w != w || g.h != h {
+	if g.lineStart != e.blockDrag.from || g.w != w || g.h != h || g.cutH != cutH {
 		// A new block, or a window that changed under the drag: the old bitmap
 		// is the wrong size for the box the ghost shows, so the paint takes a
 		// new one before the overlay draws it.
-		*g = blockGhost{lineStart: e.blockDrag.from, w: w, h: h, cutH: box.H > h}
+		*g = blockGhost{lineStart: e.blockDrag.from, w: w, h: h, scale: scale, cutH: cutH}
 	}
 	// The ghost follows the pointer, down and to the right, and is kept inside
 	// the window.
@@ -482,6 +504,39 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 			Opacity(blockGhostAlpha).IgnoreInput(true).
 			Draw(func(p *ui.Painter, box ui.Rect) { e.paintBlockGhost(p, box) })
 	})
+}
+
+// blockGhostSize returns the size a block of w×h shows at as a drag's ghost,
+// the scale its box is shrunk by, and whether the window still cuts it. The
+// cap gives way to the window, so a small window keeps its margin; the scale
+// is never more than 1, so a small block is never blown up.
+func blockGhostSize(w, h, winW, winH float32) (gw, gh, scale float32, cutH bool) {
+	if w <= 0 || h <= 0 {
+		return 0, 0, 0, false
+	}
+	maxW := min(blockGhostMaxW, blockGhostShare*winW)
+	maxH := min(blockGhostMaxH, blockGhostShare*winH)
+	if maxW <= 0 || maxH <= 0 {
+		return 0, 0, 0, false
+	}
+	scale = min(1, min(maxW/w, maxH/h))
+	gw, gh = w*scale, h*scale
+	// The cap leaves the window's margin on its own; only a window too small
+	// for the cap itself has to cut what it shows.
+	fitW, fitH := winW-2*blockGhostMargin, winH-2*blockGhostMargin
+	if gw > fitW || gh > fitH {
+		gw, gh = min(gw, fitW), min(gh, fitH)
+		cutH = true
+	}
+	return gw, gh, scale, cutH
+}
+
+// blockGhostRaster returns the size a block's bitmap is taken at: the block's
+// own, scaled down so that neither axis passes blockGhostRasterCap. The whole
+// block is kept, since what is drawn is a thumbnail of it, not a crop.
+func blockGhostRaster(w, h float32) (float32, float32) {
+	r := min(1, min(blockGhostRasterCap/w, blockGhostRasterCap/h))
+	return w * r, h * r
 }
 
 // blockGhostBox is the box of the block a drag carries, in document
@@ -539,22 +594,44 @@ func (e *Editor) blockGhostSnapshot(p *ui.Painter, ox, oy float32) {
 		return
 	}
 	box, ok := e.blockGhostBox()
-	if !ok {
+	if !ok || box.W <= 0 || box.H <= 0 {
 		return
 	}
 	s := &e.renderScratch
+	// The bitmap is the block at raster size, taken from the box the frame
+	// holds. A ghost the window cuts is taken at the size it shows, from the
+	// block's corner, as it always was; a scaled ghost is taken whole, at the
+	// block's own size capped for memory, and painted at that scale, so what
+	// shrinks is the bitmap and not what it holds.
 	area := ui.Rect{X: ox + box.X, Y: oy + box.Y, W: g.w, H: g.h}
+	rw, rh, paintScale := g.w, g.h, float32(1)
+	if !g.cutH {
+		area.W, area.H = box.W, box.H
+		rw, rh = blockGhostRaster(box.W, box.H)
+		paintScale = rw / box.W
+	}
 	frame := render.Frame{
 		Revision: e.Session.Revision(),
-		Viewport: ui.Rect{W: g.w, H: g.h},
+		Viewport: ui.Rect{W: area.W, H: area.H},
 		Style:    e.renderStyle(),
 		Behind:   blockGhostOverlays(s.behind, area),
 		Blocks:   blockGhostBlocks(s.blocks, area),
 		InFront:  blockGhostOverlays(s.inFront, area),
 	}
-	cv := ui.NewCanvas(int(math.Ceil(float64(g.w))), int(math.Ceil(float64(g.h))))
-	cv.Draw(p, func(cp *ui.Painter) { render.Paint(cp, frame, s.resources.ports()) })
+	cv := ui.NewCanvas(int(math.Ceil(float64(rw))), int(math.Ceil(float64(rh))))
+	cv.Draw(p, func(cp *ui.Painter) {
+		if paintScale == 1 {
+			render.Paint(cp, frame, s.resources.ports())
+			return
+		}
+		// The block is laid out at its own size, so a bitmap capped for
+		// memory is painted through a scale that fits the whole of it.
+		cp.Transform(ui.Scaling(paintScale, paintScale), 0, 0, func() {
+			render.Paint(cp, frame, s.resources.ports())
+		})
+	})
 	g.canvas = cv
+	g.rasterW, g.rasterH = rw, rh
 }
 
 // blockGhostBlocks copies the blocks of a painted frame that lie in area, moved
@@ -633,28 +710,36 @@ func unionRect(r, b ui.Rect) ui.Rect {
 	return ui.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
 }
 
-// paintBlockGhost shows the block's bitmap in the ghost's box. A block cut by
-// the window is cropped, never scaled: what shows is the block at its own size.
+// paintBlockGhost shows the block's bitmap in the ghost's box. The bitmap is
+// the block at rasterW×rasterH, and the box is what it shows at, so a scaled
+// ghost is the whole block drawn down to the thumbnail's size, while a ghost
+// the window cut shows only the part that fits, at the block's own scale.
 func (e *Editor) paintBlockGhost(p *ui.Painter, box ui.Rect) {
 	g := &e.blockDrag.ghost
 	if g.canvas == nil || box.W <= 0 || box.H <= 0 {
 		return
 	}
 	img := g.canvas.Bitmap()
-	src := ui.Rect{W: box.W, H: box.H}
+	// The bitmap is the block at rasterW×rasterH; the box is the size that
+	// shows, so ImageRegion stretches the whole block down into a scaled
+	// ghost's box and leaves it alone in a cut one, whose bitmap is already
+	// the size it shows.
+	src := ui.Rect{W: g.rasterW, H: g.rasterH}
+	shownH := box.H
 	if g.cutH {
 		// The block goes on below the window: its last band thins out instead
 		// of ending on a line the eye would read as its end.
 		src.H = max(box.H-blockGhostFadeH, 0)
+		shownH = src.H
 	}
-	p.ImageRegion(img, src, ui.Rect{X: box.X, Y: box.Y, W: src.W, H: src.H}, ui.ImageOptions{})
-	if fade := box.H - src.H; fade > 0 {
+	p.ImageRegion(img, src, ui.Rect{X: box.X, Y: box.Y, W: box.W, H: shownH}, ui.ImageOptions{})
+	if fade := box.H - shownH; fade > 0 {
 		for i := 0; i < blockGhostFadeSteps; i++ {
 			t0 := float32(i) / float32(blockGhostFadeSteps)
 			t1 := float32(i+1) / float32(blockGhostFadeSteps)
 			p.ImageRegion(img,
 				ui.Rect{X: 0, Y: src.H + fade*t0, W: src.W, H: fade * (t1 - t0)},
-				ui.Rect{X: box.X, Y: box.Y + src.H + fade*t0, W: src.W, H: fade * (t1 - t0)},
+				ui.Rect{X: box.X, Y: box.Y + shownH + fade*t0, W: src.W, H: fade * (t1 - t0)},
 				ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, 1-t1)})
 		}
 	}

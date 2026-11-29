@@ -718,9 +718,27 @@ func dragBlockTo(h *dropHarness, off int, x, y float32) {
 	h.tt.Frame()
 }
 
+// newSizedDropHarness is newDropHarness in a window of winW×winH: the ghost's
+// cap gives way to the window, so a small window is what tests it.
+func newSizedDropHarness(t *testing.T, src string, winW, winH int) *dropHarness {
+	t.Helper()
+	h := &dropHarness{t: t}
+	h.e = New(src, editorTestOptions(Options{FontSize: 16}))
+	h.tt = ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			ui.Box(c).Height(24).FillWidth()
+			h.e.View(c).Grow(1)
+		})
+	}, winW, winH)
+	h.tt.Frame()
+	h.tt.Frame()
+	return h
+}
+
 // The block a drag carries is shown as itself, ghosted: the paragraph's whole
-// text, not a card holding its first line. It is the block's own pixels at the
-// block's own size, and it is only there while the drag is.
+// text, not a card holding its first line. A block over the ghost's cap is the
+// block scaled down, never a crop of it, and it is only there while the drag
+// is.
 func TestTheGhostIsTheBlockItself(t *testing.T) {
 	h := newDropHarness(t, ghostParagraph, Options{FontSize: 16})
 	first := h.e.leafAt(0)
@@ -737,12 +755,19 @@ func TestTheGhostIsTheBlockItself(t *testing.T) {
 		t.Fatal("the drag shows no ghost")
 	}
 
-	// The block's own size, not the column's and not the old card's 260 DIP.
-	if math.Abs(float64(g.rect.W-first.w)) > .5 {
-		t.Fatalf("the ghost is %v wide, want the block's %v", g.rect.W, first.w)
+	// The block is as wide as the column, past the ghost's cap: it shows
+	// scaled down to the cap, in the block's own shape rather than its size.
+	if g.rect.W > blockGhostMaxW+.5 || g.rect.H > blockGhostMaxH+.5 {
+		t.Fatalf("the ghost is %vx%v, over the %vx%v cap", g.rect.W, g.rect.H, blockGhostMaxW, blockGhostMaxH)
 	}
-	if math.Abs(float64(g.rect.H-first.h)) > .5 {
-		t.Fatalf("the ghost is %v tall, want the block's %v", g.rect.H, first.h)
+	if g.scale <= 0 || g.scale >= 1 {
+		t.Fatalf("a block over the cap shows at scale %v, want it shrunk", g.scale)
+	}
+	if want, got := first.w/first.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the block's %vx%v shape", g.rect.W, g.rect.H, first.w, first.h)
+	}
+	if g.cutH {
+		t.Fatal("the ghost of a block that fits the window was cut")
 	}
 
 	// Every line the block has: a card of one first line would show one band.
@@ -754,8 +779,8 @@ func TestTheGhostIsTheBlockItself(t *testing.T) {
 	if got := inkedBands(after, g.rect, ghostInkLimit); got != want {
 		t.Fatalf("the ghost carries %d lines of text, want the block's %d", got, want)
 	}
-	if ext := shapesExtent(gripShapes(after, g.rect)); ext.W < .6*first.w {
-		t.Fatalf("the ghost's ink spans %v DIP, want about the block's %v: that is a chip's width", ext.W, first.w)
+	if ext := shapesExtent(gripShapes(after, g.rect)); ext.W < .6*g.rect.W {
+		t.Fatalf("the ghost's ink spans %v DIP of its %v, want about the block's text: that is a chip's width", ext.W, g.rect.W)
 	}
 
 	// It is the block's ink, ghosted: darker than the page, lighter than the
@@ -774,13 +799,13 @@ func TestTheGhostIsTheBlockItself(t *testing.T) {
 	}
 }
 
-// The ghost follows the pointer, keeps the block's size while it goes, and
+// The ghost follows the pointer, keeps the size it was given while it goes, and
 // takes no input: what is under it is still the document.
 func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
 	h := newDropHarness(t, ghostParagraph, Options{FontSize: 16})
 	first := h.e.leafAt(0)
-	// The ghost's left stands at pointer+12, and a full-width block's already
-	// reaches the window's right margin from here: the move goes left.
+	// The ghost's left stands at pointer+12, well inside the window's right
+	// margin from here: the move shows whole, nothing clamped.
 	pX, pY := h.e.elemRect.X+h.e.colX+20, h.e.elemRect.Y+300
 	dragBlockTo(h, first.lineStart, pX, pY)
 	g := h.e.blockDrag.ghost
@@ -799,8 +824,12 @@ func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
 	if moved.W != start.W || moved.H != start.H {
 		t.Fatalf("the ghost changed size as it moved: %+v, then %+v", start, moved)
 	}
-	if math.Abs(float64(moved.W-first.w)) > .5 || math.Abs(float64(moved.H-first.h)) > .5 {
-		t.Fatalf("the ghost is %vx%v, want the block's %vx%v", moved.W, moved.H, first.w, first.h)
+	// The block's shape, at the cap it was shrunk to, not its own size.
+	if want, got := first.w/first.h, moved.W/moved.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the block's %vx%v shape", moved.W, moved.H, first.w, first.h)
+	}
+	if moved.W > blockGhostMaxW+.5 || moved.H > blockGhostMaxH+.5 {
+		t.Fatalf("the ghost is %vx%v, over the %vx%v cap", moved.W, moved.H, blockGhostMaxW, blockGhostMaxH)
 	}
 
 	// A press on the ghost reaches the document under it: the editor's text
@@ -815,7 +844,7 @@ func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
 }
 
 // A picture's ghost is the picture: its own pixels, in the slot the block
-// paints, at the block's size.
+// paints, shrunk whole under the cap.
 func TestTheGhostOfAPictureIsThePicture(t *testing.T) {
 	h, hit := pictureDropHarness(t, "![flat](flat.png)\n\nafter\n")
 	l := hit.leaf
@@ -824,13 +853,24 @@ func TestTheGhostOfAPictureIsThePicture(t *testing.T) {
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
 	}
-	if math.Abs(float64(g.rect.W-l.w)) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
-		t.Fatalf("the ghost is %vx%v, want the picture block's %vx%v", g.rect.W, g.rect.H, l.w, l.h)
+	if g.rect.W > blockGhostMaxW+.5 || g.rect.H > blockGhostMaxH+.5 {
+		t.Fatalf("the ghost is %vx%v, over the %vx%v cap", g.rect.W, g.rect.H, blockGhostMaxW, blockGhostMaxH)
+	}
+	if want, got := l.w/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the picture block's %vx%v shape", g.rect.W, g.rect.H, l.w, l.h)
+	}
+	if g.cutH {
+		t.Fatal("the picture's ghost was cut, not scaled")
 	}
 	// The flat fixture is a mid grey, so its box in the ghost reads as 60% of
-	// that over the page: its pixels, not a placeholder.
+	// that over the page: its pixels, not a placeholder. The box sits in the
+	// block at its own scale, which the ghost shrinks from.
 	img := h.tt.Image()
-	pic := ui.Rect{X: g.rect.X + hit.box.X - l.x, Y: g.rect.Y + hit.box.Y - l.y, W: hit.box.W, H: hit.box.H}
+	pic := ui.Rect{
+		X: g.rect.X + (hit.box.X-l.x)*g.scale,
+		Y: g.rect.Y + (hit.box.Y-l.y)*g.scale,
+		W: hit.box.W * g.scale, H: hit.box.H * g.scale,
+	}
 	want := .6*120 + .4*255
 	got := meanLuma(img, ui.Rect{X: pic.X + pic.W*.3, Y: pic.Y + pic.H*.3, W: pic.W * .4, H: pic.H * .4})
 	if math.Abs(got-want) > 10 {
@@ -838,7 +878,8 @@ func TestTheGhostOfAPictureIsThePicture(t *testing.T) {
 	}
 }
 
-// A table's ghost is its grid: the rules across it and the text in its cells.
+// A table's ghost is its grid: the rules across it and the text in its cells,
+// at the cap the table is too big for.
 func TestTheGhostOfATableIsTheGrid(t *testing.T) {
 	h := newDropHarness(t, tableDoc+"\npara text\n", Options{FontSize: 16})
 	l := h.e.leafAt(0)
@@ -850,8 +891,14 @@ func TestTheGhostOfATableIsTheGrid(t *testing.T) {
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
 	}
-	if math.Abs(float64(g.rect.W-tableViewportWidth(l))) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
-		t.Fatalf("the ghost is %vx%v, want the table's %vx%v", g.rect.W, g.rect.H, tableViewportWidth(l), l.h)
+	if g.rect.W > blockGhostMaxW+.5 || g.rect.H > blockGhostMaxH+.5 {
+		t.Fatalf("the ghost is %vx%v, over the %vx%v cap", g.rect.W, g.rect.H, blockGhostMaxW, blockGhostMaxH)
+	}
+	if want, got := tableViewportWidth(l)/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the table's %vx%v shape", g.rect.W, g.rect.H, tableViewportWidth(l), l.h)
+	}
+	if g.scale >= 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: want it shrunk whole", g.scale, g.cutH)
 	}
 	img := h.tt.Image()
 	// The grid's rules cross the whole table, faint at 60% but plainly there:
@@ -882,7 +929,7 @@ func TestACutGhostFadesWhereTheWindowEndsIt(t *testing.T) {
 				if e.blockDrag.ghost.canvas == nil {
 					cv := ui.NewCanvas(200, 200)
 					cv.Draw(p, func(cp *ui.Painter) { cp.Fill(ui.Rect{W: 200, H: 200}, ui.RGBA(0, 0, 0, 1), 0) })
-					e.blockDrag.ghost = blockGhost{canvas: cv, w: 200, h: 200, cutH: true}
+					e.blockDrag.ghost = blockGhost{canvas: cv, rasterW: 200, rasterH: 200, w: 200, h: 200, cutH: true}
 				}
 				e.paintBlockGhost(p, ui.Rect{X: 20, Y: 20, W: 200, H: 200})
 			})
@@ -905,9 +952,10 @@ func TestACutGhostFadesWhereTheWindowEndsIt(t *testing.T) {
 	}
 }
 
-// A block taller than the window is cut, not scaled down: the ghost keeps the
-// window's height, says its end was cut, and stays inside the window.
-func TestATallBlocksGhostIsCutAndStaysInTheWindow(t *testing.T) {
+// A block taller than the ghost's cap shrinks to it whole: the ghost is the
+// block's own shape at the cap, inside the window with its margins, not a crop
+// of it.
+func TestATallBlocksGhostShrinksToTheCap(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("```go\n")
 	for i := 0; i < 32; i++ {
@@ -925,8 +973,8 @@ func TestATallBlocksGhostIsCutAndStaysInTheWindow(t *testing.T) {
 	if l == nil {
 		t.Fatal("the fixture lost its code block")
 	}
-	if l.h <= 560 {
-		t.Fatalf("the code block is %v tall: the fixture is not taller than the window", l.h)
+	if l.h <= blockGhostMaxH {
+		t.Fatalf("the code block is %v tall: the fixture is not taller than the cap", l.h)
 	}
 	x, y := h.e.elemRect.X+h.e.colX+40, h.e.elemRect.Y+l.y+12
 	h.tt.Move(x, y)
@@ -937,21 +985,153 @@ func TestATallBlocksGhostIsCutAndStaysInTheWindow(t *testing.T) {
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
 	}
-	if !g.cutH {
-		t.Fatal("the ghost of a block taller than the window does not say it was cut")
+	if g.cutH {
+		t.Fatal("the ghost of a block that fits the window was cut")
+	}
+	if g.rect.H > blockGhostMaxH+.5 {
+		t.Fatalf("the ghost is %v tall, over the %v cap", g.rect.H, blockGhostMaxH)
 	}
 	if g.rect.H >= l.h {
-		t.Fatalf("the ghost is %v tall as the block's %v: it was not clamped", g.rect.H, l.h)
+		t.Fatalf("the ghost is %v tall as the block's %v: it was not scaled", g.rect.H, l.h)
 	}
-	if g.rect.H > 600-2*8 {
-		t.Fatalf("the ghost is %v tall, taller than the window allows", g.rect.H)
+	// The block's shape, not the window's: the width shrank with the height.
+	if want, got := l.w/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the block's %vx%v shape", g.rect.W, g.rect.H, l.w, l.h)
 	}
-	if g.rect.Y < 8 || g.rect.Y+g.rect.H > 600-8 {
-		t.Fatalf("the ghost %+v leaves the window", g.rect)
+	if g.rect.X < blockGhostMargin || g.rect.X+g.rect.W > 900-blockGhostMargin ||
+		g.rect.Y < blockGhostMargin || g.rect.Y+g.rect.H > 600-blockGhostMargin {
+		t.Fatalf("the ghost %+v leaves the window's margins", g.rect)
 	}
-	// The cut is a fade, not a bigger scale: the width is the block's own.
-	if math.Abs(float64(g.rect.W-l.w)) > .5 {
-		t.Fatalf("the ghost is %v wide, want the block's %v", g.rect.W, l.w)
+}
+
+// A block under the cap keeps the size it has: a narrow window gives the ghost
+// a cap under the block, and the block is drawn whole, not blown up to it.
+func TestABlockUnderTheCapKeepsItsOwnSize(t *testing.T) {
+	h := newSizedDropHarness(t, "alpha beta gamma delta\n\nsecond paragraph\n", 240, 400)
+	l := h.e.leafAt(0)
+	if l == nil {
+		t.Fatal("the fixture lost its first block")
+	}
+	// The column is narrower than the cap this window gives: 160 against 168.
+	if l.w >= blockGhostShare*240 {
+		t.Fatalf("the block is %v wide, not under the window's %v cap: the fixture no longer proves anything", l.w, blockGhostShare*240)
+	}
+	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+30, h.e.elemRect.Y+200)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	if g.scale != 1 {
+		t.Fatalf("a block under the cap shows at scale %v, want 1", g.scale)
+	}
+	if math.Abs(float64(g.rect.W-l.w)) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the block's own %vx%v", g.rect.W, g.rect.H, l.w, l.h)
+	}
+	if math.Abs(float64(g.rasterW-l.w)) > .5 || math.Abs(float64(g.rasterH-l.h)) > .5 {
+		t.Fatalf("the bitmap is %vx%v, want the block's own %vx%v", g.rasterW, g.rasterH, l.w, l.h)
+	}
+}
+
+// A small window gives the ghost a cap under the constant, and the ghost still
+// fits inside the window with the margin it keeps from the edge.
+func TestASmallWindowKeepsTheGhostInsideItsMargins(t *testing.T) {
+	const winW, winH = 300, 400
+	h := newSizedDropHarness(t, ghostParagraph, winW, winH)
+	l := h.e.leafAt(0)
+	if l == nil {
+		t.Fatal("the fixture lost its first block")
+	}
+	if l.w <= blockGhostShare*winW {
+		t.Fatalf("the block is %v wide, not over the window's %v cap: the fixture no longer proves the cap gives way", l.w, blockGhostShare*winW)
+	}
+	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+200, h.e.elemRect.Y+330)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	// The window's share, not the constant: 210 here, not 560.
+	if g.rect.W > blockGhostShare*winW+.5 {
+		t.Fatalf("the ghost is %v wide, over the window's %v cap", g.rect.W, blockGhostShare*winW)
+	}
+	if want, got := l.w/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the block's %vx%v shape", g.rect.W, g.rect.H, l.w, l.h)
+	}
+	if g.cutH {
+		t.Fatal("a ghost scaled under the cap was still cut")
+	}
+	if g.rect.X < blockGhostMargin || g.rect.X+g.rect.W > winW-blockGhostMargin ||
+		g.rect.Y < blockGhostMargin || g.rect.Y+g.rect.H > winH-blockGhostMargin {
+		t.Fatalf("the ghost %+v leaves the %vx%v window or its margins", g.rect, winW, winH)
+	}
+}
+
+// A block past the bitmap's cap is rastered whole and shrunk: the bitmap stops
+// at the cap, and the ghost is still the whole block, not its top. The window
+// is tall enough to reach a block this tall's grip, which sits at its middle.
+func TestAHugeBlocksBitmapIsRasteredUnderTheCap(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("```go\n")
+	for i := 0; i < 75; i++ {
+		fmt.Fprintf(&src, "line %d of a very tall code block\n", i)
+	}
+	src.WriteString("```\n")
+	h := newSizedDropHarness(t, src.String(), 900, 1400)
+	var l *leaf
+	for _, cand := range h.e.visibleLeaves {
+		if cand.kind == kCode {
+			l = cand
+			break
+		}
+	}
+	if l == nil {
+		t.Fatal("the fixture lost its code block")
+	}
+	if l.h <= blockGhostRasterCap {
+		t.Fatalf("the code block is %v tall, under the %v bitmap cap: the fixture no longer proves anything", l.h, blockGhostRasterCap)
+	}
+	grip := theGrip(t, h.e, l.lineStart)
+	h.tt.Move(grip.X+grip.W/2, grip.Y+grip.H/2)
+	h.tt.Frame()
+	pressGrip(h, grip, h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+300)
+	h.tt.Frame()
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	cw, ch := g.canvas.Size()
+	if cw > int(blockGhostRasterCap) || ch > int(blockGhostRasterCap) {
+		t.Fatalf("the bitmap is %dx%d, over the %v cap", cw, ch, blockGhostRasterCap)
+	}
+	if g.rasterH >= l.h {
+		t.Fatalf("the bitmap is %v tall for a block of %v: it was not capped", g.rasterH, l.h)
+	}
+	// The whole block is in it: the ghost keeps the block's shape, and its
+	// pixels hold the code's ink rather than a blank.
+	if want, got := l.w/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
+		t.Fatalf("the ghost is %vx%v, not the block's %vx%v shape", g.rect.W, g.rect.H, l.w, l.h)
+	}
+	if ink := darkestLuma(h.tt.Image(), g.rect); ink > 230 {
+		t.Fatalf("the ghost's darkest pixel is %v: the capped bitmap is blank", ink)
+	}
+}
+
+// A window smaller than the cap and its margins is the one thing still cut: the
+// ghost then takes the window's size, and its end fades as it always did.
+func TestATinyWindowStillCutsAGhostTooBigForIt(t *testing.T) {
+	w, h, scale, cut := blockGhostSize(2000, 3000, 40, 40)
+	if !cut {
+		t.Fatal("a ghost larger than its window was not cut")
+	}
+	fit := 40 - 2*blockGhostMargin
+	if w > fit || h > fit {
+		t.Fatalf("the cut ghost is %vx%v, over the window's %v", w, h, fit)
+	}
+	if scale <= 0 || scale >= 1 {
+		t.Fatalf("the block shows at scale %v, want it shrunk", scale)
+	}
+	// A window with room for the cap never cuts: the same block fits scaled.
+	if w, h, _, cut := blockGhostSize(2000, 3000, 900, 600); cut {
+		t.Fatalf("a %vx%v ghost was cut in a 900x600 window", w, h)
 	}
 }
 
