@@ -440,7 +440,7 @@ func (a *App) tickSharedState(c *ui.Context) {
 		}
 	}
 	a.pollVault(c)
-	a.maybeSavePlaces(c.Now())
+	a.maybeSavePlaces(time.Now())
 	a.documentTick(c)
 	a.refreshLibrary()
 	a.linkIndexTick(c)
