@@ -931,3 +931,36 @@ func TestRowMenuTrashIsLastAndDispatchesTheSameAction(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }
+
+// A section line is faint and stops short of the rows it separates: 9% black
+// at the full width read as a border between two panels.
+func TestSectionDividersAreFaintAndInset(t *testing.T) {
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
+			divider(c)
+		})
+	}, 280, 40, ui.TesterOptions{})
+	tt.Frame()
+	img := tt.Image()
+
+	// The band is 40 high with an 8 margin above the line, and the line is inset
+	// from the panel's padded edge on both sides.
+	mid := 8
+	ink := img.RGBAAt(10+dividerInset+4, mid)
+	page := img.RGBAAt(10+dividerInset-4, mid)
+	if ink == page {
+		t.Fatalf("the divider is not painted: both %v", page)
+	}
+	// Left of the inset and past it, the line is absent.
+	if got := img.RGBAAt(10+2, mid); got != page {
+		t.Fatalf("the divider starts too far left: %v at the panel edge", got)
+	}
+	if got := img.RGBAAt(280-10-2, mid); int(page.R)-int(got.R) > 1 {
+		t.Fatalf("the divider runs to the right edge: %v", got)
+	}
+	// 5% of the page's black, not the old 9%: the line is a breath, not a border.
+	delta := int(page.R) - int(ink.R)
+	if delta < 1 || delta > 18 {
+		t.Fatalf("the divider darkens the page by %d, want a faint 1-18", delta)
+	}
+}
