@@ -15,6 +15,7 @@ import (
 // A dropped link goes through three states, the way a text caret does:
 //
 //  1. the pointer picks the place: a caret marks the exact source boundary,
+//     which for a block of its own is the start of the line it would hold,
 //  2. staying still opens a gap of the link's own width, so the preview shows
 //     the room the link takes rather than the point it might take,
 //  3. releasing writes it.
@@ -47,10 +48,10 @@ type linkDropPreview struct {
 // the pointer is released. A note or a file dragged from the tree, the tab
 // strip or an overview card lands as a link; a folder has nothing to point at.
 //
-// Only a table cell takes a link. Every other place in the document is inside
-// a Markdown unit — a heading line, a list item, a fence — where an inline
-// write would cut the unit open, so the drop stays illegal there and the
-// pointer says so.
+// A table cell takes the link inline. Every other safe place takes it as a
+// block of its own at a block boundary, never inside a line's text, so the
+// write cannot cut a Markdown unit open; the rule is linkDropPlaceAt. A place
+// that would do so refuses the drop and the pointer says so.
 //
 // page is the viewport the drop lands on, and where the pointer is read: the
 // document element inside it already answers the native file drag, and a
@@ -61,7 +62,8 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 		return
 	}
 	now := c.Now()
-	offset, link := -1, ""
+	place := linkDropPlace{offset: -1}
+	link := ""
 	over := dnd.Takes(page, dnd.Zone{
 		Accepts: []dnd.Kind{dnd.Note, dnd.File},
 		Refuse: func(carried dnd.Carried) bool {
@@ -72,19 +74,19 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 			if !inside {
 				return true
 			}
-			landed, legal := e.CellInsertion(ui.Point{X: x, Y: y + e.scroll.Y})
-			if !legal {
-				return true
-			}
 			written := e.linkDropText(carried.Item)
 			if written == "" {
 				return true
 			}
-			offset, link = landed, written
+			landed, legal := e.linkDropPlaceAt(ui.Point{X: x, Y: y + e.scroll.Y})
+			if !legal {
+				return true
+			}
+			place, link = landed, written
 			return false
 		},
 		Drop: func(dnd.Carried) {
-			e.InsertInline(offset, link)
+			e.insertLink(place, link)
 			// The source moved under the pointer: a preview of the old text
 			// cannot describe the document as it is now.
 			e.linkPreview = linkDropPreview{offset: -1}
@@ -92,19 +94,19 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	})
 	if !over {
 		e.linkPreview = linkDropPreview{offset: -1}
-		return
-	}
-	if offset < 0 {
-		// A drag this document could take, but not here.
-		text.Cursor(ui.CursorNotAllowed)
-		e.linkPreview = linkDropPreview{offset: -1}
+		// Takes reports only what the zone takes, so a refusal and a pointer
+		// off the page look alike here. Ask the page itself: a drag it could
+		// take, over a place it refuses, is the pointer's to refuse too.
+		if _, carried := ui.DragOver[dnd.Carried](page); carried {
+			text.Cursor(ui.CursorNotAllowed)
+		}
 		return
 	}
 	x, y, _ := page.PointerPosition()
 	point := ui.Point{X: x, Y: y + e.scroll.Y}
-	if e.linkPreview.offset != offset || moved(e.linkPreview.point, point) {
-		preview := linkDropPreview{offset: offset, point: point, settled: now}
-		if rect, ok := e.caretRect(offset); ok {
+	if e.linkPreview.offset != place.offset || moved(e.linkPreview.point, point) {
+		preview := linkDropPreview{offset: place.offset, point: point, settled: now}
+		if rect, ok := e.linkDropRect(place); ok {
 			preview.rect = rect
 			preview.width = e.linkDropWidth(c, link)
 		}
@@ -159,6 +161,54 @@ func (e *Editor) linkDropWidth(c *ui.Context, text string) float32 {
 	}
 	width, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Font: e.opts.Font})
 	return width
+}
+
+// linkDropRect is the box the preview marks: the caret at an inline place, or
+// the line the new block takes. A block's line sits one blank line below the
+// block it follows, because that is where the edit puts it: a blank line takes
+// no margin of its own, and the paragraph under a blank line takes no top
+// margin, so the link starts exactly one line height under the block.
+func (e *Editor) linkDropRect(place linkDropPlace) (ui.Rect, bool) {
+	if !place.block {
+		return e.caretRect(place.offset)
+	}
+	lineH := e.lk.size * e.lk.lh
+	if lineH <= 0 {
+		return ui.Rect{}, false
+	}
+	y := e.padTop
+	if place.atStart {
+		// The lines above the first block stay, and the link takes the line
+		// after them; a document of nothing but lines starts with the link.
+		blanks, block := 0, false
+		for _, l := range e.leaves {
+			if l.isLine() {
+				blanks++
+				continue
+			}
+			block = true
+			break
+		}
+		if block {
+			y = e.padTop + float32(blanks)*lineH
+		}
+	} else if l := e.blockLeafAt(place.offset); l != nil {
+		y = l.y + l.h + lineH
+	}
+	return ui.Rect{X: e.colX, Y: y, W: 2, H: lineH}, true
+}
+
+// blockLeafAt returns the last block leaf at or above off: the bottom of the
+// block a place at off follows.
+func (e *Editor) blockLeafAt(off int) *leaf {
+	for i := len(e.leaves) - 1; i >= 0; i-- {
+		l := e.leaves[i]
+		if l.isLine() || e.foldHidden(l) || l.lineStart > off {
+			continue
+		}
+		return l
+	}
+	return nil
 }
 
 // paintLinkDrop draws the frame's preview: the caret, or the gap it opened
