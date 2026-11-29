@@ -839,16 +839,17 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 }
 
 // tableSourceButton returns the 30 DIP box of a table's source action in
-// document DIPs. A table draws as a grid: its control keeps the old chip's
-// corner, above the header row and outside the table's right edge, so no
-// column handle is covered. A table shown as source is a block of lines, and
-// the control takes that block's own top-right corner.
+// document DIPs. It rides above the block: a drawn table's control keeps the
+// old chip's corner, above the header row and outside the table's right edge,
+// so no column handle is covered, and a table shown as source keeps the same
+// corner over its lines.
 func (e *Editor) tableSourceButton(l *leaf) ui.Rect {
 	size := actionbutton.DefaultSize
+	x := l.x + l.w - size - 2
 	if l.kind == kTable && l.geom != nil {
-		return ui.Rect{X: l.x + tableViewportWidth(l) + 6, Y: l.y - size, W: size, H: size}
+		x = l.x + tableViewportWidth(l) + 6
 	}
-	return ui.Rect{X: l.x + l.w - size - 2, Y: l.y + 3, W: size, H: size}
+	return ui.Rect{X: x, Y: l.y - size, W: size, H: size}
 }
 
 // vaultItemInsertionOffset intentionally returns no value outside the active
