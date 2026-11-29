@@ -20,12 +20,19 @@ type dropHarness struct {
 
 func newDropHarness(t *testing.T, src string, opts Options) *dropHarness {
 	t.Helper()
+	return newDropHarnessFrom(t, src, opts,
+		dnd.Item{Kind: dnd.Note, ID: "Projects/Atlas/Overview.md", Label: "Atlas Overview"}, "tree")
+}
+
+// newDropHarnessFrom is the harness with the value the fake source row
+// carries, so a test can drag the exact item a real surface hands a zone.
+func newDropHarnessFrom(t *testing.T, src string, opts Options, item dnd.Item, from string) *dropHarness {
+	t.Helper()
 	h := &dropHarness{t: t}
 	h.e = New(src, editorTestOptions(opts))
 	h.tt = ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Children(func() {
-			dnd.Carries(ui.Box(c).Height(24).FillWidth().Label("dragger"),
-				dnd.Item{Kind: dnd.Note, ID: "Projects/Atlas/Overview.md", Label: "Atlas Overview"}, "tree")
+			dnd.Carries(ui.Box(c).Height(24).FillWidth().Label("dragger"), item, from)
 			h.e.View(c).Grow(1)
 		})
 	}, 900, 600)
@@ -36,7 +43,7 @@ func newDropHarness(t *testing.T, src string, opts Options) *dropHarness {
 
 func (h *dropHarness) source() string { return h.e.Source() }
 
-// point is where a source offset is in the window, a little inside its cell.
+// point is where a source offset is in the window, a little inside its line.
 func (h *dropHarness) point(off int) (float32, float32) {
 	h.t.Helper()
 	rect, ok := h.e.caretRect(off)
@@ -103,26 +110,112 @@ func TestDroppingANoteWritesALinkInACell(t *testing.T) {
 	}
 }
 
-func TestADropOutsideACellIsIllegal(t *testing.T) {
-	source := "first paragraph\n\nsecond paragraph\n"
-	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
-	x, y := h.point(len("first paragraph"))
+const (
+	proseDoc = "first paragraph\n\nsecond paragraph\n"
+	fenceDoc = "before\n\n```go\ncode here\n```\n\nafter\n"
+	metaDoc  = "---\ntitle: note\n---\n\nbody\n"
+)
+
+func TestDroppingANoteWritesALinkBlockOnAParagraph(t *testing.T) {
+	h := newDropHarness(t, proseDoc, Options{FontSize: 16, Wikilinks: true})
+	end := len("first paragraph")
+	x, y := h.point(end)
+	h.dragTo(x, y)
+	h.tt.Frame()
+
+	preview := h.e.linkPreview
+	if preview.offset < 0 {
+		t.Fatalf("no drop preview on a paragraph at %v,%v", x, y)
+	}
+	if preview.offset != end {
+		t.Fatalf("the preview points at %d, want the end of the first paragraph %d", preview.offset, end)
+	}
+	if preview.rect.H <= 0 || preview.rect.W <= 0 {
+		t.Fatalf("the block preview has no line box: %+v", preview)
+	}
+
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
+	want := "first paragraph\n\n" + link + "\n\nsecond paragraph\n"
+	if got := h.source(); got != want {
+		t.Fatalf("the drop wrote %q, want %q", got, want)
+	}
+	if got, want := h.e.Caret(), strings.Index(want, link)+len(link); got != want {
+		t.Fatalf("the caret is at %d, want %d, after the link", got, want)
+	}
+	// The preview marked the line the link really took, not a line near it.
+	linkStart := strings.Index(want, link)
+	l := h.e.leafAt(linkStart + 1)
+	if l == nil {
+		t.Fatalf("the link's line has no block to compare the preview with")
+	}
+	if abs(l.y-preview.rect.Y) > .5 {
+		t.Fatalf("the preview marked y %v, the link's line is at %v", preview.rect.Y, l.y)
+	}
+	if !h.e.Undo() || h.source() != proseDoc {
+		t.Fatalf("the drop is not one undo step: %q", h.source())
+	}
+}
+
+func TestADropInsideACodeFenceIsIllegal(t *testing.T) {
+	h := newDropHarness(t, fenceDoc, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(strings.Index(fenceDoc, "code here") + 4)
 	h.dragTo(x, y)
 	h.tt.Frame()
 
 	if h.e.linkPreview.offset >= 0 {
-		t.Fatalf("a paragraph offered a drop at %d", h.e.linkPreview.offset)
+		t.Fatalf("a code fence offered a drop at %d", h.e.linkPreview.offset)
+	}
+	// A refused drop shows no preview. The not-allowed cursor is set on the
+	// document surface, but a press freezes the toolkit's hover at the drag
+	// source, so the headless tester cannot read it during the drag.
+	h.tt.Release(x, y)
+	h.tt.Frame()
+	if got := h.source(); got != fenceDoc {
+		t.Fatalf("a drop inside a code fence wrote %q", got)
+	}
+}
+
+// A fence without its closing line runs to the end of the source: the line
+// below its last one is still code, and a block written there would be code.
+func TestADropBelowAnUnclosedFenceIsIllegal(t *testing.T) {
+	source := "before\n\n```\ncode\n"
+	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(len(source))
+	h.dragTo(x, y)
+	h.tt.Frame()
+	if h.e.linkPreview.offset >= 0 {
+		t.Fatalf("an unclosed fence offered a drop at %d", h.e.linkPreview.offset)
 	}
 	h.tt.Release(x, y)
 	h.tt.Frame()
 	if got := h.source(); got != source {
-		t.Fatalf("a drop outside a cell wrote %q", got)
+		t.Fatalf("a drop below an unclosed fence wrote %q", got)
+	}
+}
+
+func TestADropOnTheFrontmatterIsIllegal(t *testing.T) {
+	h := newDropHarness(t, metaDoc, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(strings.Index(metaDoc, "title") + 2)
+	h.dragTo(x, y)
+	h.tt.Frame()
+
+	if h.e.linkPreview.offset >= 0 {
+		t.Fatalf("the frontmatter offered a drop at %d", h.e.linkPreview.offset)
+	}
+	// As with the fence: no preview is the headless half of the refusal.
+	h.tt.Release(x, y)
+	h.tt.Frame()
+	if got := h.source(); got != metaDoc {
+		t.Fatalf("a drop on the frontmatter wrote %q", got)
 	}
 }
 
 func TestTheDropPreviewOpensAGapAfterThePointerRests(t *testing.T) {
-	h := newDropHarness(t, tableDoc, Options{FontSize: 16, Wikilinks: true})
-	x, y := h.point(cellEnd)
+	h := newDropHarness(t, proseDoc, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(len("first paragraph"))
 	h.dragTo(x, y)
 	h.tt.Frame()
 
@@ -146,14 +239,18 @@ func TestTheDropPreviewOpensAGapAfterThePointerRests(t *testing.T) {
 		t.Fatalf("the opened gap is %v wide, no wider than a caret", width)
 	}
 
-	// Moving to another place returns the preview to a caret there, and the
+	// Moving to another block returns the preview to a caret there, and the
 	// drag is still in flight: letting go still writes.
-	h.tt.Move(x+18, y)
+	x2, y2 := h.point(len("first paragraph\n\nsecond paragraph"))
+	h.tt.Move(x2, y2)
 	h.tt.Frame()
 	if open := h.e.linkPreview.open; open != 0 {
 		t.Fatalf("after the pointer moved the gap stayed open at %v", open)
 	}
-	h.tt.Release(x+18, y)
+	if at := h.e.linkPreview.offset; at != len("first paragraph\n\nsecond paragraph") {
+		t.Fatalf("after moving the preview points at %d, want the end of the second block", at)
+	}
+	h.tt.Release(x2, y2)
 	h.tt.Frame()
 	if !strings.Contains(h.source(), "[[Projects/Atlas/Overview|Atlas Overview]]") {
 		t.Fatalf("the drop after moving wrote nothing: %q", h.source())
@@ -246,5 +343,81 @@ func TestLinkDropTextFollowsThePreference(t *testing.T) {
 	}
 	if got := e.linkDropText(dnd.Item{Kind: dnd.Folder, ID: "Projects"}); got != "" {
 		t.Fatalf("a folder wrote %q", got)
+	}
+}
+
+// The zone takes the value a real source hands it, not a bare item: a
+// dnd.Carried built by dnd.Carries, with the surface it left, and writes the
+// link linkfmt makes of it.
+func TestADraggedCarriedNoteReachesTheEditorZone(t *testing.T) {
+	h := newDropHarnessFrom(t, proseDoc, Options{FontSize: 16, Wikilinks: true},
+		dnd.Item{Kind: dnd.Note, ID: "Notes/Target.md", Label: "Target"}, "tree")
+	x, y := h.point(len("first paragraph\n\nsecond paragraph"))
+	h.dragTo(x, y)
+	h.tt.Frame()
+	if h.e.linkPreview.offset < 0 {
+		t.Fatalf("the carried note found no place at %v,%v", x, y)
+	}
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	want := "first paragraph\n\nsecond paragraph\n\n[[Notes/Target]]\n"
+	if got := h.source(); got != want {
+		t.Fatalf("the carried note wrote %q, want %q", got, want)
+	}
+}
+
+// A list is one block, not a stack of paragraphs: the link goes after all of
+// it, so the drop cannot split the list in two.
+func TestALinkDroppedOnAListGoesAfterTheWholeList(t *testing.T) {
+	source := "- one\n- two\n\npara\n"
+	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(len("- one"))
+	h.dragTo(x, y)
+	h.tt.Frame()
+	if h.e.linkPreview.offset != len("- one\n- two") {
+		t.Fatalf("the preview points at %d, want the end of the list %d",
+			h.e.linkPreview.offset, len("- one\n- two"))
+	}
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	want := "- one\n- two\n\n[[Projects/Atlas/Overview|Atlas Overview]]\n\npara\n"
+	if got := h.source(); got != want {
+		t.Fatalf("the drop on a list wrote %q, want %q", got, want)
+	}
+}
+
+// Two blocks can sit on neighbouring lines, as a heading and its paragraph do.
+// The link's own blank line after it keeps the next block separate.
+func TestALinkDroppedBetweenAdjacentBlocksStaysItsOwnBlock(t *testing.T) {
+	source := "# Heading\ntext right after\n"
+	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(len("# Heading"))
+	h.dragTo(x, y)
+	h.tt.Frame()
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	want := "# Heading\n\n[[Projects/Atlas/Overview|Atlas Overview]]\n\ntext right after\n"
+	if got := h.source(); got != want {
+		t.Fatalf("the drop between adjacent blocks wrote %q, want %q", got, want)
+	}
+}
+
+func TestALinkDroppedOnAnEmptyDocumentIsTheDocument(t *testing.T) {
+	h := newDropHarness(t, "", Options{FontSize: 16, Wikilinks: true})
+	x, y := h.point(0)
+	h.dragTo(x, y)
+	h.tt.Frame()
+	if h.e.linkPreview.offset < 0 {
+		t.Fatalf("an empty document offered no place at %v,%v", x, y)
+	}
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	want := "[[Projects/Atlas/Overview|Atlas Overview]]"
+	if got := h.source(); got != want {
+		t.Fatalf("the drop on an empty document wrote %q, want %q", got, want)
 	}
 }
