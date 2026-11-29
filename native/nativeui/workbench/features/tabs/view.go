@@ -94,8 +94,9 @@ type ViewModel struct {
 // DragState is one reorder of the strip: which tab is out of the flow and
 // where it would come back. The view fills it while the strip renders.
 type DragState struct {
-	// TabID is the tab being dragged, empty when none is.
-	TabID string
+	// Drag is the pill in flight. The framework ends it when the press does,
+	// so the strip takes the pill back by itself.
+	Drag dnd.Session
 	// Index is where a drop would put it, among the tabs left in the flow.
 	Index int
 	// Over reports whether the pointer is over the strip this frame.
@@ -220,11 +221,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
 	// itself where it would land.
 	dragged, gapWidth := -1, float32(0)
-	if model.Drag != nil && model.Drag.TabID != "" {
-		for i, tab := range model.Tabs {
-			if tab.ID == model.Drag.TabID {
-				dragged, gapWidth = i, widths[i]
-				break
+	if model.Drag != nil {
+		if carried, ok := model.Drag.Drag.Carried(); ok && carried.Tab != "" {
+			for i, tab := range model.Tabs {
+				if tab.ID == carried.Tab {
+					dragged, gapWidth = i, widths[i]
+					break
+				}
 			}
 		}
 	}
@@ -391,6 +394,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Spacer(c).DragWindow()
 	})
+	// Closing the frame ends a drag no pill reported, so the strip takes the
+	// pill back by itself.
+	if model.Drag != nil {
+		model.Drag.Drag.Settle()
+	}
 }
 
 // flowLayout gives each pill its place while a drag is in flight: the
@@ -474,10 +482,11 @@ func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, drag
 		Radius(radius...).Label(tab.Title).Tooltip(tab.Title)
 	// The pill carries the note it shows and its own id: dropping it on a
 	// folder moves the document, dropping it back on the strip reorders it.
-	if drag != nil && b.Dragging() {
-		drag.TabID = tab.ID
+	carried := dnd.Item{Kind: dnd.Note, ID: tab.Path, Tab: tab.ID, Label: tab.Title}
+	b = dnd.Carries(b, carried, "tabs")
+	if drag != nil {
+		drag.Drag.Track(b, carried)
 	}
-	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: tab.Path, Tab: tab.ID, Label: tab.Title}, "tabs")
 	_, _, over := b.PointerPosition()
 	hovered := over || b.Hovered()
 	switch {

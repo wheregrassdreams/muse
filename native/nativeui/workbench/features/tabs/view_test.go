@@ -390,3 +390,34 @@ func dragTo(tester *ui.Tester, fromX, fromY, toX, toY float32) {
 		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
 	}
 }
+
+func TestReleasingATabReturnsItToTheStrip(t *testing.T) {
+	drag := &DragState{}
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
+		Tabs: []Tab{{ID: "a", Title: "Alpha", Active: true}, {ID: "b", Title: "Beta"}},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 700, 160, ui.TesterOptions{})
+	tester.Frame()
+
+	beta, _ := tester.Find("Beta")
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, beta.X+beta.W/2+120, beta.Y+beta.H/2)
+	tester.Frame()
+	if carried, ok := drag.Drag.Carried(); !ok || carried.Tab != "b" {
+		t.Fatalf("dragged pill = %+v ok=%v, want b", carried, ok)
+	}
+	// Let it go over nothing: the tab comes back rather than staying hidden.
+	tester.Release(beta.X+beta.W/2+120, beta.Y+beta.H/2)
+	tester.Frame()
+
+	if drag.Drag.Active() {
+		t.Fatal("the strip still thinks a pill is dragging")
+	}
+	if back, ok := tester.Find("Beta"); !ok || back.W == 0 {
+		t.Fatalf("the released tab did not return to the strip: %+v ok=%v", back, ok)
+	}
+}

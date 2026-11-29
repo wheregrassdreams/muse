@@ -1,0 +1,56 @@
+package dnd
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
+	var session Session
+	tester := ui.NewTester(func(c *ui.Context) {
+		source := ui.Box(c).Size(80, 30).Label("source")
+		source = Carries(source, Item{Kind: Tab, ID: "t1"}, "tabs")
+		session.Track(source, Item{Kind: Tab, ID: "t1"})
+		session.Settle()
+	}, 200, 120)
+	tester.Frame()
+
+	source, _ := tester.Find("source")
+	tester.Press(source.X+10, source.Y+10)
+	tester.Move(source.X+40, source.Y+10)
+	tester.Frame()
+	if !session.Active() {
+		t.Fatal("a dragged source did not start the session")
+	}
+	if item, ok := session.Carried(); !ok || item.ID != "t1" {
+		t.Fatalf("carried %+v ok=%v, want t1", item, ok)
+	}
+
+	// Let go: the surface keeps building the source, but it no longer drags,
+	// and nothing else has to tell the session.
+	tester.Release(source.X+40, source.Y+10)
+	tester.Frame()
+	if session.Active() {
+		t.Fatal("the session outlived the press")
+	}
+	if _, ok := session.Carried(); ok {
+		t.Fatal("an ended session still carries its item")
+	}
+}
+
+func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
+	var session Session
+	var first, second ui.Element
+	tester := ui.NewTester(func(c *ui.Context) {
+		first = Carries(ui.Box(c).Size(60, 30).Label("one"), Item{Kind: Note, ID: "one"}, "tree")
+		second = Carries(ui.Box(c).Size(60, 30).Label("two"), Item{Kind: Note, ID: "two"}, "tree")
+		session.Track(first, Item{Kind: Note, ID: "one"})
+		session.Track(second, Item{Kind: Note, ID: "two"})
+		session.Settle()
+	}, 200, 120)
+	tester.Frame()
+	if session.Active() {
+		t.Fatal("a session with nothing pressed is active")
+	}
+}
