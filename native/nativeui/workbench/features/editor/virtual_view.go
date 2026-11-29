@@ -710,7 +710,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 				}
 				// The grip of the block under the pointer, and, while it is
 				// dragged, the page over the block it carries, the bar at the
-				// boundary it would land in and the card at the pointer. They
+				// boundary it would land in and the ghost at the pointer. They
 				// come last so they ride above the text, and are keyed so
 				// their state does not follow their position.
 				if r, l, ok := e.blockGrip(tablePointer); ok {
