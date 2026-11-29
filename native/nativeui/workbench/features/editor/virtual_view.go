@@ -623,7 +623,6 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 						e.paintVaultItemInsertion(p, dragInsertOffset)
 					}
 					e.paintLinkDrop(p, bounds)
-					e.paintBlockDrag(p, bounds)
 				}
 				cursor := e.cursor
 				if e.opts.HideMouseCursor {
@@ -677,12 +676,14 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					ui.Column(c).Key("document-header").ZIndex(1).Margin(0, e.colX).Width(e.colW).Height(e.opts.HeaderHeight).Shrink(0).Children(func() { e.opts.Header(c) })
 				}
 				// The grip of the block under the pointer, and, while it is
-				// dragged, the editor-wide target the block lands in. Both
-				// come last so they ride above the text, and both are keyed
-				// so their state does not follow their position.
+				// dragged, the page over the block it carries, the bar at the
+				// boundary it would land in and the card at the pointer. They
+				// come last so they ride above the text, and are keyed so
+				// their state does not follow their position.
 				if r, l, ok := e.blockGrip(tablePointer); ok {
 					e.blockGripView(c, l, r)
 				}
+				e.blockDragFrame(c, page)
 				e.blockDragView(c)
 
 			})
@@ -692,10 +693,6 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// pointer. The preview shows where, and how much room it takes,
 		// before the pointer is released.
 		e.linkDropFrame(c, page, text)
-		// A block being dragged is a move within the document: the page under
-		// the pointer says which boundary it would land in, and the bar that
-		// marks it belongs to the drag, not to the link drop above.
-		e.blockDragFrame(page)
 		e.modalCommandLineView(c)
 		if e.dragging {
 			// Momentum can move the document without a pointer-move event. Read
@@ -738,8 +735,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			c.After(time.Millisecond)
 		}
 	})
-	// Closing the frame ends a grip drag no handle reported, so a released
+	// Closing the frame ends a block drag no handle reported, so a released
 	// handle leaves neither the bar nor the block it carried in the editor.
+	e.endBlockDrag()
 	e.blockDrag.session.Settle()
 	return root
 }

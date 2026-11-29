@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
@@ -18,13 +20,42 @@ import (
 // a press on the block's text still places the caret. It exists only for the
 // block under the pointer, and only while the pointer is on the document.
 const (
-	// blockGripW and blockGripH are the grip's box: the table's row handle
-	// box, so a block affordance has one shape wherever it is dragged from.
-	blockGripW float32 = 10
-	blockGripH float32 = 24
+	// blockGripW and blockGripH are the grip's hit box: the table's 10×24
+	// handle grown enough for dots a size up, with the ink centred in it.
+	blockGripW float32 = 12
+	blockGripH float32 = 26
+	// blockGripScale draws the gutter's dots a touch bigger than the table's:
+	// the old 6×10 read too small beside Craft's, anything past ~1.4 too big.
+	// The ink is 7–8 × 13–14 DIP at this scale. Below 1.35 lucide's dots touch
+	// on some half-pixel positions, so the handle reads as three shapes.
+	blockGripScale float32 = 1.35
 	// blockGripGap is the room the grip keeps from the text it belongs to: it
-	// sits wholly in the gutter, where no word is under it.
-	blockGripGap float32 = 18
+	// sits wholly in the gutter, where no word is under it, 8 DIP clear of the
+	// first column as the table's handle is.
+	blockGripGap float32 = 20
+	// blockDragFadeAlpha is how much of the page covers the block a drag
+	// carries: enough that it reads as a pale copy, little enough that its
+	// shape stays legible.
+	blockDragFadeAlpha float32 = 0.55
+)
+
+// The block drag's floating pieces: the card that follows the pointer and the
+// paper it is cut from. It reads as a lifted tab, the way the app's block
+// action buttons do.
+const (
+	blockGhostFont   float32 = 13
+	blockGhostPadX   float32 = 10
+	blockGhostPadY   float32 = 6
+	blockGhostMaxW   float32 = 260
+	blockGhostRadius float32 = 8
+	// blockGhostOffsetX and blockGhostOffsetY put the card just clear of the
+	// pointer, down and to the right, so the hand does not cover its text.
+	blockGhostOffsetX float32 = 12
+	blockGhostOffsetY float32 = 8
+	// blockGhostMargin is the least room the card keeps from the window's edge
+	// when it is clamped.
+	blockGhostMargin float32 = 8
+	blockGhostLift   float32 = 0.06
 )
 
 // blockGripDrag is the value a grip drags: the block's first line. A block
@@ -35,17 +66,25 @@ type blockGripDrag struct{ lineStart int }
 // blockDragState is the block move in flight, from the frame the grip is
 // pressed to the frame the release ends it. The session is what keeps it
 // across frames: a grip nothing reported has let go, so a released handle
-// cannot leave a bar behind. held says the press is still on a handle, so that
-// handle stays under the pointer instead of following it; from is the block's
-// first line, which the press named; dragging says a grip reported the drag in
-// the frame being built, and bar is the boundary the move would land in, in
-// document coordinates.
+// cannot leave a bar behind.
+//
+// Nothing here is set by a pointer-up, because a release is not something the
+// grip can be sure to hear: it may land on the drop zone, outside the window,
+// or on another surface's chrome. held and dragging are read from the grip
+// element every frame it is built (Dragged, Dragging); from is the block the
+// press named, which no later event could recover; and bar is the boundary the
+// bar marks, in document coordinates — the nearest one, whether or not the drop
+// would take it. endBlockDrag is the one place any of it is cleared.
+//
+// barSeeded says the bar's fade was started this drag: its first frame comes
+// in from nothing rather than appearing whole, and every drag starts over.
 type blockDragState struct {
-	session  dnd.Session
-	from     int
-	held     bool
-	dragging bool
-	bar      ui.Rect
+	session   dnd.Session
+	from      int
+	held      bool
+	dragging  bool
+	bar       ui.Rect
+	barSeeded bool
 }
 
 // blockGripKey keys one block's grip, so its hover state follows the block and
@@ -55,6 +94,15 @@ type blockGripKey struct{ lineStart int }
 // blockDragZoneKey keys the editor-wide target of a grip drag, apart from the
 // grip it serves.
 const blockDragZoneKey = "block-drag-zone"
+
+// blockDragFadeKey, blockDragBarKey and blockGhostKey key the three pieces a
+// drag shows: the page over the block it carries, the boundary bar, and the
+// card at the pointer.
+const (
+	blockDragFadeKey = "block-drag-fade"
+	blockDragBarKey  = "block-drag-bar"
+	blockGhostKey    = "block-drag-ghost"
+)
 
 // blockGrip returns the grip of the block under the pointer: its box in
 // document coordinates and the block's first leaf. pointer is the pointer as
@@ -83,6 +131,9 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 		return nil
 	}
 	if e.blockDrag.held || e.blockDrag.session.Active() {
+		if e.blockDrag.from < 0 {
+			return nil
+		}
 		return e.leafAt(e.blockDrag.from)
 	}
 	if pointer.X < 0 && pointer.Y < 0 {
@@ -107,21 +158,59 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 	return l
 }
 
-// blockGripRect returns the grip's box in document coordinates: centred on the
-// block's first line, in the gutter left of the block's text. ok is false when
-// the window leaves no gutter to put it in.
+// blockGripRect returns the grip's box in document coordinates: in the gutter
+// left of the block's text, level with what the block starts with. ok is false
+// when the window leaves no gutter to put it in.
+//
+// A block of text takes the grip on its first line. A block that draws as a
+// box — a picture, a table, a fence, a formula, an embed — has no caret on its
+// first line (a picture's caret stands below the picture), so its grip sits in
+// the middle of the box instead of hanging under it.
 func (e *Editor) blockGripRect(l *leaf) (ui.Rect, bool) {
-	r, ok := e.caretRect(l.start)
+	line, ok := e.caretRect(l.start)
 	if !ok {
 		return ui.Rect{}, false
 	}
+	y := line.Y + line.H/2
+	if e.blockObject(l) {
+		y = l.y + l.h/2
+		if l.h < blockGripH {
+			// Too short to centre the handle in: the first line is all there
+			// is to mark.
+			y = line.Y + line.H/2
+		}
+	}
+	// However the block is laid out, the grip never sits below its middle: it
+	// marks the block, not whatever follows the text.
+	y = min(y, l.y+l.h/2)
 	x := max(l.x-blockGripGap, 0)
 	if x+blockGripW > l.x {
 		// A narrow window leaves no gutter: the grip would cover the very
 		// text it belongs to, so the block has none.
 		return ui.Rect{}, false
 	}
-	return ui.Rect{X: x, Y: r.Y + r.H/2 - blockGripH/2, W: blockGripW, H: blockGripH}, true
+	return ui.Rect{X: x, Y: y - blockGripH/2, W: blockGripW, H: blockGripH}, true
+}
+
+// blockObject reports whether a block draws as one thing the caret does not
+// stand inside of: a table, a fence of code or math, a block of HTML, a rule, a
+// picture in a paragraph of its own, or a block embed. Those have no caret on
+// what they show, so the grip marks the box rather than a line.
+func (e *Editor) blockObject(l *leaf) bool {
+	if l == nil {
+		return false
+	}
+	if e.wholeBlock(l) {
+		return true
+	}
+	if v := l.view; v != nil {
+		for _, pc := range v.disp.pieces {
+			if pc.obj != nil && pc.obj.block {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // blockGripView builds one block's grip: the drag source of a block move and,
@@ -132,17 +221,34 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 	label := locales.EditorDragBlock()
 	el := ui.Box(c.Key(blockGripKey{lineStart: l.lineStart})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
 		KeepFocus().Label(label).Tooltip(label).Cursor(ui.CursorGrab).
+		// The dots ride above the page a drag lays over its block.
+		ZIndex(1).
 		Drag(blockGripDrag{lineStart: l.lineStart}).
 		OnClick(func() { e.selectBlock(l) })
 	_, _, over := el.PointerPosition()
 	dark := c.Theme().Dark
+	// The press and the drag are read from the element every frame it is
+	// built, never from the events that would have to end them: a release the
+	// handle never hears cannot leave either stuck.
+	_, _, pressing := el.Dragged()
+	e.blockDrag.held = pressing || e.blockDrag.session.Active()
+	if e.blockDrag.session.TrackLive(el) {
+		e.blockDrag.dragging, e.blockDrag.held = true, true
+	}
+	// The dots follow the pointer and the hand on the shared ramp, so the
+	// gutter and the drawer's handle read the same: barely there at rest,
+	// louder under the pointer, loudest in the hand. No plate: the motion is
+	// what says the handle, and a plate over the page would hide the cue.
+	state := grip.Rest
+	if e.blockDrag.held {
+		state = grip.Held
+	} else if over {
+		state = grip.Hover
+	}
+	alpha := el.AnimateTo("ink", grip.Alpha(state), grip.InkMotion)
 	el.Draw(func(p *ui.Painter, box ui.Rect) {
-		if over {
-			// Over the handle itself the dots sit on a soft plate, as the
-			// table's handle does: the plate is what says where a drag starts.
-			p.Fill(box, uiMarkdownColor(theme.MarkdownColors(dark).TableControlBackground), 5)
-		}
-		grip.Grip(p, box, grip.Vertical, grip.Ink(p.Theme(), dark))
+		ink := grip.Ink(p.Theme(), dark).Alpha(alpha)
+		grip.GripScaled(p, box, grip.Vertical, ink, blockGripScale)
 	})
 	el.HandleInput(func(ev ui.InputEvent) bool {
 		switch ev.Kind {
@@ -154,21 +260,40 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 			// the drag starts, and the handle has to stay where the press took
 			// it. The handler takes nothing, so the press is still the grip's
 			// drag source and a press that does not move is still its click.
-			e.blockDrag.from, e.blockDrag.held = l.lineStart, true
+			e.blockDrag.from = l.lineStart
 			e.Focus()
 		case ui.InputPointerMove:
 			// The handle stands over the document and takes the moves the text
 			// beside it would: the editor's hover — a link's, a wiki preview's
 			// — follows the pointer instead of staying where the handle began.
 			e.hover(r.X+ev.X, r.Y+ev.Y)
-		case ui.InputPointerUp:
-			e.blockDrag.held = false
 		}
 		return false
 	})
-	if e.blockDrag.session.TrackLive(el) {
-		e.blockDrag.dragging = true
+}
+
+// endBlockDrag ends the block move when no grip reported one in this frame. It
+// is the one place the drag's state is cleared, so no release has to remember
+// to: a release over the drop zone, outside the window or on another surface's
+// chrome, and a press that never became a drag, all leave the same clean
+// state — the grip follows the pointer again, the bar and the card are gone,
+// and the drop zone dies with the session.
+func (e *Editor) endBlockDrag() {
+	if e.blockDrag.held || e.blockDrag.dragging {
+		return
 	}
+	e.blockDrag.from = -1
+	e.blockDrag.held = false
+	e.blockDrag.dragging = false
+	e.blockDrag.bar = ui.Rect{}
+	e.blockDrag.barSeeded = false
+}
+
+// blockDragLive reports whether a grip drag is genuinely in flight: the one
+// condition the editor-wide drop zone is built on. The session only lives for
+// frames a grip reported, so the frame after a release builds no zone at all.
+func (e *Editor) blockDragLive() bool {
+	return e.blockDrag.session.Active()
 }
 
 // blockDragView is the target of a grip drag: while one is in flight the whole
@@ -176,7 +301,7 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 // a release anywhere else moves nothing. The element takes only the grip's
 // value, so it cannot take a link or a file dragged from another surface.
 func (e *Editor) blockDragView(c *ui.Context) {
-	if !e.blockDrag.session.Active() {
+	if !e.blockDragLive() {
 		return
 	}
 	// Drop is what makes the element ask for the grip's value: the bar follows
@@ -194,32 +319,138 @@ func (e *Editor) blockDragView(c *ui.Context) {
 }
 
 // blockDragFrame follows a grip drag for the frame being built: the page under
-// the pointer says which boundary the block would land in, and the bar is kept
-// for the draw that shows it. A frame no grip reported has no bar, so the
-// handle and the bar always go together.
-func (e *Editor) blockDragFrame(page ui.Element) {
-	e.blockDrag.bar = ui.Rect{}
+// the pointer says which boundary the bar marks, and the bar element, the page
+// over the block and the card at the pointer are built from it. They are built
+// here, after the grip, because a grip is what reports the drag in the frame
+// they first appear in.
+//
+// A frame no grip reported builds none of them, and endBlockDrag clears what
+// they left at the close of that frame.
+func (e *Editor) blockDragFrame(c *ui.Context, page ui.Element) {
 	if !e.blockDrag.dragging || e.blockDrag.from < 0 {
 		return
 	}
-	_, y, inside := page.PointerPosition()
-	if !inside {
-		return
+	px, py, inside := page.PointerPosition()
+	if inside {
+		// The bar marks the nearest boundary, clamped to the document's ends
+		// when the pointer is above the first block or below the last. The
+		// block's own place still refuses the drop, but the bar shows where
+		// the nearest boundary is: a drag always has one.
+		if bar, ok := e.blockDragBar(py + e.scroll.Y); ok {
+			e.blockDrag.bar = bar
+		}
 	}
-	if bar, _, ok := e.blockDragTarget(y+e.scroll.Y, e.blockDrag.from); ok {
-		e.blockDrag.bar = bar
+	e.blockDragFadeView(c)
+	e.blockDragBarView(c)
+	if inside {
+		e.blockGhostView(c, page, px, py)
 	}
 }
 
-// paintBlockDrag draws the bar a grip drag shows, above the text it would
-// change: the boundary the block lands in, across the text column, in the
-// colour the table's insertion bar uses.
-func (e *Editor) paintBlockDrag(p *ui.Painter, bounds ui.Rect) {
+// blockDragFadeView lays the page over the block a drag carries, so it reads
+// as a pale copy of itself while the rest of the document stays as it is. The
+// scroll content clips it to the viewport, so a block taller than the window
+// fades only where it shows.
+func (e *Editor) blockDragFadeView(c *ui.Context) {
+	box, ok := e.blockDragBox()
+	if !ok {
+		return
+	}
+	ui.Box(c.Key(blockDragFadeKey)).Absolute().Left(box.X).Top(box.Y).Width(box.W).Height(box.H).
+		Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha)).
+		IgnoreInput(true)
+}
+
+// blockDragBox is the box of the block the drag carries, in document
+// coordinates: the column it occupies, from its first line to its last.
+func (e *Editor) blockDragBox() (ui.Rect, bool) {
+	for _, b := range e.visibleBlocks() {
+		if e.blockDrag.from >= b.start && e.blockDrag.from <= b.end {
+			return ui.Rect{X: e.colX, Y: b.top, W: e.colW, H: b.bottom - b.top}, true
+		}
+	}
+	return ui.Rect{}, false
+}
+
+// blockDragBarView shows where the block would land: the accent bar across the
+// text column, a real element in the scroll content so it travels with the
+// document, slides between boundaries and glows.
+func (e *Editor) blockDragBarView(c *ui.Context) {
 	bar := e.blockDrag.bar
 	if bar.W <= 0 || bar.H <= 0 {
 		return
 	}
-	e.paintBlockBar(p, bar, bounds, grip.Accent(p.Theme()))
+	el := ui.Box(c.Key(blockDragBarKey)).Absolute().Left(bar.X).Width(bar.W).Height(bar.H).IgnoreInput(true)
+	if !e.blockDrag.barSeeded {
+		// First frame of the drag: the bar comes in from nothing rather than
+		// appearing whole. Jump seeds the fade; AnimateTo then runs it.
+		el.Jump("fade", 0)
+		e.blockDrag.barSeeded = true
+	}
+	el.Top(el.AnimateTo("top", bar.Y, grip.BarMotion)).Opacity(el.AnimateTo("fade", 1, grip.InkMotion))
+	el.Draw(func(p *ui.Painter, box ui.Rect) {
+		accent := grip.Accent(p.Theme())
+		line := ui.Rect{X: box.X, Y: box.Y + (box.H-grip.BarThickness)/2, W: box.W, H: grip.BarThickness}
+		// A faint accent glow under the line, as Craft's reads: the bar is lit
+		// rather than ruled across the page.
+		p.Shadow(line, grip.BarThickness/2, 0, 0, 10, 0, accent.Alpha(0.45))
+		grip.Bar(p, box, accent)
+	})
+}
+
+// blockGhostView draws the block beside the pointer: its first line on a card
+// of paper, in the window's overlay so it rides above everything. It is placed
+// from the pointer on the first dragged frame, never from the block's own
+// corner, and it takes no input: what is under it is still the document.
+func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
+	line := e.blockDragLine()
+	if line == "" {
+		return
+	}
+	dark := e.lk.dark
+	span := ui.Span{Text: line, Font: e.lk.font, Size: blockGhostFont, Color: e.lk.text}
+	tw, th := c.MeasureText(0, span)
+	w := min(blockGhostMaxW, tw+2*blockGhostPadX)
+	h := th + 2*blockGhostPadY
+	// The card follows the pointer, down and to the right, and is kept inside
+	// the window.
+	bounds := page.Bounds()
+	winW, winH := c.Size()
+	x := max(min(bounds.X+px+blockGhostOffsetX, winW-w-blockGhostMargin), blockGhostMargin)
+	y := max(min(bounds.Y+py+blockGhostOffsetY, winH-h-blockGhostMargin), blockGhostMargin)
+	paper := theme.Paper(dark)
+	if dark {
+		// As the block action buttons lift their paper in the dark: on a #202020
+		// page a card of the same colour would not read as raised.
+		paper = paper.Mix(ui.RGB(255, 255, 255), blockGhostLift)
+	}
+	shade := ui.RGBA(0, 0, 0, 0.12)
+	if dark {
+		shade = ui.RGBA(0, 0, 0, 0.35)
+	}
+	ui.Overlay(c, func() {
+		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
+			Radius(blockGhostRadius).Background(paper.Alpha(0.96)).
+			Border(1, theme.PaperBorder(dark)).
+			Shadow(0, 6, 18, 0, shade).
+			IgnoreInput(true).Padding(blockGhostPadY, blockGhostPadX).
+			Children(func() {
+				ui.Text(c, line).FontSize(blockGhostFont).TextColor(e.lk.text).
+					Font(e.lk.font).MaxLines(1).Ellipsis("…")
+			})
+	})
+}
+
+// blockDragLine returns the first line of the dragged block's source as the
+// card shows it: trimmed, so a list's marker or a heading's hashes still read
+// as the block's own first words.
+func (e *Editor) blockDragLine() string {
+	src := e.Source()
+	if e.blockDrag.from < 0 || len(src) == 0 {
+		return ""
+	}
+	start := lineStartAt(src, min(e.blockDrag.from, len(src)))
+	return strings.TrimSpace(src[start:lineEndAt(src, start)])
 }
 
 // paintBlockBar draws one block-boundary bar. box is in document coordinates
@@ -284,9 +515,32 @@ func (e *Editor) blockDragTarget(y float32, from int) (ui.Rect, linkDropPlace, b
 			break
 		}
 	}
-	// gap returns the boundary above blocks[j]: the next block's first line,
-	// and its place. The last boundary is the end of the document, where the
-	// document's own rule puts a block after the one above it.
+	best, place := e.nearestBoundary(blocks, y)
+	if own >= 0 && (best == own || best == own+1) {
+		return ui.Rect{}, linkDropPlace{}, false
+	}
+	return e.boundaryBar(blocks, best), place, true
+}
+
+// blockDragBar returns the bar's box at the boundary nearest document y,
+// whether or not the drop would take it. A drag in flight always marks a
+// boundary: the block's own place refuses the move, and the bar still shows
+// where the nearest boundary is; above the first block or below the last it
+// sits at that end.
+func (e *Editor) blockDragBar(y float32) (ui.Rect, bool) {
+	blocks := e.visibleBlocks()
+	if len(blocks) == 0 {
+		return ui.Rect{}, false
+	}
+	best, _ := e.nearestBoundary(blocks, y)
+	return e.boundaryBar(blocks, best), true
+}
+
+// nearestBoundary returns the index of the boundary nearest y and its place:
+// the boundary above blocks[j] is the next block's first line, and the last
+// boundary is the end of the document, where the document's own rule puts a
+// block after the one above it.
+func (e *Editor) nearestBoundary(blocks []blockBox, y float32) (int, linkDropPlace) {
 	gap := func(j int) (float32, linkDropPlace) {
 		if j == len(blocks) {
 			last := blocks[j-1]
@@ -301,11 +555,18 @@ func (e *Editor) blockDragTarget(y float32, from int) (ui.Rect, linkDropPlace, b
 			best, bestD = j, d
 		}
 	}
-	if own >= 0 && (best == own || best == own+1) {
-		return ui.Rect{}, linkDropPlace{}, false
+	_, place := gap(best)
+	return best, place
+}
+
+// boundaryBar is the bar's box on boundary j of blocks: across the text
+// column, two DIP of accent centred in the band the caller fills.
+func (e *Editor) boundaryBar(blocks []blockBox, j int) ui.Rect {
+	y := blocks[len(blocks)-1].bottom
+	if j < len(blocks) {
+		y = blocks[j].top
 	}
-	gapY, place := gap(best)
-	return ui.Rect{X: e.colX, Y: gapY - 1, W: e.colW, H: grip.BarThickness + 2}, place, true
+	return ui.Rect{X: e.colX, Y: y - 1, W: e.colW, H: grip.BarThickness + 2}
 }
 
 // blockPlaceBefore is where a block moved above the block starting at start

@@ -314,3 +314,27 @@ func TestAlphaReadsLouderAsThePointerAndHandAsk(t *testing.T) {
 		t.Fatalf("alpha ramp = %v/%v/%v, want 0.28/0.5/0.85", Alpha(Rest), Alpha(Hover), Alpha(Held))
 	}
 }
+
+// A grip drawn past the table's size keeps six dots, centred in the caller's
+// box: the editor's handle is only a little bigger than the icon's ink, and the
+// dots must stay inside it.
+func TestGripScaledCentresItsInkInTheBox(t *testing.T) {
+	box := ui.Rect{X: 20, Y: 20, W: 12, H: 26}
+	cs := clusters(render(t, 80, 80, func(p *ui.Painter) {
+		GripScaled(p, box, Vertical, Ink(nil, false), 1.35)
+	}))
+	if len(cs) != 6 {
+		t.Fatalf("grip = %d inked clusters, want 6: %+v", len(cs), cs)
+	}
+	if cols, rows := unique(cs, cluster.centerX), unique(cs, cluster.centerY); cols != 2 || rows != 3 {
+		t.Fatalf("grip grid = %d columns × %d rows, want 2 × 3: %+v", cols, rows, cs)
+	}
+	ext := extent(cs)
+	cx, cy := float64(ext.minX+ext.maxX)/2, float64(ext.minY+ext.maxY)/2
+	if math.Abs(cx-26) > 1 || math.Abs(cy-33) > 1 {
+		t.Fatalf("grip ink centred on %.1f,%.1f, want the box's middle 26,33", cx, cy)
+	}
+	if float64(ext.minX) < 20 || float64(ext.minY) < 20 || float64(ext.maxX) > 32 || float64(ext.maxY) > 46 {
+		t.Fatalf("grip ink %+v leaves the box %+v", ext, box)
+	}
+}
