@@ -986,3 +986,51 @@ func TestTheGapShowsTheLayoutTheDropWillLandIn(t *testing.T) {
 		}
 	}
 }
+
+// A note's title can be longer than a filename, and the strip used to cut it
+// at 160 DIP whatever the window had: "Fixture image attribution" read
+// "Fixture image…" beside a tree that said ATTRIBUTION. The pill now takes the
+// room the title needs, up to a cap the strip can still scroll under.
+func TestALongTitleKeepsTheRoomToReadIt(t *testing.T) {
+	model := ViewModel{Mode: Card, ShowHome: false, Tabs: []Tab{
+		{ID: "a", Title: "Fixture image attribution", Active: true},
+		{ID: "b", Title: "Home"},
+	}}
+	var widths []float32
+	ui.NewTesterWith(func(c *ui.Context) {
+		widths = allocateTabs(c, model.Tabs, 900)
+	}, 900, 72, ui.TesterOptions{}).Frame()
+
+	if len(widths) != 2 {
+		t.Fatalf("allocated %d pills", len(widths))
+	}
+	if widths[0] <= 160 {
+		t.Fatalf("the long title still stops at the old cap: %.0f", widths[0])
+	}
+	if widths[0] > tabMaxWidth {
+		t.Fatalf("the pill passes its own cap: %.0f > %.0f", widths[0], tabMaxWidth)
+	}
+	// And it really shows the whole title, not an ellipsis of it.
+	tester := newTester(model, nil, 900, 72, false)
+	tester.Frame()
+	if !tester.HasText("Fixture image attribution") {
+		t.Fatalf("the pill shows %q", tester.Texts())
+	}
+}
+
+// The pill names a note by its title; the tree names the same note by its
+// file. Where the two differ, the tooltip carries both so the tab can be found
+// in the tree again.
+func TestTheTooltipCarriesTheFileNameWhenItDiffers(t *testing.T) {
+	if got, want := pillTooltip(Tab{Title: "Fixture image attribution", Path: "/vault/ATTRIBUTION.md"}), "Fixture image attribution · ATTRIBUTION"; got != want {
+		t.Fatalf("tooltip = %q, want %q", got, want)
+	}
+	// A note whose title is its name needs one name, not two.
+	if got, want := pillTooltip(Tab{Title: "Home", Path: "/vault/Home.md"}), "Home"; got != want {
+		t.Fatalf("tooltip = %q, want %q", got, want)
+	}
+	// An untitled tab has no file at all.
+	if got, want := pillTooltip(Tab{Title: "Untitled"}), "Untitled"; got != want {
+		t.Fatalf("tooltip = %q, want %q", got, want)
+	}
+}
