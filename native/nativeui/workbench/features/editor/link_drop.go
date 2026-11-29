@@ -161,7 +161,7 @@ func (e *Editor) linkDropDir() string {
 func (e *Editor) linkDropWidth(c *ui.Context, text string) float32 {
 	size := e.opts.FontSize
 	if size <= 0 {
-		size = 16
+		size = defaultBodySize
 	}
 	width, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Font: e.opts.Font})
 	return width

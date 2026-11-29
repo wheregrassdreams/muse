@@ -347,7 +347,9 @@ func TestEnterIsOneLineEverywhere(t *testing.T) {
 	before, _ := h2.e.caretRect(h2.e.Caret())
 	h2.typ("x")
 	after, _ := h2.e.caretRect(h2.e.Caret())
-	if after.Y != before.Y {
-		t.Errorf("the line moved %.1f px when typing: the caret was not on it", after.Y-before.Y)
+	// Sub-pixel rounding is not a moved line: the caret's box is a float and
+	// the page's own type rounds it.
+	if d := after.Y - before.Y; d > 0.5 || d < -0.5 {
+		t.Errorf("the line moved %.1f px when typing: the caret was not on it", d)
 	}
 }
