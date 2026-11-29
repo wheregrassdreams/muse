@@ -8,9 +8,10 @@ import "github.com/egoist/mygo/ui"
 // first pass picked up from the prototype's wallpaper.
 func Canvas(dark bool) ui.Color {
 	if dark {
-		// The window's base reads as a dark room, not a black one: at #181818
-		// the card's edge had almost nothing to stand against.
-		return ui.Hex("#232323")
+		// The window's base reads as a dark room, not a black one. Only the base
+		// lifts: the paper above it is already a layer of its own, and brightening
+		// that would wash the page the content sits on.
+		return ui.Hex("#1e1e1e")
 	}
 	return ui.Hex("#e5e5e5")
 }
@@ -20,16 +21,14 @@ func Canvas(dark bool) ui.Color {
 // window's base background left exposed.
 func Chrome(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#1c1c1c")
+		return ui.Hex("#141414")
 	}
 	return ui.Hex("#d9d9d9")
 }
 
 func Paper(dark bool) ui.Color {
 	if dark {
-		// Paper keeps a step above Canvas, so the editor's card still reads as
-		// raised on the brighter base.
-		return ui.Hex("#292929")
+		return ui.Hex("#202020")
 	}
 	return ui.Hex("#fbfbfb")
 }
