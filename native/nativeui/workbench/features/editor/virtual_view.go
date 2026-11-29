@@ -671,9 +671,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 
 			})
 		})
-		// A note or file dragged from a Muse surface lands as a link in a table
-		// cell; the preview shows where, and how much room it takes, before the
-		// pointer is released.
+		// A note or file dragged from a Muse surface lands as a link: inline
+		// in a table cell, or a block of its own after the block under the
+		// pointer. The preview shows where, and how much room it takes,
+		// before the pointer is released.
 		e.linkDropFrame(c, page, text)
 		e.modalCommandLineView(c)
 		if e.dragging {

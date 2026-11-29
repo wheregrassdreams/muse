@@ -209,11 +209,31 @@ single marker cannot:
    returns it to a caret.
 3. **The write.** Releasing inserts. The caret lands after the link.
 
-**Only a table cell is a legal place to drop.** Everywhere else the pointer
-sits inside a Markdown unit — a heading line, a list item, a fence — and an
-inline insert there would cut the unit open. The rule lives in one place,
-`Editor.OffsetInCell`, so widening it later is one function. An illegal place
-shows nothing and the pointer turns to not-allowed.
+**The rule for a legal place lives in one function**, `Editor.linkDropPlaceAt`:
+
+- **A table cell takes the link inline**, at the caret offset inside the cell
+  (`OffsetInCell`). A cell's text is a byte range of the source, so the
+  ordinary parse picks the edit up.
+- **Everywhere else takes it as a block of its own.** A note or file dropped on
+  a paragraph, a heading, a list, a quotation, or the end of the document
+  becomes a new `\n\n`-separated line after the **top-level block** the pointer
+  is over: the link starts at the end of that block's last line, so the write
+  can never fall inside a line's text. A line inside a list or a quotation
+  belongs to its container, so the link goes after the whole container rather
+  than splitting a list or a quote in two. When the next block starts on the
+  very next line — a heading and its paragraph — one more `\n` keeps the link
+  from reading as that block's first line.
+- **A place a Markdown unit owns refuses the drop**: inside a fence of code or
+  math, inside a block of HTML, inside the frontmatter, and on a table's own
+  structure (its pipes and delimiter row) rather than in a cell. Those units
+  are read as the lines they are written as, so a block placed at one of their
+  lines would change what they mean.
+
+A refused drop writes nothing, shows no preview, and asks the pointer to show
+not-allowed. The preview marks the place the write will take in both cases: the
+caret sits at the exact source boundary — for a new block, the start of the
+line it would hold — and the opened gap is the link's own width and the line
+height the block will have.
 
 A Markdown link is written relative to the note that holds it; a wiki link
 ignores where it sits. That difference is `linkfmt.Link`'s third argument, the
@@ -250,7 +270,7 @@ same intents, and one more zone on the same `dnd.Carried`.
 | tab | `Note` (the document the tab shows) | — |
 | sidebar tree row | `Folder` / `Note` / `File` | every row takes notes, files and folders: into a folder, or beside a row (move) |
 | tab strip | — | takes notes and files (open as a tab) |
-| editor page | — | takes notes and files (write a link in a table cell) |
+| editor page | — | takes notes and files (write a link inline in a cell, or as a block after the block under the pointer) |
 
 Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEntries`
 (with no target meaning the vault itself); `sidebar.ExpandFolder` → a folder a
@@ -268,9 +288,6 @@ No change to cards, rows or tabs.
 ## Next
 
 - **Context menus** for cards, rows and tabs, sharing the same intent vocabulary.
-- **Legal places beyond table cells**: a whole line, a block boundary, a gap
-  between blocks — each one a rule in `OffsetInCell`'s neighbourhood, so the
-  preview and the write stay one decision.
 - **The explorer page's own drop path** still formats its links by hand
   (`Editor.dropVaultItem`); it predates `linkfmt` and should delegate to it.
 - **Trash** as a zone that takes every kind.
