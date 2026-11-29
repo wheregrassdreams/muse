@@ -1385,11 +1385,24 @@ func (a *App) SetDependencies(deps Dependencies) {
 	a.invalidate()
 }
 
+// attachWindow is the shell's OnWindow: it keeps the window so state that
+// changes outside a frame (a watcher, a theme change, a finished load) can
+// ask for the frame that shows it.
+func (a *App) attachWindow(w *mygo.Window) {
+	if a != nil {
+		a.win = w
+	}
+}
+
+// windowInvalidate asks a live window for a frame; a test replaces it to see
+// that a state change schedules one.
+var windowInvalidate = func(w *mygo.Window) { w.Invalidate() }
+
 // invalidate schedules a redraw when the root window is live. Before the
 // shell creates a window there is no presentation tree to invalidate.
 func (a *App) invalidate() {
 	if a != nil && a.win != nil && !a.win.IsDestroyed() {
-		a.win.Invalidate()
+		windowInvalidate(a.win)
 	}
 }
 

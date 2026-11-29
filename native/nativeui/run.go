@@ -31,6 +31,7 @@ func Run(deps Dependencies) error {
 		// relation Craft uses, and it stops the light row from reading a few
 		// points above the tabs.
 		TrafficLightPosition: &mygo.Point{X: 12, Y: 18}, View: a.View,
+		OnWindow:        a.attachWindow,
 		InstallMenu:     a.installNativeMenu,
 		OnReady:         func() { a.startupFromEnvironment() },
 		OnThemeUpdated:  a.invalidate,
