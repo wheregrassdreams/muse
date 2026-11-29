@@ -802,11 +802,24 @@ func (e *Editor) scrollIntoView() {
 	if e.viewH <= 0 {
 		return
 	}
+	if e.revealFirstLine {
+		e.revealFirstLine = false
+		e.wantReveal = false
+		// The keyboard's way back to the top, at the same slow ease as the
+		// other small reveals; it starts from where the view shows now, so
+		// a wheel or a page jump it interrupted has already stopped.
+		e.revealRange(e.firstLineStart(), e.firstLineStart(), revealTop, revealDuration)
+		return
+	}
 	if e.hasScrollTo {
 		e.revealHorizontalCaret(e.scrollTo)
 		e.hasScrollTo = false
 		e.wantReveal = false
-		if r, ok := e.caretRect(e.scrollTo); ok {
+		if e.pageJump && e.pageJumpAlign == layout.PageJumpTopMargin {
+			// The outline's heading goes through the one reveal too: the
+			// helper keeps its top margin and the page-jump timing.
+			e.revealRange(e.scrollTo, e.scrollTo, revealTop, 0)
+		} else if r, ok := e.caretRect(e.scrollTo); ok {
 			target := e.pendingScrollTarget(r)
 			if e.pageJump {
 				e.scrollToTarget(target)
@@ -837,6 +850,130 @@ func (e *Editor) scrollIntoView() {
 	case r.Y+r.H > e.scroll.Y+e.viewH-margin:
 		e.scroll.Y = r.Y + r.H - e.viewH + margin
 	}
+}
+
+// revealAlign says where in the viewport a revealed source range sits.
+type revealAlign uint8
+
+const (
+	// revealTop lines the range's top up with the viewport, keeping the
+	// two-line margin the outline has always landed above its heading.
+	revealTop revealAlign = iota
+	// revealCenter puts the range's middle in the middle of the viewport.
+	revealCenter
+)
+
+// revealDuration is the short ease for a reveal that is not a long page jump:
+// a keyboard move to the first line, and a clicked image.
+const revealDuration = 170 * time.Millisecond
+
+// revealOffset returns the scroll offset that reveals the span at y with
+// height h, inside the document's scroll range: with revealTop the span's top
+// sits margin below the viewport's top, and with revealCenter its middle sits
+// in the middle of the viewport.
+func revealOffset(y, h, viewH, maxY, margin float32, align revealAlign) float32 {
+	target := y - margin
+	if align == revealCenter {
+		target = y + h/2 - viewH/2
+	}
+	return min(max(target, 0), max(maxY, 0))
+}
+
+// revealRange eases the viewport to the source range [start, end), with the
+// alignment chosen. It is the one place a reveal becomes a scroll: the
+// outline, the keyboard's return to the first line and a clicked image all
+// pass their range and alignment here. A duration of 0 keeps the page-jump
+// timing for the distance, as the outline has always had; a positive duration
+// is the short ease of a deliberate, nearby reveal.
+func (e *Editor) revealRange(start, end int, align revealAlign, duration time.Duration) {
+	if e.viewH <= 0 {
+		return
+	}
+	r, ok := e.revealRangeRect(start, end)
+	if !ok {
+		return
+	}
+	e.revealBounds(r, align, duration)
+}
+
+// revealBounds eases the viewport to a document-space box, with the alignment
+// chosen. A click on an image passes the box it hit, which stays the image's
+// own even when placing the caret there reveals its source.
+func (e *Editor) revealBounds(r ui.Rect, align revealAlign, duration time.Duration) {
+	if e.viewH <= 0 {
+		return
+	}
+	margin := float32(0)
+	if align == revealTop {
+		margin = e.lk.size * 2
+	}
+	target := revealOffset(r.Y, r.H, e.viewH, max(e.docH-e.viewH, 0), margin, align)
+	if duration > 0 {
+		e.scroll.ScrollTo(e.scroll.X, target, ui.Animation{Duration: duration, Ease: ui.EaseInOut})
+		return
+	}
+	e.scrollToTarget(target)
+}
+
+// revealRangeRect gives the document-space box of the source range
+// [start, end): the top and height of the leaves it touches. A range that
+// starts the document starts above its first line, at the top of the editor's
+// inset: revealing the first line from the top shows that band too.
+func (e *Editor) revealRangeRect(start, end int) (ui.Rect, bool) {
+	e.layoutIfNeeded()
+	start = max(0, min(start, len(e.Source())))
+	r, ok := e.caretRect(start)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	if start <= e.firstLineStart() {
+		r.Y = 0
+	}
+	// A leaf's y and height bound the box: a click lands on the line that
+	// holds a block image, whose caret sits at the bottom of that line.
+	include := func(off int) {
+		l := e.leafAt(off)
+		if l == nil {
+			return
+		}
+		top, bottom := e.virtualYFor(l), e.virtualYFor(l)+l.h
+		if top < r.Y {
+			r.H += r.Y - top
+			r.Y = top
+		}
+		r.H = max(r.H, bottom-r.Y)
+	}
+	include(start)
+	if end > start {
+		include(end)
+	}
+	return r, true
+}
+
+// firstLineStart returns the offset of the first line the keyboard can reach:
+// the document's start, or the first stop when the frontmatter is hidden.
+func (e *Editor) firstLineStart() int {
+	start, _ := e.sourceLineRange(e.firstStop())
+	return start
+}
+
+// onFirstLine reports whether off sits on the line the editor's top inset
+// sits above.
+func (e *Editor) onFirstLine(off int) bool {
+	line, _ := e.sourceLineRange(off)
+	return line <= e.firstLineStart()
+}
+
+// armFirstLineReveal records that the keyboard asked to go up. When the move
+// reached the first line while the view is scrolled down, the next frame eases
+// the viewport back to the top. Mouse caret placement never calls this, and a
+// view already at the top is left alone.
+func (e *Editor) armFirstLineReveal() {
+	if e.scroll.Y <= 0 || !e.onFirstLine(e.Caret()) {
+		e.revealFirstLine = false
+		return
+	}
+	e.revealFirstLine = true
 }
 
 func (e *Editor) pendingScrollTarget(r ui.Rect) float32 {

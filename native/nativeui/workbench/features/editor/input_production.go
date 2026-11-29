@@ -835,6 +835,7 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		if isMac && m == editorinput.ModCommand {
 			if dir < 0 {
 				e.setCaret(e.firstStop(), shift)
+				e.armFirstLineReveal()
 			} else {
 				e.setCaret(e.lastStop(), shift)
 			}
@@ -849,6 +850,7 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		if m == editorinput.ModCtrl || m == editorinput.ModCommand {
 			if key == editorinput.KeyHome {
 				e.setCaret(e.firstStop(), shift)
+				e.armFirstLineReveal()
 			} else {
 				e.setCaret(e.lastStop(), shift)
 			}
