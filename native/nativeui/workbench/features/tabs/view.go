@@ -121,6 +121,10 @@ const (
 	OpenPath
 	// MoveTab reorders the strip: TabID moves to Index.
 	MoveTab
+	// CloseOthers closes every tab but TabID.
+	CloseOthers
+	// CopyPath puts the tab's document path on the clipboard; Path is set.
+	CopyPath
 )
 
 // Action is one user intent. TabID is set for Activate and Close; ItemID for
@@ -321,7 +325,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 							Gap(tabGap).AlignItems(ui.Center)
 						strip.Children(func() {
 							for i, tab := range model.Tabs {
-								tabView(c, tab, widths[i], dark, model.Style, model.Drag, dispatch)
+								tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
 							}
 						})
 					})
@@ -364,7 +368,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 							box = box.Width(0).Clip().Opacity(0).IgnoreInput(true)
 						}
 						box.Children(func() {
-							tabView(c, tab, widths[i], dark, model.Style, model.Drag, dispatch)
+							tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
 						})
 						natural += w + tabGap
 					}
@@ -470,7 +474,7 @@ func measureText(c *ui.Context, text string) float32 {
 	return w
 }
 
-func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, drag *DragState, dispatch func(Action)) {
+func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, style Style, drag *DragState, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch style {
@@ -500,6 +504,17 @@ func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, drag
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
+	b.ContextMenu(func(m *ui.Menu) {
+		if m.Item(locales.CommonClose()).Chosen() {
+			emit(dispatch, Action{Kind: Close, TabID: tab.ID})
+		}
+		if m.Item(locales.TabsCloseOthers()).Disabled(!others).Chosen() {
+			emit(dispatch, Action{Kind: CloseOthers, TabID: tab.ID})
+		}
+		if m.Item(locales.DocumentCopyPathMenu()).Disabled(tab.Path == "").Chosen() {
+			emit(dispatch, Action{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
+		}
+	})
 	b.Children(func() {
 		ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center).Children(func() {
 			iconTint := theme.SidebarIcon(dark)

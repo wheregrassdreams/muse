@@ -1143,6 +1143,22 @@ func NavigationIconUpdated() string {
 // in the language the app shows.
 func IconPickerTitle() string { return Catalog.Format(i18n.Locale(), "iconPickerTitle", nil) }
 
+// CommonOpen says "打开"
+// in the language the app shows.
+func CommonOpen() string { return Catalog.Format(i18n.Locale(), "commonOpen", nil) }
+
+// CommonCollapse says "收起"
+// in the language the app shows.
+func CommonCollapse() string { return Catalog.Format(i18n.Locale(), "commonCollapse", nil) }
+
+// CommonExpand says "展开"
+// in the language the app shows.
+func CommonExpand() string { return Catalog.Format(i18n.Locale(), "commonExpand", nil) }
+
+// TabsCloseOthers says "关闭其他标签页"
+// in the language the app shows.
+func TabsCloseOthers() string { return Catalog.Format(i18n.Locale(), "tabsCloseOthers", nil) }
+
 // CommonClose says "关闭"
 // in the language the app shows.
 func CommonClose() string { return Catalog.Format(i18n.Locale(), "commonClose", nil) }

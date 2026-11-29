@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/dnd"
@@ -95,6 +96,8 @@ const (
 	NewNote
 	// OpenFile opens the system file picker.
 	OpenFile
+	// CopyPath puts the card's vault-relative path on the clipboard.
+	CopyPath
 )
 
 // Action carries exactly the values its Kind uses.
@@ -478,6 +481,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
+	cardMenu(b, card, dispatch)
 	b.Children(func() {
 		// The preview fades out at the card's foot so a cut line never shows.
 		// It is a mask on the text, not a sheet over it: a sheet would float
@@ -527,6 +531,19 @@ func listView(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
 }
 
 // noteRow is the compact list form: a title and one clipped plain-text line.
+// cardMenu is what the card and the list row share as a context menu: they
+// show the same note, so they offer the same ways into it.
+func cardMenu(b ui.Element, card Card, dispatch func(Action)) {
+	b.ContextMenu(func(m *ui.Menu) {
+		if m.Item(locales.CommonOpen()).Chosen() {
+			emit(dispatch, Action{Kind: OpenNote, Path: card.Path})
+		}
+		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
+			emit(dispatch, Action{Kind: CopyPath, Path: card.Path})
+		}
+	})
+}
+
 func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
 		Padding(12, 18).Radius(12).AlignItems(ui.Start).
@@ -541,6 +558,7 @@ func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 		b.BorderColor(theme.Divider(dark))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
+	cardMenu(b, card, dispatch)
 	b.Children(func() {
 		ui.Column(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
 			ui.Text(c, card.Title).FontSize(15).FontWeight(600).LineHeight(1.35).
