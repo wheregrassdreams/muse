@@ -202,6 +202,12 @@ type App struct {
 	homeViewCards    []vaulthome.Card
 	homeViewCount    int
 	homeViewRevision uint64
+	// homeFilter is the search-filtered note list the view is built from; it
+	// is reused as the query grows, so typing does not rescan the collection
+	// from scratch for every keystroke.
+	homeFilterKey   homeFilterKey
+	homeFilterReady bool
+	homeFilterNotes []library.Note
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。

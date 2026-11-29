@@ -63,11 +63,46 @@ func TestOverviewCardsAreCachedByRevision(t *testing.T) {
 		t.Fatal("the same search rebuilt the cards")
 	}
 
+	// A growing query narrows the previous result; a broken one starts from
+	// the whole collection again.
+	a.homeSearch = "alph"
+	if _, count5, _ := a.homeCardList(); count5 != 2 {
+		t.Fatalf("prefix %q matched %d notes, want 2", a.homeSearch, count5)
+	}
+	a.homeSearch = "alphab"
+	if _, count6, _ := a.homeCardList(); count6 != 0 {
+		t.Fatalf("prefix %q matched %d notes, want 0", a.homeSearch, count6)
+	}
+
 	// A new vault revision re-projects even with the same query.
 	a.homeSearch = ""
 	_, _, before := a.homeCardList()
 	a.libraryIndexRevision++
 	if _, _, after := a.homeCardList(); after == before {
 		t.Fatal("a new index revision did not rebuild the cards")
+	}
+}
+
+// TestOverviewSearchFilterIsCached checks the filtered-note cache the cards
+// are projected from: the same query returns the same list, and a new query
+// scans for itself.
+func TestOverviewSearchFilterIsCached(t *testing.T) {
+	a := overviewApp(t)
+	a.homeSearch = "alpha"
+	first := a.activeCollectionNotes()
+	if len(first) != 2 {
+		t.Fatalf("search matched %d notes, want 2", len(first))
+	}
+	if second := a.activeCollectionNotes(); len(second) != len(first) || &second[0] != &first[0] {
+		t.Fatal("the same query rescanned the collection")
+	}
+	a.homeSearch = "three"
+	third := a.activeCollectionNotes()
+	if len(third) != 1 || third[0].Path != "c.md" {
+		t.Fatalf("new query matched %+v", third)
+	}
+	a.homeSearch = "  ALPHA "
+	if fourth := a.activeCollectionNotes(); len(fourth) != 2 {
+		t.Fatalf("the query's case or padding changed the match: %+v", fourth)
 	}
 }
