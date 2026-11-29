@@ -140,7 +140,13 @@ func TestActivatingTabKeepsUnsavedBackgroundPane(t *testing.T) {
 	}
 
 	expireAutosave(a)
+	// The file lands before the pane's debounce clears its dirty flag, so the
+	// write alone is not the end state; waiting for it would read Dirty while
+	// the save was still settling its frame.
 	waitDocument(t, tt, func() bool {
+		if commands.Snapshot().Dirty {
+			return false
+		}
 		data, err := os.ReadFile(path)
 		return err == nil && strings.Contains(string(data), "unsaved across tabs")
 	})
