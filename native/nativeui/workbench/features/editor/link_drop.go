@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
@@ -18,7 +19,10 @@ import (
 //  1. the pointer picks the place: a caret marks the exact source boundary,
 //     which for a block of its own is the start of the line it would hold,
 //  2. staying still opens a gap of the link's own width, so the preview shows
-//     the room the link takes rather than the point it might take,
+//     the room the link takes rather than the point it might take. Once it
+//     opens, the gap is the link's label laid out in the line: the words
+//     after it move and wrap as if the link were already written, and only
+//     the tint that marks the room is painted,
 //  3. releasing writes it.
 //
 // Moving the pointer to a new place returns the preview to a caret, so the gap
@@ -46,6 +50,42 @@ type linkDropPreview struct {
 	rect  ui.Rect
 	width float32
 	open  float32
+	// text is how the link reads once written: the label its brackets and
+	// destination hide. The settled gap lays this text out at offset, so the
+	// words after it take the room the link takes. leaf is the line it is
+	// laid out on, while the drop is inline: the paint marks the room the
+	// layout gave the piece.
+	text string
+	leaf *leaf
+}
+
+// inlineDrop is the label a settled inline drop lays out as if it were
+// already written, at a source offset of the document.
+type inlineDrop struct {
+	at   int
+	text string
+}
+
+// dropInline is the placeholder the document's layout must include for the
+// preview of this frame: none before the pointer rests, and none for a block
+// drop, which marks a line instead of taking room in one.
+func (e *Editor) dropInline() inlineDrop {
+	p := e.linkPreview
+	if p.offset < 0 || p.block || p.open <= 0 || p.text == "" {
+		return inlineDrop{}
+	}
+	return inlineDrop{at: p.offset, text: p.text}
+}
+
+// forLeaf returns the placeholder as the leaf lays it out, or none when it
+// belongs to another leaf. Its offset is relative to the leaf's first line,
+// which is what the leaf's display pieces are measured from.
+func (d inlineDrop) forLeaf(l *leaf) inlineDrop {
+	if d.text == "" || l == nil || d.at < l.start || d.at > l.end {
+		return inlineDrop{}
+	}
+	d.at -= l.lineStart
+	return d
 }
 
 // linkDropFrame previews a link dropped into this document, and writes it when
@@ -65,6 +105,15 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	if e == nil {
 		return
 	}
+	// A settled placeholder is real layout, not paint: when this frame's
+	// preview is not the one the frame was laid out for, ask for the next
+	// frame to lay the document out around what the user now sees.
+	before := e.dropInline()
+	defer func() {
+		if e.dropInline() != before {
+			c.After(16 * time.Millisecond)
+		}
+	}()
 	now := c.Now()
 	place := linkDropPlace{offset: -1}
 	link := ""
@@ -108,10 +157,32 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	}
 	x, y, _ := page.PointerPosition()
 	point := ui.Point{X: x, Y: y + e.scroll.Y}
-	if e.linkPreview.offset != place.offset || moved(e.linkPreview.point, point) {
-		preview := linkDropPreview{offset: place.offset, point: point, settled: now, block: place.block}
+	// A settled placeholder moves the text the pointer rests on, so the hit
+	// test can land on another character without the pointer moving at all.
+	// The place the pointer chose is the one to judge until it moves again;
+	// following the reflow would withdraw the gap, restart the dwell and put
+	// the text back, frame after frame.
+	still := !moved(e.linkPreview.point, point)
+	settled := e.dropInline() != (inlineDrop{})
+	if !still || e.linkPreview.offset != place.offset && !settled {
+		// The old placeholder is not the place the pointer is at now: take it
+		// out before measuring the caret there, or the caret would be drawn
+		// across a gap that is about to close.
+		if e.dropInline() != (inlineDrop{}) {
+			e.linkPreview = linkDropPreview{offset: -1}
+			e.layoutIfNeeded()
+		}
+		preview := linkDropPreview{offset: place.offset, point: point, settled: now, block: place.block, text: linkDisplayText(link)}
 		if rect, ok := e.linkDropRect(place); ok {
 			preview.rect = rect
+			if !place.block {
+				preview.leaf = e.unitAt(place.offset)
+			}
+		}
+		preview.width = e.linkDropWidth(c, preview.text)
+		if preview.width <= 0 && !place.block {
+			// An embed reads as an object, not as a label: its source is the
+			// only hint of the room it takes, and it still marks a gap.
 			preview.width = e.linkDropWidth(c, link)
 		}
 		e.linkPreview = preview
@@ -156,14 +227,45 @@ func (e *Editor) linkDropDir() string {
 	return filepath.ToSlash(dir)
 }
 
-// linkDropWidth is how wide text would be in the body's own type, so the
-// opened gap is the room the link takes and not an estimate of it.
+// linkDisplayText is how link reads once written: the label between its
+// brackets and its destination. That is the text the line lays out, and the
+// room the settled placeholder keeps. An embed reads as an object, not text,
+// and so has no text width to keep.
+func linkDisplayText(link string) string {
+	switch {
+	case strings.HasPrefix(link, "![["):
+		return ""
+	case strings.HasPrefix(link, "[["):
+		for _, wiki := range inlineblock.ParseWikiLinks(link, 0, len(link)) {
+			if wiki.LabelFrom >= 0 && wiki.LabelTo <= len(link) {
+				return link[wiki.LabelFrom:wiki.LabelTo]
+			}
+		}
+	case strings.HasPrefix(link, "["):
+		open := strings.IndexByte(link, '[')
+		close := strings.Index(link[open:], "](")
+		if open >= 0 && close > open+1 {
+			return link[open+1 : open+close]
+		}
+	}
+	return ""
+}
+
+// linkDropWidth is how wide the link's label is in the body's own type, so
+// the opened gap is the room the link takes and not an estimate of it.
 func (e *Editor) linkDropWidth(c *ui.Context, text string) float32 {
+	if text == "" {
+		return 0
+	}
 	size := e.opts.FontSize
 	if size <= 0 {
 		size = defaultBodySize
 	}
-	width, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Font: e.opts.Font})
+	font := e.opts.Font
+	if font == "" {
+		font = e.lk.font
+	}
+	width, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Font: font})
 	return width
 }
 
@@ -244,15 +346,45 @@ func (e *Editor) paintLinkDrop(p *ui.Painter, bounds ui.Rect) {
 		return
 	}
 	if preview.open > 0 {
-		rect.W = 2 + (max(preview.width, 2)-2)*preview.open
+		// The settled gap is the piece's own room in the layout: the words
+		// after it have moved. Paint that room, where the layout put it, and
+		// fall back to the caret's box for the one frame its layout is still
+		// the old one's.
+		if rects, ok := e.linkDropBand(preview); ok {
+			for _, r := range rects {
+				render.PaintOverlay(p, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{
+					X: bounds.X + r.X, Y: bounds.Y + r.Y, W: r.W, H: r.H,
+				}, Color: e.lk.muted.Alpha(.18 * preview.open), Radius: 3})
+			}
+			return
+		}
 	}
 	if preview.open <= 0 {
 		render.PaintOverlay(p, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: rect.X - 1, W: 2, Y: rect.Y, H: rect.H}, Color: e.lk.caret.Alpha(.86), Radius: 1})
 		return
 	}
+	rect.W = 2 + (max(preview.width, 2)-2)*preview.open
 	// A gap this wide is low-contrast on purpose: it describes a layout change
 	// without competing with the text it is about.
 	render.PaintOverlay(p, render.Overlay{Kind: render.FillOverlay, Bounds: rect, Color: e.lk.muted.Alpha(.18 * preview.open), Radius: 3})
+}
+
+// linkDropBand returns where the layout laid the settled placeholder out, in
+// document coordinates. ok is false while the frame's layout is still the
+// one without it.
+func (e *Editor) linkDropBand(preview linkDropPreview) ([]ui.Rect, bool) {
+	u := preview.leaf
+	if u == nil || u.view == nil || u.view.layout == nil || u.view.drop[1] <= u.view.drop[0] {
+		return nil, false
+	}
+	rects := u.view.layout.SelectionRects(ui.TextInputRange{Start: u.view.drop[0], End: u.view.drop[1]})
+	x := u.x + u.view.tx - blockScrollOffset(u)
+	y := u.y + u.view.ty
+	for i := range rects {
+		rects[i].X += x
+		rects[i].Y += y
+	}
+	return rects, len(rects) > 0
 }
 
 // moved reports whether the pointer left the place it chose.

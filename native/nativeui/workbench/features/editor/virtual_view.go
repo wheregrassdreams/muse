@@ -103,6 +103,9 @@ type laid struct {
 	blockRev            uint64
 	phantom             *phantom
 	focused             bool
+	// linkDrop is the settled inline drop's label, when one is in the layout:
+	// it takes room in a line, so the document is laid out again for it.
+	linkDrop inlineDrop
 	// scrollY and viewH are part of the layout of a virtualized document
 	// only: the leaves it shapes are the ones its viewport shows, so both a
 	// scroll and a window made taller or shorter ask for another layout.
@@ -164,6 +167,7 @@ func (e *Editor) layoutIfNeeded() {
 		blockRev:            blockRev,
 		phantom:             e.phantom,
 		focused:             e.focused,
+		linkDrop:            e.dropInline(),
 	}
 	if virtual {
 		k.scrollY, k.viewH = e.scroll.Y, e.viewH

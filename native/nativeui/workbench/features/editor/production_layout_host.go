@@ -176,6 +176,9 @@ type leafView struct {
 	// reveal tells a block showing its source because the caret is in
 	// it: a rule, a formula, a fence's info string.
 	reveal bool
+	// drop is the display range of the settled link drop's placeholder when
+	// the line holds one: the room it keeps, painted behind the text.
+	drop [2]int
 	// natural is the width of a table cell's text on one line.
 	natural float32
 	// font is the text's, which the caret is as tall as.
@@ -230,6 +233,8 @@ type viewKey struct {
 	linkContext         string
 	hoverLink           Range
 	align               syntax.IncrementalAlign
+	// linkDrop is the settled drop's label laid out in this leaf, if any.
+	linkDrop inlineDrop
 }
 
 // viewParams is what a view depends on besides the leaf's text. A leaf
@@ -256,6 +261,7 @@ type viewParams struct {
 	linkContext         string
 	hoverLink           Range
 	align               syntax.IncrementalAlign
+	linkDrop            inlineDrop
 }
 
 func (k *viewKey) params() viewParams {
@@ -264,6 +270,7 @@ func (k *viewKey) params() viewParams {
 		kind:        k.kind, level: k.level, flags: k.flags, width: k.width,
 		reveal: k.reveal, headingMarkerReveal: k.headingMarkerReveal, mathRange: k.mathRange, selection: k.selection, sourceReveal: k.sourceReveal, blockRev: k.blockRev, compose: k.compose, composeAt: k.composeAt,
 		look: k.look, assets: k.assets, linkRev: k.linkRev, linkContext: k.linkContext, hoverLink: k.hoverLink, align: k.align,
+		linkDrop: k.linkDrop,
 	}
 }
 
@@ -375,6 +382,7 @@ func (e *Editor) viewAt(l *leaf, width float32, header bool, align syntax.Increm
 		linkContext: e.opts.LinkContext,
 		hoverLink:   hoverLink,
 		align:       align,
+		linkDrop:    e.dropInline().forLeaf(l),
 	}
 	at := -1
 	if reveal >= 0 {
@@ -474,6 +482,7 @@ func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bo
 	}
 	f := e.textFont(l)
 	b := e.newBuilder(l, at, withCompose, f.Size, width)
+	b.drop = e.dropInline().forLeaf(l)
 	b.quoteDepth = quoteDepth(l)
 	b.quotePrefixMode = e.quotePrefixOpenAt(l, at-l.lineStart)
 	containerPrefixVisible := false
@@ -629,6 +638,9 @@ func finishLeafView(b *builder, v *leafView, font ui.Font, shape ui.TextShape, f
 		b.ensure(ensureAt)
 	}
 	v.disp = b.display()
+	if b.dropped {
+		v.drop = dropRange(v.disp.pieces, b.drop)
+	}
 	v.layout, v.empty = shapeDisplay(&v.disp, font, shape, cache)
 	v.font = font
 	_, v.h = v.layout.Size()
@@ -636,6 +648,17 @@ func finishLeafView(b *builder, v *leafView, font ui.Font, shape ui.TextShape, f
 	if naturalWidth {
 		v.natural, _ = v.layout.Size()
 	}
+}
+
+// dropRange returns the display range the settled placeholder occupies in
+// pieces, which is the room its paint marks.
+func dropRange(pieces []piece, drop inlineDrop) [2]int {
+	for _, p := range pieces {
+		if p.kind == pDeco && p.s0 == drop.at && p.s1 == drop.at && p.text == drop.text {
+			return [2]int{p.d0, p.d1}
+		}
+	}
+	return [2]int{}
 }
 
 // shapeDisplay lays out a display, or a space for an empty one.
