@@ -239,3 +239,21 @@ func TestEstimateHeightAgreesWithRenderedPreview(t *testing.T) {
 		}
 	}
 }
+
+// TestSmallImageKeepsItsOwnHeight: the band is a room, not a stretch. A small
+// picture is drawn at its source size instead of floating in the band's air;
+// the card's estimate still reserves the band, which shows as blank paper at
+// the foot rather than a moved block.
+func TestSmallImageKeepsItsOwnHeight(t *testing.T) {
+	dir := t.TempDir()
+	tallImage(t, dir, 20, 20)
+	doc := markdownui.Parse("# Small image\n\n![small](tall.png)\n")
+	img := renderImagePreview(t, doc, dir, 300, 400)
+	x0, y0, x1, y1, found := magentaBox(t, img)
+	if !found {
+		t.Fatal("the small image was not drawn")
+	}
+	if w, h := x1-x0+1, y1-y0+1; w > 24 || h > 24 {
+		t.Fatalf("a 20x20 image drew %dx%d, filling the band instead of its own size", w, h)
+	}
+}
