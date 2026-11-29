@@ -127,6 +127,35 @@ func (s *state) SetPreference(key string, preference FieldPreference) {
 
 // MoveField reorders a display field within its current pinned/hidden group.
 // Field editability and ordering semantics are supplied by the projection.
+// moveToFront gives key the first explicit display order, making room by
+// shifting the orders already taken.
+func (s *state) moveToFront(key string) bool {
+	if s == nil || key == "" {
+		return false
+	}
+	if s.preferences == nil {
+		s.preferences = make(map[string]FieldPreference)
+	}
+	lowest := 0
+	for _, preference := range s.preferences {
+		if preference.Order > 0 && (lowest == 0 || preference.Order < lowest) {
+			lowest = preference.Order
+		}
+	}
+	if lowest == 1 {
+		for field, preference := range s.preferences {
+			if preference.Order > 0 {
+				preference.Order++
+				s.preferences[field] = preference
+			}
+		}
+	}
+	preference := s.preferences[key]
+	preference.Order = 1
+	s.preferences[key] = preference
+	return true
+}
+
 func (s *state) MoveField(key string, delta int, fields []Field) bool {
 	if s == nil || key == "" || delta == 0 {
 		return false
@@ -145,8 +174,14 @@ func (s *state) MoveField(key string, delta int, fields []Field) bool {
 	if index < 0 || target < 0 || target >= len(fields) {
 		return false
 	}
-	if fields[index].Pinned != fields[target].Pinned || fields[index].Hidden != fields[target].Hidden || !fields[target].CanReorder {
+	if fields[index].Pinned != fields[target].Pinned || fields[index].Hidden != fields[target].Hidden {
 		return false
+	}
+	if !fields[target].CanReorder {
+		// A fixed field (a core key or a system fact) cannot swap places, but
+		// the field below it can still move above it by taking the next display
+		// order. Moving down past a fixed field has no such representation.
+		return delta < 0 && s.moveToFront(key)
 	}
 	ordered := append([]Field(nil), fields...)
 	ordered[index], ordered[target] = ordered[target], ordered[index]
