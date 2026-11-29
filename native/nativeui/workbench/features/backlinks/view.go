@@ -53,6 +53,11 @@ const (
 	// excerptScale sets the excerpt below the list's own type: it is a
 	// glance at the source, not the note opened.
 	excerptScale = 0.8
+	// contextContentWidth is the preview column's content box: the panel
+	// less the list, its divider and the column's own side padding. The
+	// excerpt's blocks fit here, so a wide table or formula cannot run
+	// under the divider.
+	contextContentWidth = panelWidth - listWidth - 1 - 12 - 14
 )
 
 // Render draws the note's links: where it is linked from, and what it links
@@ -167,7 +172,7 @@ func context(c *ui.Context, dark bool, model Model, dispatch func(Action)) {
 				// band, and the lines after it.
 				if focus > 0 {
 					if doc := mdoc.Parse(readable(strings.Join(lines[:focus], "\n"))); doc != nil {
-						notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Scale: excerptScale})
+						notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Width: contextContentWidth - 8, Scale: excerptScale})
 					}
 					ui.Box(c).Height(6).Shrink(0)
 				}
@@ -180,14 +185,14 @@ func context(c *ui.Context, dark bool, model Model, dispatch func(Action)) {
 					}
 					band.Children(func() {
 						if doc := mdoc.Parse(readable(lines[focus])); doc != nil {
-							notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Scale: excerptScale})
+							notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Width: contextContentWidth - 8, Scale: excerptScale})
 						}
 					})
 				}
 				if focus+1 < len(lines) {
 					ui.Box(c).Height(6).Shrink(0)
 					if doc := mdoc.Parse(readable(strings.Join(lines[focus+1:], "\n"))); doc != nil {
-						notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Scale: excerptScale})
+						notepreview.Render(c, notepreview.Model{Doc: doc, Options: model.Preview, Dark: dark, Width: contextContentWidth - 8, Scale: excerptScale})
 					}
 				}
 			})

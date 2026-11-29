@@ -1,0 +1,120 @@
+package vaulthome
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/features/notepreview"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+)
+
+// estimateDocs are the note shapes whose proportions the card height has to
+// get right: a table wants room for its rows, an image and a diagram want
+// their bands, and prose wants its lines.
+func estimateDocs(t *testing.T) map[string]*markdownui.Doc {
+	t.Helper()
+	return map[string]*markdownui.Doc{
+		"prose": markdownui.Parse("# A note\n\nA paragraph that says enough to fill a line of a card and then some.\n"),
+		"table": markdownui.Parse(`# Table
+
+| Concept | Where it lives | What it decides | Owner | Cadence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Preview metrics | notepreview | Every block's size | Design systems | On every card | Must not be edited |
+| Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells |
+`),
+		"math":    markdownui.Parse("# Formula\n\n$$\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$$\n"),
+		"diagram": markdownui.Parse("# Diagram\n\n```mermaid\nflowchart TD\n  A[Start] --> B{Is it wide?}\n  B -->|yes| C[Scale]\n  B -->|no| D[Keep]\n  C --> E[Draw]\n  D --> E\n```\n"),
+		"long": markdownui.Parse("# Long\n\n" +
+			"A paragraph that keeps going for a while, because a note with many lines is the common case and the card has to stop it somewhere.\n\n" +
+			"A second paragraph, still going, to make sure the height estimate has more than one block to walk here.\n\n" +
+			"A third paragraph reaches past the card's foot and the estimate must not keep walking the whole note.\n\n" +
+			"A fourth paragraph that no card can show before its own paper ends.\n"),
+	}
+}
+
+func TestCardHeightHasASheetShape(t *testing.T) {
+	for name, doc := range estimateDocs(t) {
+		for _, width := range []float32{150, 180, 230, 330, 460} {
+			h := cardHeight(Card{Path: name + ".md", Title: name, Doc: doc}, width)
+			if h < width*1.15-0.01 || h > width/cardA4+0.01 {
+				t.Fatalf("%s at %.0f: card height %.1f outside [%.1f, %.1f]",
+					name, width, h, width*1.15, width/cardA4)
+			}
+		}
+	}
+}
+
+func TestCardHeightComesFromThePreviewMetrics(t *testing.T) {
+	for name, doc := range estimateDocs(t) {
+		for _, width := range []float32{180, 240, 330, 460} {
+			inner := width/cardA4 - 2*cardPadding
+			metrics := markdownui.PreviewMetricsFor(width-2*cardPadding, 0, 1)
+			content := notepreview.EstimateHeight(doc, "", name, metrics, inner)
+			want := 2*cardPadding + content
+			got := cardHeight(Card{Path: name + ".md", Title: name, Doc: doc}, width)
+			want = min(max(want, width*1.15), width/cardA4)
+			if abs32(got-want) > 1 {
+				t.Fatalf("%s at %.0f: card height %.1f, metrics say %.1f", name, width, got, want)
+			}
+		}
+	}
+}
+
+// previewHeight renders the note's preview unbounded at width and returns
+// how tall it actually is.
+func previewHeight(t *testing.T, doc *markdownui.Doc, width float32) float32 {
+	t.Helper()
+	var handle ui.Handle
+	var got float32
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Width(width).Bind(&handle).Children(func() {
+			notepreview.Render(c, notepreview.Model{Doc: doc, Width: width})
+		})
+		got = handle.Bounds(c).H
+	}, int(width)+40, 1600)
+	tester.Frame()
+	tester.Frame()
+	return got
+}
+
+// TestCardRoomCoversWhatThePreviewDraws is the card/overview contract: when
+// the note fits a sheet, the card's content room is at least what the
+// preview actually lays out, within the metric model's tolerance. When it
+// does not fit, the card is the full sheet and the preview clips at its
+// foot, as a note longer than its card always did.
+func TestCardRoomCoversWhatThePreviewDraws(t *testing.T) {
+	for name, doc := range estimateDocs(t) {
+		for _, width := range []float32{240, 330, 460} {
+			inner := cardHeight(Card{Path: name + ".md", Title: name, Doc: doc}, width) - 2*cardPadding
+			actual := previewHeight(t, doc, width-2*cardPadding)
+			sheetMax := width/cardA4 - 2*cardPadding
+			if inner >= sheetMax-0.5 {
+				continue // clamped to the sheet; clipping is expected
+			}
+			if actual > inner*1.05+2 {
+				t.Fatalf("%s at %.0f: preview draws %.1f in %.1f of room", name, width, actual, inner)
+			}
+		}
+	}
+}
+
+func TestGridSlotUsesTheCardHeight(t *testing.T) {
+	cards := make([]Card, 0, 8)
+	for name, doc := range estimateDocs(t) {
+		cards = append(cards, Card{Path: name + ".md", Title: name, Doc: doc})
+	}
+	slots, cardW, _ := gridLayout(cards, 852)
+	for i, slot := range slots {
+		want := cardHeight(cards[i], cardW)
+		if slot.h != want {
+			t.Fatalf("card %d slot is %.1f tall, cardHeight says %.1f", i, slot.h, want)
+		}
+	}
+	// The stateful walk caches the same heights and must agree with it.
+	l := buildLayout(t, cards, 852, 0)
+	for i, slot := range l.materialize(cards) {
+		if slot.h != slots[i].h {
+			t.Fatalf("cached layout card %d is %.1f tall, gridLayout says %.1f", i, slot.h, slots[i].h)
+		}
+	}
+}
