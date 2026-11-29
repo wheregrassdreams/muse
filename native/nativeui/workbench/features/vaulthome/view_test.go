@@ -210,7 +210,7 @@ func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the card: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonOpen(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -265,5 +265,35 @@ func TestCardMenuMovesNoteIntoFolder(t *testing.T) {
 	want := []Action{{Kind: MoveInto, Path: "notes/alpha.md", TargetPath: "Archive"}}
 	if !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
+
+// The card menu's trash entry is the last item and dispatches the same Trash
+// action a drop on the sidebar's target emits.
+func TestCardMenuTrashIsLastAndDispatchesTrash(t *testing.T) {
+	doc := markdownui.Parse("A short preview paragraph.")
+	var actions []Action
+	model := ViewModel{
+		Title: "Inbox", Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note", Doc: doc}},
+		NewLabel: "New note", OpenLabel: "Open file",
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, func(action Action) { actions = append(actions, action) })
+	}, 1200, 900)
+	tester.Frame()
+	if err := tester.RightClick("Alpha note"); err != nil {
+		t.Fatalf("right click the card: %v", err)
+	}
+	tester.Frame()
+	menu := tester.Menu()
+	if len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
+		t.Fatalf("menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	}
+	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+		t.Fatalf("choose trash: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	if got := lastAction(t, actions); got.Kind != Trash || got.Path != "notes/alpha.md" {
+		t.Fatalf("action = %+v, want trash of notes/alpha.md", got)
 	}
 }
