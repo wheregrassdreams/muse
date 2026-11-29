@@ -37,12 +37,15 @@ func TestBlockControlsLeaveTheCaretAndTheViewAlone(t *testing.T) {
 		name    string
 		press   func(h *harness) bool
 		on, off func(h *harness) bool
+		// entersText is the one control whose effect is text: a picture's
+		// source action puts the caret on the block's Markdown line.
+		entersText bool
 	}{
-		{"task-box", pressTaskBox, hasChecked, hasUnchecked},
-		{"code-label", pressCodeLabel, codeShowsSource, codeHidesSource},
-		{"diagram-source", pressDiagram, diagramShowsSource, diagramDrawn},
-		{"table-tag", pressTableTag, tableShowsSource, tableDraws},
-		{"picture-tag", pressPictureTag, pictureShowsSource, pictureDraws},
+		{"task-box", pressTaskBox, hasChecked, hasUnchecked, false},
+		{"code-label", pressCodeLabel, codeShowsSource, codeHidesSource, false},
+		{"diagram-source", pressDiagram, diagramShowsSource, diagramDrawn, false},
+		{"table-tag", pressTableTag, tableShowsSource, tableDraws, false},
+		{"picture-tag", pressPictureTag, pictureShowsSource, pictureDraws, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t, src)
@@ -69,7 +72,13 @@ func TestBlockControlsLeaveTheCaretAndTheViewAlone(t *testing.T) {
 				}
 				h.frame()
 				h.frame()
-				if h.e.Caret() != caret {
+				if c.entersText {
+					// The control opens the block's own text: the caret goes
+					// onto its line and stays there, rather than away.
+					if l := pictureLeaf(h); l == nil || h.e.Caret() < l.lineStart || h.e.Caret() > l.end {
+						t.Fatalf("press %d put the caret at %d, outside the block it entered", i+1, h.e.Caret())
+					}
+				} else if h.e.Caret() != caret {
 					t.Fatalf("press %d moved the caret: %d -> %d", i+1, caret, h.e.Caret())
 				}
 				if h.e.scroll.Y != scroll {
@@ -159,13 +168,19 @@ func pictureSourceAction(h *harness, p *leaf) (ui.Rect, bool) {
 	return ui.Rect{}, false
 }
 
-func pressPictureTag(h *harness) bool {
+// pictureLeaf returns the document's picture block, if it has one.
+func pictureLeaf(h *harness) *leaf {
 	var p *leaf
 	for _, l := range h.e.leaves {
 		if h.e.pictureBlock(l) {
 			p = l
 		}
 	}
+	return p
+}
+
+func pressPictureTag(h *harness) bool {
+	p := pictureLeaf(h)
 	if p == nil {
 		return false
 	}

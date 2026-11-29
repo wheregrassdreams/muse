@@ -95,8 +95,11 @@ func TestVimVirtualImageRowsTrackRenderedHeightWithoutChangingSourcePosition(t *
 		t.Fatalf("j changed the source position or failed to advance virtual row: caret=%d row=%+v active=%v", h.e.Caret(), state, active)
 	}
 	lineHeight := h.e.lk.size * h.e.lk.lh
-	if delta := second.Y - start.Y; delta < lineHeight-1 || delta > lineHeight+1 {
-		t.Fatalf("virtual row caret moved by %.1f, want one visual line (%.1f): before=%+v after=%+v", delta, lineHeight, start, second)
+	// Row 0 is the block's Markdown line, where the caret is the text's own
+	// and sits inside its line box; row 1 is a virtual row band. The step is
+	// one line less that inset, and no more than a line.
+	if delta := second.Y - start.Y; delta > lineHeight+1 || delta < lineHeight-6 {
+		t.Fatalf("virtual row caret moved by %.1f, want about one visual line (%.1f): before=%+v after=%+v", delta, lineHeight, start, second)
 	}
 	h.shot("vim-virtual-image-row-next")
 	sendVim(h, "k")

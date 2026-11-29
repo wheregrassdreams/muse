@@ -182,12 +182,13 @@ func TestPictureAndSlotScrollTogether(t *testing.T) {
 	}
 }
 
-// TestTheEnteredPictureKeepsAVisibleHeight pins the picture that vanished while
-// the cursor was inside its block: a slot just over one line tall has no line
-// to shrink into, so the entering ramp scaled the picture to a sliver.
-func TestTheEnteredPictureKeepsAVisibleHeight(t *testing.T) {
+// TestTheEnteredShortPictureShowsItsMarkdown pins what an entered picture too
+// short to hold both a line and a picture does: the line is the block's only
+// text, so it wins, and the picture is cut down to what is left rather than
+// taking the line back.
+func TestTheEnteredShortPictureShowsItsMarkdown(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 300, 27, VimWalkLines)
-	_, _, fitted, ok := h.e.pictureGeometry(h.e.leafAt(imageAt))
+	_, slot, fitted, ok := h.e.pictureGeometry(h.e.leafAt(imageAt))
 	if !ok {
 		t.Fatal("the picture block has no slot")
 	}
@@ -199,16 +200,17 @@ func TestTheEnteredPictureKeepsAVisibleHeight(t *testing.T) {
 	h.tt.Advance(400 * time.Millisecond)
 	h.frame()
 
-	ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
-	if !ok {
-		t.Fatal("the picture is gone while Vim is inside its block")
+	leaf := h.e.leafAt(imageAt)
+	first := strings.SplitN(leaf.view.disp.text, "\n", 2)[0]
+	if !strings.HasPrefix(first, "![](") {
+		t.Fatalf("the entered short picture shows %q, want its Markdown line", leaf.view.disp.text)
 	}
-	t.Logf("fitted %+v painted %+v line height %.1f", fitted, ink, lineHeight)
-	if ink.H < fitted.H/2 {
-		t.Fatalf("the entered picture painted %.1f tall, less than half its fitted %.1f", ink.H, fitted.H)
+	if _, after, _, ok := h.e.pictureGeometry(leaf); !ok || after != slot {
+		t.Fatalf("the entered short picture changed its slot: %+v -> %+v", slot, after)
 	}
-	if ink.H < fitted.H-1 {
-		t.Fatalf("a slot under two lines shrank the picture: painted %.1f, fitted %.1f", ink.H, fitted.H)
+	// Whatever is left of the picture is below the line, not on it.
+	if ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < slot.Y+lineHeight-1 {
+		t.Fatalf("the entered picture is painted over its Markdown line: %+v (line ends %.1f)", ink, slot.Y+lineHeight)
 	}
 }
 
@@ -231,35 +233,41 @@ func TestASelectedPictureIsDrawnAtFullSize(t *testing.T) {
 	}
 }
 
-// TestEnteringAndLeavingAPictureNeverHidesIt walks in and out repeatedly, and
-// through a window resize that reflows the slot: the picture must be painted
-// every time it is entered, and only ever shrink by a readable amount.
-func TestEnteringAndLeavingAPictureNeverHidesIt(t *testing.T) {
+// TestEnteringAndLeavingAPictureAlwaysKeepsSomethingToSee walks in and out
+// repeatedly, and through a window resize that reflows the slot: every entry
+// shows the block's Markdown line, and every leave puts the whole picture back.
+func TestEnteringAndLeavingAPictureAlwaysKeepsSomethingToSee(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 300, 27, VimWalkLines)
 	_, _, fitted, ok := h.e.pictureGeometry(h.e.leafAt(imageAt))
 	if !ok {
 		t.Fatal("the picture block has no slot")
 	}
+	lineHeight := max(h.e.lk.size*h.e.lk.lh, 1)
 	for i := 0; i < 3; i++ {
 		moveVimToImage(t, h, imageAt)
 		h.tt.Advance(400 * time.Millisecond)
 		h.frame()
-		ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
-		if !ok {
-			t.Fatalf("entry %d painted no picture at all", i)
+		leaf := h.e.leafAt(imageAt)
+		if first := strings.SplitN(leaf.view.disp.text, "\n", 2)[0]; !strings.HasPrefix(first, "![](") {
+			t.Fatalf("entry %d shows %q, want the Markdown line", i, leaf.view.disp.text)
 		}
-		if ink.H < fitted.H/2 {
-			t.Fatalf("entry %d painted the picture %.1f tall of %.1f", i, ink.H, fitted.H)
+		if ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < leaf.y+lineHeight-1 {
+			t.Fatalf("entry %d painted the picture over its line: %+v", i, ink)
 		}
 		sendVim(h, "k")
+		h.tt.Advance(400 * time.Millisecond)
 		h.frame()
-		if _, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); !ok {
+		ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
+		if !ok {
 			t.Fatalf("entry %d left the picture unreadable after leaving", i)
+		}
+		if abs(ink.H-fitted.H) > 1 {
+			t.Fatalf("entry %d left the picture %.1f tall, want the fitted %.1f", i, ink.H, fitted.H)
 		}
 	}
 
-	// A resize reflows the slot while Vim stands in it: the picture re-settles
-	// into the new box instead of keeping a scale for the old one.
+	// A resize reflows the slot while Vim stands in it: the Markdown line
+	// follows the new box, and what is painted of the picture is inside it.
 	h2, imageAt2 := pictureBlockHarness(t, 2000, 800, VimWalkLines)
 	moveVimToImage(t, h2, imageAt2)
 	h2.tt.Advance(400 * time.Millisecond)
@@ -267,21 +275,22 @@ func TestEnteringAndLeavingAPictureNeverHidesIt(t *testing.T) {
 	h2.tt.SetSize(760, 620)
 	h2.frame()
 	h2.frame()
-	_, slot, resized, ok := h2.e.pictureGeometry(h2.e.leafAt(imageAt2))
+	leaf := h2.e.leafAt(imageAt2)
+	if first := strings.SplitN(leaf.view.disp.text, "\n", 2)[0]; !strings.HasPrefix(first, "![](") {
+		t.Fatalf("the resize took the Markdown line away: %q", leaf.view.disp.text)
+	}
+	_, slot, resized, ok := h2.e.pictureGeometry(leaf)
 	if !ok {
 		t.Fatal("the resized picture block has no slot")
 	}
-	ink, ok := inkBounds(h2.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
-	if !ok {
-		t.Fatal("the resize hid the entered picture")
-	}
-	if ink.H < resized.H/2 {
-		t.Fatalf("after the resize the picture is %.1f tall of %.1f", ink.H, resized.H)
-	}
-	// It shrinks inside the slot it was entered into, not somewhere else.
-	screenSlot := h2.e.painterBox(slot)
-	if ink.X < screenSlot.X-1 || ink.X+ink.W > screenSlot.X+screenSlot.W+1 ||
-		ink.Y < screenSlot.Y-1 || ink.Y+ink.H > screenSlot.Y+screenSlot.H+1 {
-		t.Fatalf("after the resize the picture %+v left its slot %+v", ink, screenSlot)
+	if ink, ok := inkBounds(h2.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok {
+		screenSlot := h2.e.painterBox(slot)
+		if ink.X < screenSlot.X-1 || ink.X+ink.W > screenSlot.X+screenSlot.W+1 ||
+			ink.Y < screenSlot.Y-1 || ink.Y+ink.H > screenSlot.Y+screenSlot.H+1 {
+			t.Fatalf("after the resize the picture %+v left its slot %+v", ink, screenSlot)
+		}
+		if ink.H > resized.H+1 {
+			t.Fatalf("after the resize the picture is %.1f tall, taller than the fitted %.1f", ink.H, resized.H)
+		}
 	}
 }

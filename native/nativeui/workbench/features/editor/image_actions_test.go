@@ -289,12 +289,13 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
-	caret := h.e.Caret()
 	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
 	h.frame()
 	h.frame()
-	if h.e.Caret() != caret {
-		t.Fatalf("the source action moved the caret: %d -> %d", caret, h.e.Caret())
+	// The source action enters the block for its Markdown: the caret goes to
+	// the line and types there (see picture_source_test.go).
+	if n := h.e.leafAt(h.e.Caret()); n == nil || !h.e.pictureBlock(n) {
+		t.Fatalf("the source action put the caret at %d, outside the picture block", h.e.Caret())
 	}
 	if !h.e.Focused() {
 		t.Fatal("the source action left the keyboard on the button; the editor must keep it")
