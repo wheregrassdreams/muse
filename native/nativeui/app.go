@@ -511,12 +511,6 @@ func NewWithDependencies(deps Dependencies) *App {
 		Configuration: deps.Configuration,
 		Assistant:     a.assistant,
 		SettingsPath:  deps.AssistantSettingsLocation,
-		Keymap: func() string {
-			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
-				return commands.ModalCommands().Keymap()
-			}
-			return ""
-		},
 		ApplyEditor: func(settings settingsui.Editor) {
 			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
 				commands.ModalCommands().SetKeymap(settings.Keymap)
@@ -794,7 +788,9 @@ func (a *App) editorOptions() editorui.Options {
 	options.LineHeight = float32(runtime.Appearance.LineHeight)
 	options.DisableSmartTypography = !runtime.Appearance.SmartTypography
 	options.SmoothPageJumps = runtime.Appearance.SmoothPageJumps
-	options.HideMouseCursor = runtime.Editor.HideMouseCursor
+	// The pointer's hidden state is transient, not the preference: the editor
+	// element must only ask to hide it while typing is actually in progress.
+	options.HideMouseCursor = a.mouseCursorHidden
 	options.CursorFade = runtime.Editor.CursorFade
 	options.SmoothCursor = runtime.Editor.SmoothCursor
 	options.HeadingMarkerReveal = runtime.Editor.HeadingMarkerReveal
@@ -808,6 +804,11 @@ func (a *App) editorOptions() editorui.Options {
 			options.Code = strings.TrimPrefix(filepath.Ext(path), ".")
 		}
 	}
+	// Link styles are cached per target and per document context: a refresh
+	// of the vault index must invalidate them, and a relative wiki target
+	// resolves against the note that renders it.
+	options.LinkRevision = a.editorLinkRevision()
+	options.LinkContext = a.editorLinkContext()
 	if a.headerFadeEnabled() {
 		options.Edge = a.editorEdge
 	}
@@ -1175,20 +1176,60 @@ func (a *App) configureActiveNote(_ int) {
 	current.SmoothPageJumps, current.SearchMatchPulse, current.VimYankFlash = settings.SmoothPageJumps, settings.SearchMatchPulse, settings.VimYankFlash
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code
 	current.Header, current.HeaderHeight, current.HideFrontmatter = settings.Header, settings.HeaderHeight, settings.HideFrontmatter
-	current.TopInset = 0
+	current.LinkRevision, current.LinkContext = settings.LinkRevision, settings.LinkContext
 	commands.PresentationCommands().Configure(current)
 }
 
-func (a *App) configureEditorTopInset(c *ui.Context, flat bool) {
+// editorLinkRevision identifies the vault index snapshot link styles were
+// resolved against. A stale revision would keep a deleted target looking like
+// a working link until something else forced a reconfiguration.
+func (a *App) editorLinkRevision() uint64 {
+	if a == nil {
+		return 0
+	}
+	return a.vaultSnapshot.IndexRevision
+}
+
+// editorLinkContext identifies the note that relative wiki targets resolve
+// from, so switching documents re-resolves them even when the index did not
+// move.
+func (a *App) editorLinkContext() string {
+	if a == nil {
+		return ""
+	}
+	root := a.root
+	if root == "" {
+		root = a.vaultSnapshot.Root
+	}
+	return filepath.Clean(root) + "\x00" + filepath.Clean(a.documentPath())
+}
+
+// hideMouseCursorPreference reports whether the user asked for the pointer to
+// hide while typing. The transient hidden state lives in mouseCursorHidden.
+func (a *App) hideMouseCursorPreference() bool {
+	if a == nil || a.settingsPanel == nil {
+		return false
+	}
+	return a.settingsPanel.Runtime().Editor.HideMouseCursor
+}
+
+// configureEditorTopInset reserves the strip the document header floats over.
+// The header is an overlay in both layouts, so the note starts below the
+// window's title bar instead of scrolling under it.
+func (a *App) configureEditorTopInset(c *ui.Context) {
 	commands := a.noteEditor()
-	if commands == nil || commands.PresentationCommands() == nil {
+	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
+	}
+	inset := float32(editorHeaderH)
+	if height := c.TitleBar().Height; height > inset {
+		inset = height
 	}
 	settings := commands.PresentationCommands().Settings()
-	if settings.TopInset == 0 {
+	if settings.TopInset == inset {
 		return
 	}
-	settings.TopInset = 0
+	settings.TopInset = inset
 	commands.PresentationCommands().Configure(settings)
 }
 
