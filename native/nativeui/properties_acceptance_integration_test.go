@@ -18,7 +18,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	beforePanel, beforeOpen := a.panel, a.panelOpen
-	if err := tt.Click("信息"); err != nil {
+	if err := tt.Click("属性"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
