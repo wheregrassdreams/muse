@@ -33,6 +33,17 @@ func Paper(dark bool) ui.Color {
 	return ui.Hex("#fbfbfb")
 }
 
+// Slot is the recessed surface a block sits in when it holds something other
+// than running text: a picture's container. Light sinks a step below Paper; in
+// dark the same step would read as a hole, so the surface lifts above it
+// instead and the block still reads as set into the page.
+func Slot(dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#262626")
+	}
+	return ui.Hex("#f1f1ef")
+}
+
 // DressCard dresses an element as one of the app's floating cards: the paper
 // the editor's page sits on, the quiet outline, and the two shadows that lift
 // it off the window's base. The overview's small cards are the same card at a
