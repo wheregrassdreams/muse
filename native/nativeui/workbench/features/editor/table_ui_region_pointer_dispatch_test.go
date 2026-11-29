@@ -3,6 +3,8 @@ package editor
 import (
 	"fmt"
 	"testing"
+
+	"muse/locales"
 )
 
 // These cases go through Tester so the pointer is transformed by the real UI
@@ -76,22 +78,27 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 	}
 }
 
-func TestPointerTableSourceChipPressDoesNotStartCellDrag(t *testing.T) {
+func TestPointerTableSourceActionPressDoesNotStartCellDrag(t *testing.T) {
 	h := newHarness(t, "Before.\n\n| A | B |\n| --- | --- |\n| one | two |")
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
-	chip := h.e.sourceChip(table)
 	cellX := table.x + (table.geom.colX[0]+table.geom.colX[1])/2
 	cellY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2 - h.e.scroll.Y
 	h.tt.Move(cellX, cellY)
-	h.frame() // reveal the table's source chip
-	h.tt.Move(chip.X+chip.W/2, chip.Y+chip.H/2-h.e.scroll.Y)
-	h.frame()
-	h.tt.Press(chip.X+chip.W/2, chip.Y+chip.H/2-h.e.scroll.Y)
-	t.Logf("source-chip down: %s", snapshotPointerTableDrag(h.e))
-	if h.e.tableCellDrag != nil || h.e.dragging {
-		t.Fatalf("source chip press entered cell drag: %s", snapshotPointerTableDrag(h.e))
+	h.frame() // reveal the table's source action
+	action, ok := h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
+	x, y := action.X+action.W/2, action.Y+action.H/2
+	h.tt.Press(x, y)
+	t.Logf("source-action down: %s", snapshotPointerTableDrag(h.e))
+	if h.e.tableCellDrag != nil || h.e.dragging {
+		t.Fatalf("source action press entered cell drag: %s", snapshotPointerTableDrag(h.e))
+	}
+	h.tt.Release(x, y)
+	h.frame()
+	t.Logf("source-action release: %s", snapshotPointerTableDrag(h.e))
 	var source *leaf
 	for _, candidate := range h.e.leaves {
 		if candidate.lineStart == table.lineStart {
@@ -100,10 +107,8 @@ func TestPointerTableSourceChipPressDoesNotStartCellDrag(t *testing.T) {
 		}
 	}
 	if source == nil || source.kind != kRaw {
-		t.Fatalf("source chip did not show table source: leaf=%+v", source)
+		t.Fatalf("source action did not show table source: leaf=%+v", source)
 	}
-	h.tt.Release(chip.X+chip.W/2, chip.Y+chip.H/2-h.e.scroll.Y)
-	t.Logf("source-chip release: %s", snapshotPointerTableDrag(h.e))
 }
 
 func pointerOnCellContent(e *Editor, table, cell *leaf, wantLink string) (float32, float32, bool) {

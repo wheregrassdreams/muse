@@ -250,10 +250,6 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		e.toggleDiagramSource(l)
 		return true
 	}
-	if l := e.sourceChipAt(x, y); l != nil {
-		e.toggleSource(l)
-		return true
-	}
 	if l := e.codeLabelAt(x, y); l != nil {
 		e.toggleSource(l)
 		return true
@@ -525,15 +521,6 @@ func (e *Editor) hover(x, y float32) {
 		default:
 			e.cursor = ui.CursorText
 		}
-		e.invalidate()
-		return
-	}
-	if l := e.sourceChipAt(x, y); l != nil {
-		if e.hoverBlock != l.lineStart {
-			e.hoverBlock = l.lineStart
-			e.invalidate()
-		}
-		e.cursor = ui.CursorPointer
 		e.invalidate()
 		return
 	}

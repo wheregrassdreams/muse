@@ -708,10 +708,11 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		if e.autoScroll() {
 			c.After(16 * time.Millisecond)
 		}
-		// The image under the pointer carries the shared block action row at
-		// its top-right. It is built before the table's chrome, so a menu the
-		// table opens still sits above it.
+		// The image and table under the pointer carry the shared block action
+		// row at their top-right. It is built before the table's chrome, so a
+		// menu the table opens still sits above it.
 		e.imageActionsView(c, b)
+		e.tableSourceActionsView(c, b)
 		// The rail floats over the document's right edge, and follows the pointer
 		// there as an overlay does.
 		tableUI := e.tableUI()
@@ -798,6 +799,56 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 		},
 		Visible: true,
 	})
+}
+
+// tableSourceActionsView floats a table's source action in the shared block
+// row at its outer top-right corner, where the old glyph chip sat: above the
+// header row and past the table's right edge, clear of the column handles. It
+// runs in the build pass, so the button's click is applied by the frame that
+// draws it, and before the table's chrome, so a cell menu still sits above it.
+func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
+	for _, l := range e.leaves {
+		if !e.gridBlock(l) || !e.showsSourceControl(l) {
+			continue
+		}
+		button := e.tableSourceButton(l)
+		bounds := ui.Rect{
+			X: viewport.X + button.X,
+			Y: viewport.Y + button.Y - e.scroll.Y - blockactions.DefaultPadding,
+			W: button.W + blockactions.DefaultPadding,
+			H: button.H + blockactions.DefaultPadding,
+		}
+		// The document's painter clips to the viewport; a window overlay does
+		// not, so keep a control whose corner has scrolled away out of the
+		// window's own chrome.
+		if button.Y < e.scroll.Y {
+			continue
+		}
+		blockactions.Render(c, blockactions.Model{
+			Bounds: bounds,
+			Dark:   e.lk.dark,
+			Actions: []blockactions.Action{
+				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+					e.Focus()
+					e.toggleSource(l)
+				}},
+			},
+			Visible: true,
+		})
+	}
+}
+
+// tableSourceButton returns the 30 DIP box of a table's source action in
+// document DIPs. A table draws as a grid: its control keeps the old chip's
+// corner, above the header row and outside the table's right edge, so no
+// column handle is covered. A table shown as source is a block of lines, and
+// the control takes that block's own top-right corner.
+func (e *Editor) tableSourceButton(l *leaf) ui.Rect {
+	size := actionbutton.DefaultSize
+	if l.kind == kTable && l.geom != nil {
+		return ui.Rect{X: l.x + tableViewportWidth(l) + 6, Y: l.y - size, W: size, H: size}
+	}
+	return ui.Rect{X: l.x + l.w - size - 2, Y: l.y + 3, W: size, H: size}
 }
 
 // vaultItemInsertionOffset intentionally returns no value outside the active

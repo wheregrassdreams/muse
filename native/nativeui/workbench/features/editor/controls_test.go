@@ -134,10 +134,13 @@ func pressTableTag(h *harness) bool {
 	if l == nil {
 		return false
 	}
-	chip := h.e.sourceChip(l)
 	h.tt.Move(l.x+40, l.y+20-h.e.scroll.Y)
 	h.frame()
-	h.tt.ClickAt(chip.X+6, chip.Y+4-h.e.scroll.Y)
+	r, ok := h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		return false
+	}
+	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	return true
 }
 
@@ -166,20 +169,13 @@ func pressPictureTag(h *harness) bool {
 	if p == nil {
 		return false
 	}
-	// A drawn picture carries the shared action row; once its source shows,
-	// its own block chip is the way back.
-	if !h.e.sourceOpen(p) {
-		r, ok := pictureSourceAction(h, p)
-		if !ok {
-			return false
-		}
-		h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-		return true
+	// The picture carries the shared action row in both states: when its
+	// source shows, the drawing below the tag keeps the row as the way back.
+	r, ok := pictureSourceAction(h, p)
+	if !ok {
+		return false
 	}
-	chip := h.e.sourceChip(p)
-	h.tt.Move(chip.X+6, chip.Y+4-h.e.scroll.Y)
-	h.frame()
-	h.tt.ClickAt(chip.X+6, chip.Y+4-h.e.scroll.Y)
+	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	return true
 }
 

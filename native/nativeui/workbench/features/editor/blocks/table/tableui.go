@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
-	"muse/nativeui/workbench/framework/components/grip"
 	tabletheme "muse/theme"
 )
 
@@ -270,11 +269,11 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 					if button.Hovered() || hot {
 						ctx.After(40 * time.Millisecond)
 						button.Draw(func(p *ui.Painter, bounds ui.Rect) {
+							background, ink := tableControlColors(dark)
 							if button.Hovered() {
-								background, _ := tableControlColors(dark)
 								p.Fill(bounds, background, 5)
 							}
-							grip.Grip(p, bounds, grip.Vertical, grip.Ink(p.Theme(), dark))
+							cellMenuDots(p, bounds, ink)
 						})
 					}
 				})
@@ -286,6 +285,21 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 type cellMenuKey struct {
 	ScopeID                uint64
 	LineStart, Row, Column int
+}
+
+// cellMenuDots paints the cell menu's kebab: three dots in a column. Six dots
+// would read as the grip that drags a row or column; this button opens a menu,
+// so it uses the same dot size on one axis instead of the grip's grid.
+func cellMenuDots(p *ui.Painter, box ui.Rect, ink ui.Color) {
+	const (
+		dot  float32 = 2
+		step float32 = 4
+	)
+	cx, cy := box.X+box.W/2, box.Y+box.H/2
+	for i := float32(-1); i <= 1; i++ {
+		y := cy + i*step - dot/2
+		p.Fill(ui.Rect{X: cx - dot/2, Y: y, W: dot, H: dot}, ink, dot/2)
+	}
 }
 
 func tableControlColors(dark bool) (background, ink ui.Color) {

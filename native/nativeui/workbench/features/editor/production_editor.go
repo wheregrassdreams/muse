@@ -459,7 +459,7 @@ type Editor struct {
 	railItems    []navigationrail.Item
 	railItemsRev uint64
 	// hoverBlock is the start of the block the pointer is on, or -1: a
-	// block shows its source control there (see sourceChip).
+	// block shows its source control there (see showsSourceControl).
 	hoverBlock int
 	// foldHover is the source offset of the heading under the pointer, or -1.
 	// Its control is shown only while this heading owns the pointer.

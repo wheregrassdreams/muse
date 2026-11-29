@@ -119,15 +119,6 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		}
 		e.paintBlockHorizontalBar(p, l, ox, oy)
 	}
-	for _, l := range visible {
-		if l.y+l.h < top || l.y > bottom {
-			continue
-		}
-		if !e.gridBlock(l) || !e.showsChip(l) {
-			continue
-		}
-		e.paintSourceChip(p, l, ox, oy)
-	}
 	if hit, ok := e.imageChromeHit(); ok {
 		e.paintImageGrip(hit)
 	}
@@ -741,24 +732,6 @@ func (e *Editor) paintObject(p *ui.Painter, o *object, r ui.Rect) {
 	textW := max(r.W-2*pad, 0)
 	_, h := p.MeasureText(textW, sp)
 	e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + pad, Y: r.Y + (r.H-h)/2}, Clip: r, ClipRadius: 6, MaxW: textW, Text: sp}, true)
-}
-
-// paintSourceChip draws a block's source control: the little `</>` button
-// that shows the block as the Markdown it is written as.
-func (e *Editor) paintSourceChip(p *ui.Painter, l *leaf, ox, oy float32) {
-	r := e.sourceChip(l)
-	r.X += ox
-	r.Y += oy
-	sp := ui.Span{Text: "</>", Size: e.lk.size * 0.72, Color: e.lk.muted}
-	w, h := p.MeasureText(r.W-4, sp)
-	overlays := []render.Overlay{
-		{Kind: render.FillOverlay, Bounds: r, Color: e.lk.panel, Radius: 5},
-		{Kind: render.StrokeOverlay, Bounds: r, Color: e.lk.border, Radius: 5, Width: 1},
-		{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + (r.H-h)/2}, MaxW: r.W - 4, Text: sp},
-	}
-	for _, overlay := range overlays {
-		e.addRenderOverlay(overlay, true)
-	}
 }
 
 // paintMarkers draws the markers of the items a leaf opens: bullets,

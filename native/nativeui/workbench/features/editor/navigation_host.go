@@ -1478,72 +1478,27 @@ func blockEnd(src string, l *leaf) int {
 	})
 }
 
-// sourceChip returns the box of a block's source control: the little button
-// at its top right corner that shows the block as the Markdown it is written
-// as. It rides above the block's first line, as a block's tools do.
-func (e *Editor) sourceChip(l *leaf) ui.Rect {
-	h := e.lk.size * 1.5
-	w := h * 1.7
-	x := l.x + l.w - w - 2
-	y := l.y + 3
-	if e.gridBlock(l) {
-		// A table's own box starts with its header row: the control goes
-		// above it, where it covers nothing.
-		y = l.y - h + 2
-		if l.kind == kTable && l.geom != nil {
-			// The top border belongs to column handles. Keep the source
-			// control in the outer corner instead of covering the last one.
-			x = l.x + tableViewportWidth(l) + 6
-		}
-	}
-	return ui.Rect{X: x, Y: y, W: w, H: h}
-}
-
-// controlsBlock reports whether a block has a source control: a table, or
-// a picture of its own — the blocks that draw as one thing.
+// controlsBlock reports whether a block has a source control of its own: a
+// table, which draws as a grid. A picture's source action lives in its own
+// block row, and other blocks show their source in place.
 func (e *Editor) controlsBlock(l *leaf) bool {
-	return l.kind == kTable || e.pictureBlock(l)
+	return l.kind == kTable
 }
 
-// gridBlock reports whether the source control of a block rides above it:
-// it does for a table's header row and for a picture's box.
+// gridBlock reports whether a block's source control rides above it: above a
+// table's header row, or above the lines a table shows while its source is
+// open. A picture keeps its action row on the picture itself.
 func (e *Editor) gridBlock(l *leaf) bool {
-	if e.controlsBlock(l) {
-		return true
-	}
-	// A block of code has its own control at the same corner — the label
-	// that reads "源码" or "图表" — so it does not get a tag as well.
-	return l.kind != kCode && e.sourceOpen(l)
+	return e.controlsBlock(l) || l.kind == kRaw && e.sourceOpen(l)
 }
 
-// sourceChipAt returns the block whose source control is at x, y.
-func (e *Editor) sourceChipAt(x, y float32) *leaf {
-	for _, l := range e.leaves {
-		if !e.gridBlock(l) || !e.showsChip(l) {
-			continue
-		}
-		if e.sourceChip(l).Contains(x, y) {
-			return l
-		}
-	}
-	return nil
-}
-
-// showsChip reports whether a block shows its source control: while the
-// pointer is on the block, or while the block shows its source.
-func (e *Editor) showsChip(l *leaf) bool {
+// showsSourceControl reports whether a block shows its source control: while
+// the pointer is on the block, or while the block shows its source.
+func (e *Editor) showsSourceControl(l *leaf) bool {
 	if e.tableHandleDrag != nil {
 		return false
 	}
-	if e.sourceOK && l.lineStart == e.sourceAt {
-		return true
-	}
-	// Rendered pictures have their own controls inside the actual image box.
-	// Keep this older block chip only as the exit from an explicit source view.
-	if e.pictureBlock(l) {
-		return false
-	}
-	return e.hoverBlock == l.lineStart
+	return e.sourceOpen(l) || e.hoverBlock == l.lineStart
 }
 
 // sourceOpen reports whether a block is showing its source: its control was
