@@ -128,6 +128,31 @@ drags**. Hiding it completely would end the session on that very frame and
 bring the item straight back, which is why the strip keeps the dragged pill at
 zero width instead of removing it.
 
+**State that only an event clears is a bug waiting to be reported.** The same
+class of failure has come back often enough to be a rule of its own: a press
+flag set on pointer-down and cleared on pointer-up leaks whenever the release
+does not reach the element — the drop zone takes it, the pointer leaves the
+window, or the element is not rebuilt in that frame — and then the surface
+stays "dragging": a pinned handle, a bar that will not go, a drop zone over the
+document that swallows typing.
+
+Two habits keep a surface from growing that bug:
+
+- **derive, do not book-keep.** The toolkit answers the press every frame
+  (`el.Pressed()`, `el.PressedButton()`, `el.Dragging()`), so a surface asks
+  instead of remembering. A value computed from the frame cannot be stale.
+- **one cleanup point, at the end of the build.** The session's `Settle` ends
+  the drag; the surface's own leftovers — the block a handle took, the bar, the
+  ghost, the animation seed — are cleared in the same place, in one function,
+  never in a second code path.
+
+Every draggable surface owes a test for the ends rather than the middle:
+release over the document, release outside the window, release on another
+surface's control, release after the dragged thing moved, and a press that
+never moves. Each one asserts the surface afterwards — no bar, no ghost, no
+zone, the handle follows the pointer again, typing moves the caret, and a
+second drag still starts.
+
 ## Reordering with a live gap
 
 The strip answers a reorder the way Craft does: the dragged pill leaves its
