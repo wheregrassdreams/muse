@@ -27,6 +27,11 @@ func (e *Editor) nativeHorizontal(dir int, extend bool) {
 }
 
 func (e *Editor) nativeVertical(dir int, extend bool) {
+	if dir < 0 {
+		// Going up: when the move ends on the first line, the next frame
+		// eases the view back to the top the caret cannot reach into.
+		defer e.armFirstLineReveal()
+	}
 	blockSelection := e.block != nil && e.vimController().Mode() == helix.ModeBlockVisual
 	if blockSelection {
 		defer func() {
