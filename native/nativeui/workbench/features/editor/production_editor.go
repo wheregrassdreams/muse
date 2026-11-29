@@ -116,6 +116,10 @@ type Options struct {
 	// HideFrontmatter omits the YAML frontmatter leaf from the layout while
 	// keeping it in the source, parser offsets, and undo history.
 	HideFrontmatter bool
+	// Wikilinks writes a dropped item as the vault's own link, [[target]],
+	// rather than as a Markdown [title](path). It is the editor's half of the
+	// global preference Obsidian calls "Use [[Wikilinks]]".
+	Wikilinks bool
 	// Header is an optional document header that scrolls with the body.
 	Header       func(*ui.Context)
 	HeaderHeight float32
@@ -397,6 +401,11 @@ type Editor struct {
 	vimHighlightsActive bool
 	// elemRect is the element's box in the window, as the last frame drew it.
 	elemRect ui.Rect
+	// linkPreview is the link drop preview of the frame being rendered: where
+	// a dragged item would write, and how far its preview has opened. It is
+	// cleared whenever no legal place is under the pointer, so a preview
+	// cannot outlive the drag that showed it.
+	linkPreview linkDropPreview
 	// cursor is the pointer's shape where it rests.
 	cursor ui.Cursor
 

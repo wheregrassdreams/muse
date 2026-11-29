@@ -44,6 +44,9 @@ type EditorSettings struct {
 	HideMouseCursor     *bool  `json:"hideMouseCursor,omitempty"`
 	SearchMatchPulse    *bool  `json:"searchMatchPulse,omitempty"`
 	VimYankFlash        *bool  `json:"vimYankFlash,omitempty"`
+	// Wikilinks is the shape of the links Muse writes, as Obsidian's "Use
+	// [[Wikilinks]]": unset keeps the vault's own links, false writes Markdown.
+	Wikilinks *bool `json:"wikilinks,omitempty"`
 }
 
 // AssistantTools controls which tool groups the assistant may invoke. These

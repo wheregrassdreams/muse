@@ -826,6 +826,7 @@ func (a *App) editorOptions() editorui.Options {
 	options.SmoothCursor = runtime.Editor.SmoothCursor
 	options.HeadingMarkerReveal = runtime.Editor.HeadingMarkerReveal
 	options.VimVirtualImageRows = runtime.Editor.VimVirtualImageRows
+	options.Wikilinks = runtime.Editor.Wikilinks
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
 	options.BaseDir, options.AssetRoot = a.docDir(), a.root
@@ -1185,6 +1186,7 @@ func (a *App) configureActiveNote(_ int) {
 	current.FontSize, current.LineHeight = settings.FontSize, settings.LineHeight
 	current.DisableSmartTypography = settings.DisableSmartTypography
 	current.HeadingMarkerReveal, current.VimVirtualImageRows = settings.HeadingMarkerReveal, settings.VimVirtualImageRows
+	current.Wikilinks = settings.Wikilinks
 	current.CursorFade, current.SmoothCursor, current.HideMouseCursor = settings.CursorFade, settings.SmoothCursor, settings.HideMouseCursor
 	current.SmoothPageJumps, current.SearchMatchPulse, current.VimYankFlash = settings.SmoothPageJumps, settings.SearchMatchPulse, settings.VimYankFlash
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code

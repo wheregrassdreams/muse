@@ -191,6 +191,9 @@ func (a *NativeAdapter) Dispatch(action Action) {
 	case KeymapChanged:
 		a.editor.Keymap = action.Text
 		a.persistEditor()
+	case WikilinksChanged:
+		a.editor.Wikilinks = boolPtr(action.Enabled)
+		a.persistEditor()
 	case HideMouseCursorChanged:
 		a.editor.HideMouseCursor = boolPtr(action.Enabled)
 		a.persistEditor()
@@ -340,6 +343,7 @@ func themeToConfig(mode ThemeMode) config.ThemeMode {
 func editorFromConfig(settings config.EditorSettings) Editor {
 	return Editor{
 		Keymap:              settings.Keymap,
+		Wikilinks:           boolValueDefault(settings.Wikilinks, true),
 		HeadingMarkerReveal: boolValue(settings.HeadingMarkerReveal),
 		VimVirtualImageRows: boolValue(settings.VimVirtualImageRows),
 		CursorFade:          boolValue(settings.CursorFade), SmoothCursor: boolValue(settings.SmoothCursor),

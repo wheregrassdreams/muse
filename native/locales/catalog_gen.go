@@ -521,6 +521,20 @@ func SettingsSourceRevealDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsSourceRevealDetail", nil)
 }
 
+// SettingsLinksGroup says "链接"
+// in the language the app shows.
+func SettingsLinksGroup() string { return Catalog.Format(i18n.Locale(), "settingsLinksGroup", nil) }
+
+// SettingsWikilinks says "使用 [[Wiki 链接]]"
+// in the language the app shows.
+func SettingsWikilinks() string { return Catalog.Format(i18n.Locale(), "settingsWikilinks", nil) }
+
+// SettingsWikilinksDetail says "把笔记或文件拖入编辑器时写入仓库自身的链接 [[目标]]；关闭后改为写入 Markdown 链接 […"
+// in the language the app shows.
+func SettingsWikilinksDetail() string {
+	return Catalog.Format(i18n.Locale(), "settingsWikilinksDetail", nil)
+}
+
 // SettingsVimImageRows says "Vim 图片虚拟行"
 // in the language the app shows.
 func SettingsVimImageRows() string { return Catalog.Format(i18n.Locale(), "settingsVimImageRows", nil) }

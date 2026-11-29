@@ -74,6 +74,7 @@ func (e *editorSurfaceAdapter) Configure(settings PresentationSettings) {
 	options.DisableSmartTypography = settings.DisableSmartTypography
 	options.HeadingMarkerReveal = settings.HeadingMarkerReveal
 	options.VimVirtualImageRows = settings.VimVirtualImageRows
+	options.Wikilinks = settings.Wikilinks
 	options.CursorFade = settings.CursorFade
 	options.SmoothCursor = settings.SmoothCursor
 	options.HideMouseCursor = settings.HideMouseCursor
@@ -100,6 +101,7 @@ func (e *editorSurfaceAdapter) Settings() PresentationSettings {
 		DisableSmartTypography: options.DisableSmartTypography,
 		HeadingMarkerReveal:    options.HeadingMarkerReveal,
 		VimVirtualImageRows:    options.VimVirtualImageRows,
+		Wikilinks:              options.Wikilinks,
 		CursorFade:             options.CursorFade, SmoothCursor: options.SmoothCursor,
 		HideMouseCursor: options.HideMouseCursor, SmoothPageJumps: options.SmoothPageJumps,
 		SearchMatchPulse: options.SearchMatchPulse, VimYankFlash: options.VimYankFlash,
