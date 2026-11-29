@@ -2,7 +2,9 @@ package sidebar
 
 import (
 	"fmt"
+	"image"
 	"image/color"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -1109,4 +1111,88 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 	if !tt.HasText(long) {
 		t.Fatalf("the long title vanished; texts=%q", tt.Texts())
 	}
+}
+
+// TestQuietGlyphsStayReadable guards theme.SidebarIconQuiet: a folder's
+// disclosure chevron and its count are secondary ink, but the count is
+// information a reader needs. Each glyph keeps 4.5:1 against the band in both
+// appearances, which chaining another Alpha onto SidebarIcon did not.
+func TestQuietGlyphsStayReadable(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
+			model := testModel()
+			model.Tree = []TreeRow{{
+				Path: "Vault notes", Title: "Vault notes",
+				Directory: true, Expanded: true, Count: 3,
+			}}
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				ui.Column(c).Fill().Background(theme.Canvas(dark)).Children(func() {
+					Render(c, model, func(Action) {})
+				})
+			}, 320, 640, ui.TesterOptions{Dark: dark})
+			tt.Frame()
+			img := tt.Image()
+
+			row, ok := tt.Find("Vault notes")
+			if !ok {
+				t.Fatalf("folder row missing; texts=%q", tt.Texts())
+			}
+			// Bare band left of the panel's padding, beside the row.
+			band := quietLuminance(img.RGBAAt(2, int(row.Y+row.H/2)))
+			count, ok := tt.Find("3")
+			if !ok {
+				t.Fatalf("folder count missing; texts=%q", tt.Texts())
+			}
+			// The chevron rides in the row's left padding, left of the row's
+			// icon, which starts one slot in.
+			glyphs := []struct {
+				name string
+				rect ui.Rect
+			}{
+				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}},
+				{"count", count},
+			}
+			for _, glyph := range glyphs {
+				ink := quietInk(img, glyph.rect, dark)
+				if ratio := quietContrast(quietLuminance(ink), band); ratio < 4.5 {
+					t.Fatalf("%s: the ink furthest from the band has %.2f:1, want at least 4.5:1", glyph.name, ratio)
+				}
+			}
+		})
+	}
+}
+
+// quietInk is the pixel of the glyph that stands furthest from its band: the
+// brightest in dark mode, the darkest in light mode.
+func quietInk(img *image.RGBA, r ui.Rect, dark bool) color.RGBA {
+	best := img.RGBAAt(int(r.X), int(r.Y))
+	bestL := quietLuminance(best)
+	for y := int(r.Y); y < int(math.Ceil(float64(r.Y+r.H))); y++ {
+		for x := int(r.X); x < int(math.Ceil(float64(r.X+r.W))); x++ {
+			c := img.RGBAAt(x, y)
+			l := quietLuminance(c)
+			if dark && l > bestL || !dark && l < bestL {
+				best, bestL = c, l
+			}
+		}
+	}
+	return best
+}
+
+func quietContrast(a, b float64) float64 {
+	if b > a {
+		a, b = b, a
+	}
+	return (a + 0.05) / (b + 0.05)
+}
+
+func quietLuminance(c color.RGBA) float64 {
+	linear := func(v uint8) float64 {
+		s := float64(v) / 255
+		if s <= 0.04045 {
+			return s / 12.92
+		}
+		return math.Pow((s+0.055)/1.055, 2.4)
+	}
+	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
