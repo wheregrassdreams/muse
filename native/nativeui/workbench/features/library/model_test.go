@@ -3,6 +3,7 @@ package library
 import (
 	"reflect"
 	"testing"
+	"unicode/utf8"
 
 	vaultindex "muse/vault/index"
 )
@@ -205,6 +206,49 @@ func TestBuildProjection(t *testing.T) {
 	vault.docs["Projects/Alpha.md"] = doc
 	if tags := findNote(t, snapshot, "Projects/Alpha.md").Tags; tags[0] != "work" {
 		t.Fatalf("snapshot tags aliased vault tags: %#v", tags)
+	}
+}
+
+// A type label is UTF-8 text, not ASCII: title-casing must not cut a rune in
+// half, which turned 记录 into replacement characters in the sidebar.
+func TestBuildKeepsNonASCIITypeLabelsIntact(t *testing.T) {
+	const long = "项目计划记录与统计报告汇编归档资料长期保存"
+	vault := &fakeVault{
+		paths: []string{"record.md", "stats.md", "plan.md"},
+		docs: map[string]vaultindex.Document{
+			"record.md": note("Record", "---\ntype: 记录\n---\n", "记录"),
+			"stats.md":  note("Stats", "---\ntype: 统计\n---\n", "统计"),
+			"plan.md":   note("Plan", "---\ntype: "+long+"\n---\n", long),
+		},
+	}
+	snapshot := Build("", vault, nil)
+	want := map[string]string{
+		"type:记录":      "记录",
+		"type:统计":      "统计",
+		"type:" + long: long,
+	}
+	if len(snapshot.Types) != len(want) {
+		t.Fatalf("types = %#v, want %d", snapshot.Types, len(want))
+	}
+	for _, collection := range snapshot.Types {
+		label, ok := want[collection.ID]
+		if !ok || collection.Label != label {
+			t.Fatalf("type %q label = %q, want %q", collection.ID, collection.Label, label)
+		}
+		if !utf8.ValidString(collection.Label) {
+			t.Fatalf("type %q label is not UTF-8: %q", collection.ID, collection.Label)
+		}
+	}
+}
+
+// A vault may hand the model bytes that are not UTF-8. Repairing them keeps
+// the label printable instead of lowering invalid bytes into more of them.
+func TestTitleTypeRepairsInvalidUTF8(t *testing.T) {
+	if got, want := titleType("记录\xff"), "记录\uFFFD"; got != want {
+		t.Fatalf("titleType = %q, want %q", got, want)
+	}
+	if got, want := titleType("JOURNAL"), "Journal"; got != want {
+		t.Fatalf("titleType = %q, want %q", got, want)
 	}
 }
 
