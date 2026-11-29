@@ -552,7 +552,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 // note's own pixels blur and give up their alpha, so the paper underneath
 // shows through and no surface is painted over the text.
 func (a *App) editorEdge(scroll ui.Element, scrollY, viewH float32) ui.Element {
-	if viewH <= 0 {
+	if viewH <= 0 || !a.headerFadeEnabled() {
 		return scroll
 	}
 	band := editorHeaderH + min(scrollY, 24)

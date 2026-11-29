@@ -848,9 +848,10 @@ func (a *App) editorOptions() editorui.Options {
 	// resolves against the note that renders it.
 	options.LinkRevision = a.editorLinkRevision()
 	options.LinkContext = a.editorLinkContext()
-	if a.headerFadeEnabled() {
-		options.Edge = a.editorEdge
-	}
+	// The edge reads the setting every frame, not only when the pane is
+	// made: toggling the header fade changes the open note at once, and
+	// not only the notes opened after it.
+	options.Edge = a.editorEdge
 	if a.propertiesPanel != nil && a.propertiesPanel.Enabled() {
 		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
 		options.HeaderHeight = propertypanel.MetadataHeaderHeight
