@@ -15,6 +15,7 @@ import (
 	shellui "muse/nativeui/workbench/framework/shell"
 	"muse/platform/filesystem/documentstore"
 	"muse/platform/filesystem/filemetadata"
+	"muse/platform/filesystem/imagecache"
 	"muse/platform/filesystem/imagefiles"
 	vaultfilessource "muse/platform/filesystem/vaultfilessource"
 	vaultindexsource "muse/platform/filesystem/vaultindexsource"
@@ -337,8 +338,13 @@ func configureVaultPorts(t *testing.T, a *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	imageCache, err := imagecache.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	a.SetDependencies(Dependencies{
 		DocumentMetadata:      filemetadata.New(),
+		ImageCacheStore:       imageCache,
 		ImageLocalFiles:       imagefiles.New(),
 		NavIcons:              &memoryNavIconRepository{values: make(map[string]map[string]string)},
 		VaultSearchReconciler: nativeUITestSearchReconciler{store: store},
