@@ -958,9 +958,10 @@ func TestSectionDividersAreFaintAndInset(t *testing.T) {
 	if got := img.RGBAAt(280-10-2, mid); int(page.R)-int(got.R) > 1 {
 		t.Fatalf("the divider runs to the right edge: %v", got)
 	}
-	// 5% of the page's black, not the old 9%: the line is a breath, not a border.
+	// Fainter than the old 9% black, and still a line: 5% vanished into the
+	// sidebar's translucent paper, which is how the divider disappeared.
 	delta := int(page.R) - int(ink.R)
-	if delta < 1 || delta > 18 {
-		t.Fatalf("the divider darkens the page by %d, want a faint 1-18", delta)
+	if delta < 8 || delta > 22 {
+		t.Fatalf("the divider darkens the page by %d, want a visible 8-22", delta)
 	}
 }

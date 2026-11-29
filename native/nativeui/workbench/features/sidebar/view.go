@@ -283,10 +283,12 @@ const (
 	// heading, and the label alone would leave the section's two actions
 	// homeless.
 	eyebrowHeight     = 28
-	// A section divider is inset from both sides and faint: 9% black reads as
-	// a border, 5% as a breath between groups.
+	// A section divider is inset from both sides and fainter than the theme's
+	// 9% black, which reads as a border. The colour's own alpha is multiplied,
+	// so 0.78 of it lands at about 7%: enough to see, not enough to box the
+	// groups in.
 	dividerInset = 12
-	dividerAlpha = 0.05
+	dividerFade  = 0.78
 	eyebrowRadius     = 6
 	eyebrowButtonSize = 20
 )
@@ -1057,12 +1059,14 @@ func eyebrowButton(c *ui.Context, section string, glyph *ui.SVG, name string, sh
 	})
 }
 
+// divider is the line between two groups of rows. It is air, not a border: it
+// stops short of the rows it separates and stays fainter than them, so the eye
+// reads a group break rather than an edge. A row carries it because FillWidth
+// takes the parent's whole width and would ignore a margin of its own.
 func divider(c *ui.Context) {
-	// A section line is air, not a border: it stops short of the rows it
-	// separates and stays fainter than them, so the eye reads a group break
-	// rather than an edge.
-	ui.Box(c).FillWidth().Height(1).Shrink(0).Margin(8, dividerInset).
-		Background(theme.Divider(c.Theme().Dark).Alpha(dividerAlpha))
+	ui.Row(c).FillWidth().Shrink(0).Padding(8, dividerInset).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Background(theme.Divider(c.Theme().Dark).Alpha(dividerFade))
+	})
 }
 
 func hoverFill(t *ui.Theme) ui.Color {
