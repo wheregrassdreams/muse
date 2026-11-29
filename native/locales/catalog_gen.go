@@ -1185,14 +1185,6 @@ func CommonExpand() string { return Catalog.Format(i18n.Locale(), "commonExpand"
 // in the language the app shows.
 func TabsCloseOthers() string { return Catalog.Format(i18n.Locale(), "tabsCloseOthers", nil) }
 
-// TabsScrollLeft says "向左滚动标签页"
-// in the language the app shows.
-func TabsScrollLeft() string { return Catalog.Format(i18n.Locale(), "tabsScrollLeft", nil) }
-
-// TabsScrollRight says "向右滚动标签页"
-// in the language the app shows.
-func TabsScrollRight() string { return Catalog.Format(i18n.Locale(), "tabsScrollRight", nil) }
-
 // CommonClose says "关闭"
 // in the language the app shows.
 func CommonClose() string { return Catalog.Format(i18n.Locale(), "commonClose", nil) }

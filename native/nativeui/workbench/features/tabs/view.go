@@ -171,11 +171,6 @@ const (
 	// minTrailing keeps the flat bar's trailing buttons off the plus.
 	minDrag     float32 = 18
 	minTrailing float32 = 8
-
-	// minArrowRoom is the least room the pills keep after the arrows take
-	// theirs; a bar below it scrolls by wheel and edge shadow alone, where
-	// the arrows would crowd out the pills they page.
-	minArrowRoom float32 = 3 * tabMinWidth
 )
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
@@ -209,9 +204,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			children++
 			trailingWidth += controlSize
 		}
-	} else if model.ShowHome {
-		children++
-		leftWidth += tabHeight
 	}
 	if showTabs {
 		children++
@@ -234,15 +226,24 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		stripWidth += float32(len(widths)-1) * tabGap
 	}
+	// The Home pill scrolls with the tabs: it is the first item of the
+	// content, so scrolling away from the start takes it out of view and
+	// gives the tabs its room. It is not a tab, so the strip's places and
+	// its reordering never count it.
+	homeRoom := float32(0)
+	if model.Mode != Flat && model.ShowHome {
+		homeRoom = tabHeight + barGap
+	}
 	// A strip wider than its room scrolls instead of clipping away the tabs
-	// it holds. The arrows at its edges take their room from the pills, so a
-	// pill never slides under one; without overflow none of this is built and
-	// the layout is the one the bar has always had.
-	overflow := stripWidth > available
-	arrowRoom := 2 * (tabHeight + barGap)
-	arrows := overflow && available-arrowRoom >= minArrowRoom
-	if arrows {
-		available = max(0, available-arrowRoom)
+	// it holds. The room no longer sets the Home pill aside — the content
+	// carries it — so the threshold is the one the plain bar had.
+	contentWidth := stripWidth + homeRoom
+	overflow := showTabs && contentWidth > available
+	if model.Scroll != nil && !overflow {
+		// Nothing overflows, so the plain strip shows its start; no
+		// container is built to keep the offset within the content, and the
+		// state must not stay scrolled past an end that no longer exists.
+		model.Scroll.X, model.Scroll.MaxX = 0, 0
 	}
 
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
@@ -271,17 +272,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// the gap of the last frame is part of the layout the pointer is judged
 	// on, so picking a place is stable instead of chasing its own result.
 	if dragged >= 0 {
-		before := 0
-		switch {
-		case model.Mode == Flat && model.ShowHistory:
-			before = 2
-		case model.Mode != Flat && model.ShowHome:
-			before = 1
-		}
-		stripLeft := barPadding + leftWidth + float32(before)*barGap
-		if arrows {
-			// The left arrow's slot comes first; the pills start after it.
-			stripLeft += tabHeight + barGap
+		// Where the pills start in the bar: after the history buttons, and
+		// after the Home pill, which takes its room whether it sits in the
+		// bar or at the start of the scrolling content.
+		stripLeft := barPadding + leftWidth + homeRoom
+		if model.Mode == Flat && model.ShowHistory {
+			stripLeft += 2 * barGap
 		}
 		prev := dragged
 		if model.Drag.Over && model.Drag.Index >= 0 {
@@ -346,23 +342,19 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		bar.Background(c.Theme().SurfaceHover.Alpha(0.5))
 	}
 	bar.Children(func() {
-		if model.Mode == Flat {
-			if model.ShowHistory {
-				navButton(c, icons.ChevronLeft(), locales.ToolbarBack(), model.CanBack, dispatch, Back)
-				navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
-			}
-		} else if model.ShowHome {
-			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+		if model.Mode == Flat && model.ShowHistory {
+			navButton(c, icons.ChevronLeft(), locales.ToolbarBack(), model.CanBack, dispatch, Back)
+			navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
 		}
 		if showTabs {
-			if arrows {
-				tabScrollArrow(c, model.Scroll, false, available)
-			}
 			// The strip keeps the room its pills still show in: a tab sliding
 			// in from a wider layout must not be cut off at the edge, which is
 			// what closing one did while the box shrank first.
 			var extra float32
 			if overflow {
+				// The viewport holds everything before the plus and scrolls
+				// sideways. The Home pill is its first item, so scrolling
+				// away from the start takes it away with the tabs.
 				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
 				viewport.HandleInput(func(ev ui.InputEvent) bool {
 					return scrollStrip(ev, model.Scroll)
@@ -373,25 +365,39 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						scroll = scroll.TrackScroll(model.Scroll)
 					}
 					scroll.Children(func() {
-						strip := ui.Row(c).Height(tabHeight).Shrink(0).
-							Gap(tabGap).AlignItems(ui.Center)
-						strip.Children(func() {
-							extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+						content := ui.Row(c).Height(tabHeight).Shrink(0).Gap(barGap).AlignItems(ui.Center)
+						content.Children(func() {
+							if homeRoom > 0 {
+								homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+							}
+							pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
+							pills.Children(func() {
+								extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+							})
+							pills.Width(stripWidth + extra)
 						})
-						strip.Width(stripWidth + extra)
+						// Exactly as wide as what it holds: the scroll ends at
+						// the last pill's edge, so it can go neither past the
+						// content nor short of the last pill.
+						content.Width(contentWidth + extra)
 					})
-					// A soft shadow on the side the strip can still
-					// scroll toward, saying there is more.
+					// A soft shadow on the side the strip can still go to:
+					// the only sign that there is more.
 					if model.Scroll != nil {
 						if model.Scroll.X > 0.5 {
 							tabEdgeShadow(c, false)
 						}
-						if model.Scroll.MaxX-model.Scroll.X > 0.5 {
+						if contentWidth+extra-model.Scroll.X > available+0.5 {
 							tabEdgeShadow(c, true)
 						}
 					}
 				})
 			} else {
+				// No overflow: the plain strip it always was, the Home pill
+				// in its own bar slot before it.
+				if homeRoom > 0 {
+					homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+				}
 				strip := ui.Row(c).Height(tabHeight).Shrink(0).Clip().
 					Gap(tabGap).AlignItems(ui.Center)
 				strip.Children(func() {
@@ -399,9 +405,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				})
 				strip.Width(stripWidth + extra)
 			}
-			if arrows {
-				tabScrollArrow(c, model.Scroll, true, available)
-			}
+		} else if homeRoom > 0 {
+			// No tabs: the Home pill is the bar's own first child.
+			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
 		}
 		plusButton(c, dispatch)
 		if model.Mode == Flat {
@@ -572,37 +578,6 @@ func tabEdgeShadow(c *ui.Context, right bool) {
 	}
 	box.LinearGradient(ui.LinearGradient{
 		Angle: angle, From: ui.RGBA(0, 0, 0, 0.07), To: ui.Transparent,
-	})
-}
-
-// tabScrollArrow is one of the strip's edge buttons: a press pages the strip
-// toward the pills that edge hides, through the scroll state's own smoothing.
-// Its slot stays while the strip sits at that end, so the pills do not jump as
-// the arrow comes and goes.
-func tabScrollArrow(c *ui.Context, scroll *ui.ScrollState, right bool, page float32) {
-	atEnd := scroll == nil || right && scroll.MaxX-scroll.X <= 0.5 || !right && scroll.X <= 0.5
-	if atEnd {
-		ui.Box(c).Size(tabHeight, tabHeight).Shrink(0)
-		return
-	}
-	icon, label := icons.Fine("chevron-left"), locales.TabsScrollLeft()
-	if right {
-		icon, label = icons.Fine("chevron-right"), locales.TabsScrollRight()
-	}
-	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(6).
-		Label(label).Tooltip(label)
-	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
-	}
-	b.OnClick(func() {
-		target := scroll.X - page
-		if right {
-			target = scroll.X + page
-		}
-		scroll.ScrollTo(target, 0, ui.Smooth)
-	})
-	b.Children(func() {
-		ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
 	})
 }
 
