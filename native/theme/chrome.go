@@ -79,6 +79,17 @@ func SidebarIcon(dark bool) ui.Color {
 	return ui.RGBA(0, 0, 0, 0.42)
 }
 
+// SidebarIconQuiet is the ink of secondary glyphs a reader still needs: a
+// folder's disclosure chevron and count, and the footer's quiet controls.
+// These values are measured to keep 4.5:1 against Canvas in each appearance.
+// Do not chain another Alpha onto them: that is what took the count to 4.4:1.
+func SidebarIconQuiet(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.52)
+	}
+	return ui.RGBA(0, 0, 0, 0.58)
+}
+
 func SidebarText(dark bool) ui.Color {
 	if dark {
 		return ui.Hex("#ededed")
