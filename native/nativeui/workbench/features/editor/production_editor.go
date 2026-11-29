@@ -295,6 +295,7 @@ type Editor struct {
 	feedbackState          feedback.Handle
 	vimImageRows           media.VirtualImageRows
 	vimImageEnter          vimImageEnter
+	vimImageExit           vimImageExit
 	vimOneStop             vimOneStop
 	vimBlockSlide          vimBlockSlide
 	// selectedBlockLine marks the block a plain press on the gutter grip or a

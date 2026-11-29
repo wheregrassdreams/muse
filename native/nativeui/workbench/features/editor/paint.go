@@ -214,7 +214,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	}
 	e.paintBlockRowBackground(p, u, v, ox, oy)
 	if e.tableSourceOpen(u) {
-		e.paintTableSourceSlot(u, v, ox, oy)
+		e.paintTableSourceSlot(u, v)
 	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
@@ -629,11 +629,21 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				r := o.Rect
 				r.X += lx
 				r.Y += ly
-				if slot, picture, ok := e.pictureSlotFor(u, v, r, e.elemRect.X); ok {
+				// The slot belongs to the column, so it is built from the
+				// object's document box and moved into the painter once. The
+				// picture and the Vim presentation draw inside that box.
+				doc := ui.Rect{
+					X: unitTextX(u, v) + o.Rect.X,
+					Y: u.y + v.ty + o.Rect.Y,
+					W: o.Rect.W,
+					H: o.Rect.H,
+				}
+				if slot, picture, ok := e.pictureSlotFor(u, v, doc); ok {
+					slot, picture = e.painterBox(slot), e.painterBox(picture)
 					r = picture
 					e.paintPictureSlot(slot, e.blockSelected(u))
 					if host, ok := e.vimHostForLeaf(u); ok {
-						if line, t, entered := e.vimImagePresentation(u, now); entered {
+						if line, t, drawn := e.vimImageAnimation(u, now); drawn {
 							host.DrawIn(p, line, t)
 							break
 						}
@@ -658,9 +668,7 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 // is the only image chrome still painted with the document; the action row
 // above it is a window overlay built in the View pass.
 func (e *Editor) paintImageGrip(hit imageHit) {
-	box := hit.box
-	box.X += e.elemRect.X
-	box.Y += e.elemRect.Y
+	box := e.painterBox(hit.box)
 	// One stroked path, because two rectangles leave a notch where their arms
 	// meet and the eye reads that joint as a break in the shape.
 	e.addRenderOverlay(imageResizeMark(media.GripRect(box, e.lk.size), e.lk.text.Alpha(.5)), true)

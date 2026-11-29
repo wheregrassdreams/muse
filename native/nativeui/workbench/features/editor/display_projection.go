@@ -171,6 +171,13 @@ func (b *builder) objectOpen(s, e int) bool {
 		// The single stop stands on the picture, so its source stays closed.
 		return false
 	}
+	if b.alone {
+		// A picture block is its picture: a caret or a selection inside its
+		// Markdown range — from a click, Home/End, a drag or Vim — keeps the
+		// picture, and only its source action shows the source. A search that
+		// found something there still shows what it found.
+		return sourceRangeSearched(b.e, s, e)
+	}
 	return b.reveal > s && b.reveal < e || sourceRangeTargeted(b.e, s, e, b.cell)
 }
 
