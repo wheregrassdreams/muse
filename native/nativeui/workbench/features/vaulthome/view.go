@@ -362,7 +362,12 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		c.After(gridResizeSettle)
 	}
 	layout := state.layoutFor(revision, width, cards)
-	layout.advance(cards, len(cards))
+	if !layout.advance(cards, gridLayoutChunk) {
+		// The first layout of a large collection, and the one after a settled
+		// resize, is placed a slice a frame: the rows already placed show,
+		// the rest keeps its estimated room, and no frame freezes.
+		c.After(time.Millisecond)
+	}
 	_, windowH := c.Size()
 	scrollY := float32(0)
 	if scroll != nil {
