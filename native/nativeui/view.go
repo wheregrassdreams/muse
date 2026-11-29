@@ -527,7 +527,9 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 		a.renderWorkspace(c, flat)
 		return
 	}
-	if a.homeVisible {
+	// The collection overview belongs to a vault; without one the window opens
+	// on its untitled note, which is the surface the user can type into.
+	if a.homeVisible && a.root != "" {
 		a.renderCollectionHome(c)
 		return
 	}
