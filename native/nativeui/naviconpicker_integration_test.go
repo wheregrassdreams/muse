@@ -13,7 +13,7 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
 	item := filepath.Join(a.root, "Home.md")
-	rightClickTreeRow(t, tt, "Home.md")
+	rightClickTreeRow(t, tt, "Home")
 	if err := tt.ChooseMenuItem("更改图标…"); err != nil {
 		t.Fatalf("open tree icon picker from context menu: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 		t.Fatalf("persisted icon key lookup = %q", got)
 	}
 	runtimeShot(t, tt, "nav-tree-custom-icon")
-	rightClickTreeRow(t, tt, "Home.md")
+	rightClickTreeRow(t, tt, "Home")
 	if err := tt.ChooseMenuItem("更改图标…"); err != nil {
 		t.Fatalf("reopen tree icon picker: %v", err)
 	}
