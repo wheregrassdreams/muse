@@ -148,6 +148,10 @@ type App struct {
 	linkPreview          linkpreview.Host
 	navIconPicker        *naviconpicker.Host
 	navIconAnchor        ui.Element
+	// typeDisplay is the per-vault icon and label registry of the sidebar's
+	// type rows; typeEdit is the type row being renamed, nil when none is.
+	typeDisplay *typeDisplay
+	typeEdit    *sidebar.TypeEdit
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -592,15 +596,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Route: a.routePropertyWorkflow, Invalidate: a.invalidate,
 	})
-	a.navIconPicker = naviconpicker.NewNativeHost(naviconpicker.NativePorts{
-		Repository: deps.NavIcons,
-		VaultRoot:  func() string { return a.root },
-		RelativePath: func(path string) (string, bool) {
-			return a.vaultRelativePath(path)
-		},
-		Invalidate: a.invalidate,
-		Notify:     a.notice,
-	})
+	a.wireNavIcons(deps.NavIcons)
 	a.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
 		Vault: a.vault, Windows: a.windows,
 		OnOpen: func(path string) {
@@ -1373,11 +1369,7 @@ func (a *App) SetDependencies(deps Dependencies) {
 		a.recentItems = deps.RecentItems
 	}
 	if deps.NavIcons != nil {
-		a.navIconPicker = naviconpicker.NewNativeHost(naviconpicker.NativePorts{
-			Repository: deps.NavIcons, VaultRoot: func() string { return a.root },
-			RelativePath: func(path string) (string, bool) { return a.vaultRelativePath(path) },
-			Invalidate:   a.invalidate, Notify: a.notice,
-		})
+		a.wireNavIcons(deps.NavIcons)
 	}
 	if deps.ImageCacheStore != nil {
 		a.imageCacheStore = deps.ImageCacheStore

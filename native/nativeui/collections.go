@@ -52,6 +52,13 @@ func (a *App) refreshLibrary() {
 			a.activeCollection = library.IDAll
 		}
 	}
+	// A rename does not outlive the type it edits: a snapshot without it has
+	// no row to hold the field.
+	if a.typeEdit != nil {
+		if _, ok := a.librarySnapshot.Collection(a.typeEdit.CollectionID); !ok {
+			a.typeEdit = nil
+		}
+	}
 }
 
 func (a *App) libraryRecentPaths() []string {

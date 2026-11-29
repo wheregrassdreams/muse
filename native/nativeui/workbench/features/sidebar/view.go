@@ -28,6 +28,9 @@ type Collection struct {
 	Label    string
 	Icon     *ui.SVG
 	Selected bool
+	// Anchor receives the drawn row so the host can open a picker beside it,
+	// as a tree row's does.
+	Anchor func(ui.Element)
 }
 
 // TreeRow is one visible row of the vault's file tree: a folder with its
@@ -75,7 +78,10 @@ type ViewModel struct {
 	// not every frame: a large vault's folder list should cost one walk per
 	// menu, not one per frame.
 	MoveFolders func() []string
-	Labels      Labels
+	// TypeEdit is the type row being renamed and its draft label. The host
+	// owns it so the field keeps its text between frames.
+	TypeEdit *TypeEdit
+	Labels   Labels
 	// Width is the panel's own width. The brand row drops the app's name
 	// rather than truncate it when the panel cannot hold it.
 	Width float32
@@ -106,6 +112,14 @@ type DropState struct {
 	seen bool
 }
 
+// TypeEdit is a type row's in-place rename: the collection ID, which is also
+// the frontmatter value the row filters by, and the draft label. Only the
+// shown label changes; no note is touched.
+type TypeEdit struct {
+	CollectionID string
+	Draft        string
+}
+
 // Labels carries the visible text of the sidebar. Empty fields fall back to
 // DefaultLabels, so a host only overrides what it wants to change.
 type Labels struct {
@@ -131,28 +145,33 @@ type Labels struct {
 	Outline    string
 	// Trash names the footer's drop target and the row menu's last item.
 	Trash string
+	// TypeChangeIcon and TypeRename are the type row's own two menu entries.
+	TypeChangeIcon string
+	TypeRename     string
 }
 
 // DefaultLabels returns locale-backed defaults for the sidebar chrome.
 func DefaultLabels() Labels {
 	return Labels{
-		Types:       "Types",
-		Folders:     "Folders",
-		EmptyTree:   "No folders yet",
-		Search:      locales.MenuSearchWorkspace(),
-		New:         locales.DocumentNew(),
-		NewMenu:     locales.MenuNew(),
-		SwitchVault: locales.MenuOpenFolder(),
-		Settings:    locales.SettingsTitle(),
-		AI:          locales.AiAssistant(),
-		NewNote:     locales.DocumentNew(),
-		NewFolder:   locales.FilesNewFolderMenu(),
-		Collapse:    locales.FilesCollapseMenu(),
-		Expand:      "Expand",
-		OpenFolder:  locales.MenuOpenFolder(),
-		OpenFile:    locales.CommonOpenFile(),
-		Outline:     locales.MenuOutline(),
-		Trash:       locales.CommonMoveToTrash(),
+		Types:          "Types",
+		Folders:        "Folders",
+		EmptyTree:      "No folders yet",
+		Search:         locales.MenuSearchWorkspace(),
+		New:            locales.DocumentNew(),
+		NewMenu:        locales.MenuNew(),
+		SwitchVault:    locales.MenuOpenFolder(),
+		Settings:       locales.SettingsTitle(),
+		AI:             locales.AiAssistant(),
+		NewNote:        locales.DocumentNew(),
+		NewFolder:      locales.FilesNewFolderMenu(),
+		Collapse:       locales.FilesCollapseMenu(),
+		Expand:         "Expand",
+		OpenFolder:     locales.MenuOpenFolder(),
+		OpenFile:       locales.CommonOpenFile(),
+		Outline:        locales.MenuOutline(),
+		Trash:          locales.CommonMoveToTrash(),
+		TypeChangeIcon: locales.SidebarTypeChangeIcon(),
+		TypeRename:     locales.SidebarTypeRename(),
 	}
 }
 
@@ -175,6 +194,8 @@ func (l Labels) withDefaults() Labels {
 	l.OpenFile = or(l.OpenFile, d.OpenFile)
 	l.Outline = or(l.Outline, d.Outline)
 	l.Trash = or(l.Trash, d.Trash)
+	l.TypeChangeIcon = or(l.TypeChangeIcon, d.TypeChangeIcon)
+	l.TypeRename = or(l.TypeRename, d.TypeRename)
 	return l
 }
 
@@ -238,6 +259,20 @@ const (
 	// Trash moves the item at Path into the vault's .trash folder, as a drop
 	// on the footer's trash target does. Restoring is out of scope.
 	Trash
+	// ChangeTypeIcon asks the host for the icon picker of a type row's display
+	// entry; CollectionID is set.
+	ChangeTypeIcon
+	// RenameType starts editing a type row's display label; CollectionID is
+	// set.
+	RenameType
+	// TypeRenameDraft carries the label being typed; CollectionID and Label
+	// are set.
+	TypeRenameDraft
+	// CommitTypeRename stores the typed display label, an empty one dropping
+	// the override; CollectionID and Label are set.
+	CommitTypeRename
+	// CancelTypeRename drops the draft without storing it.
+	CancelTypeRename
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -306,7 +341,19 @@ const (
 	dividerFade       = 0.78
 	eyebrowRadius     = 6
 	eyebrowButtonSize = 20
+
+	// maxTypeNameRunes bounds a type's display label: it fits the row's field
+	// and stays inside the icon store's 256-byte value limit even in a script
+	// that spends four bytes per rune.
+	maxTypeNameRunes = 64
 )
+
+// navRowOptions are the parts a navigation row shows only when its host asks:
+// a context menu, and the anchor a host places the icon picker beside.
+type navRowOptions struct {
+	Menu   func(*ui.Menu)
+	Anchor func(ui.Element)
+}
 
 // Render draws the sidebar into the area its parent gives it: the full height
 // of the panel, transparent so the shell's canvas or material shows through.
@@ -349,7 +396,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					onToggle:  func() { emit(dispatch, Action{Kind: ToggleTypes}) },
 				})
 				if !model.TypesCollapsed {
-					typeRows(c, model.Types, dispatch)
+					typeRows(c, model.Types, model.TypeEdit, labels, dispatch)
 				}
 			}
 			divider(c)
@@ -569,18 +616,62 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 			collection := collection
 			navRow(c, collectionIcon(collection), collection.Label, collection.Selected, func() {
 				emit(dispatch, Action{Kind: SelectCollection, CollectionID: collection.ID})
+			}, navRowOptions{})
+		}
+	})
+}
+
+func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
+	ui.Column(c).FillWidth().Shrink(0).Gap(1).Children(func() {
+		for _, folder := range types {
+			folder := folder
+			if edit != nil && edit.CollectionID == folder.ID {
+				typeRenameRow(c, folder, edit, labels, dispatch)
+				continue
+			}
+			navRow(c, folderIcon(folder), folder.Label, folder.Selected, func() {
+				emit(dispatch, Action{Kind: SelectCollection, CollectionID: folder.ID})
+			}, navRowOptions{
+				Anchor: folder.Anchor,
+				Menu: func(m *ui.Menu) {
+					// A type's icon and label are display choices: the row keeps
+					// its collection ID, which is the frontmatter value it filters.
+					if m.Item(labels.TypeChangeIcon).Chosen() {
+						emit(dispatch, Action{Kind: ChangeTypeIcon, CollectionID: folder.ID})
+					}
+					if m.Item(labels.TypeRename).Chosen() {
+						emit(dispatch, Action{Kind: RenameType, CollectionID: folder.ID})
+					}
+				},
 			})
 		}
 	})
 }
 
-func typeRows(c *ui.Context, types []Collection, dispatch func(Action)) {
-	ui.Column(c).FillWidth().Shrink(0).Gap(1).Children(func() {
-		for _, folder := range types {
-			folder := folder
-			navRow(c, folderIcon(folder), folder.Label, folder.Selected, func() {
-				emit(dispatch, Action{Kind: SelectCollection, CollectionID: folder.ID})
+// typeRenameRow draws a type row in place with its label as a field: the icon
+// and the row's metrics stay, so the row does not jump as it opens. Escape
+// cancels, and submitting an empty name reverts to the type's own label.
+func typeRenameRow(c *ui.Context, row Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
+	t := c.Theme()
+	line := ui.Row(c).Key("sidebar-type-rename").FillWidth().Height(rowHeight).Shrink(0).
+		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center).
+		Background(theme.SidebarSelected(t.Dark).Alpha(rowSelectedFade))
+	line.ObserveInput(func(event ui.InputEvent) {
+		if event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
+			emit(dispatch, Action{Kind: CancelTypeRename, CollectionID: row.ID})
+		}
+	})
+	line.Children(func() {
+		ui.Icon(c, folderIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(t.Dark))
+		draft := edit.Draft
+		ui.TextInput(c.Key("sidebar-type-rename-field"), &draft).FillWidth().MinWidth(0).
+			Height(rowHeight - 4).MaxLength(maxTypeNameRunes).Label(labels.TypeRename).AutoFocus().
+			OnSubmit(func() {
+				emit(dispatch, Action{Kind: CommitTypeRename, CollectionID: row.ID, Label: draft})
 			})
+		// The host keeps the draft, so the next frame shows the same text.
+		if draft != edit.Draft {
+			emit(dispatch, Action{Kind: TypeRenameDraft, CollectionID: row.ID, Label: draft})
 		}
 	})
 }
@@ -620,7 +711,7 @@ func rowIcon(row TreeRow) *ui.SVG {
 }
 
 // navRow is a collection or folder row: 32 high, 8 radius, 16 icon, 14 label.
-func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func()) {
+func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions) {
 	t := c.Theme()
 	dark := t.Dark
 	row := ui.ButtonBase(c).Label(label).FillWidth().Height(rowHeight).Shrink(0).
@@ -631,6 +722,12 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		row.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
 	case row.Hovered():
 		row.Background(hoverFill(t))
+	}
+	if opts.Menu != nil {
+		row.ContextMenu(opts.Menu)
+	}
+	if opts.Anchor != nil {
+		opts.Anchor(row)
 	}
 	row.OnClick(onClick)
 	row.Children(func() {

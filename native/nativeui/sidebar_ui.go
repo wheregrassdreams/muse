@@ -44,6 +44,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		TreeReflow:       &a.sidebarReflow,
 		Drop:             &a.sidebarDrop,
 		MoveFolders:      a.moveVaultFolders,
+		TypeEdit:         a.typeEdit,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
@@ -59,6 +60,10 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.revealSidebarNote(relative)
 		}
 	}
+	pickerPath := ""
+	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
+		pickerPath = a.navIconPicker.Snapshot().Path
+	}
 	for _, collection := range a.librarySnapshot.Collections {
 		if collection.Kind == library.Folder {
 			// Folders are a way through the vault, not types of note; the
@@ -71,10 +76,17 @@ func (a *App) renderSidebar(c *ui.Context) {
 		})
 	}
 	for _, collection := range a.librarySnapshot.Types {
-		model.Types = append(model.Types, sidebar.Collection{
-			ID: collection.ID, Label: a.collectionLabel(collection),
-			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
-		})
+		projected := sidebar.Collection{
+			ID: collection.ID, Label: a.typeRowLabel(collection),
+			Icon: a.typeRowIcon(collection), Selected: collection.ID == a.activeCollection,
+		}
+		// A type's icon picker edits the store key that is the collection ID,
+		// so the row the picker belongs to is found the same way a tree row's
+		// is: by the path the open picker holds.
+		if pickerPath != "" && pickerPath == collection.ID {
+			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
+		}
+		model.Types = append(model.Types, projected)
 	}
 	model.Tree = a.sidebarTreeRows(selectedNote)
 	sidebar.Render(c, model, func(action sidebar.Action) {
@@ -139,6 +151,16 @@ func (a *App) renderSidebar(c *ui.Context) {
 					Kind: explorer.InvokeContextCommand, ID: absolute, CommandID: explorer.CommandID(action.CommandID),
 				})
 			}
+		case sidebar.ChangeTypeIcon:
+			a.openTypeIconPicker(action.CollectionID)
+		case sidebar.RenameType:
+			a.beginTypeRename(action.CollectionID)
+		case sidebar.TypeRenameDraft:
+			a.updateTypeRenameDraft(action.CollectionID, action.Label)
+		case sidebar.CommitTypeRename:
+			a.commitTypeRename(action.CollectionID, action.Label)
+		case sidebar.CancelTypeRename:
+			a.cancelTypeRename()
 		}
 	})
 }

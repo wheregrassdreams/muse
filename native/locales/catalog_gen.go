@@ -821,6 +821,16 @@ func SidebarFolders() string { return Catalog.Format(i18n.Locale(), "sidebarFold
 // in the language the app shows.
 func SidebarEmptyFolders() string { return Catalog.Format(i18n.Locale(), "sidebarEmptyFolders", nil) }
 
+// SidebarTypeChangeIcon says "更改图标…"
+// in the language the app shows.
+func SidebarTypeChangeIcon() string {
+	return Catalog.Format(i18n.Locale(), "sidebarTypeChangeIcon", nil)
+}
+
+// SidebarTypeRename says "重命名"
+// in the language the app shows.
+func SidebarTypeRename() string { return Catalog.Format(i18n.Locale(), "sidebarTypeRename", nil) }
+
 // CollectionNotes says "笔记"
 // in the language the app shows.
 func CollectionNotes() string { return Catalog.Format(i18n.Locale(), "collectionNotes", nil) }

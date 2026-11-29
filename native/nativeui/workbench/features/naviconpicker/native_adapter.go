@@ -11,7 +11,12 @@ import (
 // navigation-icon feature. The feature adapts the application vault service
 // to its path-relative preference contract and owns localized notices.
 type NativePorts struct {
-	Repository   vaulticons.NavigationIconRepository
+	Repository vaulticons.NavigationIconRepository
+	// Store, when set, is the per-vault choice store the picker writes
+	// through instead of building one from Repository. A caller that also
+	// reads the choices elsewhere (the sidebar's type rows) shares this
+	// instance, so both see one cache and one saved map.
+	Store        *vaulticons.IconPreferences
 	VaultRoot    func() string
 	RelativePath func(absolutePath string) (itemPath string, ok bool)
 	Invalidate   func()
@@ -25,7 +30,9 @@ type nativePreferences struct {
 
 func NewNativeHost(ports NativePorts) *Host {
 	var preferences Preferences
-	if ports.Repository != nil {
+	if store := ports.Store; store != nil {
+		preferences = nativePreferences{store: store, root: ports.VaultRoot}
+	} else if ports.Repository != nil {
 		if store, err := vaulticons.NewIconPreferences(ports.Repository); err == nil {
 			preferences = nativePreferences{store: store, root: ports.VaultRoot}
 		}
