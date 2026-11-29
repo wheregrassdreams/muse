@@ -5,6 +5,8 @@
 package tabs
 
 import (
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -158,7 +160,7 @@ const (
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
-	tabMaxWidth float32 = 160
+	tabMaxWidth float32 = 240
 	tabClose    float32 = 12
 	tabDot      float32 = 4
 
@@ -558,6 +560,18 @@ func measureText(c *ui.Context, text string) float32 {
 	return w
 }
 
+// pillTooltip names a note the two ways the app does: by its title, which the
+// pill shows, and by its file's name, which is all the tree has. A note's
+// title lives in the document and its name on disk, so ATTRIBUTION opens a tab
+// reading "Fixture image attribution"; the tooltip is where the two meet.
+func pillTooltip(tab Tab) string {
+	name := strings.TrimSuffix(filepath.Base(tab.Path), filepath.Ext(tab.Path))
+	if tab.Path == "" || name == "" || name == tab.Title {
+		return tab.Title
+	}
+	return tab.Title + " · " + name
+}
+
 func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, style Style, drag *DragState, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
@@ -571,7 +585,7 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 	// A drag carries the pill's picture already: a tooltip under the pointer
 	// would name what the hand is holding.
 	if drag == nil || !drag.Drag.Active() {
-		b = b.Tooltip(tab.Title)
+		b = b.Tooltip(pillTooltip(tab))
 	}
 	// The pill carries the note it shows and its own id: dropping it on a
 	// folder moves the document, dropping it back on the strip reorders it.
