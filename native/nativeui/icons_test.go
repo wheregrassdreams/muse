@@ -11,7 +11,9 @@ import (
 // TestDarkIconsStayReadable checks that the shell's thin line icons keep
 // enough contrast in the dark theme: the muted grey that reads well on
 // white nearly disappears against the near-black surface, so the icons
-// draw lighter than the labels beside them there.
+// draw lighter than the labels beside them there. The token is a translucent
+// white now, so measure the rendered stroke against its own surface rather
+// than a fixed luminance the old opaque colour used to reach.
 func TestDarkIconsStayReadable(t *testing.T) {
 	a := New()
 	a.setAIEnabled(true)
@@ -32,9 +34,19 @@ func TestDarkIconsStayReadable(t *testing.T) {
 			}
 		}
 	}
-	if brightest < 0.5 {
-		t.Fatalf("the darkest-reading stroke tops out at %.2f luminance, want at least 0.50", brightest)
+	// The title band behind the button, just outside its box.
+	surface := img.RGBAAt(int(r.X+r.W)+8, int(r.Y+r.H/2))
+	ratio := contrastRatio(brightest, iconLuminance(surface))
+	if ratio < 4.5 {
+		t.Fatalf("the icon's brightest stroke has %.2f:1 contrast against its surface, want at least 4.5:1", ratio)
 	}
+}
+
+func contrastRatio(a, b float64) float64 {
+	if b > a {
+		a, b = b, a
+	}
+	return (a + 0.05) / (b + 0.05)
 }
 
 func iconLuminance(c color.RGBA) float64 {
