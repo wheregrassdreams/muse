@@ -30,16 +30,19 @@ func TestInlineMathRevealsAtCaret(t *testing.T) {
 	}
 }
 
-func TestImageRevealsSource(t *testing.T) {
+func TestImageKeepsItsPictureAtTheCaret(t *testing.T) {
 	h := newHarness(t, "前文\n\n![图](missing.png)\n\n后文")
 	h.caretAt(0)
 	img := blocks(h.e)[1]
 	if strings.Contains(img.view.disp.text, "![") {
 		t.Fatalf("image source shows away from the caret: %q", img.view.disp.text)
 	}
+	// A picture block is its picture wherever the caret is: a caret inside
+	// its Markdown keeps the picture, and its source action shows the source
+	// (see TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource).
 	h.caretAt(strings.Index(h.e.Source(), "图"))
-	if !h.shows("![图](missing.png)") {
-		t.Fatalf("image source hidden at the caret")
+	if strings.Contains(img.view.disp.text, "![") {
+		t.Fatalf("image source showed for a caret inside it: %q", img.view.disp.text)
 	}
 }
 

@@ -73,16 +73,22 @@ func (e *Editor) slotForPicture(picture ui.Rect) (ui.Rect, ui.Rect) {
 }
 
 // pictureSlotFor returns the column-wide slot for a picture block whose object
-// is drawn at r, together with the picture's centred box. r and the result are
-// in the painter's coordinates; ox is where the document sits in them.
-func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect, ox float32) (ui.Rect, ui.Rect, bool) {
+// is laid out at r, together with the picture's box centred in it. r and the
+// result are document boxes: the painter moves them with painterBox, once.
+func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect) (ui.Rect, ui.Rect, bool) {
 	if l == nil || !e.pictureBlock(l) || !pictureOnlyView(v) {
 		return ui.Rect{}, ui.Rect{}, false
 	}
 	slot, picture := e.slotForPicture(r)
-	slot.X += ox
-	picture.X += ox
 	return slot, picture, true
+}
+
+// painterBox turns a box in document coordinates into the painter's. The
+// document is laid out in its own space and the scroll container moves only
+// the document's origin, so this is the one conversion a block box makes: the
+// slot, the picture inside it and the Vim presentation all draw from here.
+func (e *Editor) painterBox(r ui.Rect) ui.Rect {
+	return ui.Rect{X: e.elemRect.X + r.X, Y: e.elemRect.Y + r.Y, W: r.W, H: r.H}
 }
 
 // pictureOnlyView reports whether the displayed leaf is the picture alone.
@@ -109,11 +115,10 @@ func pictureOnlyView(v *leafView) bool {
 	return pictures == 1
 }
 
-// paintPictureSlot paints the recessed container and, when the block is the
-// one block selection picked, its accent fill and stronger outline. The
-// outline goes in front because the picture is drawn inside it: whatever the
-// picture does, the border still reads as the slot's edge.
-func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
+// paintSlotSurface paints a slot's recessed surface and, when the block it
+// holds is selected, the accent tint over it. It takes the slot's own box, so
+// every slot paints from one place.
+func (e *Editor) paintSlotSurface(slot ui.Rect, selected bool) {
 	e.addRenderOverlay(render.Overlay{
 		Kind: render.FillOverlay, Bounds: slot, Radius: imageSlotRadius,
 		Color: theme.Slot(e.lk.dark),
@@ -125,10 +130,26 @@ func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
 		Kind: render.FillOverlay, Bounds: slot, Radius: imageSlotRadius,
 		Color: e.lk.accent.Alpha(imageSlotSelectionFill),
 	}, false)
+}
+
+// paintSlotOutline draws the selected slot's border from the slot's box: its
+// rounded rectangle, all four edges, whatever the picture inside does. It goes
+// in front because the picture is drawn inside it, and the border is the
+// slot's edge, not the picture's.
+func (e *Editor) paintSlotOutline(slot ui.Rect) {
 	e.addRenderOverlay(render.Overlay{
 		Kind: render.StrokeOverlay, Bounds: slot, Radius: imageSlotRadius,
 		Color: e.lk.accent.Alpha(imageSlotSelectionBorder), Width: imageSlotSelectionWidth,
 	}, true)
+}
+
+// paintPictureSlot paints the picture block's slot: its surface, its selection
+// tint and, when the block selection picked it, its outline.
+func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
+	e.paintSlotSurface(slot, selected)
+	if selected {
+		e.paintSlotOutline(slot)
+	}
 }
 
 // tableSourceOpen reports whether this raw leaf is the source view of the
@@ -151,12 +172,6 @@ func (e *Editor) tableSourceSlot(l *leaf, v *leafView) ui.Rect {
 	return ui.Rect{X: e.colX, Y: l.y - pad, W: e.colW, H: h + 2*pad}
 }
 
-func (e *Editor) paintTableSourceSlot(l *leaf, v *leafView, ox, oy float32) {
-	slot := e.tableSourceSlot(l, v)
-	slot.X += ox
-	slot.Y += oy
-	e.addRenderOverlay(render.Overlay{
-		Kind: render.FillOverlay, Bounds: slot, Radius: imageSlotRadius,
-		Color: theme.Slot(e.lk.dark),
-	}, false)
+func (e *Editor) paintTableSourceSlot(l *leaf, v *leafView) {
+	e.paintSlotSurface(e.painterBox(e.tableSourceSlot(l, v)), false)
 }

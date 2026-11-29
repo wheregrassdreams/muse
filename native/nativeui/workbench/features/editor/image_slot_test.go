@@ -85,11 +85,12 @@ func moveVimIntoPicture(t *testing.T, h *harness, imageAt int, walk VimBlockWalk
 }
 
 // screenBox moves a document-coordinate box into the window, as a reader sees
-// it.
+// it. The painter's origin is the element's, which the scroll container has
+// already moved: the scroll offset is in elemRect, not added here again.
 func screenBox(h *harness, r ui.Rect) ui.Rect {
 	return ui.Rect{
 		X: h.e.elemRect.X + r.X,
-		Y: h.e.elemRect.Y - h.e.scroll.Y + r.Y,
+		Y: h.e.elemRect.Y + r.Y,
 		W: r.W,
 		H: r.H,
 	}

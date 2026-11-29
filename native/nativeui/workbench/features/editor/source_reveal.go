@@ -47,7 +47,15 @@ func sourceRangeTargeted(e *Editor, s, end int, tableCell bool) bool {
 	if selectionReveals(e, s, end, tableCell) {
 		return true
 	}
-	if len(e.sourceRevealRanges) == 0 {
+	return sourceRangeSearched(e, s, end)
+}
+
+// sourceRangeSearched reports whether a search found something in the block:
+// its source shows so the match can be read. It is the reveal a picture block
+// keeps (see builder.objectOpen): a picture shows its picture, but a search
+// still shows what it found.
+func sourceRangeSearched(e *Editor, s, end int) bool {
+	if e == nil || end <= s || len(e.sourceRevealRanges) == 0 {
 		return false
 	}
 	// The index is sorted and non-overlapping, so this remains logarithmic

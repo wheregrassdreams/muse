@@ -8,7 +8,14 @@ import (
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 )
 
-func (e *Editor) clearVimImageRow() { e.vimImageRows.Clear() }
+// clearVimImageRow ends the walk of a picture. The picture it was walking grows
+// back instead of snapping, from wherever the entry had reached.
+func (e *Editor) clearVimImageRow() {
+	if state, ok := e.vimImageRows.State(); ok {
+		e.beginVimImageExit(state.LineStart, e.vimClock())
+	}
+	e.vimImageRows.Clear()
+}
 
 func (e *Editor) vimImageRowState() (media.VirtualImageRow, bool) { return e.vimImageRows.State() }
 
@@ -66,6 +73,9 @@ func (e *Editor) moveVimImageRow(dir int, extend bool) bool {
 		return false
 	}
 	if !e.vimImageRows.Move(dir, rows) {
+		// Crossing an edge leaves the block, and the walk's state is already
+		// gone: start the picture's restore here, from where it was drawn.
+		e.beginVimImageExit(state.LineStart, e.vimClock())
 		return false
 	}
 	if extend {

@@ -88,6 +88,16 @@ type vimImageEnter struct {
 	active    bool
 }
 
+// vimImageExit is the reverse: the picture growing back into its slot after
+// the cursor leaves. from is the entry progress it was last drawn at, so the
+// picture continues from where it stood instead of snapping to either end.
+type vimImageExit struct {
+	lineStart int
+	started   time.Time
+	from      float32
+	active    bool
+}
+
 // vimOneStop is the block the cursor is standing on while the single-stop walk
 // is in use. The block keeps its slot; only its picture is redrawn smaller.
 type vimOneStop struct {
@@ -130,27 +140,45 @@ func (h *imageVimHost) DrawIn(p *ui.Painter, line int, t float32) {
 	h.e.paintImageVimHost(p, h, line, t)
 }
 
+// vimImageMinScale is the smallest the entered picture is drawn. The slot is
+// what gives way, not the picture: below this the picture stops reading as a
+// picture at all, so the shrink is refused instead (see yieldsLine).
+const vimImageMinScale float32 = .25
+
+// yieldsLine reports whether the slot has a line to give the entering caret. A
+// slot under two lines tall has none: shrinking it would leave a sliver, and
+// the picture would seem to vanish while the cursor is inside its block.
+func (h *imageVimHost) yieldsLine() bool {
+	return h != nil && h.lineHeight > 0 && h.slot.H > 2*h.lineHeight
+}
+
 // scaleAt is the picture's scale at t. Ease-out cubic reaches most of the way
 // early: at half the time the picture is already 87.5% of the way to its
 // shrunk size, which reads as the page yielding rather than a linear zoom.
 func (h *imageVimHost) scaleAt(t float32) float32 {
-	if h == nil || h.slot.H <= h.lineHeight || h.lineHeight <= 0 {
+	if !h.yieldsLine() {
 		return 1
 	}
-	target := max((h.slot.H-h.lineHeight)/h.slot.H, 0)
+	target := max((h.slot.H-h.lineHeight)/h.slot.H, vimImageMinScale)
 	return 1 + (target-1)*easeOutCubic(t)
 }
 
 // rectAt returns the picture's box at t and the eased progress that places it
 // below the first virtual line.
 func (h *imageVimHost) rectAt(t float32) (ui.Rect, float32) {
-	if h.Lines() <= 1 {
-		// One virtual line is all the block has: there is no row to yield.
+	if !h.yieldsLine() || h.Lines() <= 1 {
+		// No line to yield: the picture keeps the fitted box it was laid out
+		// in, rather than collapsing into the line the caret entered.
 		return h.picture, 0
 	}
 	eased := easeOutCubic(t)
 	scale := h.scaleAt(t)
 	w, height := h.picture.W*scale, h.picture.H*scale
+	if !(w >= 1 || height >= 1) {
+		// A geometry too small or too odd to shrink keeps the fitted box: an
+		// entered block must never paint nothing.
+		return h.picture, 0
+	}
 	return ui.Rect{
 		X: h.slot.X + (h.slot.W-w)/2,
 		Y: h.slot.Y + h.lineHeight*eased,
@@ -212,6 +240,43 @@ func (e *Editor) vimBlockWalkActive() bool {
 
 func (e *Editor) startVimImageEnter(lineStart int, now time.Time) {
 	e.vimImageEnter = vimImageEnter{lineStart: lineStart, started: now, active: true}
+	// Entering again takes the picture over from a restore in flight.
+	e.vimImageExit.active = false
+}
+
+// beginVimImageExit starts the picture growing back after the cursor leaves
+// its block. It begins at the entry progress the picture was drawn at, so a
+// quick visit leaves it where it is and a settled one grows it all the way.
+func (e *Editor) beginVimImageExit(lineStart int, now time.Time) {
+	if e.vimImageExit.active {
+		return
+	}
+	from, ok := e.vimImageEnterProgress(lineStart, now)
+	if !ok {
+		from = 1
+	}
+	if from < .01 {
+		// The picture was never shrunk, so there is nothing to grow back.
+		e.vimImageEnter.active = false
+		return
+	}
+	e.vimImageExit = vimImageExit{lineStart: lineStart, started: now, from: from, active: true}
+	e.vimImageEnter.active = false
+}
+
+// vimImageExitProgress is how shrunk the leaving picture still is, 1 down to 0:
+// the entry ramp run backwards over the same duration.
+func (e *Editor) vimImageExitProgress(lineStart int, now time.Time) (float32, bool) {
+	s := e.vimImageExit
+	if !s.active || s.lineStart != lineStart {
+		return 0, false
+	}
+	p := float32(now.Sub(s.started)) / float32(vimImageEnterDuration)
+	if p >= 1 {
+		e.vimImageExit.active = false
+		return 0, false
+	}
+	return s.from * (1 - easeOutCubic(max(p, 0))), true
 }
 
 // vimImageEnterProgress returns the entering progress of the block on screen.
@@ -307,6 +372,9 @@ func (e *Editor) noteVimBlockCaret(prev int) {
 					e.beginVimBlockSlide(from.Y, to.Y, now)
 				}
 			}
+			// The stop was drawn entered, so the picture grows back rather
+			// than snapping to full size.
+			e.beginVimImageExit(e.vimOneStop.lineStart, now)
 			e.vimOneStop.active = false
 		}
 		if inPicture && (!e.vimOneStop.active || e.vimOneStop.lineStart != curLeaf.lineStart) {
@@ -350,6 +418,22 @@ func (e *Editor) vimOneStopCaretRect(l *leaf) (ui.Rect, bool) {
 	return ui.Rect{X: slot.X, Y: slot.Y, W: 1, H: min(lineHeight, slot.H)}, true
 }
 
+// vimImageAnimation returns how to draw a picture block that Vim is walking or
+// has just left: the entry progress, or the restore's progress while the
+// picture grows back.
+func (e *Editor) vimImageAnimation(l *leaf, now time.Time) (line int, t float32, ok bool) {
+	if line, t, entered := e.vimImagePresentation(l, now); entered {
+		return line, t, true
+	}
+	if l == nil {
+		return 0, 0, false
+	}
+	if t, exiting := e.vimImageExitProgress(l.lineStart, now); exiting {
+		return 0, t, true
+	}
+	return 0, 0, false
+}
+
 // vimImagePresentation returns where the picture block starts and the progress
 // of its entry, whichever strategy is walking it.
 func (e *Editor) vimImagePresentation(l *leaf, now time.Time) (line int, t float32, ok bool) {
@@ -381,16 +465,13 @@ func (e *Editor) vimSlideActive(now time.Time) bool {
 
 // paintImageVimHost draws the entered picture inside its unchanged slot. The
 // picture shrinks with its aspect ratio and settles below the first virtual
-// line; the slot's own box is not touched, so no other block moves.
+// line; the slot's own box is not touched, so no other block moves. Its box is
+// a document box, like the slot it shrinks in, and the painter moves it once.
 func (e *Editor) paintImageVimHost(p *ui.Painter, h *imageVimHost, line int, t float32) {
-	rect, eased := h.rectAt(t)
-	e.paintObjectWithPanel(p, h.obj, rect, false)
+	doc, eased := h.rectAt(t)
+	e.paintObjectWithPanel(p, h.obj, e.painterBox(doc), false)
 	if h.obj.imagePath != "" {
-		e.imageHits = append(e.imageHits, imageHit{
-			obj:  h.obj,
-			box:  ui.Rect{X: rect.X - e.elemRect.X, Y: rect.Y - e.elemRect.Y, W: rect.W, H: rect.H},
-			leaf: h.leaf,
-		})
+		e.imageHits = append(e.imageHits, imageHit{obj: h.obj, box: doc, leaf: h.leaf})
 	}
 	if t < 1 || eased < 1 {
 		p.AnimationFrameRate(60)
