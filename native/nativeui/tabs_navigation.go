@@ -46,6 +46,10 @@ func (a *App) openNoteInTab(path string) {
 	}
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
+		// Opening a note that already has a tab still changes the document the
+		// window shows. Clicking that pill directly is not recorded; this
+		// user-facing open is.
+		a.recordNavigation(path)
 		return
 	}
 	if a.workspaceSession == nil || a.workspaceHost == nil {
@@ -117,6 +121,7 @@ func (a *App) createTabForPath(path string) {
 	}
 	a.selectedPath = path
 	a.homeVisible = false
+	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	_ = a.workspaceRestorer.Persist(a.workspaceState)

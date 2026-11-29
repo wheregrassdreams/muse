@@ -43,11 +43,12 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	if !home && activeID != "" {
 		dirty = a.documentSnapshotFor(session).Dirty
 	}
+	history := a.historyFor(session)
 	model := tabs.ViewModel{
 		Mode: mode, Style: style, HomeActive: home,
 		ShowHome: !flat, ShowHistory: flat && a.tabsInside,
-		CanBack:    a.navigationHistory != nil && a.navigationHistory.CanMove(-1),
-		CanForward: a.navigationHistory != nil && a.navigationHistory.CanMove(1),
+		CanBack:    history != nil && history.CanMove(-1),
+		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
 		Scroll: &a.tabsScroll,
 		Drag:   &a.tabsDrag,
@@ -135,9 +136,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		case tabs.Home:
 			a.showHome()
 		case tabs.Back:
-			a.navigateDocumentHistory(-1)
+			a.withSession(session, func() { a.navigateDocumentHistory(-1) })
 		case tabs.Forward:
-			a.navigateDocumentHistory(1)
+			a.withSession(session, func() { a.navigateDocumentHistory(1) })
 		case tabs.Info:
 			a.withSession(session, func() {
 				a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
