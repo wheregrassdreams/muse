@@ -802,6 +802,12 @@ func (e *Editor) scrollIntoView() {
 	if e.viewH <= 0 {
 		return
 	}
+	if e.centerReveal {
+		e.centerReveal = false
+		e.wantReveal = false
+		e.revealBounds(e.centerBox, revealCenter, revealDuration)
+		return
+	}
 	if e.revealFirstLine {
 		e.revealFirstLine = false
 		e.wantReveal = false
