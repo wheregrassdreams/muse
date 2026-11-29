@@ -664,15 +664,44 @@ func (e *Editor) paintImageTools(p *ui.Painter, hit imageHit, ox, oy float32) {
 		overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: item.Bounds.X + (item.Bounds.W-w)/2, Y: item.Bounds.Y + (item.Bounds.H-h)/2}, MaxW: item.Bounds.W - 4, Text: sp})
 	}
 	_, _, _, grip := media.ToolRects(box, e.lk.size)
-	// A quiet L mark at the lower-right corner is the image resize affordance.
-	col := e.lk.text.Alpha(0.72)
-	overlays = append(overlays,
-		render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: grip.X + grip.W - 3, Y: grip.Y + grip.H*.42, W: 2, H: grip.H * .48}, Color: col, Radius: 1},
-		render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: grip.X + grip.W*.42, Y: grip.Y + grip.H - 3, W: grip.W * .48, H: 2}, Color: col, Radius: 1},
-	)
+	// A quiet L at the lower-right corner is the image resize affordance: one
+	// stroked path, because two rectangles leave a notch where their arms meet
+	// and the eye reads that joint as a break in the shape.
+	overlays = append(overlays, imageResizeMark(grip, e.lk.text.Alpha(.5)))
 	for _, overlay := range overlays {
 		e.addRenderOverlay(overlay, true)
 	}
+}
+
+// imageResizeMark is the L of an image's resize grip: two arms of one length,
+// joined by a rounded elbow, inset a little inside the grip's corner.
+//
+// The path is the stroke's centreline, half the thickness in from the mark's
+// outer edge, and the elbow is a quarter circle: the outer corner curves at the
+// radius a corner wants, and the inner one stays open, so the mark reads as one
+// bracket and not as two ticks.
+func imageResizeMark(grip ui.Rect, ink ui.Color) render.Overlay {
+	const (
+		// arm is how far each arm reaches from the corner. Equal arms are what
+		// make the mark one shape.
+		arm float32 = 10
+		// inset is the room between the mark and the image's corner.
+		inset float32 = 6
+		// bend is the elbow's radius, on the centreline.
+		bend float32 = 4
+		// thick is the stroke's width. The path is its centreline, so the
+		// mark's outer edge lies half of it beyond.
+		thick float32 = 2
+	)
+	x, y := grip.X+grip.W-inset-thick/2, grip.Y+grip.H-inset-thick/2
+	points := make([][2]float32, 0, 9)
+	points = append(points, [2]float32{x, y - arm})
+	for i := 0; i <= 6; i++ {
+		a := float64(i) * math.Pi / 12
+		points = append(points, [2]float32{x - bend + bend*float32(math.Cos(a)), y - bend + bend*float32(math.Sin(a))})
+	}
+	points = append(points, [2]float32{x - arm, y})
+	return render.Overlay{Kind: render.PolylineOverlay, Points: points, Width: thick, Color: ink}
 }
 
 // paintObject draws an image or a formula in r, or a placeholder for an
