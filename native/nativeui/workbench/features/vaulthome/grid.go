@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/features/notepreview"
+	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
 // GridState keeps the collection grid between frames: the layout it last
@@ -164,15 +166,18 @@ func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, c
 // cardHeight is how tall a card is: at least a sheet's own height, taller as
 // its note reads, and no taller than a page. A short note keeps the paper's
 // proportions and shows its blank space, as Craft's cards do.
+//
+// The height comes from the same preview metrics model the card draws with:
+// the note's blocks are estimated at the card's content width, and the
+// estimate is clamped to the sheet's proportions. The preview then draws
+// inside exactly this height, so the masonry's room and the rendered
+// preview cannot ask for different cards.
 func cardHeight(card Card, width float32) float32 {
-	const chrome = 72 // the card's padding, eyebrow and title
-	chars := 0
-	if card.Doc != nil {
-		chars = len(card.Doc.Source)
-	}
-	perLine := max(width/6.0, 8)
-	lines := float32(chars) / perLine
-	h := chrome + lines*17
+	chrome := float32(2 * cardPadding)
+	contentW := width - 2*cardPadding
+	limit := width/cardA4 - chrome
+	metrics := markdownui.PreviewMetricsFor(contentW, 0, 1)
+	h := chrome + notepreview.EstimateHeight(card.Doc, card.Meta, card.Title, metrics, limit)
 	return min(max(h, width*1.15), width/cardA4)
 }
 
@@ -211,6 +216,13 @@ type gridLayoutState struct {
 	bandStart  int
 	bandHeight []float32
 	rows       [][]int
+
+	// cardHeights caches each card's estimated height for this layout's
+	// width. The estimate walks the note's blocks, so the same card must not
+	// be measured again for every walk, checkpoint and window that asks for
+	// its slot.
+	cardHeights []float32
+	heightSet   []bool
 }
 
 // layoutFor returns the grid's layout at revision and width, starting a new
@@ -260,6 +272,14 @@ func (l *gridLayoutState) reset(revision uint64, width float32, cards []Card) {
 	}
 	for i := range l.rows {
 		l.rows[i] = l.rows[i][:0]
+	}
+	if cap(l.cardHeights) < len(cards) {
+		l.cardHeights = make([]float32, len(cards))
+		l.heightSet = make([]bool, len(cards))
+	} else {
+		l.cardHeights = l.cardHeights[:len(cards)]
+		l.heightSet = l.heightSet[:len(cards)]
+		clear(l.heightSet)
 	}
 }
 
@@ -345,7 +365,7 @@ func (l *gridLayoutState) checkpointFor(top float32) int {
 // slotAt places card i at the shortest column of heights: the one greedy step
 // every walk, checkpoint and window share, so all three are the same layout.
 func (l *gridLayoutState) slotAt(cards []Card, i int, heights []float32) gridSlot {
-	h := cardHeight(cards[i], l.cardW)
+	h := l.heightAt(cards, i)
 	col := 0
 	for j := 1; j < l.cols; j++ {
 		if heights[j] < heights[col] {
@@ -356,6 +376,18 @@ func (l *gridLayoutState) slotAt(cards []Card, i int, heights []float32) gridSlo
 	slot := gridSlot{col: col, x: float32(col) * (l.cardW + gridGap), y: y, h: h}
 	heights[col] = y + h + gridGap
 	return slot
+}
+
+// heightAt is cardHeight for this layout, measured once per card and width.
+func (l *gridLayoutState) heightAt(cards []Card, i int) float32 {
+	if i < len(l.heightSet) && l.heightSet[i] {
+		return l.cardHeights[i]
+	}
+	h := cardHeight(cards[i], l.cardW)
+	if i < len(l.heightSet) {
+		l.cardHeights[i], l.heightSet[i] = h, true
+	}
+	return h
 }
 
 // walk places cards start to end from heights and returns the slots. It is

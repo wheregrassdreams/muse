@@ -184,10 +184,14 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 }
 
 func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme) {
+	width := model.Width
+	if width <= 0 {
+		width = 380
+	}
 	ui.Column(c).Fill().Padding(12).Children(func() {
 		notepreview.Render(c, notepreview.Model{
 			Doc: model.Document, Title: model.Title, Meta: noteFolder(model.Path),
-			Options: model.MarkdownOptions, Dark: t.Dark,
+			Options: model.MarkdownOptions, Dark: t.Dark, Width: width - 24,
 		})
 	})
 }

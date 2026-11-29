@@ -130,20 +130,14 @@ type Action struct {
 }
 
 const (
-	headerGap      = 12
-	titleMinWidth  = 150
-	searchWidth    = 160
-	searchMinWidth = 150
-	cardMinHeight  = 320
-	cardPadding    = 20
-	cardRadius     = 14
-	cardFade       = 34
-	// cardMiniature shrinks the preview's whole typographic set — headings,
-	// body, line heights and block gaps all follow notepreview's body size —
-	// so a card shows a page seen from above, not a column of prose. The
-	// title stays legible and the note beneath it reads as texture, which is
-	// what lets an image or a second section show.
-	cardMiniature    = 0.8
+	headerGap        = 12
+	titleMinWidth    = 150
+	searchWidth      = 160
+	searchMinWidth   = 150
+	cardMinHeight    = 320
+	cardPadding      = 20
+	cardRadius       = 14
+	cardFade         = 34
 	excerptRuneLimit = 240
 	gridGap          = 16
 	homeHeaderH      = 76
@@ -541,10 +535,6 @@ func cardAspectFor(card Card) float32 {
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
 func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
-	scale := float32(cardMiniature)
-	if width > 0 {
-		scale = min(max(width/gridCardWidth, 0.8), 1.05) * cardMiniature
-	}
 	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).
 		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start), dark).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
@@ -595,9 +585,13 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 		// from shaping the whole note.
 		box = box.IgnoreInput(true)
 		box.Children(func() {
+			contentW := float32(0)
+			if width > 0 {
+				contentW = width - 2*cardPadding
+			}
 			notepreview.Render(c, notepreview.Model{
 				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-				Options: card.Preview, Dark: dark, Scale: scale, Height: inner,
+				Options: card.Preview, Dark: dark, Width: contentW, Scale: 1, Height: inner,
 			})
 			if fade > 0 {
 				// The preview's foot dissolves into the card's own paper: a
