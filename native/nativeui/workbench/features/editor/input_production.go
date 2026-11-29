@@ -226,10 +226,15 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			return true
 		}
 		// A click on an image body brings it to the middle of the view.
-		// The press goes on to place the caret or select the picture; the
-		// next frame applies the centring through the shared reveal.
+		// A picture block, though, is picked as a block: the press selects it
+		// the way the gutter grip does and stops there, so the Markdown source
+		// stays closed. The source action still opens it.
 		if hit.obj != nil && hit.obj.imageSource.From >= 0 {
 			e.centerReveal, e.centerBox = true, hit.box
+			if e.pictureBlock(hit.leaf) {
+				e.selectBlock(hit.leaf)
+				return true
+			}
 		}
 	}
 	if l, v, box, width, ok := e.diagramBarAt(x, y); ok {

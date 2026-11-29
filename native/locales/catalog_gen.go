@@ -535,14 +535,26 @@ func SettingsWikilinksDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsWikilinksDetail", nil)
 }
 
-// SettingsVimImageRows says "Vim 图片虚拟行"
+// SettingsVimBlockWalk says "块内导航"
 // in the language the app shows.
-func SettingsVimImageRows() string { return Catalog.Format(i18n.Locale(), "settingsVimImageRows", nil) }
+func SettingsVimBlockWalk() string { return Catalog.Format(i18n.Locale(), "settingsVimBlockWalk", nil) }
 
-// SettingsVimImageRowsDetail says "按图片显示高度提供平滑的 Vim 上下导航；行操作与选择仍作用于整张图片。仅在 Vim …"
+// SettingsVimBlockWalkDetail says "Vim 如何穿过没有文字的块。虚拟行逐行走过块内的虚拟行；单停靠 + …"
 // in the language the app shows.
-func SettingsVimImageRowsDetail() string {
-	return Catalog.Format(i18n.Locale(), "settingsVimImageRowsDetail", nil)
+func SettingsVimBlockWalkDetail() string {
+	return Catalog.Format(i18n.Locale(), "settingsVimBlockWalkDetail", nil)
+}
+
+// SettingsVimBlockWalkLines says "虚拟行"
+// in the language the app shows.
+func SettingsVimBlockWalkLines() string {
+	return Catalog.Format(i18n.Locale(), "settingsVimBlockWalkLines", nil)
+}
+
+// SettingsVimBlockWalkOneStop says "单停靠 + 滑动"
+// in the language the app shows.
+func SettingsVimBlockWalkOneStop() string {
+	return Catalog.Format(i18n.Locale(), "settingsVimBlockWalkOneStop", nil)
 }
 
 // SettingsVimYankFlash says "Vim 复制选区闪显"

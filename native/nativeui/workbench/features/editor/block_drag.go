@@ -590,14 +590,29 @@ func (e *Editor) selectBlock(l *leaf) {
 	e.clearTableSelectionSession()
 	e.tableHandleDrag = nil
 	e.dropPhantom()
+	e.clearVimImageRow()
+	e.vimOneStop.active = false
+	e.vimImageEnter.active = false
+	e.vimBlockSlide.active = false
 	e.setSessionSelection(span.start, span.end)
 	e.setSessionInclusive(false)
 	e.setSessionLinewise(false)
 	e.wantReveal = false
+	// The session selection is the state the next edit acts on; this marker
+	// only lets the block paint the selection it shares with the gutter grip,
+	// without opening its Markdown source.
+	e.selectedBlockLine, e.selectedBlockSet = l.lineStart, true
 	e.invalidate()
 	if !e.focused {
 		e.Focus()
 	}
+}
+
+// blockSelected reports whether a plain press picked this block, by the gutter
+// grip or by a click on a picture. Setting it is selectBlock's job, so both
+// entry points share one state.
+func (e *Editor) blockSelected(l *leaf) bool {
+	return l != nil && e.selectedBlockSet && e.selectedBlockLine == l.lineStart
 }
 
 // blockSpan is a block as a move sees it: the lines that carry it, and the

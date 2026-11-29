@@ -16,6 +16,13 @@ const (
 	AssistantPage
 )
 
+// The block-navigation setting's persisted spellings. They match the editor's
+// and config's values so a choice survives a reload unchanged.
+const (
+	BlockWalkLines   = "lines"
+	BlockWalkOneStop = "one-stop"
+)
+
 type ThemeMode uint8
 
 const (
@@ -54,9 +61,12 @@ type Editor struct {
 	CursorFade          bool
 	SmoothCursor        bool
 	HeadingMarkerReveal bool
-	VimVirtualImageRows bool
-	VimYankFlash        bool
-	SearchMatchPulse    bool
+	// VimBlockWalk is how Vim crosses a block with no text. The two values are
+	// competing strategies, not layers: lines walks the block's virtual lines,
+	// one-stop takes it whole and slides the caret over the skipped distance.
+	VimBlockWalk     string
+	VimYankFlash     bool
+	SearchMatchPulse bool
 }
 
 type Capabilities struct {
@@ -108,7 +118,7 @@ const (
 	CursorFadeChanged
 	SmoothCursorChanged
 	HeadingMarkerRevealChanged
-	VimVirtualImageRowsChanged
+	VimBlockWalkChanged
 	VimYankFlashChanged
 	SearchMatchPulseChanged
 	AssistantEnabledChanged
@@ -307,8 +317,13 @@ func renderEditor(c *ui.Context, model Editor, dispatch func(Action)) {
 	})
 	if model.Keymap == "vim" {
 		group(c, "Vim", func() {
-			toggle(c, locales.SettingsVimImageRows(), locales.SettingsVimImageRowsDetail(), model.VimVirtualImageRows, func(value bool) {
-				emit(dispatch, Action{Kind: VimVirtualImageRowsChanged, Enabled: value})
+			row(c, locales.SettingsVimBlockWalk(), locales.SettingsVimBlockWalkDetail(), func() {
+				optionButton(c, locales.SettingsVimBlockWalkLines(), model.VimBlockWalk == BlockWalkLines, func() {
+					emit(dispatch, Action{Kind: VimBlockWalkChanged, Text: BlockWalkLines})
+				})
+				optionButton(c, locales.SettingsVimBlockWalkOneStop(), model.VimBlockWalk == BlockWalkOneStop, func() {
+					emit(dispatch, Action{Kind: VimBlockWalkChanged, Text: BlockWalkOneStop})
+				})
 			})
 			divider(c)
 			toggle(c, locales.SettingsVimYankFlash(), locales.SettingsVimYankFlashDetail(), model.VimYankFlash, func(value bool) {

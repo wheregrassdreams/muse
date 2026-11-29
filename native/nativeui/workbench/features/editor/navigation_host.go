@@ -658,7 +658,18 @@ func displayRangeHasSource(d *display, start, end int) bool {
 // Geometry
 
 // caretRect returns the caret's box at off, in the element's coordinates.
+// A block exit still in flight moves only the drawn caret; layout, hit tests
+// and scroll targets read the static box.
 func (e *Editor) caretRect(off int) (ui.Rect, bool) {
+	r, ok := e.caretRectStatic(off)
+	if ok {
+		r = e.applyVimBlockSlide(r, e.vimClock())
+	}
+	return r, ok
+}
+
+// caretRectStatic returns the caret's box without an in-flight exit slide.
+func (e *Editor) caretRectStatic(off int) (ui.Rect, bool) {
 	e.layoutIfNeeded()
 	if e.phantom != nil && e.leafIsPhantom(off) {
 		u := e.leafAt(off)
@@ -688,6 +699,9 @@ func (e *Editor) caretRect(off int) (ui.Rect, bool) {
 	}
 	u := us[i]
 	if r, ok := e.vimImageRowCaretRect(u); ok {
+		return r, true
+	}
+	if r, ok := e.vimOneStopCaretRect(u); ok {
 		return r, true
 	}
 	v := e.unitView(u, off)

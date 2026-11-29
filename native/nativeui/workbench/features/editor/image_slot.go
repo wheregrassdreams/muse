@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"muse/nativeui/workbench/features/editor/render"
@@ -71,12 +73,15 @@ func (e *Editor) slotForPicture(picture ui.Rect) (ui.Rect, ui.Rect) {
 }
 
 // pictureSlotFor returns the column-wide slot for a picture block whose object
-// is drawn at r, together with the picture's centred box.
-func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect) (ui.Rect, ui.Rect, bool) {
+// is drawn at r, together with the picture's centred box. r and the result are
+// in the painter's coordinates; ox is where the document sits in them.
+func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect, ox float32) (ui.Rect, ui.Rect, bool) {
 	if l == nil || !e.pictureBlock(l) || !pictureOnlyView(v) {
 		return ui.Rect{}, ui.Rect{}, false
 	}
 	slot, picture := e.slotForPicture(r)
+	slot.X += ox
+	picture.X += ox
 	return slot, picture, true
 }
 
@@ -84,11 +89,24 @@ func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect) (ui.Rect, ui.Re
 // A revealed source is not: it draws text plus the picture's object, and must
 // keep the usual source block rather than wrapping itself in a slot.
 func pictureOnlyView(v *leafView) bool {
-	if v == nil || len(v.disp.pieces) != 1 {
+	if v == nil {
 		return false
 	}
-	pc := &v.disp.pieces[0]
-	return pc.obj != nil && pc.obj.block && pc.obj.imagePath != ""
+	pictures := 0
+	for i := range v.disp.pieces {
+		pc := &v.disp.pieces[i]
+		if pc.obj != nil {
+			if !pc.obj.block || pc.obj.imagePath == "" {
+				return false
+			}
+			pictures++
+			continue
+		}
+		if strings.TrimSpace(pc.text) != "" {
+			return false
+		}
+	}
+	return pictures == 1
 }
 
 // paintPictureSlot paints the recessed container and, when the block is the

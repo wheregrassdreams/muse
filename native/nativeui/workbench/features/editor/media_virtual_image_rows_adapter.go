@@ -5,7 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/muse-editor/text/layout"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 )
 
@@ -14,39 +13,23 @@ func (e *Editor) clearVimImageRow() { e.vimImageRows.Clear() }
 func (e *Editor) vimImageRowState() (media.VirtualImageRow, bool) { return e.vimImageRows.State() }
 
 func (e *Editor) vimImageRowsActive() bool {
-	return e.opts.VimVirtualImageRows && e.Keymap() == "vim" && e.vimController().Mode() != helix.ModeInsert
+	return e.opts.VimBlockWalk == VimWalkLines && e.Keymap() == "vim" && e.vimController().Mode() != helix.ModeInsert
 }
 
-// vimImageGeometry returns the painted image rectangle in document
-// coordinates and its number of virtual rows. Only standalone image leaves
-// participate; inline images keep their ordinary text-line navigation.
+// vimImageGeometry returns the picture block's slot in document coordinates
+// and its number of virtual rows. Only standalone image leaves participate;
+// inline images keep their ordinary text-line navigation.
 func (e *Editor) vimImageGeometry(l *leaf) (ui.Rect, int, bool) {
-	if !e.vimImageRowsActive() || l == nil || !e.pictureBlock(l) {
+	host, ok := e.vimHostForLeaf(l)
+	if !ok {
 		return ui.Rect{}, 0, false
 	}
-	v := e.unitView(l, l.lineStart)
-	if v == nil || v.layout == nil {
+	rows := max(host.Lines(), 1)
+	_, slot, _, ok := e.pictureGeometry(l)
+	if !ok || rows < 2 {
 		return ui.Rect{}, 0, false
 	}
-	for _, object := range v.layout.Objects() {
-		for _, piece := range v.disp.pieces {
-			if piece.obj == nil || !piece.obj.block || piece.obj.imagePath == "" || piece.d0 != object.Index {
-				continue
-			}
-			lineHeight := max(e.lk.size*e.lk.lh, 1)
-			rows := layout.VirtualRows(object.Rect.H, lineHeight)
-			if rows < 2 {
-				return ui.Rect{}, 0, false
-			}
-			return ui.Rect{
-				X: unitTextX(l, v) + object.Rect.X,
-				Y: l.y + v.ty + object.Rect.Y,
-				W: object.Rect.W,
-				H: object.Rect.H,
-			}, rows, true
-		}
-	}
-	return ui.Rect{}, 0, false
+	return slot, rows, true
 }
 
 func (e *Editor) vimImageRowCaretRect(l *leaf) (ui.Rect, bool) {
@@ -96,6 +79,9 @@ func (e *Editor) moveVimImageRow(dir int, extend bool) bool {
 }
 
 func (e *Editor) enterVimImageRow(l *leaf, dir int, extend bool) bool {
+	if !e.vimImageRowsActive() {
+		return false
+	}
 	_, rows, ok := e.vimImageGeometry(l)
 	if !ok {
 		return false
@@ -103,6 +89,7 @@ func (e *Editor) enterVimImageRow(l *leaf, dir int, extend bool) bool {
 	if !e.vimImageRows.Enter(l.lineStart, rows, dir) {
 		return false
 	}
+	e.startVimImageEnter(l.lineStart, time.Now())
 	e.setCaretKeepGoal(l.lineStart, extend)
 	if extend {
 		e.setSessionInclusive(false)

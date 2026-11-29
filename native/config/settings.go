@@ -38,7 +38,11 @@ type EditorSettings struct {
 	Keymap              string `json:"keymap"`
 	SmartTypography     *bool  `json:"smartTypography,omitempty"`
 	HeadingMarkerReveal *bool  `json:"headingMarkerReveal,omitempty"`
+	// VimVirtualImageRows is the retired boolean this setting grew from. It is
+	// read once to migrate an old profile: unset or true means virtual lines,
+	// an explicit false means the single-stop walk.
 	VimVirtualImageRows *bool  `json:"vimVirtualImageRows,omitempty"`
+	VimBlockWalk        string `json:"vimBlockWalk,omitempty"`
 	CursorFade          *bool  `json:"cursorFade,omitempty"`
 	SmoothCursor        *bool  `json:"smoothCursor,omitempty"`
 	HideMouseCursor     *bool  `json:"hideMouseCursor,omitempty"`
@@ -48,6 +52,13 @@ type EditorSettings struct {
 	// [[Wikilinks]]": unset keeps the vault's own links, false writes Markdown.
 	Wikilinks *bool `json:"wikilinks,omitempty"`
 }
+
+// VimBlockWalk spellings. They are the setting's persisted values and the
+// names the settings panel asks for.
+const (
+	VimBlockWalkLines   = "lines"
+	VimBlockWalkOneStop = "one-stop"
+)
 
 // AssistantTools controls which tool groups the assistant may invoke. These
 // capabilities are persisted separately from transient chat/session state.
@@ -84,7 +95,9 @@ func DefaultPreferences() Preferences {
 	return Preferences{Theme: ThemeSystem, WindowBlur: true, WindowOpacity: 0.7, TabsInside: true}
 }
 
-func DefaultEditorSettings() EditorSettings { return EditorSettings{Keymap: "default"} }
+func DefaultEditorSettings() EditorSettings {
+	return EditorSettings{Keymap: "default", VimBlockWalk: VimBlockWalkLines}
+}
 
 func DefaultAssistantSettings() AssistantSettings {
 	return AssistantSettings{Tools: DefaultAssistantTools()}
@@ -104,6 +117,17 @@ func NormalizeEditorSettings(settings EditorSettings) EditorSettings {
 	if settings.Keymap != "vim" && settings.Keymap != "helix" {
 		settings.Keymap = "default"
 	}
+	if settings.VimBlockWalk != VimBlockWalkLines && settings.VimBlockWalk != VimBlockWalkOneStop {
+		// Migrate the retired boolean once: virtual rows on (or unset) is the
+		// new lines walk; its explicit off is the closest single-stop walk.
+		settings.VimBlockWalk = VimBlockWalkLines
+		if settings.VimVirtualImageRows != nil && !*settings.VimVirtualImageRows {
+			settings.VimBlockWalk = VimBlockWalkOneStop
+		}
+	}
+	// The old key is not written again: keeping it would leave two settings
+	// that disagree the next time one of them is changed.
+	settings.VimVirtualImageRows = nil
 	return settings
 }
 

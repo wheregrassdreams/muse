@@ -194,8 +194,8 @@ func (a *App) setSmartTypography(enabled bool) {
 	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.SmartTypographyChanged, Enabled: enabled})
 }
 
-func (a *App) setVimVirtualImageRows(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.VimVirtualImageRowsChanged, Enabled: enabled})
+func (a *App) setVimBlockWalk(walk string) {
+	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.VimBlockWalkChanged, Text: walk})
 }
 
 func (a *App) setHeadingMarkerReveal(enabled bool) {
@@ -264,8 +264,8 @@ func (a *App) hideMouseCursor() bool {
 	return a.settingsPanel.Runtime().Editor.HideMouseCursor
 }
 
-func (a *App) vimVirtualImageRows() bool {
-	return a.settingsPanel.Runtime().Editor.VimVirtualImageRows
+func (a *App) vimBlockWalk() string {
+	return a.settingsPanel.Runtime().Editor.VimBlockWalk
 }
 
 func (a *App) headingMarkerReveal() bool {

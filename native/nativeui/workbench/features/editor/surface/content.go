@@ -146,7 +146,9 @@ type PresentationSettings struct {
 	FontSize, LineHeight   float32
 	DisableSmartTypography bool
 	HeadingMarkerReveal    bool
-	VimVirtualImageRows    bool
+	// VimBlockWalk is the editor's persisted spelling: "lines" walks a block's
+	// virtual lines; "one-stop" takes the block whole and slides on exit.
+	VimBlockWalk string
 	// Wikilinks is the shape of the links the editor writes: the vault's own
 	// [[target]] or a Markdown [title](path).
 	Wikilinks                bool
