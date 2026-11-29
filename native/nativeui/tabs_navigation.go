@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	workspaceapp "muse/application/workspace"
+	doctypes "muse/document/types"
 	"muse/locales"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
 	"muse/workspace"
@@ -17,6 +18,21 @@ import (
 // replaces the focused pane instead of creating tabs.
 func (a *App) openNoteInTab(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
+		return
+	}
+	// The tree and the open dialog hand both notes and media to this
+	// transition: an image belongs to the image document, never to a text
+	// pane, and anything Muse cannot show as text is refused rather than
+	// loaded into the editor as bytes.
+	if doctypes.IsImagePath(path) {
+		a.homeVisible = false
+		a.markRecent(path)
+		a.openImageDocument(path, true)
+		return
+	}
+	if err := a.validateTextSource(path); err != nil {
+		a.notice(err.Error())
+		a.invalidate()
 		return
 	}
 	a.homeVisible = false
