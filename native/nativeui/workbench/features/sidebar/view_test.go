@@ -1004,3 +1004,25 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 		t.Fatalf("a depth-1 note's icon is %d past the collection's, want %d", got, want)
 	}
 }
+
+// A selected row is a quiet fill: at the theme's full 7.5% the row read as a
+// block beside the hover tint rather than the same surface, one shade up.
+func TestTheSelectedRowIsAQuietFill(t *testing.T) {
+	tester, _ := render(t, testModel(), false)
+	img := tester.Image()
+	rect, ok := tester.Find("Inbox")
+	if !ok || !testModel().Collections[0].Selected {
+		t.Fatal("the selected collection row is missing")
+	}
+	y := int(rect.Y + rect.H/2)
+	fill := img.RGBAAt(int(rect.X)+int(rect.W)/2, y)
+	// The panel's own padding, just left of the row's plate.
+	page := img.RGBAAt(int(rect.X)-4, y)
+	delta := int(page.R) - int(fill.R)
+	if delta < 4 {
+		t.Fatalf("the selected row is %d under the page: not a selection any more", delta)
+	}
+	if delta > 13 {
+		t.Fatalf("the selected row is %d under the page: heavier than the hover fill", delta)
+	}
+}

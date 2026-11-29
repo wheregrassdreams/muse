@@ -259,9 +259,13 @@ const (
 	// right of it.
 	rowSlot = 8
 	// rowIndent is how far one level of the tree moves a row in.
-	rowIndent    = 14
-	rowRadius    = 7
-	footerHeight = 32
+	rowIndent = 14
+	rowRadius = 7
+	// rowSelectedFade is how much of the theme's selected tint a row keeps: at
+	// the full 7.5% the row reads as a block of its own beside the hover fill,
+	// which is a lighter thing; 55% of it says "this one" and still reads.
+	rowSelectedFade = 0.55
+	footerHeight    = 32
 	// The rows blur as they slide under the section header, sharp again this
 	// far below it.
 	sidebarEdgeReach = 14
@@ -620,7 +624,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		Cursor(ui.CursorPointer)
 	switch {
 	case selected:
-		row.Background(theme.SidebarSelected(dark))
+		row.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
 	case row.Hovered():
 		row.Background(hoverFill(t))
 	}
@@ -809,7 +813,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 	})
 	switch {
 	case dropping && place.inside:
-		line.Background(theme.SidebarSelected(dark))
+		line.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
 		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
 		line.Background(theme.SidebarSelected(dark))
