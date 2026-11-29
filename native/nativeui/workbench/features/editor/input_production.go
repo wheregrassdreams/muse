@@ -215,35 +215,21 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		return true
 	}
 	if hit, ok := e.imageAt(x, y); ok {
-		preview, source, align, grip := imageToolRects(hit.box, e.lk.size)
-		switch {
-		case preview.Contains(x, y):
-			if e.opts.OnImagePreview != nil {
-				e.opts.OnImagePreview(hit.obj.imagePath)
-			}
-			return true
-		case source.Contains(x, y):
-			if hit.leaf != nil {
-				e.toggleSource(hit.leaf)
-			}
-			return true
-		case align.Contains(x, y) && hit.obj != nil && hit.obj.block:
-			e.toggleImageAlignment(hit)
-			return true
-		case grip.Contains(x, y):
+		// The image's preview and source actions are block chrome now, built
+		// above the text, so only the resize handle is the text's own hit.
+		if media.GripRect(hit.box, e.lk.size).Contains(x, y) {
 			e.imageDrag = &imageResizeDrag{hit: hit, gesture: media.NewImageResizeGesture(x, y, hit.obj.w)}
 			return true
-		default:
-			if hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil {
-				e.opts.OnImagePreview(hit.obj.imagePath)
-				return true
-			}
-			// A click on an image body brings it to the middle of the view.
-			// The press goes on to place the caret or select the picture; the
-			// next frame applies the centring through the shared reveal.
-			if hit.obj != nil && hit.obj.imageSource.From >= 0 {
-				e.centerReveal, e.centerBox = true, hit.box
-			}
+		}
+		if hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil {
+			e.opts.OnImagePreview(hit.obj.imagePath)
+			return true
+		}
+		// A click on an image body brings it to the middle of the view.
+		// The press goes on to place the caret or select the picture; the
+		// next frame applies the centring through the shared reveal.
+		if hit.obj != nil && hit.obj.imageSource.From >= 0 {
+			e.centerReveal, e.centerBox = true, hit.box
 		}
 	}
 	if l, v, box, width, ok := e.diagramBarAt(x, y); ok {
@@ -528,12 +514,14 @@ func (e *Editor) hover(x, y float32) {
 		e.invalidate()
 	}
 	if hit, ok := e.imageAt(x, y); ok {
-		preview, source, align, grip := imageToolRects(hit.box, e.lk.size)
+		// The action buttons are their own elements and set the pointer cursor
+		// themselves; the picture below them keeps the text's, but its resize
+		// handle says resize and a missing picture says it will open.
 		switch {
-		case preview.Contains(x, y) || source.Contains(x, y) || hit.obj != nil && hit.obj.block && align.Contains(x, y) || hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil:
-			e.cursor = ui.CursorPointer
-		case grip.Contains(x, y):
+		case media.GripRect(hit.box, e.lk.size).Contains(x, y):
 			e.cursor = ui.CursorResizeNWSE
+		case hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil:
+			e.cursor = ui.CursorPointer
 		default:
 			e.cursor = ui.CursorText
 		}
@@ -590,15 +578,6 @@ func diagramPreviewControlRect(l *leaf, size float32) ui.Rect {
 }
 
 func (e *Editor) toggleDiagramSource(l *leaf) { e.toggleSource(l) }
-
-func imageToolRects(box ui.Rect, size float32) (preview, source, align, grip ui.Rect) {
-	button := max(size*1.4, 22)
-	preview = ui.Rect{X: box.X + box.W - button*3 - 6, Y: box.Y + 4, W: button, H: button}
-	align = ui.Rect{X: box.X + box.W - button*2 - 4, Y: box.Y + 4, W: button, H: button}
-	source = ui.Rect{X: box.X + box.W - button - 2, Y: box.Y + 4, W: button, H: button}
-	grip = ui.Rect{X: box.X + box.W - button, Y: box.Y + box.H - button, W: button, H: button}
-	return
-}
 
 func (e *Editor) diagramBarAt(x, y float32) (*leaf, *leafView, ui.Rect, float32, bool) {
 	for _, l := range e.leaves {

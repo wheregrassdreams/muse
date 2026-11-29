@@ -128,11 +128,8 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		}
 		e.paintSourceChip(p, l, ox, oy)
 	}
-	for _, hit := range e.imageHits {
-		if !hit.box.Contains(e.pointerX, e.pointerY) && (e.imageDrag == nil || e.imageDrag.hit.obj.imageSource.From != hit.obj.imageSource.From || e.imageDrag.hit.obj.imageSource.To != hit.obj.imageSource.To) {
-			continue
-		}
-		e.paintImageTools(p, hit, ox, oy)
+	if hit, ok := e.imageChromeHit(); ok {
+		e.paintImageGrip(hit)
 	}
 	if e.Source() == "" && e.opts.Placeholder != "" && e.compositionText() == "" {
 		// The placeholder of an empty note stands on the first line of the
@@ -647,30 +644,16 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 	}
 }
 
-func (e *Editor) paintImageTools(p *ui.Painter, hit imageHit, ox, oy float32) {
+// paintImageGrip draws the quiet L at a hovered image's lower-right corner. It
+// is the only image chrome still painted with the document; the action row
+// above it is a window overlay built in the View pass.
+func (e *Editor) paintImageGrip(hit imageHit) {
 	box := hit.box
 	box.X += e.elemRect.X
 	box.Y += e.elemRect.Y
-	block, centered := hit.obj != nil && hit.obj.block, hit.obj != nil && hit.obj.alignCenter
-	items := media.ImageToolButtons(box, e.lk.size, block, centered)
-	overlays := make([]render.Overlay, 0, len(items)*3+2)
-	for _, item := range items {
-		overlays = append(overlays,
-			render.Overlay{Kind: render.FillOverlay, Bounds: item.Bounds, Color: e.lk.panel, Radius: 5},
-			render.Overlay{Kind: render.StrokeOverlay, Bounds: item.Bounds, Color: e.lk.border, Radius: 5, Width: 1},
-		)
-		sp := ui.Span{Text: item.Label, Size: e.lk.size * 0.7, Color: e.lk.text}
-		w, h := p.MeasureText(item.Bounds.W-4, sp)
-		overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: item.Bounds.X + (item.Bounds.W-w)/2, Y: item.Bounds.Y + (item.Bounds.H-h)/2}, MaxW: item.Bounds.W - 4, Text: sp})
-	}
-	_, _, _, grip := media.ToolRects(box, e.lk.size)
-	// A quiet L at the lower-right corner is the image resize affordance: one
-	// stroked path, because two rectangles leave a notch where their arms meet
-	// and the eye reads that joint as a break in the shape.
-	overlays = append(overlays, imageResizeMark(grip, e.lk.text.Alpha(.5)))
-	for _, overlay := range overlays {
-		e.addRenderOverlay(overlay, true)
-	}
+	// One stroked path, because two rectangles leave a notch where their arms
+	// meet and the eye reads that joint as a break in the shape.
+	e.addRenderOverlay(imageResizeMark(media.GripRect(box, e.lk.size), e.lk.text.Alpha(.5)), true)
 }
 
 // imageResizeMark is the L of an image's resize grip: two arms of one length,

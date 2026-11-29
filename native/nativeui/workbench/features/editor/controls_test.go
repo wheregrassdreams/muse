@@ -2,10 +2,11 @@ package editor
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"muse/locales"
 )
 
 func controlDoc() string {
@@ -140,16 +141,19 @@ func pressTableTag(h *harness) bool {
 	return true
 }
 
-func pictureControl(h *harness, p *leaf) ui.Rect {
-	if !h.e.sourceOpen(p) {
-		for _, hit := range h.e.imageHits {
-			if hit.leaf != nil && hit.leaf.lineStart == p.lineStart {
-				_, source, _, _ := media.ToolRects(hit.box, h.e.lk.size)
-				return source
-			}
+// pictureSourceAction hovers the drawn picture and returns the window box of
+// its source action, which the shared row shows only while the picture is under
+// the pointer.
+func pictureSourceAction(h *harness, p *leaf) (ui.Rect, bool) {
+	for _, hit := range h.e.imageHits {
+		if hit.leaf == nil || hit.leaf.lineStart != p.lineStart {
+			continue
 		}
+		h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-h.e.scroll.Y)
+		h.frame()
+		return h.tt.Find(locales.EditorSourceAction())
 	}
-	return h.e.sourceChip(p)
+	return ui.Rect{}, false
 }
 
 func pressPictureTag(h *harness) bool {
@@ -162,7 +166,17 @@ func pressPictureTag(h *harness) bool {
 	if p == nil {
 		return false
 	}
-	chip := pictureControl(h, p)
+	// A drawn picture carries the shared action row; once its source shows,
+	// its own block chip is the way back.
+	if !h.e.sourceOpen(p) {
+		r, ok := pictureSourceAction(h, p)
+		if !ok {
+			return false
+		}
+		h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		return true
+	}
+	chip := h.e.sourceChip(p)
 	h.tt.Move(chip.X+6, chip.Y+4-h.e.scroll.Y)
 	h.frame()
 	h.tt.ClickAt(chip.X+6, chip.Y+4-h.e.scroll.Y)
