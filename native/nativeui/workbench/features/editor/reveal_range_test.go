@@ -1,6 +1,9 @@
 package editor
 
 import (
+	"fmt"
+	"math"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -161,5 +164,58 @@ func TestMidDocumentKeyboardMoveDoesNotRevealTheTop(t *testing.T) {
 	}
 	if h.e.scroll.Y != before {
 		t.Fatalf("a mid-document move moved the view: %v, want %v", h.e.scroll.Y, before)
+	}
+}
+
+func TestClickingAnImageCentresItInTheViewport(t *testing.T) {
+	dir := t.TempDir()
+	imageMarkdown := stressImagesSized(dir, 1, 160, 240)
+	var b strings.Builder
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&b, "Paragraph %d: the quick brown fox jumps over the lazy dog.\n\n", i)
+	}
+	b.WriteString(imageMarkdown)
+	b.WriteString("\n")
+	for i := 40; i < 80; i++ {
+		fmt.Fprintf(&b, "Paragraph %d: the quick brown fox jumps over the lazy dog.\n\n", i)
+	}
+	e := New(b.String(), editorTestOptions(Options{
+		FontSize: 16, BaseDir: dir, AssetRoot: dir, CurrentPath: filepath.Join(dir, "note.md"),
+	}))
+	tt := stressTester(e)
+	tt.Frame()
+	tt.Frame()
+
+	if len(e.imageHits) == 0 {
+		// The image starts out below the first frame's viewport; scroll its
+		// leaf into view.
+		imageOffset := strings.Index(b.String(), "![[")
+		leaf := e.leafAt(imageOffset)
+		if leaf == nil {
+			t.Fatal("the image has no leaf")
+		}
+		e.scroll.Y = max(e.virtualYFor(leaf)-100, 0)
+		tt.Frame()
+		tt.Frame()
+	}
+	if len(e.imageHits) == 0 {
+		t.Fatal("clicking needs the image painted")
+	}
+	hit := e.imageHits[0]
+	want := min(max(hit.box.Y+hit.box.H/2-e.viewH/2, 0), max(e.docH-e.viewH, 0))
+	if float32(math.Abs(float64(e.scroll.Y-want))) < 2 {
+		// Clicking an already centred image still asks for the same place;
+		// move away first so the assertion sees it travel.
+		e.scroll.Y = max(want-220, 0)
+		tt.Frame()
+	}
+	start := e.scroll.Y
+	tt.ClickAt(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-start)
+	if !e.scroll.Scrolling() {
+		t.Fatal("clicking an image did not start the eased reveal")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if got := e.scroll.Y; float32(math.Abs(float64(got-want))) > 1 {
+		t.Fatalf("clicking the image left the view at %v, want it centred at %v", got, want)
 	}
 }
