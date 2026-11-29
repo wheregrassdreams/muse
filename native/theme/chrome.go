@@ -72,11 +72,15 @@ func SidebarSelected(dark bool) ui.Color {
 	return ui.RGBA(0, 0, 0, 0.075)
 }
 
+// SidebarIcon is the primary ink of a row's icon. In light appearance it used
+// to be black 42% — 2.9:1 on the band — which left the secondary tokens lighter
+// than it could go and the icons themselves hard to read. 68% is 6.5:1, and it
+// keeps the hierarchy: quiet ink sits below it.
 func SidebarIcon(dark bool) ui.Color {
 	if dark {
 		return ui.RGBA(255, 255, 255, 0.60)
 	}
-	return ui.RGBA(0, 0, 0, 0.42)
+	return ui.RGBA(0, 0, 0, 0.68)
 }
 
 // SidebarIconQuiet is the ink of secondary glyphs a reader still needs: a
