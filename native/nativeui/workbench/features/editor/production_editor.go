@@ -161,6 +161,12 @@ type Options struct {
 	OnClose func()
 	// OnLink opens a link the user Cmd-clicked (Ctrl-clicked).
 	OnLink func(url string)
+	// LinkNavigates is the ordinary-click policy: a press on a link opens it
+	// only when this reports true. A nil callback keeps the old behavior and
+	// navigates. Returning false lets the press place the caret and start a
+	// text selection instead, which a link that resolves to the note being
+	// edited needs: following it would only move the caret inside that note.
+	LinkNavigates func(url string) bool
 	// WikiLinkSuggestions returns vault-relative targets for the partial
 	// text after [[. The editor owns filtering presentation and selection.
 	WikiLinkSuggestions func(query string) []string
