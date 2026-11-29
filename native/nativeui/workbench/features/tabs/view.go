@@ -416,10 +416,14 @@ func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32
 		if i == dragged {
 			continue
 		}
+		// A gap between every two items, the gap standing for the pill
+		// included: without it, every pill after the gap sits one gap to the
+		// left of the place it will land in.
+		if placed > 0 {
+			x += tabGap
+		}
 		if placed == insertAt {
 			gapX = place(gap)
-			x += tabGap
-		} else if placed > 0 {
 			x += tabGap
 		}
 		xs[i] = place(widths[i])

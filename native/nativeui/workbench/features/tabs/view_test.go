@@ -905,3 +905,84 @@ func TestClickingTheCloseSlotOfADirtyTabClosesIt(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 }
+
+// Taking a pill out of the flow only opens a hole where it was: until the
+// pointer asks for another place, nothing else moves.
+func TestLiftingATabMovesNothingElse(t *testing.T) {
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: &DragState{},
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+			{ID: "d", Title: "Delta"},
+		},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+	rest := rects(tester, "Alpha", "Gamma", "Delta")
+
+	beta, _ := tester.Find("Beta")
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, beta.X+beta.W/2+8, beta.Y+beta.H/2)
+	settle(tester)
+
+	for _, name := range []string{"Alpha", "Gamma", "Delta"} {
+		if got := rects(tester, name)[name]; got != rest[name] {
+			t.Fatalf("%s moved to %+v while a neighbour was lifted, was %+v", name, got, rest[name])
+		}
+	}
+}
+
+// The gap is the place the moved pill will take, and the pills that stay are
+// already at the places the drop gives them: the preview is the result.
+func TestTheGapShowsTheLayoutTheDropWillLandIn(t *testing.T) {
+	tabs := []Tab{
+		{ID: "a", Title: "Alpha"}, {ID: "b", Title: "Beta"},
+		{ID: "c", Title: "Gamma"}, {ID: "d", Title: "Delta"},
+	}
+	widths := []float32{96.42, 89.56, 108.29, 93.67}
+	places := func(order []Tab, size []float32) map[string]float32 {
+		out := make(map[string]float32, len(order))
+		x := float32(0)
+		for i, tab := range order {
+			if i > 0 {
+				x += tabGap
+			}
+			out[tab.ID] = x
+			x += size[i]
+		}
+		return out
+	}
+	for dragged := range tabs {
+		for insertAt := 0; insertAt <= len(tabs)-1; insertAt++ {
+			xs, gapX := flowLayout(tabs, widths, dragged, insertAt, widths[dragged])
+			moved := moveTabTo(tabs, tabs[dragged].ID, insertAt)
+			size := make([]float32, len(moved))
+			for i, tab := range moved {
+				for j, before := range tabs {
+					if before.ID == tab.ID {
+						size[i] = widths[j]
+					}
+				}
+			}
+			want := places(moved, size)
+			for i, tab := range tabs {
+				if i == dragged {
+					continue
+				}
+				if got := xs[i]; got != want[tab.ID] {
+					t.Fatalf("dragging %s to %d shows %s at %.2f; the drop puts it at %.2f",
+						tabs[dragged].ID, insertAt, tab.ID, got, want[tab.ID])
+				}
+			}
+			if got, want := gapX, want[tabs[dragged].ID]; got != want {
+				t.Fatalf("dragging %s to %d shows the gap at %.2f; the pill lands at %.2f",
+					tabs[dragged].ID, insertAt, got, want)
+			}
+		}
+	}
+}
