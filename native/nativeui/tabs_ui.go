@@ -10,14 +10,20 @@ import (
 	"muse/workspace"
 )
 
-// renderTabsBar projects the durable workspace tabs onto the global tab strip.
+// renderTabsBar projects the durable workspace tabs onto the frame's strip.
 // Card mode keeps the document header inside the card; flat mode moves
 // history, info and the document menu into this strip.
-func (a *App) renderTabsBar(c *ui.Context) {
+func (a *App) renderTabsBar(c *ui.Context) { a.renderTabsBarFor(c, a.viewing) }
+
+// renderTabsBarFor draws the strip a window shows. The tabs are the shared
+// workspace's, but the active one is the window's own: a torn-out note keeps
+// its pill in the source strip and highlights it in its own window.
+func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	if a == nil || c == nil {
 		return
 	}
-	flat := a.flat && !a.homeVisible
+	home := a.homeVisible && session == nil
+	flat := a.flat && !home
 	strip := flat && !a.tabsInside
 	mode := tabs.Card
 	style := tabs.Floating
@@ -30,12 +36,15 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		style = tabs.Inline
 	}
 	activeID := a.workspaceState.ActiveTab
+	if session != nil {
+		activeID = session.tab
+	}
 	dirty := false
-	if !a.homeVisible && activeID != "" {
-		dirty = a.documentSnapshot().Dirty
+	if !home && activeID != "" {
+		dirty = a.documentSnapshotFor(session).Dirty
 	}
 	model := tabs.ViewModel{
-		Mode: mode, Style: style, HomeActive: a.homeVisible,
+		Mode: mode, Style: style, HomeActive: home,
 		ShowHome: !flat, ShowHistory: flat && a.tabsInside,
 		CanBack:    a.navigationHistory != nil && a.navigationHistory.CanMove(-1),
 		CanForward: a.navigationHistory != nil && a.navigationHistory.CanMove(1),
@@ -60,7 +69,7 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		}
 		model.Tabs = append(model.Tabs, tabs.Tab{
 			ID: string(tab.ID), Title: a.tabTitle(tab),
-			Active: !a.homeVisible && tab.ID == activeID,
+			Active: !home && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
 			Path:   path,
 		})
@@ -80,6 +89,12 @@ func (a *App) renderTabsBar(c *ui.Context) {
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
+			// A click on a pill moves that window's tab, not the shared
+			// workspace's: the source window keeps the tab it was showing.
+			if session != nil {
+				a.showSessionTab(session, workspace.TabID(action.TabID))
+				return
+			}
 			a.activateTab(workspace.TabID(action.TabID))
 		case tabs.Close:
 			a.closeTab(workspace.TabID(action.TabID))
@@ -108,11 +123,9 @@ func (a *App) renderTabsBar(c *ui.Context) {
 				a.openNoteInTab(absolute)
 			}
 		case tabs.OpenInNewWindow:
-			// The shell owns one OS window (shell.Runtime.openWindow reuses
-			// it) and this App is all of that window's state. A second window
-			// over the same App would draw the same workspace twice, so the
-			// intent stops here until a window gets an App of its own.
-			_ = action.Path
+			// The pill stays in this strip and the note opens in a window of
+			// its own: the same workspace, viewed twice.
+			a.openTabWindow(workspace.TabID(action.TabID), action.Path)
 		case tabs.New:
 			if a.root != "" {
 				a.newFileIn(a.activeDirectory())
@@ -126,14 +139,18 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		case tabs.Forward:
 			a.navigateDocumentHistory(1)
 		case tabs.Info:
-			a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
+			a.withSession(session, func() {
+				a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
+			})
 		case tabs.More:
-			a.dispatchTabMore(action.ItemID)
+			a.withSession(session, func() { a.dispatchTabMore(action.ItemID, activeID) })
 		}
 	})
 }
 
-func (a *App) dispatchTabMore(item string) {
+// dispatchTabMore runs one item of the strip's document menu for the window
+// that drew it: withSession has already pointed the app at that window's pane.
+func (a *App) dispatchTabMore(item string, activeTab workspace.TabID) {
 	switch item {
 	case "save":
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderSave})
@@ -150,8 +167,8 @@ func (a *App) dispatchTabMore(item string) {
 	case "home":
 		a.showHome()
 	case "close":
-		if a.workspaceState.ActiveTab != "" {
-			a.closeTab(a.workspaceState.ActiveTab)
+		if activeTab != "" {
+			a.closeTab(activeTab)
 		}
 	}
 }

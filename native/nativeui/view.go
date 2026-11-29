@@ -327,14 +327,25 @@ func (a *App) pollVault(c *ui.Context) {
 	}
 }
 
-// View is the live MyGo window surface. It composes the Explorer, workspace,
+// View is the first window's surface. It composes the Explorer, workspace,
 // inspector, and transient feature overlays through the workbench host.
-func (a *App) View(c *ui.Context) {
+func (a *App) View(c *ui.Context) { a.renderWindow(c, nil) }
+
+// renderWindow draws one window. session scopes the shared workspace to what
+// that window is looking at; nil is the first window, which always follows the
+// workspace's active tab and owns the app-wide overlays.
+func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if a == nil || a.workbench == nil {
 		return
 	}
 	a.mainMu.Lock()
 	defer a.mainMu.Unlock()
+	previous := a.viewing
+	a.viewing = session
+	defer func() { a.viewing = previous }()
+	if !a.windowHasContent(session) {
+		return
+	}
 	if a.windows != nil && a.windows.HasModal() && c.Shortcut(0, ui.KeyEscape) {
 		if a.windows.HandleEscape() {
 			a.invalidate()
@@ -358,17 +369,9 @@ func (a *App) View(c *ui.Context) {
 	if !a.hasModalKeyboardOwner() && c.Shortcut(ui.Cmd, ui.KeyO) {
 		a.openWorkspaceSearch()
 	}
-	a.ensureVaultSession()
-	if a.vault != nil {
-		a.vaultSnapshot = a.vault.Snapshot()
-		if !a.vaultSnapshot.Ready {
-			c.After(50 * time.Millisecond)
-		}
+	if a.tickWindow(session) {
+		a.tickSharedState(c)
 	}
-	a.pollVault(c)
-	a.documentTick(c)
-	a.refreshLibrary()
-	a.linkIndexTick(c)
 	root := c.Root()
 	root.ObserveInput(func(ev ui.InputEvent) {
 		// The tree derives its drag from the frame (the rows report the press
@@ -378,7 +381,9 @@ func (a *App) View(c *ui.Context) {
 		if !a.hideMouseCursorPreference() {
 			return
 		}
-		editor := a.noteEditor()
+		// The closure runs on input, outside this frame: resolve the editor by
+		// the window it was built for, not by whichever frame comes next.
+		editor := a.noteEditorFor(session)
 		if editor == nil || editor.FocusCommands() == nil || !editor.FocusCommands().Focused() {
 			return
 		}
@@ -402,8 +407,36 @@ func (a *App) View(c *ui.Context) {
 			a.configureActiveNote(0)
 		}
 	}
-	a.fitPanelWidth(c)
+	if session == nil {
+		a.fitPanelWidth(c)
+	}
 	a.workbench.Render(c)
+}
+
+// tickWindow reports whether this window's frame advances the shared state.
+// The app's vault, persistence, library and link ticks run once per redraw of
+// the shared workspace, not once per window: a second window is a view of the
+// same app. When the first window is gone, a remaining one keeps them going.
+func (a *App) tickWindow(session *windowSession) bool {
+	if session == nil {
+		return true
+	}
+	return a.win == nil || a.win.IsDestroyed()
+}
+
+// tickSharedState advances everything the app owns rather than one window.
+func (a *App) tickSharedState(c *ui.Context) {
+	a.ensureVaultSession()
+	if a.vault != nil {
+		a.vaultSnapshot = a.vault.Snapshot()
+		if !a.vaultSnapshot.Ready {
+			c.After(50 * time.Millisecond)
+		}
+	}
+	a.pollVault(c)
+	a.documentTick(c)
+	a.refreshLibrary()
+	a.linkIndexTick(c)
 }
 
 func (a *App) hasModalKeyboardOwner() bool {
@@ -453,10 +486,16 @@ func (a *App) ensureVaultSession() {
 	}
 }
 
+// workbenchFrame describes the chrome of the window whose frame is being built.
+// Most of it is the app's (the panel, the theme, the tab style); the window and
+// the home canvas are what a session changes, because a second window shows a
+// note rather than the shared overview and its controls belong to itself.
 func (a *App) workbenchFrame() shellui.Frame {
 	if a == nil {
 		return shellui.Frame{}
 	}
+	session := a.viewing
+	home := a.homeVisible && session == nil
 	panelWidth := a.panelWidth
 	if panelWidth <= 0 {
 		panelWidth = panelWidthCeiling
@@ -481,8 +520,8 @@ func (a *App) workbenchFrame() shellui.Frame {
 		// step down by the canvas inset when a note opens.
 		FlatCanvas:  a.flat,
 		TabsOutside: !a.tabsInside,
-		HomeCanvas:  a.homeVisible, Surface: a.shellSurface(),
-		Window: a.win, HideMouseCursor: a.mouseCursorHidden,
+		HomeCanvas:  home, Surface: a.shellSurface(),
+		Window: a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		WindowButtonsTop: 18, ThemeMode: mode, AccentID: accent,
@@ -497,31 +536,57 @@ func (a *App) shellSurface() shellui.Surface {
 	return a.panel
 }
 
-func (a *App) renderWorkspace(c *ui.Context, _ bool) {
+// renderWorkspace projects the workspace into a window. The first window
+// follows the shared session (focus and split gestures included); a second
+// window renders the tab its session shows and keeps pane clicks to itself, so
+// it never moves the source window's focus.
+func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 	if a.workspaceHost == nil || a.workspaceSession == nil {
 		return
 	}
-	a.workspaceHost.RenderSession(c, a.workspaceSession, a.workspaceState,
-		func(pane workspace.PaneID) { a.activePane = pane },
-		func(state workspace.State) { a.workspaceState = state; a.invalidate() },
-	)
+	if session == nil {
+		a.workspaceHost.RenderSession(c, a.workspaceSession, a.workspaceState,
+			func(pane workspace.PaneID) { a.activePane = pane },
+			func(state workspace.State) { a.workspaceState = state; a.invalidate() },
+		)
+		return
+	}
+	state := a.workspaceState
+	if session.tab != "" {
+		state.ActiveTab = session.tab
+	}
+	a.workspaceHost.Render(c, state, func(action workspaceui.Action) {
+		switch action.Kind {
+		case workspaceui.FocusPane:
+			session.pane = action.PaneID
+		case workspaceui.SplitRatioChanged:
+			if a.workspaceSession != nil {
+				if err := a.workspaceSession.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {
+					a.workspaceState = a.workspaceSession.Snapshot()
+				}
+			}
+		}
+	})
 }
 
 func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
-	if a.imageDocumentOpen() {
-		a.renderWorkspace(c, flat)
+	session := a.viewing
+	// The image document and the collection overview belong to the first
+	// window: a session shows the note it was torn out with.
+	if session == nil && a.imageDocumentOpen() {
+		a.renderWorkspace(c, nil)
 		return
 	}
 	// The collection overview belongs to a vault; without one the window opens
 	// on its untitled note, which is the surface the user can type into.
-	if a.homeVisible && a.root != "" {
+	if session == nil && a.homeVisible && a.root != "" {
 		a.renderCollectionHome(c)
 		return
 	}
 	a.configureEditorTopInset(c)
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
-			a.renderWorkspace(c, false)
+			a.renderWorkspace(c, session)
 			a.renderEditorScrollEdge(c)
 			a.renderEditorHeaderOverlay(c)
 		})
@@ -532,7 +597,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	// The strip still draws the fade: here it is the flat style's own edge,
 	// over the paper's first lines.
 	ui.Column(c).Fill().Children(func() {
-		a.renderWorkspace(c, true)
+		a.renderWorkspace(c, session)
 		a.renderEditorScrollEdge(c)
 	})
 }
@@ -574,9 +639,15 @@ func (a *App) editorSurfaceTint(c *ui.Context) ui.Color {
 }
 
 func (a *App) renderEditorHeader(c *ui.Context, flat bool) {
-	if a != nil {
-		noteeditor.RenderHeader(c, a.editorHeaderModel(c, flat), a.dispatchEditorHeader)
+	if a == nil {
+		return
 	}
+	// Header buttons run on input, after the frame that drew them: keep the
+	// window they belong to so Save, Export and Info reach its document.
+	session := a.viewing
+	noteeditor.RenderHeader(c, a.editorHeaderModel(c, flat), func(action noteeditor.HeaderAction) {
+		a.withSession(session, func() { a.dispatchEditorHeader(action) })
+	})
 }
 
 // renderEditorHeaderOverlay keeps the document header out of the layout and
@@ -819,6 +890,12 @@ func (a *App) renderFilesSurface(c *ui.Context) {
 
 func (a *App) renderOverlays(c *ui.Context) {
 	if a == nil {
+		return
+	}
+	// Dialogs belong to the app, not to a window: a session window draws the
+	// shared surfaces and lets the first window own every modal, so a prompt
+	// never appears twice.
+	if a.viewing != nil {
 		return
 	}
 	if a.commandPalette != nil {

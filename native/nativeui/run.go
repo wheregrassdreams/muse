@@ -96,6 +96,7 @@ func Run(deps Dependencies) error {
 		},
 		CapturePath: os.Getenv("MUSE_CAPTURE"), CaptureDelay: shellui.CaptureDelayFromEnv(),
 	})
+	a.installWindowOpener(runtime)
 	return runtime.Run()
 }
 

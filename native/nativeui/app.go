@@ -128,13 +128,26 @@ type App struct {
 	indexedOffset              int
 	indexedRevision            string
 	win                        *mygo.Window
-	windows                    *hostingui.Manager
-	workspaceSession           *workspaceapp.Session
-	workspaceHost              *workspaceui.Host
-	workbench                  *shellui.WorkbenchHost
-	workspaceLifecycle         *shellui.WorkspaceLifecycle
-	workspaceState             workspace.State
-	activePane                 workspace.PaneID
+	// sessions are the extra windows, each a view of the shared workspace.
+	// viewing is the session whose frame is being built; nil for the first
+	// window, which follows the workspace's active tab.
+	sessions []*windowSession
+	viewing  *windowSession
+	// focusedSession is the session whose window has the keyboard; app-wide
+	// commands (menus, shortcuts) act on its document. nil is the first window,
+	// which the workspace's own focus already names.
+	focusedSession *windowSession
+	// openWindow is the toolkit seam that gives a session a window. Run
+	// installs the shell's factory; the headless toolkit has no application
+	// to open windows in, so the seam stays nil until then.
+	openWindow         func(*windowSession) *mygo.Window
+	windows            *hostingui.Manager
+	workspaceSession   *workspaceapp.Session
+	workspaceHost      *workspaceui.Host
+	workbench          *shellui.WorkbenchHost
+	workspaceLifecycle *shellui.WorkspaceLifecycle
+	workspaceState     workspace.State
+	activePane         workspace.PaneID
 	// paneDocuments is the persistence workflow of every live pane surface.
 	// A pane's content creates it and that content's close releases it, so a
 	// workflow never outlives the pane it saves.
@@ -873,10 +886,23 @@ func (a *App) editorOptions() editorui.Options {
 // on the UI owner thread. The generic window manager remains the owner of the
 // live handle and does not expose renderer state to App.
 func (a *App) noteEditor() noteeditor.Commands {
+	if a.viewing != nil {
+		return a.noteEditorFor(a.viewing)
+	}
+	return a.noteEditorFor(a.focusedSession)
+}
+
+// noteEditorFor resolves a window's editor: the pane its session shows, or the
+// workspace's focused pane for the first window. A second window therefore
+// reads, saves and styles its own document while the vault and tabs stay one.
+func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
 	if a == nil || a.workspaceHost == nil || a.windows == nil {
 		return nil
 	}
 	pane := a.workspaceHost.FocusedPane(a.activePane)
+	if session != nil && session.pane != "" {
+		pane = session.pane
+	}
 	handle := a.workspaceHost.PaneHandle(pane)
 	var commands noteeditor.Commands
 	_ = noteeditor.WithCommands(a.windows, handle, func(value noteeditor.Commands) error {
@@ -884,6 +910,13 @@ func (a *App) noteEditor() noteeditor.Commands {
 		return nil
 	})
 	return commands
+}
+
+func (a *App) documentSnapshotFor(session *windowSession) noteeditor.Snapshot {
+	if commands := a.noteEditorFor(session); commands != nil {
+		return commands.Snapshot()
+	}
+	return noteeditor.Snapshot{}
 }
 
 func (a *App) documentSnapshot() noteeditor.Snapshot {
@@ -1399,20 +1432,32 @@ func (a *App) SetDependencies(deps Dependencies) {
 // changes outside a frame (a watcher, a theme change, a finished load) can
 // ask for the frame that shows it.
 func (a *App) attachWindow(w *mygo.Window) {
-	if a != nil {
-		a.win = w
+	if a == nil || w == nil {
+		return
 	}
+	a.win = w
+	// The first window taking the keyboard takes the app-wide commands back
+	// from whichever torn-out window held them.
+	w.OnFocus(func() { a.focusedSession = nil })
 }
 
 // windowInvalidate asks a live window for a frame; a test replaces it to see
 // that a state change schedules one.
 var windowInvalidate = func(w *mygo.Window) { w.Invalidate() }
 
-// invalidate schedules a redraw when the root window is live. Before the
-// shell creates a window there is no presentation tree to invalidate.
+// invalidate schedules a redraw of every live window. Before the shell creates
+// a window there is no presentation tree to invalidate.
 func (a *App) invalidate() {
-	if a != nil && a.win != nil && !a.win.IsDestroyed() {
+	if a == nil {
+		return
+	}
+	if a.win != nil && !a.win.IsDestroyed() {
 		windowInvalidate(a.win)
+	}
+	for _, session := range a.sessions {
+		if session.win != nil && !session.win.IsDestroyed() {
+			windowInvalidate(session.win)
+		}
 	}
 }
 
