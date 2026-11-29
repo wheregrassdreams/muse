@@ -171,6 +171,11 @@ const (
 	// minTrailing keeps the flat bar's trailing buttons off the plus.
 	minDrag     float32 = 18
 	minTrailing float32 = 8
+
+	// minArrowRoom is the least room the pills keep after the arrows take
+	// theirs; a bar below it scrolls by wheel and edge shadow alone, where
+	// the arrows would crowd out the pills they page.
+	minArrowRoom float32 = 3 * tabMinWidth
 )
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
@@ -229,6 +234,16 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		stripWidth += float32(len(widths)-1) * tabGap
 	}
+	// A strip wider than its room scrolls instead of clipping away the tabs
+	// it holds. The arrows at its edges take their room from the pills, so a
+	// pill never slides under one; without overflow none of this is built and
+	// the layout is the one the bar has always had.
+	overflow := stripWidth > available
+	arrowRoom := 2 * (tabHeight + barGap)
+	arrows := overflow && available-arrowRoom >= minArrowRoom
+	if arrows {
+		available = max(0, available-arrowRoom)
+	}
 
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
 	// itself where it would land.
@@ -246,9 +261,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	insertAt := -1
 	dragFlow := map[int]float32(nil)
 	dragGapX := float32(-1)
-	// A strip that does not fit its viewport scrolls instead of clipping away
-	// the tabs it holds.
-	overflow := stripWidth > available
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
 		Padding(0, barPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
@@ -267,6 +279,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			before = 1
 		}
 		stripLeft := barPadding + leftWidth + float32(before)*barGap
+		if arrows {
+			// The left arrow's slot comes first; the pills start after it.
+			stripLeft += tabHeight + barGap
+		}
 		prev := dragged
 		if model.Drag.Over && model.Drag.Index >= 0 {
 			prev = model.Drag.Index
@@ -339,12 +355,18 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
 		}
 		if showTabs {
+			if arrows {
+				tabScrollArrow(c, model.Scroll, false, available)
+			}
 			// The strip keeps the room its pills still show in: a tab sliding
 			// in from a wider layout must not be cut off at the edge, which is
 			// what closing one did while the box shrank first.
 			var extra float32
 			if overflow {
 				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
+				viewport.HandleInput(func(ev ui.InputEvent) bool {
+					return scrollStrip(ev, model.Scroll)
+				})
 				viewport.Children(func() {
 					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
 					if model.Scroll != nil {
@@ -376,6 +398,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
 				})
 				strip.Width(stripWidth + extra)
+			}
+			if arrows {
+				tabScrollArrow(c, model.Scroll, true, available)
 			}
 		}
 		plusButton(c, dispatch)
@@ -548,6 +573,60 @@ func tabEdgeShadow(c *ui.Context, right bool) {
 	box.LinearGradient(ui.LinearGradient{
 		Angle: angle, From: ui.RGBA(0, 0, 0, 0.07), To: ui.Transparent,
 	})
+}
+
+// tabScrollArrow is one of the strip's edge buttons: a press pages the strip
+// toward the pills that edge hides, through the scroll state's own smoothing.
+// Its slot stays while the strip sits at that end, so the pills do not jump as
+// the arrow comes and goes.
+func tabScrollArrow(c *ui.Context, scroll *ui.ScrollState, right bool, page float32) {
+	atEnd := scroll == nil || right && scroll.MaxX-scroll.X <= 0.5 || !right && scroll.X <= 0.5
+	if atEnd {
+		ui.Box(c).Size(tabHeight, tabHeight).Shrink(0)
+		return
+	}
+	icon, label := icons.Fine("chevron-left"), locales.TabsScrollLeft()
+	if right {
+		icon, label = icons.Fine("chevron-right"), locales.TabsScrollRight()
+	}
+	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(6).
+		Label(label).Tooltip(label)
+	if b.Hovered() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.OnClick(func() {
+		target := scroll.X - page
+		if right {
+			target = scroll.X + page
+		}
+		scroll.ScrollTo(target, 0, ui.Smooth)
+	})
+	b.Children(func() {
+		ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+	})
+}
+
+// scrollStrip turns the wheel over the strip into horizontal scrolling. The
+// strip has no vertical room to give, and a mouse wheel has only DY, so a
+// plain notch moves the strip the way it can move. It takes the event, which
+// keeps the document behind the strip still.
+func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState) bool {
+	if ev.Kind != ui.InputScroll || scroll == nil {
+		return false
+	}
+	dx := ev.DX
+	switch {
+	case ev.Precise && dx == 0:
+		// A trackpad's vertical gesture is the page's, not the strip's.
+		return false
+	case dx == 0:
+		dx = ev.DY
+	}
+	if dx == 0 {
+		return false
+	}
+	scroll.X = max(0, min(scroll.X+dx, scroll.MaxX))
+	return true
 }
 
 // measureText sizes a title the way tabView paints it, so the strip allocates
