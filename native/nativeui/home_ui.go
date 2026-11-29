@@ -6,7 +6,6 @@ import (
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/vaulthome"
-	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 )
 
 // renderCollectionHome draws the overview of the selected collection. It is
@@ -32,10 +31,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(len(notes)),
 		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
-		ScrollEdge: a.headerFadeEnabled(),
-		EdgeFade: func(c *ui.Context, headerHeight, scrollY float32) {
-			windowcontrols.RenderHeaderFade(c, &a.headerFadeCache, true, headerHeight, scrollY, c.Theme().Background)
-		},
+		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
 		EmptyTitle:        locales.CollectionEmptyTitle(),
