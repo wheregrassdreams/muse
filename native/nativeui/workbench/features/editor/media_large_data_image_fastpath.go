@@ -5,6 +5,17 @@ import "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 // viewInlines uses the syntax-owned large-image scanner only for paragraph
 // leaves. The parser remains the fallback for every other Markdown form.
 func (e *Editor) viewInlines(l *leaf) []syntax.IncrementalInline {
+	ins := e.rawViewInlines(l)
+	if l.kind != kPara {
+		return ins
+	}
+	// A paragraph's wiki image embeds are images written another way: the
+	// display sees the image inline their picture, slot and entered line
+	// already know, over the embed's own source range.
+	return wikiImageInlines(e.Source(), ins)
+}
+
+func (e *Editor) rawViewInlines(l *leaf) []syntax.IncrementalInline {
 	if l == nil || l.id < 0 || e.p.Parser() == nil {
 		return nil
 	}
