@@ -135,6 +135,16 @@ indicator. Three rules make it stable:
   told it shows at the gap (`Reflow.Settle`), because that is where it lands.
   Sliding it from where it was before the drag is the second trajectory a drop
   must not play.
+- **The strip holds the room its pills still show in.** A pill sliding left,
+  or a strip that is mid-reorder, keeps the box it is drawn in until it
+  arrives: the strip's width is its own width plus whatever the widest pill
+  still reaches past it. Otherwise closing a tab shrinks the box first, and
+  the pill beside it — and the `+`, which the box places — jump or clip before
+  the motion is over.
+- **The scrolling strip previews the same way.** A strip too wide for its
+  viewport scrolls, and the pointer is judged in the content's coordinates
+  (`pointer + scroll.X`), so the gap, the lifted pill and the drop index behave
+  as they do in the fitting one.
 
 The other pills move by translate (`dnd.Reflow` on the horizontal axis), so
 they slide as the gap changes. The drop emits `tabs.MoveTab(tabID, index)`,
@@ -237,8 +247,6 @@ No change to cards, rows or tabs.
   preview and the write stay one decision.
 - **The explorer page's own drop path** still formats its links by hand
   (`Editor.dropVaultItem`); it predates `linkfmt` and should delegate to it.
-- **Reorder preview while the strip overflows**: the scrolled strip keeps the
-  plain layout for now.
 - **Trash** as a zone that takes every kind.
 - **Drag out of the window**: the toolkit reports `DragMissed` with the drop
   point; a tab can become a window there.
