@@ -504,10 +504,10 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		if inner > 0 {
 			fade = min(cardFade/inner, 0.6)
 		}
-		// The preview is drawn directly: a kept bitmap inside a scroll is
-		// sampled at the scroll's fractional offset, and that shows as a
-		// doubled, soft ghost over the text while the page moves. The
-		// bounded height below already keeps the preview cheap.
+		// Drawn directly: a kept bitmap of the preview is sampled at a
+		// fractional position as the overview scrolls, and reads as a
+		// doubled, softened copy of the text (the ghost). The preview is
+		// cheap enough without it: its lines are bounded by Height.
 		box := ui.Box(c).FillWidth()
 		if inner > 0 {
 			box = box.Height(inner).MinHeight(0).Clip()
