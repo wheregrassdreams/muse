@@ -125,31 +125,73 @@ func absf(v float32) float32 {
 	return v
 }
 
+// fadeProbe draws the page's top under the same edge mask the editor applies
+// to its scrolling viewport. The headless tester composites
+// MaskLinearGradient but has no GradedBlur, and it does not mask the editor's
+// custom-drawn page, so this is the frame a headless test can measure: the
+// band attenuates and everything below it is untouched. The real window's
+// fade (blur included) is covered by the window captures taken for this
+// change.
+func fadeProbe(a *App, dark, masked bool) *image.RGBA {
+	paper, ink := ui.RGB(243, 243, 243), ui.RGB(32, 32, 32)
+	if dark {
+		paper, ink = ui.RGB(32, 32, 32), ui.RGB(220, 220, 220)
+	}
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		page := ui.Column(c).Fill().Background(paper)
+		if masked {
+			page = a.editorEdge(page, 1300, 700)
+		}
+		page.Children(func() {
+			ui.Column(c).Fill().Children(func() {
+				for i := 0; i < 20; i++ {
+					ui.Row(c).Height(30).FillWidth().Background(ink)
+					ui.Row(c).Height(4).FillWidth().Background(paper)
+				}
+			})
+		})
+	}, 200, 700, ui.TesterOptions{Dark: dark})
+	tt.Frame()
+	return tt.Image()
+}
+
+// fadeProbeRect is the box fadeProbe paints in, in the tester's coordinates.
+var fadeProbeRect = ui.Rect{X: 0, Y: 0, W: 200, H: 700}
+
 // TestHeaderFadeScrollsUnderTheHeader is the fade's point: a line the
 // document scrolls under the header comes out out of focus, and the
 // document is untouched where the fade ends.
 func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
-	a, tt, ed := fadeApp(t, 1300)
+	a, tt, _ := fadeApp(t, 1300)
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-on")
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the fade is on but the editor has no edge")
+	}
 
 	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	off := tt.Image()
 	fadeShot(t, off, "header-fade-off")
+	if a.noteEditor().NavigationCommands().ScrollY() <= 0 {
+		t.Fatal("document is not scrolled, so there is no edge to fade")
+	}
+	if a.editorOptions().Edge != nil {
+		t.Fatal("the fade is off but still installs the editor's edge")
+	}
 
-	// The strip paints over what it covers: the frames differ across the
-	// header and the fade, and not at all below them.
-	d := bandDiff(on, off, ed, 0, int(editorHeaderH+windowcontrols.FadeReach))
-	if d < 8 {
+	// The page is scrolled under the editor's top edge: its first line gives
+	// up alpha there and the document is sharp again past the band. The tester
+	// cannot composite the editor's own page (see fadeProbe), so measure the
+	// same mask on a surface the headless frame does paint.
+	plain, faded := fadeProbe(a, false, false), fadeProbe(a, false, true)
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
-	// Past the fade the two frames are the same frame: the strip ends, and
-	// nothing of it shows where the document is sharp again.
 	below := int(editorHeaderH+windowcontrols.FadeReach) + 10
-	if a, b := bandOf(on, ed, below), bandOf(off, ed, below); a != b {
-		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, a, b)
+	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
+		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
 }
 
@@ -179,13 +221,33 @@ func TestHeaderFadeStartsAtTheTopOfTheDocument(t *testing.T) {
 // TestHeaderFadeOffCoversTheHeader: with the fade off the header is a solid
 // band, and the document starts sharp at its edge.
 func TestHeaderFadeOffCoversTheHeader(t *testing.T) {
-	a, tt, ed := fadeApp(t, 1300)
+	// The floating card's header is an opaque bar while the pointer is over
+	// the top strip. With the fade off, that bar covers the document instead
+	// of letting it blur through, and the page stays sharp at its edge.
+	a := New()
+	a.loadDoc(fadeDoc)
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	tt.Frame()
+	a.noteEditor().NavigationCommands().ScrollToOffset(1300)
+	tt.Frame()
+	tt.Frame()
+	ed, ok := tt.Find("文档")
+	if !ok {
+		t.Fatal("no editor")
+	}
+	tt.Move(ed.X+ed.W/2, ed.Y+6)
+	tt.Frame()
+	tt.Frame()
 	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	img := tt.Image()
 	fadeShot(t, img, "header-fade-off-solid")
-	h := int(editorHeaderH)
+	if a.editorOptions().Edge != nil {
+		t.Fatal("the fade is off but still installs the editor's edge")
+	}
+	h := int(ed.Y + editorHeaderH)
 	if b := bandOf(img, ed, h-2); b.rough > 0 || b.min < 240 {
 		t.Fatalf("the off header is not solid: %+v", b)
 	}
@@ -225,24 +287,31 @@ func TestHeaderFadeDark(t *testing.T) {
 	a.noteEditor().NavigationCommands().ScrollToOffset(1300)
 	tt.Frame()
 	tt.Frame()
-	ed, ok := tt.Find("文档")
-	if !ok {
+	if _, ok := tt.Find("文档"); !ok {
 		t.Fatal("no editor")
 	}
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-dark")
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the fade is on but the editor has no edge")
+	}
 
 	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
-	off := tt.Image()
+	if a.editorOptions().Edge != nil {
+		t.Fatal("the fade is off but still installs the editor's edge")
+	}
 
-	d := bandDiff(on, off, ed, 0, int(editorHeaderH+windowcontrols.FadeReach))
-	if d < 8 {
+	// Same band as the light test, on the dark palette; the headless tester
+	// cannot composite the editor's page, so measure the mask it gives the
+	// editor (see fadeProbe).
+	plain, faded := fadeProbe(a, true, false), fadeProbe(a, true, true)
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
 	below := int(editorHeaderH+windowcontrols.FadeReach) + 10
-	if p, q := bandOf(on, ed, below), bandOf(off, ed, below); p != q {
+	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
 		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
 }
@@ -273,7 +342,7 @@ func TestHeaderFadeIsTransparent(t *testing.T) {
 	// The median chroma across the callout must survive the veil. Use
 	// channel spread so the check follows every selectable accent hue.
 	var chroma []int
-	y := int(editorHeaderH) + 6
+	y := int(ed.Y+editorHeaderH) + 6
 	for x := int(ed.X) + 8; x < int(ed.X+ed.W)-8; x++ {
 		c := img.RGBAAt(x, y)
 		chroma = append(chroma, max(int(c.R), int(c.G), int(c.B))-min(int(c.R), int(c.G), int(c.B)))
