@@ -3,14 +3,35 @@ package imagepreview
 
 import (
 	"fmt"
+	"math"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
 	"muse/markdown/images"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/theme"
+)
+
+const (
+	// toolbarInset keeps the title and the controls off the window's edges.
+	toolbarInset float32 = 16
+	// toolbarGap separates two controls, and the title from the controls.
+	toolbarGap float32 = 8
+	// zoomSlot is the percentage's fixed width: the number changes on every
+	// zoom, and the row must not jump with it.
+	zoomSlot float32 = 46
+	// folderRoom is the least room a title needs before the muted folder line
+	// under it earns its place.
+	folderRoom float32 = 120
+	// zoomStep is what one press of the zoom buttons changes the scale by.
+	zoomStep float32 = 1.25
 )
 
 type ActionKind uint8
@@ -236,17 +257,7 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 				ui.Text(c, status).Key("image-preview-status").Absolute().Left(0).Right(0).Top(vh/2 - 12).
 					TextColor(ui.RGB(255, 255, 255)).TextAlign(ui.Center)
 			}
-			ui.Row(c).Key("image-preview-toolbar").Absolute().Top(16).Left(16).Right(16).
-				AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, vm.Source).Key("image-preview-path").SingleLine().Ellipsis("…").
-					TextColor(ui.RGB(255, 255, 255)).Grow(1)
-				button(c, "−", locales.ImageZoomOut(), "image-preview-zoom-out", func() { emit(Action{Kind: ZoomBy, Scale: 1 / 1.25}) })
-				ui.Text(c, fmt.Sprintf("%.0f%%", vm.BaseZoom*vm.Zoom*100)).Key("image-preview-zoom").
-					TextColor(ui.RGB(255, 255, 255)).Width(48).TextAlign(ui.Center)
-				button(c, "+", locales.ImageZoomIn(), "image-preview-zoom-in", func() { emit(Action{Kind: ZoomBy, Scale: 1.25}) })
-				button(c, locales.ImageFitWindow(), locales.ImageFitWindow(), "image-preview-fit", func() { emit(Action{Kind: ResetView}) })
-				button(c, "×", locales.ImageClosePreview(), "image-preview-close", func() { emit(Action{Kind: Close}) })
-			})
+			previewToolbar(c, vm, vw, emit)
 		})
 	})
 }
@@ -258,14 +269,122 @@ func imageInitialScale(bw, bh, vw, vh float32) float32 {
 	return min(float32(1), min(vw/bw, vh/bh))
 }
 
-func button(c *ui.Context, text, label, key string, click func()) {
-	b := ui.Button(c, text).Key(key).Size(34, 32).Label(label)
-	if key == "image-preview-fit" {
-		b.Size(88, 32)
+// previewToolbar draws the title at the top-left and the commands at the
+// top-right. width is the window's, so the title can stop short of the
+// controls instead of running under them.
+func previewToolbar(c *ui.Context, vm ViewModel, width float32, emit func(Action)) {
+	name := titleName(vm)
+	folder := parentFolder(vm.Source)
+	titleWidth := max(0, width-2*toolbarInset-controlsWidth()-toolbarGap)
+
+	ui.Column(c).Key("image-preview-title").Absolute().Top(toolbarInset).Left(toolbarInset).
+		Width(titleWidth).Gap(1).Children(func() {
+		ui.Text(c, name).SingleLine().Ellipsis("…").FontSize(13.5).FontWeight(500).
+			TextColor(ui.RGB(255, 255, 255)).Label(name).Tooltip(vm.Source)
+		// Under the name, where the file lives. A narrow window keeps the
+		// title alone rather than a clipped second line.
+		if folder != "" && titleWidth >= folderRoom {
+			ui.Text(c, folder).Key("image-preview-folder").SingleLine().Ellipsis("…").
+				FontSize(11).TextColor(theme.Eyebrow(true))
+		}
+	})
+
+	// The backdrop is near-black in every appearance, so the commands keep the
+	// light paper: the dark appearance's paper would sink into it.
+	controls := *c.Theme()
+	controls.Dark = false
+	ui.Themed(c, &controls).Background(ui.Transparent).Absolute().
+		Top(toolbarInset).Right(toolbarInset).Width(controlsWidth()).Height(actionbutton.DefaultSize).
+		Children(func() {
+			ui.Row(c).Key("image-preview-controls").Width(controlsWidth()).
+				Height(actionbutton.DefaultSize).AlignItems(ui.Center).Gap(toolbarGap).Children(func() {
+				toolbarButton(c, "image-preview-zoom-out", icons.Fine("zoom-out"), locales.ImageZoomOut(),
+					actionbutton.Squircle, func() { emit(Action{Kind: ZoomBy, Scale: 1 / zoomStep}) })
+				zoomReadout(c, vm, emit)
+				toolbarButton(c, "image-preview-zoom-in", icons.Fine("zoom-in"), locales.ImageZoomIn(),
+					actionbutton.Squircle, func() { emit(Action{Kind: ZoomBy, Scale: zoomStep}) })
+				toolbarButton(c, "image-preview-fit", icons.Fine("maximize-2"), locales.ImageFitWindow(),
+					actionbutton.Squircle, func() { emit(Action{Kind: ResetView}) })
+				toolbarButton(c, "image-preview-close", icons.Fine("x"), locales.ImageClosePreview(),
+					actionbutton.Circle, func() { emit(Action{Kind: Close}) })
+			})
+		})
+}
+
+// controlsWidth is the room the command row needs: four 30 DIP buttons, the
+// zoom readout, and the gaps between the five.
+func controlsWidth() float32 {
+	return 4*actionbutton.DefaultSize + zoomSlot + 4*toolbarGap
+}
+
+// toolbarButton is one command: the shared icon button, whose label is both
+// its accessible name and its tooltip.
+func toolbarButton(c *ui.Context, key string, icon *ui.SVG, label string, shape actionbutton.Shape, click func()) {
+	actionbutton.Render(c, actionbutton.Model{
+		Key: key, Icon: icon, Label: label, Shape: shape, OnClick: click,
+	})
+}
+
+// zoomReadout shows the effective zoom and takes a click back to 100%. Its
+// slot is fixed, so the row keeps its shape as the number changes.
+func zoomReadout(c *ui.Context, vm ViewModel, emit func(Action)) {
+	label := locales.ImageResetZoom()
+	slot := ui.Row(c).Key("image-preview-zoom").Width(zoomSlot).Height(actionbutton.DefaultSize).
+		Justify(ui.End).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Label(label).Tooltip(label).OnClick(func() { emit(Action{Kind: ZoomBy, Scale: resetScale(vm)}) })
+	slot.Children(func() {
+		ui.Text(c, zoomPercent(vm)).FontSize(12).FontFeatures("tnum").
+			TextColor(ui.RGBA(255, 255, 255, 0.70)).SingleLine()
+	})
+}
+
+// titleName is the file's name for the title line. The shell's label is often
+// a path relative to the document, so only its last segment belongs there; an
+// unlabelled preview falls back to the source itself.
+func titleName(vm ViewModel) string {
+	source := strings.TrimSpace(vm.Label)
+	if source == "" {
+		source = vm.Source
 	}
-	if b.Clicked() {
-		click()
+	if strings.HasPrefix(source, "data:") {
+		return locales.ImagePreviewTitle()
 	}
+	if base := path.Base(source); base != "." && base != "/" && base != "" {
+		return base
+	}
+	return source
+}
+
+// parentFolder is the directory the title's file sits in. A bare name and an
+// inline image have none, and a URL's directory is not a folder on this
+// machine.
+func parentFolder(source string) string {
+	if source == "" || strings.HasPrefix(source, "data:") || strings.Contains(source, "://") {
+		return ""
+	}
+	if dir := path.Dir(source); dir != "." && dir != "/" {
+		return dir
+	}
+	return ""
+}
+
+// zoomPercent is the effective zoom as the readout shows it: the base fit
+// scale times the user's zoom, rounded.
+func zoomPercent(vm ViewModel) string {
+	percent := float64(vm.BaseZoom) * float64(vm.Zoom) * 100
+	if percent < 0 || math.IsNaN(percent) || math.IsInf(percent, 0) {
+		percent = 0
+	}
+	return fmt.Sprintf("%.0f%%", math.Round(percent))
+}
+
+// resetScale is the ZoomBy factor that lands on 100%, guarded so an
+// unmeasured first frame does not divide by zero.
+func resetScale(vm ViewModel) float32 {
+	if current := vm.BaseZoom * vm.Zoom; current > 0 {
+		return 1 / current
+	}
+	return 1
 }
 
 func ClampZoom(zoom float32) float32 { return viewport.ClampZoom(zoom) }

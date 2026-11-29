@@ -1975,6 +1975,10 @@ func ImageFitWindow() string { return Catalog.Format(i18n.Locale(), "imageFitWin
 // in the language the app shows.
 func ImageClosePreview() string { return Catalog.Format(i18n.Locale(), "imageClosePreview", nil) }
 
+// ImageResetZoom says "重置缩放"
+// in the language the app shows.
+func ImageResetZoom() string { return Catalog.Format(i18n.Locale(), "imageResetZoom", nil) }
+
 // ImageLoading says "正在加载图片…"
 // in the language the app shows.
 func ImageLoading() string { return Catalog.Format(i18n.Locale(), "imageLoading", nil) }
