@@ -56,7 +56,7 @@ func TestPlainClickSelectsEntryWithoutStartingDrag(t *testing.T) {
 	if !ok || before.H != after.H || before.Y != after.Y {
 		t.Fatalf("row geometry changed on click: before=%+v after=%+v", before, after)
 	}
-	if state.DragPreview().Active || !state.IsSelected("note.md") {
+	if state.DragActive() || !state.IsSelected("note.md") {
 		t.Fatalf("plain click changed drag state or missed selection: drag=%+v selected=%v text=%v", state.DragPreview(), state.SelectedIDs(), tester.Texts())
 	}
 }
@@ -151,7 +151,7 @@ func TestExpansionControlEmitsToggleAction(t *testing.T) {
 			startedFolderDrag = true
 		}
 	}
-	if !state.DragPreview().Active || !startedFolderDrag {
+	if !state.DragActive() || !startedFolderDrag {
 		t.Fatalf("dragging the directory title did not start a drag: preview=%+v actions=%+v", state.DragPreview(), actions)
 	}
 }
@@ -362,7 +362,7 @@ func TestDraggingPreviewableEntryClearsAndKeepsHoverPreviewClosed(t *testing.T) 
 	tester.Press(handle.X+4, handle.Y+14)
 	tester.Move(handle.X+14, handle.Y+14)
 	tester.Frame()
-	if !state.DragPreview().Active {
+	if !state.DragActive() {
 		t.Fatal("drag threshold did not start")
 	}
 	if state.PreviewID() != "" {
@@ -390,9 +390,6 @@ func TestDragAndDropEmitsGenericAction(t *testing.T) {
 	tester := ui.NewTester(func(c *ui.Context) {
 		render(c, state, model, func(a Action[testPayload]) {
 			actions = append(actions, a)
-			if a.Kind == StartDrag && a.ID == "note" {
-				model.Entries[1].DragActive = true
-			}
 		})
 	}, 320, 120)
 	tester.Frame()

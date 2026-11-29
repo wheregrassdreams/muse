@@ -76,11 +76,9 @@ func TestRenderDragProjectionShowsMultiSelectionAndOperation(t *testing.T) {
 		OperationLabel: (DragOperationDisplay{Kind: DragOperationMoveToTrash}).Label(),
 	}
 	state := newState()
-	state.SetDragPreview(DragPreviewState{Active: true, ItemID: "notes/a.md"})
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := treeDragTester(t, &Handle{state: state}, "notes/a.md", func(c *ui.Context) {
 		RenderDragProjection(c, &Handle{state: state}, model)
-	}, 480, 240)
-	tester.Frame()
+	})
 	if !tester.HasText(locales.TreeDragProjectionLabel("notes/a.md")) {
 		t.Fatalf("drag card label missing: %v", tester.Texts())
 	}

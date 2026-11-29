@@ -166,7 +166,7 @@ func RenderDragProjection(c *ui.Context, handle *Handle, model DragProjection) {
 		state = handle.state
 	}
 	drag := state.DragPreview()
-	if !drag.Active || drag.ItemID == "" {
+	if !state.DragActive() || drag.ItemID == "" {
 		return
 	}
 	displayID := model.DisplayID

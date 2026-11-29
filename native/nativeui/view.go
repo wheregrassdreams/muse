@@ -369,30 +369,11 @@ func (a *App) View(c *ui.Context) {
 	a.refreshLibrary()
 	a.linkIndexTick(c)
 	root := c.Root()
-	rootBounds := root.Bounds()
 	root.ObserveInput(func(ev ui.InputEvent) {
-		if a.fileTreeState != nil {
-			if ev.Kind == ui.InputPointerDown {
-				a.fileTreeState.SetPointerReleased(false)
-			}
-			if ev.Kind == ui.InputPointerUp && ev.Canceled {
-				a.fileTreeState.SetPointerReleased(false)
-				drag := a.fileTreeState.DragPreview()
-				drag.Pointer = ui.Point{}
-				a.fileTreeState.SetDragPreview(drag)
-				a.fileTreeState.ClearDropHover()
-				a.fileTreeState.ClearDropTargetRange()
-				return
-			}
-			drag := a.fileTreeState.DragPreview()
-			if !drag.StartedAt.IsZero() && (ev.Kind == ui.InputPointerMove || ev.Kind == ui.InputPointerUp) {
-				drag.Pointer = ui.Point{X: rootBounds.X + ev.X, Y: rootBounds.Y + ev.Y}
-				a.fileTreeState.SetDragPreview(drag)
-				if ev.Kind == ui.InputPointerUp {
-					a.fileTreeState.SetPointerReleased(true)
-				}
-			}
-		}
+		// The tree derives its drag from the frame (the rows report the press
+		// and a session settles it), so a release the tree never hears — over
+		// the editor, outside the window, taken by another surface — needs no
+		// handling here.
 		if !a.hideMouseCursorPreference() {
 			return
 		}

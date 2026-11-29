@@ -232,10 +232,7 @@ func TestRemapIDsPreservesAndDeduplicatesPresentationState(t *testing.T) {
 	state.SetClipboard(ClipboardCut, []string{"old", "old-copy", "drop"})
 	bounds := ui.Rect{X: 10, Y: 20, W: 30, H: 40}
 	state.SetPreview("old", bounds)
-	state.SetDragPreview(DragPreviewState{Active: true, ItemID: "old"})
-	state.SetPointerPress("old", ui.Cmd|ui.Shift, ui.Point{X: 11, Y: 12})
-	state.SetPointerPressApplied(true)
-	state.SetPointerReleased(true)
+	state.SetDragPreview(DragPreviewState{ItemID: "old"})
 	state.SetDropHover(DropHoverState{TargetID: "old", EnteredAt: time.Unix(100, 0), AutoExpandID: "drop", AutoExpandAt: time.Unix(101, 0)})
 	state.SetDropTargetRange("old", 2, 5)
 	state.SetTrashTargetActive(true)
@@ -267,11 +264,8 @@ func TestRemapIDsPreservesAndDeduplicatesPresentationState(t *testing.T) {
 	if state.PreviewID() != "renamed" || state.PreviewBounds() != bounds {
 		t.Fatalf("preview = %q %+v, want renamed %+v", state.PreviewID(), state.PreviewBounds(), bounds)
 	}
-	if drag := state.DragPreview(); drag.ItemID != "renamed" || !drag.Active {
-		t.Fatalf("drag preview = %+v, want active renamed item", drag)
-	}
-	if press := state.PointerPress(); press.ID != "renamed" || press.Modifiers != ui.Cmd|ui.Shift || press.Start != (ui.Point{X: 11, Y: 12}) || !press.Applied || !state.PointerReleased() {
-		t.Fatalf("pointer press/release = %+v/%v, want remapped applied press and release", press, state.PointerReleased())
+	if drag := state.DragPreview(); drag.ItemID != "renamed" {
+		t.Fatalf("drag preview = %+v, want renamed item", drag)
 	}
 	if hover := state.DropHover(); hover.TargetID != "renamed" || hover.AutoExpandID != "" || !hover.AutoExpandAt.IsZero() || !hover.EnteredAt.Equal(time.Unix(100, 0)) {
 		t.Fatalf("drop hover = %+v, want remapped target with cleared removed auto-expand ID", hover)
@@ -292,29 +286,17 @@ func TestRemapIDsClearsReferencesMappedToEmpty(t *testing.T) {
 	state.syncListFocus()
 	state.SetClipboard(ClipboardCopy, []string{"gone"})
 	state.SetPreview("gone", ui.Rect{X: 5, Y: 6, W: 7, H: 8})
-	state.SetDragPreview(DragPreviewState{Active: true, ItemID: "gone"})
-	state.SetPointerPress("gone", ui.Cmd, ui.Point{X: 1, Y: 2})
-	state.SetPointerPressApplied(true)
+	state.SetDragPreview(DragPreviewState{ItemID: "gone"})
 	state.SetDropHover(DropHoverState{TargetID: "gone", EnteredAt: time.Now(), AutoExpandAt: time.Now()})
 	state.SetDropTargetRange("gone", 0, 1)
 	state.RemapIDs(func(string) string { return "" })
-	if state.FocusID() != "" || state.PreviewID() != "" || state.PreviewBounds() != (ui.Rect{}) || len(state.SelectedIDs()) != 0 || state.Clipboard().Kind != 0 || state.DragPreview().ItemID != "" || state.PointerPress() != (PointerPressState{}) || state.DropHover() != (DropHoverState{}) || state.DropTargetRange() != (DropTargetRange{}) || *state.list.Selected != -1 {
-		t.Fatalf("empty remap retained stale state: selected=%v focus=%q preview=%q drag=%+v press=%+v drop=%+v range=%+v clip=%+v list=%d", state.SelectedIDs(), state.FocusID(), state.PreviewID(), state.DragPreview(), state.PointerPress(), state.DropHover(), state.DropTargetRange(), state.Clipboard(), *state.list.Selected)
+	if state.FocusID() != "" || state.PreviewID() != "" || state.PreviewBounds() != (ui.Rect{}) || len(state.SelectedIDs()) != 0 || state.Clipboard().Kind != 0 || state.DragPreview().ItemID != "" || state.DropHover() != (DropHoverState{}) || state.DropTargetRange() != (DropTargetRange{}) || *state.list.Selected != -1 {
+		t.Fatalf("empty remap retained stale state: selected=%v focus=%q preview=%q drag=%+v drop=%+v range=%+v clip=%+v list=%d", state.SelectedIDs(), state.FocusID(), state.PreviewID(), state.DragPreview(), state.DropHover(), state.DropTargetRange(), state.Clipboard(), *state.list.Selected)
 	}
 }
 
 func TestGesturePresentationStateSnapshotsAndDropDeadline(t *testing.T) {
 	state := newState()
-	start := ui.Point{X: 4, Y: 9}
-	state.SetPointerPress("item.md", ui.Shift, start)
-	if got := state.PointerPress(); got.ID != "item.md" || got.Modifiers != ui.Shift || got.Start != start || got.Applied {
-		t.Fatalf("pointer press = %+v", got)
-	}
-	state.SetPointerPressApplied(true)
-	state.SetPointerReleased(true)
-	if !state.PointerPress().Applied || !state.PointerReleased() {
-		t.Fatal("pointer press/release state was not updated")
-	}
 
 	entered := time.Unix(200, 0)
 	deadline := entered.Add(300 * time.Millisecond)
@@ -339,11 +321,9 @@ func TestGesturePresentationStateSnapshotsAndDropDeadline(t *testing.T) {
 	}
 
 	state.ClearDropHover()
-	state.ClearPointerPress()
-	state.SetPointerReleased(false)
 	state.SetTrashTargetActive(false)
 	state.SetDragOperationDisplay(DragOperationDisplay{})
-	if state.DropHover() != (DropHoverState{}) || state.PointerPress() != (PointerPressState{}) || state.PointerReleased() || state.TrashTargetActive() || state.DragOperationDisplay() != (DragOperationDisplay{}) {
+	if state.DropHover() != (DropHoverState{}) || state.TrashTargetActive() || state.DragOperationDisplay() != (DragOperationDisplay{}) {
 		t.Fatal("gesture presentation clear operations retained state")
 	}
 }

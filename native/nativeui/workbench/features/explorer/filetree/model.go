@@ -71,7 +71,7 @@ func BuildViewModel(handle *Handle, input ModelInput) ViewModel {
 		model.Entries = append(model.Entries, Entry{
 			ID: row.Path, Label: filepath.Base(row.Path), Detail: source.Detail, Kind: kind, Depth: row.Depth,
 			CanSelect: true, CanExpand: row.Directory, CanOpen: !row.Directory,
-			CanDrag: true, CanDrop: true, DragIDs: selectedPaths, DragActive: input.DragActive,
+			CanDrag: true, CanDrop: true, DragIDs: selectedPaths,
 			ContextActions: entryContextActions(row.Directory, hasClipboard),
 			Previewable:    source.Previewable, DropHint: inDropRange,
 			Icon: source.Icon, IconTint: source.IconTint,

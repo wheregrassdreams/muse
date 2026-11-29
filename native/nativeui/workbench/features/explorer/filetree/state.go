@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/dnd"
 	"muse/ui/scrollbar"
 )
 
@@ -24,21 +25,22 @@ type state struct {
 	previewLeaveAt       time.Time
 	previewLeaveNotified bool
 	previewPopupHovered  bool
-	dragPreview          DragPreviewState
-	pointerPress         PointerPressState
-	pointerReleased      bool
-	dropHover            DropHoverState
-	dropTargetRange      DropTargetRange
-	trashTargetActive    bool
-	dragOperation        DragOperationDisplay
-	clipboard            Clipboard
-	list                 ui.ListState
-	scroll               ui.ScrollState
-	indicator            scrollbar.Indicator
-	rows                 []Row
-	rowsRoot             string
-	rowsRevision         uint64
-	rowsDirty            bool
+	// drag is the tree's drag in flight: the rows report it as they are built
+	// and a frame none reported ends it, so no pointer event has to.
+	drag              dnd.Session
+	dragPreview       DragPreviewState
+	dropHover         DropHoverState
+	dropTargetRange   DropTargetRange
+	trashTargetActive bool
+	dragOperation     DragOperationDisplay
+	clipboard         Clipboard
+	list              ui.ListState
+	scroll            ui.ScrollState
+	indicator         scrollbar.Indicator
+	rows              []Row
+	rowsRoot          string
+	rowsRevision      uint64
+	rowsDirty         bool
 }
 
 // Handle is an opaque capability for transient file-tree presentation state.
@@ -94,21 +96,15 @@ type Clipboard struct {
 
 // DragPreviewState stores only the visual timeline and pointer for the active
 // tree drag. The host supplies item labels, icons, and operation policy.
+//
+// Whether a drag is in flight is not a field here: it is the drag session's
+// answer for the frame (DragActive), so a preview can never outlive the press
+// that built it.
 type DragPreviewState struct {
-	Active    bool
 	StartedAt time.Time
 	Frames    int
 	Pointer   ui.Point
 	ItemID    string
-}
-
-// PointerPressState tracks only pointer gesture presentation and threshold
-// bookkeeping. The host decides whether a drag action is permitted.
-type PointerPressState struct {
-	ID        string
-	Modifiers ui.Modifiers
-	Start     ui.Point
-	Applied   bool
 }
 
 // DropHoverState captures hover timing used by host-controlled auto-expand.
@@ -664,43 +660,51 @@ func (s *state) DragPreview() DragPreviewState {
 	return s.dragPreview
 }
 
-func (s *state) SetPointerPress(id string, modifiers ui.Modifiers, start ui.Point) {
+// DragActive reports whether a tree drag is in flight. It is the session's
+// answer, not a flag a pointer event set: the rows report the press every
+// frame they are built, so a release the tree never hears still ends it.
+func (s *state) DragActive() bool { return s != nil && s.drag.Active() }
+
+// TrackDrag reports a row as a source of the tree's drag for this frame. It
+// returns whether the row is dragging and whether this is the frame the press
+// became one, which is where the drag's selection and its StartDrag intent
+// belong.
+func (s *state) TrackDrag(el ui.Element, item dnd.Item) (tracked, first bool) {
+	if s == nil {
+		return false, false
+	}
+	wasLive := s.drag.Active()
+	tracked = s.drag.Track(el, item)
+	return tracked, tracked && !wasLive
+}
+
+// endDragFrame closes the tree's drag for the frame: it advances the preview's
+// timeline while a row reported the press, and otherwise clears the drag, the
+// preview and where it pointed. It is the one cleanup point, so every way a
+// drag can end — a release over a row, over the editor, outside the window, on
+// a surface that took it, or a press that never moved — leaves the same state.
+func (s *state) endDragFrame(c *ui.Context, tracked bool) {
 	if s == nil {
 		return
 	}
-	if id == "" {
-		s.ClearPointerPress()
-		return
+	if tracked {
+		preview := s.dragPreview
+		if preview.StartedAt.IsZero() {
+			preview.StartedAt = c.Now()
+		}
+		preview.Frames++
+		if item, ok := s.drag.Carried(); ok {
+			preview.ItemID = item.ID
+		}
+		if x, y, over := c.Root().PointerPosition(); over {
+			preview.Pointer = ui.Point{X: x, Y: y}
+		}
+		s.dragPreview = preview
+	} else {
+		s.dragPreview = DragPreviewState{}
 	}
-	s.pointerPress = PointerPressState{ID: id, Modifiers: modifiers, Start: start}
+	s.drag.Settle()
 }
-
-func (s *state) PointerPress() PointerPressState {
-	if s == nil {
-		return PointerPressState{}
-	}
-	return s.pointerPress
-}
-
-func (s *state) SetPointerPressApplied(applied bool) {
-	if s != nil {
-		s.pointerPress.Applied = applied
-	}
-}
-
-func (s *state) ClearPointerPress() {
-	if s != nil {
-		s.pointerPress = PointerPressState{}
-	}
-}
-
-func (s *state) SetPointerReleased(released bool) {
-	if s != nil {
-		s.pointerReleased = released
-	}
-}
-
-func (s *state) PointerReleased() bool { return s != nil && s.pointerReleased }
 
 func (s *state) SetDropHover(state DropHoverState) {
 	if s == nil {
@@ -894,10 +898,6 @@ func (s *state) RemapIDs(mapper func(string) string) {
 		s.ClearPreview()
 	}
 	s.dragPreview.ItemID = remap(s.dragPreview.ItemID)
-	s.pointerPress.ID = remap(s.pointerPress.ID)
-	if s.pointerPress.ID == "" {
-		s.ClearPointerPress()
-	}
 	s.dropHover.TargetID = remap(s.dropHover.TargetID)
 	s.dropHover.AutoExpandID = remap(s.dropHover.AutoExpandID)
 	s.dropTargetRange.TargetID = remap(s.dropTargetRange.TargetID)
