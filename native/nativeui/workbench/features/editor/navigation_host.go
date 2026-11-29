@@ -701,9 +701,6 @@ func (e *Editor) caretRectStatic(off int) (ui.Rect, bool) {
 	if r, ok := e.vimImageRowCaretRect(u); ok {
 		return r, true
 	}
-	if r, ok := e.vimOneStopCaretRect(u); ok {
-		return r, true
-	}
 	v := e.unitView(u, off)
 	if v.layout == nil {
 		return ui.Rect{X: u.x - blockScrollOffset(u), Y: u.y, W: 1, H: u.h}, true
@@ -1523,8 +1520,13 @@ func (e *Editor) sourceOpen(l *leaf) bool {
 
 // toggleSource shows a block as its source, or hides it again. It does not
 // touch the caret: a control on a block is not the text, and using it twice
-// leaves everything as it was found.
+// leaves everything as it was found. A picture is its own case: its action
+// enters the block and types on the Markdown line (see togglePictureEntered).
 func (e *Editor) toggleSource(l *leaf) {
+	if e.pictureBlock(l) {
+		e.togglePictureEntered(l, e.vimClock())
+		return
+	}
 	e.actCaretStill(func() {
 		if e.sourceOpen(l) {
 			e.sourceOK = false

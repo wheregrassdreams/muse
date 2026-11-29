@@ -794,19 +794,30 @@ const imageActionRowWidth = 2*actionbutton.DefaultSize + blockactions.Gap + 2*bl
 // in the window, not in the scrolled page.
 func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	hit, ok := e.imageChromeHit()
+	if !ok {
+		hit, ok = e.pictureEnteredChromeHit()
+	}
 	if !ok || hit.obj == nil {
 		return
 	}
+	box := hit.box
+	if hit.leaf != nil && e.pictureEntered(hit.leaf) {
+		// The row rides where the picture settles, not where the ramp has it
+		// this frame: its buttons must not move under the pointer.
+		if settled, ok := e.pictureEnteredSettledBox(hit.leaf); ok {
+			box = settled
+		}
+	}
 	// A row that does not fit inside the picture would spill over the text
 	// beside it: a picture too narrow to hold its two buttons shows none.
-	if hit.box.W < imageActionRowWidth {
+	if box.W < imageActionRowWidth {
 		return
 	}
 	bounds := ui.Rect{
-		X: viewport.X + hit.box.X,
-		Y: viewport.Y - e.scroll.Y + hit.box.Y,
-		W: hit.box.W,
-		H: hit.box.H,
+		X: viewport.X + box.X,
+		Y: viewport.Y - e.scroll.Y + box.Y,
+		W: box.W,
+		H: box.H,
 	}
 	// The document's painter clips to the viewport; a window overlay does not,
 	// so an image whose top edge has scrolled away keeps its corner row out of

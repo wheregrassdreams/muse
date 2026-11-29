@@ -232,6 +232,9 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		if hit.obj != nil && hit.obj.imageSource.From >= 0 {
 			e.centerReveal, e.centerBox = true, hit.box
 			if e.pictureBlock(hit.leaf) {
+				// A press on the picture itself is the way back from its
+				// Markdown line: the picture is the block's face.
+				e.dismissPictureEntered(e.vimClock())
 				e.selectBlock(hit.leaf)
 				return true
 			}
@@ -879,6 +882,11 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		}
 		return e.tab(shift)
 	case editorinput.KeyEscape:
+		if e.dismissPictureEntered(e.vimClock()) {
+			// The picture's Markdown line goes first: it is the thing the
+			// last action opened, and Escape undoes it before anything else.
+			return true
+		}
 		if e.imageDrag != nil {
 			e.imageDrag = nil
 			e.assetGen.Add(1)

@@ -94,6 +94,26 @@ func (e *Editor) imageChromeHit() (imageHit, bool) {
 	return imageHit{}, false
 }
 
+// pictureEnteredChromeHit is the picture whose actions stay reachable while
+// its own Markdown is open: the pointer is on the slot, not necessarily on the
+// shrunk picture below the line. Without it the row would vanish the moment
+// the picture moved out from under the pointer that opened it.
+func (e *Editor) pictureEnteredChromeHit() (imageHit, bool) {
+	if !e.vimImageEnter.active {
+		return imageHit{}, false
+	}
+	for i := len(e.imageHits) - 1; i >= 0; i-- {
+		hit := e.imageHits[i]
+		if hit.leaf == nil || !e.pictureEntered(hit.leaf) {
+			continue
+		}
+		if slot, ok := e.pictureEnteredSlot(hit.leaf); ok && slot.Contains(e.pointerX, e.pointerY) {
+			return hit, true
+		}
+	}
+	return imageHit{}, false
+}
+
 // copyImageObject places an Obsidian-compatible internal embed on the
 // Markdown clipboard, keeping the original asset file in place.
 func (e *Editor) copyImageObject(path string) {

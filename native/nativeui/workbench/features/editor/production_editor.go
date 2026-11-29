@@ -768,6 +768,8 @@ func (e *Editor) ResetForDocumentOpen() {
 	e.phantom = nil
 	e.imageAlignments.Clear()
 	e.largeDataImageCache.Reset()
+	e.vimImageEnter = vimImageEnter{}
+	e.vimImageExit.active = false
 	e.p.Clear()
 	e.parsed = invalidParsedRevision
 	e.imeClient.Reset()
@@ -869,10 +871,16 @@ func (e *Editor) sync() {
 			e.sourceOK = false
 			e.sourceTable = false
 		}
-		// A picture opens its source in place: the display shows the tag
-		// where it drew the picture (see builder.objectOpen).
 	} else {
 		e.sourceTable = false
+	}
+	// An entered picture follows the block it opened on: an edit that leaves
+	// a block there that is no longer one picture puts the Markdown away. A
+	// picture never goes through sourceOK: it is entered for its own line.
+	if e.vimImageEnter.active {
+		if i := e.blockAt(e.vimImageEnter.lineStart); i < 0 || !e.pictureBlock(e.leaves[i]) {
+			e.vimImageEnter.active = false
+		}
 	}
 	// A comment covers its lines whole: the parser reads blanks there, which
 	// used to become raw leaves showing the comment's own text. With the
@@ -1321,7 +1329,12 @@ func (e *Editor) setCaret(off int, extend bool) {
 		e.clearTableVirtualEdit()
 	}
 	if state, ok := e.vimImageRowState(); ok && off != state.LineStart {
-		e.clearVimImageRow()
+		// The walked rows belong to the block, and so does the Markdown line
+		// they start on: moving the caret along that line is not leaving
+		// them, moving it out of the block is.
+		if l := e.leafAt(state.LineStart); l == nil || off < l.lineStart || off > l.end {
+			e.clearVimImageRow()
+		}
 	}
 	if e.Keymap() == "vim" && e.vimController().Mode() == helix.ModeNormal && !extend {
 		off = e.vimNormalOffset(off)

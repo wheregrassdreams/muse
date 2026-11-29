@@ -2,8 +2,10 @@ package editor
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
+	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
 	"muse/nativeui/workbench/features/editor/render"
 	"muse/theme"
@@ -39,12 +41,180 @@ const (
 
 // slotOverflow is the overflow the leaf's slot asks for. A table's raw source
 // is Markdown written one row per line, and wrapping a row turns it into a
-// paragraph: it keeps the lines and scrolls instead.
+// paragraph: it keeps the lines and scrolls instead. A picture's own Markdown
+// is one line the same way, whether it is entered by Vim or by its control.
 func (e *Editor) slotOverflow(l *leaf) SlotOverflow {
-	if e.tableSourceOpen(l) {
+	if e.tableSourceOpen(l) || e.pictureEntered(l) {
 		return SlotScrollX
 	}
 	return SlotWrap
+}
+
+// pictureEntered reports whether this leaf is a picture block showing its own
+// Markdown on the slot's first line, whichever way in the block was entered.
+func (e *Editor) pictureEntered(l *leaf) bool {
+	return l != nil && e.vimImageEnter.active && e.vimImageEnter.lineStart == l.lineStart
+}
+
+// pictureEnteredForSource reports whether the block was entered by its source
+// action, which is the way in that puts the caret on the line and types.
+func (e *Editor) pictureEnteredForSource(l *leaf) bool {
+	return e.pictureEntered(l) && e.vimImageEnter.reason == enteredForSource
+}
+
+// togglePictureEntered is the block's source action: it enters the block for
+// its Markdown, or puts the Markdown away again. Entering moves the caret onto
+// the line and types there; leaving starts the picture growing back.
+func (e *Editor) togglePictureEntered(l *leaf, now time.Time) {
+	if e.pictureEntered(l) {
+		if e.vimImageEnter.reason == enteredForSource {
+			e.dismissPictureEntered(now)
+			return
+		}
+		// Vim walked in and is standing on the line. The action's way in is
+		// the typing one, so it takes the caret over instead of closing.
+	} else {
+		e.leavesLaid = false
+	}
+	e.enterPicture(l, enteredForSource, now)
+	e.invalidate()
+}
+
+// dismissPictureEntered puts the Markdown away and starts the picture growing
+// back from wherever its entry had reached, through the Vim restore's frames.
+// It reports whether there was an entered block to put away.
+func (e *Editor) dismissPictureEntered(now time.Time) bool {
+	if !e.vimImageEnter.active {
+		return false
+	}
+	e.beginVimImageExit(e.vimImageEnter.lineStart, now)
+	e.leavesLaid = false
+	e.invalidate()
+	return true
+}
+
+// dismissPictureEnteredOutside leaves the block when the caret does: the
+// entered line is the block's Markdown, so a caret inside it keeps it open,
+// and a click anywhere else is the way out. It reads the caret, not the
+// selection's anchor: a press that lands in the line starts with the old
+// anchor outside it and is still the line's.
+func (e *Editor) dismissPictureEnteredOutside(caret int) {
+	if !e.vimImageEnter.active {
+		return
+	}
+	l := e.leafAt(e.vimImageEnter.lineStart)
+	if l == nil || !e.pictureBlock(l) {
+		e.vimImageEnter.active = false
+		return
+	}
+	if caret >= l.lineStart && caret <= l.end {
+		return
+	}
+	e.dismissPictureEntered(e.vimClock())
+}
+
+// pictureEnteredSettledBox is where an entered block's picture will stand
+// once the ramp finishes, in document coordinates. The action row is placed
+// there rather than on the moving picture, so its buttons do not slide out
+// from under the pointer that opened the source.
+func (e *Editor) pictureEnteredSettledBox(l *leaf) (ui.Rect, bool) {
+	host, ok := e.vimHostForLeaf(l)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	h, ok := host.(*imageVimHost)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	box, _ := h.rectAt(1)
+	return box, box.W > 0 && box.H > 0
+}
+
+// pictureEnteredView lays a picture block out as its own Markdown on the first
+// line of its slot, with the picture scaled into what that line leaves below
+// it. The line is shaped unwrapped — one `![](...)` is one line, like a table's
+// raw row — and the picture keeps its fitted size in the object, so the slot
+// geometry stays the one the picture alone had (see pictureEnteredGeometry).
+func (e *Editor) pictureEnteredView(l *leaf, width float32, at int, withCompose bool) *leafView {
+	f := e.textFont(l)
+	b := e.newBuilder(l, at, withCompose, f.Size, width)
+	b.alone, b.sourceLine = true, true
+	st := istyle{}
+	ins := e.viewInlines(l)
+	img := -1
+	for i := range ins {
+		if ins[i].Kind == syntax.IncrementalImage {
+			img = i
+			break
+		}
+	}
+	if img < 0 {
+		// A picture block always holds its image inline; if the parser has
+		// not built it yet, the source is still the line it shows.
+		b.spanRun(l.start, l.end, b.span(st))
+	} else {
+		// The ordinary inline walk styles the line: markers, alt, destination.
+		b.inlines(ins, l.start, l.end, st)
+	}
+	v := &leafView{pictureEntered: true, slotOverflow: SlotScrollX}
+	if img >= 0 {
+		if obj := b.pictureObject(ins, img); obj != nil {
+			// The picture moves to its own line, as tall as what the entered
+			// line leaves of the slot. There may be no room at all: a picture
+			// shorter than a text line gives the line the whole slot and goes
+			// unpainted, rather than overlapping the text that opened it.
+			lineHeight := max(f.Size*f.LineHeight, 1)
+			if h := obj.h - lineHeight; h >= 1 && obj.w > 0 {
+				b.deco(l.end, "\n", b.span(st), nil)
+				b.decoBox(l.end, b.span(st), obj, obj.w*h/obj.h, h)
+			}
+		}
+	}
+	finishLeafView(b, v, f, ui.TextShape{}, l.end, l.start, 0, false, nil)
+	return v
+}
+
+// pictureEnteredSlot is the box a picture block's slot keeps while its source
+// line is open: the fitted picture's box, not the shrunk object's, so opening
+// and closing the source never resizes it. It falls back to the leaf's own box
+// when the slot has no room for the picture at all.
+func (e *Editor) pictureEnteredSlot(l *leaf) (ui.Rect, bool) {
+	if _, slot, _, ok := e.pictureEnteredGeometry(l); ok {
+		return slot, true
+	}
+	if l == nil {
+		return ui.Rect{}, false
+	}
+	return ui.Rect{X: e.colX, Y: l.y, W: e.colW, H: l.h}, true
+}
+
+// pictureEnteredGeometry returns the picture block's object, the slot it keeps
+// while its source line is open, and the picture fitted in that slot. The
+// object holds the size the picture was fitted at; only the box it is drawn in
+// shrinks, so this is the same slot pictureGeometry returns when the picture
+// alone is showing (the box the Vim visit enters).
+func (e *Editor) pictureEnteredGeometry(l *leaf) (*object, ui.Rect, ui.Rect, bool) {
+	if l == nil || !e.pictureBlock(l) {
+		return nil, ui.Rect{}, ui.Rect{}, false
+	}
+	v := l.view
+	if v == nil || !v.pictureEntered {
+		v = e.unitView(l, l.lineStart)
+	}
+	if v == nil || !v.pictureEntered {
+		return nil, ui.Rect{}, ui.Rect{}, false
+	}
+	for i := range v.disp.pieces {
+		pc := &v.disp.pieces[i]
+		obj := pc.obj
+		if obj == nil || !obj.block || obj.imagePath == "" || obj.w <= 0 || obj.h <= 0 {
+			continue
+		}
+		slot := ui.Rect{X: e.colX, Y: l.y, W: e.colW, H: obj.h}
+		picture := ui.Rect{X: slot.X + max((slot.W-obj.w)/2, 0), Y: slot.Y, W: obj.w, H: obj.h}
+		return obj, slot, picture, true
+	}
+	return nil, ui.Rect{}, ui.Rect{}, false
 }
 
 // pictureGeometry returns a picture block's object, its slot and the picture
@@ -53,6 +223,9 @@ func (e *Editor) slotOverflow(l *leaf) SlotOverflow {
 // to fill the column. The picture keeps its intrinsic size, so a narrow one
 // shows the slot on both sides.
 func (e *Editor) pictureGeometry(l *leaf) (*object, ui.Rect, ui.Rect, bool) {
+	if e.pictureEntered(l) {
+		return e.pictureEnteredGeometry(l)
+	}
 	if l == nil || !e.pictureBlock(l) {
 		return nil, ui.Rect{}, ui.Rect{}, false
 	}
@@ -172,6 +345,48 @@ func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
 	e.paintSlotSurface(slot, selected)
 	if selected {
 		e.paintSlotOutline(slot)
+	}
+}
+
+// paintPictureEnteredSlot paints the slot of a picture block showing its own
+// Markdown: the same surface and selection the picture-only slot wears. It is
+// painted before the text, because the Markdown line now sits on it.
+func (e *Editor) paintPictureEnteredSlot(l *leaf) {
+	slot, ok := e.pictureEnteredSlot(l)
+	if !ok {
+		return
+	}
+	e.paintPictureSlot(e.painterBox(slot), e.blockSelected(l))
+}
+
+// paintPictureEnteredPicture draws the picture below the open Markdown line at
+// the entry ramp's progress: it shrinks from the fitted box to what the line
+// leaves of the slot, through the same frames as the Vim entry. Its box is a
+// document box, like the slot it shrinks in.
+func (e *Editor) paintPictureEnteredPicture(p *ui.Painter, l *leaf, now time.Time) {
+	obj, _, _, ok := e.pictureEnteredGeometry(l)
+	if !ok {
+		return
+	}
+	host, ok := e.vimHostForLeaf(l)
+	if !ok {
+		return
+	}
+	h, ok := host.(*imageVimHost)
+	if !ok {
+		return
+	}
+	t, _ := e.pictureEnterProgress(now)
+	doc, eased := h.rectAt(t)
+	if doc.W < 1 || doc.H < 1 {
+		// No room for the picture under the line: the Markdown keeps the
+		// slot rather than the picture painting over it.
+		return
+	}
+	e.paintObjectWithPanel(p, obj, e.painterBox(doc), false)
+	e.imageHits = append(e.imageHits, imageHit{obj: obj, box: doc, leaf: l})
+	if t < 1 || eased < 1 {
+		p.AnimationFrameRate(60)
 	}
 }
 

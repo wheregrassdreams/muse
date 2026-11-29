@@ -222,6 +222,11 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	if e.tableSourceOpen(u) {
 		e.paintTableSourceSlot(u, v)
 	}
+	if v.pictureEntered {
+		// The slot is behind the Markdown line it now holds, so it is
+		// painted before the text rather than with the picture below it.
+		e.paintPictureEnteredSlot(u)
+	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
 		if e.block != nil {
@@ -621,6 +626,12 @@ func (d *display) looseDisp(rel int) int {
 
 // paintObjects draws the images and formulas inside a layout's lines.
 func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float32) {
+	if v.pictureEntered {
+		// The slot is already behind the text; the picture below the line
+		// is drawn at the source action's entry progress.
+		e.paintPictureEnteredPicture(p, u, e.vimClock())
+		return
+	}
 	if !v.disp.hasObjects {
 		return
 	}
