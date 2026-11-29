@@ -902,7 +902,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			}
 			ui.Box(c).Absolute().Left(indent).Top((rowHeight - 12) / 2).Width(rowSlot).Height(12).
 				Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, glyph).Size(9, 9).TextColor(theme.SidebarIcon(dark).Alpha(0.7))
+				ui.Icon(c, glyph).Size(9, 9).TextColor(theme.SidebarIconQuiet(dark))
 			})
 		}
 		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
@@ -914,7 +914,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			// What the folder holds, quiet at its edge: fixed width, so the
 			// title takes the trim and the number never moves.
 			ui.Text(c, strconv.Itoa(row.Count)).FontSize(10.5).FontWeight(500).
-				TextColor(theme.SidebarIcon(dark).Alpha(0.75)).
+				TextColor(theme.SidebarIconQuiet(dark)).
 				FontFeatures("tnum").SingleLine().Shrink(0)
 		}
 	})
@@ -1005,7 +1005,7 @@ func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 			emit(dispatch, Action{Kind: Trash, Path: carried.ID})
 		},
 	})
-	tint := theme.SidebarIcon(t.Dark).Alpha(0.7)
+	tint := theme.SidebarIconQuiet(t.Dark)
 	if !dragging && !over {
 		button = button.Opacity(0)
 	}
@@ -1089,7 +1089,7 @@ func eyebrowButton(c *ui.Context, section string, glyph *ui.SVG, name string, sh
 	}
 	b.OnClick(onClick)
 	b.Children(func() {
-		ui.Icon(c, glyph).Size(12, 12).TextColor(theme.SidebarIcon(c.Theme().Dark).Alpha(0.8))
+		ui.Icon(c, glyph).Size(12, 12).TextColor(theme.SidebarIconQuiet(c.Theme().Dark))
 	})
 }
 
