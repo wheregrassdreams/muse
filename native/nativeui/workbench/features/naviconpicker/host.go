@@ -78,7 +78,25 @@ func (c *Host) Open(absolutePath string) bool {
 	if !ok || itemPath == "" {
 		return false
 	}
-	request := c.state.Open(itemPath)
+	return c.openItem(itemPath, "")
+}
+
+// OpenItem opens the picker for a store key that names no vault path, such as
+// a type's display entry, with title naming it in the picker's header. The
+// store already keys on strings, so no filesystem projection is involved.
+func (c *Host) OpenItem(itemPath, title string) bool {
+	if c == nil || c.state == nil || c.ports.Preferences == nil {
+		c.notify(Notice{Kind: PreferencesUnavailable})
+		return false
+	}
+	if itemPath == "" {
+		return false
+	}
+	return c.openItem(itemPath, title)
+}
+
+func (c *Host) openItem(itemPath, title string) bool {
+	request := c.state.Open(itemPath, title)
 	c.search("", request)
 	c.invalidate()
 	return true

@@ -13,6 +13,7 @@ type state struct {
 	mu      sync.Mutex
 	open    bool
 	path    string
+	title   string
 	query   string
 	scroll  ui.ScrollState
 	results []Option
@@ -20,11 +21,12 @@ type state struct {
 	request uint64
 }
 
-func (s *state) Open(path string) uint64 {
+func (s *state) Open(path, title string) uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.open = true
 	s.path = path
+	s.title = title
 	s.query = ""
 	s.scroll = ui.ScrollState{}
 	return s.beginSearchLocked()
@@ -97,7 +99,7 @@ func (s *state) Snapshot() ViewModel {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return ViewModel{
-		Path: s.path, Query: s.query, Scroll: &s.scroll,
+		Path: s.path, Title: s.title, Query: s.query, Scroll: &s.scroll,
 		Results: append([]Option(nil), s.results...), Loading: s.loading,
 	}
 }

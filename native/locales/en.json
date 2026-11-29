@@ -180,6 +180,8 @@
   "collectionTypes": "Types",
   "sidebarFolders": "Folders",
   "sidebarEmptyFolders": "No folders yet",
+  "sidebarTypeChangeIcon": "Change Icon…",
+  "sidebarTypeRename": "Rename",
   "collectionNotes": "Notes",
   "collectionEmptyNotes": "No notes yet",
   "collectionHome": "Collection home",

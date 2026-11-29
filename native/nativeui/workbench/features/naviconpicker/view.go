@@ -23,7 +23,10 @@ type Option struct {
 }
 
 type ViewModel struct {
+	// Path is the store key being edited; Title names it when the key is not
+	// a path, as a type's display entry is.
 	Path    string
+	Title   string
 	Query   string
 	Scroll  *ui.ScrollState
 	Results []Option
@@ -55,7 +58,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.IconPickerTitle()).FontSize(14).FontWeight(650)
 			ui.Spacer(c)
-			ui.Text(c, filepath.Base(model.Path)).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+			ui.Text(c, editedName(model)).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 			if ui.Button(c, locales.CommonClose()).Clicked() {
 				dispatchAction(dispatch, Action{Kind: Close})
 			}
@@ -124,6 +127,15 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	})
 }
 
+// editedName is what the picker's header names: a display title when the host
+// supplies one, otherwise the path's own file name.
+func editedName(model ViewModel) string {
+	if model.Title != "" {
+		return model.Title
+	}
+	return filepath.Base(model.Path)
+}
+
 // renderPopover keeps the toolkit's open pointer private to the feature host.
 func renderPopover(c *ui.Context, anchor ui.Element, state *state, dispatch func(Action)) {
 	if state == nil {
@@ -132,7 +144,7 @@ func renderPopover(c *ui.Context, anchor ui.Element, state *state, dispatch func
 	state.mu.Lock()
 	open := state.open
 	model := ViewModel{
-		Path: state.path, Query: state.query, Scroll: &state.scroll,
+		Path: state.path, Title: state.title, Query: state.query, Scroll: &state.scroll,
 		Results: append([]Option(nil), state.results...), Loading: state.loading,
 	}
 	state.mu.Unlock()

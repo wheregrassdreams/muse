@@ -180,6 +180,8 @@
   "collectionTypes": "类型",
   "sidebarFolders": "文件夹",
   "sidebarEmptyFolders": "还没有文件夹",
+  "sidebarTypeChangeIcon": "更改图标…",
+  "sidebarTypeRename": "重命名",
   "collectionNotes": "笔记",
   "collectionEmptyNotes": "还没有笔记",
   "collectionHome": "集合首页",
