@@ -1143,6 +1143,14 @@ func NavigationIconUpdated() string {
 // in the language the app shows.
 func IconPickerTitle() string { return Catalog.Format(i18n.Locale(), "iconPickerTitle", nil) }
 
+// CommonCopyLink says "复制链接"
+// in the language the app shows.
+func CommonCopyLink() string { return Catalog.Format(i18n.Locale(), "commonCopyLink", nil) }
+
+// CommonCopiedLink says "已复制链接"
+// in the language the app shows.
+func CommonCopiedLink() string { return Catalog.Format(i18n.Locale(), "commonCopiedLink", nil) }
+
 // CommonOpen says "打开"
 // in the language the app shows.
 func CommonOpen() string { return Catalog.Format(i18n.Locale(), "commonOpen", nil) }

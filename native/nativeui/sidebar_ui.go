@@ -80,6 +80,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.toggleSidebarFolder(action.Path)
 		case sidebar.CopyPath:
 			a.copyVaultPath(action.Path)
+		case sidebar.CopyLink:
+			a.copyVaultLink(action.Path, action.Label)
 		case sidebar.NewNoteIn:
 			if destination, ok := a.absoluteVaultPath(action.Path); ok {
 				a.newFileIn(destination)

@@ -1,7 +1,8 @@
 # Drag and drop — the frame the surfaces share
 
-Status: framework in place, four surfaces wired, links drop into documents.
-Context menus, the trash and the scrolled-strip reorder are the next slices.
+Status: framework in place, four surfaces wired, links drop into documents,
+and the same surfaces carry context menus. The trash, the scrolled-strip
+reorder and mouse-free moves are the next slices.
 
 ## What the toolkit already gives
 
@@ -171,6 +172,26 @@ document's directory.
 
 The shape is a global preference (`Use [[Wikilinks]]`, on by default), stored
 with the editor settings and carried to the editor as `Options.Wikilinks`.
+
+## Menus speak the same vocabulary
+
+A right click offers what the same surface offers a drag, because both end in
+the surface's typed actions: a tab closes or closes the others, a card opens,
+a row creates a note inside a folder, and every one of them copies its path or
+a link to it. The link is `linkfmt`'s, so a pasted `[[target]]` reads like a
+dropped one, and the Markdown shape follows the same preference.
+
+Two rules keep the menus honest:
+
+- **An item is offered only when the surface can do it.** "Close Others" is
+  grayed out on the last tab; a folder, being a place rather than a target,
+  has no "Copy Link".
+- **A menu emits an action; it never touches the vault.** The host turns it
+  into a clipboard write, a tab close, or a file created in a folder, exactly
+  as a click or a drop would.
+
+That is what makes the trash cheap when it comes: it is one more item, on the
+same intents, and one more zone on the same `dnd.Carried`.
 
 ## What is wired today
 

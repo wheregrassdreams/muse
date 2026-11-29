@@ -1,9 +1,14 @@
 package nativeui
 
 import (
+	"path/filepath"
+
 	"github.com/egoist/mygo"
 
+	doctypes "muse/document/types"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/linkfmt"
 	"muse/workspace"
 )
 
@@ -39,4 +44,39 @@ func (a *App) closeOtherTabs(keep workspace.TabID) {
 	if a.workspaceState.ActiveTab != keep {
 		a.activateTab(keep)
 	}
+}
+
+// copyVaultLink puts a link to a vault file on the clipboard, in the shape the
+// vault's links are written in: the same linkfmt the editor writes when a note
+// is dropped into a document, so a pasted link reads like a written one.
+func (a *App) copyVaultLink(relative, label string) {
+	if a == nil || relative == "" {
+		return
+	}
+	kind := dnd.Note
+	switch {
+	case doctypes.IsImagePath(relative):
+		kind = dnd.File
+	case !doctypes.IsMarkdownPath(relative):
+		kind = dnd.File
+	}
+	format := linkfmt.Markdown
+	if a.settingsPanel == nil || a.settingsPanel.Runtime().Editor.Wikilinks {
+		format = linkfmt.Wiki
+	}
+	// A Markdown link is written from the note being edited; without one,
+	// from the vault's root.
+	from := ""
+	if path := a.documentPath(); path != "" {
+		if dir, ok := a.vaultRelativePath(filepath.Dir(path)); ok {
+			from = dir
+		}
+	}
+	link := linkfmt.Link(dnd.Item{Kind: kind, ID: relative, Label: label}, format, from)
+	if link == "" {
+		return
+	}
+	mygo.Clipboard.WriteText(link)
+	a.notice(locales.CommonCopiedLink())
+	a.invalidate()
 }

@@ -246,6 +246,8 @@
   "linkPreviewTitle": "链接预览",
   "navigationIconUpdated": "已更新导航图标",
   "iconPickerTitle": "选择图标",
+  "commonCopyLink": "复制链接",
+  "commonCopiedLink": "已复制链接",
   "commonOpen": "打开",
   "commonCollapse": "收起",
   "commonExpand": "展开",
