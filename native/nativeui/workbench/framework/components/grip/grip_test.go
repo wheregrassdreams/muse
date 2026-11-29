@@ -1,6 +1,8 @@
 package grip
 
 import (
+	"bytes"
+	"fmt"
 	"image"
 	"math"
 	"testing"
@@ -215,5 +217,100 @@ func TestAccentUsesTheThemeAccent(t *testing.T) {
 	}
 	if got := Accent(nil); got != light.Accent {
 		t.Fatalf("Accent(nil) = %+v, want the light accent %+v", got, light.Accent)
+	}
+}
+
+// extent returns the box covering every cluster.
+func extent(cs []cluster) cluster {
+	got := cs[0]
+	for _, c := range cs[1:] {
+		got.minX, got.minY = min(got.minX, c.minX), min(got.minY, c.minY)
+		got.maxX, got.maxY = max(got.maxX, c.maxX), max(got.maxY, c.maxY)
+	}
+	return got
+}
+
+func TestGripScaledAtOnePaintsGripPixelForPixel(t *testing.T) {
+	box := ui.Rect{X: 20, Y: 20, W: 10, H: 24}
+	draw := func(scale float32, scaled bool) *image.RGBA {
+		return render(t, 60, 60, func(p *ui.Painter) {
+			if scaled {
+				GripScaled(p, box, Vertical, Ink(nil, false), scale)
+				return
+			}
+			Grip(p, box, Vertical, Ink(nil, false))
+		})
+	}
+	want := draw(0, false)
+	// A scale of zero or less means one, so a caller can pass a computed
+	// factor without guarding it.
+	for _, scale := range []float32{1, 0, -2} {
+		got := draw(scale, true)
+		if !bytes.Equal(got.Pix, want.Pix) {
+			t.Fatalf("GripScaled(scale %v) is not Grip pixel for pixel", scale)
+		}
+	}
+}
+
+func TestGripScaledSpansWithItsScale(t *testing.T) {
+	box := ui.Rect{X: 20, Y: 20, W: 10, H: 24}
+	for _, tc := range []struct {
+		scale float32
+		want  float32
+	}{{0, 1}, {-2, 1}, {1, 1}, {1.4, 1.4}, {2, 2}} {
+		t.Run(fmt.Sprintf("scale %v", tc.scale), func(t *testing.T) {
+			img := render(t, 60, 60, func(p *ui.Painter) {
+				GripScaled(p, box, Vertical, Ink(nil, false), tc.scale)
+			})
+			cs := clusters(img)
+			if len(cs) != 6 {
+				t.Fatalf("grip = %d inked clusters, want 6: %+v", len(cs), cs)
+			}
+			if cols, rows := unique(cs, cluster.centerX), unique(cs, cluster.centerY); cols != 2 || rows != 3 {
+				t.Fatalf("grip grid = %d columns × %d rows, want 2 × 3: %+v", cols, rows, cs)
+			}
+			// The dots stack along the axis, so the vertical extent is the
+			// span the scale must grow: 2 steps plus one dot, 10 DIP at one.
+			span, want := float64(extent(cs).height()), float64(10*tc.want)
+			if math.Abs(span-want) > 1 {
+				t.Fatalf("grip span = %.0f DIP, want %.1f DIP for scale %v", span, want, tc.want)
+			}
+		})
+	}
+}
+
+func TestGripScaledAtOnePointFourKeepsSixProportionalDots(t *testing.T) {
+	box := ui.Rect{X: 20, Y: 20, W: 10, H: 24}
+	base := clusters(render(t, 60, 60, func(p *ui.Painter) {
+		Grip(p, box, Vertical, Ink(nil, false))
+	}))
+	cs := clusters(render(t, 60, 60, func(p *ui.Painter) {
+		GripScaled(p, box, Vertical, Ink(nil, false), 1.4)
+	}))
+	if len(cs) != 6 {
+		t.Fatalf("grip = %d inked clusters, want 6: %+v", len(cs), cs)
+	}
+	span := float64(extent(cs).height())
+	baseSpan := float64(extent(base).height())
+	if ratio := span / baseSpan; math.Abs(ratio-1.4) > 0.1 {
+		t.Fatalf("grip span at 1.4 = %.1f× the scale-1 span, want about 1.4×", ratio)
+	}
+	for _, c := range cs {
+		// A 2.8 DIP dot covers 3 pixels across and 2 or 3 down, depending on
+		// where it lands; a 2×2 dot would mean the dots never grew.
+		if c.width() < 2 || c.width() > 4 || c.height() < 2 || c.height() > 4 || c.width() < 3 && c.height() < 3 {
+			t.Fatalf("dot = %d×%d at scale 1.4, want about 2.8 DIP: %+v", c.width(), c.height(), c)
+		}
+	}
+}
+
+func TestAlphaReadsLouderAsThePointerAndHandAsk(t *testing.T) {
+	if !(Alpha(Rest) < Alpha(Hover) && Alpha(Hover) < Alpha(Held)) {
+		t.Fatalf("alpha ramp = rest %v, hover %v, held %v, want it increasing", Alpha(Rest), Alpha(Hover), Alpha(Held))
+	}
+	// The drawer handle's existing opacities, so adopting the ramp keeps it
+	// looking exactly as it does today.
+	if Alpha(Rest) != 0.28 || Alpha(Hover) != 0.5 || Alpha(Held) != 0.85 {
+		t.Fatalf("alpha ramp = %v/%v/%v, want 0.28/0.5/0.85", Alpha(Rest), Alpha(Hover), Alpha(Held))
 	}
 }
