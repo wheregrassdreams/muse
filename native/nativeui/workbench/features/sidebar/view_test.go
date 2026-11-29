@@ -2,12 +2,14 @@ package sidebar
 
 import (
 	"fmt"
+	"image/color"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/theme"
 )
 
 func testModel() ViewModel {
@@ -140,7 +142,8 @@ func TestNewMenuDispatchesNewFolder(t *testing.T) {
 
 func TestVaultMenuDispatchesOutline(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
-	if err := tester.Click("Switch vault"); err != nil {
+	// The whole pill is the switcher: it is named by the vault it shows.
+	if err := tester.Click("Notes"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.ChooseMenuItem("Outline"); err != nil {
@@ -730,8 +733,10 @@ func TestTheBrandIsOneGroup(t *testing.T) {
 	}
 	// The panel pads 10 and a navigation row pads 8 for its contents: the badge
 	// stands in that column, not out at the panel's edge.
-	if want := float32(18); diff(rects.badge.X, want) > 1 {
-		t.Fatalf("the badge starts at %v, want the row contents at %v", rects.badge.X, want)
+	// The pill sits where a row's plate does (the panel pads 10) and pads its
+	// own contents 6: the badge lands a little left of a row's icon column.
+	if want := float32(16); diff(rects.badge.X, want) > 1 {
+		t.Fatalf("the badge starts at %v, want %v", rects.badge.X, want)
 	}
 	if gap := rects.name.X - (rects.badge.X + rects.badge.W); gap < 0 || gap > 8 {
 		t.Fatalf("the name is %v from the badge", gap)
@@ -755,4 +760,45 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// The badge, the name and the chevron are one control: the pointer anywhere in
+// the pill lights all of it, not just the chevron the menu hangs off.
+func TestTheWholeBrandPillLightsUp(t *testing.T) {
+	model := ViewModel{VaultName: "atlas", VaultPath: "/notes/atlas", Width: 340}
+	var rects brandRects
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
+			rects = brandRow(c, model, Labels{}, func(Action) {})
+		})
+	}, 340, 80, ui.TesterOptions{})
+	tt.Frame()
+	if !rects.nameShown {
+		t.Fatal("no name to hover")
+	}
+	page := tt.Image()
+	at := func(x, y float32) color.RGBA { return page.RGBAAt(int(x), int(y)) }
+
+	// Before the pointer, the pill has no plate of its own.
+	restPad := at(rects.badge.X-3, rects.badge.Y+rects.badge.H/2)
+
+	// Hover the name — the middle of the pill, not the chevron.
+	nameMid := ui.Point{X: rects.name.X + rects.name.W/2, Y: rects.name.Y + rects.name.H/2}
+	tt.Move(nameMid.X, nameMid.Y)
+	tt.Frame()
+	hovered := tt.Image()
+	hoverPad := hovered.RGBAAt(int(rects.badge.X-3), int(rects.badge.Y+rects.badge.H/2))
+
+	if hoverPad == restPad {
+		t.Fatalf("hovering the name left the pill unpainted: both %v", restPad)
+	}
+	// And the chevron's side of the pill carries the same plate: one pill, not
+	// a lit button beside plain text.
+	hoverChevron := hovered.RGBAAt(int(rects.menu.X+rects.menu.W+3), int(rects.menu.Y+rects.menu.H/2))
+	if hoverChevron != hoverPad {
+		t.Fatalf("the plate reads %v at the badge and %v at the chevron", hoverPad, hoverChevron)
+	}
+	if hoverChevron == restPad {
+		t.Fatalf("the chevron's side never lit: %v", hoverChevron)
+	}
 }

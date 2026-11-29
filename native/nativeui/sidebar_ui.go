@@ -28,6 +28,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	model := sidebar.ViewModel{
 		AppName:    "Muse",
 		VaultName:  filepath.Base(a.root),
+		VaultPath:  a.root,
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
 		Width:      a.panelWidth,
 		Labels:     sidebar.DefaultLabels(),

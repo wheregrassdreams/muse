@@ -56,8 +56,11 @@ type ContextCommand struct {
 // ViewModel is the caller's projection of the sidebar. The host owns vault
 // discovery, filtering, selection and localized labels.
 type ViewModel struct {
-	AppName     string
-	VaultName   string
+	AppName   string
+	VaultName string
+	// VaultPath is the vault's absolute folder, named under its name in the
+	// switcher's tooltip: two vaults can share a name.
+	VaultPath   string
 	ShowAI      bool
 	Collections []Collection
 	Types       []Collection
@@ -259,11 +262,14 @@ const (
 	// The brand row is one group — badge, vault name, its menu — set in from
 	// the panel's edge by as much as a navigation row sets its own contents,
 	// so the badge stands over the row icons rather than out at the edge.
-	brandInset = 8
-	brandGap   = 6
+	brandInset   = 0
+	brandGap     = 6
+	brandPillPad = 6
 	// The badge is a mark, not a button: it reads as one with the name beside
 	// it only while it stays close to the name's size.
-	brandBadge = 20
+	brandBadge    = 20
+	brandPillH    = 26
+	brandPillPadH = 7
 
 	// An eyebrow is a quiet label until the pointer is in it, then a row with
 	// its own controls: craft puts a plus and a fold chevron on the folder
@@ -357,20 +363,36 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 	dark := t.Dark
 	var rects brandRects
 	ui.Row(c).Height(brandRowHeight).Shrink(0).Padding(0, 0, 0, brandInset).Children(func() {
-		// The badge, the name and the menu are one group: a name belongs to the
-		// badge it names, and a menu to the name it switches.
-		ui.Row(c).Shrink(0).Gap(brandGap).AlignItems(ui.Center).Children(func() {
+		// The badge, the name and the menu are one control, as a vault switcher
+		// is: the pointer anywhere in it lights the whole pill, and a click
+		// opens the menu the chevron points at. Lighting only the chevron would
+		// say the name beside it is text, which nobody can click.
+		nameWidth := float32(brandNameMinWidth)
+		if model.ShowAI {
+			nameWidth = brandNameMinWidthAI
+		}
+		rects.nameShown = model.Width >= nameWidth
+		// The pill is the vault switcher: it is named by the vault while the
+		// name is on it, and by what it does when the panel is too narrow to
+		// show a name at all.
+		label := labels.SwitchVault
+		if rects.nameShown {
+			label = vaultLabel(model)
+		}
+		pill := ui.Row(c).Key("sidebar-brand").Shrink(0).Height(brandPillH).Radius(brandPillPadH).
+			Padding(0, brandPillPad).Gap(brandGap).AlignItems(ui.Center).
+			Cursor(ui.CursorPointer).Label(label).Tooltip(brandTooltip(model))
+		if pill.Hovered() {
+			pill.Background(hoverFill(t))
+		}
+		pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
+		pill.Children(func() {
 			rects.badge = logo(c)
-			nameWidth := float32(brandNameMinWidth)
-			if model.ShowAI {
-				nameWidth = brandNameMinWidthAI
-			}
-			if model.Width >= nameWidth {
+			if rects.nameShown {
 				rects.name = ui.Text(c, vaultLabel(model)).FontSize(14).FontWeight(600).
 					TextColor(theme.SidebarText(dark)).SingleLine().Bounds()
-				rects.nameShown = true
 			}
-			rects.menu = vaultMenu(c, model, labels, dispatch)
+			rects.menu = vaultChevron(c, dark)
 		})
 		ui.Spacer(c)
 		if model.ShowAI {
@@ -416,43 +438,52 @@ func vaultLabel(model ViewModel) string {
 
 // vaultMenu is the small chevron beside the brand name. The menu is rendered
 // here; choosing an item dispatches its intent.
-func vaultMenu(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) ui.Rect {
-	t := c.Theme()
-	dark := t.Dark
-	button := ui.ButtonBase(c).Size(18, 22).Shrink(0).Radius(6).Padding(0).
-		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-		Label(labels.SwitchVault).Tooltip(labels.SwitchVault)
-	if button.Hovered() {
-		button.Background(hoverFill(t))
-	}
-	button.Menu(func(menu *ui.Menu) {
-		if model.VaultName != "" {
-			menu.Item(model.VaultName).Disabled(true)
-			menu.Separator()
-		}
-		if menu.Item(labels.OpenFolder).Chosen() {
-			emit(dispatch, Action{Kind: OpenFolder})
-		}
-		if menu.Item(labels.OpenFile).Chosen() {
-			emit(dispatch, Action{Kind: OpenFile})
-		}
-		if menu.Item(labels.Outline).Chosen() {
-			emit(dispatch, Action{Kind: ToggleOutline})
-		}
-		menu.Separator()
-		if menu.Item(labels.Search).Chosen() {
-			emit(dispatch, Action{Kind: Search})
-		}
-		if model.ShowAI && menu.Item(labels.AI).Chosen() {
-			emit(dispatch, Action{Kind: ToggleAI})
-		}
-	})
+// vaultChevron points at the menu the pill opens; it is a mark, not a button,
+// so the pill around it is the one thing the pointer has to find.
+func vaultChevron(c *ui.Context, dark bool) ui.Rect {
 	// Two chevrons facing away read as "choose / switch", where one pointing
 	// down reads as "expand this section".
-	button.Children(func() {
+	icon := ui.Box(c).Size(14, 14).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
+	rect := icon.Bounds()
+	icon.Children(func() {
 		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(13, 13).TextColor(theme.SidebarIcon(dark))
 	})
-	return button.Bounds()
+	return rect
+}
+
+// brandTooltip names the vault and where it lives: a name alone cannot tell two
+// vaults called "notes" apart.
+func brandTooltip(model ViewModel) string {
+	name := vaultLabel(model)
+	if path := strings.TrimSpace(model.VaultPath); path != "" {
+		return name + "\n" + path
+	}
+	return name
+}
+
+// vaultMenuItems is the switcher's menu: what to open and the surfaces it
+// toggles.
+func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func(Action)) {
+	if model.VaultName != "" {
+		menu.Item(model.VaultName).Disabled(true)
+		menu.Separator()
+	}
+	if menu.Item(labels.OpenFolder).Chosen() {
+		emit(dispatch, Action{Kind: OpenFolder})
+	}
+	if menu.Item(labels.OpenFile).Chosen() {
+		emit(dispatch, Action{Kind: OpenFile})
+	}
+	if menu.Item(labels.Outline).Chosen() {
+		emit(dispatch, Action{Kind: ToggleOutline})
+	}
+	menu.Separator()
+	if menu.Item(labels.Search).Chosen() {
+		emit(dispatch, Action{Kind: Search})
+	}
+	if model.ShowAI && menu.Item(labels.AI).Chosen() {
+		emit(dispatch, Action{Kind: ToggleAI})
+	}
 }
 
 func newNoteGroup(c *ui.Context, labels Labels, dispatch func(Action)) {
