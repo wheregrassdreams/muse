@@ -1514,8 +1514,13 @@ func (e *Editor) toggleSource(l *leaf) {
 	e.actCaretStill(func() {
 		if e.sourceOpen(l) {
 			e.sourceOK = false
+			e.sourceTable = false
 		} else {
 			e.sourceOK, e.sourceAt = true, l.lineStart
+			e.sourceTable = l.kind == kTable
+			if e.sourceTable {
+				e.sourceTableAt, e.sourceTableHeight = l.lineStart, max(l.h, 0)
+			}
 		}
 	})
 	e.parsed = invalidParsedRevision

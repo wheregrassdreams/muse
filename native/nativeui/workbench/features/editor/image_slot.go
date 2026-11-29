@@ -16,6 +16,10 @@ const (
 	imageSlotSelectionFill   float32 = 0.11
 	imageSlotSelectionBorder float32 = 0.55
 	imageSlotSelectionWidth  float32 = 1.5
+	// slotPaddingEm is the room a slot keeps around a text block it hosts,
+	// in ems of the body text. A picture fills its slot; raw table source
+	// reads on it, so it keeps this breathing room above and below.
+	slotPaddingEm float32 = .6
 )
 
 // pictureGeometry returns a picture block's object, its slot and the picture
@@ -107,4 +111,34 @@ func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
 		Kind: render.StrokeOverlay, Bounds: slot, Radius: imageSlotRadius,
 		Color: e.lk.accent.Alpha(imageSlotSelectionBorder), Width: imageSlotSelectionWidth,
 	}, true)
+}
+
+// tableSourceOpen reports whether this raw leaf is the source view of the
+// table the source control opened. A table becomes a block of raw lines to
+// show its Markdown, and those lines keep the slot the grid does not.
+func (e *Editor) tableSourceOpen(l *leaf) bool {
+	return l != nil && e.sourceTable && e.sourceTableAt == l.lineStart && l.kind == kRaw
+}
+
+// tableSourceSlot is the raw table's backdrop, in document coordinates: the
+// text column, from the block's top padding to the last raw line plus the
+// same padding. Its height comes from the raw view, not the block's reserved
+// height, so the slot hugs the lines it holds.
+func (e *Editor) tableSourceSlot(l *leaf, v *leafView) ui.Rect {
+	h := l.h
+	if v != nil {
+		h = v.h
+	}
+	pad := e.lk.size * slotPaddingEm
+	return ui.Rect{X: e.colX, Y: l.y - pad, W: e.colW, H: h + 2*pad}
+}
+
+func (e *Editor) paintTableSourceSlot(l *leaf, v *leafView, ox, oy float32) {
+	slot := e.tableSourceSlot(l, v)
+	slot.X += ox
+	slot.Y += oy
+	e.addRenderOverlay(render.Overlay{
+		Kind: render.FillOverlay, Bounds: slot, Radius: imageSlotRadius,
+		Color: theme.Slot(e.lk.dark),
+	}, false)
 }
