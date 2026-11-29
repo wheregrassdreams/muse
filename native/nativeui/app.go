@@ -1087,18 +1087,45 @@ func (a *App) vaultRelativePath(path string) (string, bool) {
 	return filepath.ToSlash(relative), true
 }
 
+// validateTextSource refuses a path Muse cannot show in the text editor before
+// it can replace the active document: an extension that has no text
+// presentation, or a text extension holding binary bytes (a renamed or
+// corrupt file that would otherwise be loaded as if it were text).
+func (a *App) validateTextSource(path string) error {
+	if !doctypes.IsEditablePath(path) {
+		return errors.New(locales.FilesUnsupportedType(filepath.Base(path)))
+	}
+	if a.documentRepository == nil {
+		return nil
+	}
+	if _, err := documentsave.OpenDocument(a.documentRepository, path); err != nil {
+		if errors.Is(err, documentsave.ErrNotText) {
+			return errors.New(locales.DocumentNotTextWithName(filepath.Base(path)))
+		}
+		return err
+	}
+	return nil
+}
+
 // requestOpen routes a selected text document through application/workspace
 // state and asks the workspace host to replace the focused pane surface.
 func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
-	a.homeVisible = false
-	a.markRecent(path)
 	if doctypes.IsImagePath(path) {
+		a.homeVisible = false
+		a.markRecent(path)
 		a.openImageDocument(path, true)
 		return
 	}
+	if err := a.validateTextSource(path); err != nil {
+		a.notice(err.Error())
+		a.invalidate()
+		return
+	}
+	a.homeVisible = false
+	a.markRecent(path)
 	if a.workspaceSession == nil || a.workspaceHost == nil {
 		return
 	}
