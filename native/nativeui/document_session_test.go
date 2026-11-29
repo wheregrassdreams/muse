@@ -577,7 +577,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		ActivePath: a.documentPath(), ActiveRevision: string(commands.PersistenceState().Revision),
 		ActiveSource: commands.Source(),
 	}
-	searchHost := searchui.NewHost(a.workspaceSearch)
+	searchHost := a.workspaceSearch
 	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.vault), a.documentRepository, input, hit,
 		a.documentPath(), commands.PersistenceState().Revision, time.Now())
 	if outcome.Kind != searchui.OutcomeNavigate {

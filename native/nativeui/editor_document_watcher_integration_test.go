@@ -38,10 +38,6 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	saved := make(chan document.DocumentSaved, 2)
 	dispatcher.Subscribe(func(event document.DocumentSaved) { saved <- event })
 	a.documentEvents = dispatcher
-	a.setEventDispatchers(nil, dispatcher)
-	if err := a.createActiveNote(document.NewNote(path, a.documentSource(), a.noteEditor().PersistenceState().Revision), a.noteEditor().Snapshot().CursorOffset); err != nil {
-		t.Fatal(err)
-	}
 	baseRepository := a.documentRepository
 	blocking := &blockingInternalSaveRepository{
 		Repository: baseRepository,
@@ -49,7 +45,10 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		entered:    make(chan string, 1),
 		release:    make(chan struct{}),
 	}
-	a.SetDocumentRepositories(blocking, a.documentRecovery, a.documentHistory)
+	a.SetDependencies(Dependencies{Documents: blocking, Recovery: a.documentRecovery, History: a.documentHistory})
+	// Reopen so the active pane publishes through the dispatcher and saves
+	// through the blocking repository.
+	a.openPathNow(path)
 	t.Cleanup(blocking.unblock)
 
 	beforeIndexRevision := a.vaultSnapshot.IndexRevision

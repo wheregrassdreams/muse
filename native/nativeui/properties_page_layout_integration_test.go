@@ -41,9 +41,9 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			withDocumentPorts(t, a)
 			a.panelOpen, a.panelW = false, 0
 			a.flat = true
-			a.themeMode = themeLight
+			a.setThemeMode(themeLight)
 			if dark {
-				a.themeMode = themeDark
+				a.setThemeMode(themeDark)
 			}
 			tt := ui.NewTester(a.View, 1600, 1000)
 			a.setWorkspace(root)

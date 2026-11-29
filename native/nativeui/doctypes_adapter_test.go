@@ -60,7 +60,7 @@ func TestOpenRejectsBinaryData(t *testing.T) {
 	if err := os.WriteFile(path, []byte{'a', 0, 'b'}, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := New()
+	a := newAppWithDocumentPorts(t)
 	a.loadDoc("keep")
 	a.openPathNow(path)
 	if a.documentSource() != "keep" {
