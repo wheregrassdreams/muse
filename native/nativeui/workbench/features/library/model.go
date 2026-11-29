@@ -10,6 +10,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	vaultindex "muse/vault/index"
 )
@@ -263,14 +264,20 @@ func (s Snapshot) NotesFor(collectionID string) []Note {
 }
 
 // titleType is a frontmatter type as a label: "journal" and "JOURNAL" both
-// read "Journal", and one that names nothing is "Note".
+// read "Journal", and one that names nothing is "Note". Title-casing works on
+// runes, so a type without case, such as a Chinese one, keeps every byte; a
+// value that is not UTF-8 is repaired rather than sliced mid-rune.
 func titleType(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "Note"
 	}
+	if !utf8.ValidString(raw) {
+		return strings.ToValidUTF8(raw, "\uFFFD")
+	}
 	lower := strings.ToLower(raw)
-	return strings.ToUpper(lower[:1]) + lower[1:]
+	r, size := utf8.DecodeRuneInString(lower)
+	return strings.ToUpper(string(r)) + lower[size:]
 }
 
 // topFolder returns the first path segment of a vault-relative slash path.
