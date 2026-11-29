@@ -73,6 +73,30 @@ its own subtree).
    *during* a drag anywhere (a trash that slides in) need one small toolkit
    addition: exposing the current drag value on the context.
 
+## The tree's rows judge their part
+
+A tree row is a place, and *where* in the row the pointer is says what the drop
+means:
+
+| Pointer | Target |
+| --- | --- |
+| the middle of a folder's row | that folder — the item goes inside it |
+| the band above or below a row | the folder holding the row — the item joins that level |
+| anywhere on a file's row | the folder holding the file |
+
+So the whole tree is reachable, not only its folders, and a note can be moved
+to the level above a folder without aiming at the parent row. A drop beside a
+row paints a line at the row's edge, indented to its level; a drop inside a
+folder fills the row. A move that would not change the place is refused, so a
+line never promises something it will not do.
+
+**A drag resting on a closed folder opens it** after half a second, and the
+wait holds across frames (`sidebar.DropState`, owned by the host, like the
+scroll and the reflow): the spring is what a still pointer does, not a frame
+count. A folder the drag only crosses stays closed, and the folder a drag
+pressed open is open afterwards — the tree is where the user put it, not a
+transient overlay.
+
 ## Refusal is part of the design
 
 Every wired zone refuses what it cannot mean:
@@ -224,11 +248,13 @@ same intents, and one more zone on the same `dnd.Carried`.
 | --- | --- | --- |
 | overview card | `Note` (vault-relative path) | — |
 | tab | `Note` (the document the tab shows) | — |
-| sidebar tree row | `Folder` / `Note` / `File` | folders take notes, files and folders (move) |
+| sidebar tree row | `Folder` / `Note` / `File` | every row takes notes, files and folders: into a folder, or beside a row (move) |
 | tab strip | — | takes notes and files (open as a tab) |
 | editor page | — | takes notes and files (write a link in a table cell) |
 
-Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEntries`.
+Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEntries`
+(with no target meaning the vault itself); `sidebar.ExpandFolder` → a folder a
+drag sprung open.
 The editor writes its own drop, as it writes every other edit it owns.
 
 ## Adding a surface (the trash, for instance)

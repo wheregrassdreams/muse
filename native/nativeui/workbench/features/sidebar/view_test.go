@@ -394,3 +394,152 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }
+
+// dragOnto presses at from and moves onto to, without letting go.
+func dragOnto(tester *ui.Tester, fromX, fromY, toX, toY float32) {
+	tester.Press(fromX, fromY)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+	}
+}
+
+// The part of a row a drag points at says where the item goes: the middle of a
+// folder is inside it, the bands above and below are beside it, in the folder
+// that holds the row.
+func TestTheRowBandChoosesTheFolderTheDropLandsIn(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Box", Title: "Box", Directory: true, Expanded: true},
+		{Path: "Box/Nested", Title: "Nested", Depth: 1, Directory: true},
+		{Path: "Box/Deep note.md", Title: "Deep note", Depth: 1},
+		{Path: "Loose note.md", Title: "Loose note"},
+		{Path: "Second note.md", Title: "Second note"},
+	}
+	cases := []struct {
+		name   string
+		from   string
+		row    string
+		offset float32
+		want   string
+	}{
+		{name: "inside a folder", from: "Deep note", row: "Nested", offset: 0.5, want: "Box/Nested"},
+		{name: "above a folder", from: "Loose note", row: "Nested", offset: 0.05, want: "Box"},
+		{name: "below a folder", from: "Loose note", row: "Nested", offset: 0.95, want: "Box"},
+		{name: "above a note", from: "Deep note", row: "Loose note", offset: 0.05, want: ""},
+		{name: "below a note", from: "Deep note", row: "Loose note", offset: 0.95, want: ""},
+	}
+	paths := map[string]string{"Deep note": "Box/Deep note.md", "Loose note": "Loose note.md"}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tester, actions := render(t, model, false)
+			source, ok := tester.Find(tc.from)
+			if !ok {
+				t.Fatalf("the row to drag, %q, is missing", tc.from)
+			}
+			target, ok := tester.Find(tc.row)
+			if !ok {
+				t.Fatalf("the row %q is missing", tc.row)
+			}
+			dragFrom(tester, source.X+source.W/2, source.Y+source.H/2,
+				target.X+target.W/2, target.Y+target.H*tc.offset)
+			tester.Frame()
+			want := []Action{{Kind: MoveInto, Path: paths[tc.from], TargetPath: tc.want}}
+			if !reflect.DeepEqual(*actions, want) {
+				t.Fatalf("actions = %+v, want %+v", *actions, want)
+			}
+		})
+	}
+}
+
+// A drop that would not move anything is not a drop.
+func TestARowRefusesWhatIsAlreadyBesideIt(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Box", Title: "Box", Directory: true, Expanded: true},
+		{Path: "Box/Sibling.md", Title: "Sibling", Depth: 1},
+		{Path: "Box/Holder", Title: "Holder", Depth: 1, Directory: true},
+	}
+	tester, actions := render(t, model, false)
+	note, _ := tester.Find("Sibling")
+	holder, _ := tester.Find("Holder")
+	// The band above Holder means "in Box", which is where the note already is.
+	dragFrom(tester, note.X+note.W/2, note.Y+note.H/2,
+		holder.X+holder.W/2, holder.Y+holder.H*0.05)
+	tester.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("a move that changes nothing was dropped: %+v", *actions)
+	}
+}
+
+// Resting a drag on a closed folder opens it, so a note deeper down can be
+// reached without letting go.
+func TestRestingOnAClosedFolderOpensIt(t *testing.T) {
+	model := testModel()
+	drop := &DropState{}
+	model.Drop = drop
+	model.Tree = []TreeRow{
+		{Path: "Inbox note.md", Title: "Inbox note"},
+		{Path: "Box", Title: "Box", Directory: true},
+	}
+	tester, actions := render(t, model, false)
+	note, _ := tester.Find("Inbox note")
+	box, ok := tester.Find("Box")
+	if !ok {
+		t.Fatal("the closed folder is missing")
+	}
+
+	dragOnto(tester, note.X+note.W/2, note.Y+note.H/2, box.X+box.W/2, box.Y+box.H/2)
+	tester.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("the folder opened at once: %+v", *actions)
+	}
+	tester.Advance(2 * springDelay)
+	tester.Frame()
+	want := []Action{{Kind: ExpandFolder, Path: "Box"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+
+	// The host opens it; the row that shows it open stops the spring, so the
+	// folder does not keep asking to open.
+	model.Tree[1].Expanded = true
+	tester.Frame()
+	if drop.SpringPath != "" {
+		t.Fatalf("the spring stayed armed on %q", drop.SpringPath)
+	}
+	tester.Advance(3 * springDelay)
+	tester.Frame()
+	if len(*actions) != 1 {
+		t.Fatalf("the folder asked to open again: %+v", *actions)
+	}
+}
+
+// A drag that crosses a closed folder without resting on it leaves it closed.
+func TestPassingOverAClosedFolderLeavesItClosed(t *testing.T) {
+	model := testModel()
+	drop := &DropState{}
+	model.Drop = drop
+	model.Tree = []TreeRow{
+		{Path: "Inbox note.md", Title: "Inbox note"},
+		{Path: "Box", Title: "Box", Directory: true},
+	}
+	tester, actions := render(t, model, false)
+	note, _ := tester.Find("Inbox note")
+	box, _ := tester.Find("Box")
+
+	// Rest on the folder, then leave it before the wait is over.
+	dragOnto(tester, note.X+note.W/2, note.Y+note.H/2, box.X+box.W/2, box.Y+box.H/2)
+	tester.Frame()
+	tester.Advance(springDelay / 3)
+	tester.Move(box.X+box.W/2, note.Y+note.H/2)
+	tester.Frame()
+	if drop.SpringPath != "" {
+		t.Fatalf("the spring stayed armed on %q after the drag left it", drop.SpringPath)
+	}
+	tester.Advance(3 * springDelay)
+	tester.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("a folder the drag only crossed opened: %+v", *actions)
+	}
+}
