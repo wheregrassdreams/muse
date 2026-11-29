@@ -188,7 +188,9 @@ func (a *App) restoreActiveTab() {
 		a.notice(err.Error())
 		return
 	}
-	if err := a.workspaceHost.OpenRestorePlan(plan); err != nil {
+	// Activating a tab shows its panes but keeps the other tabs' live surfaces
+	// (and their save workflows) running in the background.
+	if err := a.workspaceHost.ActivateRestorePlan(plan); err != nil {
 		a.notice(err.Error())
 		return
 	}

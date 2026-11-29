@@ -178,3 +178,67 @@ func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 		t.Fatal("host did not render the default blank pane without a durable active tab")
 	}
 }
+
+// TestHostActivateRestorePlanKeepsOtherTabsAlive is the pane-lifetime rule the
+// per-pane autosave workflow depends on: activating a tab shows that tab's
+// panes but must not close the surfaces (and buffers) of the tab left behind.
+func TestHostActivateRestorePlanKeepsOtherTabsAlive(t *testing.T) {
+	manager := hosting.NewManager(nil)
+	var requests []PaneRequest
+	host := NewHost(Ports{
+		Windows: manager,
+		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
+			requests = append(requests, request)
+			return manager.Open(&testContent{}, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
+		},
+	})
+	firstTab := appworkspace.RestorePlan{
+		ActiveTab: "one", ActivePane: "one-pane",
+		Documents: []appworkspace.DocumentRestore{{TabID: "one", PaneID: "one-pane", Path: "/notes/one.md", Focused: true}},
+	}
+	if err := host.OpenRestorePlan(firstTab); err != nil {
+		t.Fatal(err)
+	}
+	firstHandle := host.PaneHandle("one-pane")
+	if firstHandle.IsZero() {
+		t.Fatal("first tab pane did not open")
+	}
+
+	secondTab := appworkspace.RestorePlan{
+		ActiveTab: "two", ActivePane: "two-pane",
+		Documents: []appworkspace.DocumentRestore{{TabID: "two", PaneID: "two-pane", Path: "/notes/two.md", Focused: true}},
+	}
+	if err := host.ActivateRestorePlan(secondTab); err != nil {
+		t.Fatal(err)
+	}
+	if host.PaneHandle("one-pane") != firstHandle || !manager.Contains(firstHandle) {
+		t.Fatal("activating a tab disposed the previous tab's live pane")
+	}
+	if host.PaneHandle("two-pane").IsZero() {
+		t.Fatal("activating a tab did not open its pane")
+	}
+	secondHandle := host.PaneHandle("two-pane")
+	if pane, ok := manager.FocusedPane(MainHost); !ok || pane != "two-pane" {
+		t.Fatalf("focused pane = %q, %t; want two-pane", pane, ok)
+	}
+
+	// Coming back reuses the live surface instead of reloading it.
+	if err := host.ActivateRestorePlan(firstTab); err != nil {
+		t.Fatal(err)
+	}
+	if host.PaneHandle("one-pane") != firstHandle {
+		t.Fatal("reactivating a tab replaced its live pane")
+	}
+	if len(requests) != 2 {
+		t.Fatalf("pane opener ran %d times, want one per created pane", len(requests))
+	}
+
+	// Opening a fresh workspace (startup or vault switch) still closes
+	// everything the old workspace owned.
+	if err := host.OpenRestorePlan(firstTab); err != nil {
+		t.Fatal(err)
+	}
+	if manager.Contains(firstHandle) || manager.Contains(secondHandle) {
+		t.Fatal("replacing the workspace kept the previous panes alive")
+	}
+}
