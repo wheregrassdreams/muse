@@ -38,7 +38,10 @@ type Model struct {
 	Actions []Action
 	// Dark is the appearance the block is drawn on: the buttons take it even
 	// when the theme around them has not caught up.
-	Dark    bool
+	Dark bool
+	// Frost is the surface every button in the row wears: paper on flat paper,
+	// glass where the row floats over a picture or another backdrop.
+	Frost   actionbutton.Frost
 	Visible bool
 	Padding float32 // 0 = DefaultPadding
 	Size    float32 // 0 = 30
@@ -88,6 +91,7 @@ func Render(c *ui.Context, m Model) bool {
 						Label:  action.Label,
 						Shape:  actionbutton.Squircle,
 						Size:   size,
+						Frost:  m.Frost,
 						Danger: action.Danger,
 						OnClick: func() {
 							clicked = true

@@ -74,14 +74,12 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 
 	img := h.tt.Image()
 	page := rgbaAt(img, 900, 600)
-	paper := theme.Paper(false)
-	blend := func(fg, bg uint8) uint8 {
-		return uint8(float32(fg)*actionbutton.FillOpacity + float32(bg)*(1-actionbutton.FillOpacity) + .5)
-	}
-	wantFill := ui.RGB(blend(paper.R, page.R), blend(paper.G, page.G), blend(paper.B, page.B))
+	// On the light page the regular glass rounds within a pixel of the old
+	// paper blend; the dark test below is where the material itself shows.
+	wantFill := frostedFill(t, page, false, actionbutton.FrostRegular)
 	fill := rgbaAt(img, int(math.Round(float64(action.X)))+5, int(math.Round(float64(action.Y+action.H/2))))
 	if fill != wantFill {
-		t.Fatalf("source action fill = %+v, want the translucent paper %+v over the page", fill, wantFill)
+		t.Fatalf("source action fill = %+v, want the token's regular glass %+v over the page", fill, wantFill)
 	}
 	matched, solid := iconInkMatch(img, action, "code-xml")
 	if solid == 0 {
@@ -177,4 +175,67 @@ func rectInside(inner, outer ui.Rect) bool {
 // rectsOverlap reports whether two boxes share any area.
 func rectsOverlap(a, b ui.Rect) bool {
 	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
+}
+
+// frostedFill draws one shared action button over backdrop and returns its
+// centre, so a caller's row can be compared with the glass of its own colour:
+// a row still on paper paints the plain paper blend instead.
+func frostedFill(t *testing.T, backdrop ui.Color, dark bool, frost actionbutton.Frost) ui.Color {
+	t.Helper()
+	appearance := ui.LightTheme()
+	if dark {
+		appearance = ui.DarkTheme()
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Themed(c, appearance).Fill().Background(backdrop).Children(func() {
+			actionbutton.Render(c, actionbutton.Model{
+				Key: "frost", Label: "Frost", Shape: actionbutton.Squircle, Frost: frost,
+			}).Absolute().Left(20).Top(20)
+		})
+	}, 100, 100)
+	tt.SetScale(1)
+	return rgbaAt(tt.Image(), 35, 35)
+}
+
+// TestTableSourceActionIsFrosted: the source row sits over the page, so it
+// wears regular glass, not the plain paper fill. On the light page the two
+// tones round within a pixel of each other; on the dark one the glass lifts
+// the fill away from the paper, which is where the test looks.
+func TestTableSourceActionIsFrosted(t *testing.T) {
+	const src = "| 甲 | 乙 |\n| --- | --- |\n| a | b |"
+	h := newHarness(t, src)
+	h.tt.SetDark(true)
+	h.frame()
+	var tbl *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			tbl = l
+		}
+	}
+	if tbl == nil {
+		t.Fatal("the source made no table")
+	}
+	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
+	h.frame()
+	action, ok := h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
+	}
+	img := h.tt.Image()
+	x := int(math.Round(float64(action.X)))
+	y := int(math.Round(float64(action.Y + action.H/2)))
+	backdrop := rgbaAt(img, x-4, y)
+	got := rgbaAt(img, x+5, y)
+	want := frostedFill(t, backdrop, true, actionbutton.FrostRegular)
+	// The paper fill a non-frosted row would paint, to prove this is not it.
+	paper := theme.Paper(true).Mix(ui.RGB(255, 255, 255), actionbutton.DarkPaperLift)
+	plain := paper.Alpha(actionbutton.FillOpacity).Over(backdrop)
+	if got == plain {
+		t.Fatalf("source action fill = %+v, the plain paper blend: the row is not frosted", got)
+	}
+	for _, channel := range [][2]uint8{{got.R, want.R}, {got.G, want.G}, {got.B, want.B}} {
+		if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {
+			t.Fatalf("source action fill = %+v, want the token's regular glass %+v over %+v", got, want, backdrop)
+		}
+	}
 }

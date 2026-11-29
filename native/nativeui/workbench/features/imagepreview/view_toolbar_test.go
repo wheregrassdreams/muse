@@ -274,9 +274,25 @@ func pixelColor(img *image.RGBA, x, y int) ui.Color {
 	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
+// frostedFill draws one shared action button over backdrop and returns its
+// centre pixel, so a test can compare a toolbar button with the token's own
+// glass on the same colour.
+func frostedFill(t *testing.T, backdrop ui.Color, frost actionbutton.Frost) ui.Color {
+	t.Helper()
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Themed(c, ui.LightTheme()).Fill().Background(backdrop).Children(func() {
+			actionbutton.Render(c, actionbutton.Model{
+				Key: "fill", Label: "Fill", Shape: actionbutton.Squircle, Frost: frost,
+			}).Absolute().Left(20).Top(20)
+		})
+	}, 80, 80)
+	tt.SetScale(1)
+	return pixelColor(tt.Image(), 35, 35)
+}
+
 func TestToolbarControlsPaintTheActionButtonFill(t *testing.T) {
 	// The preview's backdrop is dark in both appearances, so the buttons keep
-	// the light paper either way.
+	// the light paper either way; clear glass lets a photo behind them read.
 	for _, dark := range []bool{false, true} {
 		tt, _ := renderPreviewMode(t, previewModel(), testWindowW, testWindowH, dark)
 		button := findControl(t, tt, locales.ImageZoomIn())
@@ -284,11 +300,15 @@ func TestToolbarControlsPaintTheActionButtonFill(t *testing.T) {
 
 		backdrop := pixelColor(img, 4, 4)
 		fill := pixelColor(img, int(button.X+button.W/2), int(button.Y+4))
-		want := theme.Paper(false).Alpha(actionbutton.FillOpacity).Over(backdrop)
+		plain := theme.Paper(false).Alpha(actionbutton.FillOpacity).Over(backdrop)
+		if fill == plain {
+			t.Fatalf("dark=%v button fill = %+v, the plain paper blend: the toolbar is not frosted", dark, fill)
+		}
+		want := frostedFill(t, backdrop, actionbutton.FrostClear)
 		for _, channel := range [][2]uint8{{fill.R, want.R}, {fill.G, want.G}, {fill.B, want.B}} {
 			if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {
-				t.Fatalf("dark=%v button fill = %+v, want the token's paper at %v%% over the backdrop (%+v)",
-					dark, fill, actionbutton.FillOpacity*100, want)
+				t.Fatalf("dark=%v button fill = %+v, want the token's clear glass over the backdrop (%+v)",
+					dark, fill, want)
 			}
 		}
 		if fill.R < backdrop.R+100 {

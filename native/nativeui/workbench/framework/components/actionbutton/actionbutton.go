@@ -4,15 +4,15 @@
 // only, so every block's overlay buttons look the same.
 //
 // The look is Craft's: a light, translucent squircle with a hairline border, a
-// very soft shadow and a thin icon, flat on the page rather than a chip. Craft
-// blurs what shows through the button, and the toolkit cannot: Blur(sigma)
-// blurs an element's own content and Context.Vibrancy() is the window's
-// material, with no backdrop blur in between. So the button is the theme's
-// paper at 72% over whatever the block paints, and the shadow supplies the
-// rest of the separation.
+// very soft shadow and a thin icon, flat on the page rather than a chip. On
+// paper the button is the theme's paper at 72% over whatever the block paints,
+// with the shadow supplying the rest of the separation. Where it floats over a
+// photo or a dark backdrop, Frost swaps that fill for the glass material,
+// which blurs and tones what is under it so the button keeps its legibility.
 package actionbutton
 
 import (
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/theme"
 )
@@ -24,6 +24,22 @@ type Shape uint8
 const (
 	Squircle Shape = iota
 	Circle
+)
+
+// Frost is how a button's surface relates to what is under it: paper, or glass
+// that blurs the page behind it.
+type Frost uint8
+
+const (
+	// FrostNone is the paper fill every caller on flat paper keeps: the
+	// toolkit's glass would be invisible there and cost a frame's blur.
+	FrostNone Frost = iota
+	// FrostRegular frosts and tones what is behind the button, for a row over
+	// a table or the page.
+	FrostRegular
+	// FrostClear barely blurs or tones, for a row over a photograph or video
+	// where the picture itself supplies the contrast.
+	FrostClear
 )
 
 const (
@@ -38,12 +54,19 @@ const (
 
 	// FillOpacity is how much of the block shows through the paper. Without a
 	// backdrop blur this translucency, not a frosted material, is what makes
-	// the button sit in the content instead of on it.
+	// the button sit in the content instead of on it; it is also the base the
+	// tint of a frosted button starts from.
 	FillOpacity float32 = 0.72
 	// HoverOpacity and PressedOpacity lift the fill rather than tint it: the
 	// paper turns more solid, which reads as light on both appearances.
 	HoverOpacity   float32 = 0.88
 	PressedOpacity float32 = 0.96
+
+	// FrostHoverLift and FrostPressedLift deepen a frosted button's tint a
+	// little: glass has no opaque fill to raise, and Interactive grows the
+	// pane on its own, so the tint only needs to say the pointer is there.
+	FrostHoverLift   float32 = 0.04
+	FrostPressedLift float32 = 0.08
 
 	// SelectedOpacity is the accent's share of a selected button's fill; the
 	// hover and pressed values deepen it. A selected button's ink is the
@@ -80,6 +103,7 @@ type Model struct {
 	Label    string // accessible name and tooltip
 	Shape    Shape
 	Size     float32 // 0 = DefaultSize
+	Frost    Frost
 	Selected bool
 	Danger   bool
 	OnClick  func()
@@ -160,7 +184,30 @@ func Render(c *ui.Context, m Model) ui.Element {
 			opacity = HoverOpacity
 		}
 	}
-	b.Background(fill.Alpha(opacity)).Border(BorderWidth, border)
+	if m.Frost == FrostNone {
+		b.Background(fill.Alpha(opacity))
+	} else {
+		// Glass tints by its alpha, so the state lifts the tint where the
+		// paper fill would turn more solid. The tint is the same colour as
+		// the paper fill, accent or danger mix, which keeps a selected or
+		// destructive button saying so over the glass.
+		base := FillOpacity
+		if m.Selected {
+			base = SelectedOpacity
+		}
+		switch {
+		case b.Pressed():
+			base += FrostPressedLift
+		case b.Hovered():
+			base += FrostHoverLift
+		}
+		b.Material(glass.Glass{
+			Style:       frostStyle(m.Frost),
+			Tint:        fill.Alpha(min(base, 1)),
+			Interactive: true,
+		})
+	}
+	b.Border(BorderWidth, border)
 
 	b.Children(func() {
 		ui.Icon(c, m.Icon).Size(IconSize, IconSize).TextColor(ink)
@@ -170,6 +217,14 @@ func Render(c *ui.Context, m Model) ui.Element {
 		m.OnClick()
 	}
 	return b
+}
+
+// frostStyle maps a button's Frost to the toolkit's glass material.
+func frostStyle(f Frost) glass.Style {
+	if f == FrostClear {
+		return glass.Clear
+	}
+	return glass.Regular
 }
 
 // radius is the corner for a button of side size: half of it for a circle, a

@@ -36,6 +36,19 @@ func renderOn(t *testing.T, appearance *ui.Theme, m Model) (*ui.Tester, *image.R
 	return tt, tt.Image()
 }
 
+// renderOnBackground draws one button over a known backdrop, so a frosted
+// button's pixel can be read against the colour it covers.
+func renderOnBackground(t *testing.T, appearance *ui.Theme, backdrop ui.Color, m Model) (*ui.Tester, *image.RGBA) {
+	t.Helper()
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Themed(c, appearance).Fill().Background(backdrop).Children(func() {
+			Render(c, m).Absolute().Left(buttonX).Top(buttonY)
+		})
+	}, 120, 120)
+	tt.SetScale(1)
+	return tt, tt.Image()
+}
+
 func pixel(img *image.RGBA, x, y int) ui.Color {
 	c := img.RGBAAt(x, y)
 	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
@@ -217,5 +230,81 @@ func TestSizeDefaultsToThirty(t *testing.T) {
 		if got := Size(tc.dip); got != tc.want {
 			t.Errorf("Size(%v) = %v, want %v", tc.dip, got, tc.want)
 		}
+	}
+}
+
+func TestFrostRegularLetsTheBackdropThrough(t *testing.T) {
+	red := ui.RGB(255, 0, 0)
+	_, plain := renderOnBackground(t, ui.LightTheme(), red, Model{Key: "paper", Label: "Paper"})
+	_, img := renderOnBackground(t, ui.LightTheme(), red, Model{Key: "frost", Label: "Frost", Frost: FrostRegular})
+	got := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2))
+	paper := pixel(plain, int(buttonX+buttonW/2), int(buttonY+buttonW/2))
+	// The glass tones the red up while the paper at 72% only lets it through:
+	// a button without the material paints the paper's 181 and one on opaque
+	// paper paints 251.
+	if got == paper {
+		t.Fatalf("frosted fill = %+v, the plain paper blend: the material was dropped", got)
+	}
+	if got.G < 195 || got.G > 235 {
+		t.Fatalf("frosted fill = %+v, want the red toned to about 211 and still showing", got)
+	}
+	if got.R < 240 {
+		t.Fatalf("frosted fill = %+v, want the light surface over the red", got)
+	}
+}
+
+func TestFrostedHoverDeepensTheTint(t *testing.T) {
+	tt, img := renderOnBackground(t, ui.LightTheme(), ui.RGB(255, 0, 0), Model{
+		Key: "frost-hover", Label: "Frost Hover", Frost: FrostRegular,
+	})
+	rest := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2))
+	tt.Move(buttonX+buttonW/2, buttonY+buttonW/2)
+	tt.Frame()
+	hover := pixel(tt.Image(), int(buttonX+buttonW/2), int(buttonY+buttonW/2))
+	// Hover deepens the tint rather than an opaque fill; the glass's own
+	// hover lights the rim, which the centre does not see.
+	if hover.G < rest.G+3 {
+		t.Fatalf("hovered frost fill = %+v, want the tint deepened from %+v", hover, rest)
+	}
+}
+
+func TestFrostClearFollowsThePhotoBehindIt(t *testing.T) {
+	red, blue := ui.RGB(255, 0, 0), ui.RGB(0, 0, 255)
+	// A photo-like sweep with flat red and blue ends, under the button's own
+	// corners, where the clear glass can be read against each.
+	gradient := ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+		{Color: red, At: 0}, {Color: red, At: 0.3},
+		{Color: blue, At: 0.7}, {Color: blue, At: 1},
+	}}
+	render := func(t *testing.T, frost Frost) *image.RGBA {
+		t.Helper()
+		tt := ui.NewTester(func(c *ui.Context) {
+			ui.Themed(c, ui.LightTheme()).Fill().Background(ui.RGB(255, 255, 255)).Children(func() {
+				ui.Box(c).Absolute().Left(30).Top(55).Width(30).Height(30).LinearGradient(gradient)
+				Render(c, Model{Key: "gradient", Label: "Gradient", Frost: frost}).Absolute().Left(30).Top(55)
+			})
+		}, 120, 120)
+		tt.SetScale(1)
+		return tt.Image()
+	}
+	clear, plain := render(t, FrostClear), render(t, FrostNone)
+	// Five DIPs in from either side of the 30 DIP button.
+	const y = 70
+	left, right := pixel(clear, 35, y), pixel(clear, 55, y)
+	if left.R <= left.B+30 || right.B <= right.R+30 {
+		t.Fatalf("clear glass fill = (%+v, %+v), want the red then the blue behind it", left, right)
+	}
+	// It is still a surface, not a hole: the tint and tone lift the backdrop.
+	if left.G < 120 || right.R < 120 {
+		t.Fatalf("clear glass fill = (%+v, %+v), want the backdrop lifted to a legible surface", left, right)
+	}
+	// And it keeps more of the backdrop than the 72% paper does, which is the
+	// difference between the clear material and no material at all.
+	plainLeft, plainRight := pixel(plain, 35, y), pixel(plain, 55, y)
+	if right.R >= plainRight.R-5 {
+		t.Fatalf("clear glass fill = %+v on the blue side, want it clearer than the paper fill %+v", right, plainRight)
+	}
+	if left.G >= plainLeft.G-5 {
+		t.Fatalf("clear glass fill = %+v on the red side, want it clearer than the paper fill %+v", left, plainLeft)
 	}
 }

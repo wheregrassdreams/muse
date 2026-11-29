@@ -133,20 +133,24 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	}
 	img := h.tt.Image()
 
-	// The fill is the theme's paper at the token's 72%, not the old opaque
-	// panel: over the flat picture it lands on a blend of the two.
+	// The row sits on the picture, so its fill is clear glass, not the paper
+	// blend a row on the page would paint.
 	paper := theme.Paper(false)
 	blend := func(fg, bg uint8) uint8 {
 		return uint8(float32(fg)*actionbutton.FillOpacity + float32(bg)*(1-actionbutton.FillOpacity) + .5)
 	}
-	want := ui.RGB(blend(paper.R, picture.R), blend(paper.G, picture.G), blend(paper.B, picture.B))
+	plain := ui.RGB(blend(paper.R, picture.R), blend(paper.G, picture.G), blend(paper.B, picture.B))
+	want := frostedFill(t, ui.RGB(picture.R, picture.G, picture.B), false, actionbutton.FrostClear)
 	for _, tc := range []struct {
 		name string
 		rect ui.Rect
 	}{{"preview", preview}, {"source", source}} {
 		got := rgbaAt(img, int(tc.rect.X)+5, int(tc.rect.Y+tc.rect.H/2))
+		if got == plain {
+			t.Fatalf("%s fill = %+v, the plain paper blend: the row is not frosted", tc.name, got)
+		}
 		if got != want {
-			t.Fatalf("%s fill = %+v, want the translucent paper %+v", tc.name, got, want)
+			t.Fatalf("%s fill = %+v, want the token's clear glass %+v", tc.name, got, want)
 		}
 		// Two DIPs in and two down, the token's radius-10 squircle is still
 		// the picture; the old 5-radius chip had filled that corner.
