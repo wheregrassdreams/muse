@@ -21,6 +21,7 @@ import (
 	explorer "muse/nativeui/workbench/features/explorer"
 	settingsui "muse/nativeui/workbench/features/settings"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
+	"muse/platform/filesystem/documentstore"
 )
 
 // loadDoc replaces the active document's source, keeping the path the test
@@ -110,11 +111,13 @@ func (a *App) children(dir string) []string {
 }
 
 // newAppWithDocumentPorts builds the headless app with the document store an
-// untitled note needs in order to save through the dialog.
+// untitled note needs in order to save through the dialog. The store is
+// injected at construction so the initial pane owns it.
 func newAppWithDocumentPorts(t *testing.T) *App {
 	t.Helper()
-	a := New()
-	withDocumentPorts(t, a)
+	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
+	a.homeVisible = false
 	return a
 }
 
