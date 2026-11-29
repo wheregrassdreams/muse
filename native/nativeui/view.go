@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	applicationvault "muse/application/vault"
-	vaultfileapp "muse/application/vault/files"
 	doctypes "muse/document/types"
 	"muse/locales"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
@@ -26,7 +25,6 @@ import (
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/vault/files"
 	"muse/workspace"
 )
 
@@ -734,20 +732,7 @@ func (a *App) renderFilesSurface(c *ui.Context) {
 			},
 		},
 		Focus: &a.treeFocusHandle, OnAction: a.routeExplorerAction,
-		Children: func(directory string) []explorer.CatalogEntry {
-			entries := useCases.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfileapp.CatalogVersion{
-				Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
-			})
-			result := make([]explorer.CatalogEntry, len(entries))
-			for i, entry := range entries {
-				kind := explorer.CatalogFile
-				if entry.Kind == files.EntryDirectory {
-					kind = explorer.CatalogDirectory
-				}
-				result[i] = explorer.CatalogEntry{Path: entry.Path, Kind: kind}
-			}
-			return result
-		},
+		Children:    a.catalogChildren,
 		VisibleFile: doctypes.IsVisibleWorkspacePath,
 		IsDirectory: func(path string) bool { return useCases.IsCatalogDirectory(a.vault, path) },
 		Icon: func(path string, directory bool) *ui.SVG {

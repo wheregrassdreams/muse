@@ -191,6 +191,12 @@ type App struct {
 	// The canvas reads it instead of panelOpen so it moves with the slide
 	// instead of jumping at the ends.
 	panelW float32
+	// panelFitted records that the sidebar took its opening width from the
+	// window's first frame; a later resize leaves the user's width alone.
+	panelFitted bool
+	// treeRevealedFor is the vault-relative note the sidebar tree last opened
+	// its folders for.
+	treeRevealedFor string
 	// panelPrevTarget 是上一帧的宽度目标，用来识别「开着切换模块」。
 	panelPrevTarget float32
 	// panelDrag 累计一次边缘拖动，拖动期间面板宽度逐帧跟手；

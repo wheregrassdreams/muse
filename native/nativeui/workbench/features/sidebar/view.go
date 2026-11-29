@@ -23,12 +23,17 @@ type Collection struct {
 	Selected bool
 }
 
-// Note is one already ordered and already visible note row.
-type Note struct {
-	Path     string
-	Title    string
-	Icon     *ui.SVG
-	Selected bool
+// TreeRow is one visible row of the vault's file tree: a folder with its
+// depth and expansion, or a file. Path is opaque to this package and is
+// handed back unchanged when the row is used.
+type TreeRow struct {
+	Path      string
+	Title     string
+	Depth     int
+	Directory bool
+	Expanded  bool
+	Selected  bool
+	Icon      *ui.SVG
 }
 
 // ViewModel is the caller's projection of the sidebar. The host owns vault
@@ -39,11 +44,15 @@ type ViewModel struct {
 	ShowAI      bool
 	Collections []Collection
 	Types       []Collection
-	Notes       []Note
-	Labels      Labels
-	// ScrollEdge softens the note list as it scrolls under the fixed rows.
+	// Tree is the vault's visible file rows, already ordered and indented.
+	Tree   []TreeRow
+	Labels Labels
+	// Width is the panel's own width. The brand row drops the app's name
+	// rather than truncate it when the panel cannot hold it.
+	Width float32
+	// ScrollEdge softens the rows as they scroll under the brand row.
 	ScrollEdge bool
-	// Scroll keeps the list's place.
+	// Scroll keeps the rows' place.
 	Scroll *ui.ScrollState
 }
 
@@ -51,8 +60,8 @@ type ViewModel struct {
 // DefaultLabels, so a host only overrides what it wants to change.
 type Labels struct {
 	Types       string
-	Notes       string
-	EmptyNotes  string
+	Folders     string
+	EmptyTree   string
 	Search      string
 	New         string
 	NewMenu     string
@@ -72,8 +81,8 @@ type Labels struct {
 func DefaultLabels() Labels {
 	return Labels{
 		Types:       "Types",
-		Notes:       "Notes",
-		EmptyNotes:  "No notes yet",
+		Folders:     "Folders",
+		EmptyTree:   "No folders yet",
 		Search:      locales.MenuSearchWorkspace(),
 		New:         locales.DocumentNew(),
 		NewMenu:     locales.MenuNew(),
@@ -91,8 +100,8 @@ func DefaultLabels() Labels {
 func (l Labels) withDefaults() Labels {
 	d := DefaultLabels()
 	l.Types = or(l.Types, d.Types)
-	l.Notes = or(l.Notes, d.Notes)
-	l.EmptyNotes = or(l.EmptyNotes, d.EmptyNotes)
+	l.Folders = or(l.Folders, d.Folders)
+	l.EmptyTree = or(l.EmptyTree, d.EmptyTree)
 	l.Search = or(l.Search, d.Search)
 	l.New = or(l.New, d.New)
 	l.NewMenu = or(l.NewMenu, d.NewMenu)
@@ -120,8 +129,10 @@ type ActionKind uint8
 const (
 	// SelectCollection opens a collection home; CollectionID is set.
 	SelectCollection ActionKind = iota + 1
-	// OpenNote opens a note in the editor; Path is set.
+	// OpenNote opens a note or file in the editor; Path is set.
 	OpenNote
+	// ToggleFolder expands or collapses a tree folder; Path is set.
+	ToggleFolder
 	// Search opens workspace search.
 	Search
 	// NewNote creates a note in the active collection.
@@ -162,6 +173,12 @@ const (
 	// far below it.
 	sidebarEdgeReach = 14
 	sidebarEdgeBlur  = 6
+	// The brand row holds the app's name only when the panel is at least
+	// this wide; below it the name would truncate to an ellipsis, so the
+	// logo alone carries the identity. The assistant button costs one more
+	// icon and its gap.
+	brandNameMinWidth   = 214
+	brandNameMinWidthAI = 246
 )
 
 // Render draws the sidebar into the area its parent gives it: the full height
@@ -174,15 +191,38 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 10).Children(func() {
 		dragRow(c)
 		brandRow(c, model, labels, dispatch)
-		collectionRows(c, model.Collections, dispatch)
-		if len(model.Types) > 0 {
-			divider(c)
-			eyebrow(c, labels.Types)
-			typeRows(c, model.Types, dispatch)
+		// Collections, types and the vault's tree scroll as one page, so the
+		// sections keep their place together. The brand row above and the
+		// settings at the foot stay put.
+		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(model.Scroll)
+		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
+			// The rows blur and give up their alpha into the window's own
+			// background: no band is painted, so a translucent sidebar keeps
+			// the desktop's colour under its edge.
+			if _, height := c.Size(); height > 0 {
+				frac := min(min(model.Scroll.Y, sidebarEdgeReach)/height, 0.5)
+				body = body.
+					GradedBlur(sidebarEdgeBlur, ui.LinearGradient{
+						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
+						Start: 0, End: frac,
+					}).
+					MaskLinearGradient(ui.LinearGradient{
+						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
+						Start: 0, End: frac,
+					})
+			}
 		}
-		divider(c)
-		eyebrow(c, labels.Notes)
-		notes(c, model.Notes, labels, model.ScrollEdge, model.Scroll, dispatch)
+		body.Children(func() {
+			collectionRows(c, model.Collections, dispatch)
+			if len(model.Types) > 0 {
+				divider(c)
+				eyebrow(c, labels.Types)
+				typeRows(c, model.Types, dispatch)
+			}
+			divider(c)
+			eyebrow(c, labels.Folders)
+			treeRows(c, model.Tree, labels, dispatch)
+		})
 		footer(c, labels, dispatch)
 	})
 }
@@ -200,8 +240,14 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 	dark := t.Dark
 	ui.Row(c).Height(brandRowHeight).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 		logo(c)
-		ui.Text(c, appName(model.AppName)).FontSize(14).FontWeight(600).
-			TextColor(theme.SidebarText(dark)).SingleLine()
+		nameWidth := float32(brandNameMinWidth)
+		if model.ShowAI {
+			nameWidth = brandNameMinWidthAI
+		}
+		if model.Width >= nameWidth {
+			ui.Text(c, appName(model.AppName)).FontSize(14).FontWeight(600).
+				TextColor(theme.SidebarText(dark)).SingleLine()
+		}
 		vaultMenu(c, model, labels, dispatch)
 		ui.Spacer(c)
 		if model.ShowAI {
@@ -357,9 +403,12 @@ func folderIcon(folder Collection) *ui.SVG {
 	return icons.Folder()
 }
 
-func noteIcon(note Note) *ui.SVG {
-	if note.Icon != nil {
-		return note.Icon
+func rowIcon(row TreeRow) *ui.SVG {
+	if row.Icon != nil {
+		return row.Icon
+	}
+	if row.Directory {
+		return icons.Folder()
 	}
 	return icons.Note()
 }
@@ -387,70 +436,67 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	})
 }
 
-// noteRow opens a note: 32 high, a 14px document icon, 13.5 label.
-func noteRow(c *ui.Context, note Note, dispatch func(Action)) {
-	t := c.Theme()
-	dark := t.Dark
-	title := note.Title
-	if title == "" {
-		title = note.Path
-	}
-	row := ui.ButtonBase(c).Label(title).FillWidth().Height(rowHeight).Shrink(0).
-		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer)
-	switch {
-	case note.Selected:
-		row.Background(theme.SidebarSelected(dark))
-	case row.Hovered():
-		row.Background(hoverFill(t))
-	}
-	row.OnClick(func() {
-		emit(dispatch, Action{Kind: OpenNote, Path: note.Path})
-	})
-	row.Children(func() {
-		ui.Icon(c, noteIcon(note)).Size(13, 13).TextColor(theme.SidebarIcon(dark))
-		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(500).
-				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+// treeRows draws the vault's visible rows: folders carry a chevron and their
+// depth's indent, files line their icons up under the folder's.
+func treeRows(c *ui.Context, rows []TreeRow, labels Labels, dispatch func(Action)) {
+	if len(rows) == 0 {
+		ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
+			ui.Text(c, labels.EmptyTree).FontSize(12).
+				TextColor(c.Theme().TextMuted.Alpha(0.8)).Wrap()
 		})
+		return
+	}
+	ui.Column(c).FillWidth().Gap(1).Children(func() {
+		for _, row := range rows {
+			row := row
+			treeRow(c, row, dispatch)
+		}
 	})
 }
 
-// notes scrolls independently and fills the room the fixed sections leave.
-func notes(c *ui.Context, list []Note, labels Labels, scrollEdge bool, scroll *ui.ScrollState, dispatch func(Action)) {
-	ui.Box(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(scroll)
-		if scrollEdge && scroll != nil && scroll.Y > 0.5 {
-			// The rows blur and give up their alpha into the window's own
-			// background: no band is painted, so a translucent sidebar keeps
-			// the desktop's colour under its edge.
-			if _, height := c.Size(); height > 0 {
-				frac := min(min(scroll.Y, sidebarEdgeReach)/height, 0.5)
-				body = body.
-					GradedBlur(sidebarEdgeBlur, ui.LinearGradient{
-						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
-						Start: 0, End: frac,
-					}).
-					MaskLinearGradient(ui.LinearGradient{
-						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
-						Start: 0, End: frac,
-					})
+// treeRow is one tree line: 28 high, indented by depth, a chevron for a
+// folder, the file's own icon for a note.
+func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
+	t := c.Theme()
+	dark := t.Dark
+	title := row.Title
+	if title == "" {
+		title = row.Path
+	}
+	indent := float32(max(row.Depth, 0)) * 14
+	line := ui.ButtonBase(c).Label(title).FillWidth().Height(rowHeight).Shrink(0).
+		Radius(rowRadius).Padding(0, 8, 0, 8+indent).Gap(6).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer)
+	switch {
+	case row.Selected:
+		line.Background(theme.SidebarSelected(dark))
+	case line.Hovered():
+		line.Background(hoverFill(t))
+	}
+	if row.Directory {
+		line.OnClick(func() {
+			emit(dispatch, Action{Kind: ToggleFolder, Path: row.Path})
+		})
+	} else {
+		line.OnClick(func() {
+			emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
+		})
+	}
+	line.Children(func() {
+		if row.Directory {
+			glyph := icons.Chevron()
+			if row.Expanded {
+				glyph = icons.ChevronDown()
 			}
+			ui.Icon(c, glyph).Size(10, 10).Shrink(0).TextColor(theme.SidebarIcon(dark).Alpha(0.7))
+		} else {
+			// A file keeps the folder icon's place, so names line up.
+			ui.Box(c).Size(10, 10).Shrink(0)
 		}
-		body.Children(func() {
-			if len(list) == 0 {
-				ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
-					ui.Text(c, labels.EmptyNotes).FontSize(12).
-						TextColor(c.Theme().TextMuted.Alpha(0.8)).Wrap()
-				})
-				return
-			}
-			ui.Column(c).FillWidth().Gap(1).Children(func() {
-				for _, note := range list {
-					note := note
-					noteRow(c, note, dispatch)
-				}
-			})
+		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
+		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+			ui.Text(c, title).FontSize(12.5).FontWeight(500).
+				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 		})
 	})
 }
