@@ -107,6 +107,12 @@ func (a *App) renderTabsBar(c *ui.Context) {
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.openNoteInTab(absolute)
 			}
+		case tabs.OpenInNewWindow:
+			// The shell owns one OS window (shell.Runtime.openWindow reuses
+			// it) and this App is all of that window's state. A second window
+			// over the same App would draw the same workspace twice, so the
+			// intent stops here until a window gets an App of its own.
+			_ = action.Path
 		case tabs.New:
 			if a.root != "" {
 				a.newFileIn(a.activeDirectory())

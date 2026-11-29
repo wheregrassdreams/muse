@@ -131,10 +131,13 @@ const (
 	CopyLink
 	// Reveal expands the tree to where the tab's document sits.
 	Reveal
+	// OpenInNewWindow opens the note a pill was dragged out of the window
+	// with in a window of its own; Path is set and the tab stays.
+	OpenInNewWindow
 )
 
-// Action is one user intent. TabID is set for Activate and Close; ItemID for
-// More; Path for OpenPath.
+// Action is one user intent. TabID is set for Activate, Close and
+// OpenInNewWindow; ItemID for More; Path for OpenPath and OpenInNewWindow.
 type Action struct {
 	Kind   ActionKind
 	TabID  string
@@ -647,6 +650,15 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 	b = dnd.Carries(b, carried, "tabs")
 	if drag != nil {
 		drag.Drag.Track(b, carried)
+	}
+	// A pill let go past the window's edge asks for a window of its own. The
+	// release point is in window coordinates even outside it; the strip keeps
+	// the tab, so the note may be open in both windows.
+	if at, missed := b.DragMissed(); missed {
+		windowWidth, windowHeight := c.Size()
+		if decision := DecideRelease(tab, at, ui.Rect{W: windowWidth, H: windowHeight}); decision.Kind == ReleaseOpenElsewhere {
+			emit(dispatch, Action{Kind: OpenInNewWindow, TabID: decision.TabID, Path: decision.Path})
+		}
 	}
 	_, _, over := b.PointerPosition()
 	hovered := over || b.Hovered()
