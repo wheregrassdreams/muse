@@ -972,7 +972,8 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 	tester, _ := render(t, testModel(), false)
 	img := tester.Image()
 
-	// The first inked column past the disclosure slot is the row's icon.
+	// The row's icon is the first ink past its own left padding (a folder's
+	// chevron lives inside that padding, left of the icon).
 	iconColumn := func(label string) int {
 		t.Helper()
 		rect, ok := tester.Find(label)
@@ -981,7 +982,7 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 		}
 		y := int(rect.Y + rect.H/2)
 		page := img.RGBAAt(int(rect.X)+int(rect.W)-4, y)
-		for x := int(rect.X) + 24; x < int(rect.X)+int(rect.W)-4; x++ {
+		for x := int(rect.X) + 8; x < int(rect.X)+int(rect.W)-4; x++ {
 			c := img.RGBAAt(x, y)
 			if page.R-c.R > 20 || c.R-page.R > 20 || page.G-c.G > 20 || c.G-page.G > 20 {
 				return x
@@ -999,7 +1000,7 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 	// A note one level down is one slot further in. A pixel either way is the
 	// two glyphs' own antialiasing, not the layout.
 	note := iconColumn("Roadmap")
-	if got, want := note-collection, int(rowSlot); diff(float32(got), float32(want)) > 1 {
+	if got, want := note-collection, int(rowIndent); diff(float32(got), float32(want)) > 1 {
 		t.Fatalf("a depth-1 note's icon is %d past the collection's, want %d", got, want)
 	}
 }
