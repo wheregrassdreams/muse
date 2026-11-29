@@ -28,9 +28,10 @@ sh scripts/go.sh -C native test ./nativeui \
   -run 'TestSelfReferenceDeletesLikeAnyOtherText|TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion' -count=1 -v
 ```
 
-The committed failing test is
+The test that pinned the bug is
 `nativeui/selfref_integration_test.go:TestSelfReferenceDeletesLikeAnyOtherText`.
-Its `pointer drag deletes the reference` subtest fails with:
+Before the fix (commit `3ae77dd`) its `pointer drag deletes the reference`
+subtest failed with:
 
 ```
 the self-reference "[[Self]]" survived Backspace:
@@ -46,11 +47,11 @@ the link index still has the deleted self-reference:
 (The `Start:121` is the offset after the autosaved frontmatter and the `x`
 prepended by the failed attempt; the link itself never moved.)
 
-The other subtests pass and bracket the failure:
+Before the fix the other subtests passed and bracketed the failure:
 
 | Subtest | Result | What it shows |
 | --- | --- | --- |
-| `pointer drag deletes the reference` | **fails** | pointer selection on a self wiki link starts no selection; caret parks at 0 |
+| `pointer drag deletes the reference` | **failed before `3ae77dd`** | pointer selection on a self wiki link started no selection; caret parked at 0 |
 | `keyboard selection deletes the reference` | passes | once a selection exists, Backspace, autosave, the file and the index all drop the reference |
 | `pointer drag deletes a self embed` (`![[Self]]`) | passes | embeds are not navigation targets; the press selects the atom and Backspace removes it |
 | `pointer drag deletes a Markdown link to the note` (`[itself](Self.md)`) | passes | plain clicks do not follow Markdown links; the drag selects and deletes |
@@ -192,11 +193,11 @@ within the note rather than opening another document.
    `wiki:Self` to `{Path: "Self.md", Offset: 0}`; the absence of an anchor is
    what makes the destination the top of the note.
 
-## Proposed fix (not committed)
+## The fix (`3ae77dd`)
 
-Give the editor a navigation predicate so a plain press on a link that resolves
-to the note being edited stays an edit instead of being consumed as
-navigation:
+The editor now consults a navigation predicate on a wiki-link press, so a plain
+press on a link that resolves to the note being edited stays an edit instead of
+being consumed as navigation:
 
 * `nativeui/workbench/features/editor/production_editor.go` — add
   `LinkNavigates func(url string) bool` to `Options` (nil means navigate, as
@@ -205,12 +206,13 @@ navigation:
   branch, consume the press only when Cmd is held or the predicate is nil or
   returns true; otherwise fall through so the existing caret/drag path runs.
 * `nativeui/app.go` — wire `LinkNavigates: a.linkNavigates` in `editorOptions`
-  and add `(*App).linkNavigates`: strip `wiki:`; return true when the target
-  carries `#`/`^` (in-note heading and block navigation must stay); resolve the
-  href with `linkNavigation().ResolveClick`; return false only for
-  `LinkDestinationNote` whose root-joined path cleans equal to
-  `a.documentPath()`; return true for everything else (pending/unknown index,
-  files, images, external URLs).
+  and add `(*App).linkNavigates`: resolve the href with
+  `linkNavigation().ResolveClick`; return false for `LinkDestinationIgnored`
+  (an unresolved target has nowhere to go, so it must not eat the press);
+  for `LinkDestinationNote`, keep `#`/`^` targets navigating and return false
+  only when the root-joined target path cleans equal to `a.documentPath()`;
+  return true for everything else (pending/unknown index, files, images,
+  external URLs).
 
 This keeps ordinary-click-opens for every other target (the pinned
 `TestWikiLinkOpensOnOrdinaryClick` and
@@ -218,13 +220,21 @@ This keeps ordinary-click-opens for every other target (the pinned
 `[[Self#Heading]]`/`[[Self^block]]` navigation, and makes a bare self-link
 behave like text for both a click and a drag.
 
-I verified the sketch locally: with the predicate wired, the failing subtest
-turns green and the existing link tests pass. The prototype was reverted before
-committing, as requested; only the failing test and this document are on the
-branch.
+The implemented change makes the reproduction subtest green and keeps
+`TestWikiLinkOpensOnOrdinaryClick` and
+`TestWikiLinkClickUsesVaultIndexAndHeadingAnchor` green. The new
+`TestSelfReferenceLinkNavigationPolicy` pins the seam end to end: a bare self
+link and an unresolved target do not navigate (the press places the caret),
+while an anchored self link and a link to another note do.
+
+Verification: `go test ./nativeui -count=1` passes. `go test ./nativeui/... -count=1`
+still reports failures in `features/editor` (Vim/table state), `features/editor/surface`
+(save-as path) and `framework/components/actionbutton` (colour); the same tests
+fail with the three changed files reverted to `e8cb90a`, so they predate this fix.
 
 Risk: the change is user-visible (a bare self-link click now places the caret
-instead of scrolling to the top), so it deserves a changelog line. Path
+instead of scrolling to the top; Cmd-click still follows it), so it deserves a
+changelog line. Path
 identity is lexical (`filepath.Clean`); a symlinked or differently spelled
 current path would simply fall back to navigating (today's behaviour), not
 break deletion. The predicate resolves in memory on a press, with the index's
