@@ -19,10 +19,9 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	if a.homeMode == int(vaulthome.List) {
 		mode = vaulthome.List
 	}
-	title := collection.Label
-	if collection.ID != "" {
-		title = a.collectionLabel(collection)
-	}
+	// The page is named the way the type's sidebar row is: a renamed type
+	// keeps one name wherever the reader meets it.
+	title := a.typeLabel(collection)
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(count),
 		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,

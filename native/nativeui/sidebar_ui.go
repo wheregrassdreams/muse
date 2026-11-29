@@ -77,7 +77,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	}
 	for _, collection := range a.librarySnapshot.Types {
 		projected := sidebar.Collection{
-			ID: collection.ID, Label: a.typeRowLabel(collection),
+			ID: collection.ID, Label: a.typeLabel(collection),
 			Icon: a.typeRowIcon(collection), Selected: collection.ID == a.activeCollection,
 		}
 		// A type's icon picker edits the store key that is the collection ID,

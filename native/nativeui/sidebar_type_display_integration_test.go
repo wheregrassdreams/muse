@@ -267,3 +267,51 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 		t.Fatalf("an empty rename stored a display label: %q", got)
 	}
 }
+
+// TestRenamedTypeShowsItsLabelOnItsHomePage: the type's own page header reads
+// the same registry label as its sidebar row, so a rename names the type the
+// same way wherever the reader meets it; dropping the override restores the
+// library's label on both.
+func TestRenamedTypeShowsItsLabelOnItsHomePage(t *testing.T) {
+	app, tester, _ := typeDisplayFixture(t)
+	if err := app.typeDisplay.setLabel("type:project", "Bets"); err != nil {
+		t.Fatalf("store the display label: %v", err)
+	}
+	app.selectCollection("type:project")
+	tester.Frame()
+	if _, ok := tester.Find("Bets"); !ok {
+		t.Fatalf("the sidebar row lost the renamed type; texts=%q", tester.Texts())
+	}
+	if tester.HasText("Project") {
+		t.Fatalf("the sidebar still shows the library label beside the rename; texts=%q", tester.Texts())
+	}
+
+	home := ui.NewTester(app.renderCollectionHome, 900, 700)
+	home.Frame()
+	if _, ok := home.Find("Bets"); !ok {
+		t.Fatalf("the type's own page header still says Project; texts=%q", home.Texts())
+	}
+	if home.HasText("Project") {
+		t.Fatalf("the type's own page kept the library label; texts=%q", home.Texts())
+	}
+
+	// Dropping the override falls back to the library label, in both places.
+	if err := app.typeDisplay.clearLabel("type:project"); err != nil {
+		t.Fatalf("clear the display label: %v", err)
+	}
+	tester.Frame()
+	if _, ok := tester.Find("Project"); !ok {
+		t.Fatalf("the sidebar did not fall back to the library label; texts=%q", tester.Texts())
+	}
+	if tester.HasText("Bets") {
+		t.Fatalf("the sidebar kept the cleared label; texts=%q", tester.Texts())
+	}
+	home = ui.NewTester(app.renderCollectionHome, 900, 700)
+	home.Frame()
+	if _, ok := home.Find("Project"); !ok {
+		t.Fatalf("the page header did not fall back to the library label; texts=%q", home.Texts())
+	}
+	if home.HasText("Bets") {
+		t.Fatalf("the page header kept the cleared label; texts=%q", home.Texts())
+	}
+}
