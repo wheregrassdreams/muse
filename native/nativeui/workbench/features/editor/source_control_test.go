@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 )
 
 // ink reports whether anything is painted inside r.
@@ -21,10 +22,10 @@ func ink(h *harness, r ui.Rect) bool {
 	return false
 }
 
-// TestASourceControlShowsABlockAsMarkdown: a block draws itself, and a
-// control at its top right corner (the `</>` of a block's tools) shows the
-// Markdown it is written as: the table stops being cells and becomes the
-// lines of its source, which is what the caret then edits.
+// TestASourceControlShowsABlockAsMarkdown: a block draws itself, and its
+// source action at the top right corner — the shared action row's code-xml
+// button — shows the Markdown it is written as: the table stops being cells
+// and becomes the lines of its source, which is what the caret then edits.
 func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 	const src = "| 甲 | 乙 |\n| --- | --- |\n| a | b |"
 	h := newHarness(t, src)
@@ -37,18 +38,18 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 	if tbl == nil {
 		t.Fatal("the source made no table")
 	}
-	chip := h.e.sourceChip(tbl)
-	if ink(h, chip) {
-		t.Fatal("the control is painted before the pointer is on the block")
+	if _, ok := h.tt.Find(locales.EditorSourceAction()); ok {
+		t.Fatal("the control is drawn before the pointer is on the block")
 	}
 	// The pointer on the block shows its tools.
-	h.tt.Move(h.e.colX+40, tbl.y+20)
+	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
 	h.frame()
-	if !ink(h, chip) {
-		t.Fatal("the control is not painted while the pointer is on the block")
+	action, ok := h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the control is not drawn while the pointer is on the block; texts=%v", h.tt.Texts())
 	}
 	// The control turns the block into its source.
-	h.tt.ClickAt(chip.X+6, chip.Y+4)
+	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
 	h.frame()
 	l := h.e.leafAt(h.e.Caret())
 	if l == nil || l.kind != kRaw || l.view == nil {
@@ -62,9 +63,12 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 			t.Fatal("the table's cells are still units while it shows its source")
 		}
 	}
-	// And back again.
-	chip = h.e.sourceChip(l)
-	h.tt.ClickAt(chip.X+6, chip.Y+4)
+	// And back again, from the row that stays on the source view.
+	action, ok = h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		t.Fatal("the source view has no source control")
+	}
+	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
 	h.frame()
 	back := false
 	for _, x := range h.e.leaves {
@@ -87,19 +91,25 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 			tbl = l
 		}
 	}
-	h.tt.Move(h.e.colX+40, tbl.y+20)
+	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
 	h.frame()
 	if h.e.hoverBlock != tbl.lineStart {
 		t.Fatalf("hoverBlock = %d, want the table at %d", h.e.hoverBlock, tbl.lineStart)
 	}
-	chip := h.e.sourceChip(tbl)
-	h.tt.Move(h.e.colX+40, tbl.y+tbl.h+80)
+	action, ok := h.tt.Find(locales.EditorSourceAction())
+	if !ok {
+		t.Fatal("the control is not drawn while the pointer is on the block")
+	}
+	h.tt.Move(h.e.colX+40, tbl.y+tbl.h+80-h.e.scroll.Y)
 	h.frame()
 	if h.e.hoverBlock != -1 {
 		t.Fatalf("hoverBlock = %d, want none", h.e.hoverBlock)
 	}
-	if ink(h, chip) {
+	if _, ok := h.tt.Find(locales.EditorSourceAction()); ok {
 		t.Fatal("the control stayed after the pointer left the block")
+	}
+	if ink(h, action) {
+		t.Fatal("ink stayed where the control was after the pointer left the block")
 	}
 }
 
