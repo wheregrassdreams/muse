@@ -197,8 +197,10 @@ func TestWikiLinkClickUsesVaultIndexAndHeadingAnchor(t *testing.T) {
 	a.openPathNow(source)
 	a.openLink("wiki:Atlas/Target#Second heading")
 	waitDocument(t, tt, func() bool { return a.documentPath() == target })
-	if got, want := a.noteEditor().NavigationCommands().Caret(), strings.Index(a.documentSource(), "Second heading")-len("## "); got != want {
-		t.Fatalf("wiki click caret = %d, want heading source offset %d", got, want)
+	// The heading marker is hidden in the rendered document, so the caret
+	// stops at the heading text, the first visible caret stop of its line.
+	if got, want := a.noteEditor().NavigationCommands().Caret(), strings.Index(a.documentSource(), "Second heading"); got != want {
+		t.Fatalf("wiki click caret = %d, want heading text offset %d", got, want)
 	}
 	current := a.documentPath()
 	a.openWiki("note#Missing heading")
