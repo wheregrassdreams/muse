@@ -164,6 +164,9 @@ type leafView struct {
 	// slotOverflow is how the slot holding this view treats a line wider than
 	// the column: the raw table source scrolls across instead of wrapping.
 	slotOverflow SlotOverflow
+	// pictureEntered tells a picture block's view that shows its own Markdown
+	// on the first line of the slot, with the picture scaled below it.
+	pictureEntered bool
 	// block is an object drawn below the text, or alone: a formula, an
 	// image of HTML; bx and by place it.
 	block  *object
@@ -210,7 +213,7 @@ type viewKey struct {
 	typedBreaks         string
 	kind                leafKind
 	level               int
-	flags               uint8
+	flags               uint16
 	width               float32
 	reveal              int
 	headingMarkerReveal bool
@@ -237,7 +240,7 @@ type viewParams struct {
 	typedBreaks         string
 	kind                leafKind
 	level               int
-	flags               uint8
+	flags               uint16
 	width               float32
 	reveal              int
 	headingMarkerReveal bool
@@ -265,7 +268,7 @@ func (k *viewKey) params() viewParams {
 }
 
 const (
-	fPending uint8 = 1 << iota
+	fPending uint16 = 1 << iota
 	fSetext
 	fHeader
 	fFront
@@ -275,14 +278,20 @@ const (
 	// draws, so it is not the view to keep across frames.
 	fSource
 	fFolded
+	// fPictureEntered is a picture block whose own Markdown is open on the
+	// first line of its slot: a different view of the same text.
+	fPictureEntered
 )
 
 // leafFlags returns the flags of a leaf's view key, the editor's own above
 // the leaf's.
-func (e *Editor) leafFlags(l *leaf, header bool) uint8 {
+func (e *Editor) leafFlags(l *leaf, header bool) uint16 {
 	f := leafFlags(l, header)
 	if e.sourceOK && e.sourceAt == l.lineStart {
 		f |= fSource
+	}
+	if e.pictureEntered(l) {
+		f |= fPictureEntered
 	}
 	if e.isFoldedHeading(l) {
 		f |= fFolded
@@ -291,8 +300,8 @@ func (e *Editor) leafFlags(l *leaf, header bool) uint8 {
 }
 
 // leafFlags returns the flags of a leaf's key.
-func leafFlags(l *leaf, header bool) uint8 {
-	var f uint8
+func leafFlags(l *leaf, header bool) uint16 {
+	var f uint16
 	if l.pending {
 		f |= fPending
 	}
@@ -458,6 +467,11 @@ func (e *Editor) textFont(l *leaf) ui.Font {
 
 // textView lays out a paragraph, a heading, a table cell or the phantom.
 func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bool, align syntax.IncrementalAlign) *leafView {
+	if e.pictureEntered(l) {
+		// The block is its own Markdown on the first line of the slot, and
+		// the picture below it: not the paragraph it draws as.
+		return e.pictureEnteredView(l, width, at, withCompose)
+	}
 	f := e.textFont(l)
 	b := e.newBuilder(l, at, withCompose, f.Size, width)
 	b.quoteDepth = quoteDepth(l)

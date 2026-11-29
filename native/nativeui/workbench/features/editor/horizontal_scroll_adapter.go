@@ -59,10 +59,28 @@ func (e *Editor) horizontalViewport(l *leaf) ui.Rect {
 	if l.kind == kRaw && l.view != nil && l.view.slotOverflow == SlotScrollX {
 		return e.tableSourceSlot(l, l.view)
 	}
+	if e.pictureEntered(l) {
+		// The Markdown line scrolls inside the picture's slot, not past it.
+		if slot, ok := e.pictureEnteredSlot(l); ok {
+			return slot
+		}
+	}
 	return blockViewport(l)
 }
 
 func blockContentWidth(l *leaf) float32 {
+	if l == nil {
+		return 0
+	}
+	if l.view != nil && l.view.pictureEntered {
+		// The picture's Markdown is shaped unwrapped: its content is as wide
+		// as the tag is long, and the slot scrolls across it.
+		if l.view.layout == nil {
+			return l.w
+		}
+		tw, _ := l.view.layout.Size()
+		return max(l.w, tw)
+	}
 	if l.kind == kTable && l.geom != nil {
 		return l.geom.w
 	}

@@ -44,6 +44,11 @@ func (e *Editor) vimImageRowCaretRect(l *leaf) (ui.Rect, bool) {
 	if !active || l == nil || l.lineStart != state.LineStart {
 		return ui.Rect{}, false
 	}
+	if state.Row == 0 {
+		// The block's first row is its Markdown line, real text: the caret
+		// is the text's own, wherever on the line it stands.
+		return ui.Rect{}, false
+	}
 	box, rows, ok := e.vimImageGeometry(l)
 	if !ok {
 		e.clearVimImageRow()
@@ -99,7 +104,9 @@ func (e *Editor) enterVimImageRow(l *leaf, dir int, extend bool) bool {
 	if !e.vimImageRows.Enter(l.lineStart, rows, dir) {
 		return false
 	}
-	e.startVimImageEnter(l.lineStart, time.Now())
+	// Vim's way in shows the block's Markdown line: it is the only text the
+	// block has, and the row the walk starts on.
+	e.enterPicture(l, enteredForVim, time.Now())
 	e.setCaretKeepGoal(l.lineStart, extend)
 	if extend {
 		e.setSessionInclusive(false)
@@ -110,7 +117,10 @@ func (e *Editor) enterVimImageRow(l *leaf, dir int, extend bool) bool {
 
 func (e *Editor) vimVirtualImageLineRange() (int, int, bool) {
 	state, active := e.vimImageRows.State()
-	if !active || !e.vimImageRowsActive() {
+	if !active || !e.vimImageRowsActive() || state.Row == 0 {
+		// Row 0 is the block's Markdown line, real text: an edit there is the
+		// ordinary one, character by character. Only the picture's rows
+		// below it stand for the line as a whole.
 		return 0, 0, false
 	}
 	l := e.leafAt(state.LineStart)

@@ -81,9 +81,27 @@ const (
 	vimBlockExitDuration  = 170 * time.Millisecond
 )
 
-// vimImageEnter is the transient entry of one picture block.
+// pictureEnter is why a picture block is entered. Both reasons show the same
+// thing — the block's own Markdown on the first line of its slot, the picture
+// shrunk below it — because the block's Markdown is the only text it has.
+type pictureEnter uint8
+
+const (
+	// enteredForVim is Vim's way in: the cursor walks the block's stops and
+	// stands on its Markdown line.
+	enteredForVim pictureEnter = iota
+	// enteredForSource is the source action's way in: the caret goes to the
+	// Markdown line and types there.
+	enteredForSource
+)
+
+// vimImageEnter is the transient entry of one picture block. Vim enters it for
+// the lines the block yields and the source action enters it for its Markdown:
+// one state, one slot, one entering ramp. The field keeps its name because the
+// picture's Vim walk owned it first; the reason says which way in it was.
 type vimImageEnter struct {
 	lineStart int
+	reason    pictureEnter
 	started   time.Time
 	active    bool
 }
@@ -140,44 +158,26 @@ func (h *imageVimHost) DrawIn(p *ui.Painter, line int, t float32) {
 	h.e.paintImageVimHost(p, h, line, t)
 }
 
-// vimImageMinScale is the smallest the entered picture is drawn. The slot is
-// what gives way, not the picture: below this the picture stops reading as a
-// picture at all, so the shrink is refused instead (see yieldsLine).
-const vimImageMinScale float32 = .25
-
-// yieldsLine reports whether the slot has a line to give the entering caret. A
-// slot under two lines tall has none: shrinking it would leave a sliver, and
-// the picture would seem to vanish while the cursor is inside its block.
-func (h *imageVimHost) yieldsLine() bool {
-	return h != nil && h.lineHeight > 0 && h.slot.H > 2*h.lineHeight
-}
-
 // scaleAt is the picture's scale at t. Ease-out cubic reaches most of the way
 // early: at half the time the picture is already 87.5% of the way to its
 // shrunk size, which reads as the page yielding rather than a linear zoom.
+// An entered picture always gives its first line up: that line is the block's
+// Markdown, and a picture too short to leave one leaves none of itself.
 func (h *imageVimHost) scaleAt(t float32) float32 {
-	if !h.yieldsLine() {
-		return 1
-	}
-	target := max((h.slot.H-h.lineHeight)/h.slot.H, vimImageMinScale)
+	target := max(1-h.lineHeight/max(h.slot.H, 1), 0)
 	return 1 + (target-1)*easeOutCubic(t)
 }
 
 // rectAt returns the picture's box at t and the eased progress that places it
-// below the first virtual line.
+// below the freed first line.
 func (h *imageVimHost) rectAt(t float32) (ui.Rect, float32) {
-	if !h.yieldsLine() || h.Lines() <= 1 {
-		// No line to yield: the picture keeps the fitted box it was laid out
-		// in, rather than collapsing into the line the caret entered.
-		return h.picture, 0
-	}
 	eased := easeOutCubic(t)
 	scale := h.scaleAt(t)
 	w, height := h.picture.W*scale, h.picture.H*scale
-	if !(w >= 1 || height >= 1) {
-		// A geometry too small or too odd to shrink keeps the fitted box: an
-		// entered block must never paint nothing.
-		return h.picture, 0
+	if w < 1 || height < 1 {
+		// The line takes the slot whole: there is no room left for the
+		// picture, and it is not painted over the text it opened.
+		return ui.Rect{}, 0
 	}
 	return ui.Rect{
 		X: h.slot.X + (h.slot.W-w)/2,
@@ -238,22 +238,46 @@ func (e *Editor) vimBlockWalkActive() bool {
 	return e.Keymap() == "vim" && e.vimController().Mode() != helix.ModeInsert
 }
 
-func (e *Editor) startVimImageEnter(lineStart int, now time.Time) {
-	e.vimImageEnter = vimImageEnter{lineStart: lineStart, started: now, active: true}
+// enterPicture enters a picture block for one of the two reasons. Both show
+// the block's Markdown on the first line of its slot, with the picture shrunk
+// below it; the reason only decides how the caret arrives. Vim's way in leaves
+// the mode alone: it is walking in Normal and stands on the line. The source
+// action's way in puts the caret on the line and types.
+func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time) {
+	if l == nil || !e.pictureBlock(l) {
+		return
+	}
+	e.vimImageEnter = vimImageEnter{lineStart: l.lineStart, reason: reason, started: now, active: true}
 	// Entering again takes the picture over from a restore in flight.
 	e.vimImageExit.active = false
+	// The block now shows its Markdown line instead of the picture alone.
+	e.leavesLaid = false
+	if reason != enteredForSource {
+		return
+	}
+	// The control's way in is the text. The caret goes into the alt text,
+	// which is the part of the tag a first keystroke cannot break: typing
+	// beside the tag would stop the block being a picture and take the line
+	// away under the typist.
+	at := min(l.start+2, l.end)
+	e.setSessionSelection(at, at)
+	if e.Keymap() == "vim" || e.Keymap() == "helix" {
+		e.modalSetMode(helix.ModeInsert)
+	}
+	e.blinkStart = time.Now()
 }
 
 // beginVimImageExit starts the picture growing back after the cursor leaves
-// its block. It begins at the entry progress the picture was drawn at, so a
-// quick visit leaves it where it is and a settled one grows it all the way.
+// its block, and puts the block's Markdown away. It begins at the entry
+// progress the picture was drawn at, so a quick visit leaves it where it is
+// and a settled one grows it all the way.
 func (e *Editor) beginVimImageExit(lineStart int, now time.Time) {
-	if e.vimImageExit.active {
-		return
-	}
 	from, ok := e.vimImageEnterProgress(lineStart, now)
 	if !ok {
 		from = 1
+	}
+	if e.vimImageExit.active {
+		return
 	}
 	if from < .01 {
 		// The picture was never shrunk, so there is nothing to grow back.
@@ -262,6 +286,8 @@ func (e *Editor) beginVimImageExit(lineStart int, now time.Time) {
 	}
 	e.vimImageExit = vimImageExit{lineStart: lineStart, started: now, from: from, active: true}
 	e.vimImageEnter.active = false
+	// The block draws its picture alone again, under the restore.
+	e.leavesLaid = false
 }
 
 // vimImageExitProgress is how shrunk the leaving picture still is, 1 down to 0:
@@ -284,6 +310,17 @@ func (e *Editor) vimImageExitProgress(lineStart int, now time.Time) (float32, bo
 func (e *Editor) vimImageEnterProgress(lineStart int, now time.Time) (float32, bool) {
 	s := e.vimImageEnter
 	if !s.active || s.lineStart != lineStart {
+		return 0, false
+	}
+	p := float32(now.Sub(s.started)) / float32(vimImageEnterDuration)
+	return min(max(p, 0), 1), true
+}
+
+// pictureEnterProgress is how far the entered block's ramp has come, whichever
+// way in it was entered.
+func (e *Editor) pictureEnterProgress(now time.Time) (float32, bool) {
+	s := e.vimImageEnter
+	if !s.active {
 		return 0, false
 	}
 	p := float32(now.Sub(s.started)) / float32(vimImageEnterDuration)
@@ -346,20 +383,21 @@ func (e *Editor) syncVimBlockVisit() {
 		// rather than on whatever source offset the caret held.
 		e.vimImageRows.Enter(l.lineStart, rows, 1)
 	}
-	e.startVimImageEnter(l.lineStart, now)
+	e.enterPicture(l, enteredForVim, now)
 }
 
 // noteVimBlockCaret is the one place the block visit follows a caret move. It
-// starts the entry ramp on the picture, moves the single stop, and starts the
-// exit slide before clearing the block the cursor just left.
+// enters the picture, moves the single stop, and starts the exit slide before
+// clearing the block the cursor just left.
 func (e *Editor) noteVimBlockCaret(prev int) {
 	cur := e.Caret()
 	if cur == prev {
 		return
 	}
 	if !e.vimBlockWalkActive() {
+		// Not a modal walk: the entered block, if any, is the source
+		// action's and is closed by the selection leaving it.
 		e.vimOneStop.active = false
-		e.vimImageEnter.active = false
 		return
 	}
 	curLeaf := e.leafAt(cur)
@@ -379,13 +417,13 @@ func (e *Editor) noteVimBlockCaret(prev int) {
 		}
 		if inPicture && (!e.vimOneStop.active || e.vimOneStop.lineStart != curLeaf.lineStart) {
 			e.vimOneStop = vimOneStop{lineStart: curLeaf.lineStart, active: true}
-			e.startVimImageEnter(curLeaf.lineStart, now)
+			e.enterPicture(curLeaf, enteredForVim, now)
 		}
 	} else {
 		prevLeaf := e.leafAt(prev)
 		wasInPicture := prevLeaf != nil && e.pictureBlock(prevLeaf)
 		if inPicture && !wasInPicture {
-			e.startVimImageEnter(curLeaf.lineStart, now)
+			e.enterPicture(curLeaf, enteredForVim, now)
 		}
 	}
 	if !inPicture {
@@ -393,38 +431,24 @@ func (e *Editor) noteVimBlockCaret(prev int) {
 	}
 }
 
-// vimOneStopCaretRectAt returns the caret on the slot's first virtual line for
-// the block starting at lineStart, if it still draws a slot.
+// vimOneStopCaretRectAt returns the caret standing on the block's Markdown
+// line, if the block still draws a slot. The single stop is that line now: the
+// block's only text is the text the picture was written as.
 func (e *Editor) vimOneStopCaretRectAt(lineStart int) (ui.Rect, bool) {
-	l := e.leafAt(lineStart)
-	if l == nil {
-		return ui.Rect{}, false
-	}
-	return e.vimOneStopCaretRect(l)
-}
-
-func (e *Editor) vimOneStopCaretRect(l *leaf) (ui.Rect, bool) {
-	if e.opts.VimBlockWalk != VimWalkOneStop || !e.vimOneStop.active || l == nil || e.vimOneStop.lineStart != l.lineStart {
+	if e.opts.VimBlockWalk != VimWalkOneStop || !e.vimOneStop.active || e.vimOneStop.lineStart != lineStart {
 		return ui.Rect{}, false
 	}
 	if !e.vimBlockWalkActive() {
 		return ui.Rect{}, false
 	}
-	_, slot, _, ok := e.pictureGeometry(l)
-	if !ok {
-		return ui.Rect{}, false
-	}
-	lineHeight := max(e.lk.size*e.lk.lh, 1)
-	return ui.Rect{X: slot.X, Y: slot.Y, W: 1, H: min(lineHeight, slot.H)}, true
+	return e.caretRectStatic(lineStart)
 }
 
-// vimImageAnimation returns how to draw a picture block that Vim is walking or
-// has just left: the entry progress, or the restore's progress while the
-// picture grows back.
+// vimImageAnimation returns how to draw a picture block that has just been
+// left: the restore's progress while the picture grows back. An entered block
+// draws its Markdown line through the ordinary view instead (see
+// paintPictureEnteredPicture).
 func (e *Editor) vimImageAnimation(l *leaf, now time.Time) (line int, t float32, ok bool) {
-	if line, t, entered := e.vimImagePresentation(l, now); entered {
-		return line, t, true
-	}
 	if l == nil {
 		return 0, 0, false
 	}
@@ -434,41 +458,21 @@ func (e *Editor) vimImageAnimation(l *leaf, now time.Time) (line int, t float32,
 	return 0, 0, false
 }
 
-// vimImagePresentation returns where the picture block starts and the progress
-// of its entry, whichever strategy is walking it.
-func (e *Editor) vimImagePresentation(l *leaf, now time.Time) (line int, t float32, ok bool) {
-	if !e.vimBlockWalkActive() {
-		return 0, 0, false
-	}
-	if e.opts.VimBlockWalk == VimWalkLines {
-		state, active := e.vimImageRows.State()
-		if !active || l == nil || state.LineStart != l.lineStart {
-			return 0, 0, false
-		}
-		line = state.Row
-	} else if e.opts.VimBlockWalk == VimWalkOneStop {
-		if !e.vimOneStop.active || l == nil || e.vimOneStop.lineStart != l.lineStart {
-			return 0, 0, false
-		}
-	} else {
-		return 0, 0, false
-	}
-	t, _ = e.vimImageEnterProgress(l.lineStart, now)
-	return line, t, true
-}
-
 // vimSlideActive reports whether the caret is still travelling after a block.
 func (e *Editor) vimSlideActive(now time.Time) bool {
 	_, ok := e.vimSlideOffset(now)
 	return ok
 }
 
-// paintImageVimHost draws the entered picture inside its unchanged slot. The
-// picture shrinks with its aspect ratio and settles below the first virtual
-// line; the slot's own box is not touched, so no other block moves. Its box is
-// a document box, like the slot it shrinks in, and the painter moves it once.
+// paintImageVimHost draws a picture block that is growing back after being
+// entered, at the restore's progress. The slot's own box is not touched, so no
+// other block moves. Its box is a document box, like the slot it grows in, and
+// the painter moves it once.
 func (e *Editor) paintImageVimHost(p *ui.Painter, h *imageVimHost, line int, t float32) {
 	doc, eased := h.rectAt(t)
+	if doc.W < 1 || doc.H < 1 {
+		return
+	}
 	e.paintObjectWithPanel(p, h.obj, e.painterBox(doc), false)
 	if h.obj.imagePath != "" {
 		e.imageHits = append(e.imageHits, imageHit{obj: h.obj, box: doc, leaf: h.leaf})

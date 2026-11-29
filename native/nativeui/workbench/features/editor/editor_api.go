@@ -189,6 +189,12 @@ func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
 	// A selection change after a block was picked by its grip or by a click
 	// dismisses that presentation; the session range itself already moved.
 	e.selectedBlockSet = false
+	// A picture's Markdown line belongs to its block: a selection that moves
+	// out of the block closes it, as clicking away from it does. A call that
+	// only repeats the range (a modifier of a press, say) moves nothing.
+	if old := e.Session.Selection(); old.Anchor != selection.Anchor || old.Head != selection.Head {
+		e.dismissPictureEnteredOutside(selection.Head)
+	}
 	if e.editBatch != nil {
 		_ = e.Session.UpdateTransactionSelection(e.editBatch, selection)
 		return

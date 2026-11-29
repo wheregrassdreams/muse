@@ -127,6 +127,9 @@ type builder struct {
 	// alone tells a paragraph of just an image, drawn as a block; and
 	// revealedAny that its source shows.
 	alone, revealedAny bool
+	// sourceLine tells a picture block's entered Markdown line: its image
+	// draws its own source, styled, and the object below it is the caller's.
+	sourceLine bool
 	// fontSize is the size of the leaf's text.
 	fontSize float32
 	// starts are the offsets of the lines of the leaf's block, where a
@@ -379,6 +382,18 @@ func (b *builder) deco(s int, text string, sp ui.Span, obj *object) {
 		obj = nil
 	}
 	b.add(piece{kind: pDeco, s0: s - b.base, s1: s - b.base, text: text, span: sp, obj: obj})
+}
+
+// decoBox adds an object standing for no source of its own, drawn in a box of
+// w×h rather than at the size it was fitted at: the picture scaled into what
+// the block's open source line leaves of the slot.
+func (b *builder) decoBox(s int, sp ui.Span, obj *object, w, h float32) {
+	if obj == nil || w <= 0 || h <= 0 {
+		return
+	}
+	b.hasObjects = true
+	sp.ObjectWidth, sp.ObjectHeight, sp.ObjectDescent = w, h, obj.descent
+	b.add(piece{kind: pDeco, s0: s - b.base, s1: s - b.base, text: objectRune, span: sp, obj: obj})
 }
 
 // gap shows the spaces between the last piece and to, which no inline
@@ -858,8 +873,11 @@ func (b *builder) math(in *syntax.IncrementalInline, st istyle) {
 	b.atom(in.Start, in.End, texFallback(in.Text), inner, nil)
 }
 
-// image adds an image: drawn, and its source too while the caret is at it.
-func (b *builder) image(ins []syntax.IncrementalInline, i int, st istyle) {
+// pictureObject returns the picture an image inline draws: its alt, the size
+// it was fitted at, the alignment it keeps, and the source range its resize
+// and preview act on. A picture block's source line reuses it, so the object
+// it draws below the line is the one the picture alone would draw.
+func (b *builder) pictureObject(ins []syntax.IncrementalInline, i int) *object {
 	in := &ins[i]
 	alt := b.e.plainText(ins[i+1 : max(in.Next, i+1)])
 	alt, inlineWidth := media.AltWidth(alt)
@@ -879,6 +897,42 @@ func (b *builder) image(ins []syntax.IncrementalInline, i int, st istyle) {
 		}
 		b.e.applyImagePreview(obj, in.Start, in.End)
 	}
+	return obj
+}
+
+// imageSourceLine adds an image's own Markdown as a styled line of text:
+// `![` and `](` as markers, the alt walked as the paragraph's text — so its
+// emphasis is styled too — and the destination in the link colour. This is
+// the display a picture block's entered line shows, rather than its picture.
+func (b *builder) imageSourceLine(ins []syntax.IncrementalInline, i int, st istyle) {
+	in := &ins[i]
+	cs, ce := children(ins, i, in.Start+2)
+	b.marker(in.Start, cs, st)
+	b.pos = cs
+	b.walk(ins, i+1, in.Next, st)
+	b.gap(ce, st)
+	// ]( the destination )
+	open := min(ce+2, in.End)
+	b.marker(ce, open, st)
+	closeAt := max(in.End-1, open)
+	dest := st
+	dest.link = true
+	b.textRun(open, closeAt, dest)
+	b.marker(closeAt, in.End, st)
+	b.pos = in.End
+}
+
+// image adds an image: drawn, and its source too while the caret is at it.
+func (b *builder) image(ins []syntax.IncrementalInline, i int, st istyle) {
+	in := &ins[i]
+	if b.sourceLine {
+		// A picture block's entered line is the image's own Markdown, read
+		// through the ordinary inline walk: markers dimmed, the alt styled
+		// as the paragraph's text, the destination in the link colour.
+		b.imageSourceLine(ins, i, st)
+		return
+	}
+	obj := b.pictureObject(ins, i)
 	if !b.objectOpen(in.Start, in.End) || syntax.IsLargeDataImageDestination(in.Dest) {
 		b.atom(in.Start, in.End, "", st, obj)
 		return
