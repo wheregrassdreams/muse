@@ -146,6 +146,7 @@ type App struct {
 	backlinksHandle      hostingui.Handle
 	linkPreview          linkpreview.Host
 	navIconPicker        *naviconpicker.Host
+	navIconAnchor        ui.Element
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -189,6 +190,7 @@ type App struct {
 	// removed note pushed aside.
 	sidebarReflow dnd.Reflow
 	previewDocs   map[string]*mdoc.Doc
+	homeCards     map[homeCardKey]vaulthome.Card
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。
@@ -349,6 +351,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		homeVisible:               true,
 		activeCollection:          library.IDRecent,
 		previewDocs:               make(map[string]*mdoc.Doc),
+		homeCards:                 make(map[homeCardKey]vaulthome.Card),
 		themeApplied:              -1,
 		directoryCatalog:          vaultfileapp.NewDirectoryCatalog(),
 		navigationHistory:         workspaceapp.NewDocumentHistory(),
@@ -2030,12 +2033,15 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		a.importExplorerFiles(action.Paths, a.vaultFileUseCases().DestinationForPath(action.ID))
 		return
 	case explorer.InvokeCommand, explorer.InvokeContextCommand:
-		if action.CommandID == explorer.CommandOpenFile {
+		switch action.CommandID {
+		case explorer.CommandOpenFile:
 			a.openFileDialog()
 			return
-		}
-		if action.CommandID == explorer.CommandOpenFolder {
+		case explorer.CommandOpenFolder:
 			a.openFolderDialog()
+			return
+		case explorer.CommandChangeIcon:
+			a.openNavIconPicker(action.ID)
 			return
 		}
 	}
@@ -2060,6 +2066,16 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 			a.invalidate()
 		},
 	})
+}
+
+// openNavIconPicker opens the navigation-icon picker for one tree row.
+func (a *App) openNavIconPicker(path string) {
+	if a == nil || a.navIconPicker == nil || path == "" {
+		return
+	}
+	if a.navIconPicker.Open(path) {
+		a.invalidate()
+	}
 }
 
 func (a *App) moveTreeEntries(paths []string, destination string) {
@@ -2397,14 +2413,13 @@ func (a *App) linkNavigation() *vaultlinkapp.LinkNavigation {
 }
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
-	navigation := a.linkNavigation()
 	return linkpreview.Ports{
 		Suppressed: func() bool { return a.imagePreviewOpen() || a.workspaceSearch.IsOpen() },
 		ResolveImage: func(target string) (string, bool) {
-			return navigation.ResolveWikiImage(a.vault, a.documentPath(), target)
+			return a.linkNavigation().ResolveWikiImage(a.vault, a.documentPath(), target)
 		},
 		ResolveNote: func(target string) (linkpreview.NoteTarget, bool) {
-			note, ok := navigation.ResolveWikiPreview(a.vault, a.documentPath(), target)
+			note, ok := a.linkNavigation().ResolveWikiPreview(a.vault, a.documentPath(), target)
 			if !ok {
 				return linkpreview.NoteTarget{}, false
 			}
@@ -2419,12 +2434,12 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 				BodyFontSize: 12, Padding: 0, ContentWidth: 346,
 				ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 				ResolveImage: func(src, base, root string) string {
-					return navigation.ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
+					return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
 				},
 				OnAsync: a.invalidate,
 				OnImagePreview: func(src string) {
 					base := filepath.Join(note.Root, filepath.Dir(note.Path))
-					resolved := navigation.ResolveImageSource(a.vault, src, base, note.Root, a.imageLocalFiles)
+					resolved := a.linkNavigation().ResolveImageSource(a.vault, src, base, note.Root, a.imageLocalFiles)
 					if resolved != "" {
 						a.openImagePreview(resolved)
 					}
@@ -2585,6 +2600,9 @@ func (a *App) openWiki(target string) {
 
 func (a *App) openImagePreview(source string) {
 	if a != nil && a.imagePreview != nil {
+		if a.linkPreview != nil {
+			a.linkPreview.Clear()
+		}
 		_ = a.imagePreview.Open(source)
 	}
 }
