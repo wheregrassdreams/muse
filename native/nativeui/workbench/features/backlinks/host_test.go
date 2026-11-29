@@ -53,14 +53,16 @@ func TestHostRoutesBacklinkSelectionThroughTypedPorts(t *testing.T) {
 	})
 	tester := ui.NewTester(host.Render, 800, 600)
 	tester.Frame()
-	if err := tester.Click("projects/source.md"); err != nil {
+	// A source row reads as its note's name with its folder beside it, so
+	// the click lands on the name.
+	if err := tester.Click("source.md"); err != nil {
 		t.Fatal(err)
 	}
 	if openedPath != "projects/source.md" || openedOffset != 27 {
 		t.Fatalf("OpenSource = %q at %d", openedPath, openedOffset)
 	}
 	tester.Frame()
-	if err := tester.Click("guide/target"); err != nil {
+	if err := tester.Click("target"); err != nil {
 		t.Fatal(err)
 	}
 	if openedTarget != "guide/target" {
