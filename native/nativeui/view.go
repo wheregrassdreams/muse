@@ -851,4 +851,23 @@ func (a *App) renderOverlays(c *ui.Context) {
 	if a.linkPreview != nil {
 		a.linkPreview.Render(c)
 	}
+	a.renderNavIconPicker(c)
+}
+
+// renderNavIconPicker places the picker beside the tree row it edits. Near the
+// bottom of the window it shifts up to stay whole, rather than flipping to the
+// top edge and leaving its list away from the row.
+func (a *App) renderNavIconPicker(c *ui.Context) {
+	if a == nil || a.navIconPicker == nil || !a.navIconPicker.IsOpen() || !a.navIconAnchor.Valid() {
+		return
+	}
+	bounds := a.navIconAnchor.Bounds()
+	_, height := c.Size()
+	const pickerHeight = float32(444)
+	top := bounds.Y + bounds.H + 4
+	if top+pickerHeight > height-4 {
+		top = height - pickerHeight - 4
+	}
+	anchor := ui.Box(c).Key("nav-icon-picker-anchor").Absolute().Left(bounds.X).Top(top).Size(1, 1)
+	a.navIconPicker.RenderPopover(c, anchor)
 }

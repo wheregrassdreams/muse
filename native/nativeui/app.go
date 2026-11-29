@@ -142,6 +142,7 @@ type App struct {
 	backlinksHandle            hostingui.Handle
 	linkPreview                linkpreview.Host
 	navIconPicker              *naviconpicker.Host
+	navIconAnchor              ui.Element
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -2049,12 +2050,15 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		a.importExplorerFiles(action.Paths, a.vaultFileUseCases().DestinationForPath(action.ID))
 		return
 	case explorer.InvokeCommand, explorer.InvokeContextCommand:
-		if action.CommandID == explorer.CommandOpenFile {
+		switch action.CommandID {
+		case explorer.CommandOpenFile:
 			a.openFileDialog()
 			return
-		}
-		if action.CommandID == explorer.CommandOpenFolder {
+		case explorer.CommandOpenFolder:
 			a.openFolderDialog()
+			return
+		case explorer.CommandChangeIcon:
+			a.openNavIconPicker(action.ID)
 			return
 		}
 	}
@@ -2079,6 +2083,16 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 			a.invalidate()
 		},
 	})
+}
+
+// openNavIconPicker opens the navigation-icon picker for one tree row.
+func (a *App) openNavIconPicker(path string) {
+	if a == nil || a.navIconPicker == nil || path == "" {
+		return
+	}
+	if a.navIconPicker.Open(path) {
+		a.invalidate()
+	}
 }
 
 func (a *App) moveTreeEntries(paths []string, destination string) {

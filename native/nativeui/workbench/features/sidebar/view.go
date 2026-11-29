@@ -40,6 +40,17 @@ type TreeRow struct {
 	Expanded  bool
 	Selected  bool
 	Icon      *ui.SVG
+	// ContextCommands is the row's context menu, in the order it shows.
+	ContextCommands []ContextCommand
+	// Anchor receives the drawn row so the host can open a picker beside it.
+	Anchor func(ui.Element)
+}
+
+// ContextCommand is one row context-menu entry. ID is opaque to this package.
+type ContextCommand struct {
+	ID      string
+	Label   string
+	Enabled bool
 }
 
 // ViewModel is the caller's projection of the sidebar. The host owns vault
@@ -180,6 +191,9 @@ const (
 	// MoveInto moves the item at Path into the folder at TargetPath, as a
 	// drop on that folder row.
 	MoveInto
+	// InvokeContextCommand invokes a row context-menu entry; Path and
+	// CommandID are set.
+	InvokeContextCommand
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -188,6 +202,7 @@ type Action struct {
 	CollectionID string
 	Path         string
 	TargetPath   string
+	CommandID    string
 }
 
 var logoPurple = ui.Hex("#7c5cff")
@@ -579,6 +594,19 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 		line.OnClick(func() {
 			emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
 		})
+	}
+	if len(row.ContextCommands) > 0 {
+		line.ContextMenu(func(menu *ui.Menu) {
+			for _, command := range row.ContextCommands {
+				command := command
+				if menu.Item(command.Label).Disabled(!command.Enabled).Chosen() && command.Enabled {
+					emit(dispatch, Action{Kind: InvokeContextCommand, Path: row.Path, CommandID: command.ID})
+				}
+			}
+		})
+	}
+	if row.Anchor != nil {
+		row.Anchor(line)
 	}
 	line.Children(func() {
 		if row.Directory {
