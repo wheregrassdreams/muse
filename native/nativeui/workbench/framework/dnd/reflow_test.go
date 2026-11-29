@@ -60,3 +60,35 @@ func TestReflowRetargetsFromWhereTheRowShows(t *testing.T) {
 		t.Fatalf("settled offset = %v", done)
 	}
 }
+
+// A row that is already where it shows must not be animated to it: this is the
+// pill a drag lifts, whose place the gap under it already stands for.
+func TestSettlePlacesARowWithoutSlidingIt(t *testing.T) {
+	var flow Reflow
+	start := time.Unix(1_700_000_000, 0)
+	flow.Slide(start, "row", 0)
+	// The gap opens far to the right: sliding would be a second trajectory.
+	flow.Settle("row", 120)
+	if dy := flow.Slide(start.Add(time.Millisecond), "row", 120); dy != 0 {
+		t.Fatalf("a settled row slid by %v", dy)
+	}
+	if flow.Moving() {
+		t.Fatal("a settled row reports motion")
+	}
+	// Settling also ends a slide already on the way.
+	var sliding Reflow
+	sliding.Slide(start, "row", 0)
+	if dy := sliding.Slide(start, "row", 100); dy != -100 {
+		t.Fatalf("slide began at %v, want -100", dy)
+	}
+	if !sliding.Moving() {
+		t.Fatal("a row on its way reports no motion")
+	}
+	sliding.Settle("row", 100)
+	if sliding.Moving() {
+		t.Fatal("settling kept the slide it ended")
+	}
+	if dy := sliding.Slide(start.Add(reflowDuration/2), "row", 100); dy != 0 {
+		t.Fatalf("settled row slid by %v", dy)
+	}
+}

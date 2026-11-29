@@ -288,6 +288,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	// The strip takes what is dragged onto it: a note from an overview opens
 	// as a tab, a pill from the strip reorders.
+	movedID, movedTo := "", 0
 	over := dnd.Takes(bar, dnd.Zone{
 		Accepts: []dnd.Kind{dnd.Note, dnd.File},
 		// A tab with no note has nothing to open here; it can still reorder.
@@ -297,11 +298,20 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		Drop: func(carried dnd.Carried) {
 			if carried.From == "tabs" && insertAt >= 0 {
 				emit(dispatch, Action{Kind: MoveTab, TabID: carried.Tab, Index: insertAt})
+				movedID, movedTo = carried.Tab, insertAt
 				return
 			}
 			emit(dispatch, Action{Kind: OpenPath, Path: carried.ID})
 		},
 	})
+	if movedID != "" {
+		// Draw the order the drop just asked for, in the frame the pointer let
+		// go. The pills already show it — the gap stood where they landed — so
+		// animating from the old order would move them a second time.
+		model.Tabs = moveTabTo(model.Tabs, movedID, movedTo)
+		widths = allocateTabs(c, model.Tabs, available)
+		dragged, dragFlow, dragGapX, insertAt = -1, nil, -1, -1
+	}
 	if model.Drag != nil {
 		model.Drag.Index = insertAt
 		model.Drag.Over = over
@@ -353,30 +363,36 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					now := c.Now()
 					natural := float32(0)
 					for i, tab := range model.Tabs {
-						w := widths[i]
-						hidden := i == dragged
-						if hidden {
-							w = 0
+						if i == dragged {
+							// Out of the flow, so the strip keeps its width and
+							// no gap stands where the pill was. It stays in the
+							// tree: a press ends with the element that carries it.
+							//
+							// It shows where the gap is, because that is where it
+							// lands: releasing must not move it a second time.
+							if model.Drag != nil && dragGapX >= 0 {
+								model.Drag.Reflow.Settle(tab.ID, dragGapX)
+							}
+							ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
+								Opacity(0).IgnoreInput(true).Children(func() {
+								tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
+							})
+							continue
 						}
 						target := natural
 						if x, ok := dragFlow[i]; ok {
 							target = x
 						}
-						// The placed pills slide into the flow that opened the
-						// gap; the dragged one keeps a zero-wide slot, so its
-						// element stays in the strip and the press survives.
+						// The pills that stay slide into the flow that opened
+						// the gap; none of them is ever past the strip's width.
 						dx := target - natural
 						if model.Drag != nil {
 							dx += model.Drag.Reflow.Slide(now, tab.ID, target)
 						}
-						box := ui.Box(c).Translate(dx, 0).Shrink(0)
-						if hidden {
-							box = box.Width(0).Clip().Opacity(0).IgnoreInput(true)
-						}
-						box.Children(func() {
+						ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
 							tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
 						})
-						natural += w + tabGap
+						natural += widths[i] + tabGap
 					}
 					// The gap is painted, not laid out: it marks where the pill
 					// would land without moving the strip's own width.
@@ -411,32 +427,67 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 }
 
-// flowLayout gives each pill its place while a drag is in flight: the
-// dragged one keeps a zero-width slot (its element stays in the strip, so the
-// press survives) and the gap sits where it would land. Natural positions and
-// these differ only by the pills that shifted, which is what the strip
-// translates by.
+// flowLayout gives each pill its place while a drag is in flight. The strip
+// shows the pills that stay, one gap between each pair, and the gap of the
+// dragged pill in place of it: the same number of items and the same gaps as
+// before the drag, so no pill is pushed past where the strip can hold it.
+//
+// The dragged pill is not in this sequence at all. Its element stays in the
+// strip — a press ends with the element — but out of the flow, so it takes no
+// width and no gap of its own.
 func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32) (map[int]float32, float32) {
 	xs := make(map[int]float32, len(tabs))
 	x, placed, gapX := float32(0), 0, float32(-1)
+	place := func(w float32) float32 {
+		at := x
+		x += w
+		return at
+	}
 	for i := range tabs {
 		if i == dragged {
-			xs[i] = x // no width, but the row still keeps its gap
-			x += tabGap
 			continue
 		}
 		if placed == insertAt {
-			gapX = x
-			x += gap + tabGap
+			gapX = place(gap)
+			x += tabGap
+		} else if placed > 0 {
+			x += tabGap
 		}
-		xs[i] = x
-		x += widths[i] + tabGap
+		xs[i] = place(widths[i])
 		placed++
 	}
-	if placed == insertAt && gapX < 0 {
-		gapX = x
+	if gapX < 0 {
+		// Past the last pill: the gap closes the strip.
+		if placed > 0 {
+			x += tabGap
+		}
+		gapX = place(gap)
 	}
 	return xs, gapX
+}
+
+// moveTabTo is the strip's own copy of the move the host will apply: the
+// frame a drop lands in draws the new order without waiting for the next one.
+func moveTabTo(tabs []Tab, id string, index int) []Tab {
+	from := -1
+	for i, tab := range tabs {
+		if tab.ID == id {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		return tabs
+	}
+	rest := make([]Tab, 0, len(tabs)-1)
+	rest = append(rest, tabs[:from]...)
+	rest = append(rest, tabs[from+1:]...)
+	index = max(0, min(index, len(rest)))
+	moved := make([]Tab, 0, len(tabs))
+	moved = append(moved, rest[:index]...)
+	moved = append(moved, tabs[from])
+	moved = append(moved, rest[index:]...)
+	return moved
 }
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
@@ -489,7 +540,12 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 		radius = []float32{tabRadius, tabRadius, 0, 0}
 	}
 	b := ui.ButtonBase(c).Key("tab-pill-" + tab.ID).Width(width).Height(height).Shrink(0).Padding(0).
-		Radius(radius...).Label(tab.Title).Tooltip(tab.Title)
+		Radius(radius...).Label(tab.Title)
+	// A drag carries the pill's picture already: a tooltip under the pointer
+	// would name what the hand is holding.
+	if drag == nil || !drag.Drag.Active() {
+		b = b.Tooltip(tab.Title)
+	}
 	// The pill carries the note it shows and its own id: dropping it on a
 	// folder moves the document, dropping it back on the strip reorders it.
 	carried := dnd.Item{Kind: dnd.Note, ID: tab.Path, Tab: tab.ID, Label: tab.Title}

@@ -110,16 +110,31 @@ The strip answers a reorder the way Craft does: the dragged pill leaves its
 place and a gap sits where it would land, so the strip itself is the drop
 indicator. Three rules make it stable:
 
-- **The dragged pill keeps a zero-width slot.** It is still built, hidden and
-  clipped, at the same place in the tree. Removing it would end the press: the
+- **The dragged pill stays in the tree but out of the flow.** It is built at
+  zero size, clipped and invisible. Removing it would end the press: the
   toolkit tracks the drag by element, and a source that disappears stops
-  reporting `Dragging`.
+  reporting `Dragging`. Leaving it *in the flow* is the other mistake — it
+  takes its width and its gap, so the gap that stands for it is a second item
+  and the strip widens, pushing the last pill past its edge.
+- **The gap replaces the pill, one-for-one.** The strip shows one item fewer
+  and one gap more, so its width is what it was at rest: the pills that stay
+  shift by exactly the width of the one lifted, and nothing is clipped at the
+  end.
 - **The gap is painted, not laid out.** An absolute box at the gap's place
   marks it without changing the strip's width, so the `+` and the overflow
   edges stay put.
 - **The pointer is judged against the pills as they show**, gap included, not
   against a fresh re-flow: a re-flow moves the pills under the pointer, and the
   index would chase its own result.
+- **The drop draws its own order.** The frame the pointer lets go is the frame
+  that draws the new order, from the surface's own copy of the move the host is
+  about to apply. Otherwise the strip animates the same move a second time: the
+  hand has already put everything where the gap said, and the release would
+  move it again.
+- **The lifted pill's place is settled, not animated.** Its hidden element is
+  told it shows at the gap (`Reflow.Settle`), because that is where it lands.
+  Sliding it from where it was before the drag is the second trajectory a drop
+  must not play.
 
 The other pills move by translate (`dnd.Reflow` on the horizontal axis), so
 they slide as the gap changes. The drop emits `tabs.MoveTab(tabID, index)`,
