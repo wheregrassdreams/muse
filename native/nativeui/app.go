@@ -172,6 +172,11 @@ type App struct {
 
 	// appearance
 	navigationHistory *workspaceapp.DocumentHistory
+	// pendingRestore is the one document position waiting for its pane to
+	// become the target and lay it out. Nothing is tracked while it is empty.
+	pendingRestore  historyRestore
+	restorePending  bool
+	restoreAttempts int
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
 	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
 	flat       bool
