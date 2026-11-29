@@ -49,6 +49,7 @@ func main() {
 		FileOperations:            runtime.FileOperations,
 		RecentItems:               runtime.RecentItems,
 		NavIcons:                  runtime.NavIcons,
+		Places:                    runtime.Places,
 		ImageCacheStore:           runtime.ImageCacheStore,
 		ImageLocalFiles:           runtime.ImageLocalFiles,
 		TemporaryImages:           runtime.TemporaryImages,

@@ -230,6 +230,13 @@ func (a *App) closeTab(tabID workspace.TabID) {
 		return
 	}
 	wasActive := a.workspaceState.ActiveTab == tabID
+	// Closing a tab is leaving its notes: capture every pane's place before
+	// its surface is disposed, so reopening the note from the sidebar, the
+	// palette or history returns to it even though no navigation happened.
+	for _, pane := range closed.Panes() {
+		a.capturePlaceForPane(pane.ID)
+		a.forgetPendingRestore(pane.ID)
+	}
 	next, err := a.workspaceSession.CloseTab(tabID)
 	if err != nil {
 		a.notice(err.Error())

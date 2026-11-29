@@ -29,6 +29,7 @@ import (
 	"muse/platform/filesystem/imagecache"
 	"muse/platform/filesystem/imagefiles"
 	"muse/platform/filesystem/naviconstore"
+	"muse/platform/filesystem/placestore"
 	"muse/platform/filesystem/recentstore"
 	"muse/platform/filesystem/temporaryimages"
 	"muse/platform/filesystem/vaultfiles"
@@ -67,6 +68,7 @@ type Runtime struct {
 	FileOperations            *vaultfilesapp.FileOperations
 	RecentItems               *workspaceapp.RecentItems
 	NavIcons                  vaulticons.NavigationIconRepository
+	Places                    workspaceapp.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
 	TemporaryImages           documentapp.TemporaryImageStore
@@ -89,6 +91,10 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 		return nil, err
 	}
 	navIcons, err := naviconstore.New(cacheRoot)
+	if err != nil {
+		return nil, err
+	}
+	places, err := placestore.New(cacheRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +142,7 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 		FileOperations:  vaultfilesapp.NewFileOperations(vaultfiles.New(trashItem)),
 		RecentItems:     workspaceapp.NewRecentItems(recentstore.New(recentstore.DefaultPath())),
 		NavIcons:        navIcons,
+		Places:          places,
 		ImageCacheStore: images,
 		ImageLocalFiles: imageLocalFiles,
 		TemporaryImages: temporaryImageStore,

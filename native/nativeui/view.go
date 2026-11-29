@@ -414,7 +414,7 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.
-	if a.restorePending {
+	if len(a.pendingRestores) > 0 {
 		a.applyPendingRestore(session)
 	}
 }
@@ -440,6 +440,7 @@ func (a *App) tickSharedState(c *ui.Context) {
 		}
 	}
 	a.pollVault(c)
+	a.maybeSavePlaces(time.Now())
 	a.documentTick(c)
 	a.refreshLibrary()
 	a.linkIndexTick(c)

@@ -86,6 +86,27 @@ type Heading struct {
 
 type TextRange struct{ Start, End int }
 
+// BlockScroll is one block's horizontal scroll. Offset is the source offset
+// of the block's first line; X is the scroll inside that block in DIPs.
+type BlockScroll struct {
+	Offset int
+	X      float32
+}
+
+// Place is everything a reader expects to come back to in one document: the
+// caret, the selection's anchor and focus (Start is the anchor, End the
+// focus), the vertical scroll, each block's horizontal scroll, the collapsed
+// source ranges, and the Vim mode. It is the presentation's copy of the
+// application workspace place; the adapter converts between them.
+type Place struct {
+	Caret      int
+	Selection  TextRange
+	Scroll     float32
+	Horizontal []BlockScroll
+	Folds      []TextRange
+	Mode       string
+}
+
 // Command ports are intentionally grouped by behavior. A concrete renderer
 // may implement only the capabilities it supports; document/session behavior
 // remains on Content itself.
@@ -115,6 +136,15 @@ type NavigationCommands interface {
 	RestorePosition(caret int, scroll float32) bool
 	Headings() []Heading
 	WindowPoint(offset int) (x, y float32, ok bool)
+}
+
+// PlaceCommands captures and restores a whole document place in one call.
+// A renderer that only knows a caret and a scroll implements NavigationCommands
+// and RestorePosition; one that also keeps selections, folds and block scroll
+// implements this so a place comes back exactly as it was left.
+type PlaceCommands interface {
+	Place() Place
+	RestorePlace(place Place) bool
 }
 
 type SearchCommands interface {
@@ -215,6 +245,7 @@ type Commands interface {
 	FocusCommands() FocusCommands
 	ModalCommands() ModalCommands
 	NavigationCommands() NavigationCommands
+	PlaceCommands() PlaceCommands
 	SearchCommands() SearchCommands
 	ClipboardCommands() ClipboardCommands
 	FormattingCommands() FormattingCommands
@@ -292,6 +323,14 @@ func (c *Content) NavigationCommands() NavigationCommands {
 		return nil
 	}
 	commands, _ := c.surface.(NavigationCommands)
+	return commands
+}
+
+func (c *Content) PlaceCommands() PlaceCommands {
+	if c == nil {
+		return nil
+	}
+	commands, _ := c.surface.(PlaceCommands)
 	return commands
 }
 
