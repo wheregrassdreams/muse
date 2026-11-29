@@ -41,3 +41,33 @@ func TestGridReflowSlides(t *testing.T) {
 		t.Fatalf("settled = %v,%v moving=%v, want 0,0 false", dx4, dy4, moving4)
 	}
 }
+
+// TestGridTakesAWidthOnlyAfterItSettles pins the resize policy: the columns
+// keep the width they have while the window's edge is still moving, and take
+// the measured one in a single step once it has been quiet.
+func TestGridTakesAWidthOnlyAfterItSettles(t *testing.T) {
+	var g GridState
+	start := time.Now()
+	if w := g.settleWidth(900, start); w != 900 {
+		t.Fatalf("the first width was not taken: %v", w)
+	}
+	// A drag crosses a width every frame; none of them moves the grid.
+	moving := start
+	for i := 0; i < 8; i++ {
+		moving = moving.Add(16 * time.Millisecond)
+		if w := g.settleWidth(880-float32(i)*10, moving); w != 900 {
+			t.Fatalf("the grid followed a moving width at %d: %v", i, w)
+		}
+	}
+	// The last one is taken once it has been quiet for the settle.
+	if w := g.settleWidth(810, moving.Add(gridResizeSettle-time.Millisecond)); w != 900 {
+		t.Fatalf("the grid took a width before it settled: %v", w)
+	}
+	if w := g.settleWidth(810, moving.Add(gridResizeSettle+time.Millisecond)); w != 810 {
+		t.Fatalf("the grid did not take the settled width: %v", w)
+	}
+	// And a width it already has is not a change.
+	if w := g.settleWidth(810, moving.Add(time.Second)); w != 810 {
+		t.Fatalf("a settled grid moved off its own width: %v", w)
+	}
+}
