@@ -426,10 +426,9 @@ func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32
 func allocateTabs(c *ui.Context, tabs []Tab, available float32) []float32 {
 	widths := make([]float32, len(tabs))
 	for i, tab := range tabs {
+		// The unsaved marker shares the close slot, so a dirty pill is exactly
+		// as wide as a clean one.
 		w := measureText(c, tab.Title) + 2*tabPadX + tabIcon + 2*tabInnerGap + tabClose
-		if tab.Dirty {
-			w += tabInnerGap + tabDot
-		}
 		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
 	}
 	return widths
@@ -507,15 +506,16 @@ func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, drag
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
-			if tab.Dirty {
-				ui.Box(c).Size(tabDot, tabDot).Radius(2.5).Shrink(0).Background(theme.SidebarIcon(dark))
-			}
-			closeButton(c, tab, dark, tab.Active || hovered, dispatch)
+			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
 	})
 }
 
-func closeButton(c *ui.Context, tab Tab, dark bool, visible bool, dispatch func(Action)) {
+// closeButton is the tab's close slot. A tab with unsaved changes shows a dot
+// in the same 12-DIP box and swaps in the × while the pill is hovered, so the
+// marker never moves the title or changes the pill's width. The slot keeps the
+// close label either way: it always closes the tab.
+func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(4).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	if !visible {
@@ -525,12 +525,20 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible bool, dispatch func(
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
+	// The × belongs to the hover and to clean tabs; a dirty tab rests on its
+	// dot. An inactive tab keeps the plain × it shows when hovered, since its
+	// resting slot (and the dot in it) is out of sight.
+	showClose := !tab.Dirty || hovered
 	b.Children(func() {
 		tint := theme.SidebarIcon(dark)
 		if visible {
 			tint = theme.SidebarText(dark)
 		}
-		ui.Icon(c, icons.Close()).Size(10, 10).TextColor(tint)
+		if showClose {
+			ui.Icon(c, icons.Close()).Size(10, 10).TextColor(tint)
+			return
+		}
+		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
 	})
 }
 
