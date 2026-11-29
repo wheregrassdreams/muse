@@ -40,6 +40,7 @@ func fadeShot(t *testing.T, img *image.RGBA, name string) {
 func fadeApp(t *testing.T, scroll int) (*App, *ui.Tester, ui.Rect) {
 	t.Helper()
 	a := New()
+	a.flat = true
 	a.loadDoc(fadeDoc)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
@@ -132,7 +133,7 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-on")
 
-	a.headerFade = false
+	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	off := tt.Image()
@@ -160,7 +161,7 @@ func TestHeaderFadeStartsAtTheTopOfTheDocument(t *testing.T) {
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-top")
 
-	a.headerFade = false
+	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	off := tt.Image()
@@ -179,7 +180,7 @@ func TestHeaderFadeStartsAtTheTopOfTheDocument(t *testing.T) {
 // band, and the document starts sharp at its edge.
 func TestHeaderFadeOffCoversTheHeader(t *testing.T) {
 	a, tt, ed := fadeApp(t, 1300)
-	a.headerFade = false
+	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	img := tt.Image()
@@ -199,10 +200,10 @@ func TestHeaderFadeKeepsTheDocument(t *testing.T) {
 	a, tt, _ := fadeApp(t, 900)
 	caret, src := a.noteEditor().NavigationCommands().Caret(), a.noteEditor().Source()
 	y := a.noteEditor().NavigationCommands().ScrollY()
-	a.headerFade = false
+	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
-	a.headerFade = true
+	a.setHeaderFade(true)
 	tt.Frame()
 	tt.Frame()
 	if a.noteEditor().NavigationCommands().Caret() != caret || a.noteEditor().Source() != src || a.noteEditor().NavigationCommands().ScrollY() != y {
@@ -215,7 +216,8 @@ func TestHeaderFadeKeepsTheDocument(t *testing.T) {
 // header is out of focus, and the document is untouched where the fade ends.
 func TestHeaderFadeDark(t *testing.T) {
 	a := New()
-	a.themeMode = 1
+	a.flat = true
+	a.setThemeMode(themeDark)
 	a.loadDoc(fadeDoc)
 	tt := ui.NewTester(a.View, 1000, 700)
 	tt.Frame()
@@ -230,7 +232,7 @@ func TestHeaderFadeDark(t *testing.T) {
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-dark")
 
-	a.headerFade = false
+	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
 	off := tt.Image()
@@ -306,21 +308,21 @@ func TestHeaderFadeSetting(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	fadeShot(t, tt.Image(), "header-fade-setting")
-	if !a.headerFade {
+	if !a.headerFade() {
 		t.Fatal("the fade is off by default")
 	}
 	if err := tt.Click("滚动边缘"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.headerFade {
+	if a.headerFade() {
 		t.Fatal("the row's label did not turn the fade off")
 	}
 	if err := tt.Click("滚动边缘"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.headerFade {
+	if !a.headerFade() {
 		t.Fatal("the row's label did not turn the fade back on")
 	}
 }

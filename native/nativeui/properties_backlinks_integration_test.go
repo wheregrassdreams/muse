@@ -12,7 +12,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	a.propertiesPanel.Open()
 	tt.Frame()
 
-	sources := a.documentBacklinkSources()
+	sources := a.currentBacklinkSources()
 	if len(sources) != 1 {
 		t.Fatalf("source projection has %d rows, want 1: %+v", len(sources), sources)
 	}
@@ -39,7 +39,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	}
 	a.vaultSnapshot = a.vault.Snapshot()
 	tt.Frame()
-	if got := a.documentBacklinkSources(); len(got) != 0 {
+	if got := a.currentBacklinkSources(); len(got) != 0 {
 		t.Fatalf("property projection retained stale links after target changed: %+v", got)
 	}
 	if !tt.HasText("无数值") {
@@ -51,7 +51,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	}
 	a.vaultSnapshot = a.vault.Snapshot()
 	tt.Frame()
-	if got := a.documentBacklinkSources(); len(got) != 1 || got[0].Count != 1 {
+	if got := a.currentBacklinkSources(); len(got) != 1 || got[0].Count != 1 {
 		t.Fatalf("property projection did not reflect changed link count: %+v", got)
 	}
 	if tt.HasText("Source（2 处）") {

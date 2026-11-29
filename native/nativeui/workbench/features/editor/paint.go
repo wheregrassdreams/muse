@@ -40,7 +40,14 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	// while MyGo has resolved the actual draw bounds. Recompute the centered
 	// column and its layout before painting, so the first visible frame has the
 	// same padding as subsequent frames without waiting for user interaction.
+	provisional := e.measureOnly
 	e.setElementWidth(r.W)
+	// The real width is known now, so a layout the View pass only estimated
+	// must be made exact before this frame draws.
+	e.measureOnly = false
+	if provisional {
+		e.leavesLaid = false
+	}
 	// An app edit or the width correction above may have landed after View
 	// built this element. Pair the current source/parser and geometry before
 	// reading leaves retained by this draw.

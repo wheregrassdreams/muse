@@ -104,13 +104,13 @@ func (a *App) renderSidebar(c *ui.Context) {
 		case sidebar.Settings:
 			a.openSettings()
 		case sidebar.ToggleAI:
-			a.togglePanel(shellui.SurfaceAgent)
+			a.selectPanel(shellui.SurfaceAgent)
 		case sidebar.OpenFolder:
 			a.openFolderDialog()
 		case sidebar.OpenFile:
 			a.openFileDialog()
 		case sidebar.ToggleOutline:
-			a.togglePanel(shellui.SurfaceOutline)
+			a.selectPanel(shellui.SurfaceOutline)
 		}
 	})
 }

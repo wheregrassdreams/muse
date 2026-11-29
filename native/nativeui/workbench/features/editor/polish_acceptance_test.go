@@ -241,7 +241,7 @@ func TestPolishAcceptanceExternalIconWrapsWithLabel(t *testing.T) {
 }
 
 func TestPolishAcceptanceFoldWithVirtualLayout(t *testing.T) {
-	src := "# Fold\n\n" + strings.Repeat("正文 paragraph for virtual layout.\n\n", virtualLayoutMin+10) + "# End\n\nvisible"
+	src := "# Fold\n\n" + strings.Repeat("正文 paragraph for virtual layout.\n\n", virtualLayoutCeiling+10) + "# End\n\nvisible"
 	h := newHarness(t, src)
 	if !h.e.virtualLayout() {
 		t.Fatal("fixture did not activate virtual layout")

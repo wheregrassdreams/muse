@@ -85,8 +85,8 @@ func TestSmartTypographyDefaultsAndReload(t *testing.T) {
 				}
 			}
 			a := newConfigTestApp()
-			if a.smartTypography != tc.want || a.noteEditor().PresentationCommands().Settings().DisableSmartTypography != !tc.want {
-				t.Fatalf("smartTypography = %v, editor disabled = %v; want enabled %v", a.smartTypography, a.noteEditor().PresentationCommands().Settings().DisableSmartTypography, tc.want)
+			if a.smartTypography() != tc.want || a.noteEditor().PresentationCommands().Settings().DisableSmartTypography != !tc.want {
+				t.Fatalf("smartTypography = %v, editor disabled = %v; want enabled %v", a.smartTypography(), a.noteEditor().PresentationCommands().Settings().DisableSmartTypography, tc.want)
 			}
 		})
 	}
@@ -98,18 +98,18 @@ func TestSmartTypographyAndKeymapSaveTogether(t *testing.T) {
 	a.setEditorKeymap("vim")
 	a.setSmartTypography(false)
 	b := newConfigTestApp()
-	if b.smartTypography || b.noteEditor().ModalCommands().Keymap() != "vim" {
-		t.Fatalf("typography save restored enabled=%v keymap=%q", b.smartTypography, b.noteEditor().ModalCommands().Keymap())
+	if b.smartTypography() || b.noteEditor().ModalCommands().Keymap() != "vim" {
+		t.Fatalf("typography save restored enabled=%v keymap=%q", b.smartTypography(), b.noteEditor().ModalCommands().Keymap())
 	}
 	b.setEditorKeymap("helix")
 	c := newConfigTestApp()
-	if c.smartTypography || !c.noteEditor().PresentationCommands().Settings().DisableSmartTypography || c.noteEditor().ModalCommands().Keymap() != "helix" {
-		t.Fatalf("keymap save restored enabled=%v disabled=%v keymap=%q", c.smartTypography, c.noteEditor().PresentationCommands().Settings().DisableSmartTypography, c.noteEditor().ModalCommands().Keymap())
+	if c.smartTypography() || !c.noteEditor().PresentationCommands().Settings().DisableSmartTypography || c.noteEditor().ModalCommands().Keymap() != "helix" {
+		t.Fatalf("keymap save restored enabled=%v disabled=%v keymap=%q", c.smartTypography(), c.noteEditor().PresentationCommands().Settings().DisableSmartTypography, c.noteEditor().ModalCommands().Keymap())
 	}
 	c.setSmartTypography(true)
 	d := newConfigTestApp()
-	if !d.smartTypography || d.noteEditor().PresentationCommands().Settings().DisableSmartTypography || d.noteEditor().ModalCommands().Keymap() != "helix" {
-		t.Fatalf("re-enable restored enabled=%v disabled=%v keymap=%q", d.smartTypography, d.noteEditor().PresentationCommands().Settings().DisableSmartTypography, d.noteEditor().ModalCommands().Keymap())
+	if !d.smartTypography() || d.noteEditor().PresentationCommands().Settings().DisableSmartTypography || d.noteEditor().ModalCommands().Keymap() != "helix" {
+		t.Fatalf("re-enable restored enabled=%v disabled=%v keymap=%q", d.smartTypography(), d.noteEditor().PresentationCommands().Settings().DisableSmartTypography, d.noteEditor().ModalCommands().Keymap())
 	}
 }
 
@@ -118,6 +118,7 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.AppearancePage)
+	a.settingsPanel.SetScrollOffset(600)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("智能排版") {
@@ -128,8 +129,8 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The click updates the active editor without waiting for another frame.
-		if a.smartTypography != enabled || a.editorOptions().DisableSmartTypography != !enabled || a.noteEditor().PresentationCommands().Settings().DisableSmartTypography != !enabled {
-			t.Fatalf("toggle: enabled=%v options disabled=%v editor disabled=%v; want enabled %v", a.smartTypography, a.editorOptions().DisableSmartTypography, a.noteEditor().PresentationCommands().Settings().DisableSmartTypography, enabled)
+		if a.smartTypography() != enabled || a.editorOptions().DisableSmartTypography != !enabled || a.noteEditor().PresentationCommands().Settings().DisableSmartTypography != !enabled {
+			t.Fatalf("toggle: enabled=%v options disabled=%v editor disabled=%v; want enabled %v", a.smartTypography(), a.editorOptions().DisableSmartTypography, a.noteEditor().PresentationCommands().Settings().DisableSmartTypography, enabled)
 		}
 		saved := a.loadEditorSettings()
 		if saved.SmartTypography == nil || *saved.SmartTypography != enabled {
@@ -142,16 +143,16 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 func TestVimVirtualImageRowsDefaultOffAndPersist(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.vimVirtualImageRows || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
+	if a.vimVirtualImageRows() || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
 		t.Fatal("Vim virtual image rows should default off")
 	}
 	a.setVimVirtualImageRows(true)
 	b := newConfigTestApp()
-	if !b.vimVirtualImageRows || !b.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
+	if !b.vimVirtualImageRows() || !b.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
 		t.Fatal("Vim virtual image rows were not restored from settings")
 	}
 	b.setVimVirtualImageRows(false)
-	if c := newConfigTestApp(); c.vimVirtualImageRows || c.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
+	if c := newConfigTestApp(); c.vimVirtualImageRows() || c.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
 		t.Fatal("disabled Vim virtual image rows were not restored")
 	}
 }
@@ -159,16 +160,16 @@ func TestVimVirtualImageRowsDefaultOffAndPersist(t *testing.T) {
 func TestHeadingMarkerRevealDefaultsOffAndPersists(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.headingMarkerReveal || a.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
+	if a.headingMarkerReveal() || a.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
 		t.Fatal("heading marker reveal preference should default off")
 	}
 	a.setHeadingMarkerReveal(true)
 	b := newConfigTestApp()
-	if !b.headingMarkerReveal || !b.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
+	if !b.headingMarkerReveal() || !b.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
 		t.Fatal("heading marker reveal preference was not restored")
 	}
 	b.setHeadingMarkerReveal(false)
-	if c := newConfigTestApp(); c.headingMarkerReveal || c.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
+	if c := newConfigTestApp(); c.headingMarkerReveal() || c.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
 		t.Fatal("disabled heading marker reveal preference was not restored")
 	}
 }
@@ -183,7 +184,7 @@ func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
 	if err := tt.Click("标题标记按空格展开开关"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.headingMarkerReveal || !a.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
+	if !a.headingMarkerReveal() || !a.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
 		t.Fatal("settings toggle did not update editor heading reveal behavior")
 	}
 	if saved := a.loadEditorSettings(); saved.HeadingMarkerReveal == nil || !*saved.HeadingMarkerReveal {
@@ -203,8 +204,8 @@ func TestVimVirtualImageRowsSettingsToggle(t *testing.T) {
 		if err := tt.Click("Vim 图片虚拟行开关"); err != nil {
 			t.Fatal(err)
 		}
-		if a.vimVirtualImageRows != enabled || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows != enabled {
-			t.Fatalf("toggle enabled=%v app=%v editor=%v", enabled, a.vimVirtualImageRows, a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows)
+		if a.vimVirtualImageRows() != enabled || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows != enabled {
+			t.Fatalf("toggle enabled=%v app=%v editor=%v", enabled, a.vimVirtualImageRows(), a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows)
 		}
 		saved := a.loadEditorSettings()
 		if saved.VimVirtualImageRows == nil || *saved.VimVirtualImageRows != enabled {
@@ -217,21 +218,21 @@ func TestVimVirtualImageRowsSettingsToggle(t *testing.T) {
 func TestCursorSettingsDefaultOffAndPersist(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.cursorFade || a.smoothCursor || a.hideMouseCursor || a.mouseCursorHidden || a.editorOptions().CursorFade || a.editorOptions().SmoothCursor {
+	if a.cursorFade() || a.smoothCursor() || a.hideMouseCursor() || a.mouseCursorHidden || a.editorOptions().CursorFade || a.editorOptions().SmoothCursor {
 		t.Fatal("cursor effects should default off")
 	}
 	a.setCursorFade(true)
 	a.setSmoothCursor(true)
 	a.setHideMouseCursor(true)
 	b := newConfigTestApp()
-	if !b.cursorFade || !b.smoothCursor || !b.hideMouseCursor || !b.editorOptions().CursorFade || !b.editorOptions().SmoothCursor {
+	if !b.cursorFade() || !b.smoothCursor() || !b.hideMouseCursor() || !b.editorOptions().CursorFade || !b.editorOptions().SmoothCursor {
 		t.Fatal("cursor settings were not restored from settings")
 	}
 	b.setCursorFade(false)
 	b.setSmoothCursor(false)
 	b.setHideMouseCursor(false)
 	c := newConfigTestApp()
-	if c.cursorFade || c.smoothCursor || c.hideMouseCursor || c.editorOptions().CursorFade || c.editorOptions().SmoothCursor {
+	if c.cursorFade() || c.smoothCursor() || c.hideMouseCursor() || c.editorOptions().CursorFade || c.editorOptions().SmoothCursor {
 		t.Fatal("disabled cursor settings were not restored")
 	}
 }
@@ -239,19 +240,19 @@ func TestCursorSettingsDefaultOffAndPersist(t *testing.T) {
 func TestSearchMatchPulseSettingDefaultAndPersist(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.searchMatchPulse || a.editorOptions().SearchMatchPulse || a.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
+	if a.searchMatchPulse() || a.editorOptions().SearchMatchPulse || a.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
 		t.Fatal("search match pulse should default off")
 	}
 	a.setSearchMatchPulse(true)
 	b := newConfigTestApp()
-	if !b.searchMatchPulse || !b.editorOptions().SearchMatchPulse || !b.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
+	if !b.searchMatchPulse() || !b.editorOptions().SearchMatchPulse || !b.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
 		t.Fatal("search match pulse was not restored from settings")
 	}
 	if saved := a.loadEditorSettings(); saved.SearchMatchPulse == nil || !*saved.SearchMatchPulse {
 		t.Fatal("search match pulse was not saved")
 	}
 	b.setSearchMatchPulse(false)
-	if c := newConfigTestApp(); c.searchMatchPulse || c.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
+	if c := newConfigTestApp(); c.searchMatchPulse() || c.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
 		t.Fatal("disabled search match pulse was not restored")
 	}
 }
@@ -266,7 +267,7 @@ func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
 	if err := tt.Click("搜索命中轻微动效开关"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.searchMatchPulse || !a.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
+	if !a.searchMatchPulse() || !a.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
 		t.Fatal("settings toggle did not enable search match pulse")
 	}
 	if saved := a.loadEditorSettings(); saved.SearchMatchPulse == nil || !*saved.SearchMatchPulse {
@@ -277,20 +278,20 @@ func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
 func TestVimYankFlashSettingDefaultAndPersist(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.vimYankFlash || a.editorOptions().VimYankFlash || a.noteEditor().PresentationCommands().Settings().VimYankFlash {
+	if a.vimYankFlash() || a.editorOptions().VimYankFlash || a.noteEditor().PresentationCommands().Settings().VimYankFlash {
 		t.Fatal("Vim yank flash should default off")
 	}
 	a.setEditorKeymap("vim")
 	a.setVimYankFlash(true)
 	b := newConfigTestApp()
-	if !b.vimYankFlash || !b.editorOptions().VimYankFlash || !b.noteEditor().PresentationCommands().Settings().VimYankFlash {
+	if !b.vimYankFlash() || !b.editorOptions().VimYankFlash || !b.noteEditor().PresentationCommands().Settings().VimYankFlash {
 		t.Fatal("Vim yank flash was not restored from settings")
 	}
 	if saved := a.loadEditorSettings(); saved.VimYankFlash == nil || !*saved.VimYankFlash {
 		t.Fatal("Vim yank flash was not saved")
 	}
 	b.setVimYankFlash(false)
-	if c := newConfigTestApp(); c.vimYankFlash || c.noteEditor().PresentationCommands().Settings().VimYankFlash {
+	if c := newConfigTestApp(); c.vimYankFlash() || c.noteEditor().PresentationCommands().Settings().VimYankFlash {
 		t.Fatal("disabled Vim yank flash was not restored")
 	}
 }
@@ -311,7 +312,7 @@ func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
 	if err := standard.Click("Vim 复制选区闪显开关"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.vimYankFlash || !a.noteEditor().PresentationCommands().Settings().VimYankFlash {
+	if !a.vimYankFlash() || !a.noteEditor().PresentationCommands().Settings().VimYankFlash {
 		t.Fatal("Vim yank flash toggle did not update app and editor")
 	}
 }
@@ -329,9 +330,9 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 		set   func() bool
 		opt   func() bool
 	}{
-		{"光标淡入淡出开关", func() bool { return a.cursorFade }, func() bool { return a.noteEditor().PresentationCommands().Settings().CursorFade }},
-		{"平滑光标开关", func() bool { return a.smoothCursor }, func() bool { return a.noteEditor().PresentationCommands().Settings().SmoothCursor }},
-		{locales.SettingsHideMouseCursor(), func() bool { return a.hideMouseCursor }, func() bool { return a.hideMouseCursor }},
+		{"光标淡入淡出开关", func() bool { return a.cursorFade() }, func() bool { return a.noteEditor().PresentationCommands().Settings().CursorFade }},
+		{"平滑光标开关", func() bool { return a.smoothCursor() }, func() bool { return a.noteEditor().PresentationCommands().Settings().SmoothCursor }},
+		{locales.SettingsHideMouseCursor(), func() bool { return a.hideMouseCursor() }, func() bool { return a.hideMouseCursor() }},
 	} {
 		if err := tt.Click(tc.label); err != nil {
 			t.Fatal(err)
@@ -367,6 +368,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 		t.Fatalf("native pointer cursor = %v after typing, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
+	tt.Frame()
 	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after typing stopped")
 	}
@@ -381,6 +383,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 		t.Fatalf("native pointer cursor = %v after Vim input, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
+	tt.Frame()
 	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after Vim input stopped")
 	}

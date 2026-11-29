@@ -523,12 +523,6 @@ func NewWithDependencies(deps Dependencies) *App {
 		Configuration: deps.Configuration,
 		Assistant:     a.assistant,
 		SettingsPath:  deps.AssistantSettingsLocation,
-		Keymap: func() string {
-			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
-				return commands.ModalCommands().Keymap()
-			}
-			return ""
-		},
 		ApplyEditor: func(settings settingsui.Editor) {
 			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
 				commands.ModalCommands().SetKeymap(settings.Keymap)
@@ -669,6 +663,9 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		},
 		SetRoot: func(root string) {
 			a.root, a.selectedPath = root, ""
+			// A workspace switch drops the previous document, so the new vault
+			// opens on its collection landing instead of a blank editor.
+			a.homeVisible = true
 			a.directoryCatalog.Invalidate()
 			a.panel, a.panelOpen = shellui.SurfaceFiles, true
 		},
@@ -806,7 +803,9 @@ func (a *App) editorOptions() editorui.Options {
 	options.LineHeight = float32(runtime.Appearance.LineHeight)
 	options.DisableSmartTypography = !runtime.Appearance.SmartTypography
 	options.SmoothPageJumps = runtime.Appearance.SmoothPageJumps
-	options.HideMouseCursor = runtime.Editor.HideMouseCursor
+	// The pointer's hidden state is transient, not the preference: the editor
+	// element must only ask to hide it while typing is actually in progress.
+	options.HideMouseCursor = a.mouseCursorHidden
 	options.CursorFade = runtime.Editor.CursorFade
 	options.SmoothCursor = runtime.Editor.SmoothCursor
 	options.HeadingMarkerReveal = runtime.Editor.HeadingMarkerReveal
@@ -820,6 +819,11 @@ func (a *App) editorOptions() editorui.Options {
 			options.Code = strings.TrimPrefix(filepath.Ext(path), ".")
 		}
 	}
+	// Link styles are cached per target and per document context: a refresh
+	// of the vault index must invalidate them, and a relative wiki target
+	// resolves against the note that renders it.
+	options.LinkRevision = a.editorLinkRevision()
+	options.LinkContext = a.editorLinkContext()
 	if a.headerFadeEnabled() {
 		options.Edge = a.editorEdge
 	}
@@ -880,10 +884,9 @@ func (a *App) openFileDialog() {
 	if a == nil || a.fileDialogs == nil {
 		return
 	}
-	if a.root == "" {
-		a.openWorkspaceSearch()
-		return
-	}
+	// Opening one file does not need a vault: the picked file's folder becomes
+	// the workspace once the note is open, which is how a first document is
+	// opened from the landing screen.
 	a.fileDialogs.OpenFile(filedialogs.Request{
 		Title: locales.CommonDialogFileTitle(), FilterName: locales.CommonDialogOpenFileFilter(),
 		Extensions: append(doctypes.EditableExtensions(), doctypes.ImageExtensions()...),
@@ -927,6 +930,26 @@ func (a *App) openWorkspaceSearch() {
 	a.invalidate()
 }
 
+// selectPanel brings one module forward. Selecting the module already on
+// screen is a view switch, not a collapse: the rail icons and the sidebar's
+// module rows never hide the panel they just selected.
+func (a *App) selectPanel(surface shellui.Surface) {
+	if a == nil {
+		return
+	}
+	if a.panelOpen && a.panel == surface {
+		return
+	}
+	a.panel, a.panelOpen = surface, true
+	if a.panelWidth <= 0 {
+		a.panelWidth = 156
+	}
+	a.panelW = a.panelWidth
+	a.invalidate()
+}
+
+// togglePanel folds the panel away when its module is already showing. It is
+// the one sidebar toggle's behaviour, not the module selectors'.
 func (a *App) togglePanel(surface shellui.Surface) {
 	if a == nil {
 		return
@@ -971,10 +994,40 @@ func (a *App) documentWorkflows() documentsave.SessionWorkflows {
 			if commands == nil {
 				return documentsave.ErrWorkflowUnavailable
 			}
-			_, err := commands.SaveExact(path, source, expected)
-			return err
+			if _, err := commands.SaveExact(path, source, expected); err != nil {
+				return err
+			}
+			// A successful application-captured write becomes the pane's new
+			// baseline: when the buffer still shows exactly that source it is
+			// no longer dirty, and the durable revision replaces the stale one.
+			commands.Rebase(path, document.RevisionOf(source), source)
+			return nil
 		},
+		Replace: a.replaceActiveDocument,
 	}
+}
+
+// replaceActiveDocument installs a source the document workflow selected —
+// an external revision, a recovery draft, a history version, or the copy the
+// user chose to keep. The pane stays the owner of the buffer; this only
+// opens the replacement through the same generation-handled transition.
+func (a *App) replaceActiveDocument(path, source string, dirty bool) error {
+	commands := a.noteEditor()
+	if commands == nil {
+		return documentsave.ErrWorkflowUnavailable
+	}
+	if err := commands.Open(document.NewNote(path, source, document.RevisionOf(source)), 0); err != nil {
+		return err
+	}
+	if dirty {
+		commands.MarkDirty()
+	}
+	a.homeVisible = false
+	a.selectedPath = path
+	a.configureActiveNote(0)
+	a.queueLinkIndexSnapshot()
+	a.invalidate()
+	return nil
 }
 
 func (a *App) save() {
@@ -1069,18 +1122,45 @@ func (a *App) vaultRelativePath(path string) (string, bool) {
 	return filepath.ToSlash(relative), true
 }
 
+// validateTextSource refuses a path Muse cannot show in the text editor before
+// it can replace the active document: an extension that has no text
+// presentation, or a text extension holding binary bytes (a renamed or
+// corrupt file that would otherwise be loaded as if it were text).
+func (a *App) validateTextSource(path string) error {
+	if !doctypes.IsEditablePath(path) {
+		return errors.New(locales.FilesUnsupportedType(filepath.Base(path)))
+	}
+	if a.documentRepository == nil {
+		return nil
+	}
+	if _, err := documentsave.OpenDocument(a.documentRepository, path); err != nil {
+		if errors.Is(err, documentsave.ErrNotText) {
+			return errors.New(locales.DocumentNotTextWithName(filepath.Base(path)))
+		}
+		return err
+	}
+	return nil
+}
+
 // requestOpen routes a selected text document through application/workspace
 // state and asks the workspace host to replace the focused pane surface.
 func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
-	a.homeVisible = false
-	a.markRecent(path)
 	if doctypes.IsImagePath(path) {
+		a.homeVisible = false
+		a.markRecent(path)
 		a.openImageDocument(path, true)
 		return
 	}
+	if err := a.validateTextSource(path); err != nil {
+		a.notice(err.Error())
+		a.invalidate()
+		return
+	}
+	a.homeVisible = false
+	a.markRecent(path)
 	if a.workspaceSession == nil || a.workspaceHost == nil {
 		return
 	}
@@ -1130,20 +1210,60 @@ func (a *App) configureActiveNote(_ int) {
 	current.SmoothPageJumps, current.SearchMatchPulse, current.VimYankFlash = settings.SmoothPageJumps, settings.SearchMatchPulse, settings.VimYankFlash
 	current.BaseDir, current.AssetRoot, current.CurrentPath, current.Code = settings.BaseDir, settings.AssetRoot, settings.CurrentPath, settings.Code
 	current.Header, current.HeaderHeight, current.HideFrontmatter = settings.Header, settings.HeaderHeight, settings.HideFrontmatter
-	current.TopInset = 0
+	current.LinkRevision, current.LinkContext = settings.LinkRevision, settings.LinkContext
 	commands.PresentationCommands().Configure(current)
 }
 
-func (a *App) configureEditorTopInset(c *ui.Context, flat bool) {
+// editorLinkRevision identifies the vault index snapshot link styles were
+// resolved against. A stale revision would keep a deleted target looking like
+// a working link until something else forced a reconfiguration.
+func (a *App) editorLinkRevision() uint64 {
+	if a == nil {
+		return 0
+	}
+	return a.vaultSnapshot.IndexRevision
+}
+
+// editorLinkContext identifies the note that relative wiki targets resolve
+// from, so switching documents re-resolves them even when the index did not
+// move.
+func (a *App) editorLinkContext() string {
+	if a == nil {
+		return ""
+	}
+	root := a.root
+	if root == "" {
+		root = a.vaultSnapshot.Root
+	}
+	return filepath.Clean(root) + "\x00" + filepath.Clean(a.documentPath())
+}
+
+// hideMouseCursorPreference reports whether the user asked for the pointer to
+// hide while typing. The transient hidden state lives in mouseCursorHidden.
+func (a *App) hideMouseCursorPreference() bool {
+	if a == nil || a.settingsPanel == nil {
+		return false
+	}
+	return a.settingsPanel.Runtime().Editor.HideMouseCursor
+}
+
+// configureEditorTopInset reserves the strip the document header floats over.
+// The header is an overlay in both layouts, so the note starts below the
+// window's title bar instead of scrolling under it.
+func (a *App) configureEditorTopInset(c *ui.Context) {
 	commands := a.noteEditor()
-	if commands == nil || commands.PresentationCommands() == nil {
+	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
+	}
+	inset := float32(editorHeaderH)
+	if height := c.TitleBar().Height; height > inset {
+		inset = height
 	}
 	settings := commands.PresentationCommands().Settings()
-	if settings.TopInset == 0 {
+	if settings.TopInset == inset {
 		return
 	}
-	settings.TopInset = 0
+	settings.TopInset = inset
 	commands.PresentationCommands().Configure(settings)
 }
 
@@ -2087,6 +2207,13 @@ func (a *App) queueLinkIndexSnapshot() {
 
 func (a *App) linkIndexTick(c *ui.Context) {
 	if a == nil || a.activeLinkIndex == nil || a.vault == nil {
+		return
+	}
+	// While a write is in flight the durable revision, not the newer buffer,
+	// is what the vault represents. Overlaying the buffer here would replace
+	// the revision the save is about to acknowledge; the pending ticket is
+	// applied once the write completes.
+	if commands := a.noteEditor(); commands != nil && commands.PersistenceState().Saving {
 		return
 	}
 	ticket, remaining, ready := a.activeLinkIndex.Take(time.Now())

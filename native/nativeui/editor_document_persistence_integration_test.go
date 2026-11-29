@@ -22,7 +22,9 @@ func (r *countingDocumentRepository) Save(path, source string, expected document
 func TestAutosavePersistsEditAndTimestampInOneWrite(t *testing.T) {
 	a, tester, path := runtimeFixture(t)
 	repository := &countingDocumentRepository{Repository: a.documentRepository}
-	a.SetDocumentRepositories(repository, a.documentRecovery, a.documentHistory)
+	a.SetDependencies(Dependencies{Documents: repository, Recovery: a.documentRecovery, History: a.documentHistory})
+	// Reopen so the active pane is created from the repository being counted.
+	a.openPathNow(path)
 	if err := a.noteEditor().ReplaceUser("one edit"); err != nil {
 		t.Fatal(err)
 	}

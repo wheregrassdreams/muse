@@ -23,7 +23,7 @@ func TestSwitchingWorkspaceClearsDocumentAndShowsVaultActions(t *testing.T) {
 	}
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !tt.HasText(locales.DocumentNew()) || !tt.HasText(locales.FilesOpenFileMenu()) {
+	if !tt.HasText(locales.CollectionNewNote()) || !tt.HasText(locales.CollectionOpenFile()) {
 		t.Fatalf("vault landing actions missing: %q", tt.Texts())
 	}
 }

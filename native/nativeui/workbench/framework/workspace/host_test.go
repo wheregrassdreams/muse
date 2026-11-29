@@ -9,6 +9,13 @@ import (
 	domain "muse/workspace"
 )
 
+// testContent is a hosting.Content stand-in that counts render passes, so a
+// test can tell whether the workspace host projected a pane surface.
+type testContent struct{ rendered int }
+
+func (c *testContent) Render(*ui.Context) { c.rendered++ }
+func (*testContent) Close()               {}
+
 func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	var requests []PaneRequest
@@ -17,7 +24,7 @@ func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			requests = append(requests, request)
 			content := &testContent{}
-			return manager.Open(content, hosting.Placement{Host: hosting.MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
+			return manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
 	plan := appworkspace.RestorePlan{
@@ -37,7 +44,7 @@ func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 	if requests[0].Path != "/notes/left.md" || requests[0].CursorOffset != 3 || requests[1].Path != "/notes/right.md" || requests[1].CursorOffset != 8 {
 		t.Fatalf("restore document details = %+v", requests)
 	}
-	if pane, ok := manager.FocusedPane(hosting.MainHost); !ok || pane != "right" {
+	if pane, ok := manager.FocusedPane(MainHost); !ok || pane != "right" {
 		t.Fatalf("focused pane = %q, %t; want right", pane, ok)
 	}
 	if host.PaneHandle("left").IsZero() || host.PaneHandle("right").IsZero() || !host.PaneHandle("later-pane").IsZero() {
@@ -56,7 +63,7 @@ func TestHostRestoreUsesApplicationDefaultTabPlan(t *testing.T) {
 		Windows: manager,
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			requests = append(requests, request)
-			return manager.Open(&testContent{}, hosting.Placement{Host: hosting.MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
+			return manager.Open(&testContent{}, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
 	plan := appworkspace.RestorePlan{DefaultTab: appworkspace.DefaultTabPlan{
@@ -78,7 +85,7 @@ func TestHostOpenPaneReplacesLiveSurfaceInSameSlot(t *testing.T) {
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			opened++
 			content := &testContent{}
-			return manager.Open(content, hosting.Placement{Host: hosting.MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
+			return manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
 	first, err := host.OpenPane(PaneRequest{TabID: appworkspace.DefaultTabID, PaneID: appworkspace.DefaultPaneID, Focused: true})
@@ -98,11 +105,11 @@ func TestHostRegisterReplaceReleaseAndFocusPaneSlots(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	host := NewHost(Ports{Windows: manager})
 	firstContent, secondContent := &testContent{}, &testContent{}
-	first, err := manager.Open(firstContent, hosting.Placement{Host: hosting.MainHost, Pane: "editor", Layer: hosting.PaneContent})
+	first, err := manager.Open(firstContent, hosting.Placement{Host: MainHost, Pane: "editor", Layer: hosting.PaneContent})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := manager.Open(secondContent, hosting.Placement{Host: hosting.MainHost, Pane: "editor", Layer: hosting.PaneContent})
+	second, err := manager.Open(secondContent, hosting.Placement{Host: MainHost, Pane: "editor", Layer: hosting.PaneContent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +137,7 @@ func TestHostRegisterReplaceReleaseAndFocusPaneSlots(t *testing.T) {
 func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	content := &testContent{}
-	handle, err := manager.Open(content, hosting.Placement{Host: hosting.MainHost, Pane: "editor", Layer: hosting.PaneContent})
+	handle, err := manager.Open(content, hosting.Placement{Host: MainHost, Pane: "editor", Layer: hosting.PaneContent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +164,7 @@ func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	content := &testContent{}
-	handle, err := manager.Open(content, hosting.Placement{Host: hosting.MainHost, Pane: hosting.PaneID(appworkspace.DefaultPaneID), Layer: hosting.PaneContent})
+	handle, err := manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(appworkspace.DefaultPaneID), Layer: hosting.PaneContent})
 	if err != nil {
 		t.Fatal(err)
 	}

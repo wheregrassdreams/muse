@@ -19,6 +19,10 @@ type Model struct {
 	// Scale grows or shrinks the typography with the card: 1 at a card of
 	// the reference width, less in a narrower one.
 	Scale float32
+	// Height is the room the preview has, in DIPs, when its host clips it:
+	// blocks that cannot reach above its foot are not built. Zero draws
+	// the whole note, as a preview that sizes itself does.
+	Height float32
 }
 
 const (
@@ -66,7 +70,10 @@ func Render(c *ui.Context, model Model) {
 		opts.OnCellCommit = nil
 		opts.CellEdit = nil
 		opts.OnImagePreview = nil
-		markdownui.View(c, model.Doc, opts)
+		body := markdownui.View(c, model.Doc, opts)
+		if model.Height > 0 {
+			body = body.MaxHeight(model.Height)
+		}
 	})
 }
 

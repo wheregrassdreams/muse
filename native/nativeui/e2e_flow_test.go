@@ -62,7 +62,7 @@ func TestE2EOpenEditSaveRoundTrip(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 
-	clickTreeRow(t, tt, "周报.md")
+	clickTreeRow(t, tt, "周报")
 	tt.Frame()
 	if a.documentPath() != one {
 		t.Fatalf("a.documentPath() = %q, want %q", a.documentPath(), one)
@@ -146,7 +146,7 @@ func TestE2ESwitchFilesKeepsSavedState(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 
-	clickTreeRow(t, tt, "周报.md")
+	clickTreeRow(t, tt, "周报")
 	tt.Frame()
 	clickSource(t, a, tt, "原始行")
 	tt.Key(0, ui.KeyEnd)
@@ -158,12 +158,12 @@ func TestE2ESwitchFilesKeepsSavedState(t *testing.T) {
 		t.Fatal("dirty after save")
 	}
 
-	clickTreeRow(t, tt, "notes.md")
+	clickTreeRow(t, tt, "notes")
 	tt.Frame()
 	if a.documentPath() != two || !strings.Contains(a.documentSource(), "第二份文档。") {
 		t.Fatalf("notes.md not opened: path=%q source=%q", a.documentPath(), a.documentSource())
 	}
-	clickTreeRow(t, tt, "周报.md")
+	clickTreeRow(t, tt, "周报")
 	tt.Frame()
 	if !strings.Contains(a.documentSource(), "已保存再切走") {
 		t.Fatalf("saved edit not loaded after switching back: %q", a.documentSource())
@@ -183,7 +183,7 @@ func TestE2ETableCmdEnterAddsRow(t *testing.T) {
 	a.setWorkspace(dir)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	clickTreeRow(t, tt, "表.md")
+	clickTreeRow(t, tt, "表")
 	tt.Frame()
 	clickSource(t, a, tt, "1 |")
 	tt.Key(ui.Cmd, ui.KeyEnter)
@@ -218,7 +218,7 @@ func TestE2EWindowsLineEndingsRoundTrip(t *testing.T) {
 	a.setWorkspace(dir)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	clickTreeRow(t, tt, "crlf.md")
+	clickTreeRow(t, tt, "crlf")
 	tt.Frame()
 	if strings.Contains(a.documentSource(), "\r") {
 		t.Fatalf("the editor sees carriage returns: %q", a.documentSource())
