@@ -294,6 +294,10 @@ func TestVimAndTheSourceActionEnterTheSameLine(t *testing.T) {
 	if h.e.Caret() < bySource.lineStart || h.e.Caret() > bySource.end {
 		t.Fatalf("the source action left the caret at %d, off the line %d..%d", h.e.Caret(), bySource.lineStart, bySource.end)
 	}
+	sourceCaret := h.e.Caret()
+	if want := bySource.start + 2; sourceCaret != want {
+		t.Fatalf("the source action landed at %d, want the alt text's first column %d", sourceCaret, want)
+	}
 	sourceText, sourceLine := firstDisplayLine(h, bySource)
 	_, sourceSlot, _, ok := h.e.pictureGeometry(bySource)
 	if !ok {
@@ -318,6 +322,10 @@ func TestVimAndTheSourceActionEnterTheSameLine(t *testing.T) {
 	}
 	if got := h.e.VimViewState().Mode; got == helix.ModeInsert {
 		t.Fatal("Vim entered the picture in insert mode")
+	}
+	if got := h.e.Caret(); got != sourceCaret {
+		t.Fatalf("the two ways in land at different offsets: source %d, Vim %d (want the alt text's first column %d)",
+			sourceCaret, got, byVim.start+2)
 	}
 	vimText, vimLine := firstDisplayLine(h, byVim)
 	_, vimSlot, _, ok := h.e.pictureGeometry(byVim)

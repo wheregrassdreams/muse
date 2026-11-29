@@ -258,11 +258,7 @@ func pictureEntryOffset(l *leaf) int {
 // below it; the reason only decides how the caret arrives. Vim's way in leaves
 // the mode alone: it is walking in Normal and stands on the line. The source
 // action's way in puts the caret on the line and types.
-//
-// land moves a Vim entry's caret into the alt text. A walk from another line
-// lands there; a vertical move that is extending a selection does not, because
-// collapsing the selection onto the entry would lose what it was growing.
-func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time, land bool) {
+func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time) {
 	if l == nil || !e.pictureBlock(l) {
 		return
 	}
@@ -271,28 +267,32 @@ func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time, land 
 	e.vimImageExit.active = false
 	// The block now shows its Markdown line instead of the picture alone.
 	e.leavesLaid = false
-	if reason == enteredForSource {
-		// The control's way in is the text. The caret goes into the alt text,
-		// which is the part of the tag a first keystroke cannot break: typing
-		// beside the tag would stop the block being a picture and take the line
-		// away under the typist.
-		at := min(l.start+2, l.end)
-		e.setSessionSelection(at, at)
-		if e.Keymap() == "vim" || e.Keymap() == "helix" {
-			e.modalSetMode(helix.ModeInsert)
-		}
-		e.blinkStart = time.Now()
+	if reason != enteredForSource {
 		return
 	}
-	if land {
-		// Vim's way in is a convenience landing spot, not a mode of its own:
-		// the caret is ordinary text inside the line, and 0, ^ and $ still go
-		// where they always do from it.
-		at := pictureEntryOffset(l)
-		e.setSessionSelection(at, at)
-		e.wantReveal = true
-		e.blinkStart = time.Now()
+	// The control's way in is the text. The caret goes into the alt text,
+	// which is the part of the tag a first keystroke cannot break: typing
+	// beside the tag would stop the block being a picture and take the line
+	// away under the typist.
+	at := min(l.start+2, l.end)
+	e.setSessionSelection(at, at)
+	if e.Keymap() == "vim" || e.Keymap() == "helix" {
+		e.modalSetMode(helix.ModeInsert)
 	}
+	e.blinkStart = time.Now()
+}
+
+// landPictureEntry moves a Vim entry's caret into the picture's alt text. It is
+// a convenience landing spot, not a mode of its own: the caret is ordinary text
+// inside the line, and 0, ^ and $ still go where they always do from it.
+func (e *Editor) landPictureEntry(l *leaf, now time.Time) {
+	if l == nil || !e.pictureBlock(l) {
+		return
+	}
+	at := pictureEntryOffset(l)
+	e.setSessionSelection(at, at)
+	e.wantReveal = true
+	e.blinkStart = now
 }
 
 // beginVimImageExit starts the picture growing back after the cursor leaves
@@ -412,7 +412,7 @@ func (e *Editor) syncVimBlockVisit() {
 		e.vimImageRows.Enter(l.lineStart, rows, 1)
 	}
 	// The walk setting is not a walk in: the caret stays where it was.
-	e.enterPicture(l, enteredForVim, now, false)
+	e.enterPicture(l, enteredForVim, now)
 }
 
 // noteVimBlockCaret is the one place the block visit follows a caret move. It
@@ -447,13 +447,19 @@ func (e *Editor) noteVimBlockCaret(prev int, extend bool) {
 		}
 		if inPicture && (!e.vimOneStop.active || e.vimOneStop.lineStart != curLeaf.lineStart) {
 			e.vimOneStop = vimOneStop{lineStart: curLeaf.lineStart, active: true}
-			e.enterPicture(curLeaf, enteredForVim, now, !extend)
+			e.enterPicture(curLeaf, enteredForVim, now)
+			if !extend {
+				e.landPictureEntry(curLeaf, now)
+			}
 		}
 	} else {
 		prevLeaf := e.leafAt(prev)
 		wasInPicture := prevLeaf != nil && e.pictureBlock(prevLeaf)
 		if inPicture && !wasInPicture {
-			e.enterPicture(curLeaf, enteredForVim, now, !extend)
+			e.enterPicture(curLeaf, enteredForVim, now)
+			if !extend {
+				e.landPictureEntry(curLeaf, now)
+			}
 		}
 	}
 	if !inPicture {
