@@ -76,11 +76,11 @@ func (e *Editor) setLook(t *ui.Theme) {
 	lk.editingBreaks = e.opts.PreserveTypedLineBreaks
 	lk.size = e.opts.FontSize
 	if lk.size <= 0 {
-		lk.size = 16
+		lk.size = defaultBodySize
 	}
 	lk.lh = e.opts.LineHeight
 	if lk.lh <= 0 {
-		lk.lh = 1.7
+		lk.lh = defaultLineHeight
 	}
 	lk.font = e.opts.Font
 	if lk.font == "" {
