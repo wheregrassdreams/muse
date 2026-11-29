@@ -12,32 +12,32 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The grip of one block, as the window shows it: a handle in the gutter left
-// of the block's text, level with the block's first line.
-const (
-	gripTestW    float32 = 12
-	gripTestH    float32 = 26
-	gripTestRoom float32 = 20
-)
-
 // theGrip is where the grip of the block starting at off belongs in the
 // window, from the geometry the editor laid out: on the block's first line, and
-// never below the middle of the block's box.
+// never below the middle of the block's box. It asks the editor rather than
+// working the place out again, so a table's own offset — which keeps its grip
+// clear of its row handles — is the geometry every test sees.
 func theGrip(t *testing.T, e *Editor, off int) ui.Rect {
 	t.Helper()
 	l := e.leafAt(off)
 	if l == nil {
+		// A fence's own text begins below its first line, so the caret's leaf
+		// is not the block's: the last leaf at or above names it.
+		l = e.blockLeafAt(off)
+	}
+	if l == nil {
 		t.Fatalf("no block at offset %d", off)
 	}
-	line, ok := e.caretRect(l.start)
+	r, ok := e.blockGripRect(l)
 	if !ok {
-		t.Fatalf("no line geometry for the block at %d", off)
+		t.Fatalf("the block at %d has no grip", off)
 	}
-	y := min(line.Y+line.H/2, l.y+l.h/2)
+	// elemRect is the text element's own window box, the scroll already
+	// applied: the grip's document box rides it as it is.
 	return ui.Rect{
-		X: e.elemRect.X + max(l.x-gripTestRoom, 0),
-		Y: e.elemRect.Y + y - gripTestH/2,
-		W: gripTestW, H: gripTestH,
+		X: e.elemRect.X + r.X,
+		Y: e.elemRect.Y + r.Y,
+		W: r.W, H: r.H,
 	}
 }
 
@@ -179,13 +179,21 @@ func TestTheGutterGripMarksTheBlockUnderThePointer(t *testing.T) {
 		t.Fatalf("the grip outlived the pointer leaving the document: %+v", shapes)
 	}
 
-	// A table has its own edge handles, and its rows are no blocks.
+	// A table keeps the grip too: its own handles are inside it, on its
+	// edges, and the grip stands out in the gutter, beyond them.
 	table := newDropHarness(t, tableDoc, Options{FontSize: 16})
 	x, y = table.point(cellEnd)
 	table.tt.Move(x, y)
 	table.tt.Frame()
-	if _, _, ok := table.e.blockGrip(ui.Point{X: x, Y: y - table.e.elemRect.Y}); ok {
-		t.Fatal("a table offered a block grip")
+	tr, tl, ok := table.e.blockGrip(ui.Point{X: x, Y: y - table.e.elemRect.Y})
+	if !ok || tl == nil || tl.kind != kTable {
+		t.Fatal("a table offered no block grip")
+	}
+	if tr.X+tr.W > tl.x || tr.X < 0 {
+		t.Fatalf("the table's grip %+v is not in the gutter left of its edge at %v", tr, tl.x)
+	}
+	if tr.X+tr.W > tl.x-18 {
+		t.Fatalf("the table's grip reaches into the strip of its row handles: %+v", tr)
 	}
 }
 
@@ -540,17 +548,25 @@ func TestAGripMarksABlockBoxAtItsMiddle(t *testing.T) {
 		t.Fatalf("the picture's dots are centred on y %v, want the box's middle %v", ext.Y+ext.H/2, h.e.elemRect.Y+centre-h.e.scroll.Y)
 	}
 
-	// A table is a box too: its own edge handles keep the gutter's grip away,
-	// but the geometry a block object takes is the same.
+	// A table is a box too, but its own row handles stand level with the
+	// middle of its rows: a table keeps its grip on its first line, the
+	// block's head, out in the gutter beyond them.
 	th := newDropHarness(t, tableDoc, Options{FontSize: 16})
 	tl := th.e.leafAt(0)
 	tr, ok := th.e.blockGripRect(tl)
 	if !ok {
 		t.Fatal("the table has no grip geometry")
 	}
-	tcentre := tl.y + tl.h/2
-	if got := tr.Y + tr.H/2; math.Abs(float64(got-tcentre)) > 2 || got > tcentre+.01 {
-		t.Fatalf("the table's grip is centred on y %v, want the box's middle %v", got, tcentre)
+	tline, ok := th.e.caretRect(tl.start)
+	if !ok {
+		t.Fatal("the table has no first line")
+	}
+	if got := tr.Y + tr.H/2; math.Abs(float64(got-(tline.Y+tline.H/2))) > .5 {
+		t.Fatalf("the table's grip is centred on y %v, want its first line %v", got, tline.Y+tline.H/2)
+	}
+	// It keeps clear of the strip the row handles take beside the edge.
+	if tr.X+tr.W > tl.x-18 {
+		t.Fatalf("the table's grip %+v reaches into its row handles", tr)
 	}
 
 	// Text keeps its grip on its first line.
@@ -654,62 +670,368 @@ func TestTheDraggedBlockFadesIntoThePage(t *testing.T) {
 	}
 }
 
-// The block a drag carries is shown on a card beside the pointer, in the
-// window's overlay: it is not there before the drag, it follows the pointer,
-// and it takes no input.
-func TestTheDragShowsTheBlocksFirstLineBesideThePointer(t *testing.T) {
-	h := newDropHarness(t, proseDoc, Options{FontSize: 16})
-	first := h.e.leafAt(0)
-	if h.tt.HasText("first paragraph") {
-		t.Fatal("the card's text is already in the window before the drag")
-	}
-	gripBox := hoverBlock(h, first.lineStart)
-	// The blank page below the document, where nothing else shows.
-	pX, pY := h.e.elemRect.X+h.e.colX+20, h.e.elemRect.Y+400
-	pressGrip(h, gripBox, pX, pY)
+// ghostParagraph is a paragraph long enough to wrap over several lines: the
+// card a drag used to show could only ever carry the first of them.
+const ghostParagraph = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega tau upsilon chi psi omega\n\nsecond paragraph\n"
 
-	card, ok := h.tt.Find("first paragraph")
-	if !ok {
-		t.Fatal("the drag shows no card with the block's first line")
-	}
-	if card.X < pX || card.X > pX+40 || card.Y < pY || card.Y > pY+40 {
-		t.Fatalf("the card's text is at %v,%v, want it just down and right of the pointer at %v,%v", card.X, card.Y, pX, pY)
-	}
-	// It is painted, not only built: its text has ink.
-	ink := 0
-	for y := int(card.Y); y < int(card.Y+card.H); y++ {
-		for x := int(card.X); x < int(card.X+card.W); x++ {
-			if luma(h.tt.Image().RGBAAt(x, y)) < 160 {
-				ink++
+// ghostInkLimit is the brightest a pixel can be and still count as a ghost's
+// ink: the block's text at 60% over the page is plainly darker than the page,
+// and plainly lighter than the text in the document.
+const ghostInkLimit = 200
+
+// inkedBands counts the runs of rows that hold ink in box: the lines of text a
+// block paints.
+func inkedBands(img *image.RGBA, box ui.Rect, limit float64) int {
+	bands, inBand := 0, false
+	for y := int(box.Y); y < int(box.Y+box.H); y++ {
+		ink := false
+		for x := int(box.X); x < int(box.X+box.W); x++ {
+			if luma(img.RGBAAt(x, y)) < limit {
+				ink = true
+				break
 			}
 		}
+		if ink && !inBand {
+			bands++
+		}
+		inBand = ink
 	}
-	if ink == 0 {
-		t.Fatal("the card's text is built but painted nowhere")
-	}
+	return bands
+}
 
-	// It follows the pointer.
-	h.tt.Move(pX, pY+60)
+// inkAcross counts the pixels of one ghost row that are not the page.
+func inkAcross(img *image.RGBA, box ui.Rect, y int) int {
+	n := 0
+	for x := int(box.X); x < int(box.X+box.W); x++ {
+		if luma(img.RGBAAt(x, y)) < 250 {
+			n++
+		}
+	}
+	return n
+}
+
+// dragBlockTo presses the grip of the block starting at off and carries it to
+// the window point x, y, leaving the drag in flight.
+func dragBlockTo(h *dropHarness, off int, x, y float32) {
+	h.t.Helper()
+	pressGrip(h, hoverBlock(h, off), x, y)
 	h.tt.Frame()
-	moved, ok := h.tt.Find("first paragraph")
+}
+
+// The block a drag carries is shown as itself, ghosted: the paragraph's whole
+// text, not a card holding its first line. It is the block's own pixels at the
+// block's own size, and it is only there while the drag is.
+func TestTheGhostIsTheBlockItself(t *testing.T) {
+	h := newDropHarness(t, ghostParagraph, Options{FontSize: 16})
+	first := h.e.leafAt(0)
+	before := h.tt.Image()
+	source, ok := blockBoxWindow(h.e, first.lineStart)
 	if !ok {
-		t.Fatal("the card left while the drag is still in flight")
+		t.Fatal("the first block has no box in the window")
 	}
-	if moved.Y-card.Y < 58 || moved.Y-card.Y > 62 {
-		t.Fatalf("the card moved %v DIP for a pointer that moved 60", moved.Y-card.Y)
+	// The blank page below the document, where what shows inside the ghost is
+	// the ghost.
+	dragBlockTo(h, first.lineStart, h.e.elemRect.X+h.e.colX+20, h.e.elemRect.Y+380)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
 	}
 
-	// It takes no input: a press on its paper reaches the document under it.
-	// The editor's text surface is the only element that records a press, and
-	// the card is above it, so a press the editor hears is one that went
-	// through the card.
+	// The block's own size, not the column's and not the old card's 260 DIP.
+	if math.Abs(float64(g.rect.W-first.w)) > .5 {
+		t.Fatalf("the ghost is %v wide, want the block's %v", g.rect.W, first.w)
+	}
+	if math.Abs(float64(g.rect.H-first.h)) > .5 {
+		t.Fatalf("the ghost is %v tall, want the block's %v", g.rect.H, first.h)
+	}
+
+	// Every line the block has: a card of one first line would show one band.
+	want := inkedBands(before, source, inkLimit)
+	if want < 2 {
+		t.Fatalf("the first block shows %d lines: the fixture no longer wraps", want)
+	}
+	after := h.tt.Image()
+	if got := inkedBands(after, g.rect, ghostInkLimit); got != want {
+		t.Fatalf("the ghost carries %d lines of text, want the block's %d", got, want)
+	}
+	if ext := shapesExtent(gripShapes(after, g.rect)); ext.W < .6*first.w {
+		t.Fatalf("the ghost's ink spans %v DIP, want about the block's %v: that is a chip's width", ext.W, first.w)
+	}
+
+	// It is the block's ink, ghosted: darker than the page, lighter than the
+	// document's own text.
+	ghostInk, sourceInk := darkestLuma(after, g.rect), darkestLuma(before, source)
+	if ghostInk > 190 || ghostInk < sourceInk+30 {
+		t.Fatalf("the ghost's darkest pixel is %v, want its text ghosted between the block's %v and the page", ghostInk, sourceInk)
+	}
+
+	// The block's own pixels carry no paper and no border, so its corners stay
+	// the page's: the card's chrome is not back.
+	for _, c := range [][2]int{{1, 1}, {int(g.rect.W) - 2, 1}, {1, int(g.rect.H) - 2}, {int(g.rect.W) - 2, int(g.rect.H) - 2}} {
+		if got := luma(after.RGBAAt(int(g.rect.X)+c[0], int(g.rect.Y)+c[1])); got < 240 {
+			t.Fatalf("the ghost's corner %v reads %v, want the page: a card's chrome", c, got)
+		}
+	}
+}
+
+// The ghost follows the pointer, keeps the block's size while it goes, and
+// takes no input: what is under it is still the document.
+func TestTheGhostFollowsThePointerAndKeepsItsSize(t *testing.T) {
+	h := newDropHarness(t, ghostParagraph, Options{FontSize: 16})
+	first := h.e.leafAt(0)
+	// The ghost's left stands at pointer+12, and a full-width block's already
+	// reaches the window's right margin from here: the move goes left.
+	pX, pY := h.e.elemRect.X+h.e.colX+20, h.e.elemRect.Y+300
+	dragBlockTo(h, first.lineStart, pX, pY)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	start := g.rect
+	// Left, because a full-width block's ghost already keeps the window's
+	// margin on the right.
+	h.tt.Move(pX-30, pY+60)
+	h.tt.Frame()
+	moved := h.e.blockDrag.ghost.rect
+	if moved.X-start.X != -30 || moved.Y-start.Y != 60 {
+		t.Fatalf("the ghost moved from %+v to %+v for a pointer that went -30, 60", start, moved)
+	}
+	if moved.W != start.W || moved.H != start.H {
+		t.Fatalf("the ghost changed size as it moved: %+v, then %+v", start, moved)
+	}
+	if math.Abs(float64(moved.W-first.w)) > .5 || math.Abs(float64(moved.H-first.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the block's %vx%v", moved.W, moved.H, first.w, first.h)
+	}
+
+	// A press on the ghost reaches the document under it: the editor's text
+	// surface records it, so the ghost itself took nothing.
 	pressX, pressY := moved.X+4, moved.Y+4
 	h.tt.Press(pressX, pressY)
 	h.tt.Frame()
 	want := ui.Point{X: pressX - h.e.elemRect.X, Y: pressY - h.e.elemRect.Y + h.e.scroll.Y}
 	if got := (ui.Point{X: h.e.pointerX, Y: h.e.pointerY}); got != want {
-		t.Fatalf("a press on the card reached the editor as %+v, want the document's %+v", got, want)
+		t.Fatalf("a press on the ghost reached the editor as %+v, want the document's %+v", got, want)
 	}
+}
+
+// A picture's ghost is the picture: its own pixels, in the slot the block
+// paints, at the block's size.
+func TestTheGhostOfAPictureIsThePicture(t *testing.T) {
+	h, hit := pictureDropHarness(t, "![flat](flat.png)\n\nafter\n")
+	l := hit.leaf
+	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+40, h.e.elemRect.Y+400)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	if math.Abs(float64(g.rect.W-l.w)) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the picture block's %vx%v", g.rect.W, g.rect.H, l.w, l.h)
+	}
+	// The flat fixture is a mid grey, so its box in the ghost reads as 60% of
+	// that over the page: its pixels, not a placeholder.
+	img := h.tt.Image()
+	pic := ui.Rect{X: g.rect.X + hit.box.X - l.x, Y: g.rect.Y + hit.box.Y - l.y, W: hit.box.W, H: hit.box.H}
+	want := .6*120 + .4*255
+	got := meanLuma(img, ui.Rect{X: pic.X + pic.W*.3, Y: pic.Y + pic.H*.3, W: pic.W * .4, H: pic.H * .4})
+	if math.Abs(got-want) > 10 {
+		t.Fatalf("the picture's pixels in the ghost read %v, want %v", got, want)
+	}
+}
+
+// A table's ghost is its grid: the rules across it and the text in its cells.
+func TestTheGhostOfATableIsTheGrid(t *testing.T) {
+	h := newDropHarness(t, tableDoc+"\npara text\n", Options{FontSize: 16})
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable {
+		t.Fatal("the fixture lost its table")
+	}
+	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+380)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	if math.Abs(float64(g.rect.W-tableViewportWidth(l))) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the table's %vx%v", g.rect.W, g.rect.H, tableViewportWidth(l), l.h)
+	}
+	img := h.tt.Image()
+	// The grid's rules cross the whole table, faint at 60% but plainly there:
+	// the card this replaces had no line across it.
+	rules := 0
+	for y := int(g.rect.Y); y < int(g.rect.Y+g.rect.H); y++ {
+		if inkAcross(img, g.rect, y) > int(.8*g.rect.W) {
+			rules++
+		}
+	}
+	if rules < 3 {
+		t.Fatalf("the table's ghost shows %d lines across it, want the grid's rules", rules)
+	}
+	if darkestLuma(img, g.rect) > 180 {
+		t.Fatal("the table's ghost carries no text")
+	}
+}
+
+// A block cut by the window fades out where it ends: the ghost's last band
+// thins to the page, rather than stopping on a line the eye would read as the
+// block's own end. The ghost is a block of one colour here, so every change in
+// the pixels is the fade's.
+func TestACutGhostFadesWhereTheWindowEndsIt(t *testing.T) {
+	e := New("", editorTestOptions(Options{FontSize: 16}))
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			ui.Box(c).FillWidth().Height(240).Draw(func(p *ui.Painter, box ui.Rect) {
+				if e.blockDrag.ghost.canvas == nil {
+					cv := ui.NewCanvas(200, 200)
+					cv.Draw(p, func(cp *ui.Painter) { cp.Fill(ui.Rect{W: 200, H: 200}, ui.RGBA(0, 0, 0, 1), 0) })
+					e.blockDrag.ghost = blockGhost{canvas: cv, w: 200, h: 200, cutH: true}
+				}
+				e.paintBlockGhost(p, ui.Rect{X: 20, Y: 20, W: 200, H: 200})
+			})
+		})
+	}, 400, 300)
+	tester.Frame()
+	img := tester.Image()
+	at := func(y int) float64 { return luma(img.RGBAAt(100, y)) }
+	// The block is itself down to the fade's band...
+	if got := at(150); got > 8 {
+		t.Fatalf("the ghost's middle reads %v, want the block's own pixels", got)
+	}
+	// ...thins out across it...
+	if a, b, c := at(200), at(210), at(215); !(a < b && b < c) {
+		t.Fatalf("the cut edge does not thin out: %v, %v, %v", a, b, c)
+	}
+	// ...and ends on the page, not on a line.
+	if got := at(219); got < 250 {
+		t.Fatalf("the ghost's last row reads %v, want the page: the cut ends on a line", got)
+	}
+}
+
+// A block taller than the window is cut, not scaled down: the ghost keeps the
+// window's height, says its end was cut, and stays inside the window.
+func TestATallBlocksGhostIsCutAndStaysInTheWindow(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("```go\n")
+	for i := 0; i < 32; i++ {
+		fmt.Fprintf(&src, "line %d of a tall code block\n", i)
+	}
+	src.WriteString("```\n")
+	h := newDropHarness(t, src.String(), Options{FontSize: 16})
+	var l *leaf
+	for _, cand := range h.e.visibleLeaves {
+		if cand.kind == kCode {
+			l = cand
+			break
+		}
+	}
+	if l == nil {
+		t.Fatal("the fixture lost its code block")
+	}
+	if l.h <= 560 {
+		t.Fatalf("the code block is %v tall: the fixture is not taller than the window", l.h)
+	}
+	x, y := h.e.elemRect.X+h.e.colX+40, h.e.elemRect.Y+l.y+12
+	h.tt.Move(x, y)
+	h.tt.Frame()
+	pressGrip(h, theGrip(t, h.e, l.lineStart), h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+200)
+	h.tt.Frame()
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	if !g.cutH {
+		t.Fatal("the ghost of a block taller than the window does not say it was cut")
+	}
+	if g.rect.H >= l.h {
+		t.Fatalf("the ghost is %v tall as the block's %v: it was not clamped", g.rect.H, l.h)
+	}
+	if g.rect.H > 600-2*8 {
+		t.Fatalf("the ghost is %v tall, taller than the window allows", g.rect.H)
+	}
+	if g.rect.Y < 8 || g.rect.Y+g.rect.H > 600-8 {
+		t.Fatalf("the ghost %+v leaves the window", g.rect)
+	}
+	// The cut is a fade, not a bigger scale: the width is the block's own.
+	if math.Abs(float64(g.rect.W-l.w)) > .5 {
+		t.Fatalf("the ghost is %v wide, want the block's %v", g.rect.W, l.w)
+	}
+}
+
+// A table has the gutter's grip as every block does: it shows on hover, it
+// drags the table's whole source as one block, and a click takes the block.
+// The table's row and column handles keep their own presses.
+func TestATableIsDraggedByItsGutterGrip(t *testing.T) {
+	const src = tableDoc + "\npara text\n"
+	h := newDropHarness(t, src, Options{FontSize: 16})
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable {
+		t.Fatal("the fixture lost its table")
+	}
+	// The hovered table shows the handle in the gutter, at its first line.
+	box := hoverBlock(h, 0)
+	line, ok := h.e.caretRect(l.start)
+	if !ok {
+		t.Fatal("the table has no first line")
+	}
+	if want := h.e.elemRect.Y - h.e.scroll.Y + line.Y + line.H/2; math.Abs(float64(box.Y+box.H/2-want)) > .5 {
+		t.Fatalf("the table's grip is centred on %v, want its first line %v", box.Y+box.H/2, want)
+	}
+	if dots := gripShapes(h.tt.Image(), box); len(dots) != 6 {
+		t.Fatalf("the table's grip is %d shapes, want the six dots: %+v", len(dots), dots)
+	}
+
+	// The drag carries the whole table: one exact move, one undo step.
+	para := h.e.leafAt(len(tableDoc) + 1)
+	if para == nil {
+		t.Fatal("the fixture lost the paragraph below the table")
+	}
+	toX := h.e.elemRect.X + h.e.colX + 200
+	toY := h.e.elemRect.Y - h.e.scroll.Y + para.y + para.h + 20
+	pressGrip(h, box, toX, toY)
+	h.tt.Release(toX, toY)
+	h.tt.Frame()
+	h.tt.Frame()
+	want := "para text\n\n" + tableDoc
+	if got := h.source(); got != want {
+		t.Fatalf("dragging the table wrote %q, want %q", got, want)
+	}
+	if !h.e.Undo() || h.source() != src {
+		t.Fatalf("the table's move was not one undo step: %q", h.source())
+	}
+	if h.e.Undo() {
+		t.Fatal("the table's move took more than one undo step")
+	}
+	h.tt.Frame()
+
+	// A click on the handle takes the block whole.
+	box = hoverBlock(h, 0)
+	h.tt.ClickAt(box.X+box.W/2, box.Y+box.H/2)
+	h.tt.Frame()
+	if a, z := h.e.selection(); a != 0 || z != len(strings.TrimRight(tableDoc, "\n")) {
+		t.Fatalf("the table's grip selected %d..%d, want the whole table 0..%d", a, z, len(strings.TrimRight(tableDoc, "\n")))
+	}
+
+	// The table's own handles keep their presses: the grip stood outside them.
+	l = h.e.leafAt(0)
+	if l == nil || l.geom == nil {
+		t.Fatal("the table lost its grid after the moves")
+	}
+	rowX := h.e.elemRect.X + l.x - 11
+	rowY := h.e.elemRect.Y - h.e.scroll.Y + l.y + (l.geom.rowY[0]+l.geom.rowY[1])/2
+	h.tt.Press(rowX, rowY)
+	h.tt.Frame()
+	if h.e.tableHandleDrag == nil || h.e.blockDrag.from >= 0 {
+		t.Fatalf("a press on the table's row handle took table=%v block=%d", h.e.tableHandleDrag != nil, h.e.blockDrag.from)
+	}
+	h.tt.Release(rowX, rowY)
+	h.tt.Frame()
+	colX := h.e.elemRect.X + l.x + l.geom.colX[1]/2
+	colY := h.e.elemRect.Y - h.e.scroll.Y + l.y - 11
+	h.tt.Press(colX, colY)
+	h.tt.Frame()
+	if h.e.tableHandleDrag == nil {
+		t.Fatal("a press on the table's column handle took nothing")
+	}
+	h.tt.Release(colX, colY)
+	h.tt.Frame()
 }
 
 // A drag always marks the nearest boundary, from its first frame: at the
