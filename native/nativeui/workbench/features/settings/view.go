@@ -49,6 +49,7 @@ type Appearance struct {
 
 type Editor struct {
 	Keymap              string
+	Wikilinks           bool
 	HideMouseCursor     bool
 	CursorFade          bool
 	SmoothCursor        bool
@@ -99,6 +100,7 @@ const (
 	WindowOpacityChanged
 	SmoothPageJumpsChanged
 	KeymapChanged
+	WikilinksChanged
 	SmartTypographyChanged
 	FontSizeChanged
 	LineHeightChanged
@@ -340,6 +342,11 @@ func renderEditor(c *ui.Context, model Editor, dispatch func(Action)) {
 		})
 		divider(c)
 		informationRow(c, locales.SettingsSourceReveal(), locales.SettingsSourceRevealDetail())
+	})
+	group(c, locales.SettingsLinksGroup(), func() {
+		toggle(c, locales.SettingsWikilinks(), locales.SettingsWikilinksDetail(), model.Wikilinks, func(value bool) {
+			emit(dispatch, Action{Kind: WikilinksChanged, Enabled: value})
+		})
 	})
 }
 

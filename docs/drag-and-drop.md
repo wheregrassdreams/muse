@@ -1,7 +1,7 @@
 # Drag and drop — the frame the surfaces share
 
-Status: framework in place, three surfaces wired. Context menus, tab reordering
-and the trash are the next slices.
+Status: framework in place, four surfaces wired, links drop into documents.
+Context menus, the trash and the scrolled-strip reorder are the next slices.
 
 ## What the toolkit already gives
 
@@ -62,7 +62,12 @@ its own subtree).
    nested inside another zone swallows the drop instead of passing it up. Zones
    sit on the most specific thing that can take the drop — a row, a strip — not
    on both a row and its list.
-2. **There is no "a drag is in flight" query yet.** A zone learns about a drag
+2. **An element takes one dragged type at a time.** `accepts` is per element
+   and the last `Drop[T]`/`DragOver[T]` call of a frame wins, so two zones of
+   different types on the same element fight. That is why the document's link
+   zone sits on the page viewport while the same surface still answers the
+   native file drag: two elements, two types.
+3. **There is no "a drag is in flight" query yet.** A zone learns about a drag
    only when the pointer is over it (`DragOver`). Affordances that must appear
    *during* a drag anywhere (a trash that slides in) need one small toolkit
    addition: exposing the current drag value on the context.
@@ -77,6 +82,26 @@ Every wired zone refuses what it cannot mean:
 | tab strip | tabs dragged from the strip itself |
 
 A refused drop is a no-op, never an error.
+
+## A drag is a session, and the framework ends it
+
+A surface that hides the dragged thing — a pill taken out of the strip — has to
+put it back when the press ends. The first version of the reorder hid the pill
+and forgot to bring it back, so a released tab vanished. That rule is the
+same on every surface, so it lives in the framework:
+
+```go
+dnd.Session                // one surface's drag in flight, kept between frames
+session.Track(el, item)    // every source reports itself as the surface builds it
+session.Settle()           // closes the frame; nothing reported means it ended
+```
+
+`Settle` clears the item the frame after the press ends — a release, a drop
+over nothing, Escape — so no surface writes "and then clear the state" by
+hand. The invariant it enforces: **a source stays in the frame while it
+drags**. Hiding it completely would end the session on that very frame and
+bring the item straight back, which is why the strip keeps the dragged pill at
+zero width instead of removing it.
 
 ## Reordering with a live gap
 
@@ -116,6 +141,37 @@ if reflow.Moving() { c.After(16 * time.Millisecond) }
 lands mid-slide. The overview's masonry keeps its own two-dimensional version
 (`vaulthome.GridState`); the sidebar tree uses `dnd.Reflow`.
 
+## Dropping a link into a document
+
+A note or file dragged onto the editor becomes a link where the pointer is.
+`linkfmt` writes it — the vault's own `[[target]]`, `[[target|title]]` or
+`![[image.png]]`, or Markdown when the preference says so — and the editor's
+own transaction writes it, so a drop is one undo step like typing.
+
+The preview is three stages, because a drop has to answer two questions that a
+single marker cannot:
+
+1. **The caret.** The pointer picks an exact source boundary and a caret marks
+   it. Nothing has moved yet.
+2. **The gap.** After the pointer rests 400 ms, the caret opens into a gap the
+   width of the link itself (160 ms, ease-out), so the preview shows the room
+   the link takes instead of a point it might take. Any movement of the pointer
+   returns it to a caret.
+3. **The write.** Releasing inserts. The caret lands after the link.
+
+**Only a table cell is a legal place to drop.** Everywhere else the pointer
+sits inside a Markdown unit — a heading line, a list item, a fence — and an
+inline insert there would cut the unit open. The rule lives in one place,
+`Editor.OffsetInCell`, so widening it later is one function. An illegal place
+shows nothing and the pointer turns to not-allowed.
+
+A Markdown link is written relative to the note that holds it; a wiki link
+ignores where it sits. That difference is `linkfmt.Link`'s third argument, the
+document's directory.
+
+The shape is a global preference (`Use [[Wikilinks]]`, on by default), stored
+with the editor settings and carried to the editor as `Options.Wikilinks`.
+
 ## What is wired today
 
 | Surface | As a source | As a zone |
@@ -124,8 +180,10 @@ lands mid-slide. The overview's masonry keeps its own two-dimensional version
 | tab | `Note` (the document the tab shows) | — |
 | sidebar tree row | `Folder` / `Note` / `File` | folders take notes, files and folders (move) |
 | tab strip | — | takes notes and files (open as a tab) |
+| editor page | — | takes notes and files (write a link in a table cell) |
 
 Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEntries`.
+The editor writes its own drop, as it writes every other edit it owns.
 
 ## Adding a surface (the trash, for instance)
 
@@ -138,10 +196,11 @@ No change to cards, rows or tabs.
 ## Next
 
 - **Context menus** for cards, rows and tabs, sharing the same intent vocabulary.
-- **Dropping onto the editor**: a zone over the document takes notes (insert
-  `[[note]]`) and images (insert `![[image]]`), with a caret where the link
-  would land. Needs the editor's point-to-offset hit test exposed to the
-  surface, and `Content.Replace` for an undoable insert.
+- **Legal places beyond table cells**: a whole line, a block boundary, a gap
+  between blocks — each one a rule in `OffsetInCell`'s neighbourhood, so the
+  preview and the write stay one decision.
+- **The explorer page's own drop path** still formats its links by hand
+  (`Editor.dropVaultItem`); it predates `linkfmt` and should delegate to it.
 - **Reorder preview while the strip overflows**: the scrolled strip keeps the
   plain layout for now.
 - **Trash** as a zone that takes every kind.

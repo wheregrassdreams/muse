@@ -590,10 +590,15 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 	root := ui.Column(c).Fill()
 	root.Children(func() {
-		sc := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
+		// page is the scrolling viewport: a dropped item lands on the page,
+		// whichever line the pointer happens to be over.
+		page := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
+		sc := page
 		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			sc = e.opts.Edge(sc, e.scroll.Y, e.viewH)
+			sc = e.opts.Edge(page, e.scroll.Y, e.viewH)
 		}
+		// text is the document surface, where the pointer's shape belongs.
+		var text ui.Element
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
 			ui.Column(c).FillWidth().Height(h).Shrink(0).Children(func() {
@@ -610,6 +615,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					if dragInsertOffset >= 0 {
 						e.paintVaultItemInsertion(p, dragInsertOffset)
 					}
+					e.paintLinkDrop(p, bounds)
 				}
 				cursor := e.cursor
 				if e.opts.HideMouseCursor {
@@ -619,6 +625,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					Role(ui.RoleTextField).Label(label).
 					HandleTextInput(e.imeClient).Cursor(cursor).
 					HandleInput(e.input).Draw(drawEditor).ContextMenu(e.menu)
+				text = el
 				if px, py, over := el.PointerPosition(); over {
 					// Read the native surface every frame: scrolling under a
 					// stationary mouse changes its document-space cell, too.
@@ -664,6 +671,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 
 			})
 		})
+		// A note or file dragged from a Muse surface lands as a link in a table
+		// cell; the preview shows where, and how much room it takes, before the
+		// pointer is released.
+		e.linkDropFrame(c, page, text)
 		e.modalCommandLineView(c)
 		if e.dragging {
 			// Momentum can move the document without a pointer-move event. Read

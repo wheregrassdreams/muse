@@ -142,11 +142,14 @@ type FormattingCommands interface {
 }
 
 type PresentationSettings struct {
-	Header                   func(*ui.Context)
-	FontSize, LineHeight     float32
-	DisableSmartTypography   bool
-	HeadingMarkerReveal      bool
-	VimVirtualImageRows      bool
+	Header                 func(*ui.Context)
+	FontSize, LineHeight   float32
+	DisableSmartTypography bool
+	HeadingMarkerReveal    bool
+	VimVirtualImageRows    bool
+	// Wikilinks is the shape of the links the editor writes: the vault's own
+	// [[target]] or a Markdown [title](path).
+	Wikilinks                bool
 	CursorFade, SmoothCursor bool
 	HideMouseCursor          bool
 	SmoothPageJumps          bool
