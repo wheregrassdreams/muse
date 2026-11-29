@@ -1419,6 +1419,54 @@ func (e *Editor) ScrollToOffset(off int) {
 	e.NavigateToOffset(off, layoutindex.PageJumpTopMargin)
 }
 
+// RestorePosition puts the caret and the view back where a document was left.
+// It reports false until the document has been laid out: before that there is
+// no height to clamp the scroll against, and a caller that applied it anyway
+// would lose the position. Once it reports true the reveal-on-open and
+// page-jump state is cleared, so later frames leave the restored place alone.
+// The stored caret is clamped to the source, which a file edited since it was
+// left may have shortened.
+func (e *Editor) RestorePosition(caret int, scroll float32) bool {
+	if e == nil || e.closed {
+		return false
+	}
+	e.finishBlockInput()
+	e.paintMu.Lock()
+	defer e.paintMu.Unlock()
+	if e.elemW <= 0 || e.viewH <= 0 {
+		return false
+	}
+	e.clearTableSelectionSession()
+	e.dropPhantom()
+	caret = max(0, min(caret, len(e.Source())))
+	e.expandFoldsAt(caret)
+	caret = e.normalize(caret, 1)
+	e.setSessionSelection(caret, caret)
+	e.block, e.blockInput = nil, nil
+	e.setSessionInclusive(false)
+	e.setSessionLinewise(false)
+	// Opening reveals the caret and may schedule a page jump; the remembered
+	// scroll is the authority here, so neither may move the view later.
+	e.wantReveal = false
+	e.revealFirstLine = false
+	e.centerReveal = false
+	e.hasScrollTo = false
+	e.pageJump = false
+	e.scrollCenter = false
+	e.scrollPlacement = 0
+	e.hasGoal = false
+	scroll = max(0, scroll)
+	if e.scroll.MaxY > 0 && scroll > e.scroll.MaxY {
+		scroll = e.scroll.MaxY
+	}
+	e.scroll.Y = scroll
+	// Stop a page-jump glide at the restored offset rather than at the offset
+	// the jump was heading for.
+	e.cancelPageJump()
+	e.invalidate()
+	return true
+}
+
 // ScrollY returns how far the document is scrolled, in DIPs: 0 when its
 // first line is at the top of the view, as the header's fade ramps in from.
 func (e *Editor) ScrollY() float32 { return e.scroll.Y }
