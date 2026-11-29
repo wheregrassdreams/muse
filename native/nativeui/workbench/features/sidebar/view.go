@@ -256,6 +256,15 @@ const (
 	brandNameMinWidth   = 214
 	brandNameMinWidthAI = 246
 
+	// The brand row is one group — badge, vault name, its menu — set in from
+	// the panel's edge by as much as a navigation row sets its own contents,
+	// so the badge stands over the row icons rather than out at the edge.
+	brandInset = 8
+	brandGap   = 6
+	// The badge is a mark, not a button: it reads as one with the name beside
+	// it only while it stays close to the name's size.
+	brandBadge = 20
+
 	// An eyebrow is a quiet label until the pointer is in it, then a row with
 	// its own controls: craft puts a plus and a fold chevron on the folder
 	// heading, and the label alone would leave the section's two actions
@@ -274,7 +283,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	labels := model.Labels.withDefaults()
 	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 10).Children(func() {
 		dragRow(c)
-		brandRow(c, model, labels, dispatch)
+		_ = brandRow(c, model, labels, dispatch)
 		// Collections, types and the vault's tree scroll as one page, so the
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
@@ -335,20 +344,34 @@ func dragRow(c *ui.Context) {
 		Padding(0, bar.Right, 0, bar.Left).DragWindow()
 }
 
-func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) {
+// brandRects is where the brand row put its three parts, for the test that
+// keeps them one group: the badge, the name and the menu belong together, and
+// the geometry is the only thing that says so.
+type brandRects struct {
+	badge, name, menu ui.Rect
+	nameShown         bool
+}
+
+func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) brandRects {
 	t := c.Theme()
 	dark := t.Dark
-	ui.Row(c).Height(brandRowHeight).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
-		logo(c)
-		nameWidth := float32(brandNameMinWidth)
-		if model.ShowAI {
-			nameWidth = brandNameMinWidthAI
-		}
-		if model.Width >= nameWidth {
-			ui.Text(c, appName(model.AppName)).FontSize(14).FontWeight(600).
-				TextColor(theme.SidebarText(dark)).SingleLine()
-		}
-		vaultMenu(c, model, labels, dispatch)
+	var rects brandRects
+	ui.Row(c).Height(brandRowHeight).Shrink(0).Padding(0, 0, 0, brandInset).Children(func() {
+		// The badge, the name and the menu are one group: a name belongs to the
+		// badge it names, and a menu to the name it switches.
+		ui.Row(c).Shrink(0).Gap(brandGap).AlignItems(ui.Center).Children(func() {
+			rects.badge = logo(c)
+			nameWidth := float32(brandNameMinWidth)
+			if model.ShowAI {
+				nameWidth = brandNameMinWidthAI
+			}
+			if model.Width >= nameWidth {
+				rects.name = ui.Text(c, vaultLabel(model)).FontSize(14).FontWeight(600).
+					TextColor(theme.SidebarText(dark)).SingleLine().Bounds()
+				rects.nameShown = true
+			}
+			rects.menu = vaultMenu(c, model, labels, dispatch)
+		})
 		ui.Spacer(c)
 		if model.ShowAI {
 			iconButton(c, icons.AI(), labels.AI, theme.SidebarIcon(dark), func() {
@@ -360,13 +383,19 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		})
 		newNoteGroup(c, labels, dispatch)
 	})
+	return rects
 }
 
-func logo(c *ui.Context) {
-	ui.Box(c).Size(22, 22).Shrink(0).Radius(6).Background(logoPurple).
-		Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "M").FontSize(12).FontWeight(700).TextColor(ui.RGBA(255, 255, 255, 1))
+// logo is the vault's mark: a small solid tile, deliberately no bigger than
+// the name it stands beside.
+func logo(c *ui.Context) ui.Rect {
+	box := ui.Box(c).Size(brandBadge, brandBadge).Shrink(0).Radius(5).Background(logoPurple).
+		Justify(ui.Center).AlignItems(ui.Center)
+	rect := box.Bounds()
+	box.Children(func() {
+		ui.Text(c, "M").FontSize(11).FontWeight(700).TextColor(ui.RGBA(255, 255, 255, 1))
 	})
+	return rect
 }
 
 func appName(name string) string {
@@ -376,12 +405,21 @@ func appName(name string) string {
 	return name
 }
 
+// vaultLabel names what the sidebar is showing: the vault's own folder, which
+// is what the user opened, and the application only when no vault is open.
+func vaultLabel(model ViewModel) string {
+	if name := strings.TrimSpace(model.VaultName); name != "" {
+		return name
+	}
+	return appName(model.AppName)
+}
+
 // vaultMenu is the small chevron beside the brand name. The menu is rendered
 // here; choosing an item dispatches its intent.
-func vaultMenu(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) {
+func vaultMenu(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) ui.Rect {
 	t := c.Theme()
 	dark := t.Dark
-	button := ui.ButtonBase(c).Size(20, 22).Shrink(0).Radius(6).Padding(0).
+	button := ui.ButtonBase(c).Size(18, 22).Shrink(0).Radius(6).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 		Label(labels.SwitchVault).Tooltip(labels.SwitchVault)
 	if button.Hovered() {
@@ -409,9 +447,12 @@ func vaultMenu(c *ui.Context, model ViewModel, labels Labels, dispatch func(Acti
 			emit(dispatch, Action{Kind: ToggleAI})
 		}
 	})
+	// Two chevrons facing away read as "choose / switch", where one pointing
+	// down reads as "expand this section".
 	button.Children(func() {
-		ui.Icon(c, icons.ChevronDown()).Size(12, 12).TextColor(theme.SidebarIcon(dark))
+		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(13, 13).TextColor(theme.SidebarIcon(dark))
 	})
+	return button.Bounds()
 }
 
 func newNoteGroup(c *ui.Context, labels Labels, dispatch func(Action)) {
