@@ -291,6 +291,14 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			}
 		}
 	}
+	if e.focused {
+		if r, ok := e.vimImageRowMarkerRect(u); ok {
+			// A walked picture's row is marked in the gutter, quiet and short,
+			// so it never reads as a caret on the picture's edge. Like the
+			// caret, the mark belongs to the focused editor.
+			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}, Color: theme.SidebarIconQuiet(e.lk.dark), Radius: 1}, false)
+		}
+	}
 	if v.label != "" && !v.reveal && v.panel {
 		size := e.lk.size
 		sp := ui.Span{Text: v.label, Size: size * 0.7, Color: e.lk.muted.Alpha(0.75)}
@@ -952,6 +960,11 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 		}
 	}
 	if !e.focused {
+		return
+	}
+	if _, virtualRow := e.vimImageRowScrollRect(e.leafAt(e.Caret())); virtualRow {
+		// Below the Markdown line a picture has no text: its rows are marked
+		// in the gutter, and no caret is drawn on them.
 		return
 	}
 	var nextRedraw time.Duration

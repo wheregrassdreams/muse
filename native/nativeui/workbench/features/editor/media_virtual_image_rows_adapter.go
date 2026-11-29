@@ -8,6 +8,10 @@ import (
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 )
 
+// vimImageRowMarkerW is how wide the walked row's gutter bar is: one short
+// stroke, not a strip.
+const vimImageRowMarkerW float32 = 2
+
 // clearVimImageRow ends the walk of a picture. The picture it was walking grows
 // back instead of snapping, from wherever the entry had reached.
 func (e *Editor) clearVimImageRow() {
@@ -39,7 +43,10 @@ func (e *Editor) vimImageGeometry(l *leaf) (ui.Rect, int, bool) {
 	return slot, rows, true
 }
 
-func (e *Editor) vimImageRowCaretRect(l *leaf) (ui.Rect, bool) {
+// vimImageRowScrollRect is where a walked picture row stands in the document,
+// for scrolling it into view. Only its vertical position is used: the row has
+// no text and no caret of its own, and nothing paints this box.
+func (e *Editor) vimImageRowScrollRect(l *leaf) (ui.Rect, bool) {
 	state, active := e.vimImageRows.State()
 	if !active || l == nil || l.lineStart != state.LineStart {
 		return ui.Rect{}, false
@@ -61,6 +68,35 @@ func (e *Editor) vimImageRowCaretRect(l *leaf) (ui.Rect, bool) {
 	}
 	y := box.Y + offset
 	return ui.Rect{X: box.X, Y: y, W: 1, H: min(height, box.Y+box.H-y)}, true
+}
+
+// vimImageRowMarkerRect is the quiet mark of the picture row the cursor walks:
+// a short bar in the gutter beside the slot, in the strip the block's grip
+// stands in. A picture's rows below its Markdown line hold no text, so the bar
+// must read as a position in the block rather than as something to type into;
+// the picture's own edge stays clean, and a window too narrow for a grip has
+// no gutter to put the bar in either.
+func (e *Editor) vimImageRowMarkerRect(l *leaf) (ui.Rect, bool) {
+	state, active := e.vimImageRows.State()
+	if !active || l == nil || l.lineStart != state.LineStart || state.Row == 0 {
+		return ui.Rect{}, false
+	}
+	slot, rows, ok := e.vimImageGeometry(l)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	lineHeight := max(e.lk.size*e.lk.lh, 1)
+	_, offset, height, ok := e.vimImageRows.CaretY(rows, lineHeight)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	y := slot.Y + offset
+	h := min(min(height, lineHeight), slot.Y+slot.H-y)
+	grip, ok := e.blockGripRect(l)
+	if !ok || h <= 0 {
+		return ui.Rect{}, false
+	}
+	return ui.Rect{X: grip.X + (grip.W-vimImageRowMarkerW)/2, Y: y, W: vimImageRowMarkerW, H: h}, true
 }
 
 // moveVimImageRow consumes vertical movement while the virtual caret is
