@@ -1026,3 +1026,75 @@ func TestTheSelectedRowIsAQuietFill(t *testing.T) {
 		t.Fatalf("the selected row is %d under the page: heavier than the hover fill", delta)
 	}
 }
+
+// treeTester renders the tree alone at width, so a row's text order and edges
+// can be read without the sidebar's header and footer around it.
+func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
+	t.Helper()
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(0, 10).Children(func() {
+			treeRows(c, rows, nil, nil, nil, Labels{}, func(Action) {})
+		})
+	}, width, 200, ui.TesterOptions{})
+	tt.Frame()
+	return tt
+}
+
+// A folder's count is the row's last word and keeps the content edge: what the
+// title cannot use is trimmed first, the number is not pushed out.
+func TestAFolderRowShowsItsCountAtTheRightEdge(t *testing.T) {
+	tt := treeTester(t, []TreeRow{
+		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true, Count: 3},
+	}, 320)
+
+	texts := tt.Texts()
+	if len(texts) == 0 || texts[len(texts)-1] != "3" {
+		t.Fatalf("the count is not the row's last text: %q", texts)
+	}
+	count, ok := tt.Find("3")
+	if !ok {
+		t.Fatalf("the count is missing; texts=%q", texts)
+	}
+	// The panel pads 10 and the row pads 8 for its contents.
+	const want = 320 - 10 - 8
+	if right := count.X + count.W; diff(right, want) > 1 {
+		t.Fatalf("the count ends at %.1f, want %.1f", right, float32(want))
+	}
+	if count.X <= 10+8 {
+		t.Fatalf("the count starts at %.1f, outside the row's content", count.X)
+	}
+}
+
+// A folder with nothing in it has nothing to say at its edge.
+func TestAFolderWithoutChildrenShowsNoCount(t *testing.T) {
+	tt := treeTester(t, []TreeRow{
+		{Path: "Journal", Title: "Journal", Directory: true},
+	}, 320)
+	if _, ok := tt.Find("0"); ok {
+		t.Fatalf("an empty folder painted a count; texts=%q", tt.Texts())
+	}
+}
+
+// The count keeps its width while the title gives way: a name too long for the
+// row ellipsises instead of carrying the number off the content edge.
+func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
+	long := strings.Repeat("A folder name that cannot fit ", 8)
+	tt := treeTester(t, []TreeRow{
+		{Path: "Long", Title: long, Directory: true, Count: 12},
+	}, 220)
+
+	count, ok := tt.Find("12")
+	if !ok {
+		t.Fatalf("the count fell off the row; texts=%q", tt.Texts())
+	}
+	// The panel pads 10 and the row pads 8, even when the title is oversized.
+	if right := count.X + count.W; diff(right, 220-10-8) > 1 {
+		t.Fatalf("the count ends at %.1f, want the content edge %.1f", right, float32(220-10-8))
+	}
+	if count.W <= 0 {
+		t.Fatalf("the count has no width: %+v", count)
+	}
+	if !tt.HasText(long) {
+		t.Fatalf("the long title vanished; texts=%q", tt.Texts())
+	}
+}
