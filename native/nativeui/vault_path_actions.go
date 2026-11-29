@@ -2,11 +2,14 @@ package nativeui
 
 import (
 	"path/filepath"
+	"sort"
+	"strings"
 
 	"github.com/egoist/mygo"
 
 	doctypes "muse/document/types"
 	"muse/locales"
+	"muse/nativeui/workbench/features/explorer"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/linkfmt"
 	"muse/workspace"
@@ -26,6 +29,63 @@ func (a *App) copyVaultPath(relative string) {
 	mygo.Clipboard.WriteText(absolute)
 	a.notice(locales.DocumentCopiedPath())
 	a.invalidate()
+}
+
+// moveVaultItem moves one vault-relative item into a vault-relative folder,
+// with an empty target naming the vault root. A drop and the Move To menus all
+// end here, so both paths share one implementation.
+func (a *App) moveVaultItem(relative, target string) {
+	if a == nil || relative == "" {
+		return
+	}
+	source, ok := a.absoluteVaultPath(relative)
+	if !ok {
+		return
+	}
+	destination := a.root
+	if target != "" {
+		absolute, ok := a.absoluteVaultPath(target)
+		if !ok {
+			return
+		}
+		destination = absolute
+	}
+	a.moveTreeEntries([]string{source}, destination)
+}
+
+// moveVaultFolders lists every folder in the vault as a vault-relative path,
+// in the order the tree shows folders: depth first, names compared without
+// case. The catalog is walked when a Move To menu opens, so a large vault
+// costs one walk per menu rather than one per frame.
+func (a *App) moveVaultFolders() []string {
+	if a == nil || a.root == "" || a.vault == nil {
+		return nil
+	}
+	var folders []string
+	var walk func(directory string)
+	walk = func(directory string) {
+		children := a.catalogChildren(directory)
+		dirs := make([]explorer.CatalogEntry, 0, len(children))
+		for _, child := range children {
+			if child.Kind != explorer.CatalogDirectory {
+				continue
+			}
+			name := filepath.Base(child.Path)
+			if strings.HasPrefix(name, ".") || name == "node_modules" {
+				continue
+			}
+			dirs = append(dirs, child)
+		}
+		sort.SliceStable(dirs, func(i, j int) bool {
+			return strings.ToLower(filepath.Base(dirs[i].Path)) < strings.ToLower(filepath.Base(dirs[j].Path))
+		})
+		for _, child := range dirs {
+			folders = append(folders, filepath.ToSlash(child.Path))
+			walk(filepath.Join(a.root, filepath.FromSlash(child.Path)))
+		}
+	}
+	walk(a.root)
+	return folders
 }
 
 // closeOtherTabs closes every tab but keep. Each close goes through closeTab,

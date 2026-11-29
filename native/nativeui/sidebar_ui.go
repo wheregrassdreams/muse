@@ -36,6 +36,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		FoldersCollapsed: a.foldersCollapsed,
 		TreeReflow:       &a.sidebarReflow,
 		Drop:             &a.sidebarDrop,
+		MoveFolders:      a.moveVaultFolders,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
@@ -106,20 +107,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 				a.newFolderIn(a.root)
 			}
 		case sidebar.MoveInto:
-			source, okSource := a.absoluteVaultPath(action.Path)
-			// No target names the vault itself: a drop beside a top-level row.
-			if !okSource {
-				return
-			}
-			destination := a.root
-			if action.TargetPath != "" {
-				absolute, ok := a.absoluteVaultPath(action.TargetPath)
-				if !ok {
-					return
-				}
-				destination = absolute
-			}
-			a.moveTreeEntries([]string{source}, destination)
+			a.moveVaultItem(action.Path, action.TargetPath)
 		case sidebar.ToggleTypes:
 			a.typesCollapsed = !a.typesCollapsed
 			a.invalidate()

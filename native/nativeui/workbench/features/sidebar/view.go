@@ -62,8 +62,13 @@ type ViewModel struct {
 	Collections []Collection
 	Types       []Collection
 	// Tree is the vault's visible file rows, already ordered and indented.
-	Tree   []TreeRow
-	Labels Labels
+	Tree []TreeRow
+	// MoveFolders lists the vault's folders as vault-relative paths, in the
+	// order the tree shows them. It is called when a row's Move To menu opens,
+	// not every frame: a large vault's folder list should cost one walk per
+	// menu, not one per frame.
+	MoveFolders func() []string
+	Labels      Labels
 	// Width is the panel's own width. The brand row drops the app's name
 	// rather than truncate it when the panel cannot hold it.
 	Width float32
@@ -313,7 +318,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				onToggle:  func() { emit(dispatch, Action{Kind: ToggleFolders}) },
 			})
 			if !model.FoldersCollapsed {
-				treeRows(c, model.Tree, model.TreeReflow, model.Drop, labels, dispatch)
+				treeRows(c, model.Tree, model.TreeReflow, model.Drop, model.MoveFolders, labels, dispatch)
 			}
 		})
 		footer(c, labels, dispatch)
@@ -533,7 +538,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their
 // depth's indent, files line their icons up under the folder's.
-func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState, labels Labels, dispatch func(Action)) {
+func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState, moveFolders func() []string, labels Labels, dispatch func(Action)) {
 	if drop != nil {
 		// A row that wants the spring claims it below; no claim means the drag
 		// left the folder it was opening.
@@ -562,7 +567,7 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState
 				dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 			}
 			ui.Box(c).Translate(0, dy).Children(func() {
-				treeRow(c, row, drop, dispatch)
+				treeRow(c, row, drop, moveFolders, dispatch)
 			})
 		}
 	})
@@ -653,7 +658,7 @@ func springOpen(c *ui.Context, drop *DropState, row TreeRow, dispatch func(Actio
 
 // treeRow is one tree line: 28 high, indented by depth, a chevron for a
 // folder, the file's own icon for a note.
-func treeRow(c *ui.Context, row TreeRow, drop *DropState, dispatch func(Action)) {
+func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []string, dispatch func(Action)) {
 	t := c.Theme()
 	dark := t.Dark
 	title := row.Title
@@ -743,6 +748,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, dispatch func(Action))
 				emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
 			}
 		}
+		moveToMenu(m, row.Path, row.Directory, moveFolders, dispatch)
 		m.Separator()
 		// A folder is a place, not a target: it has no link to copy.
 		if !row.Directory && m.Item(locales.CommonCopyLink()).Chosen() {
@@ -771,7 +777,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, dispatch func(Action))
 			if place.below {
 				y = rowHeight - 2
 			}
-			ui.Box(c).Absolute().Top(y).Left(4+indent).Right(6).Height(2).Radius(1).
+			ui.Box(c).Absolute().Top(y).Left(4 + indent).Right(6).Height(2).Radius(1).
 				Background(t.Accent)
 		}
 		if row.Directory {
@@ -789,6 +795,56 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, dispatch func(Action))
 			ui.Text(c, title).FontSize(12.5).FontWeight(500).
 				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 		})
+	})
+}
+
+// parentPath is the folder holding a vault-relative path, empty at the root.
+func parentPath(id string) string {
+	if dir := path.Dir(id); dir != "." && dir != "/" {
+		return dir
+	}
+	return ""
+}
+
+// moveToMenu fills a row's Move To submenu. It offers the vault's folders and,
+// for a nested row, the vault root; it would change nothing to offer the
+// row's current parent, so that entry shows disabled, and a folder cannot go
+// into itself or its own subtree, which is what a drop refuses too. The
+// entries choose the same MoveInto action a drop emits.
+func moveToMenu(m *ui.Menu, rowPath string, directory bool, moveFolders func() []string, dispatch func(Action)) {
+	if moveFolders == nil {
+		return
+	}
+	parent := parentPath(rowPath)
+	folders := moveFolders()
+	targets := make([]string, 0, len(folders)+1)
+	if parent != "" {
+		// An empty target is the vault root; a root row has no further root.
+		targets = append(targets, "")
+	}
+	for _, folder := range folders {
+		if folder == "" || folder == rowPath {
+			continue
+		}
+		if directory && strings.HasPrefix(folder, rowPath+"/") {
+			continue
+		}
+		targets = append(targets, folder)
+	}
+	if len(targets) == 0 {
+		return
+	}
+	m.Submenu(locales.CommonMoveTo(), func(sub *ui.Menu) {
+		for _, target := range targets {
+			label := target
+			if target == "" {
+				label = locales.CommonVaultRoot()
+			}
+			item := sub.Item(label).Disabled(target == parent)
+			if item.Chosen() && target != parent {
+				emit(dispatch, Action{Kind: MoveInto, Path: rowPath, TargetPath: target})
+			}
+		}
 	})
 }
 
