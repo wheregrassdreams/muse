@@ -122,13 +122,28 @@ func (h *Host) FocusedPane(fallback domain.PaneID) domain.PaneID {
 }
 
 // OpenRestorePlan replaces current pane slots with the active tab's documents
-// from an application-produced restore plan. Inactive tabs remain durable in
-// the session and are opened when the root activates them.
+// from an application-produced restore plan. It is the fresh-workspace entry
+// point (startup and vault switches): every previous surface is closed first.
 func (h *Host) OpenRestorePlan(plan appworkspace.RestorePlan) error {
+	return h.openRestorePlan(plan, false)
+}
+
+// ActivateRestorePlan shows the active tab's panes while leaving surfaces that
+// belong to other open tabs alive. A pane whose identity is already hosted
+// keeps its live content, buffer and persistence workflow; only panes that do
+// not exist yet are created. Activating a tab therefore never decides whether
+// a pane's work is saved.
+func (h *Host) ActivateRestorePlan(plan appworkspace.RestorePlan) error {
+	return h.openRestorePlan(plan, true)
+}
+
+func (h *Host) openRestorePlan(plan appworkspace.RestorePlan, retain bool) error {
 	if h == nil {
 		return errors.New("workspaceui: host is unavailable")
 	}
-	h.ClosePaneSlots()
+	if !retain {
+		h.ClosePaneSlots()
+	}
 	if h.ports.OpenPane == nil {
 		return errors.New("workspaceui: pane opener is unavailable")
 	}
@@ -147,6 +162,14 @@ func (h *Host) OpenRestorePlan(plan appworkspace.RestorePlan) error {
 	}
 	var failures []error
 	for _, request := range requests {
+		if retain {
+			if handle := h.paneHandles[request.PaneID]; !handle.IsZero() {
+				if request.Focused && h.ports.Windows != nil {
+					h.ports.Windows.Focus(handle)
+				}
+				continue
+			}
+		}
 		handle, err := h.ports.OpenPane(request)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("workspaceui: open pane %q: %w", request.PaneID, err))
@@ -158,6 +181,13 @@ func (h *Host) OpenRestorePlan(plan appworkspace.RestorePlan) error {
 		}
 		h.RegisterPane(request.PaneID, handle)
 		if request.Focused && h.ports.Windows != nil {
+			h.ports.Windows.Focus(handle)
+		}
+	}
+	// Creating a surface focuses it. Restore the tab's active pane explicitly
+	// so the split that happened to be opened last does not win focus.
+	if plan.ActivePane != "" && h.ports.Windows != nil {
+		if handle := h.paneHandles[plan.ActivePane]; !handle.IsZero() {
 			h.ports.Windows.Focus(handle)
 		}
 	}
