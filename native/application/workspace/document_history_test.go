@@ -59,6 +59,44 @@ func TestDocumentHistorySkipsTheSamePathInARow(t *testing.T) {
 	}
 }
 
+func TestDocumentHistoryCarriesThePositionOfTheDocumentLeft(t *testing.T) {
+	h := NewDocumentHistory()
+	h.Push("/vault/a.md")
+	h.Push("/vault/b.md")
+	if !h.SetCurrentPosition(50, 300) {
+		t.Fatal("capturing the current document's position failed")
+	}
+	if got := h.Entries(); len(got) != 2 || got[1].Caret != 50 || got[1].Scroll != 300 {
+		t.Fatalf("entries after capture = %+v, want b at caret 50 scroll 300", got)
+	}
+	back, ok := h.Plan(-1)
+	if !ok || back.Path != "/vault/a.md" || back.Caret != 0 || back.Scroll != 0 {
+		t.Fatalf("back target = %+v ok=%v, want a at its zero position", back, ok)
+	}
+	// A target is a copy: committing it must keep the entry's own position.
+	back.Caret = 999
+	if !h.Commit(back) {
+		t.Fatal("commit failed")
+	}
+	if current, ok := h.CurrentEntry(); !ok || current.Path != "/vault/a.md" || current.Caret != 0 {
+		t.Fatalf("commit wrote the target copy into the entry: %+v ok=%v", current, ok)
+	}
+	// A new navigation drops the forward branch, positions included.
+	if !h.SetCurrentPosition(7, 8) {
+		t.Fatal("capturing the current document's position failed")
+	}
+	h.Push("/vault/c.md")
+	if got := h.Entries(); len(got) != 2 || got[1].Path != "/vault/c.md" || got[1].Caret != 0 || got[1].Scroll != 0 {
+		t.Fatalf("truncated history = %+v, want [a c] with a at 7/8", got)
+	}
+	if !h.SetCurrentPosition(-3, -1) {
+		t.Fatal("capturing the current document's position failed")
+	}
+	if current, _ := h.CurrentEntry(); current.Caret != 0 || current.Scroll != 0 {
+		t.Fatalf("negative position stored as %d/%v, want 0/0", current.Caret, current.Scroll)
+	}
+}
+
 func TestDocumentHistoryCapsItsLength(t *testing.T) {
 	h := NewDocumentHistory()
 	for i := 0; i < MaxDocumentHistory+25; i++ {

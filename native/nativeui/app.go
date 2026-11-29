@@ -172,6 +172,11 @@ type App struct {
 
 	// appearance
 	navigationHistory *workspaceapp.DocumentHistory
+	// pendingRestore is the one document position waiting for its pane to
+	// become the target and lay it out. Nothing is tracked while it is empty.
+	pendingRestore  historyRestore
+	restorePending  bool
+	restoreAttempts int
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
 	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
 	flat       bool
@@ -1190,6 +1195,8 @@ func (a *App) requestOpen(path string) {
 		a.invalidate()
 		return
 	}
+	// Record the outgoing document's place before its pane is replaced.
+	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
 	if a.workspaceSession == nil || a.workspaceHost == nil {
@@ -2033,6 +2040,11 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 func (a *App) openImageDocument(path string, record bool) {
 	if path == "" || a.imageDocument == nil {
 		return
+	}
+	// The image document takes the pane next, so the note still showing keeps
+	// its place in history. An image has no position of its own.
+	if record {
+		a.captureNavigationPosition()
 	}
 	_ = a.imageDocument.Open(path, record)
 }

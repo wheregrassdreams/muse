@@ -49,6 +49,10 @@ func (e *editorSurfaceAdapter) NavigateToOffset(offset int) {
 	e.Editor.NavigateToOffset(offset, layoutindex.PageJumpNearest)
 }
 
+func (e *editorSurfaceAdapter) RestorePosition(caret int, scroll float32) bool {
+	return e.Editor.RestorePosition(caret, scroll)
+}
+
 func (e *editorSurfaceAdapter) Headings() []Heading {
 	items := e.Editor.Headings()
 	result := make([]Heading, len(items))

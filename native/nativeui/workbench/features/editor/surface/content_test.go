@@ -58,10 +58,14 @@ func (s *testSurface) SelectionRange() TextRange {
 func (s *testSurface) Select(start, end int) {
 	_ = s.session.SetSelection(editor.Selection{Anchor: start, Head: end})
 }
-func (s *testSurface) ScrollY() float32                         { return 0 }
-func (*testSurface) ScrollToOffset(int)                         {}
-func (s *testSurface) NavigateToOffset(offset int)              { s.Select(offset, offset) }
-func (s *testSurface) NavigateToRange(start, end int)           { s.Select(start, end) }
+func (s *testSurface) ScrollY() float32               { return 0 }
+func (*testSurface) ScrollToOffset(int)               {}
+func (s *testSurface) NavigateToOffset(offset int)    { s.Select(offset, offset) }
+func (s *testSurface) NavigateToRange(start, end int) { s.Select(start, end) }
+func (s *testSurface) RestorePosition(caret int, _ float32) bool {
+	s.Select(caret, caret)
+	return true
+}
 func (s *testSurface) Headings() []Heading                      { return nil }
 func (s *testSurface) WindowPoint(int) (float32, float32, bool) { return 0, 0, false }
 
