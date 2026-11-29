@@ -8,7 +8,9 @@ import "github.com/egoist/mygo/ui"
 // first pass picked up from the prototype's wallpaper.
 func Canvas(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#181818")
+		// The window's base reads as a dark room, not a black one: at #181818
+		// the card's edge had almost nothing to stand against.
+		return ui.Hex("#232323")
 	}
 	return ui.Hex("#e5e5e5")
 }
@@ -18,16 +20,28 @@ func Canvas(dark bool) ui.Color {
 // window's base background left exposed.
 func Chrome(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#141414")
+		return ui.Hex("#1c1c1c")
 	}
 	return ui.Hex("#d9d9d9")
 }
 
 func Paper(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#202020")
+		// Paper keeps a step above Canvas, so the editor's card still reads as
+		// raised on the brighter base.
+		return ui.Hex("#292929")
 	}
 	return ui.Hex("#fbfbfb")
+}
+
+// CardBorder is the outline of a floating card. It is quieter than PaperBorder:
+// a card sits on a shadow, and a strong hairline draws the box the shadow is
+// there to soften.
+func CardBorder(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.05)
+	}
+	return ui.RGBA(0, 0, 0, 0.05)
 }
 
 func PaperBorder(dark bool) ui.Color {
