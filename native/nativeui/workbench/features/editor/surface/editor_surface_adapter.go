@@ -20,6 +20,7 @@ var (
 	_ FocusCommands        = (*editorSurfaceAdapter)(nil)
 	_ ModalCommands        = (*editorSurfaceAdapter)(nil)
 	_ NavigationCommands   = (*editorSurfaceAdapter)(nil)
+	_ PlaceCommands        = (*editorSurfaceAdapter)(nil)
 	_ SearchCommands       = (*editorSurfaceAdapter)(nil)
 	_ ClipboardCommands    = (*editorSurfaceAdapter)(nil)
 	_ FormattingCommands   = (*editorSurfaceAdapter)(nil)
@@ -51,6 +52,61 @@ func (e *editorSurfaceAdapter) NavigateToOffset(offset int) {
 
 func (e *editorSurfaceAdapter) RestorePosition(caret int, scroll float32) bool {
 	return e.Editor.RestorePosition(caret, scroll)
+}
+
+func (e *editorSurfaceAdapter) Place() Place {
+	place := e.Editor.Place()
+	return Place{
+		Caret:      place.Caret,
+		Selection:  TextRange{Start: place.Selection.Start, End: place.Selection.End},
+		Scroll:     place.Scroll,
+		Horizontal: blockScrollsFromEditor(place.Horizontal),
+		Folds:      textRangesFromEditor(place.Folds),
+		Mode:       place.Mode,
+	}
+}
+
+func (e *editorSurfaceAdapter) RestorePlace(place Place) bool {
+	return e.Editor.RestorePlace(editorui.Place{
+		Caret:      place.Caret,
+		Selection:  editorui.TextRange{Start: place.Selection.Start, End: place.Selection.End},
+		Scroll:     place.Scroll,
+		Horizontal: blockScrollsToEditor(place.Horizontal),
+		Folds:      textRangesToEditor(place.Folds),
+		Mode:       place.Mode,
+	})
+}
+
+func blockScrollsFromEditor(items []editorui.BlockScroll) []BlockScroll {
+	result := make([]BlockScroll, len(items))
+	for i, item := range items {
+		result[i] = BlockScroll{Offset: item.Offset, X: item.X}
+	}
+	return result
+}
+
+func blockScrollsToEditor(items []BlockScroll) []editorui.BlockScroll {
+	result := make([]editorui.BlockScroll, len(items))
+	for i, item := range items {
+		result[i] = editorui.BlockScroll{Offset: item.Offset, X: item.X}
+	}
+	return result
+}
+
+func textRangesFromEditor(items []editorui.TextRange) []TextRange {
+	result := make([]TextRange, len(items))
+	for i, item := range items {
+		result[i] = TextRange{Start: item.Start, End: item.End}
+	}
+	return result
+}
+
+func textRangesToEditor(items []TextRange) []editorui.TextRange {
+	result := make([]editorui.TextRange, len(items))
+	for i, item := range items {
+		result[i] = editorui.TextRange{Start: item.Start, End: item.End}
+	}
+	return result
 }
 
 func (e *editorSurfaceAdapter) Headings() []Heading {

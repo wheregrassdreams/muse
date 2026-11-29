@@ -5,6 +5,7 @@ import (
 
 	workspaceapp "muse/application/workspace"
 	doctypes "muse/document/types"
+	"muse/workspace"
 )
 
 // A navigation history entry is a document the window showed, not a tab it
@@ -46,11 +47,12 @@ func (a *App) recordNavigation(path string) {
 }
 
 // captureNavigationPosition writes where the window is leaving the current
-// document into that document's history entry. It runs before a navigation
-// starts, while the outgoing document is still the one on screen; the entry a
-// navigation pushes starts at zero and is filled in the same way when it is
-// left later. The path check keeps a tab switch from lending one note's caret
-// to another note's entry, and a document the app never showed stays at zero.
+// document into that document's history entry and the vault's place cache.
+// It runs before a navigation starts, while the outgoing document is still
+// the one on screen; the entry a navigation pushes starts at zero and is
+// filled in the same way when it is left later. The path check keeps a tab
+// switch from lending one note's place to another note's entry, and a
+// document the app never showed stays at zero.
 func (a *App) captureNavigationPosition() {
 	if a == nil {
 		return
@@ -74,65 +76,88 @@ func (a *App) captureNavigationPosition() {
 	if commands == nil {
 		return
 	}
-	snapshot := commands.Snapshot()
-	if !sameDocumentPath(snapshot.Path, current) {
+	if !sameDocumentPath(commands.Snapshot().Path, current) {
 		return
 	}
-	navigation := commands.NavigationCommands()
-	if navigation == nil {
+	place, ok := placeOfCommands(commands)
+	if !ok {
 		return
 	}
-	history.SetCurrentPosition(navigation.Caret(), navigation.ScrollY())
+	history.SetCurrentPlace(place)
+	a.rememberPlaceInCache(place)
 }
 
-// restoreFrameLimit bounds how many frames a position restore may wait for a
+// restoreFrameLimit bounds how many frames a place restore may wait for a
 // document to load and lay out. It is a safety valve against a target that
 // never arrives, not a normal timeout: a note lays out within a frame or two.
 const restoreFrameLimit = 120
 
-// historyRestore is the one position waiting to be applied. It is a value on
-// App, not a list: a newer navigation replaces it, and the frame that applies
-// it clears it.
+// historyRestore is one pane's place waiting to be applied. It is keyed by
+// pane, so a startup that opens several panes does not let the last one
+// overwrite the others; the frame that applies a place removes its record.
 type historyRestore struct {
-	session *windowSession
-	path    string
-	caret   int
-	scroll  float32
+	path     string
+	place    workspaceapp.Place
+	attempts int
 }
 
-// requestPositionRestore remembers where the committed history target was
-// left. The open that follows may load and lay the pane out asynchronously, so
-// the position waits for applyPendingRestore instead of being applied to
-// whatever document happens to be showing now.
-func (a *App) requestPositionRestore(session *windowSession, target workspaceapp.NavigationTarget) {
-	if a == nil || target.Path == "" {
+// requestPositionRestore remembers where a history target or a stored place
+// was left. The open that follows may load and lay the pane out
+// asynchronously, so the place waits for applyPendingRestore instead of being
+// applied to whatever document happens to be showing now.
+func (a *App) requestPositionRestore(pane workspace.PaneID, path string, place workspaceapp.Place) {
+	if a == nil || path == "" {
 		return
 	}
-	a.pendingRestore = historyRestore{
-		session: session, path: target.Path, caret: target.Caret, scroll: target.Scroll,
+	if a.pendingRestores == nil {
+		a.pendingRestores = make(map[workspace.PaneID]historyRestore)
 	}
-	a.restorePending = true
-	a.restoreAttempts = 0
+	place.Path = path
+	a.pendingRestores[pane] = historyRestore{path: path, place: place}
+}
+
+// forgetPendingRestore drops a pane's waiting place when the pane goes away.
+func (a *App) forgetPendingRestore(pane workspace.PaneID) {
+	if a == nil {
+		return
+	}
+	delete(a.pendingRestores, pane)
+}
+
+// paneAwaitingRestore is the pane a frame shows: its session's pane for a
+// torn-out window, the workspace's focused pane for the first window.
+func (a *App) paneAwaitingRestore(session *windowSession) workspace.PaneID {
+	if a == nil || a.workspaceHost == nil {
+		return ""
+	}
+	if session != nil && session.pane != "" {
+		return session.pane
+	}
+	return a.workspaceHost.FocusedPane(a.activePane)
 }
 
 // applyPendingRestore opens a committed entry's place once the pane shows that
-// document and the editor has laid it out. RestorePosition reports false until
+// document and the editor has laid it out. RestorePlace reports false until
 // then, so a load is retried on later frames; on success the pending record is
 // dropped and no later frame touches the view. An image document stores no
-// position, so its restore finishes as soon as the image is shown.
+// place, so its restore finishes as soon as the image is shown.
 func (a *App) applyPendingRestore(session *windowSession) bool {
-	if a == nil || !a.restorePending || a.pendingRestore.session != session {
+	if a == nil || len(a.pendingRestores) == 0 {
 		return false
 	}
-	restore := a.pendingRestore
-	a.restoreAttempts++
-	if a.restoreAttempts > restoreFrameLimit {
-		a.restorePending = false
+	pane := a.paneAwaitingRestore(session)
+	restore, ok := a.pendingRestores[pane]
+	if !ok {
+		return false
+	}
+	restore.attempts++
+	if restore.attempts > restoreFrameLimit {
+		delete(a.pendingRestores, pane)
 		return false
 	}
 	if doctypes.IsImagePath(restore.path) {
 		if a.imageDocumentOpen() && sameDocumentPath(a.imageDocumentPath(), restore.path) {
-			a.restorePending = false
+			delete(a.pendingRestores, pane)
 			return true
 		}
 		a.invalidate()
@@ -143,16 +168,24 @@ func (a *App) applyPendingRestore(session *windowSession) bool {
 		a.invalidate()
 		return false
 	}
+	if place := commands.PlaceCommands(); place != nil {
+		if !place.RestorePlace(surfacePlace(restore.place)) {
+			a.invalidate()
+			return false
+		}
+		delete(a.pendingRestores, pane)
+		return true
+	}
 	navigation := commands.NavigationCommands()
 	if navigation == nil {
-		a.restorePending = false
+		delete(a.pendingRestores, pane)
 		return false
 	}
-	if !navigation.RestorePosition(restore.caret, restore.scroll) {
+	if !navigation.RestorePosition(restore.place.Caret, restore.place.Scroll) {
 		a.invalidate()
 		return false
 	}
-	a.restorePending = false
+	delete(a.pendingRestores, pane)
 	return true
 }
 
@@ -171,14 +204,16 @@ func (a *App) navigateDocumentHistory(delta int) {
 		return
 	}
 	// The window is still showing the document it is leaving, so this is the
-	// moment its caret and scroll describe that document's entry.
+	// moment its whole place describes that document's entry.
 	a.captureNavigationPosition()
 	if !history.Commit(target) {
 		return
 	}
-	a.requestPositionRestore(a.viewing, target)
 	a.openNoteInTab(target.Path)
 	// An already open note is laid out: its place lands now, without a reload.
 	// A freshly opened one finishes in applyPendingRestore once laid out.
-	a.applyPendingRestore(a.viewing)
+	if pane, ok := a.paneForDocument(target.Path); ok {
+		a.requestPositionRestore(pane, target.Path, target.Entry)
+		a.applyPendingRestore(a.viewing)
+	}
 }

@@ -4,14 +4,11 @@ package workspace
 // entry here, but an unbounded history would grow for the life of the window.
 const MaxDocumentHistory = 100
 
-// Entry is one document a window showed, and the place it was left at. Caret
-// is a byte offset into the note's source; Scroll is the page offset in DIPs.
-// An image document has no caret, so both stay zero for it.
-type Entry struct {
-	Path   string
-	Caret  int
-	Scroll float32
-}
+// Entry is one document a window showed, and the place it was left at: the
+// caret and selection, the vertical and horizontal scroll, the collapsed
+// folds and the Vim mode. An image document has no editor place, so every
+// field but Path stays zero for it.
+type Entry = Place
 
 // DocumentHistory is transient navigation history for one window's document
 // workspace. One entry is a document the window showed; a tab switch is not a
@@ -50,6 +47,7 @@ func (h *DocumentHistory) PushEntry(entry Entry) {
 	if h.index+1 < len(h.entries) {
 		h.entries = h.entries[:h.index+1]
 	}
+	entry = entry.clone()
 	h.entries = append(h.entries, entry)
 	h.index = len(h.entries) - 1
 	if len(h.entries) > MaxDocumentHistory {
@@ -61,7 +59,8 @@ func (h *DocumentHistory) PushEntry(entry Entry) {
 
 // SetCurrentPosition records where the current document is being left. It
 // reports false when there is no current entry, so a caller can capture
-// before a navigation without creating one.
+// before a navigation without creating one. It keeps the current entry's
+// path and only replaces the position fields.
 func (h *DocumentHistory) SetCurrentPosition(caret int, scroll float32) bool {
 	if h == nil || h.index < 0 || h.index >= len(h.entries) {
 		return false
@@ -75,6 +74,68 @@ func (h *DocumentHistory) SetCurrentPosition(caret int, scroll float32) bool {
 	h.entries[h.index].Caret = caret
 	h.entries[h.index].Scroll = scroll
 	return true
+}
+
+// SetCurrentPlace records the whole place of the current document. The path
+// stays the entry's own: a capture never changes which document an entry
+// names. Negative positions clamp to zero, and slices are copied so a later
+// capture cannot mutate history through its buffer.
+func (h *DocumentHistory) SetCurrentPlace(place Place) bool {
+	if h == nil || h.index < 0 || h.index >= len(h.entries) {
+		return false
+	}
+	place = place.clone()
+	place.Path = h.entries[h.index].Path
+	if place.Caret < 0 {
+		place.Caret = 0
+	}
+	if place.Scroll < 0 {
+		place.Scroll = 0
+	}
+	h.entries[h.index] = place
+	return true
+}
+
+// Remember updates the most recent entry for a document's path, if the
+// history still has one. Closing a tab captures its place through this and
+// keeps the entry, so reopening the note can return there. It reports whether
+// an entry was found; a document that was never navigated to needs none.
+func (h *DocumentHistory) Remember(place Place) bool {
+	if h == nil || place.Path == "" {
+		return false
+	}
+	for i := len(h.entries) - 1; i >= 0; i-- {
+		if h.entries[i].Path != place.Path {
+			continue
+		}
+		place = place.clone()
+		place.Path = h.entries[i].Path
+		if place.Caret < 0 {
+			place.Caret = 0
+		}
+		if place.Scroll < 0 {
+			place.Scroll = 0
+		}
+		h.entries[i] = place
+		return true
+	}
+	return false
+}
+
+// EntryFor returns the most recent entry for a path. Opening a note consults
+// it to bring back the place that note was last left at, whether the note is
+// being opened for the first time this session or reopened after its tab was
+// closed.
+func (h *DocumentHistory) EntryFor(path string) (Entry, bool) {
+	if h == nil || path == "" {
+		return Entry{}, false
+	}
+	for i := len(h.entries) - 1; i >= 0; i-- {
+		if h.entries[i].Path == path {
+			return h.entries[i].clone(), true
+		}
+	}
+	return Entry{}, false
 }
 
 func (h *DocumentHistory) Plan(delta int) (NavigationTarget, bool) {
@@ -133,5 +194,9 @@ func (h *DocumentHistory) Entries() []Entry {
 	if h == nil {
 		return nil
 	}
-	return append([]Entry(nil), h.entries...)
+	entries := make([]Entry, len(h.entries))
+	for i, entry := range h.entries {
+		entries[i] = entry.clone()
+	}
+	return entries
 }
