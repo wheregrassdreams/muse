@@ -2430,14 +2430,13 @@ func (a *App) linkNavigation() *vaultlinkapp.LinkNavigation {
 }
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
-	navigation := a.linkNavigation()
 	return linkpreview.Ports{
 		Suppressed: func() bool { return a.imagePreviewOpen() || a.workspaceSearch.IsOpen() },
 		ResolveImage: func(target string) (string, bool) {
-			return navigation.ResolveWikiImage(a.vault, a.documentPath(), target)
+			return a.linkNavigation().ResolveWikiImage(a.vault, a.documentPath(), target)
 		},
 		ResolveNote: func(target string) (linkpreview.NoteTarget, bool) {
-			note, ok := navigation.ResolveWikiPreview(a.vault, a.documentPath(), target)
+			note, ok := a.linkNavigation().ResolveWikiPreview(a.vault, a.documentPath(), target)
 			if !ok {
 				return linkpreview.NoteTarget{}, false
 			}
@@ -2452,12 +2451,12 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 				BodyFontSize: 12, Padding: 0, ContentWidth: 346,
 				ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 				ResolveImage: func(src, base, root string) string {
-					return navigation.ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
+					return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
 				},
 				OnAsync: a.invalidate,
 				OnImagePreview: func(src string) {
 					base := filepath.Join(note.Root, filepath.Dir(note.Path))
-					resolved := navigation.ResolveImageSource(a.vault, src, base, note.Root, a.imageLocalFiles)
+					resolved := a.linkNavigation().ResolveImageSource(a.vault, src, base, note.Root, a.imageLocalFiles)
 					if resolved != "" {
 						a.openImagePreview(resolved)
 					}
@@ -2618,6 +2617,9 @@ func (a *App) openWiki(target string) {
 
 func (a *App) openImagePreview(source string) {
 	if a != nil && a.imagePreview != nil {
+		if a.linkPreview != nil {
+			a.linkPreview.Clear()
+		}
 		_ = a.imagePreview.Open(source)
 	}
 }
