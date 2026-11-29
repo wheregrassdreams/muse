@@ -346,17 +346,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
-			cardBackground := appearance.Paper(theme.Dark)
-			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip().Background(cardBackground)
-			if theme.Dark {
-				card.Border(1, appearance.CardBorder(true)).
-					Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.2)).
-					Shadow(0, 8, 18, -8, ui.RGBA(0, 0, 0, 0.4))
-			} else {
-				card.Border(1, appearance.CardBorder(false)).
-					Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
-					Shadow(0, 8, 18, -10, ui.RGBA(0, 0, 0, 0.10))
-			}
+			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip(), theme.Dark)
 			card.Children(func() {
 				if !frame.TabsOutside {
 					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 0, 0, trafficInset).DragWindow().Children(func() {

@@ -33,6 +33,21 @@ func Paper(dark bool) ui.Color {
 	return ui.Hex("#fbfbfb")
 }
 
+// DressCard dresses an element as one of the app's floating cards: the paper
+// the editor's page sits on, the quiet outline, and the two shadows that lift
+// it off the window's base. The overview's small cards are the same card at a
+// smaller size, so they wear the same dress — a reader can tell the small one
+// is the big one's indicator only if both are cut from the same paper.
+func DressCard(el ui.Element, dark bool) ui.Element {
+	el = el.Background(Paper(dark)).Border(1, CardBorder(dark))
+	if dark {
+		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24)).
+			Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.42))
+	}
+	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
+		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
+}
+
 // CardBorder is the outline of a floating card. It is quieter than PaperBorder:
 // a card sits on a shadow, and a strong hairline draws the box the shadow is
 // there to soften.

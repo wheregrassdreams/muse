@@ -478,11 +478,8 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	if width > 0 {
 		scale = min(max(width/gridCardWidth, 0.8), 1.05) * cardMiniature
 	}
-	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
-		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
-		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
-		Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.06)).
-		Shadow(0, 6, 20, -4, ui.RGBA(0, 0, 0, 0.13)).
+	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).
+		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start), dark).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	if height > 0 {
 		// As tall as its note reads, within a sheet's proportions.
@@ -633,11 +630,8 @@ func moveToMenu(m *ui.Menu, notePath string, moveFolders func() []string, dispat
 
 // noteRow is the compact list form: a title and one clipped plain-text line.
 func noteRow(c *ui.Context, card Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
-	b := ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
-		Padding(12, 18).Radius(12).AlignItems(ui.Start).
-		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
-		Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.06)).
-		Shadow(0, 6, 20, -4, ui.RGBA(0, 0, 0, 0.13)).
+	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
+		Padding(12, 18).Radius(12).AlignItems(ui.Start), dark).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	switch {
 	case b.Pressed():
