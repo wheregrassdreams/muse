@@ -2366,7 +2366,19 @@ func (a *App) openLinks() {
 			return backlinksui.Model{
 				Ready: snapshot.Ready, Busy: snapshot.LinksBusy,
 				Incoming: session.BacklinkSources(rel), Outgoing: snapshot.Outgoing,
+				Preview: a.previewOptions(library.Note{Path: rel}),
 			}
+		},
+		// The preview reads the note the link is in, around the link itself:
+		// the dialog shows why a note is listed, not only its name.
+		Context: func(path string, offset int) ([]string, int) {
+			if a.vault != session {
+				return nil, 0
+			}
+			if doc, ok := session.Document(path); ok {
+				return backlinksui.Snippet(doc.Source, offset)
+			}
+			return nil, 0
 		},
 		OpenSource: func(path string, offset int) {
 			if a.vault == session {

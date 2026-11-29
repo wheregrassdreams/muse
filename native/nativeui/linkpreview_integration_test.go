@@ -4,6 +4,7 @@ import (
 	"bytes"
 	mdoc "muse/markdown"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -219,10 +220,11 @@ func TestBacklinkListDisplaysAndNavigatesToNestedSource(t *testing.T) {
 	})
 	a.openLinks()
 	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.LinksBusy && len(a.vaultSnapshot.Incoming) == 1 })
-	if !tt.HasText("Projects/Atlas/Source.md") {
+	// A source row reads as the note's name with its folder beside it.
+	if !tt.HasText("Source.md") || !tt.HasText("Projects/Atlas") {
 		t.Fatalf("backlink source is not visible in the backlinks dialog: %q", tt.Texts())
 	}
-	if err := tt.Click("Projects/Atlas/Source.md"); err != nil {
+	if err := tt.Click("Source.md"); err != nil {
 		t.Fatalf("click backlink source: %v", err)
 	}
 	waitDocument(t, tt, func() bool { return filepath.Clean(a.documentPath()) == filepath.Clean(source) })
@@ -247,16 +249,18 @@ func TestFixtureBacklinksDisplayAndNavigateNestedVaultSource(t *testing.T) {
 		}
 		return seen["Home.md"] && seen["Journal/2026-11-12.md"] && seen["Projects/Atlas/Design Notes.md"] && seen["Projects/Atlas/Rendering Notes.md"]
 	})
-	for _, path := range []string{"Home.md", "Journal/2026-11-12.md", "Projects/Atlas/Design Notes.md", "Projects/Atlas/Rendering Notes.md"} {
-		if !tt.HasText(path) {
-			t.Errorf("fixture backlinks UI omitted %q: %q", path, tt.Texts())
+	for _, notePath := range []string{"Home.md", "Journal/2026-11-12.md", "Projects/Atlas/Design Notes.md", "Projects/Atlas/Rendering Notes.md"} {
+		// The row shows the note's name, the folder beside it, and the count
+		// on its own, so the path is read from its parts.
+		if name := path.Base(notePath); !tt.HasText(name) {
+			t.Errorf("fixture backlinks UI omitted %q: %q", notePath, tt.Texts())
 		}
-		if got := strings.Count(strings.Join(tt.Texts(), "\n"), "反向链接："+path); got != 1 {
-			t.Errorf("fixture backlink %q rendered %d backlink rows, want one grouped row; UI text=%q", path, got, tt.Texts())
+		if got := strings.Count(strings.Join(tt.Texts(), "\n"), "反向链接："+notePath); got != 1 {
+			t.Errorf("fixture backlink %q rendered %d backlink rows, want one grouped row; UI text=%q", notePath, got, tt.Texts())
 		}
 	}
 	runtimeShot(t, tt, "fixture-backlinks-overview")
-	if err := tt.Click("Journal/2026-11-12.md（2 处）"); err != nil {
+	if err := tt.Click("2026-11-12.md"); err != nil {
 		t.Fatalf("click nested fixture backlink: %v", err)
 	}
 	waitDocument(t, tt, func() bool { return a.documentPath() == filepath.Join(a.root, "Journal", "2026-11-12.md") })
