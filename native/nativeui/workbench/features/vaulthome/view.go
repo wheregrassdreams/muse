@@ -46,9 +46,9 @@ type Card struct {
 	// BaseDir, AssetRoot, ResolveImage and ImageCacheStore. The card sets
 	// its own preview typography and clears editor callbacks.
 	Preview markdownui.Options
-	// Variant is the card's position in the collection. The grid sets it so
-	// neighboring cards deliberately land on slightly different paper
-	// heights.
+	// Variant is the card's position in the collection. The application sets
+	// it when it builds the card list, so the grid never copies the list to
+	// number it per frame. The grid does not read it yet.
 	Variant int
 }
 
@@ -219,7 +219,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				case List:
 					listView(c, model.Cards, dark, model.MoveFolders, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.MoveFolders, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, dispatch)
 				}
 			})
 		})
@@ -326,14 +326,13 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 		})
 }
 
-// gridView lays the cards out as two independent columns, so cards of
-// different heights nest like Craft's overview rather than forcing a rigid
-// equal-height row.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
-	cards = append([]Card(nil), cards...)
-	for i := range cards {
-		cards[i].Variant = i
-	}
+// gridView lays the cards out as independent columns, so cards of different
+// heights nest like Craft's overview rather than forcing a rigid equal-height
+// row. The masonry is cached by revision and settled width, and only the band
+// of cards the window can show is walked and built each frame: the rest of a
+// column is one empty sheet of its exact height, so a collection of ten
+// thousand notes costs what the ten on screen cost.
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, dispatch func(Action)) {
 	if state == nil {
 		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
 		return
@@ -362,21 +361,60 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		width = w
 		c.After(gridResizeSettle)
 	}
-	slots, cardW, cols := gridLayout(cards, width)
-	rows := make([][]int, cols)
-	for i, slot := range slots {
-		rows[slot.col] = append(rows[slot.col], i)
+	layout := state.layoutFor(revision, width, cards)
+	layout.advance(cards, len(cards))
+	_, windowH := c.Size()
+	scrollY := float32(0)
+	if scroll != nil {
+		scrollY = scroll.Y
 	}
+	// The band the window can show, in the grid's own coordinates: the
+	// scrolling body starts homeBodyTop below its content's top. The extra
+	// overscan covers a card sliding into the band from its old column.
+	bandTop := scrollY - homeBodyTop - 2*gridCullOverscan
+	bandBottom := scrollY + windowH - homeBodyTop + 2*gridCullOverscan
+	slots := layout.window(cards, bandTop, bandBottom)
 	now := c.Now()
 	moving := false
-	_, windowH := c.Size()
 	box.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
-			for col := 0; col < cols; col++ {
+			for col := 0; col < layout.cols; col++ {
 				col := col
-				ui.Column(c).Width(cardW).Shrink(0).Gap(gridGap).Children(func() {
-					for _, i := range rows[col] {
-						card, slot := cards[i], slots[i]
+				ui.Column(c).Width(layout.cardW).Shrink(0).Gap(gridGap).Children(func() {
+					items := layout.rows[col]
+					first, last := -1, -1
+					for k, si := range items {
+						slot := slots[si]
+						if slot.y+slot.h < bandTop {
+							continue
+						}
+						if first < 0 {
+							first = k
+						}
+						if slot.y > bandBottom {
+							break
+						}
+						last = k
+					}
+					end := layout.columnEnd(col)
+					if first < 0 {
+						// No card of this column is near the window: one
+						// empty sheet keeps its whole height in the flow.
+						if end > 0 {
+							gridSheet(c, end)
+						}
+						return
+					}
+					// The cards above the window keep their room as one
+					// sheet, exactly as tall as the gap between them and the
+					// column's next card.
+					if lead := slots[items[first]].y - gridGap; lead > 0 {
+						gridSheet(c, lead)
+					}
+					for k := first; k <= last; k++ {
+						si := items[k]
+						slot := slots[si]
+						card := cards[layout.bandStart+si]
 						// A card whose column moved slides there: its slot is
 						// fixed by the layout, the translate carries it.
 						tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
@@ -388,12 +426,17 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 						// not built, so its note, its preview and its layers
 						// cost nothing until it comes near.
 						if !cardInView(slot, ty, scroll, windowH) {
-							ui.Box(c).FillWidth().Height(slot.h).IgnoreInput(true)
+							gridSheet(c, slot.h)
 							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
-							noteCard(c, card, dark, cardW, slot.h, moveFolders, dispatch)
+							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, dispatch)
 						})
+					}
+					// And the cards below it keep theirs as one sheet, so the
+					// page's height is the whole collection's, not the band's.
+					if tail := end - (slots[items[last]].y + slots[items[last]].h) - gridGap; tail > 0 {
+						gridSheet(c, tail)
 					}
 				})
 			}
@@ -404,13 +447,22 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 	}
 }
 
+// gridSheet keeps a card's room in the column flow without building it.
+func gridSheet(c *ui.Context, height float32) {
+	ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
+}
+
 // masonryGrid lays the cards in two flexible columns, without the reflow
 // animation, for a frame whose page width is not measured yet: the columns
 // give the cards their width, so nothing can be laid out wider than the page.
 // It culls like the measured grid does — a card out of the window keeps its
 // estimated height as an empty sheet — because a live resize asks for this
-// frame again at every new width.
+// frame again at every new width. Only the first screenful is distributed, so
+// a collection of thousands never builds a sheet per note for one frame.
 func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
+	if len(cards) > gridUnmeasuredCards {
+		cards = cards[:gridUnmeasuredCards]
+	}
 	left, right := masonryColumns(cards)
 	_, windowH := c.Size()
 	column := func(items []Card) {
@@ -419,7 +471,7 @@ func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState,
 			for _, card := range items {
 				height := float32(estimateCardHeight(card))
 				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
-					ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
+					gridSheet(c, height)
 				} else {
 					noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
 				}

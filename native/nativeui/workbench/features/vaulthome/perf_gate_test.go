@@ -194,3 +194,28 @@ func TestResizeFramesStayBounded(t *testing.T) {
 	}
 	t.Logf("%.0f allocations a resize frame", perFrame)
 }
+
+// TestHomeScrollAllocationsAtScale is the frame's allocation budget at ten
+// thousand notes: a scrolled frame must build the window's cards, not one
+// sheet per note in the collection.
+func TestHomeScrollAllocationsAtScale(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the allocation gate renders frames")
+	}
+	p := newGatePage(900, 680, 10000, false)
+	settleGate(p)
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	const frames = 12
+	for i := 0; i < frames; i++ {
+		p.scroll.Y = min(p.scroll.Y+24, p.scroll.MaxY)
+		p.tester.Frame()
+	}
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	perFrame := float64(after.Mallocs-before.Mallocs) / frames
+	if perFrame > 2500 {
+		t.Fatalf("%.0f allocations a frame at ten thousand notes: the page builds more than the window shows", perFrame)
+	}
+	t.Logf("%.0f allocations a frame at ten thousand notes", perFrame)
+}
