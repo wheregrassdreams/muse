@@ -20,15 +20,25 @@ shared parts so parallel work can land without conflicts.
 
 ## Layout (DIPs)
 
-- Sidebar: 268 default, 224–440 range. Header 44 high (the pre-redesign scale).
-- Sidebar rows: nav/notes 28 high, 13/12.5 text, 14 icons, 7 radius.
+- Sidebar: opens at 22% of the window's width, 216–268, so a restored narrow
+  window does not start with a third of the canvas taken by the sidebar.
+  Draggable between 152 and 440. Header 44 high (the pre-redesign scale).
+  The brand row drops the app's name (the logo stays) when the panel is too
+  narrow to hold it whole: 214 without the assistant button, 246 with it.
+- Sidebar rows: nav/tree 28 high, 13/12.5 text, 14 icons, 7 radius.
   Selected background = `theme.SidebarSelected(dark)`, never a light tint.
   Icons use `theme.SidebarIcon(dark)`; labels use `theme.SidebarText(dark)`.
-- Eyebrow labels (`类型`, `笔记`): 10.5, weight 650, `theme.Eyebrow(dark)`,
+- Sidebar scroll: collections, types and the folders tree scroll as one page.
+  The brand row above and the settings at the foot are fixed.
+- Folders (`文件夹`) is the vault's real file tree, not a note list: folders
+  expand in place (chevron, 14 per depth), files open in a tab and show their
+  chosen icon; a Markdown file shows its name without `.md`. Opening a note
+  reveals its folders once, so the tree shows where the document is.
+- Eyebrow labels (`类型`, `文件夹`): 10.5, weight 650, `theme.Eyebrow(dark)`,
   18 top margin. 1px divider `theme.Divider(dark)` between groups.
 - Canvas, floating card mode (default): tabs bar 56 high at the top of the
   editor column, then 12 gap, then the editor card, 12 right/bottom inset.
-  Card radius 16, `theme.Paper(dark)`, border `theme.PaperBorder(dark)`, soft
+  Card radius 10, `theme.Paper(dark)`, border `theme.PaperBorder(dark)`, soft
   shadow. Back/forward, info and more stay in the editor header inside the card.
 - Canvas, flat mode (existing `flat` setting): no card. The tab bar is the
   low-contrast `theme.Canvas(dark)` strip; the editor is `theme.Paper(dark)`
