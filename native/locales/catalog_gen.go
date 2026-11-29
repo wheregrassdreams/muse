@@ -1143,6 +1143,12 @@ func NavigationIconUpdated() string {
 // in the language the app shows.
 func IconPickerTitle() string { return Catalog.Format(i18n.Locale(), "iconPickerTitle", nil) }
 
+// CommonRevealInSidebar says "在侧边栏中显示"
+// in the language the app shows.
+func CommonRevealInSidebar() string {
+	return Catalog.Format(i18n.Locale(), "commonRevealInSidebar", nil)
+}
+
 // CommonCopyLink says "复制链接"
 // in the language the app shows.
 func CommonCopyLink() string { return Catalog.Format(i18n.Locale(), "commonCopyLink", nil) }

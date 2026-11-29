@@ -49,6 +49,8 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 			a.copyVaultPath(action.Path)
 		case vaulthome.CopyLink:
 			a.copyVaultLink(action.Path, action.Label)
+		case vaulthome.Reveal:
+			a.revealInSidebar(action.Path)
 		case vaulthome.SetGrid:
 			a.homeMode = int(vaulthome.Grid)
 			a.invalidate()

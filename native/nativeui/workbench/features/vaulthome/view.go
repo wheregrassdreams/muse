@@ -100,6 +100,8 @@ const (
 	CopyPath
 	// CopyLink puts a link to the card's note on the clipboard.
 	CopyLink
+	// Reveal expands the tree to where the card's note sits.
+	Reveal
 )
 
 // Action carries exactly the values its Kind uses.
@@ -541,6 +543,9 @@ func cardMenu(b ui.Element, card Card, dispatch func(Action)) {
 	b.ContextMenu(func(m *ui.Menu) {
 		if m.Item(locales.CommonOpen()).Chosen() {
 			emit(dispatch, Action{Kind: OpenNote, Path: card.Path})
+		}
+		if m.Item(locales.CommonRevealInSidebar()).Chosen() {
+			emit(dispatch, Action{Kind: Reveal, Path: card.Path})
 		}
 		if m.Item(locales.CommonCopyLink()).Chosen() {
 			emit(dispatch, Action{Kind: CopyLink, Path: card.Path, Label: card.Title})

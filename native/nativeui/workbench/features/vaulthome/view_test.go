@@ -209,7 +209,7 @@ func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the card: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonOpen(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
