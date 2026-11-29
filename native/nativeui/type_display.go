@@ -97,9 +97,10 @@ func (a *App) wireNavIcons(repository vaulticons.NavigationIconRepository) {
 	})
 }
 
-// typeRowLabel is what a type row shows: the display label the user chose, or
-// the label the library gave the type.
-func (a *App) typeRowLabel(collection library.Collection) string {
+// typeLabel is the name a type shows to a reader: the display label the user
+// chose, or the label the library gave the type. The sidebar's type row and
+// the type's own home page both read it, so a rename reads the same in both.
+func (a *App) typeLabel(collection library.Collection) string {
 	if a.typeDisplay != nil {
 		if display := a.typeDisplay.label(collection.ID); display != "" {
 			return display
@@ -123,16 +124,13 @@ func (a *App) typeRowIcon(collection library.Collection) *ui.SVG {
 // typeShownLabel resolves a type's shown label from its ID alone, for a row
 // whose collection is no longer at hand.
 func (a *App) typeShownLabel(collectionID string) string {
-	label := ""
 	if collection, ok := a.librarySnapshot.Collection(collectionID); ok {
-		label = a.collectionLabel(collection)
+		return a.typeLabel(collection)
 	}
 	if a.typeDisplay != nil {
-		if display := a.typeDisplay.label(collectionID); display != "" {
-			return display
-		}
+		return a.typeDisplay.label(collectionID)
 	}
-	return label
+	return ""
 }
 
 // beginTypeRename opens the type row's label as a field, starting from what
