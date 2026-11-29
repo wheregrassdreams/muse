@@ -316,3 +316,46 @@ func BenchmarkHomeList(b *testing.B) {
 	b.StopTimer()
 	reportFrameStats(b, runs)
 }
+
+// BenchmarkHomeLayoutLargeNoteCount is the overview at the sizes a real vault
+// reaches. The frame a scroll draws must cost the same at ten thousand notes
+// as at two hundred: the masonry is cached, the band is laid out from a
+// checkpoint, and only the cards the window shows are built. It also reports
+// the first layout, which is placed a slice a frame, and its allocations.
+func BenchmarkHomeLayoutLargeNoteCount(b *testing.B) {
+	for _, n := range []int{200, 2000, 10000} {
+		b.Run(fmt.Sprintf("n=%d", n), func(b *testing.B) {
+			singleCore(b)
+			p := newPerfPage(perfSmallW, perfSmallH, n)
+			// The tester's construction drew the unmeasured-width frame;
+			// these are the measured layout's slices.
+			frames, start := 0, time.Now()
+			for !p.grid.layout.done {
+				p.tester.Frame()
+				frames++
+				if frames > 1000 {
+					b.Fatal("the first layout never finished")
+				}
+			}
+			firstMs := float64(time.Since(start).Microseconds()) / 1e3
+			p.settle()
+			b.ResetTimer()
+			runs := p.scrollFrames(b.N)
+			b.StopTimer()
+			reportFrameStats(b, runs)
+
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			const nframes = 20
+			for i := 0; i < nframes; i++ {
+				p.scrollBy(24)
+				p.frame()
+			}
+			runtime.ReadMemStats(&after)
+			b.ReportMetric(float64(after.Mallocs-before.Mallocs)/nframes, "allocs/frame")
+			b.ReportMetric(float64(after.TotalAlloc-before.TotalAlloc)/nframes/1e3, "kB/frame")
+			b.ReportMetric(float64(frames), "frames/first-layout")
+			b.ReportMetric(firstMs, "ms/first-layout")
+		})
+	}
+}
