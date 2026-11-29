@@ -41,6 +41,7 @@ func (a *App) refreshLibrary() {
 	a.libraryRecentKey = recentKey
 	a.libraryReady = true
 	a.previewDocs = make(map[string]*mdoc.Doc)
+	a.homeCards = make(map[homeCardKey]vaulthome.Card)
 	if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
 		a.activeCollection = library.IDRecent
 		if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
@@ -175,6 +176,33 @@ func (a *App) noteIcon(note library.Note) *ui.SVG {
 		}
 	}
 	return componenticons.Note()
+}
+
+// homeCardKey identifies one note's overview projection at a library
+// revision. A new snapshot clears the cache, and the revisions also keep a
+// still-rendered old card from being served after the snapshot moved on.
+type homeCardKey struct {
+	path          string
+	filesRevision uint64
+	indexRevision uint64
+}
+
+// homeCard returns the overview card for a note, parsing and preparing its
+// preview only once per library revision instead of once per frame.
+func (a *App) homeCard(note library.Note) vaulthome.Card {
+	key := homeCardKey{path: note.Path, filesRevision: a.libraryFilesRevision, indexRevision: a.libraryIndexRevision}
+	if card, ok := a.homeCards[key]; ok {
+		return card
+	}
+	card := vaulthome.Card{
+		Path: note.Path, Title: note.Title, Tags: note.Tags,
+		Doc: a.previewDoc(note), Meta: note.Folder, Preview: a.previewOptions(note),
+	}
+	if a.homeCards == nil {
+		a.homeCards = make(map[homeCardKey]vaulthome.Card)
+	}
+	a.homeCards[key] = card
+	return card
 }
 
 func (a *App) previewDoc(note library.Note) *mdoc.Doc {
