@@ -307,8 +307,15 @@ func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
 		t.Fatal("Vim-only yank setting is visible in default keymap")
 	}
 	a.setEditorKeymap("vim")
-	a.settingsPanel.SetScrollOffset(1000)
 	standard.Frame()
+	// The Vim group sits at the top of the editor page, so the row is in the
+	// viewport without scrolling; a fixed offset past the rewritten page used
+	// to put it above the clip and the tester reported no visible area. Check
+	// the row really has a box, then click it.
+	rect, ok := standard.Find("Vim 复制选区闪显开关")
+	if !ok || rect.W <= 0 || rect.H <= 0 {
+		t.Fatalf("Vim yank flash toggle has no visible row: found=%v rect=%+v", ok, rect)
+	}
 	if err := standard.Click("Vim 复制选区闪显开关"); err != nil {
 		t.Fatal(err)
 	}

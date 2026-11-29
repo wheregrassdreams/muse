@@ -1,6 +1,8 @@
 package nativeui
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -75,12 +77,31 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 }
 
 func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
-	a := newConfigTestApp()
-	setDocumentPathForTest(a, "/tmp/Filename.md")
-	src := "---\nstatus: draft\ntags: [one]\n---\nBody\n"
-	a.loadDoc(src)
+	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	a := New()
+	root := t.TempDir()
+	const src = "---\nstatus: draft\ntags: [one]\n---\nBody\n"
+	notePath := filepath.Join(root, "Filename.md")
+	if err := os.WriteFile(notePath, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configureVaultPorts(t, a)
+	withDocumentPorts(t, a)
 	tt := ui.NewTester(a.View, 1200, 800)
+	a.setWorkspace(root)
+	a.openPathNow(notePath)
+	waitDocument(t, tt, func() bool { return a.vaultSnapshot.Ready && a.documentSource() == src })
 	tt.Frame()
+	tt.Frame()
+	// The compact document header shows tags and the properties the reader
+	// pinned, not every frontmatter field; status joins it once pinned.
+	if tt.HasText("编辑属性 status") {
+		t.Fatal("status starts in the summary; the header shows tags and pinned fields")
+	}
+	if !tt.HasText("编辑属性 tags") {
+		t.Fatalf("tags missing from the summary: %q", tt.Texts())
+	}
+	a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.TogglePinned, FieldKey: "status"})
 	tt.Frame()
 	if err := tt.Click("编辑属性 status"); err != nil {
 		t.Fatal(err)
