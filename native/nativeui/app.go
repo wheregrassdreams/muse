@@ -1190,6 +1190,8 @@ func (a *App) requestOpen(path string) {
 		a.invalidate()
 		return
 	}
+	// Record the outgoing document's place before its pane is replaced.
+	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
 	if a.workspaceSession == nil || a.workspaceHost == nil {
@@ -2033,6 +2035,11 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 func (a *App) openImageDocument(path string, record bool) {
 	if path == "" || a.imageDocument == nil {
 		return
+	}
+	// The image document takes the pane next, so the note still showing keeps
+	// its place in history. An image has no position of its own.
+	if record {
+		a.captureNavigationPosition()
 	}
 	_ = a.imageDocument.Open(path, record)
 }
