@@ -42,6 +42,10 @@ func (a *App) refreshLibrary() {
 	a.libraryReady = true
 	a.previewDocs = make(map[string]*mdoc.Doc)
 	a.homeCards = make(map[homeCardKey]vaulthome.Card)
+	// A rebuilt snapshot changes the projection even when its revisions did
+	// not move, as a new recent list does: the overview's caches re-derive.
+	a.homeViewReady = false
+	a.homeFilterReady = false
 	if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
 		a.activeCollection = library.IDRecent
 		if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
@@ -106,6 +110,28 @@ func (a *App) activeDirectory() string {
 	return a.root
 }
 
+// homeViewKey identifies one projection of the overview's cards: the
+// collection at a vault revision, under a search text, in a presentation.
+type homeViewKey struct {
+	root       string
+	collection string
+	files      uint64
+	index      uint64
+	search     string
+	mode       int
+}
+
+// homeFilterKey identifies the notes a search left. It is a prefix of the
+// view key so a growing query can narrow the previous result instead of
+// scanning the whole collection again.
+type homeFilterKey struct {
+	root       string
+	collection string
+	files      uint64
+	index      uint64
+	query      string
+}
+
 func (a *App) activeCollectionModel() (library.Collection, bool) {
 	if a == nil {
 		return library.Collection{}, false
@@ -113,19 +139,87 @@ func (a *App) activeCollectionModel() (library.Collection, bool) {
 	return a.librarySnapshot.Collection(a.activeCollection)
 }
 
-func (a *App) activeCollectionNotes() []library.Note {
-	notes := a.librarySnapshot.NotesFor(a.activeCollection)
-	query := strings.ToLower(strings.TrimSpace(a.homeSearch))
-	if query == "" {
-		return notes
+// homeCardList returns the overview's cards, its note count and a revision
+// that changes with them. A frame reuses the slice it built the frame before:
+// the collection is filtered and projected only when the vault revision, the
+// search text, the mode or the collection changes.
+func (a *App) homeCardList() (cards []vaulthome.Card, count int, revision uint64) {
+	key := a.overviewKey()
+	if a.homeViewReady && a.homeViewKey == key {
+		return a.homeViewCards, a.homeViewCount, a.homeViewRevision
 	}
-	filtered := make([]library.Note, 0, len(notes))
-	for _, note := range notes {
-		if strings.Contains(strings.ToLower(note.Title), query) || strings.Contains(strings.ToLower(note.Body), query) {
-			filtered = append(filtered, note)
+	notes := a.filteredHomeNotes(key)
+	cards = make([]vaulthome.Card, len(notes))
+	for i := range notes {
+		cards[i] = a.homeCard(notes[i])
+		cards[i].Variant = i
+	}
+	a.homeViewKey = key
+	a.homeViewCards = cards
+	a.homeViewCount = len(notes)
+	a.homeViewReady = true
+	a.homeViewRevision++
+	return cards, len(notes), a.homeViewRevision
+}
+
+func (a *App) overviewKey() homeViewKey {
+	return homeViewKey{
+		root: a.root, collection: a.activeCollection,
+		files: a.libraryFilesRevision, index: a.libraryIndexRevision,
+		search: searchKey(a.homeSearch), mode: a.homeMode,
+	}
+}
+
+// searchKey is the text a search matches: trimmed, in the case the filter
+// compares in. The cache keys on it, so "Note" and "note " are one query.
+func searchKey(text string) string {
+	return strings.ToLower(strings.TrimSpace(text))
+}
+
+// activeCollectionNotes is the collection's notes under the current search.
+// It is cached by revision and query; a frame never rescans the collection.
+func (a *App) activeCollectionNotes() []library.Note {
+	key := a.overviewKey()
+	return a.filteredHomeNotes(key)
+}
+
+// filteredHomeNotes returns the notes of the key's collection that its search
+// keeps. The last result is reused when the query only grew, so each keystroke
+// narrows what the previous one matched rather than walking every note again.
+func (a *App) filteredHomeNotes(key homeViewKey) []library.Note {
+	fkey := homeFilterKey{
+		root: key.root, collection: key.collection,
+		files: key.files, index: key.index, query: key.search,
+	}
+	if a.homeFilterReady && a.homeFilterKey == fkey {
+		return a.homeFilterNotes
+	}
+	var base []library.Note
+	reuse := a.homeFilterReady &&
+		a.homeFilterKey.root == fkey.root &&
+		a.homeFilterKey.collection == fkey.collection &&
+		a.homeFilterKey.files == fkey.files &&
+		a.homeFilterKey.index == fkey.index &&
+		strings.HasPrefix(fkey.query, a.homeFilterKey.query)
+	if reuse {
+		base = a.homeFilterNotes
+	} else {
+		base = a.librarySnapshot.NotesFor(key.collection)
+	}
+	notes := base
+	if key.search != "" {
+		notes = make([]library.Note, 0, len(base))
+		for _, note := range base {
+			if strings.Contains(strings.ToLower(note.Title), key.search) ||
+				strings.Contains(strings.ToLower(note.Body), key.search) {
+				notes = append(notes, note)
+			}
 		}
 	}
-	return filtered
+	a.homeFilterKey = fkey
+	a.homeFilterNotes = notes
+	a.homeFilterReady = true
+	return notes
 }
 
 func (a *App) collectionLabel(collection library.Collection) string {
