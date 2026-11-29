@@ -58,7 +58,10 @@ content width, not the card: `clamp(width/180, 0.62, 1.05) × base`. At a conten
 width of 180 the body is 10 DIPs; the narrowest card content (about 140) draws
 at 0.78; every card from content 189 up reaches the 1.05 cap, so a wide card
 shows more of the note rather than a larger page — the same policy the old
-`min(…, 1.05) × 0.8` encoded. A host with no measured width yet (the first
+`min(…, 1.05) × 0.8` encoded. The overview's usual 177-DIP content therefore
+draws at 9.8 DIP body text instead of 8.4, and the narrowest card at 7.8
+instead of 8.0: the hierarchy and the sheet are unchanged, the text is a little
+larger where the old formula's `× 0.8` miniature bit hardest. A host with no measured width yet (the first
 frame of an unmeasured masonry column) gets a conservative 160 DIP content
 box and the 0.8 miniature.
 
