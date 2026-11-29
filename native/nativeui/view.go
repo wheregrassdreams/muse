@@ -52,7 +52,7 @@ func (a *App) initializeWorkbench() {
 		RenderOverlays:     a.renderOverlays,
 		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{
-			SelectSurface: func(surface shellui.Surface) { a.togglePanel(surface) },
+			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
 			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
 				a.panel, a.panelOpen, a.panelWidth = surface, open, width
 				if open {
@@ -123,7 +123,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		bar := c.TitleBar()
 		ui.Row(c).Height(max(float32(44), bar.Height)).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
 			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
-				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.togglePanel(shellui.SurfaceAgent) })
+				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
 			}
 		})
 		ui.Row(c).Height(44).Shrink(0).Padding(0, 10).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -137,13 +137,13 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 				}
 				menu.Separator()
 				if menu.Item(locales.MenuOutline()).Chosen() {
-					a.togglePanel(shellui.SurfaceOutline)
+					a.selectPanel(shellui.SurfaceOutline)
 				}
 				if menu.Item(locales.MenuSearchWorkspace()).Chosen() {
 					a.openWorkspaceSearch()
 				}
 				if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled && menu.Item(locales.AiAssistant()).Chosen() {
-					a.togglePanel(shellui.SurfaceAgent)
+					a.selectPanel(shellui.SurfaceAgent)
 				}
 			})
 			space.Children(func() {
@@ -173,7 +173,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		})
 		if surface != shellui.SurfaceFiles {
 			ui.Row(c).Height(30).Shrink(0).Padding(0, 10).AlignItems(ui.Center).Children(func() {
-				a.panelIcon(c, componenticons.ChevronLeft(), locales.FilesBackToTree(), func() { a.togglePanel(shellui.SurfaceFiles) })
+				a.panelIcon(c, componenticons.ChevronLeft(), locales.FilesBackToTree(), func() { a.selectPanel(shellui.SurfaceFiles) })
 			})
 		}
 		ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
@@ -486,9 +486,9 @@ func (a *App) workbenchFrame() shellui.Frame {
 		mode, accent = uint8(appearance.Theme), appearance.AccentID
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
-	toggleIcon, toggleLabel := componenticons.PanelLeftOpen(), locales.AiSidebarShow()
+	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), locales.AiSidebarShow()
 	if a.panelOpen {
-		toggleIcon, toggleLabel = componenticons.PanelLeftClose(), locales.AiSidebarHide()
+		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), locales.AiSidebarHide()
 	}
 	return shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
@@ -499,7 +499,7 @@ func (a *App) workbenchFrame() shellui.Frame {
 		HomeCanvas:     a.homeVisible, Surface: a.shellSurface(),
 		Window: a.win, HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
-		PanelToggleLabel: toggleLabel, PanelToggleIcon: toggleIcon,
+		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		WindowButtonsTop: 18, ThemeMode: mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 	}

@@ -651,6 +651,9 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		},
 		SetRoot: func(root string) {
 			a.root, a.selectedPath = root, ""
+			// A workspace switch drops the previous document, so the new vault
+			// opens on its collection landing instead of a blank editor.
+			a.homeVisible = true
 			a.directoryCatalog.Invalidate()
 			a.panel, a.panelOpen = shellui.SurfaceFiles, true
 		},
@@ -916,6 +919,26 @@ func (a *App) openWorkspaceSearch() {
 	a.invalidate()
 }
 
+// selectPanel brings one module forward. Selecting the module already on
+// screen is a view switch, not a collapse: the rail icons and the sidebar's
+// module rows never hide the panel they just selected.
+func (a *App) selectPanel(surface shellui.Surface) {
+	if a == nil {
+		return
+	}
+	if a.panelOpen && a.panel == surface {
+		return
+	}
+	a.panel, a.panelOpen = surface, true
+	if a.panelWidth <= 0 {
+		a.panelWidth = 156
+	}
+	a.panelW = a.panelWidth
+	a.invalidate()
+}
+
+// togglePanel folds the panel away when its module is already showing. It is
+// the one sidebar toggle's behaviour, not the module selectors'.
 func (a *App) togglePanel(surface shellui.Surface) {
 	if a == nil {
 		return
