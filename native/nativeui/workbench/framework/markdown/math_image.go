@@ -28,15 +28,34 @@ func drawMathBlock(c *ui.Context, visual *MathVisual, s rstyle) {
 	w, h := visual.Bitmap().Size()
 	fw := float32(w) * 72 / texmath.MathDPI * 1.4
 	fh := float32(h) * 72 / texmath.MathDPI * 1.4
-	maxW := float32(800)
-	if s.o.ContentWidth > 0 {
-		maxW = s.o.ContentWidth
-	}
+	maxW := s.contentWidth()
 	if fw > maxW {
 		fh = fh * maxW / fw
 		fw = maxW
 	}
-	ui.Row(c).FillWidth().Justify(ui.Center).Padding(8, 0).Children(func() {
+	// A preview gives display math a band derived from its type scale, so
+	// the formula shrinks with the card and never runs past its edge. An
+	// editor draws the formula at its natural size in a centered row.
+	band := float32(0)
+	if s.o.Preview != nil {
+		band = s.o.Preview.MathBand()
+		fit, ok := s.fitMedia(band)
+		if !ok {
+			return
+		}
+		band = fit
+		if fh > band {
+			fw = fw * band / fh
+			fh = band
+		}
+	}
+	row := ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center)
+	if band > 0 {
+		row = row.Height(band)
+	} else {
+		row = row.Padding(8, 0)
+	}
+	row.Children(func() {
 		ui.Box(c).Size(fw, fh).Draw(func(p *ui.Painter, r ui.Rect) { visual.Draw(p, r) })
 	})
 }
