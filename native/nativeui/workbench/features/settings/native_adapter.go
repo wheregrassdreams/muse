@@ -206,8 +206,11 @@ func (a *NativeAdapter) Dispatch(action Action) {
 	case HeadingMarkerRevealChanged:
 		a.editor.HeadingMarkerReveal = boolPtr(action.Enabled)
 		a.persistEditor()
-	case VimVirtualImageRowsChanged:
-		a.editor.VimVirtualImageRows = boolPtr(action.Enabled)
+	case VimBlockWalkChanged:
+		a.editor.VimBlockWalk = action.Text
+		if a.editor.VimBlockWalk != config.VimBlockWalkOneStop {
+			a.editor.VimBlockWalk = config.VimBlockWalkLines
+		}
 		a.persistEditor()
 	case VimYankFlashChanged:
 		a.editor.VimYankFlash = boolPtr(action.Enabled)
@@ -345,11 +348,18 @@ func editorFromConfig(settings config.EditorSettings) Editor {
 		Keymap:              settings.Keymap,
 		Wikilinks:           boolValueDefault(settings.Wikilinks, true),
 		HeadingMarkerReveal: boolValue(settings.HeadingMarkerReveal),
-		VimVirtualImageRows: boolValue(settings.VimVirtualImageRows),
+		VimBlockWalk:        blockWalkFromConfig(settings.VimBlockWalk),
 		CursorFade:          boolValue(settings.CursorFade), SmoothCursor: boolValue(settings.SmoothCursor),
 		HideMouseCursor: boolValue(settings.HideMouseCursor), SearchMatchPulse: boolValue(settings.SearchMatchPulse),
 		VimYankFlash: boolValue(settings.VimYankFlash),
 	}
+}
+
+func blockWalkFromConfig(value string) string {
+	if value == config.VimBlockWalkOneStop {
+		return BlockWalkOneStop
+	}
+	return BlockWalkLines
 }
 
 func boolValue(value *bool) bool { return value != nil && *value }

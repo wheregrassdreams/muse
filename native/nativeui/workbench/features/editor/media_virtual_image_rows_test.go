@@ -36,7 +36,7 @@ func virtualImageHarness(t *testing.T) (*harness, int, string) {
 	h := newHarness(t, src)
 	opts := h.e.Options()
 	opts.BaseDir = dir
-	opts.VimVirtualImageRows = true
+	opts.VimBlockWalk = VimWalkLines
 	h.e.SetOptions(opts)
 	h.e.SetKeymap("vim")
 	h.frame()
@@ -137,25 +137,14 @@ func TestVimVirtualImageRowsTrackRenderedHeightWithoutChangingSourcePosition(t *
 	}
 }
 
-func TestVimVirtualImageRowsAreOptIn(t *testing.T) {
+func TestVimVirtualImageRowsAreTheDefaultBlockWalk(t *testing.T) {
 	h, imageAt, _ := virtualImageHarness(t)
-	opts := h.e.Options()
-	opts.VimVirtualImageRows = false
-	h.e.SetOptions(opts)
-	moveVimToSourceLine(t, h, imageAt)
-	if state, active := h.e.vimImageRowState(); active {
-		t.Fatalf("disabled setting created a virtual image row: %+v", state)
+	if got := h.e.Options().VimBlockWalk; got != VimWalkLines {
+		t.Fatalf("default block walk = %v, want virtual lines", got)
 	}
-}
-
-func moveVimToSourceLine(t *testing.T, h *harness, imageAt int) {
-	t.Helper()
-	h.caretAt(0)
-	for i := 0; i < 8 && h.e.Caret() < imageAt; i++ {
-		sendVim(h, "j")
-	}
-	if lineStartAt(h.e.Source(), h.e.Caret()) != imageAt {
-		t.Fatalf("Vim did not reach image source line: caret=%d source line=%d image line=%d", h.e.Caret(), lineStartAt(h.e.Source(), h.e.Caret()), imageAt)
+	moveVimToImage(t, h, imageAt)
+	if _, active := h.e.vimImageRowState(); !active {
+		t.Fatal("the default walk did not enter the image's virtual rows")
 	}
 }
 

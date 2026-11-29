@@ -73,7 +73,7 @@ func (e *editorSurfaceAdapter) Configure(settings PresentationSettings) {
 	options.LineHeight = settings.LineHeight
 	options.DisableSmartTypography = settings.DisableSmartTypography
 	options.HeadingMarkerReveal = settings.HeadingMarkerReveal
-	options.VimVirtualImageRows = settings.VimVirtualImageRows
+	options.VimBlockWalk = editorui.VimBlockWalkFromString(settings.VimBlockWalk)
 	options.Wikilinks = settings.Wikilinks
 	options.CursorFade = settings.CursorFade
 	options.SmoothCursor = settings.SmoothCursor
@@ -100,7 +100,7 @@ func (e *editorSurfaceAdapter) Settings() PresentationSettings {
 		FontSize: options.FontSize, LineHeight: options.LineHeight,
 		DisableSmartTypography: options.DisableSmartTypography,
 		HeadingMarkerReveal:    options.HeadingMarkerReveal,
-		VimVirtualImageRows:    options.VimVirtualImageRows,
+		VimBlockWalk:           options.VimBlockWalk.String(),
 		Wikilinks:              options.Wikilinks,
 		CursorFade:             options.CursorFade, SmoothCursor: options.SmoothCursor,
 		HideMouseCursor: options.HideMouseCursor, SmoothPageJumps: options.SmoothPageJumps,

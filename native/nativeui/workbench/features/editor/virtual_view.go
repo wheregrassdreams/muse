@@ -556,6 +556,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	t := c.Theme()
 	e.setLook(t)
 	e.frame++
+	e.frameClock = c.Now()
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
 	// A grip reports its drag as the content below is built; a frame none
@@ -1018,7 +1019,7 @@ func (e *Editor) scrollIntoView() {
 			// The outline's heading goes through the one reveal too: the
 			// helper keeps its top margin and the page-jump timing.
 			e.revealRange(e.scrollTo, e.scrollTo, revealTop, 0)
-		} else if r, ok := e.caretRect(e.scrollTo); ok {
+		} else if r, ok := e.caretRectStatic(e.scrollTo); ok {
 			target := e.pendingScrollTarget(r)
 			if e.pageJump {
 				e.scrollToTarget(target)
@@ -1037,7 +1038,7 @@ func (e *Editor) scrollIntoView() {
 	}
 	e.revealHorizontalCaret(e.selectionFocus())
 	e.wantReveal = false
-	r, ok := e.caretRect(e.selectionFocus())
+	r, ok := e.caretRectStatic(e.selectionFocus())
 	if !ok {
 		return
 	}

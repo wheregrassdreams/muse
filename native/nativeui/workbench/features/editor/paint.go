@@ -618,6 +618,7 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 	if !v.disp.hasObjects {
 		return
 	}
+	now := e.vimClock()
 	for _, o := range v.layout.Objects() {
 		for i := range v.disp.pieces {
 			pc := &v.disp.pieces[i]
@@ -628,9 +629,15 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				r := o.Rect
 				r.X += lx
 				r.Y += ly
-				if slot, picture, ok := e.pictureSlotFor(u, v, r); ok {
+				if slot, picture, ok := e.pictureSlotFor(u, v, r, e.elemRect.X); ok {
 					r = picture
-					e.paintPictureSlot(slot, false)
+					e.paintPictureSlot(slot, e.blockSelected(u))
+					if host, ok := e.vimHostForLeaf(u); ok {
+						if line, t, entered := e.vimImagePresentation(u, now); entered {
+							host.DrawIn(p, line, t)
+							break
+						}
+					}
 					// The slot is the picture block's panel: a missing or
 					// loading picture leaves it visible instead of painting a
 					// second panel over it.
@@ -945,6 +952,11 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 				return
 			}
 		}
+	}
+	if e.vimSlideActive(e.vimClock()) {
+		// The slide is the caret's own clock; keep frames coming while it
+		// travels, independently of the smooth-cursor preference.
+		p.AnimationFrameRate(feedback.SmoothCursorFrameRate)
 	}
 	phase := p.Now().Sub(e.blinkStart)
 	if phase < 30*time.Second {

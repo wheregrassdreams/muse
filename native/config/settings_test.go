@@ -16,6 +16,21 @@ func TestDecodeAssistantSettingsDefaultsLegacyToolsAndPreservesExplicitValues(t 
 	}
 }
 
+func TestVimBlockWalkDefaultsToLinesAndMigratesTheOldBoolean(t *testing.T) {
+	got, err := DecodeEditorSettings([]byte(`{"keymap":"vim"}`))
+	if err != nil || got.VimBlockWalk != VimBlockWalkLines {
+		t.Fatalf("default block walk = %q, %v", got.VimBlockWalk, err)
+	}
+	off, err := DecodeEditorSettings([]byte(`{"keymap":"vim","vimVirtualImageRows":false}`))
+	if err != nil || off.VimBlockWalk != VimBlockWalkOneStop || off.VimVirtualImageRows != nil {
+		t.Fatalf("legacy off walk = %q (legacy %v), %v", off.VimBlockWalk, off.VimVirtualImageRows, err)
+	}
+	oneStop, err := DecodeEditorSettings([]byte(`{"vimBlockWalk":"one-stop"}`))
+	if err != nil || oneStop.VimBlockWalk != VimBlockWalkOneStop {
+		t.Fatalf("explicit one-stop walk = %q, %v", oneStop.VimBlockWalk, err)
+	}
+}
+
 func TestSettingsEncodeDecodeNormalizeValues(t *testing.T) {
 	prefs, err := DecodePreferences([]byte(`{"theme":"invalid","accent":"red"}`))
 	if err != nil || prefs.Theme != ThemeSystem || prefs.Accent != "red" {

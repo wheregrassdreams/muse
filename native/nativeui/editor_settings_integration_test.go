@@ -140,20 +140,24 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 	}
 }
 
-func TestVimVirtualImageRowsDefaultOffAndPersist(t *testing.T) {
+func TestVimBlockWalkDefaultsToLinesAndPersists(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.vimVirtualImageRows() || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
-		t.Fatal("Vim virtual image rows should default off")
+	if got := a.vimBlockWalk(); got != settingsui.BlockWalkLines ||
+		a.noteEditor().PresentationCommands().Settings().VimBlockWalk != settingsui.BlockWalkLines {
+		t.Fatalf("block walk should default to virtual lines, got app=%q", got)
 	}
-	a.setVimVirtualImageRows(true)
+	a.setVimBlockWalk(settingsui.BlockWalkOneStop)
 	b := newConfigTestApp()
-	if !b.vimVirtualImageRows() || !b.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
-		t.Fatal("Vim virtual image rows were not restored from settings")
+	if b.vimBlockWalk() != settingsui.BlockWalkOneStop ||
+		b.noteEditor().PresentationCommands().Settings().VimBlockWalk != settingsui.BlockWalkOneStop {
+		t.Fatalf("single-stop block walk was not restored: app=%q editor=%q",
+			b.vimBlockWalk(), b.noteEditor().PresentationCommands().Settings().VimBlockWalk)
 	}
-	b.setVimVirtualImageRows(false)
-	if c := newConfigTestApp(); c.vimVirtualImageRows() || c.noteEditor().PresentationCommands().Settings().VimVirtualImageRows {
-		t.Fatal("disabled Vim virtual image rows were not restored")
+	b.setVimBlockWalk(settingsui.BlockWalkLines)
+	if c := newConfigTestApp(); c.vimBlockWalk() != settingsui.BlockWalkLines ||
+		c.noteEditor().PresentationCommands().Settings().VimBlockWalk != settingsui.BlockWalkLines {
+		t.Fatalf("virtual-line block walk was not restored: app=%q", c.vimBlockWalk())
 	}
 }
 
@@ -192,7 +196,7 @@ func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
 	}
 }
 
-func TestVimVirtualImageRowsSettingsToggle(t *testing.T) {
+func TestVimBlockWalkSettingsToggle(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
@@ -200,16 +204,20 @@ func TestVimVirtualImageRowsSettingsToggle(t *testing.T) {
 	a.setEditorKeymap("vim")
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	for _, enabled := range []bool{true, false} {
-		if err := tt.Click("Vim 图片虚拟行开关"); err != nil {
+	for _, tc := range []struct{ label, want string }{
+		{"单停靠 + 滑动", settingsui.BlockWalkOneStop},
+		{"虚拟行", settingsui.BlockWalkLines},
+	} {
+		if err := tt.Click(tc.label); err != nil {
 			t.Fatal(err)
 		}
-		if a.vimVirtualImageRows() != enabled || a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows != enabled {
-			t.Fatalf("toggle enabled=%v app=%v editor=%v", enabled, a.vimVirtualImageRows(), a.noteEditor().PresentationCommands().Settings().VimVirtualImageRows)
+		gotApp := a.vimBlockWalk()
+		gotEditor := a.noteEditor().PresentationCommands().Settings().VimBlockWalk
+		if gotApp != tc.want || gotEditor != tc.want {
+			t.Fatalf("clicking %q left app=%q editor=%q, want %q", tc.label, gotApp, gotEditor, tc.want)
 		}
-		saved := a.loadEditorSettings()
-		if saved.VimVirtualImageRows == nil || *saved.VimVirtualImageRows != enabled {
-			t.Fatalf("saved vimVirtualImageRows = %v, want %v", saved.VimVirtualImageRows, enabled)
+		if saved := a.loadEditorSettings(); saved.VimBlockWalk != tc.want {
+			t.Fatalf("saved vimBlockWalk = %q, want %q", saved.VimBlockWalk, tc.want)
 		}
 		tt.Frame()
 	}
@@ -403,17 +411,17 @@ func TestEditorSettingsHideModeSpecificRows(t *testing.T) {
 	a.settingsPanel.SetPage(settingsui.EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if tt.HasText("Vim 图片虚拟行") || tt.HasText("平滑光标") {
+	if tt.HasText("块内导航") || tt.HasText("平滑光标") {
 		t.Fatal("modal-only settings should be hidden in default keymap")
 	}
 	a.setEditorKeymap("helix")
 	tt.Frame()
-	if !tt.HasText("平滑光标") || tt.HasText("Vim 图片虚拟行") {
+	if !tt.HasText("平滑光标") || tt.HasText("块内导航") {
 		t.Fatal("Helix should show smooth cursor only")
 	}
 	a.setEditorKeymap("vim")
 	tt.Frame()
-	if !tt.HasText("平滑光标") || !tt.HasText("Vim 图片虚拟行") {
+	if !tt.HasText("平滑光标") || !tt.HasText("块内导航") {
 		t.Fatal("Vim should show Vim and modal cursor settings")
 	}
 }

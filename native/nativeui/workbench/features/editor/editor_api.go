@@ -186,6 +186,9 @@ func (e *Editor) setSessionLinewise(linewise bool) {
 }
 
 func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
+	// A selection change after a block was picked by its grip or by a click
+	// dismisses that presentation; the session range itself already moved.
+	e.selectedBlockSet = false
 	if e.editBatch != nil {
 		_ = e.Session.UpdateTransactionSelection(e.editBatch, selection)
 		return

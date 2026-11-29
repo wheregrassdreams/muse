@@ -161,6 +161,16 @@ func (b *builder) objectOpen(s, e int) bool {
 		// screen; its source range is still selected and edited as one row.
 		return false
 	}
+	if b.e.selectedBlockSet && b.e.selectedBlockLine == b.base {
+		// A picked picture block shows its selection, not its Markdown: the
+		// block selection is presentation here, and the source action is the
+		// way to open the source.
+		return false
+	}
+	if b.e.vimOneStop.active && b.e.vimOneStop.lineStart == b.base {
+		// The single stop stands on the picture, so its source stays closed.
+		return false
+	}
 	return b.reveal > s && b.reveal < e || sourceRangeTargeted(b.e, s, e, b.cell)
 }
 

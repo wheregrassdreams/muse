@@ -92,9 +92,9 @@ type Options struct {
 	// PreserveTypedLineBreaks retains user-created source line boundaries in
 	// this editing session. Focus/caret changes never toggle paragraph wrapping.
 	PreserveTypedLineBreaks bool
-	// VimVirtualImageRows exposes an image's visual height as navigation rows
-	// while keeping every row mapped to that image's single source line.
-	VimVirtualImageRows bool
+	// VimBlockWalk is how Vim crosses a block that holds no text: by the
+	// block's virtual lines, or as one stop whose exit is covered by a slide.
+	VimBlockWalk VimBlockWalk
 	// HeadingMarkerReveal reveals a heading's Markdown prefix when the caret
 	// moves left from the first heading character into its source prefix.
 	HeadingMarkerReveal bool
@@ -294,11 +294,19 @@ type Editor struct {
 	smoothCursorNavigation bool
 	feedbackState          feedback.Handle
 	vimImageRows           media.VirtualImageRows
-	block                  *blockSelection
-	blockAnchorOffset      int
-	blockInput             *blockInput
-	graphemeCache          textnav.GraphemeBoundaryCache
-	wordIndexCache         editornavigation.WordIndexCache
+	vimImageEnter          vimImageEnter
+	vimOneStop             vimOneStop
+	vimBlockSlide          vimBlockSlide
+	// selectedBlockLine marks the block a plain press on the gutter grip or a
+	// click on a picture selected. It is presentation, not the caret: the
+	// session selection carries the range the next edit acts on.
+	selectedBlockLine int
+	selectedBlockSet  bool
+	block             *blockSelection
+	blockAnchorOffset int
+	blockInput        *blockInput
+	graphemeCache     textnav.GraphemeBoundaryCache
+	wordIndexCache    editornavigation.WordIndexCache
 	// tableSelection owns table-cell presentation. anchor/caret retain the
 	// document range, whose outside-table text and table structure are projected
 	// independently.
@@ -326,6 +334,7 @@ type Editor struct {
 	dataImageAssets media.DataImageAssets
 	typographyCache textlayout.Cache
 	frame           uint64
+	frameClock      time.Time
 	renderScratch   editorRenderScratch
 	renderer        render.Renderer
 	assetGen        atomic.Uint64
@@ -636,10 +645,12 @@ func (e *Editor) SetOptions(opts Options) {
 			e.pending, e.pendingMulti = nil, false
 		}
 	}
-	if !opts.VimVirtualImageRows {
-		e.clearVimImageRow()
-	}
+	blockWalkChanged := opts.VimBlockWalk != e.opts.VimBlockWalk
 	e.opts = opts
+	if blockWalkChanged {
+		e.clearVimImageRow()
+		e.syncVimBlockVisit()
+	}
 	if imageBaseChanged {
 		e.assetGen.Add(1)
 	}
@@ -1267,6 +1278,7 @@ func (e *Editor) lastStop() int {
 // setCaret moves the caret to off, keeping the anchor when extend is set,
 // and leaves the phantom unless the caret stays in it.
 func (e *Editor) setCaret(off int, extend bool) {
+	previous := e.Caret()
 	if !extend {
 		e.tableDocumentRegion = nil
 	}
@@ -1331,6 +1343,7 @@ func (e *Editor) setCaret(off int, extend bool) {
 	if extend && e.tableBridge == nil {
 		e.structuralSelectionForRange()
 	}
+	e.noteVimBlockCaret(previous)
 }
 
 // leafIsPhantom reports whether the caret at off stays in the phantom.
