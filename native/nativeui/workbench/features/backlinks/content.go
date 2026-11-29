@@ -4,6 +4,7 @@ package backlinks
 import (
 	"github.com/egoist/mygo/ui"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/ui/scrollbar"
 	"muse/vault/links"
 )
@@ -14,11 +15,21 @@ type Model struct {
 	Busy     bool
 	Incoming []links.BacklinkSource
 	Outgoing []links.Link
+	// Selected is the incoming row whose context the preview shows.
+	Selected int
+	// Context reads the note at path around offset: the lines it shows and
+	// which of them holds the link. Nil, or no lines, leaves the preview
+	// empty rather than guessing at the note's text.
+	Context func(path string, offset int) (lines []string, focus int)
+	// Preview is the Markdown environment the excerpt renders in: the same
+	// images and links a card or a hover preview uses.
+	Preview markdownui.Options
 }
 
 // Ports are the narrow application capabilities used by the surface.
 type Ports struct {
 	Data       func() Model
+	Context    func(path string, offset int) (lines []string, focus int)
 	OpenSource func(path string, offset int)
 	OpenTarget func(target string)
 	OnClose    func()
@@ -28,6 +39,9 @@ type Ports struct {
 type state struct {
 	Scroll    ui.ScrollState
 	Indicator scrollbar.Indicator
+	// selection is the incoming row the preview follows. The list owns it;
+	// the host keeps it so it survives the frames the overlay is open.
+	selection int
 }
 
 // Host owns the overlay's scroll presentation and delegates domain actions
@@ -57,8 +71,12 @@ func (s *Host) Render(c *ui.Context) {
 	if s.ports.Data != nil {
 		model = s.ports.Data()
 	}
+	model.Context = s.ports.Context
+	model.Selected = clampIndex(s.state.selection, len(model.Incoming))
 	Render(c, model, &s.state.Scroll, &s.state.Indicator, func(action Action) {
 		switch action.Kind {
+		case Select:
+			s.state.selection = clampIndex(action.Index, len(model.Incoming))
 		case Dismiss:
 			if s.controls != nil {
 				s.controls.CloseSelf()
@@ -79,6 +97,14 @@ func (s *Host) Render(c *ui.Context) {
 			}
 		}
 	})
+}
+
+// clampIndex keeps a row index inside a list, at zero for an empty one.
+func clampIndex(index, count int) int {
+	if count <= 0 {
+		return 0
+	}
+	return max(0, min(index, count-1))
 }
 
 func (s *Host) Close() {
