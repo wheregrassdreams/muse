@@ -627,3 +627,53 @@ func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 		t.Fatalf("the tab strip moved from y=%v to y=%v when the home canvas opened", card.Y, homeRow.Y)
 	}
 }
+
+// TestTabStripKeepsItsBoxAcrossEveryCanvasStyle pins the strip's whole box
+// between the home canvas and each editor style, not just its line in the
+// one style that happens to share the home band. With the tabs on the card
+// the strip starts below the card's 8 DIP canvas inset and its 1 DIP border;
+// the home band did not reserve that room, so the Home pill and every tab
+// stepped 5 DIP up and left whenever the user opened or left a note.
+func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		flat, outside bool
+	}{
+		{"card", false, false},
+		{"card-tabs-outside", false, true},
+		{"flat", true, false},
+		{"flat-tabs-outside", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := false
+			layout := NewLayout(LayoutPorts{
+				Frame: func() Frame {
+					return Frame{
+						PanelOpen: true, PanelWidth: 248, HomeCanvas: home,
+						FlatCanvas: tc.flat, TabsOutside: tc.outside,
+					}
+				},
+				RenderTabs: func(c *ui.Context) {
+					ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(2, 2)
+				},
+				RenderCanvas: func(*ui.Context, bool) {},
+			})
+			tester := ui.NewTester(layout.Render, 1000, 700)
+			tester.Frame()
+			editor, ok := tester.Find("tabs-marker")
+			if !ok {
+				t.Fatal("the editor canvas shows no tab strip")
+			}
+			home = true
+			tester.Frame()
+			overview, ok := tester.Find("tabs-marker")
+			if !ok {
+				t.Fatal("the home canvas shows no tab strip")
+			}
+			if editor != overview {
+				t.Fatalf("the tab strip moved from (%v,%v) to (%v,%v) when the home canvas opened",
+					editor.X, editor.Y, overview.X, overview.Y)
+			}
+		})
+	}
+}
