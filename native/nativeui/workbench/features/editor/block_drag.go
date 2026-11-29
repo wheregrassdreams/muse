@@ -65,14 +65,11 @@ const (
 	// slices that thin out.
 	blockGhostFadeH     float32 = 24
 	blockGhostFadeSteps int     = 8
-	// blockGhostMaxW and blockGhostMaxH cap what a drag carries: a block
-	// larger than either shrinks to fit, so a big table follows the hand as a
-	// thumbnail instead of a sheet as wide as the window. blockGhostShare is
-	// how much of the window the cap may take, so a small window keeps its
-	// margin even under the constant.
-	blockGhostMaxW  float32 = 560
-	blockGhostMaxH  float32 = 420
-	blockGhostShare float32 = 0.7
+	// A ghost is capped by what the window can show, not by a fixed size: a
+	// paragraph is as wide as the column and must drag at its own size, while
+	// a table taller than the window has to shrink to stay legible as a whole.
+	blockGhostShareW float32 = 0.9  // of the window's width
+	blockGhostShareH float32 = 0.85 // of the window's height
 	// blockGhostRasterCap is the most a bitmap's larger axis may be, in
 	// pixels: a thumbnail loses nothing below that, and a huge table would
 	// otherwise cost a texture of tens of megabytes.
@@ -116,10 +113,11 @@ type blockDragState struct {
 // table as its grid.
 //
 // w and h are the size the ghost shows: the block's own, or smaller when the
-// block is over the cap, so that a block too large to carry is a thumbnail of
-// itself. scale is what the block's box was multiplied by to get there, 1 for
-// a block under the cap. rasterW and rasterH are the bitmap's size, never
-// smaller than what shows so that the thumbnail is not drawn from a crop.
+// block is over the window's share, so that a block too large to carry is a
+// thumbnail of itself. scale is what the block's box was multiplied by to get
+// there, 1 for a block under the share. rasterW and rasterH are the bitmap's
+// size, never smaller than what shows so that the thumbnail is not drawn from
+// a crop.
 //
 // cutH says the window itself is smaller than the capped ghost, which is then
 // cut as it always was and its end fades out. rect is where the last frame put
@@ -508,14 +506,14 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 
 // blockGhostSize returns the size a block of w×h shows at as a drag's ghost,
 // the scale its box is shrunk by, and whether the window still cuts it. The
-// cap gives way to the window, so a small window keeps its margin; the scale
-// is never more than 1, so a small block is never blown up.
+// cap is the window's share, so a column-wide block keeps its own size in a
+// normal window and only a block too large for the window shrinks; the scale is
+// never more than 1, so a small block is never blown up.
 func blockGhostSize(w, h, winW, winH float32) (gw, gh, scale float32, cutH bool) {
 	if w <= 0 || h <= 0 {
 		return 0, 0, 0, false
 	}
-	maxW := min(blockGhostMaxW, blockGhostShare*winW)
-	maxH := min(blockGhostMaxH, blockGhostShare*winH)
+	maxW, maxH := blockGhostShareW*winW, blockGhostShareH*winH
 	if maxW <= 0 || maxH <= 0 {
 		return 0, 0, 0, false
 	}
