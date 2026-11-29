@@ -68,6 +68,22 @@ func (r *Reflow) Slide(now time.Time, key string, y float32) float32 {
 	return settled - y
 }
 
+// Settle places key at y without sliding, and ends any slide it has on the
+// way: it is already where it shows. That is what a row the list hides while
+// it is dragged needs — the gap it will land in already stands for it, so the
+// drop must not move it a second time.
+func (r *Reflow) Settle(key string, y float32) {
+	if r == nil {
+		return
+	}
+	if r.shown == nil {
+		r.shown = make(map[string]float32, 16)
+		r.moves = make(map[string]reflowMove, 4)
+	}
+	r.shown[key] = y
+	delete(r.moves, key)
+}
+
 // Moving reports whether any row is still sliding, so a list asks for the next
 // frame while it is.
 func (r *Reflow) Moving() bool { return len(r.moves) > 0 }

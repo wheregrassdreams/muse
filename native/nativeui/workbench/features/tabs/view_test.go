@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
@@ -528,4 +529,114 @@ func TestAnUntitledTabOffersNoFileActions(t *testing.T) {
 		}
 		tester.CloseMenu()
 	}
+}
+
+// The gap stands in the dragged pill's place: the strip shows one item fewer,
+// and one gap more, so nothing is pushed past where the strip ends.
+func TestTheStripKeepsItsWidthWhileATabIsLifted(t *testing.T) {
+	drag := &DragState{}
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+		},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+
+	rest := rects(tester, "Alpha", "Beta", "Gamma")
+	beta, _ := tester.Find("Beta")
+	alpha, _ := tester.Find("Alpha")
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X+6, alpha.Y+alpha.H/2)
+	settle(tester)
+
+	lifted := rects(tester, "Alpha", "Beta", "Gamma")
+	if lifted["Gamma"].X+lifted["Gamma"].W != rest["Gamma"].X+rest["Gamma"].W {
+		t.Fatalf("the strip ends at %.1f, was %.1f: a drag widened it",
+			lifted["Gamma"].X+lifted["Gamma"].W, rest["Gamma"].X+rest["Gamma"].W)
+	}
+	if lifted["Beta"].W != 0 {
+		t.Fatalf("the dragged tab still holds %.1f in the strip", lifted["Beta"].W)
+	}
+	// The pills that stay are one gap apart, in order, and the first one has
+	// the gap of the dragged pill before it: exactly the width Beta held.
+	first, second := lifted["Alpha"], lifted["Gamma"]
+	if got, want := first.X, rest["Alpha"].X+rest["Beta"].W+tabGap; got != want {
+		t.Fatalf("Alpha at %.1f, want %.1f: the gap is not the width of the pill lifted", got, want)
+	}
+	if got, want := second.X, first.X+first.W+tabGap; got != want {
+		t.Fatalf("Gamma at %.1f, want %.1f: the two pills are %v apart", got, want, second.X-(first.X+first.W))
+	}
+}
+
+// Letting go leaves the pills where the gap already put them: the drop is the
+// end of the drag, not a second move.
+func TestDroppingDoesNotMoveThePillsAgain(t *testing.T) {
+	drag := &DragState{}
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+		},
+	}
+	var actions []Action
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+
+	beta, _ := tester.Find("Beta")
+	alpha, _ := tester.Find("Alpha")
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X+6, alpha.Y+alpha.H/2)
+	settle(tester)
+	lifted := rects(tester, "Alpha", "Beta", "Gamma")
+
+	tester.Release(alpha.X+6, alpha.Y+alpha.H/2)
+	tester.Frame()
+	if len(actions) != 1 || actions[0].Kind != MoveTab || actions[0].Index != 0 {
+		t.Fatalf("actions = %+v, want one move to 0", actions)
+	}
+	// The host applies the move now; this frame already drew the new order.
+	model.Tabs = moveTabTo(model.Tabs, actions[0].TabID, actions[0].Index)
+	dropped := rects(tester, "Alpha", "Beta", "Gamma")
+	if dropped["Beta"].X >= dropped["Alpha"].X {
+		t.Fatalf("the dropped tab sits at %.1f, after Alpha at %.1f", dropped["Beta"].X, dropped["Alpha"].X)
+	}
+	tester.Frame()
+	settled := rects(tester, "Alpha", "Beta", "Gamma")
+	if settled["Beta"].X != dropped["Beta"].X {
+		t.Fatalf("the dropped tab moved again: %.1f then %.1f", dropped["Beta"].X, settled["Beta"].X)
+	}
+	if settled["Beta"].X >= lifted["Alpha"].X {
+		t.Fatalf("the dropped tab landed at %.1f, past where the gap showed at %.1f", settled["Beta"].X, lifted["Alpha"].X)
+	}
+}
+
+// settle runs frames until the strip's slides are over: a frame is asked for
+// only while something is moving.
+func settle(tester *ui.Tester) {
+	for i := 0; i < 30; i++ {
+		tester.Frame()
+		tester.Advance(20 * time.Millisecond)
+	}
+}
+
+func rects(tester *ui.Tester, names ...string) map[string]ui.Rect {
+	out := map[string]ui.Rect{}
+	for _, name := range names {
+		if r, ok := tester.Find(name); ok {
+			out[name] = r
+		}
+	}
+	return out
 }
