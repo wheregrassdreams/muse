@@ -875,10 +875,10 @@ func assertTheEditorStillTakesInput(t *testing.T, h *dropHarness, why string) {
 	t.Helper()
 	h.e.Focus()
 	h.tt.Frame()
-	before := h.source()
+	before, caret := h.source(), h.e.Caret()
 	h.tt.Type("x")
-	if h.source() == before {
-		t.Fatalf("%s left the document taking no text", why)
+	if h.source() == before || h.e.Caret() == caret {
+		t.Fatalf("%s left the document taking no text: source %q, caret %d from %d", why, h.source(), h.e.Caret(), caret)
 	}
 	typing := h.source()
 	blocks := h.e.visibleBlocks()
