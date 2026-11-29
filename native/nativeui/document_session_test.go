@@ -806,7 +806,9 @@ func TestIndexedCRLFHeadingOffsets(t *testing.T) {
 		t.Fatal("link did not resolve")
 	}
 	tt.Frame()
-	want := strings.Index(a.documentSource(), "## Second")
+	// The rendered heading hides its marker, so navigation lands on the
+	// heading's first visible caret stop rather than on the "## " prefix.
+	want := strings.Index(a.documentSource(), "Second")
 	if a.noteEditor().NavigationCommands().Caret() != want {
 		t.Fatalf("caret=%d want=%d", a.noteEditor().NavigationCommands().Caret(), want)
 	}
