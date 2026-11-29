@@ -2,6 +2,7 @@ package editor
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
@@ -136,6 +137,11 @@ type builder struct {
 	// line break inside an inline ends; cell tells a table's cell.
 	starts []int
 	cell   bool
+	// drop is the link a settled inline drop would write, laid out at its
+	// source offset as the label the link will show, so the words after it
+	// take the room it takes. dropped says it is in the pieces.
+	drop    inlineDrop
+	dropped bool
 }
 
 type htmlTag struct {
@@ -184,8 +190,61 @@ func (b *builder) objectOpen(s, e int) bool {
 	return b.reveal > s && b.reveal < e || sourceRangeTargeted(b.e, s, e, b.cell)
 }
 
-// add appends a piece, inserting the composition where it falls.
+// insertDropBefore puts the settled drop's label where the drop is: before a
+// piece that starts at it, or between the halves of the text piece it falls
+// inside. handled says the piece was already added, split around the label.
+func (b *builder) insertDropBefore(p piece) (handled bool) {
+	d := b.drop
+	if d.text == "" || b.dropped {
+		return false
+	}
+	switch {
+	case p.s0 >= d.at:
+		b.dropPiece()
+		return false
+	case p.s1 <= d.at:
+		return false
+	}
+	if p.kind == pText {
+		cut := d.at - p.s0
+		if cut > 0 && cut < len(p.text) && utf8.RuneStart(p.text[cut]) {
+			left, right := p, p
+			left.text, left.s1 = p.text[:cut], p.s0+cut
+			right.text, right.s0 = p.text[cut:], p.s0+cut
+			b.add(left)
+			b.dropPiece()
+			b.add(right)
+			return true
+		}
+	}
+	// A drop inside an atom, or on a byte no glyph boundary has, keeps its
+	// room from where the atom starts.
+	b.dropPiece()
+	return false
+}
+
+// dropPiece appends the drop's label as a decoration: display text with no
+// source extent, so neither the caret nor the source ever sees it.
+func (b *builder) dropPiece() {
+	if b.dropped || b.drop.text == "" {
+		return
+	}
+	b.dropped = true
+	// The label is the link's own, faint: a placeholder that says what the
+	// room is for without reading as the link already written. It keeps the
+	// link's rose, so its glyphs measure the same, and its underline says
+	// what it will be.
+	sp := b.span(istyle{link: true})
+	sp.Color = b.e.lk.link.Alpha(.55)
+	b.add(piece{kind: pDeco, s0: b.drop.at, s1: b.drop.at, text: b.drop.text, span: sp})
+}
+
+// add appends a piece, inserting the composition where it falls, and the
+// settled link drop's label where the drop is.
 func (b *builder) add(p piece) {
+	if b.insertDropBefore(p) {
+		return
+	}
 	if b.compose != "" && !b.composed && p.kind == pText && b.composeAt > p.s0+b.base && b.composeAt < p.s1+b.base {
 		cut := b.composeAt - b.base - p.s0
 		left, right := p, p
@@ -224,8 +283,12 @@ func (b *builder) addCompose(sp ui.Span) {
 	b.pieces = append(b.pieces, p)
 }
 
-// finish inserts the composition at the end, when nothing came after it.
+// finish inserts the composition at the end, when nothing came after it, and
+// the drop when the line ends at it.
 func (b *builder) finish(end int) {
+	if !b.dropped && b.drop.text != "" {
+		b.dropPiece()
+	}
 	if b.compose != "" && !b.composed && b.composeAt >= b.base && b.composeAt <= end {
 		b.addCompose(b.lastSpan)
 	}
