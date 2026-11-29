@@ -390,3 +390,168 @@ func dragTo(tester *ui.Tester, fromX, fromY, toX, toY float32) {
 		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
 	}
 }
+
+// closeSlotInk reports how many columns and rows of the close slot carry ink,
+// and whether an inked row is hollow in the middle. A dot is a small filled
+// square; the two strokes of the × leave the middle of their rows open.
+func closeSlotInk(tester *ui.Tester, label string) (cols, rows int, hollow bool, r ui.Rect, ok bool) {
+	r, ok = tester.Find(label)
+	if !ok {
+		return 0, 0, false, r, false
+	}
+	img := tester.Image()
+	bg := img.RGBAAt(int(r.X), int(r.Y))
+	ink := func(x, y int) bool {
+		return pixelDistance(img.RGBAAt(x, y), bg) > 30
+	}
+	for x := int(r.X); x < int(r.X+r.W); x++ {
+		for y := int(r.Y); y < int(r.Y+r.H); y++ {
+			if ink(x, y) {
+				cols++
+				break
+			}
+		}
+	}
+	centerX := int(r.X + r.W/2)
+	for y := int(r.Y); y < int(r.Y+r.H); y++ {
+		inked := false
+		left, right := false, false
+		for x := int(r.X); x < int(r.X+r.W); x++ {
+			if ink(x, y) {
+				inked = true
+				if x < centerX {
+					left = true
+				}
+				if x > centerX {
+					right = true
+				}
+			}
+		}
+		if inked {
+			rows++
+		}
+		if left && right && !ink(centerX, y) {
+			hollow = true
+		}
+	}
+	return cols, rows, hollow, r, true
+}
+
+// tabWidth derives the pill's width from the title and its close slot, which
+// both sit a fixed padding in from the pill's edges.
+func tabWidth(tester *ui.Tester, tab Tab) (float32, bool) {
+	title, ok := tester.Find(tab.Title)
+	if !ok {
+		return 0, false
+	}
+	close, ok := tester.Find(closeLabel(tab.Title))
+	if !ok {
+		return 0, false
+	}
+	left := title.X - tabPadX - tabIcon - tabInnerGap
+	right := close.X + close.W + tabPadX
+	return right - left, true
+}
+
+func TestDirtyTabShowsItsDotInTheCloseSlot(t *testing.T) {
+	const title = "A document with unsaved changes"
+	dot := Tab{ID: "dirty", Title: title, Active: true, Dirty: true}
+	clean := Tab{ID: "clean", Title: title, Active: true}
+
+	dotTester := newTester(ViewModel{Mode: Card, Tabs: []Tab{dot}}, nil, 900, 72, false)
+	dotTester.Frame()
+	dotCols, dotRows, dotHollow, _, ok := closeSlotInk(dotTester, closeLabel(title))
+	if !ok {
+		t.Fatal("the dirty tab has no close slot")
+	}
+	cleanTester := newTester(ViewModel{Mode: Card, Tabs: []Tab{clean}}, nil, 900, 72, false)
+	cleanTester.Frame()
+	crossCols, crossRows, crossHollow, _, ok := closeSlotInk(cleanTester, closeLabel(title))
+	if !ok {
+		t.Fatal("the clean tab has no close slot")
+	}
+
+	if dotCols == 0 || dotRows == 0 || dotHollow {
+		t.Fatalf("a dirty tab's close slot draws %dx%d (hollow %v), want a filled dot", dotCols, dotRows, dotHollow)
+	}
+	if dotCols > 5 || dotRows > 5 {
+		t.Fatalf("a dirty tab's close slot draws %dx%d inked, want a small dot", dotCols, dotRows)
+	}
+	if !crossHollow || crossCols <= dotCols || crossRows <= dotRows {
+		t.Fatalf("a clean tab's close slot draws %dx%d (hollow %v), want the ×", crossCols, crossRows, crossHollow)
+	}
+	// The dot sits in the ×'s box, so the unsaved state must not widen the pill.
+	dotW, ok := tabWidth(dotTester, dot)
+	if !ok {
+		t.Fatal("cannot measure the dirty pill")
+	}
+	cleanW, ok := tabWidth(cleanTester, clean)
+	if !ok {
+		t.Fatal("cannot measure the clean pill")
+	}
+	if dotW != cleanW {
+		t.Fatalf("dirty pill is %v wide, clean pill %v: the dot changed the width", dotW, cleanW)
+	}
+}
+
+func TestHoveringADirtyActiveTabSwapsTheDotForClose(t *testing.T) {
+	const title = "A document with unsaved changes"
+	tab := Tab{ID: "dirty", Title: title, Active: true, Dirty: true}
+	tester := newTester(ViewModel{Mode: Card, Tabs: []Tab{tab}}, nil, 900, 72, false)
+	tester.Frame()
+
+	if cols, rows, _, _, ok := closeSlotInk(tester, closeLabel(title)); !ok || cols == 0 || rows == 0 {
+		t.Fatal("the dirty tab does not show its dot before the hover")
+	}
+	pill, ok := tester.Find(title)
+	if !ok {
+		t.Fatal("the dirty tab is missing")
+	}
+	tester.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+	tester.Frame()
+	cols, rows, hollow, _, ok := closeSlotInk(tester, closeLabel(title))
+	if !ok {
+		t.Fatal("the hovered dirty tab has no close slot")
+	}
+	if !hollow || cols < 5 {
+		t.Fatalf("hovered dirty tab's close slot draws %dx%d (hollow %v), want the ×", cols, rows, hollow)
+	}
+}
+
+func TestInactiveDirtyTabKeepsItsPlainClose(t *testing.T) {
+	const title = "A document with unsaved changes"
+	tab := Tab{ID: "dirty", Title: title, Dirty: true}
+	tester := newTester(ViewModel{Mode: Card, Tabs: []Tab{tab}}, nil, 900, 72, false)
+	tester.Frame()
+
+	if cols, rows, _, _, ok := closeSlotInk(tester, closeLabel(title)); ok && (cols > 0 || rows > 0) {
+		t.Fatalf("an inactive tab shows its resting slot: %dx%d inked", cols, rows)
+	}
+	pill, ok := tester.Find(title)
+	if !ok {
+		t.Fatal("the tab is missing")
+	}
+	tester.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
+	tester.Frame()
+	cols, rows, hollow, _, ok := closeSlotInk(tester, closeLabel(title))
+	if !ok {
+		t.Fatal("the hovered tab has no close slot")
+	}
+	if !hollow || cols < 5 {
+		t.Fatalf("hovered inactive dirty tab's close slot draws %dx%d (hollow %v), want the plain ×", cols, rows, hollow)
+	}
+}
+
+func TestClickingTheCloseSlotOfADirtyTabClosesIt(t *testing.T) {
+	const title = "A document with unsaved changes"
+	var actions []Action
+	tab := Tab{ID: "dirty", Title: title, Active: true, Dirty: true}
+	tester := newTester(ViewModel{Mode: Card, Tabs: []Tab{tab}}, &actions, 900, 72, false)
+	tester.Frame()
+	if err := tester.Click(closeLabel(title)); err != nil {
+		t.Fatalf("clicking the dirty close slot: %v", err)
+	}
+	if want := []Action{{Kind: Close, TabID: "dirty"}}; !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
