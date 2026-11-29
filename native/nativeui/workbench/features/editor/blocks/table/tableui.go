@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	tabletheme "muse/theme"
 )
 
@@ -273,10 +274,7 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 								background, _ := tableControlColors(dark)
 								p.Fill(bounds, background, 5)
 							}
-							_, ink := tableControlColors(dark)
-							for _, dy := range []float32{-4, 0, 4} {
-								p.Fill(ui.Rect{X: bounds.X + bounds.W/2 - 1, Y: bounds.Y + bounds.H/2 + dy - 1, W: 2, H: 2}, ink, 1)
-							}
+							grip.Grip(p, bounds, grip.Vertical, grip.Ink(p.Theme(), dark))
 						})
 					}
 				})

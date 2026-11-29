@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	tabletheme "muse/theme"
 )
 
@@ -108,24 +109,22 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
 				colors := tabletheme.MarkdownColors(dark)
 				bg := colorFromTheme(colors.TableControlBackground)
-				ink := colorFromTheme(colors.TableControlInk)
+				ink := grip.Ink(p.Theme(), dark)
 				accent = accent.Alpha(0.5)
 				cx, cy := r.X+r.W/2, r.Y+r.H/2
 				if axis == table.Rows {
 					p.Fill(ui.Rect{X: viewport.X + item.Bounds.X - 1.5, Y: cy - 9, W: 3, H: 18}, accent, 1.5)
 					if over {
-						p.Fill(ui.Rect{X: cx - 5, Y: cy - 12, W: 10, H: 24}, bg, 5)
-						for _, dy := range []float32{-5, 0, 5} {
-							p.Fill(ui.Rect{X: cx - 1, Y: cy + dy - 1, W: 2, H: 2}, ink, 1)
-						}
+						plate := ui.Rect{X: cx - 5, Y: cy - 12, W: 10, H: 24}
+						p.Fill(plate, bg, 5)
+						grip.Grip(p, plate, grip.Vertical, ink)
 					}
 				} else {
 					p.Fill(ui.Rect{X: cx - 10, Y: viewport.Y + item.Bounds.Y - frame.ScrollY - 1.5, W: 20, H: 3}, accent, 1.5)
 					if over {
-						p.Fill(ui.Rect{X: cx - 12, Y: cy - 5, W: 24, H: 10}, bg, 5)
-						for _, dx := range []float32{-5, 0, 5} {
-							p.Fill(ui.Rect{X: cx + dx - 1, Y: cy - 1, W: 2, H: 2}, ink, 1)
-						}
+						plate := ui.Rect{X: cx - 12, Y: cy - 5, W: 24, H: 10}
+						p.Fill(plate, bg, 5)
+						grip.Grip(p, plate, grip.Horizontal, ink)
 					}
 				}
 			})
@@ -181,22 +180,24 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, item Table
 					thumb = ui.Rect{X: cx - 14, Y: rail.Y + 1, W: 28, H: 12}
 				}
 				p.Fill(thumb, ink, 6)
-				for _, shift := range []float32{-4, 0, 4} {
-					dot := ui.Rect{X: thumb.X + thumb.W/2 - 1, Y: thumb.Y + thumb.H/2 - 1, W: 2, H: 2}
-					if drag.Axis == table.Rows {
-						dot.Y += shift
-					} else {
-						dot.X += shift
-					}
-					p.Fill(dot, p.Theme().AccentText, 1)
+				thumbAxis := grip.Vertical
+				if drag.Axis == table.Columns {
+					thumbAxis = grip.Horizontal
 				}
+				grip.Grip(p, thumb, thumbAxis, p.Theme().AccentText)
 				if drag.Moving && (drag.Gap < drag.First || drag.Gap > drag.Last+1) {
 					clip := ui.Rect{X: x - 2, Y: y - 2, W: item.Viewport.W + 4, H: item.Bounds.H + 4}
 					p.Clip(clip, 0, func() {
+						// The bar spans the table's visible width, or height,
+						// so the gap reads across the whole table and not just
+						// the cell under the pointer. Its box keeps the old
+						// 4 DIP band, and the token centres the 2 DIP bar in it,
+						// leaving the line where the drag would drop.
+						bar := grip.Accent(p.Theme())
 						if drag.Axis == table.Rows && drag.Gap >= 0 && drag.Gap < len(item.Rows) {
-							p.Fill(ui.Rect{X: x - 1, Y: y + item.Rows[drag.Gap] - 2, W: item.Viewport.W + 2, H: 4}, ink, 2)
+							grip.Bar(p, ui.Rect{X: x - 1, Y: y + item.Rows[drag.Gap] - 2, W: item.Viewport.W + 2, H: 4}, bar)
 						} else if drag.Axis == table.Columns && drag.Gap >= 0 && drag.Gap < len(item.Columns) {
-							p.Fill(ui.Rect{X: x + item.Columns[drag.Gap] - item.HorizontalOffset - 2, Y: y - 1, W: 4, H: item.Bounds.H + 2}, ink, 2)
+							grip.Bar(p, ui.Rect{X: x + item.Columns[drag.Gap] - item.HorizontalOffset - 2, Y: y - 1, W: 4, H: item.Bounds.H + 2}, bar)
 						}
 					})
 				}
