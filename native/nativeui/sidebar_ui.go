@@ -180,12 +180,25 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 				{ID: string(explorer.CommandChangeIcon), Label: locales.FilesChangeIcon(), Enabled: true},
 			},
 		}
+		if row.Directory {
+			projected.Count = a.directChildCount(row.Path)
+		}
 		if pickerPath != "" && pickerPath == relative {
 			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
 		}
 		result = append(result, projected)
 	}
 	return result
+}
+
+// directChildCount is how many items the tree would show directly under an
+// absolute directory: notes and subfolders, under the same visibility filter
+// as the tree. It reads the directory catalog, which memoizes per revision,
+// rather than walking the vault a second time.
+func (a *App) directChildCount(directory string) int {
+	// Catalog entries are vault-relative, so project them from the vault root
+	// as the tree's own rows are.
+	return len(explorer.ProjectChildren(a.root, a.catalogChildren(directory), doctypes.IsVisibleWorkspacePath))
 }
 
 // revealSidebarNote opens the folders around a note the first time the note

@@ -9,6 +9,7 @@ package sidebar
 
 import (
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,7 +40,10 @@ type TreeRow struct {
 	Directory bool
 	Expanded  bool
 	Selected  bool
-	Icon      *ui.SVG
+	// Count is how many items the folder holds directly; the host fills it
+	// from the catalog it already walks, and zero shows nothing.
+	Count int
+	Icon  *ui.SVG
 	// ContextCommands is the row's context menu, in the order it shows.
 	ContextCommands []ContextCommand
 	// Anchor receives the drawn row so the host can open a picker beside it.
@@ -906,6 +910,13 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			ui.Text(c, title).FontSize(12.5).FontWeight(500).
 				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 		})
+		if row.Directory && row.Count > 0 {
+			// What the folder holds, quiet at its edge: fixed width, so the
+			// title takes the trim and the number never moves.
+			ui.Text(c, strconv.Itoa(row.Count)).FontSize(10.5).FontWeight(500).
+				TextColor(theme.SidebarIcon(dark).Alpha(0.75)).
+				FontFeatures("tnum").SingleLine().Shrink(0)
+		}
 	})
 }
 
