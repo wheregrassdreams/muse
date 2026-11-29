@@ -117,6 +117,9 @@ type RuntimeOptions struct {
 	UpdateTitle          func(*mygo.Window)
 	CapturePath          string
 	CaptureDelay         time.Duration
+	// OnWindow receives the window once it exists, before it shows, so the
+	// app can redraw state that changes outside a frame.
+	OnWindow func(*mygo.Window)
 }
 
 type Runtime struct {
@@ -198,6 +201,9 @@ func (r *Runtime) openWindow() *mygo.Window {
 		TrafficLightPosition: o.TrafficLightPosition,
 		HideWindowButtons:    o.HideWindowButtons,
 	})
+	if o.OnWindow != nil {
+		o.OnWindow(r.window)
+	}
 	// The window's material stays clear while the app is in the background:
 	// the translucent shell should not turn into an opaque grey window the
 	// moment another app takes the keyboard.
