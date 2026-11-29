@@ -352,6 +352,14 @@ type Editor struct {
 	blinkStart      time.Time
 	// wantReveal scrolls the caret into view at the next frame.
 	wantReveal bool
+	// revealFirstLine, armed by an upward keyboard move that reaches the
+	// first line, eases the view back to the document's top at the next
+	// frame: the caret cannot stand in the top inset above that line.
+	revealFirstLine bool
+	// centerReveal, armed by a click on an image, centres centerBox -- the
+	// image's box as it was clicked -- in the viewport at the next frame.
+	centerReveal bool
+	centerBox    ui.Rect
 	// scrollTo, when set, scrolls an offset to the top of the view at the
 	// next frame; scrollCenter centers it there instead, as the rail does.
 	scrollTo        int

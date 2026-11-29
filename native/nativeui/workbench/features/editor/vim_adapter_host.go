@@ -290,6 +290,9 @@ func (e *Editor) DispatchVimCommand(command helix.Command) {
 			off = end + 1
 		}
 		e.nativeSetCaret(off, visual)
+		// gg is an explicit return to the first line: reveal the top even
+		// when the caret was already resting there.
+		e.armFirstLineReveal()
 	case helix.CommandVertical:
 		for range max(1, command.Count) {
 			e.nativeVertical(command.Direction, visual)
