@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	workspaceapp "muse/application/workspace"
 	shellui "muse/nativeui/workbench/framework/shell"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
 	"muse/workspace"
@@ -18,6 +19,9 @@ type windowSession struct {
 	win  *mygo.Window
 	pane workspace.PaneID
 	tab  workspace.TabID
+	// history belongs to this window alone. It starts on the note the window
+	// was torn out with, so back has nowhere to go until the user navigates.
+	history *workspaceapp.DocumentHistory
 }
 
 // viewFor returns the window's view: the one workbench over the shared app,
@@ -59,7 +63,8 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 		a.notice(err.Error())
 		return
 	}
-	session := &windowSession{pane: tab.ActivePaneID, tab: tab.ID}
+	session := &windowSession{pane: tab.ActivePaneID, tab: tab.ID, history: workspaceapp.NewDocumentHistory()}
+	session.history.Push(panePath(tab, tab.ActivePaneID))
 	if a.openWindow != nil {
 		session.win = a.openWindow(session)
 	}
