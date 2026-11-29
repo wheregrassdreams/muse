@@ -18,11 +18,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	notes := a.activeCollectionNotes()
 	cards := make([]vaulthome.Card, 0, len(notes))
 	for _, note := range notes {
-		doc := a.previewDoc(note)
-		cards = append(cards, vaulthome.Card{
-			Path: note.Path, Title: note.Title, Tags: note.Tags,
-			Doc: doc, Meta: note.Folder, Preview: a.previewOptions(note),
-		})
+		cards = append(cards, a.homeCard(note))
 	}
 	mode := vaulthome.Grid
 	if a.homeMode == int(vaulthome.List) {
