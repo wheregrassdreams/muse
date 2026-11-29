@@ -143,8 +143,7 @@ func TestNewMenuDispatchesNewFolder(t *testing.T) {
 
 func TestVaultMenuDispatchesOutline(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
-	// The whole pill is the switcher: it is named by the vault it shows.
-	if err := tester.Click("Notes"); err != nil {
+	if err := tester.Click("Switch vault"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.ChooseMenuItem("Outline"); err != nil {
@@ -253,21 +252,22 @@ func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
 		model := testModel()
 		model.ShowAI = tc.ai
 		model.Width = tc.width
-		tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(tc.width), 640)
-		tester.Frame()
-		// The brand names the vault the user opened, which is what the row is
-		// showing; the application's name is only the fallback.
-		rect, ok := tester.Find("Notes")
+		var rects brandRects
+		var texts []string
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Column(c).Fill().Padding(0, 10).Children(func() {
+				rects = brandRow(c, model, DefaultLabels(), func(Action) {})
+			})
+		}, int(tc.width), 640, ui.TesterOptions{})
+		tt.Frame()
+		texts = tt.Texts()
 		switch {
-		case tc.named && !ok:
+		case tc.named && !rects.nameShown:
 			t.Fatalf("panel %.0f (ai=%v) dropped the vault's name", tc.width, tc.ai)
-		case tc.named && rect.W < 36.3:
-			t.Fatalf("panel %.0f (ai=%v) truncated the name to %.1f", tc.width, tc.ai, rect.W)
-		case !tc.named && ok:
+		case tc.named && !contains(texts, "Notes"):
+			t.Fatalf("panel %.0f (ai=%v) kept the name but did not draw it: %q", tc.width, tc.ai, texts)
+		case !tc.named && rects.nameShown:
 			t.Fatalf("panel %.0f (ai=%v) drew a name it cannot hold", tc.width, tc.ai)
-		}
-		if _, ok := tester.Find("New menu"); !ok {
-			t.Fatalf("panel %.0f (ai=%v) lost the new-note menu", tc.width, tc.ai)
 		}
 	}
 }

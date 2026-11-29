@@ -25,10 +25,16 @@ func (a *App) renderSidebar(c *ui.Context) {
 		return
 	}
 	a.navIconAnchor = ui.Element{}
+	// An empty vault has no folder name: filepath.Base("") is ".", which is not
+	// a name and not a path either.
+	vaultName, vaultPath := "", ""
+	if a.root != "" {
+		vaultName, vaultPath = filepath.Base(a.root), a.root
+	}
 	model := sidebar.ViewModel{
 		AppName:    "Muse",
-		VaultName:  filepath.Base(a.root),
-		VaultPath:  a.root,
+		VaultName:  vaultName,
+		VaultPath:  vaultPath,
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
 		Width:      a.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
