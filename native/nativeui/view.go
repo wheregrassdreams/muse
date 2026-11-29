@@ -699,8 +699,8 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	return noteeditor.HeaderModel{
 		Flat:       flat,
 		PanelWidth: a.panelW, HeaderHeight: titleBand,
-		Path: label, HasPrevious: a.navigationHistory != nil && a.navigationHistory.CanMove(-1),
-		HasNext:       a.navigationHistory != nil && a.navigationHistory.CanMove(1),
+		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
+		HasNext:       a.activeHistory() != nil && a.activeHistory().CanMove(1),
 		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.status,
 		Dirty: snapshot.Dirty, Properties: a.propertiesPanel != nil && a.propertiesPanel.Enabled(),
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
@@ -766,22 +766,6 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 		}
 	}
 	a.invalidate()
-}
-
-func (a *App) navigateDocumentHistory(delta int) {
-	if a == nil || a.navigationHistory == nil {
-		return
-	}
-	target, ok := a.navigationHistory.Plan(delta)
-	if !ok {
-		return
-	}
-	a.navigationHistory.Commit(target)
-	if doctypes.IsImagePath(target.Path) {
-		a.openImageDocument(target.Path, false)
-	} else {
-		a.requestOpen(target.Path)
-	}
 }
 
 func (a *App) dispatchDocumentAction(action documentdialogs.Action) {

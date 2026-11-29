@@ -1,7 +1,13 @@
 package workspace
 
-// DocumentHistory is transient navigation history for the active document
-// workspace. A new Push truncates the forward branch, as browser history does.
+// MaxDocumentHistory caps a window's navigation history. A note is a cheap
+// string here, but an unbounded history would grow for the life of the window.
+const MaxDocumentHistory = 100
+
+// DocumentHistory is transient navigation history for one window's document
+// workspace. One entry is a document the window showed; a tab switch is not a
+// navigation. A new Push truncates the forward branch, as browser history
+// does, and the oldest entries fall off once the cap is reached.
 type DocumentHistory struct {
 	paths []string
 	index int
@@ -28,6 +34,11 @@ func (h *DocumentHistory) Push(path string) {
 	}
 	h.paths = append(h.paths, path)
 	h.index = len(h.paths) - 1
+	if len(h.paths) > MaxDocumentHistory {
+		drop := len(h.paths) - MaxDocumentHistory
+		h.paths = h.paths[drop:]
+		h.index -= drop
+	}
 }
 
 func (h *DocumentHistory) Plan(delta int) (NavigationTarget, bool) {
