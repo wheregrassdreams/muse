@@ -327,12 +327,22 @@ func TestSidebarDefaultHidesAIAndFollowsSystemInHeadless(t *testing.T) {
 				t.Fatal("sidebar settings icon is missing")
 			}
 			img := tt.Image()
-			background := img.At(100, 400)
-			if got := colorDistance(background, color.NRGBA{R: 255, G: 255, B: 255, A: 255}); !tc.dark && got > 20 {
-				t.Fatalf("light sidebar background differs from the light theme: distance %.1f", got)
+			background := img.RGBAAt(100, 400)
+			// The sidebar is no longer a flat panel of its own: it shows the
+			// window's material (theme.Canvas) so the redesign's sidebar and
+			// canvas read as one surface. Sample the window background above
+			// the card; the panel must be that same surface, light or dark.
+			bounds := img.Bounds()
+			chrome := img.RGBAAt(bounds.Dx()-10, 5)
+			if got := colorDistance(background, chrome); got > 2 {
+				t.Fatalf("sidebar does not share the window's material: distance %.1f", got)
 			}
-			if got := colorDistance(background, color.NRGBA{R: 35, G: 35, B: 40, A: 255}); tc.dark && got > 25 {
-				t.Fatalf("dark sidebar background differs from the dark theme: distance %.1f", got)
+			// And that shared surface still follows the system: a light theme
+			// must read light, a dark theme dark.
+			if l := iconLuminance(background); !tc.dark && l < 0.2 {
+				t.Fatalf("light sidebar reads dark: luminance %.2f", l)
+			} else if tc.dark && l > 0.1 {
+				t.Fatalf("dark sidebar reads light: luminance %.2f", l)
 			}
 			iconPixels := 0
 			for y := int(iconRect.Y); y < int(iconRect.Y+iconRect.H); y++ {
@@ -422,6 +432,10 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	if !ok {
 		t.Fatal("sidebar resize handle is missing")
 	}
+	// The panel opens at 22% of a 1200 window (264), folds below 120 DIPs and
+	// will not resize under 152. Drag to pointer positions, which the handle
+	// translates to panel widths: the handle's centre sits at width-6, so the
+	// glyph under the pointer follows the drag one-for-one.
 	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
 	tt.Press(x, y)
 	tt.Frame()
@@ -432,27 +446,37 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	if !a.panelOpen {
 		t.Fatal("slow drag collapsed the sidebar before crossing the fold threshold")
 	}
-	tt.Move(x-100, y)
+	// Above the fold threshold the panel is open and already at its floor.
+	tt.Move(130, y)
+	tt.Frame()
+	if !a.panelOpen || a.panelWidth != 152 {
+		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelOpen, a.panelWidth)
+	}
+	// Below the fold threshold the panel folds away.
+	tt.Move(100, y)
+	tt.Frame()
 	tt.Frame()
 	if a.panelOpen {
 		t.Fatal("slow drag did not collapse the sidebar after crossing the fold threshold")
 	}
-	// Reverse at the fold point; the open threshold is reached before the handle.
-	tt.Move(x-64, y)
+	// Reverse before the handle: the open threshold reopens the panel at its
+	// floor, not at the pointer, so the catch-up below still has to run.
+	tt.Move(140, y)
+	tt.Frame()
 	tt.Frame()
 	if !a.panelOpen {
 		t.Fatal("reverse drag did not reopen the sidebar")
 	}
 	width := a.panelWidth
-	if width != 224 {
-		t.Fatalf("reverse drag changed width before reaching the edge: %v", width)
+	if width != 152 {
+		t.Fatalf("reopened width = %v, want the 152 floor rather than the pointer", width)
 	}
 	tt.Move(width-4, y) // pointer is still left of the target edge
 	tt.Frame()
 	if a.panelWidth != width {
 		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelWidth, width)
 	}
-	tt.Move(width+6, y) // pointer reaches the center of the grip
+	tt.Move(width+6, y) // pointer reaches the panel edge
 	tt.Frame()
 	if a.panelWidth != width {
 		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelWidth, width)
