@@ -169,6 +169,13 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 		t.Fatal("the fade is on but the editor has no edge")
 	}
 
+	// The page is scrolled under the editor's top edge: its first line gives
+	// up alpha there and the document is sharp again past the band. The tester
+	// cannot composite the editor's own page (see fadeProbe), so measure the
+	// same mask on a surface the headless frame does paint. The probes are
+	// taken while the fade is on: the edge reads the setting every frame.
+	plain, faded := fadeProbe(a, false, false), fadeProbe(a, false, true)
+
 	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
@@ -177,15 +184,10 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 	if a.noteEditor().NavigationCommands().ScrollY() <= 0 {
 		t.Fatal("document is not scrolled, so there is no edge to fade")
 	}
-	if a.editorOptions().Edge != nil {
-		t.Fatal("the fade is off but still installs the editor's edge")
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
 
-	// The page is scrolled under the editor's top edge: its first line gives
-	// up alpha there and the document is sharp again past the band. The tester
-	// cannot composite the editor's own page (see fadeProbe), so measure the
-	// same mask on a surface the headless frame does paint.
-	plain, faded := fadeProbe(a, false, false), fadeProbe(a, false, true)
 	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
@@ -244,8 +246,8 @@ func TestHeaderFadeOffCoversTheHeader(t *testing.T) {
 	tt.Frame()
 	img := tt.Image()
 	fadeShot(t, img, "header-fade-off-solid")
-	if a.editorOptions().Edge != nil {
-		t.Fatal("the fade is off but still installs the editor's edge")
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
 	h := int(ed.Y + editorHeaderH)
 	if b := bandOf(img, ed, h-2); b.rough > 0 || b.min < 240 {
@@ -296,17 +298,18 @@ func TestHeaderFadeDark(t *testing.T) {
 		t.Fatal("the fade is on but the editor has no edge")
 	}
 
+	// Same band as the light test, on the dark palette; the headless tester
+	// cannot composite the editor's page, so measure the mask it gives the
+	// editor (see fadeProbe), while the fade is still on: the edge reads
+	// the setting every frame.
+	plain, faded := fadeProbe(a, true, false), fadeProbe(a, true, true)
+
 	a.setHeaderFade(false)
 	tt.Frame()
 	tt.Frame()
-	if a.editorOptions().Edge != nil {
-		t.Fatal("the fade is off but still installs the editor's edge")
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
-
-	// Same band as the light test, on the dark palette; the headless tester
-	// cannot composite the editor's page, so measure the mask it gives the
-	// editor (see fadeProbe).
-	plain, faded := fadeProbe(a, true, false), fadeProbe(a, true, true)
 	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
@@ -394,4 +397,64 @@ func TestHeaderFadeSetting(t *testing.T) {
 	if !a.headerFade() {
 		t.Fatal("the row's label did not turn the fade back on")
 	}
+}
+
+// TestHeaderFadeToggleReachesOpenNote checks that the setting reaches the
+// note that is already open: the pane keeps the edge it was made with, and
+// the edge reads the setting every frame, so a toggle shows on the next
+// frame without reopening the note.
+func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
+	a, tt, _ := fadeApp(t, 1300)
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the open pane has no edge with the fade on")
+	}
+	a.openSettings()
+	toggle := func(on bool) {
+		a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.HeaderFadeChanged, Enabled: on})
+		tt.Frame()
+		tt.Frame()
+	}
+	toggle(false)
+	if a.headerFade() {
+		t.Fatal("the setting did not turn off")
+	}
+	if a.editorOptions().Edge == nil {
+		t.Fatal("the open pane lost its edge: it would need reopening")
+	}
+	toggle(true)
+	if !a.headerFade() || a.editorOptions().Edge == nil {
+		t.Fatal("the setting did not turn back on")
+	}
+}
+
+// TestHeaderFadeEdgeFollowsTheSetting renders the same drawing through the
+// editor's edge with the fade on and off: with it on the top band is
+// blurred, with it off the edge is the element itself, frame by frame.
+func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
+	a, tt, _ := fadeApp(t, 0)
+	stripe := func(c *ui.Context) {
+		var el ui.Element
+		el = ui.Column(c).Width(280).Height(320).Children(func() {
+			for i := range 8 {
+				ui.Box(c).Width(280).Height(20).Background(ui.RGB(uint8(30*i), 40, 200))
+			}
+		})
+		ui.Box(c).Width(300).Height(340).Children(func() {
+			el = a.editorEdge(el, 200, 340)
+		})
+	}
+	probe := ui.NewTester(stripe, 320, 360)
+	probe.Frame()
+	on := probe.Image()
+
+	a.setHeaderFade(false)
+	probe.Frame()
+	off := probe.Image()
+	if bandDiff(on, off, ui.Rect{X: 20, Y: 20, W: 280, H: 80}, 0, 80) < 8 {
+		t.Fatal("the edge drew the same band with the fade off as on")
+	}
+	if p, q := bandOf(on, ui.Rect{X: 20, Y: 20, W: 280, H: 300}, 200), bandOf(off, ui.Rect{X: 20, Y: 20, W: 280, H: 300}, 200); p != q {
+		t.Fatalf("the edge changed the drawing below its band: %+v against %+v", p, q)
+	}
+	_ = tt
 }
