@@ -182,6 +182,53 @@ func (r *Runtime) Window() *mygo.Window {
 
 func (r *Runtime) OpenWindow() *mygo.Window { return r.openWindow() }
 
+// OpenAuxiliaryWindow opens another window of the running app over the same
+// product with its own view. It has the first window's chrome, and closing it
+// runs onClose and leaves every other window alone: the toolkit's
+// OnWindowAllClosed still answers the last one. A window the toolkit cannot
+// give (the event loop has stopped) comes back nil, so the caller keeps its
+// single-window state.
+func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onClose func()) *mygo.Window {
+	if r == nil || view == nil {
+		return nil
+	}
+	o := r.windowOptions(title, ui.View(view))
+	// Two windows must not write the same saved geometry: the torn-out one
+	// opens at the app's default size rather than the first window's state.
+	o.StateKey = ""
+	window := mygo.NewWindow(o)
+	if window.IsDestroyed() {
+		return nil
+	}
+	// A torn-out note stays lit while the app is in the background, as the
+	// first window does.
+	window.SetActiveAppearance(true)
+	window.OnClose(func(*mygo.CloseEvent) {
+		if onClose != nil {
+			onClose()
+		}
+	})
+	window.Show()
+	window.Focus()
+	return window
+}
+
+func (r *Runtime) windowOptions(title string, content mygo.Content) mygo.WindowOptions {
+	o := r.options
+	if title == "" {
+		title = o.Title
+	}
+	return mygo.WindowOptions{
+		Title: title, Width: o.Width, Height: o.Height,
+		MinWidth: o.MinWidth, MinHeight: o.MinHeight,
+		BackgroundColor: o.BackgroundColor, StateKey: o.StateKey,
+		Content: content, Transparent: o.Transparent, Vibrancy: o.Vibrancy,
+		TitleBarStyle: o.TitleBarStyle, TitleBarHeight: o.TitleBarHeight,
+		TrafficLightPosition: o.TrafficLightPosition,
+		HideWindowButtons:    o.HideWindowButtons,
+	}
+}
+
 func (r *Runtime) openWindow() *mygo.Window {
 	if r == nil {
 		return nil
@@ -192,15 +239,7 @@ func (r *Runtime) openWindow() *mygo.Window {
 		return r.window
 	}
 	o := r.options
-	r.window = mygo.NewWindow(mygo.WindowOptions{
-		Title: o.Title, Width: o.Width, Height: o.Height,
-		MinWidth: o.MinWidth, MinHeight: o.MinHeight,
-		BackgroundColor: o.BackgroundColor, StateKey: o.StateKey,
-		Content: ui.View(o.View), Transparent: o.Transparent, Vibrancy: o.Vibrancy,
-		TitleBarStyle: o.TitleBarStyle, TitleBarHeight: o.TitleBarHeight,
-		TrafficLightPosition: o.TrafficLightPosition,
-		HideWindowButtons:    o.HideWindowButtons,
-	})
+	r.window = mygo.NewWindow(r.windowOptions(o.Title, ui.View(o.View)))
 	if o.OnWindow != nil {
 		o.OnWindow(r.window)
 	}
