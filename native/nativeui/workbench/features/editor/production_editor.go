@@ -1357,7 +1357,7 @@ func (e *Editor) setCaret(off int, extend bool) {
 	if extend && e.tableBridge == nil {
 		e.structuralSelectionForRange()
 	}
-	e.noteVimBlockCaret(previous)
+	e.noteVimBlockCaret(previous, extend)
 }
 
 // leafIsPhantom reports whether the caret at off stays in the phantom.

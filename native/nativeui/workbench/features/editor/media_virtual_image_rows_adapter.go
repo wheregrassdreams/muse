@@ -141,9 +141,15 @@ func (e *Editor) enterVimImageRow(l *leaf, dir int, extend bool) bool {
 		return false
 	}
 	// Vim's way in shows the block's Markdown line: it is the only text the
-	// block has, and the row the walk starts on.
-	e.enterPicture(l, enteredForVim, time.Now())
-	e.setCaretKeepGoal(l.lineStart, extend)
+	// block has, and the row the walk starts on. The caret lands in the alt
+	// text (the note that follows this move takes it there); a selection being
+	// extended keeps its own head on the line instead.
+	at := l.lineStart
+	if !extend {
+		at = pictureEntryOffset(l)
+	}
+	e.enterPicture(l, enteredForVim, time.Now(), false)
+	e.setCaretKeepGoal(at, extend)
 	if extend {
 		e.setSessionInclusive(false)
 		e.setSessionLinewise(true)

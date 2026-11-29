@@ -238,12 +238,31 @@ func (e *Editor) vimBlockWalkActive() bool {
 	return e.Keymap() == "vim" && e.vimController().Mode() != helix.ModeInsert
 }
 
+// pictureEntryOffset is where a Vim entry lands: the first column of the
+// picture's alt text, right after `![`. That is inside the node, so a keystroke
+// there cannot break the tag, and the caret reads as a text caret inside the
+// line instead of a bar standing on the slot's left edge. A source too short to
+// hold those two characters falls back to the block's first column.
+func pictureEntryOffset(l *leaf) int {
+	if l == nil {
+		return 0
+	}
+	if at := l.start + 2; at <= l.end {
+		return at
+	}
+	return l.start
+}
+
 // enterPicture enters a picture block for one of the two reasons. Both show
 // the block's Markdown on the first line of its slot, with the picture shrunk
 // below it; the reason only decides how the caret arrives. Vim's way in leaves
 // the mode alone: it is walking in Normal and stands on the line. The source
 // action's way in puts the caret on the line and types.
-func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time) {
+//
+// land moves a Vim entry's caret into the alt text. A walk from another line
+// lands there; a vertical move that is extending a selection does not, because
+// collapsing the selection onto the entry would lose what it was growing.
+func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time, land bool) {
 	if l == nil || !e.pictureBlock(l) {
 		return
 	}
@@ -252,19 +271,28 @@ func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time) {
 	e.vimImageExit.active = false
 	// The block now shows its Markdown line instead of the picture alone.
 	e.leavesLaid = false
-	if reason != enteredForSource {
+	if reason == enteredForSource {
+		// The control's way in is the text. The caret goes into the alt text,
+		// which is the part of the tag a first keystroke cannot break: typing
+		// beside the tag would stop the block being a picture and take the line
+		// away under the typist.
+		at := min(l.start+2, l.end)
+		e.setSessionSelection(at, at)
+		if e.Keymap() == "vim" || e.Keymap() == "helix" {
+			e.modalSetMode(helix.ModeInsert)
+		}
+		e.blinkStart = time.Now()
 		return
 	}
-	// The control's way in is the text. The caret goes into the alt text,
-	// which is the part of the tag a first keystroke cannot break: typing
-	// beside the tag would stop the block being a picture and take the line
-	// away under the typist.
-	at := min(l.start+2, l.end)
-	e.setSessionSelection(at, at)
-	if e.Keymap() == "vim" || e.Keymap() == "helix" {
-		e.modalSetMode(helix.ModeInsert)
+	if land {
+		// Vim's way in is a convenience landing spot, not a mode of its own:
+		// the caret is ordinary text inside the line, and 0, ^ and $ still go
+		// where they always do from it.
+		at := pictureEntryOffset(l)
+		e.setSessionSelection(at, at)
+		e.wantReveal = true
+		e.blinkStart = time.Now()
 	}
-	e.blinkStart = time.Now()
 }
 
 // beginVimImageExit starts the picture growing back after the cursor leaves
@@ -383,13 +411,15 @@ func (e *Editor) syncVimBlockVisit() {
 		// rather than on whatever source offset the caret held.
 		e.vimImageRows.Enter(l.lineStart, rows, 1)
 	}
-	e.enterPicture(l, enteredForVim, now)
+	// The walk setting is not a walk in: the caret stays where it was.
+	e.enterPicture(l, enteredForVim, now, false)
 }
 
 // noteVimBlockCaret is the one place the block visit follows a caret move. It
 // enters the picture, moves the single stop, and starts the exit slide before
-// clearing the block the cursor just left.
-func (e *Editor) noteVimBlockCaret(prev int) {
+// clearing the block the cursor just left. extend says the move is growing a
+// selection, whose caret must not be pulled into the alt text.
+func (e *Editor) noteVimBlockCaret(prev int, extend bool) {
 	cur := e.Caret()
 	if cur == prev {
 		return
@@ -417,13 +447,13 @@ func (e *Editor) noteVimBlockCaret(prev int) {
 		}
 		if inPicture && (!e.vimOneStop.active || e.vimOneStop.lineStart != curLeaf.lineStart) {
 			e.vimOneStop = vimOneStop{lineStart: curLeaf.lineStart, active: true}
-			e.enterPicture(curLeaf, enteredForVim, now)
+			e.enterPicture(curLeaf, enteredForVim, now, !extend)
 		}
 	} else {
 		prevLeaf := e.leafAt(prev)
 		wasInPicture := prevLeaf != nil && e.pictureBlock(prevLeaf)
 		if inPicture && !wasInPicture {
-			e.enterPicture(curLeaf, enteredForVim, now)
+			e.enterPicture(curLeaf, enteredForVim, now, !extend)
 		}
 	}
 	if !inPicture {
