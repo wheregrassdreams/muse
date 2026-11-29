@@ -172,11 +172,16 @@ type App struct {
 
 	// appearance
 	navigationHistory *workspaceapp.DocumentHistory
-	// pendingRestore is the one document position waiting for its pane to
-	// become the target and lay it out. Nothing is tracked while it is empty.
-	pendingRestore  historyRestore
-	restorePending  bool
-	restoreAttempts int
+	// placeRepository persists each vault's note places; placeRoot is the
+	// vault whose cache is loaded, and places is that cache. Pending restores
+	// are per pane so a startup restore can wait for several panes without one
+	// overwriting another.
+	placeRepository workspaceapp.PlaceRepository
+	placeRoot       string
+	places          *workspaceapp.PlaceCache
+	placesDirty     bool
+	placesDirtyAt   time.Time
+	pendingRestores map[workspace.PaneID]historyRestore
 	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
 	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
 	flat       bool
@@ -342,6 +347,7 @@ type Dependencies struct {
 	FileOperations            vaultfileapp.FileOperationPort
 	RecentItems               *workspaceapp.RecentItems
 	NavIcons                  vaulticonapp.NavigationIconRepository
+	Places                    workspaceapp.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
 	TemporaryImages           documentsave.TemporaryImageStore
@@ -372,6 +378,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		newVaultIndex:             deps.NewVaultIndex,
 		newVaultCatalog:           deps.NewVaultCatalog,
 		fileOperations:            deps.FileOperations,
+		placeRepository:           deps.Places,
 		imageCacheStore:           deps.ImageCacheStore,
 		imageLocalFiles:           deps.ImageLocalFiles,
 		temporaryImageStore:       deps.TemporaryImages,
@@ -394,6 +401,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		themeApplied:              -1,
 		directoryCatalog:          vaultfileapp.NewDirectoryCatalog(),
 		navigationHistory:         workspaceapp.NewDocumentHistory(),
+		pendingRestores:           make(map[workspace.PaneID]historyRestore),
 		fileTreeState:             explorer.NewController(),
 		outlinePanel:              outlineui.NewHandle(),
 		workspaceSearch:           searchui.NewHost(nil),
@@ -701,7 +709,11 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			go old.Close()
 		},
 		SetRoot: func(root string) {
+			// The old vault's cache is written before the new vault's is
+			// loaded; two vaults share the cache root but never a place.
+			a.flushPlaces()
 			a.root, a.selectedPath = root, ""
+			a.places, a.placeRoot, a.placesDirty = nil, "", false
 			// A workspace switch drops the previous document, so the new vault
 			// opens on its collection landing instead of a blank editor.
 			a.homeVisible = true
@@ -811,6 +823,12 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	}
 	// The pane owns its own save workflow from the moment its content exists.
 	a.registerPaneDocument(request.PaneID, content)
+	// A note with a stored place opens at it. An explicit cursor offset (a
+	// restored workspace's own position, or a caller naming a heading) wins:
+	// the caller asked for that spot deliberately.
+	if request.Path != "" && request.CursorOffset == 0 {
+		a.requestOpenPlace(request.PaneID, request.Path)
+	}
 	if request.Focused {
 		a.activePane = request.PaneID
 		a.configureActiveNote(0)
@@ -1412,6 +1430,9 @@ func (a *App) SetDependencies(deps Dependencies) {
 	}
 	if deps.NavIcons != nil {
 		a.wireNavIcons(deps.NavIcons)
+	}
+	if deps.Places != nil {
+		a.setPlaceRepository(deps.Places)
 	}
 	if deps.ImageCacheStore != nil {
 		a.imageCacheStore = deps.ImageCacheStore
