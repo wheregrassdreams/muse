@@ -698,7 +698,7 @@ func (e *Editor) caretRectStatic(off int) (ui.Rect, bool) {
 		return ui.Rect{}, false
 	}
 	u := us[i]
-	if r, ok := e.vimImageRowCaretRect(u); ok {
+	if r, ok := e.vimImageRowScrollRect(u); ok {
 		return r, true
 	}
 	v := e.unitView(u, off)
