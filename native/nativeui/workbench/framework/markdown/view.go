@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	mdrender "github.com/wheregrassdreams/muse-editor/markdown/render"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"muse/locales"
@@ -51,6 +50,16 @@ type Options struct {
 	// show a table without the equal columns squeezing every cell into a
 	// vertical stack.
 	CompactTables bool
+	// Preview, when set, is the metrics model every block of a bounded
+	// preview respects: tables fit their columns to ContentWidth, images and
+	// display math fit their band, and diagrams scale to the card. A nil
+	// Preview draws with the editor's own, fuller sizes.
+	Preview *PreviewMetrics
+	// PreviewBudgets is the room left above each top-level block, as
+	// PlanPreview computes it. A media block caps itself to the budget at
+	// its index, so a block at the preview's foot is scaled or skipped
+	// rather than cropped. Nil means the whole Height is available.
+	PreviewBudgets []float32
 	// BaseDir resolves relative image paths; "" uses the working directory.
 	BaseDir string
 	// AssetRoot is an optional vault root used after BaseDir lookup fails.
@@ -119,6 +128,7 @@ func View(c *ui.Context, d *Doc, opts Options) ui.Element {
 		bs := s
 		bs.first = i == 0
 		bs.afterHeading = i > 0 && document.Blocks[i-1].Kind == Heading && document.Blocks[i-1].Level != 1
+		bs.budgetAt = i
 		renderBlock(c, document.Blocks[i], 0, bs)
 	}).Fill().Gap(s.o.BodyFontSize * 0.6).Padding(s.o.Padding)
 	if s.o.ContentWidth > 0 {
@@ -147,6 +157,12 @@ type rstyle struct {
 	afterHeading       bool
 	heading            bool
 	width              float32
+	// budgetAt is the top-level block being drawn, used to look up the room
+	// PlanPreview left it. budgetSet carries a nested block's inherited
+	// budget, or a top-level block's planned one.
+	budgetAt  int
+	budget    float32
+	budgetSet bool
 }
 
 func (s rstyle) inlineWidth() float32 {
@@ -157,6 +173,55 @@ func (s rstyle) inlineWidth() float32 {
 		return s.o.ContentWidth
 	}
 	return 760
+}
+
+// contentWidth is the box every block must fit: the preview's measured
+// content width when it has one, else the document column's own cap.
+func (s rstyle) contentWidth() float32 {
+	if s.o.Preview != nil && s.o.Preview.ContentWidth > 0 {
+		return s.o.Preview.ContentWidth
+	}
+	return s.inlineWidth()
+}
+
+// mediaBudget is the room left above this block: the preview's whole height
+// at a top-level block with no plan, the plan's budget for the block, and
+// the parent's budget for a nested one. The bool says whether the room was
+// planned, which is what tells an exhausted budget from an unbounded one.
+func (s rstyle) mediaBudget() (float32, bool) {
+	if s.budgetSet {
+		return s.budget, true
+	}
+	if s.o.Preview == nil {
+		return 0, false
+	}
+	if s.budgetAt >= 0 && s.budgetAt < len(s.o.PreviewBudgets) {
+		return s.o.PreviewBudgets[s.budgetAt], true
+	}
+	return s.o.Preview.Height, false
+}
+
+// fitMedia caps a media band to the room left for it. The bool is false when
+// the room is too small to draw the block deliberately.
+func (s rstyle) fitMedia(band float32) (float32, bool) {
+	if s.o.Preview == nil {
+		return band, true
+	}
+	room, planned := s.mediaBudget()
+	if planned {
+		if room <= 0 {
+			return 0, false
+		}
+		if band > room {
+			band = room
+		}
+	} else if room > 0 && band > room {
+		band = room
+	}
+	if band < s.o.Preview.MinMedia() {
+		return 0, false
+	}
+	return band, true
 }
 
 func (s rstyle) body(c *ui.Context) ui.Color {
@@ -213,7 +278,9 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 		ui.Column(c).Gap(6).Padding(0, 0, 0, 16).
 			BorderWidth(0, 0, 0, 2).BorderColor(MarkdownRuleColor(t.Dark)).
 			Children(func() {
-				renderBlocks(c, b.Children, depth+1, rstyle{o: s.o, muted: true, preserveSoftBreaks: true, width: s.inlineWidth() - 18})
+				child := rstyle{o: s.o, muted: true, preserveSoftBreaks: true, width: s.inlineWidth() - 18}
+				child.budget, child.budgetSet = s.mediaBudget()
+				renderBlocks(c, b.Children, depth+1, child)
 			})
 	case List:
 		renderList(c, b, depth, s)
@@ -228,7 +295,11 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 	case Image:
 		renderImage(c, b, s)
 	case Math:
-		if visual := RenderMathVisual(b.Text, 18, t.Dark, true, s.o.Font); visual != nil && visual.Bitmap() != nil {
+		size := float64(18)
+		if m := s.o.Preview; m != nil {
+			size = float64(m.MathSize())
+		}
+		if visual := RenderMathVisual(b.Text, size, t.Dark, true, s.o.Font); visual != nil && visual.Bitmap() != nil {
 			drawMathBlock(c, visual, s)
 			return
 		}
@@ -247,28 +318,8 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 // padding, and no always-visible language badge.
 func renderCode(c *ui.Context, b mdrender.Block, s rstyle) {
 	if strings.EqualFold(strings.TrimSpace(b.Lang), "mermaid") {
-		if chart, ok := diagrams.ParseGantt(b.Text, diagrams.GanttOptions{DefaultSection: locales.DiagramTask(), Today: time.Now()}); ok {
-			renderGantt(c, chart)
-			return
-		}
-		if g, ok := adaptClass(b.Text); ok {
-			renderClass(c, g, s)
-			return
-		}
-		if chart, ok := diagrams.ParsePie(b.Text); ok {
-			renderPie(c, chart)
-			return
-		}
-		if g, ok := adaptStateDiagram(b.Text); ok {
-			renderMermaid(c, g, s)
-			return
-		}
-		if graph, ok := diagrams.ParseSequence(b.Text); ok {
-			renderSequence(c, graph)
-			return
-		}
-		if g, ok := adaptFlowchartSource(b.Text); ok {
-			renderMermaid(c, g, s)
+		if d, ok := diagramFromCode(b.Text); ok {
+			renderDiagram(c, d, s)
 			return
 		}
 	}
@@ -323,7 +374,10 @@ func renderList(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 						}
 					}
 					if len(item.Children) > 0 {
-						renderBlocks(c, item.Children, depth+1, s)
+						child := s
+						child.budget, child.budgetSet = s.mediaBudget()
+						child.budgetAt = -1
+						renderBlocks(c, item.Children, depth+1, child)
 					}
 				})
 			})
@@ -344,7 +398,9 @@ func taskBox(c *ui.Context, checked bool, t *ui.Theme) ui.Element {
 }
 
 // renderTable is a real grid, as Typora's tables are: hairline borders,
-// a tinted header, equal columns and per-column alignment.
+// a tinted header, equal columns and per-column alignment. In a preview the
+// columns are sized from their cells and fitted to the content width, so a
+// wide table reads as a narrower one instead of running past the card.
 func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 	t := c.Theme()
 	cols := 0
@@ -358,14 +414,24 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 	}
 	font := s.o.BodyFontSize - 1
 	padY, padX, minH := float32(7), float32(13), float32(34)
-	if s.o.CompactTables {
+	var widths []float32
+	maxLines := 0
+	if s.o.Preview != nil {
+		ts := previewTableSizing(s.o.BodyFontSize)
+		font, padY, padX, minH, maxLines = ts.Font, ts.PadY, ts.PadX, ts.MinRow, ts.MaxLines
+		widths = previewTableWidths(c, b, s, cols, ts)
+	} else if s.o.CompactTables {
 		font = max(s.o.BodyFontSize-2, 8)
 		padY, padX, minH = 3, 5, 20
 	}
-	ui.Column(c).FillWidth().Border(1, TableRuleColor(t.Dark)).Radius(5).Clip().Children(func() {
+	table := ui.Column(c).FillWidth().Border(1, TableRuleColor(t.Dark)).Radius(5).Clip()
+	if len(widths) > 0 {
+		table = table.MaxWidth(s.contentWidth()).AlignItems(ui.Start)
+	}
+	table.Children(func() {
 		for ri, row := range b.Rows {
 			head := ri == 0
-			ui.Row(c).AlignItems(ui.Stretch).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Stretch).Children(func() {
 				for ci := 0; ci < cols; ci++ {
 					var cell mdrender.Cell
 					if ci < len(row) {
@@ -382,6 +448,9 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 					box := ui.Column(c).Grow(1).MinHeight(minH).
 						Padding(padY, padX).BorderWidth(0, right, bottom, 0).
 						BorderColor(TableRuleColor(t.Dark))
+					if len(widths) > 0 {
+						box = box.Width(widths[ci]).Shrink(0)
+					}
 					if e := s.o.CellEdit; e != nil && e.Row == ri && e.Col == ci {
 						box.Children(func() {
 							inp := ui.TextInputBase(c, e.Value).AutoFocus().FillWidth().
@@ -399,6 +468,9 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 						box.Children(func() {
 							if cell.HasMath {
 								w := (s.inlineWidth()-2)/float32(cols) - 2*padX
+								if len(widths) > 0 {
+									w = max(widths[ci]-2*padX, 1)
+								}
 								weight := 0
 								if head {
 									weight = 600
@@ -412,6 +484,9 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 							el := ui.RichText(c, uiSpans(c, cell.Inlines, s)...).
 								FontSize(font).Wrap().LineHeight(1.6).
 								TextAlign(cellAlign(b.Align, ci))
+							if maxLines > 0 {
+								el = el.MaxLines(maxLines).Ellipsis("…")
+							}
 							if head {
 								el.FontWeight(600)
 							}
@@ -427,6 +502,47 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 			})
 		}
 	})
+}
+
+// previewTableWidths sizes a preview table's columns from the cells they
+// hold, then fits them to the content width. The measured widths use the
+// same font and padding the cells are drawn with, so the table ends exactly
+// at the content box's right edge.
+func previewTableWidths(c *ui.Context, b mdrender.Block, s rstyle, cols int, ts tableSizing) []float32 {
+	natural := make([]float32, cols)
+	for _, row := range b.Rows {
+		for ci := 0; ci < cols; ci++ {
+			if ci >= len(row) {
+				continue
+			}
+			w := measureCellText(c, row[ci], ts.Font, s.o.MonoFont) + 2*ts.PadX
+			natural[ci] = max(natural[ci], w)
+		}
+	}
+	return fitColumns(natural, s.contentWidth()-2, ts.MinCol)
+}
+
+// measureCellText is the width of a table cell's text at font.
+func measureCellText(c *ui.Context, cell mdrender.Cell, font float32, mono string) float32 {
+	spans := make([]ui.Span, 0, len(cell.Inlines))
+	for _, sp := range cell.Inlines {
+		u := ui.Span{Text: sp.Text, Size: font}
+		if sp.Code {
+			u.Font = mono
+			u.Size = font * 0.875
+		}
+		if sp.Bold {
+			u.Weight = 600
+		}
+		if sp.Math {
+			u.Text = TeXToUnicode(sp.Text)
+			u.Font = "Georgia"
+			u.Italic = true
+		}
+		spans = append(spans, u)
+	}
+	w, _ := c.MeasureText(0, spans...)
+	return w
 }
 
 func cellAlign(a []Align, i int) ui.Align {
@@ -481,6 +597,15 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 	if s.o.ContentWidth > 0 {
 		maxW = s.o.ContentWidth
 	}
+	band := float32(0)
+	if m := s.o.Preview; m != nil {
+		maxW = m.ContentWidth
+		fitted, ok := s.fitMedia(m.ImageBand())
+		if !ok {
+			return
+		}
+		band = fitted
+	}
 	fw, fh := float32(w), float32(h)
 	switch {
 	case wantW > 0 && wantH > 0:
@@ -504,7 +629,15 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 		fw = fw * s.o.ImageMaxHeight / fh
 		fh = s.o.ImageMaxHeight
 	}
-	ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+	if band > 0 && fh > band {
+		fw = fw * band / fh
+		fh = band
+	}
+	row := ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center)
+	if band > 0 {
+		row = row.Height(band)
+	}
+	row.Children(func() {
 		ui.Image(c, bmp).Size(fw, fh)
 	})
 }
