@@ -250,7 +250,14 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 		t.Fatal("a click elsewhere left the picture block selected")
 	}
 
-	// The source action still opens the source.
+	// The source action enters the block for its Markdown: the line appears
+	// on the slot's first line and the picture shrinks below it, so the slot
+	// is still the picture's (see picture_source_test.go).
+	before := h.e.leafAt(imageAt)
+	_, slot, _, ok := h.e.pictureGeometry(before)
+	if !ok {
+		t.Fatal("the picture block has no slot")
+	}
 	hit = h.e.imageHits[0]
 	hoverPicture(h, hit)
 	source, ok := h.tt.Find(locales.EditorSourceAction())
@@ -259,13 +266,18 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	}
 	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
 	h.frame()
+	h.tt.Advance(400 * time.Millisecond)
 	h.frame()
 	leaf = h.e.leafAt(imageAt)
-	if !strings.Contains(leaf.view.disp.text, "![](picture.png)") {
-		t.Fatalf("the source action did not reveal the picture's Markdown: %q", leaf.view.disp.text)
+	first := strings.SplitN(leaf.view.disp.text, "\n", 2)[0]
+	if first != "![](picture.png)" {
+		t.Fatalf("the source action put %q on the freed line, want the picture's Markdown", first)
 	}
-	if _, _, _, ok := h.e.pictureGeometry(leaf); ok {
-		t.Fatal("the revealed source still drew a picture slot")
+	if _, after, _, ok := h.e.pictureGeometry(leaf); !ok || after != slot {
+		t.Fatalf("the entered block lost the picture's slot: %+v -> %+v", slot, after)
+	}
+	if len(h.e.imageHits) == 0 {
+		t.Fatal("the entered block no longer draws its picture")
 	}
 }
 

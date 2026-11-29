@@ -286,14 +286,19 @@ func TestStandaloneImageAlignmentSurvivesSourceReveal(t *testing.T) {
 			}
 			h.e.toggleSource(hit.leaf)
 			h.frame()
+			h.tt.Advance(400 * time.Millisecond)
+			h.frame()
 			hit = h.e.imageHits[0]
 			h.shot("standalone-image-source-" + strings.ReplaceAll(tc.name, " ", "-"))
-			after, ok := standaloneImageX(hit.leaf)
-			if !ok {
-				t.Fatal("revealed image object has no layout rectangle")
-			}
-			if after != before {
-				t.Fatalf("source reveal moved image horizontally: before %.1f after %.1f", before, after)
+			// The block's Markdown is on the slot's first line and the
+			// picture is scaled into the rest (see picture_source_test.go).
+			// The picture is centred in the slot while it is entered, as it
+			// is when it is drawn alone; its alignment is presentation state
+			// that the close below puts back exactly.
+			if _, slot, _, ok := h.e.pictureGeometry(hit.leaf); !ok {
+				t.Fatal("the entered picture has no slot")
+			} else if got, want := hit.box.X+hit.box.W/2, slot.X+slot.W/2; math.Abs(float64(got-want)) > 2 {
+				t.Fatalf("%s entered picture is centred at %.1f, its slot at %.1f", tc.name, got, want)
 			}
 			if tc.wantCenter && before < h.e.colW/3 {
 				t.Fatalf("centered image was not placed near the center: x=%.1f column=%.1f", before, h.e.colW)
@@ -305,6 +310,8 @@ func TestStandaloneImageAlignmentSurvivesSourceReveal(t *testing.T) {
 				t.Fatalf("alignment mode = %v, want centered=%v; source=%d alignments=%v", got, tc.wantCenter, hit.obj.imageSource.From, h.e.imageAlignments)
 			}
 			h.e.toggleSource(hit.leaf)
+			h.frame()
+			h.tt.Advance(400 * time.Millisecond)
 			h.frame()
 			hit = h.e.imageHits[0]
 			collapsed, ok := standaloneImageX(hit.leaf)
