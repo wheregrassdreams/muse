@@ -186,6 +186,7 @@ type App struct {
 	// removed note pushed aside.
 	sidebarReflow dnd.Reflow
 	previewDocs   map[string]*mdoc.Doc
+	homeCards     map[homeCardKey]vaulthome.Card
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。
@@ -346,6 +347,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		homeVisible:               true,
 		activeCollection:          library.IDRecent,
 		previewDocs:               make(map[string]*mdoc.Doc),
+		homeCards:                 make(map[homeCardKey]vaulthome.Card),
 		themeApplied:              -1,
 		directoryCatalog:          vaultfileapp.NewDirectoryCatalog(),
 		navigationHistory:         workspaceapp.NewDocumentHistory(),
