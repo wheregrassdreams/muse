@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/dnd"
 	"muse/theme"
 )
 
@@ -369,7 +370,7 @@ func TestNoteRowMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonOpen(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -388,7 +389,7 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 		t.Fatalf("right click the folder: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -800,5 +801,133 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 	}
 	if hoverChevron == restPad {
 		t.Fatalf("the chevron's side never lit: %v", hoverChevron)
+	}
+}
+
+// trashRect finds the footer's trash target. Its label is always set for
+// assistive technology, so the rect is the target at rest as well as armed.
+func trashRect(t *testing.T, tester *ui.Tester) ui.Rect {
+	t.Helper()
+	rect, ok := tester.Find(locales.CommonMoveToTrash())
+	if !ok {
+		t.Fatalf("the trash target is missing; texts=%v", tester.Texts())
+	}
+	return rect
+}
+
+// TestTrashTargetIsArmedOnlyWhileADragIsOverIt: the armed look is asked of the
+// toolkit every frame, so it starts when the drag arrives and is gone on the
+// frame the press ends — there is no state for a missed cleanup to leave armed.
+func TestTrashTargetIsArmedOnlyWhileADragIsOverIt(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	rest := trashRect(t, tester)
+	settings, ok := tester.Find("Settings")
+	if !ok {
+		t.Fatal("the settings button is missing")
+	}
+	if rest.W != settings.W || rest.H != settings.H {
+		t.Fatalf("trash target is %vx%v beside the %vx%v settings button", rest.W, rest.H, settings.W, settings.H)
+	}
+	restPixel := tester.Image().RGBAAt(int(rest.X)+3, int(rest.Y+rest.H/2))
+
+	note, ok := tester.Find("Roadmap")
+	if !ok {
+		t.Fatal("the note row is missing")
+	}
+	dragOnto(tester, note.X+note.W/2, note.Y+note.H/2, rest.X+rest.W/2, rest.Y+rest.H/2)
+	tester.Frame()
+
+	armed := trashRect(t, tester)
+	if armed.W <= rest.W {
+		t.Fatalf("the armed target is %v wide, not wider than the quiet %v", armed.W, rest.W)
+	}
+	armedPixel := tester.Image().RGBAAt(int(rest.X)+3, int(rest.Y+rest.H/2))
+	if armedPixel == restPixel {
+		t.Fatalf("the armed target paints the same pixel %v as at rest", restPixel)
+	}
+
+	tester.CancelPress()
+	tester.Frame()
+	quiet := trashRect(t, tester)
+	if quiet.W != rest.W || quiet.H != rest.H {
+		t.Fatalf("the target stayed armed after the press ended: %vx%v, want %vx%v", quiet.W, quiet.H, rest.W, rest.H)
+	}
+	// Move off the button so its ordinary hover plate is not mistaken for the
+	// armed plate; the width above already says the drag state is gone.
+	tester.Move(5, 300)
+	tester.Frame()
+	quietPixel := tester.Image().RGBAAt(int(rest.X)+3, int(rest.Y+rest.H/2))
+	if quietPixel != restPixel {
+		t.Fatalf("the target's plate stayed after the press ended: %v, want %v", quietPixel, restPixel)
+	}
+	if len(*actions) != 0 {
+		t.Fatalf("cancelling the drag dispatched %+v", *actions)
+	}
+}
+
+// TestTrashTargetTakesTheTabStripsNoteDrag: the strip carries a Note with the
+// document's path and its tab id, and the same footer zone takes it — the
+// target needs no tab-specific path.
+func TestTrashTargetTakesTheTabStripsNoteDrag(t *testing.T) {
+	var actions []Action
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Children(func() {
+			dnd.Carries(ui.Box(c).FillWidth().Height(rowHeight).Label("tab drag"),
+				dnd.Item{Kind: dnd.Note, ID: "Projects/Roadmap.md", Tab: "tab-1", Label: "Roadmap"}, "tabs")
+			Render(c, testModel(), func(action Action) { actions = append(actions, action) })
+		})
+	}, 320, 640, ui.TesterOptions{})
+	tester.Frame()
+
+	source, ok := tester.Find("tab drag")
+	if !ok {
+		t.Fatal("the tab drag source is missing")
+	}
+	target := trashRect(t, tester)
+	dragFrom(tester, source.X+source.W/2, source.Y+source.H/2,
+		target.X+target.W/2, target.Y+target.H/2)
+	tester.Frame()
+
+	want := []Action{{Kind: Trash, Path: "Projects/Roadmap.md"}}
+	if !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
+
+// The row menu's trash entry is its last item, after the host commands that
+// still act on the row, and chooses the same Trash action the drop emits.
+func TestRowMenuTrashIsLastAndDispatchesTheSameAction(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	if err := tester.RightClick("Roadmap"); err != nil {
+		t.Fatalf("right click the row: %v", err)
+	}
+	tester.Frame()
+	menu := tester.Menu()
+	if len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
+		t.Fatalf("menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	}
+	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+		t.Fatalf("choose trash: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	if want := []Action{{Kind: Trash, Path: "Projects/Roadmap.md"}}; !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+
+	// A folder offers it too and names the folder's own path.
+	reopenMenu(t, tester, "Journal")
+	if menu := tester.Menu(); len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
+		t.Fatalf("folder menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	}
+	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+		t.Fatalf("choose trash on the folder: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	want := []Action{
+		{Kind: Trash, Path: "Projects/Roadmap.md"},
+		{Kind: Trash, Path: "Journal"},
+	}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }
