@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 )
 
 func testModel() ViewModel {
@@ -353,5 +354,43 @@ func TestFolderRowRefusesItsOwnSubtree(t *testing.T) {
 	tester.Frame()
 	if len(*actions) != 0 {
 		t.Fatalf("a folder took its own child: %+v", *actions)
+	}
+}
+
+func TestNoteRowMenuOffersOpenAndCopyPath(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	if err := tester.RightClick("Roadmap"); err != nil {
+		t.Fatalf("right click the row: %v", err)
+	}
+	tester.Frame()
+	want := []string{locales.CommonOpen(), "-", locales.DocumentCopyPathMenu()}
+	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("menu = %q, want %q", got, want)
+	}
+	if err := tester.ChooseMenuItem(locales.DocumentCopyPathMenu()); err != nil {
+		t.Fatalf("choose copy path: %v", err)
+	}
+	tester.Frame()
+	if want := []Action{{Kind: CopyPath, Path: "Projects/Roadmap.md"}}; !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestFolderRowMenuCreatesInside(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	if err := tester.RightClick("Journal"); err != nil {
+		t.Fatalf("right click the folder: %v", err)
+	}
+	tester.Frame()
+	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.DocumentCopyPathMenu()}
+	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("menu = %q, want %q", got, want)
+	}
+	if err := tester.ChooseMenuItem(locales.DocumentNew()); err != nil {
+		t.Fatalf("choose new note: %v", err)
+	}
+	tester.Frame()
+	if want := []Action{{Kind: NewNoteIn, Path: "Journal"}}; !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }

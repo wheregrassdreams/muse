@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
@@ -191,4 +192,32 @@ func lastAction(t *testing.T, actions []Action) Action {
 		t.Fatal("no actions dispatched")
 	}
 	return actions[len(actions)-1]
+}
+
+func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
+	doc := markdownui.Parse("A short preview paragraph.")
+	var actions []Action
+	model := ViewModel{
+		Title: "Inbox", Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note", Doc: doc}},
+		NewLabel: "New note", OpenLabel: "Open file",
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, func(action Action) { actions = append(actions, action) })
+	}, 1200, 900)
+	tester.Frame()
+	if err := tester.RightClick("Alpha note"); err != nil {
+		t.Fatalf("right click the card: %v", err)
+	}
+	tester.Frame()
+	want := []string{locales.CommonOpen(), locales.DocumentCopyPathMenu()}
+	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("menu = %q, want %q", got, want)
+	}
+	if err := tester.ChooseMenuItem(locales.DocumentCopyPathMenu()); err != nil {
+		t.Fatalf("choose copy path: %v", err)
+	}
+	tester.Frame()
+	if got := lastAction(t, actions); got.Kind != CopyPath || got.Path != "notes/alpha.md" {
+		t.Fatalf("action = %+v, want copy path of notes/alpha.md", got)
+	}
 }
