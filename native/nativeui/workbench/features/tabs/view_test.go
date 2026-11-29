@@ -442,7 +442,7 @@ func TestTabMenuClosesTheOthers(t *testing.T) {
 		t.Fatalf("right click the tab: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -472,5 +472,60 @@ func TestTheOnlyTabCannotCloseOthers(t *testing.T) {
 	tester.Frame()
 	if err := tester.ChooseMenuItem(locales.TabsCloseOthers()); err == nil {
 		t.Fatal("close others is offered with one tab open")
+	}
+}
+
+func TestTabMenuRevealsTheNoteInTheTree(t *testing.T) {
+	var actions []Action
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true,
+		Tabs: []Tab{{ID: "a", Title: "Alpha", Path: "Notes/Alpha.md", Active: true}},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+	if err := tester.RightClick("Alpha"); err != nil {
+		t.Fatalf("right click the tab: %v", err)
+	}
+	tester.Frame()
+	want := []string{
+		locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonRevealInSidebar(),
+		locales.CommonCopyLink(), locales.DocumentCopyPathMenu(),
+	}
+	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("menu = %q, want %q", got, want)
+	}
+	if err := tester.ChooseMenuItem(locales.CommonRevealInSidebar()); err != nil {
+		t.Fatalf("choose reveal: %v", err)
+	}
+	tester.Frame()
+	if want := []Action{{Kind: Reveal, TabID: "a", Path: "Notes/Alpha.md"}}; !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
+
+func TestAnUntitledTabOffersNoFileActions(t *testing.T) {
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true,
+		Tabs: []Tab{{ID: "a", Title: "Untitled", Active: true}},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+	if err := tester.RightClick("Untitled"); err != nil {
+		t.Fatalf("right click the tab: %v", err)
+	}
+	tester.Frame()
+	for _, item := range []string{locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()} {
+		if err := tester.ChooseMenuItem(item); err == nil {
+			t.Fatalf("%q is offered for a tab with no file", item)
+		}
+		tester.CloseMenu()
 	}
 }

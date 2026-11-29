@@ -80,3 +80,15 @@ func (a *App) copyVaultLink(relative, label string) {
 	a.notice(locales.CommonCopiedLink())
 	a.invalidate()
 }
+
+// revealInSidebar opens the folders around a vault file, so the tree shows it
+// where it sits: the same reveal the document's own navigation does, forced
+// again because the file may already be the one the tree last revealed.
+func (a *App) revealInSidebar(relative string) {
+	if a == nil || relative == "" {
+		return
+	}
+	a.treeRevealedFor = ""
+	a.revealSidebarNote(relative)
+	a.invalidate()
+}

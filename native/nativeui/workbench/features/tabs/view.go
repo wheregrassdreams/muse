@@ -127,6 +127,8 @@ const (
 	CopyPath
 	// CopyLink puts a link to the tab's document on the clipboard.
 	CopyLink
+	// Reveal expands the tree to where the tab's document sits.
+	Reveal
 )
 
 // Action is one user intent. TabID is set for Activate and Close; ItemID for
@@ -514,6 +516,9 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 		}
 		if m.Item(locales.TabsCloseOthers()).Disabled(!others).Chosen() {
 			emit(dispatch, Action{Kind: CloseOthers, TabID: tab.ID})
+		}
+		if m.Item(locales.CommonRevealInSidebar()).Disabled(tab.Path == "").Chosen() {
+			emit(dispatch, Action{Kind: Reveal, TabID: tab.ID, Path: tab.Path})
 		}
 		if m.Item(locales.CommonCopyLink()).Disabled(tab.Path == "").Chosen() {
 			emit(dispatch, Action{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
