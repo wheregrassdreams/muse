@@ -109,6 +109,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 			}
 		case sidebar.MoveInto:
 			a.moveVaultItem(action.Path, action.TargetPath)
+		case sidebar.Trash:
+			a.trashVaultItem(action.Path)
 		case sidebar.ToggleTypes:
 			a.typesCollapsed = !a.typesCollapsed
 			a.invalidate()

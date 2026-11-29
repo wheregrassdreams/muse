@@ -54,6 +54,8 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 			a.revealInSidebar(action.Path)
 		case vaulthome.MoveInto:
 			a.moveVaultItem(action.Path, action.TargetPath)
+		case vaulthome.Trash:
+			a.trashVaultItem(action.Path)
 		case vaulthome.SetGrid:
 			a.homeMode = int(vaulthome.Grid)
 			a.invalidate()

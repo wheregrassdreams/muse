@@ -125,6 +125,8 @@ type Labels struct {
 	OpenFolder string
 	OpenFile   string
 	Outline    string
+	// Trash names the footer's drop target and the row menu's last item.
+	Trash string
 }
 
 // DefaultLabels returns locale-backed defaults for the sidebar chrome.
@@ -146,6 +148,7 @@ func DefaultLabels() Labels {
 		OpenFolder:  locales.MenuOpenFolder(),
 		OpenFile:    locales.CommonOpenFile(),
 		Outline:     locales.MenuOutline(),
+		Trash:       locales.CommonMoveToTrash(),
 	}
 }
 
@@ -167,6 +170,7 @@ func (l Labels) withDefaults() Labels {
 	l.OpenFolder = or(l.OpenFolder, d.OpenFolder)
 	l.OpenFile = or(l.OpenFile, d.OpenFile)
 	l.Outline = or(l.Outline, d.Outline)
+	l.Trash = or(l.Trash, d.Trash)
 	return l
 }
 
@@ -227,6 +231,9 @@ const (
 	// InvokeContextCommand invokes a row context-menu entry; Path and
 	// CommandID are set.
 	InvokeContextCommand
+	// Trash moves the item at Path into the vault's .trash folder, as a drop
+	// on the footer's trash target does. Restoring is out of scope.
+	Trash
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -837,6 +844,12 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 				emit(dispatch, Action{Kind: InvokeContextCommand, Path: row.Path, CommandID: command.ID})
 			}
 		}
+		// Trash stays the last item: it takes the row away, so it must not sit
+		// between the commands that still act on it.
+		m.Separator()
+		if m.Item(locales.CommonMoveToTrash()).Danger().Chosen() {
+			emit(dispatch, Action{Kind: Trash, Path: row.Path})
+		}
 	})
 	if row.Anchor != nil {
 		row.Anchor(line)
@@ -925,6 +938,55 @@ func footer(c *ui.Context, labels Labels, dispatch func(Action)) {
 	ui.Row(c).Height(footerHeight).Shrink(0).AlignItems(ui.Center).Children(func() {
 		iconButton(c, icons.Settings(), labels.Settings,
 			t.TextMuted.Alpha(0.7), func() { emit(dispatch, Action{Kind: Settings}) })
+		trashTarget(c, labels, dispatch)
+	})
+}
+
+// trashTarget is the footer's quiet trash button and the zone a row or a tab
+// can be dropped on. Its armed look is derived from this frame's drag, never
+// stored: the frame the press ends it is quiet again, with no cleanup path to
+// forget.
+func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
+	t := c.Theme()
+	button := ui.ButtonBase(c).Height(24).Shrink(0).Radius(6).AlignItems(ui.Center).
+		Gap(6).Cursor(ui.CursorPointer).Label(labels.Trash).Tooltip(labels.Trash)
+	over := dnd.Takes(button, dnd.Zone{
+		// The row drag and the tab strip both carry dnd.Carried; the strip's
+		// note is the same Note kind, so one zone takes both.
+		Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
+		Refuse: func(carried dnd.Carried) bool {
+			// A tab without a document names no path, and an item already in
+			// the trash has nowhere to go.
+			return carried.ID == "" || carried.ID == ".trash" ||
+				strings.HasPrefix(carried.ID, ".trash/")
+		},
+		Drop: func(carried dnd.Carried) {
+			emit(dispatch, Action{Kind: Trash, Path: carried.ID})
+		},
+	})
+	tint := theme.SidebarIcon(t.Dark).Alpha(0.7)
+	label := ""
+	switch {
+	case over:
+		// The pointer is holding something this target can take: name what
+		// letting go does, in the colour that marks a destructive action.
+		tint = t.Danger
+		label = labels.Trash
+		width, _ := c.MeasureText(0, ui.Span{Text: label, Size: 11, Weight: 500})
+		button = button.Width(24+6+width+12).Padding(0, 8).
+			Background(t.Danger.Alpha(0.12))
+	case button.Hovered():
+		button.Background(hoverFill(t))
+	}
+	if !over {
+		button = button.Size(24, 24).Padding(0)
+	}
+	button.Children(func() {
+		ui.Icon(c, icons.Fine("trash-2")).Size(14, 14).TextColor(tint)
+		if label != "" {
+			ui.Text(c, label).FontSize(11).FontWeight(500).
+				TextColor(tint).SingleLine().Ellipsis("…")
+		}
 	})
 }
 
