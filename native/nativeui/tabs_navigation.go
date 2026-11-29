@@ -35,6 +35,9 @@ func (a *App) openNoteInTab(path string) {
 		a.invalidate()
 		return
 	}
+	// The note being left is still the shown one: remember its caret and
+	// scroll before the target replaces it.
+	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
 	// An image is not a note: the sidebar's tree lists every file in the
@@ -99,6 +102,9 @@ func (a *App) createTabForPath(path string) {
 	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
 		return
 	}
+	// A direct caller may not have passed through openNoteInTab; the document
+	// being replaced still owns the moment being captured.
+	a.captureNavigationPosition()
 	tabID := a.nextTabID()
 	paneID := a.nextPaneID()
 	tab := workspace.Tab{

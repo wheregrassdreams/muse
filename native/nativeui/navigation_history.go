@@ -44,6 +44,46 @@ func (a *App) recordNavigation(path string) {
 	}
 }
 
+// captureNavigationPosition writes where the window is leaving the current
+// document into that document's history entry. It runs before a navigation
+// starts, while the outgoing document is still the one on screen; the entry a
+// navigation pushes starts at zero and is filled in the same way when it is
+// left later. The path check keeps a tab switch from lending one note's caret
+// to another note's entry, and a document the app never showed stays at zero.
+func (a *App) captureNavigationPosition() {
+	if a == nil {
+		return
+	}
+	history := a.activeHistory()
+	if history == nil {
+		return
+	}
+	current, ok := history.Current()
+	if !ok || current == "" {
+		return
+	}
+	// An image document has no caret and no editor position to remember.
+	if a.imageDocumentOpen() {
+		if path := a.imageDocumentPath(); sameDocumentPath(path, current) {
+			history.SetCurrentPosition(0, 0)
+		}
+		return
+	}
+	commands := a.noteEditor()
+	if commands == nil {
+		return
+	}
+	snapshot := commands.Snapshot()
+	if !sameDocumentPath(snapshot.Path, current) {
+		return
+	}
+	navigation := commands.NavigationCommands()
+	if navigation == nil {
+		return
+	}
+	history.SetCurrentPosition(navigation.Caret(), navigation.ScrollY())
+}
+
 // navigateDocumentHistory moves the active window one entry back or forward.
 // Commit happens before the target is shown: the open is a consequence of the
 // committed entry, not a new navigation, so the forward branch stays intact
@@ -58,6 +98,9 @@ func (a *App) navigateDocumentHistory(delta int) {
 	if !ok {
 		return
 	}
+	// The window is still showing the document it is leaving, so this is the
+	// moment its caret and scroll describe that document's entry.
+	a.captureNavigationPosition()
 	if !history.Commit(target) {
 		return
 	}
