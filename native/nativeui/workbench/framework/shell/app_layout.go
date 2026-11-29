@@ -315,7 +315,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(CanvasInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
 			cardBackground := appearance.Paper(theme.Dark)
-			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(14).Clip().Background(cardBackground)
+			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip().Background(cardBackground)
 			if theme.Dark {
 				card.Border(1, appearance.PaperBorder(true)).
 					Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.2)).
