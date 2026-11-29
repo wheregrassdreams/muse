@@ -463,7 +463,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		box.Children(func() {
 			notepreview.Render(c, notepreview.Model{
 				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-				Options: card.Preview, Dark: dark, Scale: scale,
+				Options: card.Preview, Dark: dark, Scale: scale, Height: inner,
 			})
 		})
 	})

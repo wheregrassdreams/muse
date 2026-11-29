@@ -1,6 +1,7 @@
 package vaulthome
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -10,9 +11,11 @@ import (
 )
 
 // The regression gates of the stress harness: the page must not build the
-// cards the window cannot show. The ceilings leave room for a slower
-// machine; they are here so that a change which rebuilds every card fails
-// here rather than in a scroll.
+// cards the window cannot show, must not build the lines of a note that its
+// card cannot show, and must keep its per-frame allocation count near
+// today's. The ceilings leave room for a slower machine; they are here so
+// that a change which rebuilds every card, or every line of one, fails here
+// rather than in a scroll.
 
 // gatePage is a page rendered by a tester, its scroll and grid kept between
 // frames.
@@ -115,4 +118,72 @@ func firstTexts(texts []string, n int) []string {
 		return texts
 	}
 	return texts[:n]
+}
+
+// TestLongNotePreviewBuildsOnlyItsVisibleLines checks that a card of a long
+// note lays out the lines the card can show, not the whole note.
+func TestLongNotePreviewBuildsOnlyItsVisibleLines(t *testing.T) {
+	p := newGatePage(900, 680, 1, true)
+	p.tester.Frame()
+	built := 0
+	for _, text := range p.tester.Texts() {
+		if strings.HasPrefix(text, "A paragraph long enough") {
+			built++
+		}
+	}
+	if built == 0 {
+		t.Fatal("the card shows no line of the note")
+	}
+	if built > 20 {
+		t.Fatalf("built %d of 40 paragraphs in a card that shows about eight", built)
+	}
+}
+
+// TestHomeScrollAllocations is the frame's allocation budget: a 900x680
+// window of forty notes, scrolled, must stay near the page's own cost.
+func TestHomeScrollAllocations(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the allocation gate renders frames")
+	}
+	p := newGatePage(900, 680, 40, false)
+	settleGate(p)
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	const frames = 12
+	for i := 0; i < frames; i++ {
+		p.scroll.Y = min(p.scroll.Y+24, p.scroll.MaxY)
+		p.tester.Frame()
+	}
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	perFrame := float64(after.Mallocs-before.Mallocs) / frames
+	if perFrame > 2500 {
+		t.Fatalf("%.0f allocations a frame scrolled: the page builds more than the window shows", perFrame)
+	}
+	t.Logf("%.0f allocations a frame", perFrame)
+}
+
+// TestResizeFramesStayBounded is a light smoke test of the resize path: the
+// grid reflows and the cards move.
+func TestResizeFramesStayBounded(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the resize gate renders a resize")
+	}
+	p := newGatePage(900, 680, 40, false)
+	settleGate(p)
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	const frames = 10
+	for i := 0; i < frames; i++ {
+		w := 900 + (i%8)*40
+		p.tester.SetSize(w, 680)
+		p.tester.Advance(16 * time.Millisecond)
+	}
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	perFrame := float64(after.Mallocs-before.Mallocs) / frames
+	if perFrame > 5000 {
+		t.Fatalf("%.0f allocations a resize frame", perFrame)
+	}
+	t.Logf("%.0f allocations a resize frame", perFrame)
 }
