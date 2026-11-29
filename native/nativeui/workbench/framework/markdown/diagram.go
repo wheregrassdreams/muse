@@ -83,13 +83,11 @@ func renderDiagram(c *ui.Context, d Diagram, s rstyle) {
 	band := float32(0)
 	if m := s.o.Preview; m != nil {
 		scale = m.Scale
-		band = m.DiagramBand()
-		if s.budgetSet && s.budget < band {
-			band = s.budget
-		}
-		if band < m.MinMedia() {
+		fitted, ok := s.fitMedia(m.DiagramBand())
+		if !ok {
 			return
 		}
+		band = fitted
 	}
 	fitW := s.contentWidth()
 	if fitW <= 0 {
