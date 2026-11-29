@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/shell/windowcontrols"
 	appearance "muse/theme"
 )
@@ -523,23 +524,25 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 		gripHeight, gripWidth, opacity := float32(8), float32(2), float32(0)
 		color := c.Theme().TextMuted
 		if held {
-			gripHeight, gripWidth, opacity = 56, 4, 0.85
+			gripHeight, gripWidth, opacity = 56, 4, grip.Alpha(grip.Held)
 			color = c.Theme().Text
 			if !l.dragOpen {
+				// Pulling a folded panel out is louder than holding an open
+				// one, so it keeps its own opacity rather than the ramp's.
 				opacity = 0.95
 			}
 		} else if hovered {
-			gripHeight, gripWidth, opacity = 40, 3, 0.5
+			gripHeight, gripWidth, opacity = 40, 3, grip.Alpha(grip.Hover)
 		}
-		grip := ui.Box(c).Key("shell-panel-grip").Label("侧栏把手").Radius(2).Background(color.Alpha(opacity))
+		capsule := ui.Box(c).Key("shell-panel-grip").Label("侧栏把手").Radius(2).Background(color.Alpha(opacity))
 		if held || l.gripHeld {
 			motion := ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.16}}
-			grip.Width(grip.AnimateTo("width", gripWidth, motion)).Height(grip.AnimateTo("height", gripHeight, motion))
-			if grip.Settled("width") && grip.Settled("height") {
+			capsule.Width(capsule.AnimateTo("width", gripWidth, motion)).Height(capsule.AnimateTo("height", gripHeight, motion))
+			if capsule.Settled("width") && capsule.Settled("height") {
 				l.gripHeld = false
 			}
 		} else {
-			grip.Width(grip.Jump("width", gripWidth)).Height(grip.Jump("height", gripHeight))
+			capsule.Width(capsule.Jump("width", gripWidth)).Height(capsule.Jump("height", gripHeight))
 		}
 		if held {
 			l.gripHeld = true

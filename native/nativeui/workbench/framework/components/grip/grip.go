@@ -30,22 +30,57 @@ const (
 	BarThickness float32 = 2
 )
 
+// State is how much a grip is asked for: it rests quiet, it reads a little
+// stronger under the pointer, and it comes forward in the hand.
+type State uint8
+
+const (
+	Rest State = iota
+	Hover
+	Held
+)
+
+// Alpha returns the ink's opacity in a state: 0.28 at rest, 0.5 under the
+// pointer, 0.85 in the hand. The drawer handle and a block's grip share these,
+// so the two affordances cannot drift apart.
+func Alpha(s State) float32 {
+	switch s {
+	case Hover:
+		return 0.5
+	case Held:
+		return 0.85
+	default:
+		return 0.28
+	}
+}
+
 // Grip paints the six dots centred in box: two columns of three for a
 // vertical grip, three columns of two for a horizontal one. No plate is
 // painted, because the caller owns the hover background and its bounds.
 func Grip(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color) {
+	GripScaled(p, box, axis, ink, 1)
+}
+
+// GripScaled is Grip with its dots, step and rounding multiplied by scale, so
+// a handle that grows under the pointer keeps the same six dots. A scale of
+// zero or less is one, letting callers pass a computed factor unguarded.
+func GripScaled(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color, scale float32) {
+	if scale <= 0 {
+		scale = 1
+	}
+	dot, step := DotSize*scale, DotStep*scale
 	cols, rows := 2, 3
 	if axis == Horizontal {
 		cols, rows = 3, 2
 	}
 	cx, cy := box.X+box.W/2, box.Y+box.H/2
-	// Six dots span 6×10 DIP at this step, so they fit the 10×24 plate of a
+	// Six dots span 6×10 DIP at scale one, so they fit the 10×24 plate of a
 	// row handle and the 24×10 one of a column handle without moving either.
 	for row := 0; row < rows; row++ {
 		for col := 0; col < cols; col++ {
-			x := cx + (float32(col)-float32(cols-1)/2)*DotStep - DotSize/2
-			y := cy + (float32(row)-float32(rows-1)/2)*DotStep - DotSize/2
-			p.Fill(ui.Rect{X: x, Y: y, W: DotSize, H: DotSize}, ink, DotSize/2)
+			x := cx + (float32(col)-float32(cols-1)/2)*step - dot/2
+			y := cy + (float32(row)-float32(rows-1)/2)*step - dot/2
+			p.Fill(ui.Rect{X: x, Y: y, W: dot, H: dot}, ink, dot/2)
 		}
 	}
 }
