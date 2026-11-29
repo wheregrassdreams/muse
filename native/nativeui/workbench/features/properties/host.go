@@ -105,12 +105,14 @@ func (h *Host) Preference(key string) FieldPreference {
 	if h == nil || h.state == nil {
 		return FieldPreference{}
 	}
+	h.loadPreferences(h.currentPath())
 	return h.state.Preference(key)
 }
 func (h *Host) Preferences() map[string]FieldPreference {
 	if h == nil || h.state == nil {
 		return nil
 	}
+	h.loadPreferences(h.currentPath())
 	return h.state.Preferences()
 }
 
@@ -179,6 +181,7 @@ func (h *Host) Dispatch(action Action) {
 		return
 	}
 	s := h.ensureState()
+	h.loadPreferences(h.currentPath())
 	switch action.Kind {
 	case BeginEdit:
 		field, ok := h.field(action.FieldKey)
@@ -301,6 +304,13 @@ func (h *Host) projection() Projection {
 	return h.ports.Project(h.state.Preferences())
 }
 
+func (h *Host) currentPath() string {
+	if h == nil || h.ports.CurrentPath == nil {
+		return ""
+	}
+	return h.ports.CurrentPath()
+}
+
 func (h *Host) loadPreferences(path string) {
 	if h == nil || h.state == nil || h.state.PreferencesPath() == path {
 		return
@@ -342,6 +352,9 @@ func (h *Host) savePreferences() {
 		return
 	}
 	path := h.state.PreferencesPath()
+	if path == "" {
+		path = h.currentPath()
+	}
 	if err := h.ports.Preferences.Save(path, h.state.Preferences()); err != nil {
 		h.state.SetError(err.Error())
 	}
