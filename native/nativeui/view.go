@@ -526,8 +526,11 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	}
 	// Flat mode has no editor header: history, info and the document menu
 	// move into the tab strip, and the note starts at the top of the paper.
+	// The strip still draws the fade: here it is the flat style's own edge,
+	// over the paper's first lines.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, true)
+		a.renderEditorScrollEdge(c)
 	})
 }
 
