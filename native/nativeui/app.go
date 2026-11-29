@@ -959,10 +959,40 @@ func (a *App) documentWorkflows() documentsave.SessionWorkflows {
 			if commands == nil {
 				return documentsave.ErrWorkflowUnavailable
 			}
-			_, err := commands.SaveExact(path, source, expected)
-			return err
+			if _, err := commands.SaveExact(path, source, expected); err != nil {
+				return err
+			}
+			// A successful application-captured write becomes the pane's new
+			// baseline: when the buffer still shows exactly that source it is
+			// no longer dirty, and the durable revision replaces the stale one.
+			commands.Rebase(path, document.RevisionOf(source), source)
+			return nil
 		},
+		Replace: a.replaceActiveDocument,
 	}
+}
+
+// replaceActiveDocument installs a source the document workflow selected —
+// an external revision, a recovery draft, a history version, or the copy the
+// user chose to keep. The pane stays the owner of the buffer; this only
+// opens the replacement through the same generation-handled transition.
+func (a *App) replaceActiveDocument(path, source string, dirty bool) error {
+	commands := a.noteEditor()
+	if commands == nil {
+		return documentsave.ErrWorkflowUnavailable
+	}
+	if err := commands.Open(document.NewNote(path, source, document.RevisionOf(source)), 0); err != nil {
+		return err
+	}
+	if dirty {
+		commands.MarkDirty()
+	}
+	a.homeVisible = false
+	a.selectedPath = path
+	a.configureActiveNote(0)
+	a.queueLinkIndexSnapshot()
+	a.invalidate()
+	return nil
 }
 
 func (a *App) save() {
@@ -2075,6 +2105,13 @@ func (a *App) queueLinkIndexSnapshot() {
 
 func (a *App) linkIndexTick(c *ui.Context) {
 	if a == nil || a.activeLinkIndex == nil || a.vault == nil {
+		return
+	}
+	// While a write is in flight the durable revision, not the newer buffer,
+	// is what the vault represents. Overlaying the buffer here would replace
+	// the revision the save is about to acknowledge; the pending ticket is
+	// applied once the write completes.
+	if commands := a.noteEditor(); commands != nil && commands.PersistenceState().Saving {
 		return
 	}
 	ticket, remaining, ready := a.activeLinkIndex.Take(time.Now())

@@ -353,6 +353,7 @@ func (a *App) View(c *ui.Context) {
 		}
 	}
 	a.pollWorkspaceSearch(c)
+	a.documentTick(c)
 	a.refreshLibrary()
 	a.linkIndexTick(c)
 	root := c.Root()
@@ -704,17 +705,40 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 	a.documents.Apply(action)
 	workflow := a.documentWorkflows()
 	var err error
+	closeConflict := false
 	switch action.Kind {
 	case documentdialogs.RestoreDraft:
 		err = workflow.RestoreDraft(action.Key)
 	case documentdialogs.RestoreHistory:
 		err = workflow.RestoreHistory(a.documents.HistoryPath(), action.ID)
+	case documentdialogs.TryMerge:
+		_, err = workflow.TryMergeExternalChanges()
+		closeConflict = err == nil
+		if err == nil {
+			a.notice(locales.DocumentExternalMerged())
+		}
+	case documentdialogs.KeepCopy:
+		err = workflow.KeepCopy()
+		closeConflict = err == nil
+	case documentdialogs.ReloadDisk:
+		err = workflow.ReloadDisk()
+		closeConflict = err == nil
+		if err == nil {
+			a.notice(locales.DocumentExternalLoaded())
+		}
 	}
 	if err != nil {
 		a.notice(err.Error())
 	}
-	if action.Kind == documentdialogs.RestoreDraft || action.Kind == documentdialogs.RestoreHistory {
-		a.configureActiveNote(0)
+	switch action.Kind {
+	case documentdialogs.RestoreDraft, documentdialogs.RestoreHistory, documentdialogs.TryMerge,
+		documentdialogs.KeepCopy, documentdialogs.ReloadDisk:
+		if err == nil {
+			a.configureActiveNote(0)
+		}
+	}
+	if closeConflict {
+		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	}
 	a.invalidate()
 }
@@ -790,6 +814,9 @@ func (a *App) renderOverlays(c *ui.Context) {
 	}
 	if a.migrationHost != nil {
 		a.migrationHost.Render(c)
+	}
+	if a.documents != nil {
+		documentdialogs.Render(c, a.documents, a.dispatchDocumentAction)
 	}
 	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
 		a.settingsPanel.RenderDialog(c)
