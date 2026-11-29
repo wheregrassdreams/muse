@@ -190,8 +190,11 @@ Rendered in an unbounded box at the same content width, measured through a
 | Mermaid | 0.0% | 0.0% | 0.0% |
 | Mixed note | +1.0% | +1.0% | +0.9% |
 
-Media is exact because its band is the block. The table's error is one wrapped
-row either way: the renderer measures real glyph widths, the estimate uses
+Media is exact when the picture fills its band (the tall image does); a
+picture smaller than its band keeps its own height, so an icon does not float
+in air, and the card still reserves the band, which shows as blank paper at
+its foot rather than a moved block. The table's error is one wrapped row
+either way: the renderer measures real glyph widths, the estimate uses
 rune advances, and a cell that wraps to one more or one fewer line moves the
 whole row. The tests hold the table to 22% and every other fixture to 2%
 (`notepreview/preview_metrics_test.go`). The card's *height* error is smaller
@@ -251,10 +254,11 @@ Capture sizes are 240/330/460 + 80 DIPs of margin; the overview is 1200 × 900.
   need a width-aware layout pass in the diagrams model.
 - **An image's intrinsic size is unknown when the card height is chosen.**
   Reading it would mean a header read (or decode) per card in the masonry,
-  which the 10k-note case cannot afford. The block therefore reserves a band
-  and centers the image; a wide image leaves some of the band blank, and a very
-  tall image is letterboxed by width. Caching intrinsic sizes per attachment
-  would remove the band.
+  which the 10k-note case cannot afford. The block reserves a band; a picture
+  that fills it is centered exactly, a shorter one keeps its own height (and
+  the card keeps the band's room as blank paper), and a very tall one is
+  letterboxed by width. Caching intrinsic sizes per attachment would remove
+  the band and the over-reservation.
 - **Table height is one wrapped row uncertain**, as above. Exact agreement
   would need cell text shaped at layout time (the masonry's estimate has no
   `ui.Context`), or a two-pass layout with a visible reflow.

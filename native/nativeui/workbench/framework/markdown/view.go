@@ -635,7 +635,11 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 	}
 	row := ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center)
 	if band > 0 {
-		row = row.Height(band)
+		// The band is the block's room, but a picture smaller than it keeps
+		// its own height: an icon should not float in 130 DIPs of air. The
+		// card's height estimate still reserves the band, so the difference
+		// is blank paper at the card's foot, not a moved block.
+		row = row.Height(min(band, fh))
 	}
 	row.Children(func() {
 		ui.Image(c, bmp).Size(fw, fh)
