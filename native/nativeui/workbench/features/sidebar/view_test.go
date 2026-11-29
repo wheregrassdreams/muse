@@ -3,6 +3,7 @@ package sidebar
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -541,5 +542,145 @@ func TestPassingOverAClosedFolderLeavesItClosed(t *testing.T) {
 	tester.Frame()
 	if len(*actions) != 0 {
 		t.Fatalf("a folder the drag only crossed opened: %+v", *actions)
+	}
+}
+
+func menuHas(tester *ui.Tester, label string) bool {
+	for _, item := range tester.Menu() {
+		if item == label {
+			return true
+		}
+	}
+	return false
+}
+
+// reopenMenu right-clicks the row again after a menu was closed or a disabled
+// item was refused, which leaves the menu open.
+func reopenMenu(t *testing.T, tester *ui.Tester, label string) {
+	t.Helper()
+	tester.CloseMenu()
+	tester.Frame()
+	if err := tester.RightClick(label); err != nil {
+		t.Fatalf("right click %q: %v", label, err)
+	}
+	tester.Frame()
+}
+
+func TestNoteRowMoveToListsFoldersAndDisablesItsParent(t *testing.T) {
+	model := testModel()
+	model.MoveFolders = func() []string {
+		return []string{"Projects", "Projects/Archive", "Journal"}
+	}
+	tester, actions := render(t, model, false)
+	if err := tester.RightClick("Roadmap"); err != nil {
+		t.Fatalf("right click the row: %v", err)
+	}
+	tester.Frame()
+	if !menuHas(tester, locales.CommonMoveTo()) {
+		t.Fatalf("menu has no %q: %q", locales.CommonMoveTo(), tester.Menu())
+	}
+
+	// The folder holding the note is shown but changing nothing is refused.
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects"); err == nil ||
+		!strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("the note's own parent was not disabled: %v", err)
+	}
+	reopenMenu(t, tester, "Roadmap")
+
+	// Only folders are listed: the note's own path is not an entry.
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects/Roadmap.md"); err == nil {
+		t.Fatal("the move menu listed a note")
+	}
+	reopenMenu(t, tester, "Roadmap")
+
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects/Archive"); err != nil {
+		t.Fatalf("choose Archive: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	want := []Action{{Kind: MoveInto, Path: "Projects/Roadmap.md", TargetPath: "Projects/Archive"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestFolderRowMoveToRefusesItsSubtreeAndOffersSiblingAndRoot(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Parent", Title: "Parent", Directory: true, Expanded: true},
+		{Path: "Parent/Box", Title: "Box", Depth: 1, Directory: true},
+		{Path: "Parent/Box/Deep", Title: "Deep", Depth: 2, Directory: true},
+		{Path: "Parent/Sibling", Title: "Sibling", Depth: 1, Directory: true},
+	}
+	model.MoveFolders = func() []string {
+		return []string{"Parent", "Parent/Box", "Parent/Box/Deep", "Parent/Sibling"}
+	}
+	tester, actions := render(t, model, false)
+	if err := tester.RightClick("Box"); err != nil {
+		t.Fatalf("right click the folder: %v", err)
+	}
+	tester.Frame()
+
+	// The folder cannot land in itself or in its own descendant.
+	for _, target := range []string{"Parent/Box", "Parent/Box/Deep"} {
+		if err := tester.ChooseMenuItem(locales.CommonMoveTo(), target); err == nil {
+			t.Fatalf("a folder was offered its own subtree at %q", target)
+		}
+		reopenMenu(t, tester, "Box")
+	}
+	// Its current parent is shown, disabled.
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Parent"); err == nil ||
+		!strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("the folder's own parent was not disabled: %v", err)
+	}
+	reopenMenu(t, tester, "Box")
+
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Parent/Sibling"); err != nil {
+		t.Fatalf("choose the sibling: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	if want := []Action{{Kind: MoveInto, Path: "Parent/Box", TargetPath: "Parent/Sibling"}}; !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+	reopenMenu(t, tester, "Box")
+
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err != nil {
+		t.Fatalf("choose the vault root: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	want := []Action{
+		{Kind: MoveInto, Path: "Parent/Box", TargetPath: "Parent/Sibling"},
+		{Kind: MoveInto, Path: "Parent/Box"},
+	}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestMoveToOffersTheRootOnlyForANestedNote(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Loose.md", Title: "Loose"},
+		{Path: "Box", Title: "Box", Directory: true, Expanded: true},
+		{Path: "Box/Nested.md", Title: "Nested", Depth: 1},
+	}
+	model.MoveFolders = func() []string { return []string{"Box"} }
+	tester, actions := render(t, model, false)
+
+	if err := tester.RightClick("Loose"); err != nil {
+		t.Fatalf("right click the rooted note: %v", err)
+	}
+	tester.Frame()
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err == nil {
+		t.Fatal("a rooted note was offered the vault root")
+	}
+	reopenMenu(t, tester, "Nested")
+
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err != nil {
+		t.Fatalf("choose the vault root: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	want := []Action{{Kind: MoveInto, Path: "Box/Nested.md"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }

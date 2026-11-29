@@ -2,6 +2,7 @@ package vaulthome
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -219,5 +220,50 @@ func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
 	tester.Frame()
 	if got := lastAction(t, actions); got.Kind != CopyPath || got.Path != "notes/alpha.md" {
 		t.Fatalf("action = %+v, want copy path of notes/alpha.md", got)
+	}
+}
+
+func TestCardMenuMovesNoteIntoFolder(t *testing.T) {
+	var actions []Action
+	model := ViewModel{
+		Title: "Inbox", Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note"}},
+		MoveFolders: func() []string { return []string{"notes", "Archive"} },
+		NewLabel:    "New note", OpenLabel: "Open file",
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, func(action Action) { actions = append(actions, action) })
+	}, 1200, 900)
+	tester.Frame()
+	if err := tester.RightClick("Alpha note"); err != nil {
+		t.Fatalf("right click the card: %v", err)
+	}
+	tester.Frame()
+	hasMoveTo := false
+	for _, item := range tester.Menu() {
+		if item == locales.CommonMoveTo() {
+			hasMoveTo = true
+		}
+	}
+	if !hasMoveTo {
+		t.Fatalf("menu has no %q: %q", locales.CommonMoveTo(), tester.Menu())
+	}
+	// The folder the note already sits in would change nothing.
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "notes"); err == nil ||
+		!strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("the note's own parent was not disabled: %v", err)
+	}
+	tester.CloseMenu()
+	tester.Frame()
+	if err := tester.RightClick("Alpha note"); err != nil {
+		t.Fatalf("right click the card again: %v", err)
+	}
+	tester.Frame()
+	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Archive"); err != nil {
+		t.Fatalf("choose Archive: %v; menu=%q", err, tester.Menu())
+	}
+	tester.Frame()
+	want := []Action{{Kind: MoveInto, Path: "notes/alpha.md", TargetPath: "Archive"}}
+	if !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 }
