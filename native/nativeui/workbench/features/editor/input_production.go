@@ -238,6 +238,12 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 				e.opts.OnImagePreview(hit.obj.imagePath)
 				return true
 			}
+			// A click on an image body brings it to the middle of the view.
+			// The press goes on to place the caret or select the picture; the
+			// next frame applies the centring through the shared reveal.
+			if hit.obj != nil && hit.obj.imageSource.From >= 0 {
+				e.centerReveal, e.centerBox = true, hit.box
+			}
 		}
 	}
 	if l, v, box, width, ok := e.diagramBarAt(x, y); ok {
@@ -835,6 +841,7 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		if isMac && m == editorinput.ModCommand {
 			if dir < 0 {
 				e.setCaret(e.firstStop(), shift)
+				e.armFirstLineReveal()
 			} else {
 				e.setCaret(e.lastStop(), shift)
 			}
@@ -849,6 +856,7 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		if m == editorinput.ModCtrl || m == editorinput.ModCommand {
 			if key == editorinput.KeyHome {
 				e.setCaret(e.firstStop(), shift)
+				e.armFirstLineReveal()
 			} else {
 				e.setCaret(e.lastStop(), shift)
 			}
