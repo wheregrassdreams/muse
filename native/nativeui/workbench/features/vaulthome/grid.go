@@ -17,6 +17,41 @@ type GridState struct {
 	pad   float32
 	pos   map[string]gridPoint
 	moves map[string]gridMove
+	// pending is the width the page measured last, while the grid still
+	// lays out at width: a resize only moves the columns once it settles.
+	pending      float32
+	pendingSince time.Time
+}
+
+// gridResizeSettle is how long a width has to stay put before the grid takes
+// it. Dragging a window's edge crosses a width every frame; the columns can
+// keep the one they have until the drag stops, which is what makes a resize
+// read as something that does not happen instantly. Scrolling and a card's
+// own slide are not delayed by this.
+const gridResizeSettle = 200 * time.Millisecond
+
+// settleWidth returns the width to lay the grid out at. The first width is
+// taken at once, as is one the grid already has; another waits until it has
+// been the measured width for gridResizeSettle.
+func (s *GridState) settleWidth(width float32, now time.Time) float32 {
+	if s.width == 0 || absDiff(width, s.width) < 0.5 {
+		s.width, s.pending, s.pendingSince = width, 0, time.Time{}
+		return s.width
+	}
+	if absDiff(width, s.pending) >= 0.5 {
+		s.pending, s.pendingSince = width, now
+	}
+	if !s.pendingSince.IsZero() && now.Sub(s.pendingSince) >= gridResizeSettle {
+		s.width, s.pending, s.pendingSince = width, 0, time.Time{}
+	}
+	return s.width
+}
+
+func absDiff(a, b float32) float32 {
+	if a > b {
+		return a - b
+	}
+	return b - a
 }
 
 // gridPoint is where a card's column puts it, in the grid's space.

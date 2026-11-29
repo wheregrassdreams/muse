@@ -351,7 +351,13 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		c.After(16 * time.Millisecond)
 		return
 	}
-	state.width = width
+	// A resize is not urgent: the grid keeps the width it has until the
+	// measured one has been quiet for a moment, then takes it in one step.
+	// Scrolling and a card's slide are untouched by this.
+	if w := state.settleWidth(width, c.Now()); w != width {
+		width = w
+		c.After(gridResizeSettle)
+	}
 	slots, cardW, cols := gridLayout(cards, width)
 	rows := make([][]int, cols)
 	for i, slot := range slots {
