@@ -120,28 +120,43 @@ func (e *Editor) linkDropPlaceAt(point ui.Point) (linkDropPlace, bool) {
 	return e.linkPlaceAfter(e.topBlockEnd(l)), true
 }
 
+// eachTopBlock visits the document's top-level blocks in order, until visit
+// returns false. A block's Next skips the lines it holds, so the lines of a
+// list or a quotation are one visit and not one block each.
+func (e *Editor) eachTopBlock(visit func(syntax.IncrementalBlock) bool) {
+	if e == nil || e.p == nil {
+		return
+	}
+	p := e.p.Parser()
+	if p == nil {
+		return
+	}
+	for i := 1; i < p.Len(); {
+		b := p.Block(i)
+		if !visit(b) {
+			return
+		}
+		if b.Next <= i {
+			return
+		}
+		i = b.Next
+	}
+}
+
 // topBlockAt returns the top-level block holding off, from the parse: the
 // block whose source span contains it. Source no block holds, as a blank line
 // or a link reference definition, has none.
 func (e *Editor) topBlockAt(off int) (syntax.IncrementalBlock, bool) {
-	if e == nil || e.p == nil {
-		return syntax.IncrementalBlock{}, false
-	}
-	p := e.p.Parser()
-	if p == nil {
-		return syntax.IncrementalBlock{}, false
-	}
-	for i := 1; i < p.Len(); {
-		b := p.Block(i)
+	var found syntax.IncrementalBlock
+	ok := false
+	e.eachTopBlock(func(b syntax.IncrementalBlock) bool {
 		if off >= b.Start && off <= b.End {
-			return b, true
+			found, ok = b, true
+			return false
 		}
-		if b.Next <= i {
-			break
-		}
-		i = b.Next
-	}
-	return syntax.IncrementalBlock{}, false
+		return true
+	})
+	return found, ok
 }
 
 // openVerbatim reports whether b is a verbatim block still open at the end of

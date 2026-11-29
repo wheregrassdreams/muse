@@ -54,3 +54,33 @@ func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
 		t.Fatal("a session with nothing pressed is active")
 	}
 }
+
+// A surface can drag something that never leaves it — the editor moves its own
+// blocks — and still needs the session's rule: the drag it follows ends when
+// nothing reports it.
+func TestTrackLiveFollowsADragThatCarriesNoItem(t *testing.T) {
+	var session Session
+	tester := ui.NewTester(func(c *ui.Context) {
+		source := ui.Box(c).Size(40, 20).Label("grip").Drag("block")
+		session.TrackLive(source)
+		session.Settle()
+	}, 160, 80)
+	tester.Frame()
+
+	source, _ := tester.Find("grip")
+	tester.Press(source.X+20, source.Y+10)
+	tester.Move(source.X+40, source.Y+30)
+	tester.Frame()
+	if !session.Active() {
+		t.Fatal("a dragged grip did not start the session")
+	}
+	if _, ok := session.Carried(); ok {
+		t.Fatal("a session tracking a value-less drag reports an item")
+	}
+
+	tester.Release(source.X+40, source.Y+30)
+	tester.Frame()
+	if session.Active() {
+		t.Fatal("the session outlived the drag")
+	}
+}

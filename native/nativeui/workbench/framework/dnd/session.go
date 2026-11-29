@@ -35,6 +35,19 @@ func (s *Session) Track(el ui.Element, item Item) bool {
 	return true
 }
 
+// TrackLive keeps s alive for this frame and reports whether el is the source
+// dragging it, for a surface whose drag carries no Item: the editor moving one
+// of its own blocks never leaves that surface, so the session only has to
+// know the press is still going.
+func (s *Session) TrackLive(el ui.Element) bool {
+	if s == nil || !el.Dragging() {
+		return false
+	}
+	s.live = true
+	s.seen = true
+	return true
+}
+
 // Settle closes the frame. A session no source reported has ended — the press
 // finished, the drag was let go over nothing, or it was given up — and its item
 // is cleared, so the surface lays it out again on the next frame.
@@ -52,9 +65,11 @@ func (s *Session) Settle() {
 // Active reports whether a drag is in flight.
 func (s *Session) Active() bool { return s != nil && s.live }
 
-// Carried is what the drag in flight carries; ok is false when none is.
+// Carried is what the drag in flight carries; ok is false when none is. A drag
+// tracked with TrackLive carries no Item — there is nothing for a zone to take
+// — so it reports none rather than a zero one.
 func (s *Session) Carried() (Item, bool) {
-	if s == nil || !s.live {
+	if s == nil || !s.live || s.item == (Item{}) {
 		return Item{}, false
 	}
 	return s.item, true

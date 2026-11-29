@@ -543,6 +543,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	e.frame++
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
+	// A grip reports its drag as the content below is built; a frame none
+	// reported keeps the last one's state one more frame, which is the frame
+	// a release lands in.
+	e.blockDrag.dragging = false
 	vimState := e.VimViewState()
 	if vimState.Pending == "z" {
 		remaining := 900*time.Millisecond - c.Now().Sub(vimState.PrefixStartedAt)
@@ -616,6 +620,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 						e.paintVaultItemInsertion(p, dragInsertOffset)
 					}
 					e.paintLinkDrop(p, bounds)
+					e.paintBlockDrag(p, bounds)
 				}
 				cursor := e.cursor
 				if e.opts.HideMouseCursor {
@@ -668,6 +673,14 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					ui.Box(c).Height(max(e.opts.TopInset, 0)).Shrink(0)
 					ui.Column(c).Key("document-header").ZIndex(1).Margin(0, e.colX).Width(e.colW).Height(e.opts.HeaderHeight).Shrink(0).Children(func() { e.opts.Header(c) })
 				}
+				// The grip of the block under the pointer, and, while it is
+				// dragged, the editor-wide target the block lands in. Both
+				// come last so they ride above the text, and both are keyed
+				// so their state does not follow their position.
+				if r, l, ok := e.blockGrip(tablePointer); ok {
+					e.blockGripView(c, l, r)
+				}
+				e.blockDragView(c)
 
 			})
 		})
@@ -676,6 +689,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// pointer. The preview shows where, and how much room it takes,
 		// before the pointer is released.
 		e.linkDropFrame(c, page, text)
+		// A block being dragged is a move within the document: the page under
+		// the pointer says which boundary it would land in, and the bar that
+		// marks it belongs to the drag, not to the link drop above.
+		e.blockDragFrame(page)
 		e.modalCommandLineView(c)
 		if e.dragging {
 			// Momentum can move the document without a pointer-move event. Read
@@ -713,6 +730,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			c.After(time.Millisecond)
 		}
 	})
+	// Closing the frame ends a grip drag no handle reported, so a released
+	// handle leaves neither the bar nor the block it carried in the editor.
+	e.blockDrag.session.Settle()
 	return root
 }
 

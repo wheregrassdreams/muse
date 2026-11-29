@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/linkfmt"
 )
@@ -37,6 +38,9 @@ type linkDropPreview struct {
 	offset  int
 	point   ui.Point
 	settled time.Time
+	// block says the link is a block of its own, marked by the insertion bar,
+	// rather than an inline edit, marked by a caret at the character.
+	block bool
 	// rect is the insertion point in document coordinates, as caretRect gives
 	// it; width is the link's own width, open how far the gap has opened.
 	rect  ui.Rect
@@ -105,7 +109,7 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	x, y, _ := page.PointerPosition()
 	point := ui.Point{X: x, Y: y + e.scroll.Y}
 	if e.linkPreview.offset != place.offset || moved(e.linkPreview.point, point) {
-		preview := linkDropPreview{offset: place.offset, point: point, settled: now}
+		preview := linkDropPreview{offset: place.offset, point: point, settled: now, block: place.block}
 		if rect, ok := e.linkDropRect(place); ok {
 			preview.rect = rect
 			preview.width = e.linkDropWidth(c, link)
@@ -212,7 +216,8 @@ func (e *Editor) blockLeafAt(off int) *leaf {
 }
 
 // paintLinkDrop draws the frame's preview: the caret, or the gap it opened
-// into. It runs inside the editor's own paint pass, after the document, so the
+// into, or, for a block of its own, the insertion bar at the boundary it takes.
+// It runs inside the editor's own paint pass, after the document, so the
 // preview sits above the text it would change.
 func (e *Editor) paintLinkDrop(p *ui.Painter, bounds ui.Rect) {
 	preview := e.linkPreview
@@ -225,11 +230,22 @@ func (e *Editor) paintLinkDrop(p *ui.Painter, bounds ui.Rect) {
 		W: 2,
 		H: max(preview.rect.H, 12),
 	}
+	e.paintMu.Lock()
+	defer e.paintMu.Unlock()
+	if preview.block {
+		// A block of its own is a boundary, not a character: the bar grows out
+		// of the column's middle as the pointer rests and fades in with its
+		// width, so the text it would separate stays readable under it.
+		if preview.open <= 0 {
+			return
+		}
+		w := max(grip.BarThickness, e.colW*preview.open)
+		e.paintBlockBar(p, ui.Rect{X: e.colX + (e.colW-w)/2, Y: preview.rect.Y - 1, W: w, H: grip.BarThickness + 2}, bounds, grip.Accent(p.Theme()).Alpha(preview.open))
+		return
+	}
 	if preview.open > 0 {
 		rect.W = 2 + (max(preview.width, 2)-2)*preview.open
 	}
-	e.paintMu.Lock()
-	defer e.paintMu.Unlock()
 	if preview.open <= 0 {
 		render.PaintOverlay(p, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: rect.X - 1, W: 2, Y: rect.Y, H: rect.H}, Color: e.lk.caret.Alpha(.86), Radius: 1})
 		return
