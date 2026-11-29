@@ -172,6 +172,12 @@ func TestWrappedCellHoverUsesContainingRowAndOnlyExposedEdges(t *testing.T) {
 		}
 		px := (left + right) / 2
 		py := table.y + g.rowY[tc.row] + (g.rowY[tc.row+1]-g.rowY[tc.row])*tc.yFraction
+		// The source action floats inside the table's corner, so leave the
+		// table first: a move already over that button would keep the last
+		// cell's pointer. Off the table, the button is gone and the move
+		// reaches the cell before the button comes back over it.
+		h.tt.Move(950, 550)
+		h.frame()
 		h.tt.Move(px, py-h.e.scroll.Y)
 		h.frame()
 		row, col := tableHoverAxes(table, h.e.pointerX, h.e.pointerY)
