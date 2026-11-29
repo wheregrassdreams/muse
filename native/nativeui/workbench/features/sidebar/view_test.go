@@ -251,10 +251,12 @@ func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
 		model.Width = tc.width
 		tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(tc.width), 640)
 		tester.Frame()
-		rect, ok := tester.Find("Muse")
+		// The brand names the vault the user opened, which is what the row is
+		// showing; the application's name is only the fallback.
+		rect, ok := tester.Find("Notes")
 		switch {
 		case tc.named && !ok:
-			t.Fatalf("panel %.0f (ai=%v) dropped the app's name", tc.width, tc.ai)
+			t.Fatalf("panel %.0f (ai=%v) dropped the vault's name", tc.width, tc.ai)
 		case tc.named && rect.W < 36.3:
 			t.Fatalf("panel %.0f (ai=%v) truncated the name to %.1f", tc.width, tc.ai, rect.W)
 		case !tc.named && ok:
@@ -683,4 +685,74 @@ func TestMoveToOffersTheRootOnlyForANestedNote(t *testing.T) {
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
+}
+
+// The brand row names the vault the user opened, not the application: the
+// panel is showing one vault's tree, so the name over it is that vault's.
+func TestTheBrandNamesTheVault(t *testing.T) {
+	shown := func(model ViewModel) []string {
+		var out []string
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Column(c).Fill().Padding(0, 10).Children(func() {
+				brandRow(c, model, Labels{}, func(Action) {})
+			})
+		}, 340, 60, ui.TesterOptions{})
+		tt.Frame()
+		out = tt.Texts()
+		return out
+	}
+	if texts := shown(ViewModel{VaultName: "atlas", AppName: "Muse", Width: 340}); !contains(texts, "atlas") || contains(texts, "Muse") {
+		t.Fatalf("the brand showed %q, want the vault's name", texts)
+	}
+	// With no vault open there is nothing but the application to name.
+	if texts := shown(ViewModel{AppName: "Muse", Width: 340}); !contains(texts, "Muse") {
+		t.Fatalf("the brand showed %q, want the application", texts)
+	}
+}
+
+// The badge, the name and the menu are one group: set in over the row icons,
+// close to each other, so the row reads as one thing rather than three.
+func TestTheBrandIsOneGroup(t *testing.T) {
+	model := ViewModel{VaultName: "atlas", Width: 340}
+	var rects brandRects
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(0, 10).Children(func() {
+			rects = brandRow(c, model, Labels{}, func(Action) {})
+		})
+	}, 340, 60, ui.TesterOptions{})
+	tt.Frame()
+
+	if !rects.nameShown {
+		t.Fatalf("the name is hidden at %v wide", model.Width)
+	}
+	if rects.badge.W != brandBadge || rects.badge.H != brandBadge {
+		t.Fatalf("the badge is %vx%v, want %v", rects.badge.W, rects.badge.H, brandBadge)
+	}
+	// The panel pads 10 and a navigation row pads 8 for its contents: the badge
+	// stands in that column, not out at the panel's edge.
+	if want := float32(18); diff(rects.badge.X, want) > 1 {
+		t.Fatalf("the badge starts at %v, want the row contents at %v", rects.badge.X, want)
+	}
+	if gap := rects.name.X - (rects.badge.X + rects.badge.W); gap < 0 || gap > 8 {
+		t.Fatalf("the name is %v from the badge", gap)
+	}
+	if gap := rects.menu.X - (rects.name.X + rects.name.W); gap < 0 || gap > 10 {
+		t.Fatalf("the menu is %v from the name", gap)
+	}
+}
+
+func diff(a, b float32) float32 {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
+func contains(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
