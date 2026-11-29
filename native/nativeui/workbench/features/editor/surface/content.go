@@ -109,6 +109,10 @@ type NavigationCommands interface {
 	ScrollToOffset(offset int)
 	NavigateToOffset(offset int)
 	NavigateToRange(start, end int)
+	// RestorePosition puts the caret and the scroll back where a document was
+	// left. It reports false until the document has been laid out, so a caller
+	// may retry on a later frame; after true the view keeps that place.
+	RestorePosition(caret int, scroll float32) bool
 	Headings() []Heading
 	WindowPoint(offset int) (x, y float32, ok bool)
 }
