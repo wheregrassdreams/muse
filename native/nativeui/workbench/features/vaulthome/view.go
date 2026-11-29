@@ -75,7 +75,11 @@ type ViewModel struct {
 	// Grid keeps where the cards showed last frame, so a reflow slides them
 	// to their new places. A nil Grid lays the grid out without that.
 	Grid *GridState
-	// ScrollEdge softens cards that scroll under the fixed header.
+	// EdgeFade draws the fade over the body's top edge when ScrollEdge is
+	// set: the strip the flat style used, which blurs only the band the
+	// header covers instead of flattening the whole body into a layer.
+	EdgeFade func(c *ui.Context, headerHeight, scrollY float32)
+	// ScrollEdge turns the edge on at all.
 	ScrollEdge bool
 	// NewLabel and OpenLabel name the empty state's actions.
 	NewLabel, OpenLabel string
@@ -148,8 +152,6 @@ const (
 	homeBodyTop = homeHeaderH + 18
 	// The cards blur as they slide under the bar and are sharp again this
 	// far below it.
-	homeEdgeReach = 30
-	homeEdgeBlur  = 10
 
 	// gridCullOverscan is how far beyond the window a card is still built.
 	// A fling moves the page by a few hundred DIPs between frames, so this
@@ -192,23 +194,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		body := ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
 			ScrollbarInsets(0, 8, 0, 0).TrackScroll(model.Scroll)
-		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
-			// The band grows as the cards slide up: at rest it is only the
-			// bar's own height, so the first row never fades for nothing.
-			band := homeHeaderH + min(model.Scroll.Y, homeEdgeReach)
-			if _, height := c.Size(); height > 0 {
-				frac := min(band/height, 0.5)
-				body = body.
-					GradedBlur(homeEdgeBlur, ui.LinearGradient{
-						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
-						Start: 0, End: frac,
-					}).
-					MaskLinearGradient(ui.LinearGradient{
-						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
-						Start: 0, End: frac,
-					})
-			}
-		}
 		body.Children(func() {
 			ui.Column(c).FillWidth().Padding(homeBodyTop, 24, 24, 24).Children(func() {
 				switch model.Mode {
@@ -219,6 +204,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				}
 			})
 		})
+		if model.ScrollEdge && model.EdgeFade != nil && model.Scroll != nil && model.Scroll.Y > 0.5 {
+			// The fade is the strip over the header, not a layer over the
+			// body: it reads the pixels already painted under it and blurs
+			// that band, so a scrolled frame never flattens the cards.
+			model.EdgeFade(c, homeHeaderH, model.Scroll.Y)
+		}
 		headerOverlay(c, model, dark, dispatch)
 	})
 }
@@ -530,20 +521,23 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 		// margin. The bounded height stays — it is what keeps the preview
 		// from shaping the whole note.
 		box = box.IgnoreInput(true)
-		if fade > 0 {
-			box = box.MaskLinearGradient(ui.LinearGradient{
-				Angle: 180,
-				From:  ui.RGB(0, 0, 0),
-				To:    ui.Transparent,
-				Start: 1 - fade,
-				End:   1,
-			})
-		}
 		box.Children(func() {
 			notepreview.Render(c, notepreview.Model{
 				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
 				Options: card.Preview, Dark: dark, Scale: scale, Height: inner,
 			})
+			if fade > 0 {
+				// The preview's foot dissolves into the card's own paper: a
+				// sheet of it over the last lines, rather than a mask the
+				// frame rasterises over the whole card.
+				paper := theme.Paper(dark)
+				ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).IgnoreInput(true).
+					LinearGradient(ui.LinearGradient{
+						Angle: 180,
+						From:  paper.Alpha(0),
+						To:    paper,
+					})
+			}
 		})
 	})
 }
