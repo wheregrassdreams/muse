@@ -244,6 +244,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	insertAt := -1
 	dragFlow := map[int]float32(nil)
 	dragGapX := float32(-1)
+	// A strip that does not fit its viewport scrolls instead of clipping away
+	// the tabs it holds.
+	overflow := stripWidth > available
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
 		Padding(0, barPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
@@ -253,7 +256,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// Where the dragged pill would land, against the pills as they show now:
 	// the gap of the last frame is part of the layout the pointer is judged
 	// on, so picking a place is stable instead of chasing its own result.
-	if dragged >= 0 && stripWidth <= available {
+	if dragged >= 0 {
 		before := 0
 		switch {
 		case model.Mode == Flat && model.ShowHistory:
@@ -274,7 +277,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		dragGapX = gapX
 		insertAt = 0
 		if px, _, over := bar.PointerPosition(); over {
+			// A strip wider than its viewport scrolls: the pointer is in the
+			// viewport, and the pills are in the content it shows.
 			local := px - stripLeft
+			if overflow && model.Scroll != nil {
+				local += model.Scroll.X
+			}
 			for i := range model.Tabs {
 				if i == dragged {
 					continue
@@ -329,7 +337,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
 		}
 		if showTabs {
-			if stripWidth > available {
+			// The strip keeps the room its pills still show in: a tab sliding
+			// in from a wider layout must not be cut off at the edge, which is
+			// what closing one did while the box shrank first.
+			var extra float32
+			if overflow {
 				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
 				viewport.Children(func() {
 					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
@@ -337,13 +349,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						scroll = scroll.TrackScroll(model.Scroll)
 					}
 					scroll.Children(func() {
-						strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).
+						strip := ui.Row(c).Height(tabHeight).Shrink(0).
 							Gap(tabGap).AlignItems(ui.Center)
 						strip.Children(func() {
-							for i, tab := range model.Tabs {
-								tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
-							}
+							extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
 						})
+						strip.Width(stripWidth + extra)
 					})
 					// A soft shadow on the side the strip can still
 					// scroll toward, saying there is more.
@@ -357,54 +368,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					}
 				})
 			} else {
-				strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).Clip().
+				strip := ui.Row(c).Height(tabHeight).Shrink(0).Clip().
 					Gap(tabGap).AlignItems(ui.Center)
 				strip.Children(func() {
-					now := c.Now()
-					natural := float32(0)
-					for i, tab := range model.Tabs {
-						if i == dragged {
-							// Out of the flow, so the strip keeps its width and
-							// no gap stands where the pill was. It stays in the
-							// tree: a press ends with the element that carries it.
-							//
-							// It shows where the gap is, because that is where it
-							// lands: releasing must not move it a second time.
-							if model.Drag != nil && dragGapX >= 0 {
-								model.Drag.Reflow.Settle(tab.ID, dragGapX)
-							}
-							ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
-								Opacity(0).IgnoreInput(true).Children(func() {
-								tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
-							})
-							continue
-						}
-						target := natural
-						if x, ok := dragFlow[i]; ok {
-							target = x
-						}
-						// The pills that stay slide into the flow that opened
-						// the gap; none of them is ever past the strip's width.
-						dx := target - natural
-						if model.Drag != nil {
-							dx += model.Drag.Reflow.Slide(now, tab.ID, target)
-						}
-						ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-							tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
-						})
-						natural += widths[i] + tabGap
-					}
-					// The gap is painted, not laid out: it marks where the pill
-					// would land without moving the strip's own width.
-					if dragged >= 0 && dragGapX >= 0 {
-						ui.Box(c).Absolute().Left(dragGapX).Top(0).
-							Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
-							Background(theme.SidebarSelected(dark).Alpha(0.55))
-					}
-					if model.Drag != nil && model.Drag.Reflow.Moving() {
-						c.After(16 * time.Millisecond)
-					}
+					extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
 				})
+				strip.Width(stripWidth + extra)
 			}
 		}
 		plusButton(c, dispatch)
@@ -464,6 +433,61 @@ func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32
 		gapX = place(gap)
 	}
 	return xs, gapX
+}
+
+// stripPills lays the strip's pills out in its own coordinates: the pills that
+// stay take their place in the flow the gap opened, the lifted one stays out of
+// the flow, and the gap is painted where a drop would put it.
+//
+// It returns how far past the strip's own width a pill still shows, so the
+// strip can hold the room until the motion ends.
+func stripPills(c *ui.Context, model ViewModel, widths []float32, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, dispatch func(Action)) (extra float32) {
+	now := c.Now()
+	natural := float32(0)
+	for i, tab := range model.Tabs {
+		if i == dragged {
+			// Out of the flow, so the strip keeps its width and no gap stands
+			// where the pill was. It stays in the tree: a press ends with the
+			// element that carries it.
+			//
+			// It shows where the gap is, because that is where it lands:
+			// releasing must not move it a second time.
+			if model.Drag != nil && gapX >= 0 {
+				model.Drag.Reflow.Settle(tab.ID, gapX)
+			}
+			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
+				Opacity(0).IgnoreInput(true).Children(func() {
+				tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
+			})
+			continue
+		}
+		target := natural
+		if x, ok := flow[i]; ok {
+			target = x
+		}
+		dx := target - natural
+		if model.Drag != nil {
+			dx += model.Drag.Reflow.Slide(now, tab.ID, target)
+		}
+		if past := natural + dx + widths[i] - stripWidth; past > extra {
+			extra = past
+		}
+		ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
+			tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
+		})
+		natural += widths[i] + tabGap
+	}
+	// The gap is painted, not laid out: it marks where the pill would land
+	// without moving the strip's own width.
+	if dragged >= 0 && gapX >= 0 {
+		ui.Box(c).Absolute().Left(gapX).Top(0).
+			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
+			Background(theme.SidebarSelected(dark).Alpha(0.55))
+	}
+	if model.Drag != nil && model.Drag.Reflow.Moving() {
+		c.After(16 * time.Millisecond)
+	}
+	return extra
 }
 
 // moveTabTo is the strip's own copy of the move the host will apply: the

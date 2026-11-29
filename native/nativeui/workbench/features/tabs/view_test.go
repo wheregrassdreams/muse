@@ -640,3 +640,103 @@ func rects(tester *ui.Tester, names ...string) map[string]ui.Rect {
 	}
 	return out
 }
+
+// Closing a tab pulls the ones after it left. The strip must hold the room
+// they still show in until they arrive, or the last one is cut off on the way.
+func TestClosingATabDoesNotClipTheOnesItPullsLeft(t *testing.T) {
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: &DragState{},
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+			{ID: "d", Title: "Delta"},
+		},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+	delta, ok := tester.Find("Delta")
+	if !ok {
+		t.Fatal("the last tab is missing")
+	}
+
+	// Gamma goes away: Delta is laid out further left while it still shows
+	// where it was, and the strip holds the room it still takes — the plus and
+	// the clip follow, instead of cutting the tab off on its way.
+	model.Tabs = []Tab{model.Tabs[0], model.Tabs[1], model.Tabs[3]}
+	moved := false
+	for frame := 0; frame < 12; frame++ {
+		tester.Frame()
+		moving, ok := tester.Find("Delta")
+		if !ok {
+			t.Fatalf("frame %d: the last tab left the strip", frame)
+		}
+		if moving.W != delta.W {
+			t.Fatalf("frame %d: the last tab is %.1f wide, was %.1f", frame, moving.W, delta.W)
+		}
+		plus, ok := tester.Find(locales.DocumentNew())
+		if !ok {
+			t.Fatalf("frame %d: the plus is missing", frame)
+		}
+		if got, want := plus.X, moving.X+moving.W+barGap; got != want {
+			t.Fatalf("frame %d: the plus sits at %.1f, want %.1f after the tab it follows", frame, got, want)
+		}
+		moved = moved || moving.X < delta.X
+		tester.Advance(20 * time.Millisecond)
+	}
+	if !moved {
+		t.Fatal("the last tab never moved left")
+	}
+	settled, _ := tester.Find("Delta")
+	if settled.X >= delta.X {
+		t.Fatalf("the last tab settled at %.1f, was %.1f: it never moved left", settled.X, delta.X)
+	}
+}
+
+// A strip too wide for its viewport scrolls, and reorders with the same live
+// gap: the lifted pill leaves the flow, and the pointer picks its place there
+// too.
+func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
+	drag := &DragState{}
+	var actions []Action
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+			{ID: "d", Title: "Delta"},
+			{ID: "e", Title: "Epsilon"},
+		},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 320, 120, ui.TesterOptions{})
+	tester.Frame()
+
+	gamma, ok := tester.Find("Gamma")
+	if !ok {
+		t.Fatal("the tab to drag is missing; the strip did not overflow")
+	}
+	alpha, _ := tester.Find("Alpha")
+	dragTo(tester, gamma.X+gamma.W/2, gamma.Y+gamma.H/2, alpha.X+4, alpha.Y+alpha.H/2)
+	settle(tester)
+
+	if out, _ := tester.Find("Gamma"); out.W > 0 {
+		t.Fatalf("the dragged tab still holds %.1f in the scrolling strip", out.W)
+	}
+	if drag.Index != 0 {
+		t.Fatalf("gap at %d, want 0", drag.Index)
+	}
+	tester.Release(alpha.X+4, alpha.Y+alpha.H/2)
+	tester.Frame()
+	if want := []Action{{Kind: MoveTab, TabID: "c", Index: 0}}; !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
