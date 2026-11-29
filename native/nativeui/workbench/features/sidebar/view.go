@@ -180,6 +180,12 @@ const (
 	// MoveInto moves the item at Path into the folder at TargetPath, as a
 	// drop on that folder row.
 	MoveInto
+	// CopyPath puts the row's vault-relative path on the clipboard.
+	CopyPath
+	// NewNoteIn creates a note inside the folder at Path.
+	NewNoteIn
+	// NewFolderIn creates a folder inside the folder at Path.
+	NewFolderIn
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -580,6 +586,32 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 			emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
 		})
 	}
+	line.ContextMenu(func(m *ui.Menu) {
+		if row.Directory {
+			fold := locales.CommonExpand()
+			if row.Expanded {
+				fold = locales.CommonCollapse()
+			}
+			if m.Item(fold).Chosen() {
+				emit(dispatch, Action{Kind: ToggleFolder, Path: row.Path})
+			}
+			m.Separator()
+			if m.Item(locales.DocumentNew()).Chosen() {
+				emit(dispatch, Action{Kind: NewNoteIn, Path: row.Path})
+			}
+			if m.Item(locales.FilesNewFolderMenu()).Chosen() {
+				emit(dispatch, Action{Kind: NewFolderIn, Path: row.Path})
+			}
+		} else {
+			if m.Item(locales.CommonOpen()).Chosen() {
+				emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
+			}
+		}
+		m.Separator()
+		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
+			emit(dispatch, Action{Kind: CopyPath, Path: row.Path})
+		}
+	})
 	line.Children(func() {
 		if row.Directory {
 			glyph := icons.Chevron()
