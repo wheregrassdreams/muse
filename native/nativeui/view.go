@@ -393,7 +393,7 @@ func (a *App) View(c *ui.Context) {
 				}
 			}
 		}
-		if !a.editorOptions().HideMouseCursor {
+		if !a.hideMouseCursorPreference() {
 			return
 		}
 		editor := a.noteEditor()
@@ -411,6 +411,14 @@ func (a *App) View(c *ui.Context) {
 	})
 	if a.mouseCursorHidden && !c.Now().Before(a.mouseCursorHiddenUntil) {
 		a.mouseCursorHidden = false
+	}
+	// The hidden pointer is a presentation option as well: while it is hidden
+	// the editor must not request its own I-beam cursor, which would win over
+	// the window's hidden one. Configuration changes with the transient state.
+	if commands := a.noteEditor(); commands != nil && commands.PresentationCommands() != nil {
+		if commands.PresentationCommands().Settings().HideMouseCursor != a.mouseCursorHidden {
+			a.configureActiveNote(0)
+		}
 	}
 	a.fitPanelWidth(c)
 	a.workbench.Render(c)
@@ -523,7 +531,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 		a.renderCollectionHome(c)
 		return
 	}
-	a.configureEditorTopInset(c, flat)
+	a.configureEditorTopInset(c)
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)

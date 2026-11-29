@@ -28,7 +28,6 @@ type AssistantSettingsPort interface {
 type NativePorts struct {
 	Configuration applicationconfig.Repository
 	Assistant     AssistantSettingsPort
-	Keymap        func() string
 	ApplyEditor   func(Editor)
 	ApplyLayout   func(flat, tabsInside bool)
 	ApplyTheme    func(ThemeMode)
@@ -96,13 +95,7 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 	if !a.loaded {
 		_ = a.Load()
 	}
-	keymap := a.editor.Keymap
-	if a.ports.Keymap != nil {
-		if current := a.ports.Keymap(); current != "" {
-			keymap = current
-		}
-	}
-	editorSettings := editorFromConfig(a.editor, keymap)
+	editorSettings := editorFromConfig(a.editor)
 	return RuntimeSettings{
 		Appearance: Appearance{
 			Theme: themeFromConfig(a.preferences.Theme), Accents: accents(),
@@ -110,7 +103,7 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 			HeaderFade: a.headerFade, FontSize: a.fontSize, LineHeight: a.lineHeight,
 			FlatEditor: a.preferences.FlatEditor, TabsInside: a.preferences.TabsInside,
 			WindowBlur: a.preferences.WindowBlur, WindowOpacity: a.preferences.WindowOpacity,
-			SmartTypography: boolValue(a.editor.SmartTypography),
+			SmartTypography: boolValueDefault(a.editor.SmartTypography, true),
 			Locale:          a.preferences.Locale, LocaleConfigured: a.preferences.LocaleConfigured,
 			SmoothPageJumps: a.preferences.SmoothPageJumps,
 		},
@@ -166,6 +159,7 @@ func (a *NativeAdapter) Dispatch(action Action) {
 	case SmoothPageJumpsChanged:
 		a.preferences.SmoothPageJumps = action.Enabled
 		a.persistPreferences()
+		a.applyEditor()
 	case HeaderFadeChanged:
 		// Header fade is a window presentation preference. It is persisted in
 		// the settings feature and read by the shell at render time.
@@ -297,7 +291,7 @@ func (a *NativeAdapter) persistEditor() {
 		a.notify(locales.CommonSettingSaveError(err.Error()))
 	}
 	if a.ports.ApplyEditor != nil {
-		a.ports.ApplyEditor(editorFromConfig(a.editor, a.Runtime().Editor.Keymap))
+		a.ports.ApplyEditor(editorFromConfig(a.editor))
 	}
 }
 
@@ -343,13 +337,9 @@ func themeToConfig(mode ThemeMode) config.ThemeMode {
 	}
 }
 
-func editorFromConfig(settings config.EditorSettings, keymap ...string) Editor {
-	value := settings.Keymap
-	if len(keymap) > 0 && keymap[0] != "" {
-		value = keymap[0]
-	}
+func editorFromConfig(settings config.EditorSettings) Editor {
 	return Editor{
-		Keymap:              value,
+		Keymap:              settings.Keymap,
 		HeadingMarkerReveal: boolValue(settings.HeadingMarkerReveal),
 		VimVirtualImageRows: boolValue(settings.VimVirtualImageRows),
 		CursorFade:          boolValue(settings.CursorFade), SmoothCursor: boolValue(settings.SmoothCursor),
@@ -359,4 +349,14 @@ func editorFromConfig(settings config.EditorSettings, keymap ...string) Editor {
 }
 
 func boolValue(value *bool) bool { return value != nil && *value }
+
+// boolValueDefault reads an optional preference whose unset value is not
+// false. Smart typography shipped enabled, so an older or missing editor
+// configuration must keep it on.
+func boolValueDefault(value *bool, fallback bool) bool {
+	if value == nil {
+		return fallback
+	}
+	return *value
+}
 func boolPtr(value bool) *bool   { return &value }
