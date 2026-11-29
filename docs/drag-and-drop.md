@@ -211,18 +211,19 @@ single marker cannot:
 
 **The rule for a legal place lives in one function**, `Editor.linkDropPlaceAt`:
 
-- **A table cell takes the link inline**, at the caret offset inside the cell
-  (`OffsetInCell`). A cell's text is a byte range of the source, so the
-  ordinary parse picks the edit up.
-- **Everywhere else takes it as a block of its own.** A note or file dropped on
-  a paragraph, a heading, a list, a quotation, or the end of the document
-  becomes a new `\n\n`-separated line after the **top-level block** the pointer
-  is over: the link starts at the end of that block's last line, so the write
-  can never fall inside a line's text. A line inside a list or a quotation
-  belongs to its container, so the link goes after the whole container rather
-  than splitting a list or a quote in two. When the next block starts on the
-  very next line — a heading and its paragraph — one more `\n` keeps the link
-  from reading as that block's first line.
+- **A line of text takes the link where the pointer is.** Over the text of a
+  paragraph, a heading, a list item or a table cell, the drop is *inline*: the
+  caret is the character the link follows, and a link written inside a line is
+  ordinary Markdown, so nothing is cut open. Inside a cell the offset is a
+  byte range of the cell's own text (`OffsetInCell`), never its pipes.
+- **A block's gutter takes it as a block of its own.** Left of the text — the
+  strip where the block's handle sits — a drop means the whole block: the
+  link becomes a new `\n\n`-separated line after the **top-level block** the
+  pointer is beside. A line inside a list or a quotation belongs to its
+  container, so the link goes after the whole container rather than splitting
+  a list or a quote in two. When the next block starts on the very next line —
+  a heading and its paragraph — one more `\n` keeps the link from reading as
+  that block's first line.
 - **A place a Markdown unit owns refuses the drop**: inside a fence of code or
   math, inside a block of HTML, inside the frontmatter, and on a table's own
   structure (its pipes and delimiter row) rather than in a cell. Those units
