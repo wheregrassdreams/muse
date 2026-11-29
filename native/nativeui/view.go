@@ -604,7 +604,8 @@ func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
 		Background(appearance.Paper(c.Theme().Dark)).
 		BorderWidth(0, 0, 1, 0).BorderColor(appearance.Divider(c.Theme().Dark))
 	bar.Children(func() { a.renderEditorHeader(c, false) })
-	a.editorHeaderHovered = bar.Hovered()
+	_, _, over := bar.PointerPosition()
+	a.editorHeaderHovered = over
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {
