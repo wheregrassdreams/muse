@@ -1273,7 +1273,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		// A leaf near the viewport is shaped, and so is the one the caret
 		// is in, wherever that is: the caret has to be drawn on the frame
 		// it moves. Everything else keeps its estimate.
-		show := layout.ShouldShapeBlock(layout.ShapeQuery{
+		show := !e.measureOnly && layout.ShouldShapeBlock(layout.ShapeQuery{
 			Virtualized: virtual, Y: at, Height: est,
 			ViewportTop: e.viewTop, ViewportBottom: e.viewBottom, Overscan: s,
 			Caret: e.Caret(), SourceStart: leafLo(e, l), SourceEnd: l.end,
@@ -1350,7 +1350,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		e.captureVirtualLayoutIndex()
 		// Height corrections above can expose more of the viewport after the
 		// first pass. Converge it without another document-wide layout pass.
-		e.layoutVirtualBand()
+		if !e.measureOnly {
+			e.layoutVirtualBand()
+		}
 	}
 	if rebuildRail {
 		e.railRev = e.Session.Revision()

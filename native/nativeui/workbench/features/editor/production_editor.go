@@ -405,6 +405,12 @@ type Editor struct {
 	imeClient    *ime.Client
 	laidKey      laid
 	leavesLaid   bool
+	// measureOnly tells a layout pass that the window has not resolved its
+	// width yet: the pass estimates geometry but shapes nothing, and the draw
+	// callback lays the document out exactly at the width it actually paints.
+	measureOnly bool
+	// layoutPlan is the cached exact-or-virtual decision of virtualLayout.
+	layoutPlan layoutPlan
 	// unitList is the leaves and table cells the caret moves through,
 	// built again when the source changes (see units).
 	unitList       []*leaf

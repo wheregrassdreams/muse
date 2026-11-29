@@ -63,7 +63,7 @@ func TestSearchHighlightsRevealOnlyMatchedInlineSource(t *testing.T) {
 
 func TestVirtualSearchHighlightRevealsVisibleMatch(t *testing.T) {
 	var parts []string
-	for i := 0; i < 40; i++ {
+	for i := 0; i < virtualLayoutCeiling; i++ {
 		parts = append(parts, "ordinary paragraph")
 	}
 	parts[0] = "**search target**"
@@ -94,7 +94,7 @@ func TestVirtualSearchHighlightRevealsVisibleMatch(t *testing.T) {
 
 func TestVirtualSearchRevealIsAppliedWhenOffscreenMatchEntersViewport(t *testing.T) {
 	var parts []string
-	for i := 0; i < 40; i++ {
+	for i := 0; i < virtualLayoutCeiling; i++ {
 		parts = append(parts, "ordinary paragraph")
 	}
 	parts[30] = "**search target**"
@@ -128,7 +128,7 @@ func TestVirtualSearchRevealIsAppliedWhenOffscreenMatchEntersViewport(t *testing
 func TestVirtualSearchHeightCorrectionUsesIndexedDeltas(t *testing.T) {
 	longTarget := "<https://example.com/" + strings.Repeat("segment/", 100) + ">"
 	parts := []string{"[findme](" + longTarget + ")"}
-	for i := 0; i < 40; i++ {
+	for i := 0; i < virtualLayoutCeiling; i++ {
 		parts = append(parts, "ordinary paragraph")
 	}
 	src := strings.Join(parts, "\n\n")
