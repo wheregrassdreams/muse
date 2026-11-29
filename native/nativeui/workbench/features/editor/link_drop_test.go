@@ -53,6 +53,21 @@ func (h *dropHarness) point(off int) (float32, float32) {
 	return h.e.elemRect.X + rect.X + 2, h.e.elemRect.Y + rect.Y + rect.H/2
 }
 
+// gutter is a point left of the text the block at off starts with: the strip
+// of a block where a drop means the whole block, not a character of it.
+func (h *dropHarness) gutter(off int) (float32, float32) {
+	h.t.Helper()
+	l := h.e.leafAt(off)
+	if l == nil {
+		h.t.Fatalf("no block at offset %d", off)
+	}
+	rect, ok := h.e.caretRect(l.start)
+	if !ok {
+		h.t.Fatalf("no caret geometry at the start of the block at %d", off)
+	}
+	return h.e.elemRect.X + rect.X - 8, h.e.elemRect.Y + rect.Y + rect.H/2
+}
+
 // dragTo presses the drag source and moves onto x, y, as a pointer does.
 func (h *dropHarness) dragTo(x, y float32) {
 	h.t.Helper()
@@ -119,7 +134,7 @@ const (
 func TestDroppingANoteWritesALinkBlockOnAParagraph(t *testing.T) {
 	h := newDropHarness(t, proseDoc, Options{FontSize: 16, Wikilinks: true})
 	end := len("first paragraph")
-	x, y := h.point(end)
+	x, y := h.gutter(end)
 	h.dragTo(x, y)
 	h.tt.Frame()
 
@@ -352,7 +367,7 @@ func TestLinkDropTextFollowsThePreference(t *testing.T) {
 func TestADraggedCarriedNoteReachesTheEditorZone(t *testing.T) {
 	h := newDropHarnessFrom(t, proseDoc, Options{FontSize: 16, Wikilinks: true},
 		dnd.Item{Kind: dnd.Note, ID: "Notes/Target.md", Label: "Target"}, "tree")
-	x, y := h.point(len("first paragraph\n\nsecond paragraph"))
+	x, y := h.gutter(len("first paragraph\n\nsecond paragraph"))
 	h.dragTo(x, y)
 	h.tt.Frame()
 	if h.e.linkPreview.offset < 0 {
@@ -372,7 +387,7 @@ func TestADraggedCarriedNoteReachesTheEditorZone(t *testing.T) {
 func TestALinkDroppedOnAListGoesAfterTheWholeList(t *testing.T) {
 	source := "- one\n- two\n\npara\n"
 	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
-	x, y := h.point(len("- one"))
+	x, y := h.gutter(len("- one"))
 	h.dragTo(x, y)
 	h.tt.Frame()
 	if h.e.linkPreview.offset != len("- one\n- two") {
@@ -393,7 +408,7 @@ func TestALinkDroppedOnAListGoesAfterTheWholeList(t *testing.T) {
 func TestALinkDroppedBetweenAdjacentBlocksStaysItsOwnBlock(t *testing.T) {
 	source := "# Heading\ntext right after\n"
 	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
-	x, y := h.point(len("# Heading"))
+	x, y := h.gutter(len("# Heading"))
 	h.dragTo(x, y)
 	h.tt.Frame()
 	h.tt.Release(x, y)
@@ -419,5 +434,38 @@ func TestALinkDroppedOnAnEmptyDocumentIsTheDocument(t *testing.T) {
 	want := "[[Projects/Atlas/Overview|Atlas Overview]]"
 	if got := h.source(); got != want {
 		t.Fatalf("the drop on an empty document wrote %q, want %q", got, want)
+	}
+}
+
+// A line of text takes the link where the pointer is: the caret picks the
+// character it follows, and the link joins the line rather than a new block.
+func TestDroppingANoteWritesALinkBetweenWords(t *testing.T) {
+	source := "first paragraph\n\nsecond paragraph\n"
+	h := newDropHarness(t, source, Options{FontSize: 16, Wikilinks: true})
+	at := strings.Index(source, "second") + len("second")
+	x, y := h.point(at)
+	h.dragTo(x, y)
+	h.tt.Frame()
+
+	preview := h.e.linkPreview
+	if preview.offset != at {
+		t.Fatalf("the inline preview points at %d, want %d", preview.offset, at)
+	}
+	if preview.rect.W > 3 {
+		t.Fatalf("the inline preview is a block's box: %+v", preview.rect)
+	}
+	h.tt.Release(x, y)
+	h.tt.Frame()
+
+	link := "[[Projects/Atlas/Overview|Atlas Overview]]"
+	want := "first paragraph\n\nsecond" + link + " paragraph\n"
+	if got := h.source(); got != want {
+		t.Fatalf("the drop wrote %q, want %q", got, want)
+	}
+	if got, want := h.e.Caret(), at+len(link); got != want {
+		t.Fatalf("the caret is at %d, want %d, after the link", got, want)
+	}
+	if !h.e.Undo() || h.source() != source {
+		t.Fatalf("the drop is not one undo step: %q", h.source())
 	}
 }

@@ -107,6 +107,14 @@ func (e *Editor) linkDropPlaceAt(point ui.Point) (linkDropPlace, bool) {
 		}
 		return e.linkPlaceAtStart(), true
 	}
+	// A line of text takes the link where the pointer is: a link inside a
+	// paragraph, a heading or a list item is ordinary Markdown, and the caret
+	// says exactly which character it follows. What lies left of the text is
+	// the block's gutter, where a drop means the whole block, so it keeps the
+	// block rule.
+	if start, ok := e.caretRect(l.start); ok && point.X >= start.X {
+		return linkDropPlace{offset: e.hitTest(point.X, point.Y)}, true
+	}
 	// Source no block holds — a link reference definition — is a block of
 	// its own on the top level of the document.
 	return e.linkPlaceAfter(e.topBlockEnd(l)), true
@@ -216,26 +224,15 @@ func blankLineAt(src string, off int) bool {
 	return strings.TrimSpace(src[off:lineEndAt(src, off)]) == ""
 }
 
-// InsertInline writes text at offset as one undoable edit the document owns,
-// and leaves the caret after it. The caller is responsible for text that is
-// already valid for where it lands: a drop formats its link for a table cell.
-func (e *Editor) InsertInline(offset int, text string) bool {
-	if e == nil || text == "" || !e.OffsetInCell(offset) {
-		return false
-	}
-	return e.writeAt(offset, text, offset+len(text))
-}
-
 // insertLink writes a dropped link at place, as one undoable edit, and leaves
-// the caret after the link.
+// the caret after the link. The place already decided that writing there is
+// safe — a cell's text, or a character boundary of a line of text — so this
+// only writes what linkfmt formatted.
 func (e *Editor) insertLink(place linkDropPlace, link string) bool {
 	if e == nil || link == "" || place.offset < 0 {
 		return false
 	}
 	caret := place.offset + len(place.before) + len(link)
-	if !place.block {
-		return e.InsertInline(place.offset, link)
-	}
 	return e.writeAt(place.offset, place.before+link+place.after, caret)
 }
 
