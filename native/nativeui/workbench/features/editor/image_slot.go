@@ -24,6 +24,29 @@ const (
 	slotPaddingEm float32 = .6
 )
 
+// SlotOverflow is what a slot does with content wider than the column: wrap it
+// into more lines, or keep the lines whole and scroll the slot across them. It
+// is the slot's own option, so a block that reads better unwrapped asks for it
+// once rather than special-casing itself in the paint.
+type SlotOverflow uint8
+
+const (
+	// SlotWrap wraps content at the slot's edge: the page's usual behaviour.
+	SlotWrap SlotOverflow = iota
+	// SlotScrollX keeps each line as one line and scrolls the slot across it.
+	SlotScrollX
+)
+
+// slotOverflow is the overflow the leaf's slot asks for. A table's raw source
+// is Markdown written one row per line, and wrapping a row turns it into a
+// paragraph: it keeps the lines and scrolls instead.
+func (e *Editor) slotOverflow(l *leaf) SlotOverflow {
+	if e.tableSourceOpen(l) {
+		return SlotScrollX
+	}
+	return SlotWrap
+}
+
 // pictureGeometry returns a picture block's object, its slot and the picture
 // centred in it, in document coordinates. The slot always takes the text
 // column's width; its height is the picture's rendered height, never scaled up

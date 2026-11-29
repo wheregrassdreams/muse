@@ -161,6 +161,9 @@ type leafView struct {
 	// panel fills the box behind the text: code, math being edited, front
 	// matter.
 	panel bool
+	// slotOverflow is how the slot holding this view treats a line wider than
+	// the column: the raw table source scrolls across instead of wrapping.
+	slotOverflow SlotOverflow
 	// block is an object drawn below the text, or alone: a formula, an
 	// image of HTML; bx and by place it.
 	block  *object
@@ -999,7 +1002,14 @@ func (e *Editor) linesView(l *leaf, width float32, at int, withCompose, panel bo
 			b.codeRun(ln.off, ln.off+len(ln.text), sp)
 		}
 	}
-	finishLeafView(b, v, f, ui.TextShape{Width: inner}, l.end, l.start, 2*v.ty, false, nil)
+	// A slot that scrolls across lays its lines out unwrapped: one source line
+	// is one line, and the width it needs is the width it takes.
+	shape := ui.TextShape{Width: inner}
+	if !panel && e.slotOverflow(l) == SlotScrollX {
+		shape = ui.TextShape{}
+		v.slotOverflow = SlotScrollX
+	}
+	finishLeafView(b, v, f, shape, l.end, l.start, 2*v.ty, false, nil)
 	return v
 }
 
