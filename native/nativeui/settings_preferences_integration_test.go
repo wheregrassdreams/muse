@@ -43,8 +43,8 @@ func TestSettingsDialog(t *testing.T) {
 	if err := tt.Click("深色"); err != nil {
 		t.Fatalf("switch theme: %v", err)
 	}
-	if a.themeMode != 1 {
-		t.Fatalf("themeMode = %d, want 1", a.themeMode)
+	if a.themeMode() != themeDark {
+		t.Fatalf("themeMode = %d, want dark", a.themeMode())
 	}
 	if err := tt.Click("AI"); err != nil {
 		t.Fatalf("open AI settings: %v", err)
@@ -65,21 +65,21 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 	a.settingsPanel.SetPage(settingsui.AssistantPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if a.aiEnabled {
+	if a.aiEnabled() {
 		t.Fatal("AI should start disabled")
 	}
 	if err := tt.Click("AI 助手开关"); err != nil {
 		t.Fatalf("enable AI: %v", err)
 	}
 	tt.Frame()
-	if !a.aiEnabled {
+	if !a.aiEnabled() {
 		t.Fatal("AI switch click did not enable the feature")
 	}
 	if err := tt.Click("AI 助手开关"); err != nil {
 		t.Fatalf("disable AI: %v", err)
 	}
 	tt.Frame()
-	if a.aiEnabled {
+	if a.aiEnabled() {
 		t.Fatal("AI switch click did not disable the feature")
 	}
 	if got := a.loadNativePreferences(); got.AIEnabled {
@@ -89,16 +89,16 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 		t.Fatalf("enable AI again: %v", err)
 	}
 	tt.Frame()
-	if !a.aiEnabled {
+	if !a.aiEnabled() {
 		t.Fatal("AI switch click did not re-enable the feature")
 	}
 	restarted := newConfigTestApp()
 	restarted.applyNativePreferences(restarted.loadNativePreferences())
-	if !restarted.aiEnabled {
+	if !restarted.aiEnabled() {
 		t.Fatal("AI setting did not survive recreating the app")
 	}
-	if restarted.themeMode != themeSystem {
-		t.Fatalf("missing saved theme must default to system, got %d", restarted.themeMode)
+	if restarted.themeMode() != themeSystem {
+		t.Fatalf("missing saved theme must default to system, got %d", restarted.themeMode())
 	}
 }
 
@@ -106,8 +106,8 @@ func TestThemePreferenceRoundTripsAndDefaultsToSystem(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
-	if a.themeMode != themeSystem {
-		t.Fatalf("missing preference theme = %d, want system", a.themeMode)
+	if a.themeMode() != themeSystem {
+		t.Fatalf("missing preference theme = %d, want system", a.themeMode())
 	}
 	a.setThemeMode(themeDark)
 	if got := a.loadNativePreferences(); got.Theme != "dark" {
@@ -115,8 +115,8 @@ func TestThemePreferenceRoundTripsAndDefaultsToSystem(t *testing.T) {
 	}
 	restarted := newConfigTestApp()
 	restarted.applyNativePreferences(restarted.loadNativePreferences())
-	if restarted.themeMode != themeDark {
-		t.Fatalf("reloaded theme = %d, want dark", restarted.themeMode)
+	if restarted.themeMode() != themeDark {
+		t.Fatalf("reloaded theme = %d, want dark", restarted.themeMode())
 	}
 }
 
@@ -124,7 +124,7 @@ func TestSmoothPageJumpAppearanceSettingDefaultsOffAndPersists(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
-	if a.smoothPageJumps || a.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
+	if a.smoothPageJumps() || a.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
 		t.Fatal("smooth page jumps should default off")
 	}
 	a.openSettings()
@@ -138,12 +138,12 @@ func TestSmoothPageJumpAppearanceSettingDefaultsOffAndPersists(t *testing.T) {
 	if err := tt.Click("页内跳转平滑滚动开关"); err != nil {
 		t.Fatalf("enable smooth page jumps: %v", err)
 	}
-	if !a.smoothPageJumps || !a.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
+	if !a.smoothPageJumps() || !a.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
 		t.Fatal("setting did not update editor navigation options")
 	}
 	restarted := newConfigTestApp()
 	restarted.applyNativePreferences(restarted.loadNativePreferences())
-	if !restarted.smoothPageJumps || !restarted.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
+	if !restarted.smoothPageJumps() || !restarted.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
 		t.Fatal("smooth page jump setting did not persist")
 	}
 }

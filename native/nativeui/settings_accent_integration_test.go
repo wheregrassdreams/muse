@@ -2,6 +2,7 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
+	settingsui "muse/nativeui/workbench/features/settings"
 	appearance "muse/theme"
 	"testing"
 )
@@ -10,8 +11,8 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
-	if a.accentID != "red" {
-		t.Fatalf("default accent=%q", a.accentID)
+	if a.accentID() != "red" {
+		t.Fatalf("default accent=%q", a.accentID())
 	}
 	a.openSettings()
 	var theme ui.Theme
@@ -25,10 +26,10 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.accentID != "blue" || a.loadNativePreferences().Accent != "blue" {
+	if a.accentID() != "blue" || a.loadNativePreferences().Accent != "blue" {
 		t.Fatal("accent click was not persisted")
 	}
-	if theme.Accent != appearance.From(appearance.Color("blue"), a.dark).Accent {
+	if theme.Accent != appearance.From(appearance.Color("blue"), a.dark()).Accent {
 		t.Fatal("theme did not use selected accent")
 	}
 	a.setThemeMode(themeDark)
@@ -40,11 +41,11 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 	fadeShot(t, tt.Image(), "accent-settings-blue-dark")
 	restarted := newConfigTestApp()
 	restarted.applyNativePreferences(restarted.loadNativePreferences())
-	if restarted.accentID != "blue" || restarted.themeMode != themeDark || !restarted.aiEnabled {
+	if restarted.accentID() != "blue" || restarted.themeMode() != themeDark || !restarted.aiEnabled() {
 		t.Fatal("settings overwrote one another")
 	}
-	restarted.applyNativePreferences(nativePreferences{Accent: "unknown"})
-	if restarted.accentID != "red" {
+	restarted.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AccentChanged, AccentID: "unknown"})
+	if restarted.accentID() != "red" {
 		t.Fatal("invalid saved accent should fall back to red")
 	}
 }
@@ -59,16 +60,16 @@ func TestAccentDocumentThemeScreenshots(t *testing.T) {
 		a.panelWidth = 0
 		name := "bear-style-red-light"
 		if dark {
-			a.themeMode = themeDark
+			a.setThemeMode(themeDark)
 			name = "bear-style-red-dark"
 		} else {
-			a.themeMode = themeLight
+			a.setThemeMode(themeLight)
 		}
 		a.loadDoc(src)
 		tt := ui.NewTester(a.View, 1200, 1000)
 		tt.Frame()
 		tt.Frame()
-		if a.accentID != "red" {
+		if a.accentID() != "red" {
 			t.Fatal("default must remain red")
 		}
 		fadeShot(t, tt.Image(), name)
