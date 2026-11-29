@@ -442,7 +442,7 @@ func TestTabMenuClosesTheOthers(t *testing.T) {
 		t.Fatalf("right click the tab: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonClose(), locales.TabsCloseOthers(), locales.DocumentCopyPathMenu()}
+	want := []string{locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}

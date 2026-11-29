@@ -98,6 +98,8 @@ const (
 	OpenFile
 	// CopyPath puts the card's vault-relative path on the clipboard.
 	CopyPath
+	// CopyLink puts a link to the card's note on the clipboard.
+	CopyLink
 )
 
 // Action carries exactly the values its Kind uses.
@@ -105,6 +107,8 @@ type Action struct {
 	Kind  ActionKind
 	Path  string
 	Query string
+	// Label is the title a copied link shows, when the surface has one.
+	Label string
 }
 
 const (
@@ -537,6 +541,9 @@ func cardMenu(b ui.Element, card Card, dispatch func(Action)) {
 	b.ContextMenu(func(m *ui.Menu) {
 		if m.Item(locales.CommonOpen()).Chosen() {
 			emit(dispatch, Action{Kind: OpenNote, Path: card.Path})
+		}
+		if m.Item(locales.CommonCopyLink()).Chosen() {
+			emit(dispatch, Action{Kind: CopyLink, Path: card.Path, Label: card.Title})
 		}
 		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, Path: card.Path})

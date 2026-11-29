@@ -87,6 +87,8 @@ func (a *App) renderTabsBar(c *ui.Context) {
 			a.closeOtherTabs(workspace.TabID(action.TabID))
 		case tabs.CopyPath:
 			a.copyVaultPath(action.Path)
+		case tabs.CopyLink:
+			a.copyVaultLink(action.Path, action.Label)
 		case tabs.MoveTab:
 			if a.workspaceSession == nil {
 				return

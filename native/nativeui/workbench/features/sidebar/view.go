@@ -193,6 +193,8 @@ const (
 	MoveInto
 	// CopyPath puts the row's vault-relative path on the clipboard.
 	CopyPath
+	// CopyLink puts a link to the row's file on the clipboard.
+	CopyLink
 	// NewNoteIn creates a note inside the folder at Path.
 	NewNoteIn
 	// NewFolderIn creates a folder inside the folder at Path.
@@ -209,6 +211,8 @@ type Action struct {
 	Path         string
 	TargetPath   string
 	CommandID    string
+	// Label is the row's shown title, for the text of a copied link.
+	Label string
 }
 
 var logoPurple = ui.Hex("#7c5cff")
@@ -623,6 +627,10 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 			}
 		}
 		m.Separator()
+		// A folder is a place, not a target: it has no link to copy.
+		if !row.Directory && m.Item(locales.CommonCopyLink()).Chosen() {
+			emit(dispatch, Action{Kind: CopyLink, Path: row.Path, Label: title})
+		}
 		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, Path: row.Path})
 		}

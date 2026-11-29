@@ -125,6 +125,8 @@ const (
 	CloseOthers
 	// CopyPath puts the tab's document path on the clipboard; Path is set.
 	CopyPath
+	// CopyLink puts a link to the tab's document on the clipboard.
+	CopyLink
 )
 
 // Action is one user intent. TabID is set for Activate and Close; ItemID for
@@ -135,6 +137,8 @@ type Action struct {
 	ItemID string
 	Path   string
 	Index  int
+	// Label is the tab's shown title, for the text of a copied link.
+	Label string
 }
 
 const (
@@ -510,6 +514,9 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 		}
 		if m.Item(locales.TabsCloseOthers()).Disabled(!others).Chosen() {
 			emit(dispatch, Action{Kind: CloseOthers, TabID: tab.ID})
+		}
+		if m.Item(locales.CommonCopyLink()).Disabled(tab.Path == "").Chosen() {
+			emit(dispatch, Action{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
 		}
 		if m.Item(locales.DocumentCopyPathMenu()).Disabled(tab.Path == "").Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
