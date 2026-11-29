@@ -24,6 +24,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	if a == nil || c == nil {
 		return
 	}
+	a.navIconAnchor = ui.Element{}
 	model := sidebar.ViewModel{
 		AppName:    "Muse",
 		VaultName:  filepath.Base(a.root),
@@ -111,6 +112,12 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.openFileDialog()
 		case sidebar.ToggleOutline:
 			a.selectPanel(shellui.SurfaceOutline)
+		case sidebar.InvokeContextCommand:
+			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
+				a.routeExplorerAction(explorer.Action{
+					Kind: explorer.InvokeContextCommand, ID: absolute, CommandID: explorer.CommandID(action.CommandID),
+				})
+			}
 		}
 	})
 }
@@ -129,6 +136,10 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 		Revision:    a.vaultSnapshot.FilesRevision,
 	})
 	result := make([]sidebar.TreeRow, 0, len(rows))
+	pickerPath := ""
+	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
+		pickerPath = a.navIconPicker.Snapshot().Path
+	}
 	for _, row := range rows {
 		relative, ok := a.vaultRelativePath(row.Path)
 		if !ok {
@@ -139,12 +150,19 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 			// A note shows its name, not the file's extension.
 			title = strings.TrimSuffix(title, filepath.Ext(title))
 		}
-		result = append(result, sidebar.TreeRow{
+		projected := sidebar.TreeRow{
 			Path: relative, Title: title, Depth: row.Depth,
 			Directory: row.Directory, Expanded: a.fileTreeState.IsExpanded(row.Path),
 			Selected: selected != "" && relative == selected,
 			Icon:     a.treeIcon(row.Path, row.Directory),
-		})
+			ContextCommands: []sidebar.ContextCommand{
+				{ID: string(explorer.CommandChangeIcon), Label: locales.FilesChangeIcon(), Enabled: true},
+			},
+		}
+		if pickerPath != "" && pickerPath == relative {
+			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
+		}
+		result = append(result, projected)
 	}
 	return result
 }
