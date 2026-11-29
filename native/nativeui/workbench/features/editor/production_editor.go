@@ -121,6 +121,8 @@ type Options struct {
 	// global preference Obsidian calls "Use [[Wikilinks]]".
 	Wikilinks bool
 	// Header is an optional document header that scrolls with the body.
+	// HeaderHeight is its height until it has drawn once: after that the
+	// page uses the height the header actually takes, which may be zero.
 	Header       func(*ui.Context)
 	HeaderHeight float32
 	// Edge, unless nil, decorates the page's scroll container: the app
@@ -331,6 +333,11 @@ type Editor struct {
 	padTop       float32
 	padBottom    float32
 	docH         float32
+	// headerHandle is the optional document header's box. Its committed
+	// height is the page's header reservation: a row that draws nothing
+	// reserves nothing.
+	headerHandle ui.Handle
+	headerLaid   bool
 	// viewTop and viewBottom bound the shaped band in content coordinates:
 	// a large document shapes only leaves near them (see layoutDoc). They
 	// remain fixed while the viewport scrolls inside this band.

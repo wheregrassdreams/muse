@@ -161,6 +161,12 @@ func TestAPictureDropsTheOldChip(t *testing.T) {
 	// The chip's last two DIPs covered the picture's edge, so only the strip
 	// above the picture must stay clear of its plate and border.
 	chip := ui.Rect{X: box.X + box.W - chipW - 2, Y: box.Y - chipH + 2, W: chipW, H: chipH - 2}
+	// A page that starts near the top leaves no strip above the picture:
+	// only the on-screen part of the old chip's box can be checked.
+	if chip.Y < 0 {
+		chip.H += chip.Y
+		chip.Y = 0
+	}
 	if ink(h, chip) {
 		t.Fatal("the old </> chip is still painted above the picture")
 	}

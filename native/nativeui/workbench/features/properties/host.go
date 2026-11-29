@@ -6,10 +6,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// MetadataHeaderHeight reserves the compact property row above the document.
-const MetadataHeaderHeight = 132
-
-const metadataHeaderTopSpacing = 72
+// MetadataRowHeight is the compact metadata row above the document: 13 DIP
+// quiet text in a 24 DIP row. Its controls keep a larger hit area than the
+// row itself, so they stay clickable without adding whitespace.
+const MetadataRowHeight = 24
 
 var ErrUnavailable = errors.New("properties: host capability is unavailable")
 
@@ -167,10 +167,13 @@ func (h *Host) RenderSummary(ctx *ui.Context) {
 	if h == nil || !h.Enabled() {
 		return
 	}
-	ui.Column(ctx).FillWidth().Children(func() {
-		ui.Box(ctx).Height(metadataHeaderTopSpacing).Shrink(0)
-		renderMetadataHeader(ctx, h.state, h.ViewModel(), h.Dispatch)
-	})
+	model := h.ViewModel()
+	// A note with no type, backlinks or summary has no row: the page rises
+	// to its inset instead of reserving an empty line.
+	if model.DocumentType == "" && model.BacklinkCount == 0 && len(model.Summary) == 0 {
+		return
+	}
+	renderMetadataHeader(ctx, h.state, model, h.Dispatch)
 }
 
 // Dispatch handles local drafts/navigation and sends document workflows to
