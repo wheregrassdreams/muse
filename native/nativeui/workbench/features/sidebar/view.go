@@ -529,7 +529,9 @@ func newNoteGroup(c *ui.Context, labels Labels, dispatch func(Action)) {
 
 // iconButton is the 26x26 chrome button shared by the brand and footer rows.
 func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClick func()) {
-	button := ui.ButtonBase(c).Size(24, 24).Shrink(0).Radius(6).Padding(0).
+	// The chrome's buttons read at the size of the row they sit over: a 24 box
+	// with a 14 icon left the brand row looking like it was drawn at 80%.
+	button := ui.ButtonBase(c).Size(28, 28).Shrink(0).Radius(7).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 		Label(label).Tooltip(label)
 	if button.Hovered() && onClick != nil {
@@ -539,7 +541,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClic
 		button.OnClick(onClick)
 	}
 	button.Children(func() {
-		ui.Icon(c, icon).Size(14, 14).TextColor(tint)
+		ui.Icon(c, icon).Size(16, 16).TextColor(tint)
 	})
 }
 
@@ -958,7 +960,7 @@ func footer(c *ui.Context, labels Labels, dispatch func(Action)) {
 // forget.
 func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 	t := c.Theme()
-	button := ui.ButtonBase(c).Height(24).Shrink(0).Radius(6).AlignItems(ui.Center).
+	button := ui.ButtonBase(c).Height(28).Shrink(0).Radius(7).AlignItems(ui.Center).
 		Gap(6).Cursor(ui.CursorPointer).Label(labels.Trash).Tooltip(labels.Trash)
 	over := dnd.Takes(button, dnd.Zone{
 		// The row drag and the tab strip both carry dnd.Carried; the strip's
@@ -983,16 +985,16 @@ func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 		tint = t.Danger
 		label = labels.Trash
 		width, _ := c.MeasureText(0, ui.Span{Text: label, Size: 11, Weight: 500})
-		button = button.Width(24+6+width+12).Padding(0, 8).
+		button = button.Width(28+6+width+12).Padding(0, 8).
 			Background(t.Danger.Alpha(0.12))
 	case button.Hovered():
 		button.Background(hoverFill(t))
 	}
 	if !over {
-		button = button.Size(24, 24).Padding(0)
+		button = button.Size(28, 28).Padding(0)
 	}
 	button.Children(func() {
-		ui.Icon(c, icons.Fine("trash-2")).Size(14, 14).TextColor(tint)
+		ui.Icon(c, icons.Fine("trash-2")).Size(16, 16).TextColor(tint)
 		if label != "" {
 			ui.Text(c, label).FontSize(11).FontWeight(500).
 				TextColor(tint).SingleLine().Ellipsis("…")
