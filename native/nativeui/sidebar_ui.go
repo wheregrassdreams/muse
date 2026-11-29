@@ -35,6 +35,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		TypesCollapsed:   a.typesCollapsed,
 		FoldersCollapsed: a.foldersCollapsed,
 		TreeReflow:       &a.sidebarReflow,
+		Drop:             &a.sidebarDrop,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
@@ -72,6 +73,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 		switch action.Kind {
 		case sidebar.SelectCollection:
 			a.selectCollection(action.CollectionID)
+		case sidebar.ExpandFolder:
+			a.expandSidebarFolder(action.Path)
 		case sidebar.OpenNote:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.openNoteInTab(absolute)
@@ -104,10 +107,19 @@ func (a *App) renderSidebar(c *ui.Context) {
 			}
 		case sidebar.MoveInto:
 			source, okSource := a.absoluteVaultPath(action.Path)
-			destination, okDestination := a.absoluteVaultPath(action.TargetPath)
-			if okSource && okDestination {
-				a.moveTreeEntries([]string{source}, destination)
+			// No target names the vault itself: a drop beside a top-level row.
+			if !okSource {
+				return
 			}
+			destination := a.root
+			if action.TargetPath != "" {
+				absolute, ok := a.absoluteVaultPath(action.TargetPath)
+				if !ok {
+					return
+				}
+				destination = absolute
+			}
+			a.moveTreeEntries([]string{source}, destination)
 		case sidebar.ToggleTypes:
 			a.typesCollapsed = !a.typesCollapsed
 			a.invalidate()
@@ -196,6 +208,21 @@ func (a *App) revealSidebarNote(relative string) {
 }
 
 // toggleSidebarFolder opens or closes one tree folder in place.
+// expandSidebarFolder opens one closed folder for good, as a drag resting on
+// it does: the tree keeps it open afterwards, so the next drop needs no wait.
+func (a *App) expandSidebarFolder(relative string) {
+	if a == nil || a.fileTreeState == nil {
+		return
+	}
+	absolute, ok := a.absoluteVaultPath(relative)
+	if !ok {
+		return
+	}
+	a.fileTreeState.SetExpanded(absolute, true)
+	a.sidebarDrop = sidebar.DropState{}
+	a.invalidate()
+}
+
 func (a *App) toggleSidebarFolder(relative string) {
 	if a == nil || a.fileTreeState == nil {
 		return

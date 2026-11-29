@@ -68,6 +68,7 @@ import (
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/diagnostics"
+	"muse/nativeui/workbench/features/sidebar"
 	"muse/nativeui/workbench/framework/dnd"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
@@ -189,6 +190,9 @@ type App struct {
 	// sidebarReflow slides the tree rows that a drop, an open folder or a
 	// removed note pushed aside.
 	sidebarReflow dnd.Reflow
+	// sidebarDrop holds the drag a tree folder is springing open for, so a
+	// drop can reach a folder inside a closed one.
+	sidebarDrop sidebar.DropState
 	previewDocs   map[string]*mdoc.Doc
 	homeCards     map[homeCardKey]vaulthome.Card
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、

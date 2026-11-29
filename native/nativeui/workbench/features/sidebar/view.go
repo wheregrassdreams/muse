@@ -78,6 +78,20 @@ type ViewModel struct {
 	// TreeReflow slides the tree rows a drop pushed aside. The host owns it,
 	// so the rows keep their places between frames.
 	TreeReflow *dnd.Reflow
+	// Drop is the drag presentation that outlives a frame: which closed folder
+	// a drag is springing open. The host owns it, like the reflow.
+	Drop *DropState
+}
+
+// DropState is what a drag over the tree has to remember between frames: the
+// folder it is resting on, and since when. A drag that rests on a closed
+// folder opens it, so its contents can be reached without letting go.
+type DropState struct {
+	SpringPath string
+	SpringAt   time.Time
+	// seen is this frame's report: a row that claims the spring sets it, and
+	// the tree clears the spring when no row did.
+	seen bool
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -199,6 +213,9 @@ const (
 	NewNoteIn
 	// NewFolderIn creates a folder inside the folder at Path.
 	NewFolderIn
+	// ExpandFolder opens the closed folder at Path, as a drag resting on it
+	// does, so a drop can reach what is inside.
+	ExpandFolder
 	// InvokeContextCommand invokes a row context-menu entry; Path and
 	// CommandID are set.
 	InvokeContextCommand
@@ -296,7 +313,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				onToggle:  func() { emit(dispatch, Action{Kind: ToggleFolders}) },
 			})
 			if !model.FoldersCollapsed {
-				treeRows(c, model.Tree, model.TreeReflow, labels, dispatch)
+				treeRows(c, model.Tree, model.TreeReflow, model.Drop, labels, dispatch)
 			}
 		})
 		footer(c, labels, dispatch)
@@ -516,7 +533,17 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their
 // depth's indent, files line their icons up under the folder's.
-func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, labels Labels, dispatch func(Action)) {
+func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState, labels Labels, dispatch func(Action)) {
+	if drop != nil {
+		// A row that wants the spring claims it below; no claim means the drag
+		// left the folder it was opening.
+		drop.seen = false
+		defer func() {
+			if !drop.seen {
+				drop.SpringPath, drop.SpringAt = "", time.Time{}
+			}
+		}()
+	}
 	if len(rows) == 0 {
 		ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
 			ui.Text(c, labels.EmptyTree).FontSize(12).
@@ -535,7 +562,7 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, labels Labels, 
 				dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 			}
 			ui.Box(c).Translate(0, dy).Children(func() {
-				treeRow(c, row, dispatch)
+				treeRow(c, row, drop, dispatch)
 			})
 		}
 	})
@@ -544,9 +571,89 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, labels Labels, 
 	}
 }
 
+const (
+	// rowInsideBand is the share of a folder row's height that means "inside
+	// this folder". The bands above and below it mean "beside it", in the
+	// folder that holds the row.
+	rowInsideBand = 0.36
+	// springDelay is how long a drag rests on a closed folder before it opens.
+	// Long enough not to open folders a drag only passes over, short enough to
+	// reach a note two levels down without waiting on purpose.
+	springDelay = 500 * time.Millisecond
+)
+
+// treeDropPlace is where a drop on a row would put what it carries: the folder
+// that takes it, and which part of the row said so. A drop beside a row lands
+// in the folder around it, which is what makes the tree's own levels the drop
+// targets instead of only the rows themselves.
+type treeDropPlace struct {
+	target string
+	inside bool
+	// below says the line marking a drop beside the row sits under it, because
+	// the item would follow it.
+	below bool
+}
+
+// placeOf judges a row at the point y of height: a folder holds what lands on
+// its middle, and everything else — a file's row, the bands of a folder's row —
+// belongs to the folder around it.
+func placeOf(row TreeRow, y, height float32) treeDropPlace {
+	parent := ""
+	if dir := path.Dir(row.Path); dir != "." && dir != "/" {
+		parent = dir
+	}
+	if !row.Directory {
+		// A file holds nothing: the half of its row the pointer is in says
+		// whether the item would come before or after it.
+		return treeDropPlace{target: parent, below: y > height/2}
+	}
+	if y >= height*rowInsideBand && y <= height*(1-rowInsideBand) {
+		return treeDropPlace{target: row.Path, inside: true}
+	}
+	return treeDropPlace{target: parent, below: y > height/2}
+}
+
+// refuses reports why the item at id cannot land here: it has no name to move,
+// a folder cannot go into itself or its own subtree, and a move that would not
+// change the place is not a drop.
+func (p treeDropPlace) refuses(id string) bool {
+	if id == "" || id == p.target {
+		return true
+	}
+	if p.target != "" && strings.HasPrefix(p.target, id+"/") {
+		return true
+	}
+	dir := ""
+	if d := path.Dir(id); d != "." && d != "/" {
+		dir = d
+	}
+	return dir == p.target
+}
+
+// springOpen opens a closed folder a drag is resting inside, and holds the
+// wait across frames so a still pointer is what opens it, not a frame rate.
+func springOpen(c *ui.Context, drop *DropState, row TreeRow, dispatch func(Action)) {
+	if drop == nil || !row.Directory || row.Expanded {
+		return
+	}
+	now := c.Now()
+	drop.seen = true
+	if drop.SpringPath != row.Path {
+		drop.SpringPath, drop.SpringAt = row.Path, now
+		c.After(springDelay)
+		return
+	}
+	if waited := now.Sub(drop.SpringAt); waited < springDelay {
+		c.After(springDelay - waited)
+		return
+	}
+	drop.SpringPath, drop.SpringAt = "", time.Time{}
+	emit(dispatch, Action{Kind: ExpandFolder, Path: row.Path})
+}
+
 // treeRow is one tree line: 28 high, indented by depth, a chevron for a
 // folder, the file's own icon for a note.
-func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
+func treeRow(c *ui.Context, row TreeRow, drop *DropState, dispatch func(Action)) {
 	t := c.Theme()
 	dark := t.Dark
 	title := row.Title
@@ -567,28 +674,38 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 		kind = dnd.Note
 	}
 	line = dnd.Carries(line, dnd.Item{Kind: kind, ID: row.Path, Label: title}, "tree")
-	// A folder row is also a place things land. It refuses itself, its own
-	// subtree, and whatever already sits directly inside it.
-	dropping := false
-	if row.Directory {
-		dropping = dnd.Takes(line, dnd.Zone{
-			Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
-			Refuse: func(carried dnd.Carried) bool {
-				// An untitled tab names no file to move.
-				if carried.ID == "" {
-					return true
-				}
-				return carried.ID == row.Path ||
-					strings.HasPrefix(carried.ID, row.Path+"/") ||
-					path.Dir(carried.ID) == row.Path
-			},
-			Drop: func(carried dnd.Carried) {
-				emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: row.Path})
-			},
-		})
+	// Every row is a place things land, and the pointer's part of the row says
+	// where: inside a folder, or beside the row in the folder that holds it.
+	place := treeDropPlace{}
+	judged, accepted := false, false
+	decide := func(carried dnd.Carried) bool {
+		// A zone is asked before its kinds are: a tab names no path to move.
+		if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
+			return true
+		}
+		if !judged {
+			judged = true
+			_, y, over := line.PointerPosition()
+			if !over {
+				return true
+			}
+			place = placeOf(row, y, rowHeight)
+			accepted = !place.refuses(carried.ID)
+			if accepted && place.inside {
+				springOpen(c, drop, row, dispatch)
+			}
+		}
+		return !accepted
 	}
+	dropping := dnd.Takes(line, dnd.Zone{
+		Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
+		Refuse:  decide,
+		Drop: func(carried dnd.Carried) {
+			emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
+		},
+	})
 	switch {
-	case dropping:
+	case dropping && place.inside:
 		line.Background(theme.SidebarSelected(dark))
 		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
@@ -647,6 +764,16 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 		row.Anchor(line)
 	}
 	line.Children(func() {
+		if dropping && !place.inside {
+			// A line at the row's edge says the item joins this level, and the
+			// line's indent says which level that is.
+			y := float32(0)
+			if place.below {
+				y = rowHeight - 2
+			}
+			ui.Box(c).Absolute().Top(y).Left(4+indent).Right(6).Height(2).Radius(1).
+				Background(t.Accent)
+		}
 		if row.Directory {
 			glyph := icons.Chevron()
 			if row.Expanded {
