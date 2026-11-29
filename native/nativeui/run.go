@@ -79,11 +79,13 @@ func Run(deps Dependencies) error {
 			}()
 		},
 		OnWindowClose: func() {
+			a.persistPlacesNow()
 			if a.workspaceSession != nil {
 				a.workspaceRestorer.Persist(a.workspaceSession.Snapshot())
 			}
 		},
 		OnWillQuit: func(*mygo.QuitEvent) {
+			a.persistPlacesNow()
 			if a.agentWorkspaceSubscription != nil {
 				a.agentWorkspaceSubscription.Close()
 			}
