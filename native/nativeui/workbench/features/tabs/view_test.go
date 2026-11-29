@@ -3,6 +3,7 @@ package tabs
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -757,8 +758,7 @@ func overflowModel(scroll *ui.ScrollState) ViewModel {
 	}
 }
 
-// overflowTester draws the overflow model in a bar wide enough to give the
-// arrows their room.
+// overflowTester draws the overflow model in a bar far too narrow for it.
 func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 	model := overflowModel(scroll)
 	tester := ui.NewTesterWith(func(c *ui.Context) {
@@ -770,48 +770,22 @@ func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 	return tester
 }
 
-// settleScroll advances until the strip's glide is over. A smooth ScrollTo
-// runs on a spring, which a fixed number of frames can leave a pixel short of
-// where it is going.
-func settleScroll(tester *ui.Tester, scroll *ui.ScrollState) {
-	for frame := 0; frame < 240 && scroll.Scrolling(); frame++ {
-		tester.Frame()
-		tester.Advance(20 * time.Millisecond)
-	}
-	tester.Frame()
-}
-
-// stripBox is the box the pills scroll in, read off the bar's other children:
-// with arrows, their slots sit between the Home button and the box, and
-// between the box and the plus.
-func stripBox(tester *ui.Tester, arrows bool) (left, right float32) {
-	home, _ := tester.Find(homeLabel)
+// stripViewport is the box the pills scroll in: from the bar's own padding to
+// the plus, which follows it. Nothing sits between that edge and the first
+// pill: the strip keeps no slot for an arrow.
+func stripViewport(tester *ui.Tester) (left, right float32) {
 	plus, _ := tester.Find(locales.DocumentNew())
-	left, right = home.X+home.W+barGap, plus.X-barGap
-	if arrows {
-		left += tabHeight + barGap
-		right -= tabHeight + barGap
-	}
-	return left, right
+	return barPadding, plus.X - barGap
 }
 
-// A pill past the strip's edge can only be reached if something pages the
-// strip: the right arrow takes it a page at a time, and the last pill arrives
-// whole. Without it the pill stays cut at the window's edge.
-func TestTheStripArrowsReachTheLastPill(t *testing.T) {
+// The whole strip scrolls, and its range is its content's: at the end the last
+// pill shows in full, with its edge exactly at the viewport's.
+func TestTheLastPillArrivesWhole(t *testing.T) {
 	scroll := &ui.ScrollState{}
 	tester := overflowTester(scroll)
 
-	// The strip really overflows: the last pill starts beyond the box, and its
-	// first rendering is cut away by the clip.
-	last, ok := tester.Find("Epsilon")
-	if !ok {
-		t.Fatal("the last tab is missing")
-	}
-	if last.W > 0 {
-		t.Fatalf("the last tab already shows: %+v", last)
-	}
-	// Its whole width, from a box wide enough to hold the strip.
+	// What the last pill is worth without a clip: the strip laid out in a bar
+	// wide enough to hold it.
 	wide := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Padding(0).Children(func() {
 			Render(c, overflowModel(nil), func(Action) {})
@@ -822,72 +796,100 @@ func TestTheStripArrowsReachTheLastPill(t *testing.T) {
 	if !ok {
 		t.Fatal("the last tab is missing from the wide strip")
 	}
-
-	right, ok := tester.Find(locales.TabsScrollRight())
+	home, ok := wide.Find(homeLabel)
 	if !ok {
-		t.Fatal("the overflowing strip has no right arrow")
+		t.Fatal("the Home pill is missing from the wide strip")
 	}
-	if right.W != tabHeight || right.H != tabHeight {
-		t.Fatalf("the right arrow is %vx%v, want a %v square", right.W, right.H, tabHeight)
+	// The content runs from the Home pill's edge to the last pill's.
+	content := natural.X + natural.W - home.X
+
+	// Before scrolling, the last pill is cut at the viewport's edge.
+	if last, ok := tester.Find("Epsilon"); !ok || last.W >= natural.W-0.5 {
+		t.Fatalf("the last tab already shows whole: %+v, want it cut", last)
 	}
 
-	for press := 0; press < 8; press++ {
-		if _, ok := tester.Find(locales.TabsScrollRight()); !ok {
-			break
-		}
-		if err := tester.Click(locales.TabsScrollRight()); err != nil {
-			t.Fatal(err)
-		}
-		settleScroll(tester, scroll)
-	}
+	scroll.X = math.MaxFloat32
+	tester.Frame()
 
-	last, ok = tester.Find("Epsilon")
+	last, ok := tester.Find("Epsilon")
 	if !ok {
 		t.Fatal("the last tab left the strip")
 	}
-	left, rightEdge := stripBox(tester, true)
-	if last.X < left || last.X+last.W > rightEdge {
-		t.Fatalf("the last tab at %+v is outside the strip's box %v..%v", last, left, rightEdge)
+	left, right := stripViewport(tester)
+	if last.X < left-0.5 || last.X+last.W > right+0.5 {
+		t.Fatalf("the last tab at %+v is outside the strip's box %v..%v", last, left, right)
 	}
 	if natural.W-last.W > 0.5 {
 		t.Fatalf("the last tab is still cut: %.2f of %.2f wide", last.W, natural.W)
 	}
+	// MaxX is exactly the content past the viewport: no more, which would
+	// scroll into emptiness, and no less, which would clip the last pill.
+	if want := content - (right - left); math.Abs(float64(scroll.MaxX-want)) > 0.5 {
+		t.Fatalf("MaxX = %.2f, want content %.2f - viewport %.2f = %.2f", scroll.MaxX, content, right-left, want)
+	}
+	if math.Abs(float64(scroll.X-scroll.MaxX)) > 0.5 {
+		t.Fatalf("the strip stopped at %.2f of %.2f", scroll.X, scroll.MaxX)
+	}
+
+	// A wheel gets there too, and no further.
+	tester.Wheel(right-20, barHeight/2, 0, 400)
+	if math.Abs(float64(scroll.X-scroll.MaxX)) > 0.5 {
+		t.Fatalf("the wheel left the strip at %.2f of %.2f", scroll.X, scroll.MaxX)
+	}
 }
 
-// The arrows follow the strip's ends: no left arrow while it shows its start,
-// and the right one leaves once the strip has nothing more to show.
-func TestTheStripArrowsFollowItsEnds(t *testing.T) {
+// The Home pill is the first item of the content, not a fixed button before
+// it: scrolling to the end takes it out of view and gives the tabs its room.
+func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 	scroll := &ui.ScrollState{}
-	tester := overflowTester(scroll)
+	var actions []Action
+	model := overflowModel(scroll)
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 420, 120, ui.TesterOptions{})
+	tester.Frame()
 
-	if _, ok := tester.Find(locales.TabsScrollLeft()); ok {
-		t.Fatal("a left arrow shows while the strip is at its start")
+	left, _ := stripViewport(tester)
+	home, ok := tester.Find(homeLabel)
+	if !ok || home.W <= 0 {
+		t.Fatalf("the Home pill is not at the strip's start: %+v", home)
 	}
-	if _, ok := tester.Find(locales.TabsScrollRight()); !ok {
-		t.Fatal("the overflow hides tabs but shows no right arrow")
+	if home.X != left {
+		t.Fatalf("the Home pill at %.1f, want the strip's edge %.1f", home.X, left)
 	}
-
-	if err := tester.Click(locales.TabsScrollRight()); err != nil {
+	alpha, _ := tester.Find("Alpha")
+	if alpha.X < home.X+home.W {
+		t.Fatalf("Alpha at %.1f runs into the Home pill at %+v", alpha.X, home)
+	}
+	// Before scrolling it is still the Home location.
+	if err := tester.Click(homeLabel); err != nil {
 		t.Fatal(err)
 	}
-	settleScroll(tester, scroll)
-	left, ok := tester.Find(locales.TabsScrollLeft())
+	if want := []Action{{Kind: Home}}; !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+
+	scroll.X = math.MaxFloat32
+	tester.Frame()
+
+	home, ok = tester.Find(homeLabel)
 	if !ok {
-		t.Fatal("no left arrow after the strip scrolled away from its start")
+		t.Fatal("the Home pill left the bar")
 	}
-	if left.W != tabHeight || left.H != tabHeight {
-		t.Fatalf("the left arrow is %vx%v, want a %v square", left.W, left.H, tabHeight)
+	if home.W > 0 {
+		t.Fatalf("the Home pill still shows at the end of the scroll: %+v", home)
 	}
-
-	if err := tester.Click(locales.TabsScrollLeft()); err != nil {
-		t.Fatal(err)
+	if scroll.X < tabHeight {
+		t.Fatalf("scrolled to %.2f, not past the Home pill's %.2f", scroll.X, tabHeight)
 	}
-	settleScroll(tester, scroll)
-	if scroll.X > 0.5 {
-		t.Fatalf("the strip stopped at %.2f, not its start", scroll.X)
-	}
-	if _, ok := tester.Find(locales.TabsScrollLeft()); ok {
-		t.Fatal("the left arrow stayed at the start")
+	// The last pill has its whole edge at the viewport's: the tabs took the
+	// room the Home pill held.
+	last, _ := tester.Find("Epsilon")
+	_, right := stripViewport(tester)
+	if math.Abs(float64(last.X+last.W-right)) > 0.5 {
+		t.Fatalf("the last pill ends at %.2f, want the viewport's %.2f", last.X+last.W, right)
 	}
 }
 
@@ -920,6 +922,10 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 	if page.Y != 0 {
 		t.Fatalf("the wheel over the strip also scrolled the page to %.2f", page.Y)
 	}
+	// The Home pill is content too: the wheel takes it out of view.
+	if home, ok := tester.Find(homeLabel); !ok || home.W > 0 {
+		t.Fatalf("the wheel left the Home pill showing: %+v", home)
+	}
 
 	// A trackpad's sideways gesture moves it by DX.
 	before := scroll.X
@@ -942,38 +948,53 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 	}
 }
 
-// An arrow owns its slot: the pills' box ends where the arrow begins, so no
-// pill slides under one.
-func TestTheStripArrowsNeverCoverAPill(t *testing.T) {
+// The strip has no arrow buttons: the wheel and the edge shadow are its only
+// affordances, and neither takes the pills' room.
+func TestTheStripHasNoArrows(t *testing.T) {
 	scroll := &ui.ScrollState{}
 	tester := overflowTester(scroll)
 
-	if err := tester.Click(locales.TabsScrollRight()); err != nil {
-		t.Fatal(err)
-	}
-	settleScroll(tester, scroll)
-	left, hasLeft := tester.Find(locales.TabsScrollLeft())
-	right, hasRight := tester.Find(locales.TabsScrollRight())
-	if !hasLeft || !hasRight {
-		t.Fatalf("arrows at the middle of the strip: left %v, right %v", hasLeft, hasRight)
-	}
-	for _, name := range []string{"Alpha", "Beta", "Gamma", "Delta", "Epsilon"} {
-		pill, ok := tester.Find(name)
-		if !ok || pill.W <= 0 {
-			continue
-		}
-		if overlaps(pill, left) {
-			t.Fatalf("%s at %+v runs under the left arrow %+v", name, pill, left)
-		}
-		if overlaps(pill, right) {
-			t.Fatalf("%s at %+v runs under the right arrow %+v", name, pill, right)
+	// Their labels are gone from both catalogs, so nothing can show one at
+	// either end or in the middle, where the arrows used to appear.
+	noArrow := func(when string) {
+		for _, old := range []string{"Scroll Tabs Left", "Scroll Tabs Right"} {
+			if tester.HasText(old) {
+				t.Fatalf("%s: an arrow still shows: %q", when, tester.Texts())
+			}
 		}
 	}
-}
+	noArrow("at the start")
 
-// overlaps reports whether two boxes share any area.
-func overlaps(a, b ui.Rect) bool {
-	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
+	// The viewport takes the whole room between the bar's padding and the
+	// plus: neither end holds a slot for a button.
+	left, right := stripViewport(tester)
+	room := float32(420) - 2*barPadding - controlSize - minDrag - 2*barGap
+	if got := right - left; got != room {
+		t.Fatalf("the strip's box is %.1f wide, want the bar's whole room %.1f", got, room)
+	}
+	// Nothing is before the first pill: at the start that is the Home pill, at
+	// the bar's own padding.
+	home, ok := tester.Find(homeLabel)
+	if !ok || home.W <= 0 {
+		t.Fatalf("the Home pill is missing: %+v", home)
+	}
+	if home.X != barPadding {
+		t.Fatalf("the Home pill at %.1f, want the bar's padding %.1f", home.X, barPadding)
+	}
+
+	// Scrolled, the pills still run to that edge: the first one starts behind
+	// the viewport's left side, where an arrow's slot would have stopped it.
+	scroll.X = 120
+	tester.Frame()
+	noArrow("scrolled away from the start")
+	alpha, ok := tester.Find("Alpha")
+	if !ok || alpha.W <= 0 || alpha.X > left+0.5 {
+		t.Fatalf("the first pill starts at %+v, not at the strip's edge %.1f", alpha, left)
+	}
+	plus, _ := tester.Find(locales.DocumentNew())
+	if plus.X != right+barGap {
+		t.Fatalf("the plus at %.1f, want %.1f after the strip's box", plus.X, right+barGap)
+	}
 }
 
 // draggedOverflowTester draws the overflow model already scrolled, with the
@@ -995,18 +1016,15 @@ func draggedOverflowTester(scroll *ui.ScrollState, drag *DragState, actions *[]A
 	return tester
 }
 
-// The arrows take room from the pills, not from the pointer: a drag over a
-// scrolled strip still reads the pills' own places, the scroll offset
-// included.
-func TestTheScrollingStripStillReordersWithTheArrows(t *testing.T) {
+// A scrolled strip still reorders: the pointer's place is read in the pills'
+// own content, so the scroll offset is part of the mapping and the drop lands
+// where the gap shows.
+func TestTheScrollingStripStillReorders(t *testing.T) {
 	scroll := &ui.ScrollState{X: 120}
 	drag := &DragState{}
 	var actions []Action
 	tester := draggedOverflowTester(scroll, drag, &actions)
 
-	if _, ok := tester.Find(locales.TabsScrollRight()); !ok {
-		t.Fatal("the strip has no arrows to reorder beside")
-	}
 	beta, ok := tester.Find("Beta")
 	if !ok || beta.W <= 0 {
 		t.Fatalf("the pill to drag is not in view: %+v", beta)
@@ -1018,6 +1036,9 @@ func TestTheScrollingStripStillReordersWithTheArrows(t *testing.T) {
 	// Beta over Gamma's right half: it comes back after Gamma.
 	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, gamma.X+gamma.W-8, gamma.Y+gamma.H/2)
 	settle(tester)
+	if drag.Index != 2 {
+		t.Fatalf("gap at %d, want 2", drag.Index)
+	}
 	tester.Release(gamma.X+gamma.W-8, gamma.Y+gamma.H/2)
 	tester.Frame()
 
@@ -1026,36 +1047,13 @@ func TestTheScrollingStripStillReordersWithTheArrows(t *testing.T) {
 	}
 }
 
-// The arrows are buttons, not pills: a press that starts on one begins no
-// reorder, however far it then travels.
-func TestTheScrollArrowsAreNotDragTargets(t *testing.T) {
-	scroll := &ui.ScrollState{X: 120}
-	drag := &DragState{}
-	var actions []Action
-	tester := draggedOverflowTester(scroll, drag, &actions)
-
-	arrow, ok := tester.Find(locales.TabsScrollRight())
-	if !ok {
-		t.Fatal("the strip has no right arrow")
-	}
-	beta, _ := tester.Find("Beta")
-	dragTo(tester, arrow.X+arrow.W/2, arrow.Y+arrow.H/2, beta.X+beta.W/2, beta.Y+beta.H/2)
-	settle(tester)
-	if drag.Index != -1 {
-		t.Fatalf("a press on the arrow began a reorder at %d", drag.Index)
-	}
-	tester.Release(beta.X+beta.W/2, beta.Y+beta.H/2)
-	tester.Frame()
-	if len(actions) != 0 {
-		t.Fatalf("a press on the arrow dispatched %+v", actions)
-	}
-}
-
-// A strip that fits is the strip it always was: no arrows, and the pills start
-// right after the Home button, one gap apart, with the plus at their end.
-func TestAStripThatFitsShowsNoArrowsAndKeepsItsLayout(t *testing.T) {
+// A strip that fits is the strip it always was: the pills start right after
+// the Home button, one gap apart, with the plus at their end, and nothing
+// scrolls.
+func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
+	scroll := &ui.ScrollState{X: 80}
 	model := ViewModel{
-		Mode: Card, Style: Floating, ShowHome: true,
+		Mode: Card, Style: Floating, ShowHome: true, Scroll: scroll,
 		Tabs: []Tab{
 			{ID: "a", Title: "Alpha", Active: true},
 			{ID: "b", Title: "Beta"},
@@ -1065,15 +1063,13 @@ func TestAStripThatFitsShowsNoArrowsAndKeepsItsLayout(t *testing.T) {
 	tester := newTester(model, nil, 900, 72, false)
 	tester.Frame()
 
-	for _, label := range []string{locales.TabsScrollLeft(), locales.TabsScrollRight()} {
-		if _, ok := tester.Find(label); ok {
-			t.Fatalf("%q shows on a strip that fits", label)
-		}
-	}
 	pills := rects(tester, "Alpha", "Beta", "Gamma")
 	home, _ := tester.Find(homeLabel)
+	if home.X != barPadding || home.W != tabHeight {
+		t.Fatalf("Home at %+v, want the bar's first %v slot", home, tabHeight)
+	}
 	if got, want := pills["Alpha"].X, home.X+home.W+barGap; got != want {
-		t.Fatalf("Alpha at %.1f, want %.1f after Home: room was held for an arrow", got, want)
+		t.Fatalf("Alpha at %.1f, want %.1f after Home", got, want)
 	}
 	if got, want := pills["Beta"].X, pills["Alpha"].X+pills["Alpha"].W+tabGap; got != want {
 		t.Fatalf("Beta at %.1f, want %.1f", got, want)
@@ -1084,6 +1080,76 @@ func TestAStripThatFitsShowsNoArrowsAndKeepsItsLayout(t *testing.T) {
 	plus, _ := tester.Find(locales.DocumentNew())
 	if got, want := plus.X, pills["Gamma"].X+pills["Gamma"].W+barGap; got != want {
 		t.Fatalf("the plus at %.1f, want %.1f after the last pill", got, want)
+	}
+	// The plain strip has no container to clamp a stale offset: it must be
+	// at its start itself.
+	if scroll.X != 0 || scroll.MaxX != 0 {
+		t.Fatalf("the scroll state is %v of %v with nothing to scroll", scroll.X, scroll.MaxX)
+	}
+}
+
+// Closing tabs takes the content back under the viewport: the strip must not
+// stay scrolled past an end that is gone, and the plain layout comes back.
+func TestClosingTabsClampsTheScroll(t *testing.T) {
+	scroll := &ui.ScrollState{}
+	model := overflowModel(scroll)
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(Action) {})
+		})
+	}, 420, 120, ui.TesterOptions{})
+	tester.Frame()
+
+	scroll.X = math.MaxFloat32
+	tester.Frame()
+	if scroll.X <= 0.5 {
+		t.Fatal("the strip never scrolled")
+	}
+
+	// Two tabs fit the same bar: nothing is left to scroll, and the strip
+	// shows its start in the plain layout.
+	model.Tabs = model.Tabs[:2]
+	tester.Frame()
+	if scroll.X != 0 {
+		t.Fatalf("the strip stayed at %.2f with nothing to scroll", scroll.X)
+	}
+	if scroll.MaxX != 0 {
+		t.Fatalf("MaxX = %.2f with nothing to scroll", scroll.MaxX)
+	}
+	home, ok := tester.Find(homeLabel)
+	if !ok || home.X != barPadding {
+		t.Fatalf("the Home pill at %+v, want the bar's first slot %v", home, barPadding)
+	}
+	plus, _ := tester.Find(locales.DocumentNew())
+	last, _ := tester.Find("Beta")
+	if got, want := plus.X, last.X+last.W+barGap; got != want {
+		t.Fatalf("the plus at %.2f, want %.2f after the last pill: not the plain layout", got, want)
+	}
+}
+
+// Widening the bar takes the content under the viewport just as closing tabs
+// does: the strip comes back to its start instead of hiding it.
+func TestWideningTheBarClampsTheScroll(t *testing.T) {
+	scroll := &ui.ScrollState{}
+	tester := overflowTester(scroll)
+
+	scroll.X = math.MaxFloat32
+	tester.Frame()
+	if scroll.X <= 0.5 {
+		t.Fatal("the strip never scrolled")
+	}
+
+	tester.SetSize(900, 120)
+	tester.Frame()
+	if scroll.X != 0 {
+		t.Fatalf("the strip stayed at %.2f in a bar that fits it", scroll.X)
+	}
+	home, ok := tester.Find(homeLabel)
+	if !ok || home.X != barPadding {
+		t.Fatalf("the Home pill at %+v, want the bar's first slot %v", home, barPadding)
+	}
+	if _, ok := tester.Find("Epsilon"); !ok {
+		t.Fatal("the last tab is missing from the plain layout")
 	}
 }
 
