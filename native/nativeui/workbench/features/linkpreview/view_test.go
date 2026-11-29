@@ -88,3 +88,38 @@ func TestImagePreviewDispatchesHoverTransitions(t *testing.T) {
 		t.Fatalf("hover leave actions = %+v", actions)
 	}
 }
+
+// TestMarkdownPreviewTableFitsTheHoverCard is the wiki preview's side of the
+// width contract: the hover shares notepreview, so a table that fits a card
+// must fit the hover's content box too.
+func TestMarkdownPreviewTableFitsTheHoverCard(t *testing.T) {
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: ui.Rect{W: 700, H: 500}, Anchor: ui.Rect{X: 20, Y: 20, W: 80, H: 20},
+		Width: 380, Height: 300,
+		Document: markdown.Parse(`# Target note
+
+| Concept | Where it lives | What it decides | Owner | Cadence | Notes | Risk | Review | Area | Signal | Cost | Draft |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Preview metrics | notepreview | Every block's size | Design systems | On every card | Must not be edited | Ongoing | Weekly | Layout | Strong | Low | Yes |
+| Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells | Stable | Daily | Render | Clear | Low | No |
+`),
+	}
+	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 700, 500)
+	tester.Frame()
+	card, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatal("hover card missing")
+	}
+	contentRight := card.X + card.W - 12
+	for _, label := range []string{"Draft", "Yes", "No"} {
+		r, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("last-column text %q is not laid out", label)
+		}
+		if r.X < card.X || r.X+r.W > contentRight+1 {
+			t.Fatalf("%q at %.0f..%.0f, outside the hover's content box %.0f..%.0f",
+				label, r.X, r.X+r.W, card.X+12, contentRight)
+		}
+	}
+}

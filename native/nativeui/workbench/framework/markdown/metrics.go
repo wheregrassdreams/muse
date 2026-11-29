@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // PreviewMetrics is the one sizing model a note drawn as a preview respects:
@@ -420,13 +421,47 @@ func textWidth(spans []Span, size float32) float32 {
 
 func textWidthString(text string, size float32, mono bool) float32 {
 	w := float32(0)
-	for _, r := range text {
+	for i := 0; i < len(text); {
+		// ASCII is the common case and the masonry walks every note of a
+		// vault: a byte switch keeps that walk off the Unicode tables.
+		if b := text[i]; b < utf8.RuneSelf {
+			w += asciiEm(b, mono)
+			i++
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(text[i:])
 		w += runeEm(r, mono)
+		i += n
 	}
 	// A rune table sees glyph advances, not the tracking a real face adds;
 	// 5% closes most of the gap without making every paragraph one line too
 	// tall.
 	return w * size * 1.05
+}
+
+func asciiEm(b byte, mono bool) float32 {
+	switch b {
+	case '\n':
+		return 0
+	case '\t':
+		return 2
+	case ' ':
+		return 0.28
+	}
+	if mono {
+		return 0.6
+	}
+	switch {
+	case strings.IndexByte("iljtfrI.,:;'|!", b) >= 0:
+		return 0.33
+	case strings.IndexByte("mwMW@", b) >= 0:
+		return 0.86
+	case b >= 'A' && b <= 'Z':
+		return 0.63
+	case b >= '0' && b <= '9':
+		return 0.56
+	}
+	return 0.52
 }
 
 // runeEm is a rune's advance in ems: close enough to a text face to estimate

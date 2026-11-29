@@ -195,3 +195,39 @@ func TestEmptyDocumentHasNoHeight(t *testing.T) {
 		t.Fatalf("empty doc estimated at %v", h)
 	}
 }
+
+// TestPreviewTableColumnsStayInside is the table's width contract at the
+// layout level: the last column's text is laid out inside the content box,
+// not merely clipped at its edge. Clipping is what the old equal-column
+// floor did, and a card showed half a column instead of a narrower table.
+func TestPreviewTableColumnsStayInside(t *testing.T) {
+	doc := Parse(`| Concept | Where it lives | What it decides | Owner | Cadence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Preview metrics | notepreview | Every block's size | Design systems | On every card | Must not be edited |
+| Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells |
+| Image fit | markdown | Display box | Renderer | On load | Keeps aspect ratio |
+`)
+	lasts := []string{"Notes", "Must not be edited", "Keeps aspect ratio"}
+	for _, width := range []float32{140, 200, 290, 420} {
+		metrics := PreviewMetricsFor(width, 0, 0)
+		var tester *ui.Tester
+		tester = ui.NewTester(func(c *ui.Context) {
+			ui.Column(c).Width(width).Children(func() {
+				View(c, doc, Options{
+					BodyFontSize: metrics.BodySize(), Padding: 0.01,
+					ContentWidth: width, Preview: &metrics, CompactTables: true,
+				})
+			})
+		}, int(width)+80, 800)
+		tester.Frame()
+		for _, label := range lasts {
+			r, ok := tester.Find(label)
+			if !ok {
+				t.Fatalf("width %.0f: last-column text %q is not in the layout", width, label)
+			}
+			if right := r.X + r.W; right > width+1 {
+				t.Fatalf("width %.0f: last-column text %q ends at %.0f, past the content box", width, label, right)
+			}
+		}
+	}
+}
