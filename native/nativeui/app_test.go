@@ -258,24 +258,54 @@ func TestOpenWorkspaceAndFile(t *testing.T) {
 // on a quiet row of its own, inset from the window's edge, with the settings
 // of the app at the sidebar's foot.
 func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
-	a := New()
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
-	tt := ui.NewTester(a.View, 1200, 800)
-	tt.Frame()
-	for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
-		r, ok := tt.Find(label)
-		if !ok {
-			t.Fatalf("module %q missing", label)
-		}
-		if r.X < 7 {
-			t.Fatalf("%q starts at x=%.1f, want it inset from the window's edge", label, r.X)
-		}
-		if right := r.X + r.W; right > a.panelWidth {
-			t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelWidth)
-		}
+	for _, tc := range []struct {
+		name  string
+		width int
+	}{{"wide", 1200}, {"narrow", 900}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New()
+			a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
+			tt := ui.NewTester(a.View, tc.width, 800)
+			tt.Frame()
+			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
+				r, ok := tt.Find(label)
+				if !ok {
+					t.Fatalf("module %q missing", label)
+				}
+				if r.X < 7 {
+					t.Fatalf("%q starts at x=%.1f, want it inset from the window's edge", label, r.X)
+				}
+				if right := r.X + r.W; right > a.panelWidth {
+					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelWidth)
+				}
+			}
+			if _, ok := tt.Find("设置"); !ok {
+				t.Fatal("no settings control at the sidebar's foot")
+			}
+		})
 	}
-	if _, ok := tt.Find("设置"); !ok {
-		t.Fatal("no settings control at the sidebar's foot")
+}
+
+// TestSidebarOpensAtAShareOfTheWindow: the panel's opening width follows the
+// window it opens in. A fixed 268 read as a third of a restored 900-wide
+// window, where a fifth keeps the note list in proportion.
+func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		window int
+		want   float32
+	}{
+		{"wide window keeps its full width", 1200, 264},
+		{"narrow window gets a narrower sidebar", 900, 216},
+		{"a very narrow window still holds the brand row", 600, 216},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New()
+			ui.NewTester(a.View, tc.window, 700).Frame()
+			if a.panelWidth != tc.want {
+				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelWidth, tc.window, tc.want)
+			}
+		})
 	}
 }
 

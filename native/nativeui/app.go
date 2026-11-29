@@ -328,7 +328,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		panelOpen:                 true,
 		flat:                      false,
 		tabsInside:                true,
-		panelWidth:                268,
+		panelWidth:                panelWidthCeiling,
 		panelW:                    156,
 		homeVisible:               true,
 		activeCollection:          library.IDRecent,
