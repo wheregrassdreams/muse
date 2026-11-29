@@ -820,7 +820,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 		line.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
 		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
-		line.Background(theme.SidebarSelected(dark))
+		line.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
 	case line.Hovered():
 		line.Background(hoverFill(t))
 	}

@@ -1025,6 +1025,18 @@ func TestTheSelectedRowIsAQuietFill(t *testing.T) {
 	if delta > 13 {
 		t.Fatalf("the selected row is %d under the page: heavier than the hover fill", delta)
 	}
+
+	// A selected note in the tree wears the same fill as a selected collection:
+	// the tree used the theme's full tint while the collections had the faded
+	// one, so the row below looked heavier than the row above.
+	note, ok := tester.Find("Roadmap")
+	if !ok {
+		t.Fatal("the selected note row is missing")
+	}
+	noteFill := img.RGBAAt(int(note.X+note.W)/2, int(note.Y+note.H/2))
+	if noteFill != fill {
+		t.Fatalf("the selected note reads %v, the selected collection %v", noteFill, fill)
+	}
 }
 
 // treeTester renders the tree alone at width, so a row's text order and edges
