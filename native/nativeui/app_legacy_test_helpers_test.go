@@ -180,6 +180,11 @@ func (a *App) applyNativePreferences(config.Preferences) {
 
 func (a *App) setEditorKeymap(keymap string) {
 	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.KeymapChanged, Text: keymap})
+	// The settings host persists the choice and asks the editor to adopt it;
+	// tests that continue on the same frame set it on the live modal port too.
+	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
+		commands.ModalCommands().SetKeymap(keymap)
+	}
 }
 
 func (a *App) setSmartTypography(enabled bool) {

@@ -118,6 +118,7 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.AppearancePage)
+	a.settingsPanel.SetScrollOffset(600)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("智能排版") {
