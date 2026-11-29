@@ -1196,3 +1196,87 @@ func quietLuminance(c color.RGBA) float64 {
 	}
 	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
+
+// TestTypeRowMenuOffersIconAndRenameOnly: a type row is a display entry, so
+// its menu changes how the type is shown and offers nothing else.
+func TestTypeRowMenuOffersIconAndRenameOnly(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	if err := tester.RightClick("Projects"); err != nil {
+		t.Fatalf("right click the type row: %v", err)
+	}
+	tester.Frame()
+	want := []string{locales.SidebarTypeChangeIcon(), locales.SidebarTypeRename()}
+	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("menu = %q, want %q", got, want)
+	}
+	if err := tester.ChooseMenuItem(locales.SidebarTypeChangeIcon()); err != nil {
+		t.Fatalf("choose change icon: %v", err)
+	}
+	tester.Frame()
+	if err := tester.RightClick("Projects"); err != nil {
+		t.Fatalf("right click the type row again: %v", err)
+	}
+	tester.Frame()
+	if err := tester.ChooseMenuItem(locales.SidebarTypeRename()); err != nil {
+		t.Fatalf("choose rename: %v", err)
+	}
+	tester.Frame()
+	wantActions := []Action{
+		{Kind: ChangeTypeIcon, CollectionID: "projects"},
+		{Kind: RenameType, CollectionID: "projects"},
+	}
+	if !reflect.DeepEqual(*actions, wantActions) {
+		t.Fatalf("actions = %+v, want %+v", *actions, wantActions)
+	}
+}
+
+// TestCollectionAndTreeRowsHaveNoTypeDisplayMenu: renaming or re-iconing a
+// type is a type row's own choice; a collection and a tree row must not offer
+// it, since neither is a type.
+func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
+	tester, _ := render(t, testModel(), false)
+	tester.RightClick("Inbox")
+	tester.Frame()
+	if menu := tester.Menu(); len(menu) > 0 {
+		t.Fatalf("collection row offered a menu: %q", menu)
+	}
+	tester.CloseMenu()
+	if err := tester.RightClick("Journal"); err != nil {
+		t.Fatalf("right click the tree row: %v", err)
+	}
+	tester.Frame()
+	for _, item := range tester.Menu() {
+		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRename() {
+			t.Fatalf("tree row menu offers a type display entry: %q", tester.Menu())
+		}
+	}
+}
+
+// TestTypeRenameFieldSubmitsTheDraft: Enter hands the typed name back as a
+// typed action; the renderer never stores anything itself.
+func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
+	model := testModel()
+	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	tester, actions := render(t, model, false)
+	field, ok := tester.Access(locales.SidebarTypeRename())
+	if !ok || field.Value != "Bets" || !field.Focused {
+		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Bets; texts=%v", field, ok, tester.Texts())
+	}
+	tester.Key(0, ui.KeyEnter)
+	want := []Action{{Kind: CommitTypeRename, CollectionID: "projects", Label: "Bets"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+// TestTypeRenameFieldCancelsOnEscape: Escape drops the draft.
+func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
+	model := testModel()
+	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	tester, actions := render(t, model, false)
+	tester.Key(0, ui.KeyEscape)
+	want := []Action{{Kind: CancelTypeRename, CollectionID: "projects"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
