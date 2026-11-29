@@ -359,4 +359,4 @@ func boolValueDefault(value *bool, fallback bool) bool {
 	}
 	return *value
 }
-func boolPtr(value bool) *bool   { return &value }
+func boolPtr(value bool) *bool { return &value }
