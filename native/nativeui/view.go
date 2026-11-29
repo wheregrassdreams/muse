@@ -74,6 +74,39 @@ func (a *App) initializeWorkbench() {
 	})
 }
 
+// The sidebar opens at a share of the window instead of a fixed width: a
+// restored 900-wide window made the old 268 a third of the canvas, where the
+// reference sidebar sits near a fifth. The floor is the narrowest panel that
+// still holds the brand row's name; the ceiling is where the rows stop gaining
+// room.
+const (
+	panelWidthShare   float32 = 0.22
+	panelWidthFloor   float32 = 216
+	panelWidthCeiling float32 = 268
+)
+
+// initialPanelWidth fits the sidebar to the window it opens in.
+func initialPanelWidth(window float32) float32 {
+	if window <= 0 {
+		return panelWidthCeiling
+	}
+	return min(max(window*panelWidthShare, panelWidthFloor), panelWidthCeiling)
+}
+
+// fitPanelWidth gives the panel its opening width from the first frame's
+// window, so a narrow restored window does not open with a wide sidebar.
+func (a *App) fitPanelWidth(c *ui.Context) {
+	if a == nil || a.panelFitted || c == nil {
+		return
+	}
+	width, _ := c.Size()
+	if width <= 0 {
+		return
+	}
+	a.panelWidth = initialPanelWidth(width)
+	a.panelFitted = true
+}
+
 // renderPanelSurface restores the shared workspace header and footer that
 // frame every sidebar feature. Feature renderers own only the panel body.
 func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render func(*ui.Context)) {
@@ -366,6 +399,7 @@ func (a *App) View(c *ui.Context) {
 	if a.mouseCursorHidden && !c.Now().Before(a.mouseCursorHiddenUntil) {
 		a.mouseCursorHidden = false
 	}
+	a.fitPanelWidth(c)
 	a.workbench.Render(c)
 }
 
@@ -422,7 +456,7 @@ func (a *App) workbenchFrame() shellui.Frame {
 	}
 	panelWidth := a.panelWidth
 	if panelWidth <= 0 {
-		panelWidth = 268
+		panelWidth = panelWidthCeiling
 	}
 	mode, accent := uint8(0), "red"
 	windowBlur, windowOpacity := false, float32(0.7)
