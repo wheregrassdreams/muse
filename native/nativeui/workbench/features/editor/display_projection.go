@@ -750,14 +750,7 @@ func (b *builder) wiki(w inlineblock.WikiLink, st istyle) {
 	// An embed of a picture is the picture, as Obsidian draws it. A note
 	// embed transcludes later; for now it reads as its label.
 	if w.Embed && !b.objectOpen(w.From, w.To) && inlineblock.IsImageName(w.Target) {
-		sz := media.WikiImageWidth(b.src, w.LabelFrom, w.LabelTo)
-		if obj := b.e.sizedImage(w.Target, "", sz, b.width, b.alone); obj != nil {
-			obj.imageSource = media.ImageSource{From: w.From, To: w.To, Syntax: media.ImageSyntaxWiki}
-			obj.width = obj.w
-			if b.alone {
-				obj.alignCenter = b.e.imageAlignCenter(w.From)
-			}
-			b.e.applyImagePreview(obj, w.From, w.To)
+		if obj := b.wikiPicture(w); obj != nil {
 			b.atom(w.From, w.To, "", st, obj)
 			return
 		}
@@ -942,6 +935,9 @@ func (b *builder) math(in *syntax.IncrementalInline, st istyle) {
 // it draws below the line is the one the picture alone would draw.
 func (b *builder) pictureObject(ins []syntax.IncrementalInline, i int) *object {
 	in := &ins[i]
+	if w, ok := wikiImageAt(b.src, *in); ok {
+		return b.wikiPicture(w)
+	}
 	alt := b.e.plainText(ins[i+1 : max(in.Next, i+1)])
 	alt, inlineWidth := media.AltWidth(alt)
 	var obj *object
@@ -963,12 +959,37 @@ func (b *builder) pictureObject(ins []syntax.IncrementalInline, i int) *object {
 	return obj
 }
 
+// wikiPicture builds the picture a wiki embed shows: the same object an image
+// inline makes, from the wiki's own target as its destination and its label as
+// the alt or the size. The source stays the embed's bytes, so a resize writes
+// the wiki's own `|width` suffix rather than Markdown's.
+func (b *builder) wikiPicture(w inlineblock.WikiLink) *object {
+	alt, size := wikiImageLabel(b.src, w)
+	obj := b.e.sizedImage(w.Target, alt, size, b.width, b.alone)
+	if obj == nil {
+		return nil
+	}
+	obj.imageSource = media.ImageSource{From: w.From, To: w.To, Syntax: media.ImageSyntaxWiki}
+	obj.width = obj.w
+	if b.alone {
+		obj.alignCenter = b.e.imageAlignCenter(w.From)
+	}
+	b.e.applyImagePreview(obj, w.From, w.To)
+	return obj
+}
+
 // imageSourceLine adds an image's own Markdown as a styled line of text:
 // `![` and `](` as markers, the alt walked as the paragraph's text — so its
 // emphasis is styled too — and the destination in the link colour. This is
 // the display a picture block's entered line shows, rather than its picture.
 func (b *builder) imageSourceLine(ins []syntax.IncrementalInline, i int, st istyle) {
 	in := &ins[i]
+	if w, ok := wikiImageAt(b.src, *in); ok {
+		// The same line, in the wiki's own brackets: `![[` and `]]` as
+		// markers, the target and any label in the link colour.
+		b.wikiImageSource(w, st)
+		return
+	}
 	cs, ce := children(ins, i, in.Start+2)
 	b.marker(in.Start, cs, st)
 	b.pos = cs
@@ -983,6 +1004,18 @@ func (b *builder) imageSourceLine(ins []syntax.IncrementalInline, i int, st isty
 	b.textRun(open, closeAt, dest)
 	b.marker(closeAt, in.End, st)
 	b.pos = in.End
+}
+
+// wikiImageSource draws a wiki image embed as it is written: its brackets as
+// markers and its target, alias or width in the link colour. The bytes are the
+// document's own, so the line edits the embed and not a rewritten image.
+func (b *builder) wikiImageSource(w inlineblock.WikiLink, st istyle) {
+	b.marker(w.From, w.LabelFrom, st)
+	inner := st
+	inner.link = true
+	b.textRun(w.LabelFrom, w.LabelTo, inner)
+	b.marker(w.LabelTo, w.To, st)
+	b.pos = w.To
 }
 
 // image adds an image: drawn, and its source too while the caret is at it.
@@ -1001,6 +1034,14 @@ func (b *builder) image(ins []syntax.IncrementalInline, i int, st istyle) {
 		return
 	}
 	b.revealedAny = true
+	if w, ok := wikiImageAt(b.src, *in); ok {
+		b.wikiImageSource(w, st)
+		if obj != nil && obj.block {
+			b.deco(in.End, "\n", b.span(st), nil)
+		}
+		b.deco(in.End, "", b.span(st), obj)
+		return
+	}
 	cs, ce := children(ins, i, in.Start+2)
 	altStyle := st
 	altStyle.muted = true
