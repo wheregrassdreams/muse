@@ -59,6 +59,7 @@ type Frame struct {
 	Window           *mygo.Window
 	WindowButtonsTop float32
 	PanelToggleLabel string
+	PanelToggleHint  string
 	PanelToggleIcon  *ui.SVG
 	ThemeMode        uint8
 	AccentID         string
@@ -355,6 +356,10 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	if label == "" || icon == nil {
 		return
 	}
+	tooltip := frame.PanelToggleHint
+	if tooltip == "" {
+		tooltip = label
+	}
 	// One fixed x keeps the glyph still while the sidebar slides; it is
 	// already clear of the traffic lights in both states.
 	x := collapsedPanelToggleX
@@ -363,7 +368,7 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	// down whenever the home overview or a card was shown.
 	top := max(c.TitleBar().Height, 44)/2 - 13
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
-		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(label)
+		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
 	if button.Hovered() {
 		button.Background(c.Theme().SurfaceHover)
 	}

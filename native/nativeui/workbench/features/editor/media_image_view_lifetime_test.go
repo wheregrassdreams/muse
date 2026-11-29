@@ -10,7 +10,7 @@ func TestVirtualLayoutForMediumImageNoteLoadsImagesOnDemand(t *testing.T) {
 	dir := t.TempDir()
 	src := stressImages(dir, 18)
 	e := New(src, editorTestOptions(Options{FontSize: 16, BaseDir: dir}))
-	if len(e.leaves) >= virtualLayoutMin {
+	if len(e.leaves) >= virtualLayoutCeiling {
 		t.Fatalf("fixture has %d leaves, want a medium note below the general threshold", len(e.leaves))
 	}
 	if !e.virtualLayout() {
@@ -61,8 +61,8 @@ func TestVirtualLayoutDropsOffscreenImageViews(t *testing.T) {
 	e := New(src, editorTestOptions(Options{FontSize: 16, BaseDir: dir}))
 	tester := stressTester(e)
 	tester.Frame()
-	if len(e.leaves) < virtualLayoutMin {
-		t.Fatalf("fixture has %d leaves, want virtual layout", len(e.leaves))
+	if !e.virtualLayout() {
+		t.Fatalf("fixture has %d leaves, want viewport layout", len(e.leaves))
 	}
 	first := e.leaves[0]
 	if first.view == nil || !first.view.hasImageAsset() {

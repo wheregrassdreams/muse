@@ -1273,7 +1273,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		// A leaf near the viewport is shaped, and so is the one the caret
 		// is in, wherever that is: the caret has to be drawn on the frame
 		// it moves. Everything else keeps its estimate.
-		show := layout.ShouldShapeBlock(layout.ShapeQuery{
+		show := !e.measureOnly && layout.ShouldShapeBlock(layout.ShapeQuery{
 			Virtualized: virtual, Y: at, Height: est,
 			ViewportTop: e.viewTop, ViewportBottom: e.viewBottom, Overscan: s,
 			Caret: e.Caret(), SourceStart: leafLo(e, l), SourceEnd: l.end,
@@ -1284,7 +1284,10 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			l.h = est
 		case show:
 			imageCandidate := l.view.hasImageAsset() || leafMayContainImage(e.Source(), l)
-			outsideViewport := at > e.scroll.Y+e.viewH || at+max(est, s) < e.scroll.Y
+			// An unknown viewport (the first frame before the window resolves
+			// its bounds) cannot call a leaf outside it; keep the view rather
+			// than drop a decoded image that may be on screen.
+			outsideViewport := e.viewH > 0 && (at > e.scroll.Y+e.viewH || at+max(est, s) < e.scroll.Y)
 			if virtual && imageCandidate && outsideViewport {
 				// Keep text layout prefetched, but don't start an image read/decode
 				// until the image is on screen. A semaphore limits active decoders,
@@ -1296,7 +1299,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			}
 			view := e.view(l, l.w, false, syntax.IncrementalAlignNone)
 			l.h = view.h
-			if view.hasImageAsset() &&
+			if view.hasImageAsset() && e.viewH > 0 &&
 				(at > e.scroll.Y+e.viewH || at+max(view.h, s) < e.scroll.Y) {
 				// Text views are cheap to keep in the shaped band, but a view can
 				// own a full decoded bitmap. Prefetch its geometry and let the
@@ -1350,7 +1353,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		e.captureVirtualLayoutIndex()
 		// Height corrections above can expose more of the viewport after the
 		// first pass. Converge it without another document-wide layout pass.
-		e.layoutVirtualBand()
+		if !e.measureOnly {
+			e.layoutVirtualBand()
+		}
 	}
 	if rebuildRail {
 		e.railRev = e.Session.Revision()

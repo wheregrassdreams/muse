@@ -122,13 +122,25 @@ const (
 	excerptRuneLimit = 240
 	gridGap          = 16
 	homeHeaderH      = 76
+	// homeBodyTop is where the scrolling body's cards begin, below the room
+	// the header needs.
+	homeBodyTop = homeHeaderH + 18
 	// The cards blur as they slide under the bar and are sharp again this
 	// far below it.
 	homeEdgeReach = 30
 	homeEdgeBlur  = 10
 
+	// gridCullOverscan is how far beyond the window a card is still built.
+	// A fling moves the page by a few hundred DIPs between frames, so this
+	// is about two cards: what it reveals is already built.
+	gridCullOverscan = 200
+
 	// Icon-only buttons need an accessible name; the view model has no place
 	// for one, so the labels are stable and package-local.
+	// previewUnmeasuredHeight is how much of the note a card shows before its
+	// column has given it a width: enough for the title's first line.
+	previewUnmeasuredHeight = 120
+
 	gridAccessibleLabel = "Grid view"
 	listAccessibleLabel = "List view"
 	searchAccessible    = "Search"
@@ -151,7 +163,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			pageW -= 2 * 24 // the page's own side margins
 		}
 		if len(model.Cards) == 0 {
-			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
+			ui.Column(c).Fill().Padding(homeBodyTop, 24, 20, 24).Children(func() {
 				emptyState(c, model, dark, dispatch)
 			})
 			headerOverlay(c, model, dark, dispatch)
@@ -177,12 +189,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		}
 		body.Children(func() {
-			ui.Column(c).FillWidth().Padding(homeHeaderH+18, 24, 24, 24).Children(func() {
+			ui.Column(c).FillWidth().Padding(homeBodyTop, 24, 24, 24).Children(func() {
 				switch model.Mode {
 				case List:
 					listView(c, model.Cards, dark, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, pageW, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, dispatch)
 				}
 			})
 		})
@@ -292,13 +304,13 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // gridView lays the cards out as two independent columns, so cards of
 // different heights nest like Craft's overview rather than forcing a rigid
 // equal-height row.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, dispatch func(Action)) {
 	cards = append([]Card(nil), cards...)
 	for i := range cards {
 		cards[i].Variant = i
 	}
 	if state == nil {
-		masonryGrid(c, cards, dark, dispatch)
+		masonryGrid(c, cards, dark, scroll, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
@@ -314,7 +326,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		// frame instead of guessing a width from the window: a guess puts
 		// cards wider than the page, and the page keeps their width for as
 		// long as they are in it. Ask for the next frame, which measures it.
-		masonryGrid(c, cards, dark, dispatch)
+		masonryGrid(c, cards, dark, scroll, dispatch)
 		c.After(16 * time.Millisecond)
 		return
 	}
@@ -326,6 +338,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 	}
 	now := c.Now()
 	moving := false
+	_, windowH := c.Size()
 	box.Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
 			for col := 0; col < cols; col++ {
@@ -338,6 +351,14 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 						tx, ty, onWay := state.place(card.Path, slot.x, slot.y, now)
 						if onWay {
 							moving = true
+						}
+						// A card outside the window keeps its place in the
+						// flow as an empty sheet of the same height. It is
+						// not built, so its note, its preview and its layers
+						// cost nothing until it comes near.
+						if !cardInView(slot, ty, scroll, windowH) {
+							ui.Box(c).FillWidth().Height(slot.h).IgnoreInput(true)
+							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
 							noteCard(c, card, dark, cardW, slot.h, dispatch)
@@ -355,12 +376,23 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 // masonryGrid lays the cards in two flexible columns, without the reflow
 // animation, for a frame whose page width is not measured yet: the columns
 // give the cards their width, so nothing can be laid out wider than the page.
-func masonryGrid(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+// It culls like the measured grid does — a card out of the window keeps its
+// estimated height as an empty sheet — because a live resize asks for this
+// frame again at every new width.
+func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, dispatch func(Action)) {
 	left, right := masonryColumns(cards)
+	_, windowH := c.Size()
 	column := func(items []Card) {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+			y := float32(0)
 			for _, card := range items {
-				noteCard(c, card, dark, 0, 0, dispatch)
+				height := float32(estimateCardHeight(card))
+				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
+					ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
+				} else {
+					noteCard(c, card, dark, 0, 0, dispatch)
+				}
+				y += height + gridGap
 			}
 		})
 	}
@@ -368,6 +400,21 @@ func masonryGrid(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) 
 		column(left)
 		column(right)
 	})
+}
+
+// cardInView reports whether the card at slot, drawn where its slide puts it,
+// can show in the window while the body scrolls at scroll. The window's
+// height is an upper bound of the scroll's own, so the answer errs toward
+// building a card.
+func cardInView(slot gridSlot, dy float32, scroll *ui.ScrollState, windowH float32) bool {
+	top, bottom := float32(0), windowH
+	if scroll != nil {
+		top, bottom = scroll.Y, scroll.Y+windowH
+	}
+	top -= gridCullOverscan
+	bottom += gridCullOverscan
+	y := homeBodyTop + slot.y + dy
+	return y+slot.h >= top && y <= bottom
 }
 
 // masonryColumns greedily assigns each card to the currently shorter column.
@@ -437,7 +484,11 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		// above the scroll and take the wheel where it covers the cards.
 		inner := height - 2*cardPadding
 		if height <= 0 {
-			inner = 0
+			// A card whose column has not given it a width yet keeps its
+			// aspect ratio, so its height is unknown. Bound the preview to a
+			// first paragraph's worth: shaping the whole note for a frame the
+			// next one replaces costs every paragraph in it.
+			inner = previewUnmeasuredHeight
 		}
 		fade := float32(0)
 		if inner > 0 {
@@ -461,7 +512,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		box.Children(func() {
 			notepreview.Render(c, notepreview.Model{
 				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-				Options: card.Preview, Dark: dark, Scale: scale,
+				Options: card.Preview, Dark: dark, Scale: scale, Height: inner,
 			})
 		})
 	})

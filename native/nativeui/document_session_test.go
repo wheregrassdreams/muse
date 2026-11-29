@@ -15,6 +15,7 @@ import (
 	shellui "muse/nativeui/workbench/framework/shell"
 	"muse/platform/filesystem/documentstore"
 	"muse/platform/filesystem/filemetadata"
+	"muse/platform/filesystem/imagecache"
 	"muse/platform/filesystem/imagefiles"
 	vaultfilessource "muse/platform/filesystem/vaultfilessource"
 	vaultindexsource "muse/platform/filesystem/vaultindexsource"
@@ -337,8 +338,13 @@ func configureVaultPorts(t *testing.T, a *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	imageCache, err := imagecache.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	a.SetDependencies(Dependencies{
 		DocumentMetadata:      filemetadata.New(),
+		ImageCacheStore:       imageCache,
 		ImageLocalFiles:       imagefiles.New(),
 		NavIcons:              &memoryNavIconRepository{values: make(map[string]map[string]string)},
 		VaultSearchReconciler: nativeUITestSearchReconciler{store: store},
@@ -577,7 +583,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		ActivePath: a.documentPath(), ActiveRevision: string(commands.PersistenceState().Revision),
 		ActiveSource: commands.Source(),
 	}
-	searchHost := searchui.NewHost(a.workspaceSearch)
+	searchHost := a.workspaceSearch
 	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.vault), a.documentRepository, input, hit,
 		a.documentPath(), commands.PersistenceState().Revision, time.Now())
 	if outcome.Kind != searchui.OutcomeNavigate {
@@ -806,7 +812,9 @@ func TestIndexedCRLFHeadingOffsets(t *testing.T) {
 		t.Fatal("link did not resolve")
 	}
 	tt.Frame()
-	want := strings.Index(a.documentSource(), "## Second")
+	// The rendered heading hides its marker, so navigation lands on the
+	// heading's first visible caret stop rather than on the "## " prefix.
+	want := strings.Index(a.documentSource(), "Second")
 	if a.noteEditor().NavigationCommands().Caret() != want {
 		t.Fatalf("caret=%d want=%d", a.noteEditor().NavigationCommands().Caret(), want)
 	}

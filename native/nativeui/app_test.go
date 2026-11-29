@@ -242,10 +242,10 @@ func TestOpenWorkspaceAndFile(t *testing.T) {
 	a.setWorkspace(dir)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !tt.HasText("one.md") {
+	if !tt.HasText("one") {
 		t.Fatalf("file tree missing one.md; texts = %q", tt.Texts())
 	}
-	clickTreeRow(t, tt, "one.md")
+	clickTreeRow(t, tt, "one")
 	if a.documentPath() != filepath.Join(dir, "one.md") {
 		t.Fatalf("opened %q, want one.md", a.documentPath())
 	}

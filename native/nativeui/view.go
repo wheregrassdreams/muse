@@ -52,7 +52,7 @@ func (a *App) initializeWorkbench() {
 		RenderOverlays:     a.renderOverlays,
 		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{
-			SelectSurface: func(surface shellui.Surface) { a.togglePanel(surface) },
+			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
 			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
 				a.panel, a.panelOpen, a.panelWidth = surface, open, width
 				if open {
@@ -123,7 +123,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		bar := c.TitleBar()
 		ui.Row(c).Height(titleBand).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
 			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
-				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.togglePanel(shellui.SurfaceAgent) })
+				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
 			}
 		})
 		ui.Row(c).Height(44).Shrink(0).Padding(0, 10).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -137,13 +137,13 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 				}
 				menu.Separator()
 				if menu.Item(locales.MenuOutline()).Chosen() {
-					a.togglePanel(shellui.SurfaceOutline)
+					a.selectPanel(shellui.SurfaceOutline)
 				}
 				if menu.Item(locales.MenuSearchWorkspace()).Chosen() {
 					a.openWorkspaceSearch()
 				}
 				if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled && menu.Item(locales.AiAssistant()).Chosen() {
-					a.togglePanel(shellui.SurfaceAgent)
+					a.selectPanel(shellui.SurfaceAgent)
 				}
 			})
 			space.Children(func() {
@@ -173,7 +173,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		})
 		if surface != shellui.SurfaceFiles {
 			ui.Row(c).Height(30).Shrink(0).Padding(0, 10).AlignItems(ui.Center).Children(func() {
-				a.panelIcon(c, componenticons.ChevronLeft(), locales.FilesBackToTree(), func() { a.togglePanel(shellui.SurfaceFiles) })
+				a.panelIcon(c, componenticons.ChevronLeft(), locales.FilesBackToTree(), func() { a.selectPanel(shellui.SurfaceFiles) })
 			})
 		}
 		ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
@@ -298,13 +298,25 @@ func (a *App) workspaceSearchPathLabel(path string) string {
 	return filepath.Base(path)
 }
 
-func (a *App) pollWorkspaceSearch(c *ui.Context) {
+// pollVault applies the vault session's latest notification: the detached
+// snapshot the shell renders, the external-change policy for the open note,
+// and the workspace search results it carries.
+func (a *App) pollVault(c *ui.Context) {
 	if a == nil || a.vault == nil {
 		return
 	}
 	select {
 	case result := <-a.vault.Results():
+		indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
 		a.vaultSnapshot = result.Snapshot
+		if result.Kind == applicationvault.FilesRefreshed {
+			a.reconcileRefreshedDocuments(result)
+		}
+		if indexChanged {
+			// Link styles are cached against the index revision, so a new
+			// snapshot has to reach the live editor.
+			a.configureActiveNote(0)
+		}
 		outcome := a.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
 		if outcome.Kind == searchui.OutcomeNavigate {
 			a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
@@ -352,7 +364,8 @@ func (a *App) View(c *ui.Context) {
 			c.After(50 * time.Millisecond)
 		}
 	}
-	a.pollWorkspaceSearch(c)
+	a.pollVault(c)
+	a.documentTick(c)
 	a.refreshLibrary()
 	a.linkIndexTick(c)
 	root := c.Root()
@@ -380,7 +393,7 @@ func (a *App) View(c *ui.Context) {
 				}
 			}
 		}
-		if !a.editorOptions().HideMouseCursor {
+		if !a.hideMouseCursorPreference() {
 			return
 		}
 		editor := a.noteEditor()
@@ -398,6 +411,14 @@ func (a *App) View(c *ui.Context) {
 	})
 	if a.mouseCursorHidden && !c.Now().Before(a.mouseCursorHiddenUntil) {
 		a.mouseCursorHidden = false
+	}
+	// The hidden pointer is a presentation option as well: while it is hidden
+	// the editor must not request its own I-beam cursor, which would win over
+	// the window's hidden one. Configuration changes with the transient state.
+	if commands := a.noteEditor(); commands != nil && commands.PresentationCommands() != nil {
+		if commands.PresentationCommands().Settings().HideMouseCursor != a.mouseCursorHidden {
+			a.configureActiveNote(0)
+		}
 	}
 	a.fitPanelWidth(c)
 	a.workbench.Render(c)
@@ -465,9 +486,9 @@ func (a *App) workbenchFrame() shellui.Frame {
 		mode, accent = uint8(appearance.Theme), appearance.AccentID
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
-	toggleIcon, toggleLabel := componenticons.PanelLeftOpen(), locales.AiSidebarShow()
+	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), locales.AiSidebarShow()
 	if a.panelOpen {
-		toggleIcon, toggleLabel = componenticons.PanelLeftClose(), locales.AiSidebarHide()
+		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), locales.AiSidebarHide()
 	}
 	return shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
@@ -478,7 +499,7 @@ func (a *App) workbenchFrame() shellui.Frame {
 		HomeCanvas:     a.homeVisible, Surface: a.shellSurface(),
 		Window: a.win, HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
-		PanelToggleLabel: toggleLabel, PanelToggleIcon: toggleIcon,
+		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		WindowButtonsTop: 18, ThemeMode: mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 	}
@@ -506,11 +527,13 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 		a.renderWorkspace(c, flat)
 		return
 	}
-	if a.homeVisible {
+	// The collection overview belongs to a vault; without one the window opens
+	// on its untitled note, which is the surface the user can type into.
+	if a.homeVisible && a.root != "" {
 		a.renderCollectionHome(c)
 		return
 	}
-	a.configureEditorTopInset(c, flat)
+	a.configureEditorTopInset(c)
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)
@@ -704,17 +727,40 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 	a.documents.Apply(action)
 	workflow := a.documentWorkflows()
 	var err error
+	closeConflict := false
 	switch action.Kind {
 	case documentdialogs.RestoreDraft:
 		err = workflow.RestoreDraft(action.Key)
 	case documentdialogs.RestoreHistory:
 		err = workflow.RestoreHistory(a.documents.HistoryPath(), action.ID)
+	case documentdialogs.TryMerge:
+		_, err = workflow.TryMergeExternalChanges()
+		closeConflict = err == nil
+		if err == nil {
+			a.notice(locales.DocumentExternalMerged())
+		}
+	case documentdialogs.KeepCopy:
+		err = workflow.KeepCopy()
+		closeConflict = err == nil
+	case documentdialogs.ReloadDisk:
+		err = workflow.ReloadDisk()
+		closeConflict = err == nil
+		if err == nil {
+			a.notice(locales.DocumentExternalLoaded())
+		}
 	}
 	if err != nil {
 		a.notice(err.Error())
 	}
-	if action.Kind == documentdialogs.RestoreDraft || action.Kind == documentdialogs.RestoreHistory {
-		a.configureActiveNote(0)
+	switch action.Kind {
+	case documentdialogs.RestoreDraft, documentdialogs.RestoreHistory, documentdialogs.TryMerge,
+		documentdialogs.KeepCopy, documentdialogs.ReloadDisk:
+		if err == nil {
+			a.configureActiveNote(0)
+		}
+	}
+	if closeConflict {
+		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	}
 	a.invalidate()
 }
@@ -790,6 +836,9 @@ func (a *App) renderOverlays(c *ui.Context) {
 	}
 	if a.migrationHost != nil {
 		a.migrationHost.Render(c)
+	}
+	if a.documents != nil {
+		documentdialogs.Render(c, a.documents, a.dispatchDocumentAction)
 	}
 	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
 		a.settingsPanel.RenderDialog(c)
