@@ -5,6 +5,7 @@
 package vaulthome
 
 import (
+	"path"
 	"strings"
 	"time"
 
@@ -78,6 +79,10 @@ type ViewModel struct {
 	ScrollEdge bool
 	// NewLabel and OpenLabel name the empty state's actions.
 	NewLabel, OpenLabel string
+	// MoveFolders lists the vault's folders as vault-relative paths, in the
+	// order the tree shows them. It is called when a card's Move To menu
+	// opens, so a large vault is not walked every frame.
+	MoveFolders func() []string
 }
 
 // ActionKind is what a collection home asks the application to do.
@@ -102,6 +107,8 @@ const (
 	CopyLink
 	// Reveal expands the tree to where the card's note sits.
 	Reveal
+	// MoveInto moves the note at Path into the folder at TargetPath.
+	MoveInto
 )
 
 // Action carries exactly the values its Kind uses.
@@ -109,6 +116,8 @@ type Action struct {
 	Kind  ActionKind
 	Path  string
 	Query string
+	// TargetPath is the folder a MoveInto moves to; empty is the vault root.
+	TargetPath string
 	// Label is the title a copied link shows, when the surface has one.
 	Label string
 }
@@ -201,9 +210,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			ui.Column(c).FillWidth().Padding(homeBodyTop, 24, 24, 24).Children(func() {
 				switch model.Mode {
 				case List:
-					listView(c, model.Cards, dark, dispatch)
+					listView(c, model.Cards, dark, model.MoveFolders, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.MoveFolders, dispatch)
 				}
 			})
 		})
@@ -313,13 +322,13 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // gridView lays the cards out as two independent columns, so cards of
 // different heights nest like Craft's overview rather than forcing a rigid
 // equal-height row.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
 	cards = append([]Card(nil), cards...)
 	for i := range cards {
 		cards[i].Variant = i
 	}
 	if state == nil {
-		masonryGrid(c, cards, dark, scroll, dispatch)
+		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
@@ -335,7 +344,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		// frame instead of guessing a width from the window: a guess puts
 		// cards wider than the page, and the page keeps their width for as
 		// long as they are in it. Ask for the next frame, which measures it.
-		masonryGrid(c, cards, dark, scroll, dispatch)
+		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
 		c.After(16 * time.Millisecond)
 		return
 	}
@@ -370,7 +379,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
-							noteCard(c, card, dark, cardW, slot.h, dispatch)
+							noteCard(c, card, dark, cardW, slot.h, moveFolders, dispatch)
 						})
 					}
 				})
@@ -388,7 +397,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 // It culls like the measured grid does — a card out of the window keeps its
 // estimated height as an empty sheet — because a live resize asks for this
 // frame again at every new width.
-func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, dispatch func(Action)) {
+func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
 	left, right := masonryColumns(cards)
 	_, windowH := c.Size()
 	column := func(items []Card) {
@@ -399,7 +408,7 @@ func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState,
 				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
 					ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
 				} else {
-					noteCard(c, card, dark, 0, 0, dispatch)
+					noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
 				}
 				y += height + gridGap
 			}
@@ -461,7 +470,7 @@ func cardAspectFor(card Card) float32 {
 // with an H1 that heading is the card title, so the card never repeats a
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
 	scale := float32(cardMiniature)
 	if width > 0 {
 		scale = min(max(width/gridCardWidth, 0.8), 1.05) * cardMiniature
@@ -487,7 +496,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
-	cardMenu(b, card, dispatch)
+	cardMenu(b, card, moveFolders, dispatch)
 	b.Children(func() {
 		// The preview fades out at the card's foot so a cut line never shows.
 		// It is a mask on the text, not a sheet over it: a sheet would float
@@ -536,22 +545,22 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 	})
 }
 
-func listView(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+func listView(c *ui.Context, cards []Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		for _, card := range cards {
-			noteRow(c, card, dark, dispatch)
+			noteRow(c, card, dark, moveFolders, dispatch)
 		}
 	})
 }
 
-// noteRow is the compact list form: a title and one clipped plain-text line.
 // cardMenu is what the card and the list row share as a context menu: they
 // show the same note, so they offer the same ways into it.
-func cardMenu(b ui.Element, card Card, dispatch func(Action)) {
+func cardMenu(b ui.Element, card Card, moveFolders func() []string, dispatch func(Action)) {
 	b.ContextMenu(func(m *ui.Menu) {
 		if m.Item(locales.CommonOpen()).Chosen() {
 			emit(dispatch, Action{Kind: OpenNote, Path: card.Path})
 		}
+		moveToMenu(m, card.Path, moveFolders, dispatch)
 		if m.Item(locales.CommonRevealInSidebar()).Chosen() {
 			emit(dispatch, Action{Kind: Reveal, Path: card.Path})
 		}
@@ -564,7 +573,55 @@ func cardMenu(b ui.Element, card Card, dispatch func(Action)) {
 	})
 }
 
-func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
+// parentPath is the folder holding a vault-relative path, empty at the root.
+func parentPath(id string) string {
+	if dir := path.Dir(id); dir != "." && dir != "/" {
+		return dir
+	}
+	return ""
+}
+
+// moveToMenu fills a card's Move To submenu, the menu form of dragging the
+// note into a folder. It offers the vault's folders and, for a nested note,
+// the vault root; the note's current parent shows disabled because moving
+// there would change nothing. The entries choose the same MoveInto action a
+// drop emits.
+func moveToMenu(m *ui.Menu, notePath string, moveFolders func() []string, dispatch func(Action)) {
+	if moveFolders == nil {
+		return
+	}
+	parent := parentPath(notePath)
+	folders := moveFolders()
+	targets := make([]string, 0, len(folders)+1)
+	if parent != "" {
+		// An empty target is the vault root; a root note has no further root.
+		targets = append(targets, "")
+	}
+	for _, folder := range folders {
+		if folder == "" || folder == notePath {
+			continue
+		}
+		targets = append(targets, folder)
+	}
+	if len(targets) == 0 {
+		return
+	}
+	m.Submenu(locales.CommonMoveTo(), func(sub *ui.Menu) {
+		for _, target := range targets {
+			label := target
+			if target == "" {
+				label = locales.CommonVaultRoot()
+			}
+			item := sub.Item(label).Disabled(target == parent)
+			if item.Chosen() && target != parent {
+				emit(dispatch, Action{Kind: MoveInto, Path: notePath, TargetPath: target})
+			}
+		}
+	})
+}
+
+// noteRow is the compact list form: a title and one clipped plain-text line.
+func noteRow(c *ui.Context, card Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
 		Padding(12, 18).Radius(12).AlignItems(ui.Start).
 		Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
@@ -578,7 +635,7 @@ func noteRow(c *ui.Context, card Card, dark bool, dispatch func(Action)) {
 		b.BorderColor(theme.Divider(dark))
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
-	cardMenu(b, card, dispatch)
+	cardMenu(b, card, moveFolders, dispatch)
 	b.Children(func() {
 		ui.Column(c).FillWidth().MinWidth(0).Gap(3).Children(func() {
 			ui.Text(c, card.Title).FontSize(15).FontWeight(600).LineHeight(1.35).

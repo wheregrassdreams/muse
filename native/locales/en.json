@@ -249,6 +249,8 @@
   "commonRevealInSidebar": "Reveal in Sidebar",
   "commonCopyLink": "Copy Link",
   "commonCopiedLink": "Link copied",
+  "commonMoveTo": "Move To",
+  "commonVaultRoot": "Vault Root",
   "commonOpen": "Open",
   "commonCollapse": "Collapse",
   "commonExpand": "Expand",

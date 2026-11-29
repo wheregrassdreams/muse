@@ -38,6 +38,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 		EmptyMessage:      locales.CollectionEmptyMessage(),
 		NewLabel:          locales.CollectionNewNote(),
 		OpenLabel:         locales.CollectionOpenFile(),
+		MoveFolders:       a.moveVaultFolders,
 	}
 	vaulthome.Render(c, model, func(action vaulthome.Action) {
 		switch action.Kind {
@@ -51,6 +52,8 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 			a.copyVaultLink(action.Path, action.Label)
 		case vaulthome.Reveal:
 			a.revealInSidebar(action.Path)
+		case vaulthome.MoveInto:
+			a.moveVaultItem(action.Path, action.TargetPath)
 		case vaulthome.SetGrid:
 			a.homeMode = int(vaulthome.Grid)
 			a.invalidate()

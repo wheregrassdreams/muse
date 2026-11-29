@@ -249,6 +249,8 @@
   "commonRevealInSidebar": "在侧边栏中显示",
   "commonCopyLink": "复制链接",
   "commonCopiedLink": "已复制链接",
+  "commonMoveTo": "移动到",
+  "commonVaultRoot": "库根目录",
   "commonOpen": "打开",
   "commonCollapse": "收起",
   "commonExpand": "展开",
