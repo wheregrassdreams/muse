@@ -13,6 +13,7 @@ func testModel() ViewModel {
 		AppName:   "Muse",
 		VaultName: "Notes",
 		ShowAI:    true,
+		Width:     268,
 		Collections: []Collection{
 			{ID: "inbox", Label: "Inbox", Selected: true},
 			{ID: "all", Label: "All notes"},
@@ -23,12 +24,14 @@ func testModel() ViewModel {
 			{ID: "projects", Label: "Projects"},
 			{ID: "areas", Label: "Areas"},
 		},
-		Notes: []Note{
-			{Path: "/vault/Roadmap.md", Title: "Roadmap", Selected: true},
-			{Path: "/vault/Journal.md", Title: "Journal"},
+		Tree: []TreeRow{
+			{Path: "Projects", Title: "Projects", Directory: true, Expanded: true},
+			{Path: "Projects/Roadmap.md", Title: "Roadmap", Depth: 1, Selected: true},
+			{Path: "Journal", Title: "Journal", Directory: true},
+			{Path: "Journal/Day one.md", Title: "Day one", Depth: 1},
 		},
 		Labels: Labels{
-			Types: "Types", Notes: "Notes", EmptyNotes: "No notes yet",
+			Types: "Types", Folders: "Folders", EmptyTree: "No folders yet",
 			Search: "Search", New: "New", NewMenu: "New menu",
 			SwitchVault: "Switch vault", Settings: "Settings", AI: "AI",
 			NewNote: "New note", NewFolder: "New folder",
@@ -70,10 +73,34 @@ func TestSelectCollectionDispatchesTypedAction(t *testing.T) {
 
 func TestOpenNoteDispatchesPath(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
-	click(t, tester, "Journal")
-	want := []Action{{Kind: OpenNote, Path: "/vault/Journal.md"}}
+	click(t, tester, "Roadmap")
+	want := []Action{{Kind: OpenNote, Path: "Projects/Roadmap.md"}}
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestFolderRowDispatchesToggle(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	click(t, tester, "Journal")
+	want := []Action{{Kind: ToggleFolder, Path: "Journal"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestTreeDrawsFoldersAboveTheirChildren(t *testing.T) {
+	tester, _ := render(t, testModel(), false)
+	folder, ok := tester.Find("Projects")
+	if !ok {
+		t.Fatalf("folder row missing; texts=%v", tester.Texts())
+	}
+	child, ok := tester.Find("Roadmap")
+	if !ok {
+		t.Fatalf("child row missing; texts=%v", tester.Texts())
+	}
+	if child.Y <= folder.Y {
+		t.Fatalf("child at y=%.1f is not under its folder at %.1f", child.Y, folder.Y)
 	}
 }
 
@@ -124,12 +151,12 @@ func TestVaultMenuDispatchesOutline(t *testing.T) {
 	}
 }
 
-func TestEmptyNotesShowsMessage(t *testing.T) {
+func TestEmptyTreeShowsMessage(t *testing.T) {
 	model := testModel()
-	model.Notes = nil
+	model.Tree = nil
 	tester, _ := render(t, model, false)
-	if !tester.HasText("No notes yet") {
-		t.Fatalf("empty notes message missing: %v", tester.Texts())
+	if !tester.HasText("No folders yet") {
+		t.Fatalf("empty tree message missing: %v", tester.Texts())
 	}
 }
 
@@ -158,24 +185,29 @@ func TestSelectedRowsPaintDifferentBackgroundInLightMode(t *testing.T) {
 		t.Fatalf("selected and unselected collection rows paint the same background: %+v", got)
 	}
 	selectedNote := collection("Roadmap")
-	unselectedNote := collection("Journal")
+	unselectedNote := collection("Day one")
 	if got, want := sample(selectedNote), sample(unselectedNote); got == want {
 		t.Fatalf("selected and unselected note rows paint the same background: %+v", got)
 	}
 }
 
-func TestNotesScrollWithinRemainingHeight(t *testing.T) {
+// TestSidebarScrollsAsOnePage: collections, types and the tree share one
+// scroll, so a long vault drags the whole sidebar up with it, while the
+// settings at the foot stay where they are.
+func TestSidebarScrollsAsOnePage(t *testing.T) {
 	model := testModel()
-	model.Notes = nil
 	for i := 0; i < 40; i++ {
-		model.Notes = append(model.Notes, Note{
-			Path:  fmt.Sprintf("/vault/%02d.md", i),
+		model.Tree = append(model.Tree, TreeRow{
+			Path:  fmt.Sprintf("vault/%02d.md", i),
 			Title: fmt.Sprintf("Note %02d", i),
 		})
 	}
 	tester, _ := render(t, model, false)
 	if _, ok := tester.Find("Settings"); !ok {
 		t.Fatalf("footer missing; texts=%v", tester.Texts())
+	}
+	if _, ok := tester.Find("Inbox"); !ok {
+		t.Fatalf("collection row missing; texts=%v", tester.Texts())
 	}
 	if rect, ok := tester.Find("Note 39"); ok && rect.Y < 640 {
 		t.Fatalf("last note should start below the fold, at %+v", rect)
@@ -185,9 +217,49 @@ func TestNotesScrollWithinRemainingHeight(t *testing.T) {
 	tester.Frame()
 	rect, ok := tester.Find("Note 39")
 	if !ok || rect.Y > 620 {
-		t.Fatalf("notes did not scroll into the list: %+v, ok=%v", rect, ok)
+		t.Fatalf("the tree did not scroll into view: %+v, ok=%v", rect, ok)
 	}
 	if _, ok := tester.Find("Settings"); !ok {
-		t.Fatal("footer scrolled away with the notes")
+		t.Fatal("the footer scrolled away with the rows")
+	}
+	if after, ok := tester.Find("Inbox"); ok && after.W > 0 {
+		t.Fatalf("collections stayed on screen at y=%.1f while the tree scrolled", after.Y)
+	}
+}
+
+// TestBrandRowDropsTheNameRatherThanTruncateIt: the panel's opening width can
+// be narrower than the row's fixed parts plus the app's name. Every icon then
+// keeps its place and the logo alone carries the identity, instead of the name
+// trailing off into an ellipsis.
+func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
+	for _, tc := range []struct {
+		width float32
+		ai    bool
+		named bool
+	}{
+		{268, false, true},
+		{214, false, true},
+		{213, false, false},
+		{268, true, true},
+		{246, true, true},
+		{245, true, false},
+	} {
+		model := testModel()
+		model.ShowAI = tc.ai
+		model.Width = tc.width
+		tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(tc.width), 640)
+		tester.Frame()
+		rect, ok := tester.Find("Muse")
+		switch {
+		case tc.named && !ok:
+			t.Fatalf("panel %.0f (ai=%v) dropped the app's name", tc.width, tc.ai)
+		case tc.named && rect.W < 36.3:
+			t.Fatalf("panel %.0f (ai=%v) truncated the name to %.1f", tc.width, tc.ai, rect.W)
+		case !tc.named && ok:
+			t.Fatalf("panel %.0f (ai=%v) drew a name it cannot hold", tc.width, tc.ai)
+		}
+		if _, ok := tester.Find("New menu"); !ok {
+			t.Fatalf("panel %.0f (ai=%v) lost the new-note menu", tc.width, tc.ai)
+		}
 	}
 }

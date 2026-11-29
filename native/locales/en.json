@@ -175,6 +175,8 @@
   "collectionRecent": "Recent",
   "collectionArchive": "Archive",
   "collectionTypes": "Types",
+  "sidebarFolders": "Folders",
+  "sidebarEmptyFolders": "No folders yet",
   "collectionNotes": "Notes",
   "collectionEmptyNotes": "No notes yet",
   "collectionHome": "Collection home",

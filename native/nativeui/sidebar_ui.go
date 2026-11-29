@@ -1,18 +1,25 @@
 package nativeui
 
 import (
+	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
+	vaultfileapp "muse/application/vault/files"
+	doctypes "muse/document/types"
 	"muse/locales"
+	"muse/nativeui/workbench/features/explorer"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/sidebar"
+	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
+	"muse/vault/files"
 )
 
-// renderSidebar projects the collection model onto the redesigned sidebar.
+// renderSidebar projects the collection model and the vault's tree onto the
+// redesigned sidebar.
 func (a *App) renderSidebar(c *ui.Context) {
 	if a == nil || c == nil {
 		return
@@ -21,6 +28,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		AppName:    "Muse",
 		VaultName:  filepath.Base(a.root),
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
+		Width:      a.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
 	}
@@ -28,13 +36,14 @@ func (a *App) renderSidebar(c *ui.Context) {
 		model.VaultName = "Muse"
 	}
 	model.Labels.Types = locales.CollectionTypes()
-	model.Labels.Notes = locales.CollectionNotes()
-	model.Labels.EmptyNotes = locales.CollectionEmptyNotes()
+	model.Labels.Folders = locales.SidebarFolders()
+	model.Labels.EmptyTree = locales.SidebarEmptyFolders()
 
 	selectedNote := ""
 	if !a.homeVisible {
 		if relative, ok := a.vaultRelativePath(a.documentPath()); ok {
 			selectedNote = relative
+			a.revealSidebarNote(relative)
 		}
 	}
 	for _, collection := range a.librarySnapshot.Collections {
@@ -54,12 +63,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
 		})
 	}
-	for _, note := range a.librarySnapshot.NotesFor(a.activeCollection) {
-		model.Notes = append(model.Notes, sidebar.Note{
-			Path: note.Path, Title: note.Title, Icon: a.noteIcon(note),
-			Selected: selectedNote != "" && note.Path == selectedNote,
-		})
-	}
+	model.Tree = a.sidebarTreeRows(selectedNote)
 	sidebar.Render(c, model, func(action sidebar.Action) {
 		switch action.Kind {
 		case sidebar.SelectCollection:
@@ -68,6 +72,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
 				a.openNoteInTab(absolute)
 			}
+		case sidebar.ToggleFolder:
+			a.toggleSidebarFolder(action.Path)
 		case sidebar.Search:
 			a.openWorkspaceSearch()
 		case sidebar.NewNote:
@@ -92,6 +98,106 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.togglePanel(shellui.SurfaceOutline)
 		}
 	})
+}
+
+// sidebarTreeRows projects the vault's file tree onto the sidebar's rows. The
+// explorer controller owns expansion and the row cache; the sidebar only draws
+// what it is given.
+func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
+	if a == nil || a.root == "" || a.fileTreeState == nil {
+		return nil
+	}
+	rows := a.fileTreeState.Rows(a.root, explorer.CatalogPort{
+		Children:    a.catalogChildren,
+		VisibleFile: doctypes.IsVisibleWorkspacePath,
+		Pending:     a.vault == nil || !a.vaultSnapshot.Ready,
+		Revision:    a.vaultSnapshot.FilesRevision,
+	})
+	result := make([]sidebar.TreeRow, 0, len(rows))
+	for _, row := range rows {
+		relative, ok := a.vaultRelativePath(row.Path)
+		if !ok {
+			continue
+		}
+		title := filepath.Base(row.Path)
+		if !row.Directory && doctypes.IsMarkdownPath(row.Path) {
+			// A note shows its name, not the file's extension.
+			title = strings.TrimSuffix(title, filepath.Ext(title))
+		}
+		result = append(result, sidebar.TreeRow{
+			Path: relative, Title: title, Depth: row.Depth,
+			Directory: row.Directory, Expanded: a.fileTreeState.IsExpanded(row.Path),
+			Selected: selected != "" && relative == selected,
+			Icon:     a.treeIcon(row.Path, row.Directory),
+		})
+	}
+	return result
+}
+
+// revealSidebarNote opens the folders around a note the first time the note
+// becomes active, so the tree shows where the document is. A folder the user
+// closes afterwards stays closed: the reveal only runs when the document
+// changes.
+func (a *App) revealSidebarNote(relative string) {
+	if a == nil || a.fileTreeState == nil || relative == "" || a.treeRevealedFor == relative {
+		return
+	}
+	a.treeRevealedFor = relative
+	for dir := path.Dir(relative); dir != "." && dir != "/" && dir != ""; dir = path.Dir(dir) {
+		if absolute, ok := a.absoluteVaultPath(dir); ok {
+			a.fileTreeState.SetExpanded(absolute, true)
+		}
+	}
+}
+
+// toggleSidebarFolder opens or closes one tree folder in place.
+func (a *App) toggleSidebarFolder(relative string) {
+	if a == nil || a.fileTreeState == nil {
+		return
+	}
+	absolute, ok := a.absoluteVaultPath(relative)
+	if !ok {
+		return
+	}
+	a.fileTreeState.SetExpanded(absolute, !a.fileTreeState.IsExpanded(absolute))
+	a.invalidate()
+}
+
+// catalogChildren supplies Explorer with the vault's current catalog, in the
+// vocabulary of its rows.
+func (a *App) catalogChildren(directory string) []explorer.CatalogEntry {
+	useCases := a.vaultFileUseCases()
+	entries := useCases.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfileapp.CatalogVersion{
+		Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
+	})
+	result := make([]explorer.CatalogEntry, len(entries))
+	for i, entry := range entries {
+		kind := explorer.CatalogFile
+		if entry.Kind == files.EntryDirectory {
+			kind = explorer.CatalogDirectory
+		}
+		result[i] = explorer.CatalogEntry{Path: entry.Path, Kind: kind}
+	}
+	return result
+}
+
+// treeIcon is the tree's own icon: a chosen one when the folder or file has
+// it, a note for Markdown, a plain page for anything else.
+func (a *App) treeIcon(path string, directory bool) *ui.SVG {
+	if a.navIconPicker != nil {
+		if id := a.navIconPicker.IconID(path); id != "" {
+			if icon, ok := componenticons.Lookup(id); ok {
+				return icon
+			}
+		}
+	}
+	if directory {
+		return componenticons.Folder()
+	}
+	if doctypes.IsMarkdownPath(path) {
+		return componenticons.Note()
+	}
+	return componenticons.File()
 }
 
 func (a *App) absoluteVaultPath(relative string) (string, bool) {
