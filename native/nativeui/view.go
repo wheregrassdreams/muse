@@ -20,6 +20,7 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
+	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
 	appearance "muse/theme"
 
@@ -518,6 +519,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, false)
+			a.renderEditorScrollEdge(c)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -529,24 +531,27 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	})
 }
 
-// editorEdge softens the page where it slides under the editor's header: the
-// note's own pixels blur and give up their alpha, so the paper underneath
-// shows through and no surface is painted over the text.
+// editorEdge keeps the page as it is: the fade is drawn by the strip above it
+// (renderEditorScrollEdge), which blurs only the band the header covers.
 func (a *App) editorEdge(scroll ui.Element, scrollY, viewH float32) ui.Element {
-	if viewH <= 0 || !a.headerFadeEnabled() {
-		return scroll
+	return scroll
+}
+
+// renderEditorScrollEdge draws the editor's scroll fade the way the flat
+// style always did: one strip over the header that reads the pixels already
+// painted under it and lays blurred copies over them, instead of flattening
+// the whole page into an effect layer.
+func (a *App) renderEditorScrollEdge(c *ui.Context) {
+	if a == nil || c == nil || !a.headerFadeEnabled() {
+		return
 	}
-	band := editorHeaderH + min(scrollY, 24)
-	frac := min(band/viewH, 0.5)
-	return scroll.
-		GradedBlur(10, ui.LinearGradient{
-			Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
-			Start: 0, End: frac,
-		}).
-		MaskLinearGradient(ui.LinearGradient{
-			Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
-			Start: 0, End: frac,
-		})
+	scrollY := float32(0)
+	if editor := a.noteEditor(); editor != nil {
+		if nav := editor.NavigationCommands(); nav != nil {
+			scrollY = nav.ScrollY()
+		}
+	}
+	windowcontrols.RenderHeaderFade(c, &a.headerFadeCache, true, editorHeaderH, scrollY, c.Theme().Background)
 }
 
 func (a *App) headerFadeEnabled() bool {
