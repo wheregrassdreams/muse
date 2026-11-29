@@ -872,10 +872,9 @@ func (a *App) openFileDialog() {
 	if a == nil || a.fileDialogs == nil {
 		return
 	}
-	if a.root == "" {
-		a.openWorkspaceSearch()
-		return
-	}
+	// Opening one file does not need a vault: the picked file's folder becomes
+	// the workspace once the note is open, which is how a first document is
+	// opened from the landing screen.
 	a.fileDialogs.OpenFile(filedialogs.Request{
 		Title: locales.CommonDialogFileTitle(), FilterName: locales.CommonDialogOpenFileFilter(),
 		Extensions: append(doctypes.EditableExtensions(), doctypes.ImageExtensions()...),
