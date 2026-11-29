@@ -421,6 +421,7 @@
   "imageZoomIn": "Zoom In",
   "imageFitWindow": "Fit to Window",
   "imageClosePreview": "Close Image Preview",
+  "imageResetZoom": "Reset Zoom",
   "imageLoading": "Loading image…",
   "imageDecodeError": "Could not decode image: {path}",
   "settingsToggleStateLabel": "{label} toggle",

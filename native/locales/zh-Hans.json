@@ -421,6 +421,7 @@
   "imageZoomIn": "放大图片",
   "imageFitWindow": "适合窗口",
   "imageClosePreview": "关闭图片预览",
+  "imageResetZoom": "重置缩放",
   "imageLoading": "正在加载图片…",
   "imageDecodeError": "无法解码图片：{path}",
   "settingsToggleStateLabel": "{label}开关",
