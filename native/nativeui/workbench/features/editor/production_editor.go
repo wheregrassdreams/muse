@@ -487,12 +487,19 @@ type Editor struct {
 	// sourceAt is the block the source control was last used on, while it
 	// shows its Markdown source instead of the block it draws, and sourceOK
 	// says it does. The caret leaving the block stops it.
-	sourceAt    int
-	sourceOK    bool
-	railText    string
-	railDesc    string
-	railTextRev uint64
-	railTextIdx int
+	sourceAt int
+	sourceOK bool
+	// A table's source view is a raw leaf; sourceTable remembers that it came
+	// from a table so it can wear the slot, and sourceTableHeight keeps the
+	// rendered table's height so revealing the source does not move what
+	// follows.
+	sourceTable       bool
+	sourceTableAt     int
+	sourceTableHeight float32
+	railText          string
+	railDesc          string
+	railTextRev       uint64
+	railTextIdx       int
 }
 
 // wordsForDisplay keeps a small feature-owned cache of immutable navigation
@@ -833,19 +840,27 @@ func (e *Editor) sync() {
 		switch {
 		case i < 0:
 			e.sourceOK = false
+			e.sourceTable = false
 		case e.leaves[i].kind == kTable:
 			// A table draws as a grid, not as the lines it is written in: it
 			// becomes a block of lines to show its source at all.
 			l := e.leaves[i]
+			if !e.sourceTable || e.sourceTableAt != l.lineStart {
+				e.sourceTable, e.sourceTableAt = true, l.lineStart
+				e.sourceTableHeight = max(l.h, 0)
+			}
 			e.leaves[i] = rawLeaf(&e.arena[e.arenaCur], e.Source(), l.lineStart, blockEnd(e.Source(), l), false)
 		case e.leaves[i].kind == kCode:
 			// A block of code shows its source in place, fence and all: its
 			// view asks sourceOpen (see codeView).
 		case !e.pictureBlock(e.leaves[i]):
 			e.sourceOK = false
+			e.sourceTable = false
 		}
 		// A picture opens its source in place: the display shows the tag
 		// where it drew the picture (see builder.objectOpen).
+	} else {
+		e.sourceTable = false
 	}
 	// A comment covers its lines whole: the parser reads blanks there, which
 	// used to become raw leaves showing the comment's own text. With the

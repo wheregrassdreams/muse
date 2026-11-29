@@ -1322,6 +1322,11 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			}
 			view := e.view(l, l.w, false, syntax.IncrementalAlignNone)
 			l.h = view.h
+			if e.tableSourceOpen(l) && e.sourceTableHeight > l.h {
+				// The raw lines are shorter than the grid they replace: keep
+				// the table's height so opening or closing them moves nothing.
+				l.h = e.sourceTableHeight
+			}
 			if view.hasImageAsset() && e.viewH > 0 &&
 				(at > e.scroll.Y+e.viewH || at+max(view.h, s) < e.scroll.Y) {
 				// Text views are cheap to keep in the shaped band, but a view can

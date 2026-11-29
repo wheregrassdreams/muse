@@ -213,6 +213,9 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: 6}, false)
 	}
 	e.paintBlockRowBackground(p, u, v, ox, oy)
+	if e.tableSourceOpen(u) {
+		e.paintTableSourceSlot(u, v, ox, oy)
+	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
 		if e.block != nil {
