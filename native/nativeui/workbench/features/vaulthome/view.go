@@ -504,9 +504,11 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 		if inner > 0 {
 			fade = min(cardFade/inner, 0.6)
 		}
-		// The preview keeps its bitmap: a card's border changing under the
-		// pointer then repaints the card, not every line it holds.
-		box := ui.Box(c).FillWidth().Cache()
+		// Drawn directly: a kept bitmap of the preview is sampled at a
+		// fractional position as the overview scrolls, and reads as a
+		// doubled, softened copy of the text (the ghost). The preview is
+		// cheap enough without it: its lines are bounded by Height.
+		box := ui.Box(c).FillWidth()
 		if inner > 0 {
 			box = box.Height(inner).MinHeight(0).Clip()
 		}
