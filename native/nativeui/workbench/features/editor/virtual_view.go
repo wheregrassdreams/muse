@@ -538,6 +538,18 @@ func (e *Editor) estimatedLines(l *leaf, width float32) int {
 	return max(1, int(math.Ceil(float64(e.estimateHeight(l, width)/lineH))))
 }
 
+// The page's vertical rhythm, in DIPs. The first ink sits pageInset below
+// the chrome the note scrolls under; a metadata row (when there is one) is
+// its own height, metadataToTitle below it the title's first line starts,
+// and titleToBody below the title's last line the body's first line starts.
+// The title's own top margin is dropped for the first block, so the page has
+// one spacing, not stacked margins.
+const (
+	pageInset       = 20
+	metadataToTitle = 12
+	titleToBody     = 18
+)
+
 // View builds the editor: a scroll view of the document as one surface
 // the user writes on.
 func (e *Editor) View(c *ui.Context) ui.Element {
@@ -574,7 +586,23 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		e.setElementWidth(b.W)
 		e.viewH = b.H
 	}
-	padTop := e.lk.size*2.2 + max(e.opts.TopInset, 0) + max(e.opts.HeaderHeight, 0)
+	// The metadata row draws what its document has: nothing for a note with
+	// no type, backlinks or summary. It reports its drawn height, so the page
+	// rises to the inset instead of reserving an empty row. Until it has
+	// drawn once, HeaderHeight is the estimate.
+	headerH := float32(0)
+	if e.opts.Header == nil {
+		e.headerLaid = false
+	} else {
+		headerH = max(e.opts.HeaderHeight, 0)
+		if e.headerLaid {
+			headerH = e.headerHandle.Bounds(c).H
+		}
+	}
+	padTop := max(e.opts.TopInset, 0) + pageInset
+	if headerH > 0 {
+		padTop += headerH + metadataToTitle
+	}
 	if e.padTop != padTop {
 		e.leavesLaid = false
 	}
@@ -671,9 +699,13 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y)
 					})
 				}
-				if e.opts.Header != nil && e.opts.HeaderHeight > 0 {
-					ui.Box(c).Height(max(e.opts.TopInset, 0)).Shrink(0)
-					ui.Column(c).Key("document-header").ZIndex(1).Margin(0, e.colX).Width(e.colW).Height(e.opts.HeaderHeight).Shrink(0).Children(func() { e.opts.Header(c) })
+				if e.opts.Header != nil {
+					// The header scrolls with the page, one page inset under
+					// the chrome. It keeps its own drawn height, so a header
+					// with nothing to show leaves no gap above the title.
+					ui.Box(c).Height(max(e.opts.TopInset, 0) + pageInset).Shrink(0)
+					ui.Column(c).Key("document-header").Bind(&e.headerHandle).ZIndex(1).Margin(0, e.colX).Width(e.colW).Shrink(0).Children(func() { e.opts.Header(c) })
+					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is
 				// dragged, the page over the block it carries, the bar at the

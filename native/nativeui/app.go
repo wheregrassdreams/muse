@@ -854,7 +854,7 @@ func (a *App) editorOptions() editorui.Options {
 	options.Edge = a.editorEdge
 	if a.propertiesPanel != nil && a.propertiesPanel.Enabled() {
 		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
-		options.HeaderHeight = propertypanel.MetadataHeaderHeight
+		options.HeaderHeight = propertypanel.MetadataRowHeight
 		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && a.propertiesPanel.FrontmatterValid()
 	}
 	return options

@@ -1157,9 +1157,17 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 	previousBlockEnd := float32(0)
 	prevBottom := float32(0)
 	s := e.lk.size
+	// The page's first block, when it is a heading, is the note's title.
+	// The page inset places it, so its own top margin is dropped, and the
+	// page rhythm spaces what follows instead of a section margin.
+	blockSeen, titleBlankUsed, afterTitle := false, false, false
 	for _, l := range e.visibleLeaves {
 		if rebuildRail && l.kind == kHeading && !l.pending {
 			e.railLeaves = append(e.railLeaves, l)
+		}
+		isTitle := !blockSeen && l.kind == kHeading && !l.pending
+		if !blockSeen && l.kind != kBlank {
+			blockSeen = true
 		}
 		// Empty source lines outside containers are common in long prose: a
 		// Markdown paragraph contributes one after every block. They need only
@@ -1167,7 +1175,14 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		// estimate checks below for this hot case.
 		if l.kind == kBlank && len(l.conts) == 0 && l.start == l.end && !e.isComposing() {
 			l.x, l.w = x, max(width, 60)
-			l.h, l.view, l.y = s*e.lk.lh, nil, y
+			l.h = s * e.lk.lh
+			if afterTitle && !titleBlankUsed {
+				// The blank line under the title is the page's air, not a
+				// full source line: the title gap is titleToBody, once.
+				l.h = titleToBody
+				titleBlankUsed = true
+			}
+			l.view, l.y = nil, y
 			y += l.h
 			prev, prevBottom = l, 0
 			continue
@@ -1222,6 +1237,8 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		}
 		tight := prev != nil && tightAfter(prev, l)
 		if prev == nil {
+			// The page inset places the first block: only the user's own
+			// leading blank lines sit above it, never a section margin.
 			// Blank lines before the first block are lines too — pressing
 			// Enter on the first line must show the line it adds.
 			start := 0
@@ -1259,6 +1276,12 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		if l.kind == kHeading && previousBlock != nil && previousBlock.kind == kHeading && previousBlock.level != 1 {
 			// A title followed by a subtitle is one group, not two sections.
 			top = min(top, s*.65)
+		}
+		if isTitle {
+			// The page rhythm, not a section margin, spaces the title from
+			// what follows; the next block keeps its own top margin and the
+			// larger of the two wins.
+			bottom = max(bottom, titleToBody)
 		}
 		// The height this leaf is expected to take, until it is shaped:
 		// the one it had where it was last laid out, or an estimate.
@@ -1343,6 +1366,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		previousBlock, previousBlockEnd = l, y
 		prevBottom = bottom
 		prev = l
+		if l.kind != kBlank {
+			afterTitle = isTitle
+		}
 	}
 	// In a virtual layout the height below the viewport is made of
 	// estimates, so the document's height is approximate too. It only

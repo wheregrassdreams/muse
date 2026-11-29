@@ -139,6 +139,15 @@ func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Ac
 	})
 }
 
+// metadataHitHeight is the clickable height of the row's controls. The row
+// itself stays MetadataRowHeight; the hit area grows past it so a control
+// stays easy to click without making the row tall again.
+const metadataHitHeight = 30
+
+// metadataTextSize is the quiet type of the whole row: its fields and the
+// separators between them.
+const metadataTextSize = 13
+
 // RenderSummary draws the compact document metadata row above the editor.
 // It emits navigation and editing intent without looking up document state.
 func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) {
@@ -147,29 +156,33 @@ func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatc
 	}
 	t := c.Theme()
 	quiet := editorMutedColor(t.Dark)
-	ui.Row(c).Height(36).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center).ObserveInput(func(event ui.InputEvent) {
+	ui.Row(c).Height(MetadataRowHeight).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center).ObserveInput(func(event ui.InputEvent) {
 		if model.EditingLocation == "summary" && event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
 			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: model.EditingKey})
 		}
 	}).Children(func() {
 		if model.DocumentType != "" {
-			ui.Text(c, model.DocumentType).FontSize(13).TextColor(quiet)
+			ui.Text(c, model.DocumentType).FontSize(metadataTextSize).TextColor(quiet)
 		}
-		separator := func() { ui.Text(c, "·").FontSize(13).TextColor(quiet) }
+		separator := func() { ui.Text(c, "·").FontSize(metadataTextSize).TextColor(quiet) }
 		if model.BacklinkCount > 0 {
 			if model.DocumentType != "" {
 				separator()
 			}
-			b := ui.ButtonBase(c).Height(32).Padding(0).Label(locales.PropertyViewBacklinks())
+			b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0).Label(locales.PropertyViewBacklinks())
 			b.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenBacklinks}) })
-			b.Children(func() { ui.Text(c, locales.PropertyBacklinkCount(model.BacklinkCount)).FontSize(13).TextColor(quiet) })
+			b.Children(func() {
+				ui.Text(c, locales.PropertyBacklinkCount(model.BacklinkCount)).FontSize(metadataTextSize).TextColor(quiet)
+			})
 		}
 		for i, field := range model.Summary {
 			separator()
 			if i >= 4 {
-				b := ui.ButtonBase(c).Height(32).Padding(0, 5).Label(locales.PropertyMoreCount(model.MoreCount))
+				b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0, 5).Label(locales.PropertyMoreCount(model.MoreCount))
 				b.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenPanel}) })
-				b.Children(func() { ui.Text(c, locales.PropertyMoreCount(model.MoreCount)).FontSize(13).TextColor(quiet) })
+				b.Children(func() {
+					ui.Text(c, locales.PropertyMoreCount(model.MoreCount)).FontSize(metadataTextSize).TextColor(quiet)
+				})
 				break
 			}
 			field := field
@@ -184,7 +197,7 @@ func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatc
 						dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
 					}
 				} else {
-					b := ui.ButtonBase(c).Height(32).MinWidth(0).MaxWidth(260).Padding(0, 1).Radius(5).Label(locales.PropertyEditLabel(field.Key))
+					b := ui.ButtonBase(c).Height(metadataHitHeight).MinWidth(0).MaxWidth(260).Padding(0, 1).Radius(5).Label(locales.PropertyEditLabel(field.Key))
 					if b.Hovered() {
 						b.Background(t.SurfaceHover)
 					}
@@ -388,11 +401,7 @@ func renderFieldValue(c *ui.Context, field Field, compact bool) {
 }
 
 func renderMetadataSummaryValue(c *ui.Context, field Field) {
-	if field.Kind == List {
-		renderFieldValue(c, field, true)
-		return
-	}
-	renderFieldValueColor(c, field, true, editorMutedColor(c.Theme().Dark))
+	renderFieldValueSized(c, field, metadataTextSize, editorMutedColor(c.Theme().Dark))
 }
 
 func editorMutedColor(dark bool) ui.Color {
@@ -401,23 +410,27 @@ func editorMutedColor(dark bool) ui.Color {
 }
 
 func renderFieldValueColor(c *ui.Context, field Field, compact bool, valueColor ui.Color) {
+	fontSize := float32(14)
+	if compact {
+		fontSize = 12
+	}
+	renderFieldValueSized(c, field, fontSize, valueColor)
+}
+
+func renderFieldValueSized(c *ui.Context, field Field, fontSize float32, valueColor ui.Color) {
 	t := c.Theme()
 	value := fieldDisplay(field)
 	if field.Kind == List && len(field.Tags) > 0 {
 		ui.Row(c).FillWidth().MinWidth(0).Gap(5).Wrap().Children(func() {
 			for _, tag := range field.Tags {
 				ui.Text(c, tag).Key("property-tag-"+field.Key+"-"+tag).MaxWidth(150).
-					FontSize(12).TextColor(valueColor).Padding(5, 9).Radius(16).Background(t.SurfaceHover).SingleLine().Ellipsis("…")
+					FontSize(fontSize).TextColor(valueColor).Padding(5, 9).Radius(16).Background(t.SurfaceHover).SingleLine().Ellipsis("…")
 			}
 		})
 		return
 	}
 	if value == "" {
 		value = locales.PropertyNoValue()
-	}
-	fontSize := float32(14)
-	if compact {
-		fontSize = 12
 	}
 	ui.Text(c, value).FillWidth().FontSize(fontSize).TextColor(valueColor).Wrap()
 }
