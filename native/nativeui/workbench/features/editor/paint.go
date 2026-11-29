@@ -625,7 +625,16 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				r := o.Rect
 				r.X += lx
 				r.Y += ly
-				e.paintObject(p, pc.obj, r)
+				if slot, picture, ok := e.pictureSlotFor(u, v, r); ok {
+					r = picture
+					e.paintPictureSlot(slot, false)
+					// The slot is the picture block's panel: a missing or
+					// loading picture leaves it visible instead of painting a
+					// second panel over it.
+					e.paintObjectWithPanel(p, pc.obj, r, false)
+				} else {
+					e.paintObject(p, pc.obj, r)
+				}
 				if pc.obj.imagePath != "" {
 					e.imageHits = append(e.imageHits, imageHit{obj: pc.obj, box: ui.Rect{X: r.X - e.elemRect.X, Y: r.Y - e.elemRect.Y, W: r.W, H: r.H}, leaf: u})
 				}
@@ -681,6 +690,12 @@ func imageResizeMark(grip ui.Rect, ink ui.Color) render.Overlay {
 // paintObject draws an image or a formula in r, or a placeholder for an
 // image not loaded.
 func (e *Editor) paintObject(p *ui.Painter, o *object, r ui.Rect) {
+	e.paintObjectWithPanel(p, o, r, true)
+}
+
+// paintObjectWithPanel is paintObject with the placeholder panel optional: a
+// picture block already has its slot as the surface behind it.
+func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel bool) {
 	o.refreshAssetBitmap()
 	if o.embedBlocked != "" {
 		block := render.Block{Kind: render.EmbedBlock, Bounds: r, Label: o.embedBlocked}
@@ -710,7 +725,9 @@ func (e *Editor) paintObject(p *ui.Painter, o *object, r ui.Rect) {
 		e.renderScratch.addBlock(block)
 		return
 	}
-	e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.panel, Radius: 6}, false)
+	if panel {
+		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.panel, Radius: 6}, false)
+	}
 	if o.imagePending {
 		label := o.alt
 		if label == "" {
