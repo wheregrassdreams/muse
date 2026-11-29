@@ -109,6 +109,9 @@ const (
 	Reveal
 	// MoveInto moves the note at Path into the folder at TargetPath.
 	MoveInto
+	// Trash moves the note at Path into the vault's .trash folder, as a drop
+	// on the sidebar's trash target does.
+	Trash
 )
 
 // Action carries exactly the values its Kind uses.
@@ -569,6 +572,11 @@ func cardMenu(b ui.Element, card Card, moveFolders func() []string, dispatch fun
 		}
 		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, Path: card.Path})
+		}
+		// The last item takes the card away, so nothing follows it.
+		m.Separator()
+		if m.Item(locales.CommonMoveToTrash()).Danger().Chosen() {
+			emit(dispatch, Action{Kind: Trash, Path: card.Path})
 		}
 	})
 }

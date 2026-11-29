@@ -1161,6 +1161,10 @@ func CommonCopiedLink() string { return Catalog.Format(i18n.Locale(), "commonCop
 // in the language the app shows.
 func CommonMoveTo() string { return Catalog.Format(i18n.Locale(), "commonMoveTo", nil) }
 
+// CommonMoveToTrash says "移到回收站"
+// in the language the app shows.
+func CommonMoveToTrash() string { return Catalog.Format(i18n.Locale(), "commonMoveToTrash", nil) }
+
 // CommonVaultRoot says "库根目录"
 // in the language the app shows.
 func CommonVaultRoot() string { return Catalog.Format(i18n.Locale(), "commonVaultRoot", nil) }

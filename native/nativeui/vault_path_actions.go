@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -51,6 +52,73 @@ func (a *App) moveVaultItem(relative, target string) {
 		destination = absolute
 	}
 	a.moveTreeEntries([]string{source}, destination)
+}
+
+// trashVaultItem moves one vault-relative item into the vault's own .trash
+// folder. A dot-prefixed folder is already outside the tree, search and the
+// agent's workspace, so the item leaves the UI without being deleted: it stays
+// on disk, numbered if its name is taken there. Restoring it is deliberately
+// out of scope; the user can move it back by hand.
+func (a *App) trashVaultItem(relative string) {
+	if a == nil || a.root == "" || strings.TrimSpace(relative) == "" {
+		return
+	}
+	relative = filepath.ToSlash(filepath.Clean(filepath.FromSlash(relative)))
+	if relative == ".trash" || strings.HasPrefix(relative, ".trash/") {
+		return
+	}
+	source, ok := a.absoluteVaultPath(relative)
+	if !ok {
+		return
+	}
+	if _, err := os.Lstat(source); err != nil {
+		return
+	}
+	trash := filepath.Join(a.root, ".trash")
+	if err := os.MkdirAll(trash, 0o755); err != nil {
+		a.notice(locales.CommonMoveFailed(err.Error()))
+		return
+	}
+	// Close before moving: applyTreeMoves would otherwise carry a tab showing
+	// the document to its new path inside the trash, where nothing can show it.
+	a.closeTabsUnder(source)
+	// The selection follows the removed row; no row in .trash can keep it.
+	if pathAtOrInside(source, a.selectedPath) {
+		a.selectedPath = ""
+	}
+	// The move use case numbers a name already in the trash and drives the
+	// tree, the catalog and the home projection the way any move does.
+	a.moveTreeEntries([]string{source}, trash)
+}
+
+// closeTabsUnder closes every tab whose panes show source or a document inside
+// it, through closeTab so panes and the persisted workspace follow the same
+// path a click on a tab's close button takes.
+func (a *App) closeTabsUnder(source string) {
+	if a == nil || source == "" {
+		return
+	}
+	var closing []workspace.TabID
+	for _, tab := range a.workspaceState.Tabs {
+		for _, pane := range tab.Panes() {
+			if pathAtOrInside(source, pane.Document.Path) {
+				closing = append(closing, tab.ID)
+				break
+			}
+		}
+	}
+	for _, id := range closing {
+		a.closeTab(id)
+	}
+}
+
+// pathAtOrInside reports whether path is parent or a document inside it.
+func pathAtOrInside(parent, path string) bool {
+	if parent == "" || path == "" {
+		return false
+	}
+	parent, path = filepath.Clean(parent), filepath.Clean(path)
+	return path == parent || strings.HasPrefix(path, parent+string(filepath.Separator))
 }
 
 // moveVaultFolders lists every folder in the vault as a vault-relative path,
