@@ -26,7 +26,11 @@ func Run(deps Dependencies) error {
 		MinWidth: 720, MinHeight: 480, BackgroundColor: "light-dark(#f5f5f5, #1a1a1a)",
 		StateKey: "muse-native", Transparent: true, Vibrancy: mygo.VibrancyAcrylic,
 		TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 44,
-		TrafficLightPosition: &mygo.Point{X: 12, Y: 15}, View: a.View,
+		// The buttons sit on the tab strip's centre line: the strip band is 44
+		// and the active tab is 32 high, so its centre is 26 down. That is the
+		// relation Craft uses, and it stops the light row from reading a few
+		// points above the tabs.
+		TrafficLightPosition: &mygo.Point{X: 12, Y: 18}, View: a.View,
 		InstallMenu:     a.installNativeMenu,
 		OnReady:         func() { a.startupFromEnvironment() },
 		OnThemeUpdated:  a.invalidate,

@@ -263,3 +263,95 @@ func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
 		}
 	}
 }
+
+func TestEyebrowShowsItsControlsOnHover(t *testing.T) {
+	model := testModel()
+	model.Labels.Collapse = "Collapse"
+	model.Labels.Expand = "Expand"
+	tester, actions := render(t, model, false)
+
+	// Quiet until the pointer is in the row: the controls keep their place
+	// but take no input.
+	if err := tester.Click("Folders: New folder"); err == nil {
+		t.Fatal("a hidden eyebrow control was clickable")
+	}
+	label, ok := tester.Find("Folders")
+	if !ok {
+		t.Fatal("the folders label is missing")
+	}
+	tester.Move(label.X+label.W/2, label.Y+label.H/2)
+	tester.Frame()
+	if err := tester.Click("Folders: New folder"); err != nil {
+		t.Fatalf("new folder after hover: %v", err)
+	}
+	if err := tester.Click("Folders: Collapse"); err != nil {
+		t.Fatalf("collapse after hover: %v", err)
+	}
+	want := []Action{{Kind: NewFolder}, {Kind: ToggleFolders}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestCollapsedSectionsHideTheirRows(t *testing.T) {
+	model := testModel()
+	model.FoldersCollapsed = true
+	tester, _ := render(t, model, false)
+	if tester.HasText("Journal") || tester.HasText("Roadmap") {
+		t.Fatal("a collapsed folder section still lists its rows")
+	}
+	if !tester.HasText("Folders") {
+		t.Fatal("a collapsed section lost its label")
+	}
+}
+
+// dragFrom presses at from, crosses to to, and releases there.
+func dragFrom(tester *ui.Tester, fromX, fromY, toX, toY float32) {
+	tester.Press(fromX, fromY)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+	}
+	tester.Release(toX, toY)
+}
+
+func TestFolderRowTakesADroppedNote(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Inbox note.md", Title: "Inbox note"},
+		{Path: "Box", Title: "Box", Directory: true},
+	}
+	tester, actions := render(t, model, false)
+	note, ok := tester.Find("Inbox note")
+	if !ok {
+		t.Fatal("the note row is missing")
+	}
+	folder, ok := tester.Find("Box")
+	if !ok {
+		t.Fatal("the folder row is missing")
+	}
+	dragFrom(tester, note.X+note.W/2, note.Y+note.H/2, folder.X+folder.W/2, folder.Y+folder.H/2)
+	tester.Frame()
+
+	want := []Action{{Kind: MoveInto, Path: "Inbox note.md", TargetPath: "Box"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestFolderRowRefusesItsOwnSubtree(t *testing.T) {
+	model := testModel()
+	model.Tree = []TreeRow{
+		{Path: "Box", Title: "Box", Directory: true, Expanded: true},
+		{Path: "Box/Roadmap.md", Title: "Roadmap", Depth: 1},
+		{Path: "Box/Sub", Title: "Sub", Depth: 1, Directory: true},
+	}
+	tester, actions := render(t, model, false)
+	sub, _ := tester.Find("Sub")
+	folder, _ := tester.Find("Box")
+	dragFrom(tester, sub.X+sub.W/2, sub.Y+sub.H/2, folder.X+folder.W/2, folder.Y+folder.H/2)
+	tester.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("a folder took its own child: %+v", *actions)
+	}
+}

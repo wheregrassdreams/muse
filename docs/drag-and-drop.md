@@ -1,0 +1,152 @@
+# Drag and drop — the frame the surfaces share
+
+Status: framework in place, three surfaces wired. Context menus, tab reordering
+and the trash are the next slices.
+
+## What the toolkit already gives
+
+`mygo/ui` carries values between elements inside a window:
+
+- `el.Drag(value)` — a press that moves 4 DIPs starts a drag; a copy of the
+  element follows the pointer; a press that drags is not a click.
+- `ui.DragOver[T](el)` — the value is over `el` this frame, for previews.
+- `ui.Drop[T](el)` — the value was released on `el`; delivered once.
+- `el.DragMissed()` — released over nothing (and where), for "drag out".
+- The value's **Go type** selects the target: the innermost element asking for
+  that type takes the drop.
+
+So the toolkit answers *who gets it and when*. It says nothing about what a
+drag means, which is what this package adds.
+
+## The vocabulary
+
+`native/nativeui/workbench/framework/dnd`
+
+```
+Kind     what a thing is: Note, File, Folder, Tab
+Item     Kind + ID + Label. ID is whatever the owner calls it: a
+         vault-relative path, a tab id.
+Carried  Item + From (the surface it left), the value actually dragged.
+Zone     Accepts []Kind, Refuse(Carried), Drop(Carried).
+```
+
+Two calls do everything a surface needs:
+
+```go
+// a source says what it carries
+card = dnd.Carries(card, dnd.Item{Kind: dnd.Note, ID: path, Label: title}, "overview")
+
+// a zone says what it takes and what to ask for
+over := dnd.Takes(row, dnd.Zone{
+    Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
+    Refuse:  func(c dnd.Carried) bool { return inside(c.ID, row.Path) },
+    Drop:    func(c dnd.Carried) { emit(dispatch, Action{Kind: MoveInto, ...}) },
+})
+```
+
+**Zones never mutate anything.** `Drop` emits the surface's own intent — the
+same typed action its clicks emit — and the host turns it into a file move, a
+tab, or a delete. That is the property that makes a new surface cheap: a trash
+can is a zone that emits `Delete`, and no source changes.
+
+**Kinds are the contract, not the source.** A card, a tree row and a tab all
+carry `Item{Kind: Note}` when they stand for the same note, so a folder does
+not care where the drag started. `From` exists only for the cases where a
+surface must refuse its own rows (the strip refuses `tabs`; a folder refuses
+its own subtree).
+
+## Two constraints worth knowing
+
+1. **The innermost element asking for the type wins.** Every zone asks for
+   `dnd.Carried`, so **do not nest zones**. A zone that refuses an item while
+   nested inside another zone swallows the drop instead of passing it up. Zones
+   sit on the most specific thing that can take the drop — a row, a strip — not
+   on both a row and its list.
+2. **There is no "a drag is in flight" query yet.** A zone learns about a drag
+   only when the pointer is over it (`DragOver`). Affordances that must appear
+   *during* a drag anywhere (a trash that slides in) need one small toolkit
+   addition: exposing the current drag value on the context.
+
+## Refusal is part of the design
+
+Every wired zone refuses what it cannot mean:
+
+| Zone | Refuses |
+| --- | --- |
+| folder row | itself, its own subtree, anything already directly inside it |
+| tab strip | tabs dragged from the strip itself |
+
+A refused drop is a no-op, never an error.
+
+## Reordering with a live gap
+
+The strip answers a reorder the way Craft does: the dragged pill leaves its
+place and a gap sits where it would land, so the strip itself is the drop
+indicator. Three rules make it stable:
+
+- **The dragged pill keeps a zero-width slot.** It is still built, hidden and
+  clipped, at the same place in the tree. Removing it would end the press: the
+  toolkit tracks the drag by element, and a source that disappears stops
+  reporting `Dragging`.
+- **The gap is painted, not laid out.** An absolute box at the gap's place
+  marks it without changing the strip's width, so the `+` and the overflow
+  edges stay put.
+- **The pointer is judged against the pills as they show**, gap included, not
+  against a fresh re-flow: a re-flow moves the pills under the pointer, and the
+  index would chase its own result.
+
+The other pills move by translate (`dnd.Reflow` on the horizontal axis), so
+they slide as the gap changes. The drop emits `tabs.MoveTab(tabID, index)`,
+which the host applies with `workspace.Session.MoveTab` and persists.
+
+## Reflow: the rows a drop pushes aside
+
+`dnd.Reflow` is the other half of the feel. A list lays its rows out at their
+new places; `Reflow.Slide(now, key, y)` returns the offset that starts a row at
+the place it showed before, so insertions and removals close ranks instead of
+jumping:
+
+```go
+dy := reflow.Slide(c.Now(), row.Path, index*(rowHeight+1))
+ui.Box(c).Translate(0, dy).Children(drawRow)
+if reflow.Moving() { c.After(16 * time.Millisecond) }
+```
+
+180 ms, cubic ease-out, retargets from where the row shows if a second change
+lands mid-slide. The overview's masonry keeps its own two-dimensional version
+(`vaulthome.GridState`); the sidebar tree uses `dnd.Reflow`.
+
+## What is wired today
+
+| Surface | As a source | As a zone |
+| --- | --- | --- |
+| overview card | `Note` (vault-relative path) | — |
+| tab | `Note` (the document the tab shows) | — |
+| sidebar tree row | `Folder` / `Note` / `File` | folders take notes, files and folders (move) |
+| tab strip | — | takes notes and files (open as a tab) |
+
+Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEntries`.
+
+## Adding a surface (the trash, for instance)
+
+1. Pick the kinds it takes.
+2. Render it with `dnd.Takes(el, dnd.Zone{Accepts: …, Drop: func(c) { emit(Delete…) }})`.
+3. Paint the `over` state.
+
+No change to cards, rows or tabs.
+
+## Next
+
+- **Context menus** for cards, rows and tabs, sharing the same intent vocabulary.
+- **Dropping onto the editor**: a zone over the document takes notes (insert
+  `[[note]]`) and images (insert `![[image]]`), with a caret where the link
+  would land. Needs the editor's point-to-offset hit test exposed to the
+  surface, and `Content.Replace` for an undoable insert.
+- **Reorder preview while the strip overflows**: the scrolled strip keeps the
+  plain layout for now.
+- **Trash** as a zone that takes every kind.
+- **Drag out of the window**: the toolkit reports `DragMissed` with the drop
+  point; a tab can become a window there.
+- **A compact drag chip**: today the copy under the pointer is the whole
+  element, which is heavy for a card. Needs a toolkit hook for a custom image,
+  or a small handle element to drag instead.

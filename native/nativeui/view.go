@@ -121,7 +121,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	}
 	ui.Column(c).Width(a.panelWidth).FillHeight().Children(func() {
 		bar := c.TitleBar()
-		ui.Row(c).Height(max(float32(44), bar.Height)).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
+		ui.Row(c).Height(titleBand).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
 			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
 				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.togglePanel(shellui.SurfaceAgent) })
 			}
@@ -611,7 +611,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	}
 	return noteeditor.HeaderModel{
 		Flat:       flat,
-		PanelWidth: a.panelW, HeaderHeight: max(float32(44), c.TitleBar().Height),
+		PanelWidth: a.panelW, HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.navigationHistory != nil && a.navigationHistory.CanMove(-1),
 		HasNext:       a.navigationHistory != nil && a.navigationHistory.CanMove(1),
 		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.status,

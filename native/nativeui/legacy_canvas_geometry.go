@@ -9,6 +9,10 @@ const (
 	canvasPadding float32 = 8
 	cardBorder    float32 = 1
 	editorHeaderH float32 = 44
+	// titleBand is the strip the traffic lights live in. It stays 44 however
+	// far down the buttons are placed, so putting them on the tab strip's
+	// centre line does not grow the rows that keep clear of them.
+	titleBand float32 = 44
 )
 
 // editorHeader is retained as the narrow callback used by hosted image
@@ -17,11 +21,7 @@ const (
 func (a *App) editorHeader(c *ui.Context) { a.renderEditorHeader(c, false) }
 
 func (a *App) headerH(c *ui.Context) float32 {
-	height := float32(editorHeaderH)
-	if a != nil && a.flat && c != nil && c.TitleBar().Height > height {
-		height = c.TitleBar().Height
-	}
-	return height
+	return editorHeaderH
 }
 
 // canvasLeft follows the card as the context panel opens and closes, while

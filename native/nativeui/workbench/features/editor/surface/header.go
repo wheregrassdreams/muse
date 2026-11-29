@@ -57,7 +57,10 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	}
 	height := model.HeaderHeight
 	if height <= 0 {
-		height = max(float32(44), c.TitleBar().Height)
+		// The app's title band, not the native title bar: the traffic lights
+		// are placed inside that band, so their offset does not size the
+		// document header.
+		height = 44
 	}
 	bar := c.TitleBar()
 	right := float32(18) + bar.Right

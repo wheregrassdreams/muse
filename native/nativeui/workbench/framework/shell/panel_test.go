@@ -599,3 +599,31 @@ func TestLayoutOmitsPanelRendererWhenCollapsed(t *testing.T) {
 		t.Fatalf("collapsed panel rendered %d times", panelCalls)
 	}
 }
+
+func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
+	home := false
+	layout := NewLayout(LayoutPorts{
+		Frame: func() Frame {
+			return Frame{PanelOpen: true, PanelWidth: 248, HomeCanvas: home, TabsOutside: true}
+		},
+		RenderTabs: func(c *ui.Context) {
+			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
+		},
+		RenderCanvas: func(*ui.Context, bool) {},
+	})
+	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester.Frame()
+	card, ok := tester.Find("tabs-marker")
+	if !ok {
+		t.Fatal("the card canvas shows no tab strip")
+	}
+	home = true
+	tester.Frame()
+	homeRow, ok := tester.Find("tabs-marker")
+	if !ok {
+		t.Fatal("the home canvas shows no tab strip")
+	}
+	if card.Y != homeRow.Y {
+		t.Fatalf("the tab strip moved from y=%v to y=%v when the home canvas opened", card.Y, homeRow.Y)
+	}
+}

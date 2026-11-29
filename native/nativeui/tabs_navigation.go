@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	workspaceapp "muse/application/workspace"
+	doctypes "muse/document/types"
 	"muse/locales"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
 	"muse/workspace"
@@ -21,6 +22,13 @@ func (a *App) openNoteInTab(path string) {
 	}
 	a.homeVisible = false
 	a.markRecent(path)
+	// An image is not a note: the sidebar's tree lists every file in the
+	// vault, so a click on one has to reach the image viewer instead of the
+	// text surface, whose session cannot hold its bytes.
+	if doctypes.IsImagePath(path) {
+		a.openImageDocument(path, true)
+		return
+	}
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
 		return

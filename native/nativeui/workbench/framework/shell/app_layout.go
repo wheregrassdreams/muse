@@ -248,7 +248,8 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	// tab strip slides with the sidebar rather than jumping when it closes.
 	trafficInset := HeaderInset(panelWidth, frame.PanelWidth)
 	tabsRow := func(background ui.Color, height float32, horizontal float32) {
-		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal)
+		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal).
+			AlignItems(ui.Center)
 		if background != (ui.Color{}) {
 			row.Background(background)
 		}
@@ -262,7 +263,9 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	}
 	if frame.HomeCanvas {
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
-			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
+			// The same band as the floating card's, so the pill keeps one line
+			// when the view changes rather than stepping up by the inset.
+			tabsRow(ui.Color{}, TabsHeight+CanvasInset, trafficInset+4)
 			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 				l.ports.RenderCanvas(c, false)
 			})
@@ -310,10 +313,15 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	}
 	// Card chrome. Tabs can sit inside the card or on the canvas above it.
 	ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
+		cardTopInset := CanvasInset
 		if frame.TabsOutside {
-			tabsRow(ui.Color{}, TabsHeight, trafficInset+4)
+			// The strip takes the canvas inset above the card with it, so the
+			// active tab is centred between the window's edge and the card
+			// instead of sitting high with the whole inset hanging below it.
+			tabsRow(ui.Color{}, TabsHeight+CanvasInset, trafficInset+4)
+			cardTopInset = 0
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(CanvasInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
 			cardBackground := appearance.Paper(theme.Dark)
 			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip().Background(cardBackground)
 			if theme.Dark {

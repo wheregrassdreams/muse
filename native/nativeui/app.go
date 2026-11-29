@@ -64,9 +64,11 @@ import (
 	findreplaceui "muse/nativeui/workbench/features/search/findreplace"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	settingsui "muse/nativeui/workbench/features/settings"
+	tabsui "muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/diagnostics"
+	"muse/nativeui/workbench/framework/dnd"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
@@ -171,8 +173,18 @@ type App struct {
 	homeScroll           ui.ScrollState
 	homeGrid             vaulthome.GridState
 	tabsScroll           ui.ScrollState
-	sidebarScroll        ui.ScrollState
-	previewDocs          map[string]*mdoc.Doc
+	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
+	// the gap where it would land.
+	tabsDrag      tabsui.DragState
+	sidebarScroll ui.ScrollState
+	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
+	// behind its label, as Craft's folder heading does.
+	typesCollapsed   bool
+	foldersCollapsed bool
+	// sidebarReflow slides the tree rows that a drop, an open folder or a
+	// removed note pushed aside.
+	sidebarReflow dnd.Reflow
+	previewDocs   map[string]*mdoc.Doc
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。

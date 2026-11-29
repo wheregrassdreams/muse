@@ -25,6 +25,7 @@ var (
 	ErrSurfaceUnavailable = errors.New("noteeditor: editor surface factory is not configured")
 	ErrIncompleteSurface  = errors.New("noteeditor: editor surface is missing required command capabilities")
 	ErrContentClosed      = errors.New("noteeditor: content is closed")
+	ErrNotText            = errors.New("noteeditor: the file is not UTF-8 text")
 )
 
 type ActionKind uint8
@@ -384,6 +385,12 @@ func NewContent(
 		note = document.NewNote(note.Path, note.Source, document.RevisionOf(note.Source))
 	}
 	source, crlf := normalizeDiskSource(note.Source)
+	if !utf8.ValidString(source) {
+		// The editing session builds its spans from runes and panics on a byte
+		// that is not text. A binary file the tree offered (an image, a lock
+		// file) is refused here instead of taking the window down.
+		return nil, ErrNotText
+	}
 	doc := documentapp.NewSession(dependencies.Documents, dependencies.Recovery, dependencies.History, dependencies.Events)
 	doc.Open(note.Path, note.Source)
 	session := editor.NewSession(source)

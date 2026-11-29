@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/dnd"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
 )
@@ -104,15 +105,20 @@ type Action struct {
 }
 
 const (
-	headerGap        = 12
-	titleMinWidth    = 150
-	searchWidth      = 160
-	searchMinWidth   = 150
-	cardMinHeight    = 320
-	cardPadding      = 20
-	cardRadius       = 14
-	previewFontSize  = 11.5
-	cardFade         = 34
+	headerGap      = 12
+	titleMinWidth  = 150
+	searchWidth    = 160
+	searchMinWidth = 150
+	cardMinHeight  = 320
+	cardPadding    = 20
+	cardRadius     = 14
+	cardFade       = 34
+	// cardMiniature shrinks the preview's whole typographic set — headings,
+	// body, line heights and block gaps all follow notepreview's body size —
+	// so a card shows a page seen from above, not a column of prose. The
+	// title stays legible and the note beneath it reads as texture, which is
+	// what lets an image or a second section show.
+	cardMiniature    = 0.8
 	excerptRuneLimit = 240
 	gridGap          = 16
 	homeHeaderH      = 76
@@ -135,7 +141,15 @@ const (
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	ui.Box(c).Fill().Clip().Children(func() {
+	// page is the surface the cards live on, measured every frame: the grid
+	// takes its width from here so a card can never be laid out wider than
+	// the page it is in.
+	var page ui.Handle
+	ui.Box(c).Fill().Clip().Bind(&page).Children(func() {
+		pageW := page.Bounds(c).W
+		if pageW > 0 {
+			pageW -= 2 * 24 // the page's own side margins
+		}
 		if len(model.Cards) == 0 {
 			ui.Column(c).Fill().Padding(homeHeaderH+18, 24, 20, 24).Children(func() {
 				emptyState(c, model, dark, dispatch)
@@ -168,7 +182,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				case List:
 					listView(c, model.Cards, dark, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, dispatch)
 				}
 			})
 		})
@@ -278,36 +292,31 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // gridView lays the cards out as two independent columns, so cards of
 // different heights nest like Craft's overview rather than forcing a rigid
 // equal-height row.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, dispatch func(Action)) {
 	cards = append([]Card(nil), cards...)
 	for i := range cards {
 		cards[i].Variant = i
 	}
 	if state == nil {
-		// Without state the grid still lays out, without the reflow
-		// animation: both columns, cards flowing top to bottom.
-		left, right := masonryColumns(cards)
-		column := func(items []Card) {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
-				for _, card := range items {
-					noteCard(c, card, dark, 0, 0, dispatch)
-				}
-			})
-		}
-		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
-			column(left)
-			column(right)
-		})
+		masonryGrid(c, cards, dark, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
-	width := state.handle.Bounds(c).W
+	width := pageW
+	if width <= 0 {
+		width = state.handle.Bounds(c).W
+	}
 	if width <= 0 {
 		width = state.width
 	}
 	if width <= 0 {
-		windowW, _ := c.Size()
-		width = max(windowW-2*24-156, gridCardMinWidth)
+		// Nothing has been measured yet. Draw the flexible columns for this
+		// frame instead of guessing a width from the window: a guess puts
+		// cards wider than the page, and the page keeps their width for as
+		// long as they are in it. Ask for the next frame, which measures it.
+		masonryGrid(c, cards, dark, dispatch)
+		c.After(16 * time.Millisecond)
+		return
 	}
 	state.width = width
 	slots, cardW, cols := gridLayout(cards, width)
@@ -341,6 +350,24 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, dispatch
 	if moving {
 		c.After(16 * time.Millisecond)
 	}
+}
+
+// masonryGrid lays the cards in two flexible columns, without the reflow
+// animation, for a frame whose page width is not measured yet: the columns
+// give the cards their width, so nothing can be laid out wider than the page.
+func masonryGrid(c *ui.Context, cards []Card, dark bool, dispatch func(Action)) {
+	left, right := masonryColumns(cards)
+	column := func(items []Card) {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
+			for _, card := range items {
+				noteCard(c, card, dark, 0, 0, dispatch)
+			}
+		})
+	}
+	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+		column(left)
+		column(right)
+	})
 }
 
 // masonryColumns greedily assigns each card to the currently shorter column.
@@ -379,9 +406,9 @@ func cardAspectFor(card Card) float32 {
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
 func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispatch func(Action)) {
-	scale := float32(1)
+	scale := float32(cardMiniature)
 	if width > 0 {
-		scale = min(max(width/gridCardWidth, 0.8), 1.05)
+		scale = min(max(width/gridCardWidth, 0.8), 1.05) * cardMiniature
 	}
 	b := ui.ButtonBase(c).FillWidth().MinWidth(0).
 		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start).
@@ -395,6 +422,9 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, dispat
 	} else {
 		b = b.AspectRatio(cardA4)
 	}
+	// The card is the note: it can be dragged onto the tab strip, into a
+	// folder, or anywhere else a zone takes notes.
+	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
 	// Hover paints nothing: a colour change under the pointer animates a
 	// frame, which makes the wheel's glide stutter as cards pass beneath it.
 	if b.Pressed() {

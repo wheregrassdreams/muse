@@ -8,9 +8,15 @@
 package sidebar
 
 import (
+	"path"
+	"strings"
+	"time"
+
 	"github.com/egoist/mygo/ui"
+	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/dnd"
 	"muse/theme"
 )
 
@@ -54,6 +60,13 @@ type ViewModel struct {
 	ScrollEdge bool
 	// Scroll keeps the rows' place.
 	Scroll *ui.ScrollState
+	// TypesCollapsed and FoldersCollapsed fold a section's rows away behind
+	// its label; the label and its controls stay.
+	TypesCollapsed   bool
+	FoldersCollapsed bool
+	// TreeReflow slides the tree rows a drop pushed aside. The host owns it,
+	// so the rows keep their places between frames.
+	TreeReflow *dnd.Reflow
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -70,6 +83,10 @@ type Labels struct {
 	AI          string
 	NewNote     string
 	NewFolder   string
+	// Collapse and Expand name the eyebrow's fold control. The locale catalog
+	// has no expand key yet, so its default is the English word.
+	Collapse string
+	Expand   string
 
 	// OpenFolder, OpenFile and Outline label the vault menu.
 	OpenFolder string
@@ -91,6 +108,8 @@ func DefaultLabels() Labels {
 		AI:          locales.AiAssistant(),
 		NewNote:     locales.DocumentNew(),
 		NewFolder:   locales.FilesNewFolderMenu(),
+		Collapse:    locales.FilesCollapseMenu(),
+		Expand:      "Expand",
 		OpenFolder:  locales.MenuOpenFolder(),
 		OpenFile:    locales.CommonOpenFile(),
 		Outline:     locales.MenuOutline(),
@@ -110,6 +129,8 @@ func (l Labels) withDefaults() Labels {
 	l.AI = or(l.AI, d.AI)
 	l.NewNote = or(l.NewNote, d.NewNote)
 	l.NewFolder = or(l.NewFolder, d.NewFolder)
+	l.Collapse = or(l.Collapse, d.Collapse)
+	l.Expand = or(l.Expand, d.Expand)
 	l.OpenFolder = or(l.OpenFolder, d.OpenFolder)
 	l.OpenFile = or(l.OpenFile, d.OpenFile)
 	l.Outline = or(l.Outline, d.Outline)
@@ -152,6 +173,13 @@ const (
 	OpenFile
 	// ToggleOutline shows or hides the outline panel.
 	ToggleOutline
+	// ToggleTypes folds the types section's rows away behind its label.
+	ToggleTypes
+	// ToggleFolders folds the folders section's rows away behind its label.
+	ToggleFolders
+	// MoveInto moves the item at Path into the folder at TargetPath, as a
+	// drop on that folder row.
+	MoveInto
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -159,6 +187,7 @@ type Action struct {
 	Kind         ActionKind
 	CollectionID string
 	Path         string
+	TargetPath   string
 }
 
 var logoPurple = ui.Hex("#7c5cff")
@@ -179,6 +208,14 @@ const (
 	// icon and its gap.
 	brandNameMinWidth   = 214
 	brandNameMinWidthAI = 246
+
+	// An eyebrow is a quiet label until the pointer is in it, then a row with
+	// its own controls: craft puts a plus and a fold chevron on the folder
+	// heading, and the label alone would leave the section's two actions
+	// homeless.
+	eyebrowHeight     = 28
+	eyebrowRadius     = 6
+	eyebrowButtonSize = 20
 )
 
 // Render draws the sidebar into the area its parent gives it: the full height
@@ -216,22 +253,38 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			collectionRows(c, model.Collections, dispatch)
 			if len(model.Types) > 0 {
 				divider(c)
-				eyebrow(c, labels.Types)
-				typeRows(c, model.Types, dispatch)
+				eyebrow(c, labels.Types, eyebrowControls{
+					collapseLabel: labels.Collapse, expandLabel: labels.Expand,
+					collapsed: model.TypesCollapsed,
+					onToggle:  func() { emit(dispatch, Action{Kind: ToggleTypes}) },
+				})
+				if !model.TypesCollapsed {
+					typeRows(c, model.Types, dispatch)
+				}
 			}
 			divider(c)
-			eyebrow(c, labels.Folders)
-			treeRows(c, model.Tree, labels, dispatch)
+			eyebrow(c, labels.Folders, eyebrowControls{
+				newLabel:      labels.NewFolder,
+				collapseLabel: labels.Collapse, expandLabel: labels.Expand,
+				collapsed: model.FoldersCollapsed,
+				onNew:     func() { emit(dispatch, Action{Kind: NewFolder}) },
+				onToggle:  func() { emit(dispatch, Action{Kind: ToggleFolders}) },
+			})
+			if !model.FoldersCollapsed {
+				treeRows(c, model.Tree, model.TreeReflow, labels, dispatch)
+			}
 		})
 		footer(c, labels, dispatch)
 	})
 }
 
 // dragRow is the window drag band. It paints nothing: the system traffic
-// lights and the shell's absolute panel toggle own the left area.
+// lights and the shell's absolute panel toggle own the left area. Its height
+// stays dragRowMinHeight: the lights are placed inside this band, so moving
+// them down must not push the brand row with them.
 func dragRow(c *ui.Context) {
 	bar := c.TitleBar()
-	ui.Row(c).Height(max(float32(dragRowMinHeight), bar.Height)).Shrink(0).
+	ui.Row(c).Height(dragRowMinHeight).Shrink(0).
 		Padding(0, bar.Right, 0, bar.Left).DragWindow()
 }
 
@@ -438,7 +491,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their
 // depth's indent, files line their icons up under the folder's.
-func treeRows(c *ui.Context, rows []TreeRow, labels Labels, dispatch func(Action)) {
+func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, labels Labels, dispatch func(Action)) {
 	if len(rows) == 0 {
 		ui.Row(c).FillWidth().Padding(8, 8).Children(func() {
 			ui.Text(c, labels.EmptyTree).FontSize(12).
@@ -446,12 +499,24 @@ func treeRows(c *ui.Context, rows []TreeRow, labels Labels, dispatch func(Action
 		})
 		return
 	}
+	now := c.Now()
 	ui.Column(c).FillWidth().Gap(1).Children(func() {
-		for _, row := range rows {
+		for i, row := range rows {
 			row := row
-			treeRow(c, row, dispatch)
+			// A row the tree pushed aside — a folder opened, a note moved in
+			// or out — starts where it showed and slides to its new place.
+			dy := float32(0)
+			if reflow != nil {
+				dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
+			}
+			ui.Box(c).Translate(0, dy).Children(func() {
+				treeRow(c, row, dispatch)
+			})
 		}
 	})
+	if reflow != nil && reflow.Moving() {
+		c.After(16 * time.Millisecond)
+	}
 }
 
 // treeRow is one tree line: 28 high, indented by depth, a chevron for a
@@ -467,7 +532,40 @@ func treeRow(c *ui.Context, row TreeRow, dispatch func(Action)) {
 	line := ui.ButtonBase(c).Label(title).FillWidth().Height(rowHeight).Shrink(0).
 		Radius(rowRadius).Padding(0, 8, 0, 8+indent).Gap(6).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer)
+	// Every row can be dragged: a note into a folder, a folder onto another
+	// folder, a file anywhere a zone takes files.
+	kind := dnd.File
 	switch {
+	case row.Directory:
+		kind = dnd.Folder
+	case doctypes.IsMarkdownPath(row.Path):
+		kind = dnd.Note
+	}
+	line = dnd.Carries(line, dnd.Item{Kind: kind, ID: row.Path, Label: title}, "tree")
+	// A folder row is also a place things land. It refuses itself, its own
+	// subtree, and whatever already sits directly inside it.
+	dropping := false
+	if row.Directory {
+		dropping = dnd.Takes(line, dnd.Zone{
+			Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
+			Refuse: func(carried dnd.Carried) bool {
+				// An untitled tab names no file to move.
+				if carried.ID == "" {
+					return true
+				}
+				return carried.ID == row.Path ||
+					strings.HasPrefix(carried.ID, row.Path+"/") ||
+					path.Dir(carried.ID) == row.Path
+			},
+			Drop: func(carried dnd.Carried) {
+				emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: row.Path})
+			},
+		})
+	}
+	switch {
+	case dropping:
+		line.Background(theme.SidebarSelected(dark))
+		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
 		line.Background(theme.SidebarSelected(dark))
 	case line.Hovered():
@@ -509,10 +607,62 @@ func footer(c *ui.Context, labels Labels, dispatch func(Action)) {
 	})
 }
 
-func eyebrow(c *ui.Context, label string) {
-	ui.Row(c).FillWidth().Shrink(0).Padding(10, 6, 4, 6).Children(func() {
+// eyebrowControls are the actions a section label shows while the pointer is
+// in its row. A nil handler leaves that control out.
+type eyebrowControls struct {
+	newLabel      string
+	collapseLabel string
+	expandLabel   string
+	collapsed     bool
+	onNew         func()
+	onToggle      func()
+}
+
+// eyebrow draws a section label. It stays a quiet caption until the pointer
+// enters the row, when it grows a fill and its controls: a plus that makes a
+// new item and a chevron that folds the section, as Craft's folder heading
+// does.
+func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
+	t := c.Theme()
+	dark := t.Dark
+	row := ui.Row(c).FillWidth().Shrink(0).Height(eyebrowHeight).Radius(eyebrowRadius).
+		Padding(0, 6, 0, 8).Gap(2).AlignItems(ui.Center)
+	_, _, over := row.PointerPosition()
+	shown := over || row.Hovered()
+	if shown {
+		row.Background(hoverFill(t))
+	}
+	row.Children(func() {
 		ui.Text(c, label).FontSize(10.5).FontWeight(650).
-			TextColor(theme.Eyebrow(c.Theme().Dark)).SingleLine().Ellipsis("…")
+			TextColor(theme.Eyebrow(dark)).SingleLine().Ellipsis("…").Grow(1)
+		if controls.onNew != nil {
+			eyebrowButton(c, label, icons.Plus(), controls.newLabel, shown, controls.onNew)
+		}
+		if controls.onToggle != nil {
+			glyph, name := icons.ChevronDown(), controls.collapseLabel
+			if controls.collapsed {
+				glyph, name = icons.Chevron(), controls.expandLabel
+			}
+			eyebrowButton(c, label, glyph, name, shown, controls.onToggle)
+		}
+	})
+}
+
+// eyebrowButton is one control of a section label. It keeps its place while
+// hidden, so the label never shifts as the controls fade in. Its accessible
+// name carries the section, so the two sections' controls stay distinct.
+func eyebrowButton(c *ui.Context, section string, glyph *ui.SVG, name string, shown bool, onClick func()) {
+	b := ui.ButtonBase(c).Size(eyebrowButtonSize, eyebrowButtonSize).Shrink(0).Padding(0).
+		Radius(5).Label(section + ": " + name).Tooltip(name)
+	if !shown {
+		b.Opacity(0).IgnoreInput(true)
+	}
+	if b.Hovered() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.OnClick(onClick)
+	b.Children(func() {
+		ui.Icon(c, glyph).Size(12, 12).TextColor(theme.SidebarIcon(c.Theme().Dark).Alpha(0.8))
 	})
 }
 
