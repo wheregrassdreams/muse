@@ -420,6 +420,18 @@ func TestVaultDocumentPathHeaderIsVaultRelative(t *testing.T) {
 	if got := a.docPath(); got != "Home.md" {
 		t.Fatalf("root note header path = %q, want Home.md", got)
 	}
+	// The floating card reveals its document header while the pointer is over
+	// the card's top strip.
+	ed, ok := tt.Find("文档")
+	if !ok {
+		t.Fatal("no editor")
+	}
+	hoverHeader := func() {
+		tt.Move(ed.X+ed.W/2, ed.Y+6)
+		tt.Frame()
+		tt.Frame()
+	}
+	hoverHeader()
 	if tt.HasText(filepath.Base(a.root) + "/Home.md") {
 		t.Fatalf("header leaked vault root into path: %q", tt.Texts())
 	}
@@ -431,6 +443,13 @@ func TestVaultDocumentPathHeaderIsVaultRelative(t *testing.T) {
 	tt.Frame()
 	if got := a.docPath(); got != "Projects/Atlas/Overview.md" {
 		t.Fatalf("nested note header path = %q, want vault-relative path", got)
+	}
+	hoverHeader()
+	if tt.HasText(filepath.Base(a.root) + "/Projects/Atlas/Overview.md") {
+		t.Fatalf("nested header leaked vault root into path: %q", tt.Texts())
+	}
+	if !tt.HasText("Projects/Atlas/Overview.md") {
+		t.Fatalf("nested header path missing: %q", tt.Texts())
 	}
 }
 

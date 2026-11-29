@@ -83,8 +83,9 @@ func TestOpenFolderDialogReturnsImmediately(t *testing.T) {
 	}
 }
 
-// The empty files panel used to stack a folder button and a "或打开单个文件"
-// link; both now live in one 打开… menu button, one row high.
+// The empty Files surface used to stack a folder button and a "或打开单个文件"
+// link. The redesigned sidebar leaves its folder tree empty ("还没有文件夹")
+// and opens a vault or a file from the brand row's one workspace menu.
 func TestFilesEmptyStateOpensFileOrFolderFromOneButton(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "one.md"), []byte("# One\n"), 0o644); err != nil {
@@ -102,14 +103,16 @@ func TestFilesEmptyStateOpensFileOrFolderFromOneButton(t *testing.T) {
 	a := New()
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !tt.HasText("打开文件或文件夹") {
-		t.Fatalf("empty state copy missing; texts=%q", tt.Texts())
+	if !tt.HasText("还没有文件夹") {
+		t.Fatalf("empty tree copy missing; texts=%q", tt.Texts())
 	}
-	if tt.HasText("或打开单个文件") {
-		t.Fatal("the separate open-a-file line is still rendered")
+	if tt.HasText("打开文件或文件夹") || tt.HasText("或打开单个文件") {
+		t.Fatal("the retired one-button empty-state copy is still rendered")
 	}
-	if err := tt.Click("打开文件或文件夹"); err != nil {
-		t.Fatalf("open menu: %v", err)
+	// The brand row's workspace button is the one place that opens a vault or
+	// a single file now; its menu must offer both.
+	if err := tt.Click("打开文件夹…"); err != nil {
+		t.Fatalf("workspace menu: %v", err)
 	}
 	items := strings.Join(tt.Menu(), ",")
 	if !strings.Contains(items, "打开文件…") || !strings.Contains(items, "打开文件夹…") {
