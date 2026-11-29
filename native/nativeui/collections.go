@@ -42,6 +42,9 @@ func (a *App) refreshLibrary() {
 	a.libraryReady = true
 	a.previewDocs = make(map[string]*mdoc.Doc)
 	a.homeCards = make(map[homeCardKey]vaulthome.Card)
+	// A rebuilt snapshot changes the projection even when its revisions did
+	// not move, as a new recent list does: the overview's cache re-derives.
+	a.homeViewReady = false
 	if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
 		a.activeCollection = library.IDRecent
 		if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
@@ -113,15 +116,69 @@ func (a *App) activeCollectionModel() (library.Collection, bool) {
 	return a.librarySnapshot.Collection(a.activeCollection)
 }
 
+// homeViewKey identifies one projection of the overview's cards: the
+// collection at a vault revision, under a search text, in a presentation.
+type homeViewKey struct {
+	root       string
+	collection string
+	files      uint64
+	index      uint64
+	search     string
+	mode       int
+}
+
+// homeCardList returns the overview's cards, its note count and a revision
+// that changes with them. A frame reuses the slice it built the frame before:
+// the collection is filtered and projected only when the vault revision, the
+// search text, the mode or the collection changes.
+func (a *App) homeCardList() (cards []vaulthome.Card, count int, revision uint64) {
+	key := a.overviewKey()
+	if a.homeViewReady && a.homeViewKey == key {
+		return a.homeViewCards, a.homeViewCount, a.homeViewRevision
+	}
+	notes := a.homeNotes(key)
+	cards = make([]vaulthome.Card, len(notes))
+	for i := range notes {
+		cards[i] = a.homeCard(notes[i])
+		cards[i].Variant = i
+	}
+	a.homeViewKey = key
+	a.homeViewCards = cards
+	a.homeViewCount = len(notes)
+	a.homeViewReady = true
+	a.homeViewRevision++
+	return cards, len(notes), a.homeViewRevision
+}
+
+func (a *App) overviewKey() homeViewKey {
+	return homeViewKey{
+		root: a.root, collection: a.activeCollection,
+		files: a.libraryFilesRevision, index: a.libraryIndexRevision,
+		search: searchKey(a.homeSearch), mode: a.homeMode,
+	}
+}
+
+// searchKey is the text a search matches: trimmed, in the case the filter
+// compares in. The cache keys on it, so "Note" and "note " are one query.
+func searchKey(text string) string {
+	return strings.ToLower(strings.TrimSpace(text))
+}
+
+// activeCollectionNotes is the collection's notes under the current search.
 func (a *App) activeCollectionNotes() []library.Note {
-	notes := a.librarySnapshot.NotesFor(a.activeCollection)
-	query := strings.ToLower(strings.TrimSpace(a.homeSearch))
-	if query == "" {
+	return a.homeNotes(a.overviewKey())
+}
+
+// homeNotes returns the notes of the key's collection that its search keeps.
+func (a *App) homeNotes(key homeViewKey) []library.Note {
+	notes := a.librarySnapshot.NotesFor(key.collection)
+	if key.search == "" {
 		return notes
 	}
 	filtered := make([]library.Note, 0, len(notes))
 	for _, note := range notes {
-		if strings.Contains(strings.ToLower(note.Title), query) || strings.Contains(strings.ToLower(note.Body), query) {
+		if strings.Contains(strings.ToLower(note.Title), key.search) ||
+			strings.Contains(strings.ToLower(note.Body), key.search) {
 			filtered = append(filtered, note)
 		}
 	}
