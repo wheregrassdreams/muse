@@ -787,6 +787,8 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	blockactions.Render(c, blockactions.Model{
 		Bounds: bounds,
 		Dark:   e.lk.dark,
+		// The row sits on the picture: clear glass keeps its colours.
+		Frost: actionbutton.FrostClear,
 		Actions: []blockactions.Action{
 			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
 				e.Focus()
@@ -838,6 +840,8 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		blockactions.Render(c, blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
+			// The row sits over the page: regular glass frosts it.
+			Frost: actionbutton.FrostRegular,
 			Actions: []blockactions.Action{
 				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
 					e.Focus()

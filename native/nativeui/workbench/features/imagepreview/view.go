@@ -318,10 +318,12 @@ func controlsWidth() float32 {
 }
 
 // toolbarButton is one command: the shared icon button, whose label is both
-// its accessible name and its tooltip.
+// its accessible name and its tooltip. The toolbar floats over the dark
+// backdrop and often a photo, so its buttons wear clear glass.
 func toolbarButton(c *ui.Context, key string, icon *ui.SVG, label string, shape actionbutton.Shape, click func()) {
 	actionbutton.Render(c, actionbutton.Model{
-		Key: key, Icon: icon, Label: label, Shape: shape, OnClick: click,
+		Key: key, Icon: icon, Label: label, Shape: shape,
+		Frost: actionbutton.FrostClear, OnClick: click,
 	})
 }
 
