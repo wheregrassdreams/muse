@@ -34,8 +34,10 @@ func TestDarkIconsStayReadable(t *testing.T) {
 			}
 		}
 	}
-	// The title band behind the button, just outside its box.
-	surface := img.RGBAAt(int(r.X+r.W)+8, int(r.Y+r.H/2))
+	// The band behind the button. The row packs its buttons edge to edge, so
+	// the gutter on the right is already the search icon's stroke; the button
+	// itself paints only on hover, so its left padding is bare band.
+	surface := img.RGBAAt(int(r.X)+2, int(r.Y+r.H/2))
 	ratio := contrastRatio(brightest, iconLuminance(surface))
 	if ratio < 4.5 {
 		t.Fatalf("the icon's brightest stroke has %.2f:1 contrast against its surface, want at least 4.5:1", ratio)
