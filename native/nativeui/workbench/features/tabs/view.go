@@ -5,9 +5,12 @@
 package tabs
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	icons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/dnd"
 	"muse/theme"
 )
 
@@ -41,12 +44,15 @@ const (
 	Chrome
 )
 
-// Tab is one open document.
+// Tab is one open document. Path is the note the tab shows, vault-relative,
+// so a tab dragged out of the strip carries the note itself: dropping it on a
+// folder moves the document, as dragging a card does.
 type Tab struct {
 	ID     string
 	Title  string
 	Active bool
 	Dirty  bool
+	Path   string
 }
 
 // MenuItem is one entry of the flat bar's more menu.
@@ -80,6 +86,22 @@ type ViewModel struct {
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
 	Surface ui.Color
+	// Drag is the strip's reorder in flight, owned by the host so the gap
+	// survives between frames. Unset leaves reordering off.
+	Drag *DragState
+}
+
+// DragState is one reorder of the strip: which tab is out of the flow and
+// where it would come back. The view fills it while the strip renders.
+type DragState struct {
+	// TabID is the tab being dragged, empty when none is.
+	TabID string
+	// Index is where a drop would put it, among the tabs left in the flow.
+	Index int
+	// Over reports whether the pointer is over the strip this frame.
+	Over bool
+	// Reflow slides the pills that the gap pushes aside.
+	Reflow dnd.Reflow
 }
 
 // ActionKind names a user intent.
@@ -94,14 +116,20 @@ const (
 	Forward
 	Info
 	More
+	// OpenPath opens a note dropped on the strip as a tab; Path is set.
+	OpenPath
+	// MoveTab reorders the strip: TabID moves to Index.
+	MoveTab
 )
 
 // Action is one user intent. TabID is set for Activate and Close; ItemID for
-// More.
+// More; Path for OpenPath.
 type Action struct {
 	Kind   ActionKind
 	TabID  string
 	ItemID string
+	Path   string
+	Index  int
 }
 
 const (
@@ -109,11 +137,14 @@ const (
 	barPadding float32 = 8
 	barGap     float32 = 4
 
-	tabHeight   float32 = 28
-	tabRadius   float32 = 7
-	tabPadX     float32 = 7
-	tabGap      float32 = 6
-	tabInnerGap float32 = 5
+	// The pill fills about three quarters of the bar and rounds at roughly a
+	// third of its own height. A shorter pill with a smaller radius read as a
+	// squashed strip next to the paper below it.
+	tabHeight   float32 = 32
+	tabRadius   float32 = 12
+	tabPadX     float32 = 12
+	tabGap      float32 = 8
+	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
 	tabMaxWidth float32 = 160
@@ -162,7 +193,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 	} else if model.ShowHome {
 		children++
-		leftWidth += navSize
+		leftWidth += tabHeight
 	}
 	if showTabs {
 		children++
@@ -186,11 +217,85 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		stripWidth += float32(len(widths)-1) * tabGap
 	}
 
+	// Reordering: the dragged pill leaves the flow, so the strip shows by
+	// itself where it would land.
+	dragged, gapWidth := -1, float32(0)
+	if model.Drag != nil && model.Drag.TabID != "" {
+		for i, tab := range model.Tabs {
+			if tab.ID == model.Drag.TabID {
+				dragged, gapWidth = i, widths[i]
+				break
+			}
+		}
+	}
+	insertAt := -1
+	dragFlow := map[int]float32(nil)
+	dragGapX := float32(-1)
+
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
 		Padding(0, barPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
+	// Where the dragged pill would land, against the pills as they show now:
+	// the gap of the last frame is part of the layout the pointer is judged
+	// on, so picking a place is stable instead of chasing its own result.
+	if dragged >= 0 && stripWidth <= available {
+		before := 0
+		switch {
+		case model.Mode == Flat && model.ShowHistory:
+			before = 2
+		case model.Mode != Flat && model.ShowHome:
+			before = 1
+		}
+		stripLeft := barPadding + leftWidth + float32(before)*barGap
+		prev := dragged
+		if model.Drag.Over && model.Drag.Index >= 0 {
+			prev = model.Drag.Index
+		}
+		if prev > len(model.Tabs)-1 {
+			prev = dragged
+		}
+		xs, gapX := flowLayout(model.Tabs, widths, dragged, prev, gapWidth)
+		dragFlow = xs
+		dragGapX = gapX
+		insertAt = 0
+		if px, _, over := bar.PointerPosition(); over {
+			local := px - stripLeft
+			for i := range model.Tabs {
+				if i == dragged {
+					continue
+				}
+				if local < xs[i]+widths[i]/2 {
+					break
+				}
+				insertAt++
+			}
+		}
+	}
+	// The strip takes what is dragged onto it: a note from an overview opens
+	// as a tab, a pill from the strip reorders.
+	over := dnd.Takes(bar, dnd.Zone{
+		Accepts: []dnd.Kind{dnd.Note, dnd.File},
+		// A tab with no note has nothing to open here; it can still reorder.
+		Refuse: func(carried dnd.Carried) bool {
+			return carried.From != "tabs" && carried.ID == ""
+		},
+		Drop: func(carried dnd.Carried) {
+			if carried.From == "tabs" && insertAt >= 0 {
+				emit(dispatch, Action{Kind: MoveTab, TabID: carried.Tab, Index: insertAt})
+				return
+			}
+			emit(dispatch, Action{Kind: OpenPath, Path: carried.ID})
+		},
+	})
+	if model.Drag != nil {
+		model.Drag.Index = insertAt
+		model.Drag.Over = over
+	}
+	if over && dragged < 0 {
+		bar.Background(c.Theme().SurfaceHover.Alpha(0.5))
+	}
 	bar.Children(func() {
 		if model.Mode == Flat {
 			if model.ShowHistory {
@@ -198,7 +303,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
 			}
 		} else if model.ShowHome {
-			homeButton(c, model.HomeActive, dark, dispatch)
+			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
 		}
 		if showTabs {
 			if stripWidth > available {
@@ -213,7 +318,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 							Gap(tabGap).AlignItems(ui.Center)
 						strip.Children(func() {
 							for i, tab := range model.Tabs {
-								tabView(c, tab, widths[i], dark, model.Style, dispatch)
+								tabView(c, tab, widths[i], dark, model.Style, model.Drag, dispatch)
 							}
 						})
 					})
@@ -232,8 +337,43 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				strip := ui.Row(c).Height(tabHeight).Width(stripWidth).Shrink(0).Clip().
 					Gap(tabGap).AlignItems(ui.Center)
 				strip.Children(func() {
+					now := c.Now()
+					natural := float32(0)
 					for i, tab := range model.Tabs {
-						tabView(c, tab, widths[i], dark, model.Style, dispatch)
+						w := widths[i]
+						hidden := i == dragged
+						if hidden {
+							w = 0
+						}
+						target := natural
+						if x, ok := dragFlow[i]; ok {
+							target = x
+						}
+						// The placed pills slide into the flow that opened the
+						// gap; the dragged one keeps a zero-wide slot, so its
+						// element stays in the strip and the press survives.
+						dx := target - natural
+						if model.Drag != nil {
+							dx += model.Drag.Reflow.Slide(now, tab.ID, target)
+						}
+						box := ui.Box(c).Translate(dx, 0).Shrink(0)
+						if hidden {
+							box = box.Width(0).Clip().Opacity(0).IgnoreInput(true)
+						}
+						box.Children(func() {
+							tabView(c, tab, widths[i], dark, model.Style, model.Drag, dispatch)
+						})
+						natural += w + tabGap
+					}
+					// The gap is painted, not laid out: it marks where the pill
+					// would land without moving the strip's own width.
+					if dragged >= 0 && dragGapX >= 0 {
+						ui.Box(c).Absolute().Left(dragGapX).Top(0).
+							Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
+							Background(theme.SidebarSelected(dark).Alpha(0.55))
+					}
+					if model.Drag != nil && model.Drag.Reflow.Moving() {
+						c.After(16 * time.Millisecond)
 					}
 				})
 			}
@@ -251,6 +391,34 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Spacer(c).DragWindow()
 	})
+}
+
+// flowLayout gives each pill its place while a drag is in flight: the
+// dragged one keeps a zero-width slot (its element stays in the strip, so the
+// press survives) and the gap sits where it would land. Natural positions and
+// these differ only by the pills that shifted, which is what the strip
+// translates by.
+func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32) (map[int]float32, float32) {
+	xs := make(map[int]float32, len(tabs))
+	x, placed, gapX := float32(0), 0, float32(-1)
+	for i := range tabs {
+		if i == dragged {
+			xs[i] = x // no width, but the row still keeps its gap
+			x += tabGap
+			continue
+		}
+		if placed == insertAt {
+			gapX = x
+			x += gap + tabGap
+		}
+		xs[i] = x
+		x += widths[i] + tabGap
+		placed++
+	}
+	if placed == insertAt && gapX < 0 {
+		gapX = x
+	}
+	return xs, gapX
 }
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
@@ -284,24 +452,32 @@ func tabEdgeShadow(c *ui.Context, right bool) {
 	})
 }
 
+// measureText sizes a title the way tabView paints it, so the strip allocates
+// exactly the width the label needs.
 func measureText(c *ui.Context, text string) float32 {
 	if text == "" {
 		return 0
 	}
-	w, _ := c.MeasureText(0, ui.Span{Text: text, Size: 12.5, Weight: 500})
+	w, _ := c.MeasureText(0, ui.Span{Text: text, Size: 13, Weight: 400})
 	return w
 }
 
-func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, dispatch func(Action)) {
+func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, drag *DragState, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch style {
 	case Chrome:
 		height = 34
-		radius = []float32{8, 8, 0, 0}
+		radius = []float32{tabRadius, tabRadius, 0, 0}
 	}
-	b := ui.ButtonBase(c).Width(width).Height(height).Shrink(0).Padding(0).
+	b := ui.ButtonBase(c).Key("tab-pill-" + tab.ID).Width(width).Height(height).Shrink(0).Padding(0).
 		Radius(radius...).Label(tab.Title).Tooltip(tab.Title)
+	// The pill carries the note it shows and its own id: dropping it on a
+	// folder moves the document, dropping it back on the strip reorders it.
+	if drag != nil && b.Dragging() {
+		drag.TabID = tab.ID
+	}
+	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: tab.Path, Tab: tab.ID, Label: tab.Title}, "tabs")
 	_, _, over := b.PointerPosition()
 	hovered := over || b.Hovered()
 	switch {
@@ -322,11 +498,11 @@ func tabView(c *ui.Context, tab Tab, width float32, dark bool, style Style, disp
 				iconTint = theme.SidebarText(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
-			title := ui.Text(c, tab.Title).FontSize(12.5).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			// Selection is the pill, not a heavier glyph: the title keeps one
+			// weight throughout and only its colour follows the state.
 			switch {
-			case tab.Active:
-				title.FontWeight(500).TextColor(theme.SidebarText(dark))
-			case hovered:
+			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
@@ -366,15 +542,23 @@ func closeLabel(title string) string {
 	return locales.CommonClose() + " " + title
 }
 
-func homeButton(c *ui.Context, active, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(6).
+// homeButton is the Home location. It is drawn as one more pill of the strip,
+// with the same height, corner and fill rules as a tab: the fill means "this
+// is where you are", and a tab can never be active at the same time, so only
+// one of them is ever filled.
+func homeButton(c *ui.Context, active bool, style Style, dark bool, dispatch func(Action)) {
+	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
 		Label(homeLabel).Tooltip(homeLabel)
 	tint := theme.SidebarIcon(dark)
-	if active {
-		b.Background(theme.Paper(dark))
-		b.Border(1, theme.PaperBorder(dark))
+	switch {
+	case active && style == Inline:
+		// On the paper the pill is the quiet grey one, as a tab's is there.
+		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 		tint = theme.SidebarText(dark)
-	} else if b.Hovered() {
+	case active:
+		b.Background(theme.Paper(dark))
+		tint = theme.SidebarText(dark)
+	case b.Hovered():
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Home}) })

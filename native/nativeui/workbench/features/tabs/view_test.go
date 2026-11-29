@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/dnd"
 	"muse/theme"
 )
 
@@ -219,10 +220,10 @@ func TestActiveTabPaintsAPillOnTheBar(t *testing.T) {
 			tester.Frame()
 			image := tester.Image()
 
-			// Card layout: 8 bar padding, the 26 Home button, then 4 gap, so
-			// the tabs start at x=38. "A" is narrower than tabMinWidth, so the
-			// active pill is exactly tabMinWidth (64) wide.
-			tabsLeft := int(barPadding + navSize + barGap)
+			// Card layout: 8 bar padding, the Home pill (as tall as a tab),
+			// then 4 gap, so the tabs start at x=44. "A" is narrower than
+			// tabMinWidth, so the active pill is exactly tabMinWidth (64) wide.
+			tabsLeft := int(barPadding + tabHeight + barGap)
 			tabWidth := int(tabMinWidth)
 			closeLeft := tabsLeft + tabWidth - int(tabPadX+tabClose)
 			sampleX := closeLeft - 2 // the gap between the title and the close
@@ -234,15 +235,15 @@ func TestActiveTabPaintsAPillOnTheBar(t *testing.T) {
 			if pixelDistance(pill, bar) < 12 {
 				t.Fatalf("active tab %v does not stand out from the bar %v", pill, bar)
 			}
-			// The pill is 28 high inside the 44-high bar: y=pillTop+3 is
-			// inside it, y=pillTop-2 is bar.
+			// The pill is tabHeight high inside the bar: y=pillTop+3 is inside
+			// it, y=pillTop-2 is bar.
 			if pixelDistance(image.RGBAAt(sampleX, pillTop+3), image.RGBAAt(sampleX, pillTop-2)) < 12 {
-				t.Fatal("the active pill does not look 28 high in the 44-high bar")
+				t.Fatal("the active pill does not look shorter than the bar")
 			}
 			if got := image.RGBAAt(sampleX, centerY); pixelDistance(got, pill) != 0 {
 				t.Fatalf("pill pixel changed within its fill: %v against %v", got, pill)
 			}
-			// The 12px document icon starts 7 inside the pill and is drawn in
+			// The document icon starts tabPadX inside the pill and is drawn in
 			// SidebarText, so some of its box differs from the pill fill.
 			iconLeft := tabsLeft + int(tabPadX)
 			iconStroke := 0
@@ -291,4 +292,101 @@ func pixelDistance(a, b color.RGBA) int {
 		}
 	}
 	return d
+}
+
+func TestStripTakesANoteAsATab(t *testing.T) {
+	var actions []Action
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true,
+		Tabs: []Tab{{ID: "a", Title: "Home", Active: true}},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Gap(10).Padding(10).Children(func() {
+			dnd.Carries(ui.Box(c).Size(90, 30).Label("card"),
+				dnd.Item{Kind: dnd.Note, ID: "notes/atlas.md", Label: "Atlas"}, "overview")
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 640, 160, ui.TesterOptions{})
+	tester.Frame()
+
+	card, ok := tester.Find("card")
+	if !ok {
+		t.Fatal("the dragged card is missing")
+	}
+	strip, ok := tester.Find("Home")
+	if !ok {
+		t.Fatal("the strip is missing")
+	}
+	// The empty end of the strip, past the tabs and the plus.
+	dropX, dropY := strip.X+380, strip.Y+strip.H/2
+	tester.Press(card.X+20, card.Y+10)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tester.Move(card.X+20+(dropX-card.X-20)*f, card.Y+10+(dropY-card.Y-10)*f)
+	}
+	tester.Release(dropX, dropY)
+	tester.Frame()
+
+	want := []Action{{Kind: OpenPath, Path: "notes/atlas.md"}}
+	if !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
+
+func TestStripReordersWithALiveGap(t *testing.T) {
+	var actions []Action
+	drag := &DragState{}
+	model := ViewModel{
+		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
+		Tabs: []Tab{
+			{ID: "a", Title: "Alpha", Active: true},
+			{ID: "b", Title: "Beta"},
+			{ID: "c", Title: "Gamma"},
+			{ID: "d", Title: "Delta"},
+		},
+	}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Padding(0).Children(func() {
+			Render(c, model, func(action Action) { actions = append(actions, action) })
+		})
+	}, 700, 120, ui.TesterOptions{})
+	tester.Frame()
+
+	gamma, ok := tester.Find("Gamma")
+	if !ok {
+		t.Fatal("the tab to drag is missing")
+	}
+	delta, ok := tester.Find("Delta")
+	if !ok {
+		t.Fatal("the tab after it is missing")
+	}
+	// Pick the pill up and carry it over Delta's left half: it comes back
+	// between Beta and Delta.
+	dragTo(tester, gamma.X+gamma.W/2, gamma.Y+gamma.H/2, delta.X+8, delta.Y+delta.H/2)
+	tester.Frame()
+
+	// While it is out of the flow the strip holds no room for it: the gap sits
+	// where it would land instead.
+	if out, _ := tester.Find("Gamma"); out.W > 0 {
+		t.Fatalf("the dragged tab still holds %v in the strip", out.W)
+	}
+	if drag.Index != 2 {
+		t.Fatalf("gap at %d, want 2", drag.Index)
+	}
+
+	tester.Release(delta.X+8, delta.Y+delta.H/2)
+	tester.Frame()
+	want := []Action{{Kind: MoveTab, TabID: "c", Index: 2}}
+	if !reflect.DeepEqual(actions, want) {
+		t.Fatalf("actions = %+v, want %+v", actions, want)
+	}
+}
+
+// dragTo presses at from, moves in steps to to, and stays pressed there.
+func dragTo(tester *ui.Tester, fromX, fromY, toX, toY float32) {
+	tester.Press(fromX, fromY)
+	for step := 1; step <= 4; step++ {
+		f := float32(step) / 4
+		tester.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+	}
 }

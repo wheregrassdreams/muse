@@ -41,6 +41,7 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		CanForward: a.navigationHistory != nil && a.navigationHistory.CanMove(1),
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
 		Scroll: &a.tabsScroll,
+		Drag:   &a.tabsDrag,
 	}
 	switch style {
 	case tabs.Chrome:
@@ -51,10 +52,17 @@ func (a *App) renderTabsBar(c *ui.Context) {
 		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
 	for _, tab := range a.workspaceState.Tabs {
+		path := ""
+		if panes := tab.Panes(); len(panes) > 0 {
+			if relative, ok := a.vaultRelativePath(panes[0].Document.Path); ok {
+				path = relative
+			}
+		}
 		model.Tabs = append(model.Tabs, tabs.Tab{
 			ID: string(tab.ID), Title: a.tabTitle(tab),
 			Active: !a.homeVisible && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
+			Path:   path,
 		})
 	}
 	if flat && a.tabsInside {
@@ -75,6 +83,22 @@ func (a *App) renderTabsBar(c *ui.Context) {
 			a.activateTab(workspace.TabID(action.TabID))
 		case tabs.Close:
 			a.closeTab(workspace.TabID(action.TabID))
+		case tabs.MoveTab:
+			if a.workspaceSession == nil {
+				return
+			}
+			if err := a.workspaceSession.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
+				return
+			}
+			a.workspaceState = a.workspaceSession.Snapshot()
+			if a.workspaceRestorer != nil {
+				_ = a.workspaceRestorer.Persist(a.workspaceState)
+			}
+			a.invalidate()
+		case tabs.OpenPath:
+			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
+				a.openNoteInTab(absolute)
+			}
 		case tabs.New:
 			if a.root != "" {
 				a.newFileIn(a.activeDirectory())

@@ -1,6 +1,7 @@
 package noteeditor
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -308,5 +309,21 @@ func TestContentMutationConsolidatesRendererChangeCallback(t *testing.T) {
 	content.editorChanged()
 	if len(actions) != 1 || actions[0].Kind != DocumentChanged {
 		t.Fatalf("semantic mutation emitted %d actions, want one DocumentChanged: %+v", len(actions), actions)
+	}
+}
+
+func TestNewContentRefusesABinaryDocument(t *testing.T) {
+	// A GIF header: these bytes are not UTF-8, and the editing session would
+	// panic building spans from them.
+	source := "GIF89a\x00\x01\xff\xfe"
+	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	_, err := NewContent("pane-binary", document.NewNote("image.gif", source, document.RevisionOf(source)), 0, Dependencies{
+		Documents: store, Recovery: store, History: store,
+	}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
+		t.Fatal("a binary document reached the surface factory")
+		return nil
+	}, nil)
+	if !errors.Is(err, ErrNotText) {
+		t.Fatalf("err = %v, want ErrNotText", err)
 	}
 }

@@ -36,18 +36,24 @@ shared parts so parallel work can land without conflicts.
   reveals its folders once, so the tree shows where the document is.
 - Eyebrow labels (`类型`, `文件夹`): 10.5, weight 650, `theme.Eyebrow(dark)`,
   18 top margin. 1px divider `theme.Divider(dark)` between groups.
-- Canvas, floating card mode (default): tabs bar 56 high at the top of the
-  editor column, then 12 gap, then the editor card, 12 right/bottom inset.
-  Card radius 10, `theme.Paper(dark)`, border `theme.PaperBorder(dark)`, soft
-  shadow. Back/forward, info and more stay in the editor header inside the card.
+- Canvas, floating card mode (default): the tab strip owns the 44 bar and the 8
+  canvas inset above the card with it, so the active tab is centred between the
+  window's edge and the card (10 above and below). The editor card follows, 8
+  right/bottom inset. Card radius 10, `theme.Paper(dark)`, border
+  `theme.PaperBorder(dark)`, soft shadow. Back/forward, info and more stay in
+  the editor header inside the card.
 - Canvas, flat mode (existing `flat` setting): no card. The tab bar is the
   low-contrast `theme.Canvas(dark)` strip; the editor is `theme.Paper(dark)`
   and fills to the window edges below it. Back/forward, info and more move into
   the tab bar (reference image #3); no editor header is drawn. Light mode is
   the near-white editor with the light-gray tab strip.
 - Card-mode tab bar: Home button 26×26 (active while a collection home is
-  shown), tabs 28 high, active tab is a paper pill with radius 8, 12.5 text,
-  close x on the active/hovered tab, `+` at the end.
+  shown), tabs 32 high inside the 44 strip, 13 text, active tab is a paper
+  pill with radius 12, close x on the active/hovered tab, `+` at the end.
+  Selection is the pill, not a heavier glyph: the title keeps one weight and
+  only its colour follows the state. The window buttons sit on the strip's
+  centre line (`TrafficLightPosition` Y=18 inside the 44 band); the band
+  itself stays 44, so the offset never grows the rows that clear the lights.
 - Flat-mode tab bar: back/forward at the left, tabs, `+`, then a spacer, info
   and more at the right. No Home button; a collection is opened from the
   sidebar, and the more menu carries a "集合首页" item.
