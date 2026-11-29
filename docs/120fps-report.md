@@ -141,6 +141,47 @@ by transform). mygo's `Cache()` is exactly that in the headless renderer —
 the open question is the window/damage path, which could not be tested
 here.
 
+### 4.2b The preview's kept bitmap — removed (ghosting)
+
+The owner saw a doubled, softened copy of a card's text while the overview
+moved. The parent isolated it to the **preview's own `Cache()`** (the
+`ui.Box(c).FillWidth().Cache()` around `notepreview.Render`): with that one
+line dropped the ghost disappears. A kept bitmap is recorded once and then
+blitted at the card's current position; while the overview scrolls the card
+moves by fractional device pixels, so the bitmap is resampled at a
+different phase each frame — the text reads as two overlapping copies.
+
+What the removal costs, measured back-to-back on the same window and minute
+(load 6.0–8.5, external 144 Hz, so treat it as a relative pair):
+
+| preview | present p50/p95 ms | interval p50/p95 ms | batches (shadow) p50 | instances p50 |
+|---|---|---|---|---|
+| with `Cache()` (rep 1) | 104.0 / 173.6 | 109.0 / 178.6 | 140 (82) | 272 |
+| without (rep 1) | 76.5 / 170.0 | 79.4 / 174.5 | 147 (82) | 1218 |
+| with `Cache()` (rep 2) | 84.1 / 132.6 | 91.0 / 140.3 | 152 (91) | 284 |
+| without (rep 2) | 81.5 / 233.2 | 91.7 / 250.6 | 146 (82) | 1226 |
+
+The cache collapses the preview's text into a bitmap (1218 → ~280
+instances) but leaves the shadow class untouched (82–91 batches either
+way), and the shadow class is what the frame waits on. The present delta
+is inside this machine's noise, so **removal is the answer**: the ghost is
+worth more than a saving that cannot be measured here. It is also why the
+whole-card `Cache()` in 4.2 was rejected: a cached card would be resampled
+by the same fractional scroll, and would ghost for the same reason.
+
+### 4.2c Snapping the cached draw — the fix if a kept card bitmap is wanted
+
+The mechanism points at a contained mygo change: draw a kept layer at
+whole **device** pixels (round `x0, y0` to the device pixel grid, and round
+a scrolling element's offset the same way) so a bitmap is never resampled
+between pixels. That would keep `Cache()` ghost-free and crisp, and would
+also make text sharper while scrolling. It was not implemented here: the
+ghost could not be reproduced in a capture on this machine, so the snap
+could not be verified visually, and the cache's frame benefit is unproven
+while the shadow class dominates. If a kept card bitmap is revisited for
+120 fps, this is the change to make first, and the test is a capture at a
+fractional scroll offset that shows no doubled text.
+
 ### 4.3 Half-resolution blur — rejected
 
 The blur kernel is only ~18 ms of a ~79 ms frame; even at 4× less it would
