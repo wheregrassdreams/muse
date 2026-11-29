@@ -2,6 +2,7 @@
 package icons
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo/ui"
@@ -9,6 +10,14 @@ import (
 )
 
 var parsed sync.Map // map[string]*ui.SVG; catalog assets are immutable.
+
+// fine holds the re-stroked twins of parsed, so a thin icon is laid out once
+// as well: the catalog's assets never change.
+var fine sync.Map // map[string]*ui.SVG
+
+// fineStroke is the one weight a button's icon uses. Lucide draws at 2, which
+// a 16 DIP icon reads too heavy for at that size.
+const fineStroke = "1.5"
 
 // Lookup adapts one catalog entry to a MyGo SVG. The parsed SVG is shared and
 // immutable; callers apply their own size and color when rendering it.
@@ -23,6 +32,27 @@ func Lookup(id string) (*ui.SVG, bool) {
 	icon := ui.MustParseSVG([]byte(asset.SVG))
 	actual, _ := parsed.LoadOrStore(id, icon)
 	return actual.(*ui.SVG), true
+}
+
+// Fine is Lookup with a finer stroke: lucide draws at 2, and a 16 DIP icon in a
+// button reads heavy at that weight.
+//
+// Every catalog asset sets stroke-width on its root, which its shapes inherit;
+// Fine rewrites that one attribute and parses the result once, keeping it
+// beside Lookup's, so a frame neither parses nor re-strokes anything. It
+// panics on an id outside the catalog, as the named accessors below do.
+func Fine(id string) *ui.SVG {
+	if cached, ok := fine.Load(id); ok {
+		return cached.(*ui.SVG)
+	}
+	asset, ok := iconlibrary.Lookup(id)
+	if !ok {
+		panic("nativeui/icons: missing catalog icon " + id)
+	}
+	svg := strings.Replace(asset.SVG, `stroke-width="2"`, `stroke-width="`+fineStroke+`"`, 1)
+	icon := ui.MustParseSVG([]byte(svg))
+	actual, _ := fine.LoadOrStore(id, icon)
+	return actual.(*ui.SVG)
 }
 
 func must(id string) *ui.SVG {
