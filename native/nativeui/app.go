@@ -823,7 +823,7 @@ func (a *App) editorOptions() editorui.Options {
 		Placeholder:             locales.DocumentStartWriting(),
 		Label:                   locales.DocumentDefaultLabel(),
 		ImageCacheStore:         a.imageCacheStore, ImageLocalFiles: a.imageLocalFiles,
-		Invalidate: a.invalidate, OnLink: a.openLink,
+		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:              a.resolveVaultImage,
 		WikiLinkSuggestions:       a.wikiLinkSuggestions,
 		WikiLinkSuggestionDetails: a.wikiLinkSuggestionDetails,
@@ -2618,6 +2618,41 @@ func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTarg
 		return inlineui.LinkTargetInvalid
 	default:
 		return inlineui.LinkTargetUnknown
+	}
+}
+
+// linkNavigates decides whether an ordinary press on a link follows it. It
+// returns false when following would be a no-op that only steals the press:
+// a link that resolves to the note being edited without a heading or block
+// anchor (the bare self-reference), and a link that does not resolve at all.
+// Such a press falls through to the editor's caret/selection path, so the
+// reference can be selected and deleted like any other text. Anchored links
+// keep navigating ([[Self#Heading]], [[Self^block]]), and every other target
+// keeps the established ordinary-click-opens behavior.
+func (a *App) linkNavigates(href string) bool {
+	if a == nil || a.vault == nil {
+		return true
+	}
+	destination := a.linkNavigation().ResolveClick(a.vault, a.documentPath(), href)
+	switch destination.Kind {
+	case vaultlinkapp.LinkDestinationIgnored:
+		return false
+	case vaultlinkapp.LinkDestinationNote:
+		if destination.Path == "" {
+			return true
+		}
+		raw := strings.TrimSpace(strings.TrimPrefix(href, "wiki:"))
+		if strings.ContainsAny(raw, "#^") {
+			return true
+		}
+		root := a.root
+		if root == "" {
+			root = a.vaultSnapshot.Root
+		}
+		full := filepath.Join(root, filepath.FromSlash(destination.Path))
+		return filepath.Clean(full) != filepath.Clean(a.documentPath())
+	default:
+		return true
 	}
 }
 

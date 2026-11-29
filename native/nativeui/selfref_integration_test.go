@@ -256,3 +256,97 @@ func TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion(t *testing.
 		t.Fatalf("backlinks after deleting one of two self links = %d, want the labeled one", got)
 	}
 }
+
+// TestSelfReferenceLinkNavigationPolicy pins the seam the editor consults on a
+// wiki-link press: a bare self-reference and an unresolved target must not
+// consume the press (so the caret and a drag selection work), while an
+// anchored self link and a link to another note keep following it. The press
+// assertions check the same policy end to end through the real editor.
+func TestSelfReferenceLinkNavigationPolicy(t *testing.T) {
+	body := "Intro [[Self]] and [[Self#Section]] and [[Other]] and [[Missing]].\n\n# Section\n\nbody\n"
+	a, tt, path := runtimeFixtureWithNotes(t, map[string]string{
+		"Self.md":  body,
+		"Other.md": "# Other\n\nbody\n",
+	})
+	self := filepath.Join(filepath.Dir(path), "Self.md")
+	openTestDocument(t, a, self)
+	waitDocument(t, tt, func() bool {
+		if a.vault == nil || len(a.vault.Outgoing("Self.md")) != 4 {
+			return false
+		}
+		_, ok := a.vault.ResolveLink("Self.md", "Self#Section")
+		return ok
+	})
+	tt.Frame()
+	a.noteEditor().FocusCommands().Focus()
+	tt.Frame()
+
+	for _, tc := range []struct {
+		href string
+		want bool
+		why  string
+	}{
+		{"wiki:Self", false, "a bare self-reference would only move the caret inside the note"},
+		{"wiki:Self#Section", true, "an anchored self link still navigates to the heading"},
+		{"wiki:Other", true, "a link to another note still opens it"},
+		{"wiki:Missing", false, "an unresolved target has nowhere to navigate to"},
+		{"wiki:Self#Nope", false, "an unresolved heading has nowhere to navigate to"},
+	} {
+		if got := a.linkNavigates(tc.href); got != tc.want {
+			t.Errorf("linkNavigates(%q) = %v, want %v: %s", tc.href, got, tc.want, tc.why)
+		}
+	}
+
+	clickLink := func(t *testing.T, a *App, tt *ui.Tester, start int) {
+		t.Helper()
+		x, y, ok := a.noteEditor().NavigationCommands().WindowPoint(start + 2)
+		if !ok {
+			t.Fatalf("no window point for link at %d", start)
+		}
+		tt.ClickAt(x, y)
+		tt.Frame()
+	}
+
+	// A bare self-reference: the click must place the caret, not jump to the
+	// top (which is what following the same note at offset 0 used to do).
+	a.noteEditor().NavigationCommands().Select(0, 0)
+	tt.Frame()
+	clickLink(t, a, tt, strings.Index(body, "[[Self]]"))
+	if a.documentPath() != self {
+		t.Fatalf("a bare self-reference click changed the document to %q", a.documentPath())
+	}
+	if caret := a.noteEditor().NavigationCommands().Caret(); caret == 0 {
+		t.Errorf("a bare self-reference click did not place the caret (caret=%d)", caret)
+	}
+
+	// An unresolved target: same, the press must not be swallowed.
+	a.noteEditor().NavigationCommands().Select(0, 0)
+	tt.Frame()
+	clickLink(t, a, tt, strings.Index(body, "[[Missing]]"))
+	if a.documentPath() != self {
+		t.Fatalf("an unresolved link click changed the document to %q", a.documentPath())
+	}
+	if caret := a.noteEditor().NavigationCommands().Caret(); caret == 0 {
+		t.Errorf("an unresolved link click did not place the caret (caret=%d)", caret)
+	}
+
+	// An anchored self link still navigates to its heading.
+	a.noteEditor().NavigationCommands().Select(0, 0)
+	tt.Frame()
+	clickLink(t, a, tt, strings.Index(body, "[[Self#Section]]"))
+	if a.documentPath() != self {
+		t.Fatalf("an anchored self link changed the document to %q", a.documentPath())
+	}
+	// The same-note navigation lands on the heading's source offset (the
+	// marker itself), unlike opening another note, which settles on the
+	// heading text. Either way it must leave the clicked link for the heading
+	// line, not stay where the press landed.
+	heading := strings.Index(body, "# Section")
+	if caret := a.noteEditor().NavigationCommands().Caret(); caret < heading {
+		t.Errorf("anchored self link caret = %d, want the heading line at %d or later", caret, heading)
+	}
+
+	// A link to another note still opens it.
+	clickLink(t, a, tt, strings.Index(body, "[[Other]]"))
+	waitDocument(t, tt, func() bool { return filepath.Base(a.documentPath()) == "Other.md" })
+}

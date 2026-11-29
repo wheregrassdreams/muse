@@ -280,10 +280,16 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 	link := e.linkAt(off)
 	if strings.HasPrefix(link, "wiki:") && ev.Mods&ui.Shift == 0 {
 		if r, ok := e.linkRangeAt(off); ok && e.pointInLink(x, y, r) {
-			if e.opts.OnLink != nil {
-				e.opts.OnLink(link)
+			// Cmd always follows the link. Otherwise the app's policy decides:
+			// a link to the note being edited (or one that does not resolve)
+			// must not eat the press, so the caret and a drag selection still
+			// work on its text.
+			if ev.Mods&ui.Cmd != 0 || e.opts.LinkNavigates == nil || e.opts.LinkNavigates(link) {
+				if e.opts.OnLink != nil {
+					e.opts.OnLink(link)
+				}
+				return true
 			}
-			return true
 		}
 	}
 	if ev.Mods&ui.Cmd != 0 && link != "" {
