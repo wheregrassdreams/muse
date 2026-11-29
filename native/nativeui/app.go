@@ -1173,7 +1173,8 @@ func (a *App) validateTextSource(path string) error {
 }
 
 // requestOpen routes a selected text document through application/workspace
-// state and asks the workspace host to replace the focused pane surface.
+// state and asks the workspace host to replace the focused pane surface. It is
+// a navigation: the window that shows the document records it in its history.
 func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
@@ -1212,6 +1213,7 @@ func (a *App) requestOpen(path string) {
 	}
 	a.workspaceState, a.activePane = plan.State, plan.PaneID
 	a.selectedPath = path
+	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	if err := a.workspaceRestorer.Persist(plan.State); err != nil && !errors.Is(err, workspaceapp.ErrUnavailable) {
@@ -2015,7 +2017,7 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 			}
 			a.selectedPath = path
 		},
-		OnRecordHistory: a.navigationHistory.Push,
+		OnRecordHistory: a.recordNavigation,
 		OnNotice: func(err error) {
 			if err != nil {
 				a.notice(err.Error())
@@ -2049,7 +2051,7 @@ func (a *App) imageDocumentPath() string {
 	if !a.imageDocumentOpen() {
 		return ""
 	}
-	if path, ok := a.navigationHistory.Current(); ok && doctypes.IsImagePath(path) {
+	if path, ok := a.activeHistory().Current(); ok && doctypes.IsImagePath(path) {
 		return path
 	}
 	if path := a.imageDocument.Path(); path != "" {
