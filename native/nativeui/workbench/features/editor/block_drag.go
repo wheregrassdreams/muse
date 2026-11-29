@@ -1,12 +1,13 @@
 package editor
 
 import (
-	"strings"
+	"math"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
 	"muse/locales"
+	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/theme"
@@ -33,29 +34,37 @@ const (
 	// sits wholly in the gutter, where no word is under it, 8 DIP clear of the
 	// first column as the table's handle is.
 	blockGripGap float32 = 20
+	// tableViewHandleGap is how much further out a table's grip stands than
+	// another block's: its row handles are 14 DIP wide and start 18 DIP out
+	// from its edge, so a grip where the other blocks keep theirs would be
+	// under one, and the handle's press would take the grip's.
+	tableViewHandleGap float32 = 14
 	// blockDragFadeAlpha is how much of the page covers the block a drag
 	// carries: enough that it reads as a pale copy, little enough that its
 	// shape stays legible.
 	blockDragFadeAlpha float32 = 0.55
 )
 
-// The block drag's floating pieces: the card that follows the pointer and the
-// paper it is cut from. It reads as a lifted tab, the way the app's block
-// action buttons do.
+// The block drag's floating piece: the block's own pixels, ghosted, at the
+// pointer. It is cut from the block rather than drawn again, so what follows
+// the hand is the thing being carried.
 const (
-	blockGhostFont   float32 = 13
-	blockGhostPadX   float32 = 10
-	blockGhostPadY   float32 = 6
-	blockGhostMaxW   float32 = 260
-	blockGhostRadius float32 = 8
-	// blockGhostOffsetX and blockGhostOffsetY put the card just clear of the
+	// blockGhostAlpha is how much of the block's pixels the ghost shows: at
+	// once plainly the block and plainly a copy of it, as Craft's is.
+	blockGhostAlpha float32 = 0.6
+	// blockGhostOffsetX and blockGhostOffsetY put the ghost just clear of the
 	// pointer, down and to the right, so the hand does not cover its text.
 	blockGhostOffsetX float32 = 12
 	blockGhostOffsetY float32 = 8
-	// blockGhostMargin is the least room the card keeps from the window's edge
-	// when it is clamped.
+	// blockGhostMargin is the least room the ghost keeps from the window's
+	// edge when it is clamped.
 	blockGhostMargin float32 = 8
-	blockGhostLift   float32 = 0.06
+	// blockGhostFadeH is the band where a block taller than the window fades
+	// out, and blockGhostFadeSteps how many steps the band is done in: the
+	// painter has no alpha ramp, so the last rows of the bitmap are drawn in
+	// slices that thin out.
+	blockGhostFadeH     float32 = 24
+	blockGhostFadeSteps int     = 8
 )
 
 // blockGripDrag is the value a grip drags: the block's first line. A block
@@ -85,6 +94,24 @@ type blockDragState struct {
 	dragging  bool
 	bar       ui.Rect
 	barSeeded bool
+	ghost     blockGhost
+}
+
+// blockGhost is the block a drag carries, taken once: the block's own painted
+// pixels in a bitmap, and the box they show in. The bitmap is what the
+// document's own paint pass drew for the block, not a second drawing of its
+// source, so a paragraph goes as its whole text, a picture as its pixels and a
+// table as its grid.
+//
+// w and h are the size the ghost shows, clamped to the window; cutH says the
+// block is taller than that, and that its end fades out where the window cut
+// it. rect is where the last frame put it in the window.
+type blockGhost struct {
+	lineStart int
+	canvas    *ui.Canvas
+	w, h      float32
+	cutH      bool
+	rect      ui.Rect
 }
 
 // blockGripKey keys one block's grip, so its hover state follows the block and
@@ -97,7 +124,7 @@ const blockDragZoneKey = "block-drag-zone"
 
 // blockDragFadeKey, blockDragBarKey and blockGhostKey key the three pieces a
 // drag shows: the page over the block it carries, the boundary bar, and the
-// card at the pointer.
+// block's own pixels at the pointer.
 const (
 	blockDragFadeKey = "block-drag-fade"
 	blockDragBarKey  = "block-drag-bar"
@@ -123,9 +150,10 @@ func (e *Editor) blockGrip(pointer ui.Point) (ui.Rect, *leaf, bool) {
 // carries, so the handle the press started on stands still under the pointer,
 // and the block under the pointer otherwise.
 //
-// A line between blocks belongs to no block, a table has its own edge handles,
-// and a drag of text or of a table row takes the pointer for itself: none of
-// them shows a grip.
+// A line between blocks belongs to no block, and a drag of text or of a table
+// row takes the pointer for itself: neither shows a grip. A table does: its
+// row and column handles sit on its own edges, inside it, and the gutter grip
+// stands outside the column, so the two keep out of each other's way.
 func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 	if e.dragging || e.tableHandleDrag != nil {
 		return nil
@@ -134,7 +162,10 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 		if e.blockDrag.from < 0 {
 			return nil
 		}
-		return e.leafAt(e.blockDrag.from)
+		// The last leaf at or above the block's first line: a fence's own
+		// text begins below its opening line, so leafAt alone would lose the
+		// block a press picked when the pointer leaves the handle.
+		return e.blockLeafAt(e.blockDrag.from)
 	}
 	if pointer.X < 0 && pointer.Y < 0 {
 		return nil
@@ -145,7 +176,7 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 		return nil
 	}
 	l := e.leafAtPoint(pointer.Y)
-	if l == nil || l.isLine() || l.frontMatter || l.kind == kTable || e.foldHidden(l) {
+	if l == nil || l.isLine() || l.frontMatter || e.foldHidden(l) {
 		return nil
 	}
 	// A block's grip belongs to the whole block: a list's handle sits on the
@@ -163,16 +194,21 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 // when the window leaves no gutter to put it in.
 //
 // A block of text takes the grip on its first line. A block that draws as a
-// box — a picture, a table, a fence, a formula, an embed — has no caret on its
-// first line (a picture's caret stands below the picture), so its grip sits in
-// the middle of the box instead of hanging under it.
+// box — a picture, a fence, a formula, an embed — has no caret on its first
+// line (a picture's caret stands below the picture), so its grip sits in the
+// middle of the box instead of hanging under it.
+//
+// A table is the exception: its own row handles stand level with the middle of
+// its rows, the first of them beside the first line, so its grip keeps to that
+// line — the block's head, as a paragraph's grip marks it — and stands further
+// out in the gutter, beyond them (tableViewHandleGap).
 func (e *Editor) blockGripRect(l *leaf) (ui.Rect, bool) {
 	line, ok := e.caretRect(l.start)
 	if !ok {
 		return ui.Rect{}, false
 	}
 	y := line.Y + line.H/2
-	if e.blockObject(l) {
+	if e.blockObject(l) && l.kind != kTable {
 		y = l.y + l.h/2
 		if l.h < blockGripH {
 			// Too short to centre the handle in: the first line is all there
@@ -183,7 +219,13 @@ func (e *Editor) blockGripRect(l *leaf) (ui.Rect, bool) {
 	// However the block is laid out, the grip never sits below its middle: it
 	// marks the block, not whatever follows the text.
 	y = min(y, l.y+l.h/2)
-	x := max(l.x-blockGripGap, 0)
+	gap := blockGripGap
+	if l.kind == kTable {
+		// A table's own handles keep the strip beside its edge: the gutter's
+		// grip stands beyond them, where both can be pressed.
+		gap += tableViewHandleGap
+	}
+	x := max(l.x-gap, 0)
 	if x+blockGripW > l.x {
 		// A narrow window leaves no gutter: the grip would cover the very
 		// text it belongs to, so the block has none.
@@ -276,7 +318,7 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 // is the one place the drag's state is cleared, so no release has to remember
 // to: a release over the drop zone, outside the window or on another surface's
 // chrome, and a press that never became a drag, all leave the same clean
-// state — the grip follows the pointer again, the bar and the card are gone,
+// state — the grip follows the pointer again, the bar and the ghost are gone,
 // and the drop zone dies with the session.
 func (e *Editor) endBlockDrag() {
 	if e.blockDrag.held || e.blockDrag.dragging {
@@ -287,6 +329,9 @@ func (e *Editor) endBlockDrag() {
 	e.blockDrag.dragging = false
 	e.blockDrag.bar = ui.Rect{}
 	e.blockDrag.barSeeded = false
+	// The bitmap is the block's, so it dies with the drag: the next one takes
+	// its own, and a block left behind holds no pixels.
+	e.blockDrag.ghost = blockGhost{}
 }
 
 // blockDragLive reports whether a grip drag is genuinely in flight: the one
@@ -320,7 +365,7 @@ func (e *Editor) blockDragView(c *ui.Context) {
 
 // blockDragFrame follows a grip drag for the frame being built: the page under
 // the pointer says which boundary the bar marks, and the bar element, the page
-// over the block and the card at the pointer are built from it. They are built
+// over the block and the ghost at the pointer are built from it. They are built
 // here, after the grip, because a grip is what reports the drag in the frame
 // they first appear in.
 //
@@ -398,59 +443,221 @@ func (e *Editor) blockDragBarView(c *ui.Context) {
 	})
 }
 
-// blockGhostView draws the block beside the pointer: its first line on a card
-// of paper, in the window's overlay so it rides above everything. It is placed
-// from the pointer on the first dragged frame, never from the block's own
-// corner, and it takes no input: what is under it is still the document.
+// blockGhostView shows the block beside the pointer: its own pixels, ghosted,
+// in the window's overlay so they ride above everything. It is placed from the
+// pointer, never from the block's own corner, and it takes no input: what is
+// under it is still the document.
+//
+// The size is the block's own, so a ghost is the block and not a card about it.
+// A block larger than the window is cut, not scaled down: its end fades out
+// (see paintBlockGhost) rather than shrinking the text to nothing.
 func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
-	line := e.blockDragLine()
-	if line == "" {
+	box, ok := e.blockGhostBox()
+	if !ok {
 		return
 	}
-	dark := e.lk.dark
-	span := ui.Span{Text: line, Font: e.lk.font, Size: blockGhostFont, Color: e.lk.text}
-	tw, th := c.MeasureText(0, span)
-	w := min(blockGhostMaxW, tw+2*blockGhostPadX)
-	h := th + 2*blockGhostPadY
-	// The card follows the pointer, down and to the right, and is kept inside
+	winW, winH := c.Size()
+	w := min(box.W, winW-2*blockGhostMargin)
+	h := min(box.H, winH-2*blockGhostMargin)
+	if w <= 0 || h <= 0 {
+		return
+	}
+	g := &e.blockDrag.ghost
+	if g.lineStart != e.blockDrag.from || g.w != w || g.h != h {
+		// A new block, or a window that changed under the drag: the old bitmap
+		// is the wrong size for the box the ghost shows, so the paint takes a
+		// new one before the overlay draws it.
+		*g = blockGhost{lineStart: e.blockDrag.from, w: w, h: h, cutH: box.H > h}
+	}
+	// The ghost follows the pointer, down and to the right, and is kept inside
 	// the window.
 	bounds := page.Bounds()
-	winW, winH := c.Size()
 	x := max(min(bounds.X+px+blockGhostOffsetX, winW-w-blockGhostMargin), blockGhostMargin)
 	y := max(min(bounds.Y+py+blockGhostOffsetY, winH-h-blockGhostMargin), blockGhostMargin)
-	paper := theme.Paper(dark)
-	if dark {
-		// As the block action buttons lift their paper in the dark: on a #202020
-		// page a card of the same colour would not read as raised.
-		paper = paper.Mix(ui.RGB(255, 255, 255), blockGhostLift)
-	}
-	shade := ui.RGBA(0, 0, 0, 0.12)
-	if dark {
-		shade = ui.RGBA(0, 0, 0, 0.35)
-	}
+	g.rect = ui.Rect{X: x, Y: y, W: w, H: h}
 	ui.Overlay(c, func() {
 		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
-			Radius(blockGhostRadius).Background(paper.Alpha(0.96)).
-			Border(1, theme.PaperBorder(dark)).
-			Shadow(0, 6, 18, 0, shade).
-			IgnoreInput(true).Padding(blockGhostPadY, blockGhostPadX).
-			Children(func() {
-				ui.Text(c, line).FontSize(blockGhostFont).TextColor(e.lk.text).
-					Font(e.lk.font).MaxLines(1).Ellipsis("…")
-			})
+			// The block's own pixels, so no border, no radius and no card: at
+			// this alpha the shape of the block is what says it is lifted.
+			Opacity(blockGhostAlpha).IgnoreInput(true).
+			Draw(func(p *ui.Painter, box ui.Rect) { e.paintBlockGhost(p, box) })
 	})
 }
 
-// blockDragLine returns the first line of the dragged block's source as the
-// card shows it: trimmed, so a list's marker or a heading's hashes still read
-// as the block's own first words.
-func (e *Editor) blockDragLine() string {
-	src := e.Source()
-	if e.blockDrag.from < 0 || len(src) == 0 {
-		return ""
+// blockGhostBox is the box of the block a drag carries, in document
+// coordinates: its leaves' own boxes and the quotation bars of the containers
+// around them, which are part of what the block paints. Its width is the
+// block's, not the column's, so a narrow table or a picture keeps its size.
+func (e *Editor) blockGhostBox() (ui.Rect, bool) {
+	if e.blockDrag.from < 0 {
+		return ui.Rect{}, false
 	}
-	start := lineStartAt(src, min(e.blockDrag.from, len(src)))
-	return strings.TrimSpace(src[start:lineEndAt(src, start)])
+	for _, b := range e.visibleBlocks() {
+		if e.blockDrag.from < b.start || e.blockDrag.from > b.end {
+			continue
+		}
+		var x0, x1 float32
+		found := false
+		for _, l := range e.visibleLeaves {
+			if l.lineStart < b.start || l.lineStart > b.end {
+				continue
+			}
+			vp := blockViewport(l)
+			right := vp.X + min(blockContentWidth(l), vp.W)
+			if !found {
+				x0, x1, found = vp.X, right, true
+			} else {
+				x0, x1 = min(x0, vp.X), max(x1, right)
+			}
+			// A quotation's bar stands in the column, left of the text it
+			// opens: the block paints it, so the block's box holds it.
+			cx := e.colX
+			for _, c := range l.conts {
+				if c.kind == cQuote && !isCalloutContainer(c) {
+					x0 = min(x0, cx)
+				}
+				cx += e.indentOf([]cont{c})
+			}
+		}
+		if !found || x1 <= x0 {
+			return ui.Rect{}, false
+		}
+		return ui.Rect{X: x0, Y: b.top, W: x1 - x0, H: b.bottom - b.top}, true
+	}
+	return ui.Rect{}, false
+}
+
+// blockGhostSnapshot takes the block a drag carries into a bitmap, once for
+// the drag: the frame this paint pass just built holds exactly what the block
+// paints, so the ghost is a copy of the block rather than a second drawing of
+// its source. The frame's part over the block's box is filtered out of it and
+// moved to the bitmap's corner; the drag's own chrome, the caret and the bars
+// are not in it, because the pass adds them after this point.
+func (e *Editor) blockGhostSnapshot(p *ui.Painter, ox, oy float32) {
+	g := &e.blockDrag.ghost
+	if g.canvas != nil || g.lineStart != e.blockDrag.from || g.w <= 0 || g.h <= 0 {
+		return
+	}
+	box, ok := e.blockGhostBox()
+	if !ok {
+		return
+	}
+	s := &e.renderScratch
+	area := ui.Rect{X: ox + box.X, Y: oy + box.Y, W: g.w, H: g.h}
+	frame := render.Frame{
+		Revision: e.Session.Revision(),
+		Viewport: ui.Rect{W: g.w, H: g.h},
+		Style:    e.renderStyle(),
+		Behind:   blockGhostOverlays(s.behind, area),
+		Blocks:   blockGhostBlocks(s.blocks, area),
+		InFront:  blockGhostOverlays(s.inFront, area),
+	}
+	cv := ui.NewCanvas(int(math.Ceil(float64(g.w))), int(math.Ceil(float64(g.h))))
+	cv.Draw(p, func(cp *ui.Painter) { render.Paint(cp, frame, s.resources.ports()) })
+	g.canvas = cv
+}
+
+// blockGhostBlocks copies the blocks of a painted frame that lie in area, moved
+// so that the area's corner is the copy's origin. A block's children keep
+// their place inside it: an embed places them from its own box when it paints.
+func blockGhostBlocks(blocks []render.Block, area ui.Rect) []render.Block {
+	var out []render.Block
+	for _, b := range blocks {
+		if !overlapsArea(b.Bounds, area) {
+			continue
+		}
+		b.Bounds.X, b.Bounds.Y = b.Bounds.X-area.X, b.Bounds.Y-area.Y
+		if b.Clip.W > 0 && b.Clip.H > 0 {
+			b.Clip.X, b.Clip.Y = b.Clip.X-area.X, b.Clip.Y-area.Y
+		}
+		b.TextX, b.TextY = b.TextX-area.X, b.TextY-area.Y
+		out = append(out, b)
+	}
+	return out
+}
+
+// blockGhostOverlays is blockGhostBlocks for the overlays a frame paints: the
+// quotation bars, the callout cards, the markers and the pictures' panels.
+func blockGhostOverlays(overlays []render.Overlay, area ui.Rect) []render.Overlay {
+	var out []render.Overlay
+	for _, o := range overlays {
+		bounds := o.Bounds
+		if o.Kind == render.PolylineOverlay && (bounds.W <= 0 || bounds.H <= 0) {
+			// A stroke has its points, not a box: a task's tick is one.
+			for _, pt := range o.Points {
+				bounds = unionRect(bounds, ui.Rect{X: pt[0], Y: pt[1]})
+			}
+		}
+		if o.Kind == render.LayoutOverlay {
+			bounds = unionRect(bounds, ui.Rect{X: o.X, Y: o.Y, W: 1, H: 1})
+		}
+		if !overlapsArea(bounds, area) {
+			continue
+		}
+		o.Bounds.X, o.Bounds.Y = o.Bounds.X-area.X, o.Bounds.Y-area.Y
+		if o.Clip.W > 0 && o.Clip.H > 0 {
+			o.Clip.X, o.Clip.Y = o.Clip.X-area.X, o.Clip.Y-area.Y
+		}
+		o.X, o.Y = o.X-area.X, o.Y-area.Y
+		if len(o.Points) > 0 {
+			pts := make([][2]float32, len(o.Points))
+			for i, pt := range o.Points {
+				pts[i] = [2]float32{pt[0] - area.X, pt[1] - area.Y}
+			}
+			o.Points = pts
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// overlapsArea reports whether a painted box lies at all in area. A box with
+// no extent is the point it is at.
+func overlapsArea(r, area ui.Rect) bool {
+	if r.W <= 0 || r.H <= 0 {
+		return r.X >= area.X && r.X <= area.X+area.W && r.Y >= area.Y && r.Y <= area.Y+area.H
+	}
+	return r.X < area.X+area.W && r.X+r.W > area.X && r.Y < area.Y+area.H && r.Y+r.H > area.Y
+}
+
+// unionRect grows r to hold b.
+func unionRect(r, b ui.Rect) ui.Rect {
+	if b.W <= 0 || b.H <= 0 {
+		return r
+	}
+	if r.W <= 0 || r.H <= 0 {
+		return b
+	}
+	x0, y0 := min(r.X, b.X), min(r.Y, b.Y)
+	x1, y1 := max(r.X+r.W, b.X+b.W), max(r.Y+r.H, b.Y+b.H)
+	return ui.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+}
+
+// paintBlockGhost shows the block's bitmap in the ghost's box. A block cut by
+// the window is cropped, never scaled: what shows is the block at its own size.
+func (e *Editor) paintBlockGhost(p *ui.Painter, box ui.Rect) {
+	g := &e.blockDrag.ghost
+	if g.canvas == nil || box.W <= 0 || box.H <= 0 {
+		return
+	}
+	img := g.canvas.Bitmap()
+	src := ui.Rect{W: box.W, H: box.H}
+	if g.cutH {
+		// The block goes on below the window: its last band thins out instead
+		// of ending on a line the eye would read as its end.
+		src.H = max(box.H-blockGhostFadeH, 0)
+	}
+	p.ImageRegion(img, src, ui.Rect{X: box.X, Y: box.Y, W: src.W, H: src.H}, ui.ImageOptions{})
+	if fade := box.H - src.H; fade > 0 {
+		for i := 0; i < blockGhostFadeSteps; i++ {
+			t0 := float32(i) / float32(blockGhostFadeSteps)
+			t1 := float32(i+1) / float32(blockGhostFadeSteps)
+			p.ImageRegion(img,
+				ui.Rect{X: 0, Y: src.H + fade*t0, W: src.W, H: fade * (t1 - t0)},
+				ui.Rect{X: box.X, Y: box.Y + src.H + fade*t0, W: src.W, H: fade * (t1 - t0)},
+				ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, 1-t1)})
+		}
+	}
 }
 
 // paintBlockBar draws one block-boundary bar. box is in document coordinates

@@ -119,6 +119,12 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		}
 		e.paintBlockHorizontalBar(p, l, ox, oy)
 	}
+	// What the block a drag carries paints is what its ghost shows: it is
+	// taken here, before the caret and the image chrome, so neither rides with
+	// the block. It is taken once per drag, and only while one is in flight.
+	if e.blockDrag.dragging {
+		e.blockGhostSnapshot(p, ox, oy)
+	}
 	if hit, ok := e.imageChromeHit(); ok {
 		e.paintImageGrip(hit)
 	}
