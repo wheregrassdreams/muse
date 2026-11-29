@@ -66,6 +66,10 @@ type ViewModel struct {
 	SearchPlaceholder string
 	// Cards are the filtered notes of the collection, in order.
 	Cards []Card
+	// Revision names the card set, so the grid can keep its layout across
+	// frames and rebuild it only when the cards change. It should change
+	// whenever Cards, their order or their content does.
+	Revision uint64
 	// Scroll is the overview body's own scroll state. Supplying it keeps the
 	// home position from being shared with the editor's scroll state.
 	Scroll *ui.ScrollState

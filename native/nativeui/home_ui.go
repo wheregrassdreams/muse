@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
-	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/vaulthome"
 )
 
@@ -15,11 +14,7 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 		return
 	}
 	collection, _ := a.activeCollectionModel()
-	notes := a.activeCollectionNotes()
-	cards := make([]vaulthome.Card, 0, len(notes))
-	for _, note := range notes {
-		cards = append(cards, a.homeCard(note))
-	}
+	cards, count, revision := a.homeCardList()
 	mode := vaulthome.Grid
 	if a.homeMode == int(vaulthome.List) {
 		mode = vaulthome.List
@@ -29,11 +24,12 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 		title = a.collectionLabel(collection)
 	}
 	model := vaulthome.ViewModel{
-		Title: title, CountLabel: locales.WorkspaceNoteCount(len(notes)),
+		Title: title, CountLabel: locales.WorkspaceNoteCount(count),
 		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
+		Revision:          revision,
 		EmptyTitle:        locales.CollectionEmptyTitle(),
 		EmptyMessage:      locales.CollectionEmptyMessage(),
 		NewLabel:          locales.CollectionNewNote(),
@@ -78,5 +74,3 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 		}
 	})
 }
-
-var _ = library.IDAll
