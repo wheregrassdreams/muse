@@ -965,3 +965,41 @@ func TestSectionDividersAreFaintAndInset(t *testing.T) {
 		t.Fatalf("the divider darkens the page by %d, want a visible 8-22", delta)
 	}
 }
+
+// Every row spends the disclosure slot, so the collections, the folders and the
+// notes all keep one icon column and a level of depth adds exactly one slot.
+func TestEveryRowKeepsOneIconColumn(t *testing.T) {
+	tester, _ := render(t, testModel(), false)
+	img := tester.Image()
+
+	// The first inked column past the disclosure slot is the row's icon.
+	iconColumn := func(label string) int {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q is missing", label)
+		}
+		y := int(rect.Y + rect.H/2)
+		page := img.RGBAAt(int(rect.X)+int(rect.W)-4, y)
+		for x := int(rect.X) + 24; x < int(rect.X)+int(rect.W)-4; x++ {
+			c := img.RGBAAt(x, y)
+			if page.R-c.R > 20 || c.R-page.R > 20 || page.G-c.G > 20 || c.G-page.G > 20 {
+				return x
+			}
+		}
+		t.Fatalf("row %q has no icon ink", label)
+		return 0
+	}
+
+	collection := iconColumn("Inbox")
+	folder := iconColumn("Projects")
+	if folder != collection {
+		t.Fatalf("a folder's icon starts at %d, the collection's at %d", folder, collection)
+	}
+	// A note one level down is one slot further in. A pixel either way is the
+	// two glyphs' own antialiasing, not the layout.
+	note := iconColumn("Roadmap")
+	if got, want := note-collection, int(rowSlot); diff(float32(got), float32(want)) > 1 {
+		t.Fatalf("a depth-1 note's icon is %d past the collection's, want %d", got, want)
+	}
+}

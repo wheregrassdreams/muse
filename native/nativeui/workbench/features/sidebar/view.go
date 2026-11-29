@@ -253,8 +253,15 @@ const (
 	dragRowMinHeight = 44
 	brandRowHeight   = 44
 	rowHeight        = 28
-	rowRadius        = 7
-	footerHeight     = 32
+	// Every row owns a disclosure slot before its icon, whether or not it has
+	// anything to disclose. Spending the room everywhere is what puts the
+	// collections, the folders and the notes in one icon column: a tree that
+	// only spends it where a chevron shows pushes its folders right of the rows
+	// above them, which is what made the panel lean right.
+	rowSlot      = 14
+	rowIconGap   = 6
+	rowRadius    = 7
+	footerHeight = 32
 	// The rows blur as they slide under the section header, sharp again this
 	// far below it.
 	sidebarEdgeReach = 14
@@ -282,13 +289,13 @@ const (
 	// its own controls: craft puts a plus and a fold chevron on the folder
 	// heading, and the label alone would leave the section's two actions
 	// homeless.
-	eyebrowHeight     = 28
+	eyebrowHeight = 28
 	// A section divider is inset from both sides and fainter than the theme's
 	// 9% black, which reads as a border. The colour's own alpha is multiplied,
 	// so 0.78 of it lands at about 7%: enough to see, not enough to box the
 	// groups in.
-	dividerInset = 12
-	dividerFade  = 0.78
+	dividerInset      = 12
+	dividerFade       = 0.78
 	eyebrowRadius     = 6
 	eyebrowButtonSize = 20
 )
@@ -609,7 +616,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	t := c.Theme()
 	dark := t.Dark
 	row := ui.ButtonBase(c).Label(label).FillWidth().Height(rowHeight).Shrink(0).
-		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center).
+		Radius(rowRadius).Padding(0, 8).Gap(rowIconGap).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer)
 	switch {
 	case selected:
@@ -619,6 +626,9 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	}
 	row.OnClick(onClick)
 	row.Children(func() {
+		// The collection's own icon stands in the column the tree's folder icons
+		// hold, so a row above the tree and a folder in it read as one list.
+		ui.Box(c).Width(rowSlot).Shrink(0)
 		ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(dark))
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			ui.Text(c, label).FontSize(13).FontWeight(500).
@@ -877,15 +887,18 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			ui.Box(c).Absolute().Top(y).Left(4 + indent).Right(6).Height(2).Radius(1).
 				Background(t.Accent)
 		}
+		// The slot is the row's, not the chevron's: a folder draws its chevron in
+		// it, a note leaves it empty and keeps the same icon column.
+		slot := ui.Box(c).Width(rowSlot).Height(14).Shrink(0).
+			Justify(ui.Center).AlignItems(ui.Center)
 		if row.Directory {
 			glyph := icons.Chevron()
 			if row.Expanded {
 				glyph = icons.ChevronDown()
 			}
-			ui.Icon(c, glyph).Size(10, 10).Shrink(0).TextColor(theme.SidebarIcon(dark).Alpha(0.7))
-		} else {
-			// A file keeps the folder icon's place, so names line up.
-			ui.Box(c).Size(10, 10).Shrink(0)
+			slot.Children(func() {
+				ui.Icon(c, glyph).Size(10, 10).TextColor(theme.SidebarIcon(dark).Alpha(0.7))
+			})
 		}
 		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
