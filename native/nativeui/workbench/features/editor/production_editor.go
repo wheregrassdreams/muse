@@ -414,6 +414,10 @@ type Editor struct {
 	// cleared whenever no legal place is under the pointer, so a preview
 	// cannot outlive the drag that showed it.
 	linkPreview linkDropPreview
+	// blockDrag is the block move in flight, if one is: the gutter grip that
+	// starts it and the bar that shows where it lands read it every frame
+	// (see block_drag.go).
+	blockDrag blockDragState
 	// cursor is the pointer's shape where it rests.
 	cursor ui.Cursor
 

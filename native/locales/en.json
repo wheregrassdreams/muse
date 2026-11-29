@@ -548,6 +548,7 @@
   "editorAlignRightColumn": "Align Right (This Column)",
   "editorSelectRow": "Select Row {index, number}",
   "editorSelectColumn": "Select Column {index, number}",
+  "editorDragBlock": "Drag Block",
   "editorAddRowBelow": "Add Row Below",
   "editorAddColumnRight": "Add Column Right",
   "editorMathRenderError": "The formula is incomplete or could not be rendered",

@@ -548,6 +548,7 @@
   "editorAlignRightColumn": "右对齐（此列）",
   "editorSelectRow": "选择第 {index, number} 行",
   "editorSelectColumn": "选择第 {index, number} 列",
+  "editorDragBlock": "拖动此块",
   "editorAddRowBelow": "在下方新增行",
   "editorAddColumnRight": "在右侧新增列",
   "editorMathRenderError": "公式尚未完成或无法渲染",

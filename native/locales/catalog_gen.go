@@ -2619,6 +2619,10 @@ func EditorSelectColumn(index int) string {
 	return Catalog.Format(i18n.Locale(), "editorSelectColumn", map[string]any{"index": index})
 }
 
+// EditorDragBlock says "拖动此块"
+// in the language the app shows.
+func EditorDragBlock() string { return Catalog.Format(i18n.Locale(), "editorDragBlock", nil) }
+
 // EditorAddRowBelow says "在下方新增行"
 // in the language the app shows.
 func EditorAddRowBelow() string { return Catalog.Format(i18n.Locale(), "editorAddRowBelow", nil) }
