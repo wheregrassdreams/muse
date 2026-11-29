@@ -15,56 +15,82 @@ import (
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 )
 
-// documentTick drives the active note's persistence session from the window's
-// frame, the role the pre-composition shell played for its single document.
-// The application workflow owns deadline ordering, the managed timestamp
-// patch, and the save claim; this method only schedules those calls and
-// presents the outcomes they return.
+// documentTick advances every open pane's persistence session from the
+// window's frame, the role the pre-composition shell played for its single
+// document. Pane focus is deliberately not consulted for saving: each pane's
+// document session owns its deadline, debounce, baseline revision and
+// conflict state, so a background pane lands on disk on its own schedule.
+// Focus only decides which pane owns the window-level presentation and which
+// conflict dialog is shown right now.
 func (a *App) documentTick(c *ui.Context) {
 	if a == nil || c == nil {
 		return
 	}
-	commands := a.noteEditor()
-	if commands == nil {
-		return
-	}
-	workflow := a.documentWorkflows()
-drained:
-	for {
-		select {
-		case result := <-commands.Results():
-			a.applySaveResult(workflow, result)
-		default:
-			break drained
+	panes := a.paneDocumentsSnapshot()
+	working := false
+	for _, pane := range panes {
+		if pane == nil || pane.content == nil {
+			continue
+		}
+		a.drainPaneResults(pane)
+		if err := pane.workflow.Advance(time.Now()); err != nil && !errors.Is(err, documentsave.ErrWorkflowUnavailable) {
+			a.notice(locales.CommonAutosaveError(err.Error()))
+		}
+		if panePersistenceActive(pane.content) {
+			working = true
 		}
 	}
-	if err := workflow.Advance(time.Now()); err != nil && !errors.Is(err, documentsave.ErrWorkflowUnavailable) {
-		a.notice(locales.CommonAutosaveError(err.Error()))
-	}
-	a.scheduleDocumentFrames(c, commands)
-}
-
-// scheduleDocumentFrames keeps frames coming only while persistence still has
-// work: a claimed save whose result must be drained, a debounce that has not
-// elapsed, or a deferred watcher observation. An idle note stops redrawing,
-// which a fixed 100 ms tick did not.
-func (a *App) scheduleDocumentFrames(c *ui.Context, commands noteeditor.Commands) {
-	state := commands.PersistenceState()
-	if state.Saving || state.HasDeferred || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero() {
+	a.surfaceFocusedConflict(panes)
+	if working {
 		c.After(100 * time.Millisecond)
 	}
 }
 
-// applySaveResult presents one completed write and releases any observer that
-// was deferred while it was in flight.
-func (a *App) applySaveResult(workflow documentsave.SessionWorkflows, result documentsave.SaveResult) {
-	if !workflow.CompleteSave(result) {
+// panePersistenceActive reports whether one pane still has persistence work:
+// a claimed save whose result must be drained, a debounce that has not
+// elapsed, or a deferred watcher observation. Frames are requested while any
+// pane has work; an idle window stops redrawing.
+func panePersistenceActive(commands noteeditor.Commands) bool {
+	if commands == nil {
+		return false
+	}
+	state := commands.PersistenceState()
+	return state.Saving || state.HasDeferred || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero()
+}
+
+// drainPaneResults applies every completed write already queued for one pane.
+func (a *App) drainPaneResults(pane *paneDocument) {
+	if pane == nil || pane.content == nil {
+		return
+	}
+	for {
+		select {
+		case result := <-pane.content.Results():
+			a.applyPaneSaveResult(pane, result)
+		default:
+			return
+		}
+	}
+}
+
+// applyPaneSaveResult presents one completed write and releases any observer
+// that was deferred while it was in flight. The write belongs to the same
+// pane that requested it, never to whichever pane happens to be focused.
+func (a *App) applyPaneSaveResult(pane *paneDocument, result documentsave.SaveResult) {
+	if pane == nil || pane.content == nil {
+		return
+	}
+	if !pane.workflow.CompleteSave(result) {
 		return
 	}
 	if result.Err != nil {
 		if errors.Is(result.Err, document.ErrConflict) {
-			a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
-			a.notice(locales.DocumentExternalChangedAutosavePaused())
+			// A background pane keeps its conflict marked; the dialog waits
+			// for focus so the user is not interrupted by a pane they cannot
+			// currently act on.
+			if a.paneIsFocused(pane.pane) {
+				a.surfacePaneConflict(pane, result.Request.Path, "")
+			}
 		} else {
 			a.notice(locales.CommonAutosaveError(result.Err.Error()))
 		}
@@ -74,42 +100,94 @@ func (a *App) applySaveResult(workflow documentsave.SessionWorkflows, result doc
 	// Muse's own write can invalidate the note before the result is applied.
 	// The deferred payload is only an invalidation hint, never the bytes to
 	// reconcile, so reread the durable note instead of trusting it.
-	if commands := a.noteEditor(); commands != nil {
-		if _, deferred := commands.TakeDeferredExternal(); deferred {
-			a.reconcileActiveDocument()
-		}
+	if _, deferred := pane.content.TakeDeferredExternal(); deferred {
+		a.reconcilePaneDocument(pane)
 	}
 	a.invalidate()
 }
 
-// reconcileRefreshedDocuments applies external-change policy when the vault
-// reports that the active note changed on disk. The catalog is an
-// invalidation source only: a full rebuild or a listed path, never a payload.
-func (a *App) reconcileRefreshedDocuments(result applicationvault.Result) {
-	active := a.documentPath()
-	if active == "" {
-		return
-	}
-	if !result.Full {
-		changed := false
-		for _, path := range result.Changed {
-			if filepath.Clean(path) == filepath.Clean(active) {
-				changed = true
-				break
-			}
+// surfaceFocusedConflict presents the conflict the focused pane already
+// carries. Background panes are marked by the document session when their
+// save or reconciliation loses a race; this is where that mark becomes the
+// same dialog the focused pane has always shown.
+func (a *App) surfaceFocusedConflict(panes []*paneDocument) {
+	for _, pane := range panes {
+		if pane == nil || pane.content == nil {
+			continue
 		}
-		if !changed {
-			return
+		if !a.paneIsFocused(pane.pane) {
+			// A pane may present its unresolved conflict again the next time
+			// it is focused; while it is in the background it must never
+			// interrupt the focused pane.
+			pane.surfacedConflict = ""
+			continue
+		}
+		if conflict := pane.content.PersistenceState().ConflictPath; conflict != "" {
+			a.surfacePaneConflict(pane, conflict, "")
 		}
 	}
-	a.reconcileActiveDocument()
 }
 
-// reconcileActiveDocument rereads the open note from the repository and lets
-// the application workflow decide between a clean reload, a merge, and a
-// preserved conflict draft.
+func (a *App) surfacePaneConflict(pane *paneDocument, path, text string) {
+	if a == nil || pane == nil || path == "" || pane.surfacedConflict == path {
+		return
+	}
+	pane.surfacedConflict = path
+	a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	if text == "" {
+		text = locales.DocumentExternalChangedAutosavePaused()
+	}
+	a.notice(text)
+	a.invalidate()
+}
+
+// reconcileRefreshedDocuments applies external-change policy to every open
+// pane whose file the vault reports changed. The catalog is an invalidation
+// source only: a full rebuild or a listed path, never a payload.
+func (a *App) reconcileRefreshedDocuments(result applicationvault.Result) {
+	if a == nil {
+		return
+	}
+	for _, pane := range a.paneDocumentsSnapshot() {
+		if pane == nil || pane.content == nil {
+			continue
+		}
+		path := pane.content.Snapshot().Path
+		if path == "" {
+			continue
+		}
+		if !result.Full && !resultNamesPath(result.Changed, path) {
+			continue
+		}
+		a.reconcilePaneDocument(pane)
+	}
+}
+
+func resultNamesPath(changed []string, path string) bool {
+	for _, candidate := range changed {
+		if filepath.Clean(candidate) == filepath.Clean(path) {
+			return true
+		}
+	}
+	return false
+}
+
+// reconcileActiveDocument rereads the focused pane from the repository. It
+// remains the entry point for work that is inherently about the active pane.
 func (a *App) reconcileActiveDocument() {
-	path := a.documentPath()
+	a.reconcilePaneDocument(a.focusedPaneDocument())
+}
+
+// reconcilePaneDocument rereads one pane's note from the repository and lets
+// the application workflow decide between a clean reload, a merge, and a
+// preserved conflict draft. A background pane is reconciled into its own
+// buffer and marks its conflict; only the focused pane presents a notice or
+// dialog immediately.
+func (a *App) reconcilePaneDocument(pane *paneDocument) {
+	if a == nil || pane == nil || pane.content == nil {
+		return
+	}
+	path := pane.content.Snapshot().Path
 	root := a.root
 	if root == "" {
 		root = a.vaultSnapshot.Root
@@ -117,27 +195,36 @@ func (a *App) reconcileActiveDocument() {
 	if path == "" || root == "" {
 		return
 	}
-	outcome, err := a.documentWorkflows().ReconcileCurrent(path, root)
+	focused := a.paneIsFocused(pane.pane)
+	outcome, err := pane.workflow.ReconcileCurrent(path, root)
 	if err != nil {
-		a.notice(err.Error())
+		if focused {
+			a.notice(err.Error())
+		}
 		return
 	}
 	if outcome.Missing {
-		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
-		a.notice(locales.VaultCurrentFileDeleted())
+		if focused {
+			a.surfacePaneConflict(pane, path, locales.VaultCurrentFileDeleted())
+		}
 		a.invalidate()
 		return
 	}
 	switch outcome.Change {
 	case documentsave.ExternalChangeLoaded:
-		a.configureActiveNote(0)
-		a.notice(locales.DocumentExternalLoaded())
+		if focused {
+			a.configureActiveNote(0)
+			a.notice(locales.DocumentExternalLoaded())
+		}
 	case documentsave.ExternalChangeMergedSaving:
-		a.configureActiveNote(0)
-		a.notice(locales.VaultExternalMergedSaving())
+		if focused {
+			a.configureActiveNote(0)
+			a.notice(locales.VaultExternalMergedSaving())
+		}
 	case documentsave.ExternalChangeConflict:
-		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
-		a.notice(locales.DocumentExternalChangedAutosavePaused())
+		if focused {
+			a.surfacePaneConflict(pane, path, "")
+		}
 	case documentsave.ExternalChangeNoop, documentsave.ExternalChangeAcknowledged, documentsave.ExternalChangeDeferred:
 	}
 	a.invalidate()
