@@ -987,6 +987,10 @@ func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 	t := c.Theme()
 	button := ui.ButtonBase(c).Height(28).Shrink(0).Radius(7).AlignItems(ui.Center).
 		Gap(6).Cursor(ui.CursorPointer).Label(labels.Trash).Tooltip(labels.Trash)
+	// The trash keeps its place in the footer so nothing moves when a drag
+	// starts, and shows itself only while one is in flight: at rest there is
+	// nothing to drop, and a quiet footer says so.
+	_, dragging := c.Drag()
 	over := dnd.Takes(button, dnd.Zone{
 		// The row drag and the tab strip both carry dnd.Carried; the strip's
 		// note is the same Note kind, so one zone takes both.
@@ -1002,6 +1006,9 @@ func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 		},
 	})
 	tint := theme.SidebarIcon(t.Dark).Alpha(0.7)
+	if !dragging && !over {
+		button = button.Opacity(0)
+	}
 	label := ""
 	switch {
 	case over:
