@@ -58,8 +58,8 @@ func TestVirtualLayoutFirstFrame(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 
-	if len(ed.leaves) < virtualLayoutMin {
-		t.Fatalf("%d leaves, want at least %d", len(ed.leaves), virtualLayoutMin)
+	if len(ed.leaves) < virtualLayoutCeiling {
+		t.Fatalf("%d leaves, want at least %d", len(ed.leaves), virtualLayoutCeiling)
 	}
 	if n, total := shapedLeaves(ed), len(ed.leaves); n > total/4 {
 		t.Fatalf("the first frame shaped %d of %d leaves, want only those near the top", n, total)
@@ -72,21 +72,29 @@ func TestVirtualLayoutFirstFrame(t *testing.T) {
 	}
 }
 
-func TestVirtualLayoutFirstFrameForMediumNote(t *testing.T) {
+func TestVirtualLayoutKeepsMediumNoteExact(t *testing.T) {
+	// An ordinary note of a few screens is laid out whole: exact positions
+	// make scrolling shift nothing, and there is no shaped band to refresh.
 	ed := New(proseSource(80), Options{FontSize: 16})
-	if !ed.virtualLayout() {
-		t.Fatal("an 80-paragraph note did not use viewport-first layout")
+	if ed.virtualLayout() {
+		t.Fatal("an 80-paragraph note should be laid out exactly")
 	}
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Children(func() { ed.View(c).Grow(1) })
 	}, 1000, 700)
 	tt.Frame()
 	tt.Frame()
-	if n, total := shapedLeaves(ed), len(ed.leaves); n >= total/2 {
-		t.Fatalf("first frame shaped %d of %d leaves in a medium note", n, total)
+	total := 0
+	for _, l := range ed.leaves {
+		if !l.isLine() {
+			total++
+		}
 	}
-	if paragraphLeaf(t, ed, 0).view == nil || paragraphLeaf(t, ed, 79).view != nil {
-		t.Fatal("the initial frame did not prioritize the viewport over distant content")
+	if n := shapedLeaves(ed); n < total {
+		t.Fatalf("first frame shaped only %d of %d blocks in a medium note", n, total)
+	}
+	if paragraphLeaf(t, ed, 0).view == nil || paragraphLeaf(t, ed, 79).view == nil {
+		t.Fatal("a medium note was not laid out whole")
 	}
 }
 

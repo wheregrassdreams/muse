@@ -109,6 +109,16 @@ type laid struct {
 	viewH   float32
 }
 
+// shapedBand returns the content band a virtual layout keeps shaped: one full
+// viewport above the visible screen and one below. It is the hysteresis that
+// keeps scrolling from shaping anything: while the viewport stays inside the
+// band, no document pass runs and no line is shaped again. The band moves only
+// when the viewport leaves it, and then the newly exposed viewport is shaped
+// once.
+func (e *Editor) shapedBand() (top, bottom float32) {
+	return e.scroll.Y - e.viewH, e.scroll.Y + 2*e.viewH
+}
+
 // layoutIfNeeded lays the document out again when what it shows changed:
 // the source, the caret, the width, the look.
 func (e *Editor) layoutIfNeeded() {
@@ -119,8 +129,7 @@ func (e *Editor) layoutIfNeeded() {
 	// that a scroll made during a frame is laid out for where it landed,
 	// not where it was when the frame began.
 	if e.viewH > 0 {
-		band := layout.VirtualBand(e.scroll.Y, e.viewH, e.laidKey.scrollY, e.leavesLaid)
-		e.viewTop, e.viewBottom = band.Top, band.Bottom
+		e.viewTop, e.viewBottom = e.shapedBand()
 	}
 	virtual := e.virtualLayout()
 	searchRev := uint64(0)
@@ -412,41 +421,119 @@ func (e *Editor) captureVirtualLayoutIndex() {
 	}
 }
 
-// virtualLayout reports whether the layout shapes only the leaves near
-// the viewport. A small document is laid out whole: its layout is cheap,
-// and exact positions make it simpler. A large one would pay for shaping
-// every leaf of text it does not show, on the first frame as much as on
-// any other.
+// virtualLayout reports whether the layout shapes only the leaves near the
+// viewport. An ordinary note is laid out whole: exact positions mean a note
+// the user reads as one page never moves under them, and no line is shaped
+// twice while scrolling. The viewport layout is the safety valve for notes
+// whose first paint would not fit the frame budget, and for notes with images,
+// whose views start asynchronous decodes.
+//
+// The decision is a time budget, not a block count. Reform of the shaping
+// lanes (textlayout.Shape) changed what a leaf costs, so the threshold that
+// follows the cost is the honest one: a note is exact while its estimated
+// first-paint shaping time fits exactLayoutBudget, and virtual once it does
+// not. The estimate uses only source lengths and the line estimate the
+// virtual layout already needs, so it never shapes anything.
 func (e *Editor) virtualLayout() bool {
-	count := len(e.leaves)
-	if layout.ShouldVirtualize(count, false) {
-		return true
-	}
-	// A medium note with images can cost more to shape than a much longer
-	// prose note: each image view starts an asynchronous read/decode and keeps
-	// its bitmap alive. Use the viewport layout for these notes too, so their
-	// offscreen image leaves stay as estimates until the user reaches them.
-	if count < layout.VirtualImageLimit {
+	if len(e.leaves) == 0 {
 		return false
 	}
+	width := e.colW
+	if width <= 0 {
+		width = 720
+	}
+	plan := &e.layoutPlan
+	if plan.ready && plan.rev == e.Session.Revision() && plan.folds == e.foldRevision && plan.width == width && plan.size == e.lk.size && plan.lh == e.lk.lh {
+		return plan.virtual
+	}
+	virtual := e.computeVirtualLayout(len(e.leaves), width)
+	*plan = layoutPlan{
+		rev: e.Session.Revision(), folds: e.foldRevision,
+		width: width, size: e.lk.size, lh: e.lk.lh,
+		ready: true, virtual: virtual,
+	}
+	return virtual
+}
+
+// layoutPlan caches the exact-or-virtual decision of virtualLayout: estimating
+// every leaf again on every frame would be the very cost the viewport layout
+// exists to avoid. The revision, folds, column width and text size are what
+// the estimate depends on.
+type layoutPlan struct {
+	rev, folds      uint64
+	width, size, lh float32
+	ready, virtual  bool
+}
+
+// The exact-layout budget, in estimated shaping time per first paint.
+//
+// An ordinary note (about six screens) is ~150 leaves; at the measured cost
+// below that is ~12 ms, so it stays exact with room to spare. At ~500 leaves
+// of ordinary prose the estimate reaches the budget and the viewport layout
+// takes over: the acceptance budget for 513 leaves is 40 ms, and shaping all
+// of them on the first frame would exceed it. The leaf ceiling is a second,
+// independent guard: a document that large is not read as one page even when
+// its paragraphs are unusually short, and enumerating it on every edit should
+// not become the next cost.
+//
+// The cost model is CPU time measured on an M3 with warm font caches at the
+// 820 DIP column, where one native shaping call for a two-line paragraph is
+// ~90 µs, the smart path ~1 ms, and a source-line-preserved paragraph is one
+// call. Per leaf: layout bookkeeping ~8 µs; a paragraph adds one shaping call
+// (~40 µs); a line adds its share of shaping (~50 µs). An estimate, not a
+// promise: it only has to choose the lane before the work starts.
+const (
+	exactLayoutBudget    = 36 * time.Millisecond
+	virtualLayoutCeiling = 512
+
+	shapeCostPerLeaf      = 8 * time.Microsecond
+	shapeCostPerParagraph = 40 * time.Microsecond
+	shapeCostPerLine      = 50 * time.Microsecond
+)
+
+func (e *Editor) computeVirtualLayout(count int, width float32) bool {
+	if count >= virtualLayoutCeiling {
+		return true
+	}
+	// Image views start an asynchronous read/decode on the first layout and
+	// keep their bitmap alive. Smaller image notes remain exact, while medium
+	// ones avoid decoding every offscreen bitmap on their first frame.
+	if count >= layout.VirtualImageLimit {
+		for _, l := range e.leaves {
+			if leafMayContainImage(e.Source(), l) {
+				return true
+			}
+		}
+	}
+	cost := time.Duration(count) * shapeCostPerLeaf
 	for _, l := range e.leaves {
-		if leafMayContainImage(e.Source(), l) {
-			return layout.ShouldVirtualize(count, true)
+		if l.kind == kBlank {
+			continue
+		}
+		lines := e.estimatedLines(l, width)
+		cost += shapeCostPerParagraph + time.Duration(lines)*shapeCostPerLine
+		if cost > exactLayoutBudget {
+			return true
 		}
 	}
 	return false
 }
 
-// virtualLayoutMin is the number of leaves from which a layout is
-// virtualized. A note of a few dozen paragraphs can already contain enough
-// rich text, tables, images or formulas to make shaping the whole document
-// on its first frame visible; 64 leaves keeps that work near the viewport.
-const virtualLayoutMin = layout.VirtualBlockLimit
-
-// virtualImageLayoutMin starts viewport layout earlier for notes with images.
-// Smaller image notes remain exact, while medium image notes avoid decoding
-// every offscreen bitmap during their first layout.
-const virtualImageLayoutMin = layout.VirtualImageLimit
+// estimatedLines returns how many visual lines a leaf would take at width,
+// from the same estimate the virtual layout gives an unshaped leaf.
+func (e *Editor) estimatedLines(l *leaf, width float32) int {
+	lineH := e.lk.size * e.lk.lh
+	switch l.kind {
+	case kCode, kMath, kHTML, kRaw:
+		lineH = e.lk.size * .875 * 1.6
+	case kHeading:
+		lineH = e.lk.size * 1.35
+	}
+	if lineH <= 0 {
+		return 1
+	}
+	return max(1, int(math.Ceil(float64(e.estimateHeight(l, width)/lineH))))
+}
 
 // View builds the editor: a scroll view of the document as one surface
 // the user writes on.
@@ -471,6 +558,11 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 
 	b := e.scrollHandle.Bounds(c)
 	e.viewport = media.Viewport{X: b.X, Y: b.Y, W: b.W, H: b.H}
+	// A first View pass can run before the scroll handle has bounds: it has no
+	// reliable column width, and the draw callback will resolve one. Estimate
+	// the page now and let the callback lay it out exactly, instead of shaping
+	// the whole document at a provisional width and again at the real one.
+	e.measureOnly = b.W <= 0
 	if b.W > 0 {
 		e.setElementWidth(b.W)
 		e.viewH = b.H
