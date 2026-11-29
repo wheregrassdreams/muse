@@ -64,11 +64,11 @@ import (
 	findreplaceui "muse/nativeui/workbench/features/search/findreplace"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	settingsui "muse/nativeui/workbench/features/settings"
+	"muse/nativeui/workbench/features/sidebar"
 	tabsui "muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/diagnostics"
-	"muse/nativeui/workbench/features/sidebar"
 	"muse/nativeui/workbench/framework/dnd"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
@@ -193,8 +193,21 @@ type App struct {
 	// sidebarDrop holds the drag a tree folder is springing open for, so a
 	// drop can reach a folder inside a closed one.
 	sidebarDrop sidebar.DropState
-	previewDocs   map[string]*mdoc.Doc
-	homeCards     map[homeCardKey]vaulthome.Card
+	previewDocs map[string]*mdoc.Doc
+	homeCards   map[homeCardKey]vaulthome.Card
+	// homeView is the card slice the overview draws, rebuilt only when the
+	// collection, the vault revision, the search text or the mode changes.
+	homeViewKey      homeViewKey
+	homeViewReady    bool
+	homeViewCards    []vaulthome.Card
+	homeViewCount    int
+	homeViewRevision uint64
+	// homeFilter is the search-filtered note list the view is built from; it
+	// is reused as the query grows, so typing does not rescan the collection
+	// from scratch for every keystroke.
+	homeFilterKey   homeFilterKey
+	homeFilterReady bool
+	homeFilterNotes []library.Note
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
 	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
 	// 块不透明的头部底色。

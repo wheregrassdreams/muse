@@ -6,9 +6,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// GridState keeps the collection grid between frames: where each card last
-// showed and the moves under way, so a reflow slides the cards to their new
-// places instead of jumping there.
+// GridState keeps the collection grid between frames: the layout it last
+// computed and where each card last showed, so a scroll recomputes nothing and
+// a reflow slides the cards to their new places instead of jumping there.
 type GridState struct {
 	handle ui.Handle
 	width  float32
@@ -21,6 +21,9 @@ type GridState struct {
 	// lays out at width: a resize only moves the columns once it settles.
 	pending      float32
 	pendingSince time.Time
+	// layout is the masonry of the collection, kept across frames and keyed
+	// by the view's revision and the settled width.
+	layout gridLayoutState
 }
 
 // gridResizeSettle is how long a width has to stay put before the grid takes
@@ -76,6 +79,21 @@ const (
 	// cardA4 is a card's width over its height: the proportions of a page of
 	// A4, which is the tallest a card gets.
 	cardA4 = 0.7071
+
+	// gridCheckpointEvery is how many cards pass between two saved sets of
+	// column heights. A scroll finds the nearest checkpoint above the window
+	// and lays the masonry out from there, so its cost is a few hundred
+	// placements rather than the whole collection's.
+	gridCheckpointEvery = 256
+	// gridLayoutChunk is how many cards one frame places while a large
+	// layout is being built. A few thousand placements keep a slice well
+	// inside a frame; the frames after it place the next slice.
+	gridLayoutChunk = 2048
+	// gridUnmeasuredCards bounds the flexible-column frame drawn before the
+	// page has measured its width: only that many cards are distributed, so
+	// a huge collection never builds ten thousand sheets for one frame the
+	// next one replaces. The measured grid follows on the next frame.
+	gridUnmeasuredCards = 160
 )
 
 // gridCols returns how many columns fit in width: the fewest whose cards
@@ -99,6 +117,15 @@ func gridCols(width float32) int {
 	return n
 }
 
+// gridCardWidthFor is the width of one card in a grid of cols columns.
+func gridCardWidthFor(width float32, cols int) float32 {
+	w := (width - float32(cols-1)*gridGap) / float32(cols)
+	if w < 1 {
+		w = 1
+	}
+	return w
+}
+
 // gridSlot is where a card goes: its column's place and its own height.
 type gridSlot struct {
 	col  int
@@ -108,13 +135,11 @@ type gridSlot struct {
 
 // gridLayout places cards in width, the room the page has before its margins
 // grow by gridPad: each joins the shortest column, as a masonry keeps them,
-// and every column is a card wide minus the gaps.
+// and every column is a card wide minus the gaps. It is the definition the
+// cached, checkpointed walk in gridLayoutState must reproduce exactly.
 func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, cols int) {
 	cols = gridCols(width)
-	cardW = (width - float32(cols-1)*gridGap) / float32(cols)
-	if cardW < 1 {
-		cardW = 1
-	}
+	cardW = gridCardWidthFor(width, cols)
 	heights := make([]float32, cols)
 	slots = make([]gridSlot, len(cards))
 	for i := range cards {
@@ -149,6 +174,257 @@ func cardHeight(card Card, width float32) float32 {
 	lines := float32(chars) / perLine
 	h := chrome + lines*17
 	return min(max(h, width*1.15), width/cardA4)
+}
+
+// gridLayoutState is one collection's masonry at one revision and width. It
+// is built in slices, keeps the column heights every gridCheckpointEvery
+// cards, and lays out only the band a scroll can show when it is asked for
+// slots: a scroll costs a checkpoint's worth of placements, not the
+// collection's length.
+type gridLayoutState struct {
+	revision uint64
+	width    float32
+	cardW    float32
+	cols     int
+	total    int
+	// placed is how many cards the build has reached; done says all of them.
+	placed int
+	done   bool
+	// heights is the running bottom of each column; last is the bottom of
+	// the last card placed in it, without the trailing gap.
+	heights []float32
+	last    []float32
+	// summed is the height of every placed card, for the estimate the rest
+	// of the page reserves while the build is still running.
+	summed float32
+
+	// checkpoints keep the column heights at every gridCheckpointEvery
+	// cards, as a flat cols-wide table.
+	cpPlaced []int
+	cpMax    []float32
+	cpHeight []float32
+
+	// band is the last window of slots, its first card's index, the heights
+	// scratch the window walks, and the per-column groups of slot indexes.
+	// All are reused between frames.
+	band       []gridSlot
+	bandStart  int
+	bandHeight []float32
+	rows       [][]int
+}
+
+// layoutFor returns the grid's layout at revision and width, starting a new
+// one when either changed.
+func (s *GridState) layoutFor(revision uint64, width float32, cards []Card) *gridLayoutState {
+	l := &s.layout
+	if l.width != width || l.revision != revision || l.total != len(cards) {
+		l.reset(revision, width, cards)
+	}
+	return l
+}
+
+// reset starts an empty layout. The first slice is placed by advance.
+func (l *gridLayoutState) reset(revision uint64, width float32, cards []Card) {
+	l.revision, l.width, l.total = revision, width, len(cards)
+	l.cols = gridCols(width)
+	l.cardW = gridCardWidthFor(width, l.cols)
+	l.placed, l.done, l.summed = 0, len(cards) == 0, 0
+	if cap(l.heights) < l.cols {
+		l.heights = make([]float32, l.cols)
+	} else {
+		l.heights = l.heights[:l.cols]
+	}
+	if cap(l.last) < l.cols {
+		l.last = make([]float32, l.cols)
+	} else {
+		l.last = l.last[:l.cols]
+	}
+	for i := range l.heights {
+		l.heights[i], l.last[i] = 0, 0
+	}
+	l.cpPlaced = l.cpPlaced[:0]
+	l.cpMax = l.cpMax[:0]
+	l.cpHeight = l.cpHeight[:0]
+	if cap(l.bandHeight) < l.cols {
+		l.bandHeight = make([]float32, l.cols)
+	} else {
+		l.bandHeight = l.bandHeight[:l.cols]
+	}
+	l.checkpoint()
+	l.band = l.band[:0]
+	l.bandStart = 0
+	if cap(l.rows) < l.cols {
+		l.rows = make([][]int, l.cols)
+	} else {
+		l.rows = l.rows[:l.cols]
+	}
+	for i := range l.rows {
+		l.rows[i] = l.rows[i][:0]
+	}
+}
+
+// advance places up to limit cards of the layout. It returns whether the
+// whole collection is placed.
+func (l *gridLayoutState) advance(cards []Card, limit int) bool {
+	if l.done {
+		return true
+	}
+	if limit <= 0 {
+		limit = gridLayoutChunk
+	}
+	end := min(l.placed+limit, l.total)
+	for l.placed < end {
+		slot := l.slotAt(cards, l.placed, l.heights)
+		l.last[slot.col] = slot.y + slot.h
+		l.summed += slot.h
+		l.placed++
+		if l.placed%gridCheckpointEvery == 0 {
+			l.checkpoint()
+		}
+	}
+	if l.placed == l.total {
+		l.done = true
+		if l.cpPlaced[len(l.cpPlaced)-1] != l.placed {
+			l.checkpoint()
+		}
+	}
+	return l.done
+}
+
+// materialize is the whole layout, for tests: the comparison the windowed
+// walk is held to. The frame path only ever asks for a window.
+func (l *gridLayoutState) materialize(cards []Card) []gridSlot {
+	out := make([]gridSlot, 0, l.placed)
+	for cp := range l.cpPlaced {
+		start := l.cpPlaced[cp]
+		end := l.placed
+		if cp+1 < len(l.cpPlaced) {
+			end = l.cpPlaced[cp+1]
+		}
+		out = append(out, l.walk(cards, l.cpHeights(cp), start, end)...)
+	}
+	return out
+}
+
+// cpHeights returns the saved heights of checkpoint cp in the shared scratch.
+func (l *gridLayoutState) cpHeights(cp int) []float32 {
+	heights := l.bandHeight[:l.cols]
+	copy(heights, l.cpHeight[cp*l.cols:(cp+1)*l.cols])
+	return heights
+}
+
+// checkpoint saves the running column heights, and the tallest of them, which
+// is how far the collection has come.
+func (l *gridLayoutState) checkpoint() {
+	m := l.heights[0]
+	for _, h := range l.heights[1:] {
+		if h > m {
+			m = h
+		}
+	}
+	l.cpPlaced = append(l.cpPlaced, l.placed)
+	l.cpMax = append(l.cpMax, m)
+	l.cpHeight = append(l.cpHeight, l.heights...)
+}
+
+// checkpointFor returns the last checkpoint whose tallest column ends at or
+// above top: every card before it lies above top, so the walk may start there.
+func (l *gridLayoutState) checkpointFor(top float32) int {
+	lo, hi := 0, len(l.cpPlaced)-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if l.cpMax[mid] <= top {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}
+
+// slotAt places card i at the shortest column of heights: the one greedy step
+// every walk, checkpoint and window share, so all three are the same layout.
+func (l *gridLayoutState) slotAt(cards []Card, i int, heights []float32) gridSlot {
+	h := cardHeight(cards[i], l.cardW)
+	col := 0
+	for j := 1; j < l.cols; j++ {
+		if heights[j] < heights[col] {
+			col = j
+		}
+	}
+	y := heights[col]
+	slot := gridSlot{col: col, x: float32(col) * (l.cardW + gridGap), y: y, h: h}
+	heights[col] = y + h + gridGap
+	return slot
+}
+
+// walk places cards start to end from heights and returns the slots. It is
+// the same greedy step as gridLayout, so a window built from a checkpoint is
+// exactly the corresponding run of the whole layout.
+func (l *gridLayoutState) walk(cards []Card, heights []float32, start, end int) []gridSlot {
+	out := make([]gridSlot, 0, end-start)
+	for i := start; i < end; i++ {
+		out = append(out, l.slotAt(cards, i, heights))
+	}
+	return out
+}
+
+// window returns the slots of the cards a window at top..bottom can show,
+// laying out from the nearest checkpoint at or before top. It also records
+// the first card's index and groups the slots by column for the renderer.
+// The slots slice is reused between frames.
+func (l *gridLayoutState) window(cards []Card, top, bottom float32) []gridSlot {
+	cp := l.checkpointFor(top)
+	heights := l.cpHeights(cp)
+	start := l.cpPlaced[cp]
+	l.band = l.band[:0]
+	l.bandStart = start
+	for i := start; i < l.placed; i++ {
+		// The shortest column is the next card's top: once that is below
+		// the window, every card after it starts below it too.
+		if shortestHeight(heights) > bottom {
+			break
+		}
+		l.band = append(l.band, l.slotAt(cards, i, heights))
+	}
+	for i := range l.rows {
+		l.rows[i] = l.rows[i][:0]
+	}
+	for k, slot := range l.band {
+		l.rows[slot.col] = append(l.rows[slot.col], k)
+	}
+	return l.band
+}
+
+func shortestHeight(heights []float32) float32 {
+	m := heights[0]
+	for _, h := range heights[1:] {
+		if h < m {
+			m = h
+		}
+	}
+	return m
+}
+
+// remaining estimates how much more each column grows while the build is
+// still running: the cards left, spread over the columns, at the average
+// height placed so far. It only reserves room for the not-yet-placed cards;
+// the finished layout replaces it with their exact bottoms.
+func (l *gridLayoutState) remaining() float32 {
+	if l.done || l.placed == 0 || l.cols == 0 {
+		return 0
+	}
+	avg := l.summed / float32(l.placed)
+	return float32(l.total-l.placed) / float32(l.cols) * (avg + gridGap)
+}
+
+// columnEnd is where a column's stack ends: the bottom of its last card when
+// the layout is done, and that plus the estimated remainder while it builds.
+func (l *gridLayoutState) columnEnd(col int) float32 {
+	if l.done || l.total == 0 {
+		return l.last[col]
+	}
+	return l.last[col] + l.remaining()
 }
 
 // place returns how far key still is from where its column now puts it, and
