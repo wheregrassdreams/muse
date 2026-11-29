@@ -256,6 +256,8 @@
   "commonCollapse": "Collapse",
   "commonExpand": "Expand",
   "tabsCloseOthers": "Close Other Tabs",
+  "tabsScrollLeft": "Scroll Tabs Left",
+  "tabsScrollRight": "Scroll Tabs Right",
   "commonClose": "Close",
   "iconPickerSearch": "Search Icons",
   "iconPickerSearchPlaceholder": "Search 2,356 icons",
