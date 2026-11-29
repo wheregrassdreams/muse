@@ -76,7 +76,7 @@ func (e *Editor) togglePictureEntered(l *leaf, now time.Time) {
 	} else {
 		e.leavesLaid = false
 	}
-	e.enterPicture(l, enteredForSource, now)
+	e.enterPicture(l, enteredForSource, now, false)
 	e.invalidate()
 }
 

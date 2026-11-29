@@ -59,6 +59,15 @@ func (e *Editor) nativeVertical(dir int, extend bool) {
 	if _, ok := e.vimImageRowState(); ok {
 		return
 	}
+	// An entered picture's first line is one row that scrolls, not wraps:
+	// there is no display row to refine X against. Its column is the entry's
+	// landing in the alt text, which the refinement would pull back to the
+	// column the move came from.
+	if !extend {
+		if l := e.unitAt(e.Caret()); l != nil && e.pictureEntered(l) {
+			return
+		}
+	}
 	if !e.hasGoal || dir == 0 {
 		return
 	}
