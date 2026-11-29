@@ -1,0 +1,233 @@
+package markdown
+
+import (
+	"image"
+	"image/color"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// widthOverflow renders the document in a box exactly width DIPs wide, in a
+// window wider than that, and reports the rightmost ink outside the box. A
+// block that ignores the content width paints there; nothing else can.
+func widthOverflow(t *testing.T, doc *Doc, width float32) (float32, bool) {
+	t.Helper()
+	metrics := PreviewMetricsFor(width, 0, 0)
+	const window = 900
+	var img *image.RGBA
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(width).Children(func() {
+			View(c, doc, Options{
+				BodyFontSize: metrics.BodySize(), Padding: 0.01,
+				ContentWidth: width, Preview: &metrics, CompactTables: true,
+			})
+		})
+	}, window, 1400)
+	tester.Frame()
+	img = tester.Image()
+	bg := img.RGBAAt(window-1, 1399)
+	right := float32(-1)
+	for y := 0; y < img.Bounds().Dy(); y++ {
+		for x := int(width) + 1; x < img.Bounds().Dx(); x++ {
+			c := img.RGBAAt(x, y)
+			if absRGB(c, bg) > 18 {
+				if float32(x) > right {
+					right = float32(x)
+				}
+			}
+		}
+	}
+	return right, right >= 0
+}
+
+func absRGB(a, b color.RGBA) int {
+	return absInt(int(a.R)-int(b.R)) + absInt(int(a.G)-int(b.G)) + absInt(int(a.B)-int(b.B))
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func TestPreviewMetricsScaleFollowsContentWidth(t *testing.T) {
+	cases := []struct {
+		width float32
+		want  float32
+	}{
+		{100, PreviewMinScale},
+		{PreviewReferenceWidth, 1},
+		{480, PreviewMaxScale},
+	}
+	for _, c := range cases {
+		m := PreviewMetricsFor(c.width, 0, 0)
+		if diff := m.Scale - c.want; diff > 1e-4 || diff < -1e-4 {
+			t.Fatalf("width %.0f: scale %.3f, want %.3f", c.width, m.Scale, c.want)
+		}
+		if got, want := m.BodySize(), PreviewBodySize*m.Scale; got != want {
+			t.Fatalf("width %.0f: body %.3f, want %.3f", c.width, got, want)
+		}
+	}
+	if m := PreviewMetricsFor(200, 0, 0.5); m.Scale > PreviewMaxScale*0.5+1e-4 || m.Scale < PreviewMinScale*0.5-1e-4 {
+		t.Fatalf("base scale was not applied: %.3f", m.Scale)
+	}
+}
+
+func TestFitColumnsSumsToAvailable(t *testing.T) {
+	cases := []struct {
+		natural []float32
+		avail   float32
+		min     float32
+	}{
+		{[]float32{40, 60, 80}, 400, 20},
+		{[]float32{140, 260, 420, 90}, 300, 24},
+		{[]float32{140, 260}, 40, 24},
+		{[]float32{10, 10}, 0, 5},
+	}
+	for _, c := range cases {
+		got := fitColumns(c.natural, c.avail, c.min)
+		sum := float32(0)
+		for _, w := range got {
+			sum += w
+			if w <= 0 {
+				t.Fatalf("%v: column width %v", c.natural, w)
+			}
+		}
+		if c.avail > 0 && absFloatTest(sum-c.avail) > 0.01 {
+			t.Fatalf("%v fitted to %.3f, want %.3f", c.natural, sum, c.avail)
+		}
+		if c.avail >= c.min*float32(len(got)) {
+			for _, w := range got {
+				if w < c.min-0.01 {
+					t.Fatalf("%v: column %v below the floor %v", c.natural, w, c.min)
+				}
+			}
+		}
+	}
+}
+
+func absFloatTest(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func TestPreviewBlocksDoNotCrossTheContentWidth(t *testing.T) {
+	wideTable := `| Concept | Where it lives | What it decides | Owner | Cadence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Preview metrics | notepreview | Every block's size | Design systems | On every card | Must not be edited |
+| Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells |
+| Image fit | markdown | Display box | Renderer | On load | Keeps aspect ratio |
+`
+	long := strings.Repeat("A paragraph with a very long word: ", 3) + "https://example.com/this/is/a/very/long/path/that/must/wrap/in/a/preview\n\n" +
+		"```go\nfunc preview() string { return \"a code line far wider than a card's content box\" }\n```\n\n" +
+		"```mermaid\nflowchart LR\n  A[Parse] --> B[Measure]\n  B --> C[Draw]\n```\n\n" +
+		"$$\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}$$\n"
+	cases := []struct {
+		name string
+		doc  *Doc
+	}{
+		{"table", Parse(wideTable)},
+		{"long", Parse(long)},
+	}
+	for _, tc := range cases {
+		for _, width := range []float32{140, 200, 290, 420} {
+			if right, over := widthOverflow(t, tc.doc, width); over {
+				t.Fatalf("%s at %.0f: ink at x=%.0f, past the content box", tc.name, width, right)
+			}
+		}
+	}
+}
+
+// TestPreviewTableHeightEstimateIsOneLineClose checks that the table model
+// keeps a multi-row table from collapsing, before the rendered-height test
+// holds it to its actual size.
+func TestPreviewTableHeightEstimateIsOneLineClose(t *testing.T) {
+	doc := Parse(`| a | b | c |
+| --- | --- | --- |
+| one | two | three |
+| four | five | six |
+`)
+	for _, width := range []float32{140, 200, 290, 420} {
+		m := PreviewMetricsFor(width, 0, 0)
+		est := EstimateBlocks(doc, m, 0)
+		if est <= 0 {
+			t.Fatalf("width %.0f: table estimated at %.1f", width, est)
+		}
+		// The estimate must not collapse a table to nearly nothing; the
+		// card-height test holds it to the rendered height.
+		if est < 30 {
+			t.Fatalf("width %.0f: table estimated at %.1f, too short to hold two rows", width, est)
+		}
+	}
+}
+
+func TestPlanPreviewGivesRoomAndExhaustsIt(t *testing.T) {
+	doc := Parse("# Title\n\nA paragraph.\n\n![tall](tall.png)\n\nA closing paragraph.\n")
+	m := PreviewMetricsFor(200, 80, 0)
+	budgets := PlanPreview(doc, m, 20)
+	if len(budgets) != len(doc.Blocks) {
+		t.Fatalf("got %d budgets for %d blocks", len(budgets), len(doc.Blocks))
+	}
+	last := budgets[len(budgets)-1]
+	if last != 0 {
+		t.Fatalf("the budget at the foot is %.1f, want 0", last)
+	}
+	for i := 1; i < len(budgets); i++ {
+		if budgets[i] > budgets[i-1] {
+			t.Fatalf("budget %d grew from %.1f to %.1f", i, budgets[i-1], budgets[i])
+		}
+	}
+	if none := PlanPreview(doc, PreviewMetricsFor(200, 0, 0), 20); none != nil {
+		t.Fatalf("an unbounded preview planned budgets: %v", none)
+	}
+}
+
+func TestEmptyDocumentHasNoHeight(t *testing.T) {
+	if h := EstimateBlocks(nil, PreviewMetricsFor(200, 0, 0), 0); h != 0 {
+		t.Fatalf("nil doc estimated at %v", h)
+	}
+	if h := EstimateBlocks(Parse(""), PreviewMetricsFor(200, 0, 0), 0); h != 0 {
+		t.Fatalf("empty doc estimated at %v", h)
+	}
+}
+
+// TestPreviewTableColumnsStayInside is the table's width contract at the
+// layout level: the last column's text is laid out inside the content box,
+// not merely clipped at its edge. Clipping is what the old equal-column
+// floor did, and a card showed half a column instead of a narrower table.
+func TestPreviewTableColumnsStayInside(t *testing.T) {
+	doc := Parse(`| Concept | Where it lives | What it decides | Owner | Cadence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Preview metrics | notepreview | Every block's size | Design systems | On every card | Must not be edited |
+| Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells |
+| Image fit | markdown | Display box | Renderer | On load | Keeps aspect ratio |
+`)
+	lasts := []string{"Notes", "Must not be edited", "Keeps aspect ratio"}
+	for _, width := range []float32{140, 200, 290, 420} {
+		metrics := PreviewMetricsFor(width, 0, 0)
+		var tester *ui.Tester
+		tester = ui.NewTester(func(c *ui.Context) {
+			ui.Column(c).Width(width).Children(func() {
+				View(c, doc, Options{
+					BodyFontSize: metrics.BodySize(), Padding: 0.01,
+					ContentWidth: width, Preview: &metrics, CompactTables: true,
+				})
+			})
+		}, int(width)+80, 800)
+		tester.Frame()
+		for _, label := range lasts {
+			r, ok := tester.Find(label)
+			if !ok {
+				t.Fatalf("width %.0f: last-column text %q is not in the layout", width, label)
+			}
+			if right := r.X + r.W; right > width+1 {
+				t.Fatalf("width %.0f: last-column text %q ends at %.0f, past the content box", width, label, right)
+			}
+		}
+	}
+}

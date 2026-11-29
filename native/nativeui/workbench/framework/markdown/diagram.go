@@ -62,6 +62,58 @@ func ParseDiagram(code string) (Diagram, bool) {
 	return DiagramFromModel(model), true
 }
 
+// diagramFromCode parses a preview's Mermaid fence with the same order the
+// editor's fallback parsers use, and adapts the model for drawing. It is the
+// one parser path the preview and its height estimate share.
+func diagramFromCode(code string) (Diagram, bool) {
+	return ParseDiagram(code)
+}
+
+// renderDiagram draws a diagram at the metrics' scale, fitted into the
+// content width and into whatever height the preview has left. The transform
+// scales the whole drawing — nodes, labels and line work — so a diagram that
+// is wider than a card keeps its proportions instead of spilling past the
+// card's edge.
+func renderDiagram(c *ui.Context, d Diagram, s rstyle) {
+	nw, nh := d.Width(), d.Height(d.Width())
+	if nw <= 0 || nh <= 0 {
+		return
+	}
+	scale := float32(1)
+	band := float32(0)
+	if m := s.o.Preview; m != nil {
+		scale = m.Scale
+		fitted, ok := s.fitMedia(m.DiagramBand())
+		if !ok {
+			return
+		}
+		band = fitted
+	}
+	fitW := s.contentWidth()
+	if fitW <= 0 {
+		fitW = nw
+	}
+	fit := min(1, fitW/(nw*scale))
+	if band > 0 {
+		fit = min(fit, band/(nh*scale))
+	}
+	if fit <= 0 {
+		return
+	}
+	final := scale * fit
+	boxH := nh * final
+	if m := s.o.Preview; m != nil && boxH < m.MinMedia() {
+		return
+	}
+	t := c.Theme()
+	ui.Box(c).FillWidth().Height(boxH).Draw(func(p *ui.Painter, r ui.Rect) {
+		x := r.X + max((r.W-nw*final)/2, 0)
+		p.Transform(ui.Scaling(final, final), x, r.Y, func() {
+			d.Draw(p, ui.Rect{X: x, Y: r.Y, W: nw, H: nh}, t)
+		})
+	})
+}
+
 // DiagramFromModel creates a MyGo drawing adapter for an already parsed,
 // backend-neutral diagram model. Layout dimensions remain owned by the model;
 // this adapter only translates it into native drawing operations.
