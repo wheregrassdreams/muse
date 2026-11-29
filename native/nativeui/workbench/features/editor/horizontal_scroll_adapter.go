@@ -51,12 +51,35 @@ func blockViewport(l *leaf) ui.Rect {
 	return ui.Rect{X: l.x, Y: l.y, W: w, H: l.h}
 }
 
+// horizontalViewport is the box a block scrolls across and keeps its bar in:
+// the slot when the slot itself scrolls (a table's raw source), the block
+// otherwise. A scrollable raw slot is shorter than the height its block
+// reserves for the grid, so its bar stays under the lines it belongs to.
+func (e *Editor) horizontalViewport(l *leaf) ui.Rect {
+	if l.kind == kRaw && l.view != nil && l.view.slotOverflow == SlotScrollX {
+		return e.tableSourceSlot(l, l.view)
+	}
+	return blockViewport(l)
+}
+
 func blockContentWidth(l *leaf) float32 {
 	if l.kind == kTable && l.geom != nil {
 		return l.geom.w
 	}
 	v := l.view
-	if v == nil || v.diagramModel != nil || l.kind != kCode && l.kind != kMath && l.kind != kHTML {
+	if v == nil || v.diagramModel != nil {
+		return l.w
+	}
+	if l.kind == kRaw {
+		// Only a slot that asks to scroll across keeps its lines' width; a
+		// wrapped one stays as wide as the column it was wrapped into.
+		if v.layout == nil || v.slotOverflow != SlotScrollX {
+			return l.w
+		}
+		tw, _ := v.layout.Size()
+		return max(l.w, tw+v.tx)
+	}
+	if l.kind != kCode && l.kind != kMath && l.kind != kHTML {
 		return l.w
 	}
 	w := l.w
@@ -100,7 +123,7 @@ func (e *Editor) scrollBlock(ev ui.InputEvent) bool {
 		if e.foldHidden(l) {
 			continue
 		}
-		box := blockViewport(l)
+		box := e.horizontalViewport(l)
 		if box.Contains(ev.X, ev.Y) && blockContentWidth(l) > box.W {
 			e.setBlockHorizontal(l, editorlayout.ScrollOffset(horizontalFrame(l), dx))
 			if ev.Mods&ui.Shift == 0 && ev.DY != 0 {
@@ -177,7 +200,7 @@ func (e *Editor) scrollTableOverlay(t *leaf, ev ui.InputEvent) bool {
 }
 
 func (e *Editor) paintBlockHorizontalBar(p *ui.Painter, l *leaf, ox, oy float32) {
-	box := blockViewport(l)
+	box := e.horizontalViewport(l)
 	w := blockContentWidth(l)
 	if w <= box.W || box.W <= 0 {
 		l.horizontal.Shown = false
@@ -203,7 +226,7 @@ func (e *Editor) horizontalBarAt(x, y float32) (*leaf, bool) {
 		if e.foldHidden(l) || !l.horizontal.Shown || blockContentWidth(l) <= blockViewport(l).W {
 			continue
 		}
-		track, _ := horizontalBarRects(blockViewport(l), blockContentWidth(l), l.horizontal.Offset)
+		track, _ := horizontalBarRects(e.horizontalViewport(l), blockContentWidth(l), l.horizontal.Offset)
 		if track.Contains(x, y) {
 			return l, true
 		}
