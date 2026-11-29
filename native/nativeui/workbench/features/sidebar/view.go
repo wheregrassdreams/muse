@@ -374,21 +374,12 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		// is: the pointer anywhere in it lights the whole pill, and a click
 		// opens the menu the chevron points at. Lighting only the chevron would
 		// say the name beside it is text, which nobody can click.
-		nameWidth := float32(brandNameMinWidth)
-		if model.ShowAI {
-			nameWidth = brandNameMinWidthAI
-		}
-		rects.nameShown = model.Width >= nameWidth
-		// The pill is the vault switcher: it is named by the vault while the
-		// name is on it, and by what it does when the panel is too narrow to
-		// show a name at all.
-		label := labels.SwitchVault
-		if rects.nameShown {
-			label = vaultLabel(model)
-		}
+		rects.nameShown = brandNameShown(model)
+		// The pill is the vault switcher and is named by what it does — the
+		// menu's own first action — while the tooltip says which vault it is.
 		pill := ui.Row(c).Key("sidebar-brand").Shrink(0).Height(brandPillH).Radius(brandPillPadH).
 			Padding(0, brandPillPad).Gap(brandGap).AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).Label(label).Tooltip(brandTooltip(model))
+			Cursor(ui.CursorPointer).Label(labels.SwitchVault).Tooltip(brandTooltip(model))
 		if pill.Hovered() {
 			pill.Background(hoverFill(t))
 		}
@@ -443,6 +434,16 @@ func vaultLabel(model ViewModel) string {
 	return appName(model.AppName)
 }
 
+// brandNameShown reports whether the panel is wide enough to hold the name
+// instead of truncating it to an ellipsis.
+func brandNameShown(model ViewModel) bool {
+	width := float32(brandNameMinWidth)
+	if model.ShowAI {
+		width = brandNameMinWidthAI
+	}
+	return model.Width >= width
+}
+
 // vaultMenu is the small chevron beside the brand name. The menu is rendered
 // here; choosing an item dispatches its intent.
 // vaultChevron points at the menu the pill opens; it is a mark, not a button,
@@ -461,11 +462,14 @@ func vaultChevron(c *ui.Context, dark bool) ui.Rect {
 // brandTooltip names the vault and where it lives: a name alone cannot tell two
 // vaults called "notes" apart.
 func brandTooltip(model ViewModel) string {
-	name := vaultLabel(model)
-	if path := strings.TrimSpace(model.VaultPath); path != "" {
+	name, path := strings.TrimSpace(model.VaultName), strings.TrimSpace(model.VaultPath)
+	switch {
+	case name != "" && path != "":
 		return name + "\n" + path
+	case name != "":
+		return name
 	}
-	return name
+	return appName(model.AppName)
 }
 
 // vaultMenuItems is the switcher's menu: what to open and the surfaces it
