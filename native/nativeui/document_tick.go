@@ -2,11 +2,13 @@ package nativeui
 
 import (
 	"errors"
+	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	documentsave "muse/application/document"
+	applicationvault "muse/application/vault"
 	"muse/document"
 	"muse/locales"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
@@ -78,6 +80,29 @@ func (a *App) applySaveResult(workflow documentsave.SessionWorkflows, result doc
 		}
 	}
 	a.invalidate()
+}
+
+// reconcileRefreshedDocuments applies external-change policy when the vault
+// reports that the active note changed on disk. The catalog is an
+// invalidation source only: a full rebuild or a listed path, never a payload.
+func (a *App) reconcileRefreshedDocuments(result applicationvault.Result) {
+	active := a.documentPath()
+	if active == "" {
+		return
+	}
+	if !result.Full {
+		changed := false
+		for _, path := range result.Changed {
+			if filepath.Clean(path) == filepath.Clean(active) {
+				changed = true
+				break
+			}
+		}
+		if !changed {
+			return
+		}
+	}
+	a.reconcileActiveDocument()
 }
 
 // reconcileActiveDocument rereads the open note from the repository and lets

@@ -298,13 +298,25 @@ func (a *App) workspaceSearchPathLabel(path string) string {
 	return filepath.Base(path)
 }
 
-func (a *App) pollWorkspaceSearch(c *ui.Context) {
+// pollVault applies the vault session's latest notification: the detached
+// snapshot the shell renders, the external-change policy for the open note,
+// and the workspace search results it carries.
+func (a *App) pollVault(c *ui.Context) {
 	if a == nil || a.vault == nil {
 		return
 	}
 	select {
 	case result := <-a.vault.Results():
+		indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
 		a.vaultSnapshot = result.Snapshot
+		if result.Kind == applicationvault.FilesRefreshed {
+			a.reconcileRefreshedDocuments(result)
+		}
+		if indexChanged {
+			// Link styles are cached against the index revision, so a new
+			// snapshot has to reach the live editor.
+			a.configureActiveNote(0)
+		}
 		outcome := a.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
 		if outcome.Kind == searchui.OutcomeNavigate {
 			a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
@@ -352,7 +364,7 @@ func (a *App) View(c *ui.Context) {
 			c.After(50 * time.Millisecond)
 		}
 	}
-	a.pollWorkspaceSearch(c)
+	a.pollVault(c)
 	a.documentTick(c)
 	a.refreshLibrary()
 	a.linkIndexTick(c)
