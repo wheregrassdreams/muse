@@ -476,9 +476,12 @@ func (a *App) workbenchFrame() shellui.Frame {
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
-		FlatCanvas:     a.flat && !a.homeVisible,
-		TabsOutside:    !a.tabsInside,
-		HomeCanvas:     a.homeVisible, Surface: a.shellSurface(),
+		// The overview has no card either way, but it draws the strip on the
+		// editor's line: it needs to know the style it returns to, or the tabs
+		// step down by the canvas inset when a note opens.
+		FlatCanvas:  a.flat,
+		TabsOutside: !a.tabsInside,
+		HomeCanvas:  a.homeVisible, Surface: a.shellSurface(),
 		Window: a.win, HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,

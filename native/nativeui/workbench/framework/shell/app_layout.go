@@ -223,7 +223,10 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 					l.ports.RenderPanel(c, frame.Surface)
 				}
 			})
-			if !frame.FlatCanvas {
+			// A flat editor fills the canvas, so the grip would sit on its paper;
+			// the overview is flush too but keeps the card layout's grip at the
+			// sidebar's edge, where it is the only resize affordance.
+			if !frame.FlatCanvas || frame.HomeCanvas {
 				l.resizeHandle(c, frame, width-12)
 			}
 		})
@@ -249,8 +252,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 	// Follow the panel's animated width instead of its target boolean so the
 	// tab strip slides with the sidebar rather than jumping when it closes.
 	trafficInset := HeaderInset(panelWidth, frame.PanelWidth)
-	tabsRow := func(background ui.Color, height float32, horizontal float32) {
-		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(0, 8, 0, horizontal).
+	// tabsRow draws the strip in a band of height whose content starts top
+	// DIP below the canvas: the card's own strip starts under the canvas inset
+	// and the card's border, so a band that has to match it passes both.
+	tabsRow := func(background ui.Color, height, top, horizontal float32) {
+		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(top, 8, 0, horizontal).
 			AlignItems(ui.Center)
 		if background != (ui.Color{}) {
 			row.Background(background)
@@ -264,10 +270,26 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		})
 	}
 	if frame.HomeCanvas {
+		// The overview draws the editor's own strip line, so a click that swaps
+		// an overview for a note never moves the tabs: in the flat style the bar
+		// sits at the canvas top, a strip outside the card is the centred canvas
+		// band, and a strip on the card starts below the 8 DIP inset and the
+		// card's 1 DIP border. Centring a shorter band here instead stepped
+		// every pill 5 DIP up and left on each such click.
+		top, height, horizontal := float32(0), TabsHeight+CanvasInset, trafficInset+4
+		switch {
+		case frame.FlatCanvas:
+			height = TabsHeight
+			if frame.TabsOutside {
+				horizontal = trafficInset
+			}
+		case !frame.TabsOutside:
+			top = CanvasInset + 1
+			height = top + TabsHeight
+			horizontal = trafficInset + top
+		}
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
-			// The same band as the floating card's, so the pill keeps one line
-			// when the view changes rather than stepping up by the inset.
-			tabsRow(ui.Color{}, TabsHeight+CanvasInset, trafficInset+4)
+			tabsRow(ui.Color{}, height, top, horizontal)
 			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 				l.ports.RenderCanvas(c, false)
 			})
@@ -298,7 +320,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		// paper and sits on the strip's bottom edge, so it joins the editor;
 		// history and document actions move into the editor's own header.
 		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
-			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, trafficInset)
+			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
 			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
 				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
 					if l.ports.RenderEditorHeader != nil {
@@ -320,7 +342,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 			// The strip takes the canvas inset above the card with it, so the
 			// active tab is centred between the window's edge and the card
 			// instead of sitting high with the whole inset hanging below it.
-			tabsRow(ui.Color{}, TabsHeight+CanvasInset, trafficInset+4)
+			tabsRow(ui.Color{}, TabsHeight+CanvasInset, 0, trafficInset+4)
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
