@@ -78,7 +78,7 @@ func TestCatalogPanelDirectoryTitleClickAndDrag(t *testing.T) {
 			started = true
 		}
 	}
-	if !started || !controller.DragPreview().Active {
+	if !started || !controller.DragActive() {
 		t.Fatalf("dragging the directory title did not start the real catalog drag: started=%v preview=%+v actions=%+v", started, controller.DragPreview(), actions)
 	}
 	tester.Frame()

@@ -83,7 +83,6 @@ type (
 	TreeBinding          = filetree.TreeBinding
 	StandardTreeBindings = filetree.StandardTreeBindings
 	VimTreeBindings      = filetree.VimTreeBindings
-	PointerPressState    = filetree.PointerPressState
 )
 
 type ActionKind uint8
@@ -577,7 +576,6 @@ func (c *Controller) CaptureClipboard(paths []string, cut bool) Clipboard {
 }
 func (c *Controller) ClearDropHover()       { c.handle().ClearDropHover() }
 func (c *Controller) ClearDropTargetRange() { c.handle().ClearDropTargetRange() }
-func (c *Controller) ClearPointerPress()    { c.handle().ClearPointerPress() }
 func (c *Controller) Clipboard() Clipboard  { return c.handle().Clipboard() }
 func (c *Controller) CollapseAll()          { c.handle().CollapseAll() }
 func (c *Controller) CreateAction(kind ActionKind, root, selected string, isDirectory func(string) bool) Action {
@@ -590,6 +588,7 @@ func (c *Controller) CreateAction(kind ActionKind, root, selected string, isDire
 func (c *Controller) DragOperationDisplay() DragOperationDisplay {
 	return c.handle().DragOperationDisplay()
 }
+func (c *Controller) DragActive() bool                    { return c.handle().DragActive() }
 func (c *Controller) DragPreview() DragPreviewState       { return c.handle().DragPreview() }
 func (c *Controller) DropHover() DropHoverState           { return c.handle().DropHover() }
 func (c *Controller) DropTargetRange() DropTargetRange    { return c.handle().DropTargetRange() }
@@ -619,7 +618,6 @@ func (c *Controller) SetDropTargetRange(target string, start, end int) {
 }
 func (c *Controller) SetExpanded(id string, expanded bool) { c.handle().SetExpanded(id, expanded) }
 func (c *Controller) SetFocusID(id string)                 { c.handle().SetFocusID(id) }
-func (c *Controller) SetPointerReleased(released bool)     { c.handle().SetPointerReleased(released) }
 func (c *Controller) SetPreviewPopupHovered(hovered bool)  { c.handle().SetPreviewPopupHovered(hovered) }
 func (c *Controller) SetScrollOffset(offset ui.Point)      { c.handle().SetScrollOffset(offset) }
 func (c *Controller) SetSelection(ids []string)            { c.handle().SetSelection(ids) }

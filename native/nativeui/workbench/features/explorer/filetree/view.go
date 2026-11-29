@@ -4,7 +4,6 @@
 package filetree
 
 import (
-	"math"
 	"path/filepath"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/dnd"
 )
 
 type EntryKind uint8
@@ -35,7 +35,6 @@ type Entry struct {
 	CanDrag        bool
 	CanDrop        bool
 	DragIDs        []string
-	DragActive     bool
 	ContextActions []Command
 	Previewable    bool
 	DropHint       bool
@@ -112,7 +111,6 @@ type ModelInput struct {
 	EmptyActions     []Command
 	Recent           []RecentItem
 	RootLabel        string
-	DragActive       bool
 	RootCanDrop      bool
 	NativeDrop       NativeDropPort
 }
@@ -184,16 +182,6 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 	entries := append([]Entry(nil), model.Entries...)
 	dispatchState := func(action Action[T]) {
 		applyPresentationAction(state, action.Kind, action.ID, action.Modifiers, action.Bounds, entries)
-		if action.Kind == StartDrag {
-			drag := state.DragPreview()
-			drag.Active = true
-			drag.Frames++
-			drag.ItemID = action.ID
-			if drag.StartedAt.IsZero() {
-				drag.StartedAt = c.Now()
-			}
-			state.SetDragPreview(drag)
-		}
 		dispatchAction(dispatch, action)
 	}
 	t := c.Theme()
@@ -265,6 +253,8 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 		if state.previewID != "" && !state.previewLeaveNotified {
 			dispatchState(Action[T]{Kind: LeaveEntry, ID: state.previewID})
 		}
+		// The tree emptied under the press: nothing reported the drag.
+		state.endDragFrame(c, false)
 		return RenderResult{List: area}
 	}
 
@@ -284,6 +274,7 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 
 	pointerActivated := false
 	rowDropHandled := false
+	dragging := false
 	hoveredID := ""
 	var hoveredBounds ui.Rect
 	var nativeOffer *transfer.Offer
@@ -376,25 +367,6 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 			handle := ui.Box(c).Key("tree-drag-handle-" + entry.ID).Absolute().Left(dragInset).Top(0).Right(0).Height(28).
 				Cursor(ui.CursorPointer).Opacity(0).Label(locales.TreeDragHandleLabel(entry.Label)).Drag(payload)
 			dropTarget = handle
-			handle.HandleInput(func(ev ui.InputEvent) bool {
-				switch ev.Kind {
-				case ui.InputPointerDown:
-					state.SetPointerReleased(false)
-					state.SetPointerPress(entry.ID, ev.Mods, ui.Point{X: ev.X, Y: ev.Y})
-					if ev.Button == 1 {
-						state.PrepareDragSelection(entry.ID, 0, entries)
-					}
-				case ui.InputPointerMove:
-					press := state.PointerPress()
-					if press.ID == entry.ID && !press.Applied && pointerMovePassedThreshold(press.Start, ui.Point{X: ev.X, Y: ev.Y}) {
-						state.PrepareDragSelection(entry.ID, press.Modifiers, entries)
-						state.SetPointerPressApplied(true)
-					}
-				case ui.InputPointerUp:
-					state.SetPointerReleased(true)
-				}
-				return false
-			})
 			handle.OnClick(func() {
 				pointerActivated = true
 				mods := handle.ClickModifiers()
@@ -409,21 +381,26 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 				}
 			})
 			attachContextMenu(handle, entry.ID, entry.ContextActions, dispatchState)
-			if handle.Dragging() {
-				if !entry.DragActive {
+			// The drag is derived, not remembered: the toolkit says which
+			// element is dragging, and the session keeps that answer between
+			// frames. The frame a press becomes a drag is where the row joins
+			// the selection — a click waits for its release, a drag cannot —
+			// and where the host hears about the drag, once.
+			kind := dnd.File
+			if entry.Kind == Directory {
+				kind = dnd.Folder
+			}
+			if tracked, first := state.TrackDrag(handle, dnd.Item{Kind: kind, ID: entry.ID, Label: entry.Label}); tracked {
+				dragging = true
+				if first {
+					state.PrepareDragSelection(entry.ID, c.Modifiers(), entries)
 					dispatchState(Action[T]{Kind: StartDrag, ID: entry.ID, ItemIDs: dragItems, Payload: payload})
-				} else {
-					dragState := state.DragPreview()
-					dragState.Active = true
-					dragState.Frames++
-					dragState.ItemID = entry.ID
-					state.SetDragPreview(dragState)
 				}
 			}
 		}
 		// Draggable rows put a transparent drag handle over their full width;
 		// read hover from the effective hit target so image previews still open.
-		if entry.Previewable && !state.DragPreview().Active && (row.Hovered() || dropTarget.Hovered()) {
+		if entry.Previewable && !state.DragActive() && (row.Hovered() || dropTarget.Hovered()) {
 			hoveredID, hoveredBounds = entry.ID, row.Bounds()
 		}
 		if entry.CanDrop {
@@ -512,7 +489,9 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 	}
 	if dropHoverID == "" {
 		state.ClearDropHover()
-		if !state.DragPreview().Active {
+		// A drag still in the hand keeps its line for the row it comes back
+		// to; a drag that ended this frame has none, so the line goes with it.
+		if !dragging {
 			state.ClearDropTargetRange()
 		}
 	}
@@ -540,6 +519,9 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 			}
 		}
 	}
+	// The one place the tree's drag ends: the rows above reported the press as
+	// they were built, and a frame none reported is a frame it is over.
+	state.endDragFrame(c, dragging)
 	return RenderResult{List: list, PopoverAnchor: popoverAnchor, HoveredID: hoveredID, NativeOffer: nativeOffer}
 }
 
@@ -573,11 +555,6 @@ func updateDropHover(c *ui.Context, state *state, entry Entry, rowIndex int) {
 			c.After(hover.AutoExpandAt.Sub(now))
 		}
 	}
-}
-
-func pointerMovePassedThreshold(start, current ui.Point) bool {
-	dx, dy := float64(current.X-start.X), float64(current.Y-start.Y)
-	return math.Hypot(dx, dy) >= 4
 }
 
 func attachContextMenu[T any](element ui.Element, targetID string, actions []Command, dispatch func(Action[T])) {

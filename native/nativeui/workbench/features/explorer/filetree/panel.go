@@ -39,16 +39,14 @@ func RenderPanel[T any](c *ui.Context, handle *Handle, input PanelInput[T]) Pane
 		return PanelResult{}
 	}
 	state := handle.state
-	dragAtFrameStart := state.DragPreview()
-	wasDragging := dragAtFrameStart.Active
-	dragAtFrameStart.Active = false
-	state.SetDragPreview(dragAtFrameStart)
+	// The session's answer on entry is the frame before: the rows have not
+	// reported this frame yet.
+	wasDragging := state.DragActive()
 	state.SetTrashTargetActive(false)
 	if !wasDragging && input.Model.RootLabel != "" {
 		state.SetDragOperationDisplay(DragOperationDisplay{Kind: DragOperationMoveToFolder, TargetLabel: filepath.Base(input.Model.RootLabel)})
 	}
 	state.SetFocused(input.Focus != nil && input.Focus.Focused(c))
-	input.Model.DragActive = wasDragging
 	model := BuildViewModel(handle, input.Model)
 	childDropHandled := false
 	dispatch := func(action Action[T]) {
@@ -125,12 +123,11 @@ func RenderPanel[T any](c *ui.Context, handle *Handle, input PanelInput[T]) Pane
 		state.SetFocused(true)
 	}
 
-	drag := state.DragPreview()
-	if !drag.StartedAt.IsZero() && !state.PointerReleased() {
-		if x, y, over := c.Root().PointerPosition(); over {
-			drag.Pointer = ui.Point{X: x, Y: y}
-			state.SetDragPreview(drag)
-		} else if !input.NativeHandoffPending {
+	// The preview's own frame is closed by Render, so what is left here is the
+	// one thing the tree cannot decide: a drag whose pointer left the window
+	// asks the host to hand it to another application.
+	if state.DragActive() && !input.NativeHandoffPending {
+		if _, _, over := c.Root().PointerPosition(); !over {
 			dispatchAction(input.Dispatch, Action[T]{Kind: BeginNativeHandoff, ItemIDs: state.SelectedIDs()})
 		}
 	}
@@ -147,15 +144,11 @@ func RenderPanel[T any](c *ui.Context, handle *Handle, input PanelInput[T]) Pane
 			c.After(deadline.Sub(c.Now()))
 		}
 	}
-	if !state.DragPreview().Active && !input.NativeHandoffPending && state.PointerReleased() {
-		endedDrag := !state.DragPreview().StartedAt.IsZero() || state.PointerReleased()
-		state.SetDragPreview(DragPreviewState{})
-		state.SetPointerReleased(false)
-		state.ClearPointerPress()
-		if endedDrag {
-			dispatchAction(input.Dispatch, Action[T]{Kind: EndDrag})
-		}
+	// The session ended during Render — the release landed anywhere — and the
+	// host hears it once, from the one place that noticed.
+	if wasDragging && !state.DragActive() && !input.NativeHandoffPending {
+		dispatchAction(input.Dispatch, Action[T]{Kind: EndDrag})
 	}
-	state.SetTrashTargetActive(state.DragPreview().Active || wasDragging)
+	state.SetTrashTargetActive(state.DragActive() || wasDragging)
 	return PanelResult{NativeOffer: result.NativeOffer, PopoverAnchor: result.PopoverAnchor, Focused: focused, FocusRequested: focusRequested}
 }
