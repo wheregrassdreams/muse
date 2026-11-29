@@ -368,6 +368,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 		t.Fatalf("native pointer cursor = %v after typing, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
+	tt.Frame()
 	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after typing stopped")
 	}
@@ -382,6 +383,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 		t.Fatalf("native pointer cursor = %v after Vim input, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
+	tt.Frame()
 	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after Vim input stopped")
 	}
