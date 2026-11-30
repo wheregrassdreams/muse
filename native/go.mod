@@ -51,4 +51,4 @@ require (
 
 tool github.com/egoist/mygo/cmd/mygo
 
-replace github.com/egoist/mygo => github.com/wheregrassdreams/mygo v0.8.3-muse.5
+replace github.com/egoist/mygo => github.com/wheregrassdreams/mygo v0.8.3-muse.6
