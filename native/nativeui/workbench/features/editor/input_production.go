@@ -75,8 +75,12 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		if ev.Button == 1 {
 			e.layoutIfNeeded()
 			e.contextDiagramSource = ""
+			e.contextImageAt = -1
 			if hit, ok := e.imageAt(ev.X, ev.Y); ok && hit.obj != nil {
 				e.contextImagePath = hit.obj.imagePath
+				if hit.leaf != nil {
+					e.contextImageAt = hit.leaf.lineStart
+				}
 			} else {
 				e.contextImagePath = ""
 				if leaf, _, ok := e.diagramBodyAt(ev.X, ev.Y); ok && isMermaid(leaf) {

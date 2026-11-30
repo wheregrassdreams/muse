@@ -34,10 +34,13 @@ func (l ExpandLayout) String() string {
 type ExpandPolicy uint8
 
 const (
-	// ExpandNever has no ambient trigger. Something inside the block opens it
-	// explicitly (a control calling ToggleExpand, a key), which is a click's
-	// shape: the table's source view is this case.
+	// ExpandNever cannot expand at all: no control, no ambient state. A block
+	// that has an expanded form but no policy for it is a bug, not this.
 	ExpandNever ExpandPolicy = iota
+	// ExpandManual is owned by an explicit control: the table's source view,
+	// the code fence's label. Nothing ambient opens it, and ToggleExpand is
+	// the only way in.
+	ExpandManual
 	// ExpandAlways is open regardless of the frame. ToggleExpand is a no-op.
 	ExpandAlways
 	// ExpandOnCaretEnter is open while the caret is inside the block: the
@@ -54,6 +57,8 @@ const (
 // String is the word the settings and tests use.
 func (p ExpandPolicy) String() string {
 	switch p {
+	case ExpandManual:
+		return "manual"
 	case ExpandAlways:
 		return "always"
 	case ExpandOnCaretEnter:
@@ -79,10 +84,13 @@ type Triggers struct {
 }
 
 // Expanded resolves a policy against one frame. open is the block's explicit
-// toggle state; only ExpandNever reads it, because the other policies own the
-// block's state rather than being toggled.
+// toggle state; only ExpandManual reads it, because the other policies own the
+// block's state rather than being toggled. ExpandNever ignores it: a block
+// that cannot expand has no state to read.
 func (p ExpandPolicy) Expanded(open bool, t Triggers) bool {
 	switch p {
+	case ExpandManual:
+		return open
 	case ExpandAlways:
 		return true
 	case ExpandOnCaretEnter:
@@ -94,7 +102,7 @@ func (p ExpandPolicy) Expanded(open bool, t Triggers) bool {
 	case ExpandOnModifier:
 		return t.Modifier
 	}
-	return open
+	return false
 }
 
 // HoverTrigger is what makes a card appear. A note preview waits for the

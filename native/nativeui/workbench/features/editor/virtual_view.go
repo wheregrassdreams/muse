@@ -1297,6 +1297,12 @@ func (e *Editor) menu(m *ui.Menu) {
 		if m.Item(locales.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
+		// The block's own items (its source toggle) come from its
+		// capabilities; the reference copy above is the image object's, not
+		// the block's CopySource.
+		if e.contextImageAt >= 0 {
+			e.blockMenuChoices(m, e.leafAt(e.contextImageAt), true)
+		}
 		return
 	}
 	a, z := e.selection()
@@ -1313,10 +1319,14 @@ func (e *Editor) menu(m *ui.Menu) {
 		e.Paste(true)
 	}
 	m.Separator()
+	// The block at the caret supplies its own items: a link opens, a table or
+	// picture toggles its source. Copy stays with the generic item above, which
+	// already routes a whole-block selection through CopySource.
+	menuBlock := e.leafAt(e.Caret())
+	blockItemsShown := false
 	if url := e.linkAt(e.Caret()); url != "" {
-		if m.Item(locales.CommonOpenLinkAction()).Chosen() && e.opts.OnLink != nil {
-			e.opts.OnLink(url)
-		}
+		e.blockMenuChoices(m, menuBlock, true)
+		blockItemsShown = true
 		if m.Item(locales.CommonCopyLinkAddress()).Chosen() {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
@@ -1325,6 +1335,9 @@ func (e *Editor) menu(m *ui.Menu) {
 			}
 		}
 		m.Separator()
+	}
+	if !blockItemsShown {
+		e.blockMenuChoices(m, menuBlock, true)
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
 		m.Submenu(locales.EditorTableMenu(), func(m *ui.Menu) {

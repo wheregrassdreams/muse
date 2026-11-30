@@ -414,6 +414,7 @@ type Editor struct {
 	pointerX             float32
 	pointerY             float32
 	contextImagePath     string
+	contextImageAt       int
 	contextDiagramSource string
 	hoverLink            Range
 	// diagDrag is a diagram's scroll bar being dragged, if one is; diagPan

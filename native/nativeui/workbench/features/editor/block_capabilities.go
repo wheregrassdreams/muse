@@ -4,9 +4,11 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 
+	"muse/locales"
 	"muse/nativeui/workbench/framework/blockcaps"
 )
 
@@ -237,7 +239,7 @@ func (c capExpandable) ExpandPolicy() blockcaps.ExpandPolicy {
 	if c.mode == expandPicture {
 		return blockcaps.ExpandOnCaretEnter
 	}
-	return blockcaps.ExpandNever
+	return blockcaps.ExpandManual
 }
 
 func (c capExpandable) ToggleExpand() bool {
@@ -248,9 +250,17 @@ func (c capExpandable) ToggleExpand() bool {
 	return c.e.toggleSourceState(c.l)
 }
 
-// capHoverCard gives the preview rules for the constructs a paragraph or a
-// heading can host. A note link waits for the pointer; a formula appears when
-// the caret is inside it.
+// inlineCardRules is the construct's own rule, not the block's: a link waits
+// for the pointer, a formula for the caret. The block only hosts them, and the
+// block kind never decides what a construct does.
+var inlineCardRules = map[blockcaps.CardTarget]blockcaps.CardSpec{
+	blockcaps.TargetNoteLink: {Kind: blockcaps.CardNote, Trigger: blockcaps.TriggerHover},
+	blockcaps.TargetMath:     {Kind: blockcaps.CardMath, Trigger: blockcaps.TriggerCaretInside},
+}
+
+// capHoverCard is the block's hosting of inline cards. It delegates the rule to
+// the construct and answers nothing when the range is not that construct: a
+// host with no card is not a card.
 type capHoverCard struct {
 	e *Editor
 	l *leaf
@@ -259,13 +269,59 @@ type capHoverCard struct {
 func (c capHoverCard) Name() blockcaps.Name { return blockcaps.CapHoverCard }
 
 func (c capHoverCard) CardFor(target blockcaps.CardTarget, at blockcaps.Range) (blockcaps.CardSpec, bool) {
+	rule, ok := inlineCardRules[target]
+	if !ok || at.Start < c.l.start || at.End > c.l.end {
+		return blockcaps.CardSpec{}, false
+	}
+	if !c.e.hasInlineConstruct(target, at) {
+		return blockcaps.CardSpec{}, false
+	}
+	rule.Source = at
+	return rule, true
+}
+
+// hasInlineConstruct reports whether the source range is really the construct
+// the card is for. The caller names the construct; this is the check that the
+// range holds it, so a stale or guessed range gets no card.
+func (e *Editor) hasInlineConstruct(target blockcaps.CardTarget, at blockcaps.Range) bool {
+	if e == nil || at.Empty() {
+		return false
+	}
 	switch target {
 	case blockcaps.TargetNoteLink:
-		return blockcaps.CardSpec{Kind: blockcaps.CardNote, Trigger: blockcaps.TriggerHover, Source: at}, true
+		r, ok := e.linkRangeAt(at.Start)
+		if !ok || r.Start != at.Start || r.End != at.End {
+			return false
+		}
+		return strings.HasPrefix(e.linkAt(at.Start), "wiki:")
 	case blockcaps.TargetMath:
-		return blockcaps.CardSpec{Kind: blockcaps.CardMath, Trigger: blockcaps.TriggerCaretInside, Source: at}, true
+		// The active session is the formula's live identity; the parser may
+		// have stopped seeing it while TeX is being typed, and the failed
+		// preview is exactly what that state should show.
+		if r, ok := e.inlineMath.Range(); ok && r.Start == at.Start && r.End == at.End {
+			return true
+		}
+		return e.hasInlineKind(at, uint8(syntax.IncrementalMath))
+	case blockcaps.TargetImage:
+		return e.hasInlineKind(at, uint8(syntax.IncrementalImage))
 	}
-	return blockcaps.CardSpec{}, false
+	return false
+}
+
+// hasInlineKind finds a parsed inline of one kind that is exactly this range.
+// kind stays a plain byte because the parser's InlineKind is internal to the
+// syntax package and this check only needs identity.
+func (e *Editor) hasInlineKind(at blockcaps.Range, kind uint8) bool {
+	l := e.leafAt(at.Start)
+	if l == nil || l.id < 0 || e.p.Parser() == nil {
+		return false
+	}
+	for _, in := range e.p.Parser().Inlines(l.id) {
+		if uint8(in.Kind) == kind && in.Start == at.Start && in.End == at.End {
+			return true
+		}
+	}
+	return false
 }
 
 // capCaretHost is the picture's Vim standing room. It asks the geometry the
@@ -427,4 +483,72 @@ func (e *Editor) blockCopyRepresentations() ([]transfer.Representation, bool) {
 		reps = append(reps, transfer.Bytes(transfer.Format(f.MIME), f.Data))
 	}
 	return reps, true
+}
+
+// CapabilitiesProvider exposes the block lookup to the shell: the shell asks
+// with a source range and never imports the editor's leaves. The kind is a
+// claim to check, not the lookup key — a range that holds another kind is a
+// miss, and a miss is the shell's fallback.
+func (e *Editor) CapabilitiesProvider() blockcaps.Provider {
+	return func(target blockcaps.Target) blockcaps.Capabilities {
+		if e == nil || target.Source.Empty() {
+			return blockcaps.Capabilities{}
+		}
+		l := e.leafAt(target.Source.Start)
+		if l == nil || e.blockCapKind(l) != target.Kind {
+			return blockcaps.Capabilities{}
+		}
+		return e.blockCaps(l)
+	}
+}
+
+// blockMenuLabels is the block menu's words. The generator decides which items
+// exist; the catalogue decides how they read, and the framework stays free of
+// product strings.
+func blockMenuLabels() blockcaps.MenuLabels {
+	return blockcaps.MenuLabels{
+		Open:     locales.CommonOpenLinkAction(),
+		Copy:     locales.CommonCopyAction(),
+		Expand:   locales.EditorSourceAction(),
+		Collapse: locales.CommonCollapse(),
+	}
+}
+
+// blockMenuItems is the block's own menu, derived from what it can do. The
+// editor's generic cut/copy/paste stay outside: they are about the text
+// selection, and Copy already routes a whole-block selection through
+// CopySource.
+func (e *Editor) blockMenuItems(l *leaf) []blockcaps.MenuItem {
+	if l == nil {
+		return nil
+	}
+	off := max(l.lineStart, min(e.Caret(), l.end))
+	click := blockcaps.ClickContext{Offset: off, Source: capSourceRange(e, l)}
+	return blockcaps.MenuItems(e.blockCaps(l), click, blockMenuLabels())
+}
+
+// blockMenuChoices runs the block's menu, action by action. It is one loop for
+// the image menu and the general menu, so the two cannot drift.
+func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf, skipCopy bool) {
+	for _, item := range e.blockMenuItems(l) {
+		switch item.ID {
+		case blockcaps.MenuItemOpen:
+			if m.Item(item.Label).Chosen() && e.opts.OnLink != nil {
+				e.opts.OnLink(e.linkAt(e.Caret()))
+			}
+		case blockcaps.MenuItemCopy:
+			// The generic Copy item already routes a whole-block selection
+			// through CopySource; emitting it again would show two copies.
+			if skipCopy {
+				continue
+			}
+			if m.Item(item.Label).Chosen() {
+				e.Copy()
+			}
+		case blockcaps.MenuItemToggleExpand:
+			if m.Item(item.Label).Checked(item.Checked).Chosen() {
+				e.toggleSource(l)
+			}
+		}
+	}
 }
