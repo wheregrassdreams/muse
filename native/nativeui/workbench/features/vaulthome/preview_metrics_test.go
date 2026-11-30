@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/notepreview"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 )
 
 // estimateDocs are the note shapes whose proportions the card height has to
@@ -44,36 +44,46 @@ func TestCardHeightHasASheetShape(t *testing.T) {
 	}
 }
 
+// cardModel is the card the grid draws, at a column width.
+func cardModel(card Card, width float32) previewcard.ViewModel {
+	opts := previewcard.ViewModel{
+		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
+		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
+	}
+	if width > 0 {
+		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+	}
+	return opts
+}
+
 func TestCardHeightComesFromThePreviewMetrics(t *testing.T) {
 	for name, doc := range estimateDocs(t) {
 		for _, width := range []float32{180, 240, 330, 460} {
-			inner := width/cardA4 - 2*cardPadding
-			metrics := markdownui.PreviewMetricsFor(width-2*cardPadding, 0, 1)
-			content := notepreview.EstimateHeight(doc, "", name, metrics, inner)
-			want := 2*cardPadding + content
-			got := cardHeight(Card{Path: name + ".md", Title: name, Doc: doc}, width)
-			want = min(max(want, width*1.15), width/cardA4)
-			if abs32(got-want) > 1 {
-				t.Fatalf("%s at %.0f: card height %.1f, metrics say %.1f", name, width, got, want)
+			card := Card{Path: name + ".md", Title: name, Doc: doc}
+			want := min(max(previewcard.EstimateHeight(cardModel(card, width)), width*1.15), width/cardA4)
+			got := cardHeight(card, width)
+			if abs32(got-want) > 0.01 {
+				t.Fatalf("%s at %.0f: card height %.1f, the card estimate says %.1f", name, width, got, want)
 			}
 		}
 	}
 }
 
-// previewHeight renders the note's preview unbounded at width and returns
-// how tall it actually is.
-func previewHeight(t *testing.T, doc *markdownui.Doc, width float32) float32 {
+// previewHeight renders the same card the grid draws, sized to its content,
+// and returns how tall it actually is.
+func previewHeight(t *testing.T, card Card, width float32) float32 {
 	t.Helper()
-	var handle ui.Handle
+	model := cardModel(card, width)
+	var geom previewcard.Geometry
 	var got float32
+	model.Geometry = &geom
+	model.Measure = func(l previewcard.Layout) { got = l.Card.H }
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Width(width).Bind(&handle).Children(func() {
-			notepreview.Render(c, notepreview.Model{Doc: doc, Width: width})
-		})
-		got = handle.Bounds(c).H
+		ui.Column(c).Width(width).Children(func() { previewcard.Render(c, model) })
 	}, int(width)+40, 1600)
-	tester.Frame()
-	tester.Frame()
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
 	return got
 }
 
@@ -82,17 +92,19 @@ func previewHeight(t *testing.T, doc *markdownui.Doc, width float32) float32 {
 // preview actually lays out, within the metric model's tolerance. When it
 // does not fit, the card is the full sheet and the preview clips at its
 // foot, as a note longer than its card always did.
+// TestCardRoomCoversWhatThePreviewDraws is the card/overview contract: the
+// height the masonry reserves is the height the card draws, whether the note
+// fits a sheet or is cut at it.
 func TestCardRoomCoversWhatThePreviewDraws(t *testing.T) {
 	for name, doc := range estimateDocs(t) {
 		for _, width := range []float32{240, 330, 460} {
-			inner := cardHeight(Card{Path: name + ".md", Title: name, Doc: doc}, width) - 2*cardPadding
-			actual := previewHeight(t, doc, width-2*cardPadding)
-			sheetMax := width/cardA4 - 2*cardPadding
-			if inner >= sheetMax-0.5 {
-				continue // clamped to the sheet; clipping is expected
-			}
-			if actual > inner*1.05+2 {
-				t.Fatalf("%s at %.0f: preview draws %.1f in %.1f of room", name, width, actual, inner)
+			card := Card{Path: name + ".md", Title: name, Doc: doc}
+			reserved := cardHeight(card, width)
+			need := previewHeight(t, card, width)
+			want := min(max(need, width*1.15), width/cardA4)
+			if abs32(reserved-want) > 2 {
+				t.Fatalf("%s at %.0f: card reserves %.1f, needs %.1f (sheet %.1f..%.1f)",
+					name, width, reserved, need, width*1.15, width/cardA4)
 			}
 		}
 	}
