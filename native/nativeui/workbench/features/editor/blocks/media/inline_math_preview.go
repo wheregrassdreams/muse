@@ -21,11 +21,13 @@ type InlineMathHost interface {
 // It owns anchor fallback and failure presentation policy; the host retains
 // parser, caret, theme, and typesetting ownership.
 func InlineMathPreview(host InlineMathHost) (MathPreviewFrame, bool) {
-	if host == nil || !host.PreviewAllowed() {
+	if host == nil {
 		return MathPreviewFrame{}, false
 	}
+	// The formula first: PreviewAllowed reads the session that ActiveFormula
+	// begins on the frame the caret lands in it.
 	start, tex, ok := host.ActiveFormula()
-	if !ok {
+	if !ok || !host.PreviewAllowed() {
 		return MathPreviewFrame{}, false
 	}
 	viewport, scrollY := host.Viewport()

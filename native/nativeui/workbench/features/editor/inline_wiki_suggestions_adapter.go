@@ -9,6 +9,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	inline "muse/nativeui/workbench/features/editor/blocks/inline"
+	"muse/nativeui/workbench/framework/blockcaps"
 	"muse/search/quickopen"
 	vaultlinks "muse/vault/links"
 )
@@ -274,6 +275,12 @@ func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, ui.Rect) {
 	link, ok := e.linkRangeAt(off)
 	if !ok {
 		return target, ui.Rect{}
+	}
+	// The block owns the card rule: a note preview waits for the pointer. A
+	// block that hosts no card never reports a hover target.
+	spec, ok := e.hoverCardFor(link, blockcaps.TargetNoteLink)
+	if !ok || !spec.Trigger.Holds(blockcaps.Triggers{Hover: true}) {
+		return "", ui.Rect{}
 	}
 	bounds, ok := e.linkRectAt(x, y, link)
 	if !ok {
