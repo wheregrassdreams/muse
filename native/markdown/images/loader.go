@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -19,10 +20,20 @@ const (
 type LoadOptions struct {
 	Source SourceOptions
 	Store  CacheStore
+	// TargetWidth is the display width, in pixels, a still picture is decoded
+	// for. Zero keeps the source resolution, which the document and editor
+	// surfaces ask for; a preview card asks for its content box times the
+	// display's scale and gets pixels it can draw without a second scaling.
+	TargetWidth int
 }
 
 // Loader coalesces source reads/decodes and retains one bounded decoded LRU.
-type Loader struct{ cache *AssetCache }
+// hits and misses count requests, not cache lookups, so their ratio is the
+// hit rate a caller sees.
+type Loader struct {
+	cache        *AssetCache
+	hits, misses atomic.Int64
+}
 
 // NewLoader creates a loader with one decoded LRU of maxCachedBytes. The cache
 // weight uses the same estimates as the built-in 64MiB global loader.
@@ -45,6 +56,18 @@ func (l *Loader) CacheStats() (int, int64) {
 	return l.cache.Stats()
 }
 
+// HitStats reports requests that reused a decoded asset and ones that had to
+// read and decode it.
+func (l *Loader) HitStats() (hits, misses int64) {
+	if l == nil {
+		return 0, 0
+	}
+	return l.hits.Load(), l.misses.Load()
+}
+
+func (l *Loader) hit()  { l.hits.Add(1) }
+func (l *Loader) miss() { l.misses.Add(1) }
+
 // Load returns a stable feature Asset from this loader's cache.
 func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *Asset {
 	if l == nil {
@@ -54,6 +77,7 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 	if src == "" {
 		return failedAsset(fs.ErrInvalid)
 	}
+	width := DisplayWidthBucket(options.TargetWidth)
 	var key AssetKey
 	var identity SourceIdentity
 	var path string
@@ -62,14 +86,15 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 	cacheable := true
 	switch {
 	case isRemote(src):
-		key = AssetKey{Kind: AssetRemote, Value: src}
+		key = AssetKey{Kind: AssetRemote, Value: src, Width: width}
 	case strings.HasPrefix(src, "data:"):
-		identity = SourceIdentity{Data: unsafe.StringData(src), Length: len(src)}
+		identity = SourceIdentity{Data: unsafe.StringData(src), Length: len(src), Width: width}
 		if old, ok := l.cache.LoadSource(identity); ok {
+			l.hit()
 			old.Asset.addWaiters(onSize, onLoad)
 			return old.Asset
 		}
-		key = AssetKey{Kind: AssetData, Value: src}
+		key = AssetKey{Kind: AssetData, Value: src, Width: width}
 		cacheable = len(src) <= MaxCachedDataSourceBytes
 		if cacheable {
 			key.Value = strings.Clone(src)
@@ -95,10 +120,11 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 			return failedAsset(err)
 		}
 		mod, size = st.ModTime(), st.Size()
-		key = AssetKey{Kind: AssetFile, Value: path}
+		key = AssetKey{Kind: AssetFile, Value: path, Width: width}
 	}
 	if old, ok := l.cache.Load(key); ok {
 		if key.Kind != AssetFile || old.ModTime == mod.UnixNano() && old.Size == size {
+			l.hit()
 			old.Asset.addWaiters(onSize, onLoad)
 			return old.Asset
 		}
@@ -109,13 +135,16 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 		if old, ok := l.cache.Load(key); ok && (old.ModTime != mod.UnixNano() || old.Size != size) {
 			l.cache.Replace(e)
 		} else if got, exists := l.cache.StoreIfAbsent(e); exists {
+			l.hit()
 			got.Asset.addWaiters(onSize, onLoad)
 			return got.Asset
 		}
 	} else if got, exists := l.cache.StoreIfAbsent(e); exists {
+		l.hit()
 		got.Asset.addWaiters(onSize, onLoad)
 		return got.Asset
 	}
+	l.miss()
 	loadPath := path
 	if key.Kind == AssetRemote || key.Kind == AssetData {
 		loadPath = src
@@ -126,7 +155,10 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 			return
 		}
 		SubmitDecode(func() {
-			decoded, decodeErr := Decode(data, a.publishIntrinsicSize)
+			// Decode at the bucket's width, not the requested one: every
+			// request inside the bucket then draws from at least its own
+			// pixels, so a window drag never softens a picture.
+			decoded, decodeErr := DecodeAt(data, width, a.publishIntrinsicSize)
 			data = nil
 			a.finish(decoded, decodeErr)
 		})
@@ -145,3 +177,7 @@ func nonNilWaiters(fn func()) []func() {
 
 // CacheStats reports entries and estimated retained bytes in the global loader.
 func CacheStats() (int, int64) { return defaultLoader.cache.Stats() }
+
+// CacheHitStats reports decoded-asset requests that hit the global loader and
+// ones that had to decode.
+func CacheHitStats() (hits, misses int64) { return defaultLoader.HitStats() }
