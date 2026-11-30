@@ -2681,6 +2681,22 @@ func EditorLinkSuggestionLabel(item string) string {
 // in the language the app shows.
 func EditorSourceAction() string { return Catalog.Format(i18n.Locale(), "editorSourceAction", nil) }
 
+// EditorCopyBlockAction says "复制块内容"
+// in the language the app shows.
+func EditorCopyBlockAction() string {
+	return Catalog.Format(i18n.Locale(), "editorCopyBlockAction", nil)
+}
+
+// EditorCopyAsMarkdown says "复制为 Markdown"
+// in the language the app shows.
+func EditorCopyAsMarkdown() string { return Catalog.Format(i18n.Locale(), "editorCopyAsMarkdown", nil) }
+
+// EditorCopyAsPlainText says "复制为纯文本"
+// in the language the app shows.
+func EditorCopyAsPlainText() string {
+	return Catalog.Format(i18n.Locale(), "editorCopyAsPlainText", nil)
+}
+
 // EditorChartAction says "图表"
 // in the language the app shows.
 func EditorChartAction() string { return Catalog.Format(i18n.Locale(), "editorChartAction", nil) }

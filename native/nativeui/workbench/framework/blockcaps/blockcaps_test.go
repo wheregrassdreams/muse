@@ -257,39 +257,128 @@ func BenchmarkCapabilitiesBuild(b *testing.B) {
 }
 
 func TestMenuItemsFollowCapabilities(t *testing.T) {
-	labels := MenuLabels{Open: "Open", Copy: "Copy", Expand: "Source", Collapse: "Hide source"}
+	labels := MenuLabels{
+		Open: "Open", Copy: "Copy", CopyMarkdown: "Copy as Markdown",
+		CopyPlainText: "Copy as Plain Text", Expand: "Source", Collapse: "Hide source",
+	}
 	click := ClickContext{Offset: 2, Source: Range{Start: 0, End: 10}}
+	// The editor's adapter offers all three representations, so that is the
+	// shape the menu must be exercised with.
+	rich := fakeCopySource{flavours: []Flavour{
+		{MIME: MIMEText, Data: []byte("plain")},
+		{MIME: MIMEMarkdown, Data: []byte("md")},
+		{MIME: MIMEHTML, Data: []byte("<p>md</p>")},
+	}}
 
-	// A paragraph: copy only. It hosts cards, but a card is not a menu item.
-	paragraph := Capabilities{}.With(fakeCopySource{})
-	if got := MenuItems(paragraph, click, labels); len(got) != 1 || got[0] != (MenuItem{ID: MenuItemCopy, Label: "Copy", Enabled: true}) {
+	// A paragraph: the whole copy group, richest first. It hosts cards, but a
+	// card is not a menu item.
+	paragraph := Capabilities{}.With(rich)
+	got := MenuItems(paragraph, click, labels)
+	if len(got) != 3 ||
+		got[0] != (MenuItem{ID: MenuItemCopy, Label: "Copy", Enabled: true}) ||
+		got[1] != (MenuItem{ID: MenuItemCopyMarkdown, Label: "Copy as Markdown", Enabled: true}) ||
+		got[2] != (MenuItem{ID: MenuItemCopyPlainText, Label: "Copy as Plain Text", Enabled: true}) {
 		t.Fatalf("paragraph menu = %+v", got)
 	}
 
 	// A link: open before copy, because that is the order the generator fixes.
-	link := Capabilities{}.With(fakeClickable{action: ClickOpen}, fakeCopySource{})
-	got := MenuItems(link, click, labels)
-	if len(got) != 2 || got[0].ID != MenuItemOpen || got[1].ID != MenuItemCopy {
-		t.Fatalf("link menu = %+v, want open then copy", got)
+	link := Capabilities{}.With(fakeClickable{action: ClickOpen}, rich)
+	got = MenuItems(link, click, labels)
+	if len(got) != 4 || got[0].ID != MenuItemOpen || got[1].ID != MenuItemCopy {
+		t.Fatalf("link menu = %+v, want open before the copy group", got)
 	}
 
-	// An image: copy, then its expansion toggle, checked while open.
-	image := Capabilities{}.With(fakeCopySource{}, fakeExpandable{policy: ExpandOnCaretEnter, state: ExpandExpanded})
+	// An image: the copy group, then its expansion toggle, checked while open.
+	image := Capabilities{}.With(rich, fakeExpandable{policy: ExpandOnCaretEnter, state: ExpandExpanded})
 	got = MenuItems(image, click, labels)
-	if len(got) != 2 || got[1].ID != MenuItemToggleExpand || !got[1].Checked || got[1].Label != "Hide source" {
+	last := got[len(got)-1]
+	if len(got) != 4 || last.ID != MenuItemToggleExpand || !last.Checked || last.Label != "Hide source" {
 		t.Fatalf("image menu = %+v", got)
 	}
 
 	// A block that cannot expand never offers the item, even with state.
-	never := Capabilities{}.With(fakeCopySource{}, fakeExpandable{policy: ExpandNever, state: ExpandExpanded})
+	never := Capabilities{}.With(rich, fakeExpandable{policy: ExpandNever, state: ExpandExpanded})
 	got = MenuItems(never, click, labels)
-	if len(got) != 1 || got[0].ID != MenuItemCopy {
+	if len(got) != 3 || got[len(got)-1].ID != MenuItemCopyPlainText {
 		t.Fatalf("non-expanding block menu = %+v", got)
 	}
 
 	// A block with no capabilities leaves the menu to the caller.
 	if got := MenuItems(Capabilities{}, click, labels); len(got) != 0 {
 		t.Fatalf("empty menu = %+v", got)
+	}
+}
+
+// TestCopyItemsFollowTheOfferedFlavours is the generator's copy contract: the
+// named flavours appear only when the block can really produce them, and an
+// unqualified copy of a block that offers nothing is not a copy at all.
+func TestCopyItemsFollowTheOfferedFlavours(t *testing.T) {
+	labels := MenuLabels{Copy: "Copy", CopyMarkdown: "Copy as Markdown", CopyPlainText: "Copy as Plain Text"}
+	click := ClickContext{Source: Range{Start: 0, End: 10}}
+	ids := func(flavours []Flavour) string {
+		var out string
+		for _, item := range MenuItems(Capabilities{}.With(fakeCopySource{flavours: flavours}), click, labels) {
+			out += item.ID + ","
+		}
+		return out
+	}
+
+	cases := []struct {
+		name     string
+		flavours []Flavour
+		want     string
+	}{
+		{"all three", []Flavour{
+			{MIME: MIMEText, Data: []byte("plain")},
+			{MIME: MIMEMarkdown, Data: []byte("md")},
+			{MIME: MIMEHTML, Data: []byte("<p>md</p>")},
+		}, MenuItemCopy + "," + MenuItemCopyMarkdown + "," + MenuItemCopyPlainText + ","},
+		{"markdown and text", []Flavour{
+			{MIME: MIMEText, Data: []byte("plain")},
+			{MIME: MIMEMarkdown, Data: []byte("md")},
+		}, MenuItemCopy + "," + MenuItemCopyPlainText + ","},
+		{"markdown only", []Flavour{{MIME: MIMEMarkdown, Data: []byte("md")}}, MenuItemCopy + ","},
+		{"an empty payload is not an offering", []Flavour{{MIME: MIMEMarkdown}}, ""},
+		{"no flavours", nil, ""},
+	}
+	for _, tc := range cases {
+		if got := ids(tc.flavours); got != tc.want {
+			t.Fatalf("%s: items = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// TestCopyFlavourFollowsTheItem pins which representation each item writes, so
+// the labels cannot drift from the bytes.
+func TestCopyFlavourFollowsTheItem(t *testing.T) {
+	rich := Capabilities{}.With(fakeCopySource{flavours: []Flavour{
+		{MIME: MIMEText, Data: []byte("plain")},
+		{MIME: MIMEMarkdown, Data: []byte("md")},
+		{MIME: MIMEHTML, Data: []byte("<p>md</p>")},
+	}})
+
+	for item, want := range map[string]string{
+		MenuItemCopy:          MIMEHTML,
+		MenuItemCopyMarkdown:  MIMEMarkdown,
+		MenuItemCopyPlainText: MIMEText,
+	} {
+		flavour, ok := CopyFlavour(rich, item)
+		if !ok || flavour.MIME != want || len(flavour.Data) == 0 {
+			t.Fatalf("%s = %+v, %v; want %s", item, flavour, ok, want)
+		}
+	}
+
+	// A block with no rich flavour still has an unqualified copy, and the
+	// item it does not offer writes nothing.
+	plain := Capabilities{}.With(fakeCopySource{flavours: []Flavour{{MIME: MIMEText, Data: []byte("plain")}}})
+	if flavour, ok := CopyFlavour(plain, MenuItemCopy); !ok || flavour.MIME != MIMEText {
+		t.Fatalf("plain copy = %+v, %v; want text", flavour, ok)
+	}
+	if _, ok := CopyFlavour(plain, MenuItemCopyMarkdown); ok {
+		t.Fatal("a block with no Markdown flavour wrote one anyway")
+	}
+	if _, ok := CopyFlavour(rich, MenuItemToggleExpand); ok {
+		t.Fatal("a non-copy item wrote a flavour")
 	}
 }
 

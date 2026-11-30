@@ -427,10 +427,13 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 			t.Fatalf("menu = %v, want %v", ids(got), want)
 		}
 	}
+	// Every block's CopySource offers text, Markdown and HTML, so the whole
+	// copy group is the shape the menu takes today.
+	copyGroup := []string{blockcaps.MenuItemCopy, blockcaps.MenuItemCopyMarkdown, blockcaps.MenuItemCopyPlainText}
 
 	paragraph := newHarness(t, "plain words")
 	registerCapabilities(paragraph)
-	equal(t, paragraph.e.blockMenuItems(paragraph.e.leaves[0]), blockcaps.MenuItemCopy)
+	equal(t, paragraph.e.blockMenuItems(paragraph.e.leaves[0]), copyGroup...)
 
 	image := newHarness(t, "![](a.png)")
 	registerCapabilities(image)
@@ -441,13 +444,14 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 		}
 	}
 	items := image.e.blockMenuItems(picture)
-	equal(t, items, blockcaps.MenuItemCopy, blockcaps.MenuItemToggleExpand)
-	if items[1].Checked {
+	equal(t, items, append(copyGroup, blockcaps.MenuItemToggleExpand)...)
+	last := items[len(items)-1]
+	if last.Checked {
 		t.Fatal("a resting picture's source item started checked")
 	}
 	image.e.enterPicture(picture, enteredForVim, time.Now())
 	items = image.e.blockMenuItems(picture)
-	if !items[1].Checked {
+	if !items[len(items)-1].Checked {
 		t.Fatal("an entered picture's source item was not checked")
 	}
 
@@ -459,12 +463,12 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 			grid = l
 		}
 	}
-	equal(t, table.e.blockMenuItems(grid), blockcaps.MenuItemCopy, blockcaps.MenuItemToggleExpand)
+	equal(t, table.e.blockMenuItems(grid), append(copyGroup, blockcaps.MenuItemToggleExpand)...)
 
 	link := newHarness(t, "see [[Target]] now")
 	registerCapabilities(link)
 	link.caretAt(strings.Index(link.e.Source(), "Target") + 2)
-	equal(t, link.e.blockMenuItems(link.e.leaves[0]), blockcaps.MenuItemOpen, blockcaps.MenuItemCopy)
+	equal(t, link.e.blockMenuItems(link.e.leaves[0]), append([]string{blockcaps.MenuItemOpen}, copyGroup...)...)
 }
 
 // TestSourceMenuItemCheckedWhenTableSourceOpens pins the manual policy's
@@ -535,22 +539,64 @@ func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
 		t.Fatal("the document has no table")
 	}
 
-	// No provider: the menu is the editor's default one, and the block's own
-	// source toggle does not exist.
+	// No provider: the menu is the editor's default one, and none of the
+	// capability-derived items exist.
 	menu := openBlockMenu(t, h, grid)
 	if !slices.Contains(menu, locales.CommonCopyAction()) {
 		t.Fatalf("the default menu lost its generic Copy: %v", menu)
 	}
-	if slices.Contains(menu, locales.EditorSourceAction()) {
-		t.Fatalf("without a provider the menu showed the block's source toggle: %v", menu)
+	for _, label := range []string{
+		locales.EditorCopyBlockAction(), locales.EditorCopyAsMarkdown(),
+		locales.EditorCopyAsPlainText(), locales.EditorSourceAction(),
+	} {
+		if slices.Contains(menu, label) {
+			t.Fatalf("without a provider the menu showed %q: %v", label, menu)
+		}
 	}
 
 	// The surface registers the editor's lookup; the same menu now asks the
 	// provider and shows the block's own items.
 	registerCapabilities(h)
 	menu = openBlockMenu(t, h, grid)
-	if !slices.Contains(menu, locales.EditorSourceAction()) {
-		t.Fatalf("the registered provider did not reach the menu: %v", menu)
+	for _, label := range []string{
+		locales.EditorCopyBlockAction(), locales.EditorCopyAsMarkdown(),
+		locales.EditorCopyAsPlainText(), locales.EditorSourceAction(),
+	} {
+		if !slices.Contains(menu, label) {
+			t.Fatalf("the registered provider did not reach the menu: %v", menu)
+		}
+	}
+}
+
+// TestBlockMenuCopyWritesTheFlavourTheItemNames proves the copy items do what
+// their labels say, from the menu the person actually opens.
+func TestBlockMenuCopyWritesTheFlavourTheItemNames(t *testing.T) {
+	h := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	registerCapabilities(h)
+	var grid *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			grid = l
+		}
+	}
+	openBlockMenu(t, h, grid)
+	if err := h.tt.ChooseMenuItem(locales.EditorCopyAsPlainText()); err != nil {
+		t.Fatalf("choose the plain-text copy: %v", err)
+	}
+	data, err := h.clip.Read(transfer.Text)
+	if err != nil || string(data) != h.e.Source() {
+		t.Fatalf("plain-text copy = %q, err %v; want the table's source", data, err)
+	}
+	if _, err := h.clip.Read(transfer.HTML); err == nil {
+		t.Fatal("the plain-text item also put HTML on the clipboard")
+	}
+
+	openBlockMenu(t, h, grid)
+	if err := h.tt.ChooseMenuItem(locales.EditorCopyBlockAction()); err != nil {
+		t.Fatalf("choose the block copy: %v", err)
+	}
+	if _, err := h.clip.Read(transfer.HTML); err != nil {
+		t.Fatalf("the unqualified copy wrote no HTML: %v", err)
 	}
 }
 
