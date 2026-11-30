@@ -2,9 +2,9 @@ package inlineui
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
+	doctypes "muse/document/types"
 	"muse/locales"
 )
 
@@ -85,10 +85,8 @@ var (
 
 // SuggestionIcon selects a file-type glyph and its accent.
 func SuggestionIcon(target string, accent, muted ui.Color) (*ui.SVG, ui.Color) {
-	switch strings.ToLower(filepath.Ext(target)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".heic", ".heif":
+	if doctypes.IsImagePath(target) {
 		return wikiImageIcon, accent
-	default:
-		return wikiNoteIcon, muted
 	}
+	return wikiNoteIcon, muted
 }
