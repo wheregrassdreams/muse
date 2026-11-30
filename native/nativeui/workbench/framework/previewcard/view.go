@@ -208,6 +208,15 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 	// the foot, so a card can breathe without changing its vertical rhythm.
 	padX, padY := m.contentPads()
 	content := ui.Column(c).FillWidth().MinHeight(0).PaddingX(padX).PaddingY(padY).Bind(&geom.Content)
+	if m.Scroll.Enabled {
+		if floor := m.viewportMax() - 2*padY; floor > 0 {
+			// A note's list measures its rows in slices: a content box that
+			// knows only the rows measured so far clips the rest, so the
+			// first frame shows a picture's top strip. The viewport is the
+			// floor the scrolling note will fill anyway.
+			content = content.MinHeight(floor)
+		}
+	}
 	content.Children(func() {
 		if m.Eyebrow != "" {
 			ui.Text(c, m.Eyebrow).FontSize(ramp.Meta).FontWeight(600).

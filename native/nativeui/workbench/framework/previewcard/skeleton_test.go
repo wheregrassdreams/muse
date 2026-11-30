@@ -264,3 +264,52 @@ func TestLoadingPlaceholderShowsTheSkeleton(t *testing.T) {
 		t.Fatalf("loading card drew %d bars, want 3", len(bands))
 	}
 }
+
+// TestScrollingCardLaysOutItsFirstFrame: a scrollable card's note list
+// measures its rows in slices, so a content box that only knows the rows
+// measured so far clips a picture to its top strip on the first frame. The
+// card gives the content its viewport as a floor, so the first frame already
+// holds the whole media box and the skeleton in it.
+func TestScrollingCardLaysOutItsFirstFrame(t *testing.T) {
+	dir := t.TempDir()
+	fixtureImage(t, dir, "photo.png", 1200, 800, magenta)
+	doc := markdownui.Parse("# Photo\n\nFirst paragraph with enough words to fill a line of the card.\n\nSecond paragraph so the picture sits below the first window the list measures.\n\n![photo](photo.png)\n")
+	files := &heldFiles{gate: make(chan struct{}), started: make(chan struct{}, 1)}
+	opts := markdownui.Options{BaseDir: dir, AssetRoot: dir, LocalFiles: files}
+	var geom Geometry
+	var layout Layout
+	state := &ui.ScrollState{}
+	model := ViewModel{
+		Title: "Photo", Body: doc, Markdown: opts, Width: 300, Height: 300, MaxHeight: 300,
+		Density: CardDensity, Images: CardImages, Surface: GridSurface,
+		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
+		Geometry: &geom, Measure: func(l Layout) { layout = l },
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(300).Children(func() { Render(c, model) })
+	}, 340, 340)
+	tester.Frame()
+	img := tester.Image()
+	if tester.HasText("找不到") {
+		t.Fatalf("a loading picture drew the missing-image band: %q", tester.Texts())
+	}
+	if len(layout.Blocks) == 0 {
+		t.Fatal("the card measured no blocks")
+	}
+	box := layout.Blocks[len(layout.Blocks)-1]
+	wantH := model.imageCap()
+	if abs(box.H-wantH) > 1.5 {
+		t.Fatalf("the picture's block is %.1f DIP tall on the first frame, want the %.1f DIP media box", box.H, wantH)
+	}
+	// The whole box is placeholder, not its top strip.
+	skel := img.RGBAAt(int(box.X+box.W/2), int(box.Y+box.H/2))
+	inner := ui.Rect{X: box.X + 2, Y: box.Y + 2, W: box.W - 4, H: box.H - 4}
+	if _, n := colorBox(img, inner, skel, 3); n < int(inner.W*inner.H)*95/100 {
+		t.Fatalf("the placeholder covers %d of %d pixels of the media box on the first frame", n, int(inner.W*inner.H))
+	}
+	// The content box already fills the viewport the card will show.
+	if want := model.viewportMax() - 2*18; layout.Content.H < want-1 {
+		t.Fatalf("the note's content is %.1f DIP tall on the first frame, want at least the %.1f DIP viewport", layout.Content.H, want)
+	}
+	close(files.gate)
+}
