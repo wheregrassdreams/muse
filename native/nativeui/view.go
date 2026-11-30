@@ -31,13 +31,31 @@ import (
 
 // initializeWorkbench is the single composition point for feature surfaces.
 // Workbench owns the shell frame and translates its UI actions; App supplies
-// feature renderers and application capabilities.
+// feature renderers and application capabilities. Every window composes its own
+// workbench so its ports close over the session they draw for.
 func (a *App) initializeWorkbench() {
 	if a == nil {
 		return
 	}
-	a.workbench = shellui.NewWorkbenchHost(shellui.Composition{
-		Frame: a.workbenchFrame,
+	a.workbench = a.newWorkbench(nil)
+}
+
+// workbenchFor returns the frame composer of the window being drawn: the first
+// window's, or a session window's own. The ports of that composer hold the
+// session, so a frame can never read another window's canvas, strip or pane.
+func (a *App) workbenchFor(session *windowSession) *shellui.WorkbenchHost {
+	if session == nil {
+		return a.workbench
+	}
+	if session.workbench == nil {
+		session.workbench = a.newWorkbench(session)
+	}
+	return session.workbench
+}
+
+func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
+	return shellui.NewWorkbenchHost(shellui.Composition{
+		Frame: func() shellui.Frame { return a.workbenchFrame(session) },
 		Surfaces: map[shellui.Surface]shellui.SurfaceRenderer{
 			shellui.SurfaceFiles:   func(c *ui.Context) { a.renderSidebar(c) },
 			shellui.SurfaceOutline: func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceOutline, a.outlineView) },
@@ -46,11 +64,19 @@ func (a *App) initializeWorkbench() {
 				a.renderPanelSurface(c, shellui.SurfaceAgent, func(c *ui.Context) { a.assistant.Render(c) })
 			},
 		},
-		RenderCanvas:       a.renderEditorCanvas,
-		RenderTabs:         a.renderTabsBar,
-		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeader(c, true) },
+		// The canvas is laid out against the content pane the shell hands it,
+		// never against the window: a zero or stale pane would otherwise let
+		// feature content size itself to the whole window.
+		RenderCanvas: func(c *ui.Context, pane ui.Rect, flat bool) {
+			if session == nil {
+				a.paneRect = pane
+			}
+			a.renderEditorCanvas(c, pane, flat, session)
+		},
+		RenderTabs:         func(c *ui.Context) { a.renderTabsBarFor(c, session) },
+		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
-		RenderOverlays:     a.renderOverlays,
+		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
 		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{
 			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
@@ -340,6 +366,9 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	}
 	a.mainMu.Lock()
 	defer a.mainMu.Unlock()
+	// The frame's session is the window's one source: the workbench ports were
+	// built for it. a.viewing stays set for the app's document commands while
+	// this frame builds, and is restored before any other window draws.
 	previous := a.viewing
 	a.viewing = session
 	defer func() { a.viewing = previous }()
@@ -410,7 +439,7 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if session == nil {
 		a.fitPanelWidth(c)
 	}
-	a.workbench.Render(c)
+	a.workbenchFor(session).Render(c)
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.
@@ -493,15 +522,14 @@ func (a *App) ensureVaultSession() {
 	}
 }
 
-// workbenchFrame describes the chrome of the window whose frame is being built.
-// Most of it is the app's (the panel, the theme, the tab style); the window and
-// the home canvas are what a session changes, because a second window shows a
-// note rather than the shared overview and its controls belong to itself.
-func (a *App) workbenchFrame() shellui.Frame {
+// workbenchFrame describes the chrome of the window being drawn. Most of it is
+// the app's (the panel, the theme, the tab style); the window and the home
+// canvas are the session's, because a second window shows a note rather than the
+// shared overview and its controls belong to itself.
+func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a == nil {
 		return shellui.Frame{}
 	}
-	session := a.viewing
 	home := a.homeVisible && session == nil
 	panelWidth := a.panelWidth
 	if panelWidth <= 0 {
@@ -576,8 +604,10 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 	})
 }
 
-func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
-	session := a.viewing
+// renderEditorCanvas draws the canvas content of the window being drawn. pane is
+// the content pane the shell laid the canvas out in; the home grid takes its
+// width from it so it never has to guess a width of its own.
+func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session *windowSession) {
 	// The image document and the collection overview belong to the first
 	// window: a session shows the note it was torn out with.
 	if session == nil && a.imageDocumentOpen() {
@@ -587,7 +617,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, flat bool) {
 	// The collection overview belongs to a vault; without one the window opens
 	// on its untitled note, which is the surface the user can type into.
 	if session == nil && a.homeVisible && a.root != "" {
-		a.renderCollectionHome(c)
+		a.renderCollectionHome(c, pane)
 		return
 	}
 	a.configureEditorTopInset(c)
@@ -646,12 +676,16 @@ func (a *App) editorSurfaceTint(c *ui.Context) ui.Color {
 }
 
 func (a *App) renderEditorHeader(c *ui.Context, flat bool) {
+	a.renderEditorHeaderFor(c, flat, a.viewing)
+}
+
+// renderEditorHeaderFor draws the document header for the window whose session
+// built it. Header buttons run on input, after the frame that drew them: the
+// captured session keeps Save, Export and Info on that window's document.
+func (a *App) renderEditorHeaderFor(c *ui.Context, flat bool, session *windowSession) {
 	if a == nil {
 		return
 	}
-	// Header buttons run on input, after the frame that drew them: keep the
-	// window they belong to so Save, Export and Info reach its document.
-	session := a.viewing
 	noteeditor.RenderHeader(c, a.editorHeaderModel(c, flat), func(action noteeditor.HeaderAction) {
 		a.withSession(session, func() { a.dispatchEditorHeader(action) })
 	})
@@ -879,16 +913,16 @@ func (a *App) renderFilesSurface(c *ui.Context) {
 	}, OnNewDocument: a.newDoc, OnOpenFile: a.openFileDialog, OnOpenFolder: a.openFolderDialog})
 }
 
-func (a *App) renderOverlays(c *ui.Context) {
-	if a == nil {
+// renderOverlays draws the app-wide floating surfaces over the first window's
+// canvas. pane is that window's content pane; a session window owns no modal, so
+// the shared overlays are drawn once, by the first window.
+func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession) {
+	if a == nil || session != nil {
 		return
 	}
-	// Dialogs belong to the app, not to a window: a session window draws the
-	// shared surfaces and lets the first window own every modal, so a prompt
-	// never appears twice.
-	if a.viewing != nil {
-		return
-	}
+	// The overlay pass draws against the frame's own pane: a preview left over
+	// from a note canvas anchors inside the pane that is on screen now.
+	a.overlayPane = pane
 	if a.commandPalette != nil {
 		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}

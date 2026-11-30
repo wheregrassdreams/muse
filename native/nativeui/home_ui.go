@@ -7,9 +7,12 @@ import (
 	"muse/nativeui/workbench/features/vaulthome"
 )
 
+// homePageMargin is the overview page's side margin, either side of the grid.
+const homePageMargin float32 = 24
+
 // renderCollectionHome draws the overview of the selected collection. It is
 // not a tab: the tab strip stays visible above it and no tab is active.
-func (a *App) renderCollectionHome(c *ui.Context) {
+func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 	if a == nil || c == nil {
 		return
 	}
@@ -24,7 +27,11 @@ func (a *App) renderCollectionHome(c *ui.Context) {
 	title := a.typeLabel(collection)
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(count),
-		Mode: mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
+		// The shell measured the content pane; the grid lays out against it
+		// instead of measuring its own page, which is zero until the first
+		// frame has been laid out.
+		Width: max(pane.W-2*homePageMargin, 0),
+		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,

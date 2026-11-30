@@ -89,16 +89,24 @@ type LayoutPorts struct {
 	Frame              func() Frame
 	RenderPanel        func(*ui.Context, Surface)
 	RenderTabs         func(*ui.Context)
-	RenderCanvas       func(*ui.Context, bool)
+	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
-	RenderOverlays     func(*ui.Context)
+	RenderOverlays     func(*ui.Context, ui.Rect)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
 	Dispatch           func(Action)
 }
 
 type Layout struct {
+	// canvas and homeCanvas are the columns the canvas content is built in,
+	// one per canvas kind. Their committed bounds are the content pane of the
+	// frame: the window less the sidebar and the tab band. Ports receive that
+	// rect instead of the window's, so a canvas can never be laid out against
+	// the window by accident, and the first frame of a kind (no bounds yet)
+	// falls back to the pane rather than to the window.
+	canvas            ui.Handle
+	homeCanvas        ui.Handle
 	ports             LayoutPorts
 	dragging          bool
 	dragWidth         float32
@@ -147,16 +155,20 @@ func (l *Layout) Render(c *ui.Context) {
 			c.After(remaining)
 		}
 	}
+	// The pane is read before the canvas is built: its committed bounds are
+	// the previous frame's, so a fresh window falls back to the frame's own
+	// geometry instead of handing the canvas the window's rect.
+	pane := l.contentPane(c, frame)
 	row.Children(func() {
 		panelWidth := l.renderPanel(c, frame)
-		l.renderCanvas(c, frame, panelWidth)
+		l.renderCanvas(c, frame, panelWidth, pane)
 		if l.ports.RenderInspector != nil {
 			l.ports.RenderInspector(c)
 		}
 	})
 	l.renderPanelToggle(c, frame)
 	if l.ports.RenderOverlays != nil {
-		l.ports.RenderOverlays(c)
+		l.ports.RenderOverlays(c, pane)
 	}
 	if frame.Window != nil && windowcontrols.Visible() {
 		top := frame.WindowButtonsTop
@@ -242,7 +254,40 @@ func HeaderInset(panelWidth, full float32) float32 {
 	return collapsedHeaderInset * progress
 }
 
-func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
+// contentPane is the rect the canvas content occupies this frame, in window
+// coordinates: x starts after the sidebar, never at the window's edge while the
+// panel is open. The bound column carries the real insets (the card's inset and
+// border, the tab band); until it has been laid out once, the frame's own
+// geometry stands in for it — still the pane, never the whole window.
+func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
+	width, height := float32(0), float32(0)
+	if c != nil {
+		if w, h := c.Size(); w > 0 && h > 0 {
+			width, height = w, h
+		}
+	}
+	canvas := &l.canvas
+	if frame.HomeCanvas {
+		canvas = &l.homeCanvas
+	}
+	pane := canvas.Bounds(c)
+	if pane.W > 0 && pane.H > 0 {
+		return pane
+	}
+	left := float32(0)
+	if frame.PanelOpen {
+		left = frame.PanelWidth
+		if left <= 0 {
+			left = 268
+		}
+	}
+	if width <= 0 {
+		width = 800
+	}
+	return ui.Rect{X: left, W: max(width-left, 0), H: height}
+}
+
+func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
@@ -290,8 +335,8 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 		}
 		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
 			tabsRow(ui.Color{}, height, top, horizontal)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
-				l.ports.RenderCanvas(c, false)
+			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.homeCanvas).Children(func() {
+				l.ports.RenderCanvas(c, pane, false)
 			})
 		})
 		return
@@ -309,8 +354,8 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 						ui.Spacer(c)
 					}
 				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
-					l.ports.RenderCanvas(c, true)
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+					l.ports.RenderCanvas(c, pane, true)
 					l.resizeHandle(c, frame, 0)
 				})
 			})
@@ -327,8 +372,8 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 						l.ports.RenderEditorHeader(c)
 					}
 				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
-					l.ports.RenderCanvas(c, true)
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+					l.ports.RenderCanvas(c, pane, true)
 					l.resizeHandle(c, frame, 0)
 				})
 			})
@@ -356,8 +401,8 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32) {
 						}
 					})
 				}
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
-					l.ports.RenderCanvas(c, false)
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+					l.ports.RenderCanvas(c, pane, false)
 				})
 			})
 		})

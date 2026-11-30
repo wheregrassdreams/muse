@@ -64,6 +64,10 @@ type ViewModel struct {
 	Search string
 	// SearchPlaceholder labels an empty search field.
 	SearchPlaceholder string
+	// Width is the content pane the overview is laid out in, in DIPs, less
+	// the page's side margins. The host measured it; zero falls back to the
+	// grid box the previous frame committed.
+	Width float32
 	// Cards are the filtered notes of the collection, in order.
 	Cards []Card
 	// Revision names the card set, so the grid can keep its layout across
@@ -176,15 +180,18 @@ var cardPadding = previewcard.Inset(previewcard.GridSurface) + previewcard.Defau
 // read-only embedding.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dark := c.Theme().Dark
-	// page is the surface the cards live on, measured every frame: the grid
-	// takes its width from here so a card can never be laid out wider than
-	// the page it is in.
-	var page ui.Handle
-	ui.Box(c).Fill().Clip().Bind(&page).Children(func() {
-		pageW := page.Bounds(c).W
+	// page is the surface the cards live on. A handle bound in this build has
+	// no committed bounds yet, so the width comes from the host's content
+	// pane, then from the grid box the previous frame committed — never from
+	// the window.
+	pageW := model.Width
+	if pageW <= 0 && model.Grid != nil {
+		pageW = model.Grid.handle.Bounds(c).W
 		if pageW > 0 {
 			pageW -= 2 * 24 // the page's own side margins
 		}
+	}
+	ui.Box(c).Fill().Clip().Children(func() {
 		if len(model.Cards) == 0 {
 			ui.Column(c).Fill().Padding(homeBodyTop, 24, 20, 24).Children(func() {
 				emptyState(c, model, dark, dispatch)
@@ -332,6 +339,8 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // thousand notes costs what the ten on screen cost.
 func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, dispatch func(Action)) {
 	if state == nil {
+		// A bare embedding without a host width: the flexible columns are the
+		// only layout that needs no measurement.
 		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
 		return
 	}
@@ -344,11 +353,10 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		width = state.width
 	}
 	if width <= 0 {
-		// Nothing has been measured yet. Draw the flexible columns for this
-		// frame instead of guessing a width from the window: a guess puts
-		// cards wider than the page, and the page keeps their width for as
-		// long as they are in it. Ask for the next frame, which measures it.
-		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
+		// No width from the host and none measured yet. A card laid out at its
+		// parent's width is what drew one card across the pane; keep the page
+		// empty for this frame and ask for the measured one.
+		state.cardW = 0
 		c.After(16 * time.Millisecond)
 		return
 	}
@@ -360,6 +368,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		c.After(gridResizeSettle)
 	}
 	layout := state.layoutFor(revision, width, cards)
+	state.cardW = layout.cardW
 	if !layout.advance(cards, gridLayoutChunk) {
 		// The first layout of a large collection, and the one after a settled
 		// resize, is placed a slice a frame: the rows already placed show,

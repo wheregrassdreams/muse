@@ -19,6 +19,10 @@ type windowSession struct {
 	win  *mygo.Window
 	pane workspace.PaneID
 	tab  workspace.TabID
+	// workbench is this window's frame composer. It is built once and keeps
+	// its ports on this session, so one window's chrome and canvas are never
+	// composed from another window's state.
+	workbench *shellui.WorkbenchHost
 	// history belongs to this window alone. It starts on the note the window
 	// was torn out with, so back has nowhere to go until the user navigates.
 	history *workspaceapp.DocumentHistory
