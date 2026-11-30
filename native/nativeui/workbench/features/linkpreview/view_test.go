@@ -9,6 +9,7 @@ import (
 	"muse/locales"
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 )
 
 func TestPlaceKeepsTriggerVisible(t *testing.T) {
@@ -146,7 +147,7 @@ func TestPlaceKeepsTheTriggerLineClear(t *testing.T) {
 		{"bottom", ui.Rect{W: 800, H: 900}, ui.Rect{Y: 820, W: 92, H: 24}, false, height},
 		// A short window cannot hold the fixed height: the card takes the
 		// roomier side's room.
-		{"short", ui.Rect{W: 800, H: 420}, ui.Rect{Y: 300, W: 92, H: 24}, false, 280},
+		{"short", ui.Rect{W: 800, H: 420}, ui.Rect{Y: 300, W: 92, H: 24}, false, 284},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -162,11 +163,11 @@ func TestPlaceKeepsTheTriggerLineClear(t *testing.T) {
 				t.Fatalf("card %+v went below=%v, want %v", card, below, tc.wantBelow)
 			}
 			if below {
-				if gap := card.Y - (tc.anchor.Y + tc.anchor.H); gap != 12 {
-					t.Fatalf("card starts %.1f below the line, want the 12 DIP gap", gap)
+				if gap := card.Y - (tc.anchor.Y + tc.anchor.H); gap != 8 {
+					t.Fatalf("card starts %.1f below the line, want the 8 DIP gap", gap)
 				}
-			} else if gap := tc.anchor.Y - (card.Y + card.H); gap != 12 {
-				t.Fatalf("card ends %.1f above the line, want the 12 DIP gap", gap)
+			} else if gap := tc.anchor.Y - (card.Y + card.H); gap != 8 {
+				t.Fatalf("card ends %.1f above the line, want the 8 DIP gap", gap)
 			}
 			if card.X < tc.viewport.X+8 || card.X+card.W > tc.viewport.X+tc.viewport.W-8 {
 				t.Fatalf("card %+v escaped the window horizontally", card)
@@ -175,21 +176,21 @@ func TestPlaceKeepsTheTriggerLineClear(t *testing.T) {
 	}
 }
 
-// TestMarkdownPreviewBodyMatchesTheEditorType fixes the popover's scale to
-// the document's own: the card draws body text at the editor's size, not the
-// card's miniature, so the preview continues the page.
-func TestMarkdownPreviewBodyMatchesTheEditorType(t *testing.T) {
+// TestMarkdownPreviewBodyIsSlightlySmallerThanThePage: a preview reads a
+// little smaller than the page it previews, never larger, whatever the
+// editor's body size is.
+func TestMarkdownPreviewBodyIsSlightlySmallerThanThePage(t *testing.T) {
 	for _, editorBody := range []float32{15, 16, 21} {
 		model := ViewModel{
 			Kind: Markdown, Title: "Target note", Path: "folder/target.md",
 			Viewport: ui.Rect{W: 800, H: 700}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
-			Width: 380, Height: 460,
 			MarkdownOptions: markdownui.Options{BodyFontSize: editorBody},
 			Document:        markdown.Parse("# Target note\n\nBody text.\n"),
 		}
-		card := markdownPreviewModel(model, ui.Rect{W: 380, H: 460}, false, nil)
-		if got := card.BodySize(); math.Abs(float64(got-editorBody)) > 0.5 {
-			t.Fatalf("popover body %.1f DIP, editor body %.1f DIP", got, editorBody)
+		card := markdownPreviewModel(model, ui.Rect{W: popoverWidth, H: popoverHeight}, false, nil)
+		ratio := card.BodySize() / editorBody
+		if ratio < 0.85 || ratio > 0.95 {
+			t.Fatalf("popover body %.2f DIP is %.3f of the editor's %.1f DIP", card.BodySize(), ratio, editorBody)
 		}
 	}
 }
@@ -216,27 +217,141 @@ func TestMarkdownPreviewExpandReportsTheIntent(t *testing.T) {
 	}
 }
 
-// TestMarkdownPreviewCapsItsChromeNotItsBody: the popover keeps the editor's
-// body size, so the note reads like the page, while the card's own title and
-// eyebrow stop at the card's ceiling. The title must stay a card's, not the
-// 35.2 DIP headline the document scale would make it.
-func TestMarkdownPreviewCapsItsChromeNotItsBody(t *testing.T) {
+// TestMarkdownPreviewTypeRampGolden pins the popover's whole type ladder, so
+// a change to the ramp cannot drift silently: the body follows the page, the
+// title and meta follow the body, the card's headings follow the body's card
+// ratios, and the drawn line pitch follows the body's leading.
+func TestMarkdownPreviewTypeRampGolden(t *testing.T) {
+	cases := []struct {
+		editor                       float32
+		body, title, meta, pitch     float32
+		heading1, heading2, heading3 float32
+	}{
+		// body 0.9 x page; title 1.4 x body; meta 0.72 x body; pitch 1.4 x body;
+		// H1 1.8 x body and H2 1.45 x body inside the card.
+		{15, 13.5, 18.9, 9.72, 18.9, 24.3, 19.575, 16.875},
+		{16, 14.4, 20.16, 10.368, 20.16, 25.92, 20.88, 18.0},
+		{21, 18.9, 26.46, 13.608, 26.46, 34.02, 27.405, 23.625},
+	}
+	for _, tc := range cases {
+		model := ViewModel{
+			Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+			Viewport: ui.Rect{W: 1280, H: 860}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
+			MarkdownOptions: markdownui.Options{BodyFontSize: tc.editor},
+			// No leading H1, so the card draws its own title at the ramp.
+			Document: markdown.Parse("Body text.\n"),
+		}
+		card := markdownPreviewModel(model, ui.Rect{W: popoverWidth, H: popoverHeight}, false, nil)
+		got := []struct {
+			name string
+			val  float32
+			want float32
+		}{
+			{"body", card.BodySize(), tc.body},
+			{"title", card.TitleSize(), tc.title},
+			{"meta", card.MetaSize(), tc.meta},
+			{"footer", card.FooterSize(), tc.meta},
+			{"pitch", card.BodySize() * previewcard.CardDensity.LineHeight, tc.pitch},
+			{"H1", card.HeadingSize(1), tc.heading1},
+			{"H2", card.HeadingSize(2), tc.heading2},
+			{"H3", card.HeadingSize(3), tc.heading3},
+		}
+		for _, size := range got {
+			if math.Abs(float64(size.val-size.want)) > 0.0005 {
+				t.Fatalf("editor %.0f DIP: %s %.4f DIP, want %.4f DIP", tc.editor, size.name, size.val, size.want)
+			}
+		}
+		t.Logf("editor %.0f DIP -> body %.2f title %.2f meta %.2f pitch %.2f H1 %.2f H2 %.2f",
+			tc.editor, tc.body, tc.title, tc.meta, tc.pitch, tc.heading1, tc.heading2)
+	}
+}
+
+// TestMarkdownPreviewCardRectInANormalWindow: the popover is a fixed,
+// comfortable sheet at the roomier side of the trigger, never the window.
+func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
+	viewport := ui.Rect{W: 1280, H: 860}
+	anchor := ui.Rect{X: 300, Y: 200, W: 160, H: 22}
 	model := ViewModel{
 		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
-		Viewport: ui.Rect{W: 800, H: 700}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
-		Width: 380, Height: 460,
-		// No leading H1, so the card's own title is the one it draws.
+		Viewport: viewport, Anchor: anchor,
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
-		Document:        markdown.Parse("Body text.\n"),
+		Document:        markdown.Parse("# Target note\n\nBody text.\n"),
 	}
-	card := markdownPreviewModel(model, ui.Rect{W: 380, H: 460}, false, nil)
-	if got := card.BodySize(); math.Abs(float64(got-16)) > 0.5 {
-		t.Fatalf("popover body %.1f DIP, editor body 16 DIP", got)
+	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewport.W), int(viewport.H))
+	tester.Frame()
+	card, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("popover card missing: %q", tester.Texts())
 	}
-	if got := card.TitleSize(); math.Abs(float64(got-popoverTitleMax)) > 0.01 {
-		t.Fatalf("popover title %.2f DIP, want the %d DIP cap", got, popoverTitleMax)
+	// The gap is 8 DIP below the trigger line; the width and height are the
+	// card's own, not the window's.
+	want := ui.Rect{X: 300, Y: 230, W: popoverWidth, H: popoverHeight}
+	if card != want {
+		t.Fatalf("popover card %+v, want %+v", card, want)
 	}
-	if got := card.MetaSize(); got > popoverMetaMax+0.01 {
-		t.Fatalf("popover eyebrow %.2f DIP, over the %d DIP cap", got, popoverMetaMax)
+	if card.W >= viewport.W || card.H >= viewport.H {
+		t.Fatalf("popover card %+v is the window's size", card)
+	}
+}
+
+// TestPreviewStaysOpenAcrossTheGap: leaving the trigger for the card crosses
+// room that belongs to neither, so the preview stays open along that path,
+// closes once the pointer is far to its side, and keeps its leave grace.
+func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
+	controller := NewController(ControllerOptions{Ports: Ports{
+		ResolveNote: func(target string) (NoteTarget, bool) {
+			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
+		},
+		Anchor: func(_ *ui.Context, snapshot Snapshot) ui.Rect { return snapshot.LinkBounds },
+	}})
+	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
+	controller.Hover("Target", anchor.X, anchor.Y, anchor)
+	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester.Frame()
+	time.Sleep(DwellDelay + 10*time.Millisecond)
+	tester.Frame()
+	card, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("preview did not render: %q", tester.Texts())
+	}
+	if !controller.IsOpen() {
+		t.Fatal("preview closed while the trigger was hovered")
+	}
+
+	// The pointer leaves the link; the card stays drawn through the grace,
+	// so it can be crossed to.
+	controller.Hover("", 0, 0, ui.Rect{})
+	tester.Frame()
+	if !controller.IsOpen() || !tester.HasText("Preview body") {
+		t.Fatal("the preview vanished when the pointer left the trigger")
+	}
+
+	// Every point on the straight path from the trigger's nearest corner to
+	// the card's nearest corner keeps it open, including no-man's land.
+	ax, ay := nearestCorner(anchor, card)
+	bx, by := nearestCorner(card, anchor)
+	for _, at := range []float64{0.15, 0.5, 0.85} {
+		x, y := float32(float64(ax)+at*float64(bx-ax)), float32(float64(ay)+at*float64(by-ay))
+		if anchor.Contains(x, y) {
+			// A point still on the trigger is the host's own hover.
+			controller.Hover("Target", x, y, anchor)
+		}
+		tester.Move(x, y)
+		tester.Frame()
+		time.Sleep(LeaveDelay + 20*time.Millisecond)
+		tester.Frame()
+		if !controller.IsOpen() {
+			t.Fatalf("preview closed at (%.1f, %.1f), on the way to the card", x, y)
+		}
+	}
+
+	// Far to the side of that corridor it closes, after the grace.
+	mx, my := (ax+bx)/2, (ay+by)/2
+	tester.Move(mx+300, my-120)
+	tester.Frame()
+	time.Sleep(LeaveDelay + 20*time.Millisecond)
+	tester.Frame()
+	if controller.IsOpen() {
+		t.Fatalf("preview stayed open at a point far from the corridor (%.1f, %.1f)", mx+300, my-120)
 	}
 }

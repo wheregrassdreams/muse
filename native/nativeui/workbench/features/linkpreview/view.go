@@ -4,6 +4,7 @@
 package linkpreview
 
 import (
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -107,14 +108,20 @@ func (s *state) HasImageAsset() bool { return s.imageAsset != nil }
 // Clear ends the transient hover session and releases its image resources.
 func (s *state) Clear() { *s = state{} }
 
-// The popover keeps the document's body size but caps the card's own chrome:
-// at the editor's body the scaled title would land at 35.2 DIP, a headline
-// over a card that has to read as a small sheet. The title stops at an H2's
-// size and the eyebrow at the quiet meta size; neither is pushed up, so a
-// small document keeps its own proportions.
+// The popover's own type rule. A preview reads slightly smaller than the page
+// it previews, never larger, and its chrome follows from the body rather than
+// from one factor multiplied into everything: the title stops at an H2's size,
+// and the eyebrow keeps the card's quiet proportion of the body.
 const (
-	popoverTitleMax = 26
-	popoverMetaMax  = 15
+	popoverWidth      = 420
+	popoverHeight     = 460
+	popoverBodyRatio  = 0.9
+	popoverTitleRatio = 1.4
+	popoverMetaRatio  = 0.72
+	// corridorPad inflates the band between the trigger and the card, so a
+	// pointer that wanders a few DIPs off the straight path still counts as
+	// on its way to the preview.
+	corridorPad = 6
 )
 
 type ViewModel struct {
@@ -151,10 +158,10 @@ type Action struct {
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	width, height := model.Width, model.Height
 	if width <= 0 {
-		width = 380
+		width = popoverWidth
 	}
 	if height <= 0 {
-		height = 300
+		height = popoverHeight
 	}
 	boxRect := Place(model.Viewport, model.Anchor, width, height)
 	t := c.Theme()
@@ -162,11 +169,15 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if model.Kind == Image {
 		key, label = "wiki-image-link-preview", locales.ImageLinkPreviewTitle()
 	}
+	// The card and the trigger are both hover targets, but the room between
+	// them is neither: the corridor owns it, so the pointer can cross from
+	// one to the other without the preview closing under it.
+	span := hoverCorridor(c, model.Anchor, boxRect)
 	box := ui.Box(c).Key(key).Label(label).Absolute().Left(boxRect.X).Top(boxRect.Y).
 		Width(boxRect.W).Height(boxRect.H).Radius(14).Background(theme.Paper(t.Dark)).
 		Border(1, theme.PaperBorder(t.Dark)).
 		Shadow(0, 12, 30, -6, ui.RGBA(0, 0, 0, 0.22)).Clip()
-	hovered := box.Hovered()
+	hovered := box.Hovered() || span.Hovered()
 	if hovered != model.OverlayHovered && dispatch != nil {
 		dispatch(Action{Kind: HoverChanged, Hovered: hovered})
 	}
@@ -224,19 +235,16 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 	return previewcard.ViewModel{
 		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
 		Markdown: model.MarkdownOptions, Dark: dark,
-		// The host carries the page's body size in its Markdown options;
-		// the card draws at it, as the editor does. Only the card's chrome
-		// is capped, so the note reads like the page and the title still
-		// reads as a card's.
-		FontSize: model.MarkdownOptions.BodyFontSize,
-		TitleMax: popoverTitleMax, MetaMax: popoverMetaMax,
-		Width: width, Height: height,
+		// A preview reads slightly smaller than the page, and its chrome is
+		// named once from the body rather than multiplied from a scale.
+		TypeRamp: popoverRamp(model.MarkdownOptions.BodyFontSize),
+		Width:    width, Height: height,
 		MaxHeight: max(height-2*previewcard.DefaultCardPadding, 0),
 		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
 		// The popover's box is the paper; the card is its content, from the
 		// small card padding inwards.
 		CardPadding:    previewcard.DefaultCardPadding,
-		ContentPadding: previewcard.DefaultContentPadding,
+		ContentPadding: previewcard.ContentPaddingFor(width),
 		Scroll: previewcard.Scroll{
 			Enabled: true, Scrollbar: true, EdgeFade: 22,
 			State: model.Scroll,
@@ -259,6 +267,102 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 	}
 }
 
+// popoverRamp is the preview's own type scale from the document's body size.
+// Without a known body size — a host that only says a width — it is zero, and
+// the card keeps its width-derived miniature, as the grid does.
+func popoverRamp(editorBody float32) previewcard.TypeRamp {
+	if editorBody <= 0 {
+		return previewcard.TypeRamp{}
+	}
+	body := editorBody * popoverBodyRatio
+	meta := body * popoverMetaRatio
+	return previewcard.TypeRamp{
+		Body:  body,
+		Title: body * popoverTitleRatio,
+		Meta:  meta, Footer: meta,
+	}
+}
+
+// hoverCorridor builds the band the pointer crosses between the trigger and
+// the card. It takes the pointer so the host's own link hover and the card
+// keep their presses: only the room between the two rects belongs to it.
+func hoverCorridor(c *ui.Context, anchor, card ui.Rect) ui.Element {
+	if anchor.W <= 0 || anchor.H <= 0 {
+		return ui.Element{}
+	}
+	bounds := corridorBounds(anchor, card)
+	return ui.Box(c).Absolute().Left(bounds.X).Top(bounds.Y).
+		Width(bounds.W).Height(bounds.H).
+		HitTest(func(x, y float32, _ ui.Rect) bool {
+			// The overlay is root-level, so the pointer reaches it in the
+			// window's coordinates, as its own rect is.
+			if anchor.Contains(x, y) || card.Contains(x, y) {
+				return false
+			}
+			return inCorridor(x, y, anchor, card, corridorPad)
+		})
+}
+
+// corridorBounds is the box the corridor is built in: both rects and the
+// band between them, inflated by pad.
+func corridorBounds(anchor, card ui.Rect) ui.Rect {
+	return union(inflate(anchor, corridorPad), inflate(card, corridorPad))
+}
+
+// inCorridor reports whether a pointer at (x, y) is on its way from the
+// trigger to the card: inside either rect's inflated box, or within pad of
+// the straight line between their nearest corners.
+func inCorridor(x, y float32, anchor, card ui.Rect, pad float32) bool {
+	if inflate(anchor, pad).Contains(x, y) || inflate(card, pad).Contains(x, y) {
+		return true
+	}
+	ax, ay := nearestCorner(anchor, card)
+	bx, by := nearestCorner(card, anchor)
+	return segmentDistance(x, y, ax, ay, bx, by) <= pad
+}
+
+func inflate(r ui.Rect, pad float32) ui.Rect {
+	return ui.Rect{X: r.X - pad, Y: r.Y - pad, W: r.W + 2*pad, H: r.H + 2*pad}
+}
+
+func union(a, b ui.Rect) ui.Rect {
+	x, y := min(a.X, b.X), min(a.Y, b.Y)
+	return ui.Rect{X: x, Y: y, W: max(a.X+a.W, b.X+b.W) - x, H: max(a.Y+a.H, b.Y+b.H) - y}
+}
+
+// nearestCorner is the corner of r closest to the other rect: the pointer
+// leaves the trigger at the corner facing the card.
+func nearestCorner(r, to ui.Rect) (float32, float32) {
+	corners := [4][2]float32{{r.X, r.Y}, {r.X + r.W, r.Y}, {r.X, r.Y + r.H}, {r.X + r.W, r.Y + r.H}}
+	best, bx, by := float32(-1), float32(0), float32(0)
+	for _, p := range corners {
+		if d := rectDistance(p[0], p[1], to); best < 0 || d < best {
+			best, bx, by = d, p[0], p[1]
+		}
+	}
+	return bx, by
+}
+
+// rectDistance is how far a point is from a rect, zero inside it.
+func rectDistance(x, y float32, r ui.Rect) float32 {
+	dx := max(max(r.X-x, x-(r.X+r.W)), 0)
+	dy := max(max(r.Y-y, y-(r.Y+r.H)), 0)
+	return float32(math.Sqrt(float64(dx*dx + dy*dy)))
+}
+
+// segmentDistance is how far a point is from a segment.
+func segmentDistance(px, py, ax, ay, bx, by float32) float32 {
+	dx, dy := bx-ax, by-ay
+	length := dx*dx + dy*dy
+	if length <= 0 {
+		return float32(math.Sqrt(float64((px-ax)*(px-ax) + (py-ay)*(py-ay))))
+	}
+	t := ((px-ax)*dx + (py-ay)*dy) / length
+	t = min(max(t, 0), 1)
+	cx, cy := ax+t*dx, ay+t*dy
+	return float32(math.Sqrt(float64((px-cx)*(px-cx) + (py-cy)*(py-cy))))
+}
+
 func noteFolder(path string) string {
 	path = filepath.ToSlash(path)
 	if i := strings.IndexByte(path, '/'); i > 0 {
@@ -276,7 +380,9 @@ func noteFolder(path string) string {
 func Place(viewport, anchor ui.Rect, width, height float32) ui.Rect {
 	const (
 		edge = float32(8)
-		gap  = float32(12)
+		// gap is the space from the trigger line's near edge to the card:
+		// adjacent enough that the pointer reaches the card.
+		gap = float32(8)
 		// minPlaceHeight is the least a compressed card keeps: below it a
 		// preview of a note would show too little to read.
 		minPlaceHeight = float32(120)
