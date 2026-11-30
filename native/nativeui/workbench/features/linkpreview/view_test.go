@@ -1,6 +1,7 @@
 package linkpreview
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -121,5 +122,96 @@ func TestMarkdownPreviewTableFitsTheHoverCard(t *testing.T) {
 			t.Fatalf("%q at %.0f..%.0f, outside the hover's content box %.0f..%.0f",
 				label, r.X, r.X+r.W, card.X+12, contentRight)
 		}
+	}
+}
+
+// TestPlaceKeepsTheTriggerLineClear holds the placement rule to the four
+// cases it names: the roomier side wins (down on a tie), the card keeps its
+// fixed height when a side can hold it, and only a window too short for that
+// height compresses it into the roomier side's room.
+func TestPlaceKeepsTheTriggerLineClear(t *testing.T) {
+	const width, height = 380, 300
+	cases := []struct {
+		name      string
+		viewport  ui.Rect
+		anchor    ui.Rect
+		wantBelow bool
+		wantH     float32
+	}{
+		// The line sits on the window's middle: equal room, so down.
+		{"middle", ui.Rect{W: 800, H: 900}, ui.Rect{Y: 438, W: 92, H: 24}, true, height},
+		// Near the top the room below wins.
+		{"top", ui.Rect{W: 800, H: 900}, ui.Rect{Y: 40, W: 92, H: 24}, true, height},
+		// Near the bottom the room above wins.
+		{"bottom", ui.Rect{W: 800, H: 900}, ui.Rect{Y: 820, W: 92, H: 24}, false, height},
+		// A short window cannot hold the fixed height: the card takes the
+		// roomier side's room.
+		{"short", ui.Rect{W: 800, H: 420}, ui.Rect{Y: 300, W: 92, H: 24}, false, 280},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			card := Place(tc.viewport, tc.anchor, width, height)
+			if card.H != tc.wantH {
+				t.Fatalf("card height %.1f, want %.1f", card.H, tc.wantH)
+			}
+			if card.Y+card.H > tc.anchor.Y && card.Y < tc.anchor.Y+tc.anchor.H {
+				t.Fatalf("card %+v covers the trigger line %+v", card, tc.anchor)
+			}
+			below := card.Y >= tc.anchor.Y+tc.anchor.H
+			if below != tc.wantBelow {
+				t.Fatalf("card %+v went below=%v, want %v", card, below, tc.wantBelow)
+			}
+			if below {
+				if gap := card.Y - (tc.anchor.Y + tc.anchor.H); gap != 12 {
+					t.Fatalf("card starts %.1f below the line, want the 12 DIP gap", gap)
+				}
+			} else if gap := tc.anchor.Y - (card.Y + card.H); gap != 12 {
+				t.Fatalf("card ends %.1f above the line, want the 12 DIP gap", gap)
+			}
+			if card.X < tc.viewport.X+8 || card.X+card.W > tc.viewport.X+tc.viewport.W-8 {
+				t.Fatalf("card %+v escaped the window horizontally", card)
+			}
+		})
+	}
+}
+
+// TestMarkdownPreviewBodyMatchesTheEditorType fixes the popover's scale to
+// the document's own: the card draws body text at the editor's size, not the
+// card's miniature, so the preview continues the page.
+func TestMarkdownPreviewBodyMatchesTheEditorType(t *testing.T) {
+	for _, editorBody := range []float32{15, 16, 21} {
+		model := ViewModel{
+			Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+			Viewport: ui.Rect{W: 800, H: 700}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
+			Width: 380, Height: 460,
+			MarkdownOptions: markdownui.Options{BodyFontSize: editorBody},
+			Document:        markdown.Parse("# Target note\n\nBody text.\n"),
+		}
+		card := markdownPreviewModel(model, ui.Rect{W: 380, H: 460}, false, nil)
+		if got := card.BodySize(); math.Abs(float64(got-editorBody)) > 0.5 {
+			t.Fatalf("popover body %.1f DIP, editor body %.1f DIP", got, editorBody)
+		}
+	}
+}
+
+// TestMarkdownPreviewExpandReportsTheIntent: the card's affordance only
+// reports that the host should open the note on its own.
+func TestMarkdownPreviewExpandReportsTheIntent(t *testing.T) {
+	var actions []Action
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: ui.Rect{W: 800, H: 700}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
+		Width: 380, Height: 460,
+		Document: markdown.Parse("# Target note\n\nBody text.\n"),
+	}
+	card := markdownPreviewModel(model, ui.Rect{W: 380, H: 460}, false, func(action Action) {
+		actions = append(actions, action)
+	})
+	if card.OnExpand == nil {
+		t.Fatal("the popover card has no expand affordance")
+	}
+	card.OnExpand()
+	if len(actions) != 1 || actions[0].Kind != Expand {
+		t.Fatalf("expand reported %+v, want one Expand action", actions)
 	}
 }

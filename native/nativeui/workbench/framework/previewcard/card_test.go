@@ -295,8 +295,11 @@ func TestScrollbarSitsInTheCardGutter(t *testing.T) {
 	img := tester.Image()
 	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))
 	x0, y0, x1, y1 := int(layout.Viewport.X+layout.Viewport.W), 0, -1, 0
+	// The bar paints in the card's gutter, past the viewport's edge; the
+	// card's own hairline sits one DIP further out and is not the bar.
+	scanRight := int(layout.Card.X+layout.Card.W) - 1
 	for y := int(layout.Viewport.Y + layout.Viewport.H/4); y < int(layout.Viewport.Y+3*layout.Viewport.H/4); y++ {
-		for x := int(layout.Viewport.X+layout.Viewport.W) - 16; x < int(layout.Viewport.X+layout.Viewport.W); x++ {
+		for x := scanRight - 16; x < scanRight; x++ {
 			c := img.RGBAAt(x, y)
 			if absInt(int(c.R)-int(paper.R))+absInt(int(c.G)-int(paper.G))+absInt(int(c.B)-int(paper.B)) > 12 {
 				x0, x1 = min(x0, x), max(x1, x)
@@ -312,9 +315,11 @@ func TestScrollbarSitsInTheCardGutter(t *testing.T) {
 	if bar.X < textRight {
 		t.Fatalf("scrollbar %+v starts over the text box (right edge %.1f)", bar, textRight)
 	}
-	if inset := layout.Card.X + layout.Card.W - (bar.X + bar.W); inset > DefaultCardPadding+4 || inset < 1 {
-		t.Fatalf("scrollbar %+v sits %.1f DIPs inside the card's edge, want the %d DIP gutter",
-			bar, inset, DefaultCardPadding)
+	// The bar's own 3 DIP inset is the Obsidian-like gap: it lands just
+	// inside the card's edge, not the reading padding.
+	if inset := layout.Card.X + layout.Card.W - (bar.X + bar.W); inset < 2 || inset > 4 {
+		t.Fatalf("scrollbar %+v sits %.1f DIPs inside the card's edge, want about 3",
+			bar, inset)
 	}
 }
 
@@ -511,5 +516,125 @@ func TestSourceMarkPaintsThePassage(t *testing.T) {
 	}
 	if y1-y0 > 40 {
 		t.Fatalf("the mark is %d rows tall, more than the passage's line", y1-y0+1)
+	}
+}
+
+// TestWheelStaysInsideTheCard: a wheel over a scrolling card moves the card
+// and leaves the page behind it where it was, both while the card can still
+// scroll and once it has reached an end.
+func TestWheelStaysInsideTheCard(t *testing.T) {
+	var geom Geometry
+	var layout Layout
+	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
+	model := ViewModel{
+		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
+		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: cardScroll},
+		Geometry: &geom, Measure: func(l Layout) { layout = l },
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Scroll(c).Fill().TrackScroll(pageScroll).Children(func() {
+			ui.Column(c).Gap(0).Children(func() {
+				ui.Box(c).FillWidth().Height(150)
+				ui.Box(c).Width(240).Children(func() { Render(c, model) })
+				ui.Box(c).FillWidth().Height(900)
+			})
+		})
+	}, 400, 500)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	if pageScroll.MaxY <= 0 {
+		t.Fatal("the fixture page must scroll behind the card")
+	}
+	x := layout.Viewport.X + layout.Viewport.W/2
+	y := layout.Viewport.Y + layout.Viewport.H/2
+	tester.Move(x, y)
+	tester.Frame()
+
+	// The card can move: it takes the wheel and the page stays put.
+	tester.Scroll(x, y, 0, 40)
+	tester.Frame()
+	if cardScroll.Y <= 0 {
+		t.Fatalf("the wheel did not scroll the card: %+v", cardScroll)
+	}
+	if pageScroll.Y != 0 {
+		t.Fatalf("the wheel chained to the page at %.1f", pageScroll.Y)
+	}
+
+	// At the card's end the wheel is swallowed, not passed on.
+	tester.Scroll(x, y, 0, 5000)
+	tester.Frame()
+	if cardScroll.MaxY <= 0 || cardScroll.Y != cardScroll.MaxY {
+		t.Fatalf("the card did not reach its end: %+v", cardScroll)
+	}
+	tester.Scroll(x, y, 0, 120)
+	tester.Frame()
+	if pageScroll.Y != 0 || cardScroll.Y != cardScroll.MaxY {
+		t.Fatalf("a wheel at the card's end moved the page: page %.1f card %.1f/%.1f",
+			pageScroll.Y, cardScroll.Y, cardScroll.MaxY)
+	}
+
+	// And at the card's top, scrolling up is swallowed too.
+	tester.Scroll(x, y, 0, -5000)
+	tester.Frame()
+	tester.Scroll(x, y, 0, -120)
+	tester.Frame()
+	if pageScroll.Y != 0 || cardScroll.Y != 0 {
+		t.Fatalf("a wheel at the card's top moved the page: page %.1f card %.1f",
+			pageScroll.Y, cardScroll.Y)
+	}
+}
+
+// TestExpandAffordanceSitsInTheTopRightGutter: the arrow shows on hover, in
+// the small padding at the card's top right, and reports the intent.
+func TestExpandAffordanceSitsInTheTopRightGutter(t *testing.T) {
+	var geom Geometry
+	var layout Layout
+	expanded := 0
+	model := ViewModel{
+		Title: "Note", Body: markdownui.Parse("# Note\n\nA short paragraph.\n"),
+		Width: 240, Height: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+		Geometry: &geom, Measure: func(l Layout) { layout = l },
+		OnExpand: func() { expanded++ }, ExpandLabel: "Expand",
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+	}, 320, 400)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	if _, ok := tester.Find("Expand"); ok {
+		t.Fatal("the expand affordance showed while the card was not hovered")
+	}
+	tester.Move(layout.Card.X+layout.Card.W/2, layout.Card.Y+layout.Card.H/2)
+	tester.Frame()
+	icon, ok := tester.Find("Expand")
+	if !ok {
+		t.Fatalf("the expand affordance did not show on hover: %q", tester.Texts())
+	}
+	cardRight := layout.Card.X + layout.Card.W
+	pad, _ := model.pads()
+	rightInset := cardRight - (icon.X + icon.W)
+	topInset := icon.Y - layout.Card.Y
+	if icon.X <= layout.Card.X || icon.X+icon.W > cardRight || icon.Y < layout.Card.Y || icon.Y+icon.H > layout.Card.Y+layout.Card.H {
+		t.Fatalf("expand icon %+v is outside the card %+v", icon, layout.Card)
+	}
+	if rightInset < pad || rightInset > pad+2 {
+		t.Fatalf("expand icon sits %.1f DIPs from the card's right edge, want the %.0f DIP gutter",
+			rightInset, pad)
+	}
+	if topInset < pad || topInset > pad+2 {
+		t.Fatalf("expand icon sits %.1f DIPs from the card's top edge, want the %.0f DIP gutter",
+			topInset, pad)
+	}
+	if icon.X <= layout.Card.X+layout.Card.W/2 || icon.Y >= layout.Card.Y+layout.Card.H/2 {
+		t.Fatalf("expand icon %+v is not at the card's top right", icon)
+	}
+	if err := tester.Click("Expand"); err != nil {
+		t.Fatal(err)
+	}
+	if expanded != 1 {
+		t.Fatalf("clicking the expand affordance reported %d expansions, want 1", expanded)
 	}
 }
