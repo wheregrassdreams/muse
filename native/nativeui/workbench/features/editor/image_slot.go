@@ -8,6 +8,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
 	"muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/blockcaps"
 	"muse/theme"
 )
 
@@ -43,9 +44,14 @@ const (
 // is Markdown written one row per line, and wrapping a row turns it into a
 // paragraph: it keeps the lines and scrolls instead. A picture's own Markdown
 // is one line the same way, whether it is entered by Vim or by its control.
+// Both are the block's expanded form, so the capability decides and the
+// policy says what opened it; a code fence's expanded form still wraps.
 func (e *Editor) slotOverflow(l *leaf) SlotOverflow {
-	if e.tableSourceOpen(l) || e.pictureEntered(l) {
-		return SlotScrollX
+	if x, ok := e.blockCaps(l).Expandable(); ok && x.ExpandLayout() == blockcaps.ExpandKeepLines {
+		open := x.ExpandState() == blockcaps.ExpandExpanded
+		if x.ExpandPolicy().Expanded(open, e.expandTriggers(l)) {
+			return SlotScrollX
+		}
 	}
 	return SlotWrap
 }

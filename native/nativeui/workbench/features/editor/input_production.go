@@ -13,6 +13,7 @@ import (
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	"muse/nativeui/workbench/framework/blockcaps"
 	"muse/ui/scrollbar"
 )
 
@@ -74,8 +75,12 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		if ev.Button == 1 {
 			e.layoutIfNeeded()
 			e.contextDiagramSource = ""
+			e.contextImageAt = -1
 			if hit, ok := e.imageAt(ev.X, ev.Y); ok && hit.obj != nil {
 				e.contextImagePath = hit.obj.imagePath
+				if hit.leaf != nil {
+					e.contextImageAt = hit.leaf.lineStart
+				}
 			} else {
 				e.contextImagePath = ""
 				if leaf, _, ok := e.diagramBodyAt(ev.X, ev.Y); ok && isMermaid(leaf) {
@@ -231,7 +236,9 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		// stays closed. The source action still opens it.
 		if hit.obj != nil && hit.obj.imageSource.From >= 0 {
 			e.centerReveal, e.centerBox = true, hit.box
-			if e.pictureBlock(hit.leaf) {
+			// The block says what a press on it means; a picture selects, and
+			// any block with no opinion falls through to the caret.
+			if hit.leaf != nil && e.clickActionAt(hit.leaf.lineStart) == blockcaps.ClickSelect {
 				// A press on the picture itself is the way back from its
 				// Markdown line: the picture is the block's face.
 				e.dismissPictureEntered(e.vimClock())
@@ -282,7 +289,10 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 	}
 	link := e.linkAt(off)
 	if strings.HasPrefix(link, "wiki:") && ev.Mods&ui.Shift == 0 {
-		if r, ok := e.linkRangeAt(off); ok && e.pointInLink(x, y, r) {
+		// The block says whether a press on this anchor opens it; the pointer
+		// geometry says whether the press is on the visible text.
+		if r, ok := e.linkRangeAt(off); ok && e.pointInLink(x, y, r) &&
+			e.clickActionAt(off) == blockcaps.ClickOpen {
 			// Cmd always follows the link. Otherwise the app's policy decides:
 			// a link to the note being edited (or one that does not resolve)
 			// must not eat the press, so the caret and a drag selection still

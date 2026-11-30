@@ -11,6 +11,7 @@ import (
 	blockcopy "muse/copy"
 	"muse/locales"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	"muse/nativeui/workbench/framework/blockcaps"
 )
 
 // The clipboard path: a selection is asked for its block's copyable flavours,
@@ -51,8 +52,16 @@ func (e *Editor) copySelection(kind blockcopy.Kind, narrow bool) bool {
 
 // selectionCopyable chooses the block the selection is about, most specific
 // first: a selected picture, a table region, a whole code block, then text.
+// A selection exactly one block wide is the capability's decision — the block
+// says which flavours it offers — while the copy package still owns what each
+// flavour holds.
 func (e *Editor) selectionCopyable() (blockcopy.Copyable, blockcopy.CopyContext, bool) {
 	ctx := e.copyContext()
+	if l, source, ok := e.wholeBlockCopySource(); ok {
+		if c, ok := e.wholeBlockCopyable(l, source); ok {
+			return c, ctx, true
+		}
+	}
 	if hit, ok := e.selectedImageBlock(); ok {
 		return e.imageCopyable(hit), ctx, true
 	}
@@ -67,6 +76,77 @@ func (e *Editor) selectionCopyable() (blockcopy.Copyable, blockcopy.CopyContext,
 		return nil, ctx, false
 	}
 	return blockcopy.Labeled(text, locales.CommonCopiedText()), ctx, true
+}
+
+// wholeBlockCopyable builds the copy of a block the capability named. A
+// picture, a table and a code fence have flavours the generic CopySource
+// cannot spell — pixels and a file, TSV, the code without its fence — so the
+// block kind picks the copy package's implementation. Every other block copies
+// the capability's flavours through the adapter below.
+func (e *Editor) wholeBlockCopyable(l *leaf, source blockcaps.CopySource) (blockcopy.Copyable, bool) {
+	switch e.blockCapKind(l) {
+	case blockKindImage:
+		if hit, ok := e.selectedImageBlock(); ok {
+			return e.imageCopyable(hit), true
+		}
+	case blockKindTable:
+		if table, ok := e.tableCopyable(); ok {
+			return table, true
+		}
+	case blockKindCode:
+		if code, ok := e.codeCopyable(); ok {
+			return blockcopy.Labeled(code, locales.CommonCopiedCode()), true
+		}
+	}
+	flavours := blockCopyFlavours(source.Flavours())
+	if len(flavours) == 0 {
+		return nil, false
+	}
+	return blockcopy.Labeled(blockcopy.Fixed(flavours, ""), e.blockCopyLabel(l)), true
+}
+
+// blockCopyLabel names the block a whole-block copy is about, so the toast
+// matches what the selection looks like.
+func (e *Editor) blockCopyLabel(l *leaf) string {
+	switch e.blockCapKind(l) {
+	case blockKindImage:
+		return locales.CommonCopiedImage()
+	case blockKindTable:
+		return locales.CommonCopiedTable()
+	case blockKindCode:
+		return locales.CommonCopiedCode()
+	}
+	return locales.CommonCopiedText()
+}
+
+// blockCopyFlavours is the one adapter between the framework's clipboard
+// vocabulary and the copy package's. The MIME is the identity both layers
+// spell the same way; a CopySource offers text, so its bytes become the
+// flavour's text unchanged.
+func blockCopyFlavours(in []blockcaps.Flavour) []blockcopy.Flavour {
+	out := make([]blockcopy.Flavour, 0, len(in))
+	for _, f := range in {
+		kind, ok := blockCopyKind(f.MIME)
+		if !ok {
+			continue
+		}
+		out = append(out, blockcopy.Flavour{Kind: kind, MIME: f.MIME, Text: string(f.Data)})
+	}
+	return out
+}
+
+// blockCopyKind is the app layer's name for a MIME the framework produces. A
+// MIME with no kind is dropped rather than guessed at.
+func blockCopyKind(mime string) (blockcopy.Kind, bool) {
+	switch mime {
+	case blockcaps.MIMEText:
+		return blockcopy.Plain, true
+	case blockcaps.MIMEMarkdown:
+		return blockcopy.Markdown, true
+	case blockcaps.MIMEHTML:
+		return blockcopy.RichText, true
+	}
+	return 0, false
 }
 
 func (e *Editor) copyContext() blockcopy.CopyContext {
