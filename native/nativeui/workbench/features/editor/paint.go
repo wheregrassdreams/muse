@@ -596,6 +596,10 @@ func (e *Editor) rangeOverlays(u *leaf, v *leafView, a, z int, lx, ly float32, c
 		return nil
 	}
 	rects := v.layout.SelectionRects(ui.TextInputRange{Start: da, End: dz})
+	// A picture block's slot is painted over its line, so what the line paints
+	// stays inside the slot's rounded edge: the selection rectangle is a line
+	// box, and it showed below and around the slot's corners.
+	clip, clipped := e.pictureSlotBox(u)
 	overlays := make([]render.Overlay, 0, len(rects))
 	for _, r := range rects {
 		r.X += lx
@@ -605,7 +609,11 @@ func (e *Editor) rangeOverlays(u *leaf, v *leafView, a, z int, lx, ly float32, c
 		r.Y -= padY
 		r.W += 2 * padX
 		r.H += 2 * padY
-		overlays = append(overlays, render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: col, Radius: 2 + 2*pulse})
+		overlay := render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: col, Radius: 2 + 2*pulse}
+		if clipped {
+			overlay.Clip, overlay.ClipRadius = clip, imageSlotRadius
+		}
+		overlays = append(overlays, overlay)
 	}
 	return overlays
 }
@@ -675,8 +683,9 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 					}
 					// The slot is the picture block's panel: a missing or
 					// loading picture leaves it visible instead of painting a
-					// second panel over it.
-					e.paintObjectWithPanel(p, pc.obj, r, false)
+					// second panel over it. The picture keeps to the slot's
+					// rounded edge, not its own squarer corner.
+					e.paintPictureInSlot(p, pc.obj, r, slot)
 				} else {
 					e.paintObject(p, pc.obj, r)
 				}
