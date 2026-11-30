@@ -39,7 +39,23 @@ type PreviewMetrics struct {
 	// note, not the page's masthead. Nil keeps the page's, which the grid's
 	// miniature draws.
 	Headings *[6]float32
+	// MathRatio, when set, sizes a display formula as this multiple of the
+	// body instead of the page's 18 DIP reference, so a card's maths follows
+	// its ramp. MathDraw is then the factor the rasterised formula is painted
+	// at (zero keeps the page's 1.4).
+	MathRatio, MathDraw float32
 }
+
+// CardMathRatio and CardMathDraw are a card's display formula rule: the
+// formula is typeset at 1.4x the body and painted at its own size, so it
+// stands a little proud of the text instead of the page's 18 DIP headline.
+const (
+	CardMathRatio = 1.4
+	CardMathDraw  = 1
+	// CardMathBand is the room a card's display block takes, as a multiple of
+	// the body's line pitch: enough for the formula, not a page's breather.
+	CardMathBand = 1.45
+)
 
 // CardHeadings is the heading scale a preview card with the page's body uses:
 // at a 14.4 DIP body an H1 is 25.9 and an H2 20.9 DIP, so a card's headings
@@ -125,14 +141,25 @@ func (m PreviewMetrics) HeadingSize(level int, body float32) float32 {
 	return body * m.Headings[min(max(level, 1), 6)-1]
 }
 
-// MathSize is the type size display math is typeset at, in DIPs. It keeps
-// the 1.8x relation to body text the editor's display formulas have.
-func (m PreviewMetrics) MathSize() float32 { return 18 * m.Scale }
+// MathSize is the type size display math is typeset at, in DIPs. A preview
+// with its own math ratio follows its body; the page keeps the 18 DIP
+// reference (1.8x a 10 DIP body) the editor's formulas have.
+func (m PreviewMetrics) MathSize() float32 {
+	if m.MathRatio > 0 {
+		return m.BodySize() * m.MathRatio
+	}
+	return 18 * m.Scale
+}
 
 // MathBand is the box a display formula may occupy. It is derived only from
-// the content width and scale, so the card's height estimate and the drawn
-// block agree.
-func (m PreviewMetrics) MathBand() float32 { return max(previewMathBandRatio*m.MathSize(), 20) }
+// the type scale, so the card's height estimate and the drawn block agree. A
+// card gives it 1.45 line pitches; a page keeps its generous 3.4x box.
+func (m PreviewMetrics) MathBand() float32 {
+	if m.MathRatio > 0 {
+		return max(CardMathBand*m.BodySize()*m.Leading(), 20)
+	}
+	return max(previewMathBandRatio*m.MathSize(), 20)
+}
 
 // ImageBand is the box a standalone image may occupy. The image is fitted
 // inside it, preserving its aspect ratio.

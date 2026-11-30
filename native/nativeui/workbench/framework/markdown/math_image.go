@@ -25,9 +25,15 @@ func drawMathBlock(c *ui.Context, visual *MathVisual, s rstyle) {
 	if visual == nil || visual.Bitmap() == nil {
 		return
 	}
+	// A card typesets its formula at its own size and paints it at that size;
+	// a page keeps the 1.4x the editor's display formulas have always had.
+	draw := float32(1.4)
+	if p := s.o.Preview; p != nil && p.MathDraw > 0 {
+		draw = p.MathDraw
+	}
 	w, h := visual.Bitmap().Size()
-	fw := float32(w) * 72 / texmath.MathDPI * 1.4
-	fh := float32(h) * 72 / texmath.MathDPI * 1.4
+	fw := float32(w) * 72 / texmath.MathDPI * draw
+	fh := float32(h) * 72 / texmath.MathDPI * draw
 	maxW := s.contentWidth()
 	if fw > maxW {
 		fh = fh * maxW / fw
