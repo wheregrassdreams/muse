@@ -16,10 +16,14 @@ const (
 	AssetData
 )
 
-// AssetKey identifies a local, remote, or embedded image source.
+// AssetKey identifies a local, remote, or embedded image source. Width is the
+// display-width bucket the pixels were decoded for, zero for source size, so
+// a card's picture and the same picture on a document page are separate
+// entries instead of evicting each other.
 type AssetKey struct {
 	Kind  AssetKeyKind
 	Value string
+	Width int
 }
 
 // SourceIdentity coalesces concurrent data URL requests without cloning large
@@ -27,6 +31,7 @@ type AssetKey struct {
 type SourceIdentity struct {
 	Data   *byte
 	Length int
+	Width  int
 }
 
 // AssetCacheEntry is an opaque decoded asset retained by the feature cache.
@@ -150,6 +155,7 @@ func (c *AssetCache) Stats() (int, int64) {
 	defer c.mu.Unlock()
 	return len(c.entries), c.weight
 }
+
 func (c *AssetCache) evictLocked() {
 	for c.weight > c.max {
 		var victim *list.Element

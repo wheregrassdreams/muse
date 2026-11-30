@@ -3,6 +3,7 @@ package images
 import (
 	"bytes"
 	"image"
+	"math"
 
 	pngscaled "github.com/m8rge/go-scaled-png"
 )
@@ -22,7 +23,7 @@ const scaledPNGMaxCandidateBytes int64 = 12 << 20
 // depend on the UI renderer or operating system. Interlaced PNGs are left to
 // image/png because the scaled decoder returns them at their full dimensions.
 // A false result asks the caller to use the normal decoder.
-func decodeLargePNGAtDisplaySize(data []byte) (image.Image, bool) {
+func decodeLargePNGAtDisplaySize(data []byte, targetWidth int) (image.Image, bool) {
 	if len(data) < 29 || !bytes.Equal(data[:8], []byte{137, 80, 78, 71, 13, 10, 26, 10}) ||
 		!bytes.Equal(data[12:16], []byte("IHDR")) || data[28] != 0 {
 		return nil, false
@@ -35,7 +36,7 @@ func decodeLargePNGAtDisplaySize(data []byte) (image.Image, bool) {
 	if pixels <= scaledPNGThresholdPixels || pixels > maxSingleImageDecodePixels {
 		return nil, false
 	}
-	w, h := scaledPNGTarget(config.Width, config.Height)
+	w, h := scaledPNGTarget(config.Width, config.Height, targetWidth)
 	if !scaledPNGMemoryBudgetOK(config.Width, config.Height, w, h) {
 		return nil, false
 	}
@@ -85,6 +86,11 @@ func linearPNGAxisCacheEstimate(src, dst int, vertical bool) int64 {
 	return d*10 + d*maxTaps*2
 }
 
-func scaledPNGTarget(width, height int) (int, int) {
-	return inlineImageTarget(width, height)
+func scaledPNGTarget(width, height, targetWidth int) (int, int) {
+	w, h := inlineImageTarget(width, height)
+	if targetWidth > 0 && targetWidth < w {
+		h = max(int(math.Round(float64(height)*float64(targetWidth)/float64(width))), 1)
+		w = targetWidth
+	}
+	return w, h
 }
