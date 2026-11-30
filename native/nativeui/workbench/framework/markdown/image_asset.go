@@ -89,7 +89,23 @@ func LoadImageAssetWithSizeAndCacheStore(src, baseDir string, store images.Cache
 // LoadImageAssetWithLocalFiles loads through the supplied consumer-owned local
 // file capability while keeping remote byte caching and decode in markdown/images.
 func LoadImageAssetWithLocalFiles(src, baseDir string, files images.LocalFiles, store images.CacheStore, onSize, onLoad func()) *ImageAsset {
-	asset := images.Load(src, images.LoadOptions{Source: images.SourceOptions{BaseDir: baseDir, LocalFiles: files}, Store: store}, onSize, onLoad)
+	return loadImageAsset(src, baseDir, files, store, 0, onSize, onLoad)
+}
+
+// LoadImageAssetForDisplay is LoadImageAssetWithLocalFiles for a picture a
+// preview draws at width device pixels: the decoded plane is reduced to that
+// width on the way out, and the shared cache keys it by that width, so a card
+// and the same picture at page size do not evict each other.
+func LoadImageAssetForDisplay(src, baseDir string, width int, files images.LocalFiles, store images.CacheStore, onSize, onLoad func()) *ImageAsset {
+	return loadImageAsset(src, baseDir, files, store, width, onSize, onLoad)
+}
+
+func loadImageAsset(src, baseDir string, files images.LocalFiles, store images.CacheStore, width int, onSize, onLoad func()) *ImageAsset {
+	asset := images.Load(src, images.LoadOptions{
+		Source:      images.SourceOptions{BaseDir: baseDir, LocalFiles: files},
+		Store:       store,
+		TargetWidth: width,
+	}, onSize, onLoad)
 	return wrapImageAsset(asset)
 }
 
