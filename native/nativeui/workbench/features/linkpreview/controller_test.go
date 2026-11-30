@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	overlayui "muse/nativeui/workbench/framework/overlay"
 )
 
 func TestControllerOwnsHoverLifecycle(t *testing.T) {
@@ -13,9 +14,10 @@ func TestControllerOwnsHoverLifecycle(t *testing.T) {
 		t.Fatal("new controller is open")
 	}
 
-	controller.Hover("Notes/Target#Section", 30, 40, ui.Rect{X: 30, Y: 40, W: 80, H: 18})
+	anchor := overlayui.Anchor{Note: "Source.md", From: 30, To: 50}
+	controller.Hover("Notes/Target#Section", anchor)
 	snapshot := controller.Snapshot()
-	if !controller.IsOpen() || snapshot.Target != "Notes/Target#Section" || snapshot.LinkBounds.W != 80 {
+	if !controller.IsOpen() || snapshot.Target != "Notes/Target#Section" || snapshot.Anchor != anchor {
 		t.Fatalf("hover state was not recorded: %+v", snapshot)
 	}
 	if snapshot.Entered.IsZero() || time.Since(snapshot.Entered) > time.Second {
@@ -38,9 +40,10 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 			}
 			return NoteTarget{Title: "Target", Path: "Notes/Target.md", Source: "Preview body"}, true
 		},
-		ContentPane: func() ui.Rect { return ui.Rect{W: 800, H: 600} },
+		ContentPane:   func() ui.Rect { return ui.Rect{W: 800, H: 600} },
+		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 20, W: 60, H: 18}, true },
 	}})
-	controller.Hover("Notes/Target", 20, 20, ui.Rect{})
+	controller.Hover("Notes/Target", overlayui.Anchor{Note: "Source.md", From: 20, To: 32})
 
 	tester := ui.NewTester(func(context *ui.Context) {
 		controller.Render(context)
@@ -68,9 +71,10 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		ContentPane: func() ui.Rect { return ui.Rect{W: 240, H: 160} },
+		ContentPane:   func() ui.Rect { return ui.Rect{W: 240, H: 160} },
+		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 0, Y: 0, W: 60, H: 18}, true },
 	}})
-	controller.Hover("Target", 0, 0, ui.Rect{})
+	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(context *ui.Context) {
 		controller.Render(context)
 	}, 240, 160)

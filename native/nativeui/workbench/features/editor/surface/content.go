@@ -136,6 +136,14 @@ type NavigationCommands interface {
 	RestorePosition(caret int, scroll float32) bool
 	Headings() []Heading
 	WindowPoint(offset int) (x, y float32, ok bool)
+	// OffsetAt returns the source offset at an editor-local point, or -1 when
+	// the point is not over the document: a host turns a pointer into a
+	// document anchor with it, never into a screen rect.
+	OffsetAt(x, y float32) int
+	// RangeRect returns the window rect a source range covers this frame,
+	// from the current layout. ok is false when the range has no visible row,
+	// so a host dismisses its overlay instead of keeping an old rect.
+	RangeRect(from, to int) (ui.Rect, bool)
 }
 
 // PlaceCommands captures and restores a whole document place in one call.

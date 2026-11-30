@@ -68,6 +68,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | 180 / 170 / 150 / 120 ms | motion | 17 |
 | three rounded bars holding a paragraph's shape | the skeleton | 18 |
 | a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
+| a popover that moves with the text when the page scrolls | an anchored overlay | 20 |
 
 ---
 
@@ -1102,6 +1103,71 @@ markers, code panels).
 
 ---
 
+## 20. 浮层锚点 / Overlay anchor
+
+**意图 / Intent** — an overlay that belongs to a place in the document (a hover
+preview, a pill, an action row, a grip, a resize handle) is a mark on that place:
+when the page scrolls, the mark moves with the text. A mark left at its old
+screen coordinates is not "fixed" — it is a bug the reader will report.
+
+**When** — every overlay whose placement derives from document content. **Not**
+for surfaces that belong to the window rather than the page — a modal, the
+command palette, the image preview's backdrop, the image-document toolbar — which
+are placed from the window or the pane on each frame anyway and legitimately
+do not move with the text.
+
+**Form** —
+
+- An overlay stores a **document anchor**, never a screen rect:
+  `overlay.Anchor{Note, From, To}` — the document the offsets belong to and a
+  source range; `From == To` is a caret, for a host that only has a pointer.
+- The rect is resolved from the document's layout **on every frame**, through
+  `overlay.Resolver` (document offsets → the window rect they cover now). The
+  overlay keeps no `ui.Rect` between frames.
+- The resolver reports **false** when the range has no visible row: scrolled out
+  of the viewport, or in a document that is no longer shown. The overlay then
+  **dismisses**; there is no fallback to the last rect. (The hover preview
+  follows its link while the link is on screen and closes when it is not —
+  Obsidian's dismiss-on-scroll is the same rule applied one step earlier.)
+- The **re-hover** after a scroll opens a new anchor at the place the pointer
+  found, so the popover is placed against the link's rect at that moment, not
+  the rect the link had when the popover first opened.
+
+**Where** — `native/nativeui/workbench/framework/overlay/anchor.go`:
+`Anchor`, `Resolver`, `Anchor.Rect`;
+`native/nativeui/workbench/features/editor/anchor_host.go:RangeRect` (document
+range → window rect through the current layout, false when off screen);
+`native/nativeui/app.go:resolvePreviewAnchor` (the note owns the offsets);
+`native/nativeui/workbench/features/linkpreview/overlay.go:RenderActive`
+(dismisses on a false resolution);
+`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`,
+`tableSourceActionsView` (document box + this frame's scroll, every frame).
+
+Tests: `native/nativeui/linkpreview_anchor_integration_test.go` (the rect at
+scroll 0, following a 200 DIP scroll, dismissing when the link leaves, the
+re-hover after a scroll, a different link after a scroll),
+`native/nativeui/workbench/framework/overlay/anchor_test.go`.
+
+**Divergence** —
+
+- **The explorer's file-tree image preview still takes a rect.**
+  `native/nativeui/workbench/features/explorer/filetree/image_preview.go:
+  RenderImagePreview` takes `ImagePreview.Anchor ui.Rect`, so a caller can hand
+  it a stale one by construction. Nothing calls it today; the type is the work
+  left, not a live bug.
+- **The popover was the only live case.** The image and table action rows, the
+  grip, the mermaid and resize controls, and the preview card's expand button
+  already derive their box from the current layout on each frame (a document
+  box plus `e.scroll.Y`, or a handle's bounds), so they followed the page
+  before this rule was written down. The rule names what they were doing and
+  forbids the one that did not.
+- The hover popover's *height* is the placement rule's, not the card's: it is
+  `min(460, roomOnTheChosenSide)`, so a link near the pane's edge gets a shorter
+  card (§1). Following a scroll can therefore change the height as well as the
+  position.
+
+---
+
 ## 如何新增一条语义 / How to add a semantic
 
 1. **Name it in both languages and say the intent in one sentence.** If the
@@ -1145,6 +1211,8 @@ Before a visual change lands, answer these:
       a block, outranking the hover it replaces (§3, §4)?
 - [ ] Does the **fade** appear only on an edge with hidden content, stop at the
       bar, and take no input (§5)?
+- [ ] Does an **overlay** store a document anchor and resolve it every frame,
+      and does it dismiss when that anchor has no visible row (§20)?
 - [ ] Is a smaller version of the surface the **same paper** (radius may change,
       the fill and hairline may not) (§1)?
 - [ ] Does the **motion** fit the measured set (120 / 150 / 170 / 180 / 240), and
