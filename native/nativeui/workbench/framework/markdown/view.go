@@ -114,6 +114,11 @@ type Options struct {
 	ImageFit ImageFit
 	// ImageRadius clips a standalone image's corners, 0 for square ones.
 	ImageRadius float32
+	// ImageTargetWidth decodes a preview's pictures for a display box of this
+	// many device pixels instead of the source resolution, which is what a
+	// card can actually draw. Zero keeps the source, as the editor needs for
+	// zooming. It only affects previews that fit a picture into their box.
+	ImageTargetWidth int
 	// Marks are passages to tint behind their text, as a search hit, the
 	// source of a preview or the part of a note already read.
 	Marks []Mark
@@ -697,7 +702,11 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 	}
 	var asset *ImageAsset
 	if path != "" {
-		asset = LoadImageAssetWithLocalFiles(path, "", s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
+		if s.o.ImageTargetWidth > 0 && s.o.ImageFit != ImageNatural {
+			asset = LoadImageAssetForDisplay(path, "", s.o.ImageTargetWidth, s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
+		} else {
+			asset = LoadImageAssetWithLocalFiles(path, "", s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
+		}
 	}
 	if asset == nil {
 		imagePlaceholder(c, b.Src, b.Src, t, s.o.OnImagePreview)
@@ -709,6 +718,12 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 	}
 	bmp := asset.Bitmap()
 	if bmp == nil {
+		// The pixels are still decoding. A preview reserves the picture's box
+		// and draws a skeleton in it: the old fallback read as a missing file
+		// and collapsed the box until the bitmap landed.
+		if s.drawImageSkeleton(c, asset, b.ImgWidth, b.ImgHeight) {
+			return
+		}
 		if path == "" {
 			path = b.Src
 		}
@@ -716,6 +731,35 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 		return
 	}
 	drawImage(c, bmp, s, b.Src, b.ImgWidth, b.ImgHeight)
+}
+
+// drawImageSkeleton draws the box a preview's picture will take before its
+// pixels exist, as a low-contrast rounded bar. It reports whether it handled
+// the block: false leaves a natural-size image (the editor's rule) and a
+// failed source to the missing-image fallback.
+func (s rstyle) drawImageSkeleton(c *ui.Context, asset *ImageAsset, wantW, wantH float32) bool {
+	if s.o.ImageFit == ImageNatural || asset == nil || asset.Failed() {
+		return false
+	}
+	boxW, boxH, ok := s.fittedImageBox()
+	if !ok || boxH <= 0 {
+		// No room to draw either state, as the drawn picture would also skip.
+		return true
+	}
+	fw, fh := boxW, boxH
+	// The header's own size is cheap and arrives before the pixels: the bar
+	// takes the picture's shape, so the box does not move when it lands.
+	if size, ok := asset.IntrinsicSize(); ok && size.X > 0 && size.Y > 0 {
+		sw, sh := fittedSize(float32(size.X), float32(size.Y), wantW, wantH)
+		fw, fh = fitInside(sw, sh, boxW, boxH)
+	}
+	ui.Row(c).FillWidth().Height(boxH).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		bar := ui.Box(c).Width(fw).Height(fh).Background(c.Theme().Surface)
+		if s.o.ImageRadius > 0 {
+			bar = bar.Radius(s.o.ImageRadius)
+		}
+	})
+	return true
 }
 
 // drawImage sizes and centres a standalone image. imgFit returns the source
@@ -776,24 +820,9 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, wantW, wantH
 // is centred in that box, so every card's picture follows one rule.
 func drawFittedImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, wantW, wantH float32) {
 	w, h := bmp.Size()
-	boxW := s.contentWidth()
-	boxH := float32(0)
-	if s.o.ImageFit == ImageFitBox {
-		if s.o.ImageMaxWidth > 0 {
-			boxW = min(boxW, s.o.ImageMaxWidth)
-		}
-		boxH = s.o.ImageMaxHeight
-	} else if m := s.o.Preview; m != nil {
-		boxH = m.ImageBox()
-	} else if s.o.ImageMaxHeight > 0 {
-		boxH = s.o.ImageMaxHeight
-	}
-	if boxH > 0 {
-		fitted, ok := s.fitMedia(boxH)
-		if !ok {
-			return
-		}
-		boxH = fitted
+	boxW, boxH, ok := s.fittedImageBox()
+	if !ok {
+		return
 	}
 	fw, fh := fittedSize(float32(w), float32(h), wantW, wantH)
 	if fw > boxW {
@@ -810,6 +839,49 @@ func drawFittedImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, wantW,
 	ui.Row(c).FillWidth().Height(boxH).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 		imageElement(c, bmp, s, src, fw, fh)
 	})
+}
+
+// fittedImageBox is the media box a fitted preview's picture occupies: the
+// content width by the preview's image band, capped by its height budget. The
+// drawn picture and the skeleton read it, so both occupy the same box.
+func (s rstyle) fittedImageBox() (boxW, boxH float32, ok bool) {
+	boxW = s.contentWidth()
+	if s.o.ImageFit == ImageFitBox {
+		if s.o.ImageMaxWidth > 0 {
+			boxW = min(boxW, s.o.ImageMaxWidth)
+		}
+		boxH = s.o.ImageMaxHeight
+	} else if m := s.o.Preview; m != nil {
+		boxH = m.ImageBox()
+	} else if s.o.ImageMaxHeight > 0 {
+		boxH = s.o.ImageMaxHeight
+	}
+	if boxH > 0 {
+		fitted, room := s.fitMedia(boxH)
+		if !room {
+			return boxW, 0, false
+		}
+		boxH = fitted
+	}
+	return boxW, boxH, true
+}
+
+// fitInside scales a source ratio down to fit w by h, preserving it. It is
+// what a skeleton bar takes from the header's dimensions.
+func fitInside(w, h, boxW, boxH float32) (float32, float32) {
+	if w <= 0 || h <= 0 {
+		return boxW, boxH
+	}
+	fw, fh := w, h
+	if boxW > 0 && fw > boxW {
+		fh = fh * boxW / fw
+		fw = boxW
+	}
+	if boxH > 0 && fh > boxH {
+		fw = fw * boxH / fh
+		fh = boxH
+	}
+	return fw, fh
 }
 
 // fittedSize applies the markdown image's own width and height attributes to
