@@ -1330,19 +1330,29 @@ func (e *Editor) menu(m *ui.Menu) {
 		if m.Item(locales.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
+		// The block's own items (its copy group and source toggle) come from
+		// its capabilities; the reference copy above is the image object's,
+		// not the block's CopySource.
+		if e.contextImageAt >= 0 {
+			e.blockMenuChoices(m, e.leafAt(e.contextImageAt))
+		}
 		return
 	}
 	a, z := e.selection()
+	// The block's copy group repeats the narrowed copy words for the block's
+	// scope, so the selection's pair steps aside: one word is one action.
+	menuBlock := e.leafAt(e.Caret())
+	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
 	if m.Item(locales.CommonCutAction()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == z).Chosen() {
 		e.Cut()
 	}
 	if m.Item(locales.CommonCopyAction()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == z).Chosen() {
 		e.Copy()
 	}
-	if m.Item(locales.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(locales.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
 		e.CopyAs(blockcopy.Markdown)
 	}
-	if m.Item(locales.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(locales.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
 		e.CopyAs(blockcopy.Plain)
 	}
 	if m.Item(locales.CommonPasteAction()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
@@ -1352,10 +1362,13 @@ func (e *Editor) menu(m *ui.Menu) {
 		e.Paste(true)
 	}
 	m.Separator()
+	// The block at the caret supplies its own items: a link opens, a block
+	// copies its own representations, a table or picture toggles its source.
+	// The generic Cut/Copy/Paste above stay about the text selection.
+	blockItemsShown := false
 	if url := e.linkAt(e.Caret()); url != "" {
-		if m.Item(locales.CommonOpenLinkAction()).Chosen() && e.opts.OnLink != nil {
-			e.opts.OnLink(url)
-		}
+		e.blockMenuChoices(m, menuBlock)
+		blockItemsShown = true
 		if m.Item(locales.CommonCopyLinkAddress()).Chosen() {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
@@ -1364,6 +1377,9 @@ func (e *Editor) menu(m *ui.Menu) {
 			}
 		}
 		m.Separator()
+	}
+	if !blockItemsShown {
+		e.blockMenuChoices(m, menuBlock)
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
 		m.Submenu(locales.EditorTableMenu(), func(m *ui.Menu) {

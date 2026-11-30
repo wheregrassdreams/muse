@@ -35,6 +35,7 @@ import (
 	"muse/nativeui/workbench/features/editor/navigationrail"
 	"muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/features/editor/textlayout"
+	"muse/nativeui/workbench/framework/blockcaps"
 	"muse/ui/scrollbar"
 	vaultlinks "muse/vault/links"
 )
@@ -213,6 +214,11 @@ type Options struct {
 	// tests do.
 	ReadClipboard  func() transfer.Data
 	WriteClipboard func(transfer.Data)
+	// Capabilities is the block lookup the surface registers for the chrome
+	// that asks by source range: the context menu derives a block's items from
+	// it instead of reaching into the leaves. Nil means no block items, which
+	// leaves the editor's default menu untouched.
+	Capabilities blockcaps.Provider
 }
 
 // MathRenderer is an optional host painter for a math raster. It allows an
@@ -417,6 +423,7 @@ type Editor struct {
 	pointerX             float32
 	pointerY             float32
 	contextImagePath     string
+	contextImageAt       int
 	contextDiagramSource string
 	hoverLink            Range
 	// diagDrag is a diagram's scroll bar being dragged, if one is; diagPan

@@ -31,6 +31,13 @@ func NewNativeContent(
 		editorOptions := options.Editor
 		editorOptions.OnChange = surface.OnChange
 		editorOptions.OnClose = surface.OnClose
-		return NewEditorSurface(editorui.NewFromSession(session, editorOptions))
+		editor := editorui.NewFromSession(session, editorOptions)
+		// The surface is the shell's side of the pane boundary: it registers
+		// the editor's block lookup as the port its chrome asks through, so
+		// the context menu resolves a block by range. A surface that registers
+		// none keeps the editor's default menu, with no block items.
+		editorOptions.Capabilities = editor.CapabilitiesProvider()
+		editor.SetOptions(editorOptions)
+		return NewEditorSurface(editor)
 	}, onAction)
 }

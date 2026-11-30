@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	texmath "muse/markdown/math"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
+	"muse/nativeui/workbench/framework/blockcaps"
 )
 
 // InlineMathPreview is the editor host seam for the media-owned preview
@@ -17,9 +18,34 @@ func (e *Editor) InlineMathPreview() (media.MathPreviewFrame, bool) {
 
 type editorInlineMathHost struct{ editor *Editor }
 
+// PreviewAllowed asks the formula's block for its card rule instead of
+// deciding by itself: the maths result is a hover card whose trigger is the
+// caret, the same mechanism as a note link's card.
 func (h editorInlineMathHost) PreviewAllowed() bool {
 	e := h.editor
-	return e.focused && !e.isComposing() && !e.inlineMath.PreviewHidden()
+	if e == nil || !e.focused || e.isComposing() || e.inlineMath.PreviewHidden() {
+		return false
+	}
+	session, active := e.inlineMath.Range()
+	if !active {
+		return false
+	}
+	l := e.leafAt(session.Start)
+	if l == nil {
+		return false
+	}
+	card, ok := e.blockCaps(l).HoverCard()
+	if !ok {
+		return false
+	}
+	spec, ok := card.CardFor(blockcaps.TargetMath, blockcaps.Range{Start: session.Start, End: session.End})
+	if !ok {
+		return false
+	}
+	return spec.Trigger.Holds(blockcaps.Triggers{
+		CaretInside: e.inlineMath.ContainsCaret(e.Caret()),
+		Focus:       e.focused,
+	})
 }
 
 func (h editorInlineMathHost) ActiveFormula() (int, string, bool) {

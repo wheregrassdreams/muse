@@ -1522,24 +1522,40 @@ func (e *Editor) sourceOpen(l *leaf) bool {
 // touch the caret: a control on a block is not the text, and using it twice
 // leaves everything as it was found. A picture is its own case: its action
 // enters the block and types on the Markdown line (see togglePictureEntered).
+// Either way the block's Expandable decides what the control means.
 func (e *Editor) toggleSource(l *leaf) {
-	if e.pictureBlock(l) {
-		e.togglePictureEntered(l, e.vimClock())
+	if x, ok := e.blockCaps(l).Expandable(); ok {
+		if !x.ToggleExpand() {
+			return
+		}
+		e.parsed = invalidParsedRevision
+		e.leavesLaid = false
+		e.invalidate()
 		return
+	}
+	e.toggleSourceState(l)
+	e.parsed = invalidParsedRevision
+	e.leavesLaid = false
+	e.invalidate()
+}
+
+// toggleSourceState flips the source view's stored state. It is the
+// ExpandManual half: the block's control is the only thing that opens it.
+func (e *Editor) toggleSourceState(l *leaf) bool {
+	if l == nil {
+		return false
 	}
 	e.actCaretStill(func() {
 		if e.sourceOpen(l) {
 			e.sourceOK = false
 			e.sourceTable = false
-		} else {
-			e.sourceOK, e.sourceAt = true, l.lineStart
-			e.sourceTable = l.kind == kTable
-			if e.sourceTable {
-				e.sourceTableAt, e.sourceTableHeight = l.lineStart, max(l.h, 0)
-			}
+			return
+		}
+		e.sourceOK, e.sourceAt = true, l.lineStart
+		e.sourceTable = l.kind == kTable
+		if e.sourceTable {
+			e.sourceTableAt, e.sourceTableHeight = l.lineStart, max(l.h, 0)
 		}
 	})
-	e.parsed = invalidParsedRevision
-	e.leavesLaid = false
-	e.invalidate()
+	return true
 }
