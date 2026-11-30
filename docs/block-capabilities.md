@@ -368,8 +368,8 @@ wiki link navigates (`input_production.go:283`), a press on a table cell puts
 the caret in it (the default). The capability is what lets the picture and the
 link say so without the press handler knowing what they are. A click on a
 picture is `ClickSelect` even though the picture also has `Expandable`: a
-press selects, the block's action row opens the source. Those are different
-questions and stay different capabilities.
+press selects, and the block's action row enters its caret-entered source
+line. Those are different questions and stay different capabilities.
 
 ### 3.4 Policies compose with the registry, they do not replace it
 
@@ -387,7 +387,10 @@ capability the UI did not ask for. That is the guard against capability soup.
 
 ### 3.5 The shell asks a provider; the menu is generated
 
-The shell cannot import the editor, so the editor registers a provider:
+The context menu is chrome, not block logic: it decides nothing about a block,
+it renders what the block says. It asks a provider registered on the editor's
+`Options` rather than reading a `leaf` — the same port a shell outside the
+package would use, so the two never need different lookups:
 
 ```go
 type Rect struct{ X, Y, W, H float32 }
@@ -401,25 +404,35 @@ type Target struct {
 type Provider func(Target) Capabilities
 ```
 
+`editor.CapabilitiesProvider()` is the one closure that answers it, and
+`native_adapter.go` registers it into the options it just handed the editor:
+`editorOptions.Capabilities = editor.CapabilitiesProvider()`. It is a per-pane
+value, not a global registry, so it dies with the pane and cannot answer for a
+dead editor. A surface that registers nothing (a bare editor in a test) leaves
+the port nil.
+
 The provider resolves by source range and **checks the kind claim**: a range
 that holds another kind is a miss, and a miss is an empty `Capabilities`, so
-the shell's fallback is the default behaviour. The editor's
-`CapabilitiesProvider()` is one closure; the shell holds it, calls it when it
-needs an answer (menu open, preview, tooltip), and never sees a `leaf`.
+the shell's fallback is the default behaviour.
 
-The first consumer is the block menu:
+The first consumer is the block menu. `e.blockMenuCaps` asks the registered
+provider for the block under the caret and hands the answer to the generator;
+it never calls `e.blockCaps` itself:
 
 ```go
 type MenuItem struct {
-    ID      string // MenuItemOpen / MenuItemCopy / MenuItemToggleExpand
+    ID      string // MenuItemOpen / MenuItemCopy / MenuItemCopyMarkdown / …
     Label   string
     Enabled bool
     Checked bool
 }
 
-type MenuLabels struct{ Open, Copy, Expand, Collapse string }
+type MenuLabels struct{ Open, Copy, CopyMarkdown, CopyPlainText, Expand, Collapse string }
 
 func MenuItems(caps Capabilities, click ClickContext, labels MenuLabels) []MenuItem
+
+// CopyFlavour tells a consumer which representation each copy item writes.
+func CopyFlavour(caps Capabilities, item string) (Flavour, bool)
 ```
 
 Fixed order, one item per capability:
@@ -427,18 +440,22 @@ Fixed order, one item per capability:
 | item | emitted when | state |
 |---|---|---|
 | `open` | `ClickAction(click) == ClickOpen` | — |
-| `copy` | `CopySource` present | — |
-| `toggle-expand` | `Expandable` present and policy ≠ `ExpandNever` | `Checked` = expanded, label = expand/collapse |
+| `copy` | `CopySource` offers at least one flavour | writes the richest: HTML, else Markdown, else text |
+| `copy-as-markdown` | Markdown is offered and is not the `copy` flavour | writes `text/markdown` |
+| `copy-as-plain-text` | `text/plain` is offered and is not the `copy` flavour | writes `text/plain` |
+| `toggle-expand` | `Expandable` present and policy ≠ `ExpandNever` | `Checked` = expanded; the source toggle reads `locales.EditorSourceAction` (源码) closed, 收起 open |
 
 Labels come from the caller, so the framework carries no product strings. A
 block with no capabilities produces no items, which leaves the caller's
-generic menu untouched — the same fallback rule as the click. The image menu's
-*reference copy* (`![[…]]`) stays outside `CopySource`: it is the image
-object's action, not a copy of the block's Markdown, so the image branch keeps
-it and adds the generated source toggle. The generic cut/copy/paste also stay
-outside, because they are about the text selection; `Copy` already routes a
-whole-block selection through `CopySource`, so the generated `copy` item would
-be a duplicate.
+generic menu untouched — the same fallback rule as the click; with no provider
+registered the menu is exactly that default. The image menu's *reference copy*
+(`![[…]]`) stays outside `CopySource`: it is the image object's action, not a
+copy of the block's Markdown, so the image branch keeps it and adds the
+generated copy group and source toggle. The generic cut/copy/paste also stay
+outside: they are selection-scoped and disabled without a selection, while the
+copy group copies the block under the caret, which the selection path cannot
+do on its own. The two paths share `CopySource`, so their bytes agree; they
+differ only in what they act on.
 
 ---
 
@@ -491,7 +508,7 @@ renderer, input layer, and editor still decide and do.**
 | 8 | `block_drag.go:blockSpanAt` | kind/`wholeBlock` reconstruction | `caps.Draggable.DragPayload` |
 | 9 | `vimhost.go:vimHostForLeaf` | `pictureBlock` + geometry | `caps.CaretHost` |
 | 10 | `inline_wiki_suggestions_adapter.go:wikiLinkHoverAt` + `setWikiHover` | link range → target → app callback | `caps.HoverCard().CardFor(CardNoteLink)` |
-| 11 | `virtual_view.go:menu` + `imageActionsView` | image/text/table menus built by hand | `Provider` + `MenuItems` (open, source toggle) |
+| 11 | `virtual_view.go:menu` + `imageActionsView` | image/text/table menus built by hand | `Provider` + `MenuItems` (open, copy group, source toggle) |
 
 Also collapsed early, though not in the top ten because they are one-liners:
 `image_slot.go:dismissPictureEnteredOutside`, `production_editor.go:876`
@@ -544,18 +561,18 @@ none of them needs the previous one to compile.
 
   | site | frequency | in a shaping loop? |
   |---|---|---|
-  | `slotOverflow` (from `codeView`) | once per code/math/raw leaf per **layout** | no: it runs after the line runs are built and only picks the `TextShape` |
+  | `slotOverflow` (from `linesView`, `production_layout_host.go:1045`) | once per code/math/raw leaf per **layout** | no: it runs after the line runs are built and only picks the `TextShape` |
   | `toggleSource` | per control click | no |
   | `clickActionAt` | per pointer press | no |
   | `hoverCardFor` | per link hover; per frame while a formula is being edited | no |
   | `blockCopyRepresentations` | per copy | no |
   | `CapabilitiesProvider` | per shell query (menu open, preview) | no |
-  | `blockMenuItems` | per menu open | no |
+  | `blockMenuItems` | per menu open (one provider call, not one per item) | no |
 
   Nothing calls `blockCaps` from `builder.inlines`, `builder.textRun`, or the
   code-run loop; the one layout-time call is `slotOverflow`, once per
   non-panel view. The provider is **not** called once per block per frame:
-  the shell calls it when it needs an answer. If this regresses, the
+  the menu asks it when it opens. If this regresses, the
   fallback is to cache one `Capabilities` per revision in the arena, keyed by
   leaf line — not a map per frame.
 - **Cache invalidation.** Capability values read live editor state
@@ -571,10 +588,9 @@ none of them needs the previous one to compile.
   design will leak first; the first slice keeps it in one function
   (`blockCaps`) so it can be fixed once.
 - **Provider staleness.** A provider closure reads the editor's live state,
-  so the shell must drop it when the editor is replaced (document reload,
-  split move). Returning a `Provider` from the editor rather than registering
-  it globally is what makes that ownership obvious; a global registry would
-  keep answering for a dead editor.
+  so the surface must register it once per pane, when it builds the editor.
+  It is a value in `Options`, not a global registry: replacing the editor
+  replaces the port with it, and no dead editor keeps answering.
 - **Test coupling.** Existing tests assert on private fields
   (`sourceOK`, `vimImageEnter`). The adapters must preserve those fields as
   the storage of record for the first slice so the 45 `pictureBlock` test
@@ -601,9 +617,10 @@ Three integrations, all adapters, no drawing change:
    press returns `ClickOpen`; every other press returns `ClickDefault` and
    the caret enters exactly as it does now.
 5. **Provider + MenuSource** — `CapabilitiesProvider()` gives the shell a
-   range → capabilities lookup; `blockMenuItems` feeds the editor's context
-   menu (open, source toggle) and the image menu, so the three menus share
-   one generator.
+   range → capabilities lookup; the surface registers it in
+   `Options.Capabilities` when it builds the pane, and `blockMenuItems` asks
+   that port to feed the editor's context menu (the copy group and the source
+   toggle) and the image menu, so the three menus share one generator.
 
 ## 8. Decisions from the first review
 
@@ -612,15 +629,20 @@ Three integrations, all adapters, no drawing change:
    it. A paragraph hosts a note card and a maths card; a plain-text range
    hosts neither. This keeps the block table from growing per-inline
    exceptions and keeps a link from becoming a leaf by accident.
-2. **`ExpandNever` means cannot expand; `ExpandManual` owns the toggle.** The
-   table's source view and the code fence's label are `ExpandManual`; a
-   control-driven block press would be `ClickToggle`, not a reuse of
-   `Never`. Two names, two tests.
+2. **The image is caret-entered; the table and code fence are manual.** The
+   image's policy is `ExpandOnCaretEnter` — its action row enters the caret
+   and types on the Markdown line, it does not replace the caret-entered
+   state with a toggle of its own. The table's source view and the code
+   fence's label are `ExpandManual`: their controls own the state. A
+   control-driven press on a block itself would be `ClickToggle`, not a reuse
+   of `ExpandNever`; "cannot expand" is a separate name and a separate test.
 3. **The shell gets a provider, not the editor.** A UI-free
    `Provider(Target) Capabilities` is enough for `MenuSource`, the preview,
-   and a future tooltip; the menu is the first consumer and the proof. The
-   provider checks the kind claim and returns empty on a miss, so the
-   fallback is always the default behaviour.
+   and a future tooltip. The surface registers it as `Options.Capabilities`
+   when it builds the pane; the menu is the first consumer and the proof —
+   registered, it shows the block's items, and unregistered the menu keeps
+   its default entries. The provider checks the kind claim and returns empty
+   on a miss, so the fallback is always the default behaviour.
 
 Open questions for the reviewer are at the end of the reply, not in this
 document: the design is meant to be read first, then argued with.

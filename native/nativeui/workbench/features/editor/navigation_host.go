@@ -1539,8 +1539,8 @@ func (e *Editor) toggleSource(l *leaf) {
 	e.invalidate()
 }
 
-// toggleSourceState flips the source view's stored state. It is the manual
-// half of ExpandNever: the block's control is the only thing that opens it.
+// toggleSourceState flips the source view's stored state. It is the
+// ExpandManual half: the block's control is the only thing that opens it.
 func (e *Editor) toggleSourceState(l *leaf) bool {
 	if l == nil {
 		return false
