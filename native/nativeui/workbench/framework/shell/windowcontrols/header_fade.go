@@ -16,6 +16,13 @@ type FadeCache struct {
 // FadeReach is how far the fade reaches below the header, in DIPs.
 const FadeReach = 20
 
+// headerFadeBarGutter keeps the fade off the page's scrollbar. The strip spans
+// the editor pane to its right edge, and the bar is 6 DIP wide, 3 DIP inside
+// that edge: a fade across it washes the thumb's end into the paper. Ending the
+// strip 12 DIP short leaves the bar and its gutter unblurred while the note
+// under the band, which never reaches that far, still fades.
+const headerFadeBarGutter = 12
+
 const (
 	headerFadeVeil  = 0.2
 	headerFadeRamp  = 48
@@ -129,7 +136,7 @@ func renderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeigh
 			Background(tint)
 		return
 	}
-	ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(headerHeight + FadeReach).PassThrough().
+	ui.Box(c).Absolute().Top(0).Left(0).Right(headerFadeBarGutter).Height(headerHeight + FadeReach).PassThrough().
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			paintHeaderFade(p, cache, r, headerHeight, scrollY, tint, veil)
 		})
