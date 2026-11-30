@@ -410,6 +410,13 @@ func (e *Editor) tableSourceSlot(l *leaf, v *leafView) ui.Rect {
 	return ui.Rect{X: e.colX, Y: l.y - pad, W: e.colW, H: h + 2*pad}
 }
 
+// paintTableSourceSlot paints the raw table's slot exactly as a picture's: its
+// surface, the accent tint and, when the block is picked, the outline. A
+// selected table is a selected block, whether it shows its grid or its source.
 func (e *Editor) paintTableSourceSlot(l *leaf, v *leafView) {
-	e.paintSlotSurface(e.painterBox(e.tableSourceSlot(l, v)), false)
+	slot, selected := e.painterBox(e.tableSourceSlot(l, v)), e.blockSelected(l)
+	e.paintSlotSurface(slot, selected)
+	if selected {
+		e.paintSlotOutline(slot)
+	}
 }

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -80,5 +81,59 @@ func TestTableSourceWearsTheSlot(t *testing.T) {
 	}
 	if after := h.e.leafAt(afterAt).y; after != beforeAfterY {
 		t.Fatalf("closing the table source moved the block below it: %v -> %v", beforeAfterY, after)
+	}
+}
+
+// TestSelectedTableSourceWearsTheSelection pins that a selected raw table is a
+// selected block: the slot takes the accent tint and the 1.5 DIP accent
+// outline a selected picture gets, instead of losing the selection the moment
+// the grid shows its source.
+func TestSelectedTableSourceWearsTheSelection(t *testing.T) {
+	h, tableAt := tableSourceHarness(t)
+	table := h.e.leafAt(tableAt)
+	h.e.toggleSource(table)
+	h.frame()
+	h.frame()
+	raw := rawTableLeaf(h, tableAt)
+	if raw == nil || !h.e.tableSourceOpen(raw) {
+		t.Fatalf("the table did not open as raw source: %+v", raw)
+	}
+	h.e.selectBlock(raw)
+	h.frame()
+	h.frame()
+
+	slot := h.e.tableSourceSlot(raw, raw.view)
+	screen := screenBox(h, slot)
+	img := h.tt.Image()
+	// The slot's top padding is above the first raw line, so the tint there is
+	// the slot fill and the selection, with no glyph in the way.
+	fillX, fillY := int(screen.X)+12, int(screen.Y)+4
+	gotFill := rgbaAt(img, fillX, fillY)
+	wantFill := over(h.e.lk.accent.Alpha(imageSlotSelectionFill), theme.Slot(h.e.lk.dark))
+	if !nearColor(gotFill, wantFill, 2) {
+		t.Fatalf("selected table source fill = %+v, want %+v (slot %+v)", gotFill, wantFill, screen)
+	}
+
+	// The outline is stroked on the slot's own top edge, in front of the tint
+	// it is drawn over, so the expected ink is the accent border over that
+	// tint rather than over the bare slot.
+	wantBorder := over(h.e.lk.accent.Alpha(imageSlotSelectionBorder), gotFill)
+	midX := int(screen.X + screen.W/2)
+	found := false
+	for y := int(math.Round(float64(screen.Y))) - 2; y <= int(math.Round(float64(screen.Y)))+3; y++ {
+		if nearColor(rgbaAt(img, midX, y), wantBorder, 6) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("no accent outline on the selected table source's top edge (slot %+v, border %+v)", screen, wantBorder)
+	}
+
+	// Unselecting takes the tint back to the plain slot.
+	h.e.selectedBlockSet = false
+	h.frame()
+	if got := rgbaAt(h.tt.Image(), fillX, fillY); got != theme.Slot(h.e.lk.dark) {
+		t.Fatalf("unselected table source = %+v, want the slot %+v", got, theme.Slot(h.e.lk.dark))
 	}
 }
