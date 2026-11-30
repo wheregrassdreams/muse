@@ -80,6 +80,14 @@ func (h handle) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
 	}
 	s := h.state
 	if !s.LeaveAt.IsZero() && !s.OverlayHovered {
+		// The grace keeps a preview that was really shown alive while the
+		// pointer crosses to it. A link that was only swept past never met the
+		// dwell, so there is nothing to keep: drawing it in the grace is what
+		// made a fast pass flash the card.
+		if now.Before(s.Entered.Add(DwellDelay)) {
+			s.Clear()
+			return false, false, 0
+		}
 		if remaining := s.LeaveAt.Sub(now); remaining > 0 {
 			return true, true, min(remaining, 80*time.Millisecond)
 		}
