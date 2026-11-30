@@ -148,6 +148,11 @@ func TestParagraphHostsLinkAndMathCards(t *testing.T) {
 	if _, ok := card.CardFor(blockcaps.TargetImage, blockcaps.Range{}); ok {
 		t.Fatal("a paragraph answered an image card it never declared")
 	}
+	// The rule belongs to the construct, not the block: a range that holds
+	// plain text is not a note-link card even though the paragraph hosts one.
+	if _, ok := card.CardFor(blockcaps.TargetNoteLink, blockcaps.Range{Start: 0, End: 3}); ok {
+		t.Fatal("a plain-text range answered as a note-link card")
+	}
 }
 
 // TestImageExpandsOnlyWhenItsOwnLinesOpen: the image's policy is the caret,
@@ -211,8 +216,8 @@ func TestTableExpandsOnlyThroughItsControl(t *testing.T) {
 	if !ok {
 		t.Fatal("the table declares no expansion")
 	}
-	if x.ExpandPolicy() != blockcaps.ExpandNever {
-		t.Fatalf("table policy = %s, want never", x.ExpandPolicy())
+	if x.ExpandPolicy() != blockcaps.ExpandManual {
+		t.Fatalf("table policy = %s, want manual", x.ExpandPolicy())
 	}
 	ambient := blockcaps.Triggers{CaretInside: true, Hover: true, Selection: true, Modifier: true}
 	if x.ExpandPolicy().Expanded(false, ambient) {
@@ -380,4 +385,84 @@ func firstExpandable(t *testing.T, h *harness) (blockcaps.Expandable, bool) {
 	}
 	t.Fatal("no real block in the document")
 	return nil, false
+}
+
+// TestBlockMenuItemsFollowCapabilities is the MenuSource contract: the same
+// generator, three blocks, exactly the items their capabilities allow.
+func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
+	ids := func(items []blockcaps.MenuItem) []string {
+		out := make([]string, len(items))
+		for i, item := range items {
+			if item.Label == "" {
+				t.Fatalf("item %d has no label", i)
+			}
+			out[i] = item.ID
+		}
+		return out
+	}
+	equal := func(t *testing.T, got []blockcaps.MenuItem, want ...string) {
+		t.Helper()
+		if strings.Join(ids(got), ",") != strings.Join(want, ",") {
+			t.Fatalf("menu = %v, want %v", ids(got), want)
+		}
+	}
+
+	paragraph := newHarness(t, "plain words")
+	equal(t, paragraph.e.blockMenuItems(paragraph.e.leaves[0]), blockcaps.MenuItemCopy)
+
+	image := newHarness(t, "![](a.png)")
+	var picture *leaf
+	for _, l := range image.e.leaves {
+		if image.e.pictureBlock(l) {
+			picture = l
+		}
+	}
+	items := image.e.blockMenuItems(picture)
+	equal(t, items, blockcaps.MenuItemCopy, blockcaps.MenuItemToggleExpand)
+	if items[1].Checked {
+		t.Fatal("a resting picture's source item started checked")
+	}
+	image.e.enterPicture(picture, enteredForVim, time.Now())
+	items = image.e.blockMenuItems(picture)
+	if !items[1].Checked {
+		t.Fatal("an entered picture's source item was not checked")
+	}
+
+	table := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	var grid *leaf
+	for _, l := range table.e.leaves {
+		if l.kind == kTable {
+			grid = l
+		}
+	}
+	equal(t, table.e.blockMenuItems(grid), blockcaps.MenuItemCopy, blockcaps.MenuItemToggleExpand)
+
+	link := newHarness(t, "see [[Target]] now")
+	link.caretAt(strings.Index(link.e.Source(), "Target") + 2)
+	equal(t, link.e.blockMenuItems(link.e.leaves[0]), blockcaps.MenuItemOpen, blockcaps.MenuItemCopy)
+}
+
+func TestCapabilitiesProviderAnswersBySourceRange(t *testing.T) {
+	h := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	var grid *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			grid = l
+		}
+	}
+	if grid == nil {
+		t.Fatal("the document has no table")
+	}
+	provider := h.e.CapabilitiesProvider()
+	source := capSourceRange(h.e, grid)
+	caps := provider(blockcaps.Target{Kind: blockKindTable, Source: source})
+	if _, ok := caps.CopySource(); !ok {
+		t.Fatalf("the provider did not find the table's copy capability: %b", caps.Names())
+	}
+	if caps := provider(blockcaps.Target{Kind: blockKindParagraph, Source: source}); caps.Len() != 0 {
+		t.Fatalf("a wrong kind claim returned %b, want nothing", caps.Names())
+	}
+	if caps := provider(blockcaps.Target{Kind: blockKindTable, Source: blockcaps.Range{Start: 9999, End: 10000}}); caps.Len() != 0 {
+		t.Fatalf("an out-of-range target returned %b, want nothing", caps.Names())
+	}
 }
