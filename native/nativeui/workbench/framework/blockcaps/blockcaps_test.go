@@ -146,7 +146,9 @@ func TestExpandPolicy(t *testing.T) {
 		want   bool
 	}{
 		{"never stays shut on its own", ExpandNever, false, Triggers{CaretInside: true, Hover: true, Selection: true, Modifier: true}, false},
-		{"never follows an explicit toggle", ExpandNever, true, Triggers{}, true},
+		{"never ignores an explicit toggle", ExpandNever, true, Triggers{}, false},
+		{"manual follows an explicit toggle", ExpandManual, true, Triggers{}, true},
+		{"manual ignores ambient state", ExpandManual, false, Triggers{CaretInside: true, Hover: true, Selection: true, Modifier: true}, false},
 		{"always is open", ExpandAlways, false, Triggers{}, true},
 		{"caret enter opens", ExpandOnCaretEnter, false, Triggers{CaretInside: true}, true},
 		{"caret enter closes when the caret leaves", ExpandOnCaretEnter, true, Triggers{}, false},
@@ -169,11 +171,14 @@ func TestExpandPolicyNamesTheThreeSurfacesTheDesignUses(t *testing.T) {
 	if got := ExpandOnCaretEnter; got.Expanded(false, Triggers{CaretInside: true}) != true {
 		t.Fatal("the image's caret policy does not open on the caret")
 	}
-	if got := ExpandNever; got.Expanded(false, Triggers{CaretInside: true, Hover: true}) != false {
+	if got := ExpandManual; got.Expanded(false, Triggers{CaretInside: true, Hover: true}) != false {
 		t.Fatal("the table's manual policy opened without its control")
 	}
-	if got := ExpandNever.Expanded(true, Triggers{}); !got {
+	if got := ExpandManual.Expanded(true, Triggers{}); !got {
 		t.Fatal("the table's control could not open its source")
+	}
+	if got := ExpandNever.Expanded(true, Triggers{}); got {
+		t.Fatal("a block that cannot expand expanded from a toggle")
 	}
 }
 
@@ -248,5 +253,58 @@ func BenchmarkCapabilitiesBuild(b *testing.B) {
 		if !caps.Has(CapExpandable) || caps.Len() != 3 {
 			b.Fatalf("caps = %b, len %d", caps.Names(), caps.Len())
 		}
+	}
+}
+
+func TestMenuItemsFollowCapabilities(t *testing.T) {
+	labels := MenuLabels{Open: "Open", Copy: "Copy", Expand: "Source", Collapse: "Hide source"}
+	click := ClickContext{Offset: 2, Source: Range{Start: 0, End: 10}}
+
+	// A paragraph: copy only. It hosts cards, but a card is not a menu item.
+	paragraph := Capabilities{}.With(fakeCopySource{})
+	if got := MenuItems(paragraph, click, labels); len(got) != 1 || got[0] != (MenuItem{ID: MenuItemCopy, Label: "Copy", Enabled: true}) {
+		t.Fatalf("paragraph menu = %+v", got)
+	}
+
+	// A link: open before copy, because that is the order the generator fixes.
+	link := Capabilities{}.With(fakeClickable{action: ClickOpen}, fakeCopySource{})
+	got := MenuItems(link, click, labels)
+	if len(got) != 2 || got[0].ID != MenuItemOpen || got[1].ID != MenuItemCopy {
+		t.Fatalf("link menu = %+v, want open then copy", got)
+	}
+
+	// An image: copy, then its expansion toggle, checked while open.
+	image := Capabilities{}.With(fakeCopySource{}, fakeExpandable{policy: ExpandOnCaretEnter, state: ExpandExpanded})
+	got = MenuItems(image, click, labels)
+	if len(got) != 2 || got[1].ID != MenuItemToggleExpand || !got[1].Checked || got[1].Label != "Hide source" {
+		t.Fatalf("image menu = %+v", got)
+	}
+
+	// A block that cannot expand never offers the item, even with state.
+	never := Capabilities{}.With(fakeCopySource{}, fakeExpandable{policy: ExpandNever, state: ExpandExpanded})
+	got = MenuItems(never, click, labels)
+	if len(got) != 1 || got[0].ID != MenuItemCopy {
+		t.Fatalf("non-expanding block menu = %+v", got)
+	}
+
+	// A block with no capabilities leaves the menu to the caller.
+	if got := MenuItems(Capabilities{}, click, labels); len(got) != 0 {
+		t.Fatalf("empty menu = %+v", got)
+	}
+}
+
+func TestProviderReturnsEmptyForWhatItCannotFind(t *testing.T) {
+	table := Capabilities{}.With(fakeCopySource{})
+	var provider Provider = func(target Target) Capabilities {
+		if target.Source.Start == 10 {
+			return table
+		}
+		return Capabilities{}
+	}
+	if got := provider(Target{Kind: "table", Source: Range{Start: 10, End: 20}}); !got.Has(CapCopySource) {
+		t.Fatal("the provider did not find the table")
+	}
+	if got := provider(Target{Kind: "table", Source: Range{Start: 99, End: 120}}); got.Len() != 0 {
+		t.Fatalf("a miss returned %b, want nothing", got.Names())
 	}
 }
