@@ -213,12 +213,14 @@ func TestClickRunsOnClickOnce(t *testing.T) {
 func TestDarkLiftsThePaperOffTheBlock(t *testing.T) {
 	_, img := renderOn(t, ui.DarkTheme(), Model{Key: "dark", Label: "Dark"})
 	page := pixel(img, 5, 5)
-	if page != ui.RGB(24, 24, 24) {
-		t.Fatalf("dark page = %+v, want #181818", page)
+	// theme.Canvas is #1e1e1e since the dark base was lifted so the paper has
+	// something to stand against.
+	if page != ui.RGB(30, 30, 30) {
+		t.Fatalf("dark page = %+v, want #1e1e1e", page)
 	}
 	// theme.Paper's #202020 lifted 6% and drawn at 72% over the page.
-	if got := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != ui.RGB(39, 39, 39) {
-		t.Fatalf("dark fill = %+v, want the raised dark paper (39, 39, 39)", got)
+	if got := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != ui.RGB(40, 40, 40) {
+		t.Fatalf("dark fill = %+v, want the raised dark paper (40, 40, 40)", got)
 	}
 	if got := pixel(img, int(buttonX), int(buttonY)); got != page {
 		t.Fatalf("dark top-left corner = %+v, want the page %+v", got, page)
