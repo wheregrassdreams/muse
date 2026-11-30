@@ -170,8 +170,8 @@ const (
 	controlSize float32 = 24
 	navSize     float32 = 26
 
-	// minDrag keeps a window-draggable strip after the plus in card mode;
-	// minTrailing keeps the flat bar's trailing buttons off the plus.
+	// minDrag keeps a strip the window can be dragged by at the bar's end;
+	// minTrailing keeps the flat bar's trailing buttons off the strip.
 	minDrag     float32 = 18
 	minTrailing float32 = 8
 )
@@ -186,42 +186,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	dark := c.Theme().Dark
-	width, _ := c.Size()
 
 	showTabs := len(model.Tabs) > 0
 	leftWidth := float32(0)
-	trailingWidth := float32(0)
-	children := 1 // the plus
-	if model.Mode == Flat {
-		if model.ShowHistory {
-			children += 2 // back and forward
-			leftWidth += 2 * navSize
-		}
-		children++ // the trailing spacer
-		trailingWidth += minTrailing
-		if model.ShowInfo {
-			children++
-			trailingWidth += controlSize
-		}
-		if model.ShowMore {
-			children++
-			trailingWidth += controlSize
-		}
+	if model.Mode == Flat && model.ShowHistory {
+		leftWidth += 2 * navSize
 	}
-	if showTabs {
-		children++
-	}
-	if model.Mode != Flat {
-		children++ // the draggable spacer
-		trailingWidth += minDrag
-	}
-	gaps := float32(children-1) * barGap
-
-	available := width - 2*barPadding - leftWidth - controlSize - trailingWidth - gaps
-	if available < 0 {
-		available = 0
-	}
-	widths := allocateTabs(c, model.Tabs, available)
+	widths := allocateTabs(c, model.Tabs)
 	stripWidth := float32(0)
 	if len(widths) > 0 {
 		for _, w := range widths {
@@ -237,17 +208,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if model.Mode != Flat && model.ShowHome {
 		homeRoom = tabHeight + barGap
 	}
-	// A strip wider than its room scrolls instead of clipping away the tabs
-	// it holds. The room no longer sets the Home pill aside — the content
-	// carries it — so the threshold is the one the plain bar had.
-	contentWidth := stripWidth + homeRoom
-	overflow := showTabs && contentWidth > available
-	if model.Scroll != nil && !overflow {
-		// Nothing overflows, so the plain strip shows its start; no
-		// container is built to keep the offset within the content, and the
-		// state must not stay scrolled past an end that no longer exists.
-		model.Scroll.X, model.Scroll.MaxX = 0, 0
-	}
+	// The plus is the strip's last item, measured like a tab: the scroll has
+	// to reach it, not stop at the last pill before it. The bar's own padding
+	// follows it, so the end of the strip never rests on the window's edge.
+	contentWidth := homeRoom + stripWidth + barGap + controlSize + barPadding
 
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
 	// itself where it would land.
@@ -294,10 +258,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		dragGapX = gapX
 		insertAt = 0
 		if px, _, over := bar.PointerPosition(); over {
-			// A strip wider than its viewport scrolls: the pointer is in the
-			// viewport, and the pills are in the content it shows.
+			// The strip scrolls: the pointer is in the viewport, and the pills
+			// are in the content it shows. Nothing to scroll adds nothing.
 			local := px - stripLeft
-			if overflow && model.Scroll != nil {
+			if model.Scroll != nil {
 				local += model.Scroll.X
 			}
 			for i := range model.Tabs {
@@ -334,7 +298,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// go. The pills already show it — the gap stood where they landed — so
 		// animating from the old order would move them a second time.
 		model.Tabs = moveTabTo(model.Tabs, movedID, movedTo)
-		widths = allocateTabs(c, model.Tabs, available)
+		widths = allocateTabs(c, model.Tabs)
 		dragged, dragFlow, dragGapX, insertAt = -1, nil, -1, -1
 	}
 	if model.Drag != nil {
@@ -354,67 +318,66 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// in from a wider layout must not be cut off at the edge, which is
 			// what closing one did while the box shrank first.
 			var extra float32
-			if overflow {
-				// The viewport holds everything before the plus and scrolls
-				// sideways. The Home pill is its first item, so scrolling
-				// away from the start takes it away with the tabs.
-				viewport := ui.Box(c).Width(available).Height(tabHeight).Shrink(0)
-				viewport.HandleInput(func(ev ui.InputEvent) bool {
-					return scrollStrip(ev, model.Scroll)
-				})
-				viewport.Children(func() {
-					scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
-					if model.Scroll != nil {
-						scroll = scroll.TrackScroll(model.Scroll)
-					}
-					scroll.Children(func() {
-						content := ui.Row(c).Height(tabHeight).Shrink(0).Gap(barGap).AlignItems(ui.Center)
-						content.Children(func() {
-							if homeRoom > 0 {
-								homeButton(c, model.HomeActive, model.Style, dark, dispatch)
-							}
-							pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
-							pills.Children(func() {
-								extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
-							})
-							pills.Width(stripWidth + extra)
-						})
-						// Exactly as wide as what it holds: the scroll ends at
-						// the last pill's edge, so it can go neither past the
-						// content nor short of the last pill.
-						content.Width(contentWidth + extra)
-					})
-					// A soft shadow on the side the strip can still go to:
-					// the only sign that there is more.
-					if model.Scroll != nil {
-						if model.Scroll.X > 0.5 {
-							tabEdgeShadow(c, false)
-						}
-						if contentWidth+extra-model.Scroll.X > available+0.5 {
-							tabEdgeShadow(c, true)
-						}
-					}
-				})
-			} else {
-				// No overflow: the plain strip it always was, the Home pill
-				// in its own bar slot before it.
-				if homeRoom > 0 {
-					homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+			// The viewport takes the bar's flexible room, so its right edge is
+			// the bar's — inside the window — and not c.Size()'s, which is the
+			// window's and reaches past a bar the shell insets for the traffic
+			// lights. That is what left the end of the strip out of reach. The
+			// Home pill is the first item, so scrolling away from the start
+			// takes it away with the tabs.
+			viewport := ui.Box(c).Grow(1).MinWidth(0).Height(tabHeight).Shrink(0)
+			viewport.HandleInput(func(ev ui.InputEvent) bool {
+				return scrollStrip(ev, model.Scroll)
+			})
+			viewport.Children(func() {
+				scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
+				if model.Scroll != nil {
+					scroll = scroll.TrackScroll(model.Scroll)
 				}
-				strip := ui.Row(c).Height(tabHeight).Shrink(0).Clip().
-					Gap(tabGap).AlignItems(ui.Center)
-				strip.Children(func() {
-					extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+				scroll.Children(func() {
+					content := ui.Row(c).Height(tabHeight).Shrink(0).Gap(barGap).AlignItems(ui.Center)
+					content.Children(func() {
+						if homeRoom > 0 {
+							homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+						}
+						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
+						pills.Children(func() {
+							extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+						})
+						pills.Width(stripWidth + extra)
+						plusButton(c, dispatch)
+					})
+					// Exactly as wide as what it holds, the plus and the
+					// padding after it included: the scroll can go neither
+					// past the content nor short of its end.
+					content.Width(contentWidth + extra)
 				})
-				strip.Width(stripWidth + extra)
+				// A soft shadow on the side the strip can still go to:
+				// the only sign that there is more. The container's own
+				// width is what the bar left it, measured last frame.
+				if model.Scroll != nil {
+					room := model.Scroll.Bounds(c)
+					if model.Scroll.X > 0.5 {
+						tabEdgeShadow(c, false)
+					}
+					if room.H <= 0 {
+						// The container has not committed a frame yet; ask
+						// for the one that measures it.
+						c.After(16 * time.Millisecond)
+					} else if contentWidth+extra-model.Scroll.X > room.W+0.5 {
+						tabEdgeShadow(c, true)
+					}
+				}
+			})
+		} else {
+			// No tabs: the Home pill is the bar's own first child, and the
+			// plus follows it in the bar rather than in a strip.
+			if homeRoom > 0 {
+				homeButton(c, model.HomeActive, model.Style, dark, dispatch)
 			}
-		} else if homeRoom > 0 {
-			// No tabs: the Home pill is the bar's own first child.
-			homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+			plusButton(c, dispatch)
 		}
-		plusButton(c, dispatch)
 		if model.Mode == Flat {
-			ui.Spacer(c)
+			ui.Box(c).Width(minTrailing).Shrink(0)
 			if model.ShowInfo {
 				iconButton(c, icons.Info(), locales.DocumentInfo(), dispatch, Info)
 			}
@@ -423,7 +386,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 			return
 		}
-		ui.Spacer(c).DragWindow()
+		ui.Box(c).Width(minDrag).Shrink(0).DragWindow()
 	})
 	// Closing the frame ends a drag no pill reported, so the strip takes the
 	// pill back by itself.
@@ -556,7 +519,7 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
 // sum exceeds the viewport instead of shrinking or clipping titles away.
-func allocateTabs(c *ui.Context, tabs []Tab, available float32) []float32 {
+func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
 	for i, tab := range tabs {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
@@ -586,10 +549,12 @@ func tabEdgeShadow(c *ui.Context, right bool) {
 
 // scrollStrip turns the wheel over the strip into horizontal scrolling. The
 // strip has no vertical room to give, and a mouse wheel has only DY, so a
-// plain notch moves the strip the way it can move. It takes the event, which
-// keeps the document behind the strip still.
+// plain notch moves the strip the way it can move. While the strip can still
+// go somewhere it takes the event, which keeps the document behind it still.
 func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState) bool {
-	if ev.Kind != ui.InputScroll || scroll == nil {
+	// With nowhere to go the wheel stays the page's: a strip that fits must
+	// not swallow the gesture that scrolls the note behind it.
+	if ev.Kind != ui.InputScroll || scroll == nil || scroll.MaxX <= 0 {
 		return false
 	}
 	dx := ev.DX
