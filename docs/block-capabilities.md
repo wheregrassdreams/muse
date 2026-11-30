@@ -125,10 +125,11 @@ Ranked by (switches collapsed) × (risk), three after the first slice:
 
 | rank | capability | collapsed | risk | why this order |
 |---|---|---|---|---|
-| 1 | `MenuSource` | 14 | medium | It only reads the other capabilities, so every slice before it makes it cheaper. |
-| 2 | `DropTarget` | 4 | low | Finishes the drag story; `dnd` already speaks this vocabulary, so the adapter is small. |
-| 3 | `Resizable` | 3 | low | Two handles, one question, no new state; can land independently. |
+| 1 | `DropTarget` | 4 | low | Finishes the drag story; `dnd` already speaks this vocabulary, so the adapter is small. |
+| 2 | `Resizable` | 3 | low | Two handles, one question, no new state; can land independently. |
+| 3 | `Diagnosable` | 30 mentions | low | Two surfaces already show an error (missing image, failed formula); naming it lets the chrome ask once. |
 | — | `Editable` / `Atomic` | 12 | high | The real prize, but it moves the leaf decomposition; it waits for §6's answer. |
+| — | `MenuSource` | 14 | medium | **Done in this slice**, through the provider. |
 | — | `Foldable` | 22 | high | The count is large but the section model is editor-wide; a capability here would mostly rename `foldHidden`. |
 
 ---
@@ -239,7 +240,8 @@ construct at an offset. The adapter is the only place that knows `leaf`.
 ```go
 type ExpandPolicy uint8
 const (
-    ExpandNever ExpandPolicy = iota // no ambient trigger; only an explicit toggle
+    ExpandNever ExpandPolicy = iota // cannot expand at all
+    ExpandManual                    // an explicit control owns the state
     ExpandAlways                    // always open; the toggle is a no-op
     ExpandOnCaretEnter              // open while the caret is inside
     ExpandOnHover                    // open while the pointer is on the block
@@ -261,17 +263,24 @@ type Triggers struct {
 }
 
 // Expanded resolves a policy against one frame's trigger state. open is the
-// block's explicit toggle state, which only ExpandNever reads.
+// block's explicit toggle state, which only ExpandManual reads.
 func (p ExpandPolicy) Expanded(open bool, t Triggers) bool
 ```
 
-`ExpandNever` is deliberately not "cannot expand": it means "nothing outside
-the block opens it", which is exactly the table's source toggle — a click on
-the control opens it, the caret leaving closes it via the editor's existing
+`ExpandNever` means the block has no expanded form at all: `ToggleExpand`
+cannot open it and `open` is ignored. `ExpandManual` is the table's source
+view and the code fence's label — an explicit control owns the state, nothing
+ambient opens it, and the caret leaving closes it through the editor's existing
 sync. The image's entered line is `ExpandOnCaretEnter`: same `Expandable`
 surface, same `ToggleExpand`, different policy. "Expand on click" is
-`ExpandNever` plus a control that calls `ToggleExpand`; "expand when Vim enters"
-is `ExpandOnCaretEnter` plus the editor reporting `CaretInside`.
+`ExpandManual` plus a control that calls `ToggleExpand`; "expand when Vim
+enters" is `ExpandOnCaretEnter` plus the editor reporting `CaretInside`.
+
+The split is deliberate. A `Never` that still reads a manual toggle would be
+exactly the flag-hiding-a-difference smell §4 names, and it would make "this
+block cannot expand" unrepresentable. A `ClickToggle` action is for a press on
+the block itself; the table's control is not a block press, so it stays
+`ExpandManual`.
 
 `ExpandPolicy` is the *only* place the difference lives. The paint path still
 decides how to draw an expanded block; it does not decide whether the block is
@@ -298,11 +307,20 @@ type CardSpec struct {
 
 This is what makes the wiki-link popover and the inline-maths result one
 mechanism: both are `HoverCard`; the link's spec is
-`{Kind: CardNote, Trigger: TriggerHover, Dwell: 400ms}`, the formula's is
-`{Kind: CardMath, Trigger: TriggerCaretInside, Dwell: 0}`. The renderers stay
-separate (a note preview is not a typeset formula), but the *decision to show*
-and the *lifetime* are shared. The existing `linkpreview.Controller` remains
-the renderer of note cards; it is not rewritten in this pass.
+`{Kind: CardNote, Trigger: TriggerHover}`, the formula's is
+`{Kind: CardMath, Trigger: TriggerCaretInside}`. The renderers stay separate
+(a note preview is not a typeset formula), but the *decision to show* and the
+*lifetime* are shared. The existing `linkpreview.Controller` remains the
+renderer of note cards; it is not rewritten in this pass, and its 450 ms dwell
+stays the renderer's business.
+
+**The rule belongs to the construct, not the block.** A block-level `CardFor`
+is only a delegate: the editor keeps a table keyed on the construct
+(`TargetNoteLink`, `TargetMath`, `TargetImage`), and `CardFor` returns a rule
+only when the named range really holds that construct. A paragraph hosts both
+cards; a range of plain text inside it hosts neither. That keeps the block
+table from accumulating per-inline exceptions and keeps a link, which is not a
+leaf, from becoming one by accident.
 
 ### 3.3 A click is a capability with a fallback
 
@@ -367,6 +385,61 @@ if x, ok := caps.Expandable(); ok {
 Nothing loops over "all capabilities" at runtime; the framework never calls a
 capability the UI did not ask for. That is the guard against capability soup.
 
+### 3.5 The shell asks a provider; the menu is generated
+
+The shell cannot import the editor, so the editor registers a provider:
+
+```go
+type Rect struct{ X, Y, W, H float32 }
+
+type Target struct {
+    Kind   Kind   // what the caller believes the block is
+    Source Range  // the range to resolve
+    Rect   Rect   // where it is, for anchoring chrome
+}
+
+type Provider func(Target) Capabilities
+```
+
+The provider resolves by source range and **checks the kind claim**: a range
+that holds another kind is a miss, and a miss is an empty `Capabilities`, so
+the shell's fallback is the default behaviour. The editor's
+`CapabilitiesProvider()` is one closure; the shell holds it, calls it when it
+needs an answer (menu open, preview, tooltip), and never sees a `leaf`.
+
+The first consumer is the block menu:
+
+```go
+type MenuItem struct {
+    ID      string // MenuItemOpen / MenuItemCopy / MenuItemToggleExpand
+    Label   string
+    Enabled bool
+    Checked bool
+}
+
+type MenuLabels struct{ Open, Copy, Expand, Collapse string }
+
+func MenuItems(caps Capabilities, click ClickContext, labels MenuLabels) []MenuItem
+```
+
+Fixed order, one item per capability:
+
+| item | emitted when | state |
+|---|---|---|
+| `open` | `ClickAction(click) == ClickOpen` | — |
+| `copy` | `CopySource` present | — |
+| `toggle-expand` | `Expandable` present and policy ≠ `ExpandNever` | `Checked` = expanded, label = expand/collapse |
+
+Labels come from the caller, so the framework carries no product strings. A
+block with no capabilities produces no items, which leaves the caller's
+generic menu untouched — the same fallback rule as the click. The image menu's
+*reference copy* (`![[…]]`) stays outside `CopySource`: it is the image
+object's action, not a copy of the block's Markdown, so the image branch keeps
+it and adds the generated source toggle. The generic cut/copy/paste also stay
+outside, because they are about the text selection; `Copy` already routes a
+whole-block selection through `CopySource`, so the generated `copy` item would
+be a duplicate.
+
 ---
 
 ## 4. What it must not become
@@ -418,6 +491,7 @@ renderer, input layer, and editor still decide and do.**
 | 8 | `block_drag.go:blockSpanAt` | kind/`wholeBlock` reconstruction | `caps.Draggable.DragPayload` |
 | 9 | `vimhost.go:vimHostForLeaf` | `pictureBlock` + geometry | `caps.CaretHost` |
 | 10 | `inline_wiki_suggestions_adapter.go:wikiLinkHoverAt` + `setWikiHover` | link range → target → app callback | `caps.HoverCard().CardFor(CardNoteLink)` |
+| 11 | `virtual_view.go:menu` + `imageActionsView` | image/text/table menus built by hand | `Provider` + `MenuItems` (open, source toggle) |
 
 Also collapsed early, though not in the top ten because they are one-liners:
 `image_slot.go:dismissPictureEnteredOutside`, `production_editor.go:876`
@@ -447,25 +521,41 @@ Also collapsed early, though not in the top ten because they are one-liners:
 | 1 | editor adapter: kind → caps table, per-leaf values | ~220 LOC |
 | 2 | copy: paragraph + table adapters, one call-site swap, equivalence tests | ~110 LOC |
 | 3 | expand: `slotOverflow`, `toggleSource` via `Expandable` | ~80 LOC changed |
-| 4 | hover card: link + maths specs; `PreviewAllowed` routed | ~70 LOC |
+| 4 | hover card: construct-ruled link + maths specs; `PreviewAllowed` routed | ~90 LOC |
 | 5 | click: image `ClickSelect`, link `ClickOpen`, default fallback | ~60 LOC |
-| 6 | remaining top-ten sites, one commit each | ~300 LOC |
+| 6 | provider + menu: `Provider`, `MenuItems`, the editor's three menus | ~120 LOC |
+| 7 | remaining top-ten sites, one commit each | ~300 LOC |
 
-The first slice is steps 0–5. Steps after that can be picked off independently;
+The first slice is steps 0–6. Steps after that can be picked off independently;
 none of them needs the previous one to compile.
 
 ---
 
 ## 6. Risks
 
-- **Per-frame allocation.** Building `Capabilities` per block per frame boxes
-  adapter structs into interface values. Measured on this slice,
-  `BenchmarkCapabilitiesBuild` is **56 ns/op, 24 B/op, 1 alloc/op** for a
+- **Per-frame allocation.** Building `Capabilities` boxes adapter structs
+  into interface values. Measured on this slice,
+  `BenchmarkCapabilitiesBuild` is **52.6 ns/op, 24 B/op, 1 alloc/op** for a
   table's three values plus the registry lookup; the value-sized
   `Capabilities` (bitmask + fixed array) and adapters holding only
-  `{editor, leaf}` are what keep it there. A block asks for its capabilities
-  at the surfaces that need them (a source slot, a press, a copy), not once
-  per leaf per frame, so the cost is per interaction. If it regresses, the
+  `{editor, leaf}` are what keep it there.
+
+  Where it is called matters more than the number, so here is the audit:
+
+  | site | frequency | in a shaping loop? |
+  |---|---|---|
+  | `slotOverflow` (from `codeView`) | once per code/math/raw leaf per **layout** | no: it runs after the line runs are built and only picks the `TextShape` |
+  | `toggleSource` | per control click | no |
+  | `clickActionAt` | per pointer press | no |
+  | `hoverCardFor` | per link hover; per frame while a formula is being edited | no |
+  | `blockCopyRepresentations` | per copy | no |
+  | `CapabilitiesProvider` | per shell query (menu open, preview) | no |
+  | `blockMenuItems` | per menu open | no |
+
+  Nothing calls `blockCaps` from `builder.inlines`, `builder.textRun`, or the
+  code-run loop; the one layout-time call is `slotOverflow`, once per
+  non-panel view. The provider is **not** called once per block per frame:
+  the shell calls it when it needs an answer. If this regresses, the
   fallback is to cache one `Capabilities` per revision in the arena, keyed by
   leaf line — not a map per frame.
 - **Cache invalidation.** Capability values read live editor state
@@ -480,10 +570,11 @@ none of them needs the previous one to compile.
   the pointer is on" into a kind + offset. That translation is where the
   design will leak first; the first slice keeps it in one function
   (`blockCaps`) so it can be fixed once.
-- **Policy semantics drift.** `ExpandNever` reading the manual toggle while
-  the other policies ignore it is a sharp edge. It is documented and tested;
-  if a second manual-toggle surface appears, the enum should gain a
-  `ExpandManual` name rather than overloading `Never`.
+- **Provider staleness.** A provider closure reads the editor's live state,
+  so the shell must drop it when the editor is replaced (document reload,
+  split move). Returning a `Provider` from the editor rather than registering
+  it globally is what makes that ownership obvious; a global registry would
+  keep answering for a dead editor.
 - **Test coupling.** Existing tests assert on private fields
   (`sourceOK`, `vimImageEnter`). The adapters must preserve those fields as
   the storage of record for the first slice so the 45 `pictureBlock` test
@@ -500,15 +591,36 @@ Three integrations, all adapters, no drawing change:
    produces byte-identical clipboard data to today; a sub-range, a table
    region, or a multi-block selection keeps the existing selection path.
 2. **Expand** — `Expandable` + `ExpandPolicy` on the image
-   (`ExpandOnCaretEnter`) and the table (`ExpandNever`, toggled by its
-   control), routed through `slotOverflow` and `toggleSource`.
-3. **HoverCard** — `HoverCard` + two triggers: the wiki-link popup
-   (`TriggerHover`; the renderer keeps its own 450 ms dwell) and the
-   inline-maths result (`TriggerCaretInside`, no dwell). The note card still
-   renders through `linkpreview`; only the decision is new.
+   (`ExpandOnCaretEnter`) and the table/code fence (`ExpandManual`, owned by
+   their controls), routed through `slotOverflow` and `toggleSource`.
+3. **HoverCard** — the construct's rule, hosted by the block: the wiki-link
+   popup (`TriggerHover`; the renderer keeps its own 450 ms dwell) and the
+   inline-maths result (`TriggerCaretInside`). A range that does not hold the
+   construct gets no card.
 4. **Clickable** — the image press returns `ClickSelect` and the wiki-link
    press returns `ClickOpen`; every other press returns `ClickDefault` and
    the caret enters exactly as it does now.
+5. **Provider + MenuSource** — `CapabilitiesProvider()` gives the shell a
+   range → capabilities lookup; `blockMenuItems` feeds the editor's context
+   menu (open, source toggle) and the image menu, so the three menus share
+   one generator.
+
+## 8. Decisions from the first review
+
+1. **Cards: the block hosts, the construct decides.** `CardFor` is a delegate;
+   the rule table is keyed on the construct, and the range must really hold
+   it. A paragraph hosts a note card and a maths card; a plain-text range
+   hosts neither. This keeps the block table from growing per-inline
+   exceptions and keeps a link from becoming a leaf by accident.
+2. **`ExpandNever` means cannot expand; `ExpandManual` owns the toggle.** The
+   table's source view and the code fence's label are `ExpandManual`; a
+   control-driven block press would be `ClickToggle`, not a reuse of
+   `Never`. Two names, two tests.
+3. **The shell gets a provider, not the editor.** A UI-free
+   `Provider(Target) Capabilities` is enough for `MenuSource`, the preview,
+   and a future tooltip; the menu is the first consumer and the proof. The
+   provider checks the kind claim and returns empty on a miss, so the
+   fallback is always the default behaviour.
 
 Open questions for the reviewer are at the end of the reply, not in this
 document: the design is meant to be read first, then argued with.
