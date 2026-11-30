@@ -1280,3 +1280,79 @@ func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }
+
+// TestSidebarFadesOnlyTheCutEdges is the tree's half of the shared overflow
+// rule: a long list thins the sidebar's own surface where rows continue, and a
+// settled end keeps it clear.
+func TestSidebarFadesOnlyTheCutEdges(t *testing.T) {
+	model := testModel()
+	model.ScrollEdge = true
+	model.Scroll = &ui.ScrollState{}
+	for i := 0; i < 40; i++ {
+		model.Tree = append(model.Tree, TreeRow{
+			Path:  fmt.Sprintf("vault/%02d.md", i),
+			Title: fmt.Sprintf("Note %02d", i),
+		})
+	}
+	var ctx *ui.Context
+	tester := ui.NewTester(func(c *ui.Context) {
+		ctx = c
+		Render(c, model, nil)
+	}, 320, 640)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	body := model.Scroll.Bounds(ctx)
+	if body.W <= 0 || body.H <= 0 {
+		t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
+	}
+	// Sample in the body's side padding, where only the surface and the fade
+	// paint: no row sits there.
+	sample := func(y float32) color.RGBA {
+		return tester.Image().RGBAAt(int(body.X)+2, int(y))
+	}
+	canvas := theme.Canvas(false)
+	want := color.RGBA{R: canvas.R, G: canvas.G, B: canvas.B, A: 255}
+	near := func(got color.RGBA, want color.RGBA) bool { return pixelDistance(got, want) <= 18 }
+
+	restTop := sample(body.Y + 2)
+	if near(restTop, want) {
+		t.Fatalf("the top faded before anything scrolled: %v", restTop)
+	}
+
+	// The wheel takes the list to its end: the top is cut, the foot is settled.
+	tester.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 2000)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	if model.Scroll.Y != model.Scroll.MaxY || model.Scroll.MaxY <= 0 {
+		t.Fatalf("the fixture list did not reach its end: %+v", model.Scroll)
+	}
+	if got := sample(body.Y + 2); !near(got, want) {
+		t.Fatalf("the scrolled top edge did not fade into the sidebar surface: %v", got)
+	}
+	if got := sample(body.Y + body.H - 2); near(got, want) {
+		t.Fatalf("the settled foot still faded: %v", got)
+	}
+
+	// In the middle both edges have more rows beyond them.
+	model.Scroll.Y = model.Scroll.MaxY / 2
+	tester.Frame()
+	tester.Frame()
+	if got := sample(body.Y + 2); !near(got, want) {
+		t.Fatalf("the cut top edge did not fade: %v", got)
+	}
+	if got := sample(body.Y + body.H - 2); !near(got, want) {
+		t.Fatalf("the cut bottom edge did not fade: %v", got)
+	}
+}
+
+func pixelDistance(a, b color.RGBA) int {
+	diff := func(v int) int {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	return diff(int(a.R)-int(b.R)) + diff(int(a.G)-int(b.G)) + diff(int(a.B)-int(b.B))
+}

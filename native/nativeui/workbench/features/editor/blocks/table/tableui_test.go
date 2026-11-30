@@ -66,3 +66,59 @@ func TestRowAndColumnAtPointClampTrailingEdges(t *testing.T) {
 		t.Fatalf("trailing column = %d, want 1", got)
 	}
 }
+
+// TestOverflowFadeMarksTheCutSide is the wide table's half of the shared
+// overflow rule: the paper thins on the side more columns continue, and the
+// other side stays clear. The bar band is not involved: a table scrolls
+// sideways inside the page.
+func TestOverflowFadeMarksTheCutSide(t *testing.T) {
+	page := ui.Rect{X: 0, Y: 0, W: 400, H: 300}
+	table := Table{
+		Bounds:           Rect{X: 100, Y: 100, W: 500, H: 120},
+		Viewport:         Rect{X: 100, Y: 100, W: 200, H: 120},
+		Columns:          []float32{0, 120, 260, 500},
+		Rows:             []float32{0, 40, 80, 120},
+		CellCounts:       []int{3, 3, 3},
+		HorizontalOffset: 0,
+	}
+	shot := func(offset float32) *ui.Tester {
+		host := &testHost{frame: Frame{Tables: []Table{table}}}
+		host.frame.Tables[0].HorizontalOffset = offset
+		component := New(host)
+		tester := ui.NewTester(func(c *ui.Context) {
+			ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
+			component.OverflowFade(c, page, host.Frame(), true)
+		}, 400, 300)
+		tester.Frame()
+		return tester
+	}
+	// The page paper, dark, in the cut band; white elsewhere.
+	img := shot(0).Image()
+	if got := img.RGBAAt(299, 160); got.R > 90 {
+		t.Fatalf("the table's right edge did not fade: %v", got)
+	}
+	if got := img.RGBAAt(101, 160); got.R < 200 {
+		t.Fatalf("the table faded on its settled left edge: %v", got)
+	}
+	img = shot(300).Image()
+	if got := img.RGBAAt(101, 160); got.R > 90 {
+		t.Fatalf("the table's left edge did not fade once scrolled: %v", got)
+	}
+	if got := img.RGBAAt(299, 160); got.R < 200 {
+		t.Fatalf("the table faded on its settled right edge: %v", got)
+	}
+	// Content that fits takes no fade at all.
+	short := table
+	short.Columns = []float32{0, 80, 180}
+	host := &testHost{frame: Frame{Tables: []Table{short}}}
+	component := New(host)
+	fitted := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
+		component.OverflowFade(c, page, host.Frame(), true)
+	}, 400, 300)
+	fitted.Frame()
+	img = fitted.Image()
+	if got := img.RGBAAt(299, 160); got.R < 200 {
+		t.Fatalf("a table that fits faded: %v", got)
+	}
+}
