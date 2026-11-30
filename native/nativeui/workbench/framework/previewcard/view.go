@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	// expandButton and expandIcon size the top-right affordance: a compact
-	// target that still reads as a glyph in the card's tight gutter.
-	expandButton = 18
-	expandIcon   = 11
+	// expandButton and expandIcon size the top-right affordance: a target
+	// big enough to hit and to read in the card's tight gutter.
+	expandButton = 24
+	expandIcon   = 14
 )
 
 // Render draws one card: its surface, a content viewport that clips (and
@@ -41,6 +41,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 		}
 	}
 	metrics := m.metrics(bodyLimit)
+	ramp := m.ramp(metrics)
 	chrome := chromeHeight(m, metrics)
 	if bodyLimit > chrome {
 		bodyLimit -= chrome
@@ -115,14 +116,14 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 					scroller = scroller.TrackScroll(m.Scroll.State)
 				}
 				scroller.Children(func() {
-					m.contentElement(c, geom, metrics, bodyLimit)
+					m.contentElement(c, geom, metrics, ramp, bodyLimit)
 				})
 			} else {
-				m.contentElement(c, geom, metrics, bodyLimit)
+				m.contentElement(c, geom, metrics, ramp, bodyLimit)
 			}
 			m.scrollEdges(c, geom, offset, maxOffset, viewportMax, overflow)
 		})
-		m.expandAffordance(c, cardEl)
+		m.expandAffordance(c, cardEl, geom)
 	})
 
 	if m.Measure != nil {
@@ -155,7 +156,7 @@ func (m ViewModel) surface(c *ui.Context) ui.Element {
 // expandAffordance draws the card's open-in-a-pane arrow in the small
 // padding at the top right, above the note. It shows only while the card is
 // hovered: a preview should not keep a button on every sheet.
-func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element) {
+func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element, geom *Geometry) {
 	if m.OnExpand == nil || !card.Hovered() {
 		return
 	}
@@ -173,7 +174,7 @@ func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element) {
 	button = button.OnClick(m.OnExpand)
 	button.Children(func() {
 		ui.Icon(c, icons.Fine("arrow-up-right")).Size(expandIcon, expandIcon).
-			TextColor(theme.Eyebrow(m.Dark))
+			TextColor(theme.Eyebrow(m.Dark)).Bind(&geom.Expand)
 	})
 }
 
@@ -201,16 +202,16 @@ func (m ViewModel) consumeWheel(c *ui.Context, geom *Geometry, ev ui.InputEvent)
 }
 
 // contentElement builds the reading column inside the viewport.
-func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdownui.PreviewMetrics, bodyLimit float32) ui.Element {
+func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdownui.PreviewMetrics, ramp TypeRamp, bodyLimit float32) ui.Element {
 	content := ui.Column(c).FillWidth().MinHeight(0).Padding(m.contentPad()).Bind(&geom.Content)
 	content.Children(func() {
 		if m.Eyebrow != "" {
-			ui.Text(c, m.Eyebrow).FontSize(m.metaDIP(metrics)).FontWeight(600).
+			ui.Text(c, m.Eyebrow).FontSize(ramp.Meta).FontWeight(600).
 				LineHeight(1.2).TextColor(theme.Eyebrow(m.Dark)).SingleLine().Ellipsis("…")
 			ui.Box(c).Height(eyebrowGap)
 		}
 		if !HasLeadingH1(m.Body) && m.Title != "" {
-			ui.Text(c, m.Title).FontSize(m.titleDIP(metrics)).FontWeight(650).
+			ui.Text(c, m.Title).FontSize(ramp.Title).FontWeight(650).
 				LineHeight(1.3).TextColor(theme.SidebarText(m.Dark)).Wrap().MaxLines(2).Ellipsis("…")
 			ui.Box(c).Height(titleGap)
 		}
@@ -222,7 +223,7 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 			ui.Text(c, text).FontSize(metrics.BodySize()).LineHeight(metrics.Leading()).
 				TextColor(color).Wrap()
 		} else if m.Body != nil {
-			body := markdownui.View(c, m.Body, m.bodyOptions(geom, metrics))
+			body := markdownui.View(c, m.Body, m.bodyOptions(geom, metrics, ramp))
 			if bodyLimit > 0 {
 				body = body.MaxHeight(bodyLimit)
 			}
@@ -230,7 +231,7 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 		}
 		if m.Footer != "" {
 			ui.Box(c).Height(footerGap)
-			ui.Text(c, m.Footer).FontSize(m.metaDIP(metrics)).LineHeight(1.2).
+			ui.Text(c, m.Footer).FontSize(ramp.Footer).LineHeight(1.2).
 				TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
 		}
 	})
@@ -245,9 +246,9 @@ func (m ViewModel) contentPad() float32 {
 // bodyOptions is the renderer's environment with the card's own layout on
 // top: the host may keep its resolvers, but never its type scale, its
 // callbacks or its image policy.
-func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics) markdownui.Options {
+func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics, ramp TypeRamp) markdownui.Options {
 	opts := m.Markdown
-	opts.BodyFontSize = bodyFontSize * metrics.Scale
+	opts.BodyFontSize = ramp.Body
 	opts.Padding = contentPad
 	if width := m.contentWidth(); width > 0 {
 		opts.ContentWidth = width
@@ -331,7 +332,7 @@ func (m ViewModel) scrollEdges(c *ui.Context, geom *Geometry, offset, maxOffset,
 	}
 	paper := theme.Paper(m.Dark)
 	if m.Scroll.Enabled && offset > 0.5 {
-		ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
+		ui.Box(c).Absolute().Left(0).Right(fadeBarBand).Top(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
 			Bind(&geom.FadeTop).
 			LinearGradient(ui.LinearGradient{Angle: 180, From: paper, To: paper.Alpha(0)})
 	}
@@ -341,7 +342,9 @@ func (m ViewModel) scrollEdges(c *ui.Context, geom *Geometry, offset, maxOffset,
 	if m.Scroll.Enabled && maxOffset > 0 && offset >= maxOffset-0.5 {
 		return
 	}
-	ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
+	// The fades stop short of the scrollbar's band: the bar is painted with
+	// the scroller, under them, and must not fade into the paper.
+	ui.Box(c).Absolute().Left(0).Right(fadeBarBand).Bottom(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
 		Bind(&geom.FadeBottom).
 		LinearGradient(ui.LinearGradient{Angle: 180, From: paper.Alpha(0), To: paper})
 }
@@ -503,18 +506,20 @@ func (m ViewModel) report(c *ui.Context, geom *Geometry, offset, maxOffset, prog
 		Content: geom.Content.Bounds(c), Body: geom.Body.Bounds(c),
 		ContentHeight: geom.Content.Bounds(c).H,
 		Offset:        offset, Max: maxOffset, Progress: progress,
+		Expand:  geom.Expand.Bounds(c),
 		Scrolls: viewport.H > 0 && geom.Content.Bounds(c).H > viewport.H+0.5,
 	}
 	// The fades are anchored to the viewport's edges, so their rects are
 	// the viewport's width whatever the content column is padded to.
 	if m.Scroll.EdgeFade > 0 {
+		fadeW := max(viewport.W-fadeBarBand, 0)
 		if m.Scroll.Enabled && offset > 0.5 {
-			layout.FadeTop = ui.Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: m.Scroll.EdgeFade}
+			layout.FadeTop = ui.Rect{X: viewport.X, Y: viewport.Y, W: fadeW, H: m.Scroll.EdgeFade}
 		}
 		if layout.Scrolls {
 			layout.FadeBottom = ui.Rect{
 				X: viewport.X, Y: viewport.Y + viewport.H - m.Scroll.EdgeFade,
-				W: viewport.W, H: m.Scroll.EdgeFade,
+				W: fadeW, H: m.Scroll.EdgeFade,
 			}
 		}
 	}

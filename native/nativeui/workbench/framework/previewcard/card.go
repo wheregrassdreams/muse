@@ -35,22 +35,42 @@ const (
 	// the tight gutter Obsidian gives its preview, no wider than the
 	// scrollbar's own inset from the card's edge.
 	DefaultCardPadding = 3
-	// DefaultContentPadding is the reading padding inside the viewport.
+	// DefaultContentPadding is the reading padding inside the viewport at
+	// the widest card. A narrower card spends less: see contentPadFor.
 	DefaultContentPadding = 18
+	// minContentPadding is the least reading padding a small card keeps, so
+	// the text never touches the card's gutter.
+	minContentPadding = 10
+	// contentPadRatio is the share of the card's width the reading padding
+	// may take before it is capped at the page-like maximum.
+	contentPadRatio = 0.07
 
 	// paperInset is the hairline theme.DressCard draws inside a card's
 	// edge: the content viewport starts after it as well as the padding.
 	paperInset   = 1
 	bodyFontSize = 10
 	contentPad   = 0.01
-	// metaSize is the chrome's quiet size, the eyebrow's and the footer's,
-	// before the card's scale (and MetaMax). titleSize is the title's.
+	// metaSize is the width-derived miniature's quiet size, the eyebrow's
+	// and the footer's; titleSize is its title's. They only build the grid
+	// card's ramp, never a host's chrome.
 	metaSize   = 9.5
 	eyebrowGap = 5
 	titleSize  = 22
 	titleGap   = 7
 	footerGap  = 6
+	// fadeBarBand is the strip at the viewport's right edge the edge fades
+	// leave to the scrollbar. The bar is 6 DIP wide and painted 3 DIP inside
+	// the card's edge, after the fades; a fade over that band would wash the
+	// thumb's ends into the paper.
+	fadeBarBand = 8
 )
+
+// TypeRamp is a card's own type scale, named rather than multiplied. A card
+// that shows a note at page size is not a big card: deriving its chrome from
+// one factor makes every adjustment cascade into the others.
+type TypeRamp struct {
+	Body, Title, Meta, Footer float32 // DIP
+}
 
 // ImageMode is how a card's pictures are sized.
 type ImageMode uint8
@@ -218,7 +238,9 @@ type Action struct {
 type Geometry struct {
 	Card, Viewport, Content, Body ui.Handle
 	FadeTop, FadeBottom           ui.Handle
-	Blocks                        []ui.Handle
+	// Expand is the open-in-a-pane glyph inside the affordance's button.
+	Expand ui.Handle
+	Blocks []ui.Handle
 
 	// applied is the offset the card last applied or reported, and
 	// lastOffset the Scroll.Offset the host last asked for, so a pointer
@@ -238,6 +260,8 @@ type Layout struct {
 	Blocks     []ui.Rect
 	FadeTop    ui.Rect
 	FadeBottom ui.Rect
+	// Expand is the affordance's glyph, zero when it is not drawn.
+	Expand ui.Rect
 	// ContentHeight is the whole content's height, clipped or not.
 	ContentHeight float32
 	Offset        float32
@@ -260,18 +284,11 @@ type ViewModel struct {
 
 	Dark  bool
 	Scale float32
-	// FontSize pins the note's body size, in DIPs, so a preview can
-	// continue the page's own type scale instead of a card's miniature.
-	// A set size takes precedence over Scale; zero takes the card's
-	// width-derived scale.
-	FontSize float32
-	// TitleMax and MetaMax cap the card's chrome type, in DIPs: the title,
-	// and the eyebrow, footer and meta line. The note itself keeps the
-	// body size it was asked for. A cap only ever lowers a size and never
-	// raises it, so a card whose body is small keeps its own proportions;
-	// zero means no cap, which is the grid's width-derived miniature.
-	TitleMax float32
-	MetaMax  float32
+	// TypeRamp names the card's four type sizes. A set Body makes the card
+	// draw at that ramp, chrome included; zero keeps the width-derived
+	// miniature the grid card is built on, so a host that hands over a
+	// note at page size (the hover popover) says so once, in Body.
+	TypeRamp TypeRamp
 	// Width is the card's outer width. The content width is what is left
 	// after both paddings.
 	Width float32
@@ -327,8 +344,20 @@ func (m ViewModel) scale() float32 {
 	return 1
 }
 
-// pads returns the card padding and the reading padding. A paper card has
-// the shared defaults; a bare one has none unless it says otherwise.
+// ContentPaddingFor is the reading padding a card of this width affords. A
+// small card cannot spend a page's margins: 7% of its width, kept between the
+// small card's minimum and the page-like maximum (185 -> 13, 300 -> 18).
+func ContentPaddingFor(width float32) float32 {
+	if width <= 0 {
+		return DefaultContentPadding
+	}
+	return min(max(contentPadRatio*width, minContentPadding), DefaultContentPadding)
+}
+
+// pads returns the card padding and the reading padding. A paper card has the
+// shared defaults and a reading padding that follows its width; a bare one has
+// none unless it says otherwise, so a host that wraps the card itself keeps
+// its own margins. The estimate and the drawing read this one rule.
 func (m ViewModel) pads() (card, content float32) {
 	card, content = m.CardPadding, m.ContentPadding
 	if m.Surface.Paper {
@@ -336,7 +365,7 @@ func (m ViewModel) pads() (card, content float32) {
 			card = DefaultCardPadding
 		}
 		if content <= 0 {
-			content = DefaultContentPadding
+			content = ContentPaddingFor(m.Width)
 		}
 	}
 	return card, content
@@ -391,13 +420,20 @@ func (m ViewModel) density() Density {
 	return d
 }
 
-// metrics builds the preview model the estimate and the drawing share.
+// metrics builds the preview model the estimate and the drawing share. The
+// renderer still sizes every block from one body scale; the ramp names the
+// body, and the scale is only how the renderer spells it.
 func (m ViewModel) metrics(height float32) markdownui.PreviewMetrics {
 	metrics := markdownui.PreviewMetricsFor(m.contentWidth(), height, m.scale())
-	if m.FontSize > 0 {
-		// A host that knows the page's type asks for its size, not the
-		// width-derived miniature: the preview continues the document.
-		metrics.Scale = m.FontSize / markdownui.PreviewBodySize
+	if m.TypeRamp.Body > 0 {
+		metrics.Scale = m.TypeRamp.Body / markdownui.PreviewBodySize
+		// A card that shows a page at page size also takes the card's
+		// heading ratios, so an H1 on it is not a masthead over its body.
+		metrics.Headings = markdownui.CardHeadings
+		// The card's display formula follows the same ramp rather than the
+		// page's 18 DIP reference.
+		metrics.MathRatio = markdownui.CardMathRatio
+		metrics.MathDraw = markdownui.CardMathDraw
 	}
 	d := m.density()
 	metrics.BodyLineHeight = d.LineHeight
@@ -406,39 +442,56 @@ func (m ViewModel) metrics(height float32) markdownui.PreviewMetrics {
 	return metrics
 }
 
+// ramp is the card's type scale: the host's if it named one, else the grid's
+// miniature, computed once from the width. A ramp that names only a body
+// keeps the card's own chrome proportions, so a host that knows the page's
+// size does not have to restate the title and the meta.
+func (m ViewModel) ramp(metrics markdownui.PreviewMetrics) TypeRamp {
+	r := m.TypeRamp
+	if r.Body > 0 {
+		if r.Title <= 0 {
+			r.Title = min(r.Body*1.4, 24)
+		}
+		if r.Meta <= 0 {
+			r.Meta = r.Body * 0.72
+		}
+		if r.Footer <= 0 {
+			r.Footer = r.Meta
+		}
+		return r
+	}
+	s := metrics.Scale
+	return TypeRamp{Body: bodyFontSize * s, Title: titleSize * s, Meta: metaSize * s, Footer: metaSize * s}
+}
+
 // BodySize is the body text size the card draws, in DIPs. A test or a host
 // can hold it against the document's own size.
 func (m ViewModel) BodySize() float32 {
-	return m.metrics(0).BodySize()
+	return m.ramp(m.metrics(0)).Body
 }
 
-// TitleSize is the title's text size the card draws, in DIPs, after TitleMax.
+// TitleSize is the title's text size the card draws, in DIPs.
 func (m ViewModel) TitleSize() float32 {
-	return m.titleDIP(m.metrics(0))
+	return m.ramp(m.metrics(0)).Title
 }
 
-// MetaSize is the eyebrow's and the footer's text size, in DIPs, after
-// MetaMax.
+// MetaSize is the eyebrow's text size, in DIPs.
 func (m ViewModel) MetaSize() float32 {
-	return m.metaDIP(m.metrics(0))
+	return m.ramp(m.metrics(0)).Meta
 }
 
-// titleDIP and metaDIP are the chrome sizes at a metrics scale. A cap is an
-// upper bound only: a small preview keeps the proportion its scale gives it
-// rather than being forced up to a larger card's chrome.
-func (m ViewModel) titleDIP(metrics markdownui.PreviewMetrics) float32 {
-	return capSize(titleSize*metrics.Scale, m.TitleMax)
+// FooterSize is the footer's text size, in DIPs.
+func (m ViewModel) FooterSize() float32 {
+	return m.ramp(m.metrics(0)).Footer
 }
 
-func (m ViewModel) metaDIP(metrics markdownui.PreviewMetrics) float32 {
-	return capSize(metaSize*metrics.Scale, m.MetaMax)
-}
+// MathSize is the size a display formula is typeset at, in DIPs.
+func (m ViewModel) MathSize() float32 { return m.metrics(0).MathSize() }
 
-func capSize(size, limit float32) float32 {
-	if limit > 0 && size > limit {
-		return limit
-	}
-	return size
+// HeadingSize is the size the note's heading at level is drawn at, in DIPs.
+func (m ViewModel) HeadingSize(level int) float32 {
+	metrics := m.metrics(0)
+	return metrics.HeadingSize(level, m.ramp(metrics).Body)
 }
 
 // HasLeadingH1 reports whether the note opens with its own top-level heading,
@@ -452,19 +505,20 @@ func HasLeadingH1(doc *markdownui.Doc) bool {
 }
 
 // chromeHeight is the room the eyebrow, the title and the footer take above
-// and below the note's blocks. It is the same rule Render draws.
+// and below the note's blocks. It reads the same ramp Render draws, so the
+// estimate and the card cannot disagree about the chrome.
 func chromeHeight(m ViewModel, metrics markdownui.PreviewMetrics) float32 {
+	r := m.ramp(metrics)
 	h := float32(0)
 	if m.Eyebrow != "" {
-		h += m.metaDIP(metrics)*1.2 + eyebrowGap
+		h += r.Meta*1.2 + eyebrowGap
 	}
 	if !HasLeadingH1(m.Body) && m.Title != "" {
-		size := m.titleDIP(metrics)
-		lines := markdownui.EstimateLines(m.Title, size, metrics.ContentWidth)
-		h += float32(lines)*size*1.3 + titleGap
+		lines := markdownui.EstimateLines(m.Title, r.Title, metrics.ContentWidth)
+		h += float32(lines)*r.Title*1.3 + titleGap
 	}
 	if m.Footer != "" {
-		h += footerGap + m.metaDIP(metrics)*1.2
+		h += footerGap + r.Footer*1.2
 	}
 	return h
 }

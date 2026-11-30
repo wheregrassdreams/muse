@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	texmath "muse/markdown/math"
 )
 
 // widthOverflow renders the document in a box exactly width DIPs wide, in a
@@ -280,5 +281,48 @@ func TestCardHeadingsAreOptIn(t *testing.T) {
 		if got := card.HeadingSize(tc.level, body); absFloatTest(got-tc.want) > 0.001 {
 			t.Fatalf("card H%d %.2f DIP, want %.2f DIP", tc.level, got, tc.want)
 		}
+	}
+}
+
+// TestCardMathFollowsTheRamp: inside a card a display formula stands a little
+// proud of the body instead of towering over it at the page's 18 DIP
+// reference, and its block's room follows the body's line pitch. Inline maths
+// stays at the text's own size, and the page's own formula sizing is
+// untouched.
+func TestCardMathFollowsTheRamp(t *testing.T) {
+	card := PreviewMetrics{Scale: 1.44, ContentWidth: 356, BodyLineHeight: 1.4}
+	card.MathRatio, card.MathDraw = CardMathRatio, CardMathDraw
+	body := card.BodySize()        // 14.4
+	pitch := body * card.Leading() // 20.16
+	if got := card.MathSize(); absFloatTest(got-CardMathRatio*body) > 0.001 {
+		t.Fatalf("card display maths typeset at %.2f, want %.2f (1.4 x body)", got, CardMathRatio*body)
+	}
+	if band := card.MathBand(); band < 1.2*pitch || band > 1.5*pitch {
+		t.Fatalf("card display block %.2f DIP, want 1.2-1.5 x the %.2f DIP line pitch", band, pitch)
+	}
+	// The formula fits the block it is given, and is not the page's 3.4x box.
+	expr := `F_1 = 2 \cdot (P \cdot R)/(P+R)`
+	visual := RenderMathVisual(expr, float64(card.MathSize()), false, true, "")
+	if visual == nil || visual.Bitmap() == nil {
+		t.Fatal("the display formula did not typeset")
+	}
+	_, h := visual.Bitmap().Size()
+	if painted := float32(h) * 72 / texmath.MathDPI * card.MathDraw; painted > card.MathBand()+0.01 {
+		t.Fatalf("the formula paints %.2f DIP into a %.2f DIP block", painted, card.MathBand())
+	}
+	// Inline maths keeps the sentence's own size.
+	inline := RenderMathVisual(`O(n \log n)`, float64(body), false, false, "")
+	_, ih := inline.Bitmap().Size()
+	if painted := float32(ih) * 72 / texmath.MathDPI; painted > body*1.05 {
+		t.Fatalf("inline maths paints %.2f DIP at a %.2f DIP body", painted, body)
+	}
+
+	// The page keeps the formula it has always drawn.
+	page := PreviewMetrics{Scale: 1.6}
+	if got := page.MathSize(); absFloatTest(got-18*1.6) > 0.001 {
+		t.Fatalf("page display maths %.2f DIP, want the unchanged %.2f", got, 18*1.6)
+	}
+	if got, want := page.MathBand(), float32(max(previewMathBandRatio*18*1.6, 20)); absFloatTest(got-want) > 0.001 {
+		t.Fatalf("page display band %.2f, want the unchanged %.2f", got, want)
 	}
 }
