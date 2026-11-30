@@ -134,15 +134,15 @@ func TestIconSitsThinMutedAndCentred(t *testing.T) {
 	if h := maxY - minY + 1; h != 2 {
 		t.Fatalf("icon stroke = %d rows, want the 2 rows of a one-pixel hairline", h)
 	}
-	// That half coverage is why the muted ink paints about 194 (42% black
-	// over the 245 fill), where lucide's 2 DIP stroke would cover two thirds
-	// of each row and paint about 176.
+	// That half coverage is why the ink paints about 162 (68% black over the
+	// 245 fill), where lucide's 2 DIP stroke would cover two thirds of each
+	// row and paint about 134.
 	c := pixel(img, minX+1, minY)
 	if c.R != c.G || c.G != c.B {
 		t.Fatalf("icon ink = %+v, want the theme's muted grey", c)
 	}
-	if c.R < 185 || c.R > 205 {
-		t.Fatalf("icon ink = %d, want the muted grey of a thin, half-covered stroke (about 194)", c.R)
+	if c.R < 153 || c.R > 171 {
+		t.Fatalf("icon ink = %d, want the muted grey of a thin, half-covered stroke (about 162)", c.R)
 	}
 }
 
