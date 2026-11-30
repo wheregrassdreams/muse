@@ -218,7 +218,9 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 				LineHeight(1.3).TextColor(theme.SidebarText(m.Dark)).Wrap().MaxLines(2).Ellipsis("…")
 			ui.Box(c).Height(titleGap)
 		}
-		if text, ok := m.State.text(); ok {
+		if m.preparing() {
+			textSkeleton(c, metrics)
+		} else if text, ok := m.State.text(); ok {
 			color := c.Theme().TextMuted
 			if m.State.Error != "" {
 				color = c.Theme().Danger
@@ -239,6 +241,29 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 		}
 	})
 	return content
+}
+
+// textSkeleton is the card's text while the note is being prepared: three
+// rounded bars at the body's line pitch, the first full width and the last
+// short, as a page's first paragraph reads. The body text replaces them in
+// the same column, so the card's chrome does not move when it arrives.
+func textSkeleton(c *ui.Context, metrics markdownui.PreviewMetrics) {
+	body := metrics.BodySize()
+	if body <= 0 {
+		return
+	}
+	line := max(body*0.72, 4)
+	gap := max(body*metrics.Leading()-line, 2)
+	for i, share := range [...]float32{1, 0.94, 0.62} {
+		if i > 0 {
+			ui.Box(c).Height(gap)
+		}
+		bar := ui.Box(c).FillWidth().Height(line).Radius(min(line/2, 4)).
+			Background(c.Theme().Surface)
+		if share < 1 {
+			bar = bar.MaxWidthPercent(share * 100)
+		}
+	}
 }
 
 // contentPads is the reading padding the content column draws on each axis.
@@ -270,6 +295,9 @@ func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics
 	opts.CellEdit = nil
 	opts.OnImagePreview = m.OnImagePreview
 	opts.ImageFit = imageFit(m.Images)
+	// A fitted picture is decoded for the box it is drawn in, not for the
+	// source: a 3000-pixel photo in a 380-DIP card keeps 0.4 megapixels.
+	opts.ImageTargetWidth = m.imageTargetWidth()
 	opts.ImageMaxWidth = 0
 	opts.ImageMaxHeight = 0
 	opts.ImageRadius = m.Images.Radius

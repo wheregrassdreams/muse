@@ -7,6 +7,8 @@
 package previewcard
 
 import (
+	"math"
+
 	"github.com/egoist/mygo/ui"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
@@ -64,6 +66,11 @@ const (
 	// the card's edge, after the fades; a fade over that band would wash the
 	// thumb's ends into the paper.
 	fadeBarBand = 8
+	// previewImageScale is the device pixels per DIP a card's pictures are
+	// decoded for. The renderer paints DIPs onto a Retina surface, so the 2x
+	// pixels are the ones on screen; a card never magnifies its pictures, and
+	// the editor keeps its own source-resolution path.
+	previewImageScale = 2
 )
 
 // TypeRamp is a card's own type scale, named rather than multiplied. A card
@@ -322,6 +329,11 @@ type ViewModel struct {
 	Selection *Selection
 	State     Placeholder
 
+	// Preparing says the host is still reading or parsing the note. The
+	// card then draws its text as a skeleton of rounded lines rather than
+	// the note's body, so a preview's first frames already hold the shape
+	// they are about to fill.
+	Preparing bool
 	// Focused makes the card a keyboard target for its page and mark keys.
 	Focused bool
 	// Label is the card's accessible name; Title is used when empty.
@@ -403,6 +415,29 @@ func (m ViewModel) viewportInset() float32 {
 	}
 	card, _, _ := m.pads()
 	return card
+}
+
+// preparing reports whether the note's body is still on its way: the host
+// said so, or it is showing the loading placeholder without a parsed note.
+// Either way the card draws its text skeleton instead of status words.
+func (m ViewModel) preparing() bool {
+	if m.Preparing {
+		return true
+	}
+	return m.Body == nil && m.State.Loading != "" && m.State.Error == ""
+}
+
+// imageTargetWidth is the device-pixel width a preview's pictures are decoded
+// for: the content box at the display's scale, never upscaled by the decoder.
+// Zero leaves the source resolution (the card does not fit pictures).
+func (m ViewModel) imageTargetWidth() int {
+	if m.Images.Mode == ImageNatural {
+		return 0
+	}
+	if w := m.contentWidth(); w > 0 {
+		return max(int(math.Ceil(float64(w)*previewImageScale)), 1)
+	}
+	return 0
 }
 
 // contentWidth is the width the text may use: the card, less the viewport's
