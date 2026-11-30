@@ -86,10 +86,10 @@ type ViewModel struct {
 	MoreItems []MenuItem
 	// Scroll keeps the horizontal strip's scrolling in the host's state.
 	Scroll *ui.ScrollState
-	// Motion keeps the strip's own animation memory: the scroll tween that
-	// brings an activated tab into view. The host keeps it beside the reorder
-	// state, which it already threads through every frame; unset draws the
-	// strip still.
+	// Motion keeps the strip's own animation memory: the tabs growing in or
+	// shrinking out, and the scroll tween that reveals an activated tab. The
+	// host keeps it beside the reorder state, which it already threads
+	// through every frame; unset draws the strip still.
 	Motion *Motion
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
@@ -205,18 +205,32 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	dark := c.Theme().Dark
 
+	// The widths the strip settles at, and the ones it shows this frame: a tab
+	// just added grows from nothing, and one just closed shrinks out.
+	widths := allocateTabs(c, model.Tabs)
+	shown := make([]acting, len(widths))
+	for i, w := range widths {
+		shown[i] = acting{width: w, ink: 1}
+	}
+	var leaving []exit
+	if model.Motion != nil {
+		dragging := model.Drag != nil && model.Drag.Drag.Active()
+		shown, leaving = model.Motion.settle(c, model.Tabs, widths, dragging)
+	}
+	items := layoutPills(model.Tabs, widths, shown, leaving)
+	// A ghost still needs the strip's row, but the last tab closing leaves
+	// none: the empty bar draws the Home pill and the plus flush, as before.
 	showTabs := len(model.Tabs) > 0
 	leftWidth := float32(0)
 	if model.Mode == Flat && model.ShowHistory {
 		leftWidth += 2 * navSize
 	}
-	widths := allocateTabs(c, model.Tabs)
 	stripWidth := float32(0)
-	if len(widths) > 0 {
-		for _, w := range widths {
-			stripWidth += w
+	if len(items) > 0 {
+		for _, item := range items {
+			stripWidth += item.shown
 		}
-		stripWidth += float32(len(widths)-1) * tabGap
+		stripWidth += float32(len(items)-1) * tabGap
 	}
 	// The Home pill scrolls with the tabs: it is the first item of the
 	// content, so scrolling away from the start takes it out of view and
@@ -366,7 +380,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						}
 						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
 						})
 						pills.Width(stripWidth + extra)
 						plusButton(c, dispatch)
@@ -424,7 +438,8 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if model.Drag != nil {
 		model.Drag.Drag.Settle()
 	}
-	// A reveal tween needs the frames that carry it on.
+	// A tween, a tab growing in and a tab shrinking out all need the frames
+	// that carry them on.
 	if model.Motion != nil && model.Motion.moving(c) {
 		c.After(16 * time.Millisecond)
 	}
@@ -473,17 +488,53 @@ func flowLayout(tabs []Tab, widths []float32, dragged, insertAt int, gap float32
 	return xs, gapX
 }
 
+// pillItem is one child of the strip's row this frame: a tab, or the ghost of
+// one that closed and is still shrinking out.
+type pillItem struct {
+	tab   Tab
+	index int // its place among the model's tabs, -1 for a ghost
+	full  float32
+	shown float32
+	ink   float32
+}
+
+// layoutPills puts the strip's children in the order they stand: a ghost where
+// the tab it came from closed, among the tabs that stay.
+func layoutPills(tabs []Tab, widths []float32, shown []acting, leaving []exit) []pillItem {
+	items := make([]pillItem, 0, len(tabs)+len(leaving))
+	at := make([][]exit, len(tabs)+1)
+	for _, g := range leaving {
+		i := min(max(g.at, 0), len(tabs))
+		at[i] = append(at[i], g)
+	}
+	for i := 0; i <= len(tabs); i++ {
+		for _, g := range at[i] {
+			items = append(items, pillItem{tab: g.tab, index: -1, full: g.full, shown: g.width, ink: 1})
+		}
+		if i == len(tabs) {
+			break
+		}
+		items = append(items, pillItem{
+			tab: tabs[i], index: i, full: widths[i],
+			shown: shown[i].width, ink: shown[i].ink,
+		})
+	}
+	return items
+}
+
 // stripPills lays the strip's pills out in its own coordinates: the pills that
 // stay take their place in the flow the gap opened, the lifted one stays out of
 // the flow, and the gap is painted where a drop would put it.
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, dispatch func(Action)) (extra float32) {
+func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, dispatch func(Action)) (extra float32) {
 	now := c.Now()
 	natural := float32(0)
-	for i, tab := range model.Tabs {
-		if i == dragged {
+	others := len(model.Tabs) > 1
+	for _, item := range layoutPills(model.Tabs, widths, shown, leaving) {
+		tab := item.tab
+		if item.index >= 0 && item.index == dragged {
 			// Out of the flow, so the strip keeps its width and no gap stands
 			// where the pill was. It stays in the tree: a press ends with the
 			// element that carries it.
@@ -495,25 +546,45 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, stripWidth flo
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
 				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
+				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, 1, dispatch)
 			})
 			continue
 		}
 		target := natural
-		if x, ok := flow[i]; ok {
+		if x, ok := flow[item.index]; ok && item.index >= 0 {
 			target = x
 		}
 		dx := target - natural
-		if model.Drag != nil {
+		if model.Drag != nil && item.index >= 0 {
 			dx += model.Drag.Reflow.Slide(now, tab.ID, target)
 		}
-		if past := natural + dx + widths[i] - stripWidth; past > extra {
+		if past := natural + dx + item.shown - stripWidth; past > extra {
 			extra = past
 		}
-		ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-			tabView(c, tab, widths[i], len(model.Tabs) > 1, dark, model.Style, model.Drag, dispatch)
-		})
-		natural += widths[i] + tabGap
+		switch {
+		case item.index < 0:
+			// The ghost of a closed tab: it narrows from where it stood, so
+			// the tabs after it slide left instead of jumping, and it takes
+			// neither the pointer nor a tooltip on its way out.
+			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
+				IgnoreInput(true)
+			ghost.Children(func() {
+				tabView(c, tab, item.full, false, dark, model.Style, nil, 1, dispatch)
+			})
+		case item.shown < item.full:
+			// Growing in: the box opens while the pill inside keeps its full
+			// width, clipped, so the label is uncovered rather than re-wrapped
+			// narrower and narrower.
+			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
+			grow.Children(func() {
+				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, item.ink, dispatch)
+			})
+		default:
+			ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
+				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, item.ink, dispatch)
+			})
+		}
+		natural += item.shown + tabGap
 	}
 	// The gap is painted, not laid out: it marks where the pill would land
 	// without moving the strip's own width.
@@ -617,7 +688,9 @@ func pillTooltip(tab Tab) string {
 	return tab.Title + " · " + name
 }
 
-func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, style Style, drag *DragState, dispatch func(Action)) {
+// ink is how visible the pill's content is: 1 at rest, and on the way in only
+// part of it, so the label and the close button arrive behind the width.
+func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, style Style, drag *DragState, ink float32, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch style {
@@ -679,7 +752,11 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 		}
 	})
 	b.Children(func() {
-		ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center).Children(func() {
+		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		if ink < 1 {
+			content.Opacity(max(ink, 0))
+		}
+		content.Children(func() {
 			iconTint := theme.SidebarIcon(dark)
 			if tab.Active {
 				iconTint = theme.SidebarText(dark)
