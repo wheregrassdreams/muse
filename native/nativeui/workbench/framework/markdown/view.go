@@ -279,6 +279,15 @@ type rstyle struct {
 	markTop  bool
 }
 
+// headingSize is the size a heading is drawn at: the page's, or the card's
+// own ratios when the host asked the preview for them.
+func (s rstyle) headingSize(level int) float32 {
+	if m := s.o.Preview; m != nil {
+		return m.HeadingSize(level, s.o.BodyFontSize)
+	}
+	return HeadingSize(level, s.o.BodyFontSize)
+}
+
 func (s rstyle) inlineWidth() float32 {
 	if s.width > 0 {
 		return s.width
@@ -372,12 +381,12 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 		}
 		if b.HasMath {
 			ui.Column(c).Padding(pad, 0, 0, 0).Children(func() {
-				renderInlineMath(c, b.Inlines, s, HeadingSize(b.Level, s.o.BodyFontSize), HeadingWeight(b.Level), HeadingLineHeight(b.Level))
+				renderInlineMath(c, b.Inlines, s, s.headingSize(b.Level), HeadingWeight(b.Level), HeadingLineHeight(b.Level))
 			})
 			return
 		}
 		el := ui.RichText(c, uiSpans(c, b.Inlines, s)...).
-			FontSize(HeadingSize(b.Level, s.o.BodyFontSize)).
+			FontSize(s.headingSize(b.Level)).
 			FontWeight(HeadingWeight(b.Level)).Wrap().LineHeight(HeadingLineHeight(b.Level)).
 			Padding(pad, 0, 0, 0)
 		if s.o.OnBlockClick != nil {

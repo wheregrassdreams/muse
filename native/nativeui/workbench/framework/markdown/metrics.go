@@ -34,7 +34,17 @@ type PreviewMetrics struct {
 	// keep a picture to a share of its own height. Zero leaves only the
 	// media band's cap. The estimate and the drawing both use it.
 	ImageMaxHeight float32
+	// Headings, when set, replaces the page's heading ratios ({2.5, 1.7,
+	// 1.35, ...}) with a card's own: a heading in a preview is part of the
+	// note, not the page's masthead. Nil keeps the page's, which the grid's
+	// miniature draws.
+	Headings *[6]float32
 }
+
+// CardHeadings is the heading scale a preview card with the page's body uses:
+// at a 14.4 DIP body an H1 is 25.9 and an H2 20.9 DIP, so a card's headings
+// follow its body instead of the page's billboard ratios.
+var CardHeadings = &[6]float32{1.8, 1.45, 1.25, 1.12, 1.03, 1}
 
 // Leading is body text's line height as a multiple of its size.
 func (m PreviewMetrics) Leading() float32 {
@@ -105,6 +115,15 @@ func PreviewMetricsFor(contentWidth, height, base float32) PreviewMetrics {
 
 // BodySize is the body text size, in DIPs.
 func (m PreviewMetrics) BodySize() float32 { return PreviewBodySize * m.Scale }
+
+// HeadingSize is the size a heading at level takes in the preview: the
+// preview's own ratios when it has them, else the page's.
+func (m PreviewMetrics) HeadingSize(level int, body float32) float32 {
+	if m.Headings == nil {
+		return HeadingSize(level, body)
+	}
+	return body * m.Headings[min(max(level, 1), 6)-1]
+}
 
 // MathSize is the type size display math is typeset at, in DIPs. It keeps
 // the 1.8x relation to body text the editor's display formulas have.
@@ -292,7 +311,7 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 	width := m.ContentWidth
 	switch b.Kind {
 	case Heading:
-		size := HeadingSize(b.Level, body)
+		size := m.HeadingSize(b.Level, body)
 		return float32(estimateLines(textWidth(b.Inlines, size), width)) *
 			size * HeadingLineHeight(b.Level)
 	case Paragraph:

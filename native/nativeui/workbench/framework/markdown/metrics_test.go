@@ -257,3 +257,28 @@ func TestDensityDefaultsKeepTheEditorsLeading(t *testing.T) {
 		t.Fatalf("tight density estimates %.1f, not less than the default's %.1f", dense, loose)
 	}
 }
+
+// TestCardHeadingsAreOptIn keeps the page's heading ratios as the default:
+// only a host that asks for a card's headings gets the demoted ratios, so the
+// editor and the grid's miniature draw exactly what they always have.
+func TestCardHeadingsAreOptIn(t *testing.T) {
+	page := PreviewMetricsFor(300, 0, 1)
+	page.Scale = 1.44
+	if got := page.HeadingSize(1, page.BodySize()); got != HeadingSize(1, page.BodySize()) {
+		t.Fatalf("a preview without card headings drew H1 at %.2f, want the page's %.2f",
+			got, HeadingSize(1, page.BodySize()))
+	}
+	card := page
+	card.Headings = CardHeadings
+	body := card.BodySize()
+	for _, tc := range []struct {
+		level int
+		want  float32
+	}{
+		{1, 1.8 * body}, {2, 1.45 * body}, {3, 1.25 * body},
+	} {
+		if got := card.HeadingSize(tc.level, body); absFloatTest(got-tc.want) > 0.001 {
+			t.Fatalf("card H%d %.2f DIP, want %.2f DIP", tc.level, got, tc.want)
+		}
+	}
+}
