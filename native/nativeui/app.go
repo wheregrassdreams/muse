@@ -862,6 +862,7 @@ func (a *App) editorOptions() editorui.Options {
 		ResolveWikiLink:           a.resolveWikiLinkStyle,
 		OnImagePreview:            a.openImagePreview,
 		OnDiagramPreview:          a.openMermaidPreview,
+		OnCopied:                  a.notice,
 		SaveImage:                 a.saveEditorImage,
 		OnDropFiles:               a.openDroppedDocuments,
 		OnVaultItemDragOver: func() {
@@ -2563,6 +2564,10 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 			return markdownui.LoadImageAssetWithLocalFiles(path, "", a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
 		},
 		Anchor: func(c *ui.Context, state linkpreview.Snapshot) ui.Rect { return a.wikiPreviewAnchor(c, state) },
+		// A preview is bounded by the editor's pane, not the window: it must not
+		// sit over the sidebar, and the pane is also the room the above/below
+		// choice counts.
+		ContentPane: func() ui.Rect { return a.overlayPane },
 		OpenNote: func(path string) {
 			// The preview names the note vault-relative; a tab opens the
 			// absolute file the vault resolves.
