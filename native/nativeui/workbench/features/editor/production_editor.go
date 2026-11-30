@@ -159,6 +159,9 @@ type Options struct {
 	OnChange func()
 	// OnClose runs once when the editor surface releases its UI resources.
 	OnClose func()
+	// OnCopied reports what a successful copy put on the clipboard, for the
+	// app's "已复制图片" toast. The label is already localized.
+	OnCopied func(label string)
 	// OnLink opens a link the user Cmd-clicked (Ctrl-clicked).
 	OnLink func(url string)
 	// LinkNavigates is the ordinary-click policy: a press on a link opens it
