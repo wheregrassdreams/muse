@@ -3,6 +3,7 @@ package windowcontrols
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
 
 // FadeCache holds reusable shader values for one window's header fade.
@@ -17,11 +18,9 @@ type FadeCache struct {
 const FadeReach = 20
 
 // headerFadeBarGutter keeps the fade off the page's scrollbar. The strip spans
-// the editor pane to its right edge, and the bar is 6 DIP wide, 3 DIP inside
-// that edge: a fade across it washes the thumb's end into the paper. Ending the
-// strip 12 DIP short leaves the bar and its gutter unblurred while the note
-// under the band, which never reaches that far, still fades.
-const headerFadeBarGutter = 12
+// the editor pane to its right edge, so the shared bar band is measured from
+// that edge: a fade across it would wash the thumb's end into the paper.
+const headerFadeBarGutter = overflowfade.BarKeepOut
 
 const (
 	headerFadeVeil  = 0.2
@@ -143,7 +142,7 @@ func renderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeigh
 }
 
 func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32, tint ui.Color, veil bool) {
-	cover := min(max(scrollY/headerFadeRamp, 0), 1)
+	cover := overflowfade.Cover(scrollY, headerFadeRamp)
 	if cover <= 0 {
 		return
 	}
@@ -192,7 +191,7 @@ func RenderHeaderMask(c *ui.Context, cache *FadeCache, headerHeight, scrollY flo
 }
 
 func paintHeaderMask(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32) {
-	cover := min(max(scrollY/headerFadeRamp, 0), 1)
+	cover := overflowfade.Cover(scrollY, headerFadeRamp)
 	if cover <= 0 {
 		return
 	}

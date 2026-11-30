@@ -11,6 +11,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	mdoc "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
 	"muse/ui/scrollbar"
 )
@@ -91,7 +92,7 @@ func Render(c *ui.Context, model Model, scroll *ui.ScrollState, indicator *scrol
 			}
 			ui.Row(c).FillWidth().Height(panelBodyHeight).Children(func() {
 				ui.Column(c).Width(listWidth).FillHeight().MinWidth(0).Children(func() {
-					scrollui.QuietScroll(c, scroll, indicator).Fill().Children(func() {
+					list := scrollui.QuietScroll(c, scroll, indicator).Fill().Children(func() {
 						ui.Column(c).FillWidth().Padding(6, 8, 10, 8).Children(func() {
 							eyebrow(c, dark, locales.VaultLinksToHere())
 							if model.Busy {
@@ -134,6 +135,7 @@ func Render(c *ui.Context, model Model, scroll *ui.ScrollState, indicator *scrol
 							}
 						})
 					})
+					list = overflowfade.Attach(list, scroll, t.Background, overflowfade.SmallReach)
 				})
 				ui.Box(c).Width(1).FillHeight().Shrink(0).Background(theme.Divider(dark))
 				context(c, dark, model, dispatch)

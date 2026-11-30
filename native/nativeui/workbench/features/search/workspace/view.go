@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
 
 type Mode uint8
@@ -205,13 +206,14 @@ func renderBody(c *ui.Context, state *state, view View, count int, dispatch func
 		state.revealSelection = false
 	}
 	showScrollbar := scrollVisible(c, state)
-	ui.List(c, listState, len(view.Results), func(i int) {
+	list := ui.List(c, listState, len(view.Results), func(i int) {
 		result := view.Results[i]
 		renderResultRow(c, result, i == state.selected, state.query, view.FileIcon, view.IconTint, func() {
 			state.selectResult(i, false)
 			dispatchAction(dispatch, Action{Kind: OpenResult, Index: i, Result: result})
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Gap(6).TrackScroll(&state.scroll).Scrollbars(showScrollbar)
+	list = overflowfade.Attach(list, &state.scroll, t.Background, overflowfade.SmallReach)
 }
 
 func renderRecent(c *ui.Context, state *state, view View, dispatch func(Action)) {
@@ -227,7 +229,7 @@ func renderRecent(c *ui.Context, state *state, view View, dispatch func(Action))
 		state.revealSelection = false
 	}
 	showScrollbar := scrollVisible(c, state)
-	ui.List(c, listState, len(view.Recent), func(i int) {
+	recent := ui.List(c, listState, len(view.Recent), func(i int) {
 		item := view.Recent[i]
 		result := Result{Path: item.Path, Title: item.Title, PathLabel: item.PathLabel}
 		renderResultRow(c, result, i == state.selected, "", view.FileIcon, view.IconTint, func() {
@@ -235,6 +237,7 @@ func renderRecent(c *ui.Context, state *state, view View, dispatch func(Action))
 			dispatchAction(dispatch, Action{Kind: OpenRecent, Index: i, Recent: item})
 		})
 	}).FillWidth().Grow(1).MinHeight(100).Gap(6).TrackScroll(&state.scroll).Scrollbars(showScrollbar)
+	recent = overflowfade.Attach(recent, &state.scroll, t.Background, overflowfade.SmallReach)
 }
 
 func renderResultRow(c *ui.Context, result Result, selected bool, query string, fileIcon *ui.SVG, iconTint ui.Color, open func()) {

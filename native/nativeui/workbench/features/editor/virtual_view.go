@@ -752,6 +752,11 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// there as an overlay does.
 		tableUI := e.tableUI()
 		tableFrame := tableUI.Frame()
+		// The paper thins where a block's content is cut sideways (a code
+		// line, a picture slot), and where a wide table is; the table's chrome
+		// and menus paint after, so their controls stay crisp over the fades.
+		e.horizontalOverflowFade(c, b)
+		tableUI.OverflowFade(c, b, tableFrame, e.lk.dark)
 		// While a block is in the hand the page takes the release, a few DIP
 		// under a table too: the add-row strip and the cell menus are overlays
 		// that would otherwise take the pointer-up before the block's own drop

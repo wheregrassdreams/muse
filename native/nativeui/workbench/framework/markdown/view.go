@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"muse/locales"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
 
 const (
@@ -99,6 +100,15 @@ type Options struct {
 	Font string
 	// MonoFont is the code font family; "" means "monospace".
 	MonoFont string
+	// CodeNoWrap draws a fence's lines unwrapped and scrolls them sideways
+	// instead of wrapping at the content width. It is the preview preference
+	// for code; the zero value keeps the wrapping every preview had before it.
+	CodeNoWrap bool
+	// CodeScroll supplies the horizontal scroll state for the fence whose
+	// source starts at start, so an unwrapped block keeps its place between
+	// frames and can fade the edge it is cut on. Nil clips without a scroll or
+	// a fade.
+	CodeScroll func(start int) *ui.ScrollState
 	// Padding is the content padding in DIPs; 0 means 30.
 	Padding float32
 	// IndentStep is the nesting step for lists and quotes; 0 means 20.
@@ -471,12 +481,71 @@ func renderCode(c *ui.Context, b mdrender.Block, s rstyle) {
 			text = " "
 		}
 		highlighter := NewCodeHighlighter(b.Lang, t.Dark)
+		if s.o.CodeNoWrap {
+			renderUnwrappedCode(c, b, s, highlighter, t)
+			return
+		}
 		for _, line := range strings.Split(text, "\n") {
 			ui.RichText(c, highlighter.Line(line)...).
 				Font(s.o.MonoFont).FontSize(s.o.BodyFontSize * 0.875).
 				LineHeight(1.6).Wrap()
 		}
 	})
+}
+
+// renderUnwrappedCode scrolls a fence's lines sideways instead of wrapping
+// them, so a long line keeps its shape. The shared fade marks the side more
+// code continues on; with no host state there is nowhere to scroll from, and
+// the block clips silently as a fence in a fitted preview always did.
+func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter *CodeHighlighter, t *ui.Theme) {
+	state := (*ui.ScrollState)(nil)
+	if s.o.CodeScroll != nil {
+		state = s.o.CodeScroll(b.SourceStart)
+	}
+	scroller := ui.ScrollHorizontal(c).FillWidth().Scrollbars(false)
+	if state != nil {
+		scroller = scroller.TrackScroll(state)
+	}
+	scroller.Children(func() {
+		text := strings.TrimRight(b.Text, "\n")
+		if text == "" {
+			text = " "
+		}
+		for _, line := range strings.Split(text, "\n") {
+			ui.RichText(c, highlighter.Line(line)...).
+				Font(s.o.MonoFont).FontSize(s.o.BodyFontSize * 0.875).
+				LineHeight(1.6)
+		}
+	})
+	if state == nil {
+		return
+	}
+	// DrawOver runs after the lines, so the fade covers them; there is no bar
+	// to keep clear (an unwrapped fence hides it).
+	scroller.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
+		overflowfade.Paint(p, bounds, overflowfade.Fade{
+			Edges: codeEdges(state),
+			Reach: codeFadeReach,
+			// The panel is a translucent wash over the page; the fade wants
+			// the page its ink actually sits on, or it would thin nothing.
+			Tint: CodePanelColor(t.Dark).Over(t.Background),
+		})
+	})
+}
+
+// codeFadeReach is a shallow band: a code line's own edge is close to the ink
+// it cuts.
+const codeFadeReach float32 = 16
+
+// codeEdges is the fence's overflow signal from its scroll state: both sides
+// while the lines run past, neither once the reader reaches an end.
+func codeEdges(state *ui.ScrollState) overflowfade.Edges {
+	if state == nil {
+		return overflowfade.Edges{}
+	}
+	left, right := overflowfade.Cut(state.X, state.MaxX, state.MaxX > 0.5)
+	top, bottom := overflowfade.Cut(state.Y, state.MaxY, state.MaxY > 0.5)
+	return overflowfade.Edges{Top: top, Bottom: bottom, Left: left, Right: right}
 }
 
 func renderList(c *ui.Context, b mdrender.Block, depth int, s rstyle) {

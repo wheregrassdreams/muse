@@ -6,6 +6,7 @@ package outline
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/ui/scrollbar"
 )
 
@@ -105,7 +106,7 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 	if showScrollbar {
 		c.After(s.indicator.Remaining(c.Now()))
 	}
-	ui.List(c, nil, len(model.Headings), func(i int) {
+	list := ui.List(c, nil, len(model.Headings), func(i int) {
 		heading := model.Headings[i]
 		isSelected := i == s.activeRow
 		row := ui.Row(c).Height(26).Radius(6).Padding(0, 8, 0, 6+float32(max(heading.Level-1, 0))*14).
@@ -136,4 +137,5 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	}).Grow(1).Padding(0, 8).Gap(0).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
+	list = overflowfade.Attach(list, &s.scroll, t.Background, overflowfade.SmallReach)
 }

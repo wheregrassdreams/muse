@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/overflowfade"
 	appTheme "muse/theme"
 	"muse/ui/scrollbar"
 )
@@ -263,7 +264,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if showScrollbar {
 		c.After(model.Scroll.Indicator.Remaining(c.Now()))
 	}
-	ui.Scroll(c).Fill().TrackScroll(scroll).Scrollbars(showScrollbar).Children(func() {
+	panel := ui.Scroll(c).Fill().TrackScroll(scroll).Scrollbars(showScrollbar).Children(func() {
 		ui.Column(c).FillWidth().Padding(0, 18, 24, 18).Gap(10).Children(func() {
 			if len(model.Summary) > 0 {
 				renderSummary(c, model.Summary, model, dispatch)
@@ -289,6 +290,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	})
+	panel = overflowfade.Attach(panel, scroll, t.Background, overflowfade.SmallReach)
 }
 
 func renderSummary(c *ui.Context, fields []Field, model ViewModel, dispatch func(Action)) {

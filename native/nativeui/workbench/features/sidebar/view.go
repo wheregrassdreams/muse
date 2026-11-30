@@ -18,6 +18,7 @@ import (
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
 )
 
@@ -305,10 +306,6 @@ const (
 	// which is a lighter thing; 55% of it says "this one" and still reads.
 	rowSelectedFade = 0.55
 	footerHeight    = 32
-	// The rows blur as they slide under the section header, sharp again this
-	// far below it.
-	sidebarEdgeReach = 14
-	sidebarEdgeBlur  = 6
 	// The brand row holds the app's name only when the panel is at least
 	// this wide; below it the name would truncate to an ellipsis, so the
 	// logo alone carries the identity. The assistant button costs one more
@@ -369,22 +366,20 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
 		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(model.Scroll)
-		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
-			// The rows blur and give up their alpha into the window's own
-			// background: no band is painted, so a translucent sidebar keeps
-			// the desktop's colour under its edge.
-			if _, height := c.Size(); height > 0 {
-				frac := min(min(model.Scroll.Y, sidebarEdgeReach)/height, 0.5)
-				body = body.
-					GradedBlur(sidebarEdgeBlur, ui.LinearGradient{
-						Angle: 180, From: ui.RGB(0, 0, 0), To: ui.Transparent,
-						Start: 0, End: frac,
-					}).
-					MaskLinearGradient(ui.LinearGradient{
-						Angle: 180, From: ui.Transparent, To: ui.RGB(0, 0, 0),
-						Start: 0, End: frac,
-					})
-			}
+		if model.ScrollEdge && model.Scroll != nil {
+			// Rows dissolve into the sidebar's own surface where the scroll
+			// still has somewhere to go: a short reach, so the signal costs no
+			// row, and the tint of the surface behind them rather than a grey
+			// band. The Draw runs after the arrows and their bar, which is why
+			// the fades stop at the bar's band.
+			top, bottom := overflowfade.Cut(model.Scroll.Y, model.Scroll.MaxY, model.Scroll.MaxY > 0.5)
+			body = body.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
+				overflowfade.Paint(p, bounds, overflowfade.Fade{
+					Edges: overflowfade.Edges{Top: top, Bottom: bottom},
+					Reach: overflowfade.SmallReach,
+					Tint:  theme.Canvas(c.Theme().Dark),
+				})
+			})
 		}
 		body.Children(func() {
 			collectionRows(c, model.Collections, dispatch)
