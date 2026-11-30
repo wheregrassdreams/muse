@@ -260,7 +260,7 @@ func textSkeleton(c *ui.Context, metrics markdownui.PreviewMetrics) {
 			ui.Box(c).Height(gap)
 		}
 		bar := ui.Box(c).FillWidth().Height(line).Radius(min(line/2, 4)).
-			Background(c.Theme().Surface)
+			Background(c.Theme().Border.Alpha(0.35))
 		if share < 1 {
 			bar = bar.MaxWidthPercent(share * 100)
 		}

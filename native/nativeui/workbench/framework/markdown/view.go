@@ -823,7 +823,10 @@ func (s rstyle) drawImageSkeleton(c *ui.Context, asset *ImageAsset, wantW, wantH
 		fw, fh = fitInside(sw, sh, boxW, boxH)
 	}
 	ui.Row(c).FillWidth().Height(boxH).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		bar := ui.Box(c).Width(fw).Height(fh).Background(c.Theme().Surface)
+		// A third of the hairline over the paper: visible on the popover's
+		// off-white sheet, quiet enough to read as an empty slot, and it
+		// lifts above the dark paper instead of sinking into it.
+		bar := ui.Box(c).Width(fw).Height(fh).Background(c.Theme().Border.Alpha(0.35))
 		if s.o.ImageRadius > 0 {
 			bar = bar.Radius(s.o.ImageRadius)
 		}
