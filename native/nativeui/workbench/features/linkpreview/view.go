@@ -129,6 +129,8 @@ type ActionKind uint8
 const (
 	HoverChanged ActionKind = iota + 1
 	Dismiss
+	// Expand asks the host to open the previewed note in its own pane.
+	Expand
 )
 
 type Action struct {
@@ -195,18 +197,27 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 }
 
 // renderMarkdown draws the same card the overview grid draws, inside the
-// popover's own paper. The card stretches the note to fill the popover and
-// may scroll it; both paddings are the grid's, so the scrollbar and the
-// scroll edge sit the same distance from the edge on both surfaces.
+// popover's own paper. The note keeps the document's own type size, so the
+// preview reads as a continuation of the page rather than a miniature, and
+// it may scroll in place.
 func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme, box ui.Rect, dispatch func(Action)) {
+	previewcard.Render(c, markdownPreviewModel(model, box, t.Dark, dispatch))
+}
+
+// markdownPreviewModel is the shared card as the popover configures it. It
+// is separate so a test can hold the card's body size against the editor's.
+func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func(Action)) previewcard.ViewModel {
 	// The popover's border is its own hairline; the card starts inside it,
 	// so the note's content box is the grid's at the same width.
 	width := max(box.W-2, 0)
 	height := max(box.H-2, 0)
-	previewcard.Render(c, previewcard.ViewModel{
+	return previewcard.ViewModel{
 		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
-		Markdown: model.MarkdownOptions, Dark: t.Dark,
-		Width: width, Height: height,
+		Markdown: model.MarkdownOptions, Dark: dark,
+		// The host carries the page's body size in its Markdown options;
+		// the card draws at it, as the editor does.
+		FontSize: model.MarkdownOptions.BodyFontSize,
+		Width:    width, Height: height,
 		MaxHeight: max(height-2*previewcard.DefaultCardPadding, 0),
 		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
 		// The popover's box is the paper; the card is its content, from the
@@ -218,16 +229,21 @@ func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme, box ui.Rect, di
 			State: model.Scroll,
 		},
 		Geometry: model.Geometry,
-		Progress: true,
 		// Pictures open their own preview, as a click on a link's picture
 		// always did.
 		OnImagePreview: model.MarkdownOptions.OnImagePreview,
+		OnExpand: func() {
+			if dispatch != nil {
+				dispatch(Action{Kind: Expand})
+			}
+		},
+		ExpandLabel: locales.CommonExpand(),
 		OnDismiss: func() {
 			if dispatch != nil {
 				dispatch(Action{Kind: Dismiss})
 			}
 		},
-	})
+	}
 }
 
 func noteFolder(path string) string {
@@ -238,30 +254,41 @@ func noteFolder(path string) string {
 	return ""
 }
 
-// Place positions the card beside its trigger, preferring below then above,
-// while keeping the trigger's vertical range unobscured when possible.
+// Place positions the preview beside its trigger without ever covering the
+// trigger line. The line splits the window; the card goes to the roomier
+// side, downwards on a tie, leaving a gap from the line's near edge. Its
+// height stays as asked unless neither side can hold it, when it takes the
+// roomier side's room (down to minPlaceHeight) so a short window still gets
+// a readable card rather than an overlap.
 func Place(viewport, anchor ui.Rect, width, height float32) ui.Rect {
 	const (
 		edge = float32(8)
 		gap  = float32(12)
+		// minPlaceHeight is the least a compressed card keeps: below it a
+		// preview of a note would show too little to read.
+		minPlaceHeight = float32(120)
 	)
 	width = min(width, max(viewport.W-2*edge, 1))
-	height = min(height, max(viewport.H-2*edge, 1))
 	x := max(viewport.X+edge, min(anchor.X, viewport.X+viewport.W-width-edge))
-	below := anchor.Y + anchor.H + gap
-	above := anchor.Y - height - gap
-	bottom := viewport.Y + viewport.H - edge
 	topEdge := viewport.Y + edge
-	var y float32
-	switch {
-	case below+height <= bottom:
-		y = below
-	case above >= topEdge:
-		y = above
-	case bottom-below >= anchor.Y-topEdge:
-		y = max(topEdge, min(below, bottom-height))
-	default:
-		y = max(topEdge, min(above, bottom-height))
+	bottomEdge := viewport.Y + viewport.H - edge
+	// The trigger line's own room above and below, to the window's inner
+	// edges. A tie goes downwards.
+	above := anchor.Y - topEdge
+	below := bottomEdge - (anchor.Y + anchor.H)
+	down := below >= above
+	room := above
+	if down {
+		room = below
 	}
-	return ui.Rect{X: x, Y: y, W: width, H: height}
+	room = max(room-gap, 0)
+	h := height
+	if h > room {
+		h = min(height, max(room, minPlaceHeight))
+	}
+	y := anchor.Y - h - gap
+	if down {
+		y = anchor.Y + anchor.H + gap
+	}
+	return ui.Rect{X: x, Y: y, W: width, H: h}
 }

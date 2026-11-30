@@ -31,23 +31,24 @@ var (
 
 const (
 	// DefaultCardPadding is the band between the card's edge and its
-	// content viewport: the scrollbar and the scroll edge live here.
-	DefaultCardPadding = 5
+	// content viewport: the scrollbar and the scroll edge live here. It is
+	// the tight gutter Obsidian gives its preview, no wider than the
+	// scrollbar's own inset from the card's edge.
+	DefaultCardPadding = 3
 	// DefaultContentPadding is the reading padding inside the viewport.
 	DefaultContentPadding = 18
 
 	// paperInset is the hairline theme.DressCard draws inside a card's
 	// edge: the content viewport starts after it as well as the padding.
-	paperInset    = 1
-	bodyFontSize  = 10
-	contentPad    = 0.01
-	eyebrowSize   = 9.5
-	eyebrowGap    = 5
-	titleSize     = 22
-	titleGap      = 7
-	footerSize    = 9.5
-	footerGap     = 6
-	progressWidth = 2
+	paperInset   = 1
+	bodyFontSize = 10
+	contentPad   = 0.01
+	eyebrowSize  = 9.5
+	eyebrowGap   = 5
+	titleSize    = 22
+	titleGap     = 7
+	footerSize   = 9.5
+	footerGap    = 6
 )
 
 // ImageMode is how a card's pictures are sized.
@@ -258,6 +259,11 @@ type ViewModel struct {
 
 	Dark  bool
 	Scale float32
+	// FontSize pins the note's body size, in DIPs, so a preview can
+	// continue the page's own type scale instead of a card's miniature.
+	// A set size takes precedence over Scale; zero takes the card's
+	// width-derived scale.
+	FontSize float32
 	// Width is the card's outer width. The content width is what is left
 	// after both paddings.
 	Width float32
@@ -277,9 +283,7 @@ type ViewModel struct {
 	CardPadding    float32
 	ContentPadding float32
 
-	Scroll Scroll
-	// Progress draws a hairline down the card's edge as the note is read.
-	Progress  bool
+	Scroll    Scroll
 	Marks     []Mark
 	Selection *Selection
 	State     Placeholder
@@ -292,6 +296,11 @@ type ViewModel struct {
 	// OnClick opens the note; OnDismiss closes a floating card.
 	OnClick   func()
 	OnDismiss func()
+	// OnExpand asks the host to open the note in its own pane. Nil draws
+	// no affordance.
+	OnExpand func()
+	// ExpandLabel is the affordance's accessible name.
+	ExpandLabel string
 	// OnImagePreview makes pictures clickable; nil leaves clicks to the host.
 	OnImagePreview func(path string)
 
@@ -377,11 +386,22 @@ func (m ViewModel) density() Density {
 // metrics builds the preview model the estimate and the drawing share.
 func (m ViewModel) metrics(height float32) markdownui.PreviewMetrics {
 	metrics := markdownui.PreviewMetricsFor(m.contentWidth(), height, m.scale())
+	if m.FontSize > 0 {
+		// A host that knows the page's type asks for its size, not the
+		// width-derived miniature: the preview continues the document.
+		metrics.Scale = m.FontSize / markdownui.PreviewBodySize
+	}
 	d := m.density()
 	metrics.BodyLineHeight = d.LineHeight
 	metrics.ParagraphGap = d.ParagraphGap
 	metrics.ImageMaxHeight = m.imageCap()
 	return metrics
+}
+
+// BodySize is the body text size the card draws, in DIPs. A test or a host
+// can hold it against the document's own size.
+func (m ViewModel) BodySize() float32 {
+	return m.metrics(0).BodySize()
 }
 
 // HasLeadingH1 reports whether the note opens with its own top-level heading,
