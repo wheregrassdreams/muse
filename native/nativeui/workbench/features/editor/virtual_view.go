@@ -234,14 +234,8 @@ func (e *Editor) setElementWidth(width float32) {
 	if width <= 0 {
 		return
 	}
-	maxW := e.opts.MaxWidth
-	if maxW <= 0 {
-		maxW = 820
-	}
-	padX := e.opts.PadX
-	if padX <= 0 {
-		padX = 40
-	}
+	maxW := e.columnMaxWidth()
+	padX := e.columnPadX()
 	colW := max(min(maxW, width-2*padX), 120)
 	colX := max((width-colW)/2, 0)
 	if e.elemW != width || e.colW != colW || e.colX != colX {
@@ -250,6 +244,22 @@ func (e *Editor) setElementWidth(width float32) {
 		e.colX = colX
 		e.leavesLaid = false
 	}
+}
+
+// columnMaxWidth is the widest the text column may be.
+func (e *Editor) columnMaxWidth() float32 {
+	if e.opts.MaxWidth > 0 {
+		return e.opts.MaxWidth
+	}
+	return 820
+}
+
+// columnPadX is the least room the page keeps beside its column.
+func (e *Editor) columnPadX() float32 {
+	if e.opts.PadX > 0 {
+		return e.opts.PadX
+	}
+	return 40
 }
 
 // visibleLeafNeedsShape reports when virtual-band reuse would leave a visible
@@ -595,14 +605,19 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	// The metadata row draws what its document has: nothing for a note with
 	// no type, backlinks or summary. It reports its drawn height, so the page
 	// rises to the inset instead of reserving an empty row. Until it has
-	// drawn once, HeaderHeight is the estimate.
+	// drawn once, HeaderHeight is the estimate: a box only reports the rect
+	// it committed last frame, and the frame that first builds the row has
+	// none, so taking that empty rect would drop the row's height and lift
+	// the page under it by one frame.
 	headerH := float32(0)
 	if e.opts.Header == nil {
 		e.headerLaid = false
 	} else {
 		headerH = max(e.opts.HeaderHeight, 0)
 		if e.headerLaid {
-			headerH = e.headerHandle.Bounds(c).H
+			if b := e.headerHandle.Bounds(c); b.W > 0 || b.H > 0 {
+				headerH = b.H
+			}
 		}
 	}
 	padTop := max(e.opts.TopInset, 0) + pageInset
@@ -710,7 +725,13 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					// the chrome. It keeps its own drawn height, so a header
 					// with nothing to show leaves no gap above the title.
 					ui.Box(c).Height(max(e.opts.TopInset, 0) + pageInset).Shrink(0)
-					ui.Column(c).Key("document-header").Bind(&e.headerHandle).ZIndex(1).Margin(0, e.colX).Width(e.colW).Shrink(0).Children(func() { e.opts.Header(c) })
+					// The slot centers the row as the drawn text is centered,
+					// rather than repeating a column the editor has only measured
+					// after a frame: the first frame's passes have no width, and
+					// a margin computed there put the row beside its column.
+					ui.Row(c).Key("document-header").ZIndex(1).FillWidth().Shrink(0).Padding(0, e.columnPadX()).Justify(ui.Center).Children(func() {
+						ui.Column(c).Bind(&e.headerHandle).Grow(1).MaxWidth(e.columnMaxWidth()).Children(func() { e.opts.Header(c) })
+					})
 					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is

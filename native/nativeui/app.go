@@ -905,10 +905,17 @@ func (a *App) editorOptions() editorui.Options {
 	// made: toggling the header fade changes the open note at once, and
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
-	if a.propertiesPanel != nil && a.propertiesPanel.Enabled() {
-		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
-		options.HeaderHeight = propertypanel.MetadataRowHeight
-		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && a.propertiesPanel.FrontmatterValid()
+	if a.propertiesPanel != nil {
+		// The editor reserves the metadata row's height before the row has
+		// drawn once, so it is only claimed when there is a row to claim it:
+		// an empty row that gives its height back lifts the page a frame late.
+		if facts := a.propertiesPanel.PageFacts(); facts.Markdown {
+			options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
+			if facts.SummaryRow {
+				options.HeaderHeight = propertypanel.MetadataRowHeight
+			}
+			options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && facts.FrontmatterValid
+		}
 	}
 	return options
 }

@@ -124,6 +124,33 @@ func (h *Host) FrontmatterValid() bool {
 	return h != nil && h.projection().FrontmatterValid
 }
 
+// PageFacts are what the note surface decides before it draws: whether the
+// document is Markdown, whether the metadata row has anything to show, and
+// whether its frontmatter is valid enough to hide. One projection answers all
+// three, so asking costs one parse of the document.
+type PageFacts struct {
+	Markdown         bool
+	SummaryRow       bool
+	FrontmatterValid bool
+}
+
+// PageFacts reports the page's chrome for the active document. SummaryRow
+// matches what RenderSummary draws: the editor reserves its height before the
+// row has drawn once, so a row that never arrives would lift the page by its
+// height on the frame after.
+func (h *Host) PageFacts() PageFacts {
+	if h == nil {
+		return PageFacts{}
+	}
+	projection := h.projection()
+	model := h.state.project(projection.Model)
+	return PageFacts{
+		Markdown:         projection.Markdown,
+		SummaryRow:       projection.Markdown && (model.DocumentType != "" || model.BacklinkCount > 0 || len(model.Summary) > 0),
+		FrontmatterValid: projection.FrontmatterValid,
+	}
+}
+
 func (h *Host) Open() {
 	if h == nil {
 		return
