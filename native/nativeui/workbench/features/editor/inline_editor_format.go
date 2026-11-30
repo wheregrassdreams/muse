@@ -483,6 +483,12 @@ func (e *Editor) Copy() bool {
 	if md == "" {
 		return false
 	}
+	// A selection that is exactly one block asks that block what it copies;
+	// anything smaller or wider keeps the selection path below.
+	if reps, ok := e.blockCopyRepresentations(); ok {
+		e.writeClipboard(transfer.New(transfer.NewItem(reps...)))
+		return true
+	}
 	html := syntax.ParseIncrementalSource(md).HTML()
 	parts := e.selectionParts()
 	var htmlParts []string
@@ -515,11 +521,7 @@ func (e *Editor) Copy() bool {
 		reps = append(reps, transfer.Bytes(rectangleClipboardFormat, encodeRectangleClipboard(e.copyBlockRows())))
 	}
 	data := transfer.New(transfer.NewItem(reps...))
-	if e.opts.WriteClipboard != nil {
-		e.opts.WriteClipboard(data)
-	} else {
-		e.services.WriteClipboardData(data)
-	}
+	e.writeClipboard(data)
 	return true
 }
 
