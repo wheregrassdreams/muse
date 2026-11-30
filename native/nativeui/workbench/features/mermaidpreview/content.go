@@ -3,26 +3,41 @@ package mermaidpreview
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/blockactions"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
+
+// mermaidToolbarHeight is the title row's band above the canvas; the canvas
+// clips to everything below it.
+const mermaidToolbarHeight float32 = 48
+
+// mermaidCanvasTint is the preview's own backdrop: the fade marks the diagram
+// continuing under the same near-black sheet, not a grey band over it.
+var mermaidCanvasTint = ui.RGBA(0, 0, 0, 0.88)
 
 type Content struct {
 	source   string
 	model    diagrams.Result
 	diagram  markdownui.Diagram
-	viewport viewport.Transform
+	view     mermaidview
 	controls hosting.Controls
 	onClose  func()
 	closed   bool
+
+	// The fade strips the last frame painted, for measuring and tests.
+	fadeTop, fadeBottom, fadeLeft, fadeRight ui.Handle
 }
 
 // NewContent snapshots the neutral diagram model. The editor remains the
 // owner of source and selection; this surface only changes its viewport.
 func NewContent(source string, model diagrams.Result, onClose func()) *Content {
 	model.Labels = append([]diagrams.Label(nil), model.Labels...)
-	return &Content{source: source, model: model, diagram: markdownui.DiagramFromResult(model), viewport: viewport.NewTransform(), onClose: onClose}
+	return &Content{source: source, model: model, diagram: markdownui.DiagramFromResult(model), view: newMermaidview(), onClose: onClose}
 }
 
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
@@ -32,64 +47,131 @@ func (s *Content) Render(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
+	windowW, windowH := c.Size()
+	canvasBox := ui.Rect{X: 0, Y: mermaidToolbarHeight, W: windowW, H: max(windowH-mermaidToolbarHeight, 0)}
 	root := ui.Box(c).Key("mermaid-preview").Absolute().Top(0).Left(0).Right(0).Bottom(0).
-		Background(ui.RGBA(0, 0, 0, 0.88)).Focusable().Focus().HandleInput(func(ev ui.InputEvent) bool {
+		Background(mermaidCanvasTint).Focusable().Focus().HandleInput(func(ev ui.InputEvent) bool {
 		switch ev.Kind {
 		case ui.InputKeyDown:
-			if ev.Key == ui.KeyEscape && s.controls != nil {
-				s.controls.CloseSelf()
-			}
-			return true
+			return s.key(canvasBox, ev)
 		case ui.InputText, ui.InputCompose, ui.InputCommand, ui.InputKeyUp:
 			return true
 		case ui.InputScroll:
-			if ev.Precise {
-				s.viewport.PanBy(-ev.DX, -ev.DY)
-			} else if ev.DY != 0 {
-				s.viewport.ZoomBy(viewport.ScrollZoom(ev.DY))
-			}
+			s.scroll(canvasBox, ev)
 			return true
 		case ui.InputZoom:
-			s.viewport.ZoomBy(ev.Scale)
+			s.view.zoomAt(ev.X, ev.Y, canvasBox, ev.Scale)
 			return true
 		case ui.InputPointerDown:
-			if ev.Button == 0 {
-				s.viewport.BeginDrag(ev.X, ev.Y)
+			if ev.Button != 0 {
+				return false
+			}
+			if ev.Clicks >= 2 {
+				s.view.reset()
 				return true
 			}
+			s.view.beginDrag(ev.X, ev.Y)
+			return true
 		case ui.InputPointerMove:
-			if ev.Button == 0 {
-				if _, _, ok := s.viewport.DragTo(ev.X, ev.Y); ok {
-					return true
-				}
+			if _, _, ok := s.view.dragTo(ev.X, ev.Y); ok {
+				return true
 			}
 		case ui.InputPointerUp:
-			if s.viewport.Dragging {
-				s.viewport.EndDrag()
+			if s.view.dragging {
+				s.view.endDrag()
 				return true
 			}
 		}
 		return false
 	})
 	root.Children(func() {
-		width, height := s.model.Width*s.viewport.Zoom, s.model.Height*s.viewport.Zoom
-		ui.Box(c).Key("mermaid-preview-canvas").Absolute().Top(48).Left(0).Right(0).Bottom(0).
+		canvas := s.view.canvas(canvasBox, s.model.Width, s.model.Height)
+		ui.Box(c).Key("mermaid-preview-canvas").Absolute().Top(mermaidToolbarHeight).Left(0).Right(0).Bottom(0).
 			Draw(func(p *ui.Painter, r ui.Rect) {
-				canvas := ui.Rect{X: r.X + (r.W-width)/2 + s.viewport.X, Y: r.Y + (r.H-height)/2 + s.viewport.Y, W: width, H: height}
-				s.diagram.Draw(p, canvas, t)
+				// The diagram is clipped to the canvas's own box: a panned
+				// diagram never draws over the toolbar or the window edge.
+				p.Clip(canvasBox, 0, func() {
+					s.diagram.Draw(p, canvas, t)
+				})
 			})
+		// The sheet thins where the diagram runs past the canvas, and only
+		// there: the same overflow rule every scroller follows.
+		ui.Box(c).Key("mermaid-preview-fade").Absolute().Top(mermaidToolbarHeight).Left(0).Right(0).Bottom(0).
+			IgnoreInput(true).Children(func() {
+			overflowfade.Show(c, ui.Rect{}, overflowfade.Fade{
+				Edges:  s.view.edges(canvasBox, s.model.Width, s.model.Height),
+				Reach:  26,
+				Tint:   mermaidCanvasTint,
+				Top:    &s.fadeTop,
+				Bottom: &s.fadeBottom,
+				Left:   &s.fadeLeft,
+				Right:  &s.fadeRight,
+			})
+		})
 		ui.Row(c).Key("mermaid-preview-toolbar").Absolute().Top(10).Left(12).Right(12).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, "Mermaid preview").TextColor(t.Text).Grow(1)
-			ui.Text(c, "−").TextColor(t.Text).OnClick(func() { s.viewport.ZoomBy(1 / 1.2) })
-			ui.Text(c, "Zoom").TextColor(t.TextMuted)
-			ui.Text(c, "+").TextColor(t.Text).OnClick(func() { s.viewport.ZoomBy(1.2) })
 			ui.Button(c, "×").Label("Close preview").OnClick(func() {
 				if s.controls != nil {
 					s.controls.CloseSelf()
 				}
 			})
 		})
+		// The view controls ride the canvas's quiet action row, out of the
+		// diagram's way, as a picture's controls ride its corner.
+		rowW := 3*actionbutton.DefaultSize + 2*blockactions.Gap + 2*blockactions.DefaultPadding
+		blockactions.Render(c, blockactions.Model{
+			Bounds: ui.Rect{
+				X: canvasBox.X + canvasBox.W - rowW - 12,
+				Y: canvasBox.Y + canvasBox.H - actionbutton.DefaultSize - 2*blockactions.DefaultPadding - 12,
+				W: rowW, H: actionbutton.DefaultSize + 2*blockactions.DefaultPadding,
+			},
+			Dark:  t.Dark,
+			Frost: actionbutton.FrostClear,
+			Actions: []blockactions.Action{
+				{ID: "mermaid-zoom-out", Label: "Zoom out", Icon: icons.Fine("zoom-out"), Run: func() {
+					s.view.zoomBy(1/1.25, canvasBox)
+				}},
+				{ID: "mermaid-zoom-in", Label: "Zoom in", Icon: icons.Fine("zoom-in"), Run: func() {
+					s.view.zoomBy(1.25, canvasBox)
+				}},
+				{ID: "mermaid-reset", Label: "Reset view", Icon: icons.Fine("maximize"), Run: func() {
+					s.view.reset()
+				}},
+			},
+			Visible: canvasBox.W > 0 && canvasBox.H > 0,
+		})
 	})
+}
+
+// scroll maps a wheel or trackpad gesture: plain scroll pans the diagram; the
+// platform's zoom modifier (Command on macOS, Control elsewhere) zooms about
+// the pointer, as the image preview's pinch does.
+func (s *Content) scroll(box ui.Rect, ev ui.InputEvent) {
+	if ev.Mods&(ui.Ctrl|ui.Super) != 0 && ev.DY != 0 {
+		s.view.zoomAt(ev.X, ev.Y, box, viewport.ScrollZoom(ev.DY))
+		return
+	}
+	s.view.panBy(-ev.DX, -ev.DY)
+}
+
+// key maps the preview's keys: Escape closes, Command-0 fits the diagram,
+// and the zoom keys scale about the centre for a keyboard-only reader.
+func (s *Content) key(canvasBox ui.Rect, ev ui.InputEvent) bool {
+	switch {
+	case ev.Key == ui.KeyEscape:
+		if s.controls != nil {
+			s.controls.CloseSelf()
+		}
+	case ev.Key == ui.Key0 && ev.Mods&ui.Cmd != 0:
+		s.view.reset()
+	case ev.Key == ui.KeyEqual:
+		s.view.zoomBy(1.25, canvasBox)
+	case ev.Key == ui.KeyMinus:
+		s.view.zoomBy(1/1.25, canvasBox)
+	default:
+		return true
+	}
+	return true
 }
 
 func (s *Content) Close() {
