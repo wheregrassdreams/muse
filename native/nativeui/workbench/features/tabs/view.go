@@ -86,6 +86,11 @@ type ViewModel struct {
 	MoreItems []MenuItem
 	// Scroll keeps the horizontal strip's scrolling in the host's state.
 	Scroll *ui.ScrollState
+	// Motion keeps the strip's own animation memory: the scroll tween that
+	// brings an activated tab into view. The host keeps it beside the reorder
+	// state, which it already threads through every frame; unset draws the
+	// strip still.
+	Motion *Motion
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
 	Surface ui.Color
@@ -106,6 +111,10 @@ type DragState struct {
 	Over bool
 	// Reflow slides the pills that the gap pushes aside.
 	Reflow dnd.Reflow
+	// Motion is the strip's animation memory, per window. It rides with the
+	// reorder state because the host already keeps one of these for the strip
+	// and hands it over every frame.
+	Motion Motion
 }
 
 // ActionKind names a user intent.
@@ -222,6 +231,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// follows it, so the end of the strip never rests on the window's edge.
 	contentWidth := homeRoom + stripWidth + barGap + controlSize + barPadding
 
+	// The strip follows whatever became active into view: a note opened off
+	// the end, a tab chosen from a shortcut, the Home pill it had scrolled
+	// away from. A tab that already shows whole keeps the strip still.
+	if model.Motion != nil {
+		model.Motion.reveal(c, model, widths, homeRoom)
+	}
+
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
 	// itself where it would land.
 	dragged, gapWidth := -1, float32(0)
@@ -335,7 +351,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// takes it away with the tabs.
 			viewport := ui.Box(c).Grow(1).MinWidth(0).Height(tabHeight).Shrink(0)
 			viewport.HandleInput(func(ev ui.InputEvent) bool {
-				return scrollStrip(ev, model.Scroll)
+				return scrollStrip(ev, model.Scroll, model.Motion, c)
 			})
 			viewport.Children(func() {
 				scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
@@ -407,6 +423,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// pill back by itself.
 	if model.Drag != nil {
 		model.Drag.Drag.Settle()
+	}
+	// A reveal tween needs the frames that carry it on.
+	if model.Motion != nil && model.Motion.moving(c) {
+		c.After(16 * time.Millisecond)
 	}
 }
 
@@ -549,7 +569,7 @@ func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 // strip has no vertical room to give, and a mouse wheel has only DY, so a
 // plain notch moves the strip the way it can move. While the strip can still
 // go somewhere it takes the event, which keeps the document behind it still.
-func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState) bool {
+func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui.Context) bool {
 	// With nowhere to go the wheel stays the page's: a strip that fits must
 	// not swallow the gesture that scrolls the note behind it.
 	if ev.Kind != ui.InputScroll || scroll == nil || scroll.MaxX <= 0 {
@@ -565,6 +585,11 @@ func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState) bool {
 	}
 	if dx == 0 {
 		return false
+	}
+	// The hand takes over from the reveal tween: the strip goes where the
+	// wheel sent it, not where the last activation wanted it.
+	if motion != nil {
+		motion.stop(c)
 	}
 	scroll.X = max(0, min(scroll.X+dx, scroll.MaxX))
 	return true
