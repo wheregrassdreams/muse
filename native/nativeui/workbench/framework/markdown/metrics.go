@@ -25,6 +25,31 @@ type PreviewMetrics struct {
 	// a narrower preview and larger in a wider one, bounded so a card never
 	// turns into a page of its own.
 	Scale float32
+	// BodyLineHeight and ParagraphGap are the preview's density, as
+	// multiples of the body size, so a card can tighten its leading without
+	// moving the editor. Zero means the editor's 1.7 and 0.6.
+	BodyLineHeight float32
+	ParagraphGap   float32
+	// ImageMaxHeight caps a standalone image's box, in DIPs, so a card can
+	// keep a picture to a share of its own height. Zero leaves only the
+	// media band's cap. The estimate and the drawing both use it.
+	ImageMaxHeight float32
+}
+
+// Leading is body text's line height as a multiple of its size.
+func (m PreviewMetrics) Leading() float32 {
+	if m.BodyLineHeight > 0 {
+		return m.BodyLineHeight
+	}
+	return defBodyLineHeight
+}
+
+// BlockGap is the room between blocks as a multiple of the body size.
+func (m PreviewMetrics) BlockGap() float32 {
+	if m.ParagraphGap > 0 {
+		return m.ParagraphGap
+	}
+	return defParagraphGap
 }
 
 const (
@@ -93,6 +118,18 @@ func (m PreviewMetrics) MathBand() float32 { return max(previewMathBandRatio*m.M
 // ImageBand is the box a standalone image may occupy. The image is fitted
 // inside it, preserving its aspect ratio.
 func (m PreviewMetrics) ImageBand() float32 { return max(m.ContentWidth*previewImageBandRatio, 32) }
+
+// ImageBox is the media block an image is drawn in when it has a policy:
+// the media band, capped by the preview's own image height. The estimate and
+// the drawing agree on this box, so a small picture centres in it instead of
+// leaving the card's height unaccounted for.
+func (m PreviewMetrics) ImageBox() float32 {
+	box := m.ImageBand()
+	if m.ImageMaxHeight > 0 {
+		box = min(box, m.ImageMaxHeight)
+	}
+	return box
+}
 
 // DiagramBand is the tallest box a Mermaid diagram may occupy.
 func (m PreviewMetrics) DiagramBand() float32 {
@@ -204,7 +241,7 @@ func EstimateBlocks(doc *Doc, m PreviewMetrics, limit float32) float32 {
 		return 0
 	}
 	body := m.BodySize()
-	gap := body * 0.6
+	gap := body * m.BlockGap()
 	h := float32(0)
 	for i, b := range doc.Blocks {
 		if i > 0 {
@@ -239,7 +276,7 @@ func PlanPreview(doc *Doc, m PreviewMetrics, chrome float32) []float32 {
 	budgets := make([]float32, len(doc.Blocks))
 	remaining := m.Height - chrome
 	body := m.BodySize()
-	gap := body * 0.6
+	gap := body * m.BlockGap()
 	for i, b := range doc.Blocks {
 		if i > 0 {
 			remaining -= gap
@@ -259,7 +296,7 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 		return float32(estimateLines(textWidth(b.Inlines, size), width)) *
 			size * HeadingLineHeight(b.Level)
 	case Paragraph:
-		return float32(estimateLines(textWidth(b.Inlines, body), width)) * body * 1.7
+		return float32(estimateLines(textWidth(b.Inlines, body), width)) * body * m.Leading()
 	case Code:
 		if strings.EqualFold(strings.TrimSpace(b.Lang), "mermaid") {
 			if d, ok := diagramFromCode(b.Text); ok {
@@ -293,7 +330,7 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 			}
 			lead := float32(0)
 			if len(item.Inlines) > 0 {
-				lead = float32(estimateLines(textWidth(item.Inlines, body), width-body*2.7)) * body * 1.7
+				lead = float32(estimateLines(textWidth(item.Inlines, body), width-body*2.7)) * body * m.Leading()
 			}
 			child := float32(0)
 			for j, nested := range item.Children {
@@ -318,11 +355,11 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 		if text == "" {
 			return 0
 		}
-		return float32(estimateLines(textWidthString(text, body, false), width)) * body * 1.7
+		return float32(estimateLines(textWidthString(text, body, false), width)) * body * m.Leading()
 	case Table:
 		return estimateTableHeight(b, m)
 	case Image:
-		return m.ImageBand()
+		return m.ImageBox()
 	case Math:
 		return m.MathBand()
 	}
@@ -525,4 +562,39 @@ func clampFloat(v, lo, hi float32) float32 {
 		return hi
 	}
 	return v
+}
+
+// BlockBox is where the height model puts one top-level block.
+type BlockBox struct {
+	// Top is the block's top, in DIPs from the block column's top.
+	Top float32
+	// Height is the room the block's own content takes.
+	Height float32
+}
+
+// EstimateBlockBoxes returns where the estimate model puts every top-level
+// block, gaps and heading margins included. A host uses it to ask for a
+// passage before it has measured the drawn blocks, and to report what a
+// viewport shows; the drawn blocks settle the exact places a frame later.
+func EstimateBlockBoxes(doc *Doc, m PreviewMetrics) []BlockBox {
+	if doc == nil || len(doc.Blocks) == 0 {
+		return nil
+	}
+	out := make([]BlockBox, len(doc.Blocks))
+	body := m.BodySize()
+	gap := body * m.BlockGap()
+	top := float32(0)
+	for i, b := range doc.Blocks {
+		if i > 0 {
+			top += gap
+			prev := doc.Blocks[i-1]
+			if b.Kind == Heading && (prev.Kind != Heading || prev.Level == 1) {
+				top += max(HeadingTopMargin(b.Level, body)-gap, 0)
+			}
+		}
+		h := estimateBlock(b, m, 0)
+		out[i] = BlockBox{Top: top, Height: h}
+		top += h
+	}
+	return out
 }

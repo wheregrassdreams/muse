@@ -15,6 +15,60 @@ const (
 	defBodySize = 16
 	defPadding  = 30
 	defIndent   = 20
+	// defBodyLineHeight and defParagraphGap are the editor's leading and
+	// block gap, as multiples of the body size. A preview may tighten both
+	// through Options or PreviewMetrics without moving the editor.
+	defBodyLineHeight = 1.7
+	defParagraphGap   = 0.6
+)
+
+// ImageFit is how a standalone image is sized inside a document.
+type ImageFit uint8
+
+const (
+	// ImageNatural draws an image at its source size, capped by the content
+	// width, the media band and ImageMaxWidth/ImageMaxHeight. It is the
+	// editor's behaviour and the zero value.
+	ImageNatural ImageFit = iota
+	// ImageFitContent fits an image to the content width, never upscaling
+	// it beyond its source size, inside a block as tall as the media band
+	// (capped by ImageMaxHeight). The picture is centred in that block, so
+	// a preview's height estimate and its drawing agree whatever the
+	// picture's own size is.
+	ImageFitContent
+	// ImageFitBox fits an image inside an ImageMaxWidth by ImageMaxHeight
+	// box, never upscaling it. It is for a host that owns the media slot.
+	ImageFitBox
+)
+
+// Mark tints a passage of a document so a host can point at it without
+// copying the text.
+type Mark struct {
+	// Block is the top-level block the passage is in.
+	Block int
+	// Start and End are rune offsets into the block's own text.
+	Start, End int
+	// Kind selects the default tone; Tone overrides it when not zero.
+	Kind MarkKind
+	Tone ui.Color
+	// Label names the mark for the host; the renderer does not paint it.
+	Label string
+}
+
+// MarkKind is what a mark means, which picks its tone.
+type MarkKind uint8
+
+const (
+	// MarkMatch is one hit of a search.
+	MarkMatch MarkKind = iota + 1
+	// MarkSource is the passage a preview was opened from.
+	MarkSource
+	// MarkProgress is the part of a note already read.
+	MarkProgress
+	// MarkCursor is the one mark a host currently points at.
+	MarkCursor
+	// MarkSelection is a read-only text selection.
+	MarkSelection
 )
 
 // Options controls how a document is drawn natively.
@@ -32,6 +86,15 @@ type Options struct {
 	SoftBreaksAsSpaces bool
 	// BodyFontSize is the size of body text in DIPs; 0 means 16.
 	BodyFontSize float32
+	// BodyLineHeight is the leading of body text as a multiple of the font
+	// size; 0 means 1.7, the editor's own. A preview at a smaller body size
+	// can tighten it without touching the editor. When Options.Preview is
+	// set and this is 0, the preview metrics' leading wins.
+	BodyLineHeight float32
+	// ParagraphGap is the room between blocks as a multiple of the body
+	// size; 0 means 0.6. A card wants a tighter gap than a page. When
+	// Options.Preview is set and this is 0, the preview metrics' gap wins.
+	ParagraphGap float32
 	// Font is the body font family; "" means the system's.
 	Font string
 	// MonoFont is the code font family; "" means "monospace".
@@ -46,6 +109,19 @@ type Options struct {
 	// ImageMaxWidth and ImageMaxHeight cap image size inside a preview while
 	// preserving the source aspect ratio. Zero means no preview cap.
 	ImageMaxWidth, ImageMaxHeight float32
+	// ImageFit is how a standalone image takes its box; the zero value is
+	// ImageNatural, which is what the editor and a plain preview draw.
+	ImageFit ImageFit
+	// ImageRadius clips a standalone image's corners, 0 for square ones.
+	ImageRadius float32
+	// Marks are passages to tint behind their text, as a search hit, the
+	// source of a preview or the part of a note already read.
+	Marks []Mark
+	// BlockHandles, when non-empty, binds each top-level block's element to
+	// the matching handle (a nil entry leaves that block unbound), so a
+	// host can measure where blocks landed. The handles belong to the host
+	// and must outlive the frame.
+	BlockHandles []*ui.Handle
 	// CompactTables uses smaller table type and cell padding so a preview can
 	// show a table without the equal columns squeezing every cell into a
 	// vertical stack.
@@ -113,6 +189,20 @@ func (o Options) withDefaults() Options {
 	if o.IndentStep == 0 {
 		o.IndentStep = defIndent
 	}
+	if o.BodyLineHeight == 0 {
+		if o.Preview != nil {
+			o.BodyLineHeight = o.Preview.Leading()
+		} else {
+			o.BodyLineHeight = defBodyLineHeight
+		}
+	}
+	if o.ParagraphGap == 0 {
+		if o.Preview != nil {
+			o.ParagraphGap = o.Preview.BlockGap()
+		} else {
+			o.ParagraphGap = defParagraphGap
+		}
+	}
 	return o
 }
 
@@ -129,8 +219,18 @@ func View(c *ui.Context, d *Doc, opts Options) ui.Element {
 		bs.first = i == 0
 		bs.afterHeading = i > 0 && document.Blocks[i-1].Kind == Heading && document.Blocks[i-1].Level != 1
 		bs.budgetAt = i
+		bs.blockAt = i
+		bs.topBlock = true
+		if h := s.o.blockHandle(i); h != nil {
+			// A host measuring blocks gets one extra box per block, only
+			// when it asked: the editor and a plain preview keep the tree
+			// they had.
+			box := ui.Box(c).Bind(h)
+			box.Children(func() { renderBlock(c, document.Blocks[i], 0, bs) })
+			return
+		}
 		renderBlock(c, document.Blocks[i], 0, bs)
-	}).Fill().Gap(s.o.BodyFontSize * 0.6).Padding(s.o.Padding)
+	}).Fill().Gap(s.o.BodyFontSize * s.o.ParagraphGap).Padding(s.o.Padding)
 	if s.o.ContentWidth > 0 {
 		list.MaxWidth(s.o.ContentWidth).Margin(0, ui.Auto)
 	}
@@ -142,9 +242,17 @@ func View(c *ui.Context, d *Doc, opts Options) ui.Element {
 // click can turn just that block into an input.
 func BlocksView(c *ui.Context, blocks []Block, opts Options) ui.Element {
 	s := rstyle{o: opts.withDefaults()}
-	return ui.Column(c).FillWidth().Gap(s.o.BodyFontSize * 0.6).Children(func() {
+	return ui.Column(c).FillWidth().Gap(s.o.BodyFontSize * s.o.ParagraphGap).Children(func() {
 		renderBlocks(c, mdrender.ProjectBlocks(blocks), 0, s)
 	})
+}
+
+// blockHandle returns the host's handle for top-level block i, if any.
+func (o Options) blockHandle(i int) *ui.Handle {
+	if i < 0 || i >= len(o.BlockHandles) {
+		return nil
+	}
+	return o.BlockHandles[i]
 }
 
 // rstyle carries the resolved options plus the context a block renders in,
@@ -163,6 +271,12 @@ type rstyle struct {
 	budgetAt  int
 	budget    float32
 	budgetSet bool
+	// blockAt is the top-level block being drawn and topBlock whether the
+	// style is that block's own (not a quote's or list's contents), which is
+	// what lets a mark name one block by index.
+	blockAt  int
+	topBlock bool
+	markTop  bool
 }
 
 func (s rstyle) inlineWidth() float32 {
@@ -233,6 +347,8 @@ func renderBlocks(c *ui.Context, blocks []mdrender.Block, depth int, s rstyle) {
 		bs := s
 		bs.first = i == 0
 		bs.afterHeading = i > 0 && blocks[i-1].Kind == Heading && blocks[i-1].Level != 1
+		bs.topBlock = false
+		bs.markTop = false
 		renderBlock(c, b, depth, bs)
 	}
 }
@@ -247,9 +363,10 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 	switch b.Kind {
 	case Heading:
 		s.heading = true
+		s.markTop = s.topBlock
 		// The column supplies the ordinary block gap; headings add only the
 		// remaining room so short sections do not acquire oversized gaps.
-		pad := max(HeadingTopMargin(b.Level, s.o.BodyFontSize)-s.o.BodyFontSize*0.6, 0)
+		pad := max(HeadingTopMargin(b.Level, s.o.BodyFontSize)-s.o.BodyFontSize*s.o.ParagraphGap, 0)
 		if s.first || s.afterHeading {
 			pad = 0
 		}
@@ -267,8 +384,9 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 			el.OnClick(func() { s.o.OnBlockClick(b) }).Cursor(ui.CursorText)
 		}
 	case Paragraph:
+		s.markTop = s.topBlock
 		el := ui.RichText(c, uiSpans(c, b.Inlines, s)...).
-			FontSize(s.o.BodyFontSize).Wrap().LineHeight(1.7)
+			FontSize(s.o.BodyFontSize).Wrap().LineHeight(s.o.BodyLineHeight)
 		if s.o.OnBlockClick != nil {
 			el.OnClick(func() { s.o.OnBlockClick(b) }).Cursor(ui.CursorText)
 		}
@@ -288,7 +406,7 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 		ui.Box(c).FillWidth().Height(2).Background(t.Border)
 	case HTML:
 		if txt := syntax.HTMLText(b.Text); strings.TrimSpace(txt) != "" {
-			ui.Text(c, txt).FontSize(s.o.BodyFontSize).TextColor(BodyTextColor(t.Dark)).Wrap().LineHeight(1.7)
+			ui.Text(c, txt).FontSize(s.o.BodyFontSize).TextColor(BodyTextColor(t.Dark)).Wrap().LineHeight(s.o.BodyLineHeight)
 		}
 	case Table:
 		renderTable(c, b, s)
@@ -309,7 +427,7 @@ func renderBlock(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 				Font:   "Georgia",
 				Italic: true,
 				Size:   s.o.BodyFontSize + 1,
-			}).TextColor(BodyTextColor(t.Dark)).TextAlign(ui.Center).Wrap().LineHeight(1.7)
+			}).TextColor(BodyTextColor(t.Dark)).TextAlign(ui.Center).Wrap().LineHeight(s.o.BodyLineHeight)
 		})
 	}
 }
@@ -367,10 +485,10 @@ func renderList(c *ui.Context, b mdrender.Block, depth int, s rstyle) {
 				ui.Column(c).Grow(1).Gap(s.o.BodyFontSize * 0.2).Children(func() {
 					if len(item.Inlines) > 0 {
 						if item.HasMath {
-							renderInlineMath(c, item.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: s.inlineWidth() - indent - 30}, s.o.BodyFontSize, 0, 1.7)
+							renderInlineMath(c, item.Inlines, rstyle{o: s.o, muted: s.muted, preserveSoftBreaks: s.preserveSoftBreaks, width: s.inlineWidth() - indent - 30}, s.o.BodyFontSize, 0, s.o.BodyLineHeight)
 						} else {
 							ui.RichText(c, uiSpans(c, item.Inlines, s)...).
-								FontSize(s.o.BodyFontSize).TextColor(BodyTextColor(t.Dark)).Wrap().LineHeight(1.7)
+								FontSize(s.o.BodyFontSize).TextColor(BodyTextColor(t.Dark)).Wrap().LineHeight(s.o.BodyLineHeight)
 						}
 					}
 					if len(item.Children) > 0 {
@@ -588,10 +706,18 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 		imagePlaceholder(c, b.Src, path, t, s.o.OnImagePreview)
 		return
 	}
-	drawImage(c, bmp, s, b.ImgWidth, b.ImgHeight)
+	drawImage(c, bmp, s, b.Src, b.ImgWidth, b.ImgHeight)
 }
 
-func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
+// drawImage sizes and centres a standalone image. imgFit returns the source
+// size when the editor's natural rule is in force, and a fitted box when a
+// preview asked for one: the box is the block the image sits in, so the
+// card's height estimate and what it draws cannot disagree.
+func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, wantW, wantH float32) {
+	if s.o.ImageFit == ImageFitContent || s.o.ImageFit == ImageFitBox {
+		drawFittedImage(c, bmp, s, src, wantW, wantH)
+		return
+	}
 	w, h := bmp.Size()
 	maxW := float32(720)
 	if s.o.ContentWidth > 0 {
@@ -606,17 +732,7 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 		}
 		band = fitted
 	}
-	fw, fh := float32(w), float32(h)
-	switch {
-	case wantW > 0 && wantH > 0:
-		fw, fh = wantW, wantH
-	case wantW > 0:
-		fh = fh * wantW / fw
-		fw = wantW
-	case wantH > 0:
-		fw = fw * wantH / fh
-		fh = wantH
-	}
+	fw, fh := fittedSize(float32(w), float32(h), wantW, wantH)
 	if fw > maxW {
 		fh = fh * maxW / fw
 		fw = maxW
@@ -642,8 +758,76 @@ func drawImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, wantW, wantH float32) {
 		row = row.Height(min(band, fh))
 	}
 	row.Children(func() {
-		ui.Image(c, bmp).Size(fw, fh)
+		imageElement(c, bmp, s, src, fw, fh)
 	})
+}
+
+// drawFittedImage is the policy a preview card uses: the picture takes
+// min(its source width, the content width), fits the media box's height, and
+// is centred in that box, so every card's picture follows one rule.
+func drawFittedImage(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, wantW, wantH float32) {
+	w, h := bmp.Size()
+	boxW := s.contentWidth()
+	boxH := float32(0)
+	if s.o.ImageFit == ImageFitBox {
+		if s.o.ImageMaxWidth > 0 {
+			boxW = min(boxW, s.o.ImageMaxWidth)
+		}
+		boxH = s.o.ImageMaxHeight
+	} else if m := s.o.Preview; m != nil {
+		boxH = m.ImageBox()
+	} else if s.o.ImageMaxHeight > 0 {
+		boxH = s.o.ImageMaxHeight
+	}
+	if boxH > 0 {
+		fitted, ok := s.fitMedia(boxH)
+		if !ok {
+			return
+		}
+		boxH = fitted
+	}
+	fw, fh := fittedSize(float32(w), float32(h), wantW, wantH)
+	if fw > boxW {
+		fh = fh * boxW / fw
+		fw = boxW
+	}
+	if boxH > 0 && fh > boxH {
+		fw = fw * boxH / fh
+		fh = boxH
+	}
+	if boxH <= 0 {
+		boxH = fh
+	}
+	ui.Row(c).FillWidth().Height(boxH).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		imageElement(c, bmp, s, src, fw, fh)
+	})
+}
+
+// fittedSize applies the markdown image's own width and height attributes to
+// a source size, preserving the aspect ratio the source has.
+func fittedSize(w, h, wantW, wantH float32) (float32, float32) {
+	switch {
+	case wantW > 0 && wantH > 0:
+		return wantW, wantH
+	case wantW > 0:
+		return wantW, h * wantW / w
+	case wantH > 0:
+		return w * wantH / h, wantH
+	}
+	return w, h
+}
+
+// imageElement is the picture itself: clipped to the policy's radius and
+// clickable when the host opened image previews.
+func imageElement(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, w, h float32) ui.Element {
+	img := ui.Image(c, bmp).Size(w, h)
+	if s.o.ImageRadius > 0 {
+		img = img.Radius(s.o.ImageRadius).Clip()
+	}
+	if s.o.OnImagePreview != nil {
+		img.OnClick(func() { s.o.OnImagePreview(src) }).Cursor(ui.CursorPointer)
+	}
+	return img
 }
 
 func imagePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPreview func(string)) {
@@ -711,51 +895,134 @@ func loadBitmap(path string, files images.LocalFiles) *ui.Bitmap {
 }
 
 // uiSpans converts model spans to ui spans, resolving document link colors
-// and the mono face.
+// and the mono face. A marked block is split where its marks begin and end,
+// so a passage can carry a tint without copying the text.
 func uiSpans(c *ui.Context, spans []Span, s rstyle) []ui.Span {
-	t := c.Theme()
+	if s.markTop && len(s.o.Marks) > 0 {
+		return markedSpans(c, spans, s)
+	}
 	out := make([]ui.Span, 0, len(spans))
 	for _, sp := range spans {
-		u := ui.Span{Text: sp.Text}
-		if sp.SoftBreak && s.o.SoftBreaksAsSpaces && !s.preserveSoftBreaks {
-			u.Text = " "
-		}
-		u.Color = BodyTextColor(t.Dark)
-		if s.heading {
-			u.Color = HeadingTextColor(t.Dark)
-		}
-		if s.muted {
-			u.Color = s.body(c).Mix(t.TextMuted, 0.25)
-		}
-		if sp.Bold {
-			u.Weight = 600
-		}
-		if sp.Italic {
-			u.Italic = true
-		}
-		if sp.Strike {
-			u.Strikethrough = true
-		}
-		if sp.Code {
-			u.Font = s.o.MonoFont
-			u.Size = s.o.BodyFontSize * 0.875
-			u.Background, u.Color = InlineCodeColorsFor(t.Accent, t.Dark)
-			u.Radius = max(3, s.o.BodyFontSize/5)
-			u.PaddingX = s.o.BodyFontSize * 0.2
-			u.PaddingY = s.o.BodyFontSize * 0.1
-		}
-		if sp.Link != "" {
-			u.Color = InlineLinkColorFor(t.Accent, t.Dark)
-			u.Underline = true
-		}
-		if sp.Math {
-			u.Text = TeXToUnicode(sp.Text)
-			u.Font = "Georgia"
-			u.Italic = true
-		}
-		out = append(out, u)
+		out = append(out, uiSpan(c, sp, s))
 	}
 	return out
+}
+
+// uiSpan converts one model span.
+func uiSpan(c *ui.Context, sp Span, s rstyle) ui.Span {
+	t := c.Theme()
+	u := ui.Span{Text: sp.Text}
+	if sp.SoftBreak && s.o.SoftBreaksAsSpaces && !s.preserveSoftBreaks {
+		u.Text = " "
+	}
+	u.Color = BodyTextColor(t.Dark)
+	if s.heading {
+		u.Color = HeadingTextColor(t.Dark)
+	}
+	if s.muted {
+		u.Color = s.body(c).Mix(t.TextMuted, 0.25)
+	}
+	if sp.Bold {
+		u.Weight = 600
+	}
+	if sp.Italic {
+		u.Italic = true
+	}
+	if sp.Strike {
+		u.Strikethrough = true
+	}
+	if sp.Code {
+		u.Font = s.o.MonoFont
+		u.Size = s.o.BodyFontSize * 0.875
+		u.Background, u.Color = InlineCodeColorsFor(t.Accent, t.Dark)
+		u.Radius = max(3, s.o.BodyFontSize/5)
+		u.PaddingX = s.o.BodyFontSize * 0.2
+		u.PaddingY = s.o.BodyFontSize * 0.1
+	}
+	if sp.Link != "" {
+		u.Color = InlineLinkColorFor(t.Accent, t.Dark)
+		u.Underline = true
+	}
+	if sp.Math {
+		u.Text = TeXToUnicode(sp.Text)
+		u.Font = "Georgia"
+		u.Italic = true
+	}
+	return u
+}
+
+// markedSpans splits a marked block's spans by rune offset and tints each
+// run of runes the same mark covers. The latest mark in the list wins, so a
+// host can put the current hit after the others.
+func markedSpans(c *ui.Context, spans []Span, s rstyle) []ui.Span {
+	out := make([]ui.Span, 0, len(spans))
+	off := 0
+	for _, sp := range spans {
+		base := uiSpan(c, sp, s)
+		text := []rune(base.Text)
+		if sp.Math {
+			// Math is typeset as one rune sequence by the fallback renderer;
+			// its own offsets are not the block's, so it stays unmarked.
+			out = append(out, base)
+			off += len([]rune(sp.Text))
+			continue
+		}
+		start := 0
+		for start < len(text) {
+			tone := markToneAt(c, s.o.Marks, s.blockAt, off+start)
+			end := start + 1
+			if tone != (ui.Color{}) {
+				for end < len(text) && markToneAt(c, s.o.Marks, s.blockAt, off+end) == tone {
+					end++
+				}
+			} else {
+				for end < len(text) && markToneAt(c, s.o.Marks, s.blockAt, off+end) == (ui.Color{}) {
+					end++
+				}
+			}
+			part := base
+			part.Text = string(text[start:end])
+			if tone != (ui.Color{}) {
+				part.Background = tone
+				part.Radius = 2
+			}
+			out = append(out, part)
+			start = end
+		}
+		off += len([]rune(sp.Text))
+	}
+	return out
+}
+
+// markToneAt is the tint of the last mark covering offset at block, or the
+// zero color when none does.
+func markToneAt(c *ui.Context, marks []Mark, block, offset int) ui.Color {
+	for i := len(marks) - 1; i >= 0; i-- {
+		m := marks[i]
+		if m.Block == block && offset >= m.Start && offset < m.End {
+			return markTone(c, m)
+		}
+	}
+	return ui.Color{}
+}
+
+// markTone is a mark's tint: its own, or the one its kind implies.
+func markTone(c *ui.Context, m Mark) ui.Color {
+	if m.Tone != (ui.Color{}) {
+		return m.Tone
+	}
+	t := c.Theme()
+	switch m.Kind {
+	case MarkSource:
+		return t.Accent.Alpha(0.10)
+	case MarkProgress:
+		return t.TextMuted.Alpha(0.08)
+	case MarkCursor:
+		return t.Accent.Alpha(0.26)
+	case MarkSelection:
+		return t.Accent.Alpha(0.18)
+	}
+	return t.Accent.Alpha(0.16)
 }
 
 // LoadImage returns the bitmap of an image a document links to: a file
