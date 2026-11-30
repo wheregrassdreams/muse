@@ -721,8 +721,10 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 			emit(dispatch, Action{Kind: OpenInNewWindow, TabID: decision.TabID, Path: decision.Path})
 		}
 	}
-	_, _, over := b.PointerPosition()
-	hovered := over || b.Hovered()
+	// What a drag passes over is not hovered (ui.Hovered): a pill that lit as
+	// the pointer crossed it would read as a place to drop the tab into, where
+	// the strip really shows the gap it would land at.
+	hovered := b.Hovered()
 	switch {
 	case tab.Active && style == Inline:
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))

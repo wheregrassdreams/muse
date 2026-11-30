@@ -1154,8 +1154,9 @@ func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
 	dark := t.Dark
 	row := ui.Row(c).FillWidth().Shrink(0).Height(eyebrowHeight).Radius(eyebrowRadius).
 		Padding(0, 6, 0, 8).Gap(2).AlignItems(ui.Center)
-	_, _, over := row.PointerPosition()
-	shown := over || row.Hovered()
+	// A drag crossing the label does not light it: the controls are a hover,
+	// and a hover is not the drop the drag is showing.
+	shown := row.Hovered()
 	if shown {
 		row.Background(hoverFill(t))
 	}
