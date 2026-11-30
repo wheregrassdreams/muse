@@ -1116,7 +1116,9 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 // TestQuietGlyphsStayReadable guards theme.SidebarIconQuiet: a folder's
 // disclosure chevron and its count are secondary ink, but the count is
 // information a reader needs. Each glyph keeps 4.5:1 against the band in both
-// appearances, which chaining another Alpha onto SidebarIcon did not.
+// appearances, which chaining another Alpha onto SidebarIcon did not. The
+// footer's settings mark is the same rank, and used to be muted text with an
+// alpha on it until it landed under the floor.
 func TestQuietGlyphsStayReadable(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
@@ -1143,6 +1145,10 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			if !ok {
 				t.Fatalf("folder count missing; texts=%q", tt.Texts())
 			}
+			settings, ok := tt.Find(model.Labels.Settings)
+			if !ok {
+				t.Fatalf("footer settings glyph missing; texts=%q", tt.Texts())
+			}
 			// The chevron rides in the row's left padding, left of the row's
 			// icon, which starts one slot in.
 			glyphs := []struct {
@@ -1151,6 +1157,7 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			}{
 				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}},
 				{"count", count},
+				{"footer settings", settings},
 			}
 			for _, glyph := range glyphs {
 				ink := quietInk(img, glyph.rect, dark)

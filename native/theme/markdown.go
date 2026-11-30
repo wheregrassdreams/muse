@@ -11,7 +11,9 @@ type MarkdownPalette struct {
 }
 
 // MarkdownColors returns the content palette shared by the editor and
-// standalone Markdown views.
+// standalone Markdown views. Marker is furniture, not prose: it clears the 3:1
+// non-text floor on paper and on a slot instead of the text floor, so revealed
+// syntax can be located without competing with the words it wraps.
 func MarkdownColors(dark bool) MarkdownPalette {
 	if dark {
 		return MarkdownPalette{
@@ -32,7 +34,7 @@ func MarkdownColors(dark bool) MarkdownPalette {
 		Body:                   hexRGBA(0x444442),
 		InlineCodeBackground:   hexRGBA(0xf0f1f2),
 		InlineCodeText:         hexRGBA(0x444442),
-		Marker:                 hexRGBA(0xb5b5b3),
+		Marker:                 hexRGBA(0x858583),
 		CodePanel:              hexRGBA(0xf5f5f4),
 		Rule:                   color.RGBA{R: 0, G: 0, B: 0, A: 23},
 		TableRule:              hexRGBA(0xededed),

@@ -463,12 +463,12 @@ func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
 		t.Dark = true
 		t.Background, t.Surface = ui.Hex("#1f1f1f"), ui.Hex("#252525")
 		t.SurfaceHover, t.SurfacePressed = ui.RGBA(255, 255, 255, 0.07), ui.RGBA(255, 255, 255, 0.12)
-		t.Border, t.Text, t.TextMuted = ui.RGBA(255, 255, 255, 0.07), ui.Hex("#ededed"), ui.Hex("#a9a9a9")
+		t.Border, t.Text, t.TextMuted = ui.RGBA(255, 255, 255, 0.07), ui.Hex("#ededed"), appearance.TextMuted(true)
 	} else {
 		t.Dark = false
 		t.Background, t.Surface = ui.Hex("#ffffff"), ui.Hex("#f3f3f6")
 		t.SurfaceHover, t.SurfacePressed = ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.08)
-		t.Border, t.Text, t.TextMuted = ui.RGBA(0, 0, 0, 0.07), ui.Hex("#1d1d1f"), ui.Hex("#6e6e78")
+		t.Border, t.Text, t.TextMuted = ui.RGBA(0, 0, 0, 0.07), ui.Hex("#1d1d1f"), appearance.TextMuted(false)
 	}
 	p := appearance.From(appearance.Color(frame.AccentID), dark)
 	t.Accent, t.AccentHover, t.AccentPressed = p.Accent, p.Hover, p.Pressed
