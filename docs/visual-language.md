@@ -1,0 +1,1183 @@
+# 视觉语言 / Visual language
+
+A maintained record of the visual semantics this app has accumulated.
+
+These are not design tokens and they do not map to one component or one snippet
+of code. A semantic here is a thing a reader would call **the same** when they
+see it twice: the paper under the editor and under an overview card, the recess
+behind a picture and behind a raw table, the ink of a chevron and of a count.
+Implementations move — a package is split, a card is rebuilt, a surface is
+reimplemented — and the semantic must survive that. So it is written down here,
+with the numbers and with the places that already disagree.
+
+**Verified** against the branch working tree on 2026-11-30 (branch
+`ui/redesign-20261128`, with that day's in-flight preview/link-preview/markdown/
+sidebar/tabs work). Because that tree was moving while this was written,
+citations name **functions**, not line numbers. The code's number is the number;
+where prose elsewhere says otherwise, the entry's `Divergence` says so. One owner cited below, `framework/overflowfade`, is part
+of that in-flight work (§5); if it is not in your checkout, the same rule is
+still implemented by hand in `previewcard.scrollEdges`, `header_fade.go` and the
+sidebar's `Render`.
+
+Drag **behaviour** is not recorded here. It lives in
+[`docs/drag-and-drop.md`](drag-and-drop.md); this document records only what a
+drag *looks like* (§6, §7).
+
+## 怎么读 / How to read an entry
+
+Every entry has the same five fields:
+
+- **意图 / Intent** — what it means to the reader, in one sentence.
+- **When** — the conditions it applies in, and explicitly when it must **not**.
+- **Form** — the visual facts: sizes, alphas, radii, weights, timings.
+- **Where** — the surfaces that must wear it, and the code that owns it today
+  (`file:func`).
+- **Divergence** — places that claim to wear it and do not match yet. This is the
+  part that keeps the document honest; an empty divergence is a claim, not a
+  default.
+
+If you are looking at a surface and do not know what you are seeing, start here:
+
+| 看到什么 / What you see | 它是 / It is | § |
+| --- | --- | --- |
+| a rounded, recessed panel behind a picture, or behind a table's raw Markdown | a slot | 2 |
+| a 5 % hairline and two shadows around a floating panel | a floating card | 1 |
+| an 11 % accent tint with a 1.5 DIP accent outline at a block's edge | a selected block | 3 |
+| a faint grey row behind a row, ~4 % in light | a selected row | 3 |
+| a ~2.7 % grey wash under the pointer, no outline | hover | 4 |
+| the surface's own colour thinning at a clipped edge | an overflow fade | 5 |
+| a 2 DIP accent line with a soft accent glow, across the text column | the insertion bar | 6 |
+| the block's own pixels at 60 %, no card, following the pointer | the drag ghost | 7 |
+| six dots in the left gutter | the grip | 8 |
+| a 2 DIP quiet bar in the gutter beside a picture | the Vim row marker | 9 |
+| a 52 % white / 58 % black glyph | quiet ink | 10 |
+| 10.5 DIP, weight 650, ~42 % black / 50 % white | an eyebrow | 11 |
+| a 40 px H1 over 16 px body, or a 1.4× title inside a popover | the type ladder | 12 |
+| a 3 DIP band between a card's edge and its scrollbar | the card padding | 13 |
+| `#1e1e1e` showing under `#202020`, or `#141414` as the flat tab strip | the window's surfaces | 14 |
+| one rounded fill behind a badge + name + chevron | a hover pill | 15 |
+| a 30 DIP translucent icon button at a block's corner | the action row | 16 |
+| 180 / 170 / 150 / 120 ms | motion | 17 |
+| three rounded bars holding a paragraph's shape | the skeleton | 18 |
+| a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
+
+---
+
+## 1. 浮层纸面 / Floating card
+
+**意图 / Intent** — anything that floats above the window base is cut from one
+paper: the editor's page and the overview's previews are the same material, so a
+small card reads as the big card seen at a smaller size, not as a panel that
+happens to be nearby.
+
+**When** — any surface that floats on the window base: the editor page card
+(card mode), the collection grid's cards, the collection list's rows. **Not**
+for surfaces *inside* the paper (a slot, a code panel, an inline-code pill) and
+**not** for a card the host already wrapped, which asks
+`previewcard.Surface{Paper: false}` and owns its own chrome (the hover
+popover).
+
+**Form** —
+
+- fill `theme.Paper`: `#fbfbfb` light, `#202020` dark.
+- border 1 DIP `theme.CardBorder`: black 5 % light, white 5 % dark
+  (`rgba(0,0,0,.05)` / `rgba(255,255,255,.05)`).
+- two shadows, never one:
+  - light: `(0, 1, 2, 0)` black 5 % + `(0, 8, 20, -6)` black 11 %;
+  - dark: `(0, 1, 2, 0)` black 24 % + `(0, 8, 20, -8)` black 42 %.
+- radius follows the size, not the token: editor card **10**, list row **12**,
+  grid card **14**. A card's corner is a function of how large the sheet is, so
+  the paper stays one material while the corner stays proportionate.
+- the border is counted as geometry: a paper card's content viewport starts
+  after `CardPadding + 1` DIP (`paperInset`), so the scrollbar and the text both
+  sit inside the drawn hairline.
+
+**Where** — `native/theme/chrome.go:DressCard` (the owner: fill + `CardBorder` +
+both shadows), `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
+(editor card, radius 10), `native/nativeui/workbench/framework/previewcard/view.go:surface`
+(every paper card; `theme.DressCard(...).Clip()`), `native/nativeui/workbench/framework/previewcard/card.go:GridSurface`
+(radius 14), `native/nativeui/workbench/features/vaulthome/view.go:noteCard`
+(grid), `native/nativeui/workbench/features/vaulthome/view.go:noteRow` (list,
+radius 12).
+
+**Divergence** —
+
+- **The hover popover is not this paper.** `native/nativeui/workbench/features/linkpreview/view.go:Render`
+  builds its own box: radius 14, `theme.Paper`, but `theme.PaperBorder`
+  (7 % / 9 %, i.e. *louder* than the card's 5 %), and a single
+  `(0, 12, 30, -6)` shadow at 22 % instead of the two-shadow dress. The card it
+  shows inside is a bare `Surface{}` and takes its chrome from the popover. So
+  the one floating surface a reader compares side by side with the editor card
+  is cut from different paper.
+- The grid card (radius 14), the list row (12) and the editor (10) are the same
+  paper with three corners. That is the intended rule, but it means "the small
+  card is the big card's indicator" is carried by the fill and the hairline, not
+  by an identical corner.
+- `previewcard.ViewModel`'s comment still describes the old defaults as
+  "the paper card's 5 and 18" (see §13) — a number that no longer exists.
+
+## 2. 槽 / Slot
+
+**意图 / Intent** — content that is not running text sits in a recessed,
+column-wide container, so a narrow picture still lines up with the paragraph, a
+raw table still reads as a block, and the selection outline belongs to the block
+rather than to whatever the picture happens to be.
+
+**When** — a standalone picture block (one picture and no text in the leaf:
+`pictureOnlyView`), a picture block showing its own Markdown on the slot's first
+line, and a table showing its raw source. **Not** for an inline image in a
+paragraph, a rendered table grid, a code fence (its own panel), or a block that
+mixes a picture with text. A **missing** picture still gets its slot (the
+placeholder sits in it); that is the point of the rule.
+
+**Form** —
+
+- x and width are the text column exactly (`colX`, `colW`); a picture keeps its
+  rendered size — the slot's full width when it is wide enough to fill it,
+  centred with slot on both sides when narrower, scaled to the column when
+  wider — and the slot's height is the picture's height, never stretched to the
+  column.
+- radius **8**, fill `theme.Slot`: `#f1f1ef` light (one step *below* paper),
+  `#262626` dark (one step *above* paper — the same recess would read as a hole
+  in the dark).
+- text on a slot (a raw table source) keeps `0.6 em` above and below
+  (`slotPaddingEm`), so the slot hugs the lines it holds.
+- **paint only.** The slot is computed from the block's already laid-out box and
+  painted behind it; it reserves no space and moves nothing. Entering and
+  leaving a picture's source keeps the same slot height.
+
+**Where** — `native/nativeui/workbench/features/editor/image_slot.go`:
+`imageSlotRadius` / `slotPaddingEm` (constants), `paintSlotSurface`,
+`paintSlotOutline`, `paintPictureSlot`, `slotForPicture` (image geometry),
+`tableSourceSlot` (raw table geometry), `paintTableSourceSlot`;
+`native/nativeui/workbench/features/editor/image_slot_test.go:TestPictureSlotIsDrawnForAMissingPicture`;
+`native/nativeui/workbench/features/editor/table_source_slot_test.go:TestTableSourceWearsTheSlot`.
+
+**Divergence** —
+
+- **The raw table's slot never shows selection.** `paintTableSourceSlot` calls
+  `paintSlotSurface(..., false)` unconditionally, so a selected raw table gets
+  the surface but not the 11 % tint / 1.5 DIP outline that a selected picture
+  gets. The comment above `tableSourceSlot` says it "keeps the slot the grid
+  does not"; it also keeps less of the selection.
+- The slot's dark surface (`#262626`) is one step from the dark `theme.Surface`
+  (`#252525`) and the dark paper (`#202020`). At a glance all three are "dark
+  grey"; only the context says which is a recess and which is a raised chip.
+- An inline image in a paragraph has no slot by design, but it also has no
+  fallback outline, so the same picture shows two different selection
+  behaviours depending on whether it is alone in its block.
+
+## 3. 选中 / Selected
+
+**意图 / Intent** — the thing the next action will act on is marked at the edge
+of its own box with the accent, so the mark says "this one" without recolouring
+the content inside it.
+
+**When** — a selected picture or raw block (the slot); a selected collection,
+type or tree row (the faded row tint). **Not** for hover (§4), not for a text
+selection (the document's own selection paint), not for a table's structural
+selection (its own subsystem, but the same family).
+
+**Form** —
+
+- **A selected block** is painted on its slot, in this order: the slot fill, then
+  accent at **0.11** over it, then an accent outline at **0.55**, **1.5 DIP**,
+  radius 8. The outline is stroked on the slot's own rounded edge (inside the
+  slot by 1.5 DIP) and drawn *in front of* the picture, so a full-width picture
+  cannot eat the outline and a narrow picture cannot grow it.
+- **A selected row** takes `theme.SidebarSelected(dark).Alpha(0.55)`:
+  - light: black 7.5 % × 0.55 = **4.125 %**;
+  - dark: white 10 % × 0.55 = **5.5 %**.
+- selection is **exclusive** with hover: the row switch is
+  `case selected: tint; case hovered: fill`, so the two never stack. That
+  exclusivity, not the alpha ordering, is what keeps a selected row quiet.
+
+**Where** — `native/nativeui/workbench/features/editor/image_slot.go`:
+`imageSlotSelectionFill` / `imageSlotSelectionBorder` / `imageSlotSelectionWidth`,
+`paintSlotSurface`, `paintSlotOutline`, `paintPictureSlot`;
+`native/nativeui/workbench/features/editor/block_drag.go:blockSelected`;
+`native/nativeui/workbench/features/sidebar/view.go:navRow`,
+`treeRow`, `typeRenameRow` and `rowSelectedFade`;
+`native/nativeui/workbench/features/sidebar/view.go:Render` (the tree's line).
+
+**Divergence** —
+
+- **The "quieter than hover" story is arithmetically false.** The row fade lands
+  at 4.1 % (light) over a hover of 2.7 %: the selected row is *heavier* than the
+  hover, not lighter. The code comment (`rowSelectedFade`) and the review claim
+  compare it with the *unfaded* 7.5 %, which it is indeed quieter than. Since
+  hover is never painted on a selected row, the ordering only matters between
+  two adjacent rows, where "selected reads stronger" is the useful truth.
+- **Lists do not wear the accent at all.** Quick open
+  (`quickopen/view.go:Render`), the command palette
+  (`commandpalette/view.go:Render`) and backlinks
+  (`backlinks/view.go:row`) paint selection as a hard-coded blue,
+  `rgba(107, 147, 255, .20)` light / `.30` dark — roughly 5–7× the sidebar's
+  tint, and unrelated to the chosen accent. That is a third selection colour
+  (accent, faded row, blue).
+- **Backlinks' selected row has a fill but no outline**, unlike a selected slot
+  (fill + 1.5 DIP outline), and its context band uses the same blue at 14 %/20 %.
+- **Search results paint selection with the hover fill**:
+  `search/workspace/view.go:renderResultRow` uses
+  `if selected || row.Hovered() { row.Background(t.SurfaceHover) }`, so the
+  selected row and the hovered row are the same paint, and hover *is* drawn on
+  the selected row there.
+- **The tree's drop target is a fourth selection**: selected tint plus a 1 DIP
+  `SidebarText.Alpha(0.28)` border (`sidebar/view.go:treeRow`), where the slot's
+  is 1.5 DIP accent. A drop target and a selection are different states, but
+  both currently read as "the row is picked".
+- The row tint is drawn over the window base, not "under the page": the sidebar
+  is transparent on `theme.Canvas`, so the composite is with `#e5e5e5` /
+  `#1e1e1e`, not with paper.
+
+## 4. 悬停 / Hover
+
+**意图 / Intent** — hover is a weak neutral wash that says "the pointer is here"
+and nothing more; it must never be mistakable for selection.
+
+**When** — rows, pills, list items, icon buttons. **Not** on an already-selected
+row, not on a row that is a drop target, and not on the block a drag is
+carrying (that block gets the page fade, §7).
+
+**Form** — `hoverFill` = `SurfaceHover.Alpha(0.6)`:
+
+- light: black 4.5 % × 0.6 = **2.7 %**;
+- dark: white 7 % × 0.6 = **4.2 %**.
+
+The row/group keeps its own radius (§15); hover changes the fill only, never the
+metrics. Icon buttons are the exception that proves the rule: they lift their
+*paper opacity* (`0.72 → 0.88`, §16) instead of laying a grey wash over a
+translucent fill.
+
+**Where** — `native/nativeui/workbench/features/sidebar/view.go:hoverFill`
+(the one function) and its callers `brandRow`, `iconButton`, `navRow`, `treeRow`,
+`eyebrow`; `native/nativeui/workbench/framework/shell/app_layout.go:applyTheme`
+(the `SurfaceHover` values).
+
+**Divergence** —
+
+- **"Lighter than selected" is true only against the unfaded tint.** 2.7 % vs
+  4.125 % means hover is lighter than a selected row; both are quiet, and the
+  switch keeps them apart. Stated as a strict ordering the sentence is wrong.
+- **One token, three strengths.** The sidebar multiplies by 0.6 (2.7 %), but the
+  tab strip (`tabs/view.go:tabView`, `stripPills`), quick open, the command
+  palette and backlinks use `t.SurfaceHover` at full alpha (4.5 % / 7 %), and
+  action buttons lift opacity instead. The same "hover" is 1.67× stronger on a
+  tab than on a row.
+- Search results paint the selected row with the hover fill (§3), so there hover
+  and selection are one paint.
+- The panel drawer's handle has no fill at all: it uses the grip's opacity ramp
+  (`grip.Alpha`, §8), so the app's pointer feedback has a fourth spelling.
+
+## 5. 溢出渐隐 / Overflow fade
+
+**意图 / Intent** — content cut by a viewport edge dissolves into *that
+surface's own colour*, so the cut reads as the surface thinning and the reader
+sees "there is more", not a grey band or a hard crop.
+
+**When** — only on an edge with hidden content in that direction: the top only
+once the content has been scrolled past, the bottom only while it has not
+reached its end, the left/right of a horizontal strip likewise. **Never** on a
+settled end, never on content that fits, never over the scrollbar, and never
+with input.
+
+**Form** —
+
+- the shared rule is `overflowfade.Cut(offset, max, overflows)` with a 0.5 DIP
+  settle tolerance; a surface that fits and has been measured (`max` 0) gets no
+  edge at all, and each edge is tested independently.
+- the strip is a linear gradient of the surface's own tint: solid at the cut
+  edge, `tint.Alpha(0)` into the content. `Show` paints absolute strips, `Paint`
+  draws the same into a painter pass for a surface that draws itself, and
+  `Attach` wraps a scroll container in one call (a list, a sheet).
+- a vertical strip stops `KeepOut` short of the right edge, over the scrollbar's
+  band (its 6 DIP thumb, 3 DIP inset and air). Defaults: reach 24, keep-out 10,
+  bar keep-out 12.
+- reaches in use: tab strip **10**, short lists (sidebar, backlinks, search)
+  **14** (`SmallReach`), a wide table's columns **16**, header **20**
+  (`FadeReach`), popover card **22**, grid card **34**. Keep-outs: card **8**
+  (`fadeBarBand`), header **12** (`BarKeepOut`), default **10**.
+- the header's edge is not a flat tint: it is a three-layer backdrop blur
+  (8/3/1 DIP) plus a 20 % veil, ramped in over 48 DIP of scroll, and it covers
+  only once `scrollY > 0`.
+- every strip is `IgnoreInput(true)` / pass-through: an edge is a signal, not a
+  hit area.
+
+**Where** — `native/nativeui/workbench/framework/overflowfade/overflowfade.go`:
+`Cut`, `Fade`, `Show`, `Paint`, `Attach`, `Cover`, `SmallReach`, `BarKeepOut`
+(the shared owner);
+`native/nativeui/workbench/framework/previewcard/view.go:scrollEdges` (cards,
+`Tint: theme.Paper`, `KeepOut: fadeBarBand`);
+`native/nativeui/workbench/features/sidebar/view.go:Render` (`Tint: theme.Canvas`,
+reach 14);
+`native/nativeui/workbench/features/tabs/view.go:Render` (the strip's fade,
+`Edges{Left, Right}`, reach 10, `tabEdgeInk`);
+`native/nativeui/workbench/features/editor/blocks/table/tableui.go:OverflowFade`
+(a wide table's columns, reach 16);
+`native/nativeui/workbench/features/backlinks/view.go:Render` and
+`features/search/workspace/view.go:renderBody`/`renderRecent` (`Attach`,
+`SmallReach`, the sheet's own background);
+`native/nativeui/workbench/framework/shell/windowcontrols/header_fade.go`
+(`FadeReach`, `headerFadeBarGutter`, `paintHeaderFade`);
+`native/nativeui/workbench/framework/shell/windowcontrols/scroll_edge.go`
+(`RenderScrollEdge`).
+
+**Divergence** —
+
+- **The tab strip's tint is not its surface's colour.** It fades in
+  `tabEdgeInk` = black 7 %, because the strip floats over a translucent window
+  and has no opaque surface to thin. That is a documented exception to the
+  "surface's own colour" rule, not a bug — but it is the one edge that reads as
+  a shadow rather than as thinning.
+- **The header's edge is a blur, not a tint.** A reader sees the same "more
+  below" in both, but only the card's and the sidebar's are the surface's own
+  colour; the header's is a backdrop blur with a theme tint, and it is the only
+  one that does not take `overflowfade`'s tint path (it shares `Cover` and the
+  keep-out, not `Show`).
+- **Six reaches and three keep-outs** for one rule: 10 / 14 / 16 / 20 / 22 / 34
+  and 8 / 10 / 12. The popover's 22 and the grid card's 34 are both "a card's
+  edge"; the sidebar's, backlinks' and search's 14 are all "a short list". The
+  shared package made the *decision* one function, but the numbers are still per
+  surface, and the set is growing as surfaces join (the wide table's 16 is the
+  newest).
+- The card's fade stops 8 DIP short of the bar while the shared default is 10
+  and the header's is 12, for the same 6 DIP thumb.
+- `Cut` treats a measured-zero `max` as "not yet laid out" and fades the end,
+  which is deliberate: a first frame with overflow shows the foot fade rather
+  than a hard crop. A surface that is genuinely unscrollable but reports
+  `max == 0` while overflowing would show a fade that never goes away.
+
+## 6. 插入指示条 / Insertion bar
+
+**意图 / Intent** — where a dragged block will land is an accent bar across the
+text column, lit by its own glow, so the eye reads a place on the page rather
+than a line someone drew.
+
+**When** — a block drag from the gutter is in flight and the pointer is over the
+document. **Not** for a link drop into text (that is a caret which opens into a
+gap, see [`drag-and-drop.md`](drag-and-drop.md)), not for a table's row/column
+reorder (its own 3–4 DIP preview), not for a drag over another surface.
+
+**Form** —
+
+- short side **2 DIP** (`grip.BarThickness`), fill `theme.Accent`, ends rounded to
+  half the thickness (1 DIP), length the text column's width.
+- glow: accent at **0.45**, blur 10 DIP, no offset, painted under the line — the
+  bar is *lit*, not ruled.
+- the nearest boundary is always marked, clamped to the document's first/last
+  block; the bar slides between boundaries at **150 ms** cubic ease-out and fades
+  in over **120 ms**. It is **eager**: it appears on the first frame the drag is
+  live and has no dwell. The carried block is simultaneously covered by the page
+  at 0.55, so the bar and the pale copy say "from here, to there" together.
+
+**Where** — `native/nativeui/workbench/framework/components/grip/grip.go`:
+`BarThickness`, `BarMotion`, `Bar`; `native/nativeui/workbench/features/editor/block_drag.go`:
+`blockDragBarView`, `blockDragBar`, `boundaryBar`.
+
+**Divergence** —
+
+- **The sidebar's drop line is the same bar, unlit.** `sidebar/view.go:treeRow`
+  paints a 2 DIP accent line, radius 1, inset 4/6 in the row — same thickness,
+  same colour, no glow, no slide (it is built where it lands). One semantic, two
+  finishes.
+- **Table reorder has a third bar.** `blocks/table/selection_ui.go` previews a
+  row/column move with a 3 DIP accent bar at 0.5 alpha, and a 4 DIP bar while the
+  handle drag is live. Neither the 2 DIP thickness nor the glow is shared.
+- The link-drop preview is not this bar: it is a caret that rests 400 ms and then
+  opens into a gap at 160 ms. A reader who has learned "a bar means a block will
+  move" is not misled, but the two insertion signals are different objects.
+
+## 7. 拖拽影像 / Drag ghost
+
+**意图 / Intent** — what follows the hand is the block's *own painted pixels*,
+ghosted: the thing being carried, not a card that describes it.
+
+**When** — a block drag from the gutter, pointer inside the page. **Not** for a
+tab drag (the real pill is lifted and slid, no ghost), not for a file/folder drag
+from the tree (the dnd framework's own projection), not for a link drop (no
+ghost at all). Behaviour is in [`drag-and-drop.md`](drag-and-drop.md); this entry
+is only the look.
+
+**Form** —
+
+- opacity **0.6** on the block's bitmap; **no** background, border or radius.
+- offset **+12 / +8 DIP** from the pointer (down and right, so the hand does not
+  cover the text), kept **8 DIP** inside the window.
+- size is the block's own, scaled by `min(1, 0.9·W/w, 0.85·H/h)`: capped
+  proportionally to the window, and **never upscaled** (a small block drags at
+  1:1). A block still too tall after the cap is cut, and its last **24 DIP** fade
+  in **8** steps.
+- the bitmap's larger axis is capped at **1600 px**; the ghost is a thumbnail of
+  the whole block, never a crop.
+- the source block is covered with `theme.Paper` at **0.55**
+  (`blockDragFadeAlpha`), clipped to the viewport, so the page reads pale where
+  the block was.
+
+**Where** — `native/nativeui/workbench/features/editor/block_drag.go`:
+`blockGhostAlpha`, `blockGhostOffsetX/Y`, `blockGhostMargin`, `blockGhostShareW/H`,
+`blockGhostFadeH/Steps`, `blockGhostRasterCap`, `blockGhostSize`,
+`blockGhostRaster`, `blockGhostView`, `blockGhostSnapshot`, `paintBlockGhost`;
+`blockDragFadeView` (`blockDragFadeAlpha`).
+
+**Divergence** —
+
+- **Two alphas a reader can confuse**: the carried copy is 0.6, the pale source is
+  0.55. They are adjacent in meaning and 9 % apart in value; nothing in the
+  screen says which is which except that one moves.
+- The offset and the margin are private to this file. The dnd framework has no
+  shared "lift" (offset, margin, opacity), so a second drag source that wants a
+  ghost would either copy these or invent its own.
+- The tab strip lifts the real pill instead of ghosting it
+  (`tabs/view.go:stripPills`), and the tree uses dnd's projection. Three drag
+  visuals, one of which is this entry; the other two are not recorded anywhere
+  but their code.
+
+## 8. 把手 / Grip
+
+**意图 / Intent** — six dots in the gutter are the one handle for moving a block
+or a table row/column; quiet at rest, louder as the hand approaches, loudest in
+the hand.
+
+**When** — the block under the pointer or held; a table's row/column handles on
+hover. **Not** on a block with no gutter (a narrow window: the grip would cover
+the text), not when a block's own handles occupy that strip.
+
+**Form** —
+
+- six dots, `DotSize` 2, `DotStep` 4 → **6 × 10 DIP** of ink at scale 1; a table
+  plate is **10 × 24** (vertical) / **24 × 10** (horizontal), radius 5,
+  `TableControlBackground`.
+- a block's grip is drawn at **`GripScaled` 1.35** (about 8 × 13 DIP of ink, 7 ×
+  13 at some half-pixel positions), in a **12 × 26** hit box; the table keeps
+  `Grip` at scale 1 so its dots stay exactly 6 × 10.
+- gap from the text column: **20 DIP**; a table's is **34** (20 + 14,
+  `tableViewHandleGap`), because its row handles are 14 wide and start 18 out.
+- ink is `TableControlInk` (`#8b8b88` light, `#b0b0ad` dark); the opacity ramp is
+  **0.28 rest / 0.5 hover / 0.85 held**, animated at **120 ms** ease-out with
+  `NonMotion: true` (an opacity moves nothing, so it still deepens under
+  "reduce motion"). There is no plate: the motion is what says "handle".
+- a block's grip stays above the drag fade (`ZIndex(1)`), so it does not
+  disappear under the page while it is being used.
+
+**Where** — `native/nativeui/workbench/framework/components/grip/grip.go`:
+`DotSize`, `DotStep`, `IconBox`, `Alpha`, `Grip`, `GripScaled`, `Ink`;
+`native/nativeui/workbench/features/editor/block_drag.go:blockGripView`,
+`blockGripRect`; `native/nativeui/workbench/features/editor/blocks/table/selection_ui.go:selectionHandle`.
+
+**Divergence** —
+
+- **The same "grip" is two sizes**: 1.35× for a block, 1× for a table. The
+  comment explains why (the table's dots must stay what they were, and below ~1.35
+  lucide's dots merge), but a reader comparing a table row handle with a block
+  handle sees 6 × 10 next to ~8 × 13.
+- **The drawer handle shares the ramp but not the shape**: a 2 × 8 / 3 × 40 /
+  4 × 56 capsule (`app_layout.go`, the panel's edge) uses `grip.Alpha` with
+  `Text` / `TextMuted` ink, not `TableControlInk`, and no dots. It is a sibling
+  of the grip, not an instance.
+- The table's plate appears only while the pointer is over the handle; the
+  block's grip has no plate at all. "Grip" therefore has two chromes and one
+  hit-box convention.
+- The grip's ink is a *table* token (`TableControlInk`) used for the document
+  gutter: a naming residue, not a visual mismatch, but the first thing to fix if
+  the tokens are ever renamed.
+
+## 9. Vim 行标记 / Vim row marker
+
+**意图 / Intent** — when Vim walks the virtual rows of a tall picture, the
+position inside the picture is a short quiet bar in the gutter: the picture's own
+edge stays clean and no caret is drawn where there is no text.
+
+**When** — the "lines" block-walk strategy, Vim normal/visual mode, the cursor on
+a picture block with more than one virtual row, row > 0, and a gutter wide
+enough to hold it. **Not** row 0 (that is the block's Markdown line and uses the
+ordinary text caret, at the caret's own x), **not** the "one-stop" strategy, not
+in insert mode, not when the window has no gutter, and not on a table or fence
+(their rows hold text).
+
+**Form** —
+
+- width **2 DIP** (`vimImageRowMarkerW`), height `min(line height, the slot
+  remaining below the row)`, one line per row so it grows with the text.
+- x is centred in the **grip's** 12 DIP box (`grip.X + (12 − 2)/2`), so it lives
+  in exactly the strip the grip stands in; it never reaches the slot's edge.
+- ink is `theme.SidebarIconQuiet` (white 52 % / black 58 %) — the same quiet ink
+  as a chevron, not the caret's accent, not the selection's accent. No glow, no
+  cap, no text.
+- the row is also scrolled into view by its own rect; the marker is the only
+  thing painted.
+
+**Where** — `native/nativeui/workbench/features/editor/media_virtual_image_rows_adapter.go`:
+`vimImageRowMarkerW`, `vimImageRowMarkerRect`, `vimImageRowScrollRect`,
+`vimImageGeometry`; painted in `native/nativeui/workbench/features/editor/paint.go`
+(the walked-picture branch); `vim_image_row_marker_test.go` pins its geometry,
+its gutter containment and its ink.
+
+**Divergence** —
+
+- **There is no marker for any other block type.** A tall table's virtual rows
+  use the text caret because table rows carry text; a fence's or a diagram's
+  rows have no position marker at all. The rule is written for pictures because
+  pictures are the one block whose rows are not text.
+- **The marker's x is the grip's box**, not a position constant. If the grip's
+  gap or width changes, the marker moves with it — intentional, but it means the
+  marker cannot be described without the grip's geometry.
+- Its height is `min(line, slot remaining)`, so the last row can be shorter than
+  a line; no test pins that, only that each marker sits at its row's y.
+
+## 10. 墨色层级 / Ink hierarchy
+
+**意图 / Intent** — primary ink is for what the reader acts on, quiet ink for
+what they only need to locate, body ink for prose, eyebrow ink for labels; and
+secondary ink must be *lighter* than primary in **both** appearances, or the
+hierarchy inverts in one of them.
+
+**When** — every glyph in chrome. **Not** for disabled states (opacity), danger
+(its own red), links (accent-derived), or code (the editor's token colours).
+
+**Form** —
+
+| Role | Light | Dark | Notes |
+| --- | --- | --- | --- |
+| primary icon `SidebarIcon` | black **68 %** | white **60 %** | ~6.5:1 on the band |
+| quiet ink `SidebarIconQuiet` | black **58 %** | white **52 %** | ≥ 4.5:1 on Canvas; **do not chain another Alpha** |
+| row label `SidebarText` | `#262626` | `#ededed` | |
+| body `MarkdownColors.Body` | `#444442` | `#d6d6d2` | on paper |
+| eyebrow `Eyebrow` | black **42 %** | white **50 %** | ~3:1 light, ~5:1 dark |
+| muted UI | `#6e6e78` | `#a9a9a9` | `applyTheme` override |
+
+- the rule is an **ordering**, not a value: quiet < primary < label in perceived
+  contrast, in both modes. On dark, "lighter" means closer to the background
+  (lower white alpha); on light, closer to the background (lower black alpha).
+- quiet ink is a *floor*: measured to keep 4.5:1 against the window base, and
+  explicitly not to be multiplied again (`SidebarIconQuiet`'s comment records the
+  count that a chained `Alpha` took to 4.4:1).
+
+**Where** — `native/theme/chrome.go`: `SidebarIcon`, `SidebarIconQuiet`,
+`SidebarText`, `Eyebrow`, `Divider`; `native/theme/markdown.go:MarkdownColors`;
+`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme` (the
+`TextMuted` values); `native/nativeui/workbench/features/sidebar/view_test.go:TestQuietGlyphsStayReadable`.
+
+**Divergence** —
+
+- **Four chevrons, two inks.** `sidebar/view.go:newNoteGroup` draws its menu
+  chevron at `SidebarIcon` (primary), and `sidebar/view.go:vaultChevron` does
+  the same for the vault menu, while a folder's disclosure in `treeRow` and the
+  section eyebrow's fold control (`eyebrowButton`) draw at `SidebarIconQuiet`.
+  The chevrons a reader can see in the same column can differ by a full rank.
+- **The footer settings glyph chains an alpha**: `TextMuted.Alpha(0.7)` in
+  `sidebar/view.go:footer` — the exact pattern `SidebarIconQuiet`'s comment
+  forbids, and it lands below the quiet floor.
+- **Backlinks' meta uses `TextMuted`** for the path and the count
+  (`backlinks/view.go:row`), while its glyph uses `SidebarIconQuiet`. The two
+  quiet things in the same row are different inks.
+- **`TextMuted` is not below the primary ink**: `#a9a9a9` (169) is brighter than
+  60 % white over `#1e1e1e` (≈165) in dark, and `#6e6e78` is darker than 68 %
+  black over `#e5e5e5` (≈73) in light. So "muted UI text" is effectively a second
+  primary, and the app's real quiet ink is `SidebarIconQuiet` — only the icons
+  know it.
+- **The eyebrow is ~3:1 in light** and ~5:1 in dark. It is deliberately quieter
+  than the quiet-ink floor; if that is intended for labels, it should be stated,
+  because it is the one token that changes legibility class between appearances.
+
+## 11. 眉标 / Eyebrow
+
+**意图 / Intent** — a small, quiet, semibold label that names a group (a
+sidebar section, a card's folder, a backlink's source) without competing with
+the rows it labels.
+
+**When** — above a group of rows or a card's title, and above the context excerpt
+in the backlinks sheet. **Not** for a card's fallback title, not for a count
+beside a row (that is quiet ink, §10), not for a toolbar label.
+
+**Form** —
+
+- sidebar section label: **10.5 DIP**, weight **650**, `theme.Eyebrow`, one line
+  with an ellipsis, in a 28 DIP row, radius 6, padding `0, 6, 0, 8`. The row's
+  own height is the gap; a divider adds `8` above and below it. Its two controls
+  (plus, fold) are 20 DIP buttons that fade in on hover and keep their space, so
+  the label never shifts.
+- backlinks: section label **10.5 / 650** in a 26 DIP row; the source-note label
+  above the excerpt is the same **10.5 / 650** with `theme.Eyebrow`.
+- card eyebrow: `ramp.Meta`, weight **600**, line 1.2, a 5 DIP gap under it. On
+  the grid miniature `Meta = 9.5 × scale` (0.95 × its body); when a host names
+  the card's body, `Meta = 0.72 × body`.
+- **no uppercase and no letter-spacing anywhere.** The labels are CJK, the
+  product's case is not a typographic device here, and no call site sets
+  tracking. The eyebrow's quietness is carried by size, weight and ink only.
+
+**Where** — `native/nativeui/workbench/features/sidebar/view.go:eyebrow`,
+`eyebrowButton`, `eyebrowHeight`; `native/nativeui/workbench/features/backlinks/view.go:eyebrow`
+and `context` (the source label); `native/nativeui/workbench/framework/previewcard/view.go:contentElement`
+(the card eyebrow); `native/nativeui/workbench/framework/previewcard/card.go:metaSize`,
+`ramp`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`.
+
+**Divergence** —
+
+- **The "uppercase, slight tracking, 0.85–0.9 × body" description is not in the
+  code.** Nothing uppercases or tracks. The measured ratios are 0.81 (10.5/13 in
+  the sidebar), 0.84 (10.5/12.5 in backlinks), 0.95 (9.5/10 on the grid
+  miniature) and 0.72 (a card with a named body) — four ratios, no single band.
+- The card's eyebrow is weight **600**; the list's is **650**. Same semantic, two
+  weights.
+- The backlinks meta row mixes two inks: the source name is eyebrow ink, the
+  count is `TextMuted` (see §10), so a single line has two "quiet" ranks.
+- `ui-redesign-brief.md` gives the eyebrow an **18 DIP top margin**; there is no
+  such constant in the code. The 28 DIP eyebrow row is the gap, and the section
+  divider adds 8 above and below. The brief also says the eyebrow is uppercase —
+  see the first bullet.
+
+## 12. 字号层级 / Type hierarchy by surface
+
+**意图 / Intent** — display size is a function of how much room the surface has:
+a page can afford a masthead, a card cannot, and a popover sits between. The
+ratio shrinks with the surface because a title's job changes from "name the
+document" to "name this sheet among other sheets".
+
+**When** — every title and document heading. **Not** for code, math, table text
+or diagram labels, which carry their own scales.
+
+**Form** —
+
+- **page**: H1 **2.5×** body, H2 **1.7**, H3 **1.35**, H4 **1.15**, H5 **1.05**,
+  H6 **1**. At the 16 DIP body that is 40 / 27.2 / 21.6 / 18.4 / 16.8 / 16. H1/H2
+  are weight 700, line 1.25; the rest 600, line 1.35.
+- **grid card (no host body)**: the body is the miniature's `10 × scale` (the
+  scale is bounded to 0.62–1.05, so **6.2–10.5 DIP**), the fallback chrome title
+  is `22 × scale` (**2.2×**), the meta `9.5 × scale`; document headings keep the
+  **page's** ladder (2.5/1.7/…), because `CardHeadings` is nil for this host.
+- **card with a named body (the popover)**: body = **0.9×** the editor body;
+  chrome title = **1.4×** that body, capped at 24 DIP; meta **0.72×**; document
+  headings are demoted to **1.8 / 1.45 / 1.25 / 1.12 / 1.03 / 1**.
+- **list rows**: 15 title over a 13 excerpt (1.15); backlinks' sheet title 14 over
+  its 12.5 rows (1.12); the collection home's own header is 30 (2.0× the list
+  row's title).
+- **why it shrinks**: a page's H1 is the document's name and can take a band of
+  its own below the chrome. Inside a card the same H1 is one of a handful of
+  lines and the card *already has* a chrome title above it; at 2.5× a 10 DIP body
+  it would be 25 DIP — taller than the card's own title, and a second masthead on
+  a 180 DIP sheet. Demoting it to 1.8 keeps the note's *relative* hierarchy
+  (H1 > H2 > H3) while leaving the card's title the largest thing on the sheet.
+  The same logic caps the popover's chrome title at 1.4×: the popover is a
+  reading surface, not a poster.
+
+**Where** — `render.StyleHeading` in the `muse-editor` module
+(`markdown/render/typography.go`, ratios `2.5, 1.7, 1.35, 1.15, 1.05, 1`), used
+by `native/nativeui/workbench/framework/markdown/typography.go:HeadingSize`;
+`native/nativeui/workbench/framework/markdown/metrics.go:CardHeadings`,
+`PreviewMetrics.HeadingSize`; `native/nativeui/workbench/framework/previewcard/card.go:ramp`,
+`titleSize`, `bodyFontSize`, `metaSize`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`
+and its `popover*Ratio` constants; `native/nativeui/workbench/features/vaulthome/view.go:noteRow`.
+
+**Divergence** —
+
+- **The circulated ratios are wrong.** The page's H1 is **2.5**, not 2.0; the grid
+  card's fallback title is **2.2**, not 1.25; and 1.25 is the *card's H3* ratio,
+  not a title. The popover's 1.4 is the only one of the three that matches.
+- **The heading demotion misses the grid.** `CardHeadings` is applied only when
+  the host names `TypeRamp.Body` — the popover. The grid miniature keeps the
+  page's 2.5× H1, so a note opening with an H1 draws it at `25 × scale`, always
+  larger than the card's own fallback title (`22 × scale`) and at the widest
+  column (230 DIP, scale 1.05) larger than the chrome title in absolute DIPs
+  (26.3 vs 23.1). A miniature note is the one place a heading outranks the sheet.
+- The card's title cap (`min(body × 1.4, 24)`) exists only on the named-body
+  path; the miniature has no cap, so the same note previewed in a card and in a
+  popover has two different title-to-body relationships.
+- The home's own title (30) is on no ladder: it is 2.0× the list row's 15, 2.9×
+  the grid card's body, and unrelated to the page's H1 (40). It reads well, but
+  a future surface has no rule to place itself against.
+
+## 13. 两层内边距 / Two paddings
+
+**意图 / Intent** — a card has an **edge band** that belongs to the chrome (the
+scrollbar and the scroll edge live there) and a **reading margin** that belongs
+to the text; they are different quantities with different owners, and merging
+them moves the scrollbar whenever someone wants more air.
+
+**When** — every paper card. **Not** for a bare card a host has already wrapped
+(it keeps its own margins), and not for the slot's `0.6 em` padding (§2).
+
+**Form** —
+
+- **CardPadding = 3 DIP** (`DefaultCardPadding`): the band between the card's
+  edge and the content viewport. With the 1 DIP paper hairline the viewport inset
+  is **4** DIP (`Inset(GridSurface)`). The 6 DIP scrollbar is painted **3 DIP
+  inside the card's edge**, i.e. in this band (`ScrollbarInsets(0, -viewportInset, 0, 0)`);
+  the overflow fade also stops short of it (§5).
+- **ContentPadding (reading) = `clamp(0.07 × W, 10, 18)`** — 7 % of the card's
+  width, never below 10, never above 18: 185 → 13, 300 → 18. It is split per
+  axis in the current tree (`ContentPaddingX`, `ContentPaddingY`); the popover
+  takes **X = 24, Y = 18** so a 420 DIP column does not read cramped while the
+  vertical rhythm stays the card's.
+- the two are composed, not alternatives: a 180 DIP grid card spends 4 + 12.6
+  ≈ **17** per side; the popover spends 4 + 24 = **28** horizontally and 4 + 18 =
+  **22** vertically.
+
+**Where** — `native/nativeui/workbench/framework/previewcard/card.go`:
+`DefaultCardPadding`, `DefaultContentPadding`, `minContentPadding`,
+`contentPadRatio`, `ContentPaddingFor`, `pads`, `Inset`, `viewportInset`;
+`native/nativeui/workbench/framework/previewcard/view.go`: `contentElement`,
+`contentPads`, the `ScrollbarInsets` call;
+`native/nativeui/workbench/features/linkpreview/view.go`: `popoverReadPadX/Y`;
+`native/nativeui/workbench/features/vaulthome/view.go:cardPadding`.
+
+**Divergence** —
+
+- **Which one must not move**: when someone asks to "make the padding bigger",
+  the answer is **ContentPadding**, never **CardPadding**. Widening CardPadding
+  moves the scrollbar and the fade's band; it is a chrome measurement, not a
+  reading margin. The popover's 24 is exactly this: the reading margin grew, the
+  edge band stayed 3 + 1.
+- **The code comment is stale**: `previewcard.ViewModel` still says
+  "CardPadding and ContentPadding default to the paper card's 5 and 18". The
+  code's numbers are 3 and 18 (and the reading padding is now two fields). A
+  reader who copies the comment gets a 5 DIP band and a scrollbar 2 DIP too far
+  in.
+- `vaulthome/view.go:cardPadding` is a derived constant
+  (`Inset(GridSurface) + DefaultContentPadding` = 22) that no caller reads, and
+  that would be wrong for a narrow card (whose reading padding is 10–18, not 18).
+  It is the exact kind of duplicated number this document exists to prevent.
+- The home page's own scrollbar is inset **8** (`ScrollbarInsets(0, 8, 0, 0)`),
+  while a card's sits at 4. Two gutters for the same thumb, on the same screen.
+- Splitting the reading padding into X/Y is new: a host that sets only one axis
+  silently takes the width-derived value for the other, which is convenient but
+  means "I set the padding" is only half true.
+
+## 14. 会话 chrome / Chrome surfaces
+
+**意图 / Intent** — the window is a room, the tab strip is a bar, the paper is
+the page: three surfaces, each with one job, and dividers that separate without
+drawing a box.
+
+**When** — the shell around the document. **Not** inside a card (its surface is
+the paper, §1) and not for a hover wash (§4).
+
+**Form** —
+
+- base **Canvas**: `#e5e5e5` light, `#1e1e1e` dark. It is the room under a
+  floating card, and it *is* the collection home's page (home has no paper).
+- strip **Chrome**: `#d9d9d9` light, `#141414` dark. It exists for the flush
+  (flat-mode) tab strip only; in card mode the strip sits on the paper.
+- page **Paper**: `#fbfbfb` light, `#202020` dark.
+- dividers: `theme.Divider` (black/white 9 %) inset **12** from both sides and
+  multiplied by **0.78**, so it lands at about **7 %** — visible, but fainter
+  than a border.
+- a flush paper's hairline is `PaperBorder` (7 % / 9 %); a floating card's is
+  `CardBorder` (5 % / 5 %). The weaker hairline belongs to the shadowed surface,
+  because the shadow already draws the edge.
+
+**Where** — `native/theme/chrome.go`: `Canvas`, `Chrome`, `Paper`, `PaperBorder`,
+`CardBorder`, `Divider`; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
+and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
+`dividerInset`, `dividerFade`.
+
+**Divergence** —
+
+- **Two dark bases one step apart**: `theme.Canvas(true)` is `#1e1e1e`, but
+  `applyTheme` sets the toolkit's `t.Background` to `#1f1f1f`. A widget that
+  paints its theme background and a surface that paints `Canvas` differ by one
+  step, invisible in isolation and impossible to attribute in a screenshot.
+- **Three near-paper greys**: paper `#202020`, `theme.Surface` `#252525`, slot
+  `#262626`. A recess, a raised chip and the page are within 6 steps of each
+  other in dark; only context says which is which.
+- **The strip's surface depends on the mode**: `Chrome` in flat mode, `Paper`
+  inside the card in card mode. "The strip" is therefore not one token; the
+  comment on `Chrome` says "the separate tab-strip surface", which is true only
+  when the strip is flush.
+- **The divider exists only in the sidebar.** Elsewhere separators use
+  `MarkdownColors.Rule` (black 9 %) or `TableRule` (`#ededed` / `#363638`), and
+  the backlinks panel uses a `t.Border` hairline. Three divider values, one of
+  which is the catalogued one.
+- The home's page *is* Canvas, so "the base is only under the paper" is not true:
+  the home has no paper, and its cards float directly on the base.
+
+## 15. 药丸悬停 / Hover pill
+
+**意图 / Intent** — when a control is a *group* (a badge with a name and a
+chevron, a tab with a title and a close, a row with an icon and a label), hover
+lights the whole group as one rounded shape, so the pointer says "this whole
+thing is one target".
+
+**When** — the brand row, a tab, a collection/type/tree row, a section eyebrow
+with its controls. **Not** for a single icon button (it has its own square, §16),
+not for a card (it lifts, §1), not for a row that is selected (§3).
+
+**Form** —
+
+- brand pill: height **26**, radius **7**, horizontal padding **6**, gap **6**;
+  it wraps badge + name + chevron, and the name drops out below 214 DIP (246 with
+  the assistant button) so the pill never truncates to an ellipsis.
+- tab pill: height **32**, radius **12**, active = paper, hover = `SurfaceHover`;
+  the close `×` appears on the active/hovered tab, inside the same pill.
+- row pill: height **28**, radius **7**, padding `0, 8`, gap 8; the icon and the
+  label share one fill.
+- eyebrow pill: height **28**, radius **6**, appears only while the pointer is in
+  it; its two 20 DIP controls keep their 5-radius squares inside it.
+
+**Where** — `native/nativeui/workbench/features/sidebar/view.go:brandRow`
+(`brandPillH`, `brandPillPadH`), `navRow`, `treeRow`, `eyebrow`;
+`native/nativeui/workbench/features/tabs/view.go:tabView` (`tabHeight`,
+`tabRadius`).
+
+**Divergence** —
+
+- **"Pill" is not one radius**: 6 (eyebrow), 7 (brand, row), 12 (tab). The tab's
+  12 is the paper tab shape, but the same 12 is used for a hovered *inactive*
+  tab, so a hover fill and a selected pill share a corner while the sidebar's
+  hover pill does not.
+- Heights 26 / 28 / 32, and the backlinks/palette/quick-open rows are 30 with
+  radius 6; the search result's "pill" is a 72 DIP block whose fill has no
+  visible corner. The family is wider than the three surfaces named here.
+- The eyebrow contains its own pills (the plus and fold buttons at radius 5), so
+  a pill-inside-a-pill is the normal case there, not an exception.
+- The brand pill's hover is `hoverFill` (0.6×) while the tab's is full
+  `SurfaceHover` — the same "pill" has two strengths (§4).
+
+## 16. 动作行 / Action row
+
+**意图 / Intent** — a block's actions float in its top-right corner as small,
+translucent, hairline-bordered buttons; on paper they are a light chip, over a
+picture they are clear glass, over the page they are regular glass — never a
+solid toolbar.
+
+**When** — while an image block is hovered or selected (preview + source), while
+a table is hovered (source), and the image preview's toolbar. **Not** on a block
+too small to hold the row (an image narrower than 82 DIP, a table shorter than
+30 + 2 × 8), **not** when the corner has scrolled out of the viewport (the row is
+an overlay and is not clipped by the document), and **no frost on flat paper** —
+there the button is the paper chip, and glass over paper has nothing to blur.
+
+**Form** —
+
+- button side **30 DIP** (`actionbutton.DefaultSize`; a caller may pass 24/28 but
+  none does today), icon **16 DIP** (`icons.Fine`, a thin 24-unit asset), squircle
+  radius **10** (`size / 3`); a circle (the one solo button, a close) is
+  `size / 2`.
+- flat paper: fill `Paper` × **0.72** opacity, border 1 `PaperBorder`, a
+  `(x 0, y 1, blur 2)` shadow at black 12 % light / 35 % dark; hover **0.88**,
+  pressed **0.96**.
+- selected: accent fill **0.12**, accent border **0.30**, icon on the accent;
+  hover/press deepen to 0.18 / 0.24. Danger mixes red at 0.14 / 0.22 with a
+  0.35 border and owns the ink.
+- frost: `FrostClear` over a photograph or the dark image backdrop (the image
+  row, the image preview toolbar); `FrostRegular` over the page (the table's
+  source row); `FrostNone` on flat paper. Frost keeps the same paper tint as its
+  alpha, and *lifts* it (+0.04 hover, +0.08 press) instead of turning the fill
+  more solid; the pane grows on `Interactive`.
+- row: gap **6**, inset **8** from the block's top/right, buttons listed
+  right-to-left so the first action is nearest the corner.
+
+**Where** — `native/nativeui/workbench/framework/components/actionbutton/actionbutton.go`:
+`DefaultSize`, `IconSize`, `RadiusDivisor`, `FillOpacity`, `Frost*`,
+`Selected*`, `Danger*`, `Render`;
+`native/nativeui/workbench/framework/components/blockactions/blockactions.go`:
+`DefaultPadding`, `Gap`, `Render`;
+`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`
+(`FrostClear`), `tableSourceActionsView` (`FrostRegular`);
+`native/nativeui/workbench/features/imagepreview/view.go:toolbarButton`.
+
+**Divergence** —
+
+- **The buttons are 30 DIP, not 24/28.** The circulating "16 DIP icons in 24/28
+  DIP buttons" does not match: both the block row and the image-preview toolbar
+  use `DefaultSize` 30 with a 16 DIP icon. 24/28 exist nowhere in the action
+  chrome (the tab bar's controls are 24/26, a different family).
+- **Two row implementations**: `blockactions` composes the row (inset, gap,
+  reverse order, overlay, theme flip) and `imagepreview` reuses only the button,
+  with its own `toolbarGap` 8 and a fixed 4 × 30 + readout width. A change to the
+  row's gap or inset will not reach the preview toolbar.
+- **`Selected` is dead state**: `actionbutton.Model.Selected` is implemented
+  (accent 0.12 / border 0.30) and no current caller sets it. The first caller to
+  use it will be inventing the semantic, not reusing one.
+- The image row is placed on the picture's box, the table's on `tableViewportWidth`
+  (the *visible* box, not the table's full width), so a table with horizontally
+  hidden columns puts its button at the visible right edge. That is deliberate
+  (the button must not leave the viewport) but it means "top-right of the block"
+  has two definitions.
+
+## 17. 动效语言 / Motion
+
+**意图 / Intent** — motion is a short, one-direction answer to an input: the eye
+should see **one** movement, and it should be over before the next frame of
+thought. The durations are the visual contract, not arbitrary tuning.
+
+**When** — a transition the app initiates. **Not** for direct manipulation (a
+drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
+(530 ms) or its fade (120 ms) — those are the editor's own feedback clock.
+
+**Form** (measured today) —
+
+| Motion | Duration | Easing | Owner |
+| --- | --- | --- | --- |
+| panel width (open/close/resize) | **180 ms** | cubic ease-out | `app_layout.go` |
+| Vim picture enter | **180 ms** | `easeOutCubic` | `vimhost.go` |
+| Vim block exit / one-stop slide | **170 ms** | `easeOutCubic` | `vimhost.go` |
+| reveal (outline, first line, clicked image) | **170 ms** | ease-in-out | `virtual_view.go` |
+| insertion bar slide | **150 ms** | `ui.EaseOut` | `grip.go:BarMotion` |
+| grip ink / bar fade | **120 ms** | `ui.EaseOut`, `NonMotion` | `grip.go:InkMotion` |
+| list reflow (rows close ranks) | **180 ms** | cubic ease-out, retargets | `dnd/reflow.go` |
+| home grid card move | **240 ms** | `1-(1-k)³` | `vaulthome/grid.go` |
+| drawer handle (spring) | **220 ms** | spring, bounce 0.16 | `app_layout.go` |
+
+- the cubic **ease-out** is the app's transition curve: settle quickly, then
+  drift. It is spelled four ways (`ui.EaseOut`, `easeOutCubic`, `1-(1-k)³`,
+  `easeOut`) and they agree numerically. Scroll **reveals** are the one family
+  on ease-**in-out** (`revealRange`): a viewport starts and ends at rest, so it
+  eases both ways, while a panel or a bar only has to arrive.
+- hover fills are **not** animated: a row's wash appears on the frame the pointer
+  enters, because any fade on a 28 DIP row reads as lag.
+- the insertion bar is eager (§6) and the page fade is instant; both answer
+  "where", and neither is allowed a dwell.
+
+**Where** — `native/nativeui/workbench/framework/shell/app_layout.go` (panel);
+`native/nativeui/workbench/features/editor/vimhost.go` (`vimImageEnterDuration`,
+`vimBlockExitDuration`, `easeOutCubic`); `native/nativeui/workbench/features/editor/virtual_view.go`
+(`revealDuration`); `native/nativeui/workbench/framework/components/grip/grip.go`
+(`InkMotion`, `BarMotion`); `native/nativeui/workbench/framework/dnd/reflow.go`
+(`reflowDuration`); `native/nativeui/workbench/features/vaulthome/grid.go`
+(`gridMoveDuration`).
+
+**Divergence** —
+
+- **"Fades are 150 ms" is not true.** The only 150 ms is the insertion bar's
+  *slide*; fades are 120 ms (bar, grip ink) and 0 ms (hover fills). Edge fades are
+  static gradients, not animations.
+- **"Enter/exit 180 ms" is 180 in, 170 out**, and the one-stop slide is the same
+  170 as the exit (it is one motion).
+- **There is no shared motion token.** Every duration above is a package constant;
+  the home's 240 ms move and the list's 180 ms reflow are the same "rows close
+  ranks" semantic at two speeds, and the drawer's spring is the only motion not
+  on a cubic ease.
+- The same curve has four implementations. They agree today; nothing makes them
+  agree tomorrow.
+- No reduce-motion policy is stated for the non-opacity motions (panel, slide,
+  grid move). `NonMotion` covers the ink ramp only; a reader who asks for less
+  motion still gets the 240 ms grid move.
+
+## 18. 加载骨架 / Skeleton
+
+**意图 / Intent** — while content is on its way, the surface holds the exact
+shape the content will take, in the surface's own low-contrast tone, so nothing
+moves when the real thing lands.
+
+**When** — a preview card whose note is not parsed yet (`Preparing`, or a loading
+placeholder with no body); a fitted preview picture whose pixels are still
+decoding. **Not** for an error (words, in danger ink), not for a box with no room
+(the drawn picture would skip too), not for the editor's own document, not for a
+live agent stream whose shape is unknown.
+
+**Form** —
+
+- text: **3** rounded bars at the body's line pitch — height `max(0.72 × body, 4)`,
+  gap `max(body × leading − bar, 2)`, radius `min(bar / 2, 4)`, widths
+  **100 / 94 / 62 %**, fill `theme.Surface`. They sit in the content column, so
+  the body replaces them in place and the chrome above does not move.
+- picture: **one** bar at the fitted picture's box, taking the picture's shape
+  from the header's intrinsic size when it is known, fill `theme.Surface`, radius
+  the image's own (6 in a card, 0 elsewhere). The box is the media band's, so the
+  block's height is unchanged when the bitmap lands.
+- no spinner, no shimmer, no pulse. The bars are static; the only motion is the
+  content arriving.
+
+**Where** — `native/nativeui/workbench/framework/previewcard/view.go:textSkeleton`
+and its call in `contentElement`; `native/nativeui/workbench/framework/previewcard/card.go:preparing`;
+`native/nativeui/workbench/framework/markdown/view.go:drawImageSkeleton` and its
+call site in the image block; `native/nativeui/workbench/features/linkpreview/view.go:markdownPreviewModel`
+(`Preparing: model.Document == nil`).
+
+**Divergence** —
+
+- **The picture skeleton can still change shape inside its box.** With no header
+  size it fills the whole media box; when the bitmap arrives it is fitted and may
+  be smaller. The *page* does not move (the band is reserved), but the bar the
+  reader was looking at can shrink — the text skeleton has no such step.
+- **The skeleton's contrast direction flips**: on light it is `Surface` `#f3f3f6`
+  (darker than paper `#fbfbfb`), on dark `#252525` (lighter than paper `#202020`).
+  Both read as a raised/recessed shape correctly, but "low contrast" means
+  opposite things in the two modes and the token does not say so.
+- **The assistant panel is the only spinner left** (`agent/view.go`,
+  `ui.Spinner`). Its content is a live stream with no known shape, so the rule
+  does not cover it — but it is the one place the app answers "loading" with
+  motion instead of shape.
+- **No skeleton for lists that load**: the backlinks sheet shows a hint line and
+  the search pane shows nothing while its first results arrive. Both have a known
+  row shape and could wear this rule; neither does.
+
+## 19. 标点与引用记号 / Punctuation and reference marks
+
+**意图 / Intent** — syntax the reader did not write for reading — `![`, `](`,
+`[[`, `]]`, backticks, emphasis markers — is furniture: it must recede so the
+content it wraps leads.
+
+**When** — when the source line is actually shown: a picture block entered for
+its Markdown (the source action, or Vim standing on row 0), a link whose caret
+is inside it, a wiki link revealed, a code/math delimiter revealed. **Not** when
+the construct is rendered (then there is no furniture at all), and **not** in a
+preview card, which draws the rendered note.
+
+**Form** —
+
+- markers use `MarkdownColors.Marker`: **`#b5b5b3`** light, **`#6f6f6c`** dark;
+  same font as the line, bold only where the construct is bold. At 16 DIP on
+  paper that is **about 2:1** light — deliberately below any text floor, because
+  the mark is not text to read.
+- picture source: `![` and `](` and the closing `)` are markers; the alt text is
+  body ink (muted); the **destination/URL is link ink** (accent-derived
+  `theme.From(accent).Link`, tuned to ≥ 4.5:1). Wiki embeds use `![[` / `]]` as
+  markers and the target/alias in link ink.
+- link source: `[`, `]`, `(` … `)` are markers when revealed; the label is link
+  ink; when not revealed, an external target gets a `↗` at **0.72 × font size**
+  after the label, with no underline.
+- wiki source: `[[`, `]]` and the `|` are markers; the label is link ink. When
+  not revealed the brackets are not drawn at all — a wiki link reads as its label.
+- inline code/math delimiters use the same marker ink (`codeMarker`), so the
+  furniture of every construct is one colour.
+
+**Where** — `native/theme/markdown.go:MarkdownColors` (`Marker`);
+`native/nativeui/workbench/framework/markdown/typography.go:MarkdownMarkerColor`,
+`InlineLinkColorFor`; `native/nativeui/workbench/features/editor/display_projection.go`:
+`wiki`, `link`, `imageSourceLine`, `wikiImageSource`, `image`, `codeMarker`;
+`native/nativeui/workbench/features/editor/production_layout_host.go` (fence
+markers, code panels).
+
+**Divergence** —
+
+- **The marker is dimmer than the quiet-ink floor** (about 2:1 light) while the
+  eyebrow is ~3:1 and the quiet ink ≥ 4.5:1. Three "quiet" ranks, no shared
+  floor; the marker is the only one whose job is explicitly "not to be read".
+- **The external-link arrow is neither furniture nor content**: it is drawn in
+  the link span at 0.72× with underline explicitly off, so it inherits the link's
+  colour but not its underline. A reader cannot tell whether it is a mark or a
+  glyph.
+- **The rule is editor-only.** `previewcard` and the markdown renderer draw the
+  rendered note, so a preview never shows a marker; the same note in the editor
+  and in a hover preview differs by all of this furniture.
+- Wiki brackets are drawn only while revealed, so "the brackets are dimmed" is a
+  statement about the editing state; in the reading state they do not exist.
+- A picture's markers exist only while its block is entered; the default state of
+  a picture block is the picture and its slot, with no syntax at all.
+
+---
+
+## 如何新增一条语义 / How to add a semantic
+
+1. **Name it in both languages and say the intent in one sentence.** If the
+   sentence needs an "and", it is probably two semantics (e.g. "selected" and
+   "hover" are two, even though both are a fill behind a row).
+2. **Check it against this catalogue first.** Is it a variant of a slot, a card,
+   an overflow fade, a selection, or one of the inks? If so, extend that entry —
+   a new semantic has to be genuinely new, not a local opinion about an old one.
+3. **Look for the number in the code, not in a comment.** Grep the constant.
+   A comment is where numbers go to drift (see §13). If the number lives in three
+   packages, that is already a divergence.
+4. **Write the entry here before implementing it**: intent, when / when not,
+   form (every number), where (`file:func` that owns it today), divergence (what
+   already claims it and does not match). If you cannot fill `Where`, the
+   semantic does not exist yet — it is a proposal.
+5. **Implement it, then prove it.** Find the test that would fail if its numbers
+   drifted (a pixel, a rect, a duration, a contrast), and name it in the entry;
+   if there is none, write one. A semantic without a test is a comment.
+6. **Finish the divergence.** A new semantic is not done when it is implemented
+   once; it is done when the surfaces that claim to wear it either wear it or are
+   listed here with a reason.
+
+A semantic is **not a token**. Tokens are values a theme can swap; a semantic can
+be a value, a shape, a stacking order, a paint pass and a timing together (the
+drag ghost is a bitmap, an alpha, a cap and an offset). If it needs more than one
+value, it belongs in this document, not in `theme`.
+
+## 复查清单 / Review checklist
+
+Before a visual change lands, answer these:
+
+- [ ] Does the new surface use the existing **slot / card / fade / selection**
+      instead of a new colour? If it introduces a colour, why can no existing
+      token carry it?
+- [ ] Does it keep the **scrollbar clear** — the card padding band (§13), the
+      fade's keep-out (§5), the header's 12 DIP gutter?
+- [ ] Does it honour the **ink hierarchy** — primary / quiet / body / eyebrow —
+      and does the quiet ink stay ≥ 4.5:1 with no chained `Alpha` (§10)?
+- [ ] Does **hover** ever paint on a selected row, and does **selection**
+      combine fill + outline the way its family does (§3, §4)?
+- [ ] Does the **fade** appear only on an edge with hidden content, stop at the
+      bar, and take no input (§5)?
+- [ ] Is a smaller version of the surface the **same paper** (radius may change,
+      the fill and hairline may not) (§1)?
+- [ ] Does the **motion** fit the measured set (120 / 150 / 170 / 180 / 240), and
+      does it use the measured curve — ease-out for transitions, ease-in-out for
+      scroll reveals — rather than a new one (§17)?
+- [ ] Does the **type ratio** follow the surface (2.5 page / 1.8 card headings /
+      1.4 popover title) rather than a multiplier someone liked (§12)?
+- [ ] Does a **loading state hold the final shape** (skeleton) rather than a
+      spinner or a status word (§18)?
+- [ ] Is every new number in this document, and does every entry's `Where` still
+      point at the code that owns it?
+
+## 验证记录 / How far to trust these numbers
+
+Nineteen entries were checked against the code on 2026-11-30. **Ten** had a
+number or a claim the code contradicts; each is corrected in place and listed in
+that entry's `Divergence`:
+
+| § | What the prose said | What the code does |
+| --- | --- | --- |
+| 1 | the popover is the same card paper | its own box: radius 14, `PaperBorder`, one shadow |
+| 3 | a selected row is quieter than hover | 4.1 % vs 2.7 % — heavier; only quieter than the unfaded 7.5 % |
+| 4 | hover is lighter than selected | true only against the unfaded tint |
+| 5 | every edge is the surface's own colour | the tab strip fades in black 7 %, the header in a blur |
+| 11 | uppercase, tracked, 0.85–0.9 × body | no case or tracking; 0.72 / 0.81 / 0.84 / 0.95 depending on the surface |
+| 12 | 2.0× page, 1.25× card | 2.5× page, 2.2× card fallback; 1.25 is the card's H3 |
+| 13 | a 5 DIP card band | 3 DIP, and the reading padding is now X/Y |
+| 14 | the base is only under the paper | the collection home is drawn on it |
+| 16 | 16 DIP icons in 24/28 DIP buttons | 16 in **30** |
+| 17 | 150 ms fades, 180/180 enter/exit | 120 ms fades; 180 in, 170 out |
+
+The other nine matched. The tree moved while this was written (the shared
+`overflowfade` package, the table's horizontal fade and the mermaid view
+transform all landed during the pass); they are folded in above, and §5's
+reach table is the part most likely to grow next.
+
+## 缺口 / Gaps
+
+What this catalogue cannot pin down yet, in the order it is likely to bite:
+
+1. **Motion has no shared token.** 120 / 150 / 170 / 180 / 240 ms and a 220 ms
+   spring are per-package decisions; whether the home's 240 ms move and the
+   list's 180 ms reflow are one semantic is undecided, and there is no
+   reduce-motion policy for the non-opacity motions. §17 records the values so a
+   change is visible, not so it is settled.
+2. **Vim block-walk strategies.** "Lines" and "one-stop" are both supported; the
+   gutter row marker exists only for "lines" and only over pictures (§9). What a
+   walked table, fence or diagram should look like — and whether the marker
+   should follow the caret into a table — is not decided.
+3. **The mermaid diagram's zoom state.** A view transform is landing
+   (`mermaidpreview/mermaidview.go`: zoom 1 at rest, clamped to 0.25–4, pan
+   follows the pointer, edges read by `overflowfade`), but it is new and not in
+   this catalogue: the resting chrome (zoom readout? reset?) and the ink it
+   wears are not recorded, and the diagram is the one block whose "fits the card"
+   rule is a scale rather than a crop.
+4. **The list-selection blue.** Quick open, the command palette and backlinks
+   share a hard-coded `rgba(107, 147, 255, …)` that is neither the accent nor the
+   faded row (§3). Which one wins is a product decision, not a cleanup; until it
+   is made, this document records the split rather than choosing.
+5. **The popover's own paper.** Radius 14 + `PaperBorder` + one shadow (§1) is a
+   fourth card chrome. Reconciling it with `DressCard` changes the hover preview's
+   weight, so it needs its own decision.
+6. **The overflow-fade numbers.** The shared `overflowfade` package now owns the
+   *rule* (§5), but six reaches and three keep-outs remain per surface, and the
+   set is growing as surfaces join. Whether a card, a strip, a table column and a
+   sidebar should share a reach is open.
+7. **Near-paper greys.** `#1e1e1e` vs `#1f1f1f`, `#202020` vs `#252525` vs
+   `#262626`: a token pass needs a naming rule (which is a recess, which is a
+   raised chip, which is the page) before these can be collapsed without changing
+   look.
+8. **Quiet-ink floors.** The eyebrow (~3:1 light) and the marker (~2:1) are
+   below the quiet floor on purpose, but "on purpose" is not written anywhere but
+   here; a future accessibility pass will ask.
+9. **The reading-padding split.** X/Y are new; a host setting one axis silently
+   inherits the other's width-derived value. Whether a card should be allowed to
+   set only the horizontal margin is not decided.
+10. **Surfaces introduced before this document.** The backlinks sheet, the search
+    pane, the command palette and the assistant panel each grew their own row
+    chrome, list padding and loading state. They are listed where they diverge
+    (§3, §4, §10, §18), but they have not been walked against the catalogue as a
+    whole.

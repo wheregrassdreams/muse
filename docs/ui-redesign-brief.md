@@ -4,6 +4,11 @@ Source of truth for the shell redesign in `ui/redesign-20261128`.
 The prototype images are references, not a pixel contract. This brief fixes the
 shared parts so parallel work can land without conflicts.
 
+What a card, a slot, a selection, a quiet ink or a fade *looks like* — with the
+numbers and the places that still disagree — is catalogued in
+[`visual-language.md`](visual-language.md). Read it before introducing a new
+colour, radius or timing.
+
 ## Product model
 
 - A **collection** is an organisational entry, never a single note. Clicking a
