@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown"
-	"muse/nativeui/workbench/features/notepreview"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
 )
 
@@ -34,6 +34,10 @@ type state struct {
 	imagePath      string
 	imageAsset     *markdownui.ImageAsset
 	imageBitmap    *ui.Bitmap
+	// scroll and geometry belong to the markdown card the popover shows,
+	// so its reading position and measured blocks survive between frames.
+	scroll   ui.ScrollState
+	geometry previewcard.Geometry
 }
 
 // Hover updates the active link and preserves its dwell timer while the same
@@ -114,11 +118,18 @@ type ViewModel struct {
 	Bitmap          *ui.Bitmap
 	Document        *markdown.Doc
 	MarkdownOptions markdownui.Options
+	// Scroll and Geometry keep the shared card's viewport between frames;
+	// the popover owns them so a note can be read in place.
+	Scroll   *ui.ScrollState
+	Geometry *previewcard.Geometry
 }
 
 type ActionKind uint8
 
-const HoverChanged ActionKind = 1
+const (
+	HoverChanged ActionKind = iota + 1
+	Dismiss
+)
 
 type Action struct {
 	Kind    ActionKind
@@ -152,7 +163,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			renderImage(c, model, t)
 			return
 		}
-		renderMarkdown(c, model, t)
+		renderMarkdown(c, model, t, boxRect, dispatch)
 	})
 }
 
@@ -183,16 +194,39 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 	})
 }
 
-func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme) {
-	width := model.Width
-	if width <= 0 {
-		width = 380
-	}
-	ui.Column(c).Fill().Padding(12).Children(func() {
-		notepreview.Render(c, notepreview.Model{
-			Doc: model.Document, Title: model.Title, Meta: noteFolder(model.Path),
-			Options: model.MarkdownOptions, Dark: t.Dark, Width: width - 24,
-		})
+// renderMarkdown draws the same card the overview grid draws, inside the
+// popover's own paper. The card stretches the note to fill the popover and
+// may scroll it; both paddings are the grid's, so the scrollbar and the
+// scroll edge sit the same distance from the edge on both surfaces.
+func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme, box ui.Rect, dispatch func(Action)) {
+	// The popover's border is its own hairline; the card starts inside it,
+	// so the note's content box is the grid's at the same width.
+	width := max(box.W-2, 0)
+	height := max(box.H-2, 0)
+	previewcard.Render(c, previewcard.ViewModel{
+		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
+		Markdown: model.MarkdownOptions, Dark: t.Dark,
+		Width: width, Height: height,
+		MaxHeight: max(height-2*previewcard.DefaultCardPadding, 0),
+		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
+		// The popover's box is the paper; the card is its content, from the
+		// small card padding inwards.
+		CardPadding:    previewcard.DefaultCardPadding,
+		ContentPadding: previewcard.DefaultContentPadding,
+		Scroll: previewcard.Scroll{
+			Enabled: true, Scrollbar: true, EdgeFade: 22,
+			State: model.Scroll,
+		},
+		Geometry: model.Geometry,
+		Progress: true,
+		// Pictures open their own preview, as a click on a link's picture
+		// always did.
+		OnImagePreview: model.MarkdownOptions.OnImagePreview,
+		OnDismiss: func() {
+			if dispatch != nil {
+				dispatch(Action{Kind: Dismiss})
+			}
+		},
 	})
 }
 

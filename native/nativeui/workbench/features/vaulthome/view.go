@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
-	"muse/nativeui/workbench/features/notepreview"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/dnd"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
 )
 
@@ -135,7 +135,6 @@ const (
 	searchWidth      = 160
 	searchMinWidth   = 150
 	cardMinHeight    = 320
-	cardPadding      = 20
 	cardRadius       = 14
 	cardFade         = 34
 	excerptRuneLimit = 240
@@ -165,6 +164,11 @@ const (
 	searchAccessible    = "Search"
 	newNoteAccessible   = "New note"
 )
+
+// cardPadding is the whole inset from a card's edge to its text: the small
+// card padding (where the scrollbar lives, plus the paper hairline) and the
+// reading padding inside the viewport.
+var cardPadding = previewcard.Inset(previewcard.GridSurface) + previewcard.DefaultContentPadding
 
 // Render draws the collection home: a fixed header with the collection's
 // title, count, new-note control and search, then a scrolling body of cards
@@ -535,78 +539,35 @@ func cardAspectFor(card Card) float32 {
 // separate title above it. Notes without a leading H1 fall back to the vault
 // title at the same visual level.
 func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
-	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).
-		Padding(cardPadding).Radius(cardRadius).AlignItems(ui.Start), dark).
-		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
-	if height > 0 {
-		// As tall as its note reads, within a sheet's proportions.
-		b = b.Height(height)
-	} else {
-		b = b.AspectRatio(cardA4)
+	opts := previewcard.ViewModel{
+		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
+		Markdown: card.Preview, Dark: dark, Width: width, Height: height,
+		Density: previewcard.CardDensity, Images: previewcard.CardImages,
+		Surface: previewcard.GridSurface, Label: card.Title,
+		// A card shows a picture of its note, not a page of its own: the
+		// viewport clips but never scrolls, so the wheel turns the overview
+		// and a click on the note opens it like a click on the margin.
+		Scroll:  previewcard.Scroll{EdgeFade: cardFade},
+		OnClick: func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) },
 	}
+	if width > 0 {
+		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+	} else if height > 0 {
+		opts.MaxHeight = height
+	}
+	if height <= 0 {
+		// A card whose column has not given it a width yet keeps its aspect
+		// ratio, so its height is unknown. Bound the preview to a first
+		// paragraph's worth: shaping the whole note for a frame the next one
+		// replaces costs every paragraph in it.
+		opts.AspectRatio = cardA4
+		opts.MaxHeight = previewUnmeasuredHeight
+	}
+	b := previewcard.Render(c, opts)
 	// The card is the note: it can be dragged onto the tab strip, into a
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
-	// Hover paints nothing: a colour change under the pointer animates a
-	// frame, which makes the wheel's glide stutter as cards pass beneath it.
-	if b.Pressed() {
-		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	}
-	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
 	cardMenu(b, card, moveFolders, dispatch)
-	b.Children(func() {
-		// The preview fades out at the card's foot so a cut line never shows.
-		// It is a mask on the text, not a sheet over it: a sheet would float
-		// above the scroll and take the wheel where it covers the cards.
-		inner := height - 2*cardPadding
-		if height <= 0 {
-			// A card whose column has not given it a width yet keeps its
-			// aspect ratio, so its height is unknown. Bound the preview to a
-			// first paragraph's worth: shaping the whole note for a frame the
-			// next one replaces costs every paragraph in it.
-			inner = previewUnmeasuredHeight
-		}
-		fade := float32(0)
-		if inner > 0 {
-			fade = min(cardFade/inner, 0.6)
-		}
-		// Drawn directly: a kept bitmap of the preview is sampled at a
-		// fractional position as the overview scrolls, and reads as a
-		// doubled, softened copy of the text (the ghost). The preview is
-		// cheap enough without it: its lines are bounded by Height.
-		box := ui.Box(c).FillWidth()
-		if inner > 0 {
-			box = box.Height(inner).MinHeight(0).Clip()
-		}
-		// A card shows a picture of its note, not a page of its own: a wheel
-		// over the preview turns the overview, never something inside the
-		// card, and a click on it opens the note like a click on the card's
-		// margin. The bounded height stays — it is what keeps the preview
-		// from shaping the whole note.
-		box = box.IgnoreInput(true)
-		box.Children(func() {
-			contentW := float32(0)
-			if width > 0 {
-				contentW = width - 2*cardPadding
-			}
-			notepreview.Render(c, notepreview.Model{
-				Doc: card.Doc, Title: card.Title, Meta: card.Meta,
-				Options: card.Preview, Dark: dark, Width: contentW, Scale: 1, Height: inner,
-			})
-			if fade > 0 {
-				// The preview's foot dissolves into the card's own paper: a
-				// sheet of it over the last lines, rather than a mask the
-				// frame rasterises over the whole card.
-				paper := theme.Paper(dark)
-				ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(cardFade).IgnoreInput(true).
-					LinearGradient(ui.LinearGradient{
-						Angle: 180,
-						From:  paper.Alpha(0),
-						To:    paper,
-					})
-			}
-		})
-	})
 }
 
 func listView(c *ui.Context, cards []Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
