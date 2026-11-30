@@ -504,13 +504,16 @@ func (e *Editor) CapabilitiesProvider() blockcaps.Provider {
 
 // blockMenuLabels is the block menu's words. The generator decides which items
 // exist; the catalogue decides how they read, and the framework stays free of
-// product strings.
+// product strings. The copy group's words are the block's own: the generic
+// Cut/Copy/Paste item is about the text selection and keeps its own word.
 func blockMenuLabels() blockcaps.MenuLabels {
 	return blockcaps.MenuLabels{
-		Open:     locales.CommonOpenLinkAction(),
-		Copy:     locales.CommonCopyAction(),
-		Expand:   locales.EditorSourceAction(),
-		Collapse: locales.CommonCollapse(),
+		Open:          locales.CommonOpenLinkAction(),
+		Copy:          locales.EditorCopyBlockAction(),
+		CopyMarkdown:  locales.EditorCopyAsMarkdown(),
+		CopyPlainText: locales.EditorCopyAsPlainText(),
+		Expand:        locales.EditorSourceAction(),
+		Collapse:      locales.CommonCollapse(),
 	}
 }
 
@@ -536,8 +539,8 @@ func (e *Editor) blockMenuCaps(l *leaf) (blockcaps.Capabilities, bool) {
 
 // blockMenuItems is the block's own menu, derived from what it can do. The
 // editor's generic cut/copy/paste stay outside: they are about the text
-// selection, and Copy already routes a whole-block selection through
-// CopySource.
+// selection, and the copy group here copies the block under the caret whether
+// or not it is selected.
 func (e *Editor) blockMenuItems(l *leaf) []blockcaps.MenuItem {
 	caps, ok := e.blockMenuCaps(l)
 	if !ok {
@@ -556,7 +559,7 @@ func (e *Editor) menuItemsFor(caps blockcaps.Capabilities, l *leaf) []blockcaps.
 
 // blockMenuChoices runs the block's menu, action by action. It is one loop for
 // the image menu and the general menu, so the two cannot drift.
-func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf, skipCopy bool) {
+func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf) {
 	caps, ok := e.blockMenuCaps(l)
 	if !ok {
 		return
@@ -567,14 +570,9 @@ func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf, skipCopy bool) {
 			if m.Item(item.Label).Chosen() && e.opts.OnLink != nil {
 				e.opts.OnLink(e.linkAt(e.Caret()))
 			}
-		case blockcaps.MenuItemCopy:
-			// The generic Copy item already routes a whole-block selection
-			// through CopySource; emitting it again would show two copies.
-			if skipCopy {
-				continue
-			}
+		case blockcaps.MenuItemCopy, blockcaps.MenuItemCopyMarkdown, blockcaps.MenuItemCopyPlainText:
 			if m.Item(item.Label).Chosen() {
-				e.Copy()
+				e.copyBlockFlavour(caps, item.ID)
 			}
 		case blockcaps.MenuItemToggleExpand:
 			if m.Item(item.Label).Checked(item.Checked).Chosen() {
@@ -582,4 +580,15 @@ func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf, skipCopy bool) {
 			}
 		}
 	}
+}
+
+// copyBlockFlavour writes what the menu promised: one of the block's own
+// representations, chosen by the generator. It is the same CopySource a
+// whole-block selection copy uses, so the two paths cannot disagree.
+func (e *Editor) copyBlockFlavour(caps blockcaps.Capabilities, item string) {
+	flavour, ok := blockcaps.CopyFlavour(caps, item)
+	if !ok {
+		return
+	}
+	e.writeClipboard(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Format(flavour.MIME), flavour.Data))))
 }

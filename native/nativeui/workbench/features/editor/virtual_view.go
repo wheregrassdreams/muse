@@ -1297,11 +1297,11 @@ func (e *Editor) menu(m *ui.Menu) {
 		if m.Item(locales.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
-		// The block's own items (its source toggle) come from its
-		// capabilities; the reference copy above is the image object's, not
-		// the block's CopySource.
+		// The block's own items (its copy group and source toggle) come from
+		// its capabilities; the reference copy above is the image object's,
+		// not the block's CopySource.
 		if e.contextImageAt >= 0 {
-			e.blockMenuChoices(m, e.leafAt(e.contextImageAt), true)
+			e.blockMenuChoices(m, e.leafAt(e.contextImageAt))
 		}
 		return
 	}
@@ -1319,13 +1319,13 @@ func (e *Editor) menu(m *ui.Menu) {
 		e.Paste(true)
 	}
 	m.Separator()
-	// The block at the caret supplies its own items: a link opens, a table or
-	// picture toggles its source. Copy stays with the generic item above, which
-	// already routes a whole-block selection through CopySource.
+	// The block at the caret supplies its own items: a link opens, a block
+	// copies its own representations, a table or picture toggles its source.
+	// The generic Cut/Copy/Paste above stay about the text selection.
 	menuBlock := e.leafAt(e.Caret())
 	blockItemsShown := false
 	if url := e.linkAt(e.Caret()); url != "" {
-		e.blockMenuChoices(m, menuBlock, true)
+		e.blockMenuChoices(m, menuBlock)
 		blockItemsShown = true
 		if m.Item(locales.CommonCopyLinkAddress()).Chosen() {
 			if e.opts.WriteClipboard != nil {
@@ -1337,7 +1337,7 @@ func (e *Editor) menu(m *ui.Menu) {
 		m.Separator()
 	}
 	if !blockItemsShown {
-		e.blockMenuChoices(m, menuBlock, true)
+		e.blockMenuChoices(m, menuBlock)
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
 		m.Submenu(locales.EditorTableMenu(), func(m *ui.Menu) {
