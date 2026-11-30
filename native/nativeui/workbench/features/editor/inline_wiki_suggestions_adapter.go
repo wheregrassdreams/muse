@@ -233,13 +233,17 @@ func (e *Editor) acceptWikiSuggestion(index int) {
 	e.invalidate()
 }
 
-func (e *Editor) setWikiHover(target string, x, y float32, bounds ui.Rect) {
-	if e.opts.OnWikiLinkHover == nil || target == e.wikiHover && bounds == e.wikiHoverBounds {
+// setWikiHover reports the link under the pointer, skipping a repeat at the
+// same spot. The pointer is part of the comparison: a host that dismissed the
+// preview while the pointer crossed it needs to hear that the pointer is back
+// on the link, even though the link has not changed.
+func (e *Editor) setWikiHover(target string, link Range, x, y float32) {
+	if e.opts.OnWikiLinkHover == nil || target == e.wikiHover && link == e.wikiHoverRange && x == e.wikiHoverX && y == e.wikiHoverY {
 		return
 	}
-	e.wikiHover = target
-	e.wikiHoverBounds = bounds
-	e.opts.OnWikiLinkHover(target, x, y, bounds)
+	e.wikiHover, e.wikiHoverRange = target, link
+	e.wikiHoverX, e.wikiHoverY = x, y
+	e.opts.OnWikiLinkHover(target, link.Start, link.End)
 }
 
 // wikiLinkTargetAt returns a non-embedded wiki target only when the pointer
@@ -266,20 +270,18 @@ func (e *Editor) wikiLinkTargetAt(x, y float32, off int) string {
 	return ""
 }
 
-func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, ui.Rect) {
+// wikiLinkHoverAt reports the target under the pointer and the link's source
+// range: the range is the document anchor a hover preview resolves per frame.
+func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, Range) {
 	target := e.wikiLinkTargetAt(x, y, off)
 	if target == "" {
-		return "", ui.Rect{}
+		return "", Range{}
 	}
 	link, ok := e.linkRangeAt(off)
 	if !ok {
-		return target, ui.Rect{}
+		return target, Range{}
 	}
-	bounds, ok := e.linkRectAt(x, y, link)
-	if !ok {
-		return target, ui.Rect{}
-	}
-	return target, bounds
+	return target, link
 }
 
 func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {

@@ -277,8 +277,8 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			return true
 		}
 	}
-	if target, bounds := e.wikiLinkHoverAt(x, y, off); target != "" || e.opts.OnWikiLinkHover != nil && e.wikiHover != "" {
-		e.setWikiHover(target, x, y, bounds)
+	if target, link := e.wikiLinkHoverAt(x, y, off); target != "" || e.opts.OnWikiLinkHover != nil && e.wikiHover != "" {
+		e.setWikiHover(target, link, x, y)
 	}
 	link := e.linkAt(off)
 	if strings.HasPrefix(link, "wiki:") && ev.Mods&ui.Shift == 0 {
@@ -493,8 +493,8 @@ func (e *Editor) hover(x, y float32) {
 	upstream := e.upstream
 	defer func() { e.upstream = upstream }()
 	e.pointerX, e.pointerY = x, y
-	target, bounds := e.wikiLinkHoverAt(x, y, e.hitTest(x, y))
-	e.setWikiHover(target, x, y, bounds)
+	target, link := e.wikiLinkHoverAt(x, y, e.hitTest(x, y))
+	e.setWikiHover(target, link, x, y)
 	foldHover := -1
 	if h := e.foldHeadingAt(x, y); h != nil {
 		foldHover = h.lineStart
