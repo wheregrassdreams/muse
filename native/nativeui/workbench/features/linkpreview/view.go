@@ -13,6 +13,7 @@ import (
 	"muse/locales"
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
 )
@@ -26,9 +27,11 @@ const (
 
 // state owns transient hover and dismissal behavior for one preview.
 type state struct {
-	Target         string
-	X, Y           float32
-	LinkBounds     ui.Rect
+	Target string
+	// Anchor is the document place the preview was opened on. The rect is
+	// derived from it again every frame: a popover that kept the rect it
+	// opened with would hang where the page used to be.
+	Anchor         overlayui.Anchor
 	Entered        time.Time
 	LeaveAt        time.Time
 	OverlayHovered bool
@@ -42,8 +45,9 @@ type state struct {
 }
 
 // Hover updates the active link and preserves its dwell timer while the same
-// link remains under the pointer.
-func (s *state) Hover(target string, x, y float32, bounds ui.Rect, now time.Time, leaveDelay time.Duration) {
+// link remains under the pointer. A re-hover after the page scrolled carries
+// the range the link is at now, never the rect it had when it was last seen.
+func (s *state) Hover(target string, anchor overlayui.Anchor, now time.Time, leaveDelay time.Duration) {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		if s.Target != "" && s.LeaveAt.IsZero() {
@@ -54,7 +58,7 @@ func (s *state) Hover(target string, x, y float32, bounds ui.Rect, now time.Time
 	if s.Target != target {
 		*s = state{Target: target, Entered: now}
 	}
-	s.X, s.Y, s.LinkBounds = x, y, bounds
+	s.Anchor = anchor
 	s.LeaveAt = time.Time{}
 }
 
