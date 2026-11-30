@@ -1,0 +1,383 @@
+package editor
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+
+	"github.com/egoist/mygo/transfer"
+	"muse/nativeui/workbench/framework/blockcaps"
+)
+
+// capabilityValue reports whether the typed accessor agrees with the bitmask.
+// A declared name with no value would answer Has but not the accessor, and
+// that mismatch is the bug this file exists to catch.
+func capabilityValue(c blockcaps.Capabilities, n blockcaps.Name) bool {
+	switch n {
+	case blockcaps.CapDraggable:
+		_, ok := c.Draggable()
+		return ok
+	case blockcaps.CapSelectable:
+		_, ok := c.Selectable()
+		return ok
+	case blockcaps.CapExpandable:
+		_, ok := c.Expandable()
+		return ok
+	case blockcaps.CapHoverCard:
+		_, ok := c.HoverCard()
+		return ok
+	case blockcaps.CapCaretHost:
+		_, ok := c.CaretHost()
+		return ok
+	case blockcaps.CapCopySource:
+		_, ok := c.CopySource()
+		return ok
+	case blockcaps.CapSourceView:
+		_, ok := c.SourceView()
+		return ok
+	case blockcaps.CapClickable:
+		_, ok := c.Clickable()
+		return ok
+	}
+	return false
+}
+
+// firstBlockCaps is the capabilities of the document's first real block.
+func firstBlockCaps(t *testing.T, src string) blockcaps.Capabilities {
+	t.Helper()
+	h := newHarness(t, src)
+	for _, l := range h.e.leaves {
+		if l.kind == kBlank || l.kind == kPhantom {
+			continue
+		}
+		return h.e.blockCaps(l)
+	}
+	t.Fatal("no real block in the document")
+	return blockcaps.Capabilities{}
+}
+
+func TestBlockCapabilityTable(t *testing.T) {
+	cases := []struct {
+		name    string
+		src     string
+		present []blockcaps.Name
+		absent  []blockcaps.Name
+	}{
+		{
+			name:    "paragraph",
+			src:     "plain words",
+			present: []blockcaps.Name{blockcaps.CapSelectable, blockcaps.CapCopySource, blockcaps.CapSourceView, blockcaps.CapHoverCard, blockcaps.CapClickable},
+			absent:  []blockcaps.Name{blockcaps.CapDraggable, blockcaps.CapExpandable, blockcaps.CapCaretHost},
+		},
+		{
+			name:    "heading",
+			src:     "# Title",
+			present: []blockcaps.Name{blockcaps.CapSelectable, blockcaps.CapCopySource, blockcaps.CapSourceView, blockcaps.CapHoverCard, blockcaps.CapClickable},
+			absent:  []blockcaps.Name{blockcaps.CapDraggable, blockcaps.CapExpandable, blockcaps.CapCaretHost},
+		},
+		{
+			name:    "image",
+			src:     "![](a.png)",
+			present: []blockcaps.Name{blockcaps.CapDraggable, blockcaps.CapSelectable, blockcaps.CapExpandable, blockcaps.CapCaretHost, blockcaps.CapCopySource, blockcaps.CapClickable},
+			absent:  []blockcaps.Name{blockcaps.CapSourceView, blockcaps.CapHoverCard},
+		},
+		{
+			name:    "table",
+			src:     "| a | b |\n| --- | --- |\n| 1 | 2 |",
+			present: []blockcaps.Name{blockcaps.CapDraggable, blockcaps.CapSelectable, blockcaps.CapExpandable, blockcaps.CapCopySource, blockcaps.CapSourceView},
+			absent:  []blockcaps.Name{blockcaps.CapHoverCard, blockcaps.CapClickable, blockcaps.CapCaretHost},
+		},
+		{
+			name:    "code fence",
+			src:     "```go\nx := 1\n```",
+			present: []blockcaps.Name{blockcaps.CapDraggable, blockcaps.CapSelectable, blockcaps.CapExpandable, blockcaps.CapCopySource, blockcaps.CapSourceView},
+			absent:  []blockcaps.Name{blockcaps.CapHoverCard, blockcaps.CapCaretHost, blockcaps.CapClickable},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			caps := firstBlockCaps(t, tc.src)
+			for _, n := range tc.present {
+				if !caps.Has(n) {
+					t.Fatalf("%s does not declare %s; declared=%b", tc.name, n, caps.Names())
+				}
+				if !capabilityValue(caps, n) {
+					t.Fatalf("%s declares %s but attaches no value", tc.name, n)
+				}
+			}
+			for _, n := range tc.absent {
+				if caps.Has(n) {
+					t.Fatalf("%s declares %s, which it does not implement", tc.name, n)
+				}
+				if capabilityValue(caps, n) {
+					t.Fatalf("%s answers %s though it does not declare it", tc.name, n)
+				}
+			}
+			if caps.Len() != len(tc.present) {
+				t.Fatalf("%s declares %d capabilities, want %d", tc.name, caps.Len(), len(tc.present))
+			}
+		})
+	}
+}
+
+// TestParagraphHostsLinkAndMathCards is the "link" and "inline-maths" row of
+// the registry: both are constructs inside a paragraph, and both are the same
+// HoverCard mechanism with a different trigger.
+func TestParagraphHostsLinkAndMathCards(t *testing.T) {
+	caps := firstBlockCaps(t, "see [[Target]] and $x^2$")
+	card, ok := caps.HoverCard()
+	if !ok {
+		t.Fatal("a paragraph hosts no cards")
+	}
+	note, ok := card.CardFor(blockcaps.TargetNoteLink, blockcaps.Range{Start: 4, End: 14})
+	if !ok || note.Kind != blockcaps.CardNote || note.Trigger != blockcaps.TriggerHover {
+		t.Fatalf("note card = %+v, %v", note, ok)
+	}
+	if !note.Trigger.Holds(blockcaps.Triggers{Hover: true}) || note.Trigger.Holds(blockcaps.Triggers{CaretInside: true}) {
+		t.Fatal("the note card did not follow the pointer")
+	}
+	formula, ok := card.CardFor(blockcaps.TargetMath, blockcaps.Range{Start: 19, End: 24})
+	if !ok || formula.Kind != blockcaps.CardMath || formula.Trigger != blockcaps.TriggerCaretInside {
+		t.Fatalf("maths card = %+v, %v", formula, ok)
+	}
+	if formula.Trigger.Holds(blockcaps.Triggers{Hover: true}) || !formula.Trigger.Holds(blockcaps.Triggers{CaretInside: true}) {
+		t.Fatal("the maths card did not follow the caret")
+	}
+	if _, ok := card.CardFor(blockcaps.TargetImage, blockcaps.Range{}); ok {
+		t.Fatal("a paragraph answered an image card it never declared")
+	}
+}
+
+// TestImageExpandsOnlyWhenItsOwnLinesOpen: the image's policy is the caret,
+// and "the caret" means the block's entered lines, not a press at its edge.
+func TestImageExpandsOnlyWhenItsOwnLinesOpen(t *testing.T) {
+	h := newHarness(t, "![](a.png)")
+	var picture *leaf
+	for _, l := range h.e.leaves {
+		if h.e.pictureBlock(l) {
+			picture = l
+			break
+		}
+	}
+	if picture == nil {
+		t.Fatal("the document has no picture block")
+	}
+	x, ok := h.e.blockCaps(picture).Expandable()
+	if !ok {
+		t.Fatal("the picture declares no expansion")
+	}
+	if x.ExpandPolicy() != blockcaps.ExpandOnCaretEnter {
+		t.Fatalf("picture policy = %s, want caret-enter", x.ExpandPolicy())
+	}
+	if x.ExpandState() != blockcaps.ExpandCollapsed || h.e.slotOverflow(picture) != SlotWrap {
+		t.Fatal("a resting picture started expanded")
+	}
+	// A selected picture is still not an entered one: a press selects.
+	h.e.selectBlock(picture)
+	if h.e.slotOverflow(picture) != SlotWrap {
+		t.Fatal("selecting the picture opened its Markdown line")
+	}
+
+	h.e.enterPicture(picture, enteredForVim, time.Now())
+	if x.ExpandState() != blockcaps.ExpandExpanded {
+		t.Fatal("entering the picture did not expand it")
+	}
+	if h.e.slotOverflow(picture) != SlotScrollX {
+		t.Fatal("the entered line did not ask its slot to scroll")
+	}
+	h.e.dismissPictureEntered(time.Now())
+	if x.ExpandState() != blockcaps.ExpandCollapsed || h.e.slotOverflow(picture) != SlotWrap {
+		t.Fatal("leaving the picture did not collapse it")
+	}
+}
+
+// TestTableExpandsOnlyThroughItsControl: ExpandNever means no ambient trigger
+// opens the source view; the control's ToggleExpand does.
+func TestTableExpandsOnlyThroughItsControl(t *testing.T) {
+	h := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	var table *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			table = l
+			break
+		}
+	}
+	if table == nil {
+		t.Fatal("the document has no table")
+	}
+	x, ok := h.e.blockCaps(table).Expandable()
+	if !ok {
+		t.Fatal("the table declares no expansion")
+	}
+	if x.ExpandPolicy() != blockcaps.ExpandNever {
+		t.Fatalf("table policy = %s, want never", x.ExpandPolicy())
+	}
+	ambient := blockcaps.Triggers{CaretInside: true, Hover: true, Selection: true, Modifier: true}
+	if x.ExpandPolicy().Expanded(false, ambient) {
+		t.Fatal("the table opened itself from ambient state")
+	}
+	if x.ExpandState() != blockcaps.ExpandCollapsed {
+		t.Fatal("the table source started open")
+	}
+	if !x.ToggleExpand() || !h.e.sourceOpen(table) || !h.e.sourceTable {
+		t.Fatal("the table's control did not open its source")
+	}
+	if x.ExpandState() != blockcaps.ExpandExpanded {
+		t.Fatal("an open table source did not read as expanded")
+	}
+	if !x.ToggleExpand() || h.e.sourceOpen(table) {
+		t.Fatal("the control did not close the table's source")
+	}
+}
+
+// TestCopyWholeBlockAsksTheBlock: a selection exactly one block wide produces
+// the same three representations the selection path produced before, because
+// the capability's flavours are those representations.
+func TestCopyWholeBlockAsksTheBlock(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"paragraph", "hello world"},
+		{"heading", "# Title"},
+		{"table", "| a | b |\n| --- | --- |\n| 1 | 2 |"},
+		{"code fence", "```go\nx := 1\n```"},
+		{"image", "![](a.png)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, tc.src)
+			var block *leaf
+			for _, l := range h.e.leaves {
+				if l.kind == kBlank || l.kind == kPhantom {
+					continue
+				}
+				block = l
+				break
+			}
+			if block == nil {
+				t.Fatal("no block to select")
+			}
+			h.e.selectBlock(block)
+			h.frame()
+			if !h.e.Copy() {
+				t.Fatal("copying the block copied nothing")
+			}
+			md, err := h.clip.Read(transfer.Markdown)
+			if err != nil || string(md) != tc.src {
+				t.Fatalf("Markdown = %q, err %v; want the block's source %q", md, err, tc.src)
+			}
+			plain, err := h.clip.Read(transfer.Text)
+			if err != nil || string(plain) != tc.src {
+				t.Fatalf("plain text = %q, err %v; want the source", plain, err)
+			}
+			html, err := h.clip.Read(transfer.HTML)
+			if err != nil || string(html) != syntax.ParseIncrementalSource(tc.src).HTML() {
+				t.Fatalf("HTML = %q, err %v; want the parser's rendering", html, err)
+			}
+		})
+	}
+}
+
+func TestCopyPartialSelectionKeepsTheSelectionPath(t *testing.T) {
+	h := newHarness(t, "hello world")
+	h.e.setSessionSelection(0, 5)
+	h.frame()
+	if !h.e.Copy() {
+		t.Fatal("partial copy did nothing")
+	}
+	md, err := h.clip.Read(transfer.Markdown)
+	if err != nil || string(md) != "hello" {
+		t.Fatalf("partial Markdown = %q, err %v; want hello", md, err)
+	}
+}
+
+func TestClickActionForPictureLinkAndText(t *testing.T) {
+	h := newHarness(t, "plain [[Target]] text")
+	if got := h.e.clickActionAt(0); got != blockcaps.ClickDefault {
+		t.Fatalf("plain text clicked as %s, want default", got)
+	}
+	link := strings.Index(h.e.Source(), "Target") + 2
+	if got := h.e.clickActionAt(link); got != blockcaps.ClickOpen {
+		t.Fatalf("wiki link clicked as %s, want open", got)
+	}
+
+	picture := newHarness(t, "![](a.png)")
+	if got := picture.e.clickActionAt(0); got != blockcaps.ClickSelect {
+		t.Fatalf("picture clicked as %s, want select", got)
+	}
+}
+
+func TestWikiHoverAsksTheBlocksCardRule(t *testing.T) {
+	h := newHarness(t, "before [[Target]] after")
+	off := strings.Index(h.e.Source(), "Target") + 2
+	link, ok := h.e.linkRangeAt(off)
+	if !ok {
+		t.Fatal("no link range at the target")
+	}
+	spec, ok := h.e.hoverCardFor(link, blockcaps.TargetNoteLink)
+	if !ok || spec.Trigger != blockcaps.TriggerHover || spec.Kind != blockcaps.CardNote {
+		t.Fatalf("hover card = %+v, %v", spec, ok)
+	}
+	if spec.Source.Start != link.Start || spec.Source.End != link.End {
+		t.Fatalf("card source = %+v, want the link range %+v", spec.Source, link)
+	}
+}
+
+// TestExpandedLayoutKeepsRowsAndCodeApart: the table source and the picture's
+// line keep their width; a code fence's source still wraps. The policy says
+// when a block is expanded, the layout says what the expanded form is.
+func TestExpandedLayoutKeepsRowsAndCodeApart(t *testing.T) {
+	image := newHarness(t, "![](a.png)")
+	if x, ok := firstExpandable(t, image); !ok || x.ExpandLayout() != blockcaps.ExpandKeepLines {
+		t.Fatalf("picture layout = %v, %v; want keep-lines", x, ok)
+	}
+	table := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	x, ok := firstExpandable(t, table)
+	if !ok || x.ExpandLayout() != blockcaps.ExpandKeepLines {
+		t.Fatalf("table layout = %v, %v; want keep-lines", x, ok)
+	}
+	code := newHarness(t, "```go\nx := 1\n```")
+	x, ok = firstExpandable(t, code)
+	if !ok || x.ExpandLayout() != blockcaps.ExpandWrap {
+		t.Fatalf("code layout = %v, %v; want wrap", x, ok)
+	}
+}
+
+// TestCodeSourceViewKeepsWrapping pins the behaviour the layout enum protects:
+// opening a code fence's source must not turn its slot into a scrolling row.
+func TestCodeSourceViewKeepsWrapping(t *testing.T) {
+	h := newHarness(t, "```go\nx := 1\n```")
+	var code *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kCode {
+			code = l
+			break
+		}
+	}
+	if code == nil {
+		t.Fatal("the document has no code fence")
+	}
+	if h.e.slotOverflow(code) != SlotWrap {
+		t.Fatal("a closed code fence did not wrap")
+	}
+	h.e.toggleSource(code)
+	if !h.e.sourceOpen(code) {
+		t.Fatal("the code fence's control did not show its source")
+	}
+	h.frame()
+	if h.e.slotOverflow(code) != SlotWrap {
+		t.Fatal("the code fence's source started scrolling instead of wrapping")
+	}
+}
+
+func firstExpandable(t *testing.T, h *harness) (blockcaps.Expandable, bool) {
+	t.Helper()
+	for _, l := range h.e.leaves {
+		if l.kind == kBlank || l.kind == kPhantom {
+			continue
+		}
+		return h.e.blockCaps(l).Expandable()
+	}
+	t.Fatal("no real block in the document")
+	return nil, false
+}
