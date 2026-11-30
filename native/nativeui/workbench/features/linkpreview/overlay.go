@@ -101,11 +101,16 @@ type NoteTarget struct {
 // Ports are native capabilities required to resolve and present a preview.
 // The component owns state, dwell/dismiss timing, section projection, and UI.
 type Ports struct {
-	Suppressed      func() bool
-	ResolveImage    func(target string) (string, bool)
-	ResolveNote     func(target string) (NoteTarget, bool)
-	LoadImage       func(path string) *markdownui.ImageAsset
-	Anchor          func(*ui.Context, Snapshot) ui.Rect
+	Suppressed   func() bool
+	ResolveImage func(target string) (string, bool)
+	ResolveNote  func(target string) (NoteTarget, bool)
+	LoadImage    func(path string) *markdownui.ImageAsset
+	Anchor       func(*ui.Context, Snapshot) ui.Rect
+	// ContentPane is the rect the floating preview must stay inside: the
+	// window's content pane, after the sidebar and the panel. A preview has
+	// no window fallback — it may never cover the sidebar — so a host that
+	// does not supply one draws no preview.
+	ContentPane     func() ui.Rect
 	MarkdownOptions func(NoteTarget) markdownui.Options
 	// OpenNote opens a note in its own pane when the preview's expand
 	// affordance is used; nil leaves the intent unhandled.
@@ -137,8 +142,14 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	if ports.Anchor != nil {
 		anchor = ports.Anchor(c, h.Snapshot())
 	}
-	if width, height := c.Size(); width > 0 && height > 0 {
-		viewport = ui.Rect{W: width, H: height}
+	// The clamp is the content pane, never the window: a preview anchored
+	// near the sidebar or the panel must stay in the canvas, and the pane's
+	// height is the only room the above/below rule may count.
+	if ports.ContentPane != nil {
+		viewport = ports.ContentPane()
+	}
+	if viewport.W <= 0 || viewport.H <= 0 {
+		return
 	}
 
 	if ports.ResolveImage != nil {

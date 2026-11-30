@@ -1,6 +1,7 @@
 package previewcard
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/png"
@@ -63,13 +64,29 @@ func boxOf(t *testing.T, img *image.RGBA, pred func(color.RGBA) bool) (x0, y0, x
 }
 
 // settle frames until every picture that can load has, then lays the frame
-// out twice more so the boxes it measured are the ones it painted.
+// out twice more so the boxes it measured are the ones it painted. A picture
+// draws a skeleton while it decodes, so the decode queue's idleness — not a
+// placeholder's text — is what says the wait is over.
 func settle(t *testing.T, tester *ui.Tester) *image.RGBA {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
+	var idle, missing int
 	for {
 		tester.Frame()
-		if !tester.HasText("找不到") || time.Now().After(deadline) {
+		pending, active := markdownui.ImageDecodeQueueStats()
+		if pending == 0 && active == 0 {
+			if tester.HasText("找不到") {
+				// A missing source resolves before its first frame.
+				if missing++; missing >= 2 {
+					break
+				}
+			} else if idle++; idle >= 2 {
+				break
+			}
+		} else {
+			idle, missing = 0, 0
+		}
+		if time.Now().After(deadline) {
 			break
 		}
 		time.Sleep(2 * time.Millisecond)
@@ -447,7 +464,7 @@ func TestCardPaddingIsBothLayers(t *testing.T) {
 				Measure: func(l Layout) { layout = l },
 			}
 			if tc.name == "bare" {
-				model.CardPadding, model.ContentPadding = DefaultCardPadding, DefaultContentPadding
+				model.CardPadding, model.ContentPaddingX, model.ContentPaddingY = DefaultCardPadding, DefaultContentPadding, DefaultContentPadding
 			}
 			tester := ui.NewTester(func(c *ui.Context) {
 				ui.Column(c).Width(240).Children(func() { Render(c, model) })
@@ -711,7 +728,7 @@ func TestExpandAffordanceSitsInTheTopRightGutter(t *testing.T) {
 		t.Fatalf("expand glyph %+v is outside its button %+v", layout.Expand, icon)
 	}
 	cardRight := layout.Card.X + layout.Card.W
-	pad, _ := model.pads()
+	pad, _, _ := model.pads()
 	rightInset := cardRight - (icon.X + icon.W)
 	topInset := icon.Y - layout.Card.Y
 	if icon.X <= layout.Card.X || icon.X+icon.W > cardRight || icon.Y < layout.Card.Y || icon.Y+icon.H > layout.Card.Y+layout.Card.H {
@@ -811,7 +828,7 @@ func TestCardDrawsTheRampItIsGiven(t *testing.T) {
 func TestEstimateHeightReadsTheRamp(t *testing.T) {
 	model := ViewModel{
 		Eyebrow: "folder", Title: "Note", Footer: "foot",
-		Width: 300, Surface: Surface{}, CardPadding: 3, ContentPadding: 18,
+		Width: 300, Surface: Surface{}, CardPadding: 3, ContentPaddingX: 18, ContentPaddingY: 18,
 		TypeRamp: TypeRamp{Body: 14.4, Title: 20.16, Meta: 10.368, Footer: 10.368},
 	}
 	// A bare card's outer padding, then each chrome part at the ramp's size.
@@ -869,7 +886,7 @@ func TestCardHeadingsFollowTheCardsOwnRatio(t *testing.T) {
 		Body: doc, Width: 420,
 		TypeRamp: TypeRamp{Body: 14.4, Title: 20.16, Meta: 10.368, Footer: 10.368},
 		Density:  CardDensity, Images: CardImages, Surface: Surface{},
-		CardPadding: 3, ContentPadding: 18,
+		CardPadding: 3, ContentPaddingX: 18, ContentPaddingY: 18,
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
 	if got := model.HeadingSize(2); abs(got-20.88) > 0.001 {
@@ -958,7 +975,7 @@ func TestCardDisplayMathStaysInItsBand(t *testing.T) {
 		Body: doc, Width: 418,
 		TypeRamp: TypeRamp{Body: 14.4, Title: 20.16, Meta: 10.368, Footer: 10.368},
 		Density:  CardDensity, Images: CardImages, Surface: Surface{},
-		CardPadding: 3, ContentPadding: ContentPaddingFor(418),
+		CardPadding: 3, ContentPaddingX: ContentPaddingFor(418), ContentPaddingY: ContentPaddingFor(418),
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -976,5 +993,150 @@ func TestCardDisplayMathStaysInItsBand(t *testing.T) {
 	pitch := model.BodySize() * CardDensity.LineHeight
 	if h := layout.Blocks[0].H; h < 1.2*pitch || h > 1.5*pitch {
 		t.Fatalf("display block %.2f DIP tall, want 1.2-1.5 x the %.2f DIP line pitch", h, pitch)
+	}
+}
+
+// TestReadingPaddingSplitsAcrossTheAxes: a card can spend more on the sides
+// than above and below. The 418 DIP popover card keeps its 3 DIP window
+// padding and its 18 DIP vertical rhythm while its text column is 364 DIP.
+func TestReadingPaddingSplitsAcrossTheAxes(t *testing.T) {
+	const width = 418
+	doc := markdownui.Parse("A paragraph long enough to wrap across a few lines of the card, so the text column's sides are exercised as well as its height.\n")
+	var geom Geometry
+	var layout Layout
+	model := ViewModel{
+		Title: "Note", Body: doc, Width: width, Surface: Surface{},
+		CardPadding:     DefaultCardPadding,
+		ContentPaddingX: 24,
+		ContentPaddingY: 18,
+		Density:         CardDensity, Images: CardImages,
+		Geometry: &geom, Measure: func(l Layout) { layout = l },
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(width).Children(func() { Render(c, model) })
+	}, int(width)+40, 700)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	if got := model.contentWidth(); abs(got-364) > 0.01 {
+		t.Fatalf("content width %.2f, want 418 - 2*(3+24) = 364", got)
+	}
+	// The column's own padding is split; the window padding is untouched.
+	if got := layout.Content.X - layout.Card.X; abs(got-DefaultCardPadding) > 0.5 {
+		t.Fatalf("content column starts %.1f DIPs inside the card, want the %d DIP window padding", got, DefaultCardPadding)
+	}
+	if got := layout.Content.W; abs(got-(width-2*DefaultCardPadding)) > 0.5 {
+		t.Fatalf("content column %.1f wide, want %.1f", got, float32(width-2*DefaultCardPadding))
+	}
+	title, ok := tester.Find("Note")
+	if !ok {
+		t.Fatalf("card title not drawn: %q", tester.Texts())
+	}
+	if got := title.X - (layout.Content.X + 24); abs(got) > 0.5 {
+		t.Fatalf("title starts %.1f DIPs from the X reading padding, want 24", got)
+	}
+	// The body and the title share the same reading column.
+	if got := layout.Body.X - layout.Content.X; abs(got-24) > 0.5 {
+		t.Fatalf("body starts %.1f DIPs inside the content column, want 24", got)
+	}
+	right := layout.Content.X + layout.Content.W
+	if got := right - (layout.Body.X + layout.Body.W); abs(got-24) > 0.5 {
+		t.Fatalf("body ends %.1f DIPs before the content column's right edge, want 24", got)
+	}
+	// The estimate reads the vertical padding only: the drawn card and the
+	// estimate still agree after the sides grew.
+	if got, want := layout.Card.H, EstimateHeight(model); abs(got-want) > 2 {
+		t.Fatalf("estimate %.1f, drawn card %.1f", want, got)
+	}
+}
+
+// TestReadingPaddingDoesNotMoveTheScrollbar: the bar sits in the window
+// padding, so a lopsided reading padding (40 across, 10 down) never moves it.
+func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
+	var geom Geometry
+	var layout Layout
+	state := &ui.ScrollState{}
+	model := ViewModel{
+		Title: "Long note", Body: scrollDoc(), Width: 300, Height: 320,
+		MaxHeight: 320, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+		CardPadding:     DefaultCardPadding,
+		ContentPaddingX: 40,
+		ContentPaddingY: 10,
+		Scroll:          Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
+		Geometry:        &geom, Measure: func(l Layout) { layout = l },
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(300).Children(func() { Render(c, model) })
+	}, 380, 500)
+	for i := 0; i < 3; i++ {
+		tester.Frame()
+	}
+	tester.Move(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2)
+	tester.Frame()
+	img := tester.Image()
+	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))
+	scanRight := int(layout.Card.X+layout.Card.W) - 1
+	x0, x1 := scanRight, -1
+	for y := int(layout.Viewport.Y + layout.Viewport.H/4); y < int(layout.Viewport.Y+3*layout.Viewport.H/4); y++ {
+		for x := scanRight - 16; x < scanRight; x++ {
+			c := img.RGBAAt(x, y)
+			if absInt(int(c.R)-int(paper.R))+absInt(int(c.G)-int(paper.G))+absInt(int(c.B)-int(paper.B)) > 12 {
+				x0, x1 = min(x0, x), max(x1, x)
+			}
+		}
+	}
+	if x1 < 0 {
+		t.Fatal("no scrollbar was painted while the pointer was over the card")
+	}
+	barRight := float32(x1 + 1)
+	if inset := layout.Card.X + layout.Card.W - barRight; inset < 2 || inset > 4 {
+		t.Fatalf("scrollbar ends %.1f DIPs inside the card's edge, want the 3 DIP card padding", inset)
+	}
+	if textRight := layout.Content.X + layout.Content.W - 40; barRight-6 < textRight {
+		t.Fatalf("scrollbar ends at %.1f, over the text column ending at %.1f", barRight, textRight)
+	}
+}
+
+// TestGridCardKeepsItsPixelsAfterThePaddingSplit: the grid names no reading
+// padding, so both axes still take ContentPaddingFor(300)=18 and the card
+// draws the pixels the old single-number padding gave it.
+func TestGridCardKeepsItsPixelsAfterThePaddingSplit(t *testing.T) {
+	doc := markdownui.Parse("# A small note\n\nA paragraph of the grid card, long enough to wrap onto a second line in the miniature.\n")
+	render := func(explicit bool) (*image.RGBA, Layout) {
+		var geom Geometry
+		var layout Layout
+		model := ViewModel{
+			Title: "A small note", Body: doc, Width: 300, Height: 320,
+			MaxHeight: 320, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+			Geometry: &geom, Measure: func(l Layout) { layout = l },
+		}
+		if explicit {
+			model.CardPadding = DefaultCardPadding
+			model.ContentPaddingX, model.ContentPaddingY = DefaultContentPadding, DefaultContentPadding
+		}
+		tester := ui.NewTester(func(c *ui.Context) {
+			ui.Column(c).Width(300).Children(func() { Render(c, model) })
+		}, 340, 460)
+		for i := 0; i < 3; i++ {
+			tester.Frame()
+		}
+		return tester.Image(), layout
+	}
+	defaults, dl := render(false)
+	explicit, el := render(true)
+	if !bytes.Equal(defaults.Pix, explicit.Pix) {
+		t.Fatal("a 300 DIP grid card no longer draws the pixels its explicit 18 DIP padding gives it")
+	}
+	if dl.Content != el.Content || dl.Body != el.Body || dl.Card != el.Card {
+		t.Fatalf("grid card geometry changed: default %+v/%+v, explicit %+v/%+v",
+			dl.Content, dl.Body, el.Content, el.Body)
+	}
+	// The width-derived reading padding still spends 18 at 300 (and 12.95 at
+	// 185), so the text column is 256 DIP.
+	if got := dl.Content.W - 2*DefaultContentPadding; abs(got-256) > 0.01 {
+		t.Fatalf("300 DIP card's text column is %.2f, want 256", got)
+	}
+	if got := ContentPaddingFor(185); abs(got-12.95) > 0.001 {
+		t.Fatalf("185 DIP card's reading padding is %.2f, want 12.95", got)
 	}
 }

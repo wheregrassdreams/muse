@@ -36,7 +36,8 @@ const (
 	// scrollbar's own inset from the card's edge.
 	DefaultCardPadding = 3
 	// DefaultContentPadding is the reading padding inside the viewport at
-	// the widest card. A narrower card spends less: see contentPadFor.
+	// the widest card, on both axes. A narrower card spends less: see
+	// ContentPaddingFor.
 	DefaultContentPadding = 18
 	// minContentPadding is the least reading padding a small card keeps, so
 	// the text never touches the card's gutter.
@@ -303,10 +304,18 @@ type ViewModel struct {
 	Density Density
 	Images  ImagePolicy
 	Surface Surface
-	// CardPadding and ContentPadding default to the paper card's 5 and 18;
-	// a bare card lays out with none unless it sets them.
-	CardPadding    float32
-	ContentPadding float32
+	// CardPadding is the window padding: the gutter between the card's edge
+	// and its content viewport, where the scrollbar and the scroll edge sit.
+	// It is not a reading margin: widening it would move the scrollbar.
+	CardPadding float32
+	// ContentPaddingX and ContentPaddingY are the reading padding inside the
+	// viewport, split so a card can breathe at its sides without changing
+	// its vertical rhythm. They exist apart from CardPadding because the
+	// scrollbar's place follows the window padding, never this one. A paper
+	// card defaults both to ContentPaddingFor(width); a bare card has none
+	// unless it sets them.
+	ContentPaddingX float32
+	ContentPaddingY float32
 
 	Scroll    Scroll
 	Marks     []Mark
@@ -354,27 +363,32 @@ func ContentPaddingFor(width float32) float32 {
 	return min(max(contentPadRatio*width, minContentPadding), DefaultContentPadding)
 }
 
-// pads returns the card padding and the reading padding. A paper card has the
-// shared defaults and a reading padding that follows its width; a bare one has
-// none unless it says otherwise, so a host that wraps the card itself keeps
-// its own margins. The estimate and the drawing read this one rule.
-func (m ViewModel) pads() (card, content float32) {
-	card, content = m.CardPadding, m.ContentPadding
+// pads returns the card padding and the reading padding on each axis. A paper
+// card has the shared defaults and a reading padding that follows its width;
+// a bare one has none unless it says otherwise, so a host that wraps the card
+// itself keeps its own margins. The estimate and the drawing read this one
+// rule.
+func (m ViewModel) pads() (card, padX, padY float32) {
+	card, padX, padY = m.CardPadding, m.ContentPaddingX, m.ContentPaddingY
 	if m.Surface.Paper {
 		if card <= 0 {
 			card = DefaultCardPadding
 		}
-		if content <= 0 {
-			content = ContentPaddingFor(m.Width)
+		reading := ContentPaddingFor(m.Width)
+		if padX <= 0 {
+			padX = reading
+		}
+		if padY <= 0 {
+			padY = reading
 		}
 	}
-	return card, content
+	return card, padX, padY
 }
 
 // Inset is how far a card's content viewport sits inside its edge: the card
 // padding, plus the paper's hairline when the surface draws one.
 func Inset(surface Surface) float32 {
-	pad, _ := ViewModel{Surface: surface}.pads()
+	pad, _, _ := ViewModel{Surface: surface}.pads()
 	if surface.Paper {
 		return pad + paperInset
 	}
@@ -387,7 +401,7 @@ func (m ViewModel) viewportInset() float32 {
 	if m.Surface.Paper {
 		return Inset(m.Surface)
 	}
-	card, _ := m.pads()
+	card, _, _ := m.pads()
 	return card
 }
 
@@ -397,8 +411,8 @@ func (m ViewModel) contentWidth() float32 {
 	if m.Width <= 0 {
 		return 0
 	}
-	_, content := m.pads()
-	return max(m.Width-2*(m.viewportInset()+content), 1)
+	_, padX, _ := m.pads()
+	return max(m.Width-2*(m.viewportInset()+padX), 1)
 }
 
 // imageCap is the tallest an image's box may be.
@@ -529,7 +543,7 @@ func (m ViewModel) viewportMax() float32 {
 		return m.MaxHeight
 	}
 	if m.Height > 0 {
-		card, _ := m.pads()
+		card, _, _ := m.pads()
 		return max(m.Height-2*card, 0)
 	}
 	return 0
@@ -539,8 +553,8 @@ func (m ViewModel) viewportMax() float32 {
 // chrome and its blocks, stopped at MaxHeight. A scrollable card is pinned
 // by Height or MaxHeight, so its estimate is that room.
 func EstimateHeight(m ViewModel) float32 {
-	_, content := m.pads()
-	outerPads := 2 * (m.viewportInset() + content)
+	_, _, padY := m.pads()
+	outerPads := 2 * (m.viewportInset() + padY)
 	viewportMax := m.viewportMax()
 	if m.Scroll.Enabled {
 		if m.Height > 0 {
@@ -553,7 +567,7 @@ func EstimateHeight(m ViewModel) float32 {
 	}
 	limit := float32(0)
 	if viewportMax > 0 {
-		limit = max(viewportMax-2*content, 0)
+		limit = max(viewportMax-2*padY, 0)
 	}
 	metrics := m.metrics(0)
 	h := chromeHeight(m, metrics)

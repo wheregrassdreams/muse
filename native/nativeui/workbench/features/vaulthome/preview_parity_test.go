@@ -7,12 +7,13 @@ import (
 	"muse/locales"
 	"muse/nativeui/workbench/features/linkpreview"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 )
 
 // TestGridCardAndLinkPreviewShareTheirCard is the surfaces' contract: the
-// hover popover draws the same card as the grid, so the note's title, meta
-// and body land in the same place relative to the card's content. Only the
-// popover's own chrome — its position, border and shadow — differs.
+// hover popover draws the same card as the grid, so the note's type scale and
+// its vertical rhythm are the same on both. Only the popover's own chrome —
+// its position, border, shadow and its wider side reading padding — differs.
 func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	doc := markdownui.Parse("# Heading title\n\nBody line for the parity check.\n")
 	const cardW, cardH = float32(246), float32(400)
@@ -53,8 +54,11 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	}
 	for i, name := range names {
 		g, p := gridRects[i], popRects[i]
-		if abs32(g.W-p.W) > 0.5 || abs32(g.H-p.H) > 0.5 {
-			t.Fatalf("%q: grid %+v and popover %+v are different sizes", name, g, p)
+		// The type scale is shared, so the line boxes are the same height;
+		// only the column width differs, because the popover's reading
+		// padding is wider than the grid's width-derived one.
+		if abs32(g.H-p.H) > 0.5 {
+			t.Fatalf("%q: grid %+v and popover %+v are different line heights", name, g, p)
 		}
 		// The whole card is one type scale, so each later part keeps its
 		// offset from the meta line on both surfaces.
@@ -83,10 +87,15 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	if abs32(gridCard.X-box.X) < 1 && abs32(gridCard.Y-box.Y) < 1 {
 		t.Fatalf("popover and grid card share a position: %+v", box)
 	}
-	// Both surfaces inset the note the same distance from their own edge, so
-	// a scrollbar in the small padding sits alike on each.
-	if abs32((gridRects[0].X-gridCard.X)-(popRects[0].X-box.X)) > 0.5 {
-		t.Fatalf("note starts %.1f DIPs inside the grid card but %.1f inside the popover",
-			gridRects[0].X-gridCard.X, popRects[0].X-box.X)
+	// Each surface insets the note from its own edge; the popover spends
+	// more on the sides by design (24 DIP against the grid's width-derived
+	// 18 here), while the scrollbar sits in the card padding on both.
+	gridPad := gridRects[0].X - gridCard.X - previewcard.Inset(previewcard.GridSurface)
+	if want := previewcard.ContentPaddingFor(cardW); abs32(gridPad-want) > 0.5 {
+		t.Fatalf("grid note starts %.1f DIPs inside the card, want %.1f", gridPad, want)
+	}
+	popPad := popRects[0].X - box.X - 1 - previewcard.DefaultCardPadding
+	if abs32(popPad-24) > 0.5 {
+		t.Fatalf("popover note starts %.1f DIPs inside the card, want 24", popPad)
 	}
 }

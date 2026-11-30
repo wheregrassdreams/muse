@@ -38,6 +38,7 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 			}
 			return NoteTarget{Title: "Target", Path: "Notes/Target.md", Source: "Preview body"}, true
 		},
+		ContentPane: func() ui.Rect { return ui.Rect{W: 800, H: 600} },
 	}})
 	controller.Hover("Notes/Target", 20, 20, ui.Rect{})
 
@@ -67,6 +68,7 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
+		ContentPane: func() ui.Rect { return ui.Rect{W: 240, H: 160} },
 	}})
 	controller.Hover("Target", 0, 0, ui.Rect{})
 	tester := ui.NewTester(func(context *ui.Context) {

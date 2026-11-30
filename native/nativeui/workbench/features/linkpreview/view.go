@@ -118,6 +118,13 @@ const (
 	popoverBodyRatio  = 0.9
 	popoverTitleRatio = 1.4
 	popoverMetaRatio  = 0.72
+	// popoverReadPadX and popoverReadPadY are the popover's reading padding:
+	// the sides take more than the card's 18 DIP page margin because a 420
+	// DIP column reads cramped against the edge, while the vertical rhythm
+	// stays the shared one. They do not move the scrollbar: it follows the
+	// card padding, not the reading padding.
+	popoverReadPadX = 24
+	popoverReadPadY = 18
 	// corridorPad inflates the band between the trigger and the card, so a
 	// pointer that wanders a few DIPs off the straight path still counts as
 	// on its way to the preview.
@@ -125,10 +132,14 @@ const (
 )
 
 type ViewModel struct {
-	Kind            Kind
-	Title           string
-	Path            string
-	Anchor          ui.Rect
+	Kind   Kind
+	Title  string
+	Path   string
+	Anchor ui.Rect
+	// Viewport is the content pane the popover must stay inside: the window
+	// less the sidebar and the panel, as the shell hands it to the overlay
+	// pass. It is never the whole window, which would let the card cover the
+	// sidebar and count the panel's room as its own.
 	Viewport        ui.Rect
 	Width, Height   float32
 	OverlayHovered  bool
@@ -243,8 +254,9 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
 		// The popover's box is the paper; the card is its content, from the
 		// small card padding inwards.
-		CardPadding:    previewcard.DefaultCardPadding,
-		ContentPadding: previewcard.ContentPaddingFor(width),
+		CardPadding:     previewcard.DefaultCardPadding,
+		ContentPaddingX: popoverReadPadX,
+		ContentPaddingY: popoverReadPadY,
 		Scroll: previewcard.Scroll{
 			Enabled: true, Scrollbar: true, EdgeFade: 22,
 			State: model.Scroll,
@@ -371,13 +383,15 @@ func noteFolder(path string) string {
 	return ""
 }
 
-// Place positions the preview beside its trigger without ever covering the
-// trigger line. The line splits the window; the card goes to the roomier
-// side, downwards on a tie, leaving a gap from the line's near edge. Its
-// height stays as asked unless neither side can hold it, when it takes the
-// roomier side's room (down to minPlaceHeight) so a short window still gets
-// a readable card rather than an overlap.
-func Place(viewport, anchor ui.Rect, width, height float32) ui.Rect {
+// Place positions the preview inside the content pane, beside its trigger and
+// without ever covering the trigger line. The line splits the pane; the card
+// goes to the roomier side, downwards on a tie, leaving a gap from the line's
+// near edge. Its height stays as asked unless neither side can hold it, when
+// it takes the roomier side's room (down to minPlaceHeight) so a short pane
+// still gets a readable card rather than an overlap. The pane is a hard
+// bound: a split pane narrower than the card narrows it to paneW - 2*edge,
+// and a short pane caps its height at paneH - 2*edge.
+func Place(pane, anchor ui.Rect, width, height float32) ui.Rect {
 	const (
 		edge = float32(8)
 		// gap is the space from the trigger line's near edge to the card:
@@ -387,11 +401,11 @@ func Place(viewport, anchor ui.Rect, width, height float32) ui.Rect {
 		// preview of a note would show too little to read.
 		minPlaceHeight = float32(120)
 	)
-	width = min(width, max(viewport.W-2*edge, 1))
-	x := max(viewport.X+edge, min(anchor.X, viewport.X+viewport.W-width-edge))
-	topEdge := viewport.Y + edge
-	bottomEdge := viewport.Y + viewport.H - edge
-	// The trigger line's own room above and below, to the window's inner
+	width = min(width, max(pane.W-2*edge, 1))
+	x := max(pane.X+edge, min(anchor.X, pane.X+pane.W-width-edge))
+	topEdge := pane.Y + edge
+	bottomEdge := pane.Y + pane.H - edge
+	// The trigger line's own room above and below, to the pane's inner
 	// edges. A tie goes downwards.
 	above := anchor.Y - topEdge
 	below := bottomEdge - (anchor.Y + anchor.H)
@@ -405,9 +419,13 @@ func Place(viewport, anchor ui.Rect, width, height float32) ui.Rect {
 	if h > room {
 		h = min(height, max(room, minPlaceHeight))
 	}
+	// The pane wins over minPlaceHeight: a preview that crossed the sidebar
+	// or the window's edge would be worse than a short one.
+	h = min(h, max(pane.H-2*edge, 1))
 	y := anchor.Y - h - gap
 	if down {
 		y = anchor.Y + anchor.H + gap
 	}
+	y = min(max(y, pane.Y+edge), max(pane.Y+pane.H-edge-h, pane.Y+edge))
 	return ui.Rect{X: x, Y: y, W: width, H: h}
 }
