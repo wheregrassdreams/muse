@@ -905,6 +905,18 @@ func (a *App) editorOptions() editorui.Options {
 	return options
 }
 
+// editorBodySize is the note's own body size, the editor's lk.size: a hover
+// preview continues the page's type instead of shrinking to a card's.
+func (a *App) editorBodySize() float32 {
+	if a == nil || a.settingsPanel == nil {
+		return 15
+	}
+	if size := float32(a.settingsPanel.Runtime().Appearance.FontSize); size > 0 {
+		return size
+	}
+	return 15
+}
+
 // noteEditor resolves the focused pane's feature-owned command port for use
 // on the UI owner thread. The generic window manager remains the owner of the
 // live handle and does not expose renderer state to App.
@@ -2544,9 +2556,16 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 			return markdownui.LoadImageAssetWithLocalFiles(path, "", a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
 		},
 		Anchor: func(c *ui.Context, state linkpreview.Snapshot) ui.Rect { return a.wikiPreviewAnchor(c, state) },
+		OpenNote: func(path string) {
+			// The preview names the note vault-relative; a tab opens the
+			// absolute file the vault resolves.
+			if absolute, ok := a.absoluteVaultPath(path); ok {
+				a.openNoteInTab(absolute)
+			}
+		},
 		MarkdownOptions: func(note linkpreview.NoteTarget) markdownui.Options {
 			return markdownui.Options{
-				BodyFontSize: 12, Padding: 0, ContentWidth: 346,
+				BodyFontSize: a.editorBodySize(), Padding: 0, ContentWidth: 346,
 				ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 				ResolveImage: func(src, base, root string) string {
 					return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)

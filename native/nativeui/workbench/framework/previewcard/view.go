@@ -2,8 +2,17 @@ package previewcard
 
 import (
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
+	"muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
+)
+
+const (
+	// expandButton and expandIcon size the top-right affordance: a compact
+	// target that still reads as a glyph in the card's tight gutter.
+	expandButton = 18
+	expandIcon   = 11
 )
 
 // Render draws one card: its surface, a content viewport that clips (and
@@ -77,13 +86,28 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 		if fixed {
 			viewport = viewport.FillHeight()
 		}
-		viewport = viewport.Clip().Bind(&geom.Viewport)
-		if !m.Scroll.Enabled {
-			viewport = viewport.IgnoreInput(true)
+		// A pinned scrolling card leaves clipping to its scroll container,
+		// which clips the note itself: clipping here as well would cut the
+		// bar's edge in the card's gutter.
+		viewport = viewport.Bind(&geom.Viewport)
+		if m.Scroll.Enabled {
+			if !fixed {
+				viewport = viewport.Clip()
+			}
+			// The wheel belongs to the card while the pointer is over it:
+			// at either end it is swallowed, never handed to the page.
+			viewport = viewport.HandleInput(func(ev ui.InputEvent) bool {
+				return m.consumeWheel(c, geom, ev)
+			})
+		} else {
+			viewport = viewport.Clip().IgnoreInput(true)
 		}
 		viewport.Children(func() {
 			if m.Scroll.Enabled {
-				scroller := ui.Scroll(c).FillWidth().Scrollbars(m.Scroll.Scrollbar)
+				scroller := ui.Scroll(c).FillWidth().Scrollbars(m.Scroll.Scrollbar).
+					// The bar's own 3 DIP inset is the gap Obsidian leaves
+					// from the card's edge, so it starts at the viewport's.
+					ScrollbarInsets(0, -m.viewportInset(), 0, 0)
 				if fixed {
 					scroller = scroller.FillHeight()
 				}
@@ -98,13 +122,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			}
 			m.scrollEdges(c, geom, offset, maxOffset, viewportMax, overflow)
 		})
-		if m.Progress && progress > 0 {
-			height := geom.Card.Bounds(c).H
-			if height > 0 {
-				ui.Box(c).Absolute().Right(0).Top(0).Width(progressWidth).
-					Height(height * progress).Background(c.Theme().Accent).IgnoreInput(true)
-			}
-		}
+		m.expandAffordance(c, cardEl)
 	})
 
 	if m.Measure != nil {
@@ -132,6 +150,54 @@ func (m ViewModel) surface(c *ui.Context) ui.Element {
 		return el
 	}
 	return theme.DressCard(el, m.Dark).Clip()
+}
+
+// expandAffordance draws the card's open-in-a-pane arrow in the small
+// padding at the top right, above the note. It shows only while the card is
+// hovered: a preview should not keep a button on every sheet.
+func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element) {
+	if m.OnExpand == nil || !card.Hovered() {
+		return
+	}
+	pad, _ := m.pads()
+	label := m.ExpandLabel
+	if label == "" {
+		label = locales.CommonExpand()
+	}
+	button := ui.ButtonBase(c).Absolute().Top(pad).Right(pad).
+		Width(expandButton).Height(expandButton).Radius(5).Padding(0).
+		Justify(ui.Center).AlignItems(ui.Center).Label(label)
+	if button.Hovered() {
+		button = button.Background(c.Theme().SurfaceHover)
+	}
+	button = button.OnClick(m.OnExpand)
+	button.Children(func() {
+		ui.Icon(c, icons.Fine("arrow-up-right")).Size(expandIcon, expandIcon).
+			TextColor(theme.Eyebrow(m.Dark))
+	})
+}
+
+// consumeWheel keeps the wheel inside a scrolling card: it moves the card
+// while the card can move, and swallows the notch at either end instead of
+// handing it to the document behind the card.
+func (m ViewModel) consumeWheel(c *ui.Context, geom *Geometry, ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputScroll || ev.DY == 0 {
+		return false
+	}
+	if ev.Mods&ui.Shift != 0 && ev.DX == 0 {
+		// Shift turns the wheel sideways; the card does not scroll there.
+		return false
+	}
+	state := m.Scroll.State
+	if state == nil {
+		return true
+	}
+	maxY := state.MaxY
+	if maxY <= 0 {
+		maxY = max(geom.Content.Bounds(c).H-geom.Viewport.Bounds(c).H, 0)
+	}
+	state.Y = min(max(state.Y+ev.DY, 0), maxY)
+	return true
 }
 
 // contentElement builds the reading column inside the viewport.

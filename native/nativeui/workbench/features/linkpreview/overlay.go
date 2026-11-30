@@ -105,6 +105,9 @@ type Ports struct {
 	LoadImage       func(path string) *markdownui.ImageAsset
 	Anchor          func(*ui.Context, Snapshot) ui.Rect
 	MarkdownOptions func(NoteTarget) markdownui.Options
+	// OpenNote opens a note in its own pane when the preview's expand
+	// affordance is used; nil leaves the intent unhandled.
+	OpenNote func(path string)
 }
 
 // RenderActive renders one hover preview using application-provided vault,
@@ -171,6 +174,11 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 		case HoverChanged:
 			h.setOverlayHovered(action.Hovered)
 		case Dismiss:
+			h.Clear()
+		case Expand:
+			if ports.OpenNote != nil {
+				ports.OpenNote(note.Path)
+			}
 			h.Clear()
 		}
 	})
