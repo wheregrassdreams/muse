@@ -78,6 +78,53 @@ func typeDisplayLabelKey(collectionID string) string {
 	return typeDisplayLabelPrefix + collectionID
 }
 
+// migrateType moves a type row's display entries from one collection ID to
+// another. IconPreferences has no rename, so the new keys are written before
+// the old ones are dropped: a failed write leaves the old row visible instead
+// of losing the icon and label, and reports the failure to the caller.
+func (d *typeDisplay) migrateType(oldID, newID string) error {
+	if d == nil || d.store == nil || oldID == "" || newID == "" || oldID == newID {
+		return nil
+	}
+	root := d.root()
+	if root == "" {
+		return nil
+	}
+	icon := d.store.Get(root, oldID)
+	label := d.store.Get(root, typeDisplayLabelKey(oldID))
+	if icon == "" && label == "" {
+		return nil
+	}
+	wroteIcon := false
+	if icon != "" {
+		if err := d.store.Set(root, newID, icon); err != nil {
+			return err
+		}
+		wroteIcon = true
+	}
+	if label != "" {
+		if err := d.store.Set(root, typeDisplayLabelKey(newID), label); err != nil {
+			// The icon already moved; drop its new key so the pair stays
+			// together under the old ID.
+			if wroteIcon {
+				_ = d.store.Delete(root, newID)
+			}
+			return err
+		}
+	}
+	if icon != "" {
+		if err := d.store.Delete(root, oldID); err != nil {
+			return err
+		}
+	}
+	if label != "" {
+		if err := d.store.Delete(root, typeDisplayLabelKey(oldID)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // wireNavIcons builds the per-vault icon and type-display stores the picker
 // and the sidebar share. One store instance keeps their caches in step, since
 // a type's icon and its label are entries of one saved map.

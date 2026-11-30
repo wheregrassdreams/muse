@@ -146,33 +146,36 @@ type Labels struct {
 	Outline    string
 	// Trash names the footer's drop target and the row menu's last item.
 	Trash string
-	// TypeChangeIcon and TypeRename are the type row's own two menu entries.
-	TypeChangeIcon string
-	TypeRename     string
+	// TypeChangeIcon, TypeRename and TypeRenameEverywhere are the type row's
+	// own menu entries: two display choices and the vault-wide rename.
+	TypeChangeIcon       string
+	TypeRename           string
+	TypeRenameEverywhere string
 }
 
 // DefaultLabels returns locale-backed defaults for the sidebar chrome.
 func DefaultLabels() Labels {
 	return Labels{
-		Types:          "Types",
-		Folders:        "Folders",
-		EmptyTree:      "No folders yet",
-		Search:         locales.MenuSearchWorkspace(),
-		New:            locales.DocumentNew(),
-		NewMenu:        locales.MenuNew(),
-		SwitchVault:    locales.MenuOpenFolder(),
-		Settings:       locales.SettingsTitle(),
-		AI:             locales.AiAssistant(),
-		NewNote:        locales.DocumentNew(),
-		NewFolder:      locales.FilesNewFolderMenu(),
-		Collapse:       locales.FilesCollapseMenu(),
-		Expand:         "Expand",
-		OpenFolder:     locales.MenuOpenFolder(),
-		OpenFile:       locales.CommonOpenFile(),
-		Outline:        locales.MenuOutline(),
-		Trash:          locales.CommonMoveToTrash(),
-		TypeChangeIcon: locales.SidebarTypeChangeIcon(),
-		TypeRename:     locales.SidebarTypeRename(),
+		Types:                "Types",
+		Folders:              "Folders",
+		EmptyTree:            "No folders yet",
+		Search:               locales.MenuSearchWorkspace(),
+		New:                  locales.DocumentNew(),
+		NewMenu:              locales.MenuNew(),
+		SwitchVault:          locales.MenuOpenFolder(),
+		Settings:             locales.SettingsTitle(),
+		AI:                   locales.AiAssistant(),
+		NewNote:              locales.DocumentNew(),
+		NewFolder:            locales.FilesNewFolderMenu(),
+		Collapse:             locales.FilesCollapseMenu(),
+		Expand:               "Expand",
+		OpenFolder:           locales.MenuOpenFolder(),
+		OpenFile:             locales.CommonOpenFile(),
+		Outline:              locales.MenuOutline(),
+		Trash:                locales.CommonMoveToTrash(),
+		TypeChangeIcon:       locales.SidebarTypeChangeIcon(),
+		TypeRename:           locales.SidebarTypeRename(),
+		TypeRenameEverywhere: locales.SidebarTypeRenameEverywhere(),
 	}
 }
 
@@ -197,6 +200,7 @@ func (l Labels) withDefaults() Labels {
 	l.Trash = or(l.Trash, d.Trash)
 	l.TypeChangeIcon = or(l.TypeChangeIcon, d.TypeChangeIcon)
 	l.TypeRename = or(l.TypeRename, d.TypeRename)
+	l.TypeRenameEverywhere = or(l.TypeRenameEverywhere, d.TypeRenameEverywhere)
 	return l
 }
 
@@ -266,6 +270,9 @@ const (
 	// RenameType starts editing a type row's display label; CollectionID is
 	// set.
 	RenameType
+	// RenameTypeEverywhere opens the vault-wide type rename; CollectionID is
+	// set. Unlike RenameType it rewrites every note's frontmatter value.
+	RenameTypeEverywhere
 	// TypeRenameDraft carries the label being typed; CollectionID and Label
 	// are set.
 	TypeRenameDraft
@@ -632,6 +639,9 @@ func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, 
 					}
 					if m.Item(labels.TypeRename).Chosen() {
 						emit(dispatch, Action{Kind: RenameType, CollectionID: folder.ID})
+					}
+					if m.Item(labels.TypeRenameEverywhere).Chosen() {
+						emit(dispatch, Action{Kind: RenameTypeEverywhere, CollectionID: folder.ID})
 					}
 				},
 			})
