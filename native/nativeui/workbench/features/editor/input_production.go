@@ -226,7 +226,14 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			e.imageDrag = &imageResizeDrag{hit: hit, gesture: media.NewImageResizeGesture(x, y, hit.obj.w)}
 			return true
 		}
-		if hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil {
+		// The block says what a press on it means: a picture block selects,
+		// even before its pixels arrive. An animated GIF composes its first
+		// frame late, and handing that press to the preview kept the selected
+		// slot from ever showing. A picture whose file is missing has nothing
+		// but the preview to show, and keeps it on its body.
+		selects := hit.leaf != nil && e.clickActionAt(hit.leaf.lineStart) == blockcaps.ClickSelect
+		waiting := hit.obj != nil && hit.obj.asset != nil && !hit.obj.asset.Failed()
+		if hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil && !(selects && waiting) {
 			e.opts.OnImagePreview(hit.obj.imagePath)
 			return true
 		}
@@ -238,7 +245,7 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			e.centerReveal, e.centerBox = true, hit.box
 			// The block says what a press on it means; a picture selects, and
 			// any block with no opinion falls through to the caret.
-			if hit.leaf != nil && e.clickActionAt(hit.leaf.lineStart) == blockcaps.ClickSelect {
+			if selects {
 				// A press on the picture itself is the way back from its
 				// Markdown line: the picture is the block's face.
 				e.dismissPictureEntered(e.vimClock())
