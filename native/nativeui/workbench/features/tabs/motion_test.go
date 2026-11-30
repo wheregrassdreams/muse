@@ -210,6 +210,54 @@ func TestANewTabGrowsIn(t *testing.T) {
 	}
 }
 
+// pillInk counts the pixels inside a pill that are not its fill: its title and
+// its close button, in the strip's text inks.
+func pillInk(tester *ui.Tester, pill ui.Rect) int {
+	image := tester.Image()
+	fill := image.RGBAAt(int(pill.X+pill.W/2), int(pill.Y+3))
+	n := 0
+	for x := int(pill.X + tabPadX + tabIcon + 2*tabInnerGap); x < int(pill.X+pill.W-tabPadX-tabClose); x++ {
+		for y := int(pill.Y + 6); y < int(pill.Y+pill.H-6); y++ {
+			if pixelDistance(image.RGBAAt(x, y), fill) > 60 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// The width arrives first: halfway through the growth the pill's content is
+// not painted yet, and it fades in over the second half.
+func TestANewTabsLabelFadesInBehindTheWidth(t *testing.T) {
+	model, _ := motionModel(notes(2, 0), &ui.ScrollState{})
+	tester := motionTester(&model, 900)
+	tester.Frame()
+
+	added := Tab{ID: "new", Title: "Delta"}
+	model.Tabs = append(model.Tabs, added)
+	for i := range model.Tabs {
+		model.Tabs[i].Active = model.Tabs[i].ID == added.ID
+	}
+	tester.Frame()
+
+	tester.Advance(70 * time.Millisecond)
+	early, ok := tester.Find(added.Title)
+	if !ok || early.W == 0 {
+		t.Fatalf("the new tab shows %.2f of its width 70 ms in", early.W)
+	}
+	if ink := pillInk(tester, early); ink != 0 {
+		t.Fatalf("the label shows %d ink pixels at 70 ms, before the fade", ink)
+	}
+	tester.Advance(60 * time.Millisecond)
+	late, _ := tester.Find(added.Title)
+	if late.W <= early.W {
+		t.Fatalf("the tab stopped growing: %.2f then %.2f wide", early.W, late.W)
+	}
+	if ink := pillInk(tester, late); ink == 0 {
+		t.Fatal("the label never faded in over the second half")
+	}
+}
+
 // The scroll range follows a tab growing at the end: nothing to reach on its
 // first frame beyond its gap, and the tab's whole width by the end.
 func TestTheScrollRangeGrowsWithANewTab(t *testing.T) {
