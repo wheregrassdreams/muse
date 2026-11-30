@@ -843,6 +843,188 @@ func SidebarTypeChangeIcon() string {
 // in the language the app shows.
 func SidebarTypeRename() string { return Catalog.Format(i18n.Locale(), "sidebarTypeRename", nil) }
 
+// SidebarTypeRenameEverywhere says "重命名类型…"
+// in the language the app shows.
+func SidebarTypeRenameEverywhere() string {
+	return Catalog.Format(i18n.Locale(), "sidebarTypeRenameEverywhere", nil)
+}
+
+// TypeRenameEverywhereTitle says "在全部笔记中重命名类型"
+// in the language the app shows.
+func TypeRenameEverywhereTitle() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereTitle", nil)
+}
+
+// TypeRenameEverywhereChecking says "正在查找使用此类型的笔记…"
+// in the language the app shows.
+func TypeRenameEverywhereChecking() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereChecking", nil)
+}
+
+// TypeRenameEverywhereRunning says "正在重命名笔记…"
+// in the language the app shows.
+func TypeRenameEverywhereRunning() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereRunning", nil)
+}
+
+// TypeRenameEverywhereProgress says "{done, number}/{total, number}"
+// in the language the app shows.
+func TypeRenameEverywhereProgress(done int, total int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereProgress", map[string]any{"done": done, "total": total})
+}
+
+// TypeRenameEverywhereCount says "将修改 {count, number} 篇笔记。只改写 frontmatter 中的类型值，注释和正文保持不变。"
+// in the language the app shows.
+func TypeRenameEverywhereCount(count int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereCount", map[string]any{"count": count})
+}
+
+// TypeRenameEverywhereNoReferences says "没有笔记使用此类型。可以只重命名它的显示名称。"
+// in the language the app shows.
+func TypeRenameEverywhereNoReferences() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereNoReferences", nil)
+}
+
+// TypeRenameEverywhereDisplayOnly says "只重命名显示名称"
+// in the language the app shows.
+func TypeRenameEverywhereDisplayOnly() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereDisplayOnly", nil)
+}
+
+// TypeRenameEverywhereNewName says "新的类型名"
+// in the language the app shows.
+func TypeRenameEverywhereNewName() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereNewName", nil)
+}
+
+// TypeRenameEverywhereConfirm says "重命名笔记"
+// in the language the app shows.
+func TypeRenameEverywhereConfirm() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereConfirm", nil)
+}
+
+// TypeRenameEverywhereCancelRun says "取消重命名"
+// in the language the app shows.
+func TypeRenameEverywhereCancelRun() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereCancelRun", nil)
+}
+
+// TypeRenameEverywhereCanceling says "正在取消…"
+// in the language the app shows.
+func TypeRenameEverywhereCanceling() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereCanceling", nil)
+}
+
+// TypeRenameEverywhereCanceled says "已取消重命名，所有笔记已还原。"
+// in the language the app shows.
+func TypeRenameEverywhereCanceled() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereCanceled", nil)
+}
+
+// TypeRenameEverywhereDone says "已在 {count, number} 篇笔记中重命名该类型。"
+// in the language the app shows.
+func TypeRenameEverywhereDone(count int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereDone", map[string]any{"count": count})
+}
+
+// TypeRenameEverywhereSkipped says "已跳过 {count, number} 篇：{notes}"
+// in the language the app shows.
+func TypeRenameEverywhereSkipped(count int, notes string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereSkipped", map[string]any{"count": count, "notes": notes})
+}
+
+// TypeRenameEverywhereUnsafeValue says "该名称无法安全地写入 YAML，未做任何修改。"
+// in the language the app shows.
+func TypeRenameEverywhereUnsafeValue() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereUnsafeValue", nil)
+}
+
+// TypeRenameEverywhereDuplicateKey says "{path} 中有多个 type 字段，未做任何修改。"
+// in the language the app shows.
+func TypeRenameEverywhereDuplicateKey(path string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereDuplicateKey", map[string]any{"path": path})
+}
+
+// TypeRenameEverywhereConflict says "预览后笔记已被修改，未做任何修改。"
+// in the language the app shows.
+func TypeRenameEverywhereConflict() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereConflict", nil)
+}
+
+// TypeRenameEverywhereNoChange says "新名称与旧名称相同。"
+// in the language the app shows.
+func TypeRenameEverywhereNoChange() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereNoChange", nil)
+}
+
+// TypeRenameEverywhereEmptyName says "请输入新的类型名。"
+// in the language the app shows.
+func TypeRenameEverywhereEmptyName() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereEmptyName", nil)
+}
+
+// TypeRenameEverywhereVaultChanged says "工作区已切换，请重新打开该类型。"
+// in the language the app shows.
+func TypeRenameEverywhereVaultChanged() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereVaultChanged", nil)
+}
+
+// TypeRenameEverywhereInvalidName says "该类型名无效。"
+// in the language the app shows.
+func TypeRenameEverywhereInvalidName() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereInvalidName", nil)
+}
+
+// TypeRenameEverywhereFailed says "重命名失败：{error}"
+// in the language the app shows.
+func TypeRenameEverywhereFailed(error string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereFailed", map[string]any{"error": error})
+}
+
+// TypeRenameEverywhereDirtyOpenNote says "请先保存 {name}，再重命名该类型。"
+// in the language the app shows.
+func TypeRenameEverywhereDirtyOpenNote(name string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereDirtyOpenNote", map[string]any{"name": name})
+}
+
+// TypeRenameEverywhereRegistryFailed says "图标和显示名称未迁移：{error}"
+// in the language the app shows.
+func TypeRenameEverywhereRegistryFailed(error string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameEverywhereRegistryFailed", map[string]any{"error": error})
+}
+
+// TypeRenameUndo says "撤销重命名"
+// in the language the app shows.
+func TypeRenameUndo() string { return Catalog.Format(i18n.Locale(), "typeRenameUndo", nil) }
+
+// TypeRenameUndoing says "正在撤销重命名…"
+// in the language the app shows.
+func TypeRenameUndoing() string { return Catalog.Format(i18n.Locale(), "typeRenameUndoing", nil) }
+
+// TypeRenameUndone says "已还原 {count, number} 篇笔记。"
+// in the language the app shows.
+func TypeRenameUndone(count int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameUndone", map[string]any{"count": count})
+}
+
+// TypeRenameUndoUnavailable says "没有可撤销的类型重命名。"
+// in the language the app shows.
+func TypeRenameUndoUnavailable() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameUndoUnavailable", nil)
+}
+
+// TypeRenameUndoConflict says "重命名后笔记已被修改，未还原任何内容。"
+// in the language the app shows.
+func TypeRenameUndoConflict() string {
+	return Catalog.Format(i18n.Locale(), "typeRenameUndoConflict", nil)
+}
+
+// TypeRenameUndoFailed says "撤销失败：{error}"
+// in the language the app shows.
+func TypeRenameUndoFailed(error string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameUndoFailed", map[string]any{"error": error})
+}
+
 // CollectionNotes says "笔记"
 // in the language the app shows.
 func CollectionNotes() string { return Catalog.Format(i18n.Locale(), "collectionNotes", nil) }

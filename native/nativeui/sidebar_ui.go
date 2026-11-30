@@ -155,6 +155,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.openTypeIconPicker(action.CollectionID)
 		case sidebar.RenameType:
 			a.beginTypeRename(action.CollectionID)
+		case sidebar.RenameTypeEverywhere:
+			a.openTypeRenameEverywhere(action.CollectionID)
 		case sidebar.TypeRenameDraft:
 			a.updateTypeRenameDraft(action.CollectionID, action.Label)
 		case sidebar.CommitTypeRename:

@@ -1,0 +1,506 @@
+package nativeui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	applicationvault "muse/application/vault"
+	typerename "muse/application/vault/typerename"
+	"muse/locales"
+	library "muse/nativeui/workbench/features/library"
+	"muse/nativeui/workbench/features/sidebar"
+	"muse/symbols"
+)
+
+// typeRenameEverywhere is one "rename this type everywhere" operation: the
+// dialog's projection, the vault it was opened on, and the cancellation of a
+// run in flight. Every field is read and written on the UI thread; the worker
+// reports back through onMain.
+type typeRenameEverywhere struct {
+	open         bool
+	collectionID string
+	// oldValue is the authored frontmatter spelling being renamed. The row
+	// groups spellings case-insensitively, but only this exact value can be
+	// rewritten byte-for-byte.
+	oldValue string
+	oldLabel string
+	newName  string
+	checking bool
+	// paths are the notes the reference scan found, kept for the dirty-open-
+	// note check before applying.
+	paths   []string
+	count   int
+	running bool
+	done    int
+	total   int
+	cancel  context.CancelFunc
+	errText string
+	result  string
+	undoID  string
+	session *applicationvault.Session
+	root    string
+}
+
+// lastTypeRename is what undo needs after a successful run: the journal id,
+// the collection IDs whose display entries moved, and whether that move
+// happened (a failed registry write must not be undone twice).
+type lastTypeRename struct {
+	id              string
+	oldCollectionID string
+	newCollectionID string
+	oldValue        string
+	newValue        string
+	registryMoved   bool
+}
+
+// typeRenameService adapts the symbols engine to the vault the dialog was
+// opened on. The session and root are captured by the caller so the worker
+// never reads mutable App fields.
+func (a *App) typeRenameService(session *applicationvault.Session, root string) (*typerename.Service, error) {
+	return typerename.New(typerename.Options{
+		Root: root, Vault: session, Write: a.typeRenameWrite,
+	})
+}
+
+// openTypeRenameEverywhere starts the dialog with an asynchronous reference
+// count, so opening a large vault does not stall the frame.
+func (a *App) openTypeRenameEverywhere(collectionID string) {
+	if a == nil || collectionID == "" {
+		return
+	}
+	if a.root == "" || a.vault == nil || !a.vaultSnapshot.Ready {
+		a.notice(locales.VaultOpenFirst())
+		return
+	}
+	a.refreshLibrary()
+	collection, ok := a.librarySnapshot.Collection(collectionID)
+	if !ok || collection.Kind != library.Type {
+		return
+	}
+	st := &typeRenameEverywhere{
+		open: true, collectionID: collectionID, oldLabel: a.typeLabel(collection),
+		oldValue: a.typeFrontmatterValue(collection), count: -1,
+		session: a.vault, root: a.root,
+	}
+	a.typeRename = st
+	if st.oldValue == "" {
+		// A type named by no note has nothing to rewrite; the dialog still
+		// offers the display-only rename.
+		st.count = 0
+		a.invalidate()
+		return
+	}
+	st.checking = true
+	a.invalidate()
+	go a.scanTypeRenameReferences(st)
+}
+
+// scanTypeRenameReferences asks the engine how many notes carry the type.
+func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
+	svc, err := a.typeRenameService(st.session, st.root)
+	var locations []symbols.Location
+	if err == nil {
+		locations, err = svc.References(symbols.Symbol{Kind: symbols.Type, Name: st.oldValue})
+	}
+	a.onMain(func() {
+		if a.typeRename != st {
+			return
+		}
+		st.checking = false
+		if err != nil {
+			st.errText = typeRenameErrorText(err)
+			a.invalidate()
+			return
+		}
+		st.paths = make([]string, 0, len(locations))
+		for _, location := range locations {
+			st.paths = append(st.paths, location.Path)
+		}
+		st.count = len(locations)
+		a.invalidate()
+	})
+}
+
+// updateTypeRenameEverywhereDraft keeps the typed name across frames.
+func (a *App) updateTypeRenameEverywhereDraft(name string) {
+	if a == nil || a.typeRename == nil || !a.typeRename.open {
+		return
+	}
+	a.typeRename.newName = name
+	a.invalidate()
+}
+
+// confirmTypeRenameEverywhere refuses while a note it would rewrite is open
+// with unsaved edits: the engine cannot merge a buffer it cannot see, and
+// saving for the user would hide the change. Everything else is planned and
+// applied off the UI thread.
+func (a *App) confirmTypeRenameEverywhere(name string) {
+	st := a.typeRename
+	if a == nil || st == nil || !st.open || st.checking || st.running || st.count <= 0 {
+		return
+	}
+	name = strings.TrimSpace(name)
+	st.newName = name
+	if a.vault != st.session || a.root != st.root {
+		st.errText = locales.TypeRenameEverywhereVaultChanged()
+		a.invalidate()
+		return
+	}
+	switch {
+	case name == "":
+		st.errText = locales.TypeRenameEverywhereEmptyName()
+		a.invalidate()
+		return
+	case name == st.oldValue:
+		st.errText = locales.TypeRenameEverywhereNoChange()
+		a.invalidate()
+		return
+	}
+	if dirty := a.dirtyOpenNote(st.paths); dirty != "" {
+		a.notice(locales.TypeRenameEverywhereDirtyOpenNote(filepath.Base(dirty)))
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	st.running = true
+	st.cancel = cancel
+	st.errText = ""
+	st.done, st.total = 0, st.count
+	a.invalidate()
+	go a.runTypeRenameEverywhere(ctx, st, name)
+}
+
+// runTypeRenameEverywhere plans from the current index, then applies the plan
+// as one transaction. Progress is posted to the UI thread; cancellation is the
+// engine's rollback.
+func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywhere, newName string) {
+	svc, err := a.typeRenameService(st.session, st.root)
+	var edit symbols.WorkspaceEdit
+	var migration symbols.Migration
+	if err == nil {
+		edit, err = svc.Rename(symbols.Symbol{Kind: symbols.Type, Name: st.oldValue}, newName)
+	}
+	if err == nil {
+		migration, err = svc.Apply(ctx, edit, func(done, total int) {
+			a.onMain(func() {
+				if a.typeRename != st {
+					return
+				}
+				st.done, st.total = done, total
+				if total > 0 {
+					a.notice(locales.TypeRenameEverywhereProgress(done, total))
+				}
+			})
+		})
+	}
+	a.onMain(func() {
+		a.finishTypeRenameEverywhere(st, edit, migration, err)
+	})
+}
+
+// finishTypeRenameEverywhere presents the outcome and, after a successful
+// apply, moves the display registry and asks the vault to re-index the files.
+// A rollback reaches here with an error, so the registry is untouched.
+func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit symbols.WorkspaceEdit, migration symbols.Migration, err error) {
+	if a == nil || a.typeRename != st {
+		return
+	}
+	if st.cancel != nil {
+		// Releasing the context is safe after a completed run too; a cancelled
+		// one has already fired it.
+		st.cancel()
+		st.cancel = nil
+	}
+	st.running = false
+	if err != nil {
+		st.errText = typeRenameErrorText(err)
+		a.notice(st.errText)
+		a.invalidate()
+		return
+	}
+
+	oldID := st.collectionID
+	newID := library.TypeCollectionID(migration.NewName)
+	registryErr := error(nil)
+	// A vault switch while the worker ran means the display store now belongs
+	// to another vault; leave it alone and report the rename's file result.
+	if a.vault == st.session && a.typeDisplay != nil {
+		registryErr = a.typeDisplay.migrateType(oldID, newID)
+	}
+	paths := make([]string, len(migration.Files))
+	for i, file := range migration.Files {
+		paths[i] = file.Path
+	}
+	a.refreshAfterTypeRename(st.session, paths)
+	a.typeRenameUndo = &lastTypeRename{
+		id: migration.ID, oldCollectionID: oldID, newCollectionID: newID,
+		registryMoved: registryErr == nil && a.typeDisplay != nil && a.vault == st.session,
+	}
+
+	completion := locales.TypeRenameEverywhereDone(len(migration.Files))
+	if len(edit.Skipped) > 0 {
+		completion += " " + locales.TypeRenameEverywhereSkipped(len(edit.Skipped), typeRenameSkipText(edit.Skipped))
+	}
+	if registryErr != nil {
+		completion += " " + locales.TypeRenameEverywhereRegistryFailed(registryErr.Error())
+	}
+	st.result = completion
+	st.undoID = migration.ID
+	if st.newName != migration.NewName {
+		st.newName = migration.NewName
+	}
+	a.notice(completion)
+	a.invalidate()
+}
+
+// cancelTypeRenameEverywhereRun asks the engine to stop; its rollback restores
+// every file already written before the cancelled result arrives.
+func (a *App) cancelTypeRenameEverywhereRun() {
+	if a == nil || a.typeRename == nil || !a.typeRename.running || a.typeRename.cancel == nil {
+		return
+	}
+	a.typeRename.cancel()
+	a.notice(locales.TypeRenameEverywhereCanceling())
+}
+
+// closeTypeRenameEverywhere dismisses the dialog. A run in flight is not
+// cancelled here: its cancel button is the explicit way to stop it.
+func (a *App) closeTypeRenameEverywhere() {
+	if a == nil || a.typeRename == nil {
+		return
+	}
+	if a.typeRename.running {
+		return
+	}
+	a.typeRename = nil
+	a.invalidate()
+}
+
+// dispatchTypeRenameEverywhere routes the dialog's typed intents.
+func (a *App) dispatchTypeRenameEverywhere(action sidebar.TypeRenameEverywhereAction) {
+	switch action.Kind {
+	case sidebar.TypeRenameEverywhereDraft:
+		a.updateTypeRenameEverywhereDraft(action.Name)
+	case sidebar.TypeRenameEverywhereConfirm:
+		a.confirmTypeRenameEverywhere(action.Name)
+	case sidebar.TypeRenameEverywhereDismiss:
+		a.closeTypeRenameEverywhere()
+	case sidebar.TypeRenameEverywhereCancelRun:
+		a.cancelTypeRenameEverywhereRun()
+	case sidebar.TypeRenameEverywhereDisplayOnly:
+		if a.typeRename == nil {
+			return
+		}
+		collectionID := a.typeRename.collectionID
+		a.typeRename = nil
+		a.beginTypeRename(collectionID)
+	case sidebar.TypeRenameEverywhereUndo:
+		a.undoTypeRename()
+	}
+}
+
+// typeRenameModel projects the dialog state for the view.
+func (a *App) typeRenameModel() sidebar.TypeRenameEverywhereModel {
+	st := a.typeRename
+	if st == nil {
+		return sidebar.TypeRenameEverywhereModel{}
+	}
+	return sidebar.TypeRenameEverywhereModel{
+		Open: st.open, OldLabel: st.oldLabel, NewName: st.newName,
+		Checking: st.checking, Count: st.count, Running: st.running,
+		Done: st.done, Total: st.total, Error: st.errText, Result: st.result,
+		UndoAvailable: st.undoID != "" && a.typeRenameUndo != nil && a.typeRenameUndo.id == st.undoID,
+	}
+}
+
+// typeFrontmatterValue is the authored spelling the type row groups. The
+// label is derived from the first note in the row's display order, so that
+// note's value is the one a rename can rewrite exactly.
+func (a *App) typeFrontmatterValue(collection library.Collection) string {
+	if a == nil {
+		return ""
+	}
+	for _, i := range collection.Notes {
+		if i < 0 || i >= len(a.librarySnapshot.Notes) {
+			continue
+		}
+		if value := strings.TrimSpace(a.librarySnapshot.Notes[i].Type); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// dirtyOpenNote names the open pane whose unsaved buffer overlaps the paths a
+// rename would write. A pane that is saving counts as dirty: its write and the
+// rename would race for the same bytes.
+func (a *App) dirtyOpenNote(relPaths []string) string {
+	if a == nil || len(relPaths) == 0 {
+		return ""
+	}
+	wanted := make(map[string]bool, len(relPaths))
+	for _, rel := range relPaths {
+		if absolute, ok := a.absoluteVaultPath(rel); ok {
+			wanted[filepath.Clean(absolute)] = true
+		}
+	}
+	for _, pane := range a.paneDocumentsSnapshot() {
+		if pane == nil || pane.content == nil {
+			continue
+		}
+		snapshot := pane.content.Snapshot()
+		if snapshot.Path == "" || !wanted[filepath.Clean(snapshot.Path)] {
+			continue
+		}
+		if snapshot.Dirty || pane.content.PersistenceState().Saving {
+			return snapshot.Path
+		}
+	}
+	return ""
+}
+
+// refreshAfterTypeRename re-indexes the written notes and reloads any open
+// pane through the document workflow, which is the same external-change path
+// the watcher uses. The buffers were clean when the run started, so this is a
+// plain reload rather than a merge.
+func (a *App) refreshAfterTypeRename(session *applicationvault.Session, relPaths []string) {
+	if a == nil || session == nil || a.vault != session {
+		return
+	}
+	if a.vault != nil {
+		_ = a.vault.Refresh(relPaths...)
+	}
+	if len(relPaths) == 0 {
+		return
+	}
+	wanted := make(map[string]bool, len(relPaths))
+	for _, rel := range relPaths {
+		if absolute, ok := a.absoluteVaultPath(rel); ok {
+			wanted[filepath.Clean(absolute)] = true
+		}
+	}
+	for _, pane := range a.paneDocumentsSnapshot() {
+		if pane == nil || pane.content == nil {
+			continue
+		}
+		if wanted[filepath.Clean(pane.content.Snapshot().Path)] {
+			a.reconcilePaneDocument(pane)
+		}
+	}
+	a.refreshLibrary()
+}
+
+// undoTypeRename reverses the most recent successful rename, including the
+// display entries when they moved. The engine refuses with ErrConflict if any
+// file changed since; nothing is written in that case.
+func (a *App) undoTypeRename() {
+	if a == nil || a.typeRenameUndo == nil {
+		a.notice(locales.TypeRenameUndoUnavailable())
+		return
+	}
+	last := *a.typeRenameUndo
+	a.typeRenameUndo = nil
+	if st := a.typeRename; st != nil && st.undoID == last.id {
+		st.undoID = ""
+		st.errText = ""
+	}
+	session, root := a.vault, a.root
+	if session == nil {
+		a.typeRenameUndo = &last
+		a.notice(locales.TypeRenameUndoUnavailable())
+		return
+	}
+	a.notice(locales.TypeRenameUndoing())
+	go func() {
+		svc, err := a.typeRenameService(session, root)
+		var migration symbols.Migration
+		if err == nil {
+			migration, err = svc.Undo(last.id)
+		}
+		a.onMain(func() {
+			if err != nil {
+				if a.typeRenameUndo == nil {
+					a.typeRenameUndo = &last
+				}
+				if st := a.typeRename; st != nil {
+					st.undoID = last.id
+				}
+				if errors.Is(err, symbols.ErrConflict) {
+					a.notice(locales.TypeRenameUndoConflict())
+				} else {
+					a.notice(locales.TypeRenameUndoFailed(err.Error()))
+				}
+				a.invalidate()
+				return
+			}
+			if last.registryMoved && a.typeDisplay != nil {
+				if registryErr := a.typeDisplay.migrateType(last.newCollectionID, last.oldCollectionID); registryErr != nil {
+					a.notice(locales.TypeRenameEverywhereRegistryFailed(registryErr.Error()))
+				}
+			}
+			paths := make([]string, len(migration.Files))
+			for i, file := range migration.Files {
+				paths[i] = file.Path
+			}
+			a.refreshAfterTypeRename(session, paths)
+			if st := a.typeRename; st != nil && st.undoID == "" {
+				st.result = locales.TypeRenameUndone(len(migration.Files))
+			}
+			a.notice(locales.TypeRenameUndone(len(migration.Files)))
+			a.invalidate()
+		})
+	}()
+}
+
+// typeRenameErrorText turns engine refusals into readable dialog text. The
+// sentinels are matched, not the strings, so the messages stay localisable.
+func typeRenameErrorText(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return locales.TypeRenameEverywhereCanceled()
+	case errors.Is(err, symbols.ErrUnsafeValue):
+		return locales.TypeRenameEverywhereUnsafeValue()
+	case errors.Is(err, symbols.ErrDuplicateKey):
+		var fileErr *symbols.FileError
+		if errors.As(err, &fileErr) {
+			return locales.TypeRenameEverywhereDuplicateKey(fileErr.Path)
+		}
+		return locales.TypeRenameEverywhereDuplicateKey("")
+	case errors.Is(err, symbols.ErrConflict):
+		return locales.TypeRenameEverywhereConflict()
+	case errors.Is(err, symbols.ErrNoChange):
+		return locales.TypeRenameEverywhereNoChange()
+	case errors.Is(err, symbols.ErrNoReferences):
+		return locales.TypeRenameEverywhereNoReferences()
+	case errors.Is(err, symbols.ErrInvalidSymbol):
+		return locales.TypeRenameEverywhereInvalidName()
+	default:
+		return locales.TypeRenameEverywhereFailed(err.Error())
+	}
+}
+
+// typeRenameSkipText lists why notes were left alone. Paths come first so a
+// user can open the note the engine could not rewrite.
+func typeRenameSkipText(skipped []symbols.FileIssue) string {
+	// A large vault can skip many notes; name a few so the notice stays a
+	// notice, and let the count carry the rest.
+	parts := make([]string, 0, len(skipped))
+	for i, issue := range skipped {
+		if i == maxReportedSkips {
+			parts = append(parts, "…")
+			break
+		}
+		reason := "—"
+		if issue.Err != nil {
+			reason = issue.Err.Error()
+		}
+		parts = append(parts, fmt.Sprintf("%s: %s", issue.Path, reason))
+	}
+	return strings.Join(parts, "；")
+}
+
+const maxReportedSkips = 3

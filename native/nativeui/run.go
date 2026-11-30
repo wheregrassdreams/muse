@@ -263,6 +263,7 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 					a.documentSave.RequestSaveAs()
 				}
 			})},
+			{Label: locales.TypeRenameUndo(), Click: click(a.undoTypeRename)},
 			mygo.Separator(), {Role: mygo.RoleClose},
 		}},
 		{Role: mygo.RoleEditMenu},

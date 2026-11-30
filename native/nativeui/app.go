@@ -166,6 +166,12 @@ type App struct {
 	// type rows; typeEdit is the type row being renamed, nil when none is.
 	typeDisplay *typeDisplay
 	typeEdit    *sidebar.TypeEdit
+	// typeRename is the vault-wide type rename dialog, and typeRenameUndo the
+	// last successful run it can reverse. typeRenameWrite is a test seam for
+	// the vault write; nil uses the platform's atomic writer.
+	typeRename      *typeRenameEverywhere
+	typeRenameUndo  *lastTypeRename
+	typeRenameWrite func(path string, data []byte) error
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -1610,8 +1616,18 @@ func (a *App) openCommandPalette() {
 	if a == nil || a.commandPalette == nil {
 		return
 	}
-	a.commandPalette.Open(commandpalette.Catalog(a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled))
+	a.commandPalette.Open(a.paletteCatalog())
 	a.invalidate()
+}
+
+// paletteCatalog is the static catalog plus the commands whose availability
+// depends on app state.
+func (a *App) paletteCatalog() []commandpalette.Command {
+	commands := commandpalette.Catalog(a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled)
+	if a.typeRenameUndo != nil {
+		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: locales.TypeRenameUndo()})
+	}
+	return commands
 }
 
 func (a *App) closeCommandPalette() {
@@ -1668,6 +1684,8 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 		a.openSettings()
 	case commandpalette.PanelAssistant:
 		a.togglePanel(shellui.SurfaceAgent)
+	case commandpalette.UndoTypeRename:
+		a.undoTypeRename()
 	default:
 		// The host emits Execute only for an ID in its visible candidate list.
 		a.invalidate()

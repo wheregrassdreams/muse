@@ -66,6 +66,17 @@ type Note struct {
 	Archived bool
 }
 
+// TypeCollectionID is the collection ID a frontmatter type projects to. The
+// sidebar row groups spellings case-insensitively, which is also why renaming
+// "Project" moves the type's display entries to "type:project".
+func TypeCollectionID(name string) string {
+	key := strings.ToLower(strings.TrimSpace(name))
+	if key == "" {
+		key = "note"
+	}
+	return typeID + key
+}
+
 // Collection is a named group of notes. Notes holds indices into
 // Snapshot.Notes and therefore encodes the collection's display order.
 type Collection struct {

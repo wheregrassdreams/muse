@@ -17,6 +17,10 @@ const (
 	WorkspaceSearchAll  CommandID = "workspace.search-all"
 	AppSettings         CommandID = "app.settings"
 	PanelAssistant      CommandID = "panel.ai-assistant"
+	// UndoTypeRename reverses the last vault-wide type rename. The root adds
+	// it only while an undoable run exists, since it is not a capability the
+	// catalog can decide on its own.
+	UndoTypeRename CommandID = "vault.undo-type-rename"
 )
 
 // Catalog returns the commands available in the current workbench state.

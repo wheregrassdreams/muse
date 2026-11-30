@@ -18,6 +18,7 @@ import (
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/explorer"
 	searchui "muse/nativeui/workbench/features/search/workspace"
+	"muse/nativeui/workbench/features/sidebar"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	shellui "muse/nativeui/workbench/framework/shell"
 	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
@@ -931,6 +932,9 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	}
 	if a.migrationHost != nil {
 		a.migrationHost.Render(c)
+	}
+	if a.typeRename != nil && a.typeRename.open {
+		sidebar.RenderTypeRenameEverywhere(c, a.typeRenameModel(), a.dispatchTypeRenameEverywhere)
 	}
 	if a.documents != nil {
 		documentdialogs.Render(c, a.documents, a.dispatchDocumentAction)
