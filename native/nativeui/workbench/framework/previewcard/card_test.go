@@ -638,3 +638,70 @@ func TestExpandAffordanceSitsInTheTopRightGutter(t *testing.T) {
 		t.Fatalf("clicking the expand affordance reported %d expansions, want 1", expanded)
 	}
 }
+
+// TestCardChromeCapsOnlyTheChrome: a preview that continues the document's
+// body size still holds its own chrome to the card's ceiling, and a cap only
+// ever lowers a size — a small document keeps the proportions its scale
+// gives it instead of being inflated to the cap.
+func TestCardChromeCapsOnlyTheChrome(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		fontSize float32
+		titleMax float32
+		metaMax  float32
+		// wantBody, wantTitle and wantMeta are DIPs.
+		wantBody, wantTitle, wantMeta float32
+	}{
+		// The hover popover at the editor's body: the note stays readable
+		// at the page's size, the title and eyebrow stay a card's.
+		{"popover", 16, 26, 15, 16, 26, 15},
+		// A small document is not pushed up to the cap: 22 is below 26.
+		{"small", 10, 26, 15, 10, 22, 9.5},
+		// No caps is today's uncapped miniature, which the grid wants.
+		{"uncapped", 16, 0, 0, 16, 35.2, 15.2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model := ViewModel{
+				Width: 300, FontSize: tc.fontSize,
+				TitleMax: tc.titleMax, MetaMax: tc.metaMax,
+			}
+			for _, size := range []struct {
+				name      string
+				got, want float32
+			}{
+				{"body", model.BodySize(), tc.wantBody},
+				{"title", model.TitleSize(), tc.wantTitle},
+				{"meta", model.MetaSize(), tc.wantMeta},
+			} {
+				if abs(size.got-size.want) > 0.01 {
+					t.Fatalf("%s %.2f DIP, want %.2f DIP", size.name, size.got, size.want)
+				}
+			}
+			if tc.titleMax > 0 && model.TitleSize() > tc.titleMax+0.01 {
+				t.Fatalf("title %.2f DIP is over its %.0f DIP cap", model.TitleSize(), tc.titleMax)
+			}
+		})
+	}
+}
+
+// TestGridCardKeepsItsWidthDerivedMiniature: the grid sets no caps, so its
+// title and eyebrow stay exactly the size its column width gives them.
+func TestGridCardKeepsItsWidthDerivedMiniature(t *testing.T) {
+	// A 300 DIP card has a 252 DIP content box, which clamps the scale at
+	// its 1.05 ceiling: body 10.5, title 23.1, eyebrow 9.975.
+	model := ViewModel{
+		Width: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+	}
+	for _, size := range []struct {
+		name      string
+		got, want float32
+	}{
+		{"body", model.BodySize(), 10.5},
+		{"title", model.TitleSize(), 23.1},
+		{"meta", model.MetaSize(), 9.975},
+	} {
+		if abs(size.got-size.want) > 0.01 {
+			t.Fatalf("%s %.3f DIP, want %.3f DIP", size.name, size.got, size.want)
+		}
+	}
+}
