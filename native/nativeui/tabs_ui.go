@@ -52,6 +52,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
 		Scroll: &a.tabsScroll,
 		Drag:   &a.tabsDrag,
+		// The strip's own motion memory rides with the reorder state, which
+		// this window already hands it every frame.
+		Motion: &a.tabsDrag.Motion,
 	}
 	switch style {
 	case tabs.Chrome:
