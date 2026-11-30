@@ -1,9 +1,12 @@
 package quickopen
 
 import (
+	"fmt"
+	"image"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/theme"
 )
 
 type testRows []Row
@@ -81,4 +84,76 @@ func lastAction(t *testing.T, actions []Action) Action {
 		t.Fatal("no action was dispatched")
 	}
 	return actions[len(actions)-1]
+}
+
+// TestSelectedRowWearsTheRowToken pins the one row-selection paint: the
+// selected row is theme.RowSelected composited over the panel, never a blue of
+// its own, and a hovered row is the shared row hover, a step lighter.
+func TestSelectedRowWearsTheRowToken(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
+			rows := testRows{{Path: "/a.md", Title: "Alpha"}, {Path: "/b.md", Title: "Beta"}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				Render(c, ViewModel{State: state{Open: true, Selected: 0}, Rows: rows}, func(Action) {})
+			}, 800, 600, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			img := tester.Image()
+
+			selected, ok := tester.Find("Alpha")
+			if !ok {
+				t.Fatalf("the selected row is missing; texts=%q", tester.Texts())
+			}
+			other, ok := tester.Find("Beta")
+			if !ok {
+				t.Fatalf("the unselected row is missing; texts=%q", tester.Texts())
+			}
+			// Sample the row's own fill, left of its text and past its icon.
+			page := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
+			got := pixel(img, int(selected.X)-2, int(selected.Y+selected.H/2))
+			if want := over(theme.RowSelected(dark), page); !nearColor(got, want, 2) {
+				t.Fatalf("selected row = %+v, want the row token over the panel %+v", got, want)
+			}
+			if got == page {
+				t.Fatalf("the selected row is the panel: %+v", got)
+			}
+
+			// The pointer moves to the other row: hover is the shared row
+			// hover, and it is a different paint from the selection.
+			tester.Move(other.X+other.W/2, other.Y+other.H/2)
+			tester.Frame()
+			img = tester.Image()
+			hover := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
+			if want := over(theme.RowHover(th.SurfaceHover), page); !nearColor(hover, want, 2) {
+				t.Fatalf("hovered row = %+v, want the row hover over the panel %+v", hover, want)
+			}
+			if hover == got {
+				t.Fatalf("hover and selection are one paint: %+v", hover)
+			}
+		})
+	}
+}
+
+// pixel reads a rendered pixel as a theme colour.
+func pixel(img *image.RGBA, x, y int) ui.Color {
+	c := img.RGBAAt(x, y)
+	return ui.RGB(c.R, c.G, c.B)
+}
+
+// over composites an alpha colour onto an opaque one, the way the slot tests do.
+func over(fg, bg ui.Color) ui.Color {
+	a := float32(fg.A) / 255
+	channel := func(f, b uint8) uint8 {
+		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
+	}
+	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+}
+
+func nearColor(a, b ui.Color, tolerance int) bool {
+	near := func(x, y uint8) bool {
+		d := int(x) - int(y)
+		return d >= -tolerance && d <= tolerance
+	}
+	return near(a.R, b.R) && near(a.G, b.G) && near(a.B, b.B)
 }

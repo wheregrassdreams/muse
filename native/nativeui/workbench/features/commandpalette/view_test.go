@@ -1,10 +1,13 @@
 package commandpalette
 
 import (
+	"fmt"
+	"image"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/theme"
 )
 
 func TestQueryNavigationExecutionAndDismissAreTypedActions(t *testing.T) {
@@ -72,4 +75,76 @@ func TestFilterRanksCommandsByQueryAndPreservesRegistrationForEmptyQuery(t *test
 	if len(filtered) != 1 || filtered[0].ID != "settings" {
 		t.Fatalf("settings filter = %+v, want only settings command", filtered)
 	}
+}
+
+// TestSelectedCommandWearsTheRowToken pins that the palette's selection is the
+// app's row token rather than a blue of its own, and that a hovered command is
+// the shared row hover.
+func TestSelectedCommandWearsTheRowToken(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
+			model := ViewModel{Selected: 0, Commands: []Command{
+				{ID: "open", Name: "Open File"},
+				{ID: "save", Name: "Save Note"},
+			}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				Render(c, model, func(Action) {})
+			}, 800, 600, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			img := tester.Image()
+
+			selected, ok := tester.Find("Open File")
+			if !ok {
+				t.Fatalf("the selected command is missing; texts=%q", tester.Texts())
+			}
+			other, ok := tester.Find("Save Note")
+			if !ok {
+				t.Fatalf("the unselected command is missing; texts=%q", tester.Texts())
+			}
+			page := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
+			got := pixel(img, int(selected.X)-2, int(selected.Y+selected.H/2))
+			if want := over(theme.RowSelected(dark), page); !nearColor(got, want, 2) {
+				t.Fatalf("selected command = %+v, want the row token over the panel %+v", got, want)
+			}
+			if got == page {
+				t.Fatalf("the selected command is the panel: %+v", got)
+			}
+
+			tester.Move(other.X+other.W/2, other.Y+other.H/2)
+			tester.Frame()
+			img = tester.Image()
+			hover := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
+			if want := over(theme.RowHover(th.SurfaceHover), page); !nearColor(hover, want, 2) {
+				t.Fatalf("hovered command = %+v, want the row hover over the panel %+v", hover, want)
+			}
+			if hover == got {
+				t.Fatalf("hover and selection are one paint: %+v", hover)
+			}
+		})
+	}
+}
+
+// pixel reads a rendered pixel as a theme colour.
+func pixel(img *image.RGBA, x, y int) ui.Color {
+	c := img.RGBAAt(x, y)
+	return ui.RGB(c.R, c.G, c.B)
+}
+
+// over composites an alpha colour onto an opaque one, as the row's fill does.
+func over(fg, bg ui.Color) ui.Color {
+	a := float32(fg.A) / 255
+	channel := func(f, b uint8) uint8 {
+		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
+	}
+	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+}
+
+func nearColor(a, b ui.Color, tolerance int) bool {
+	near := func(x, y uint8) bool {
+		d := int(x) - int(y)
+		return d >= -tolerance && d <= tolerance
+	}
+	return near(a.R, b.R) && near(a.G, b.G) && near(a.B, b.B)
 }
