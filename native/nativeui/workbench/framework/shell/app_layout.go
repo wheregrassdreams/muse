@@ -505,8 +505,9 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 	handle := ui.Box(c).Key("shell-panel-resize").Absolute().Left(left).
 		Top(max(frame.PanelResizeTop, 0)).Bottom(0).Width(12).
 		Cursor(ui.CursorResizeEW).Label("调整面板宽度").Column().AlignItems(ui.Center)
-	_, _, pointerOver := handle.PointerPosition()
-	hovered := handle.Hovered() || pointerOver
+	// The grip is a hover, and a drag passing the divider is not one: the drag
+	// the handle shows while it is held (held) is its own, not a hover.
+	hovered := handle.Hovered()
 	held := handle.Pressed() || handle.Dragging() || l.dragging
 	if dx, _, dragged := handle.Dragged(); dragged {
 		held = true

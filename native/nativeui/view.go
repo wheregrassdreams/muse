@@ -710,7 +710,9 @@ func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
 		BorderWidth(0, 0, 1, 0).BorderColor(appearance.Divider(c.Theme().Dark))
 	bar.Children(func() { a.renderEditorHeader(c, false) })
 	_, _, over := bar.PointerPosition()
-	a.editorHeaderHovered = over
+	// A drag passing the top of the card does not reveal the header: what the
+	// hover shows is chrome, and chrome is not a drop target either.
+	a.editorHeaderHovered = over && !c.HoverSuppressed()
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {
