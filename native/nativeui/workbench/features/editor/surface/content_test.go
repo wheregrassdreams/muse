@@ -68,6 +68,8 @@ func (s *testSurface) RestorePosition(caret int, _ float32) bool {
 }
 func (s *testSurface) Headings() []Heading                      { return nil }
 func (s *testSurface) WindowPoint(int) (float32, float32, bool) { return 0, 0, false }
+func (s *testSurface) OffsetAt(x, y float32) int                { return 0 }
+func (s *testSurface) RangeRect(from, to int) (ui.Rect, bool)   { return ui.Rect{}, false }
 
 func (s *testSurface) SetHighlights([]TextRange, int) {}
 func (s *testSurface) SelectedText() string {
