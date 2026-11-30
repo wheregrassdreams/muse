@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
 	"github.com/egoist/mygo/transfer"
+	"muse/locales"
 	"muse/nativeui/workbench/framework/blockcaps"
 )
 
@@ -387,6 +389,25 @@ func firstExpandable(t *testing.T, h *harness) (blockcaps.Expandable, bool) {
 	return nil, false
 }
 
+// registerCapabilities is what the surface does when it builds a pane: it
+// hands the editor's own lookup back through the registered port. A test that
+// exercises the chrome calls it, because the nil provider is the fallback.
+func registerCapabilities(h *harness) {
+	opts := h.e.Options()
+	opts.Capabilities = h.e.CapabilitiesProvider()
+	h.e.SetOptions(opts)
+}
+
+// openBlockMenu right-clicks the middle of a laid-out block and returns the
+// labels its context menu shows.
+func openBlockMenu(t *testing.T, h *harness, l *leaf) []string {
+	t.Helper()
+	h.frame()
+	h.tt.RightClickAt(l.x+l.w/2, l.y+l.h/2)
+	h.frame()
+	return h.tt.Menu()
+}
+
 // TestBlockMenuItemsFollowCapabilities is the MenuSource contract: the same
 // generator, three blocks, exactly the items their capabilities allow.
 func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
@@ -408,9 +429,11 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 	}
 
 	paragraph := newHarness(t, "plain words")
+	registerCapabilities(paragraph)
 	equal(t, paragraph.e.blockMenuItems(paragraph.e.leaves[0]), blockcaps.MenuItemCopy)
 
 	image := newHarness(t, "![](a.png)")
+	registerCapabilities(image)
 	var picture *leaf
 	for _, l := range image.e.leaves {
 		if image.e.pictureBlock(l) {
@@ -429,6 +452,7 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 	}
 
 	table := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	registerCapabilities(table)
 	var grid *leaf
 	for _, l := range table.e.leaves {
 		if l.kind == kTable {
@@ -438,8 +462,96 @@ func TestBlockMenuItemsFollowCapabilities(t *testing.T) {
 	equal(t, table.e.blockMenuItems(grid), blockcaps.MenuItemCopy, blockcaps.MenuItemToggleExpand)
 
 	link := newHarness(t, "see [[Target]] now")
+	registerCapabilities(link)
 	link.caretAt(strings.Index(link.e.Source(), "Target") + 2)
 	equal(t, link.e.blockMenuItems(link.e.leaves[0]), blockcaps.MenuItemOpen, blockcaps.MenuItemCopy)
+}
+
+// TestSourceMenuItemCheckedWhenTableSourceOpens pins the manual policy's
+// state: the entered picture proves caret-entry, this proves the table's own
+// control, whose item reads as the source toggle rather than a verb.
+func TestSourceMenuItemCheckedWhenTableSourceOpens(t *testing.T) {
+	h := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	registerCapabilities(h)
+	var grid *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			grid = l
+		}
+	}
+	if grid == nil {
+		t.Fatal("the document has no table")
+	}
+	// An open table is a block of raw lines, not the grid, so the item is
+	// asked of whichever leaf starts the block now.
+	sourceItem := func() blockcaps.MenuItem {
+		var block *leaf
+		for _, l := range h.e.leaves {
+			if l.lineStart == grid.lineStart {
+				block = l
+			}
+		}
+		if block == nil {
+			t.Fatal("the table's block disappeared")
+		}
+		items := h.e.blockMenuItems(block)
+		if len(items) == 0 {
+			t.Fatalf("the table's block answered no items; kind=%v", block.kind)
+		}
+		return items[len(items)-1]
+	}
+	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || item.Checked {
+		t.Fatalf("a closed table's source item = %+v, want unchecked", item)
+	} else if item.Label != locales.EditorSourceAction() {
+		t.Fatalf("the closed table's source item is labelled %q, want the source toggle", item.Label)
+	}
+	h.e.toggleSource(grid)
+	h.frame()
+	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || !item.Checked {
+		t.Fatalf("an open table's source item = %+v, want checked", item)
+	} else if item.Label != locales.CommonCollapse() {
+		t.Fatalf("the open table's source item is labelled %q, want the collapse side of the toggle", item.Label)
+	}
+	h.e.toggleSource(grid)
+	h.frame()
+	if item := sourceItem(); item.Checked {
+		t.Fatalf("a closed table's source item = %+v, want unchecked", item)
+	}
+}
+
+// TestBlockMenuAsksTheRegisteredProvider is the provider's proof: the menu is
+// built from what the registered lookup answers, and a surface that registers
+// none keeps the editor's default items. Removing the registration must be
+// observable from the menu alone, which is why this drives a real right-click.
+func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
+	h := newHarness(t, "| a | b |\n| --- | --- |\n| 1 | 2 |")
+	var grid *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			grid = l
+		}
+	}
+	if grid == nil {
+		t.Fatal("the document has no table")
+	}
+
+	// No provider: the menu is the editor's default one, and the block's own
+	// source toggle does not exist.
+	menu := openBlockMenu(t, h, grid)
+	if !slices.Contains(menu, locales.CommonCopyAction()) {
+		t.Fatalf("the default menu lost its generic Copy: %v", menu)
+	}
+	if slices.Contains(menu, locales.EditorSourceAction()) {
+		t.Fatalf("without a provider the menu showed the block's source toggle: %v", menu)
+	}
+
+	// The surface registers the editor's lookup; the same menu now asks the
+	// provider and shows the block's own items.
+	registerCapabilities(h)
+	menu = openBlockMenu(t, h, grid)
+	if !slices.Contains(menu, locales.EditorSourceAction()) {
+		t.Fatalf("the registered provider did not reach the menu: %v", menu)
+	}
 }
 
 func TestCapabilitiesProviderAnswersBySourceRange(t *testing.T) {

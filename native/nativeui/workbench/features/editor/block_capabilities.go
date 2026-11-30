@@ -514,23 +514,54 @@ func blockMenuLabels() blockcaps.MenuLabels {
 	}
 }
 
+// blockMenuCaps resolves a block through the provider the surface registered.
+// The menu is the chrome's ask: it knows a kind, a range and a place, never a
+// leaf. A surface that registered no provider gets no answer, which is the
+// default menu.
+func (e *Editor) blockMenuCaps(l *leaf) (blockcaps.Capabilities, bool) {
+	if e == nil || l == nil || e.opts.Capabilities == nil {
+		return blockcaps.Capabilities{}, false
+	}
+	kind := e.blockCapKind(l)
+	if kind == "" {
+		return blockcaps.Capabilities{}, false
+	}
+	caps := e.opts.Capabilities(blockcaps.Target{
+		Kind:   kind,
+		Source: capSourceRange(e, l),
+		Rect:   blockcaps.Rect{X: l.x, Y: l.y, W: l.w, H: l.h},
+	})
+	return caps, caps.Len() > 0
+}
+
 // blockMenuItems is the block's own menu, derived from what it can do. The
 // editor's generic cut/copy/paste stay outside: they are about the text
 // selection, and Copy already routes a whole-block selection through
 // CopySource.
 func (e *Editor) blockMenuItems(l *leaf) []blockcaps.MenuItem {
-	if l == nil {
+	caps, ok := e.blockMenuCaps(l)
+	if !ok {
 		return nil
 	}
+	return e.menuItemsFor(caps, l)
+}
+
+// menuItemsFor runs the generator for one block's answer. The provider is
+// asked once per menu open; both the items and their actions come from it.
+func (e *Editor) menuItemsFor(caps blockcaps.Capabilities, l *leaf) []blockcaps.MenuItem {
 	off := max(l.lineStart, min(e.Caret(), l.end))
 	click := blockcaps.ClickContext{Offset: off, Source: capSourceRange(e, l)}
-	return blockcaps.MenuItems(e.blockCaps(l), click, blockMenuLabels())
+	return blockcaps.MenuItems(caps, click, blockMenuLabels())
 }
 
 // blockMenuChoices runs the block's menu, action by action. It is one loop for
 // the image menu and the general menu, so the two cannot drift.
 func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf, skipCopy bool) {
-	for _, item := range e.blockMenuItems(l) {
+	caps, ok := e.blockMenuCaps(l)
+	if !ok {
+		return
+	}
+	for _, item := range e.menuItemsFor(caps, l) {
 		switch item.ID {
 		case blockcaps.MenuItemOpen:
 			if m.Item(item.Label).Chosen() && e.opts.OnLink != nil {

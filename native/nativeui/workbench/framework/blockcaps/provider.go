@@ -15,8 +15,9 @@ type Target struct {
 	Rect   Rect
 }
 
-// Provider answers a block's capabilities. The editor registers one per
-// frame; the shell (context menu, preview, tooltip) asks it and never imports
-// the editor. A provider that cannot find a block returns an empty value, so
-// the caller's fallback is always the default behaviour.
+// Provider answers a block's capabilities. The editor supplies one to the
+// surface that owns it; the chrome that asks (the block menu today, a preview
+// or a tooltip later) holds that value and never imports the editor. A
+// provider that cannot find a block returns an empty value, so the caller's
+// fallback is always the default behaviour.
 type Provider func(Target) Capabilities
