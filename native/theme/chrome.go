@@ -140,11 +140,26 @@ func SidebarText(dark bool) ui.Color {
 	return ui.Hex("#262626")
 }
 
+// TextMuted is the muted body ink: a path, a count, a hint. It is text, so it
+// clears 4.5:1 on the window's base in both appearances, and it is never a
+// glyph — icons have their own ladder (SidebarIcon / SidebarIconQuiet), which
+// is why the footer's settings mark moved off it. In dark it stays a rank under
+// the primary icon; #a9a9a9 was brighter than that icon, a second primary.
+func TextMuted(dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#9c9c9c")
+	}
+	return ui.Hex("#65656f")
+}
+
+// Eyebrow is the ink of a small label. It is text, so it clears 4.5:1 on the
+// band it labels: 42% black was 2.9:1 and unreadable at 10.5 DIP, and 56% is
+// 4.6:1 while staying a rank under the quiet icon ink.
 func Eyebrow(dark bool) ui.Color {
 	if dark {
 		return ui.RGBA(255, 255, 255, 0.50)
 	}
-	return ui.RGBA(0, 0, 0, 0.42)
+	return ui.RGBA(0, 0, 0, 0.56)
 }
 
 func Divider(dark bool) ui.Color {

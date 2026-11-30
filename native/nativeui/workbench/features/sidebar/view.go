@@ -1061,8 +1061,10 @@ func moveToMenu(m *ui.Menu, rowPath string, directory bool, moveFolders func() [
 func footer(c *ui.Context, labels Labels, dispatch func(Action)) {
 	t := c.Theme()
 	ui.Row(c).Height(footerHeight).Shrink(0).AlignItems(ui.Center).Children(func() {
+		// The settings glyph is quiet ink, not muted text with an alpha on it:
+		// chaining took it below the floor the trash beside it keeps.
 		iconButton(c, icons.Settings(), labels.Settings,
-			t.TextMuted.Alpha(0.7), func() { emit(dispatch, Action{Kind: Settings}) })
+			theme.SidebarIconQuiet(t.Dark), func() { emit(dispatch, Action{Kind: Settings}) })
 		trashTarget(c, labels, dispatch)
 	})
 }
