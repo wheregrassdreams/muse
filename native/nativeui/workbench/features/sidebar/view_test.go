@@ -1204,15 +1204,15 @@ func quietLuminance(c color.RGBA) float64 {
 	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
 
-// TestTypeRowMenuOffersIconAndRenameOnly: a type row is a display entry, so
-// its menu changes how the type is shown and offers nothing else.
-func TestTypeRowMenuOffersIconAndRenameOnly(t *testing.T) {
+// TestTypeRowMenuOffersIconAndBothRenames: a type row changes how a type is
+// shown, and offers the vault-wide rename beside the display-only one.
+func TestTypeRowMenuOffersIconAndBothRenames(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
 	if err := tester.RightClick("Projects"); err != nil {
 		t.Fatalf("right click the type row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.SidebarTypeChangeIcon(), locales.SidebarTypeRename()}
+	want := []string{locales.SidebarTypeChangeIcon(), locales.SidebarTypeRename(), locales.SidebarTypeRenameEverywhere()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -1228,9 +1228,18 @@ func TestTypeRowMenuOffersIconAndRenameOnly(t *testing.T) {
 		t.Fatalf("choose rename: %v", err)
 	}
 	tester.Frame()
+	if err := tester.RightClick("Projects"); err != nil {
+		t.Fatalf("right click the type row a third time: %v", err)
+	}
+	tester.Frame()
+	if err := tester.ChooseMenuItem(locales.SidebarTypeRenameEverywhere()); err != nil {
+		t.Fatalf("choose the vault-wide rename: %v", err)
+	}
+	tester.Frame()
 	wantActions := []Action{
 		{Kind: ChangeTypeIcon, CollectionID: "projects"},
 		{Kind: RenameType, CollectionID: "projects"},
+		{Kind: RenameTypeEverywhere, CollectionID: "projects"},
 	}
 	if !reflect.DeepEqual(*actions, wantActions) {
 		t.Fatalf("actions = %+v, want %+v", *actions, wantActions)
