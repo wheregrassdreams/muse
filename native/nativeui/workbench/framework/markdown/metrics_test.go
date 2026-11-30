@@ -231,3 +231,29 @@ func TestPreviewTableColumnsStayInside(t *testing.T) {
 		}
 	}
 }
+
+// TestDensityDefaultsKeepTheEditorsLeading: a caller that does not ask for a
+// density keeps the editor's 1.7 and 0.6, and a preview that asks for a
+// tighter one gets it from the same options.
+func TestDensityDefaultsKeepTheEditorsLeading(t *testing.T) {
+	o := Options{}.withDefaults()
+	if o.BodyLineHeight != 1.7 || o.ParagraphGap != 0.6 {
+		t.Fatalf("default density = %.2f/%.2f, want 1.7/0.6", o.BodyLineHeight, o.ParagraphGap)
+	}
+	if (PreviewMetrics{}).Leading() != 1.7 || (PreviewMetrics{}).BlockGap() != 0.6 {
+		t.Fatal("empty preview metrics must keep the editor's leading and gap")
+	}
+	tight := Options{BodyLineHeight: 1.4, ParagraphGap: 0.4}.withDefaults()
+	if tight.BodyLineHeight != 1.4 || tight.ParagraphGap != 0.4 {
+		t.Fatalf("explicit density = %.2f/%.2f, want 1.4/0.4", tight.BodyLineHeight, tight.ParagraphGap)
+	}
+
+	doc := Parse("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen\n")
+	metrics := PreviewMetricsFor(200, 0, 1)
+	loose := EstimateBlocks(doc, metrics, 0)
+	metrics.BodyLineHeight, metrics.ParagraphGap = 1.4, 0.4
+	dense := EstimateBlocks(doc, metrics, 0)
+	if dense >= loose {
+		t.Fatalf("tight density estimates %.1f, not less than the default's %.1f", dense, loose)
+	}
+}

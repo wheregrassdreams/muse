@@ -1,0 +1,92 @@
+package vaulthome
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"muse/locales"
+	"muse/nativeui/workbench/features/linkpreview"
+	markdownui "muse/nativeui/workbench/framework/markdown"
+)
+
+// TestGridCardAndLinkPreviewShareTheirCard is the surfaces' contract: the
+// hover popover draws the same card as the grid, so the note's title, meta
+// and body land in the same place relative to the card's content. Only the
+// popover's own chrome — its position, border and shadow — differs.
+func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
+	doc := markdownui.Parse("# Heading title\n\nBody line for the parity check.\n")
+	const cardW, cardH = float32(246), float32(400)
+	card := Card{Path: "folder/target.md", Title: "Vault title", Meta: "folder", Doc: doc}
+
+	grid := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Width(cardW).Children(func() {
+			noteCard(c, card, false, cardW, cardH, nil, nil)
+		})
+	}, 700, 600)
+	grid.Frame()
+
+	anchor := ui.Rect{X: 20, Y: 20, W: 80, H: 20}
+	viewport := ui.Rect{W: 700, H: 600}
+	popover := ui.NewTester(func(c *ui.Context) {
+		linkpreview.Render(c, linkpreview.ViewModel{
+			Kind: linkpreview.Markdown, Title: card.Title, Path: card.Path,
+			Anchor: anchor, Viewport: viewport, Width: cardW, Height: cardH,
+			Document: doc,
+		}, nil)
+	}, 700, 600)
+	popover.Frame()
+
+	names := []string{"folder", "Heading title", "Body line for the parity check."}
+	gridRects := make([]ui.Rect, len(names))
+	popRects := make([]ui.Rect, len(names))
+	for i, name := range names {
+		r, ok := grid.Find(name)
+		if !ok {
+			t.Fatalf("grid card is missing %q: %q", name, grid.Texts())
+		}
+		gridRects[i] = r
+		p, ok := popover.Find(name)
+		if !ok {
+			t.Fatalf("popover is missing %q: %q", name, popover.Texts())
+		}
+		popRects[i] = p
+	}
+	for i, name := range names {
+		g, p := gridRects[i], popRects[i]
+		if abs32(g.W-p.W) > 0.5 || abs32(g.H-p.H) > 0.5 {
+			t.Fatalf("%q: grid %+v and popover %+v are different sizes", name, g, p)
+		}
+		// The whole card is one type scale, so each later part keeps its
+		// offset from the meta line on both surfaces.
+		dx, dy := g.X-gridRects[0].X, g.Y-gridRects[0].Y
+		pdx, pdy := p.X-popRects[0].X, p.Y-popRects[0].Y
+		if abs32(dx-pdx) > 0.5 || abs32(dy-pdy) > 0.5 {
+			t.Fatalf("%q: grid offset (%.1f,%.1f), popover offset (%.1f,%.1f)", name, dx, dy, pdx, pdy)
+		}
+	}
+
+	// The chrome that differs: the popover is placed beside its trigger and
+	// the card inside it starts at the popover's inset.
+	box, ok := popover.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatal("popover chrome is missing")
+	}
+	want := linkpreview.Place(viewport, anchor, cardW, cardH)
+	if abs32(box.X-want.X) > 0.5 || abs32(box.Y-want.Y) > 0.5 ||
+		abs32(box.W-want.W) > 0.5 || abs32(box.H-want.H) > 0.5 {
+		t.Fatalf("popover at %+v, want %+v", box, want)
+	}
+	gridCard, ok := grid.Find("Vault title")
+	if !ok {
+		t.Fatal("grid card has no accessible box")
+	}
+	if abs32(gridCard.X-box.X) < 1 && abs32(gridCard.Y-box.Y) < 1 {
+		t.Fatalf("popover and grid card share a position: %+v", box)
+	}
+	// Both surfaces inset the note the same distance from their own edge, so
+	// a scrollbar in the small padding sits alike on each.
+	if abs32((gridRects[0].X-gridCard.X)-(popRects[0].X-box.X)) > 0.5 {
+		t.Fatalf("note starts %.1f DIPs inside the grid card but %.1f inside the popover",
+			gridRects[0].X-gridCard.X, popRects[0].X-box.X)
+	}
+}
