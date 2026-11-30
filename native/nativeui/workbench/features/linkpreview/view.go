@@ -245,7 +245,10 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 	height := max(box.H-2, 0)
 	return previewcard.ViewModel{
 		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
-		Markdown: model.MarkdownOptions, Dark: dark,
+		// A note that is not parsed yet shows the card's text skeleton; the
+		// document replaces it without moving the chrome above it.
+		Preparing: model.Document == nil,
+		Markdown:  model.MarkdownOptions, Dark: dark,
 		// A preview reads slightly smaller than the page, and its chrome is
 		// named once from the body rather than multiplied from a scale.
 		TypeRamp: popoverRamp(model.MarkdownOptions.BodyFontSize),
