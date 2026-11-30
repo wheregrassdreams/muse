@@ -177,10 +177,11 @@ type Options struct {
 	// WikiLinkSuggestionDetails optionally adds display titles and aliases while
 	// keeping Target as the stable text inserted into the source.
 	WikiLinkSuggestionDetails func(query string) []vaultlinks.Suggestion
-	// OnWikiLinkHover reports a wiki target, pointer coordinates and the visible
-	// link fragment's bounds in editor-local coordinates. An empty target ends
-	// the hover. Embedded links are excluded.
-	OnWikiLinkHover func(target string, x, y float32, linkBounds ui.Rect)
+	// OnWikiLinkHover reports a wiki target and the link's source range. The
+	// range, not a screen rect, is what a host anchors its preview to: a
+	// preview resolved from this range follows the page when it scrolls. An
+	// empty target ends the hover. Embedded links are excluded.
+	OnWikiLinkHover func(target string, from, to int)
 	// ResolveWikiEmbed loads a target note using the source document's path as
 	// its resolution context. The returned path must identify that note.
 	ResolveWikiEmbed func(currentPath, target string) (path, source string, ok bool)
@@ -504,12 +505,14 @@ type Editor struct {
 	hoverBlock int
 	// foldHover is the source offset of the heading under the pointer, or -1.
 	// Its control is shown only while this heading owns the pointer.
-	foldHover       int
-	wikiPopup       inlineui.Popup
-	wikiHover       string
-	wikiHoverBounds ui.Rect
-	wikiEmbeds      map[string]*wikiEmbedCache
-	wikiEmbedStack  []string
+	foldHover      int
+	wikiPopup      inlineui.Popup
+	wikiHover      string
+	wikiHoverRange Range
+	wikiHoverX     float32
+	wikiHoverY     float32
+	wikiEmbeds     map[string]*wikiEmbedCache
+	wikiEmbedStack []string
 	// sourceAt is the block the source control was last used on, while it
 	// shows its Markdown source instead of the block it draws, and sourceOK
 	// says it does. The caret leaving the block stops it.
@@ -753,7 +756,8 @@ func (e *Editor) ResetForDocumentOpen() {
 	e.wikiEmbeds = nil
 	e.wikiPopup.Reset()
 	e.wikiHover = ""
-	e.wikiHoverBounds = ui.Rect{}
+	e.wikiHoverRange = Range{}
+	e.wikiHoverX, e.wikiHoverY = 0, 0
 	e.railLeaves, e.railNext = nil, nil
 	e.railText, e.railDesc = "", ""
 	e.railTextRev, e.railTextIdx = 0, 0

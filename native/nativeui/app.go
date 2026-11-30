@@ -74,6 +74,7 @@ import (
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	overlayui "muse/nativeui/workbench/framework/overlay"
 	shellui "muse/nativeui/workbench/framework/shell"
 	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 
@@ -2570,7 +2571,7 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 		LoadImage: func(path string) *markdownui.ImageAsset {
 			return markdownui.LoadImageAssetWithLocalFiles(path, "", a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
 		},
-		Anchor: func(c *ui.Context, state linkpreview.Snapshot) ui.Rect { return a.wikiPreviewAnchor(c, state) },
+		ResolveAnchor: a.resolvePreviewAnchor,
 		// A preview is bounded by the editor's pane, not the window: it must not
 		// sit over the sidebar, and the pane is also the room the above/below
 		// choice counts.
@@ -2602,16 +2603,42 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 	}
 }
 
+// hoverWikiLink opens a preview from a pointer position, for a host that has
+// no link range at hand: the point becomes a document offset now, so the
+// preview still follows the page afterwards.
 func (a *App) hoverWikiLink(target string, x, y float32) {
-	a.hoverWikiLinkAt(target, x, y, ui.Rect{})
+	from := 0
+	if e := a.noteEditor(); e != nil {
+		if off := e.NavigationCommands().OffsetAt(x, y); off >= 0 {
+			from = off
+		}
+	}
+	a.hoverWikiLinkAt(target, from, from)
 }
 
-func (a *App) hoverWikiLinkAt(target string, x, y float32, bounds ui.Rect) {
+// hoverWikiLinkAt opens a preview on a link's document range. The range is
+// the anchor; the screen rect is derived from it on every frame.
+func (a *App) hoverWikiLinkAt(target string, from, to int) {
 	if a == nil || a.linkPreview == nil {
 		return
 	}
-	a.linkPreview.Hover(strings.TrimSpace(target), x, y, bounds)
+	target = strings.TrimSpace(target)
+	anchor := overlayui.Anchor{}
+	if target != "" {
+		anchor = overlayui.Anchor{Note: a.previewAnchorNote(), From: from, To: to}
+	}
+	a.linkPreview.Hover(target, anchor)
 	a.invalidate()
+}
+
+// previewAnchorNote names the document a hover preview belongs to. A saved
+// note is its path; a new one has none until its first save, and the pane that
+// holds it is the only identity it has.
+func (a *App) previewAnchorNote() string {
+	if path := a.documentPath(); path != "" {
+		return path
+	}
+	return "pane:" + string(a.focusedPane())
 }
 
 func (a *App) wikiLinkPreviewDialog(c *ui.Context) {
@@ -2668,23 +2695,19 @@ func (a *App) resolveWikiPreviewNote(target string) (linkpreview.NoteTarget, boo
 	return linkpreview.NoteTarget{Title: note.Title, Path: note.Path, Source: note.Source, Offset: note.Offset, Root: note.Root}, true
 }
 
-func (a *App) wikiPreviewAnchor(c *ui.Context, preview linkpreview.Snapshot) ui.Rect {
-	ox, oy := float32(0), float32(0)
-	switch {
-	case a.homeVisible:
-		// The overview has no editor card or header: the link's recorded
-		// bounds describe the note canvas that has just been replaced, so the
-		// preview starts inside the pane that is on screen.
-		ox = a.overlayPane.X
-		oy = a.overlayPane.Y
-	case !a.flat:
-		ox = a.canvasLeft(c) + cardBorder + a.panelW
-		oy = float32(canvasPadding+cardBorder) + a.headerH(c)
+// resolvePreviewAnchor turns a preview's document anchor into the rect it
+// covers this frame, through the editor's current layout. A note that is no
+// longer the one on screen has no rect: the preview dismisses rather than
+// keeping the place it opened at.
+func (a *App) resolvePreviewAnchor(anchor overlayui.Anchor) (ui.Rect, bool) {
+	if a == nil || a.homeVisible || anchor.Note == "" || anchor.Note != a.previewAnchorNote() {
+		return ui.Rect{}, false
 	}
-	if preview.LinkBounds.W > 0 && preview.LinkBounds.H > 0 {
-		return ui.Rect{X: ox + preview.LinkBounds.X, Y: oy + preview.LinkBounds.Y, W: preview.LinkBounds.W, H: preview.LinkBounds.H}
+	e := a.noteEditor()
+	if e == nil {
+		return ui.Rect{}, false
 	}
-	return ui.Rect{X: ox + preview.X, Y: oy + preview.Y, W: 1, H: 1}
+	return e.NavigationCommands().RangeRect(anchor.From, anchor.To)
 }
 
 func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTargetState {

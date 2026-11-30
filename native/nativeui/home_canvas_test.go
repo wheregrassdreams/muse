@@ -170,11 +170,12 @@ func TestTornOutWindowKeepsTheSourceHomePaneSized(t *testing.T) {
 	}
 }
 
-// TestHoverPreviewStaysCardSizedAcrossTheCanvasSwap: the floating preview keeps
-// its own card size (and stays inside the window) when the note canvas it was
-// anchored to becomes the overview. An overlay that picked up the canvas' rect
-// would cover the pane.
-func TestHoverPreviewStaysCardSizedAcrossTheCanvasSwap(t *testing.T) {
+// TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo: a preview belongs to a
+// place in the note's document, so the note canvas becoming the overview takes
+// its anchor away and the preview closes. It never picks up the new canvas'
+// rect, which would cover the pane, and it is never left where the old note
+// was.
+func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	a, tt, _ := runtimeFixtureCopy(t, "../testdata/vault-fixture")
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
@@ -185,7 +186,7 @@ func TestHoverPreviewStaysCardSizedAcrossTheCanvasSwap(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	trigger := ui.Rect{X: 300, Y: 60, W: 120, H: 18}
-	a.hoverWikiLinkAt("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y, trigger)
+	a.hoverWikiLink("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y)
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
 	before, ok := tt.Find(locales.LinkPreviewTitle())
@@ -196,18 +197,14 @@ func TestHoverPreviewStaysCardSizedAcrossTheCanvasSwap(t *testing.T) {
 		t.Fatalf("the preview is %.1f wide, not a card-sized popover", before.W)
 	}
 	openOverview(t, tt)
-	after, ok := tt.Find(locales.LinkPreviewTitle())
-	if !ok {
-		t.Fatalf("the preview left the frame with the canvas swap; texts=%q", tt.Texts())
+	if after, ok := tt.Find(locales.LinkPreviewTitle()); ok {
+		t.Fatalf("the preview hung over the overview after its note left: %v", after)
 	}
-	if math.Abs(float64(after.W-before.W)) > 0.5 || math.Abs(float64(after.H-before.H)) > 0.5 {
-		t.Fatalf("the preview resized with the canvas: %v -> %v", before, after)
+	if a.linkPreview.Snapshot().Target != "" {
+		t.Fatalf("the preview stayed open without an anchor: %+v", a.linkPreview.Snapshot())
 	}
-	if after.X < 0 || after.Y < 0 || after.X+after.W > 1200 || after.Y > 800 {
-		t.Fatalf("the preview left the window: %v", after)
-	}
-	if after.W >= a.paneRect.W-1 {
-		t.Fatalf("the preview took the pane's width: %.1f of %.1f", after.W, a.paneRect.W)
+	if before.W >= a.paneRect.W-1 {
+		t.Fatalf("the preview took the pane's width: %.1f of %.1f", before.W, a.paneRect.W)
 	}
 }
 

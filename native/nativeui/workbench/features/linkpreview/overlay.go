@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
 )
 
@@ -22,9 +23,10 @@ func newHandle() handle { return handle{state: &state{}} }
 
 // Snapshot is a detached read-only view for UI integration and diagnostics.
 type Snapshot struct {
-	Target         string
-	X, Y           float32
-	LinkBounds     ui.Rect
+	Target string
+	// Anchor is the document place the preview is attached to; the rect it
+	// covers changes with the page, so only the anchor is kept.
+	Anchor         overlayui.Anchor
 	Entered        time.Time
 	LeaveAt        time.Time
 	OverlayHovered bool
@@ -39,15 +41,15 @@ func (h handle) Snapshot() Snapshot {
 	}
 	s := h.state
 	return Snapshot{
-		Target: s.Target, X: s.X, Y: s.Y, LinkBounds: s.LinkBounds,
+		Target: s.Target, Anchor: s.Anchor,
 		Entered: s.Entered, LeaveAt: s.LeaveAt, OverlayHovered: s.OverlayHovered,
 		ImagePath: s.ImagePath(), ImageBitmap: s.ImageBitmap(), HasImageAsset: s.HasImageAsset(),
 	}
 }
 
-func (h handle) Hover(target string, x, y float32, bounds ui.Rect, now time.Time) {
+func (h handle) Hover(target string, anchor overlayui.Anchor, now time.Time) {
 	if h.state != nil {
-		h.state.Hover(target, x, y, bounds, now, LeaveDelay)
+		h.state.Hover(target, anchor, now, LeaveDelay)
 	}
 }
 
@@ -105,7 +107,10 @@ type Ports struct {
 	ResolveImage func(target string) (string, bool)
 	ResolveNote  func(target string) (NoteTarget, bool)
 	LoadImage    func(path string) *markdownui.ImageAsset
-	Anchor       func(*ui.Context, Snapshot) ui.Rect
+	// ResolveAnchor turns the preview's document anchor into the rect it
+	// covers this frame. False means it is not on screen, and the preview
+	// dismisses: there is no rect from an earlier frame to fall back to.
+	ResolveAnchor overlayui.Resolver
 	// ContentPane is the rect the floating preview must stay inside: the
 	// window's content pane, after the sidebar and the panel. A preview has
 	// no window fallback — it may never cover the sidebar — so a host that
@@ -138,10 +143,14 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 		return
 	}
 
-	anchor, viewport := ui.Rect{}, ui.Rect{}
-	if ports.Anchor != nil {
-		anchor = ports.Anchor(c, h.Snapshot())
+	anchor, ok := s.Anchor.Rect(ports.ResolveAnchor)
+	if !ok {
+		// Nothing on screen holds the preview: dismiss it rather than leave
+		// it where the page used to be. The next hover opens a new anchor.
+		h.Clear()
+		return
 	}
+	viewport := ui.Rect{}
 	// The clamp is the content pane, never the window: a preview anchored
 	// near the sidebar or the panel must stay in the canvas, and the pane's
 	// height is the only room the above/below rule may count.
