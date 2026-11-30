@@ -5,6 +5,7 @@ import (
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
 )
 
@@ -121,7 +122,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			} else {
 				m.contentElement(c, geom, metrics, ramp, bodyLimit)
 			}
-			m.scrollEdges(c, geom, offset, maxOffset, viewportMax, overflow)
+			m.scrollEdges(c, offset, maxOffset, overflow)
 		})
 		m.expandAffordance(c, cardEl, geom)
 	})
@@ -286,6 +287,21 @@ func (m ViewModel) bodyOptions(geom *Geometry, metrics markdownui.PreviewMetrics
 	}
 	opts.SoftBreaksAsSpaces = true
 	opts.CompactTables = true
+	opts.CodeNoWrap = m.CodeNoWrap
+	opts.CodeScroll = nil
+	if m.CodeNoWrap && geom != nil {
+		opts.CodeScroll = func(start int) *ui.ScrollState {
+			if geom.CodeScrolls == nil {
+				geom.CodeScrolls = map[int]*ui.ScrollState{}
+			}
+			state := geom.CodeScrolls[start]
+			if state == nil {
+				state = &ui.ScrollState{}
+				geom.CodeScrolls[start] = state
+			}
+			return state
+		}
+	}
 	opts.Preview = &metrics
 	opts.RenderBlock = nil
 	opts.OnBlockClick = nil
@@ -354,31 +370,25 @@ func (m ViewModel) debugMarks() []markdownui.Mark {
 	return out
 }
 
-// scrollEdges draws the paper fades where the viewport clips content. They
-// are anchored to the viewport's own edges, so they span the scroll area and
-// not the padded text column.
-func (m ViewModel) scrollEdges(c *ui.Context, geom *Geometry, offset, maxOffset, viewportMax float32, overflow bool) {
-	geom.FadeTop, geom.FadeBottom = ui.Handle{}, ui.Handle{}
+// scrollEdges draws the paper fades where the viewport clips content, with the
+// shared overflow semantic: the paper thins on the edge content continues
+// past, and nowhere else. The strips stop short of the scrollbar's band, so
+// the bar painted with the scroller keeps its colour.
+func (m ViewModel) scrollEdges(c *ui.Context, offset, maxOffset float32, overflow bool) {
 	if m.Scroll.EdgeFade <= 0 {
 		return
 	}
-	paper := theme.Paper(m.Dark)
-	if m.Scroll.Enabled && offset > 0.5 {
-		ui.Box(c).Absolute().Left(0).Right(fadeBarBand).Top(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
-			Bind(&geom.FadeTop).
-			LinearGradient(ui.LinearGradient{Angle: 180, From: paper, To: paper.Alpha(0)})
-	}
-	if !overflow {
+	top, bottom := overflowfade.Cut(offset, maxOffset, overflow)
+	top = top && m.Scroll.Enabled
+	if !top && !bottom {
 		return
 	}
-	if m.Scroll.Enabled && maxOffset > 0 && offset >= maxOffset-0.5 {
-		return
-	}
-	// The fades stop short of the scrollbar's band: the bar is painted with
-	// the scroller, under them, and must not fade into the paper.
-	ui.Box(c).Absolute().Left(0).Right(fadeBarBand).Bottom(0).Height(m.Scroll.EdgeFade).IgnoreInput(true).
-		Bind(&geom.FadeBottom).
-		LinearGradient(ui.LinearGradient{Angle: 180, From: paper.Alpha(0), To: paper})
+	overflowfade.Show(c, ui.Rect{}, overflowfade.Fade{
+		Edges:   overflowfade.Edges{Top: top, Bottom: bottom},
+		Reach:   m.Scroll.EdgeFade,
+		Tint:    theme.Paper(m.Dark),
+		KeepOut: fadeBarBand,
+	})
 }
 
 // overflowing reports whether the note has more blocks than the clipped body

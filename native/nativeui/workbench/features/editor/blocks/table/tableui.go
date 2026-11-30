@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/overflowfade"
 	tabletheme "muse/theme"
 )
 
@@ -118,6 +119,45 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 		}
 	}
 }
+
+// OverflowFade marks each wide table's cut side: the page's paper thins where
+// more columns continue, and only there. The table scrolls sideways inside the
+// page, so the fades are horizontal and the page's own scrollbar (which runs
+// vertically) is never crossed.
+func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, dark bool) {
+	if c.host == nil {
+		return
+	}
+	for _, table := range frame.Tables {
+		if len(table.Columns) < 2 || table.Viewport.W <= 0 || table.Bounds.H <= 0 {
+			continue
+		}
+		contentW := table.Columns[len(table.Columns)-1]
+		overflow := contentW > table.Viewport.W+0.5
+		left, right := overflowfade.Cut(table.HorizontalOffset, contentW-table.Viewport.W, overflow)
+		if !left && !right {
+			continue
+		}
+		top := viewport.Y + table.Bounds.Y - frame.ScrollY
+		bottom := min(top+table.Bounds.H, viewport.Y+viewport.H)
+		top = max(top, viewport.Y)
+		if bottom-top <= 0 {
+			continue
+		}
+		box := ui.Rect{X: viewport.X + table.Bounds.X, Y: top, W: table.Viewport.W, H: bottom - top}
+		ui.Overlay(ctx, func() {
+			overflowfade.Show(ctx, box, overflowfade.Fade{
+				Edges: overflowfade.Edges{Left: left, Right: right},
+				Reach: tableFadeReach,
+				Tint:  tabletheme.Paper(dark),
+			})
+		})
+	}
+}
+
+// tableFadeReach is a shallow band: a table's own edge is close to the text it
+// cuts, and a deeper fade would read as a shadow over the cells.
+const tableFadeReach float32 = 16
 
 type edgeKey struct {
 	scopeID   uint64

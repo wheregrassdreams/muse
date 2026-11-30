@@ -245,10 +245,13 @@ type Action struct {
 // available a frame after they are drawn.
 type Geometry struct {
 	Card, Viewport, Content, Body ui.Handle
-	FadeTop, FadeBottom           ui.Handle
 	// Expand is the open-in-a-pane glyph inside the affordance's button.
 	Expand ui.Handle
 	Blocks []ui.Handle
+	// CodeScrolls keeps one horizontal scroll state per unwrapped fence, keyed
+	// by the fence's source offset, so a code block keeps its place between
+	// frames and fades the edge it is cut on.
+	CodeScrolls map[int]*ui.ScrollState
 
 	// applied is the offset the card last applied or reported, and
 	// lastOffset the Scroll.Offset the host last asked for, so a pointer
@@ -349,6 +352,10 @@ type ViewModel struct {
 	ExpandLabel string
 	// OnImagePreview makes pictures clickable; nil leaves clicks to the host.
 	OnImagePreview func(path string)
+	// CodeNoWrap draws a fence's lines unwrapped and scrolls them sideways,
+	// with the shared fade on the side more code continues. It is the card's
+	// half of the preview's code-wrap preference.
+	CodeNoWrap bool
 
 	// Dispatch receives the card's actions; it may be nil.
 	Dispatch func(Action)

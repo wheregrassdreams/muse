@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/findreplace"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
 
 func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
@@ -48,7 +49,7 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 		if showScrollbar {
 			c.After(state.indicator.Remaining(c.Now()))
 		}
-		ui.List(c, &state.list, len(state.matches), func(i int) {
+		list := ui.List(c, &state.list, len(state.matches), func(i int) {
 			row := ui.Row(c).Height(28).Radius(6).Padding(0, 8).Cursor(ui.CursorPointer)
 			switch {
 			case i == state.selected:
@@ -71,5 +72,6 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 			})
 			row.OnClick(func() { dispatch(Action{Kind: OpenMatch, Index: i}) })
 		}).Grow(1).Gap(1).TrackScroll(&state.scroll).Scrollbars(showScrollbar)
+		list = overflowfade.Attach(list, &state.scroll, t.Background, overflowfade.SmallReach)
 	})
 }
