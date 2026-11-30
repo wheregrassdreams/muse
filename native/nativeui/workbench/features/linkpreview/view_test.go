@@ -1,7 +1,11 @@
 package linkpreview
 
 import (
+	"fmt"
+	"image"
+	"image/color"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -302,7 +306,8 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		Anchor: func(_ *ui.Context, snapshot Snapshot) ui.Rect { return snapshot.LinkBounds },
+		Anchor:      func(_ *ui.Context, snapshot Snapshot) ui.Rect { return snapshot.LinkBounds },
+		ContentPane: func() ui.Rect { return ui.Rect{W: 1280, H: 860} },
 	}})
 	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
 	controller.Hover("Target", anchor.X, anchor.Y, anchor)
@@ -353,5 +358,252 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	tester.Frame()
 	if controller.IsOpen() {
 		t.Fatalf("preview stayed open at a point far from the corridor (%.1f, %.1f)", mx+300, my-120)
+	}
+}
+
+// popoverNote is a note long enough to overflow the popover, written in
+// paragraphs that stay on one line at either reading width. Its height — and
+// so the scrollbar's thumb — is the same before and after the sides grow.
+func popoverNote() *markdown.Doc {
+	var source strings.Builder
+	for i := 0; i < 80; i++ {
+		fmt.Fprintf(&source, "Line %02d of the note.\n\n", i)
+	}
+	return markdown.Parse(source.String())
+}
+
+// scrollbarRect finds the thumb in the card's right gutter: the band the
+// window padding, not the reading padding, keeps for it.
+func scrollbarRect(img *image.RGBA, card ui.Rect) ui.Rect {
+	paper := img.RGBAAt(int(card.X+6), int(card.Y+card.H/2))
+	differs := func(c color.RGBA) bool {
+		return absInt(int(c.R)-int(paper.R))+absInt(int(c.G)-int(paper.G))+absInt(int(c.B)-int(paper.B)) > 12
+	}
+	x0, y0, x1, y1 := int(card.X+card.W), int(card.Y+card.H), -1, -1
+	for y := int(card.Y) + 4; y < int(card.Y+card.H)-12; y++ {
+		for x := int(card.X+card.W) - 10; x <= int(card.X+card.W)-4; x++ {
+			if differs(img.RGBAAt(x, y)) {
+				x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+			}
+		}
+	}
+	if x1 < 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{X: float32(x0), Y: float32(y0), W: float32(x1 - x0 + 1), H: float32(y1 - y0 + 1)}
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// TestPopoverReadingPaddingAndScrollbar: the popover spends 24 DIP on its
+// side reading padding (18 above and below), so a 418 DIP card's text column
+// is 364 DIP, while the scrollbar keeps the rect it had with the old 18 DIP
+// padding: it is placed by the card padding, not the reading padding.
+func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
+	const viewW, viewH = 1280.0, 860.0
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: ui.Rect{W: viewW, H: viewH}, Anchor: ui.Rect{X: 300, Y: 200, W: 160, H: 22},
+		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
+		Scroll:          &ui.ScrollState{}, Document: popoverNote(),
+	}
+	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewW), int(viewH))
+	tester.Frame()
+	box, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("popover missing: %q", tester.Texts())
+	}
+	// The card is the popover less its 1 DIP border.
+	card := ui.Rect{X: box.X + 1, Y: box.Y + 1, W: box.W - 2, H: box.H - 2}
+	title, ok := tester.Find("Target note")
+	if !ok {
+		t.Fatalf("popover title missing: %q", tester.Texts())
+	}
+	// 3 DIP of window padding and 24 of reading padding on each side.
+	for _, side := range []struct {
+		name string
+		got  float32
+	}{{"left", title.X - card.X}, {"right", card.X + card.W - (title.X + title.W)}} {
+		if math.Abs(float64(side.got-27)) > 0.6 {
+			t.Fatalf("title is %.1f DIP from the card's %s inner edge, want 27 (3 + 24)", side.got, side.name)
+		}
+	}
+	if math.Abs(float64(title.W-364)) > 0.6 {
+		t.Fatalf("title column is %.1f DIP wide, want 364", title.W)
+	}
+
+	tester.Move(box.X+box.W/2, box.Y+box.H/2)
+	tester.Frame()
+	tester.Frame()
+	bar := scrollbarRect(tester.Image(), card)
+	want := ui.Rect{X: 710, Y: 235, W: 6, H: 95}
+	if bar != want {
+		t.Fatalf("scrollbar %+v, want the pre-change rect %+v", bar, want)
+	}
+	if inset := card.X + card.W - (bar.X + bar.W); math.Abs(float64(inset-3)) > 1 {
+		t.Fatalf("scrollbar sits %.1f DIPs inside the card's edge, want the 3 DIP card padding", inset)
+	}
+	if bar.X < title.X+title.W {
+		t.Fatalf("scrollbar %+v starts over the widened text column ending at %.1f", bar, title.X+title.W)
+	}
+}
+
+// TestPopoverStaysInsideTheContentPane: the placement clamp is the pane, not
+// the window. The left-edge case is the regression: with the window clamp the
+// card lands at the stale anchor's x=20, over the 268 DIP sidebar.
+func TestPopoverStaysInsideTheContentPane(t *testing.T) {
+	pane := ui.Rect{X: 268, W: 1012, H: 860}
+	cases := []struct {
+		name   string
+		anchor ui.Rect
+		wantX  float32
+	}{
+		{"left edge", ui.Rect{X: 20, Y: 200, W: 80, H: 20}, pane.X + 8},
+		{"foot", ui.Rect{X: 500, Y: 780, W: 80, H: 20}, 500},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model := ViewModel{
+				Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+				Viewport: pane, Anchor: tc.anchor, Width: popoverWidth, Height: popoverHeight,
+				MarkdownOptions: markdownui.Options{BodyFontSize: 16},
+				Document:        markdown.Parse("Body text.\n"),
+			}
+			tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+			tester.Frame()
+			box, ok := tester.Find(locales.LinkPreviewTitle())
+			if !ok {
+				t.Fatalf("popover missing: %q", tester.Texts())
+			}
+			if box.X < pane.X+8 || box.X+box.W > pane.X+pane.W-8 ||
+				box.Y < pane.Y+8 || box.Y+box.H > pane.Y+pane.H-8 {
+				t.Fatalf("popover %+v escaped the pane %+v", box, pane)
+			}
+			if math.Abs(float64(box.X-tc.wantX)) > 0.5 {
+				t.Fatalf("popover x %.1f, want %.1f", box.X, tc.wantX)
+			}
+		})
+	}
+}
+
+// TestPopoverIsCappedToAShortPane: a pane shorter than the fixed card caps
+// its height at paneH - 16 and keeps it between the pane's edge insets.
+func TestPopoverIsCappedToAShortPane(t *testing.T) {
+	pane := ui.Rect{X: 100, Y: 100, W: 800, H: 120}
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: pane, Anchor: ui.Rect{X: 200, Y: 160, W: 80, H: 20},
+		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
+		Document:        markdown.Parse("Body text.\n"),
+	}
+	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+	tester.Frame()
+	box, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("popover missing: %q", tester.Texts())
+	}
+	if box.H > pane.H-16+0.01 {
+		t.Fatalf("popover is %.1f tall in a %.1f-tall pane; its cap is %.1f", box.H, pane.H, pane.H-16)
+	}
+	if box.Y < pane.Y+8 || box.Y+box.H > pane.Y+pane.H-8 {
+		t.Fatalf("popover %+v escaped the short pane %+v", box, pane)
+	}
+}
+
+// TestPopoverNarrowsToASplitPane: in a pane narrower than 420 DIP the card
+// takes paneW - 16, keeps its 24 DIP reading padding and its type ramp, and
+// stays inside the pane.
+func TestPopoverNarrowsToASplitPane(t *testing.T) {
+	pane := ui.Rect{X: 300, Y: 40, W: 400, H: 700}
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: pane, Anchor: ui.Rect{X: 320, Y: 200, W: 80, H: 20},
+		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
+		Document:        markdown.Parse("Body text.\n"),
+	}
+	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+	tester.Frame()
+	box, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("popover missing: %q", tester.Texts())
+	}
+	if math.Abs(float64(box.W-384)) > 0.5 {
+		t.Fatalf("popover is %.1f wide in a %.1f-wide pane, want 384", box.W, pane.W)
+	}
+	if box.X < pane.X+8 || box.X+box.W > pane.X+pane.W-8 ||
+		box.Y < pane.Y+8 || box.Y+box.H > pane.Y+pane.H-8 {
+		t.Fatalf("popover %+v escaped the split pane %+v", box, pane)
+	}
+	card := markdownPreviewModel(model, box, false, nil)
+	if got := card.Width; math.Abs(float64(got-382)) > 0.5 {
+		t.Fatalf("card is %.1f wide inside a %.1f popover, want 382", got, box.W)
+	}
+	if card.ContentPaddingX != 24 || card.ContentPaddingY != 18 {
+		t.Fatalf("reading padding %.1fx%.1f, want 24x18", card.ContentPaddingX, card.ContentPaddingY)
+	}
+	if got := card.BodySize(); math.Abs(float64(got-14.4)) > 0.001 {
+		t.Fatalf("body %.2f DIP in the split pane, want 14.4", got)
+	}
+	title, ok := tester.Find("Target note")
+	if !ok {
+		t.Fatalf("popover title missing: %q", tester.Texts())
+	}
+	if got := title.X - (box.X + 1 + 3); math.Abs(float64(got-24)) > 0.6 {
+		t.Fatalf("title starts %.1f DIP inside the card's inner edge, want 24", got)
+	}
+	if math.Abs(float64(title.W-328)) > 0.6 {
+		t.Fatalf("title column is %.1f DIP wide, want 328", title.W)
+	}
+}
+
+// TestControllerClampsToTheContentPane: the controller hands the preview the
+// shell's pane, never the window, so a stale anchor left of the sidebar still
+// lands in the canvas.
+func TestControllerClampsToTheContentPane(t *testing.T) {
+	pane := ui.Rect{X: 268, W: 1012, H: 860}
+	controller := NewController(ControllerOptions{Ports: Ports{
+		ResolveNote: func(target string) (NoteTarget, bool) {
+			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
+		},
+		Anchor:      func(*ui.Context, Snapshot) ui.Rect { return ui.Rect{X: 20, Y: 200, W: 80, H: 20} },
+		ContentPane: func() ui.Rect { return pane },
+	}})
+	controller.Hover("Target", 20, 200, ui.Rect{X: 20, Y: 200, W: 80, H: 20})
+	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester.Frame()
+	time.Sleep(DwellDelay + 10*time.Millisecond)
+	tester.Frame()
+	box, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("preview did not render: %q", tester.Texts())
+	}
+	if box.X < pane.X+8 {
+		t.Fatalf("preview starts at x=%.1f, over the pane's edge at %.1f", box.X, pane.X)
+	}
+	if box.X+box.W > pane.X+pane.W-8 || box.Y+box.H > pane.Y+pane.H-8 {
+		t.Fatalf("preview %+v escaped the pane %+v", box, pane)
+	}
+}
+
+// TestPreviewNeedsAContentPane: a host that supplies no pane gets no preview.
+// There is no window fallback: it would let the card cover the sidebar.
+func TestPreviewNeedsAContentPane(t *testing.T) {
+	controller := NewController(ControllerOptions{Ports: Ports{
+		ResolveNote: func(target string) (NoteTarget, bool) {
+			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
+		},
+	}})
+	controller.Hover("Target", 20, 200, ui.Rect{X: 20, Y: 200, W: 80, H: 20})
+	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester.Frame()
+	time.Sleep(DwellDelay + 10*time.Millisecond)
+	tester.Frame()
+	if tester.HasText("Preview body") {
+		t.Fatalf("preview rendered without a content pane: %q", tester.Texts())
 	}
 }

@@ -19,7 +19,7 @@ const (
 // scrolls when asked) in the card's small padding, and the reading padding
 // around the eyebrow, title, body and footer.
 func Render(c *ui.Context, m ViewModel) ui.Element {
-	card, content := m.pads()
+	card, _, padY := m.pads()
 	geom := m.Geometry
 	if geom == nil {
 		geom = &Geometry{}
@@ -37,7 +37,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			bound = max(m.Height-2*card, 0)
 		}
 		if bound > 0 {
-			bodyLimit = max(bound-2*content, 0)
+			bodyLimit = max(bound-2*padY, 0)
 		}
 	}
 	metrics := m.metrics(bodyLimit)
@@ -135,7 +135,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 // surface builds the card's outer element: paper and shadow for a card, a
 // bare column for one the host already wrapped.
 func (m ViewModel) surface(c *ui.Context) ui.Element {
-	card, _ := m.pads()
+	card, _, _ := m.pads()
 	var el ui.Element
 	if m.OnClick != nil {
 		el = ui.ButtonBase(c).MinWidth(0).Padding(card).Radius(m.Surface.Radius).AlignItems(ui.Start)
@@ -160,7 +160,7 @@ func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element, geom *Geomet
 	if m.OnExpand == nil || !card.Hovered() {
 		return
 	}
-	pad, _ := m.pads()
+	pad, _, _ := m.pads()
 	label := m.ExpandLabel
 	if label == "" {
 		label = locales.CommonExpand()
@@ -203,7 +203,10 @@ func (m ViewModel) consumeWheel(c *ui.Context, geom *Geometry, ev ui.InputEvent)
 
 // contentElement builds the reading column inside the viewport.
 func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdownui.PreviewMetrics, ramp TypeRamp, bodyLimit float32) ui.Element {
-	content := ui.Column(c).FillWidth().MinHeight(0).Padding(m.contentPad()).Bind(&geom.Content)
+	// The reading padding is split: the sides may take more than the top and
+	// the foot, so a card can breathe without changing its vertical rhythm.
+	padX, padY := m.contentPads()
+	content := ui.Column(c).FillWidth().MinHeight(0).PaddingX(padX).PaddingY(padY).Bind(&geom.Content)
 	content.Children(func() {
 		if m.Eyebrow != "" {
 			ui.Text(c, m.Eyebrow).FontSize(ramp.Meta).FontWeight(600).
@@ -238,9 +241,10 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 	return content
 }
 
-func (m ViewModel) contentPad() float32 {
-	_, content := m.pads()
-	return content
+// contentPads is the reading padding the content column draws on each axis.
+func (m ViewModel) contentPads() (x, y float32) {
+	_, x, y = m.pads()
+	return x, y
 }
 
 // bodyOptions is the renderer's environment with the card's own layout on
@@ -430,7 +434,8 @@ func (m ViewModel) targetOffset(c *ui.Context, geom *Geometry, target ScrollTarg
 	if height <= 0 {
 		boxes := markdownui.EstimateBlockBoxes(m.Body, m.metrics(0))
 		if target.Block >= 0 && target.Block < len(boxes) {
-			top = m.contentPad() + boxes[target.Block].Top
+			_, padY := m.contentPads()
+			top = padY + boxes[target.Block].Top
 			height = boxes[target.Block].Height
 		}
 	}
@@ -482,8 +487,9 @@ func (m ViewModel) visibleBlocks(c *ui.Context, geom *Geometry, offset, viewport
 		boxes := markdownui.EstimateBlockBoxes(m.Body, m.metrics(0))
 		tops = make([]float32, len(boxes))
 		heights = make([]float32, len(boxes))
+		_, padY := m.contentPads()
 		for i, box := range boxes {
-			tops[i], heights[i] = m.contentPad()+box.Top, box.Height
+			tops[i], heights[i] = padY+box.Top, box.Height
 		}
 	}
 	if viewH <= 0 {
