@@ -13,6 +13,39 @@ import (
 // the editor's byte-limited cache.
 const maxInlineImagePixels = int64(2 << 20)
 
+// displayWidthBucket is the step a display width is quantized to: a card's
+// content width moves with the window, and caching every intermediate width
+// would keep a decode of the same picture alive for each pixel of a resize.
+const displayWidthBucket = 64
+
+// DisplayWidthBucket rounds a requested display width up to the bucket a
+// decoded asset is cached under. It rounds up so the cached pixels are never
+// narrower than the box drawing them; zero stays zero, the source size.
+func DisplayWidthBucket(width int) int {
+	if width <= 0 {
+		return 0
+	}
+	return (width + displayWidthBucket - 1) / displayWidthBucket * displayWidthBucket
+}
+
+// downscaleToWidth returns img at width pixels wide, or img itself when it is
+// no wider: a display never upscales a source. ApproxBiLinear is the same
+// filter limitInlineImagePixels uses, chosen over CatmullRom because this runs
+// on every first decode and the difference is invisible at card size.
+func downscaleToWidth(img image.Image, width int) image.Image {
+	if img == nil || width <= 0 {
+		return img
+	}
+	b := img.Bounds()
+	if b.Dx() <= width || b.Dy() <= 0 {
+		return img
+	}
+	height := max(int(math.Round(float64(b.Dy())*float64(width)/float64(b.Dx()))), 1)
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
+	return dst
+}
+
 func limitInlineImagePixels(img image.Image) image.Image {
 	if img == nil {
 		return nil

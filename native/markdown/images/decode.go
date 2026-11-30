@@ -35,6 +35,15 @@ type Decoded struct {
 // Decode validates compressed input and pixel budgets before allocating large
 // raster planes. It publishes intrinsic dimensions before pixel decoding.
 func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
+	return DecodeAt(data, 0, onSize)
+}
+
+// DecodeAt decodes a still image for a target display width in pixels, so a
+// card keeps the pixels it draws instead of the source's. It never upscales:
+// a source narrower than the target is kept at its own size. width 0 keeps
+// the source resolution, which is what the document and editor surfaces need.
+// Intrinsic dimensions are still reported from the header, before the pixels.
+func DecodeAt(data []byte, width int, onSize func(image.Point)) (Decoded, error) {
 	if len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a") {
 		budget, err := inspectGIFFrameBudget(data)
 		if err != nil {
@@ -54,7 +63,8 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 				return Decoded{}, fmt.Errorf("decode first GIF frame: %w", err)
 			}
 			canvas := image.Rect(0, 0, budget.config.Width, budget.config.Height)
-			return Decoded{Frames: []image.Image{canonicalRGBA(limitInlineImagePixels(gifCanvasView(frame, canvas)))}}, nil
+			still := downscaleToWidth(gifCanvasView(frame, canvas), width)
+			return Decoded{Frames: []image.Image{canonicalRGBA(limitInlineImagePixels(still))}}, nil
 		}
 		decoded, err := gif.DecodeAll(bytes.NewReader(data))
 		if err != nil {
@@ -87,12 +97,12 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 	if err := checkRasterDecodePixelBudget(data); err != nil {
 		return Decoded{}, err
 	}
-	if img, ok := decodeLargePNGAtDisplaySize(data); ok {
+	if img, ok := decodeLargePNGAtDisplaySize(data, width); ok {
 		return Decoded{Frames: []image.Image{img}}, nil
 	}
 	img, format, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		if svg, svgErr := DecodeSVG(data); svgErr == nil {
+		if svg, svgErr := decodeSVGAt(data, width); svgErr == nil {
 			return Decoded{Frames: []image.Image{svg}}, nil
 		}
 		return Decoded{}, fmt.Errorf("decode image: %w", err)
@@ -100,6 +110,9 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 	if format == "jpeg" {
 		img = orientJPEG(img, jpegOrientation(data))
 	}
+	// Downsample before the RGBA copy, so a card never allocates the source
+	// plane it would throw away a frame later.
+	img = downscaleToWidth(img, width)
 	return Decoded{Frames: []image.Image{canonicalRGBA(limitInlineImagePixels(img))}}, nil
 }
 
@@ -172,7 +185,13 @@ func IntrinsicSize(data []byte) (image.Point, bool) {
 }
 
 // DecodeSVG rasterizes a vector image into bounded renderer-neutral pixels.
-func DecodeSVG(data []byte) (image.Image, error) {
+func DecodeSVG(data []byte) (image.Image, error) { return decodeSVGAt(data, 0) }
+
+// decodeSVGAt rasterizes a vector at no more than width pixels wide, so a
+// preview renders the detail of the box it draws instead of every unit of
+// the source. A vector has no cheaper full-size read to pay for this: its
+// raster height follows the width, so the savings are proportional.
+func decodeSVGAt(data []byte, width int) (image.Image, error) {
 	if err := checkRasterDecodePixelBudget(data); err != nil {
 		return nil, err
 	}
@@ -184,9 +203,12 @@ func DecodeSVG(data []byte) (image.Image, error) {
 		return nil, fmt.Errorf("invalid SVG: %v", err)
 	}
 	w, h := c.Size()
-	_, density, ok := svgRasterSize(w, h)
+	size, density, ok := svgRasterSize(w, h)
 	if !ok {
 		return nil, fmt.Errorf("invalid SVG dimensions")
+	}
+	if width > 0 && width < size.X {
+		density *= float64(width) / float64(size.X)
 	}
 	img := rasterizer.Draw(c, canvas.DPMM(density), canvas.DefaultColorSpace)
 	if img == nil {
