@@ -76,12 +76,40 @@ func PaperBorder(dark bool) ui.Color {
 	return ui.RGBA(0, 0, 0, 0.07)
 }
 
+// SidebarSelected is the tint of a selected surface: a tab's pill, a chip, the
+// tree row being renamed. It is the raw tint; a row that is merely selected
+// fades it (RowSelected), because at full strength the row reads as a block of
+// its own beside the hover wash.
 func SidebarSelected(dark bool) ui.Color {
 	if dark {
 		return ui.RGBA(255, 255, 255, 0.10)
 	}
 	return ui.RGBA(0, 0, 0, 0.075)
 }
+
+// RowSelected is the fill behind a selected row, in every list: the sidebar's
+// tree, quick open, the command palette, the backlinks and the search results.
+// One token, so "selected" is the same shade wherever a reader meets a list;
+// a list that painted a colour of its own made selection a fourth semantic.
+func RowSelected(dark bool) ui.Color {
+	return SidebarSelected(dark).Alpha(rowSelectedFade)
+}
+
+// RowHover is the hover wash of a row: the surface's own hover fill, faded so
+// hover stays quieter than RowSelected. A tab or a button takes that fill
+// whole; a row is a tint, not a control.
+func RowHover(hover ui.Color) ui.Color {
+	return hover.Alpha(rowHoverFade)
+}
+
+const (
+	// rowSelectedFade keeps a selected row quiet: 55% of the surface tint is
+	// 4.1% black light and 5.5% white dark over the window's base.
+	rowSelectedFade float32 = 0.55
+	// rowHoverFade is how much of the surface hover a row keeps: 60% lands at
+	// 2.7% light and 4.2% dark, a step under a selected row.
+	rowHoverFade float32 = 0.6
+)
 
 // SidebarIcon is the primary ink of a row's icon. In light appearance it used
 // to be black 42% — 2.9:1 on the band — which left the secondary tokens lighter

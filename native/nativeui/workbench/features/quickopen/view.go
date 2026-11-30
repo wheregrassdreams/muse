@@ -6,6 +6,7 @@ package quickopen
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/theme"
 )
 
 type Row struct {
@@ -105,13 +106,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					AlignItems(ui.Center).Cursor(ui.CursorPointer)
 				switch {
 				case rowIndex == selected:
-					if t.Dark {
-						item.Background(ui.RGBA(107, 147, 255, 0.30))
-					} else {
-						item.Background(ui.RGBA(107, 147, 255, 0.20))
-					}
+					item.Background(theme.RowSelected(t.Dark))
 				case item.Hovered():
-					item.Background(t.SurfaceHover)
+					item.Background(theme.RowHover(t.SurfaceHover))
 				}
 				item.Children(func() {
 					ui.Icon(c, model.FileIcon).Size(13, 13).TextColor(model.IconTint)

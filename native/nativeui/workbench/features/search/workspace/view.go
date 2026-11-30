@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/theme"
 )
 
 type Mode uint8
@@ -247,8 +248,13 @@ func renderResultRow(c *ui.Context, result Result, selected bool, query string, 
 		pathLabel = result.Path
 	}
 	row := ui.ButtonBase(c).Label(locales.WorkspaceSearchResultLabel(pathLabel)).FillWidth().Height(72).Shrink(0).Padding(8)
-	if selected || row.Hovered() {
-		row.Background(t.SurfaceHover)
+	// Selection and hover are two paints: the selected row takes the row token
+	// and never the hover wash, so a reader can tell where the next Enter goes.
+	switch {
+	case selected:
+		row.Background(theme.RowSelected(t.Dark))
+	case row.Hovered():
+		row.Background(theme.RowHover(t.SurfaceHover))
 	}
 	row.OnClick(open).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {

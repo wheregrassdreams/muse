@@ -299,13 +299,9 @@ const (
 	// right of it.
 	rowSlot = 8
 	// rowIndent is how far one level of the tree moves a row in.
-	rowIndent = 14
-	rowRadius = 7
-	// rowSelectedFade is how much of the theme's selected tint a row keeps: at
-	// the full 7.5% the row reads as a block of its own beside the hover fill,
-	// which is a lighter thing; 55% of it says "this one" and still reads.
-	rowSelectedFade = 0.55
-	footerHeight    = 32
+	rowIndent    = 14
+	rowRadius    = 7
+	footerHeight = 32
 	// The brand row holds the app's name only when the panel is at least
 	// this wide; below it the name would truncate to an ellipsis, so the
 	// logo alone carries the identity. The assistant button costs one more
@@ -650,7 +646,7 @@ func typeRenameRow(c *ui.Context, row Collection, edit *TypeEdit, labels Labels,
 	t := c.Theme()
 	line := ui.Row(c).Key("sidebar-type-rename").FillWidth().Height(rowHeight).Shrink(0).
 		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center).
-		Background(theme.SidebarSelected(t.Dark).Alpha(rowSelectedFade))
+		Background(theme.RowSelected(t.Dark))
 	line.ObserveInput(func(event ui.InputEvent) {
 		if event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
 			emit(dispatch, Action{Kind: CancelTypeRename, CollectionID: row.ID})
@@ -714,7 +710,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		Cursor(ui.CursorPointer)
 	switch {
 	case selected:
-		row.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
+		row.Background(theme.RowSelected(dark))
 	case row.Hovered():
 		row.Background(hoverFill(t))
 	}
@@ -909,10 +905,10 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 	})
 	switch {
 	case dropping && place.inside:
-		line.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
+		line.Background(theme.RowSelected(dark))
 		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
-		line.Background(theme.SidebarSelected(dark).Alpha(rowSelectedFade))
+		line.Background(theme.RowSelected(dark))
 	case line.Hovered():
 		line.Background(hoverFill(t))
 	}
@@ -1195,8 +1191,10 @@ func divider(c *ui.Context) {
 	})
 }
 
+// hoverFill is the row hover the whole app shares (theme.RowHover): one
+// weight, so a hovered row is the same wash in the tree and in every list.
 func hoverFill(t *ui.Theme) ui.Color {
-	return t.SurfaceHover.Alpha(0.6)
+	return theme.RowHover(t.SurfaceHover)
 }
 
 func emit(dispatch func(Action), action Action) {

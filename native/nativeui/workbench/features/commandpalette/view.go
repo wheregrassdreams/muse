@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/search/quickopen"
+	"muse/theme"
 )
 
 type CommandID string
@@ -163,13 +164,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					AlignItems(ui.Center).Cursor(ui.CursorPointer)
 				switch {
 				case i == selected:
-					if t.Dark {
-						row.Background(ui.RGBA(107, 147, 255, 0.30))
-					} else {
-						row.Background(ui.RGBA(107, 147, 255, 0.20))
-					}
+					row.Background(theme.RowSelected(t.Dark))
 				case row.Hovered():
-					row.Background(t.SurfaceHover)
+					row.Background(theme.RowHover(t.SurfaceHover))
 				}
 				row.Children(func() {
 					ui.Text(c, command.Name).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…")

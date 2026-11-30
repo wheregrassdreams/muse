@@ -59,6 +59,10 @@ const (
 	// excerpt's blocks fit here, so a wide table or formula cannot run
 	// under the divider.
 	contextContentWidth = panelWidth - listWidth - 1 - 12 - 14
+	// contextBandAlpha is how much of the accent the linked line takes: the
+	// dark surface needs more of it to read as a mark at all.
+	contextBandLightAlpha = 0.14
+	contextBandDarkAlpha  = 0.20
 )
 
 // Render draws the note's links: where it is linked from, and what it links
@@ -180,10 +184,14 @@ func context(c *ui.Context, dark bool, model Model, dispatch func(Action)) {
 				}
 				if focus < len(lines) {
 					band := ui.Column(c).FillWidth().Shrink(0).Radius(4).Padding(2, 4)
+					// The band marks the line the link sits on. It is an accent
+					// mark, not a second selection colour: the same 14 % / 20 %
+					// weight it had, in the accent the rest of the app selects
+					// with.
 					if dark {
-						band.Background(ui.RGBA(107, 147, 255, 0.20))
+						band.Background(t.Accent.Alpha(contextBandDarkAlpha))
 					} else {
-						band.Background(ui.RGBA(107, 147, 255, 0.14))
+						band.Background(t.Accent.Alpha(contextBandLightAlpha))
 					}
 					band.Children(func() {
 						if doc := mdoc.Parse(readable(lines[focus])); doc != nil {
@@ -261,8 +269,8 @@ func eyebrow(c *ui.Context, dark bool, label string) {
 }
 
 // row is one link: the file's glyph, its name, and the folder it lives in,
-// quiet beside the name. Hovering fills the row the way the palette fills its
-// own.
+// quiet beside the name. The selected row takes the app's row token and the
+// hover wash is never painted on it, as in the palette and the tree.
 func row(c *ui.Context, dark bool, link linkRow) {
 	t := c.Theme()
 	name, dir := splitVaultPath(link.target)
@@ -274,13 +282,9 @@ func row(c *ui.Context, dark bool, link linkRow) {
 	}
 	switch {
 	case link.selected:
-		if dark {
-			line.Background(ui.RGBA(107, 147, 255, 0.30))
-		} else {
-			line.Background(ui.RGBA(107, 147, 255, 0.20))
-		}
+		line.Background(theme.RowSelected(dark))
 	case line.Hovered():
-		line.Background(t.SurfaceHover)
+		line.Background(theme.RowHover(t.SurfaceHover))
 	}
 	line.OnClick(link.onClick)
 	line.Children(func() {
