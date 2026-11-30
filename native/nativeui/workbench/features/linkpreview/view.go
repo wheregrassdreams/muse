@@ -107,6 +107,16 @@ func (s *state) HasImageAsset() bool { return s.imageAsset != nil }
 // Clear ends the transient hover session and releases its image resources.
 func (s *state) Clear() { *s = state{} }
 
+// The popover keeps the document's body size but caps the card's own chrome:
+// at the editor's body the scaled title would land at 35.2 DIP, a headline
+// over a card that has to read as a small sheet. The title stops at an H2's
+// size and the eyebrow at the quiet meta size; neither is pushed up, so a
+// small document keeps its own proportions.
+const (
+	popoverTitleMax = 26
+	popoverMetaMax  = 15
+)
+
 type ViewModel struct {
 	Kind            Kind
 	Title           string
@@ -215,9 +225,12 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
 		Markdown: model.MarkdownOptions, Dark: dark,
 		// The host carries the page's body size in its Markdown options;
-		// the card draws at it, as the editor does.
+		// the card draws at it, as the editor does. Only the card's chrome
+		// is capped, so the note reads like the page and the title still
+		// reads as a card's.
 		FontSize: model.MarkdownOptions.BodyFontSize,
-		Width:    width, Height: height,
+		TitleMax: popoverTitleMax, MetaMax: popoverMetaMax,
+		Width: width, Height: height,
 		MaxHeight: max(height-2*previewcard.DefaultCardPadding, 0),
 		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
 		// The popover's box is the paper; the card is its content, from the

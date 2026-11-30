@@ -205,12 +205,12 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 	content := ui.Column(c).FillWidth().MinHeight(0).Padding(m.contentPad()).Bind(&geom.Content)
 	content.Children(func() {
 		if m.Eyebrow != "" {
-			ui.Text(c, m.Eyebrow).FontSize(eyebrowSize * metrics.Scale).FontWeight(600).
+			ui.Text(c, m.Eyebrow).FontSize(m.metaDIP(metrics)).FontWeight(600).
 				LineHeight(1.2).TextColor(theme.Eyebrow(m.Dark)).SingleLine().Ellipsis("…")
 			ui.Box(c).Height(eyebrowGap)
 		}
 		if !HasLeadingH1(m.Body) && m.Title != "" {
-			ui.Text(c, m.Title).FontSize(titleSize * metrics.Scale).FontWeight(650).
+			ui.Text(c, m.Title).FontSize(m.titleDIP(metrics)).FontWeight(650).
 				LineHeight(1.3).TextColor(theme.SidebarText(m.Dark)).Wrap().MaxLines(2).Ellipsis("…")
 			ui.Box(c).Height(titleGap)
 		}
@@ -230,7 +230,7 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 		}
 		if m.Footer != "" {
 			ui.Box(c).Height(footerGap)
-			ui.Text(c, m.Footer).FontSize(footerSize * metrics.Scale).LineHeight(1.2).
+			ui.Text(c, m.Footer).FontSize(m.metaDIP(metrics)).LineHeight(1.2).
 				TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
 		}
 	})

@@ -215,3 +215,28 @@ func TestMarkdownPreviewExpandReportsTheIntent(t *testing.T) {
 		t.Fatalf("expand reported %+v, want one Expand action", actions)
 	}
 }
+
+// TestMarkdownPreviewCapsItsChromeNotItsBody: the popover keeps the editor's
+// body size, so the note reads like the page, while the card's own title and
+// eyebrow stop at the card's ceiling. The title must stay a card's, not the
+// 35.2 DIP headline the document scale would make it.
+func TestMarkdownPreviewCapsItsChromeNotItsBody(t *testing.T) {
+	model := ViewModel{
+		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
+		Viewport: ui.Rect{W: 800, H: 700}, Anchor: ui.Rect{X: 40, Y: 40, W: 80, H: 20},
+		Width: 380, Height: 460,
+		// No leading H1, so the card's own title is the one it draws.
+		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
+		Document:        markdown.Parse("Body text.\n"),
+	}
+	card := markdownPreviewModel(model, ui.Rect{W: 380, H: 460}, false, nil)
+	if got := card.BodySize(); math.Abs(float64(got-16)) > 0.5 {
+		t.Fatalf("popover body %.1f DIP, editor body 16 DIP", got)
+	}
+	if got := card.TitleSize(); math.Abs(float64(got-popoverTitleMax)) > 0.01 {
+		t.Fatalf("popover title %.2f DIP, want the %d DIP cap", got, popoverTitleMax)
+	}
+	if got := card.MetaSize(); got > popoverMetaMax+0.01 {
+		t.Fatalf("popover eyebrow %.2f DIP, over the %d DIP cap", got, popoverMetaMax)
+	}
+}

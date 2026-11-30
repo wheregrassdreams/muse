@@ -43,12 +43,13 @@ const (
 	paperInset   = 1
 	bodyFontSize = 10
 	contentPad   = 0.01
-	eyebrowSize  = 9.5
-	eyebrowGap   = 5
-	titleSize    = 22
-	titleGap     = 7
-	footerSize   = 9.5
-	footerGap    = 6
+	// metaSize is the chrome's quiet size, the eyebrow's and the footer's,
+	// before the card's scale (and MetaMax). titleSize is the title's.
+	metaSize   = 9.5
+	eyebrowGap = 5
+	titleSize  = 22
+	titleGap   = 7
+	footerGap  = 6
 )
 
 // ImageMode is how a card's pictures are sized.
@@ -264,6 +265,13 @@ type ViewModel struct {
 	// A set size takes precedence over Scale; zero takes the card's
 	// width-derived scale.
 	FontSize float32
+	// TitleMax and MetaMax cap the card's chrome type, in DIPs: the title,
+	// and the eyebrow, footer and meta line. The note itself keeps the
+	// body size it was asked for. A cap only ever lowers a size and never
+	// raises it, so a card whose body is small keeps its own proportions;
+	// zero means no cap, which is the grid's width-derived miniature.
+	TitleMax float32
+	MetaMax  float32
 	// Width is the card's outer width. The content width is what is left
 	// after both paddings.
 	Width float32
@@ -404,6 +412,35 @@ func (m ViewModel) BodySize() float32 {
 	return m.metrics(0).BodySize()
 }
 
+// TitleSize is the title's text size the card draws, in DIPs, after TitleMax.
+func (m ViewModel) TitleSize() float32 {
+	return m.titleDIP(m.metrics(0))
+}
+
+// MetaSize is the eyebrow's and the footer's text size, in DIPs, after
+// MetaMax.
+func (m ViewModel) MetaSize() float32 {
+	return m.metaDIP(m.metrics(0))
+}
+
+// titleDIP and metaDIP are the chrome sizes at a metrics scale. A cap is an
+// upper bound only: a small preview keeps the proportion its scale gives it
+// rather than being forced up to a larger card's chrome.
+func (m ViewModel) titleDIP(metrics markdownui.PreviewMetrics) float32 {
+	return capSize(titleSize*metrics.Scale, m.TitleMax)
+}
+
+func (m ViewModel) metaDIP(metrics markdownui.PreviewMetrics) float32 {
+	return capSize(metaSize*metrics.Scale, m.MetaMax)
+}
+
+func capSize(size, limit float32) float32 {
+	if limit > 0 && size > limit {
+		return limit
+	}
+	return size
+}
+
 // HasLeadingH1 reports whether the note opens with its own top-level heading,
 // which then becomes the card's title.
 func HasLeadingH1(doc *markdownui.Doc) bool {
@@ -419,14 +456,15 @@ func HasLeadingH1(doc *markdownui.Doc) bool {
 func chromeHeight(m ViewModel, metrics markdownui.PreviewMetrics) float32 {
 	h := float32(0)
 	if m.Eyebrow != "" {
-		h += eyebrowSize*metrics.Scale*1.2 + eyebrowGap
+		h += m.metaDIP(metrics)*1.2 + eyebrowGap
 	}
 	if !HasLeadingH1(m.Body) && m.Title != "" {
-		lines := markdownui.EstimateLines(m.Title, titleSize*metrics.Scale, metrics.ContentWidth)
-		h += float32(lines)*titleSize*metrics.Scale*1.3 + titleGap
+		size := m.titleDIP(metrics)
+		lines := markdownui.EstimateLines(m.Title, size, metrics.ContentWidth)
+		h += float32(lines)*size*1.3 + titleGap
 	}
 	if m.Footer != "" {
-		h += footerGap + footerSize*metrics.Scale*1.2
+		h += footerGap + m.metaDIP(metrics)*1.2
 	}
 	return h
 }
