@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	doctypes "muse/document/types"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
 )
 
@@ -651,13 +652,9 @@ func linkDest(p string) string {
 	return p
 }
 
-func isImagePath(p string) bool {
-	switch strings.ToLower(filepath.Ext(p)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif":
-		return true
-	}
-	return false
-}
+// isImagePath reports whether a dropped or pasted path is a picture: the
+// renderer's own list, so a drop embeds exactly what an embed draws.
+func isImagePath(p string) bool { return doctypes.IsImagePath(p) }
 
 // insertText inserts pasted text at the selection, its lines continuing
 // the containers the caret is in, as one step of undo.

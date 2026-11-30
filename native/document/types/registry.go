@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 )
 
 // Parser identifies a parsing strategy without coupling the registry to a
@@ -171,22 +173,17 @@ var binaryExts = map[string]bool{
 	".db": true, ".sqlite": true, ".class": true, ".o": true, ".a": true,
 }
 
-var imageExtensions = []string{".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".avif"}
+// IsImagePath reports whether a path is one the app treats as an image: it is
+// shown in the tree, opened by the image viewer, and embedded as a picture when
+// dropped. The list lives in the engine, which decides what an embed draws:
+// asking it here keeps a drop and its render in agreement. Decoding is
+// narrower than this classification: markdown/images rasterises PNG, JPEG, GIF,
+// BMP, WebP and SVG only, so an .ico, .tif/.tiff, .avif, .heic or .heif card
+// shows the image document's decode-failure state.
+func IsImagePath(path string) bool { return inlineblock.IsImageName(path) }
 
-// IsImagePath reports whether a path names a raster or vector image handled
-// by the native image viewer. Image decoding remains owned by markdown/images.
-func IsImagePath(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	for _, candidate := range imageExtensions {
-		if ext == candidate {
-			return true
-		}
-	}
-	return false
-}
-
-// ImageExtensions returns the extensions handled by the image viewer.
-func ImageExtensions() []string { return append([]string(nil), imageExtensions...) }
+// ImageExtensions returns the extensions the renderer draws as images.
+func ImageExtensions() []string { return inlineblock.ImageExtensions() }
 
 var builtins = NewRegistry()
 

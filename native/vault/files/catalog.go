@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	doctypes "muse/document/types"
 )
 
 // Catalog is a deterministic, incrementally maintained inventory of regular
@@ -351,15 +353,10 @@ func (c *Catalog) ImagePaths() []string {
 	return out
 }
 
-// IsImage reports whether path has an extension supported by image rendering.
-func IsImage(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".avif":
-		return true
-	default:
-		return false
-	}
-}
+// IsImage reports whether path has an extension the renderer draws as a
+// picture. The document registry owns that list, so resolution finds the same
+// pictures the renderer draws.
+func IsImage(path string) bool { return doctypes.IsImagePath(path) }
 
 // FindImage returns the deterministic best match for a bare attachment name:
 // shortest vault-relative path, then lexical order.
