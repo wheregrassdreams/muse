@@ -69,23 +69,25 @@ func (h handle) AdvanceImage(now time.Time) (time.Duration, *ui.Bitmap) {
 }
 
 // Tick advances the dwell and leave-grace lifecycle. It returns whether the
-// preview remains active and the delay until the next lifecycle check.
-func (h handle) Tick(now time.Time) (bool, time.Duration) {
+// preview remains active, whether it should be drawn, and the delay until the
+// next lifecycle check. The card stays drawn through the leave grace: that is
+// the room the pointer has to cross from the trigger to it.
+func (h handle) Tick(now time.Time) (active, drawn bool, wait time.Duration) {
 	if h.state == nil || h.state.Target == "" {
-		return false, 0
+		return false, false, 0
 	}
 	s := h.state
 	if !s.LeaveAt.IsZero() && !s.OverlayHovered {
 		if remaining := s.LeaveAt.Sub(now); remaining > 0 {
-			return true, min(remaining, 80*time.Millisecond)
+			return true, true, min(remaining, 80*time.Millisecond)
 		}
 		s.Clear()
-		return false, 0
+		return false, false, 0
 	}
 	if remaining := s.Entered.Add(DwellDelay).Sub(now); remaining > 0 {
-		return true, remaining
+		return true, false, remaining
 	}
-	return true, 0
+	return true, true, 0
 }
 
 type NoteTarget struct {
@@ -120,12 +122,14 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	if s.Target == "" || ports.Suppressed != nil && ports.Suppressed() {
 		return
 	}
-	active, wait := h.Tick(time.Now())
+	active, drawn, wait := h.Tick(time.Now())
 	if !active {
 		return
 	}
 	if wait > 0 {
 		c.After(wait)
+	}
+	if !drawn {
 		return
 	}
 
@@ -210,7 +214,7 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, geometry *previewcard.Geometry, dispatch func(Action)) {
 	Render(c, ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
-		Anchor: anchor, Viewport: viewport, Width: 340, Height: 460, OverlayHovered: overlayHovered,
+		Anchor: anchor, Viewport: viewport, Width: popoverWidth, Height: popoverHeight, OverlayHovered: overlayHovered,
 		Document: doc, MarkdownOptions: options, Scroll: scroll, Geometry: geometry,
 	}, dispatch)
 }
