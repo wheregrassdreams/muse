@@ -13,6 +13,7 @@ import (
 	"muse/locales"
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
 )
 
@@ -39,7 +40,7 @@ func TestClearReleasesImagePreviewResources(t *testing.T) {
 	}
 
 	previewState = state{Target: "Attachments/photo.png", imagePath: "/vault/Attachments/photo.png", imageAsset: &markdownui.ImageAsset{}, imageBitmap: &ui.Bitmap{}}
-	previewState.Hover("Projects/Target", 1, 2, ui.Rect{}, time.Now(), time.Second)
+	previewState.Hover("Projects/Target", overlayui.Anchor{Note: "Source.md", From: 1, To: 2}, time.Now(), time.Second)
 	if previewState.ImagePath() != "" || previewState.HasImageAsset() || previewState.ImageBitmap() != nil {
 		t.Fatalf("changing hover target retained previous image resources: %+v", previewState)
 	}
@@ -302,15 +303,16 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 // room that belongs to neither, so the preview stays open along that path,
 // closes once the pointer is far to its side, and keeps its leave grace.
 func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
+	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
+	trigger := overlayui.Anchor{Note: "Target.md", From: 0, To: 6}
 	controller := NewController(ControllerOptions{Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		Anchor:      func(_ *ui.Context, snapshot Snapshot) ui.Rect { return snapshot.LinkBounds },
-		ContentPane: func() ui.Rect { return ui.Rect{W: 1280, H: 860} },
+		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return anchor, true },
+		ContentPane:   func() ui.Rect { return ui.Rect{W: 1280, H: 860} },
 	}})
-	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
-	controller.Hover("Target", anchor.X, anchor.Y, anchor)
+	controller.Hover("Target", trigger)
 	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
@@ -325,7 +327,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 
 	// The pointer leaves the link; the card stays drawn through the grace,
 	// so it can be crossed to.
-	controller.Hover("", 0, 0, ui.Rect{})
+	controller.Hover("", overlayui.Anchor{})
 	tester.Frame()
 	if !controller.IsOpen() || !tester.HasText("Preview body") {
 		t.Fatal("the preview vanished when the pointer left the trigger")
@@ -339,7 +341,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 		x, y := float32(float64(ax)+at*float64(bx-ax)), float32(float64(ay)+at*float64(by-ay))
 		if anchor.Contains(x, y) {
 			// A point still on the trigger is the host's own hover.
-			controller.Hover("Target", x, y, anchor)
+			controller.Hover("Target", trigger)
 		}
 		tester.Move(x, y)
 		tester.Frame()
@@ -570,10 +572,10 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		Anchor:      func(*ui.Context, Snapshot) ui.Rect { return ui.Rect{X: 20, Y: 200, W: 80, H: 20} },
-		ContentPane: func() ui.Rect { return pane },
+		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
+		ContentPane:   func() ui.Rect { return pane },
 	}})
-	controller.Hover("Target", 20, 200, ui.Rect{X: 20, Y: 200, W: 80, H: 20})
+	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
@@ -597,8 +599,9 @@ func TestPreviewNeedsAContentPane(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
+		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
 	}})
-	controller.Hover("Target", 20, 200, ui.Rect{X: 20, Y: 200, W: 80, H: 20})
+	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)

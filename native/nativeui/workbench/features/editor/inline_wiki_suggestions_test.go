@@ -176,7 +176,7 @@ func TestSquareBracketPairIsDisabledInCode(t *testing.T) {
 func TestWikiHoverReportsOnlyNonEmbeddedTargets(t *testing.T) {
 	h := newHarness(t, "[[Target]] and ![[Embedded]]")
 	var events []string
-	h.e.opts.OnWikiLinkHover = func(target string, _, _ float32, _ ui.Rect) { events = append(events, target) }
+	h.e.opts.OnWikiLinkHover = func(target string, _, _ int) { events = append(events, target) }
 	from := strings.Index(h.e.Source(), "Target") + 2
 	x, y, ok := h.e.WindowPoint(from)
 	if !ok {
@@ -199,13 +199,13 @@ func TestWikiHoverReportsOnlyNonEmbeddedTargets(t *testing.T) {
 	}
 }
 
-func TestWikiHoverCallbackIncludesVisibleLinkBounds(t *testing.T) {
+func TestWikiHoverCallbackReportsTheLinkRange(t *testing.T) {
 	const src = "Before [[Target|visible label]] after."
 	h := newHarness(t, src)
 	var gotTarget string
-	var gotBounds ui.Rect
-	h.e.opts.OnWikiLinkHover = func(target string, _, _ float32, bounds ui.Rect) {
-		gotTarget, gotBounds = target, bounds
+	var gotFrom, gotTo int
+	h.e.opts.OnWikiLinkHover = func(target string, from, to int) {
+		gotTarget, gotFrom, gotTo = target, from, to
 	}
 	x, y := pointForSource(t, h.e, strings.Index(src, "visible label")+3)
 	h.e.hover(x, y)
@@ -213,8 +213,15 @@ func TestWikiHoverCallbackIncludesVisibleLinkBounds(t *testing.T) {
 	if gotTarget != "Target" {
 		t.Fatalf("hover target = %q, want Target", gotTarget)
 	}
-	if gotBounds.W <= 0 || gotBounds.H <= 0 || !gotBounds.Contains(x, y) {
-		t.Fatalf("hover callback bounds %+v do not contain link pointer (%v,%v)", gotBounds, x, y)
+	// The callback carries the link's source range, the anchor a preview
+	// resolves on every frame, and that range still holds the pointer now.
+	want := strings.Index(src, "[[")
+	if gotFrom != want || gotTo != want+len("[[Target|visible label]]") {
+		t.Fatalf("hover range = [%d,%d), want the link source range [%d,%d)", gotFrom, gotTo, want, want+len("[[Target|visible label]]"))
+	}
+	bounds, ok := h.e.RangeRect(gotFrom, gotTo)
+	if !ok || bounds.W <= 0 || bounds.H <= 0 || !bounds.Contains(x, y) {
+		t.Fatalf("resolved range %+v (ok=%v) does not contain link pointer (%v,%v)", bounds, ok, x, y)
 	}
 }
 

@@ -50,7 +50,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 		return ok
 	})
 	trigger := ui.Rect{X: 1000, Y: 700, W: 80, H: 20}
-	a.hoverWikiLinkAt("Target", trigger.X, trigger.Y, trigger)
+	a.hoverWikiLink("Target", trigger.X, trigger.Y)
 	time.Sleep(linkpreview.DwellDelay + 20*time.Millisecond)
 	a.openWorkspaceSearch()
 	tt.Frame()
@@ -75,7 +75,7 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 		return ok
 	})
 	trigger := ui.Rect{X: 300, Y: 80, W: 140, H: 20}
-	a.hoverWikiLinkAt("Projects/Atlas/Overview", trigger.X, trigger.Y, trigger)
+	a.hoverWikiLink("Projects/Atlas/Overview", trigger.X, trigger.Y)
 	time.Sleep(linkpreview.DwellDelay + 20*time.Millisecond)
 	tt.Frame()
 	card, ok := tt.Find("链接预览")
@@ -171,8 +171,14 @@ func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
 	tt.Move(x, y)
 	tt.Frame()
 	preview := a.linkPreview.Snapshot()
-	if preview.Target != "Projects/Atlas/Overview" || preview.LinkBounds.W <= 0 || !preview.LinkBounds.Contains(preview.X, preview.Y) {
-		t.Fatalf("actual pointer hover did not report the visible link bounds: preview=%+v moved=(%.1f,%.1f) source=%q texts=%q", preview, x, y, a.noteEditor().Source(), tt.Texts())
+	if preview.Target != "Projects/Atlas/Overview" || !preview.Anchor.Valid() {
+		t.Fatalf("actual pointer hover did not report the link anchor: preview=%+v moved=(%.1f,%.1f) source=%q texts=%q", preview, x, y, a.noteEditor().Source(), tt.Texts())
+	}
+	// The anchor is the document place, and this frame's rect out of it still
+	// holds the pointer: the preview is placed on the link the pointer found.
+	bounds, ok := a.noteEditor().NavigationCommands().RangeRect(preview.Anchor.From, preview.Anchor.To)
+	if !ok || bounds.W <= 0 || !bounds.Contains(x, y) {
+		t.Fatalf("resolved preview anchor %+v (ok=%v) does not hold the hovered point (%.1f,%.1f)", bounds, ok, x, y)
 	}
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
