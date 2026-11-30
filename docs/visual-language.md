@@ -19,6 +19,14 @@ of that in-flight work (§5); if it is not in your checkout, the same rule is
 still implemented by hand in `previewcard.scrollEdges`, `header_fade.go` and the
 sidebar's `Render`.
 
+**Verified again, and partly repaired, on 2026-12-01.** The audit's four
+user-visible divergences were fixed rather than only recorded: the three lists'
+hard-coded blue and the search pane's selection-equals-hover (§3, §4), the raw
+table that lost its selection (§2), the chained footer glyph with the ink floors
+it broke (§10), and the marker and eyebrow under their floors (§10, §19). Their
+entries carry the new numbers and the tests that guard them; the
+[验证记录](#验证记录--how-far-to-trust-these-numbers) says which claims moved.
+
 Drag **behaviour** is not recorded here. It lives in
 [`docs/drag-and-drop.md`](drag-and-drop.md); this document records only what a
 drag *looks like* (§6, §7).
@@ -142,6 +150,11 @@ placeholder sits in it); that is the point of the rule.
   in the dark).
 - text on a slot (a raw table source) keeps `0.6 em` above and below
   (`slotPaddingEm`), so the slot hugs the lines it holds.
+- **a selected slot wears the block selection (§3) whatever it holds** — a
+  picture, a picture's Markdown line, or a raw table's source. One paint
+  (`paintSlotSurface` for fill and tint, `paintSlotOutline` for the 1.5 DIP
+  accent edge), so a table does not stop being selected when it shows its
+  source.
 - **paint only.** The slot is computed from the block's already laid-out box and
   painted behind it; it reserves no space and moves nothing. Entering and
   leaving a picture's source keeps the same slot height.
@@ -150,16 +163,13 @@ placeholder sits in it); that is the point of the rule.
 `imageSlotRadius` / `slotPaddingEm` (constants), `paintSlotSurface`,
 `paintSlotOutline`, `paintPictureSlot`, `slotForPicture` (image geometry),
 `tableSourceSlot` (raw table geometry), `paintTableSourceSlot`;
-`native/nativeui/workbench/features/editor/image_slot_test.go:TestPictureSlotIsDrawnForAMissingPicture`;
-`native/nativeui/workbench/features/editor/table_source_slot_test.go:TestTableSourceWearsTheSlot`.
+`native/nativeui/workbench/features/editor/image_slot_test.go:TestPictureSlotIsDrawnForAMissingPicture`,
+`TestSelectedPictureWearsTheSlotOutline`;
+`native/nativeui/workbench/features/editor/table_source_slot_test.go:TestTableSourceWearsTheSlot`,
+`TestSelectedTableSourceWearsTheSelection`.
 
 **Divergence** —
 
-- **The raw table's slot never shows selection.** `paintTableSourceSlot` calls
-  `paintSlotSurface(..., false)` unconditionally, so a selected raw table gets
-  the surface but not the 11 % tint / 1.5 DIP outline that a selected picture
-  gets. The comment above `tableSourceSlot` says it "keeps the slot the grid
-  does not"; it also keeps less of the selection.
 - The slot's dark surface (`#262626`) is one step from the dark `theme.Surface`
   (`#252525`) and the dark paper (`#202020`). At a glance all three are "dark
   grey"; only the context says which is a recess and which is a raised chip.
@@ -174,9 +184,10 @@ of its own box with the accent, so the mark says "this one" without recolouring
 the content inside it.
 
 **When** — a selected picture or raw block (the slot); a selected collection,
-type or tree row (the faded row tint). **Not** for hover (§4), not for a text
-selection (the document's own selection paint), not for a table's structural
-selection (its own subsystem, but the same family).
+type or tree row, and a row in quick open, the command palette, the backlinks
+list or the search results (the faded row tint). **Not** for hover (§4), not for
+a text selection (the document's own selection paint), not for a table's
+structural selection (its own subsystem, but the same family).
 
 **Form** —
 
@@ -185,50 +196,59 @@ selection (its own subsystem, but the same family).
   radius 8. The outline is stroked on the slot's own rounded edge (inside the
   slot by 1.5 DIP) and drawn *in front of* the picture, so a full-width picture
   cannot eat the outline and a narrow picture cannot grow it.
-- **A selected row** takes `theme.SidebarSelected(dark).Alpha(0.55)`:
-  - light: black 7.5 % × 0.55 = **4.125 %**;
-  - dark: white 10 % × 0.55 = **5.5 %**.
+- **A selected row** takes `theme.RowSelected(dark)` — `theme.SidebarSelected`
+  at 55 % (`rowSelectedFade`), the one token every list paints:
+  - light: black 7.5 % × 0.55 = **4.125 %** — `#dcdcdc` over the window base,
+    `#f4f4f4` over a sheet's white;
+  - dark: white 10 % × 0.55 = **5.5 %** — `#2a2a2a` over `#1e1e1e`, `#2b2b2b`
+    over a sheet's `#1f1f1f`.
+- **A row's hover** is `theme.RowHover(t.SurfaceHover)` — the surface's hover
+  fill at 60 % (`rowHoverFade`), **2.7 %** light / **4.2 %** dark. So a selected
+  row outranks a hovered one by weight as well as by the switch, which is what
+  makes the two readable as different states, not as two greys.
+- rows are **fill-only**: no outline, unlike a slot. A ring around a 28–42 DIP
+  row reads as a control, and the slot's outline exists because a picture can
+  cover its own fill.
 - selection is **exclusive** with hover: the row switch is
   `case selected: tint; case hovered: fill`, so the two never stack. That
   exclusivity, not the alpha ordering, is what keeps a selected row quiet.
+- the tint's felt weight is the **area** it covers: the search pane's 72 DIP
+  result block reads heavier than a 28 DIP tree row at the same 4.1 %.
 
-**Where** — `native/nativeui/workbench/features/editor/image_slot.go`:
+**Where** — `native/theme/chrome.go:RowSelected`, `RowHover`,
+`rowSelectedFade`, `rowHoverFade` (the weights), `SidebarSelected` (the raw tint
+the row fades, still worn whole where a *surface* is picked: a tab's drag gap, a
+card, a home chip);
+`native/nativeui/workbench/features/editor/image_slot.go`:
 `imageSlotSelectionFill` / `imageSlotSelectionBorder` / `imageSlotSelectionWidth`,
-`paintSlotSurface`, `paintSlotOutline`, `paintPictureSlot`;
+`paintSlotSurface`, `paintSlotOutline`, `paintPictureSlot`, `paintTableSourceSlot`;
 `native/nativeui/workbench/features/editor/block_drag.go:blockSelected`;
-`native/nativeui/workbench/features/sidebar/view.go:navRow`,
-`treeRow`, `typeRenameRow` and `rowSelectedFade`;
-`native/nativeui/workbench/features/sidebar/view.go:Render` (the tree's line).
+`native/nativeui/workbench/features/sidebar/view.go:navRow`, `treeRow`,
+`typeRenameRow`, `hoverFill`;
+`native/nativeui/workbench/features/quickopen/view.go:Render`;
+`native/nativeui/workbench/features/commandpalette/view.go:Render`;
+`native/nativeui/workbench/features/backlinks/view.go:row`, `context` (the band
+on the linked line — the accent at 14 % / 20 %, not a selection);
+`native/nativeui/workbench/features/search/workspace/view.go:renderResultRow`.
+Guards: `quickopen:TestSelectedRowWearsTheRowToken`,
+`commandpalette:TestSelectedCommandWearsTheRowToken`,
+`backlinks:TestSelectedBacklinkWearsTheRowToken`,
+`search/workspace:TestSelectedResultIsNotAHover`,
+`editor:TestSelectedTableSourceWearsTheSelection`, and
+`native/theme/one_selection_test.go`, which fails if any view spells the old
+blue again.
 
 **Divergence** —
 
-- **The "quieter than hover" story is arithmetically false.** The row fade lands
-  at 4.1 % (light) over a hover of 2.7 %: the selected row is *heavier* than the
-  hover, not lighter. The code comment (`rowSelectedFade`) and the review claim
-  compare it with the *unfaded* 7.5 %, which it is indeed quieter than. Since
-  hover is never painted on a selected row, the ordering only matters between
-  two adjacent rows, where "selected reads stronger" is the useful truth.
-- **Lists do not wear the accent at all.** Quick open
-  (`quickopen/view.go:Render`), the command palette
-  (`commandpalette/view.go:Render`) and backlinks
-  (`backlinks/view.go:row`) paint selection as a hard-coded blue,
-  `rgba(107, 147, 255, .20)` light / `.30` dark — roughly 5–7× the sidebar's
-  tint, and unrelated to the chosen accent. That is a third selection colour
-  (accent, faded row, blue).
-- **Backlinks' selected row has a fill but no outline**, unlike a selected slot
-  (fill + 1.5 DIP outline), and its context band uses the same blue at 14 %/20 %.
-- **Search results paint selection with the hover fill**:
-  `search/workspace/view.go:renderResultRow` uses
-  `if selected || row.Hovered() { row.Background(t.SurfaceHover) }`, so the
-  selected row and the hovered row are the same paint, and hover *is* drawn on
-  the selected row there.
-- **The tree's drop target is a fourth selection**: selected tint plus a 1 DIP
-  `SidebarText.Alpha(0.28)` border (`sidebar/view.go:treeRow`), where the slot's
-  is 1.5 DIP accent. A drop target and a selection are different states, but
-  both currently read as "the row is picked".
-- The row tint is drawn over the window base, not "under the page": the sidebar
-  is transparent on `theme.Canvas`, so the composite is with `#e5e5e5` /
-  `#1e1e1e`, not with paper.
+- **The tree's drop target is a second row mark**: selected tint plus a 1 DIP
+  `SidebarText.Alpha(0.28)` border (`sidebar/view.go:treeRow`), where a selected
+  row has no border at all. A drop target and a selection are different states,
+  but both read as "the row is picked".
+- The row tint composites with different grounds: the sidebar is transparent on
+  `theme.Canvas` (`#e5e5e5` / `#1e1e1e`), while quick open, the palette, the
+  backlinks sheet and the search pane paint `t.Background` (`#ffffff` /
+  `#1f1f1f`). One alpha, two grounds — 4.1 % of the base is a 9-step drop,
+  4.1 % of white is an 11-step drop.
 
 ## 4. 悬停 / Hover
 
@@ -239,35 +259,38 @@ and nothing more; it must never be mistakable for selection.
 row, not on a row that is a drop target, and not on the block a drag is
 carrying (that block gets the page fade, §7).
 
-**Form** — `hoverFill` = `SurfaceHover.Alpha(0.6)`:
+**Form** — a row's wash is `theme.RowHover(t.SurfaceHover)` = `SurfaceHover` at
+`rowHoverFade` 0.6; a tab, a button or a control takes `SurfaceHover` whole:
 
-- light: black 4.5 % × 0.6 = **2.7 %**;
-- dark: white 7 % × 0.6 = **4.2 %**.
+- row, light: black 4.5 % × 0.6 = **2.7 %**; dark: white 7 % × 0.6 = **4.2 %**;
+- control/tab, light: **4.5 %**; dark: **7 %**.
 
 The row/group keeps its own radius (§15); hover changes the fill only, never the
 metrics. Icon buttons are the exception that proves the rule: they lift their
 *paper opacity* (`0.72 → 0.88`, §16) instead of laying a grey wash over a
 translucent fill.
 
-**Where** — `native/nativeui/workbench/features/sidebar/view.go:hoverFill`
-(the one function) and its callers `brandRow`, `iconButton`, `navRow`, `treeRow`,
-`eyebrow`; `native/nativeui/workbench/framework/shell/app_layout.go:applyTheme`
+**Where** — `native/theme/chrome.go:RowHover`, `rowHoverFade` (the weight);
+`native/nativeui/workbench/features/sidebar/view.go:hoverFill` and its callers
+`brandRow`, `iconButton`, `navRow`, `treeRow`, `eyebrow`;
+`native/nativeui/workbench/features/quickopen/view.go:Render`,
+`commandpalette/view.go:Render`, `backlinks/view.go:row`,
+`search/workspace/view.go:renderResultRow` (the lists);
+`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme`
 (the `SurfaceHover` values).
 
 **Divergence** —
 
-- **"Lighter than selected" is true only against the unfaded tint.** 2.7 % vs
-  4.125 % means hover is lighter than a selected row; both are quiet, and the
-  switch keeps them apart. Stated as a strict ordering the sentence is wrong.
-- **One token, three strengths.** The sidebar multiplies by 0.6 (2.7 %), but the
-  tab strip (`tabs/view.go:tabView`, `stripPills`), quick open, the command
-  palette and backlinks use `t.SurfaceHover` at full alpha (4.5 % / 7 %), and
-  action buttons lift opacity instead. The same "hover" is 1.67× stronger on a
-  tab than on a row.
-- Search results paint the selected row with the hover fill (§3), so there hover
-  and selection are one paint.
+- **Two strengths, by role.** The sidebar's rows and the four list surfaces now
+  all take the 0.6 fade (2.7 % / 4.2 %), which is what makes a selected row in
+  them read as stronger than the hover beside it. A tab
+  (`tabs/view.go:tabView`, `stripPills`) still takes the full `SurfaceHover`
+  (4.5 % / 7 %) because it is a paper pill, not a row — 1.67× the wash of the row
+  it sits above. The settings list, the outline, the properties panel and the
+  assistant panel still hover at full alpha too, so "hover" is one name with two
+  weights, chosen per surface rather than by one rule.
 - The panel drawer's handle has no fill at all: it uses the grip's opacity ramp
-  (`grip.Alpha`, §8), so the app's pointer feedback has a fourth spelling.
+  (`grip.Alpha`, §8), so the app's pointer feedback has a third spelling.
 
 ## 5. 溢出渐隐 / Overflow fade
 
@@ -531,31 +554,49 @@ what they only need to locate, body ink for prose, eyebrow ink for labels; and
 secondary ink must be *lighter* than primary in **both** appearances, or the
 hierarchy inverts in one of them.
 
-**When** — every glyph in chrome. **Not** for disabled states (opacity), danger
-(its own red), links (accent-derived), or code (the editor's token colours).
+**When** — every glyph and every quiet line of text in chrome. **Not** for
+disabled states (opacity), danger (its own red), links (accent-derived), or code
+(the editor's token colours).
 
-**Form** —
+**Form** — two ladders, not one: **glyphs** (primary, quiet) and **text**
+(body, muted, eyebrow). A token from one ladder is not ranked against the other;
+what a reader compares is two glyphs side by side, or two words side by side.
 
 | Role | Light | Dark | Notes |
 | --- | --- | --- | --- |
-| primary icon `SidebarIcon` | black **68 %** | white **60 %** | ~6.5:1 on the band |
-| quiet ink `SidebarIconQuiet` | black **58 %** | white **52 %** | ≥ 4.5:1 on Canvas; **do not chain another Alpha** |
+| primary icon `SidebarIcon` | black **68 %** | white **60 %** | 7.2:1 / 6.7:1 on the base |
+| quiet ink `SidebarIconQuiet` | black **58 %** | white **52 %** | 5.0:1 / 5.4:1 on Canvas; **do not chain another Alpha** |
 | row label `SidebarText` | `#262626` | `#ededed` | |
-| body `MarkdownColors.Body` | `#444442` | `#d6d6d2` | on paper |
-| eyebrow `Eyebrow` | black **42 %** | white **50 %** | ~3:1 light, ~5:1 dark |
-| muted UI | `#6e6e78` | `#a9a9a9` | `applyTheme` override |
+| body `MarkdownColors.Body` | `#444442` | `#d6d6d2` | 9.4:1 / 11.2:1 on paper |
+| muted body `theme.TextMuted` | `#65656f` | `#9c9c9c` | 4.6:1 on the base, 5.6:1 on paper; **text only, never a glyph** |
+| eyebrow `Eyebrow` | black **56 %** | white **50 %** | 4.6:1 / 5.1:1 on the base |
 
-- the rule is an **ordering**, not a value: quiet < primary < label in perceived
+- the glyph rule is an **ordering**, not a value: quiet < primary in perceived
   contrast, in both modes. On dark, "lighter" means closer to the background
   (lower white alpha); on light, closer to the background (lower black alpha).
+- the **floors** are the WCAG ones: 3:1 for furniture a reader only locates (the
+  Markdown marker, §19), 4.5:1 for anything with words in it — the eyebrow, the
+  quiet glyphs and their counts — and for the muted body ink, which carries the
+  note's path. Both floors are measured in
+  `native/theme/ink_floor_test.go:TestInkFloors`.
 - quiet ink is a *floor*: measured to keep 4.5:1 against the window base, and
   explicitly not to be multiplied again (`SidebarIconQuiet`'s comment records the
   count that a chained `Alpha` took to 4.4:1).
+- **`TextMuted` is text, not a glyph**, and it is measured against text: 4.6:1
+  on the base in light and 6.0:1 in dark, a rank under the primary *icon* (7.2 /
+  6.7). A glyph that wants that weight takes `SidebarIconQuiet`; that is why the
+  footer's settings mark is quiet ink and not `TextMuted.Alpha(0.7)`.
+- the eyebrow used to sit at 2.9:1 in light because it was treated as "quieter
+  than the quiet floor". It is text at 10.5 DIP, so it now clears 4.5:1, landing
+  at the muted body ink's own weight.
 
 **Where** — `native/theme/chrome.go`: `SidebarIcon`, `SidebarIconQuiet`,
-`SidebarText`, `Eyebrow`, `Divider`; `native/theme/markdown.go:MarkdownColors`;
-`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme` (the
-`TextMuted` values); `native/nativeui/workbench/features/sidebar/view_test.go:TestQuietGlyphsStayReadable`.
+`SidebarText`, `TextMuted`, `Eyebrow`, `Divider`;
+`native/theme/markdown.go:MarkdownColors`;
+`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme` (which sets
+`TextMuted` from `theme.TextMuted`);
+`native/nativeui/workbench/features/sidebar/view_test.go:TestQuietGlyphsStayReadable`;
+`native/theme/ink_floor_test.go:TestInkFloors`.
 
 **Divergence** —
 
@@ -564,20 +605,17 @@ hierarchy inverts in one of them.
   the same for the vault menu, while a folder's disclosure in `treeRow` and the
   section eyebrow's fold control (`eyebrowButton`) draw at `SidebarIconQuiet`.
   The chevrons a reader can see in the same column can differ by a full rank.
-- **The footer settings glyph chains an alpha**: `TextMuted.Alpha(0.7)` in
-  `sidebar/view.go:footer` — the exact pattern `SidebarIconQuiet`'s comment
-  forbids, and it lands below the quiet floor.
-- **Backlinks' meta uses `TextMuted`** for the path and the count
-  (`backlinks/view.go:row`), while its glyph uses `SidebarIconQuiet`. The two
-  quiet things in the same row are different inks.
-- **`TextMuted` is not below the primary ink**: `#a9a9a9` (169) is brighter than
-  60 % white over `#1e1e1e` (≈165) in dark, and `#6e6e78` is darker than 68 %
-  black over `#e5e5e5` (≈73) in light. So "muted UI text" is effectively a second
-  primary, and the app's real quiet ink is `SidebarIconQuiet` — only the icons
-  know it.
-- **The eyebrow is ~3:1 in light** and ~5:1 in dark. It is deliberately quieter
-  than the quiet-ink floor; if that is intended for labels, it should be stated,
-  because it is the one token that changes legibility class between appearances.
+- **Two ladders meet in one row.** Backlinks' glyph is `SidebarIconQuiet` and its
+  path and count are `TextMuted` (`backlinks/view.go:row`). That is defensible —
+  a glyph and a word, each on its own ladder — but on the sheet the two land at
+  nearly the same weight (5.3:1 light / 5.5:1 dark for the glyph, 5.8 / 6.0 for
+  the text), so the row reads as one quiet rank, not two.
+- **Chained alphas below the floor are still in the tree.**
+  `explorer/filetree/view.go:Render` draws its disclosure chevron at
+  `TextMuted.Alpha(0.55)` and its "cut" label at `.Alpha(0.58)`, and the
+  sidebar's empty-tree hint at `TextMuted.Alpha(0.8)`
+  (`sidebar/view.go:treeRows`) — the pattern this entry forbids, in surfaces this
+  pass did not own.
 
 ## 11. 眉标 / Eyebrow
 
@@ -620,7 +658,8 @@ and `context` (the source label); `native/nativeui/workbench/framework/previewca
 - The card's eyebrow is weight **600**; the list's is **650**. Same semantic, two
   weights.
 - The backlinks meta row mixes two inks: the source name is eyebrow ink, the
-  count is `TextMuted` (see §10), so a single line has two "quiet" ranks.
+  count is `TextMuted`. Both now clear the text floor (§10), but they are 4.6:1
+  and 5.8:1 on the sheet, so one line still carries two weights.
 - `ui-redesign-brief.md` gives the eyebrow an **18 DIP top margin**; there is no
   such constant in the code. The 28 DIP eyebrow row is the gap, and the section
   divider adds 8 above and below. The brief also says the eyebrow is uppercase —
@@ -824,9 +863,10 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
   12 is the paper tab shape, but the same 12 is used for a hovered *inactive*
   tab, so a hover fill and a selected pill share a corner while the sidebar's
   hover pill does not.
-- Heights 26 / 28 / 32, and the backlinks/palette/quick-open rows are 30 with
-  radius 6; the search result's "pill" is a 72 DIP block whose fill has no
-  visible corner. The family is wider than the three surfaces named here.
+- Heights 26 / 28 / 32, and the backlinks and palette rows are 30 with radius 6
+  while quick open's is 42; the search result's "pill" is a 72 DIP block whose
+  fill has no visible corner. The family is wider than the three surfaces named
+  here.
 - The eyebrow contains its own pills (the plus and fold buttons at radius 5), so
   a pill-inside-a-pill is the normal case there, not an exception.
 - The brand pill's hover is `hoverFill` (0.6×) while the tab's is full
@@ -1016,10 +1056,12 @@ preview card, which draws the rendered note.
 
 **Form** —
 
-- markers use `MarkdownColors.Marker`: **`#b5b5b3`** light, **`#6f6f6c`** dark;
-  same font as the line, bold only where the construct is bold. At 16 DIP on
-  paper that is **about 2:1** light — deliberately below any text floor, because
-  the mark is not text to read.
+- markers use `MarkdownColors.Marker`: **`#858583`** light, **`#6f6f6c`** dark;
+  same font as the line, bold only where the construct is bold. That is
+  **3.6:1** on paper and **3.3:1** on a slot in light, and **3.2:1** on paper /
+  **3.0:1** on a slot in dark — above the 3:1 non-text floor, because the mark
+  has to be locatable, and deliberately under the 4.5:1 text floor, because it
+  is not there to be read.
 - picture source: `![` and `](` and the closing `)` are markers; the alt text is
   body ink (muted); the **destination/URL is link ink** (accent-derived
   `theme.From(accent).Link`, tuned to ≥ 4.5:1). Wiki embeds use `![[` / `]]` as
@@ -1041,9 +1083,11 @@ markers, code panels).
 
 **Divergence** —
 
-- **The marker is dimmer than the quiet-ink floor** (about 2:1 light) while the
-  eyebrow is ~3:1 and the quiet ink ≥ 4.5:1. Three "quiet" ranks, no shared
-  floor; the marker is the only one whose job is explicitly "not to be read".
+- **The furniture rank is a floor, not a free choice.** The marker is the one ink
+  measured against 3:1 rather than 4.5:1; `#b5b5b3` was 2:1 and unreadable at any
+  zoom. The ranks now read: marker 3.2–3.6:1 (furniture), eyebrow 4.6:1, muted
+  text 4.6:1, quiet glyphs 5.0:1, primary 7.2:1 (§10) — five inks, each with a
+  stated floor (`theme/ink_floor_test.go`).
 - **The external-link arrow is neither furniture nor content**: it is drawn in
   the link span at 0.72× with underline explicitly off, so it inherits the link's
   colour but not its underline. A reader cannot tell whether it is a mark or a
@@ -1096,8 +1140,9 @@ Before a visual change lands, answer these:
       fade's keep-out (§5), the header's 12 DIP gutter?
 - [ ] Does it honour the **ink hierarchy** — primary / quiet / body / eyebrow —
       and does the quiet ink stay ≥ 4.5:1 with no chained `Alpha` (§10)?
-- [ ] Does **hover** ever paint on a selected row, and does **selection**
-      combine fill + outline the way its family does (§3, §4)?
+- [ ] Does **hover** ever paint on a selected row, and does **selection** use
+      `theme.RowSelected` for a row (fill-only) or the accent fill + outline for
+      a block, outranking the hover it replaces (§3, §4)?
 - [ ] Does the **fade** appear only on an edge with hidden content, stop at the
       bar, and take no input (§5)?
 - [ ] Is a smaller version of the surface the **same paper** (radius may change,
@@ -1122,7 +1167,7 @@ that entry's `Divergence`:
 | --- | --- | --- |
 | 1 | the popover is the same card paper | its own box: radius 14, `PaperBorder`, one shadow |
 | 3 | a selected row is quieter than hover | 4.1 % vs 2.7 % — heavier; only quieter than the unfaded 7.5 % |
-| 4 | hover is lighter than selected | true only against the unfaded tint |
+| 4 | hover is lighter than selected | true for rows (2.7 % vs 4.1 %); a tab still takes the full 4.5 % |
 | 5 | every edge is the surface's own colour | the tab strip fades in black 7 %, the header in a blur |
 | 11 | uppercase, tracked, 0.85–0.9 × body | no case or tracking; 0.72 / 0.81 / 0.84 / 0.95 depending on the surface |
 | 12 | 2.0× page, 1.25× card | 2.5× page, 2.2× card fallback; 1.25 is the card's H3 |
@@ -1135,6 +1180,23 @@ The other nine matched. The tree moved while this was written (the shared
 `overflowfade` package, the table's horizontal fade and the mermaid view
 transform all landed during the pass); they are folded in above, and §5's
 reach table is the part most likely to grow next.
+
+**The 2026-12-01 pass fixed five divergences rather than recording them.** Each
+row below is the *code* now, and each is guarded by a test, so a drift is a
+failure and not a paragraph:
+
+| § | Before | After | Guard |
+| --- | --- | --- | --- |
+| 2 | a selected raw table passed `selected: false` | slot fill + 0.11 accent + 1.5 DIP outline | `TestSelectedTableSourceWearsTheSelection` |
+| 3 | three lists painted `rgba(107, 147, 255, …)`; search painted select = hover | one `theme.RowSelected`: 4.125 % / 5.5 %, the sidebar's own tint (the sidebar now calls the token too) | the three `TestSelected…WearsTheRowToken` tests, `TestSelectedResultIsNotAHover`, `theme/one_selection_test.go` |
+| 4 | the lists hovered at the full 4.5 % / 7 % | `theme.RowHover`: 2.7 % / 4.2 %, under the selected row | the same pixel tests |
+| 10 | footer glyph `TextMuted.Alpha(0.7)`; eyebrow 2.9:1; `TextMuted` #a9a9a9 (7.0:1) over the primary (6.7:1) | footer glyph `SidebarIconQuiet` (5.0:1); eyebrow 4.6:1; `theme.TextMuted` 4.6:1 base / 6.0:1 dark, under the primary | `TestQuietGlyphsStayReadable`, `theme/ink_floor_test.go` |
+| 19 | marker `#b5b5b3`, 2.0:1 on paper | `#858583`, 3.6:1 paper / 3.3:1 slot (dark unchanged at 3.2:1) | `theme/ink_floor_test.go` |
+
+One number outside the table above was also corrected by measurement: §15's
+"the backlinks/palette/quick-open rows are 30" — quick open's is **42**, the
+palette's and backlinks' are 30. The divergences left listed in §1, §5–§18 are
+unchanged.
 
 ## 缺口 / Gaps
 
@@ -1155,29 +1217,22 @@ What this catalogue cannot pin down yet, in the order it is likely to bite:
    this catalogue: the resting chrome (zoom readout? reset?) and the ink it
    wears are not recorded, and the diagram is the one block whose "fits the card"
    rule is a scale rather than a crop.
-4. **The list-selection blue.** Quick open, the command palette and backlinks
-   share a hard-coded `rgba(107, 147, 255, …)` that is neither the accent nor the
-   faded row (§3). Which one wins is a product decision, not a cleanup; until it
-   is made, this document records the split rather than choosing.
-5. **The popover's own paper.** Radius 14 + `PaperBorder` + one shadow (§1) is a
+4. **The popover's own paper.** Radius 14 + `PaperBorder` + one shadow (§1) is a
    fourth card chrome. Reconciling it with `DressCard` changes the hover preview's
    weight, so it needs its own decision.
-6. **The overflow-fade numbers.** The shared `overflowfade` package now owns the
+5. **The overflow-fade numbers.** The shared `overflowfade` package now owns the
    *rule* (§5), but six reaches and three keep-outs remain per surface, and the
    set is growing as surfaces join. Whether a card, a strip, a table column and a
    sidebar should share a reach is open.
-7. **Near-paper greys.** `#1e1e1e` vs `#1f1f1f`, `#202020` vs `#252525` vs
+6. **Near-paper greys.** `#1e1e1e` vs `#1f1f1f`, `#202020` vs `#252525` vs
    `#262626`: a token pass needs a naming rule (which is a recess, which is a
    raised chip, which is the page) before these can be collapsed without changing
    look.
-8. **Quiet-ink floors.** The eyebrow (~3:1 light) and the marker (~2:1) are
-   below the quiet floor on purpose, but "on purpose" is not written anywhere but
-   here; a future accessibility pass will ask.
-9. **The reading-padding split.** X/Y are new; a host setting one axis silently
+7. **The reading-padding split.** X/Y are new; a host setting one axis silently
    inherits the other's width-derived value. Whether a card should be allowed to
    set only the horizontal margin is not decided.
-10. **Surfaces introduced before this document.** The backlinks sheet, the search
-    pane, the command palette and the assistant panel each grew their own row
-    chrome, list padding and loading state. They are listed where they diverge
-    (§3, §4, §10, §18), but they have not been walked against the catalogue as a
-    whole.
+8. **Surfaces introduced before this document.** The backlinks sheet, the search
+   pane, the command palette and the assistant panel each grew their own row
+   chrome, list padding and loading state. They are listed where they diverge
+   (§3, §4, §10, §18), but they have not been walked against the catalogue as a
+   whole.
