@@ -35,6 +35,15 @@ type Decoded struct {
 // Decode validates compressed input and pixel budgets before allocating large
 // raster planes. It publishes intrinsic dimensions before pixel decoding.
 func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
+	return DecodeAt(data, 0, onSize)
+}
+
+// DecodeAt decodes a still image for a target display width in pixels, so a
+// card keeps the pixels it draws instead of the source's. It never upscales:
+// a source narrower than the target is kept at its own size. width 0 keeps
+// the source resolution, which is what the document and editor surfaces need.
+// Intrinsic dimensions are still reported from the header, before the pixels.
+func DecodeAt(data []byte, width int, onSize func(image.Point)) (Decoded, error) {
 	if len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a") {
 		budget, err := inspectGIFFrameBudget(data)
 		if err != nil {
@@ -87,7 +96,7 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 	if err := checkRasterDecodePixelBudget(data); err != nil {
 		return Decoded{}, err
 	}
-	if img, ok := decodeLargePNGAtDisplaySize(data); ok {
+	if img, ok := decodeLargePNGAtDisplaySize(data, width); ok {
 		return Decoded{Frames: []image.Image{img}}, nil
 	}
 	img, format, err := image.Decode(bytes.NewReader(data))
@@ -100,6 +109,9 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 	if format == "jpeg" {
 		img = orientJPEG(img, jpegOrientation(data))
 	}
+	// Downsample before the RGBA copy, so a card never allocates the source
+	// plane it would throw away a frame later.
+	img = downscaleToWidth(img, width)
 	return Decoded{Frames: []image.Image{canonicalRGBA(limitInlineImagePixels(img))}}, nil
 }
 
