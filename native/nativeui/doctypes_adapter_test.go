@@ -38,7 +38,12 @@ func TestChildrenShowsImagesButHidesOtherBinaryFiles(t *testing.T) {
 }
 
 func TestCommonImagesAreVisibleButNotEditable(t *testing.T) {
-	for _, ext := range []string{"png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "avif"} {
+	// The union the renderer draws: no format that used to be visible became
+	// hidden, and the ones a drop now embeds are visible too.
+	for _, ext := range []string{
+		"png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "avif",
+		"heic", "heif", "ico", "tif", "tiff",
+	} {
 		path := "image." + ext
 		if !doctypes.IsImagePath(path) || !doctypes.IsVisibleWorkspacePath(path) {
 			t.Errorf("%q should be shown in the file tree", path)

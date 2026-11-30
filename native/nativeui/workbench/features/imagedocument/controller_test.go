@@ -179,3 +179,33 @@ func TestControllerIgnoresEmptyPath(t *testing.T) {
 		t.Fatal("empty path replaced current image")
 	}
 }
+
+// TestControllerKeepsAnUndecodableImageOpen pins the failure state a .heic
+// shows: it is classified as an image, so the document opens and reports the
+// decode error the view paints instead of refusing or blanking the pane.
+func TestControllerKeepsAnUndecodableImageOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "scan.heic")
+	if err := os.WriteFile(path, []byte("not a heic"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	host := newFakeHost()
+	var decodeErrors []string
+	controller := NewController(Ports{
+		Host: host,
+		Placement: func() hosting.Placement {
+			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
+		},
+		Files:         func() images.LocalFiles { return imagefiles.New() },
+		OnDecodeError: func(path string) { decodeErrors = append(decodeErrors, path) },
+	})
+	if err := controller.Open(path, true); err != nil {
+		t.Fatal(err)
+	}
+	content, ok := host.content.(*Content)
+	if !ok || content.IsClosed() || content.state.HasImage() {
+		t.Fatalf("hosted content = %T; closed=%v image=%v", host.content, ok && content.IsClosed(), ok && content.state.HasImage())
+	}
+	if len(decodeErrors) != 1 || decodeErrors[0] != path {
+		t.Fatalf("decode errors = %v, want %q", decodeErrors, path)
+	}
+}

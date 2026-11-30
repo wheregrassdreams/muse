@@ -143,3 +143,30 @@ func TestCatalogRejectsMissingOutsideHiddenAndSymlinkPaths(t *testing.T) {
 		}
 	}
 }
+
+// TestBareNameImageResolutionFollowsTheRenderer pins the formats the renderer
+// draws but nothing decodes: .ico, .tiff and .heic must resolve as bare-name
+// image targets, or a wiki embed draws a picture the catalog cannot find.
+func TestBareNameImageResolutionFollowsTheRenderer(t *testing.T) {
+	root := t.TempDir()
+	paths := make(map[string]string)
+	for _, name := range []string{"assets/logo.ico", "assets/scan.heic", "assets/photo.tiff"} {
+		paths[name] = write(t, root, name)
+	}
+	write(t, root, "notes/keep.md")
+	c := catalogForTest(t, root)
+	want := []string{"assets/logo.ico", "assets/photo.tiff", "assets/scan.heic"}
+	if got := c.ImagePaths(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("ImagePaths() = %#v, want %#v", got, want)
+	}
+	for name, want := range map[string]string{
+		"logo.ico": "assets/logo.ico", "SCAN.HEIC": "assets/scan.heic", "photo.tiff": "assets/photo.tiff",
+	} {
+		if got := c.FindImage(name); got != paths[want] {
+			t.Errorf("FindImage(%q) = %q, want %q", name, got, paths[want])
+		}
+	}
+	if got := c.FindImage("keep.md"); got != "" {
+		t.Errorf("a note resolved as an image: %q", got)
+	}
+}
