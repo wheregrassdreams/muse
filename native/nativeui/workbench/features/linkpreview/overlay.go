@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 )
 
 const (
@@ -165,8 +166,13 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	previewDoc := markdown.Parse(PreviewSource(note.Source, note.Offset))
 	options.BaseDir = filepath.Join(note.Root, filepath.Dir(note.Path))
 	options.AssetRoot = note.Root
-	linkpreviewRenderMarkdown(c, note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, func(hovered bool) {
-		h.setOverlayHovered(hovered)
+	linkpreviewRenderMarkdown(c, note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.geometry, func(action Action) {
+		switch action.Kind {
+		case HoverChanged:
+			h.setOverlayHovered(action.Hovered)
+		case Dismiss:
+			h.Clear()
+		}
 	})
 }
 
@@ -193,14 +199,10 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 	})
 }
 
-func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, hover func(bool)) {
+func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, geometry *previewcard.Geometry, dispatch func(Action)) {
 	Render(c, ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
 		Anchor: anchor, Viewport: viewport, Width: 340, Height: 460, OverlayHovered: overlayHovered,
-		Document: doc, MarkdownOptions: options,
-	}, func(action Action) {
-		if action.Kind == HoverChanged && hover != nil {
-			hover(action.Hovered)
-		}
-	})
+		Document: doc, MarkdownOptions: options, Scroll: scroll, Geometry: geometry,
+	}, dispatch)
 }

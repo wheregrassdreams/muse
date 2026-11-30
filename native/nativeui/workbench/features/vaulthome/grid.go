@@ -4,8 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/notepreview"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/previewcard"
 )
 
 // GridState keeps the collection grid between frames: the layout it last
@@ -173,11 +172,16 @@ func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, c
 // inside exactly this height, so the masonry's room and the rendered
 // preview cannot ask for different cards.
 func cardHeight(card Card, width float32) float32 {
-	chrome := float32(2 * cardPadding)
-	contentW := width - 2*cardPadding
-	limit := width/cardA4 - chrome
-	metrics := markdownui.PreviewMetricsFor(contentW, 0, 1)
-	h := chrome + notepreview.EstimateHeight(card.Doc, card.Meta, card.Title, metrics, limit)
+	// The preview card measures itself: both of its paddings, its chrome
+	// and its blocks, stopped at the tallest a sheet's viewport may be.
+	opts := previewcard.ViewModel{
+		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
+		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
+	}
+	if width > 0 {
+		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+	}
+	h := previewcard.EstimateHeight(opts)
 	return min(max(h, width*1.15), width/cardA4)
 }
 
