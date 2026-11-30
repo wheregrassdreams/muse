@@ -217,3 +217,65 @@ func TestTheSelectedSlotOutlineIsTheSlotRect(t *testing.T) {
 		}
 	}
 }
+
+// TestTheSelectedSlotKeepsItsLineInsideTheRoundedEdge pins that the block's
+// selection paint stops at the slot's rounded edge. The selection is the
+// block's own line box — taller than the picture, with square corners — and
+// the rounded slot is painted over it, so the line used to show as a band
+// under the picture and in the slot's corner cut-outs.
+func TestTheSelectedSlotKeepsItsLineInsideTheRoundedEdge(t *testing.T) {
+	// A picture wider than the column is scaled to it, so its line box spans
+	// the slot and reaches its corners.
+	h, imageAt := pictureBlockHarness(t, 2000, 800, VimWalkLines)
+	hit := h.e.imageHits[0]
+	h.tt.ClickAt(h.e.elemRect.X+hit.box.X+hit.box.W/2, h.e.elemRect.Y+hit.box.Y+hit.box.H/2)
+	h.frame()
+	leaf := h.e.leafAt(imageAt)
+	if !h.e.blockSelected(leaf) {
+		t.Fatal("clicking the picture did not select its block")
+	}
+	_, slot, _, ok := h.e.pictureGeometry(leaf)
+	if !ok {
+		t.Fatal("the selected picture has no slot")
+	}
+	s := h.e.painterBox(slot)
+	img := h.tt.Image()
+	page := rgbaAt(img, int(h.e.elemRect.X)+4, int(s.Y+s.H/2))
+
+	for _, corner := range []struct {
+		name string
+		x, y int
+	}{
+		{"top-left", int(s.X), int(s.Y) + 1},
+		{"top-right", int(s.X+s.W) - 1, int(s.Y) + 1},
+		{"bottom-left", int(s.X), int(s.Y+s.H) - 2},
+		{"bottom-right", int(s.X+s.W) - 1, int(s.Y+s.H) - 2},
+	} {
+		if got := rgbaAt(img, corner.x, corner.y); got != page {
+			t.Fatalf("the slot's %s corner cut-out = %+v, want the page %+v (slot %+v)",
+				corner.name, got, page, s)
+		}
+	}
+	// The line is taller than the slot, so none of it may show below it.
+	for _, x := range []int{int(s.X) + 2, int(s.X + s.W/2), int(s.X+s.W) - 2} {
+		if got := rgbaAt(img, x, int(s.Y+s.H)+1); got != page {
+			t.Fatalf("the picture's line shows below the slot at x=%d: %+v, want the page %+v", x, got, page)
+		}
+	}
+
+	// A narrow picture leaves the slot's tint beside it: clipping the line
+	// must not take the selected fill away.
+	h2, imageAt2 := pictureBlockHarness(t, 160, 80, VimWalkLines)
+	hit2 := h2.e.imageHits[0]
+	h2.tt.ClickAt(h2.e.elemRect.X+hit2.box.X+hit2.box.W/2, h2.e.elemRect.Y+hit2.box.Y+hit2.box.H/2)
+	h2.frame()
+	_, slot2, _, ok := h2.e.pictureGeometry(h2.e.leafAt(imageAt2))
+	if !ok {
+		t.Fatal("the selected narrow picture has no slot")
+	}
+	s2 := h2.e.painterBox(slot2)
+	wantFill := over(h2.e.lk.accent.Alpha(imageSlotSelectionFill), theme.Slot(h2.e.lk.dark))
+	if got := rgbaAt(h2.tt.Image(), int(s2.X)+8, int(s2.Y+s2.H/2)); !nearColor(got, wantFill, 2) {
+		t.Fatalf("the selected slot's tint beside the picture = %+v, want %+v", got, wantFill)
+	}
+}

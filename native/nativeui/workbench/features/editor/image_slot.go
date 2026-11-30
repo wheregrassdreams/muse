@@ -285,6 +285,21 @@ func (e *Editor) pictureSlotFor(l *leaf, v *leafView, r ui.Rect) (ui.Rect, ui.Re
 	return slot, picture, true
 }
 
+// pictureSlotBox returns a picture block's slot in the painter's coordinates.
+// The slot's surface is painted over the block's own line, so a fill the line
+// carries — a selection, a search match — has to keep to the slot's rounded
+// edge; a line-height rectangle behind it would show past that edge.
+func (e *Editor) pictureSlotBox(l *leaf) (ui.Rect, bool) {
+	if l == nil || l.view == nil || l.view.pictureEntered || !pictureOnlyView(l.view) {
+		return ui.Rect{}, false
+	}
+	_, slot, _, ok := e.pictureGeometry(l)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	return e.painterBox(slot), true
+}
+
 // painterBox turns a box in document coordinates into the painter's. The
 // document is laid out in its own space and the scroll container moves only
 // the document's origin, so this is the one conversion a block box makes: the
@@ -354,6 +369,24 @@ func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
 	}
 }
 
+// paintPictureInSlot draws a picture inside its slot, clipped to the slot's
+// rounded edge. A picture clips its own corners to a smaller radius than the
+// slot's, so one that fills the column would paint past the slot's corner; the
+// slot is the shape, the picture is what it holds.
+func (e *Editor) paintPictureInSlot(p *ui.Painter, o *object, picture, slot ui.Rect) {
+	o.refreshAssetBitmap()
+	if o.bmp == nil {
+		// A picture still loading, or a file that is not there, draws its
+		// placeholder in the slot; the slot is already its surface.
+		e.paintObjectWithPanel(p, o, picture, false)
+		return
+	}
+	e.renderScratch.addBlock(render.Block{
+		Kind: render.ImageBlock, Bounds: picture, Clip: slot, ClipRadius: imageSlotRadius,
+		Resource: e.renderScratch.resources.addImage(o.bmp), Alt: o.alt,
+	})
+}
+
 // paintPictureEnteredSlot paints the slot of a picture block showing its own
 // Markdown: the same surface and selection the picture-only slot wears. It is
 // painted before the text, because the Markdown line now sits on it.
@@ -389,7 +422,11 @@ func (e *Editor) paintPictureEnteredPicture(p *ui.Painter, l *leaf, now time.Tim
 		// slot rather than the picture painting over it.
 		return
 	}
-	e.paintObjectWithPanel(p, obj, e.painterBox(doc), false)
+	slot, ok := e.pictureEnteredSlot(l)
+	if !ok {
+		return
+	}
+	e.paintPictureInSlot(p, obj, e.painterBox(doc), e.painterBox(slot))
 	e.imageHits = append(e.imageHits, imageHit{obj: obj, box: doc, leaf: l})
 	if t < 1 || eased < 1 {
 		p.AnimationFrameRate(60)
