@@ -2543,6 +2543,32 @@ func CommonCutAction() string { return Catalog.Format(i18n.Locale(), "commonCutA
 // in the language the app shows.
 func CommonCopyAction() string { return Catalog.Format(i18n.Locale(), "commonCopyAction", nil) }
 
+// CommonCopyAsMarkdown says "复制为 Markdown"
+// in the language the app shows.
+func CommonCopyAsMarkdown() string { return Catalog.Format(i18n.Locale(), "commonCopyAsMarkdown", nil) }
+
+// CommonCopyAsPlainText says "复制为纯文本"
+// in the language the app shows.
+func CommonCopyAsPlainText() string {
+	return Catalog.Format(i18n.Locale(), "commonCopyAsPlainText", nil)
+}
+
+// CommonCopiedImage says "已复制图片"
+// in the language the app shows.
+func CommonCopiedImage() string { return Catalog.Format(i18n.Locale(), "commonCopiedImage", nil) }
+
+// CommonCopiedTable says "已复制表格"
+// in the language the app shows.
+func CommonCopiedTable() string { return Catalog.Format(i18n.Locale(), "commonCopiedTable", nil) }
+
+// CommonCopiedCode says "已复制代码"
+// in the language the app shows.
+func CommonCopiedCode() string { return Catalog.Format(i18n.Locale(), "commonCopiedCode", nil) }
+
+// CommonCopiedText says "已复制"
+// in the language the app shows.
+func CommonCopiedText() string { return Catalog.Format(i18n.Locale(), "commonCopiedText", nil) }
+
 // CommonPasteAction says "粘贴"
 // in the language the app shows.
 func CommonPasteAction() string { return Catalog.Format(i18n.Locale(), "commonPasteAction", nil) }

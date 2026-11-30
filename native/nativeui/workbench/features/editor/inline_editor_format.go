@@ -10,7 +10,6 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	doctypes "muse/document/types"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
 )
 
 // Inline formats: a command on a selection wraps it in the format's
@@ -475,53 +474,6 @@ func splitRow(src string, ln [2]int) (pipes []int) {
 
 // ---------------------------------------------------------------------------
 // The clipboard
-
-// Copy puts the selection on the clipboard: its Markdown as text and as
-// Markdown, and as HTML, which pastes with its formatting elsewhere.
-func (e *Editor) Copy() bool {
-	md := e.SelectedText()
-	if md == "" {
-		return false
-	}
-	html := syntax.ParseIncrementalSource(md).HTML()
-	parts := e.selectionParts()
-	var htmlParts []string
-	hasStructure := false
-	for _, part := range parts {
-		if part.structure == nil {
-			htmlParts = append(htmlParts, syntax.ParseIncrementalSource(e.Source()[part.source.Start:part.source.End]).HTML())
-			continue
-		}
-		t := e.tableByLineStart(part.structure.lineStart)
-		reg := e.tableRegisterForSelection(t, part.structure)
-		if reg == nil || !reg.Region() || part.structure.axis == tableWhole {
-			htmlParts = append(htmlParts, syntax.ParseIncrementalSource(e.Source()[part.source.Start:part.source.End]).HTML())
-			continue
-		}
-		// Markdown uses the rectangle's first row as its header. HTML keeps
-		// source table header semantics through the register's sourceHeader.
-		htmlParts = append(htmlParts, tableui.ClipboardHTML(*reg))
-		hasStructure = true
-	}
-	if hasStructure {
-		html = strings.Join(htmlParts, "\n")
-	}
-	reps := []transfer.Representation{
-		transfer.Bytes(transfer.Text, []byte(md)),
-		transfer.Bytes(transfer.Markdown, []byte(md)),
-		transfer.Bytes(transfer.HTML, []byte(html)),
-	}
-	if e.block != nil {
-		reps = append(reps, transfer.Bytes(rectangleClipboardFormat, encodeRectangleClipboard(e.copyBlockRows())))
-	}
-	data := transfer.New(transfer.NewItem(reps...))
-	if e.opts.WriteClipboard != nil {
-		e.opts.WriteClipboard(data)
-	} else {
-		e.services.WriteClipboardData(data)
-	}
-	return true
-}
 
 // Cut copies the selection and deletes it.
 func (e *Editor) Cut() bool {

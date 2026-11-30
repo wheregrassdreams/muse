@@ -1,11 +1,9 @@
 package editor
 
 import (
-	"path/filepath"
-	"strings"
-
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+
+	blockcopy "muse/copy"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 )
 
@@ -117,25 +115,24 @@ func (e *Editor) pictureEnteredChromeHit() (imageHit, bool) {
 // copyImageObject places an Obsidian-compatible internal embed on the
 // Markdown clipboard, keeping the original asset file in place.
 func (e *Editor) copyImageObject(path string) {
-	path = strings.TrimSpace(path)
-	if path == "" {
+	if !e.writeCopyable(e.imageCopyObject(path)) {
 		return
 	}
-	target := filepath.Base(path)
-	if root := strings.TrimSpace(e.opts.AssetRoot); root != "" {
-		if rel, err := filepath.Rel(root, path); err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			target = filepath.ToSlash(rel)
-		}
+}
+
+// writeCopyable writes one block's flavours through the same adapter Copy
+// uses, so a path-only image copy carries pixels and a file URL too.
+func (e *Editor) writeCopyable(c blockcopy.Copyable) bool {
+	if c == nil {
+		return false
 	}
-	target = strings.ReplaceAll(target, "|", "\\|")
-	target = strings.ReplaceAll(target, "]", "\\]")
-	md := "![[" + target + "]]"
-	data := transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte(md)), transfer.Bytes(transfer.Markdown, []byte(md))))
-	if e.opts.WriteClipboard != nil {
-		e.opts.WriteClipboard(data)
-	} else {
-		e.services.WriteClipboardData(data)
+	if err := blockcopy.Copy(editorClipboard{e: e}, c, e.copyContext()); err != nil {
+		return false
 	}
+	if e.opts.OnCopied != nil {
+		e.opts.OnCopied(c.CopyLabel())
+	}
+	return true
 }
 
 // CopyImageObject copies an image as an internal Markdown embed without

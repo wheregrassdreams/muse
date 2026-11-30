@@ -13,6 +13,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
+	blockcopy "muse/copy"
 	"muse/locales"
 	"muse/markdown/images"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
@@ -1294,6 +1295,12 @@ func (e *Editor) menu(m *ui.Menu) {
 		if m.Item(locales.CommonCopyAction()).Chosen() {
 			e.copyImageObject(imagePath)
 		}
+		if m.Item(locales.CommonCopyAsMarkdown()).Chosen() {
+			e.copyImageObjectAs(imagePath, blockcopy.Markdown)
+		}
+		if m.Item(locales.CommonCopyAsPlainText()).Chosen() {
+			e.copyImageObjectAs(imagePath, blockcopy.Plain)
+		}
 		if m.Item(locales.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
@@ -1305,6 +1312,12 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	if m.Item(locales.CommonCopyAction()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == z).Chosen() {
 		e.Copy()
+	}
+	if m.Item(locales.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
+		e.CopyAs(blockcopy.Markdown)
+	}
+	if m.Item(locales.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
+		e.CopyAs(blockcopy.Plain)
 	}
 	if m.Item(locales.CommonPasteAction()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
 		e.Paste(false)
