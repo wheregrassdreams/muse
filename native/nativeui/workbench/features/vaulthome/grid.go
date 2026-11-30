@@ -13,6 +13,10 @@ import (
 type GridState struct {
 	handle ui.Handle
 	width  float32
+	// cardW is the width the last frame gave a card: the column width, or zero
+	// while the grid had no width to lay out at. It is a diagnostic for the
+	// host and its tests, which must not infer a card's size from the window.
+	cardW float32
 	// pad is how far the page's margins grew for the grid's column count:
 	// the header indents by it too, so the two stay aligned.
 	pad   float32
@@ -33,6 +37,15 @@ type GridState struct {
 // read as something that does not happen instantly. Scrolling and a card's
 // own slide are not delayed by this.
 const gridResizeSettle = 200 * time.Millisecond
+
+// CardWidth reports the width the last frame gave a card, zero while the grid
+// had no width to lay out at.
+func (s *GridState) CardWidth() float32 {
+	if s == nil {
+		return 0
+	}
+	return s.cardW
+}
 
 // settleWidth returns the width to lay the grid out at. The first width is
 // taken at once, as is one the grid already has; another waits until it has

@@ -22,10 +22,10 @@ type Composition struct {
 	Frame              func() Frame
 	Surfaces           map[Surface]SurfaceRenderer
 	RenderTabs         func(*ui.Context)
-	RenderCanvas       func(*ui.Context, bool)
+	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
-	RenderOverlays     func(*ui.Context)
+	RenderOverlays     func(*ui.Context, ui.Rect)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
 	Actions            ActionPorts

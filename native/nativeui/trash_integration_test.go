@@ -257,7 +257,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 
 	// The note is on the overview before it is trashed, so its absence after
 	// is evidence rather than an empty page.
-	before := ui.NewTester(a.renderCollectionHome, 900, 700)
+	before := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	before.Frame()
 	if _, ok := before.Find("note"); !ok {
 		t.Fatalf("the overview had no card for the note before trashing; texts=%v", before.Texts())
@@ -303,7 +303,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 		t.Fatal("the sidebar tree shows .trash")
 	}
 
-	home := ui.NewTester(a.renderCollectionHome, 900, 700)
+	home := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	home.Frame()
 	if _, ok := home.Find(".trash"); ok {
 		t.Fatal("the overview shows .trash")
@@ -327,7 +327,7 @@ func TestOverviewMenuTrashMovesTheNote(t *testing.T) {
 	a.refreshLibrary()
 	a.selectCollection(library.IDAll)
 
-	tt := ui.NewTester(a.renderCollectionHome, 900, 700)
+	tt := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	tt.Frame()
 	if err := tt.RightClick("note"); err != nil {
 		t.Fatalf("right click the card: %v; texts=%v", err, tt.Texts())

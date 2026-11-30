@@ -286,7 +286,7 @@ func TestRenamedTypeShowsItsLabelOnItsHomePage(t *testing.T) {
 		t.Fatalf("the sidebar still shows the library label beside the rename; texts=%q", tester.Texts())
 	}
 
-	home := ui.NewTester(app.renderCollectionHome, 900, 700)
+	home := ui.NewTester(func(c *ui.Context) { app.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	home.Frame()
 	if _, ok := home.Find("Bets"); !ok {
 		t.Fatalf("the type's own page header still says Project; texts=%q", home.Texts())
@@ -306,7 +306,7 @@ func TestRenamedTypeShowsItsLabelOnItsHomePage(t *testing.T) {
 	if tester.HasText("Bets") {
 		t.Fatalf("the sidebar kept the cleared label; texts=%q", tester.Texts())
 	}
-	home = ui.NewTester(app.renderCollectionHome, 900, 700)
+	home = ui.NewTester(func(c *ui.Context) { app.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	home.Frame()
 	if _, ok := home.Find("Project"); !ok {
 		t.Fatalf("the page header did not fall back to the library label; texts=%q", home.Texts())

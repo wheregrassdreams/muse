@@ -253,6 +253,13 @@ type App struct {
 	// The canvas reads it instead of panelOpen so it moves with the slide
 	// instead of jumping at the ends.
 	panelW float32
+	// paneRect is the content pane the last first-window frame laid its canvas
+	// out in. The shell measures it; nothing derives a canvas from the window.
+	paneRect ui.Rect
+	// overlayPane is the same pane as the overlay pass saw it. A floating
+	// preview anchored to a note that has just been replaced by the overview
+	// is placed against it, not against the editor's old insets.
+	overlayPane ui.Rect
 	// panelFitted records that the sidebar took its opening width from the
 	// window's first frame; a later resize leaves the user's width alone.
 	panelFitted bool
@@ -2651,7 +2658,14 @@ func (a *App) resolveWikiPreviewNote(target string) (linkpreview.NoteTarget, boo
 
 func (a *App) wikiPreviewAnchor(c *ui.Context, preview linkpreview.Snapshot) ui.Rect {
 	ox, oy := float32(0), float32(0)
-	if !a.flat {
+	switch {
+	case a.homeVisible:
+		// The overview has no editor card or header: the link's recorded
+		// bounds describe the note canvas that has just been replaced, so the
+		// preview starts inside the pane that is on screen.
+		ox = a.overlayPane.X
+		oy = a.overlayPane.Y
+	case !a.flat:
 		ox = a.canvasLeft(c) + cardBorder + a.panelW
 		oy = float32(canvasPadding+cardBorder) + a.headerH(c)
 	}
