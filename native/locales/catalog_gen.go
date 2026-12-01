@@ -1025,6 +1025,36 @@ func TypeRenameUndoFailed(error string) string {
 	return Catalog.Format(i18n.Locale(), "typeRenameUndoFailed", map[string]any{"error": error})
 }
 
+// TypeRenameRecoveryCompleted says "已恢复 {count, number} 个未完成的改名"
+// in the language the app shows.
+func TypeRenameRecoveryCompleted(count int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameRecoveryCompleted", map[string]any{"count": count})
+}
+
+// TypeRenameRecoveryRolledBack says "已回滚 {count, number} 个未完成的改名"
+// in the language the app shows.
+func TypeRenameRecoveryRolledBack(count int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameRecoveryRolledBack", map[string]any{"count": count})
+}
+
+// TypeRenameRecoveryMixed says "已恢复 {completed, number} 个未完成的改名，已回滚 {rolledBack, number} 个"
+// in the language the app shows.
+func TypeRenameRecoveryMixed(completed int, rolledBack int) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameRecoveryMixed", map[string]any{"completed": completed, "rolledBack": rolledBack})
+}
+
+// TypeRenameRecoveryJournalFailed says "未能恢复改名记录 {id}：{error}"
+// in the language the app shows.
+func TypeRenameRecoveryJournalFailed(id string, error string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameRecoveryJournalFailed", map[string]any{"id": id, "error": error})
+}
+
+// TypeRenameRecoveryFailed says "未能检查未完成的改名：{error}"
+// in the language the app shows.
+func TypeRenameRecoveryFailed(error string) string {
+	return Catalog.Format(i18n.Locale(), "typeRenameRecoveryFailed", map[string]any{"error": error})
+}
+
 // CollectionNotes says "笔记"
 // in the language the app shows.
 func CollectionNotes() string { return Catalog.Format(i18n.Locale(), "collectionNotes", nil) }
