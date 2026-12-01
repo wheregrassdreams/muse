@@ -227,13 +227,16 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			return true
 		}
 		// The block says what a press on it means: a picture block selects,
-		// even before its pixels arrive. An animated GIF composes its first
-		// frame late, and handing that press to the preview kept the selected
-		// slot from ever showing. A picture whose file is missing has nothing
-		// but the preview to show, and keeps it on its body.
+		// whatever its pixels. A pending decode (an animated GIF composes its
+		// first frame late), a failed asset, a missing file and a format
+		// nothing decodes are all still the block's face, and the press that
+		// picks it must not be taken by the preview. A double-click opens the
+		// preview; an image in running text, which is not a block of its own,
+		// keeps a single press for it.
 		selects := hit.leaf != nil && e.clickActionAt(hit.leaf.lineStart) == blockcaps.ClickSelect
-		waiting := hit.obj != nil && hit.obj.asset != nil && !hit.obj.asset.Failed()
-		if hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil && !(selects && waiting) {
+		previews := hit.obj != nil && e.opts.OnImagePreview != nil &&
+			((!selects && hit.obj.bmp == nil) || (selects && ev.Clicks >= 2))
+		if previews {
 			e.opts.OnImagePreview(hit.obj.imagePath)
 			return true
 		}
