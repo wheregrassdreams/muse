@@ -104,6 +104,8 @@ github.com/wheregrassdreams/mygo v0.8.3-muse.6 h1:Vcxb5wihpjjdiuntiZ1NrluYteuTD1
 github.com/wheregrassdreams/mygo v0.8.3-muse.6/go.mod h1:dVav53PwF2xEotjf4oA5lTY2Jp2exgzyjLhbSXhbMwE=
 github.com/wheregrassdreams/mygo v0.8.3-muse.7 h1:Oyue7/IOJiHF7OtHnDIBs0mvYBIa7g1NHNQ/COKy+II=
 github.com/wheregrassdreams/mygo v0.8.3-muse.7/go.mod h1:dVav53PwF2xEotjf4oA5lTY2Jp2exgzyjLhbSXhbMwE=
+github.com/wheregrassdreams/mygo v0.10.0-muse.1 h1:ysawYkF1mc1+4V/aTUWyCJSYwc3ZllpyeHQTshkcNQs=
+github.com/wheregrassdreams/mygo v0.10.0-muse.1/go.mod h1:Hw9sxdSQ4tHuehHw5Q6alR1qTS8kgv3oSFxEejg+7qo=
 github.com/xyproto/randomstring v1.0.5 h1:YtlWPoRdgMu3NZtP45drfy1GKoojuR7hmRcnhZqKjWU=
 github.com/xyproto/randomstring v1.0.5/go.mod h1:rgmS5DeNXLivK7YprL0pY+lTuhNQW3iGxZ18UQApw/E=
 github.com/yuin/goldmark v1.8.6 h1:d0VcaP1sx9GkFVkoW+KtggpGi2KZ965i14b0+bDQST4=
