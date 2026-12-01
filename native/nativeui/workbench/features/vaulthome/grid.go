@@ -187,14 +187,7 @@ func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, c
 func cardHeight(card Card, width float32) float32 {
 	// The preview card measures itself: both of its paddings, its chrome
 	// and its blocks, stopped at the tallest a sheet's viewport may be.
-	opts := previewcard.ViewModel{
-		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
-		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
-	}
-	if width > 0 {
-		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
-	}
-	h := previewcard.EstimateHeight(opts)
+	h := previewcard.EstimateHeight(cardPreview(card, width))
 	return min(max(h, width*1.15), width/cardA4)
 }
 
