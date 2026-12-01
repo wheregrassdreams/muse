@@ -62,6 +62,11 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 	if tester.HasText("Target note") {
 		t.Fatalf("Markdown preview duplicated the note title above its H1: %q", tester.Texts())
 	}
+	// The popover keeps the note's folder as its context line: the reader
+	// came from a link somewhere else, not from that folder.
+	if !tester.HasText("folder") {
+		t.Fatalf("Markdown preview lost its folder eyebrow: %q", tester.Texts())
+	}
 }
 
 func TestImagePreviewDispatchesHoverTransitions(t *testing.T) {

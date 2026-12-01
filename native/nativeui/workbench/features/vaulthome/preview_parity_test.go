@@ -13,7 +13,8 @@ import (
 // TestGridCardAndLinkPreviewShareTheirCard is the surfaces' contract: the
 // hover popover draws the same card as the grid, so the note's type scale and
 // its vertical rhythm are the same on both. Only the popover's own chrome —
-// its position, border, shadow and its wider side reading padding — differs.
+// its position, border, shadow, its folder eyebrow and its wider side reading
+// padding — differs.
 func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	doc := markdownui.Parse("# Heading title\n\nBody line for the parity check.\n")
 	const cardW, cardH = float32(246), float32(400)
@@ -37,7 +38,12 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	}, 700, 600)
 	popover.Frame()
 
-	names := []string{"folder", "Heading title", "Body line for the parity check."}
+	// The grid card starts at its title; the folder is the popover's context
+	// line, for a link the reader did not come from.
+	if grid.HasText("folder") {
+		t.Fatalf("the grid card drew a folder eyebrow: %q", grid.Texts())
+	}
+	names := []string{"Heading title", "Body line for the parity check."}
 	gridRects := make([]ui.Rect, len(names))
 	popRects := make([]ui.Rect, len(names))
 	for i, name := range names {
@@ -60,13 +66,19 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 		if abs32(g.H-p.H) > 0.5 {
 			t.Fatalf("%q: grid %+v and popover %+v are different line heights", name, g, p)
 		}
-		// The whole card is one type scale, so each later part keeps its
-		// offset from the meta line on both surfaces.
-		dx, dy := g.X-gridRects[0].X, g.Y-gridRects[0].Y
-		pdx, pdy := p.X-popRects[0].X, p.Y-popRects[0].Y
-		if abs32(dx-pdx) > 0.5 || abs32(dy-pdy) > 0.5 {
-			t.Fatalf("%q: grid offset (%.1f,%.1f), popover offset (%.1f,%.1f)", name, dx, dy, pdx, pdy)
-		}
+	}
+	// The body keeps its offset from the title on both surfaces, so the note
+	// below the title has one rhythm; the popover's eyebrow sits above the
+	// title without moving it.
+	if dy, pdy := gridRects[1].Y-gridRects[0].Y, popRects[1].Y-popRects[0].Y; abs32(dy-pdy) > 0.5 {
+		t.Fatalf("body sits %.1f below the title on the grid, %.1f in the popover", dy, pdy)
+	}
+	eyebrow, ok := popover.Find("folder")
+	if !ok {
+		t.Fatalf("the popover lost its folder eyebrow: %q", popover.Texts())
+	}
+	if eyebrow.Y >= popRects[0].Y {
+		t.Fatalf("the popover eyebrow %+v is not above the title %+v", eyebrow, popRects[0])
 	}
 
 	// The chrome that differs: the popover is placed beside its trigger and
