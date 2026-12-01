@@ -469,6 +469,10 @@ func (a *App) tickSharedState(c *ui.Context) {
 			c.After(50 * time.Millisecond)
 		}
 	}
+	// A rename interrupted by a crash leaves a journal in the vault. It is
+	// resolved once the index is ready, off this frame, just before the
+	// library built from that index is shown.
+	a.startTypeRenameRecovery()
 	a.pollVault(c)
 	a.maybeSavePlaces(time.Now())
 	a.documentTick(c)

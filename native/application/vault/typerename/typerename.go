@@ -9,6 +9,7 @@ package typerename
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"muse/platform/filesystem/atomicfile"
 	"muse/symbols"
@@ -46,6 +48,10 @@ type Options struct {
 // is stateless besides its journal, so a fresh Service per run is cheap.
 type Service struct {
 	engine *symbols.Service
+	// fs reads journals back after the engine resolves them; the app needs
+	// the rename's symbol and new name to finish the display move a crashed
+	// process never made.
+	fs *vaultFS
 }
 
 func New(opts Options) (*Service, error) {
@@ -67,8 +73,9 @@ func New(opts Options) (*Service, error) {
 	if opts.Vault == nil {
 		return nil, errors.New("typerename: vault index is required")
 	}
+	fs := &vaultFS{root: abs, write: opts.Write}
 	engine, err := symbols.New(symbols.Options{
-		FS: &vaultFS{root: abs, write: opts.Write},
+		FS: fs,
 		// The engine only needs documents and their authored type, which is
 		// exactly the session's projection.
 		Index:      vaultIndex{vault: opts.Vault},
@@ -77,7 +84,7 @@ func New(opts Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{engine: engine}, nil
+	return &Service{engine: engine, fs: fs}, nil
 }
 
 // References is the preview: every note the index says carries the symbol.
@@ -118,12 +125,56 @@ func (s *Service) Undo(id string) (symbols.Migration, error) {
 	return s.engine.Undo(id)
 }
 
-// Recover resolves journals left by an interrupted run.
-func (s *Service) Recover(ctx context.Context) ([]symbols.Recovery, error) {
+// Recovery is one journal the engine resolved, plus the journal's own record of
+// the rename. The process that planned the rename is gone after a crash, so the
+// recorded symbol and new name are the only way the app can map a recovered
+// rename back to its type-display entries.
+type Recovery struct {
+	ID        string
+	Symbol    symbols.Symbol
+	NewName   string
+	CreatedAt time.Time
+	Files     []string
+	Outcome   symbols.RecoveryOutcome
+	Err       error
+}
+
+// Recover resolves journals left by an interrupted run. Each result carries the
+// journal's symbol and new name as well, so a caller can finish the rename's
+// display move without a second scan.
+func (s *Service) Recover(ctx context.Context) ([]Recovery, error) {
 	if s == nil {
 		return nil, errors.New("typerename: service is not configured")
 	}
-	return s.engine.Recover(ctx)
+	resolved, err := s.engine.Recover(ctx)
+	out := make([]Recovery, 0, len(resolved))
+	for _, result := range resolved {
+		rec := Recovery{ID: result.ID, Outcome: result.Outcome, Err: result.Err}
+		// symbols.Migration is the exported shape of the journal, so reading
+		// it back adds no second schema and no engine accessor.
+		if journal, jerr := s.readJournal(result.ID); jerr == nil {
+			rec.Symbol, rec.NewName, rec.CreatedAt = journal.Symbol, journal.NewName, journal.CreatedAt
+			for _, file := range journal.Files {
+				rec.Files = append(rec.Files, file.Path)
+			}
+		}
+		out = append(out, rec)
+	}
+	return out, err
+}
+
+// readJournal reads a journal the engine has already listed: ids come from
+// file names Recover accepted, so the path cannot leave JournalDir.
+func (s *Service) readJournal(id string) (symbols.Migration, error) {
+	var m symbols.Migration
+	data, err := s.fs.ReadFile(path.Join(JournalDir, id+".json"))
+	if err != nil {
+		return m, err
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		return m, fmt.Errorf("typerename: journal %s: %w", id, err)
+	}
+	return m, nil
 }
 
 // vaultIndex speaks the engine's Index in the app's own vocabulary: the

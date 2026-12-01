@@ -172,6 +172,11 @@ type App struct {
 	typeRename      *typeRenameEverywhere
 	typeRenameUndo  *lastTypeRename
 	typeRenameWrite func(path string, data []byte) error
+	// typeRenameRecover is the startup pass that finishes or restores a
+	// journal an interrupted rename left; typeRenameRecoverSeam is a test
+	// seam that holds that pass open across frames.
+	typeRenameRecover     *typeRenameRecovery
+	typeRenameRecoverSeam func()
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
