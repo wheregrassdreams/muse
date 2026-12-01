@@ -1219,6 +1219,31 @@ re-hover after a scroll, a different link after a scroll),
 
 ---
 
+## 21. 按下后的焦点 / Focus after a press
+
+**意图 / Intent** — a control that takes the keyboard because it was *pressed*
+gives the editor focus without moving the page; only a caret move may reveal.
+
+**When** — every app-driven focus that starts at a press: a block's controls,
+a table's add-row/column plate and row/column handles, the gutter grip, a
+block-select click. **Not** the focus that follows a caret move (find/replace,
+the navigation rail), which may scroll the caret into view on purpose.
+
+**Rule** — since mygo **v0.10.0** `Element.Focus()` scrolls the focused element
+into view (**#1629**); **#1635** guards only a synchronous request, and **#1660**
+added `ui.FocusOptions{PreventScroll: true}` as the escape hatch. So a press
+calls `el.Focus(ui.FocusOptions{PreventScroll: true})`; in the editor that is
+`Editor.focusWithoutScroll()`, which records the request and lets `View` apply
+it on the next build. `Editor.Focus()` stays for the paths that reveal on
+purpose.
+
+**Where** — `production_editor.go:focusWithoutScroll`, `virtual_view.go:View`;
+callers in `virtual_view.go` (`imageActionsView`, `tableSourceActionsView`),
+`table_host.go:editorTableUIHost.Focus` (the table's own controls),
+`block_drag.go` (the gutter grip's press and `selectBlock`).
+
+---
+
 ## 如何新增一条语义 / How to add a semantic
 
 1. **Name it in both languages and say the intent in one sentence.** If the

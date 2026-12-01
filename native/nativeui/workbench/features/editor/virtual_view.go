@@ -681,6 +681,13 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					Role(ui.RoleTextField).Label(label).
 					HandleTextInput(e.imeClient).Cursor(cursor).
 					HandleInput(e.input).Draw(drawEditor).ContextMenu(e.menu)
+				if e.focusQuiet {
+					// A block's control gives the keyboard back without the
+					// reveal ui gives a Focus: the caret did not move, so the
+					// page stays where the person scrolled it (focusWithoutScroll).
+					e.focusQuiet = false
+					el.Focus(ui.FocusOptions{PreventScroll: true})
+				}
 				text = el
 				if px, py, over := el.PointerPosition(); over {
 					// Read the native surface every frame: scrolling under a
@@ -866,13 +873,13 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 		Frost: actionbutton.FrostClear,
 		Actions: []blockactions.Action{
 			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
-				e.Focus()
+				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
 			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
-				e.Focus()
+				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
 				}
@@ -919,7 +926,7 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 			Frost: actionbutton.FrostRegular,
 			Actions: []blockactions.Action{
 				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
-					e.Focus()
+					e.focusWithoutScroll()
 					e.toggleSource(l)
 				}},
 			},
