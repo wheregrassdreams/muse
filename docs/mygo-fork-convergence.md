@@ -1,0 +1,181 @@
+# mygo fork 收敛：v0.8.3-muse.6 离上游有多远（2026-12-01）
+
+结论先给：**今天做不到零补丁**，但 fork 的 11 条提交里只有 **1 条（GPU 的 shader clip mask）放不进 Muse
+或插件**。其余可以拆成「app 已经有等价实现」「插件能接」「一次约 50–70 行、不改公开 API 的上游 PR」。
+真正卡住升级的不是代码量，是三个产品决定（见 §6）。
+
+本文所有数字都在 2026-12-01 的检出处实测，命令写在括号里，没验证的写在 §7。
+
+## 1. 口径
+
+| 项 | 值 | 怎么测的 |
+| --- | --- | --- |
+| fork 基线 | `v0.8.3` = `5add3817`，与 upstream tag 同 SHA | `git ls-remote upstream refs/tags/v0.8.3` |
+| fork HEAD | `4731718e` = tag `v0.8.3-muse.6` | `git rev-parse v0.8.3-muse.6^{commit}` |
+| fork 提交数 | **11**（issue 写的 12 是估算） | `git log --oneline v0.8.3..HEAD \| wc -l` |
+| 其中纯测试 | 3 条（`97f18c4a`、`9a98c9a2`、`c778c594`） | 逐条 `--numstat` |
+| 其中本地工具 | 1 条（`f7daacdf` `cmd/edgeplay`） | 同上 |
+| 手写改动 | 1471 增 / 163 删 | 排除 `shaderlib.go`、`shaders_darwin.go`、`shader_upstream.metal` |
+| 生成文件改写 | 另有约 1.6 万行（同一批文件整体重排） | 同上，差值 |
+| 上游最新 tag | `v0.10.0` = `ebde9399`（没有 v0.10.1） | `git ls-remote --tags upstream` |
+| 上游 main | `2b2ff53d`，`v0.10.0` 之后又 436 条 | `git describe --tags upstream/main` |
+| 落后量 | `v0.8.3..v0.10.0` 344 条，`v0.8.3..upstream/main` 780 条 | `git rev-list --count` |
+
+一处要更正 issue：**fork 现在不裁剪文档和示例**。`git diff --diff-filter=D --name-only v0.8.3 v0.8.3-muse.6`
+为空，文件数 2325（v0.8.3 是 2321，多出来的是 `cmd/edgeplay` 和测试）。`MUSE_PATCH.md` 里
+"docs, examples… were pruned" 描述的是 `v0.8.3-muse.1` 之前的打包方式（见 `a382465e:MUSE_PATCH.md`），
+不是现在 pin 的 `.6`。
+
+## 2. 分类
+
+| # | 提交 | 行为 | 桶 | 依据 |
+| --- | --- | --- | --- | --- |
+| 1 | `48b9a91f`（+`97f18c4a` 测试、`f7daacdf` 工具） | `GradedBlur`：沿渐变遮罩分级模糊元素自身像素 | **B** | 上游只有 backdrop 版 `plugins/glass.Blur{Radius, Mask}`（`plugins/glass/blur.go:20`），没有元素自身像素版；PR egoist/mygo#2514 closed，评审意见倾向「做成 glass 插件里的 `ui.Effect`」；app 只有 `vaulthome/view.go:211` 一处在用 |
+| 2 | `72f523c8` | 竖滚轮 → 横向滚动容器 | **A** | app 自己已经在 `tabs/view.go:643` `scrollStrip` 里做（更保守：触控板竖滑留给页面、`MaxX<=0` 不吞事件）；实测 v0.10.0 上 `TestTheWheelScrollsTheStripAndNotThePage` 通过 |
+| 3 | `a306ba61` | 轮子穿透浮层，交给下面真正能滚的元素 | **C** | 约 77 行（含 21 行测试）+ 7 行删除，不动公开 API；上游 v0.10.0 仍只取 `appendHitChain`（`ui/input.go:216`，`scroll()` 在 `:906`）；实测 `TestWheelOverCardScrolls` 在 v0.10.0 失败 |
+| 4 | `4731718e` | 拖拽在飞时 `Hovered()` 一律 false，新增 `Context.HoverSuppressed` | **C**（B 可行但贵） | 上游 `Hovered()`（v0.10.0 `ui/input.go:1713`）在按下时对指针下的非源元素返回 true；实测 4 个 app 测试失败（table 3 个、navigationrail 1 个），另有 `sidebar/drag_hover_test.go:38` 一个 |
+| 5 | `99646b57` | `Context.Drag()` 查全局拖拽；拒绝的落点显示 `CursorNotAllowed` | **C**（B 可行但侵入） | 新公开方法约 20 行 + `ui/runtime.go` 46 行 + 143 行测试；上游 grep 不到 `func (c *Context) Drag(`；app 只有 `sidebar/view.go:1093` 一处 |
+| 6 | `26bdc78c` | 线性渐变 clip mask 由 fragment shader 求值 | **C / D** | 手写 175 行（`shaderMaskOf`、`Instance.Mask`、`Builder.ShaderMasks`）+ Metal 28 行 + 生成 9600 行；只在 Metal 打开（`internal/gpu/metal/metal.go:563`），GL/D3D11 仍走 CPU |
+| 7 | `c5d207f8` | 圆角 + `Stops` 的 clip mask 也在 shader 里求值 | **C / D** | 同 6，手写 346 行 + Metal 153 行；`internal/raster/clipmask.go` 上游自 v0.8.3 起没动过 |
+| 8 | `9a98c9a2`、`c778c594` | 上面两条的像素一致性测试 | 随 6/7 | `internal/gpu/gputest/shadermask.go`、`metal_test.go` |
+| — | `f7daacdf` | `cmd/edgeplay` 判图窗口 | 不进上游 | PR #2514 评审已指出 `cmd/` 是 CLI 的地盘，建议放 `examples/gallery` 或测试里 |
+
+### 2.1 逐条的依据
+
+**1｜GradedBlur（B）。** 这不是「上游有别的名字」，是上游确实没有：`git grep -n "GradedBlur\|blurMask" upstream/main` 全空。
+上游贴近的是 `glass.Blur{Radius, Mask}`，但它是 **backdrop** 模糊（读元素下面已经画过的像素），Muse 要的是
+**元素自身图层**模糊（保留元素 alpha，半透明窗口才不会出现一块自己的颜色）。app 里 editor 和 sidebar
+已经各自绕开：`nativeui/view.go:657` 的 `renderEditorScrollEdge` 用 shader 条带，`sidebar/view.go:372`
+用 `overflowfade.Paint` 的 `DrawOver`；只剩 home 一处还在用 GradedBlur，而 `598bb40`
+（"keep the graded edge, keep only the paper foot"）明确说它是**故意留下的**：
+
+> The strip's veil lights a block over the page's own margins… The graded edge stays until the mask it
+> pays for can be evaluated in the shader.
+
+所以这条的归属取决于 §6 决策一，不是纯技术问题。
+
+**2｜wheel 竖→横（A）。** 核心补丁是 8 行：`if sx == 0 && sy != 0 && flagScrollX && !flagScrollY { sx, sy = sy, 0 }`。
+Muse 在 app 层已经做了同一件事，而且做了核心补丁没做的两件事：`ev.Precise && dx == 0` 时把触控板竖滑
+留给页面，`scroll.MaxX <= 0` 时不吞事件。实测把 go.mod 指到 v0.10.0（无 fork replace）后
+`go test ./nativeui/workbench/features/tabs -run TestTheWheelScrollsTheStripAndNotThePage` 通过。
+**这条可以从 fork 删掉，不需要改 app。**
+
+**3｜轮子穿浮层（C）。** 上游的 `scroll()` 只对 `appendHitChain` 的最内层元素链逐个尝试，浮在列表上的
+header 没有滚动容器，链就断了。补丁改成「按下坐标上的每一条命中的链都试一遍」。改动 70 行、
+测试 21 行、**不动公开 API**，是最标准的上游小 PR。实测：v0.10.0 上 `TestWheelOverCardScrolls`
+（`vaulthome/wheel_test.go:12`）在"轮子在 header 上往上滚"那半段失败。
+
+**4｜hover 静音（C）。** 上游 `Hovered()` 的实现（`ui/input.go:1713`）在 `rt.pressed != nil && p.id != e.id`
+时返回"指针是否在元素里"，也就是**拖拽经过的元素照样 hover**。而 `ui/dragdrop.go` 的注释早就写着
+"dragging over other elements does not light them up"——文档承诺了、代码没做到，所以这更像修 bug 而不是加 API：
+核心 19 行 + 14 行 + 77 行测试。实测 v0.10.0 上失败的是
+`TestADragPaintsNoAddRowPlate`、`TestADragPaintsNoRowHandle`、`TestADragPaintsNoCellKebab`、
+`TestADragAcrossTheHeadingRailOpensNoCard`、`TestADragPaintsNoHoverButItsDropTargetStillDoes`。
+app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调用点，机械但面广，而且核心的
+`hoverLook` 缓存仍会在拖拽中重算。
+
+**5｜`Context.Drag()`（C）。** 唯一跨 surface 的「有没有拖拽在飞」查询：垃圾桶在侧栏，拖拽来自标签条、
+文件树、编辑器，各 surface 自己的 `dnd.Session`（`nativeui/workbench/framework/dnd/session.go`）互相看不见。
+新增一个只读方法约 20 行。注意实测发现 **app 的测试没钉住这个行为**：`sidebar/trash_visibility_test.go`
+把拖拽停在垃圾桶上，`over` 已经让它显示，所以把 `c.Drag()` stub 成 false 后该测试仍通过。真正的回归是
+「拖拽在别处时垃圾桶隐藏」，目前没有测试覆盖——迁移时应该补一个。
+
+**6/7｜GPU shader mask（C/D）。** 这不是 API，是渲染器内部：`Builder.ShaderMasks` 让 fragment shader
+直接算「clip 矩形覆盖 × 线性渐变 alpha」，省掉 CPU 光栅整张 mask。`26bdc78c` 的提交信息给的数是
+1100×700@2x 的滚动帧 **118 ms → 0.7 ms**（其中 mask 113 ms）。上游有先例：
+`Builder.ClipSkip` 也是「只有 Metal shader 懂」的开关（`internal/gpu/gpu.go` 注释），所以 Metal-only
+的 PR 形状是能被接受的；但 GL/D3D11 要同样收益得再写 GLSL/HLSL，那是这条补丁留在 fork 的真实理由。
+它也是 §6 决策一的先决条件：home 想留 graded edge 又不想每帧付 CPU mask，就得先有它。
+
+## 3. 升级到 v0.10.0 的真实差异面
+
+把 app 的 `native/` 整份拷到 `/tmp`，`go.mod` 改成 `require github.com/egoist/mygo v0.10.0`、删掉
+`replace`，`GOWORK=off go build ./...` + `go vet ./nativeui/...`，结果是：
+
+1. **编译只差 3 个 API、7 处调用**：`Context.HoverSuppressed`（5 处：`table/tableui.go:100`、`:313`、
+   `table/selection_ui.go:110`、`editor/navigationrail/view.go:122`，以及 `nativeui/view.go:719`）、
+   `Context.Drag`（`sidebar/view.go:1093`）、`Element.GradedBlur`（`vaulthome/view.go:211`）。
+   把这些 stub 掉之后 `go build ./...` 与 `go vet ./nativeui/...` 全过——**除此之外没有任何改名/删除**，
+   344 条上游提交（`ui/` 4.3 万行增量）没有伤到 Muse 用的接口。
+2. **行为回归正好 6 个 app 测试**：4 个 hover-during-drag（table 3 + navigationrail 1）、1 个 sidebar
+   drag-hover、1 个 `TestWheelOverCardScrolls`。这是 fork 上同一批 `go test ./nativeui/workbench/...`
+   的结果对比出来的增量；两边都失败的 19 个 editor 测试、`surface` 的 1 个、以及 `library`/`quickopen`/
+   `search/workspace` 三个 **build failed** 包是这条分支本来的状态（不是 mygo 造成的）。
+3. **`go.mod` 可以变成普通 require**：`require github.com/egoist/mygo v0.10.0` 能解析，
+   `go.sum` 只多两行（`h1:` 和 `/go.mod`），`tool github.com/egoist/mygo/cmd/mygo` 在 v0.10.0 仍然存在。
+4. **`native/go.work` 是个陷阱**：它（未被 git 跟踪，`native/go.work` 写在 `.git/info/exclude` 里）
+   把 `github.com/egoist/mygo` **replace 到本地 fork 检出** `/Users/zane/Workspace/code/worktrees/mygo-muse`。
+   也就是说本机编译用的是 worktree 里那个 checkout，而 CI（`.github/workflows/release.yml`）用的是
+   `go.mod` 里的 `replace` 到 `wheregrassdreams/mygo v0.8.3-muse.6`。两边可能不是同一份代码，
+   迁移时必须一起处理，否则「本地过了、CI 用的是另一个」。
+5. **链接错误不是升级问题**：`cmd/muse-native` 链接失败在 `-lresolv`（Nix 的 clang 找不到系统库），
+   在 fork 上也一样复现，属于本机环境；`muse/nativeui` 的集成测试因此在这台机器上跑不起来。
+
+另外两个「能编译但要看一眼」的点：`upstream/main` 上 `scroll()` 的签名已经从 `func` 变成
+`(took, sideways bool)`（v0.10.0 还是旧签名，所以 pin v0.10.0 不受影响；但 fork 的两条 wheel 补丁
+重新 rebase 到 main 时会冲突，不是重写）；上游 v0.8.3→v0.10.0 有 25 条提交动
+`layout.go`/`scroll.go`/`input.go`、5 条动 `ui/shader`/`plugins/glass`/`effect.go`，Muse 的 header fade
+用了 `shader.Options.BackdropBlur`（上游 `ui/shader/shader.go:253` 仍在，语义没变）。
+
+## 4. 计划
+
+前置：**先合 redesign，再升级单开一条 `chore/mygo-0.10` 分支**。现在这条分支上有 19 个 editor 测试红、
+3 个包编译不过，升级的真实增量（6 个）会被噪音盖住，也没法当验收基线。
+
+| 步 | 改什么 | 会坏什么 | 怎么验 | 量 |
+| --- | --- | --- | --- | --- |
+| 0 | 打 tag 固定 `.6` 作为回退点 | — | `git rev-parse` | 0 |
+| 1 | 删 fork 的 `72f523c8`（竖轮→横滚） | 理论上无；app 的 `scrollStrip` 更严格 | `go test ./nativeui/workbench/features/tabs -run 'Wheel\|TheWheel'` | fork −8 行，app 0 行 |
+| 2 | 轮子穿浮层：向 upstream 提 PR（约 77 行，含 21 行测试） | 无 API 变化；上游可能要求补 Linux/Windows 行为 | `TestWheelOverCardScrolls`、`TestHomeCardPreviewIsInert` | 1 个 PR，1 天（等 review 另算） |
+| 3 | hover 静音：向上游提 PR（19+14 行 + 77 行测试） | 全局行为变化，影响所有 app；维护者可能要求加开关 | table 3 个、navigationrail 1 个、sidebar 1 个 | 1 个 PR，1 天 |
+| 4 | `Context.Drag()`：向上游提 PR（约 20 行 + 测试）或 app 侧 shell 级 session | 新公开 API，PR #2514 的先例说明维护者会挑 API；app 侧要跨 surface 传状态 | 补一个「拖拽在别处时垃圾桶隐藏」的测试（现在没有） | PR 1 天 / app 侧 2–3 天 |
+| 5 | home 的 graded edge 拍板（§6 决策一） | 走 backdrop 会丢「页面边缘不成块」；留 graded 要付 mask 成本 | `vaulthome` 目视 + `header_fade_integration_test.go`（现在 3 个 `t.Skip`） | 视选择 0.5–3 天 |
+| 6 | GPU shader mask 提上游（先 Metal-only）或留 fork | 上游要 GLSL/HLSL 才等价；留 fork 就意味着 fork 不消失 | fork 已有 `internal/gpu/metal` 像素一致性测试，可直接复用 | 手写 521 行 + 生成 1.6 万行；3–5 天 |
+| 7 | `require v0.10.0`、删 `replace`、删/改 `native/go.work`、`go mod tidy` | 6 个已知测试；`go.work` 忘了改会「本地用 fork、CI 用上游」 | `go build ./...`、`go vet ./nativeui/...`、`go test ./nativeui/workbench/...` 与基线逐条 diff | 0.5 天 |
+
+到第 7 步为止，若第 2/3/4 步的 PR 都被接受、且 GPU 那条也进了上游，fork 可以完全消失；
+否则最少剩 **1 条**（GPU）或 **2 条**（GPU + 拖拽查询）。
+
+## 5. 底线
+
+- **零补丁今天不可达。** GPU 的 shader mask 改的是 `internal/gpu`，既不能放 app，也不能放插件（`ui/shader`
+  拿不到 clip mask 的求值阶段）。
+- **但「fork 只剩一条」是可达的**：`72f523c8` 直接删；`a306ba61`、`4731718e` 是两个不改公开 API 的小 PR；
+  `99646b57` 是一个只读 API 的 PR，或者 app 侧 2–3 天的活。
+- **GradedBlur 不是硬依赖**：全 app 只有 home 一处在用，editor 和 sidebar 已经用 shader 条带和
+  `DrawOver` 各写了一遍。它的去留取决于你更在意「边缘不发灰块」还是「不付 mask 成本」，不是 fork 卡住升级的原因。
+- **升级值得做，但排到 redesign 之后**：现在这条分支的测试基线本身是红的（19 + 1 + 3 个包），
+  升级的真实增量只有 6 个测试，先合分支能让这 6 个成为干净的验收线；而且第 5、6 步都依赖 redesign 对 header
+  的最终决定。
+
+## 6. 需要你定的三件事
+
+**一｜home 的 graded edge 怎么收？**（`598bb40` 说它「留到 mask 能在 shader 里算」）
+- A. 接受 `glass.Blur{Radius, Mask}` 的 backdrop 版：0 行 core，app 改约 30 行，代价是 commit `598bb40`
+  记录的「header 浮在页面外，条带的 backdrop 采样到窗口材质，读成一块自己的矩形」。
+- B. 保留 graded 语义，把它做成插件里的 `ui.Effect`（用 `ui/shader` 的 `LayerImage` + `MaxSampleOffset`，
+  PR #2514 评审推荐的方向）：fork 少一条，但要多写一个插件 module 并接进 app。
+- C. 保留现在的 GradedBlur，同时把 GPU shader mask 提上游：观感不动、滚动帧回到 ~0.7 ms，但要多等一个 PR。
+
+**二｜两个「修 bug 型」的小 PR 提不提上游？**（轮子穿浮层 70 行、hover 静音 33 行）
+提：fork 各少一条，但要看维护者节奏（当前 100+ open PR，合并很勤但 API 类改动慢，PR #2514 就是被关掉的）。
+不提：fork 长期保留这两条，每次升级 rebase 一次（两条都在 `ui/input.go`，冲突面小）。
+
+**三｜GPU shader mask 的归属？**
+留 fork：只需维护 Metal，Muse 立刻受益，但 fork 永远存在，且每次上游动 `shader.metal` 都要重新生成
+`shaderlib.go`（1.6 万行，工具链在本机不一定齐）。
+提上游：先 Metal-only（抄 `ClipSkip` 的形状），但维护者大概率要 GLSL/HLSL 一起，工作量翻倍；
+好处是彻底不再维护 fork。
+
+## 7. 没能验证的
+
+- **113 ms 的 mask 成本没有复测。** app 的 `BenchmarkHomeScroll` 在 fork 和 v0.10.0 上都是 ~1.4 ms/帧
+  （`1600x1000`，各 3 次），因为 headless `ui.Tester` 不走 Metal 光栅，看不到 mask 成本。这个数字来自
+  fork 提交信息 `26bdc78c` 和 `docs/present-split.md` 的实测（88.7 ms），是同一台机器的历史测量，不是我今天重跑的。
+- **`muse/nativeui` 的集成测试跑不了**（链接 `-lresolv` 失败，fork 同样失败），所以 6 个回归测试里不包含
+  `nativeui` 包内的集成用例。
+- **PR #2514 只有一条评审评论**（`gh` 显示作者是 egoist，结尾带 `mygo-triage` 标记），没有看到维护者对
+  「是否接受 `GradedBlur` 这类核心 API」的最终表态；`gh pr list -R egoist/mygo --state all --author wheregrassdreams`
+  也只有这一个 PR，所以「上游愿不愿意收」仍是从 `ClipSkip` 这类先例推的，不是被明确答复过的。
+- **上游 v0.10.0 之后 main 又走了 436 条**，本文的「上游有没有」以 `upstream/main` 和 `v0.10.0` 两处都查过为准；
+  若之后有人补了 hover 静音或轮子穿浮层，需要重新确认。
