@@ -505,6 +505,15 @@ func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter 
 	scroller := ui.ScrollHorizontal(c).FillWidth().Scrollbars(false)
 	if state != nil {
 		scroller = scroller.TrackScroll(state)
+		// A preview draws the fence inside a card whose viewport takes the
+		// wheel for the note as a whole: that card owns the notch, and a
+		// handler of the fence's would be offered it first, being nearer the
+		// pointer. Only a page's own fence claims the wheel, then; a card's
+		// keeps Shift and the trackpad's own horizontal delta, which the
+		// toolkit maps to the scroller anyway.
+		if s.o.Preview == nil {
+			scroller = scroller.HandleInput(func(ev ui.InputEvent) bool { return scrollFence(ev, state) })
+		}
 	}
 	scroller.Children(func() {
 		text := strings.TrimRight(b.Text, "\n")
@@ -531,6 +540,38 @@ func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter 
 			Tint: CodePanelColor(t.Dark).Over(t.Background),
 		})
 	})
+}
+
+// scrollFence turns the wheel over an unwrapped fence into sideways scrolling,
+// as the tab strip does with its own: the fence has no vertical room to give,
+// and a mouse wheel has only DY, so a plain notch moves the lines the way they
+// can move. A trackpad's vertical gesture already reads as the page's, and so
+// does a notch the fence cannot follow: at its end, the wheel belongs to the
+// page again rather than to a fence with nowhere to go.
+func scrollFence(ev ui.InputEvent, scroll *ui.ScrollState) bool {
+	// With nowhere to go the wheel stays the page's: a fence whose lines fit
+	// must not swallow the gesture that scrolls the note around it.
+	if ev.Kind != ui.InputScroll || scroll == nil || scroll.MaxX <= 0 {
+		return false
+	}
+	dx := ev.DX
+	switch {
+	case ev.Precise && dx == 0:
+		// A trackpad's vertical gesture is the page's, not the fence's.
+		return false
+	case dx == 0:
+		dx = ev.DY
+	}
+	if dx == 0 {
+		return false
+	}
+	x := max(0, min(scroll.X+dx, scroll.MaxX))
+	if x == scroll.X {
+		// At the end: pass the notch on, or the page would stand still.
+		return false
+	}
+	scroll.X = x
+	return true
 }
 
 // codeFadeReach is a shallow band: a code line's own edge is close to the ink
