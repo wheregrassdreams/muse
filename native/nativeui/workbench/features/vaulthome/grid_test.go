@@ -1,6 +1,7 @@
 package vaulthome
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -69,5 +70,66 @@ func TestGridTakesAWidthOnlyAfterItSettles(t *testing.T) {
 	// And a width it already has is not a change.
 	if w := g.settleWidth(810, moving.Add(time.Second)); w != 810 {
 		t.Fatalf("a settled grid moved off its own width: %v", w)
+	}
+}
+
+// TestGridCardsKeepTheirRooms: the room the masonry reserves is the room the
+// card occupies, so a column's cards stack with exactly the grid's gap
+// between them and no two cards share a pixel. A card whose paper laid out
+// taller than its slot — the bug, 402.4 reserved where the card lays out
+// 446.4 — would draw over the card below it, so the slot is held against the
+// paper the card really paints, not only the estimate it came from.
+func TestGridCardsKeepTheirRooms(t *testing.T) {
+	paragraphs := []int{11, 1, 4, 2, 7, 1, 3, 9, 1, 6, 2, 11}
+	cards := make([]Card, len(paragraphs))
+	for i, n := range paragraphs {
+		cards[i] = Card{
+			Path:  fmt.Sprintf("note-%02d.md", i),
+			Title: fmt.Sprintf("Note %d", i),
+			Doc:   eyebrowNote(n),
+		}
+	}
+	for _, width := range []float32{330, 744, 1200} {
+		slots, cardW, cols := gridLayout(cards, width)
+		if len(slots) != len(cards) {
+			t.Fatalf("width %.0f: %d slots for %d cards", width, len(slots), len(cards))
+		}
+		// Every top is where the column's previous card ended plus the gap:
+		// the column tops only move down, and they move by the card's own
+		// measured height.
+		last := make([]int, cols)
+		for c := range last {
+			last[c] = -1
+		}
+		for i, s := range slots {
+			if s.col < 0 || s.col >= cols || s.h <= 0 || s.y < 0 {
+				t.Fatalf("width %.0f: card %d is at %+v in %d columns", width, i, s, cols)
+			}
+			if want := float32(s.col) * (cardW + gridGap); abs32(s.x-want) > 0.01 {
+				t.Fatalf("width %.0f: card %d is at x=%.1f, column %d starts at %.1f", width, i, s.x, s.col, want)
+			}
+			if need := drawnPreviewHeight(t, cards[i], cardW); need > s.h+2 {
+				t.Fatalf("width %.0f: card %d reserves %.1f, its paper lays out %.1f", width, i, s.h, need)
+			}
+			if p := last[s.col]; p >= 0 {
+				prev := slots[p]
+				if want := prev.y + prev.h + gridGap; abs32(s.y-want) > 0.01 {
+					t.Fatalf("width %.0f: card %d tops at %.1f, card %d ends at %.1f (want y=%.1f)",
+						width, i, s.y, p, prev.y+prev.h, want)
+				}
+			} else if s.y != 0 {
+				t.Fatalf("width %.0f: column %d starts at y=%.1f, not the top", width, s.col, s.y)
+			}
+			last[s.col] = i
+		}
+		for i := range slots {
+			for j := i + 1; j < len(slots); j++ {
+				a, b := slots[i], slots[j]
+				if a.x < b.x+cardW-0.01 && b.x < a.x+cardW-0.01 &&
+					a.y < b.y+b.h-0.01 && b.y < a.y+a.h-0.01 {
+					t.Fatalf("width %.0f: cards %d and %d overlap: %+v and %+v", width, i, j, a, b)
+				}
+			}
+		}
 	}
 }

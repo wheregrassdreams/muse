@@ -1,6 +1,7 @@
 package vaulthome
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -126,6 +127,10 @@ func TestCardHeightMatchesTheDrawnPreview(t *testing.T) {
 func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 	t.Helper()
 	model := cardPreview(card, width)
+	// The card the grid paints is the paper card. Reading the surface from
+	// the model the estimate uses cannot hide a bare estimate: the two must
+	// be the same card.
+	model.Surface = previewcard.GridSurface
 	var geom previewcard.Geometry
 	var got float32
 	model.Geometry = &geom
@@ -137,4 +142,100 @@ func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 		tester.Frame()
 	}
 	return got
+}
+
+// drawnCardHeight renders the card as the grid draws it, pinned to its slot,
+// and returns the paper rect it paints.
+func drawnCardHeight(t *testing.T, card Card, width, height float32) float32 {
+	t.Helper()
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Padding(40).Children(func() {
+			noteCard(c, card, false, width, height, nil, nil)
+		})
+	}, int(width)+80, int(height)+200)
+	for i := 0; i < 2; i++ {
+		tester.Frame()
+	}
+	box, ok := tester.Find(card.Title)
+	if !ok {
+		t.Fatalf("%s: no card box: %q", card.Title, tester.Texts())
+	}
+	return box.H
+}
+
+// TestCardReservationMatchesTheDrawnPaper holds the room the masonry reserves
+// to the card the grid paints, at the columns a note is actually shown in. A
+// long note is cut at the sheet's height, so its paper is that height; a
+// short one keeps the sheet's floor, and the card is the floor with its note
+// inside. Either way the reservation and the drawn paper are the same card,
+// because cardPreview — paper inset included — is both.
+func TestCardReservationMatchesTheDrawnPaper(t *testing.T) {
+	for _, width := range []float32{330, 240} {
+		for _, paragraphs := range []int{11, 1} {
+			for _, typed := range []bool{true, false} {
+				card := untypedCard(eyebrowNote(paragraphs))
+				if typed {
+					card = typedCard(eyebrowNote(paragraphs))
+				}
+				name := fmt.Sprintf("%.0f/paras=%d/typed=%v", width, paragraphs, typed)
+				// The reservation is measured on the card's own paper. A
+				// model without the surface is a different card, which is
+				// exactly the bug this test exists for.
+				if model := cardPreview(card, width); model.Surface != previewcard.GridSurface {
+					t.Fatalf("%s: the estimate model's surface is %+v, not the grid's paper", name, model.Surface)
+				}
+				reserved := cardHeight(card, width)
+				// What the same model lays out when it is not pinned to a
+				// slot: the note's own demand, clipped at the sheet's cap.
+				natural := drawnPreviewHeight(t, card, width)
+				want := min(max(natural, width*1.15), width/cardA4)
+				if abs32(reserved-want) > 2 {
+					t.Fatalf("%s: reserves %.1f, the sheet's layout is %.1f (natural %.1f, floor %.1f, cap %.1f)",
+						name, reserved, want, natural, width*1.15, width/cardA4)
+				}
+				// A reservation shorter than the note's own layout is the
+				// bug: the paper would have to clip at its foot.
+				if natural > reserved+2 {
+					t.Fatalf("%s: reserves %.1f, its preview needs %.1f", name, reserved, natural)
+				}
+				// And the drawn card is exactly the slot it was given.
+				if drawn := drawnCardHeight(t, card, width, reserved); abs32(drawn-reserved) > 2 {
+					t.Fatalf("%s: draws %.1f, reserves %.1f", name, drawn, reserved)
+				}
+			}
+		}
+	}
+}
+
+// TestCardSheetSizesArePinned records the sizes the sheet rules now produce,
+// so a later estimate cannot quietly grow or shrink a card. The long 330
+// note was the case the bare model reserved 402.4 for while its paper laid
+// out 446.4: the 44 DIP the paper inset and reading padding take are now in
+// the reservation, and the drawn card is 44 DIP taller. The short notes sit
+// on the floor, as before.
+func TestCardSheetSizesArePinned(t *testing.T) {
+	cases := []struct {
+		width      float32
+		paragraphs int
+		want       float32
+	}{
+		{330, 11, 446.41}, // the note's paper, above the floor
+		{330, 1, 379.5},   // the sheet floor: 1.15 * width
+		{240, 11, 339.42}, // the sheet cap: width / A4
+		{240, 1, 276.0},   // the sheet floor
+	}
+	for _, tc := range cases {
+		doc := eyebrowNote(tc.paragraphs)
+		typed, untyped := typedCard(doc), untypedCard(doc)
+		got := cardHeight(typed, tc.width)
+		if abs32(got-tc.want) > 0.5 {
+			t.Fatalf("%.0f/paras=%d: card is %.2f tall, pinned %.2f", tc.width, tc.paragraphs, got, tc.want)
+		}
+		if other := cardHeight(untyped, tc.width); other != got {
+			t.Fatalf("%.0f/paras=%d: typed card is %.2f tall, untyped %.2f", tc.width, tc.paragraphs, got, other)
+		}
+		if drawn := drawnCardHeight(t, typed, tc.width, got); abs32(drawn-got) > 2 {
+			t.Fatalf("%.0f/paras=%d: draws %.2f, pinned %.2f", tc.width, tc.paragraphs, drawn, got)
+		}
+	}
 }
