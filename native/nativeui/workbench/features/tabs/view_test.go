@@ -1561,3 +1561,63 @@ func TestTheTooltipCarriesTheFileNameWhenItDiffers(t *testing.T) {
 		t.Fatalf("tooltip = %q, want %q", got, want)
 	}
 }
+
+// TestTheStripEdgeAddsNoLight is the tab strip's half of the rule: it floats
+// on the window material, so a side it can still go to may thin the pills but
+// must not lay a shadow or a surface colour over the material.
+func TestTheStripEdgeAddsNoLight(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		t.Run(name, func(t *testing.T) {
+			material := ui.RGB(120, 140, 170)
+			if dark {
+				material = ui.RGB(24, 27, 34)
+			}
+			scroll := &ui.ScrollState{}
+			model := overflowModel(scroll)
+			// An active Home pill gives the band a surface of its own to thin.
+			model.HomeActive = true
+			var ctx *ui.Context
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				ctx = c
+				ui.Column(c).Fill().Background(material).Padding(0).Children(func() {
+					Render(c, model, func(Action) {})
+				})
+			}, int(overflowWidth), 120, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			scroll.X = 4
+			tester.Frame()
+			tester.Frame()
+			room := scroll.Bounds(ctx)
+			if room.W <= 0 || scroll.X <= 0.5 {
+				t.Fatalf("the strip is not scrolled: %+v", scroll)
+			}
+			img := tester.Image()
+
+			// The Home pill's rounded corner leaves the band's top row empty,
+			// so only the material and the edge paint there.
+			band := img.RGBAAt(int(room.X)+2, int(room.Y))
+			outside := img.RGBAAt(int(room.X)+2, int(room.Y+room.H)+16)
+
+			// The Home pill in the band is mostly the material by the edge,
+			// not the pill's paper nor a darker shadow over it.
+			pill := img.RGBAAt(int(room.X)+1, int(room.Y+room.H/2))
+			paper := img.RGBAAt(int(room.X)+20, int(room.Y+room.H/2))
+			if pixelDistance(pill, rgba(material)) >= pixelDistance(paper, rgba(material)) {
+				t.Fatalf("the pill in the band %v did not dissolve toward the material %v (paper %v)",
+					pill, material, paper)
+			}
+			if pixelDistance(paper, rgba(theme.Paper(dark))) > 12 {
+				t.Fatalf("the pill out of the band is %v, not the paper %v", paper, theme.Paper(dark))
+			}
+			t.Logf("tabs %s: band background %v, material beside %v; pill in band %v, paper %v",
+				name, band, outside, pill, paper)
+			if pixelDistance(band, outside) > 2 {
+				t.Fatalf("the band is %v but the material beside it is %v: light was added", band, outside)
+			}
+		})
+	}
+}

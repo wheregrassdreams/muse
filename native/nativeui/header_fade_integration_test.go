@@ -473,3 +473,48 @@ func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 	}
 	_ = tt
 }
+
+// TestTheEditorTopStripDissolvesThePage is the editor's edge under the mask
+// rule: the page gives up its own alpha, so the band is the paper it is drawn
+// on and the first line thins rather than sitting under a band of colour. The
+// page's scrollbar band is kept whole.
+func TestTheEditorTopStripDissolvesThePage(t *testing.T) {
+	a := New()
+	a.setHeaderFade(true)
+	paper, ink := ui.RGB(251, 251, 251), ui.RGB(32, 32, 32)
+	probe := ui.NewTester(func(c *ui.Context) {
+		page := ui.Column(c).Fill().Background(paper)
+		page = a.editorEdge(page, 300, 200, 400)
+		page.Children(func() {
+			ui.Column(c).Fill().Children(func() {
+				for range 20 {
+					ui.Box(c).Height(20).FillWidth().Background(ink)
+				}
+			})
+		})
+	}, 200, 400)
+	probe.Frame()
+	img := probe.Image()
+
+	// At the cut edge nothing of the line is left: the paper shows.
+	top := img.RGBAAt(100, 0)
+	if top.R > paper.R+1 || top.G > paper.G+1 || top.B > paper.B+1 {
+		t.Fatalf("the band's top %v is brighter than the paper %v", top, paper)
+	}
+	if absf(float32(top.R)-float32(paper.R)) > 8 {
+		t.Fatalf("the band's top %v is not the paper %v", top, paper)
+	}
+	// Halfway into the band the line is half dissolved, not repainted.
+	mid := img.RGBAAt(100, 10)
+	if int(mid.R) <= int(ink.R)+20 || int(mid.R) >= int(paper.R)-20 {
+		t.Fatalf("the line under the band is %v, neither the ink %v nor the paper %v", mid, ink, paper)
+	}
+	// Below the band the page is untouched.
+	if got := img.RGBAAt(100, 60); got.R != ink.R || got.G != ink.G || got.B != ink.B {
+		t.Fatalf("the fade reached past its band: %v at y=60", got)
+	}
+	// The page draws its own scrollbar at the right; the keep-out leaves it.
+	if got := img.RGBAAt(195, 0); got.R != ink.R || got.G != ink.G || got.B != ink.B {
+		t.Fatalf("the scrollbar's band was dissolved: %v", got)
+	}
+}

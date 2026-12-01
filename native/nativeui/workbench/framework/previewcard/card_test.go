@@ -441,6 +441,17 @@ func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 	if band <= clear+10 {
 		t.Fatalf("ink under the fade is as dark as ink above it: %d vs %d", band, clear)
 	}
+
+	// The card is opaque and the fade's tint is the paper it is drawn on, so
+	// the band is the card's own colour: an opaque surface gains nothing from
+	// the mask the translucent ones need.
+	faded := img.RGBAAt(int(layout.Viewport.X)+2, foot-2)
+	t.Logf("card band %v, card paper %v", faded, paper)
+	if absInt(int(faded.R)-int(paper.R)) > 3 ||
+		absInt(int(faded.G)-int(paper.G)) > 3 ||
+		absInt(int(faded.B)-int(paper.B)) > 3 {
+		t.Fatalf("the fade band is %v, not the paper %v: the tint does not equal the surface", faded, paper)
+	}
 }
 
 // TestCardPaddingIsBothLayers: a card that does not scroll keeps the card
