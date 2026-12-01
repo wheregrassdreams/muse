@@ -46,14 +46,7 @@ func TestCardHeightHasASheetShape(t *testing.T) {
 
 // cardModel is the card the grid draws, at a column width.
 func cardModel(card Card, width float32) previewcard.ViewModel {
-	opts := previewcard.ViewModel{
-		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
-		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
-	}
-	if width > 0 {
-		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
-	}
-	return opts
+	return cardPreview(card, width)
 }
 
 func TestCardHeightComesFromThePreviewMetrics(t *testing.T) {

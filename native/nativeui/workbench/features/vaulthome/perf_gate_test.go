@@ -80,7 +80,7 @@ func TestGridBuildsOnlyCardsNearTheWindow(t *testing.T) {
 	const notes = 40
 	p := newGatePage(900, 680, notes, false)
 	settleGate(p)
-	built := countText(p, "Projects/Atlas")
+	built := builtCards(p, notes)
 	if built == 0 {
 		t.Fatal("no card was built")
 	}
@@ -92,7 +92,7 @@ func TestGridBuildsOnlyCardsNearTheWindow(t *testing.T) {
 	}
 	p.scroll.Y = p.scroll.MaxY
 	settleGate(p)
-	if foot := countText(p, "Projects/Atlas"); foot == 0 {
+	if foot := builtCards(p, notes); foot == 0 {
 		t.Fatal("no card at the foot of the page")
 	}
 	last := 0
@@ -104,6 +104,19 @@ func TestGridBuildsOnlyCardsNearTheWindow(t *testing.T) {
 	if last == 0 {
 		t.Fatalf("the foot of the page does not show its last cards: %q", firstTexts(p.tester.Texts(), 8))
 	}
+}
+
+// builtCards counts the notes whose card the last frame built. A card shows
+// its title as text and as its accessible name, so a built note appears
+// twice; any appearance is a build.
+func builtCards(p *gatePage, notes int) int {
+	n := 0
+	for i := 1; i <= notes; i++ {
+		if countText(p, "Note "+itoa(i)) > 0 {
+			n++
+		}
+	}
+	return n
 }
 
 func itoa(i int) string {
