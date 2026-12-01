@@ -211,7 +211,7 @@ func TestImageResizePreservesImplicitReferenceLookup(t *testing.T) {
 	}
 }
 
-func TestImageHoverPreviewPassesResolvedPathWithoutChangingSource(t *testing.T) {
+func TestAPictureBodyPressSelectsAndDoubleClickPreviews(t *testing.T) {
 	dir := t.TempDir()
 	var got string
 	src := "before\n\n![sample](sample%20file.png)\n"
@@ -225,10 +225,17 @@ func TestImageHoverPreviewPassesResolvedPathWithoutChangingSource(t *testing.T) 
 		t.Fatal("no rendered image region")
 	}
 	hit := h.e.imageHits[0]
-	// A missing picture previews from its body, the path the old preview chip
-	// also ran; the action row's own button is covered by the editor chrome
-	// tests.
-	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: hit.box.X + hit.box.W/2, Y: hit.box.Y + hit.box.H/2})
+	x, y := hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2
+	// The picture is the block's face, so a body press picks the block. The
+	// resolved path is still one deliberate double-click away.
+	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
+	if got != "" {
+		t.Fatalf("a body press opened the preview %q instead of selecting", got)
+	}
+	if !h.e.blockSelected(hit.leaf) {
+		t.Fatal("a body press did not select the picture block")
+	}
+	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 2, X: x, Y: y})
 	if got != filepath.Join(dir, "sample file.png") {
 		t.Fatalf("preview callback got %q", got)
 	}
