@@ -2,9 +2,11 @@ package typerename
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -110,6 +112,89 @@ func TestAdapterUsesTheVaultIndexAndRestoresOnUndo(t *testing.T) {
 		if got := read(t, root, name); got != want {
 			t.Fatalf("%s was not restored: %q", name, got)
 		}
+	}
+}
+
+// TestRecoverReportsTheJournalAnInterruptedRunLeft: a journal left between two
+// writes is resolved, and the result carries the journal's symbol, new name and
+// files — what the app needs to finish a display move the crashed process never
+// made. A second recovery over the same vault finds the journal terminal.
+func TestRecoverReportsTheJournalAnInterruptedRunLeft(t *testing.T) {
+	files := map[string]string{
+		"a.md": "---\ntype: Project\n---\nBody a\n",
+		"b.md": "---\ntype: Project\n---\nBody b\n",
+	}
+	svc, root := newAdapter(t, files, map[string]string{"a.md": "Project", "b.md": "Project"})
+	edit, err := svc.Rename(symbols.Symbol{Kind: symbols.Type, Name: "Project"}, "Travail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migration, err := svc.Apply(context.Background(), edit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Rewind one file and the journal to the state a crash between two writes
+	// leaves: a.md is old again, b.md is new, and the journal is applying.
+	if err := os.WriteFile(filepath.Join(root, "a.md"), []byte(files["a.md"]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	journalPath := filepath.Join(root, JournalDir, migration.ID+".json")
+	data, err := os.ReadFile(journalPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var journal symbols.Migration
+	if err := json.Unmarshal(data, &journal); err != nil {
+		t.Fatal(err)
+	}
+	journal.State = symbols.StateApplying
+	for i := range journal.Files {
+		journal.Files[i].State = symbols.FileApplied
+	}
+	journal.Files[0].State, journal.Files[0].NewHash = symbols.FilePending, ""
+	data, err = json.MarshalIndent(journal, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(journalPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	recovered, err := svc.Recover(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered) != 1 {
+		t.Fatalf("recovered %d journals, want 1", len(recovered))
+	}
+	result := recovered[0]
+	if result.ID != migration.ID || result.Outcome != symbols.RecoveryRestored {
+		t.Fatalf("result = %#v, want restored %s", result, migration.ID)
+	}
+	if result.Symbol.Name != "Project" || result.NewName != "Travail" || result.Symbol.Kind != symbols.Type {
+		t.Fatalf("result lost the journal's rename: %#v", result)
+	}
+	paths := append([]string(nil), result.Files...)
+	sort.Strings(paths)
+	if strings.Join(paths, ",") != "a.md,b.md" {
+		t.Fatalf("result files = %v, want both notes", result.Files)
+	}
+	if result.CreatedAt.IsZero() {
+		t.Fatal("result lost the journal's creation time")
+	}
+	for name, want := range files {
+		if got := read(t, root, name); got != want {
+			t.Fatalf("%s was not restored: %q", name, got)
+		}
+	}
+
+	again, err := svc.Recover(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again) != 0 {
+		t.Fatalf("a terminal journal was recovered again: %#v", again)
 	}
 }
 
