@@ -232,8 +232,8 @@ func TestDissolveLeavesTheBarBandOpaque(t *testing.T) {
 	}
 }
 
-// TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone: the follow-up owns
-// blur and shadow, and content that fits keeps its own pixels.
+// TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone: blur paints only a
+// cut top edge, shadow is not built, and content that fits keeps its pixels.
 func TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone(t *testing.T) {
 	material := ui.RGB(120, 140, 170)
 	inkAt := func(edge ScrollEdge) color.RGBA {
@@ -267,6 +267,41 @@ func TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone(t *testing.T) {
 				t.Fatalf("%s painted %v, want the untouched ink %v", tc.name, got, fadeInk)
 			}
 		})
+	}
+}
+
+// TestBlurPaintsTheTopBandOnly: the Blur treatment is a strip over the top of
+// the element, not a layer over it. A paper gap under a dark rule darkens as
+// the ink spreads, while the rest of the element and any other edge keep
+// their own pixels.
+func TestBlurPaintsTheTopBandOnly(t *testing.T) {
+	shot := func(edge ScrollEdge) *ui.Tester {
+		tester := ui.NewTester(func(c *ui.Context) {
+			body := ui.Column(c).Fill().Background(paper).Children(func() {
+				ui.Box(c).Height(4).FillWidth().Background(fadeInk)
+			})
+			edge.Apply(body, ui.Rect{W: 200, H: 200})
+		}, 200, 200)
+		tester.Frame()
+		return tester
+	}
+	top := ScrollEdge{Edges: Edges{Top: true}, Treatment: Blur, Reach: 20, Header: 20, ScrollY: 300}
+	settled := top
+	settled.ScrollY = 0
+	on, off := shot(top).Image(), shot(settled).Image()
+	gapOn, gapOff := on.RGBAAt(100, 10), off.RGBAAt(100, 10)
+	if int(gapOn.R) > int(gapOff.R)-8 {
+		t.Fatalf("the rule's ink did not spread into the paper under it: %v against %v", gapOn, gapOff)
+	}
+	if got, want := on.RGBAAt(100, 100), off.RGBAAt(100, 100); got != want {
+		t.Fatalf("the blur reached past its band: %v against %v", got, want)
+	}
+	// The same band on a bottom edge paints nothing: the treatment trims the
+	// top of the element and leaves the rest to the surface.
+	bottom := top
+	bottom.Edges = Edges{Bottom: true}
+	if got, want := shot(bottom).Image().RGBAAt(100, 10), gapOff; got != want {
+		t.Fatalf("a bottom edge was blurred: %v against %v", got, want)
 	}
 }
 

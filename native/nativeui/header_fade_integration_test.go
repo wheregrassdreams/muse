@@ -11,7 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/nativeui/workbench/framework/shell/windowcontrols"
+	"muse/nativeui/workbench/framework/overflowfade"
 )
 
 // fadeDoc is long enough to scroll, and dense: a line of text sits under
@@ -125,13 +125,11 @@ func absf(v float32) float32 {
 	return v
 }
 
-// fadeProbe draws the page's top under the same edge mask the editor applies
-// to its scrolling viewport. The headless tester composites
-// MaskLinearGradient but has no GradedBlur, and it does not mask the editor's
-// custom-drawn page, so this is the frame a headless test can measure: the
-// band attenuates and everything below it is untouched. The real window's
-// fade (blur included) is covered by the window captures taken for this
-// change.
+// fadeProbe draws a controlled stripe field under the same edge the editor
+// applies to its scrolling viewport. The headless tester composites the
+// strip's backdrop blur and its veil, so the band can be measured against the
+// same field with the edge off; the document's own lines move, which makes
+// them a poor instrument for the band's depth.
 func fadeProbe(a *App, dark, masked bool) *image.RGBA {
 	paper, ink := ui.RGB(243, 243, 243), ui.RGB(32, 32, 32)
 	if dark {
@@ -162,11 +160,6 @@ var fadeProbeRect = ui.Rect{X: 0, Y: 0, W: 200, H: 700}
 // document scrolls under the header comes out out of focus, and the
 // document is untouched where the fade ends.
 func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
-	// Parked while the editor's edge is the flat style's strip fade again:
-	// these pin the GradedBlur band, and the strip reads the framebuffer
-	// under its own strip, which the headless tester does not paint. Rebase
-	// them on the strip once the performance comparison picks an edge.
-	t.Skip("the editor's fade is the strip again; the GradedBlur band is parked")
 	a, tt, _ := fadeApp(t, 1300)
 	on := tt.Image()
 	fadeShot(t, on, "header-fade-on")
@@ -174,11 +167,10 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 		t.Fatal("the fade is on but the editor has no edge")
 	}
 
-	// The page is scrolled under the editor's top edge: its first line gives
-	// up alpha there and the document is sharp again past the band. The tester
-	// cannot composite the editor's own page (see fadeProbe), so measure the
-	// same mask on a surface the headless frame does paint. The probes are
-	// taken while the fade is on: the edge reads the setting every frame.
+	// The page is scrolled under the editor's top edge: its first line is
+	// blurred there and the document is sharp again past the band. Measure
+	// that band on the controlled field of fadeProbe. The probes are taken
+	// while the fade is on: the edge reads the setting every frame.
 	plain, faded := fadeProbe(a, false, false), fadeProbe(a, false, true)
 
 	a.setHeaderFade(false)
@@ -193,10 +185,10 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
 
-	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+overflowfade.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
-	below := int(editorHeaderH+windowcontrols.FadeReach) + 10
+	below := int(editorHeaderH+overflowfade.FadeReach) + 10
 	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
 		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
@@ -284,11 +276,6 @@ func TestHeaderFadeKeepsTheDocument(t *testing.T) {
 // TestHeaderFadeDark is the same strip in the dark theme: a line under the
 // header is out of focus, and the document is untouched where the fade ends.
 func TestHeaderFadeDark(t *testing.T) {
-	// Parked while the editor's edge is the flat style's strip fade again:
-	// these pin the GradedBlur band, and the strip reads the framebuffer
-	// under its own strip, which the headless tester does not paint. Rebase
-	// them on the strip once the performance comparison picks an edge.
-	t.Skip("the editor's fade is the strip again; the GradedBlur band is parked")
 	a := New()
 	a.flat = true
 	a.setThemeMode(themeDark)
@@ -308,10 +295,9 @@ func TestHeaderFadeDark(t *testing.T) {
 		t.Fatal("the fade is on but the editor has no edge")
 	}
 
-	// Same band as the light test, on the dark palette; the headless tester
-	// cannot composite the editor's page, so measure the mask it gives the
-	// editor (see fadeProbe), while the fade is still on: the edge reads
-	// the setting every frame.
+	// Same band as the light test, on the dark palette, on the controlled
+	// field of fadeProbe while the fade is still on: the edge reads the
+	// setting every frame.
 	plain, faded := fadeProbe(a, true, false), fadeProbe(a, true, true)
 
 	a.setHeaderFade(false)
@@ -320,10 +306,10 @@ func TestHeaderFadeDark(t *testing.T) {
 	if a.editorOptions().Edge == nil {
 		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
-	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+windowcontrols.FadeReach)); d < 8 {
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+overflowfade.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
-	below := int(editorHeaderH+windowcontrols.FadeReach) + 10
+	below := int(editorHeaderH+overflowfade.FadeReach) + 10
 	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
 		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
@@ -441,11 +427,6 @@ func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
 // editor's edge with the fade on and off: with it on the top band is
 // blurred, with it off the edge is the element itself, frame by frame.
 func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
-	// Parked while the editor's edge is the flat style's strip fade again:
-	// these pin the GradedBlur band, and the strip reads the framebuffer
-	// under its own strip, which the headless tester does not paint. Rebase
-	// them on the strip once the performance comparison picks an edge.
-	t.Skip("the editor's fade is the strip again; the GradedBlur band is parked")
 	a, tt, _ := fadeApp(t, 0)
 	stripe := func(c *ui.Context) {
 		var el ui.Element
@@ -474,47 +455,56 @@ func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 	_ = tt
 }
 
-// TestTheEditorTopStripDissolvesThePage is the editor's edge under the mask
-// rule: the page gives up its own alpha, so the band is the paper it is drawn
-// on and the first line thins rather than sitting under a band of colour. The
-// page's scrollbar band is kept whole.
-func TestTheEditorTopStripDissolvesThePage(t *testing.T) {
+// TestTheEditorTopStripBlursThePage is the editor's edge under the blur rule:
+// the page keeps its own pixels, so the ink under the band spreads into the
+// paper beside it rather than fading toward it, and the band never reaches the
+// page's scrollbar column or past its own depth.
+func TestTheEditorTopStripBlursThePage(t *testing.T) {
 	a := New()
 	a.setHeaderFade(true)
 	paper, ink := ui.RGB(251, 251, 251), ui.RGB(32, 32, 32)
-	probe := ui.NewTester(func(c *ui.Context) {
-		page := ui.Column(c).Fill().Background(paper)
-		page = a.editorEdge(page, 300, 200, 400)
-		page.Children(func() {
-			ui.Column(c).Fill().Children(func() {
-				for range 20 {
-					ui.Box(c).Height(20).FillWidth().Background(ink)
-				}
+	frame := func(scrollY float32) *image.RGBA {
+		probe := ui.NewTester(func(c *ui.Context) {
+			page := ui.Column(c).Fill().Background(paper)
+			page = a.editorEdge(page, scrollY, 200, 400)
+			page.Children(func() {
+				ui.Column(c).Fill().Children(func() {
+					// A sharp rule inside the band: the blur spreads its ink
+					// into the paper below it, which a mask never does.
+					ui.Box(c).Height(10).FillWidth().Background(paper)
+					ui.Box(c).Height(4).FillWidth().Background(ink)
+					// One bar in the strip's reach and one in the scrollbar's
+					// keep-out: only the first loses its own pixels.
+					ui.Box(c).Absolute().Right(16).Top(0).Width(8).Height(80).Background(ink)
+					ui.Box(c).Absolute().Right(2).Top(0).Width(8).Height(80).Background(ink)
+				})
 			})
-		})
-	}, 200, 400)
-	probe.Frame()
-	img := probe.Image()
+		}, 200, 400)
+		probe.Frame()
+		return probe.Image()
+	}
+	plain, blurred := frame(0), frame(300)
 
-	// At the cut edge nothing of the line is left: the paper shows.
-	top := img.RGBAAt(100, 0)
-	if top.R > paper.R+1 || top.G > paper.G+1 || top.B > paper.B+1 {
-		t.Fatalf("the band's top %v is brighter than the paper %v", top, paper)
+	// The ink is spread, not faded: the paper gap under the rule darkens,
+	// which a mask or a tint leaves at the paper it already is.
+	gap, was := blurred.RGBAAt(100, 20), plain.RGBAAt(100, 20)
+	if int(gap.R) > int(was.R)-12 || int(gap.G) > int(was.G)-12 || int(gap.B) > int(was.B)-12 {
+		t.Fatalf("the band did not blur the rule into the paper: %v against %v", gap, was)
 	}
-	if absf(float32(top.R)-float32(paper.R)) > 8 {
-		t.Fatalf("the band's top %v is not the paper %v", top, paper)
+	if gap.R < ink.R {
+		t.Fatalf("the blurred gap %v is darker than the ink %v", gap, ink)
 	}
-	// Halfway into the band the line is half dissolved, not repainted.
-	mid := img.RGBAAt(100, 10)
-	if int(mid.R) <= int(ink.R)+20 || int(mid.R) >= int(paper.R)-20 {
-		t.Fatalf("the line under the band is %v, neither the ink %v nor the paper %v", mid, ink, paper)
+	// Past its own depth the page is untouched, and the page's scrollbar keeps
+	// its own colour where the strip stops short of it.
+	if got, want := blurred.RGBAAt(100, int(overflowfade.FadeReach)+int(editorHeaderH)+2), plain.RGBAAt(100, int(overflowfade.FadeReach)+int(editorHeaderH)+2); got != want {
+		t.Fatalf("the strip reached past its band: %v against %v", got, want)
 	}
-	// Below the band the page is untouched.
-	if got := img.RGBAAt(100, 60); got.R != ink.R || got.G != ink.G || got.B != ink.B {
-		t.Fatalf("the fade reached past its band: %v at y=60", got)
+	if got := blurred.RGBAAt(194, 20); got.R != ink.R || got.G != ink.G || got.B != ink.B {
+		t.Fatalf("the scrollbar's band was blurred: %v, want the ink %v", got, ink)
 	}
-	// The page draws its own scrollbar at the right; the keep-out leaves it.
-	if got := img.RGBAAt(195, 0); got.R != ink.R || got.G != ink.G || got.B != ink.B {
-		t.Fatalf("the scrollbar's band was dissolved: %v", got)
+	// Beside it, inside the strip, the same bar does lose its pixels: the
+	// keep-out, not the bar's own colour, is what keeps the column whole.
+	if got := blurred.RGBAAt(180, 20); absf(float32(got.R)-float32(ink.R)) < 40 {
+		t.Fatalf("the strip did not paint over the page: %v at x=180", got)
 	}
 }
