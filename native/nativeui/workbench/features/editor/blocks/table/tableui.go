@@ -95,7 +95,9 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 					HandleInput(func(event ui.InputEvent) bool { return c.host.MenuInput(lineStart, controlBounds, viewport, event) })
 				_, _, over := el.PointerPosition()
 				near := hitBounds.Contains(viewport.X+pointer.X, viewport.Y+pointer.Y-frame.ScrollY)
-				if over || near {
+				// A drag's pointer still fills a box, but it is not a hover:
+				// the plate stays dark while something is dragged past it.
+				if (over || near) && !ctx.HoverSuppressed() {
 					ctx.After(40 * time.Millisecond)
 					el.Draw(func(p *ui.Painter, r ui.Rect) {
 						colors := tabletheme.MarkdownColors(dark)
@@ -306,7 +308,9 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 					})
 					hoverCell, inside := CellAtPoint(table, pointer.X, pointer.Y)
 					hot := inside && hoverCell.Row == row && hoverCell.Col == col
-					if button.Hovered() || hot {
+					// The kebab is a proximity mark too, so a drag passing
+					// takes the hover with it.
+					if (button.Hovered() || hot) && !ctx.HoverSuppressed() {
 						ctx.After(40 * time.Millisecond)
 						button.Draw(func(p *ui.Painter, bounds ui.Rect) {
 							background, ink := tableControlColors(dark)

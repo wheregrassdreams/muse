@@ -104,7 +104,10 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		_, _, over := el.PointerPosition()
 		hoverRow, hoverCol := HoverAxes(item, pointer)
 		hot := axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index
-		if over || hot {
+		// hot is the pointer's cell standing beside this handle, not the
+		// handle being held: a held handle paints through the frame's drag
+		// preview. A pointer that is dragging past is no proximity.
+		if (over || hot) && !ctx.HoverSuppressed() {
 			ctx.After(40 * time.Millisecond)
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
 				colors := tabletheme.MarkdownColors(dark)
