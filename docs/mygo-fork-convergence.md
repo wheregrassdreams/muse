@@ -173,6 +173,45 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
 到第 7 步为止，若第 2/3/4 步的 PR 都被接受、且 GPU 那条也进了上游，fork 可以完全消失；
 否则最少剩 **1 条**（GPU）或 **2 条**（GPU + 拖拽查询）。
 
+### 4.1 第 7 步的验收线（先写下来，切依赖时照此逐条对）
+
+切到 upstream 的那一刻，**只允许这三类差异**，多一个都算回归：
+
+**A. 编译断点 3 个 API / 7 个调用点**（在 `/tmp` 复制 `native/`、`require v0.10.0`、去掉 `replace` 实测）：
+
+| API | 调用点 |
+| --- | --- |
+| `Context.HoverSuppressed` | `editor/blocks/table/tableui.go:100`、`:313`、`table/selection_ui.go:110`、`navigationrail/view.go:122`、`nativeui/view.go:719` |
+| `Context.Drag` | `sidebar/view.go:1093` |
+| `Element.GradedBlur` | `vaulthome/view.go:211`（按 §2.3 决策保留在核心，所以切上游前必须先有等价物） |
+
+**B. 已知测试回归 6 条**（与 fork 基线对比，多出来的就是真回归）：
+
+- `TestADragPaintsNoAddRowPlate`
+- `TestADragPaintsNoRowHandle`
+- `TestADragPaintsNoCellKebab`
+- `TestADragAcrossTheHeadingRailOpensNoCard`
+- `TestADragPaintsNoHoverButItsDropTargetStillDoes`
+- `TestWheelOverCardScrolls`
+
+前 5 条都来自 `4731718e`（hover 静默）与 `99646b57`（`Context.Drag`）；第 6 条来自 `a306ba61`（轮子穿浮层）。
+也就是说：**只要这三条补丁还在 fork 里，这 6 条就不会红**——它们是「补丁被保留」的直接证据。
+
+**C. 基线本身是红的**：`editor` 的 19 条与 `editor/surface` 的 1 条在 fork 与 upstream 上完全相同，
+不属于升级回归；`library`/`quickopen`/`search/workspace` 的编译失败同样两边一致。切依赖前先把这
+21+3 条记成基线，切换后再 diff，**不要拿它们当升级的锅**。
+
+**命令**（在 `native/` 下，`GOWORK=off` 才能看到 CI 的形状）：
+
+```
+GOWORK=off go build ./...
+GOWORK=off go vet ./nativeui/...
+GOWORK=off go test ./nativeui/workbench/... ./nativeui/... 2>&1 | grep -E '^(--- )?(FAIL|ok)'
+```
+
+**切之前必须同步的两处**：`native/go.mod` 的 `replace`，以及本机未跟踪的 `native/go.work`（它 `replace`
+到 `/Users/zane/Workspace/code/worktrees/mygo-muse`）。只改一处就会出现「本地用 fork、CI 用上游」。
+
 ## 5. 底线
 
 - **零补丁今天不可达。** GPU 的 shader mask 改的是 `internal/gpu`，既不能放 app，也不能放插件（`ui/shader`
