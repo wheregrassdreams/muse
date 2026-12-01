@@ -117,7 +117,9 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		})
 		_, pointerY, over := rail.PointerPosition()
 		hover := -1
-		if over {
+		// A drag crossing the rail is not a hover: the card would light a
+		// heading the hand is not pointing at.
+		if over && !ctx.HoverSuppressed() {
 			hover = IndexAt(s.Ys, s.Pitch, pointerY)
 		}
 		if hover != s.Hover {
