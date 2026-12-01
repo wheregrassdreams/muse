@@ -390,8 +390,11 @@ type Editor struct {
 	scrollbarShown  bool
 	scrollHandle    ui.Handle
 	handle          ui.Handle
-	focused         bool
-	blinkStart      time.Time
+	// focusQuiet asks View for the focus without the reveal ui gives a
+	// Focus since v0.10.0, which would scroll the page back to the caret.
+	focusQuiet bool
+	focused    bool
+	blinkStart time.Time
 	// wantReveal scrolls the caret into view at the next frame.
 	wantReveal bool
 	// revealFirstLine, armed by an upward keyboard move that reaches the
@@ -1598,6 +1601,11 @@ func (e *Editor) beginSmoothCursorMoveAt(from, to int, extend bool, now time.Tim
 
 // Focus gives the editor the keyboard focus.
 func (e *Editor) Focus() { e.handle.Focus() }
+
+// focusWithoutScroll gives the editor the keyboard focus without moving the
+// view: a block's control is not the text, so using one leaves the page
+// where the person put it. View takes the focus, PreventScroll and all.
+func (e *Editor) focusWithoutScroll() { e.focusQuiet = true }
 
 // Focused reports whether the editor has the keyboard focus.
 func (e *Editor) Focused() bool { return e.focused }

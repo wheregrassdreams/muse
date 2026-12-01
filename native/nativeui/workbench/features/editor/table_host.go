@@ -333,7 +333,9 @@ func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Res
 	return result, err
 }
 
-func (h editorTableUIHost) Focus() { h.editor.Focus() }
+// Focus is what the table's own controls ask for after a press: the keyboard
+// comes back, the page stays where it was (see focusWithoutScroll).
+func (h editorTableUIHost) Focus() { h.editor.focusWithoutScroll() }
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }
 

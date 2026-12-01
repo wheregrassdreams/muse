@@ -322,7 +322,7 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 			// it. The handler takes nothing, so the press is still the grip's
 			// drag source and a press that does not move is still its click.
 			e.blockDrag.from = l.lineStart
-			e.Focus()
+			e.focusWithoutScroll()
 		case ui.InputPointerMove:
 			// The handle stands over the document and takes the moves the text
 			// beside it would: the editor's hover — a link's, a wiki preview's
@@ -894,7 +894,9 @@ func (e *Editor) selectBlock(l *leaf) {
 	e.selectedBlockLine, e.selectedBlockSet = l.lineStart, true
 	e.invalidate()
 	if !e.focused {
-		e.Focus()
+		// Taking a block whole is a press's doing, not a move: the view keeps
+		// the place the person was reading (see focusWithoutScroll).
+		e.focusWithoutScroll()
 	}
 }
 
