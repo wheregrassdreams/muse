@@ -621,11 +621,13 @@ what a reader compares is two glyphs side by side, or two words side by side.
 ## 11. 眉标 / Eyebrow
 
 **意图 / Intent** — a small, quiet, semibold label that names a group (a
-sidebar section, a card's folder, a backlink's source) without competing with
-the rows it labels.
+sidebar section, a backlink's source, the folder of a note shown in a hover
+popover) without competing with the rows it labels.
 
-**When** — above a group of rows or a card's title, and above the context excerpt
-in the backlinks sheet. **Not** for a card's fallback title, not for a count
+**When** — above a group of rows or a hover popover's title, and above the
+context excerpt in the backlinks sheet. **Not** on a collection card: the card
+starts at its title, and the folder is context only where the reader arrived
+from a link elsewhere. **Not** for a card's fallback title, not for a count
 beside a row (that is quiet ink, §10), not for a toolbar label.
 
 **Form** —
@@ -637,9 +639,10 @@ beside a row (that is quiet ink, §10), not for a toolbar label.
   the label never shifts.
 - backlinks: section label **10.5 / 650** in a 26 DIP row; the source-note label
   above the excerpt is the same **10.5 / 650** with `theme.Eyebrow`.
-- card eyebrow: `ramp.Meta`, weight **600**, line 1.2, a 5 DIP gap under it. On
-  the grid miniature `Meta = 9.5 × scale` (0.95 × its body); when a host names
-  the card's body, `Meta = 0.72 × body`.
+- popover context line: `ramp.Meta`, weight **600**, line 1.2, a 5 DIP gap under
+  it. On the grid miniature's ramp `Meta = 9.5 × scale` (0.95 × its body, which
+  the card's footer still uses); when a host names the card's body,
+  `Meta = 0.72 × body`. The collection grid card does not draw it.
 - **no uppercase and no letter-spacing anywhere.** The labels are CJK, the
   product's case is not a typographic device here, and no call site sets
   tracking. The eyebrow's quietness is carried by size, weight and ink only.
@@ -647,7 +650,7 @@ beside a row (that is quiet ink, §10), not for a toolbar label.
 **Where** — `native/nativeui/workbench/features/sidebar/view.go:eyebrow`,
 `eyebrowButton`, `eyebrowHeight`; `native/nativeui/workbench/features/backlinks/view.go:eyebrow`
 and `context` (the source label); `native/nativeui/workbench/framework/previewcard/view.go:contentElement`
-(the card eyebrow); `native/nativeui/workbench/framework/previewcard/card.go:metaSize`,
+(the popover's context line); `native/nativeui/workbench/framework/previewcard/card.go:metaSize`,
 `ramp`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`.
 
 **Divergence** —
@@ -655,9 +658,10 @@ and `context` (the source label); `native/nativeui/workbench/framework/previewca
 - **The "uppercase, slight tracking, 0.85–0.9 × body" description is not in the
   code.** Nothing uppercases or tracks. The measured ratios are 0.81 (10.5/13 in
   the sidebar), 0.84 (10.5/12.5 in backlinks), 0.95 (9.5/10 on the grid
-  miniature) and 0.72 (a card with a named body) — four ratios, no single band.
-- The card's eyebrow is weight **600**; the list's is **650**. Same semantic, two
-  weights.
+  miniature's footer) and 0.72 (a popover's body-named ramp) — four ratios, no
+  single band.
+- The popover's eyebrow is weight **600**; the list's is **650**. Same semantic,
+  two weights. The grid card has neither: it starts at its title.
 - The backlinks meta row mixes two inks: the source name is eyebrow ink, the
   count is `TextMuted`. Both now clear the text floor (§10), but they are 4.6:1
   and 5.8:1 on the sheet, so one line still carries two weights.

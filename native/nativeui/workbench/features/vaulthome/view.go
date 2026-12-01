@@ -39,8 +39,9 @@ type Card struct {
 	Tags []string
 	// Doc is the note's parsed Markdown. A nil Doc shows the title only.
 	Doc *markdownui.Doc
-	// Meta is the quiet eyebrow above the title, normally the note's
-	// top-level folder.
+	// Meta is the note's folder. The overview card does not draw it — a card
+	// starts at its title — but the hover popover keeps it as the context
+	// line for a link the reader did not come from.
 	Meta string
 	// Preview supplies the Markdown renderer's environment, such as
 	// BaseDir, AssetRoot, ResolveImage and ImageCacheStore. The card sets
@@ -542,26 +543,39 @@ func cardAspectFor(card Card) float32 {
 	return cardA4
 }
 
-// noteCard is one whole-note button rendered as a miniature of the note: a
-// quiet folder eyebrow, then the note's own content. When the note starts
-// with an H1 that heading is the card title, so the card never repeats a
-// separate title above it. Notes without a leading H1 fall back to the vault
-// title at the same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
-	opts := previewcard.ViewModel{
-		Eyebrow: card.Meta, Title: card.Title, Body: card.Doc,
-		Markdown: card.Preview, Dark: dark, Width: width, Height: height,
-		Density: previewcard.CardDensity, Images: previewcard.CardImages,
-		Surface: previewcard.GridSurface, Label: card.Title,
-		// A card shows a picture of its note, not a page of its own: the
-		// viewport clips but never scrolls, so the wheel turns the overview
-		// and a click on the note opens it like a click on the margin.
-		Scroll:  previewcard.Scroll{EdgeFade: cardFade},
-		OnClick: func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) },
+// cardPreview is the preview a card draws and the masonry measures. Both read
+// one model, so the room the grid reserves and the ink the card paints cannot
+// disagree. A card starts at its title: the folder eyebrow is the hover
+// popover's context line, not a card element.
+func cardPreview(card Card, width float32) previewcard.ViewModel {
+	m := previewcard.ViewModel{
+		Title: card.Title, Body: card.Doc,
+		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
 	}
 	if width > 0 {
-		opts.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
-	} else if height > 0 {
+		m.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+	}
+	return m
+}
+
+// noteCard is one whole-note button rendered as a miniature of the note: the
+// note's own content, starting at its title. When the note starts with an H1
+// that heading is the card title, so the card never repeats a separate title
+// above it. Notes without a leading H1 fall back to the vault title at the
+// same visual level.
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
+	opts := cardPreview(card, width)
+	opts.Markdown = card.Preview
+	opts.Dark = dark
+	opts.Height = height
+	opts.Surface = previewcard.GridSurface
+	opts.Label = card.Title
+	// A card shows a picture of its note, not a page of its own: the
+	// viewport clips but never scrolls, so the wheel turns the overview
+	// and a click on the note opens it like a click on the margin.
+	opts.Scroll = previewcard.Scroll{EdgeFade: cardFade}
+	opts.OnClick = func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) }
+	if width <= 0 && height > 0 {
 		opts.MaxHeight = height
 	}
 	if height <= 0 {
