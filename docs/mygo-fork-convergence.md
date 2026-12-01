@@ -30,7 +30,7 @@
 
 | # | 提交 | 行为 | 桶 | 依据 |
 | --- | --- | --- | --- | --- |
-| 1 | `48b9a91f`（+`97f18c4a` 测试、`f7daacdf` 工具） | `GradedBlur`：沿渐变遮罩分级模糊元素自身像素 | **B** | 上游只有 backdrop 版 `plugins/glass.Blur{Radius, Mask}`（`plugins/glass/blur.go:20`），没有元素自身像素版；PR egoist/mygo#2514 closed，评审意见倾向「做成 glass 插件里的 `ui.Effect`」；app 只有 `vaulthome/view.go:211` 一处在用 |
+| 1 | `48b9a91f`（+`97f18c4a` 测试、`f7daacdf` 工具） | `GradedBlur`：沿渐变遮罩分级模糊元素自身像素 | **B**（插件已实测，暂不迁移，见 §2.2） | 上游只有 backdrop 版 `plugins/glass.Blur{Radius, Mask}`（`plugins/glass/blur.go:20`），没有元素自身像素版；PR egoist/mygo#2514 closed，评审意见倾向「做成 glass 插件里的 `ui.Effect`」；app 只有 `vaulthome/view.go:211` 一处在用。插件版已实现并测：GPU 帧时间不输核心路径，但单 pass 采样在 σ=10 DIP 走样、headless 6.7 s/帧 |
 | 2 | `72f523c8` | 竖滚轮 → 横向滚动容器 | **A** | app 自己已经在 `tabs/view.go:643` `scrollStrip` 里做（更保守：触控板竖滑留给页面、`MaxX<=0` 不吞事件）；实测 v0.10.0 上 `TestTheWheelScrollsTheStripAndNotThePage` 通过 |
 | 3 | `a306ba61` | 轮子穿透浮层，交给下面真正能滚的元素 | **C** | 约 77 行（含 21 行测试）+ 7 行删除，不动公开 API；上游 v0.10.0 仍只取 `appendHitChain`（`ui/input.go:216`，`scroll()` 在 `:906`）；实测 `TestWheelOverCardScrolls` 在 v0.10.0 失败 |
 | 4 | `4731718e` | 拖拽在飞时 `Hovered()` 一律 false，新增 `Context.HoverSuppressed` | **C**（B 可行但贵） | 上游 `Hovered()`（v0.10.0 `ui/input.go:1713`）在按下时对指针下的非源元素返回 true；实测 4 个 app 测试失败（table 3 个、navigationrail 1 个），另有 `sidebar/drag_hover_test.go:38` 一个 |
@@ -87,6 +87,32 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
 的 PR 形状是能被接受的；但 GL/D3D11 要同样收益得再写 GLSL/HLSL，那是这条补丁留在 fork 的真实理由。
 它也是 §6 决策一的先决条件：home 想留 graded edge 又不想每帧付 CPU mask，就得先有它。
 
+### 2.2 插件实测：`muse/plugins/gradedblur`（2026-12-01）
+
+按评审建议把 graded blur 写成插件（own module `muse/plugins/gradedblur`，`Tint{Angle, Stops, Sigma}`
+实现 `ui.Effect`，一个 `LayerEffect` 读 `shader.LayerImage`，sigma = `Sigma × maskAlpha`，9×9
+tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这一版不能替换核心路径**：
+
+| 口径 | 无 edge | fork `GradedBlur` | 插件（81 tap） |
+| --- | ---: | ---: | ---: |
+| headless `ui.Tester` 900×680，滚到 200（10 帧） | 17–34 ms | 109–282 ms | **4.8–6.7 s** |
+| 真窗口 Metal 988×527@2x，46 篇，滚动 12 s，p50 / p95 | — | 3.8 / 20.4 ms（另一轮 7.2 / 31.5） | 4.2 / 14.7 ms（另一轮 5.5 / 28.9） |
+| `vaulthome` 整包测试 | — | 14.8 s | 261.9 s |
+
+- **GPU 不亏**：真窗口里 present p50 1.0 ms，插件 1.0/1.2 ms，p95 还更低；单 pass 比 fork 的四层
+  合成便宜。所以「慢」只在 CPU/headless：`ui.Effect` 没有 band，整个 body 每帧入 layer（612k px），
+  CPU shader 解释器约 1 µs/px，band 内 95k×81 = 7.7M samples 再乘 ~0.8 µs。
+- **观感不达标**：9×9 tap 在 σ=10 DIP（2x 下 20 px）时是 15 px 间隔，`layerSample` 只有双线性、
+  没有 box 预滤，文字被采样成 crosshatch；真窗口截图里 band 内可见网格。headless 对 fork 路径
+  逐通道比较：band 以下 0 差异，band 内 max 99 / p95 51（76–110 行），而「完全不加 blur」与 fork
+  的差异只有 max 37 / p95 8——**这版近似比不模糊还远离已批准的观感**。
+- **要达标只能付 O(σ²)**：25×25 仍会走样且 headless 进分钟级；真正等价的是「先降采样再一遍
+  Gaussian」（fork 自己的算法，2–3 张 canvas），或把效果放回 toolkit 的 `scene.Effect` 走渲染器
+  的 blur pass（能带 band）。两者都越过了本任务「一个 pass、不改 toolkit」的边界。
+
+因此 app 仍然调用 `Element.GradedBlur`（`vaulthome/view.go:211` 未改），插件模块只作为实测与
+后续选项留下；详见 `native/plugins/gradedblur/README.md`。
+
 ## 3. 升级到 v0.10.0 的真实差异面
 
 把 app 的 `native/` 整份拷到 `/tmp`，`go.mod` 改成 `require github.com/egoist/mygo v0.10.0`、删掉
@@ -129,7 +155,7 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
 | 2 | 轮子穿浮层：向 upstream 提 PR（约 77 行，含 21 行测试） | 无 API 变化；上游可能要求补 Linux/Windows 行为 | `TestWheelOverCardScrolls`、`TestHomeCardPreviewIsInert` | 1 个 PR，1 天（等 review 另算） |
 | 3 | hover 静音：向上游提 PR（19+14 行 + 77 行测试） | 全局行为变化，影响所有 app；维护者可能要求加开关 | table 3 个、navigationrail 1 个、sidebar 1 个 | 1 个 PR，1 天 |
 | 4 | `Context.Drag()`：向上游提 PR（约 20 行 + 测试）或 app 侧 shell 级 session | 新公开 API，PR #2514 的先例说明维护者会挑 API；app 侧要跨 surface 传状态 | 补一个「拖拽在别处时垃圾桶隐藏」的测试（现在没有） | PR 1 天 / app 侧 2–3 天 |
-| 5 | home 的 graded edge 拍板（§6 决策一） | 走 backdrop 会丢「页面边缘不成块」；留 graded 要付 mask 成本 | `vaulthome` 目视 + `header_fade_integration_test.go`（现在 3 个 `t.Skip`） | 视选择 0.5–3 天 |
+| 5 | home 的 graded edge 拍板（§6 决策一） | 走 backdrop 会丢「页面边缘不成块」；留 graded 要付 mask 成本；插件版实测 GPU 不亏但观感/headless 不达标（§2.2） | `vaulthome` 目视 + `header_fade_integration_test.go`（现在 3 个 `t.Skip`） | 插件已写 0.5 天；要等价还需降采样层或 toolkit 改动 |
 | 6 | GPU shader mask 提上游（先 Metal-only）或留 fork | 上游要 GLSL/HLSL 才等价；留 fork 就意味着 fork 不消失 | fork 已有 `internal/gpu/metal` 像素一致性测试，可直接复用 | 手写 521 行 + 生成 1.6 万行；3–5 天 |
 | 7 | `require v0.10.0`、删 `replace`、删/改 `native/go.work`、`go mod tidy` | 6 个已知测试；`go.work` 忘了改会「本地用 fork、CI 用上游」 | `go build ./...`、`go vet ./nativeui/...`、`go test ./nativeui/workbench/...` 与基线逐条 diff | 0.5 天 |
 
@@ -142,8 +168,9 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
   拿不到 clip mask 的求值阶段）。
 - **但「fork 只剩一条」是可达的**：`72f523c8` 直接删；`a306ba61`、`4731718e` 是两个不改公开 API 的小 PR；
   `99646b57` 是一个只读 API 的 PR，或者 app 侧 2–3 天的活。
-- **GradedBlur 不是硬依赖**：全 app 只有 home 一处在用，editor 和 sidebar 已经用 shader 条带和
-  `DrawOver` 各写了一遍。它的去留取决于你更在意「边缘不发灰块」还是「不付 mask 成本」，不是 fork 卡住升级的原因。
+- **GradedBlur 不是硬依赖，但也不是一个 pass 能替的**：全 app 只有 home 一处在用，editor 和 sidebar
+  已经用 shader 条带和 `DrawOver` 各写了一遍。插件版（§2.2）证明 GPU 不亏、但单 pass 在 σ=10 DIP
+  走样，CPU/headless 慢 25–60 倍；要等价就得降采样或回到 toolkit，见 §6 决策一。
 - **升级值得做，但排到 redesign 之后**：现在这条分支的测试基线本身是红的（19 + 1 + 3 个包），
   升级的真实增量只有 6 个测试，先合分支能让这 6 个成为干净的验收线；而且第 5、6 步都依赖 redesign 对 header
   的最终决定。
@@ -154,7 +181,9 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
 - A. 接受 `glass.Blur{Radius, Mask}` 的 backdrop 版：0 行 core，app 改约 30 行，代价是 commit `598bb40`
   记录的「header 浮在页面外，条带的 backdrop 采样到窗口材质，读成一块自己的矩形」。
 - B. 保留 graded 语义，把它做成插件里的 `ui.Effect`（用 `ui/shader` 的 `LayerImage` + `MaxSampleOffset`，
-  PR #2514 评审推荐的方向）：fork 少一条，但要多写一个插件 module 并接进 app。
+  PR #2514 评审推荐的方向）：fork 少一条，但要多写一个插件 module 并接进 app。**已实测（§2.2）：
+  这个形状在 GPU 上不慢，但一个 pass 无法在 σ=10 DIP 预滤，观感与 headless 成本都不达标；** 要做成
+  得加一层降采样（2–3 张 canvas，正是评审不想要的）或把效果放回 toolkit 的 `scene.Effect`。
 - C. 保留现在的 GradedBlur，同时把 GPU shader mask 提上游：观感不动、滚动帧回到 ~0.7 ms，但要多等一个 PR。
 
 **二｜两个「修 bug 型」的小 PR 提不提上游？**（轮子穿浮层 70 行、hover 静音 33 行）
@@ -172,6 +201,11 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
 - **113 ms 的 mask 成本没有复测。** app 的 `BenchmarkHomeScroll` 在 fork 和 v0.10.0 上都是 ~1.4 ms/帧
   （`1600x1000`，各 3 次），因为 headless `ui.Tester` 不走 Metal 光栅，看不到 mask 成本。这个数字来自
   fork 提交信息 `26bdc78c` 和 `docs/present-split.md` 的实测（88.7 ms），是同一台机器的历史测量，不是我今天重跑的。
+- **GradedBlur 的插件版只在两个口径上量过**（§2.2）：headless `ui.Tester` 与真窗口 `MYGO_FRAME_STATS=all`
+  的 `build/layout/paint/present` 分段；没有 fork 的 `MYGO_PRESENT_STATS` 那种 GPU 命令缓冲/等待分解，
+  也没有在空载机器上重复。真窗口的两轮 A/B 是在其他任务占着机器时跑的，绝对值只作同一分钟内的相对比较。
+- **插件版的观感是目视 + 逐像素差量出来的**，不是与已批准截图逐像素对齐：band 内文字边缘可见
+  crosshatch，`native/plugins/gradedblur/README.md` 记了行级差异；band 以下与元素本身 0 差异。
 - **`muse/nativeui` 的集成测试跑不了**（链接 `-lresolv` 失败，fork 同样失败），所以 6 个回归测试里不包含
   `nativeui` 包内的集成用例。
 - **PR #2514 只有一条评审评论**（`gh` 显示作者是 egoist，结尾带 `mygo-triage` 标记），没有看到维护者对
