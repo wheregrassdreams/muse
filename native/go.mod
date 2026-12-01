@@ -13,6 +13,7 @@ require (
 	github.com/luo-studio/go-tex v0.0.0-20260508062349-60635a3613c5
 	github.com/m8rge/go-scaled-png v1.0.0
 	github.com/tdewolff/canvas v0.0.0-20260406091912-5d4f7059846e
+	github.com/wheregrassdreams/muse-editor v0.1.0-muse.1
 	github.com/yuin/goldmark v1.8.6
 	gopkg.in/yaml.v3 v3.0.1
 	tuios.dev/sketch v0.4.0
@@ -39,7 +40,6 @@ require (
 	github.com/tdewolff/minify/v2 v2.24.11 // indirect
 	github.com/tdewolff/parse/v2 v2.8.11 // indirect
 	github.com/vcaesar/cedar v0.50.1 // indirect
-	github.com/wheregrassdreams/muse-editor v0.0.0
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
