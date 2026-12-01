@@ -119,9 +119,10 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
 - **插件模块已删除**（`native/plugins/gradedblur`，含它在 `native/go.work` 里的 `use` 行）。删除
   而非保留，是因为它不进任何构建路径、也不会被 CI 编译，留着只是死代码；上面的数字与结论留在
   本文 §2.2，`git show 9ed96e6` 仍可取回实现。
-- **fork 已到 `v0.8.3-muse.7`**（删掉被 app 超越的滚轮补丁），`native/go.mod` 的 `replace` 与
-  `go.sum` 同步到 `.7`：`GOWORK=off go build ./nativeui/workbench/features/tabs/ ./theme/`
-  通过，即 CI 的取包形状可用。
+- **fork 已到 `v0.10.0-muse.1`**：tag 在远程，模块公开，proxy 可解析；`native/go.mod` 的
+  `replace` 与 `go.sum` 已同步到 `.1`。本机 `native/go.work`（未跟踪）的 fork 检出也从
+  `muse/v0.8.3` 切到分支 `muse/v0.10.0`，workspace 与 CI 现在取同一份代码。**回退点仍是
+  `v0.8.3-muse.7`**（`go.sum` 里保留着它的 `h1:`），把 `replace` 改回 `.7` 即可。
 - 现在 fork 的补丁面：**graded blur（保留）** + **3 条 PR-ready（未提）** + **GPU shader masks**。
 
 ## 3. 升级到 v0.10.0 的真实差异面
@@ -197,9 +198,15 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
 前 5 条都来自 `4731718e`（hover 静默）与 `99646b57`（`Context.Drag`）；第 6 条来自 `a306ba61`（轮子穿浮层）。
 也就是说：**只要这三条补丁还在 fork 里，这 6 条就不会红**——它们是「补丁被保留」的直接证据。
 
-**C. 基线本身是红的**：`editor` 的 19 条与 `editor/surface` 的 1 条在 fork 与 upstream 上完全相同，
-不属于升级回归；`library`/`quickopen`/`search/workspace` 的编译失败同样两边一致。切依赖前先把这
-21+3 条记成基线，切换后再 diff，**不要拿它们当升级的锅**。
+**C. 基线本身是红的**：`editor` 的 **18 个顶级测试**（`-v` 下 **21 条 `--- FAIL` 行**，其中 3 条是
+`TestThreeRowStructureRetracesEveryStep/{left,right}` 与
+`TestVimMotionAcrossInlineMathKeepsItsDestination/Linewise_Visual`）与 `editor/surface` 的 1 条在 fork
+与 upstream 上完全相同，不属于升级回归；`library`/`quickopen`/`search/workspace` 的测试二进制在
+本机仍因 `-lresolv` 链接失败（和 `cmd/*` 同一个 Nix clang 问题），不是编译错误，也不进这份名单。
+切依赖前后都按 `-count=1 -v` 跑包，再 diff 排序后的 `--- FAIL` 名，**不要拿它们当升级的锅**。
+
+旧文里的「19 + 1」是 §3 那次 `/tmp` 实验留下的旧口径，和本次按包重测的 18 + 1 差一条；以本节末
+的实测名单为准（21 条 FAIL 行 = 18 个顶级测试 + 3 个子测试）。
 
 **命令**（在 `native/` 下，`GOWORK=off` 才能看到 CI 的形状）：
 
@@ -211,6 +218,42 @@ GOWORK=off go test ./nativeui/workbench/... ./nativeui/... 2>&1 | grep -E '^(---
 
 **切之前必须同步的两处**：`native/go.mod` 的 `replace`，以及本机未跟踪的 `native/go.work`（它 `replace`
 到 `/Users/zane/Workspace/code/worktrees/mygo-muse`）。只改一处就会出现「本地用 fork、CI 用上游」。
+
+**结果（2026-12-02，`native/` 下 `GOWORK=off`，`go.mod` 指向 `v0.10.0-muse.1`）**
+
+- `go build ./...`：只有 `cmd/searchbench` 与 `cmd/muse-native` 的 `-lresolv` 链接失败（Nix clang，
+  §3 已记为环境问题），其余包全部编译。
+- `go vet ./nativeui/...`：通过，无输出。
+- B 的六条：全过（`editor/blocks/table` 3、`editor/navigationrail` 1、`sidebar` 1、`vaulthome` 1）——
+  fork 的三条补丁仍在这个 tag 里，所以它们没有变成红线。
+- 基线：`editor` **18 个顶级测试 / 21 条 `--- FAIL` 行**，`editor/surface` **1 条**
+  （`TestSaveActionsCommitSaveAsThroughApplicationWorkflow`）。与 `v0.8.3-muse.7` 按排序名逐条
+  diff：**零差异**，没有名字消失，也没有因切换新增。
+- 排序后的 21 条，留给下一次对比：
+
+```
+    --- FAIL: TestThreeRowStructureRetracesEveryStep/left
+    --- FAIL: TestThreeRowStructureRetracesEveryStep/right
+    --- FAIL: TestVimMotionAcrossInlineMathKeepsItsDestination/Linewise_Visual
+--- FAIL: TestAppEditWaitsForPaint
+--- FAIL: TestDocumentVerticalSelectionCrossesTableAtomically
+--- FAIL: TestFourthRowPartialSelectionRoundTrip
+--- FAIL: TestFullSyntaxFixture
+--- FAIL: TestLowercaseVLongTableHorizontalRowWrapAndBidirectionalFocus
+--- FAIL: TestLowercaseVReenteredTableReprojectsSuspendedRegionToCaret
+--- FAIL: TestPolishAcceptancePlaygroundGeometry
+--- FAIL: TestPolishAcceptancePlaygroundSelection
+--- FAIL: TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped
+--- FAIL: TestRowVisualSelectionReversesAcrossContentBridge
+--- FAIL: TestSmoothCursorNavigationRebasesFromCurrentVisualPosition
+--- FAIL: TestSmoothCursorOnlyTracksModalNormalNavigation
+--- FAIL: TestStructuralSelectionCanLeaveDocumentEdge
+--- FAIL: TestTextVisualHFromBodyLicenseAcrossWrappedTableTracksSelectionState
+--- FAIL: TestThreeRowStructureRetracesEveryStep
+--- FAIL: TestVimMotionAcrossInlineMathKeepsItsDestination
+--- FAIL: TestVimVisualTextSelectionPromotesAcrossCellsAndStaysStructural
+--- FAIL: TestVVisualCrossCellThenLeaveTableKeepsCellProjection
+```
 
 ## 5. 底线
 
