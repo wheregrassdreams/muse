@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
 )
 
@@ -1297,10 +1298,10 @@ func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 	}
 }
 
-// TestSidebarFadesOnlyTheCutEdges is the tree's half of the shared overflow
-// rule: a long list thins the sidebar's own surface where rows continue, and a
-// settled end keeps it clear.
-func TestSidebarFadesOnlyTheCutEdges(t *testing.T) {
+// TestSidebarEdgesLeaveTheMaterialUntouched: the sidebar is transparent over
+// the shell's material, so an edge may thin the rows but must never paint a
+// colour of its own: the band at any cut edge is the material itself.
+func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	model := testModel()
 	model.ScrollEdge = true
 	model.Scroll = &ui.ScrollState{}
@@ -1310,10 +1311,13 @@ func TestSidebarFadesOnlyTheCutEdges(t *testing.T) {
 			Title: fmt.Sprintf("Note %02d", i),
 		})
 	}
+	material := ui.RGB(120, 140, 170)
 	var ctx *ui.Context
 	tester := ui.NewTester(func(c *ui.Context) {
 		ctx = c
-		Render(c, model, nil)
+		ui.Box(c).Fill().Background(material).Children(func() {
+			Render(c, model, nil)
+		})
 	}, 320, 640)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1322,21 +1326,32 @@ func TestSidebarFadesOnlyTheCutEdges(t *testing.T) {
 	if body.W <= 0 || body.H <= 0 {
 		t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 	}
-	// Sample in the body's side padding, where only the surface and the fade
+	// Sample in the body's side padding, where only the surface and an edge
 	// paint: no row sits there.
 	sample := func(y float32) color.RGBA {
 		return tester.Image().RGBAAt(int(body.X)+2, int(y))
 	}
-	canvas := theme.Canvas(false)
-	want := color.RGBA{R: canvas.R, G: canvas.G, B: canvas.B, A: 255}
-	near := func(got color.RGBA, want color.RGBA) bool { return pixelDistance(got, want) <= 18 }
-
-	restTop := sample(body.Y + 2)
-	if near(restTop, want) {
-		t.Fatalf("the top faded before anything scrolled: %v", restTop)
+	want := color.RGBA{R: material.R, G: material.G, B: material.B, A: 255}
+	clear := func(stage string, head, foot bool) {
+		t.Helper()
+		at := map[string]float32{}
+		if head {
+			at["head"] = body.Y + 2
+		}
+		if foot {
+			at["foot"] = body.Y + body.H - 2
+		}
+		for name, y := range at {
+			if got := sample(y); pixelDistance(got, want) > 2 {
+				t.Fatalf("%s: the %s of the band is %v, not the material %v", stage, name, got, material)
+			}
+		}
 	}
+	// At rest only the foot is cut; the first row's selected pill sits at the
+	// head, so that is not a place the material shows.
+	clear("at rest", false, true)
 
-	// The wheel takes the list to its end: the top is cut, the foot is settled.
+	// The wheel takes the list to its end: the top is cut, the foot settled.
 	tester.Scroll(body.X+body.W/2, body.Y+body.H/2, 0, 2000)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1344,24 +1359,163 @@ func TestSidebarFadesOnlyTheCutEdges(t *testing.T) {
 	if model.Scroll.Y != model.Scroll.MaxY || model.Scroll.MaxY <= 0 {
 		t.Fatalf("the fixture list did not reach its end: %+v", model.Scroll)
 	}
-	if got := sample(body.Y + 2); !near(got, want) {
-		t.Fatalf("the scrolled top edge did not fade into the sidebar surface: %v", got)
-	}
-	if got := sample(body.Y + body.H - 2); near(got, want) {
-		t.Fatalf("the settled foot still faded: %v", got)
-	}
+	clear("at the end", true, false)
 
 	// In the middle both edges have more rows beyond them.
 	model.Scroll.Y = model.Scroll.MaxY / 2
 	tester.Frame()
 	tester.Frame()
-	if got := sample(body.Y + 2); !near(got, want) {
-		t.Fatalf("the cut top edge did not fade: %v", got)
-	}
-	if got := sample(body.Y + body.H - 2); !near(got, want) {
-		t.Fatalf("the cut bottom edge did not fade: %v", got)
+	clear("in the middle", true, true)
+}
+
+// TestTheSidebarBandDissolvesTheLastRow is the reported bug, measured: a
+// scrolled list's foot is the material rather than a lighter band, and the
+// row's ink inside it has moved toward that material, not toward white.
+func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		t.Run(name, func(t *testing.T) {
+			material := ui.RGB(120, 140, 170)
+			if dark {
+				material = ui.RGB(24, 27, 34)
+			}
+			model := testModel()
+			model.Collections = nil
+			model.Types = nil
+			model.Tree = nil
+			model.ScrollEdge = true
+			model.Scroll = &ui.ScrollState{}
+			for i := 0; i < 60; i++ {
+				model.Tree = append(model.Tree, TreeRow{
+					Path:  fmt.Sprintf("vault/%02d.md", i),
+					Title: fmt.Sprintf("Note %02d", i),
+				})
+			}
+			var ctx *ui.Context
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				ctx = c
+				ui.Row(c).Fill().Background(material).Children(func() {
+					ui.Box(c).Width(268).FillHeight().Children(func() {
+						Render(c, model, nil)
+					})
+				})
+			}, 360, 420, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			tester.Frame()
+			body := model.Scroll.Bounds(ctx)
+			if body.H <= 0 {
+				t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
+			}
+			band := float32(overflowfade.SmallReach)
+			bandTop := body.Y + body.H - band
+			bandMid := bandTop + band/2
+
+			// Scroll the list until a row lies across the band's middle.
+			model.Scroll.Y = 80
+			tester.Frame()
+			tester.Frame()
+			target := ""
+			closest := float32(math.MaxFloat32)
+			for i := 0; i < 60; i++ {
+				label := fmt.Sprintf("Note %02d", i)
+				r, ok := tester.Find(label)
+				if !ok || r.Y+r.H/2 < bandTop {
+					continue
+				}
+				if d := float32(math.Abs(float64(r.Y + r.H/2 - bandMid))); d < closest {
+					closest, target = d, label
+				}
+			}
+			if target == "" {
+				t.Fatal("no row lies at the band at the chosen scroll offset")
+			}
+			r, _ := tester.Find(target)
+			model.Scroll.Y += r.Y + r.H/2 - bandMid
+			tester.Frame()
+			tester.Frame()
+			found, ok := tester.Find(target)
+			if !ok || math.Abs(float64(found.Y+found.H/2-bandMid)) > 1.5 {
+				t.Fatalf("%s did not land in the band: %+v, band %v..%v", target, found, bandTop, body.Y+body.H)
+			}
+
+			img := tester.Image()
+			mid := int(found.Y + found.H/2)
+
+			// The row nearest above the band is the same ink at full opacity.
+			above := ui.Rect{}
+			for i := 0; i < 60; i++ {
+				r, ok := tester.Find(fmt.Sprintf("Note %02d", i))
+				if !ok || r.Y+r.H > bandTop-2 {
+					continue
+				}
+				if r.Y > above.Y {
+					above = r
+				}
+			}
+			if above.H == 0 {
+				t.Fatal("no row stayed whole above the band")
+			}
+			// Ink is the darkness in light and the lightness in dark: the
+			// extreme of the row's luminance, whichever side the text is on.
+			extreme := func(r ui.Rect, y0, y1 int) int {
+				best := 255
+				if dark {
+					best = 0
+				}
+				for y := max(y0, int(r.Y)); y < min(y1, int(r.Y+r.H)); y++ {
+					for x := int(r.X); x < int(r.X+r.W); x++ {
+						c := img.RGBAAt(x, y)
+						l := (int(c.R) + int(c.G) + int(c.B)) / 3
+						if dark && l > best || !dark && l < best {
+							best = l
+						}
+					}
+				}
+				return best
+			}
+			aboveInk := extreme(above, int(above.Y), int(above.Y+above.H)+1)
+			bandInk := extreme(found, mid-3, mid+4)
+			bandBackground := img.RGBAAt(int(body.X)+2, mid)
+			outside := img.RGBAAt(320, mid)
+			t.Logf("sidebar %s: band background %v, material beside %v; band ink %d, ink above %d",
+				name, bandBackground, outside, bandInk, aboveInk)
+			if pixelDistance(bandBackground, outside) > 2 {
+				t.Fatalf("the band is %v but the material beside it is %v: light was added",
+					bandBackground, outside)
+			}
+			for _, ch := range [][2]uint8{
+				{bandBackground.R, material.R}, {bandBackground.G, material.G}, {bandBackground.B, material.B},
+			} {
+				if ch[0] > ch[1]+1 {
+					t.Fatalf("the band %v is brighter than the material %v", bandBackground, material)
+				}
+			}
+			materialLum := (int(material.R) + int(material.G) + int(material.B)) / 3
+			if dark {
+				if bandInk >= aboveInk {
+					t.Fatalf("the band's ink is %d, no lighter than the row above it (%d): it was covered, not dissolved",
+						bandInk, aboveInk)
+				}
+				if bandInk < materialLum-2 {
+					t.Fatalf("the band's ink %d fell past the material %d toward black", bandInk, materialLum)
+				}
+			} else {
+				if bandInk <= aboveInk {
+					t.Fatalf("the band's ink is %d, no lighter than the row above it (%d): it was covered, not dissolved",
+						bandInk, aboveInk)
+				}
+				if bandInk > materialLum+2 {
+					t.Fatalf("the band's ink %d rose past the material %d toward white", bandInk, materialLum)
+				}
+			}
+		})
 	}
 }
+
+// pixelDistance is how far two colors are, summed over the channels.
 
 func pixelDistance(a, b color.RGBA) int {
 	diff := func(v int) int {
