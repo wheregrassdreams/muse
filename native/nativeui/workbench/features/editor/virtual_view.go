@@ -651,7 +651,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		page := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			sc = e.opts.Edge(page, e.scroll.Y, e.viewH)
+			sc = e.opts.Edge(page, e.scroll.Y, b.W, e.viewH)
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element

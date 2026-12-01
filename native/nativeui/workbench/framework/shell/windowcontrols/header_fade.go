@@ -17,6 +17,10 @@ type FadeCache struct {
 // FadeReach is how far the fade reaches below the header, in DIPs.
 const FadeReach = 20
 
+// FadeRamp is how far the page scrolls before the fade has fully arrived, in
+// DIPs: the first DIP of scroll must not pop a band onto the header's edge.
+const FadeRamp float32 = 48
+
 // headerFadeBarGutter keeps the fade off the page's scrollbar. The strip spans
 // the editor pane to its right edge, so the shared bar band is measured from
 // that edge: a fade across it would wash the thumb's end into the paper.
@@ -24,7 +28,6 @@ const headerFadeBarGutter = overflowfade.BarKeepOut
 
 const (
 	headerFadeVeil  = 0.2
-	headerFadeRamp  = 48
 	headerFadeSolid = 0.5
 	headerFadeDecay = 4
 )
@@ -142,7 +145,7 @@ func renderHeaderFade(c *ui.Context, cache *FadeCache, enabled bool, headerHeigh
 }
 
 func paintHeaderFade(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32, tint ui.Color, veil bool) {
-	cover := overflowfade.Cover(scrollY, headerFadeRamp)
+	cover := overflowfade.Cover(scrollY, FadeRamp)
 	if cover <= 0 {
 		return
 	}
@@ -191,7 +194,7 @@ func RenderHeaderMask(c *ui.Context, cache *FadeCache, headerHeight, scrollY flo
 }
 
 func paintHeaderMask(p *ui.Painter, cache *FadeCache, r ui.Rect, headerHeight, scrollY float32) {
-	cover := overflowfade.Cover(scrollY, headerFadeRamp)
+	cover := overflowfade.Cover(scrollY, FadeRamp)
 	if cover <= 0 {
 		return
 	}

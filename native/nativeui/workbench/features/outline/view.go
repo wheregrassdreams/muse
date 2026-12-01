@@ -137,5 +137,10 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	}).Grow(1).Padding(0, 8).Gap(0).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
-	list = overflowfade.Attach(list, &s.scroll, t.Background, overflowfade.SmallReach)
+	// The outline sits in the sidebar panel, which is the window material when
+	// the shell is translucent: the rows dissolve rather than take a tint.
+	list = overflowfade.AttachEdge(c, list, &s.scroll, overflowfade.ScrollEdge{
+		Treatment: overflowfade.Dissolve,
+		Reach:     overflowfade.SmallReach,
+	})
 }

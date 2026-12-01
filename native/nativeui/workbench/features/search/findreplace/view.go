@@ -72,6 +72,11 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 			})
 			row.OnClick(func() { dispatch(Action{Kind: OpenMatch, Index: i}) })
 		}).Grow(1).Gap(1).TrackScroll(&state.scroll).Scrollbars(showScrollbar)
-		list = overflowfade.Attach(list, &state.scroll, t.Background, overflowfade.SmallReach)
+		// The list is a sidebar surface: the panel behind it is the window
+		// material when the shell is translucent, so the matches dissolve.
+		list = overflowfade.AttachEdge(c, list, &state.scroll, overflowfade.ScrollEdge{
+			Treatment: overflowfade.Dissolve,
+			Reach:     overflowfade.SmallReach,
+		})
 	})
 }
