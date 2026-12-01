@@ -96,12 +96,12 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
 | 口径 | 无 edge | fork `GradedBlur` | 插件（81 tap） |
 | --- | ---: | ---: | ---: |
 | headless `ui.Tester` 900×680，滚到 200（10 帧） | 17–34 ms | 109–282 ms | **4.8–6.7 s** |
-| 真窗口 Metal 988×527@2x，46 篇，滚动 12 s，p50 / p95 | — | 3.8 / 20.4 ms（另一轮 7.2 / 31.5） | 4.2 / 14.7 ms（另一轮 5.5 / 28.9） |
+| 真窗口 Metal 1065×633@2x，46 篇，滚动 12 s，两轮交替，p50 / p95 | — | 3.8 / 20.4、7.2 / 31.5 ms | 4.2 / 14.7、5.5 / 28.9 ms |
 | `vaulthome` 整包测试 | — | 14.8 s | 261.9 s |
 
 - **GPU 不亏**：真窗口里 present p50 1.0 ms，插件 1.0/1.2 ms，p95 还更低；单 pass 比 fork 的四层
-  合成便宜。所以「慢」只在 CPU/headless：`ui.Effect` 没有 band，整个 body 每帧入 layer（612k px），
-  CPU shader 解释器约 1 µs/px，band 内 95k×81 = 7.7M samples 再乘 ~0.8 µs。
+  合成便宜。所以「慢」只在 CPU/headless：`ui.Effect` 没有 band，整个 body 每帧入 layer（900×680 的
+  612k px），CPU shader 解释器约 1 µs/px，band 内 95k×81 = 7.7M samples 再乘 ~0.8 µs。
 - **观感不达标**：9×9 tap 在 σ=10 DIP（2x 下 20 px）时是 15 px 间隔，`layerSample` 只有双线性、
   没有 box 预滤，文字被采样成 crosshatch；真窗口截图里 band 内可见网格。headless 对 fork 路径
   逐通道比较：band 以下 0 差异，band 内 max 99 / p95 51（76–110 行），而「完全不加 blur」与 fork

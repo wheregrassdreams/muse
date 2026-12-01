@@ -60,9 +60,10 @@ band (106 px tall, 900 wide) then adds 95k × 81 = 7.7M samples at ~0.8 µs each
 
 ### Real window (Metal, `MYGO_FRAME_STATS=all`, 46-note home, scripted scroll)
 
-Window 988×527 DIP at 2x, 12 s of scrolling. Because the machine was loaded by
-other work during the runs, the pairs are interleaved, and the second pair
-matches the first pair's shape rather than its absolute values:
+Window 1065×633 DIP at 2x (both binaries captured 2130×1266 px), 12 s of
+scrolling. Because the machine was loaded by other work during the runs, the
+runs are interleaved, and the second pair matches the first pair's shape rather
+than its absolute values:
 
 | run | frames | total p50 / p95 | present p50 / p95 |
 | --- | ---: | ---: | ---: |
@@ -72,10 +73,10 @@ matches the first pair's shape rather than its absolute values:
 | this plugin | 490 | 5.50 / 28.90 ms | 1.20 / 25.80 ms |
 
 So the GPU path is not slower — one shader pass is at least as cheap as the
-fork's four composited blur levels. At 2x the band is 419k px × 81 = 34M
-samples a frame, and the effect layer is the full window (~8 MB) instead of the
-band (~1.7 MB); the layer is transient, so it is redrawn every frame the element
-paints, even when its pixels did not change.
+fork's four composited blur levels. At 2x the band is 2130 × 212 = 451k px, so
+37M samples a frame, and the effect layer is the full window (~11 MB) instead of
+the band (~1.8 MB); the layer is transient, so it is redrawn every frame the
+element paints, even when its pixels did not change.
 
 ### Fidelity: the blocker
 
