@@ -520,11 +520,16 @@ func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter 
 		if text == "" {
 			text = " "
 		}
-		for _, line := range strings.Split(text, "\n") {
-			ui.RichText(c, highlighter.Line(line)...).
-				Font(s.o.MonoFont).FontSize(s.o.BodyFontSize * 0.875).
-				LineHeight(1.6)
-		}
+		// The viewport is a row, so the lines go in a column: laid directly
+		// in it they would sit side by side, one line tall, and MaxX would
+		// be their sum instead of the widest one.
+		ui.Column(c).AlignItems(ui.Start).Children(func() {
+			for _, line := range strings.Split(text, "\n") {
+				ui.RichText(c, highlighter.Line(line)...).
+					Font(s.o.MonoFont).FontSize(s.o.BodyFontSize * 0.875).
+					LineHeight(1.6)
+			}
+		})
 	})
 	if state == nil {
 		return
