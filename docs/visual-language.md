@@ -53,7 +53,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | an 11 % accent tint with a 1.5 DIP accent outline at a block's edge | a selected block | 3 |
 | a faint grey row behind a row, ~4 % in light | a selected row | 3 |
 | a ~2.7 % grey wash under the pointer, no outline | hover | 4 |
-| content dissolving at a clipped edge, no band of colour | an overflow fade | 5 |
+| content thinning at a clipped edge, no band of colour | an overflow fade | 5 |
 | a 2 DIP accent line with a soft accent glow, across the text column | the insertion bar | 6 |
 | the block's own pixels at 60 %, no card, following the pointer | the drag ghost | 7 |
 | six dots in the left gutter | the grip | 8 |
@@ -295,11 +295,12 @@ translucent fill.
 
 ## 5. 溢出渐隐 / Overflow fade
 
-**意图 / Intent** — content cut by a viewport edge dissolves into *whatever is
-actually behind the surface*, so the cut reads as the content thinning and the
-reader sees "there is more", not a grey band or a hard crop. **A fade dissolves
-content; it never adds light** — on a translucent surface that means a mask, not
-a tint.
+**意图 / Intent** — content cut by a viewport edge shows that it continues: the
+material behind the surface comes through, so the cut reads as the content
+thinning and the reader sees "there is more", not a grey band or a hard crop.
+**A dissolve gives up content; it never adds light** — on a translucent surface
+that means a mask, not a tint. A surface that is a material in its own right
+(the editor's page) keeps its pixels and only loses its focus instead.
 
 **When** — only on an edge with hidden content in that direction: the top only
 once the content has been scrolled past, the bottom only while it has not
@@ -321,11 +322,18 @@ with input.
   the band's depth is in DIPs, not a fraction guessed before layout.
 - `Treatment` names the three ways an edge can read: **Dissolve** for text over
   a surface the surface cannot name (the sidebar over the window material, the
-  tab strip's sides, the editor's top strip); **Blur** for a surface whose
-  material should stay and only lose focus (the collection home's top edge);
-  **Shadow** for a bar of items that must stay legible while it shows there is
-  more. Only Dissolve is built here; the other two are declared for the
-  unification and leave the content as it is.
+  tab strip's sides); **Blur** for a surface that is a material and should stay
+  put (the editor's page under its floating header); **Shadow** for a bar of
+  items that must stay legible while it shows there is more. Dissolve and Blur
+  are built; Shadow is declared and leaves the content as it is.
+- a blurred edge is a strip over the element's top, not a mask on it:
+  `ScrollEdge{Treatment: Blur}` paints the graded 8 / 3 / 1 DIP backdrop blur
+  over the element's own pixels, near-solid over `Header`, reaching `Reach`
+  below it, with the eye-tuned 20 % veil of the theme's background, and arrives
+  over `FadeRamp` (48 DIP) of `ScrollY`. The strip stops `KeepOut` short of the
+  right edge, so a scrollbar the element paints itself keeps its pixels. It is
+  painted on the element (`DrawOver`), so a scroll container keeps its layout
+  and its own bar.
 - a tint is the fallback for a surface that is **provably opaque**: `Fade`,
   `Show`, `Paint` and `Attach` paint a linear gradient of the surface's own
   colour, solid at the cut edge and `tint.Alpha(0)` into the content. It is
@@ -334,28 +342,31 @@ with input.
   the same paint adds light, which is the bug this entry records.
 - a vertical edge stops `KeepOut` short of the right edge, over the scrollbar's
   band (its 6 DIP thumb, 3 DIP inset and air). Defaults: reach 24, keep-out 10,
-  bar keep-out 12. A mask needs the keep-out only where the bar paints *inside*
-  the masked subtree (the editor's page draws its own bar); a scroll
-  container's own bar paints after its mask and stays clear without it. The
-  union that keeps the band whole costs a mask image, so it is asked for
-  explicitly rather than by default.
+  bar keep-out 12. Keep-out is asked for only where the bar paints *inside* the
+  element (the editor's page draws its own bar); a scroll container's own bar
+  paints after its mask and stays clear without it. A dissolve pays a mask
+  image for the union that keeps the band whole, and a blur only narrows its
+  strip, so both take it explicitly rather than by default.
 - reaches in use: tab strip **10**, short lists (sidebar, backlinks, search)
   **14** (`SmallReach`), a wide table's columns **16**, the editor's top strip
-  **20** (`FadeReach`, covered over 48 DIP of scroll), popover card **22**, grid
-  card **34**. Keep-outs: card **8** (`fadeBarBand`), the editor's mask **12**
-  (`BarKeepOut`), default **10**.
+  **20** (`FadeReach`, under the 44 DIP header and arriving over 48 DIP of
+  scroll), popover card **22**, grid card **34**. Keep-outs: card **8**
+  (`fadeBarBand`), the editor's blur strip **12** (`BarKeepOut`), default **10**.
 - every edge is visual only: no strip or mask takes input. A mask clips nothing
   of the element's input and the strips are `IgnoreInput(true)` / pass-through.
 
 **Where** — `native/nativeui/workbench/framework/overflowfade/overflowfade.go`:
-`Cut`, `ScrollEdge` (`Dissolve`), `Treatment`, `Fade`, `Show`, `Paint`,
-`Attach`, `Cover`, `SmallReach`, `BarKeepOut` (the shared owner);
+`Cut`, `ScrollEdge` (`Dissolve`, `Blur`), `Treatment`, `Fade`, `Show`, `Paint`,
+`Attach`, `Cover`, `SmallReach`, `BarKeepOut`; and
+`overflowfade/blur.go`: `FadeCache`, `FadeReach`, `FadeRamp`, `paintBlur` (the
+shared owner);
 `native/nativeui/workbench/features/sidebar/view.go:Render` (`ScrollEdge`,
 reach 14, applied to the scroll body);
 `native/nativeui/workbench/features/tabs/view.go:Render` (the strip's sides,
 `Edges{Left, Right}`, reach 10);
-`native/nativeui/nativeui/view.go:App.editorEdge` (the editor's top strip, reach
-20 at `FadeReach`, keep-out 12, applied through the editor's `Edge` hook);
+`native/nativeui/nativeui/view.go:App.editorEdge` (the editor's top strip,
+`Treatment: Blur`, header 44, reach 20 at `FadeReach`, keep-out 12, applied
+through the editor's `Edge` hook);
 `native/nativeui/workbench/framework/previewcard/view.go:scrollEdges` (opaque
 cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 `native/nativeui/workbench/features/editor/blocks/table/tableui.go:OverflowFade`
@@ -367,11 +378,6 @@ translucent);
 `native/nativeui/workbench/features/backlinks/view.go:Render` and
 `features/search/workspace/view.go:renderBody`/`renderRecent` (`Attach`,
 `SmallReach`, the sheet's own `t.Background` fill);
-`native/nativeui/workbench/framework/shell/windowcontrols/header_fade.go`
-(`FadeReach`, `FadeRamp`, `headerFadeBarGutter`, `paintHeaderFade` — the blur
-treatment's home until the unification);
-`native/nativeui/workbench/framework/shell/windowcontrols/scroll_edge.go`
-(`RenderScrollEdge`, the old option bundle).
 
 **Divergence** —
 
@@ -379,10 +385,15 @@ treatment's home until the unification);
   7 %, because the strip floats over a translucent window and had no opaque
   surface to thin. It now dissolves like the sidebar; the shadow survives only
   as the `Shadow` treatment's description.
-- **The editor's top strip is a dissolve, not a blur.** The blur strip from
-  `header_fade.go` is no longer drawn by the editor; its entry is parked for the
-  `Blur` treatment that the collection home's top edge will take. A reader still
-  sees "more below", but the mechanism is the same mask as the sidebar's.
+- **The blur's veil adds a little light.** The strip keeps the page's pixels
+  but paints 20 % of the theme's background over them as it fades out. That
+  light is what takes the edge off the copy and it is eye-tuned; on paper it is
+  invisible, but over a dark block it does lift the band's foot.
+- **The collection home still hand-rolls the blur.** `vaulthome/view.go` wraps
+  the whole scroll body in `GradedBlur` plus `MaskLinearGradient` instead of
+  `Treatment: Blur`: the same idea as a page-wide effect layer, where the
+  editor's is a strip over the header. The treatment is ready for it to move
+  onto, but the home is being reworked separately.
 - **Six reaches and three keep-outs** for one rule: 10 / 14 / 16 / 20 / 22 / 34
   and 8 / 10 / 12. The popover's 22 and the grid card's 34 are both "a card's
   edge"; the sidebar's, backlinks' and search's 14 are all "a short list". The
@@ -390,7 +401,7 @@ treatment's home until the unification);
   surface, and the set is growing as surfaces join (the wide table's 16 is the
   newest).
 - The card's fade stops 8 DIP short of the bar while the shared default is 10
-  and the editor's mask is 12, for the same 6 DIP thumb.
+  and the editor's strip is 12, for the same 6 DIP thumb.
 - **`Attach`'s tint is only as right as the sheet behind it.** The popovers
   pass `t.Background`, which their own fill uses; a sheet that fills with any
   other colour must change its tint with it, or move to a mask. Same for the

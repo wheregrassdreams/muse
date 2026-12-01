@@ -22,7 +22,6 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
-	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
 	appearance "muse/theme"
 
@@ -636,31 +635,31 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	}
 	// Flat mode has no editor header: history, info and the document menu
 	// move into the tab strip, and the note starts at the top of the paper.
-	// Its top edge still dissolves under the band editorEdge masks.
+	// Its top edge still blurs under the band editorEdge paints.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, session)
 	})
 }
 
-// editorEdge dissolves the page's top where it is cut: the content gives up
-// its own alpha instead of a strip painting a colour over it. The page can be
-// paper or, in the flat style, the shell's own layer over the window material,
-// so a tint cannot be proved equal to what is behind it; a mask never has to
-// be.
+// editorEdge blurs the page's top where it is cut: the material keeps its own
+// pixels and only loses its focus, which is what the paper under the floating
+// header asks for. The band is the eye-tuned graded blur, not a mask, so the
+// page's scrollbar is kept by what the strip leaves out rather than by a
+// unioned keep-out mask.
 func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element {
 	if a == nil || !a.headerFadeEnabled() {
 		return scroll
 	}
-	// The band arrives over the same 48 DIP ramp the strip used, so the first
-	// DIP of scroll does not pop it onto the page.
-	reach := windowcontrols.FadeReach * overflowfade.Cover(scrollY, windowcontrols.FadeRamp)
 	return overflowfade.ScrollEdge{
 		Edges:     overflowfade.Edges{Top: true},
-		Treatment: overflowfade.Dissolve,
-		Reach:     reach,
-		// The page paints its own scrollbar inside the masked subtree, so the
-		// bar's band is put back at full alpha.
+		Treatment: overflowfade.Blur,
+		Reach:     overflowfade.FadeReach,
+		Header:    editorHeaderH,
+		ScrollY:   scrollY,
+		// The page paints its own scrollbar inside the strip's box, so the
+		// strip stops short of the bar's right-edge band.
 		KeepOut: overflowfade.BarKeepOut,
+		Cache:   &a.headerFadeCache,
 	}.Apply(scroll, ui.Rect{W: viewW, H: viewH})
 }
 

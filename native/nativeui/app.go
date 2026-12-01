@@ -74,9 +74,9 @@ import (
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/overflowfade"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	shellui "muse/nativeui/workbench/framework/shell"
-	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -248,10 +248,10 @@ type App struct {
 	homeFilterReady bool
 	homeFilterNotes []library.Note
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
-	// 淡出，而不是被头部的边缘切断（见 header_fade.go）。关掉就退回一
-	// 块不透明的头部底色。
+	// 淡出，而不是被头部的边缘切断（见 overflowfade/blur.go）。关掉就
+	// 退回一块不透明的头部底色。
 	// The component cache retains its shader resources for this window lifetime.
-	headerFadeCache windowcontrols.FadeCache
+	headerFadeCache overflowfade.FadeCache
 	themeApplied    int
 	// editorHeaderHovered keeps the floating document header alive while the
 	// pointer is over the header itself, not only over the probe strip.

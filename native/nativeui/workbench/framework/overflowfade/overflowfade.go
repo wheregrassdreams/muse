@@ -89,14 +89,13 @@ const (
 	// thins into whatever is actually behind it: no colour is added, and a
 	// translucent material shows through unchanged. It is the right treatment
 	// for text on a surface whose colour the surface cannot name — the
-	// sidebar over the window material, the tab strip's sides, the editor's
-	// top strip.
+	// sidebar over the window material, the tab strip's sides.
 	Dissolve Treatment = iota
 
 	// Blur keeps the content's colour and loses its focus, for a surface whose
-	// material should stay put under it: the collection home's top edge. The
-	// graded blur is moving to a plugin; Apply leaves the content as it is
-	// until that treatment lands here.
+	// material should stay put under it: the editor's page under its floating
+	// header. Apply paints the graded blur strip over the top of the element
+	// and never masks it, so the page keeps its own pixels.
 	Blur
 
 	// Shadow lays a soft shadow on the cut edge, for a bar of items that must
@@ -111,12 +110,24 @@ const (
 type ScrollEdge struct {
 	Edges     Edges
 	Treatment Treatment
-	// Reach is the band's depth in DIPs; zero takes DefaultReach.
+	// Reach is the band's depth in DIPs; zero takes DefaultReach, or
+	// FadeReach for Blur.
 	Reach float32
 	// KeepOut, when set, keeps that much of the viewport's right edge at full
 	// opacity, for a surface whose scrollbar paints inside the masked subtree.
 	// A scroll container's own bar paints after its mask and needs none.
 	KeepOut float32
+	// Header, for Blur, is the floating bar's height in DIPs: the blur is
+	// near-solid over it and reaches Reach below it. Blur trims the top edge
+	// only; other edges stay as they are.
+	Header float32
+	// ScrollY, for Blur, is how far the surface has scrolled: the band
+	// arrives over FadeRamp as Cover does, so the first DIP of scroll does
+	// not pop it onto the header's edge.
+	ScrollY float32
+	// Cache, for Blur, holds the shader values between frames. Nil is allowed
+	// but allocates their set on every paint.
+	Cache *FadeCache
 }
 
 // Apply returns el with e's treatment applied, or el itself for a treatment
@@ -128,20 +139,26 @@ type ScrollEdge struct {
 // vertical where both axes are cut, which is the reading direction. It is a
 // mask, not a layer: every row gives up its own alpha, so the band shows what
 // is behind it (paper, or the window material) rather than a colour painted
-// over it.
+// over it. Blur paints a strip over the top edge instead, so the material
+// keeps its pixels and only gives up its focus.
 func (e ScrollEdge) Apply(el ui.Element, viewport ui.Rect) ui.Element {
-	if e.Treatment != Dissolve || viewport.W <= 0 || viewport.H <= 0 {
+	if viewport.W <= 0 || viewport.H <= 0 {
 		return el
 	}
-	reach := e.Reach
-	if reach <= 0 {
-		reach = DefaultReach
-	}
-	if e.Edges.Top || e.Edges.Bottom {
-		return maskVertical(el, e, reach, viewport)
-	}
-	if e.Edges.Left || e.Edges.Right {
-		return maskHorizontal(el, e, reach, viewport)
+	switch e.Treatment {
+	case Dissolve:
+		reach := e.Reach
+		if reach <= 0 {
+			reach = DefaultReach
+		}
+		if e.Edges.Top || e.Edges.Bottom {
+			return maskVertical(el, e, reach, viewport)
+		}
+		if e.Edges.Left || e.Edges.Right {
+			return maskHorizontal(el, e, reach, viewport)
+		}
+	case Blur:
+		return blurEdge(el, e)
 	}
 	return el
 }
