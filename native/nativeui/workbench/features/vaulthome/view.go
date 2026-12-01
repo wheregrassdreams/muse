@@ -547,12 +547,20 @@ func cardAspectFor(card Card) float32 {
 // one model, so the room the grid reserves and the ink the card paints cannot
 // disagree. A card starts at its title: the folder eyebrow is the hover
 // popover's context line, not a card element.
+//
+// The paper is part of the model, not something the drawing adds: the window
+// padding and the hairline sit inside every card the grid reserves room for.
+// The estimate pays for them, so a long note's sheet is as tall as the one
+// the card paints instead of clipping at a room the bare model measured.
 func cardPreview(card Card, width float32) previewcard.ViewModel {
 	m := previewcard.ViewModel{
 		Title: card.Title, Body: card.Doc,
 		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
+		Surface: previewcard.GridSurface,
 	}
 	if width > 0 {
+		// MaxHeight is the viewport, so the paper's inset comes off the
+		// sheet before the note is measured.
 		m.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
 	}
 	return m
@@ -568,7 +576,6 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	opts.Markdown = card.Preview
 	opts.Dark = dark
 	opts.Height = height
-	opts.Surface = previewcard.GridSurface
 	opts.Label = card.Title
 	// A card shows a picture of its note, not a page of its own: the
 	// viewport clips but never scrolls, so the wheel turns the overview
