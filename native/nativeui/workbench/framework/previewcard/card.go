@@ -495,6 +495,10 @@ func (m ViewModel) metrics(height float32) markdownui.PreviewMetrics {
 	metrics.BodyLineHeight = d.LineHeight
 	metrics.ParagraphGap = d.ParagraphGap
 	metrics.ImageMaxHeight = m.imageCap()
+	// The estimate follows the fence layout the card draws: bodyOptions
+	// hands CodeNoWrap to the renderer, so the metrics must carry the same
+	// rule or a code card would reserve rows the fence does not draw.
+	metrics.CodeNoWrap = m.CodeNoWrap
 	return metrics
 }
 

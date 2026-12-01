@@ -44,6 +44,11 @@ type PreviewMetrics struct {
 	// its ramp. MathDraw is then the factor the rasterised formula is painted
 	// at (zero keeps the page's 1.4).
 	MathRatio, MathDraw float32
+	// CodeNoWrap says a fence is drawn as one row per source line, scrolling
+	// sideways (Options.CodeNoWrap). The estimate then must not count a long
+	// line as the rows it would wrap into, or the card reserves slack above a
+	// fence it never fills.
+	CodeNoWrap bool
 }
 
 // CardMathRatio and CardMathDraw are a card's display formula rule: the
@@ -350,6 +355,12 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 			}
 		}
 		font := body * 0.875
+		if m.CodeNoWrap {
+			// An unwrapped fence never wraps a line: view.go lays one row
+			// per source line and pads the panel by the mono size on each
+			// side, so that is what the block takes.
+			return float32(fenceRows(b.Text))*font*1.6 + 2*font
+		}
 		lines := 0
 		text := strings.TrimRight(b.Text, "\n")
 		if text == "" {
@@ -358,6 +369,8 @@ func estimateBlock(b Block, m PreviewMetrics, depth int) float32 {
 		for _, line := range strings.Split(text, "\n") {
 			lines += estimateLines(textWidthString(line, font, true), width)
 		}
+		// The wrapped branch keeps its historical padding term: existing
+		// estimates are pinned, and its rows are counted as they always were.
 		return float32(lines)*font*1.6 + 2*font*0.875
 	case Quote:
 		h := float32(0)
@@ -466,6 +479,16 @@ func diagramHeight(d Diagram, m PreviewMetrics) float32 {
 		return 0
 	}
 	return nh * scale * fit
+}
+
+// fenceRows is how many rows an unwrapped fence draws: one per source line,
+// and one for an empty fence, which the renderer draws as a single space.
+func fenceRows(text string) int {
+	text = strings.TrimRight(text, "\n")
+	if text == "" {
+		return 1
+	}
+	return strings.Count(text, "\n") + 1
 }
 
 // estimateLines is how many wrapped lines text of width w takes in width.
