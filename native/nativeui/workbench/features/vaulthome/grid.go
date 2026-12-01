@@ -185,8 +185,9 @@ func gridLayout(cards []Card, width float32) (slots []gridSlot, cardW float32, c
 // inside exactly this height, so the masonry's room and the rendered
 // preview cannot ask for different cards.
 func cardHeight(card Card, width float32) float32 {
-	// The preview card measures itself: both of its paddings, its chrome
-	// and its blocks, stopped at the tallest a sheet's viewport may be.
+	// The preview card measures itself, paper included: the window inset,
+	// the reading padding, its chrome and its blocks, stopped at the tallest
+	// a sheet's viewport may be.
 	h := previewcard.EstimateHeight(cardPreview(card, width))
 	return min(max(h, width*1.15), width/cardA4)
 }
