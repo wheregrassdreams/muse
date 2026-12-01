@@ -20,6 +20,7 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/sidebar"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
 	windowcontrols "muse/nativeui/workbench/framework/shell/windowcontrols"
 	domainsearch "muse/search"
@@ -629,42 +630,38 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, session)
-			a.renderEditorScrollEdge(c)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
 	}
 	// Flat mode has no editor header: history, info and the document menu
 	// move into the tab strip, and the note starts at the top of the paper.
-	// The strip still draws the fade: here it is the flat style's own edge,
-	// over the paper's first lines.
+	// Its top edge still dissolves under the band editorEdge masks.
 	ui.Column(c).Fill().Children(func() {
 		a.renderWorkspace(c, session)
-		a.renderEditorScrollEdge(c)
 	})
 }
 
-// editorEdge keeps the page as it is: the fade is drawn by the strip above it
-// (renderEditorScrollEdge), which blurs only the band the header covers.
-func (a *App) editorEdge(scroll ui.Element, scrollY, viewH float32) ui.Element {
-	return scroll
-}
-
-// renderEditorScrollEdge draws the editor's scroll fade the way the flat
-// style always did: one strip over the header that reads the pixels already
-// painted under it and lays blurred copies over them, instead of flattening
-// the whole page into an effect layer.
-func (a *App) renderEditorScrollEdge(c *ui.Context) {
-	if a == nil || c == nil || !a.headerFadeEnabled() {
-		return
+// editorEdge dissolves the page's top where it is cut: the content gives up
+// its own alpha instead of a strip painting a colour over it. The page can be
+// paper or, in the flat style, the shell's own layer over the window material,
+// so a tint cannot be proved equal to what is behind it; a mask never has to
+// be.
+func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element {
+	if a == nil || !a.headerFadeEnabled() {
+		return scroll
 	}
-	scrollY := float32(0)
-	if editor := a.noteEditor(); editor != nil {
-		if nav := editor.NavigationCommands(); nav != nil {
-			scrollY = nav.ScrollY()
-		}
-	}
-	windowcontrols.RenderHeaderFade(c, &a.headerFadeCache, true, editorHeaderH, scrollY, c.Theme().Background)
+	// The band arrives over the same 48 DIP ramp the strip used, so the first
+	// DIP of scroll does not pop it onto the page.
+	reach := windowcontrols.FadeReach * overflowfade.Cover(scrollY, windowcontrols.FadeRamp)
+	return overflowfade.ScrollEdge{
+		Edges:     overflowfade.Edges{Top: true},
+		Treatment: overflowfade.Dissolve,
+		Reach:     reach,
+		// The page paints its own scrollbar inside the masked subtree, so the
+		// bar's band is put back at full alpha.
+		KeepOut: overflowfade.BarKeepOut,
+	}.Apply(scroll, ui.Rect{W: viewW, H: viewH})
 }
 
 func (a *App) headerFadeEnabled() bool {

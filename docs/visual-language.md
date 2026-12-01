@@ -53,7 +53,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | an 11 % accent tint with a 1.5 DIP accent outline at a block's edge | a selected block | 3 |
 | a faint grey row behind a row, ~4 % in light | a selected row | 3 |
 | a ~2.7 % grey wash under the pointer, no outline | hover | 4 |
-| the surface's own colour thinning at a clipped edge | an overflow fade | 5 |
+| content dissolving at a clipped edge, no band of colour | an overflow fade | 5 |
 | a 2 DIP accent line with a soft accent glow, across the text column | the insertion bar | 6 |
 | the block's own pixels at 60 %, no card, following the pointer | the drag ghost | 7 |
 | six dots in the left gutter | the grip | 8 |
@@ -295,9 +295,11 @@ translucent fill.
 
 ## 5. 溢出渐隐 / Overflow fade
 
-**意图 / Intent** — content cut by a viewport edge dissolves into *that
-surface's own colour*, so the cut reads as the surface thinning and the reader
-sees "there is more", not a grey band or a hard crop.
+**意图 / Intent** — content cut by a viewport edge dissolves into *whatever is
+actually behind the surface*, so the cut reads as the content thinning and the
+reader sees "there is more", not a grey band or a hard crop. **A fade dissolves
+content; it never adds light** — on a translucent surface that means a mask, not
+a tint.
 
 **When** — only on an edge with hidden content in that direction: the top only
 once the content has been scrolled past, the bottom only while it has not
@@ -310,54 +312,77 @@ with input.
 - the shared rule is `overflowfade.Cut(offset, max, overflows)` with a 0.5 DIP
   settle tolerance; a surface that fits and has been measured (`max` 0) gets no
   edge at all, and each edge is tested independently.
-- the strip is a linear gradient of the surface's own tint: solid at the cut
-  edge, `tint.Alpha(0)` into the content. `Show` paints absolute strips, `Paint`
-  draws the same into a painter pass for a surface that draws itself, and
-  `Attach` wraps a scroll container in one call (a list, a sheet).
-- a vertical strip stops `KeepOut` short of the right edge, over the scrollbar's
+- a translucent surface dissolves: `overflowfade.ScrollEdge{Treatment:
+  Dissolve}.Apply(el, viewport)` masks the element's own alpha with a linear
+  gradient — clear at the cut edge, full one reach in — so the rows fade and the
+  material behind them is what the band shows. No colour is painted. The
+  gradient spans one axis; a surface cut on both takes the vertical one, the
+  reading direction. The viewport is the box the last frame laid out, because
+  the band's depth is in DIPs, not a fraction guessed before layout.
+- `Treatment` names the three ways an edge can read: **Dissolve** for text over
+  a surface the surface cannot name (the sidebar over the window material, the
+  tab strip's sides, the editor's top strip); **Blur** for a surface whose
+  material should stay and only lose focus (the collection home's top edge);
+  **Shadow** for a bar of items that must stay legible while it shows there is
+  more. Only Dissolve is built here; the other two are declared for the
+  unification and leave the content as it is.
+- a tint is the fallback for a surface that is **provably opaque**: `Fade`,
+  `Show`, `Paint` and `Attach` paint a linear gradient of the surface's own
+  colour, solid at the cut edge and `tint.Alpha(0)` into the content. It is
+  correct only where the tint equals what is actually painted behind the band —
+  a paper card, a sheet filled with the same colour. On a translucent surface
+  the same paint adds light, which is the bug this entry records.
+- a vertical edge stops `KeepOut` short of the right edge, over the scrollbar's
   band (its 6 DIP thumb, 3 DIP inset and air). Defaults: reach 24, keep-out 10,
-  bar keep-out 12.
+  bar keep-out 12. A mask needs the keep-out only where the bar paints *inside*
+  the masked subtree (the editor's page draws its own bar); a scroll
+  container's own bar paints after its mask and stays clear without it. The
+  union that keeps the band whole costs a mask image, so it is asked for
+  explicitly rather than by default.
 - reaches in use: tab strip **10**, short lists (sidebar, backlinks, search)
-  **14** (`SmallReach`), a wide table's columns **16**, header **20**
-  (`FadeReach`), popover card **22**, grid card **34**. Keep-outs: card **8**
-  (`fadeBarBand`), header **12** (`BarKeepOut`), default **10**.
-- the header's edge is not a flat tint: it is a three-layer backdrop blur
-  (8/3/1 DIP) plus a 20 % veil, ramped in over 48 DIP of scroll, and it covers
-  only once `scrollY > 0`.
-- every strip is `IgnoreInput(true)` / pass-through: an edge is a signal, not a
-  hit area.
+  **14** (`SmallReach`), a wide table's columns **16**, the editor's top strip
+  **20** (`FadeReach`, covered over 48 DIP of scroll), popover card **22**, grid
+  card **34**. Keep-outs: card **8** (`fadeBarBand`), the editor's mask **12**
+  (`BarKeepOut`), default **10**.
+- every edge is visual only: no strip or mask takes input. A mask clips nothing
+  of the element's input and the strips are `IgnoreInput(true)` / pass-through.
 
 **Where** — `native/nativeui/workbench/framework/overflowfade/overflowfade.go`:
-`Cut`, `Fade`, `Show`, `Paint`, `Attach`, `Cover`, `SmallReach`, `BarKeepOut`
-(the shared owner);
-`native/nativeui/workbench/framework/previewcard/view.go:scrollEdges` (cards,
-`Tint: theme.Paper`, `KeepOut: fadeBarBand`);
-`native/nativeui/workbench/features/sidebar/view.go:Render` (`Tint: theme.Canvas`,
-reach 14);
-`native/nativeui/workbench/features/tabs/view.go:Render` (the strip's fade,
-`Edges{Left, Right}`, reach 10, `tabEdgeInk`);
+`Cut`, `ScrollEdge` (`Dissolve`), `Treatment`, `Fade`, `Show`, `Paint`,
+`Attach`, `Cover`, `SmallReach`, `BarKeepOut` (the shared owner);
+`native/nativeui/workbench/features/sidebar/view.go:Render` (`ScrollEdge`,
+reach 14, applied to the scroll body);
+`native/nativeui/workbench/features/tabs/view.go:Render` (the strip's sides,
+`Edges{Left, Right}`, reach 10);
+`native/nativeui/nativeui/view.go:App.editorEdge` (the editor's top strip, reach
+20 at `FadeReach`, keep-out 12, applied through the editor's `Edge` hook);
+`native/nativeui/workbench/framework/previewcard/view.go:scrollEdges` (opaque
+cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 `native/nativeui/workbench/features/editor/blocks/table/tableui.go:OverflowFade`
-(a wide table's columns, reach 16);
+(a wide table's columns, reach 16, tinted over the page);
+`native/nativeui/workbench/features/outline/view.go:render` and
+`features/search/findreplace/view.go:Render` (`AttachEdge`, `SmallReach`: lists
+inside the sidebar panel, which is the window material when the shell is
+translucent);
 `native/nativeui/workbench/features/backlinks/view.go:Render` and
 `features/search/workspace/view.go:renderBody`/`renderRecent` (`Attach`,
-`SmallReach`, the sheet's own background);
+`SmallReach`, the sheet's own `t.Background` fill);
 `native/nativeui/workbench/framework/shell/windowcontrols/header_fade.go`
-(`FadeReach`, `headerFadeBarGutter`, `paintHeaderFade`);
+(`FadeReach`, `FadeRamp`, `headerFadeBarGutter`, `paintHeaderFade` — the blur
+treatment's home until the unification);
 `native/nativeui/workbench/framework/shell/windowcontrols/scroll_edge.go`
-(`RenderScrollEdge`).
+(`RenderScrollEdge`, the old option bundle).
 
 **Divergence** —
 
-- **The tab strip's tint is not its surface's colour.** It fades in
-  `tabEdgeInk` = black 7 %, because the strip floats over a translucent window
-  and has no opaque surface to thin. That is a documented exception to the
-  "surface's own colour" rule, not a bug — but it is the one edge that reads as
-  a shadow rather than as thinning.
-- **The header's edge is a blur, not a tint.** A reader sees the same "more
-  below" in both, but only the card's and the sidebar's are the surface's own
-  colour; the header's is a backdrop blur with a theme tint, and it is the only
-  one that does not take `overflowfade`'s tint path (it shares `Cover` and the
-  keep-out, not `Show`).
+- **The tab strip used to read as a shadow.** Its edge was `tabEdgeInk` = black
+  7 %, because the strip floats over a translucent window and had no opaque
+  surface to thin. It now dissolves like the sidebar; the shadow survives only
+  as the `Shadow` treatment's description.
+- **The editor's top strip is a dissolve, not a blur.** The blur strip from
+  `header_fade.go` is no longer drawn by the editor; its entry is parked for the
+  `Blur` treatment that the collection home's top edge will take. A reader still
+  sees "more below", but the mechanism is the same mask as the sidebar's.
 - **Six reaches and three keep-outs** for one rule: 10 / 14 / 16 / 20 / 22 / 34
   and 8 / 10 / 12. The popover's 22 and the grid card's 34 are both "a card's
   edge"; the sidebar's, backlinks' and search's 14 are all "a short list". The
@@ -365,11 +390,22 @@ reach 14);
   surface, and the set is growing as surfaces join (the wide table's 16 is the
   newest).
 - The card's fade stops 8 DIP short of the bar while the shared default is 10
-  and the header's is 12, for the same 6 DIP thumb.
+  and the editor's mask is 12, for the same 6 DIP thumb.
+- **`Attach`'s tint is only as right as the sheet behind it.** The popovers
+  pass `t.Background`, which their own fill uses; a sheet that fills with any
+  other colour must change its tint with it, or move to a mask. Same for the
+  table's composed tint over `theme.Paper`.
 - `Cut` treats a measured-zero `max` as "not yet laid out" and fades the end,
   which is deliberate: a first frame with overflow shows the foot fade rather
   than a hard crop. A surface that is genuinely unscrollable but reports
   `max == 0` while overflowing would show a fade that never goes away.
+- A mask resolves its band against a viewport measured on a previous frame;
+  both the sidebar and the tab strip ask for one more frame while that box is
+  zero, so the first settled frame may show no edge for a tick.
+- A dissolve is a paint effect on the element; the keep-out union is a mask
+  image made once per size. It is cheaper than a per-frame effect layer and
+  costlier than a plain gradient, which is why translucent surfaces take it and
+  opaque ones keep the tint.
 
 ## 6. 插入指示条 / Insertion bar
 

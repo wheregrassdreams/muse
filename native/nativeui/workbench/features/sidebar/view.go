@@ -370,19 +370,23 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// settings at the foot stay put.
 		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(model.Scroll)
 		if model.ScrollEdge && model.Scroll != nil {
-			// Rows dissolve into the sidebar's own surface where the scroll
-			// still has somewhere to go: a short reach, so the signal costs no
-			// row, and the tint of the surface behind them rather than a grey
-			// band. The Draw runs after the arrows and their bar, which is why
-			// the fades stop at the bar's band.
+			// Rows dissolve into the sidebar's material where the scroll still
+			// has somewhere to go: a short reach, so the signal costs no row.
+			// It is a mask, not a painted tint: the sidebar is transparent, so
+			// any tint would add light to the window material behind it. The
+			// container's own bar paints after the mask, so it stays clear.
 			top, bottom := overflowfade.Cut(model.Scroll.Y, model.Scroll.MaxY, model.Scroll.MaxY > 0.5)
-			body = body.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
-				overflowfade.Paint(p, bounds, overflowfade.Fade{
-					Edges: overflowfade.Edges{Top: top, Bottom: bottom},
-					Reach: overflowfade.SmallReach,
-					Tint:  theme.Canvas(c.Theme().Dark),
-				})
-			})
+			viewport := model.Scroll.Bounds(c)
+			if viewport.H <= 0 {
+				// The container has not committed a box yet; ask for the frame
+				// that measures it, so the mask lands on the next pass.
+				c.After(16 * time.Millisecond)
+			}
+			body = overflowfade.ScrollEdge{
+				Edges:     overflowfade.Edges{Top: top, Bottom: bottom},
+				Treatment: overflowfade.Dissolve,
+				Reach:     overflowfade.SmallReach,
+			}.Apply(body, viewport)
 		}
 		body.Children(func() {
 			collectionRows(c, model.Collections, dispatch)

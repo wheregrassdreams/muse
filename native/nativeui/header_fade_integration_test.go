@@ -140,7 +140,7 @@ func fadeProbe(a *App, dark, masked bool) *image.RGBA {
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		page := ui.Column(c).Fill().Background(paper)
 		if masked {
-			page = a.editorEdge(page, 1300, 700)
+			page = a.editorEdge(page, 1300, 200, 700)
 		}
 		page.Children(func() {
 			ui.Column(c).Fill().Children(func() {
@@ -455,7 +455,7 @@ func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 			}
 		})
 		ui.Box(c).Width(300).Height(340).Children(func() {
-			el = a.editorEdge(el, 200, 340)
+			el = a.editorEdge(el, 200, 280, 340)
 		})
 	}
 	probe := ui.NewTester(stripe, 320, 360)

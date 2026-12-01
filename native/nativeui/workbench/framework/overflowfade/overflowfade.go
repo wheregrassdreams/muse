@@ -1,12 +1,22 @@
-// Package overflowfade paints the one signal every scrolling surface uses:
+// Package overflowfade draws the one signal every scrolling surface uses:
 // content continues past an edge, so the surface thins there and whatever sits
 // under it fades out. It is the shared spelling of a rule the preview card,
 // the header, the sidebar and the tab strip each used to hand-tune: a fade on
 // an edge with more content in that direction, and nothing on a settled edge
 // or on content that fits.
+//
+// A fade dissolves content; it never adds light. On a translucent surface that
+// means a mask (ScrollEdge with Dissolve), because a painted tint adds its own
+// colour to the material behind it. A tint (Fade) is left only for a surface
+// that is provably opaque, where the tint can equal what is actually painted
+// behind the band.
 package overflowfade
 
-import "github.com/egoist/mygo/ui"
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
 
 const (
 	// DefaultReach is how deep a fade goes when a surface does not say.
@@ -55,9 +65,11 @@ func Cut(offset, max float32, overflows bool) (start, end bool) {
 	return start, end
 }
 
-// Fade is one surface's overflow signal. The zero Reach and KeepOut take the
-// shared defaults; Tint is the surface's own colour, so the fade reads as that
-// surface thinning rather than as a grey overlay.
+// Fade is one opaque surface's overflow signal. The zero Reach and KeepOut
+// take the shared defaults; Tint must be the colour actually painted behind
+// the band, so the fade reads as that surface thinning rather than as a grey
+// overlay. A translucent surface must use ScrollEdge instead: a tint there
+// adds light.
 type Fade struct {
 	Edges   Edges
 	Reach   float32
@@ -66,6 +78,136 @@ type Fade struct {
 	// Top, Bottom, Left and Right, when set, receive the strip each edge
 	// painted, so a host can measure or test what it drew.
 	Top, Bottom, Left, Right *ui.Handle
+}
+
+// Treatment is how a cut edge tells the reader that content continues. It is
+// the one decision a surface makes; reach and keep-out are numbers on top.
+type Treatment uint8
+
+const (
+	// Dissolve gives up the content's own alpha across the band, so a row
+	// thins into whatever is actually behind it: no colour is added, and a
+	// translucent material shows through unchanged. It is the right treatment
+	// for text on a surface whose colour the surface cannot name — the
+	// sidebar over the window material, the tab strip's sides, the editor's
+	// top strip.
+	Dissolve Treatment = iota
+
+	// Blur keeps the content's colour and loses its focus, for a surface whose
+	// material should stay put under it: the collection home's top edge. The
+	// graded blur is moving to a plugin; Apply leaves the content as it is
+	// until that treatment lands here.
+	Blur
+
+	// Shadow lays a soft shadow on the cut edge, for a bar of items that must
+	// stay legible while it shows there is more: a tab strip's edge. Apply
+	// leaves the content as it is until that treatment lands here.
+	Shadow
+)
+
+// ScrollEdge is one scrolling surface's cut-edge signal: which sides the
+// content continues past, how the edge treats them, how deep it goes and how
+// much of the viewport's right edge belongs to the scrollbar.
+type ScrollEdge struct {
+	Edges     Edges
+	Treatment Treatment
+	// Reach is the band's depth in DIPs; zero takes DefaultReach.
+	Reach float32
+	// KeepOut, when set, keeps that much of the viewport's right edge at full
+	// opacity, for a surface whose scrollbar paints inside the masked subtree.
+	// A scroll container's own bar paints after its mask and needs none.
+	KeepOut float32
+}
+
+// Apply returns el with e's treatment applied, or el itself for a treatment
+// this build does not own yet or for a viewport not measured yet. viewport is
+// el's box as the last frame laid it, in its own coordinates: a mask reads
+// real DIPs, so it cannot be a fraction guessed before layout.
+//
+// Dissolve masks the content itself with a linear gradient across one axis —
+// vertical where both axes are cut, which is the reading direction. It is a
+// mask, not a layer: every row gives up its own alpha, so the band shows what
+// is behind it (paper, or the window material) rather than a colour painted
+// over it.
+func (e ScrollEdge) Apply(el ui.Element, viewport ui.Rect) ui.Element {
+	if e.Treatment != Dissolve || viewport.W <= 0 || viewport.H <= 0 {
+		return el
+	}
+	reach := e.Reach
+	if reach <= 0 {
+		reach = DefaultReach
+	}
+	if e.Edges.Top || e.Edges.Bottom {
+		return maskVertical(el, e, reach, viewport)
+	}
+	if e.Edges.Left || e.Edges.Right {
+		return maskHorizontal(el, e, reach, viewport)
+	}
+	return el
+}
+
+// opaque is the mask's "show all": a mask reads only its alpha.
+var opaque = ui.RGB(0, 0, 0)
+
+// maskVertical fades the element's top and bottom edges. KeepOut keeps the
+// scrollbar's own band out of the mask by unioning it back in, since one
+// linear gradient cannot leave a column alone; that path costs a mask image,
+// so only a surface whose bar paints inside the element pays it.
+func maskVertical(el ui.Element, e ScrollEdge, reach float32, vp ui.Rect) ui.Element {
+	fade := ui.LinearGradient{Angle: 180, Stops: edgeStops(e.Edges.Top, e.Edges.Bottom, reach, vp.H)}
+	if e.KeepOut <= 0 || vp.W <= e.KeepOut {
+		return el.MaskLinearGradient(fade)
+	}
+	return el.Masks(
+		ui.Mask{Image: fade},
+		ui.Mask{Image: keepOutBand(vp.W, e.KeepOut)},
+	)
+}
+
+// maskHorizontal fades the element's left and right edges, for a strip that
+// scrolls sideways.
+func maskHorizontal(el ui.Element, e ScrollEdge, reach float32, vp ui.Rect) ui.Element {
+	return el.MaskLinearGradient(ui.LinearGradient{
+		Angle: 90,
+		Stops: edgeStops(e.Edges.Left, e.Edges.Right, reach, vp.W),
+	})
+}
+
+// keepOutBand is solid over the viewport's right KeepOut DIPs and clear
+// before them: the band a vertical dissolve puts back at full opacity.
+func keepOutBand(w, keep float32) ui.LinearGradient {
+	at := max((w-keep)/w, 0)
+	return ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+		{Color: ui.Transparent, At: at},
+		{Color: opaque, At: at},
+		{Color: opaque, At: 1},
+	}}
+}
+
+// edgeStops is clear at a cut edge and full a reach in, as fractions of the
+// extent the mask spans. A band deeper than the extent would leave nothing
+// whole, so it is clamped: to half for both edges, to the whole box for one.
+func edgeStops(start, end bool, reach, extent float32) []ui.GradientStop {
+	if extent <= 0 {
+		return nil
+	}
+	d := reach / extent
+	switch {
+	case start && end:
+		d = min(d, 0.5)
+		return []ui.GradientStop{
+			{Color: ui.Transparent, At: 0},
+			{Color: opaque, At: d},
+			{Color: opaque, At: 1 - d},
+			{Color: ui.Transparent, At: 1},
+		}
+	case start:
+		d = min(d, 1)
+		return []ui.GradientStop{{Color: ui.Transparent, At: 0}, {Color: opaque, At: d}}
+	default:
+		d = min(d, 1)
+		return []ui.GradientStop{{Color: opaque, At: 1 - d}, {Color: ui.Transparent, At: 1}}
+	}
 }
 
 // Show paints the fades over the content it follows. The viewport is the box
@@ -162,7 +304,8 @@ func strip(c *ui.Context, a axis, s side, r ui.Rect, fill bool, reach, keep floa
 
 // Attach returns el with the fades for its vertical scroll drawn over its own
 // box, after its rows and the scrollbar. It is the shortest path for a list
-// that already tracks its state; the tint is the panel's own surface.
+// that already tracks its state; the tint must be the panel's own surface, so
+// a translucent panel uses AttachEdge instead.
 func Attach(el ui.Element, state *ui.ScrollState, tint ui.Color, reach float32) ui.Element {
 	if state == nil {
 		return el
@@ -175,6 +318,22 @@ func Attach(el ui.Element, state *ui.ScrollState, tint ui.Color, reach float32) 
 			Tint:  tint,
 		})
 	})
+}
+
+// AttachEdge is Attach for a list that dissolves: the edges come from the
+// scroll state and the band is a mask on the list's own content, so whatever
+// the panel is made of shows through. The viewport is the box the container
+// committed last frame, and a frame is asked for while it is still zero.
+func AttachEdge(c *ui.Context, el ui.Element, state *ui.ScrollState, edge ScrollEdge) ui.Element {
+	if c == nil || state == nil {
+		return el
+	}
+	edge.Edges.Top, edge.Edges.Bottom = Cut(state.Y, state.MaxY, state.MaxY > 0.5)
+	viewport := state.Bounds(c)
+	if viewport.H <= 0 {
+		c.After(16 * time.Millisecond)
+	}
+	return edge.Apply(el, viewport)
 }
 
 // Paint draws the fades straight onto a painter pass, for a surface that owns

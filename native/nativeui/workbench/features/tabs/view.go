@@ -163,8 +163,8 @@ const (
 	barPadding float32 = 8
 	barGap     float32 = 4
 
-	// tabEdgeReach and tabEdgeInk are the strip's cut edge: a narrow shadow
-	// of the surface's own quiet ink, since the strip floats.
+	// tabEdgeReach is the strip's cut edge: narrow, because a pill is close to
+	// the ink it cuts and the strip is only a bar high.
 	tabEdgeReach float32 = 10
 
 	// The pill fills about three quarters of the bar and rounds at roughly a
@@ -192,10 +192,6 @@ const (
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
 const homeLabel = "Home"
-
-// tabEdgeInk is the strip's edge shadow: a translucent window has no opaque
-// surface for a fade to thin, so the edge takes the quiet shadow ink instead.
-var tabEdgeInk = ui.RGBA(0, 0, 0, 0.07)
 
 // Render draws the tab bar. The bar is transparent and exactly 44 high; the
 // shell paints the canvas or strip behind it.
@@ -390,9 +386,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					// past the content nor short of its end.
 					content.Width(contentWidth + extra)
 				})
-				// A soft shadow on the side the strip can still go to: the
-				// only sign that there is more. The container's own width is
-				// what the bar left it, measured last frame.
+				// The side the strip can still go to dissolves: the pills give
+				// up their own alpha instead of the bar taking a shadow, so no
+				// ink is laid over the window material the strip floats on.
+				// The container's own width is what the bar left it, measured
+				// last frame.
 				if model.Scroll != nil {
 					room := model.Scroll.Bounds(c)
 					if room.H <= 0 {
@@ -402,14 +400,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					} else {
 						overflow := contentWidth+extra-model.Scroll.X > room.W+0.5
 						left, right := overflowfade.Cut(model.Scroll.X, model.Scroll.MaxX, overflow)
-						overflowfade.Show(c, ui.Rect{}, overflowfade.Fade{
-							Edges: overflowfade.Edges{Left: left, Right: right},
-							// The strip floats over a translucent window, so
-							// its edge keeps the quiet shadow ink rather than
-							// an opaque surface colour.
-							Reach: tabEdgeReach,
-							Tint:  tabEdgeInk,
-						})
+						scroll = overflowfade.ScrollEdge{
+							Edges:     overflowfade.Edges{Left: left, Right: right},
+							Treatment: overflowfade.Dissolve,
+							Reach:     tabEdgeReach,
+						}.Apply(scroll, room)
 					}
 				}
 			})
