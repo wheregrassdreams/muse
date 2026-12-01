@@ -59,6 +59,10 @@ library on first build. Linux uses the musl artifact and requires `CC=musl-gcc`.
 See [search build and runtime notes](docs/tantivy-search.md).
 No Node, no pnpm, no vite — there is no frontend build at all.
 
+A clone of this repo is enough: the editor engine (`muse-editor`) is a private
+module, so fresh-clone builds need `GOPRIVATE` and git credentials for it. See
+[building from a fresh clone](docs/building.md).
+
 ## Project layout
 
 ```
