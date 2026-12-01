@@ -110,8 +110,19 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
   Gaussian」（fork 自己的算法，2–3 张 canvas），或把效果放回 toolkit 的 `scene.Effect` 走渲染器
   的 blur pass（能带 band）。两者都越过了本任务「一个 pass、不改 toolkit」的边界。
 
-因此 app 仍然调用 `Element.GradedBlur`（`vaulthome/view.go:211` 未改），插件模块只作为实测与
-后续选项留下；详见 `native/plugins/gradedblur/README.md`。
+因此 app 仍然调用 `Element.GradedBlur`（`vaulthome/view.go:211` 未改）。
+
+### 2.3 决策与收尾（2026-12-02）
+
+- **决定：graded blur 留在核心。** 真机 3.8 ms、观感已眼调过；换成插件版是「更慢的 CPU 路径 +
+  更差的观感」，不是等价替换。补丁从「待插件化」改成**长期保留**。
+- **插件模块已删除**（`native/plugins/gradedblur`，含它在 `native/go.work` 里的 `use` 行）。删除
+  而非保留，是因为它不进任何构建路径、也不会被 CI 编译，留着只是死代码；上面的数字与结论留在
+  本文 §2.2，`git show 9ed96e6` 仍可取回实现。
+- **fork 已到 `v0.8.3-muse.7`**（删掉被 app 超越的滚轮补丁），`native/go.mod` 的 `replace` 与
+  `go.sum` 同步到 `.7`：`GOWORK=off go build ./nativeui/workbench/features/tabs/ ./theme/`
+  通过，即 CI 的取包形状可用。
+- 现在 fork 的补丁面：**graded blur（保留）** + **3 条 PR-ready（未提）** + **GPU shader masks**。
 
 ## 3. 升级到 v0.10.0 的真实差异面
 
