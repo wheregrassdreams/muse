@@ -23,8 +23,18 @@ ColorOS (mirrored in the public `kelsuita/OPPOSans-Android11` repository). If a
 newer official release is used, replace all three files together: the weights
 are matched by the family's face names, so mixing releases can drop a weight.
 
-## Size
+## Size and build options
 
 Three weights are about 30 MB, which is the price of not depending on the
-machine's fonts. Dropping to Regular and Bold (20 MB) covers the scale, at the
+machine's fonts: the shipped binary is ~129 MB with them and ~99 MB without.
+
+The default build bundles them. Build with the `nofonts` tag to drop them, and
+the document falls back to the platform chain in `nativeui/editor_font.go`
+(Noto Sans SC, then Microsoft YaHei UI on Windows):
+
+```sh
+CGO_ENABLED=0 GOOS=windows go build -C native -tags nofonts -o ../out/Muse.exe ./cmd/muse-native
+```
+
+Dropping to Regular and Bold only (20 MB) would also cover the scale, at the
 cost of H3–H6 rendering in bold instead of medium.

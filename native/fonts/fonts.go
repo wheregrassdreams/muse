@@ -1,3 +1,5 @@
+//go:build !nofonts
+
 // Package fonts carries the document face Muse ships, so every platform draws
 // the same type without asking the user to install anything.
 //
