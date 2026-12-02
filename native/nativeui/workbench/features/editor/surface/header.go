@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	icons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/shell/windowcontrols"
 )
 
 type HeaderActionKind uint8
@@ -64,9 +63,6 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	}
 	bar := c.TitleBar()
 	right := float32(18) + bar.Right
-	if windowcontrols.Visible() {
-		right += windowcontrols.RightPadding()
-	}
 	row := ui.Row(c).Height(height).Shrink(0).Padding(0, right, 0, 6).Gap(2).DragWindow().AlignItems(ui.Center)
 	if model.Flat {
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(2)
