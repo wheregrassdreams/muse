@@ -249,7 +249,12 @@ type tabPressState struct {
 // updateTabPress advances the squeeze from the pill the strip reported.
 func (a *App) updateTabPress(c *ui.Context) {
 	now := c.Now()
-	held := a.tabPressed.TabID
+	// Valid is authoritative: the strip reports the hold, and a TabID left
+	// over from an earlier frame must not keep the pill squeezed.
+	held := ""
+	if a.tabPressed.Valid {
+		held = a.tabPressed.TabID
+	}
 	if held != "" {
 		if a.tabHold.id != held {
 			a.tabHold = tabPressState{id: held, at: now}
