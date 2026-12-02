@@ -132,6 +132,8 @@
   "settingsFlatEditorDetail": "关闭悬浮卡片，让编辑区铺满画布。",
   "settingsTabsInside": "标签栏放在编辑区内",
   "settingsTabsInsideDetail": "关闭后使用编辑区上方的独立标签栏。",
+  "settingsTabPreviewCard": "标签页预览卡",
+  "settingsTabPreviewCardDetail": "悬停标签页时，以深色卡纸展示笔记页面的缩略图。关闭后改用标签提示。",
   "settingsWindowOpacity": "窗口背景不透明度",
   "settingsWindowOpacityDetail": "调整侧边栏透出的系统模糊背景上窗口底色的浓度；编辑区使用完全不透明的独立底色。默认 0.7。",
   "editorVimSearch": "Vim 搜索",

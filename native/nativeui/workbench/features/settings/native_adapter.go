@@ -102,7 +102,8 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 			AccentID:   appearance.Normalize(a.preferences.Accent),
 			HeaderFade: a.headerFade, FontSize: a.fontSize, LineHeight: a.lineHeight,
 			FlatEditor: a.preferences.FlatEditor, TabsInside: a.preferences.TabsInside,
-			WindowBlur: a.preferences.WindowBlur, WindowOpacity: a.preferences.WindowOpacity,
+			TabPreviewCard: boolValueDefault(a.preferences.TabPreviewCard, true),
+			WindowBlur:     a.preferences.WindowBlur, WindowOpacity: a.preferences.WindowOpacity,
 			SmartTypography: boolValueDefault(a.editor.SmartTypography, true),
 			Locale:          a.preferences.Locale, LocaleConfigured: a.preferences.LocaleConfigured,
 			SmoothPageJumps: a.preferences.SmoothPageJumps,
@@ -179,6 +180,9 @@ func (a *NativeAdapter) Dispatch(action Action) {
 		if a.ports.ApplyLayout != nil {
 			a.ports.ApplyLayout(a.preferences.FlatEditor, a.preferences.TabsInside)
 		}
+	case TabPreviewCardChanged:
+		a.preferences.TabPreviewCard = boolPtr(action.Enabled)
+		a.persistPreferences()
 	case WindowBlurChanged:
 		a.preferences.WindowBlur = action.Enabled
 		a.persistPreferences()

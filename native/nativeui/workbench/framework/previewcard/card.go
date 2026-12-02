@@ -311,11 +311,6 @@ type ViewModel struct {
 	// stops there and an image is capped by a share of it.
 	MaxHeight float32
 
-	// FlushBottom lets the content viewport meet the card's bottom edge: the
-	// reading padding stays above and beside the text but not below it, so a
-	// card cut by its own foot ends on content instead of a band of paper.
-	FlushBottom bool
-
 	Density Density
 	Images  ImagePolicy
 	Surface Surface
