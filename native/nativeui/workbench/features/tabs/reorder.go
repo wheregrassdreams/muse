@@ -44,6 +44,14 @@ func dropIndex(local float32, widths, rest []float32, dragged, held int) int {
 		at := rest[i] + reorderEdgeBias*w
 		if index < held {
 			at = rest[i] - reorderEdgeBias*w
+			// The first place has no pill before it to give the bias back
+			// through: a bias short of the strip's own start would put the
+			// threshold outside the strip, so a drag could only take the first
+			// place by leaving the strip altogether. The way back stops on the
+			// seam instead.
+			if index == 0 && at < rest[i] {
+				at = rest[i]
+			}
 		}
 		if local < at {
 			break
