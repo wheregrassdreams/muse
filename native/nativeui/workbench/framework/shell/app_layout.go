@@ -314,10 +314,14 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// their own buttons at the right, which MyGo reports through TitleBar.
 	windowControls := c.TitleBar().Right
 	// The buttons already stand between the strip and the window edge, so the
-	// strip needs only a hair of breathing room next to them.
+	// strip needs only a hair of breathing room next to them. Their glyphs sit
+	// centred in a 46 DIP cell, which leaves a transparent margin on each side:
+	// the strip tucks under that margin so the tabs read as running up to the
+	// controls instead of stopping a button-width short.
 	stripRight := float32(8)
 	if windowControls > 0 {
-		stripRight = 2
+		stripRight = 0
+		windowControls -= 6
 	}
 	// tabsRow draws the strip in a band of height whose content starts top
 	// DIP below the canvas: the card's own strip starts under the canvas inset
