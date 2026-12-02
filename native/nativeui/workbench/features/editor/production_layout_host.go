@@ -143,8 +143,10 @@ const (
 	itemIndent  = layout.ListIndentEm
 	codePadX    = layout.CodePaddingXEm
 	codePadY    = layout.CodePaddingYEm
-	cellPadX    = layout.TablePaddingXEm
-	cellPadY    = layout.TablePaddingYEm
+	// Tables sit tighter than the dependency's 0.7em / 0.55em: they are the
+	// densest block in a document, and the taller rows read as cards.
+	cellPadX = float32(0.6)
+	cellPadY = float32(0.32)
 )
 
 // leafView is a leaf as the editor shows it: its display, laid out, and
