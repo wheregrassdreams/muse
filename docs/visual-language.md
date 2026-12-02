@@ -69,6 +69,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | three rounded bars holding a paragraph's shape | the skeleton | 18 |
 | a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
 | a popover that moves with the text when the page scrolls | an anchored overlay | 20 |
+| a tiny page in a near-black mount under a hovered tab | the tab preview | 22 |
 
 ---
 
@@ -1241,6 +1242,71 @@ purpose.
 callers in `virtual_view.go` (`imageActionsView`, `tableSourceActionsView`),
 `table_host.go:editorTableUIHost.Focus` (the table's own controls),
 `block_drag.go` (the gutter grip's press and `selectBlock`).
+
+---
+
+## 22. 标签页预览 / Tab preview
+
+**意图 / Intent** — hovering a tab shows **the note's own page**, uniformly
+scaled down inside a dark mount: the same line breaks, the same headings, the
+same pictures, at the same place the tab is scrolled to. It is a miniature of
+the page, not a card that re-lays the text out.
+
+**When** — the pointer rests on a tab pill and the Appearance setting
+**标签页预览卡 / Tab Preview Card** is on (the default). Off, the pill's tooltip
+is the only hover affordance: the two channels never show together, and
+nothing shows at all while a card is disabled.
+
+**Form** —
+
+- card **285 × 230 DIP** (eye-tuned against Craft; the miniature's scale
+  follows the box, so both numbers move together).
+- the mount is `#0B0B0C` **in both appearances**: a mat is deliberately dark,
+  the documented divergence from the paper cards (§1). The page inside keeps
+  its own paper (`theme.Paper`), so the frame reads as a mount around a sheet.
+- mat inset **8 DIP** on every side, outer radius **12**, page radius **4**,
+  **1 DIP** hairline on the outer edge: white 10 % dark, black 12 % light; the
+  existing `(0, 6, 22)` shadow at 16 % and `Clip()` stay.
+- the inner rect is the note's page at its natural size, scaled by
+  `k = innerW / 720` (700 DIP reading column + a 10 DIP paper margin each
+  side), and never below **k = 0.35**: below it the mount crops the page
+  symmetrically rather than shrinking the type. At 285 DIP the inner rect is
+  267 × 212, `k ≈ 0.3708`, and the card shows about **572 DIP of the page**
+  vertically. The floor only binds below a ~286 DIP window.
+- **no eyebrow and no title row**: the inner rect starts on the note's own
+  first line (its H1, front matter stripped). A folder path or a chrome band
+  above it would make the card an excerpt, not a page.
+- the crop starts at the tab pane's own scroll offset (`scroll × k`), so the
+  card shows what switching to that tab would show, unsaved edits included;
+  background tabs keep their own scroll.
+- the card is inert: it swallows the pointer and the wheel without acting on
+  them, and the miniature ignores input. A caret or a selection is not drawn —
+  the same omission a browser's tab preview makes.
+- the slide between pills is one **150 ms** symmetric ease-in-out leg from the
+  current rect (retargeting starts a new leg there), so 20 ms and 130 ms into
+  a move cover the same distance and the card lands exactly on the target at
+  150 ms. It is frame-rate independent: position is a function of elapsed
+  time, so 60 Hz and 120 Hz sample the same curve. Dwell (450 ms), leave grace
+  (220 ms) and the fades (120/110 ms) are unchanged.
+
+**Where** — `native/nativeui/tabs_preview.go` (dwell, slide, live-pane read,
+setting); `native/nativeui/tabs_preview_page.go` (mat, miniature, page cache);
+`native/nativeui/tabs_ui.go` and `workbench/features/tabs/view.go:HideTooltip`;
+settings: `config/settings.go:Preferences.TabPreviewCard`,
+`workbench/features/settings/view.go`, `native_adapter.go`.
+
+**Divergence** —
+
+- The mount is the one floating surface that is **not** paper (§1): it is
+  near-black in the light appearance too. That is the point, and it is the
+  only card in this document allowed to break the paper rule.
+- The page's own 20 DIP top inset and the pane's header are not drawn: the
+  miniature starts on the first line by design, so `scroll` maps 1:1 onto the
+  card while the page would show the header above that point.
+- A tab whose pane was never built falls back to the file on disk at scroll 0;
+  once the tab has been shown, its live buffer and place are what the card
+  draws. Two tabs on the same path cannot exist in the workspace, so a
+  per-tab place is always a per-tab pane.
 
 ---
 
