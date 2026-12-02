@@ -141,8 +141,13 @@ func headingWeight(level int) int { return render.HeadingWeight(level) }
 const (
 	quoteIndent = layout.QuoteIndentEm
 	itemIndent  = layout.ListIndentEm
-	codePadX    = layout.CodePaddingXEm
-	codePadY    = layout.CodePaddingYEm
+	// headingBlankGap is what the first blank line under a heading takes, in
+	// ems of body text: with the heading's own bottom margin it reads as one
+	// margin rather than as an empty line of text.
+	headingBlankGap = float32(0.7)
+
+	codePadX = layout.CodePaddingXEm
+	codePadY = layout.CodePaddingYEm
 	// Tables sit tighter than the dependency's 0.7em / 0.55em: they are the
 	// densest block in a document, and the taller rows read as cards.
 	cellPadX = float32(0.6)
@@ -1225,11 +1230,20 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		if l.kind == kBlank && len(l.conts) == 0 && l.start == l.end && !e.isComposing() {
 			l.x, l.w = x, max(width, 60)
 			l.h = s * e.lk.lh
-			if afterTitle && !titleBlankUsed {
+			caretOnLine := e.Caret() >= l.start && e.Caret() <= l.end
+			switch {
+			case afterTitle && !titleBlankUsed:
 				// The blank line under the title is the page's air, not a
 				// full source line: the title gap is titleToBody, once.
 				l.h = titleToBody
 				titleBlankUsed = true
+			case prev != nil && prev.kind == kHeading && !prev.pending && !caretOnLine:
+				// The first blank line under a heading belongs to that
+				// heading: it joins its bottom margin, so the heading and the
+				// text under it read as one group instead of two paragraphs.
+				// Further blank lines stay lines, and the caret on this one
+				// gives it its full height back so it can be edited.
+				l.h = s * headingBlankGap
 			}
 			l.view, l.y = nil, y
 			y += l.h
