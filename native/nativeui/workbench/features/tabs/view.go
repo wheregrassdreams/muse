@@ -102,17 +102,27 @@ type ViewModel struct {
 	// trailing padding so the strip ends flush against that inset instead of
 	// leaving a second gap.
 	RightInset float32
-	// Pulse is a click's jelly: the pill it names scales at At.
-	Pulse *Pulse
+	// Press is the pill's press feedback: the tab it names is squeezed
+	// horizontally by ScaleX while the pointer holds it.
+	Press *Press
 	// Hover is filled by the view with the pill under the pointer, in window
 	// coordinates. The host owns the dwell and the card; the view only reports.
 	Hover *Hover
+	// Pressed is filled by the view with the pill holding a press.
+	Pressed *Pressed
 }
 
-// Pulse is one click's feedback: the tab named by ID springs at At.
-type Pulse struct {
-	ID string
-	At time.Time
+// Press is one pill's press feedback: ScaleX is its horizontal scale, 1 at
+// rest, below 1 while held and just over 1 as it settles.
+type Press struct {
+	ID     string
+	ScaleX float32
+}
+
+// Pressed is filled by the view with the pill the pointer is holding down.
+type Pressed struct {
+	TabID string
+	Valid bool
 }
 
 // Hover is the pill the pointer rests on this frame.
@@ -747,10 +757,14 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
-	if model.Pulse != nil && model.Pulse.ID == tab.ID {
-		if scale, live := pulseScale(c.Now().Sub(model.Pulse.At)); live {
-			b = b.TransformOrigin(0.5, 0.5).Scale(scale, scale)
-		}
+	if model.Press != nil && model.Press.ID == tab.ID && model.Press.ScaleX > 0 && model.Press.ScaleX != 1 {
+		// Horizontal only: the pill is pressed, not shrunk. Scaling the width
+		// around the centre keeps the strip still, where a width animation
+		// would shove the neighbours on every press.
+		b = b.TransformOrigin(0.5, 0.5).Scale(model.Press.ScaleX, 1)
+	}
+	if model.Pressed != nil && b.Pressed() {
+		model.Pressed.TabID, model.Pressed.Valid = tab.ID, true
 	}
 	if model.Hover != nil && hovered {
 		model.Hover.TabID, model.Hover.Title, model.Hover.Path = tab.ID, tab.Title, tab.Path
@@ -938,26 +952,5 @@ func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
 func emit(dispatch func(Action), action Action) {
 	if dispatch != nil {
 		dispatch(action)
-	}
-}
-
-// pulseDuration is how long a pill's click jelly runs.
-const pulseDuration = 190 * time.Millisecond
-
-// pulseScale is the pill's scale since a click: a quick squash that springs
-// back through a small overshoot, so the press reads without moving anything
-// around it.
-func pulseScale(since time.Duration) (float32, bool) {
-	if since < 0 || since >= pulseDuration {
-		return 1, false
-	}
-	t := float32(since) / float32(pulseDuration)
-	switch {
-	case t < 0.3:
-		return 1 - 0.045*ui.EaseOut(t/0.3), true
-	case t < 0.65:
-		return 0.955 + 0.075*ui.EaseOut((t-0.3)/0.35), true
-	default:
-		return 1.03 - 0.03*ui.EaseInOut((t-0.65)/0.35), true
 	}
 }

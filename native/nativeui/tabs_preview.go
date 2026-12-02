@@ -3,11 +3,13 @@ package nativeui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"muse/markdown"
+	"muse/nativeui/workbench/features/tabs"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
@@ -145,6 +147,22 @@ func (st *tabPreviewState) tabPreviewAlpha(now time.Time) float32 {
 	return 1
 }
 
+// stripFrontMatter drops a leading YAML block: the card shows the note, and a
+// note that opens with front matter would otherwise stop reading as one that
+// opens with its own title.
+func stripFrontMatter(source string) string {
+	lines := strings.Split(source, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return source
+	}
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) == "---" {
+			return strings.Join(lines[i+1:], "\n")
+		}
+	}
+	return source
+}
+
 // tabPreviewDoc parses the note behind a tab into the same document the other
 // preview surfaces render, with the app's Markdown environment so relative
 // images resolve as they do in the page.
@@ -170,7 +188,7 @@ func (a *App) tabPreviewDoc(path string) (*markdownui.Doc, markdownui.Options) {
 	options.ResolveImage = func(src, base, root string) string {
 		return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
 	}
-	return markdown.Parse(string(data)), options
+	return markdown.Parse(stripFrontMatter(string(data))), options
 }
 
 // renderTabPreview draws the card above the page.
@@ -188,7 +206,7 @@ func (a *App) renderTabPreview(c *ui.Context) {
 	windowW, _ := c.Size()
 	x := min(max(st.at.X, 8), max(windowW-st.at.W-8, 8))
 	card := ui.Box(c).Key("tab-preview").Absolute().Left(x).Top(st.at.Y).
-		Width(st.at.W).MaxHeight(min(st.at.H, 260)).Radius(10).Opacity(alpha).ZIndex(40).
+		Width(st.at.W).Height(min(st.at.H, 260)).Radius(10).Opacity(alpha).ZIndex(40).
 		Background(theme.Paper(st.dark)).Border(1, theme.PaperBorder(st.dark)).Clip().
 		Shadow(0, 6, 22, 0, ui.RGBA(0, 0, 0, 0.16))
 	card.Children(func() {
@@ -200,10 +218,76 @@ func (a *App) renderTabPreview(c *ui.Context) {
 			Markdown:  st.options, Dark: st.dark,
 			Width: width, Height: height, MaxHeight: height,
 			Density: previewcard.CardDensity, Images: previewcard.CardImages,
-			CardPadding:     previewcard.DefaultCardPadding,
-			ContentPaddingX: tabPreviewPad,
-			ContentPaddingY: tabPreviewPad - 4,
-			Scroll:          previewcard.Scroll{Enabled: true, Scrollbar: true, EdgeFade: 18, State: &st.scroll},
+			// The card is chrome, not a page: a hairline band, the reading
+			// margin above and beside, and no band at the foot so the cut
+			// lands on the content.
+			CardPadding:     1,
+			ContentPaddingX: 16,
+			ContentPaddingY: 12,
+			FlushBottom:     true,
+			Scroll:          previewcard.Scroll{Enabled: true, EdgeFade: 14, State: &st.scroll},
 		})
 	})
+}
+
+// A pill's press is a squeeze along the strip: it compresses while the pointer
+// holds it and springs back with a small overshoot when it is let go, so a
+// press reads as a physical touch rather than a click animation that plays
+// after the fact.
+const (
+	tabPressDown  = 90 * time.Millisecond
+	tabPressUp    = 200 * time.Millisecond
+	tabPressDepth = 0.03
+)
+
+type tabPressState struct {
+	id       string
+	at       time.Time
+	released time.Time
+}
+
+// updateTabPress advances the squeeze from the pill the strip reported.
+func (a *App) updateTabPress(c *ui.Context) {
+	now := c.Now()
+	held := a.tabPressed.TabID
+	if held != "" {
+		if a.tabHold.id != held {
+			a.tabHold = tabPressState{id: held, at: now}
+		}
+		a.tabPress = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabHold.at))}
+		c.After(tabPreviewFrame)
+		return
+	}
+	if a.tabPress.ID == "" {
+		return
+	}
+	if a.tabHold.released.IsZero() {
+		a.tabHold.released = now
+	}
+	if scale, live := pressRelease(now.Sub(a.tabHold.released)); live {
+		a.tabPress.ScaleX = scale
+		c.After(tabPreviewFrame)
+		return
+	}
+	a.tabPress, a.tabHold = tabs.Press{}, tabPressState{}
+}
+
+// pressDepth is the squeeze a hold has reached: it eases in over tabPressDown
+// and then stays put, which is what a held press looks like.
+func pressDepth(since time.Duration) float32 {
+	t := float32(since) / float32(tabPressDown)
+	t = min(max(t, 0), 1)
+	return 1 - tabPressDepth*ui.EaseOut(t)
+}
+
+// pressRelease is the spring back: past 1 a hair, then settled.
+func pressRelease(since time.Duration) (float32, bool) {
+	t := float32(since) / float32(tabPressUp)
+	switch {
+	case t < 0.35:
+		return 1 - tabPressDepth + tabPressDepth*1.33*ui.EaseOut(t/0.35), true
+	case t < 1:
+		return 1 + tabPressDepth*0.33*(1-ui.EaseInOut((t-0.35)/0.65)), true
+	}
+	return 1, false
 }
