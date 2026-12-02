@@ -801,14 +801,23 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	})
 	b.Children(func() {
-		if bg != (ui.Color{}) {
-			// The pill is its own background so a press can narrow it without
-			// touching the layout.
+		fill := bg != (ui.Color{})
+		if fill {
+			// The fill is a layer of the pill's own, never a child in its
+			// row: an in-flow box would take a slot and push the icon and
+			// the close slot. Absolute keeps it out of the layout, so a
+			// press can narrow the paint alone.
 			ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
 				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
-				Radius(radius...).Background(bg)
+				Radius(radius...).Background(bg).IgnoreInput(true)
 		}
 		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		if fill {
+			// Absolute children paint and take the pointer above the flow,
+			// so the fill would cover the content and win the close slot's
+			// hits: the row takes the order back over the fill.
+			content.ZIndex(1)
+		}
 		if ink < 1 {
 			content.Opacity(max(ink, 0))
 		}
