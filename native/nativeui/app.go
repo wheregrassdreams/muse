@@ -221,6 +221,11 @@ type App struct {
 	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
 	// the gap where it would land.
 	tabsDrag      tabsui.DragState
+	// tabPulse is the last click's jelly and tabHover the pill the pointer
+	// rests on; tabPreview owns the card's dwell, slide and leave grace.
+	tabPulse   tabsui.Pulse
+	tabHover   tabsui.Hover
+	tabPreview tabPreviewState
 	sidebarScroll ui.ScrollState
 	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
 	// behind its label, as Craft's folder heading does.

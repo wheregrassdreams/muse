@@ -102,6 +102,24 @@ type ViewModel struct {
 	// trailing padding so the strip ends flush against that inset instead of
 	// leaving a second gap.
 	RightInset float32
+	// Pulse is a click's jelly: the pill it names scales at At.
+	Pulse *Pulse
+	// Hover is filled by the view with the pill under the pointer, in window
+	// coordinates. The host owns the dwell and the card; the view only reports.
+	Hover *Hover
+}
+
+// Pulse is one click's feedback: the tab named by ID springs at At.
+type Pulse struct {
+	ID string
+	At time.Time
+}
+
+// Hover is the pill the pointer rests on this frame.
+type Hover struct {
+	TabID, Title, Path string
+	Rect               ui.Rect
+	Valid              bool
 }
 
 // DragState is one reorder of the strip: which tab is out of the flow and
@@ -550,7 +568,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
 				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, 1, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, dispatch)
 			})
 			continue
 		}
@@ -573,7 +591,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
 				IgnoreInput(true)
 			ghost.Children(func() {
-				tabView(c, tab, item.full, false, dark, model.Style, nil, 1, dispatch)
+				tabView(c, model, tab, item.full, false, dark, nil, 1, dispatch)
 			})
 		case item.shown < item.full:
 			// Growing in: the box opens while the pill inside keeps its full
@@ -581,11 +599,11 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			// narrower and narrower.
 			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
 			grow.Children(func() {
-				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, item.ink, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, dispatch)
 			})
 		default:
 			ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-				tabView(c, tab, item.full, others, dark, model.Style, model.Drag, item.ink, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, dispatch)
 			})
 		}
 		natural += item.shown + tabGap
@@ -694,10 +712,10 @@ func pillTooltip(tab Tab) string {
 
 // ink is how visible the pill's content is: 1 at rest, and on the way in only
 // part of it, so the label and the close button arrive behind the width.
-func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, style Style, drag *DragState, ink float32, dispatch func(Action)) {
+func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
-	switch style {
+	switch model.Style {
 	case Chrome:
 		height = 34
 		radius = []float32{tabRadius, tabRadius, 0, 0}
@@ -729,12 +747,21 @@ func tabView(c *ui.Context, tab Tab, width float32, others bool, dark bool, styl
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
+	if model.Pulse != nil && model.Pulse.ID == tab.ID {
+		if scale, live := pulseScale(c.Now().Sub(model.Pulse.At)); live {
+			b = b.TransformOrigin(0.5, 0.5).Scale(scale, scale)
+		}
+	}
+	if model.Hover != nil && hovered {
+		model.Hover.TabID, model.Hover.Title, model.Hover.Path = tab.ID, tab.Title, tab.Path
+		model.Hover.Rect, model.Hover.Valid = b.Bounds(), true
+	}
 	switch {
-	case tab.Active && style == Inline:
+	case tab.Active && model.Style == Inline:
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 	case tab.Active:
 		b.Background(theme.Paper(dark))
-	case style == Chrome:
+	case model.Style == Chrome:
 		b.Background(theme.SidebarSelected(dark).Over(theme.Chrome(dark)))
 	case hovered:
 		b.Background(c.Theme().SurfaceHover)
@@ -911,5 +938,26 @@ func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
 func emit(dispatch func(Action), action Action) {
 	if dispatch != nil {
 		dispatch(action)
+	}
+}
+
+// pulseDuration is how long a pill's click jelly runs.
+const pulseDuration = 190 * time.Millisecond
+
+// pulseScale is the pill's scale since a click: a quick squash that springs
+// back through a small overshoot, so the press reads without moving anything
+// around it.
+func pulseScale(since time.Duration) (float32, bool) {
+	if since < 0 || since >= pulseDuration {
+		return 1, false
+	}
+	t := float32(since) / float32(pulseDuration)
+	switch {
+	case t < 0.3:
+		return 1 - 0.045*ui.EaseOut(t/0.3), true
+	case t < 0.65:
+		return 0.955 + 0.075*ui.EaseOut((t-0.3)/0.35), true
+	default:
+		return 1.03 - 0.03*ui.EaseInOut((t-0.65)/0.35), true
 	}
 }
