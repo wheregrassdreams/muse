@@ -375,96 +375,272 @@ func TestTabPreviewCardStaysOnScreen(t *testing.T) {
 	}
 }
 
-// TestTabPreviewSlideIsSymmetricAndFrameRateIndependent pins the glide: one
-// fixed-duration ease-in-out leg, the same journey at 60 and 120 Hz, an exact
-// landing, and no overshoot.
-func TestTabPreviewSlideIsSymmetricAndFrameRateIndependent(t *testing.T) {
+// tabPreviewSpringAt runs a card from rest at start toward to and returns its
+// rect after t, drawn at a steady frame rate with a final partial frame: the
+// same scenario a window runs, without the strip around it.
+func tabPreviewSpringAt(from, to ui.Rect, start time.Time, frame, t time.Duration) ui.Rect {
+	st := tabPreviewState{at: from, target: to, stepped: start}
+	for elapsed := time.Duration(0); elapsed < t; elapsed += frame {
+		st.slideTabPreview(start.Add(elapsed + min(frame, t-elapsed)))
+	}
+	return st.at
+}
+
+// TestTabPreviewSpringStartsImmediately pins 跟手: the card moves on the frame
+// the target changes and has covered about a fifth of a 200 DIP trip by 20 ms.
+// The 150 ms symmetric ease this replaced was at 0.9 % there — nothing moved
+// for the first 20 ms, which is exactly what the pointer reads as lag.
+func TestTabPreviewSpringStartsImmediately(t *testing.T) {
 	from := ui.Rect{X: 10, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
 	to := ui.Rect{X: 210, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
 	start := time.Unix(1_700_000_000, 0)
-	anchor := tabPreviewState{at: from, target: to}
-	anchor.slideTabPreview(start)
+	const trip = 200
 
-	sample := func(d time.Duration) ui.Rect {
-		st := anchor
-		st.slideTabPreview(start.Add(d))
-		return st.at
-	}
-	// Pinned samples: a symmetric cubic ease-in-out over 150 ms. The old
-	// 70 ms ease-out was already ~61% of the way at 20 ms and done by ~75;
-	// this curve is at 1% and 50%, which is the gentler travel.
-	x20, x75, x150 := sample(20*time.Millisecond).X, sample(75*time.Millisecond).X, sample(150*time.Millisecond).X
-	if got, want := x20-from.X, 200*ui.EaseInOut(20.0/150.0); math.Abs(float64(got-want)) > 0.05 {
-		t.Fatalf("at 20 ms the card moved %.3f DIP, want %.3f (the symmetric curve)", got, want)
-	}
-	if math.Abs(float64(x75-from.X)-100) > 0.01 {
-		t.Fatalf("at 75 ms the card is at %.2f, want the midpoint 110", x75)
-	}
-	if x150 != to.X {
-		t.Fatalf("at 150 ms the card is at %.3f, want exactly %.1f", x150, to.X)
-	}
-	// Symmetric: the first 20 ms cover as much as the last 20 ms.
-	early, late := x20-from.X, to.X-sample(130*time.Millisecond).X
-	if math.Abs(float64(early-late)) > 0.05 {
-		t.Fatalf("the curve is lopsided: 20 ms into it %.3f DIP, 20 ms before the end %.3f", early, late)
-	}
-	// The speed profile rises and falls: the middle is faster than either end.
-	midSpeed := sample(85*time.Millisecond).X - sample(65*time.Millisecond).X
-	if midSpeed <= early || midSpeed <= late {
-		t.Fatalf("speed does not rise then fall: ends %.3f/%.3f, middle %.3f", early, late, midSpeed)
-	}
-	// Monotone, never past the target.
-	last := from.X
-	for d := time.Duration(0); d <= 200*time.Millisecond; d += 5 * time.Millisecond {
-		x := sample(d).X
-		if x < last-1e-4 {
-			t.Fatalf("the card moved backwards at %v: %.3f then %.3f", d, last, x)
-		}
-		if x < from.X-1e-4 || x > to.X+1e-4 {
-			t.Fatalf("the card overshot at %v: %.3f, outside %.1f..%.1f", d, x, from.X, to.X)
-		}
-		last = x
+	// One frame in, the card has left the old pill.
+	one := tabPreviewState{at: from, target: to, stepped: start}
+	one.slideTabPreview(start.Add(time.Second / 60))
+	if moved := one.at.X - from.X; moved <= 0.5 {
+		t.Fatalf("one frame after the target changed the card moved %.3f DIP, want it to follow the pointer at once", moved)
 	}
 
-	// Frame-rate independence: the same times at 60 and 120 Hz see the same
-	// rect, because the position is a function of elapsed time, not of how
-	// many frames passed. 150 ms is the final frame either way.
-	h60 := ui.Rect{X: from.X}
-	h120 := h60
-	a60 := tabPreviewState{at: from, target: to}
-	a120 := a60
-	a60.slideTabPreview(start)
-	a120.slideTabPreview(start)
-	for i := 1; i <= 24; i++ {
-		now := start.Add(time.Duration(i) * time.Second / 120)
-		a120.slideTabPreview(now)
-		if i%2 == 0 {
-			a60.slideTabPreview(now)
-			if a60.at.X != a120.at.X || a60.at.Y != a120.at.Y {
-				t.Fatalf("at %v the 60 Hz card is %+v, the 120 Hz %+v", now.Sub(start), a60.at, a120.at)
-			}
-			h120 = a120.at
-		}
+	// 20 ms in, a band rather than an exact value: the shape is the point, and
+	// 15 % is already more than the old ease reached at 35 ms.
+	twenty := tabPreviewState{at: from, target: to, stepped: start}
+	twenty.slideTabPreview(start.Add(20 * time.Millisecond))
+	if frac := (twenty.at.X - from.X) / trip; frac < 0.15 || frac > 0.45 {
+		t.Fatalf("at 20 ms the card covered %.1f%% of a 200 DIP trip, want the spring's 15..45%% band (the old ease was at 0.9%%)", frac*100)
 	}
-	if h120 != to {
-		t.Fatalf("after 200 ms the card is %+v, want the target %+v", h120, to)
+	if twenty.at.X < from.X || twenty.at.Y != from.Y || twenty.at.W != from.W || twenty.at.H != from.H {
+		t.Fatalf("the card moved off the trip's axis: %+v -> %+v", from, twenty.at)
 	}
 
-	// A retarget starts a new leg from where the card is: no jump, and the
-	// new target is reached exactly one duration later.
+	// And it keeps advancing: the first frame is not one jump to the target.
+	later := twenty
+	later.slideTabPreview(start.Add(40 * time.Millisecond))
+	if later.at.X <= twenty.at.X {
+		t.Fatalf("the card stopped after its first frame: %.2f then %.2f", twenty.at.X, later.at.X)
+	}
+	if later.at.X >= to.X {
+		t.Fatalf("the card covered the whole trip in 40 ms: %.2f", later.at.X)
+	}
+}
+
+// TestTabPreviewSpringCarriesVelocityThroughARetarget: the card is one body
+// with momentum. A retarget writes the target and nothing else, so the speed
+// it had survives the change of destination; a leg-based tween restarts at
+// rest instead, and the card visibly stops dead at every new pill.
+func TestTabPreviewSpringCarriesVelocityThroughARetarget(t *testing.T) {
+	from := ui.Rect{X: 10, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	to := ui.Rect{X: 210, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
 	third := ui.Rect{X: -50, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
-	mid := tabPreviewState{at: from, target: to}
-	mid.slideTabPreview(start)
-	mid.slideTabPreview(start.Add(70 * time.Millisecond))
-	before := mid.at
-	mid.target = third
-	mid.slideTabPreview(start.Add(70 * time.Millisecond))
-	if mid.at != before {
-		t.Fatalf("retarget jumped the card from %+v to %+v", before, mid.at)
+	start := time.Unix(1_700_000_000, 0)
+
+	mid := tabPreviewState{at: from, target: to, stepped: start}
+	now := start
+	for i := 0; i < 4; i++ {
+		now = now.Add(time.Second / 60)
+		mid.slideTabPreview(now)
 	}
-	mid.slideTabPreview(start.Add(70*time.Millisecond + tabPreviewSlide))
+	before := mid.vel.X
+	if before < 500 {
+		t.Fatalf("the card was moving at %.1f DIP/s when the target changed; the test proves nothing", before)
+	}
+	where := mid.at
+
+	mid.target = third
+	mid.slideTabPreview(now) // no time passed: only the destination changed
+	if mid.at != where {
+		t.Fatalf("the retarget jumped the card from %+v to %+v", where, mid.at)
+	}
+	if got := mid.vel.X; math.Abs(float64(got-before)) > 0.10*math.Abs(float64(before)) {
+		t.Fatalf("a retarget changed the velocity %.1f -> %.1f DIP/s, want it carried", before, got)
+	}
+
+	// The momentum is visible: for a few ms the card is still travelling
+	// toward the pill it left, and only then does the new target win.
+	now = now.Add(4 * time.Millisecond)
+	mid.slideTabPreview(now)
+	if mid.at.X <= where.X {
+		t.Fatalf("the card stopped dead at the retarget: %.3f -> %.3f", where.X, mid.at.X)
+	}
+
+	// It lands on the new target exactly, a little later.
+	for i := 0; i < 40; i++ {
+		now = now.Add(time.Second / 60)
+		mid.slideTabPreview(now)
+	}
 	if mid.at != third {
-		t.Fatalf("after a retarget leg the card is %+v, want %+v", mid.at, third)
+		t.Fatalf("after the retarget the card is %+v, want %+v", mid.at, third)
+	}
+}
+
+// TestTabPreviewSpringSettles: no overshoot worth seeing, no ringing, a landing
+// inside 250 ms, and a final frame that is exactly the target — the spring is
+// damped to arrive, not to bounce. It covers a move and a resize, since both
+// wire into the same spring.
+func TestTabPreviewSpringSettles(t *testing.T) {
+	from := ui.Rect{X: 10, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	start := time.Unix(1_700_000_000, 0)
+	targets := map[string]ui.Rect{
+		"move":   {X: 210, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight},
+		"resize": {X: 290, Y: 60, W: tabPreviewWidth - 40, H: tabPreviewHeight - 30},
+	}
+	for name, target := range targets {
+		st := tabPreviewState{at: from, target: target, stepped: start}
+		maxX, maxY := from.X, from.Y
+		var settledAt, landedAt time.Duration
+		lastX, lastY := from.X, from.Y
+		for i := 1; i <= 90; i++ {
+			now := start.Add(time.Duration(i) * time.Second / 60)
+			st.slideTabPreview(now)
+			maxX, maxY = max(maxX, st.at.X), max(maxY, st.at.Y)
+			if st.at.X < lastX-1e-4 || st.at.Y < lastY-1e-4 {
+				t.Fatalf("%s: the card rebounded at %v: %.3f,%.3f then %.3f,%.3f", name, now.Sub(start), lastX, lastY, st.at.X, st.at.Y)
+			}
+			lastX, lastY = st.at.X, st.at.Y
+			if settledAt == 0 && math.Abs(float64(st.at.X-target.X)) < 0.25 && math.Abs(float64(st.at.Y-target.Y)) < 0.25 {
+				settledAt = now.Sub(start)
+			}
+			if landedAt == 0 && st.at == target {
+				landedAt = now.Sub(start)
+			}
+		}
+		// 2 % of the distance, on each axis that travelled.
+		if over := maxX - target.X; float64(over) > 0.02*math.Abs(float64(target.X-from.X)) {
+			t.Fatalf("%s: the card overshot its x by %.2f DIP, want at most 2%% of the distance", name, over)
+		}
+		if over := maxY - target.Y; float64(over) > 0.02*math.Abs(float64(target.Y-from.Y)) {
+			t.Fatalf("%s: the card overshot its y by %.2f DIP, want at most 2%% of the distance", name, over)
+		}
+		if settledAt == 0 || settledAt > 250*time.Millisecond {
+			t.Fatalf("%s: the card was still more than 0.25 DIP out after %v, want it settled within 250 ms", name, settledAt)
+		}
+		if landedAt == 0 {
+			t.Fatalf("%s: the card never landed exactly on the target: %+v, want %+v", name, st.at, target)
+		}
+		// A resting card stays put: no epsilon, no jitter.
+		for i := 0; i < 5; i++ {
+			st.slideTabPreview(start.Add(2*time.Second + time.Duration(i)*time.Second/60))
+			if st.at != target {
+				t.Fatalf("%s: a resting card drifted to %+v, want %+v", name, st.at, target)
+			}
+		}
+	}
+}
+
+// TestTabPreviewSpringIsFrameRateIndependent: the spring integrates the time
+// that really passed, not the frames, so 60 and 120 Hz show the same card at
+// the same moment and both settle on it.
+func TestTabPreviewSpringIsFrameRateIndependent(t *testing.T) {
+	from := ui.Rect{X: 10, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	to := ui.Rect{X: 210, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	start := time.Unix(1_700_000_000, 0)
+
+	for _, at := range []time.Duration{20, 35, 50, 80, 100, 150, 200, 240} {
+		at *= time.Millisecond
+		h60 := tabPreviewSpringAt(from, to, start, time.Second/60, at)
+		h120 := tabPreviewSpringAt(from, to, start, time.Second/120, at)
+		if d := math.Abs(float64(h60.X - h120.X)); d > 1.5 {
+			t.Fatalf("at %v the 60 Hz card is at %.2f and the 120 Hz one at %.2f (%.2f DIP apart)", at, h60.X, h120.X, d)
+		}
+	}
+	for _, frame := range []time.Duration{time.Second / 60, time.Second / 120} {
+		if got := tabPreviewSpringAt(from, to, start, frame, 600*time.Millisecond); got != to {
+			t.Fatalf("at %v frames the card settled at %+v, want %+v", frame, got, to)
+		}
+	}
+}
+
+// TestTabPreviewSpringSurvivesA100msHitch: a hitched frame is cut into 4 ms
+// steps, so the card neither overshoots wildly nor rings, and once the hitch is
+// over it is where a smooth run is at that same wall-clock moment.
+func TestTabPreviewSpringSurvivesA100msHitch(t *testing.T) {
+	from := ui.Rect{X: 10, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	to := ui.Rect{X: 210, Y: 10, W: tabPreviewWidth, H: tabPreviewHeight}
+	start := time.Unix(1_700_000_000, 0)
+	frame := time.Second / 60
+
+	st := tabPreviewState{at: from, target: to, stepped: start}
+	now := start
+	maxX := from.X
+	var times []time.Duration
+	var xs []float32
+	for i := 1; i <= 40; i++ {
+		dt := frame
+		if i == 5 {
+			dt = 100 * time.Millisecond
+		}
+		now = now.Add(dt)
+		st.slideTabPreview(now)
+		maxX = max(maxX, st.at.X)
+		times = append(times, now.Sub(start))
+		xs = append(xs, st.at.X)
+	}
+	if over := maxX - to.X; over > 0.02*(to.X-from.X) {
+		t.Fatalf("the hitched card overshot by %.2f DIP, want at most 2%% of the trip", over)
+	}
+	if st.at != to {
+		t.Fatalf("the hitched card settled at %+v, want %+v", st.at, to)
+	}
+	for i := 5; i < len(times); i++ {
+		want := tabPreviewSpringAt(from, to, start, frame, times[i])
+		if d := math.Abs(float64(xs[i] - want.X)); d > 1.5 {
+			t.Fatalf("after the hitch the card is %.2f DIP off the smooth trajectory at %v (%.2f vs %.2f)", d, times[i], xs[i], want.X)
+		}
+	}
+}
+
+// TestTabPreviewEntranceScalesAndFades: the card arrives as a 96 % scale and a
+// fade over 120 ms, on a clock of its own, so the position spring never has to
+// carry the appearance as well. The exit keeps its plain fade.
+func TestTabPreviewEntranceScalesAndFades(t *testing.T) {
+	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
+	start := time.Unix(1_700_000_000, 0)
+	st := tabPreviewState{shown: true, opened: start, at: at, target: at, stepped: start}
+
+	if got := st.tabPreviewScale(start); got != tabPreviewInScale {
+		t.Fatalf("the card opens at scale %.3f, want %.3f", got, tabPreviewInScale)
+	}
+	if got := st.tabPreviewAlpha(start); got != 0 {
+		t.Fatalf("the card opens at alpha %.2f, want it invisible", got)
+	}
+	// The first drawn frame ramps rather than popping into place.
+	first := start.Add(tabPreviewFrame)
+	if s, a := st.tabPreviewScale(first), st.tabPreviewAlpha(first); s <= tabPreviewInScale || s >= 1 || a <= 0 || a >= 1 {
+		t.Fatalf("the first frame is at scale %.3f and alpha %.3f, want both part way up", s, a)
+	}
+	// Both are full inside the entrance window and stay there.
+	for _, d := range []time.Duration{150 * time.Millisecond, 400 * time.Millisecond} {
+		if s, a := st.tabPreviewScale(start.Add(d)), st.tabPreviewAlpha(start.Add(d)); s != 1 || a != 1 {
+			t.Fatalf("at %v the card is at scale %.3f alpha %.3f, want both 1", d, s, a)
+		}
+	}
+	// The scale only grows: an entrance that dipped would read as a twitch.
+	prev := float32(0)
+	for d := time.Duration(0); d <= 150*time.Millisecond; d += 5 * time.Millisecond {
+		got := st.tabPreviewScale(start.Add(d))
+		if got < prev {
+			t.Fatalf("the entrance shrank at %v: %.3f then %.3f", d, prev, got)
+		}
+		prev = got
+	}
+	// A closing card is at full scale: the exit is the existing fade only.
+	st.closing = start.Add(300 * time.Millisecond)
+	st.opened = start.Add(100 * time.Millisecond)
+	if got := st.tabPreviewScale(start.Add(150 * time.Millisecond)); got != 1 {
+		t.Fatalf("a closing card is scaled %.3f, want the fade only", got)
+	}
+
+	// The shrink is about the centre, and a full-scale card is untouched.
+	shrunk := tabPreviewEntranceRect(at, tabPreviewInScale)
+	if math.Abs(float64(shrunk.W-at.W*tabPreviewInScale)) > 0.01 || math.Abs(float64(shrunk.H-at.H*tabPreviewInScale)) > 0.01 {
+		t.Fatalf("the entrance box is %v x %v, want %.2f x %.2f", shrunk.W, shrunk.H, at.W*tabPreviewInScale, at.H*tabPreviewInScale)
+	}
+	if math.Abs(float64(at.X+at.W/2-(shrunk.X+shrunk.W/2))) > 0.01 || math.Abs(float64(at.Y+at.H/2-(shrunk.Y+shrunk.H/2))) > 0.01 {
+		t.Fatalf("the entrance box %+v is not centred on %+v", shrunk, at)
+	}
+	if got := tabPreviewEntranceRect(at, 1); got != at {
+		t.Fatalf("at full scale the box is %+v, want %+v untouched", got, at)
 	}
 }
 
