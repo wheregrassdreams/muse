@@ -288,11 +288,17 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// the left (traffic lights, handled by HeaderInset); Windows and Linux draw
 	// their own buttons at the right, which MyGo reports through TitleBar.
 	windowControls := c.TitleBar().Right
+	// The buttons already stand between the strip and the window edge, so the
+	// strip needs only a hair of breathing room next to them.
+	stripRight := float32(8)
+	if windowControls > 0 {
+		stripRight = 2
+	}
 	// tabsRow draws the strip in a band of height whose content starts top
 	// DIP below the canvas: the card's own strip starts under the canvas inset
 	// and the card's border, so a band that has to match it passes both.
 	tabsRow := func(background ui.Color, height, top, horizontal float32) {
-		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(top, 8+windowControls, 0, horizontal).
+		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(top, stripRight+windowControls, 0, horizontal).
 			AlignItems(ui.Center)
 		if background != (ui.Color{}) {
 			row.Background(background)
@@ -339,7 +345,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// above it, or the window background shows as a grey band.
 			ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).
 				Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, 8+windowControls, 0, trafficInset+4).Children(func() {
+				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4).Children(func() {
 					if l.ports.RenderTabs != nil {
 						l.ports.RenderTabs(c)
 						ui.Spacer(c)
@@ -385,7 +391,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip(), theme.Dark)
 			card.Children(func() {
 				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, windowControls, 0, trafficInset).DragWindow().Children(func() {
+					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow().Children(func() {
 						if l.ports.RenderTabs != nil {
 							l.ports.RenderTabs(c)
 							ui.Spacer(c)
