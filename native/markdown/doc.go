@@ -7,6 +7,7 @@ import (
 	editormath "github.com/wheregrassdreams/muse-editor/markdown/math"
 	"github.com/wheregrassdreams/muse-editor/markdown/render"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"muse/typography"
 )
 
 type Kind = syntax.Kind
@@ -98,8 +99,8 @@ func (d *Doc) RenderDocument() *render.Document {
 func spansText(spans []Span) string { return syntax.InlineText(spans) }
 
 // HeadingStyle is the backend-neutral visual scale for a Markdown heading.
-func HeadingStyle(level int, body float32) render.HeadingStyle {
-	return render.StyleHeading(level, body)
+func HeadingStyle(level int, body float32) typography.HeadingStyle {
+	return typography.Style(level, body)
 }
 
 // HeadingSize returns a heading's font size at the given body size.

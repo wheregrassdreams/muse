@@ -5,22 +5,22 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/muse-editor/markdown/render"
 	"muse/theme"
+	"muse/typography"
 )
 
 // HeadingSize is the native heading scale, shared with the block editor.
 func HeadingSize(level int, body float32) float32 {
-	return render.StyleHeading(level, body).Size
+	return typography.Style(level, body).Size
 }
 
 // HeadingWeight lets the page's H1 carry the title without a separate title UI.
 func HeadingWeight(level int) int {
-	return render.StyleHeading(level, 16).Weight
+	return typography.Style(level, 16).Weight
 }
 
 func HeadingLineHeight(level int) float32 {
-	return render.StyleHeading(level, 16).LineHeight
+	return typography.Style(level, 16).LineHeight
 }
 
 func HeadingTextColor(dark bool) ui.Color {
@@ -35,7 +35,7 @@ func BodyTextColor(dark bool) ui.Color {
 // HeadingTopMargin is decorative space; source blank lines keep their own
 // full line height in the editor and count toward this minimum section gap.
 func HeadingTopMargin(level int, body float32) float32 {
-	return render.StyleHeading(level, body).TopMargin
+	return typography.Style(level, body).TopMargin
 }
 
 // InlineCodeColors pair neutral ink with a quiet, neutral background.
