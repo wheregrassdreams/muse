@@ -567,7 +567,9 @@ func TestTheStripKeepsItsWidthWhileATabIsLifted(t *testing.T) {
 	rest := rects(tester, "Alpha", "Beta", "Gamma")
 	beta, _ := tester.Find("Beta")
 	alpha, _ := tester.Find("Alpha")
-	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X+6, alpha.Y+alpha.H/2)
+	// Short of the front seam by more than its bias, so the gap takes the
+	// first place: the seam sits just inside Home, which is not a tab.
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X-20, alpha.Y+alpha.H/2)
 	settle(tester)
 
 	lifted := rects(tester, "Alpha", "Beta", "Gamma")
@@ -611,11 +613,11 @@ func TestDroppingDoesNotMoveThePillsAgain(t *testing.T) {
 
 	beta, _ := tester.Find("Beta")
 	alpha, _ := tester.Find("Alpha")
-	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X+6, alpha.Y+alpha.H/2)
+	dragTo(tester, beta.X+beta.W/2, beta.Y+beta.H/2, alpha.X-20, alpha.Y+alpha.H/2)
 	settle(tester)
 	lifted := rects(tester, "Alpha", "Beta", "Gamma")
 
-	tester.Release(alpha.X+6, alpha.Y+alpha.H/2)
+	tester.Release(alpha.X-20, alpha.Y+alpha.H/2)
 	tester.Frame()
 	if len(actions) != 1 || actions[0].Kind != MoveTab || actions[0].Index != 0 {
 		t.Fatalf("actions = %+v, want one move to 0", actions)
@@ -739,7 +741,7 @@ func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
 		t.Fatal("the tab to drag is missing; the strip did not overflow")
 	}
 	alpha, _ := tester.Find("Alpha")
-	dragTo(tester, gamma.X+gamma.W/2, gamma.Y+gamma.H/2, alpha.X+4, alpha.Y+alpha.H/2)
+	dragTo(tester, gamma.X+gamma.W/2, gamma.Y+gamma.H/2, alpha.X-20, alpha.Y+alpha.H/2)
 	settle(tester)
 
 	if out, _ := tester.Find("Gamma"); out.W > 0 {
@@ -748,7 +750,7 @@ func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
 	if drag.Index != 0 {
 		t.Fatalf("gap at %d, want 0", drag.Index)
 	}
-	tester.Release(alpha.X+4, alpha.Y+alpha.H/2)
+	tester.Release(alpha.X-20, alpha.Y+alpha.H/2)
 	tester.Frame()
 	if want := []Action{{Kind: MoveTab, TabID: "c", Index: 0}}; !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
