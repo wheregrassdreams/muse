@@ -146,6 +146,12 @@ type DragState struct {
 	Index int
 	// Over reports whether the pointer is over the strip this frame.
 	Over bool
+	// LastX, HasLast and Forward carry the hand's direction of travel between
+	// frames: entering a pill from its left and from its right are two
+	// different triggers, and a jittering pointer must not swap them.
+	LastX   float32
+	HasLast bool
+	Forward bool
 	// Reflow slides the pills that the gap pushes aside.
 	Reflow dnd.Reflow
 	// Motion is the strip's animation memory, per window. It rides with the
@@ -323,8 +329,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Mode == Flat && model.ShowHistory {
 			stripLeft += 2 * barGap
 		}
+		// The last place holds even while the pointer is off the strip: a
+		// drag carried past the bar's end must keep the place it reached.
 		prev := dragged
-		if model.Drag.Over && model.Drag.Index >= 0 {
+		if model.Drag.Index >= 0 {
 			prev = model.Drag.Index
 		}
 		if prev > len(model.Tabs)-1 {
@@ -333,7 +341,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		xs, gapX := flowLayout(model.Tabs, widths, dragged, prev, gapWidth)
 		dragFlow = xs
 		dragGapX = gapX
-		insertAt = 0
+		// Off the strip the place holds where it was: a pointer carried past
+		// the bar's end must not send the pill back to the front.
+		insertAt = prev
+		if insertAt < 0 || insertAt > len(model.Tabs)-1 {
+			insertAt = 0
+		}
 		if px, _, over := bar.PointerPosition(); over {
 			// The strip scrolls: the pointer is in the viewport, and the pills
 			// are in the content it shows. Nothing to scroll adds nothing.
@@ -341,7 +354,18 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			if model.Scroll != nil {
 				local += model.Scroll.X
 			}
-			insertAt = dropIndex(local, widths, restPlaces(widths), dragged, prev)
+			// The trigger is read from the direction of travel: entering a
+			// pill from its left or from its right are two different places.
+			// A move under half a DIP keeps the last direction, so a hand
+			// resting on a pill cannot flip the place between frames.
+			forward := model.Drag.Forward
+			if !model.Drag.HasLast || local-model.Drag.LastX > 0.5 {
+				forward = true
+			} else if local-model.Drag.LastX < -0.5 {
+				forward = false
+			}
+			model.Drag.LastX, model.Drag.HasLast, model.Drag.Forward = local, true, forward
+			insertAt = dropIndex(local, widths, restPlaces(widths), dragged, forward)
 		}
 	}
 	// The strip takes what is dragged onto it: a note from an overview opens

@@ -6,8 +6,11 @@ package tabs
 // back, and the dead band between the two is twice the bias. The number is
 // eye-tuned against the browser strips this bar is compared with, not derived.
 const (
-	// reorderEdgeBias is how far past the seam a rightward drag takes the
-	// neighbour's place, and how far short of it a leftward drag gives it back.
+	// reorderEdgeBias is how far inside a pill's near edge the hand takes its
+	// place: the pill it enters from the left going right, or from the right
+	// going back. Both directions therefore fire as soon as the pointer is
+	// over the neighbour, and the dead band between them is the pill's body
+	// less the two biases.
 	reorderEdgeBias float32 = 0.12
 )
 
@@ -27,35 +30,23 @@ func restPlaces(widths []float32) []float32 {
 	return xs
 }
 
-// dropIndex is where the dragged pill would land: the number of the strip's
-// other pills the pointer has passed. held is the index the last frame picked,
-// and tells the two directions apart: taking a place needs the pointer a bias
-// past the seam, giving it back needs it a bias short of the same seam. The
-// order matters: the way back has to sit behind the way in, so a pointer that
-// stops between the two keeps the place it took. With both thresholds on the
-// same side of the seam the second frame would undo what the first just did,
-// and the gap would flip every frame.
-func dropIndex(local float32, widths, rest []float32, dragged, held int) int {
+// dropIndex is where the dragged pill would land: which of the strip's other
+// pills the pointer has entered. A pill is entered through a different edge
+// each way — its left edge going right, its right edge coming back — and the
+// trigger sits a bias inside that edge, so the place changes as soon as the
+// pointer is over the neighbour rather than a whole pill later. forward says
+// which way the hand is going; it cannot be read from the position alone,
+// because the same spot means "entering this pill" or "about to leave it"
+// depending on the way the pointer came.
+func dropIndex(local float32, widths, rest []float32, dragged int, forward bool) int {
 	index := 0
 	for i, w := range widths {
 		if i == dragged {
 			continue
 		}
 		at := rest[i] + reorderEdgeBias*w
-		if index < held {
-			at = rest[i] - reorderEdgeBias*w
-			// The first place has no pill before it to give the bias back
-			// through: a bias short of the strip's own start would put the
-			// threshold outside the strip, so a drag could only take the first
-			// place by leaving the strip altogether. The way back stops on the
-			// seam instead.
-			if index == 0 && at < rest[i] {
-				// The front seam has no pill before it to give the bias
-				// back through, so it leans the other way: the first place is
-				// taken just inside the first pill, which is where a hand
-				// aimed at the front of the strip actually is.
-				at = rest[i] + reorderEdgeBias*w/2
-			}
+		if !forward {
+			at = rest[i] + w - reorderEdgeBias*w
 		}
 		if local < at {
 			break
