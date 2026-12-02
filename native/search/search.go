@@ -2,24 +2,14 @@ package search
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
-	tantivy "github.com/anyproto/tantivy-go"
 	"muse/search/rank"
 )
-
-type storedHit struct {
-	ID       string  `json:"id"`
-	Path     string  `json:"path"`
-	Revision string  `json:"revision"`
-	Source   string  `json:"source"`
-	Score    float64 `json:"score"`
-}
 
 func (i *Index) search(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {
 	if limit <= 0 || strings.TrimSpace(query) == "" {
@@ -53,13 +43,7 @@ func (i *Index) search(ctx context.Context, query string, limit int, overlays ..
 		}
 		shadowed[d.ID] = struct{}{}
 	}
-	finalQuery := buildTextQuery(query)
-	result, err := s.engine.SearchJson(tantivy.NewSearchContextBuilder().SetQueryFromJson(ptrQuery(finalQuery)).SetDocsLimit(uintptr(limit + len(overlays))).Build())
-	if err != nil {
-		return nil, fmt.Errorf("search: search Tantivy index: %w", err)
-	}
-	defer result.Free()
-	disk, err := readSearchHits(result, s.engine)
+	disk, err := s.backend.search(query, limit+len(overlays))
 	if err != nil {
 		return nil, err
 	}
@@ -93,54 +77,6 @@ func (i *Index) search(ctx context.Context, query string, limit int, overlays ..
 	})
 	if len(hits) > limit {
 		hits = hits[:limit]
-	}
-	return hits, nil
-}
-
-func buildTextQuery(query string) tantivy.FinalQuery {
-	qb := tantivy.NewQueryBuilder()
-	terms := qb.NestedBuilder().
-		Query(tantivy.Should, fieldTitleEN, query, tantivy.PhrasePrefixQuery, 14.0).
-		Query(tantivy.Should, fieldTitleEdge, query, tantivy.EveryTermQuery, 10.0).
-		Query(tantivy.Should, fieldPathEN, query, tantivy.PhrasePrefixQuery, 10.0).
-		Query(tantivy.Should, fieldPathEdge, query, tantivy.EveryTermQuery, 8.0).
-		Query(tantivy.Should, fieldBodyEN, query, tantivy.PhrasePrefixQuery, 1.0).
-		Query(tantivy.Should, fieldMetaEN, query, tantivy.PhrasePrefixQuery, 4.0)
-	if hanQuery := hanOnly(query); hanQuery != "" {
-		terms.Query(tantivy.Should, fieldTitleHanNG, hanQuery, tantivy.EveryTermQuery, 8.0).
-			Query(tantivy.Should, fieldPathHanNG, hanQuery, tantivy.EveryTermQuery, 6.0).
-			Query(tantivy.Should, fieldBodyHanNG, hanQuery, tantivy.EveryTermQuery, 0.75).
-			Query(tantivy.Should, fieldMetaHanNG, hanQuery, tantivy.EveryTermQuery, 3.0)
-	}
-	qb.BooleanQuery(tantivy.Must, terms, 1.0)
-	return qb.Build()
-}
-
-// ptrQuery exists to keep QueryBuilder construction readable at the call site.
-func ptrQuery(q tantivy.FinalQuery) *tantivy.FinalQuery { return &q }
-
-func readSearchHits(result *tantivy.SearchResult, engine *tantivy.TantivyContext) ([]storedHit, error) {
-	size, err := result.GetSize()
-	if err != nil {
-		return nil, fmt.Errorf("search: read Tantivy result size: %w", err)
-	}
-	hits := make([]storedHit, 0, size)
-	fields := []string{fieldID, fieldPath, fieldRevision, fieldSource}
-	for n := uint64(0); n < size; n++ {
-		doc, err := result.Get(n)
-		if err != nil {
-			return nil, fmt.Errorf("search: load Tantivy result %d: %w", n, err)
-		}
-		var hit storedHit
-		_, convertErr := tantivy.ToModel(doc, engine, fields, func(raw string) (struct{}, error) {
-			return struct{}{}, json.Unmarshal([]byte(raw), &hit)
-		})
-		doc.Free()
-		if convertErr != nil {
-			return nil, fmt.Errorf("search: decode Tantivy result %d: %w", n, convertErr)
-		}
-		hit.Score = safeScore(hit.Score)
-		hits = append(hits, hit)
 	}
 	return hits, nil
 }

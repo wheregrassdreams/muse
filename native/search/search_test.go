@@ -186,9 +186,15 @@ func TestSameDirectoryOpenCannotRecoverActiveIndex(t *testing.T) {
 	if err != nil || len(hits) != 1 || hits[0].Path != "live.md" {
 		t.Fatalf("active index changed during rejected recovery: %#v, %v", hits, err)
 	}
-	quarantined, err := filepath.Glob(filepath.Join(dir, "tantivy.corrupt-*"))
-	if err != nil || len(quarantined) != 0 {
-		t.Fatalf("active index was quarantined: %v, %v", quarantined, err)
+	quarantined, err := filepath.Glob(filepath.Join(dir, "*.corrupt-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range quarantined {
+		if strings.HasPrefix(filepath.Base(path), "manifest.json") {
+			continue
+		}
+		t.Fatalf("active index was quarantined: %v", quarantined)
 	}
 }
 

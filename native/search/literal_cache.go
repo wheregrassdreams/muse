@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	tantivy "github.com/anyproto/tantivy-go"
 )
 
 const literalProjectionBudget int64 = 32 << 20
@@ -510,19 +508,7 @@ func literalSourcesByID(ctx context.Context, s *indexState, ids []string) (map[s
 			return nil, err
 		}
 		batch := ids[at:min(at+literalBatchSize, len(ids))]
-		qb := tantivy.NewQueryBuilder()
-		terms := qb.NestedBuilder()
-		for _, id := range batch {
-			terms.Query(tantivy.Should, fieldID, id, tantivy.TermQuery, 1)
-		}
-		qb.BooleanQuery(tantivy.Must, terms, 1)
-		result, err := s.engine.SearchJson(tantivy.NewSearchContextBuilder().
-			SetQueryFromJson(ptrQuery(qb.Build())).SetDocsLimit(uintptr(len(batch))).Build())
-		if err != nil {
-			return nil, fmt.Errorf("search: read literal match sources: %w", err)
-		}
-		docs, readErr := readSearchHits(result, s.engine)
-		result.Free()
+		docs, readErr := s.backend.fetch(batch)
 		if readErr != nil {
 			return nil, readErr
 		}
