@@ -1036,10 +1036,12 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
   static gradients, not animations.
 - **"Enter/exit 180 ms" is 180 in, 170 out**, and the one-stop slide is the same
   170 as the exit (it is one motion).
-- **There is no shared motion token.** Every duration above is a package constant;
-  the home's 240 ms move and the list's 180 ms reflow are the same "rows close
-  ranks" semantic at two speeds, and the drawer's spring is the only motion not
-  on a cubic ease.
+- **The springs share a token; the durations still do not.** The house spring
+  (response, damping, substep, settle) is `workbench/framework/motion` (§23)
+  and drives the tab preview card, the strip's reveal and the rail's card.
+  Every *duration* above is still a package constant: the home's 240 ms move
+  and the list's 180 ms reflow are the same "rows close ranks" semantic at two
+  speeds, and the drawer's spring is its own.
 - The same curve has four implementations. They agree today; nothing makes them
   agree tomorrow.
 - No reduce-motion policy is stated for the non-opacity motions (panel, slide,
@@ -1282,12 +1284,12 @@ nothing shows at all while a card is disabled.
 - the card is inert: it swallows the pointer and the wheel without acting on
   them, and the miniature ignores input. A caret or a selection is not drawn —
   the same omission a browser's tab preview makes.
-- the slide between pills is one **150 ms** symmetric ease-in-out leg from the
-  current rect (retargeting starts a new leg there), so 20 ms and 130 ms into
-  a move cover the same distance and the card lands exactly on the target at
-  150 ms. It is frame-rate independent: position is a function of elapsed
-  time, so 60 Hz and 120 Hz sample the same curve. Dwell (450 ms), leave grace
-  (220 ms) and the fades (120/110 ms) are unchanged.
+- the slide between pills is the house **spring** (§23): 20 ms into a 200 DIP
+  trip the card has covered 20.1 % (a symmetric ease was at 0.9 %), it lands
+  exactly at 250 ms with 0.03 DIP of overshoot, and a retarget only moves the
+  target, so crossing pills carries the card's speed instead of restarting.
+  Dwell (450 ms), leave grace (220 ms), the 120 ms entrance scale/fade and the
+  110 ms exit fade are unchanged.
 
 **Where** — `native/nativeui/tabs_preview.go` (dwell, slide, live-pane read,
 setting); `native/nativeui/tabs_preview_page.go` (mat, miniature, page cache);
@@ -1307,6 +1309,123 @@ settings: `config/settings.go:Preferences.TabPreviewCard`,
   once the tab has been shown, its live buffer and place are what the card
   draws. Two tabs on the same path cannot exist in the workspace, so a
   per-tab place is always a per-tab pane.
+
+---
+
+## 23. 动效原语 / The motion primitive
+
+**意图 / Intent** — everything that moves uses one primitive and one set of
+tokens, and the primitive is chosen by what the thing is doing, not by taste:
+something the pointer steers is a **spring**; something that arrives or leaves
+once is a **tween**; something already under the pointer is **instant**.
+
+**When** — a value on screen moves between two states. **Not** for a hover fill
+(§4) or the caret (the editor's own feedback clock, §17), and **not** for a
+scroll container: its glide belongs to the toolkit's `ScrollState.ScrollTo`
+(below), except where the app owns the offset and writes it each frame.
+
+**Rule** —
+
+| 用法 / Use | 原语 / Primitive | 判据 / Why |
+| --- | --- | --- |
+| 弹簧 **Spring** | starts on the frame the target changes, carries its velocity through a retarget, and is interruptible because a retarget only moves the target | the thing follows the pointer, or a place the pointer is steering |
+| 缓动 **Tween** | duration + curve, sampled from the clock; a new value restarts it | the thing appears or disappears once and has no interaction to track |
+| 瞬时 **Instant** | the new value on the frame | the thing is already under the pointer; any travel there reads as lag |
+
+- **Spring** — the tab preview card (`tabs_preview.go:slideTabPreview`, §22),
+  the outline rail's preview card (`navigationrail/view.go:Draw`), the tab
+  strip's reveal of an activated tab (`tabs/motion.go:reveal`).
+- **Tween** — the card's entrance scale and fade
+  (`tabs_preview.go:tabPreviewScale`, 120 ms), a tab growing in or shrinking
+  out (`tabs/motion.go:settle`, 160 ms, `ui.EaseOut`), a closing tab's ghost
+  (the same tween backwards).
+- **Instant** — a pill's place while the strip moves under a resting pointer
+  (`tabs/view.go:layoutPills`); the gap a drag opens. A list's *post-drop*
+  settle is the 180 ms reflow tween (§17), not this row.
+
+**Form** — the house spring is `x'' = −ω²(x − target) − 2ζωx'`, integrated
+semi-implicitly (velocity first, then position) on the time that really passed,
+in steps of at most 4 ms. Tokens live in
+`native/nativeui/workbench/framework/motion/motion.go`:
+
+| Token | Value | What it decides |
+| --- | --- | --- |
+| `Response` | **180 ms** | the period; shorter is stickier (follows sooner) |
+| `Damping` | **0.90** | just under critical: it arrives without a bounce |
+| `Substep` | **4 ms** | the largest integration step; a 100 ms hitch becomes 25 |
+| `SettleDistance` / `SettleVelocity` | **0.05 DIP** / **2 DIP/s** | where it snaps exactly onto the target |
+
+A 200 DIP trip, sampled at 60 Hz:
+
+| 20 ms | 35 ms | 50 ms | 80 ms | 150 ms |
+| --- | --- | --- | --- | --- |
+| **20.1 %** | **41.0 %** | **59.2 %** | **82.8 %** | **98.5 %** |
+
+It is settled to 0.25 DIP at **217 ms**, lands exactly on the frame at
+**250 ms**, and overshoots by **0.03 DIP** — below a pixel. The same run at
+120 Hz differs by at most **0.1 DIP** (the test allows 1.5), and every frame
+rate lands on the same frame. A **100 ms** hitched frame is cut into 4 ms
+steps, stays within **0.04 DIP** of the smooth trajectory, and does not
+overshoot.
+
+**Why a symmetric ease is wrong for tracking.** The card's old 150 ms
+ease-in-out covered **0.9 %** at 20 ms and half the distance only at 75 ms: it
+starts at zero velocity, which is exactly the shape the eye reads as lag. The
+spring is at **20.1 %** by 20 ms. A symmetric ease is also wrong in principle:
+it has no velocity to carry, so an interrupted move restarts a leg and the
+speed jumps at the retarget; the spring's retarget writes only the target.
+
+**Measured migrations** —
+
+| Site | Before | After |
+| --- | --- | --- |
+| tab preview card | 150 ms symmetric ease: 0.9 % at 20 ms, half at 75 ms | spring: 20.1 % at 20 ms, exact at 250 ms, 0.03 DIP overshoot |
+| tab strip reveal | 200 ms `ui.EaseOut` tween; a second activation started a new leg from its current offset | spring: 0.25 DIP at **240 ms**, exact at **272 ms** (was 192 / 208 ms), and a second activation keeps its velocity |
+| outline rail card | `Step` at 22 % of the remainder per 16 ms frame: a 42 DIP crossing took **336 ms** to 0.25 DIP and snapped at **544 ms**; at 120 Hz it moved twice as fast | spring: **176 ms** to 0.25 DIP, exact at **224 ms**, the same at any frame rate; it opens on the heading instead of sliding from the strip's middle |
+
+**Where** — `native/nativeui/workbench/framework/motion/motion.go` (tokens,
+`Spring`, `Vec2Spring`, `RectSpring`) and `tween.go` (`Tween`);
+`native/nativeui/tabs_preview.go:slideTabPreview`;
+`workbench/features/tabs/motion.go:reveal` and `settle`;
+`workbench/features/editor/navigationrail/view.go:Draw`. Tests:
+`framework/motion/spring_test.go` (the table above, retarget, 60/120 Hz,
+hitch, extreme dt), `tabs/motion_test.go:TestAnActivationMidRevealKeepsTheRevealVelocity`,
+`navigationrail/card_motion_test.go`, and the card's `TestTabPreviewSpring*`
+suite.
+
+**Scroll is the toolkit's, not this primitive.** The editor's return to the
+first line (an upward Vim move reaching the top) ends at
+`virtual_view.go:revealBounds` → `ScrollState.ScrollTo(ui.Animation{Duration:
+170 ms, Ease: ui.EaseInOut})`. That is mygo's own glide: it samples the clock,
+turns smoothly toward a new target, and yields to the wheel. Its smoothness is
+the toolkit's, and a second spring under it would fight the glide — **do not
+add one**. The strip's reveal is the exception only because the app computes
+its offset (`revealTarget`) and writes `scroll.X` itself every frame.
+
+**Tuning** — change the tokens in `motion.go`, never a local copy. Lower
+`Response` to make it stickier (follows sooner, arrives sooner); raise it for a
+floatier card. Lower `Damping` below 1 for a visible bounce (0.90 overshoots
+0.03 DIP on 200); 1.0 removes it. Raise `Substep` only with a reason: past 4 ms
+a hitched frame starts to overshoot. `SettleDistance` / `SettleVelocity` are
+the snap: coarser and the landing is visible, finer and a resting value can
+sit an epsilon off its target. `spring_test.go` fails if a token change moves
+the sampling table, so the change is deliberate.
+
+**Divergence** —
+
+- `navigationrail`'s tick scales still approach their hover size by `Step`
+  (22 % per frame) — a discrete highlight, not position tracking, left alone.
+  It is frame-rate dependent, the same gap the card just left.
+- The tab press (`tabs_preview.go:pressDepth`, `pressRelease`) is a scripted
+  90 / 200 ms squeeze with an overshoot of its own, neither a spring nor a
+  `Tween`: a held press must stay put, which neither primitive models.
+- The drag reflow (`dnd/reflow.go`, 180 ms) is the largest divergence from the
+  instant rule: rows close ranks under a held pointer, and the tween is the
+  post-drop settle applied while the drag is still live. It is outside this
+  pass; §17 keeps its number.
+- The drawer handle's spring (§17) is still `app_layout.go`'s own. Its bounce
+  (0.16) is a drawer's weight, not a pointer follower, and this primitive did
+  not adopt it.
 
 ---
 
@@ -1357,8 +1476,12 @@ Before a visual change lands, answer these:
       and does it dismiss when that anchor has no visible row (§20)?
 - [ ] Is a smaller version of the surface the **same paper** (radius may change,
       the fill and hairline may not) (§1)?
-- [ ] Does the **motion** fit the measured set (120 / 150 / 170 / 180 / 240), and
-      does it use the measured curve — ease-out for transitions, ease-in-out for
+- [ ] Is the **motion primitive** chosen by the rule — spring when the thing
+      follows the pointer, tween when it arrives or leaves once, instant when it
+      is already under the pointer — and does it use the house tokens rather
+      than a local curve (§23)?
+- [ ] Does a **tween** fit the measured durations (120 / 150 / 160 / 170 / 180 /
+      240) and use an existing curve — ease-out for transitions, ease-in-out for
       scroll reveals — rather than a new one (§17)?
 - [ ] Does the **type ratio** follow the surface (2.5 page / 1.8 card headings /
       1.4 popover title) rather than a multiplier someone liked (§12)?
@@ -1412,11 +1535,12 @@ unchanged.
 
 What this catalogue cannot pin down yet, in the order it is likely to bite:
 
-1. **Motion has no shared token.** 120 / 150 / 170 / 180 / 240 ms and a 220 ms
-   spring are per-package decisions; whether the home's 240 ms move and the
-   list's 180 ms reflow are one semantic is undecided, and there is no
-   reduce-motion policy for the non-opacity motions. §17 records the values so a
-   change is visible, not so it is settled.
+1. **Duration tokens are still per-package.** The spring is shared (§23), but
+   120 / 150 / 160 / 170 / 180 / 240 ms and the drawer's 220 ms spring remain
+   decisions of their package; whether the home's 240 ms move and the list's
+   180 ms reflow are one semantic is undecided, and there is no reduce-motion
+   policy for the non-opacity motions. The reflow is also the largest break
+   from §23's instant rule: rows under a held pointer still ease for 180 ms.
 2. **Vim block-walk strategies.** "Lines" and "one-stop" are both supported; the
    gutter row marker exists only for "lines" and only over pictures (§9). What a
    walked table, fence or diagram should look like — and whether the marker
