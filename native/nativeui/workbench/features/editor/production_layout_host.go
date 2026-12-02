@@ -146,6 +146,10 @@ const (
 	// margin rather than as an empty line of text.
 	headingBlankGap = float32(0.7)
 
+	// panelTopEm is the least air above a table, code or math panel, in ems of
+	// body text.
+	panelTopEm = float32(1.2)
+
 	codePadX = layout.CodePaddingXEm
 	codePadY = layout.CodePaddingYEm
 	// Tables sit tighter than the dependency's 0.7em / 0.55em: they are the
@@ -1145,7 +1149,15 @@ func (e *Editor) margins(l *leaf) (top, bottom float32) {
 	if l.kind == kHeading && !l.pending {
 		headingTop = render.HeadingTopMargin(l.level, s)
 	}
-	return layout.BlockMargins(kind, s, headingTop, l.pending, callout)
+	top, bottom = layout.BlockMargins(kind, s, headingTop, l.pending, callout)
+	switch kind {
+	case layout.TableBlock, layout.CodeBlock, layout.MathBlock:
+		// A panel's edge is a line, not a line of text: it has none of the
+		// leading a text block carries above its glyphs, so it needs more air
+		// when a blank line is the only thing separating it from its heading.
+		top = max(top, s*panelTopEm)
+	}
+	return top, bottom
 }
 
 // tightAfter reports whether a leaf follows the one before it closely: an
@@ -1320,13 +1332,12 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		} else if tight {
 			top = s * 0.2
 		} else if prev.kind == kBlank {
-			// Editable blank lines count toward the section gap, rather than
-			// swallowing it or having another full margin added on top.
-			top = 0
-			if l.kind == kHeading && !l.pending && previousBlock != nil && (previousBlock.kind != kHeading || previousBlock.level == 1) {
-				headingTop, _ := e.margins(l)
-				top = max(0, headingTop-(y-previousBlockEnd))
-			}
+			// Editable blank lines count toward the section gap: the block's
+			// own top margin is the floor, and the blank lines add only as far
+			// as they exceed it. A paragraph's 0.5 em is below any blank line,
+			// so paragraph spacing is unchanged; a heading's 2.4 em or a
+			// panel's 1.3 em reach past the blank line and open real air.
+			top = max(0, top-(y-previousBlockEnd))
 		} else if n := e.blankLines(prev.end, l.start); n > 0 && !e.isFoldedHeading(prev) {
 			// Blank lines are lines: a paragraph break is one blank line, and
 			// every Enter on an empty line leaves one more. Hidden source

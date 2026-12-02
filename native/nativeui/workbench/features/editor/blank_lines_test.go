@@ -496,3 +496,30 @@ func TestHeadingBlankLineJoinsItsHeading(t *testing.T) {
 		t.Fatalf("second blank line did not add air: %v vs %v", wideGap, headingGap)
 	}
 }
+
+// A table's edge is a line, not a line of text, so a table right under a
+// heading keeps more air than a paragraph does, while one that follows a
+// paragraph keeps the paragraph rhythm.
+func TestPanelBlocksGetMoreAirUnderAHeading(t *testing.T) {
+	const table = "| a | b |\n| --- | --- |\n| 1 | 2 |"
+
+	headingPara := blocks(newHarness(t, "## head\n\nbody").e)
+	paraGap := headingPara[1].y - (headingPara[0].y + headingPara[0].h)
+
+	headingTable := blocks(newHarness(t, "## head\n\n"+table).e)
+	if len(headingTable) != 2 {
+		t.Fatalf("%d blocks, want a heading and a table", len(headingTable))
+	}
+	tableGap := headingTable[1].y - (headingTable[0].y + headingTable[0].h)
+	if tableGap <= paraGap {
+		t.Fatalf("table gap %v, want more than the paragraph gap %v", tableGap, paraGap)
+	}
+
+	paraTable := blocks(newHarness(t, "one\n\n"+table).e)
+	paraPara := blocks(newHarness(t, "one\n\ntwo").e)
+	looseGap := paraTable[1].y - (paraTable[0].y + paraTable[0].h)
+	tightGap := paraPara[1].y - (paraPara[0].y + paraPara[0].h)
+	if d := looseGap - tightGap; d < -1 || d > 1 {
+		t.Fatalf("paragraph-to-table gap %v, want the paragraph gap %v", looseGap, tightGap)
+	}
+}
