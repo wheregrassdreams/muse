@@ -61,7 +61,7 @@ type NativeAdapter struct {
 func NewNativeAdapter(ports NativePorts) *NativeAdapter {
 	return &NativeAdapter{
 		ports: ports, preferences: config.DefaultPreferences(), editor: config.DefaultEditorSettings(),
-		headerFade: true, fontSize: 16, lineHeight: 1.7,
+		headerFade: true, fontSize: 16, lineHeight: 1.62,
 	}
 }
 
