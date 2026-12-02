@@ -17,10 +17,10 @@ type MarkdownPalette struct {
 func MarkdownColors(dark bool) MarkdownPalette {
 	if dark {
 		return MarkdownPalette{
-			Heading:                hexRGBA(0xececea),
-			Body:                   hexRGBA(0xd6d6d2),
+			Heading:                hexRGBA(0xf2f2f0),
+			Body:                   hexRGBA(0xdedddb),
 			InlineCodeBackground:   hexRGBA(0x2a2a2a),
-			InlineCodeText:         hexRGBA(0xd6d6d2),
+			InlineCodeText:         hexRGBA(0xdedddb),
 			Marker:                 hexRGBA(0x6f6f6c),
 			CodePanel:              color.RGBA{R: 255, G: 255, B: 255, A: 11},
 			Rule:                   color.RGBA{R: 255, G: 255, B: 255, A: 31},
@@ -30,10 +30,10 @@ func MarkdownColors(dark bool) MarkdownPalette {
 		}
 	}
 	return MarkdownPalette{
-		Heading:                hexRGBA(0x292928),
-		Body:                   hexRGBA(0x444442),
+		Heading:                hexRGBA(0x1d1d1c),
+		Body:                   hexRGBA(0x2f2f2d),
 		InlineCodeBackground:   hexRGBA(0xf0f1f2),
-		InlineCodeText:         hexRGBA(0x444442),
+		InlineCodeText:         hexRGBA(0x2f2f2d),
 		Marker:                 hexRGBA(0x858583),
 		CodePanel:              hexRGBA(0xf5f5f4),
 		Rule:                   color.RGBA{R: 0, G: 0, B: 0, A: 23},

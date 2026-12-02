@@ -860,7 +860,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 
 func (a *App) editorOptions() editorui.Options {
 	options := editorui.Options{
-		MaxWidth: 800, PadX: 56,
+		MaxWidth: 700, PadX: 40,
 		PreserveTypedLineBreaks: true,
 		Placeholder:             locales.DocumentStartWriting(),
 		Label:                   locales.DocumentDefaultLabel(),
