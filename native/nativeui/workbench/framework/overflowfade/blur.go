@@ -6,12 +6,14 @@ import (
 )
 
 // FadeReach is how far the Blur treatment reaches below the header, in DIPs.
-const FadeReach float32 = 20
+// Craft's shallow edge is the ruler: its band is gone about 52 DIP below the
+// page's top, and 44 + 8 puts ours there.
+const FadeReach float32 = 8
 
 // FadeRamp is how far the page scrolls before the blurred edge has fully
 // arrived, in DIPs: the first DIP of scroll must not pop a band onto the
-// header's edge.
-const FadeRamp float32 = 48
+// header's edge. It follows the band's depth, not its old 48 DIPs.
+const FadeRamp float32 = 32
 
 // FadeCache holds reusable shader values for one window's blurred edge.
 // Callers retain only this opaque cache; the treatment owns its contents.
@@ -32,10 +34,12 @@ const (
 )
 
 // blurLayers is the eye-tuned cascade: a wide blur low in the band, a tighter
-// one over it, and a single DIP at the header's foot.
+// one over it, and a single DIP at the header's foot. The widest radius is
+// Craft's: its edge footprint is 16 DIP across, which is this cascade's 6.4
+// DIP of standard deviation.
 var blurLayers = []struct{ blur, hold, end float32 }{
-	{8, 0.10, 0.50},
-	{3, 0.35, 0.78},
+	{6, 0.10, 0.50},
+	{2, 0.35, 0.78},
 	{1, 0.65, 1},
 }
 

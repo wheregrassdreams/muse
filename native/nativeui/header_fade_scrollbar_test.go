@@ -14,8 +14,8 @@ func fadeAbs(v int) int {
 // scrollbar keeps its colour where it crosses the band. The bar's top used to
 // wash out into the paper, so the thumb read as fading into nothing.
 func TestHeaderFadeLeavesTheDocumentScrollbarAlone(t *testing.T) {
-	// A small scroll puts the thumb's top at y=58: inside the header band
-	// (44 + its 20 DIP reach) and inside the thumb.
+	// A small scroll puts the thumb's top at y=56: inside the editor's band
+	// (top at y=44, 44 DIP of header + its 8 DIP reach) and inside the thumb.
 	_, tt, ed := fadeApp(t, 5)
 	img := tt.Image()
 
