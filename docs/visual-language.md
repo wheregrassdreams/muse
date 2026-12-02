@@ -1007,7 +1007,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 | reveal (outline, first line, clicked image) | **170 ms** | ease-in-out | `virtual_view.go` |
 | insertion bar slide | **150 ms** | `ui.EaseOut` | `grip.go:BarMotion` |
 | grip ink / bar fade | **120 ms** | `ui.EaseOut`, `NonMotion` | `grip.go:InkMotion` |
-| list reflow (rows close ranks) | **180 ms** | cubic ease-out, retargets | `dnd/reflow.go` |
+| list reflow (rows close ranks) | **180 ms** | `motion.Tween` on `ui.EaseOut` (§23), retargets from where a row shows | `dnd/reflow.go` |
 | home grid card move | **240 ms** | `1-(1-k)³` | `vaulthome/grid.go` |
 | drawer handle (spring) | **220 ms** | spring, bounce 0.16 | `app_layout.go` |
 
@@ -1338,7 +1338,9 @@ scroll container: its glide belongs to the toolkit's `ScrollState.ScrollTo`
 - **Tween** — the card's entrance scale and fade
   (`tabs_preview.go:tabPreviewScale`, 120 ms), a tab growing in or shrinking
   out (`tabs/motion.go:settle`, 160 ms, `ui.EaseOut`), a closing tab's ghost
-  (the same tween backwards).
+  (the same tween backwards), and a list's reflow as its rows close ranks
+  (`dnd/reflow.go`, 180 ms, `ui.EaseOut`; a second place re-aims it from where
+  the row shows).
 - **Instant** — a pill's place while the strip moves under a resting pointer
   (`tabs/view.go:layoutPills`); the gap a drag opens. A list's *post-drop*
   settle is the 180 ms reflow tween (§17), not this row.
@@ -1382,14 +1384,17 @@ speed jumps at the retarget; the spring's retarget writes only the target.
 | tab preview card | 150 ms symmetric ease: 0.9 % at 20 ms, half at 75 ms | spring: 20.1 % at 20 ms, exact at 250 ms, 0.03 DIP overshoot |
 | tab strip reveal | 200 ms `ui.EaseOut` tween; a second activation started a new leg from its current offset | spring: 0.25 DIP at **240 ms**, exact at **272 ms** (was 192 / 208 ms), and a second activation keeps its velocity |
 | outline rail card | `Step` at 22 % of the remainder per 16 ms frame: a 42 DIP crossing took **336 ms** to 0.25 DIP and snapped at **544 ms**; at 120 Hz it moved twice as fast | spring: **176 ms** to 0.25 DIP, exact at **224 ms**, the same at any frame rate; it opens on the heading instead of sliding from the strip's middle |
+| drag reflow | 180 ms on `dnd`'s own copy of the cubic ease-out, a private move struct and curve | `motion.Tween` on `ui.EaseOut`: 87.5 % at 90 ms, exact at 180 ms; a second place restarts from where the row shows, as before |
 
 **Where** — `native/nativeui/workbench/framework/motion/motion.go` (tokens,
 `Spring`, `Vec2Spring`, `RectSpring`) and `tween.go` (`Tween`);
 `native/nativeui/tabs_preview.go:slideTabPreview`;
 `workbench/features/tabs/motion.go:reveal` and `settle`;
+`workbench/framework/dnd/reflow.go:Slide` (the reflow tween);
 `workbench/features/editor/navigationrail/view.go:Draw`. Tests:
 `framework/motion/spring_test.go` (the table above, retarget, 60/120 Hz,
-hitch, extreme dt), `tabs/motion_test.go:TestAnActivationMidRevealKeepsTheRevealVelocity`,
+hitch, extreme dt), `framework/dnd/reflow_test.go` (the 180 ms arrival and its
+retarget), `tabs/motion_test.go:TestAnActivationMidRevealKeepsTheRevealVelocity`,
 `navigationrail/card_motion_test.go`, and the card's `TestTabPreviewSpring*`
 suite.
 
@@ -1419,10 +1424,6 @@ the sampling table, so the change is deliberate.
 - The tab press (`tabs_preview.go:pressDepth`, `pressRelease`) is a scripted
   90 / 200 ms squeeze with an overshoot of its own, neither a spring nor a
   `Tween`: a held press must stay put, which neither primitive models.
-- The drag reflow (`dnd/reflow.go`, 180 ms) is the largest divergence from the
-  instant rule: rows close ranks under a held pointer, and the tween is the
-  post-drop settle applied while the drag is still live. It is outside this
-  pass; §17 keeps its number.
 - The drawer handle's spring (§17) is still `app_layout.go`'s own. Its bounce
   (0.16) is a drawer's weight, not a pointer follower, and this primitive did
   not adopt it.
@@ -1539,8 +1540,8 @@ What this catalogue cannot pin down yet, in the order it is likely to bite:
    120 / 150 / 160 / 170 / 180 / 240 ms and the drawer's 220 ms spring remain
    decisions of their package; whether the home's 240 ms move and the list's
    180 ms reflow are one semantic is undecided, and there is no reduce-motion
-   policy for the non-opacity motions. The reflow is also the largest break
-   from §23's instant rule: rows under a held pointer still ease for 180 ms.
+   policy for the non-opacity motions. The reflow now uses §23's `Tween`, but
+   its 180 ms is still `dnd`'s own constant.
 2. **Vim block-walk strategies.** "Lines" and "one-stop" are both supported; the
    gutter row marker exists only for "lines" and only over pictures (§9). What a
    walked table, fence or diagram should look like — and whether the marker
