@@ -110,10 +110,15 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 		}
 		viewport.Children(func() {
 			if m.Scroll.Enabled {
+				// The inset belongs to the scrollbar's gutter: a card that
+				// draws no bar must not reserve the band, or its text ends up
+				// with more room on the right than on the left.
+				barInset := float32(0)
+				if m.Scroll.Scrollbar {
+					barInset = -m.viewportInset()
+				}
 				scroller := ui.Scroll(c).FillWidth().Scrollbars(m.Scroll.Scrollbar).
-					// The bar's own 3 DIP inset is the gap Obsidian leaves
-					// from the card's edge, so it starts at the viewport's.
-					ScrollbarInsets(0, -m.viewportInset(), 0, 0)
+					ScrollbarInsets(0, barInset, 0, 0)
 				if fixed {
 					scroller = scroller.FillHeight()
 				}

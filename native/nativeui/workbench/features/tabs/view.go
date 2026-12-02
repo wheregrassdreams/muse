@@ -757,11 +757,12 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
-	if model.Press != nil && model.Press.ID == tab.ID && model.Press.ScaleX > 0 && model.Press.ScaleX != 1 {
-		// Horizontal only: the pill is pressed, not shrunk. Scaling the width
-		// around the centre keeps the strip still, where a width animation
-		// would shove the neighbours on every press.
-		b = b.TransformOrigin(0.5, 0.5).Scale(model.Press.ScaleX, 1)
+	// A press narrows the pill's paint, never its box: the strip's layout is
+	// the same whether a tab is being pressed or resting, so no neighbour
+	// moves while the finger is down.
+	pressedInset := float32(0)
+	if model.Press != nil && model.Press.ID == tab.ID && model.Press.ScaleX > 0 && model.Press.ScaleX < 1 {
+		pressedInset = width * (1 - model.Press.ScaleX) / 2
 	}
 	if model.Pressed != nil && b.Pressed() {
 		model.Pressed.TabID, model.Pressed.Valid = tab.ID, true
@@ -770,15 +771,16 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		model.Hover.TabID, model.Hover.Title, model.Hover.Path = tab.ID, tab.Title, tab.Path
 		model.Hover.Rect, model.Hover.Valid = b.Bounds(), true
 	}
+	var bg ui.Color
 	switch {
 	case tab.Active && model.Style == Inline:
-		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
+		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
 	case tab.Active:
-		b.Background(theme.Paper(dark))
+		bg = theme.Paper(dark)
 	case model.Style == Chrome:
-		b.Background(theme.SidebarSelected(dark).Over(theme.Chrome(dark)))
+		bg = theme.SidebarSelected(dark).Over(theme.Chrome(dark))
 	case hovered:
-		b.Background(c.Theme().SurfaceHover)
+		bg = c.Theme().SurfaceHover
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
 	b.ContextMenu(func(m *ui.Menu) {
@@ -799,6 +801,13 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	})
 	b.Children(func() {
+		if bg != (ui.Color{}) {
+			// The pill is its own background so a press can narrow it without
+			// touching the layout.
+			ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
+				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
+				Radius(radius...).Background(bg)
+		}
 		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if ink < 1 {
 			content.Opacity(max(ink, 0))
