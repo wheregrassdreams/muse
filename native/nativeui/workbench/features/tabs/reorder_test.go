@@ -181,7 +181,10 @@ func TestTheReorderThresholdsAreEdgeBiasedByWidth(t *testing.T) {
 			{"past the seam", 0.13, 0, 1},
 			{"half in", 0.49, 0, 1},
 			{"inside the dead band", 0.10, 1, 1},
-			{"on the seam", 0.00, 1, 1},
+			// The first place leans inward: the seam itself is already its
+			// threshold, because there is no pill before it to give the bias
+			// back through.
+			{"on the seam", 0.00, 1, 0},
 			{"under the return edge", -0.13, 1, 0},
 		}
 		for _, tc := range cases {
@@ -229,18 +232,15 @@ func TestTheFirstPlaceIsTakenAtTheStripStart(t *testing.T) {
 	rest := restPlaces(widths)
 	// Dragging the second pill back over the first: at the strip's start the
 	// first place is already taken.
-	// The threshold is exclusive like every other seam, so the start itself
-	// (or anything before it) takes the place.
-	for _, local := range []float32{-0.5, -1, -20} {
+	// The front seam leans inward: half a bias into the first pill is where
+	// the first place is taken, so a hand at the strip's start reaches it.
+	for _, local := range []float32{0, 5, 10.5, -20} {
 		if got := dropIndex(local, widths, rest, 1, 1); got != 0 {
 			t.Fatalf("at local %.1f the drag should take the first place, got index %d", local, got)
 		}
 	}
 	// Still inside the first pill past the bias, it keeps the place it had:
 	// the band that stops the gap from flipping every frame.
-	if got := dropIndex(0, widths, rest, 1, 1); got != 1 {
-		t.Fatalf("at the seam exactly the drag should keep index 1, got %d", got)
-	}
 	inside := rest[0] + reorderEdgeBias*widths[0] + 1
 	if got := dropIndex(inside, widths, rest, 1, 1); got != 1 {
 		t.Fatalf("at local %.1f, past the bias, the drag should keep index 1, got %d", inside, got)
