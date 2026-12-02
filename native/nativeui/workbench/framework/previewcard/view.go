@@ -21,6 +21,10 @@ const (
 // around the eyebrow, title, body and footer.
 func Render(c *ui.Context, m ViewModel) ui.Element {
 	card, _, padY := m.pads()
+	padBottom := padY
+	if m.FlushBottom {
+		padBottom = 0
+	}
 	geom := m.Geometry
 	if geom == nil {
 		geom = &Geometry{}
@@ -38,7 +42,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			bound = max(m.Height-2*card, 0)
 		}
 		if bound > 0 {
-			bodyLimit = max(bound-2*padY, 0)
+			bodyLimit = max(bound-padY-padBottom, 0)
 		}
 	}
 	metrics := m.metrics(bodyLimit)
@@ -207,9 +211,13 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 	// The reading padding is split: the sides may take more than the top and
 	// the foot, so a card can breathe without changing its vertical rhythm.
 	padX, padY := m.contentPads()
-	content := ui.Column(c).FillWidth().MinHeight(0).PaddingX(padX).PaddingY(padY).Bind(&geom.Content)
+	padBottom := padY
+	if m.FlushBottom {
+		padBottom = 0
+	}
+	content := ui.Column(c).FillWidth().MinHeight(0).Padding(padY, padX, padBottom, padX).Bind(&geom.Content)
 	if m.Scroll.Enabled {
-		if floor := m.viewportMax() - 2*padY; floor > 0 {
+		if floor := m.viewportMax() - padY - padBottom; floor > 0 {
 			// A note's list measures its rows in slices: a content box that
 			// knows only the rows measured so far clips the rest, so the
 			// first frame shows a picture's top strip. The viewport is the
