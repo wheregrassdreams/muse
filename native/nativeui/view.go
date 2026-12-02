@@ -564,7 +564,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		Window: a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
-		WindowButtonsTop: 18, ThemeMode: mode, AccentID: accent,
+		ThemeMode: mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 	}
 }
