@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	documentsave "muse/application/document"
+	"muse/fonts"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	searchui "muse/nativeui/workbench/features/search/workspace"
@@ -19,6 +20,9 @@ import (
 // window policy live in shell.Runtime; this function supplies the product
 // composition and startup automation.
 func Run(deps Dependencies) error {
+	// The document face has to be in the engine before the first window asks
+	// it for text metrics.
+	fonts.Register()
 	a := NewWithDependencies(deps)
 	closeGate := &shellui.CloseGate{}
 	runtime := shellui.NewRuntime(shellui.RuntimeOptions{
