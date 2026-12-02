@@ -471,3 +471,49 @@ func TestReduceMotionSkipsTheTweenAndTheGrowth(t *testing.T) {
 		t.Fatalf("with less motion a new tab shows %.2f of %.2f at once", got.W, want.W)
 	}
 }
+
+// TestAnActivationMidRevealKeepsTheRevealVelocity: a second activation while
+// the strip is still travelling only moves the destination — the spring's
+// velocity is exactly what it was, and the offset does not jump. A tween would
+// start a second leg here, at rest and from a new curve, which is the visible
+// stutter a hand activating tabs quickly would feel.
+func TestAnActivationMidRevealKeepsTheRevealVelocity(t *testing.T) {
+	scroll := &ui.ScrollState{}
+	model, _ := motionModel(notes(8, 0), scroll)
+	var ctx *ui.Context
+	tester := ui.NewTester(func(c *ui.Context) {
+		ctx = c
+		ui.Column(c).Padding(0).Children(func() { Render(c, model, func(Action) {}) })
+	}, int(overflowWidth), 120)
+	tester.Frame()
+
+	for i := range model.Tabs {
+		model.Tabs[i].Active = i == len(model.Tabs)-1
+	}
+	tester.Frame()
+	tester.Advance(48 * time.Millisecond)
+	w := model.Motion.window(ctx)
+	if !w.revealRunning || w.reveal.Velocity <= 0 {
+		t.Fatalf("the reveal is not travelling: running=%v velocity=%.1f", w.revealRunning, w.reveal.Velocity)
+	}
+	before, where := w.reveal.Velocity, scroll.X
+
+	// Activate a tab in the middle: the destination is now behind the strip.
+	for i := range model.Tabs {
+		model.Tabs[i].Active = i == 2
+	}
+	tester.Frame()
+	if scroll.X != where {
+		t.Fatalf("the activation jumped the strip from %.2f to %.2f", where, scroll.X)
+	}
+	if w.reveal.Velocity != before {
+		t.Fatalf("a retarget changed the reveal's velocity %.2f -> %.2f, want it carried", before, w.reveal.Velocity)
+	}
+	if w.reveal.Target >= 0 && w.reveal.Target >= where {
+		t.Fatalf("the new destination %.2f is not behind the strip at %.2f", w.reveal.Target, where)
+	}
+	tester.Advance(300 * time.Millisecond)
+	if w.revealRunning {
+		t.Fatalf("the redirect never settled: at %.2f toward %.2f", scroll.X, w.reveal.Target)
+	}
+}
