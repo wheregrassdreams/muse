@@ -96,9 +96,10 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			{ID: "close", Label: locales.CommonClose(), Enabled: activeID != ""},
 		}
 	}
-	// The strip fills Hover as it draws; the card's dwell starts from it.
-	a.tabHover.Valid = false
-	a.tabPressed.Valid = false
+	// The strip fills Hover and Pressed while it draws; clear them whole, so a
+	// pill that stopped hovering or a press that ended cannot survive as a
+	// stale id after the frame that reported it.
+	a.tabHover, a.tabPressed = tabs.Hover{}, tabs.Pressed{}
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
