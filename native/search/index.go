@@ -19,7 +19,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	tantivy "github.com/anyproto/tantivy-go"
 	"muse/document/types"
 )
 
@@ -39,7 +38,6 @@ const (
 	fieldMetaEN     = "meta_en"
 	fieldMetaHanNG  = "meta_han_ng"
 
-	indexSubdir           = "tantivy"
 	manifestName          = "manifest.json"
 	dirtyName             = "dirty.marker"
 	ngramMax              = 2
@@ -63,7 +61,7 @@ type manifestRecord struct {
 	Metadata types.Metadata `json:"metadata,omitempty"`
 }
 
-// Index serializes mutation and protects the native context lifetime. Tantivy
+// Index serializes mutation and protects the backend lifetime. The backend
 // stores source text in its document store; this struct retains only metadata.
 type indexState struct {
 	mu       sync.RWMutex
@@ -71,7 +69,7 @@ type indexState struct {
 	dataDir  string
 	storage  Persistence
 	manifest manifest
-	engine   *tantivy.TantivyContext
+	backend  backend
 	fileLock Lock
 	closed   bool
 	poisoned bool
@@ -112,15 +110,17 @@ func openIndex(storage Persistence) (*Index, error) {
 			_ = fileLock.Unlock()
 		}
 	}()
-	dataDir := filepath.Join(abs, indexSubdir)
+	termBackend := newBackend()
+	subdir := termBackend.name()
+	dataDir := filepath.Join(abs, subdir)
 	meta, manifestErr := readManifest(storage, manifestName)
 	if manifestErr != nil && !recoverableManifestError(manifestErr) {
 		return nil, manifestErr
 	}
-	_, dataErr := storage.Stat(indexSubdir)
+	_, dataErr := storage.Stat(subdir)
 	dataExists := dataErr == nil
 	if dataErr != nil && !errors.Is(dataErr, fs.ErrNotExist) {
-		return nil, fmt.Errorf("search: inspect Tantivy directory: %w", dataErr)
+		return nil, fmt.Errorf("search: inspect %s directory: %w", subdir, dataErr)
 	}
 	_, manifestStatErr := storage.Stat(manifestName)
 	manifestMissing := errors.Is(manifestStatErr, fs.ErrNotExist)
@@ -147,10 +147,10 @@ func openIndex(storage Persistence) (*Index, error) {
 		if manifestErr != nil {
 			reason = manifestErr.Error()
 		} else if !dataExists {
-			reason = "Tantivy data is missing"
+			reason = subdir + " data is missing"
 		}
 		if dataExists {
-			quarantine, qErr := quarantineIndexDir(storage, indexSubdir)
+			quarantine, qErr := quarantineIndexDir(storage, subdir)
 			if qErr != nil {
 				return nil, fmt.Errorf("search: quarantine index after %s: %w", reason, qErr)
 			}
@@ -168,12 +168,12 @@ func openIndex(storage Persistence) (*Index, error) {
 		log.Printf("search: quarantined invalid manifest at %s: %v", filepath.Join(abs, quarantinedManifest), manifestErr)
 	}
 	if !dataExists {
-		if err := storage.MkdirAll(indexSubdir, 0o700); err != nil {
-			return nil, fmt.Errorf("search: create Tantivy directory: %w", err)
+		if err := storage.MkdirAll(subdir, 0o700); err != nil {
+			return nil, fmt.Errorf("search: create %s directory: %w", subdir, err)
 		}
 	}
-	engine, err := openEngine(dataDir)
-	if err != nil && isRecoverableOpenError(err) {
+	err = termBackend.open(dataDir)
+	if err != nil && termBackend.recoverable(err) {
 		openErr := err
 		if !recovering {
 			if markerErr := writeDirtyMarker(storage, dirtyName); markerErr != nil {
@@ -182,41 +182,41 @@ func openIndex(storage Persistence) (*Index, error) {
 			recovering = true
 		}
 		quarantine := dataDir + ".corrupt-" + fmt.Sprint(time.Now().UnixNano())
-		if renameErr := storage.Rename(indexSubdir, filepath.Base(quarantine)); renameErr != nil {
-			return nil, fmt.Errorf("search: Tantivy index is incompatible (%v), quarantine failed: %w", err, renameErr)
+		if renameErr := storage.Rename(subdir, filepath.Base(quarantine)); renameErr != nil {
+			return nil, fmt.Errorf("search: %s index is incompatible (%v), quarantine failed: %w", subdir, err, renameErr)
 		}
-		if mkdirErr := storage.MkdirAll(indexSubdir, 0o700); mkdirErr != nil {
-			return nil, fmt.Errorf("search: create replacement Tantivy directory: %w", mkdirErr)
+		if mkdirErr := storage.MkdirAll(subdir, 0o700); mkdirErr != nil {
+			return nil, fmt.Errorf("search: create replacement %s directory: %w", subdir, mkdirErr)
 		}
-		engine, err = openEngine(dataDir)
+		err = termBackend.open(dataDir)
 		if err != nil {
-			return nil, fmt.Errorf("search: open replacement Tantivy index: %w", err)
+			return nil, fmt.Errorf("search: open replacement %s index: %w", subdir, err)
 		}
 		meta.Docs = make(map[string]manifestRecord)
 		if saveErr := writeManifest(storage, manifestName, meta); saveErr != nil {
-			_ = engine.Close()
+			_ = termBackend.close()
 			return nil, fmt.Errorf("search: save rebuilt manifest: %w", saveErr)
 		}
 		log.Printf("search: quarantined incompatible index at %s: %v", quarantine, openErr)
 	} else if err != nil {
-		return nil, fmt.Errorf("search: open Tantivy index: %w", err)
+		return nil, fmt.Errorf("search: open %s index: %w", subdir, err)
 	}
 	if meta.Docs == nil {
 		meta.Docs = make(map[string]manifestRecord)
 	}
 	if manifestMissing || manifestErr != nil || resetManifest {
 		if err := writeManifest(storage, manifestName, meta); err != nil {
-			_ = engine.Close()
+			_ = termBackend.close()
 			return nil, fmt.Errorf("search: initialize recovered manifest: %w", err)
 		}
 	}
 	if recovering {
 		if err := clearDirtyMarker(storage, dirtyName); err != nil {
-			_ = engine.Close()
+			_ = termBackend.close()
 			return nil, fmt.Errorf("search: finish index recovery: %w", err)
 		}
 	}
-	s := &indexState{dir: abs, dataDir: dataDir, manifest: meta, engine: engine, fileLock: fileLock, storage: storage}
+	s := &indexState{dir: abs, dataDir: dataDir, manifest: meta, backend: termBackend, fileLock: fileLock, storage: storage}
 	opened = true
 	return &Index{state: s}, nil
 }
@@ -263,75 +263,6 @@ func writeManifest(storage Persistence, path string, m manifest) error {
 	return nil
 }
 
-func isRecoverableOpenError(err error) bool {
-	s := strings.ToLower(err.Error())
-	for _, marker := range []string{"schema does not match", "version mismatch", "incompatible version", "corrupt index", "failed to deserialize", "invalid meta.json"} {
-		if strings.Contains(s, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-func openEngine(dir string) (*tantivy.TantivyContext, error) {
-	builder, err := tantivy.NewSchemaBuilder()
-	if err != nil {
-		return nil, fmt.Errorf("create schema builder: %w", err)
-	}
-	add := func(name string, stored, isText, fast bool, option int, tokenizer string) error {
-		return builder.AddTextField(name, stored, isText, fast, option, tokenizer)
-	}
-	for _, field := range []struct {
-		name               string
-		stored, text, fast bool
-		option             int
-		tokenizer          string
-	}{
-		{fieldID, true, false, true, tantivy.IndexRecordOptionBasic, tantivy.TokenizerRaw},
-		{fieldPath, true, false, true, tantivy.IndexRecordOptionBasic, tantivy.TokenizerRaw},
-		{fieldPathEN, false, true, false, tantivy.IndexRecordOptionWithFreqsAndPositions, tantivy.TokenizerSimple},
-		{fieldPathEdge, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerEdgeNgram},
-		{fieldPathHanNG, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerNgram},
-		{fieldRevision, true, false, true, tantivy.IndexRecordOptionBasic, tantivy.TokenizerRaw},
-		{fieldSource, true, false, false, tantivy.IndexRecordOptionBasic, tantivy.TokenizerRaw},
-		{fieldTitleEN, false, true, false, tantivy.IndexRecordOptionWithFreqsAndPositions, tantivy.TokenizerSimple},
-		{fieldTitleEdge, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerEdgeNgram},
-		{fieldTitleHanNG, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerNgram},
-		{fieldBodyEN, false, true, false, tantivy.IndexRecordOptionWithFreqsAndPositions, tantivy.TokenizerSimple},
-		{fieldBodyHanNG, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerNgram},
-		{fieldMetaEN, false, true, false, tantivy.IndexRecordOptionWithFreqsAndPositions, tantivy.TokenizerSimple},
-		{fieldMetaHanNG, false, true, false, tantivy.IndexRecordOptionWithFreqs, tantivy.TokenizerNgram},
-	} {
-		if err := add(field.name, field.stored, field.text, field.fast, field.option, field.tokenizer); err != nil {
-			return nil, fmt.Errorf("add schema field %q: %w", field.name, err)
-		}
-	}
-	schema, err := builder.BuildSchema()
-	if err != nil {
-		return nil, fmt.Errorf("build schema: %w", err)
-	}
-	engine, err := tantivy.NewTantivyContextWithSchema(dir, schema)
-	if err != nil {
-		return nil, err
-	}
-	registrations := []struct {
-		name string
-		run  func() error
-	}{
-		{tantivy.TokenizerSimple, func() error { return engine.RegisterTextAnalyzerSimple(tantivy.TokenizerSimple, 100, tantivy.English) }},
-		{tantivy.TokenizerNgram, func() error { return engine.RegisterTextAnalyzerNgram(tantivy.TokenizerNgram, 1, ngramMax, false) }},
-		{tantivy.TokenizerRaw, func() error { return engine.RegisterTextAnalyzerRaw(tantivy.TokenizerRaw) }},
-		{tantivy.TokenizerEdgeNgram, func() error { return engine.RegisterTextAnalyzerEdgeNgram(tantivy.TokenizerEdgeNgram, 1, 32, 256) }},
-	}
-	for _, registration := range registrations {
-		if err := registration.run(); err != nil {
-			_ = engine.Close()
-			return nil, fmt.Errorf("register %s tokenizer: %w", registration.name, err)
-		}
-	}
-	return engine, nil
-}
-
 func (i *Index) getState() (*indexState, error) {
 	if i == nil || i.state == nil {
 		return nil, errors.New("search: index is closed or uninitialized")
@@ -344,7 +275,7 @@ func (i *Index) reconcile(ctx context.Context, docs []Document) error {
 	if err != nil {
 		return err
 	}
-	// Build the bounded projection outside the exclusive Tantivy/index lock so
+	// Build the bounded projection outside the exclusive index lock so
 	// normalization of large snapshots does not block concurrent readers.
 	s.mu.RLock()
 	if s.closed {
@@ -422,7 +353,7 @@ func (i *Index) reconcile(ctx context.Context, docs []Document) error {
 	return nil
 }
 
-// NeedsReconcile reports whether the durable Tantivy snapshot differs from
+// NeedsReconcile reports whether the durable index snapshot differs from
 // docs without mutating the index or building its query-time projections.
 // Callers can use this to move expensive full-corpus indexing into a short-lived
 // worker process while keeping the long-lived UI process read-only.
@@ -562,15 +493,15 @@ func (s *indexState) applyLocked(ctx context.Context, upserts []Document, delete
 		return fmt.Errorf("search: mark index transaction dirty: %w", err)
 	}
 	s.poisoned = true
-	// Tantivy commits each bounded batch independently. The marker makes a
+	// The backend commits each bounded batch independently. The marker makes a
 	// partial operation recoverable; it is cleared only after the final manifest.
 	for at := 0; at < len(deleteIDs); at += nativeDeleteBatchSize {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		end := min(at+nativeDeleteBatchSize, len(deleteIDs))
-		if _, err := s.engine.BatchAddAndDeleteDocumentsWithOpstamp(nil, fieldID, deleteIDs[at:end]); err != nil {
-			return fmt.Errorf("search: apply Tantivy delete batch %d: %w", at/nativeDeleteBatchSize, err)
+		if err := s.backend.apply(nil, deleteIDs[at:end]); err != nil {
+			return fmt.Errorf("search: apply delete batch %d: %w", at/nativeDeleteBatchSize, err)
 		}
 	}
 	for at := 0; at < len(upserts); {
@@ -593,30 +524,21 @@ func (s *indexState) applyLocked(ctx context.Context, upserts []Document, delete
 			sourceBytes += size
 			end++
 		}
-		docs := make([]*tantivy.Document, 0, end-at)
-		batchIDs := make([]string, 0, end-at)
+		batch := make([]Document, 0, end-at)
 		for _, input := range upserts[at:end] {
 			d := input // shallow copy; Source and metadata strings remain caller-owned.
 			if d.Revision == "" {
 				d.Revision = sourceDigest(d.Source)
 			}
-			doc, err := makeNativeDocument(s.engine, d)
-			if err != nil {
-				for _, pending := range docs {
-					pending.Free()
-				}
-				return err
-			}
-			docs = append(docs, doc)
-			batchIDs = append(batchIDs, d.ID)
+			batch = append(batch, d)
 		}
-		if _, err := s.engine.BatchAddAndDeleteDocumentsWithOpstamp(docs, fieldID, batchIDs); err != nil {
-			return fmt.Errorf("search: apply Tantivy upsert batch %d: %w", at/nativeUpsertBatchSize, err)
+		if err := s.backend.apply(batch, nil); err != nil {
+			return fmt.Errorf("search: apply upsert batch %d: %w", at/nativeUpsertBatchSize, err)
 		}
 		at = end
 	}
-	if err := s.engine.ReloadReader(); err != nil {
-		return fmt.Errorf("search: reload committed index: %w", err)
+	if err := s.backend.reload(); err != nil {
+		return err
 	}
 	next := manifest{Version: 1, Docs: make(map[string]manifestRecord, len(s.manifest.Docs)+len(upserts))}
 	for id, rec := range s.manifest.Docs {
@@ -648,32 +570,6 @@ func writeDirtyMarker(storage Persistence, path string) error {
 
 func clearDirtyMarker(storage Persistence, path string) error {
 	return storage.RemoveAndSync(path)
-}
-
-func makeNativeDocument(engine *tantivy.TantivyContext, d Document) (*tantivy.Document, error) {
-	doc := tantivy.NewDocument()
-	add := func(field, value string) error { return doc.AddField(value, engine, field) }
-	for _, f := range []struct{ field, value string }{
-		{fieldID, d.ID}, {fieldPath, d.Path}, {fieldPathEN, d.Path}, {fieldPathEdge, d.Path}, {fieldPathHanNG, hanOnly(d.Path)}, {fieldRevision, d.Revision}, {fieldSource, d.Source},
-		{fieldTitleEN, d.Title}, {fieldTitleEdge, d.Title},
-		{fieldBodyEN, d.Source},
-		{fieldTitleHanNG, hanOnly(d.Title)}, {fieldBodyHanNG, hanOnly(d.Source)},
-	} {
-		if err := add(f.field, f.value); err != nil {
-			doc.Free()
-			return nil, fmt.Errorf("search: index %s for %q: %w", f.field, d.ID, err)
-		}
-	}
-	metaValues := append(append([]string(nil), d.Metadata.Aliases...), d.Metadata.Tags...)
-	metaValues = append(metaValues, string(d.Metadata.Type), d.Metadata.CreatedAt, d.Metadata.UpdatedAt)
-	meta := strings.Join(metaValues, "\n")
-	for _, f := range []struct{ field, value string }{{fieldMetaEN, meta}, {fieldMetaHanNG, hanOnly(meta)}} {
-		if err := add(f.field, f.value); err != nil {
-			doc.Free()
-			return nil, fmt.Errorf("search: index %s metadata for %q: %w", f.field, d.ID, err)
-		}
-	}
-	return doc, nil
 }
 
 func validateDocument(d Document) error {
@@ -728,9 +624,9 @@ func (i *Index) close() error {
 	s.literalOrder = nil
 	s.literalOrderBytes = 0
 	s.literalOrderReady = false
-	engineErr := s.engine.Close()
+	engineErr := s.backend.close()
 	lockErr := s.fileLock.Unlock()
-	return errors.Join(wrapCloseError("close Tantivy index", engineErr), wrapCloseError("release index lock", lockErr))
+	return errors.Join(wrapCloseError("close index", engineErr), wrapCloseError("release index lock", lockErr))
 }
 
 func wrapCloseError(action string, err error) error {

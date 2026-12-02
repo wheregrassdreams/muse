@@ -48,7 +48,11 @@ sh scripts/build.sh                     # 构建二进制
 sh scripts/test.sh                      # 测试；聚焦用法见 scripts/README.md
 ```
 
-需要 Go 1.27.3+、CGO 和 C 编译器。实验全文搜索使用 Anytype 的 Tantivy 绑定，脚本首次构建时自动下载并校验固定版本静态库。Linux 使用 musl 版本，需设置 `CC=musl-gcc`；Windows 在 Git Bash 中使用 `sh scripts/go.sh -C native run .`。详见[搜索构建与运行说明](docs/tantivy-search.md)。不需要 Node、pnpm、vite，也没有任何前端构建。
+需要 Go 1.27.3+ 和 C 编译器（默认构建的 Tantivy 全文搜索）：脚本首次构建时自动下载并校验固定版本静态库。Linux 使用 musl 版本，需设置 `CC=musl-gcc`；Windows 在 Git Bash 中使用 `sh scripts/go.sh -C native run .`。详见[搜索构建与运行说明](docs/tantivy-search.md)。
+
+全文搜索另有纯 Go 回退（bleve v2），即不带 `-tags tantivy` 的构建，完全不需要 CGO——它让 `CGO_ENABLED=0 GOOS=windows go build` 在任何机器上可用。该后端是保可移植性的回退，不承诺性能与维护优先级，详见[搜索后端](docs/search-backends.md)。
+
+不需要 Node、pnpm、vite，也没有任何前端构建。
 
 ## 项目结构
 
