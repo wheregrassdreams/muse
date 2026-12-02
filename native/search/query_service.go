@@ -2,14 +2,12 @@ package search
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
-	tantivy "github.com/anyproto/tantivy-go"
 	"muse/document/types"
 	"muse/search/fields"
 	"muse/search/plan"
@@ -83,30 +81,29 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 	}
 	candidates := make([]queryCandidate, 0, min(len(s.manifest.Docs), 2048)+len(overlays))
 	if compiled.Text != "" {
-		finalQuery := buildTextQuery(compiled.Text)
-		result, err := s.engine.SearchJson(tantivy.NewSearchContextBuilder().SetQueryFromJson(ptrQuery(finalQuery)).SetDocsLimit(uintptr(len(s.manifest.Docs))).Build())
-		if err != nil {
-			return nil, fmt.Errorf("search: execute query candidates: %w", err)
-		}
-		nativeCandidates, readErr := readSearchCandidates(result, s.engine)
-		result.Free()
+		nativeCandidates, readErr := s.backend.search(compiled.Text, len(s.manifest.Docs))
 		if readErr != nil {
 			return nil, readErr
 		}
-		for _, candidate := range nativeCandidates {
+		for _, hit := range nativeCandidates {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			if _, shadowed := overlayByID[candidate.ID]; shadowed {
+			if _, shadowed := overlayByID[hit.ID]; shadowed {
 				continue
 			}
-			record, ok := s.manifest.Docs[candidate.ID]
+			record, ok := s.manifest.Docs[hit.ID]
 			if !ok {
 				continue
 			}
-			candidate.Path, candidate.Title = record.Path, record.Title
-			candidate.Metadata = record.Metadata
-			candidates = append(candidates, candidate)
+			revision := hit.Revision
+			if revision == "" {
+				revision = record.Revision
+			}
+			candidates = append(candidates, queryCandidate{
+				ID: hit.ID, Path: record.Path, Title: record.Title,
+				Revision: revision, Metadata: record.Metadata, Score: hit.Score,
+			})
 		}
 	} else {
 		for id, record := range s.manifest.Docs {
@@ -159,7 +156,7 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 	if len(filtered) > limit {
 		filtered = filtered[:limit]
 	}
-	if err := hydrateCandidateSources(ctx, s.engine, filtered); err != nil {
+	if err := hydrateCandidateSources(ctx, s.backend, filtered); err != nil {
 		return nil, err
 	}
 	hits := make([]Hit, 0, len(filtered))
@@ -184,59 +181,17 @@ func looksLikeFilter(expression string) bool {
 	return false
 }
 
-func readSearchCandidates(result *tantivy.SearchResult, engine *tantivy.TantivyContext) ([]queryCandidate, error) {
-	size, err := result.GetSize()
-	if err != nil {
-		return nil, fmt.Errorf("search: read query candidate count: %w", err)
-	}
-	candidates := make([]queryCandidate, 0, size)
-	fields := []string{fieldID, fieldPath, fieldRevision}
-	for n := uint64(0); n < size; n++ {
-		doc, err := result.Get(n)
-		if err != nil {
-			return nil, fmt.Errorf("search: load query candidate %d: %w", n, err)
-		}
-		var candidate queryCandidate
-		_, decodeErr := tantivy.ToModel(doc, engine, fields, func(raw string) (struct{}, error) {
-			var stored struct {
-				ID       string  `json:"id"`
-				Path     string  `json:"path"`
-				Revision string  `json:"revision"`
-				Score    float64 `json:"score"`
-			}
-			if err := json.Unmarshal([]byte(raw), &stored); err != nil {
-				return struct{}{}, err
-			}
-			candidate.ID, candidate.Path, candidate.Revision, candidate.Score = stored.ID, stored.Path, stored.Revision, safeScore(stored.Score)
-			return struct{}{}, nil
-		})
-		doc.Free()
-		if decodeErr != nil {
-			return nil, fmt.Errorf("search: decode query candidate %d: %w", n, decodeErr)
-		}
-		candidates = append(candidates, candidate)
-	}
-	return candidates, nil
-}
-
-func hydrateCandidateSources(ctx context.Context, engine *tantivy.TantivyContext, candidates []queryCandidate) error {
+func hydrateCandidateSources(ctx context.Context, termBackend backend, candidates []queryCandidate) error {
 	for at := 0; at < len(candidates); at += literalBatchSize {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		batch := candidates[at:min(at+literalBatchSize, len(candidates))]
-		qb := tantivy.NewQueryBuilder()
-		ids := qb.NestedBuilder()
+		ids := make([]string, 0, len(batch))
 		for _, candidate := range batch {
-			ids.Query(tantivy.Should, fieldID, candidate.ID, tantivy.TermQuery, 1)
+			ids = append(ids, candidate.ID)
 		}
-		qb.BooleanQuery(tantivy.Must, ids, 1)
-		result, err := engine.SearchJson(tantivy.NewSearchContextBuilder().SetQueryFromJson(ptrQuery(qb.Build())).SetDocsLimit(uintptr(len(batch))).Build())
-		if err != nil {
-			return fmt.Errorf("search: hydrate result source: %w", err)
-		}
-		stored, readErr := readSearchHits(result, engine)
-		result.Free()
+		stored, readErr := termBackend.fetch(ids)
 		if readErr != nil {
 			return readErr
 		}

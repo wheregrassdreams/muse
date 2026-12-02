@@ -53,10 +53,16 @@ The scripts sign with the first `Apple Development` identity in your keychain
 rebuilds. On Windows, use Git Bash and `sh scripts/go.sh -C native run .` /
 `sh scripts/go.sh -C native build -o Muse.exe .`.
 
-Requires Go 1.27.3+, CGO and a C compiler. Experimental full-text search uses
-Anytype's Tantivy binding; the scripts download and checksum its pinned static
-library on first build. Linux uses the musl artifact and requires `CC=musl-gcc`.
+Requires Go 1.27.3+ and a C compiler for the default build's Tantivy search:
+the scripts download and checksum its pinned static library on first build.
+Linux uses the musl artifact and requires `CC=musl-gcc`.
 See [search build and runtime notes](docs/tantivy-search.md).
+
+Full-text search also has a pure-Go fallback (bleve v2), which is the build
+without `-tags tantivy` and needs no CGO at all — it is what makes
+`CGO_ENABLED=0 GOOS=windows go build` work from any machine. It is a
+portability fallback: no performance or maintenance parity. See
+[search backends](docs/search-backends.md).
 No Node, no pnpm, no vite — there is no frontend build at all.
 
 A clone of this repo is enough: the editor engine (`muse-editor`) is a private
