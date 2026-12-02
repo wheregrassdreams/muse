@@ -575,7 +575,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
 				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, dispatch)
 			})
 			continue
 		}
@@ -598,7 +598,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
 				IgnoreInput(true)
 			ghost.Children(func() {
-				tabView(c, model, tab, item.full, false, dark, nil, 1, dispatch)
+				tabView(c, model, tab, item.full, false, dark, nil, 1, false, dispatch)
 			})
 		case item.shown < item.full:
 			// Growing in: the box opens while the pill inside keeps its full
@@ -606,11 +606,11 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			// narrower and narrower.
 			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
 			grow.Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
 			})
 		default:
 			ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
 			})
 		}
 		natural += item.shown + tabGap
@@ -717,9 +717,23 @@ func pillTooltip(tab Tab) string {
 	return tab.Title + " · " + name
 }
 
+// liftedPaper is the paper a lifted pill is cut from. In the dark appearance
+// paper alone is within a couple of levels of the canvas, so the surface takes
+// the selected tint to read as raised; in the light one paper already stands
+// clear of it.
+func liftedPaper(dark bool) ui.Color {
+	if dark {
+		return theme.SidebarSelected(true).Over(theme.Paper(true))
+	}
+	return theme.Paper(false)
+}
+
 // ink is how visible the pill's content is: 1 at rest, and on the way in only
 // part of it, so the label and the close button arrive behind the width.
-func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, dispatch func(Action)) {
+// lifted marks the pill the hand is carrying out of the strip: it keeps a
+// surface of its own whatever its active state, since a flat inactive pill is
+// deliberately transparent and would leave bare ink flying over the bar.
+func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch model.Style {
@@ -771,6 +785,18 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	}
 	var bg ui.Color
 	switch {
+	case lifted:
+		// The pill in the hand is an object, not a state: it takes the
+		// surface the chosen tab would have in this style, so the drag
+		// reads as the pill itself in both appearances.
+		switch model.Style {
+		case Inline:
+			bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
+		case Chrome:
+			bg = theme.SidebarSelected(dark).Over(theme.Chrome(dark))
+		default:
+			bg = liftedPaper(dark)
+		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
 	case tab.Active:
@@ -805,9 +831,16 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// row: an in-flow box would take a slot and push the icon and
 			// the close slot. Absolute keeps it out of the layout, so a
 			// press can narrow the paint alone.
-			ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
+			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
 				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
-				Radius(radius...).Background(bg).IgnoreInput(true)
+				Radius(radius...).Background(bg)
+			if lifted {
+				// A pill in the hand wears the card's own outline and lift:
+				// the filled box alone would still read as a patch of the
+				// bar, and in the dark appearance paper sits almost on it.
+				layer = theme.DressCard(layer, dark).Background(bg)
+			}
+			layer.IgnoreInput(true)
 		}
 		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if fill {
