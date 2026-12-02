@@ -470,3 +470,29 @@ func TestANewlineIsContent(t *testing.T) {
 		t.Fatal("a note of line breaks painted a placeholder at its first line")
 	}
 }
+
+// A blank line under a heading is that heading's air: the gap reads as a
+// margin, well under the break one blank line makes between two paragraphs.
+func TestHeadingBlankLineJoinsItsHeading(t *testing.T) {
+	e := newHarness(t, "intro\n\n## head\n\nbody").e
+	b := blocks(e)
+	if len(b) != 3 {
+		t.Fatalf("%d blocks, want intro, heading and body", len(b))
+	}
+	headingGap := b[2].y - (b[1].y + b[1].h)
+
+	para := newHarness(t, "one\n\ntwo").e
+	pb := blocks(para)
+	paraGap := pb[1].y - (pb[0].y + pb[0].h)
+
+	if headingGap >= paraGap*0.6 {
+		t.Fatalf("heading gap %v, want well under the paragraph gap %v", headingGap, paraGap)
+	}
+
+	// A second blank line is the reader's own air and keeps its full height.
+	two := newHarness(t, "intro\n\n## head\n\n\nbody").e
+	tb := blocks(two)
+	if wideGap := tb[2].y - (tb[1].y + tb[1].h); wideGap <= headingGap {
+		t.Fatalf("second blank line did not add air: %v vs %v", wideGap, headingGap)
+	}
+}
