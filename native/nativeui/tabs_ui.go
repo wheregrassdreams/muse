@@ -55,6 +55,8 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		// The strip's own motion memory rides with the reorder state, which
 		// this window already hands it every frame.
 		Motion: &a.tabsDrag.Motion,
+		Pulse:  &a.tabPulse,
+		Hover:  &a.tabHover,
 		// Window controls drawn by the platform sit outside the strip; the bar
 		// must not pad a second time next to them.
 		RightInset: c.TitleBar().Right,
@@ -93,9 +95,13 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			{ID: "close", Label: locales.CommonClose(), Enabled: activeID != ""},
 		}
 	}
+	// The strip fills Hover as it draws; the card's dwell starts from it.
+	a.tabHover.Valid = false
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
+			a.tabPulse = tabs.Pulse{ID: action.TabID, At: c.Now()}
+			c.After(tabPreviewFrame)
 			// A click on a pill moves that window's tab, not the shared
 			// workspace's: the source window keeps the tab it was showing.
 			if session != nil {
@@ -153,6 +159,10 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			a.withSession(session, func() { a.dispatchTabMore(action.ItemID, activeID) })
 		}
 	})
+	// The card lives after the strip so it can sit over the page below it, and
+	// follows the hover the strip reported while drawing.
+	a.updateTabPreview(c)
+	ui.Overlay(c, func() { a.renderTabPreview(c) })
 }
 
 // dispatchTabMore runs one item of the strip's document menu for the window
