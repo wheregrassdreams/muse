@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -9,13 +10,37 @@ import (
 	appearance "muse/theme"
 )
 
-const (
-	panelWindowControlInset = float32(56)
+// macOS draws its traffic lights inside the title band, so the folded panel
+// leaves room for them. Windows and Linux draw their buttons at the right edge
+// instead, and reserving the same left inset there only produced an empty gap.
+var (
+	panelWindowControlInset = platformWindowControlInset()
 	// With the panel folded the titlebar has to make room for both the native
 	// traffic lights and the floating panel toggle. The old inset only counted
 	// the lights, so the toggle and the tab row overlapped them.
 	collapsedPanelToggleX = panelWindowControlInset + 12
 	collapsedHeaderInset  = collapsedPanelToggleX + 26 + 8
+)
+
+func platformWindowControlInset() float32 {
+	if runtime.GOOS == "darwin" {
+		return 56
+	}
+	return 0
+}
+
+// titleBandHeight is the height of the strip's band when the tabs sit outside
+// the card. macOS centres the strip between the window edge and the card, but
+// Windows and Linux centre their caption buttons in TitleBarHeight, so the band
+// must be that height for the strip and the buttons to share one axis.
+func titleBandHeight() float32 {
+	if runtime.GOOS == "darwin" {
+		return TabsHeight + CanvasInset
+	}
+	return TabsHeight
+}
+
+const (
 	// TabsHeight is the global document-tab strip above the editor area.
 	TabsHeight float32 = 44
 	// CanvasInset is the floating editor card's margin inside the canvas.
@@ -289,10 +314,14 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// their own buttons at the right, which MyGo reports through TitleBar.
 	windowControls := c.TitleBar().Right
 	// The buttons already stand between the strip and the window edge, so the
-	// strip needs only a hair of breathing room next to them.
+	// strip needs only a hair of breathing room next to them. Their glyphs sit
+	// centred in a 46 DIP cell, which leaves a transparent margin on each side:
+	// the strip tucks under that margin so the tabs read as running up to the
+	// controls instead of stopping a button-width short.
 	stripRight := float32(8)
 	if windowControls > 0 {
-		stripRight = 2
+		stripRight = 0
+		windowControls -= 6
 	}
 	// tabsRow draws the strip in a band of height whose content starts top
 	// DIP below the canvas: the card's own strip starts under the canvas inset
@@ -318,7 +347,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// band, and a strip on the card starts below the 8 DIP inset and the
 		// card's 1 DIP border. Centring a shorter band here instead stepped
 		// every pill 5 DIP up and left on each such click.
-		top, height, horizontal := float32(0), TabsHeight+CanvasInset, trafficInset+4
+		top, height, horizontal := float32(0), titleBandHeight(), trafficInset+4
 		switch {
 		case frame.FlatCanvas:
 			height = TabsHeight
@@ -384,7 +413,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// The strip takes the canvas inset above the card with it, so the
 			// active tab is centred between the window's edge and the card
 			// instead of sitting high with the whole inset hanging below it.
-			tabsRow(ui.Color{}, TabsHeight+CanvasInset, 0, trafficInset+4)
+			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+4)
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
