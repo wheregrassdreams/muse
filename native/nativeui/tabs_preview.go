@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"math"
 	"strings"
 	"time"
 
@@ -19,12 +20,30 @@ const (
 	tabPreviewLeave = 220 * time.Millisecond
 	tabPreviewIn    = 120 * time.Millisecond
 	tabPreviewOut   = 110 * time.Millisecond
-	// tabPreviewSlide is the time the card takes to travel from one pill to
-	// the next. It is longer than the old 70 ms snap, and eased in and out, so
-	// the frame glides like a sheet being carried instead of jumping under the
-	// pointer. It still lands exactly on the target.
-	tabPreviewSlide = 150 * time.Millisecond
 	tabPreviewFrame = 16 * time.Millisecond
+
+	// tabPreviewResponse and tabPreviewDamping are the card's spring: a 180 ms
+	// period at 0.90 damping, eye-tuned against Craft's preview. A spring
+	// rather than a duration curve because the card has to be 跟手: it starts
+	// moving on the frame the target changes, where a symmetric ease spends
+	// its first ~20 ms at rest, and a retarget can only move the target, so an
+	// interrupted flight keeps its velocity instead of restarting a leg.
+	tabPreviewResponse = 180 * time.Millisecond
+	tabPreviewDamping  = 0.90
+
+	// tabPreviewSubstep caps one integration step. ω is stiff enough that a
+	// 100 ms hitched frame taken in one step would fling the card past its
+	// target, so a frame is cut into steps the integrator can follow.
+	tabPreviewSubstep = 4 * time.Millisecond
+	// tabPreviewSettleDist and tabPreviewSettleVel are where the spring is
+	// pronounced landed; it then snaps, so a resting card has no permanent
+	// epsilon to jitter against and the last frame is exactly the target.
+	tabPreviewSettleDist float32 = 0.05 // DIP
+	tabPreviewSettleVel  float32 = 2    // DIP/s
+	// tabPreviewInScale is where the entrance starts: the card arrives at 96 %
+	// of its box, so its appearance is a short scale and fade and the position
+	// spring never has to carry the whole arrival.
+	tabPreviewInScale float32 = 0.96
 
 	// tabPreviewWidth and tabPreviewHeight are the card's box, eye-tuned
 	// against Craft's preview: a little more square than the old 340 x 240.
@@ -46,14 +65,14 @@ type tabPreviewState struct {
 	opened  time.Time
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
-	// which eases toward it so the frame slides between tabs. from and slideTo
-	// are the flight in progress, so a retarget re-anchors at the current rect
-	// and the card never jumps.
+	// driven by a spring so the frame follows the pointer from the first frame
+	// and keeps its momentum when a new pill moves the target. vel is that
+	// momentum in DIP/s per axis, and stepped is the last time the spring
+	// advanced, so a step integrates the time that really passed.
 	target  ui.Rect
 	at      ui.Rect
-	from    ui.Rect
-	slideTo ui.Rect
-	slideAt time.Time
+	vel     ui.Rect
+	stepped time.Time
 
 	tabID, path string
 	dark        bool
@@ -111,10 +130,9 @@ func (a *App) updateTabPreview(c *ui.Context) {
 		}
 		if !st.shown && now.Sub(st.opened) >= tabPreviewDwell {
 			st.shown = true
-			// Open at the pill's place at full size: the fade brings it in,
-			// and only a later target change has to travel.
-			st.at, st.from, st.slideTo = st.target, st.target, st.target
-			st.slideAt = now
+			// Open at the pill's place and at rest: the scale and fade bring
+			// the card in, and only a later target change has to travel.
+			st.at, st.vel, st.stepped = st.target, ui.Rect{}, now
 		}
 		if st.shown {
 			c.After(tabPreviewFrame)
@@ -142,30 +160,90 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	}
 }
 
-// slideTabPreview moves the card along its flight. A flight starts and ends at
-// rest, so a move between two pills is one card travelling: position stays
-// continuous across a retarget, and the last step lands exactly on the target.
+// slideTabPreview advances the card's position spring by the time that has
+// really passed since the last advance. The card is a mass on a damped spring,
+// so it starts moving on the frame its target changes, and a retarget writes
+// the target only — the velocity it had is left alone, which is what carries a
+// card from one pill to the next instead of restarting it from rest.
 func (st *tabPreviewState) slideTabPreview(now time.Time) {
 	if st.at == st.target {
-		st.from, st.slideTo, st.slideAt = st.at, st.target, now
+		st.vel = ui.Rect{}
+		st.stepped = now
 		return
 	}
-	if st.slideTo != st.target || st.slideAt.IsZero() {
-		st.from, st.slideTo, st.slideAt = st.at, st.target, now
-	}
-	k := float32(now.Sub(st.slideAt)) / float32(tabPreviewSlide)
-	if k >= 1 {
-		st.at, st.from, st.slideTo = st.target, st.target, st.target
-		st.slideAt = now
+	if st.stepped.IsZero() || now.Before(st.stepped) {
+		// The first frame anchors the clock: there is no elapsed time yet.
+		st.stepped = now
 		return
 	}
-	f := ui.EaseInOut(max(k, 0))
-	st.at = ui.Rect{
-		X: st.from.X + (st.slideTo.X-st.from.X)*f,
-		Y: st.from.Y + (st.slideTo.Y-st.from.Y)*f,
-		W: st.from.W + (st.slideTo.W-st.from.W)*f,
-		H: st.from.H + (st.slideTo.H-st.from.H)*f,
+	omega := float32(2*math.Pi) / float32(tabPreviewResponse.Seconds())
+	zeta := float32(tabPreviewDamping)
+	for left := now.Sub(st.stepped); left > 0; {
+		dt := min(left, tabPreviewSubstep)
+		left -= dt
+		h := float32(dt.Seconds())
+		st.at.X, st.vel.X = tabPreviewSpringStep(st.at.X, st.vel.X, st.target.X, omega, zeta, h)
+		st.at.Y, st.vel.Y = tabPreviewSpringStep(st.at.Y, st.vel.Y, st.target.Y, omega, zeta, h)
+		st.at.W, st.vel.W = tabPreviewSpringStep(st.at.W, st.vel.W, st.target.W, omega, zeta, h)
+		st.at.H, st.vel.H = tabPreviewSpringStep(st.at.H, st.vel.H, st.target.H, omega, zeta, h)
 	}
+	st.stepped = now
+	if st.tabPreviewLanded() {
+		st.at, st.vel = st.target, ui.Rect{}
+	}
+}
+
+// tabPreviewSpringStep is one semi-implicit Euler step of
+//
+//	x'' = -ω²(x - target) - 2ζωx'
+//
+// Velocity first, then position with the new velocity: the symplectic form
+// stays stable under a stiff spring, where explicit Euler would feed energy
+// into a large step and throw the card past its target.
+func tabPreviewSpringStep(x, v, target, omega, zeta, h float32) (float32, float32) {
+	accel := -omega*omega*(x-target) - 2*zeta*omega*v
+	v += accel * h
+	x += v * h
+	return x, v
+}
+
+// tabPreviewLanded reports whether the card sits on its target to within a
+// sub-pixel and has stopped; the caller then puts it exactly there, so a card
+// at rest is the target, not a rounding error away from it.
+func (st *tabPreviewState) tabPreviewLanded() bool {
+	near := func(d, v float32) bool {
+		return d > -tabPreviewSettleDist && d < tabPreviewSettleDist &&
+			v > -tabPreviewSettleVel && v < tabPreviewSettleVel
+	}
+	return near(st.at.X-st.target.X, st.vel.X) && near(st.at.Y-st.target.Y, st.vel.Y) &&
+		near(st.at.W-st.target.W, st.vel.W) && near(st.at.H-st.target.H, st.vel.H)
+}
+
+// tabPreviewScale is the card's entrance: it grows from 96 % of its box to the
+// whole of it over tabPreviewIn, on its own clock, so the position spring is
+// free to carry the card between pills while the appearance arrives.
+func (st *tabPreviewState) tabPreviewScale(now time.Time) float32 {
+	if !st.shown || !st.closing.IsZero() {
+		return 1
+	}
+	t := now.Sub(st.opened)
+	if t >= tabPreviewIn {
+		return 1
+	}
+	return tabPreviewInScale + (1-tabPreviewInScale)*ui.EaseOut(max(float32(t)/float32(tabPreviewIn), 0))
+}
+
+// tabPreviewEntranceRect shrinks a card's box about its centre for that scale.
+// Scaling the rect keeps the whole appearance — mat, crop, miniature — on the
+// entrance's curve; at 96 % the 8 DIP mount still reads as itself.
+func tabPreviewEntranceRect(at ui.Rect, scale float32) ui.Rect {
+	if scale >= 1 {
+		return at
+	}
+	scale = max(scale, 0)
+	insetX := at.W * (1 - scale) / 2
+	insetY := at.H * (1 - scale) / 2
+	return ui.Rect{X: at.X + insetX, Y: at.Y + insetY, W: at.W - 2*insetX, H: at.H - 2*insetY}
 }
 
 // tabPreviewAlpha is the card's opacity: it fades in when it opens and out
@@ -258,7 +336,8 @@ func (a *App) renderTabPreview(c *ui.Context) {
 	}
 	windowW, _ := c.Size()
 	x := tabPreviewCardX(st.at.X, st.at.W, windowW)
-	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H})
+	card := ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H}
+	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, tabPreviewEntranceRect(card, st.tabPreviewScale(now)))
 }
 
 // A pill's press is a squeeze along the strip: it compresses while the pointer
