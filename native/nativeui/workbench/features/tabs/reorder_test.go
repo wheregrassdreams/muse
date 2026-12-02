@@ -219,3 +219,30 @@ func TestTheLastPillDragsOutToTheEnd(t *testing.T) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 }
+
+// The first place is a seam with nothing before it: a bias short of it would
+// put the threshold outside the strip, where a drag cannot go. The way back to
+// the first place therefore stops on the seam, while the way in still needs the
+// bias — so the band is the bias wide, not the bias times two.
+func TestTheFirstPlaceIsTakenAtTheStripStart(t *testing.T) {
+	widths := []float32{180, 89.56}
+	rest := restPlaces(widths)
+	// Dragging the second pill back over the first: at the strip's start the
+	// first place is already taken.
+	// The threshold is exclusive like every other seam, so the start itself
+	// (or anything before it) takes the place.
+	for _, local := range []float32{-0.5, -1, -20} {
+		if got := dropIndex(local, widths, rest, 1, 1); got != 0 {
+			t.Fatalf("at local %.1f the drag should take the first place, got index %d", local, got)
+		}
+	}
+	// Still inside the first pill past the bias, it keeps the place it had:
+	// the band that stops the gap from flipping every frame.
+	if got := dropIndex(0, widths, rest, 1, 1); got != 1 {
+		t.Fatalf("at the seam exactly the drag should keep index 1, got %d", got)
+	}
+	inside := rest[0] + reorderEdgeBias*widths[0] + 1
+	if got := dropIndex(inside, widths, rest, 1, 1); got != 1 {
+		t.Fatalf("at local %.1f, past the bias, the drag should keep index 1, got %d", inside, got)
+	}
+}
