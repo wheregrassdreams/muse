@@ -26,8 +26,8 @@ type Hit struct {
 	Score                   float64
 }
 
-// Index is a persistent Tantivy-backed index. Instances are created by
-// OpenWithStorage.
+// Index is a persistent, backend-backed full-text index. Instances are created
+// by OpenWithStorage.
 type Index struct{ state *indexState }
 
 // Corpus is a search-owned port implemented by vault indexes. It exposes an

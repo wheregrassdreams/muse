@@ -8,8 +8,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	tantivy "github.com/anyproto/tantivy-go"
 )
 
 // Literal deliberately does not use token candidates: punctuation, short CJK
@@ -73,25 +71,15 @@ func (i *Index) literal(ctx context.Context, query string, limit int, overlays .
 			return nil, err
 		}
 		batch := items[at:min(at+literalBatchSize, len(items))]
-		qb := tantivy.NewQueryBuilder()
-		ids := qb.NestedBuilder()
-		nativeCount := 0
+		ids := make([]string, 0, len(batch))
 		for _, entry := range batch {
 			if _, volatile := shadow[entry.id]; !volatile {
-				ids.Query(tantivy.Should, fieldID, entry.id, tantivy.TermQuery, 1)
-				nativeCount++
+				ids = append(ids, entry.id)
 			}
 		}
-		stored := make(map[string]storedHit, nativeCount)
-		if nativeCount > 0 {
-			qb.BooleanQuery(tantivy.Must, ids, 1)
-			result, err := s.engine.SearchJson(tantivy.NewSearchContextBuilder().
-				SetQueryFromJson(ptrQuery(qb.Build())).SetDocsLimit(uintptr(nativeCount)).Build())
-			if err != nil {
-				return nil, fmt.Errorf("search: read literal snapshots: %w", err)
-			}
-			docs, readErr := readSearchHits(result, s.engine)
-			result.Free()
+		stored := make(map[string]storedHit, len(ids))
+		if len(ids) > 0 {
+			docs, readErr := s.backend.fetch(ids)
 			if readErr != nil {
 				return nil, readErr
 			}
