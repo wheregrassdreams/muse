@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/motion"
 )
 
 const (
@@ -55,9 +56,12 @@ type state struct {
 	Ys       []float32
 	Pitch    float32
 	Scales   []float32
-	CardY    float32
-	CardOn   bool
-	Anim     bool
+	// Card is the preview card's centre: the house spring, because the card
+	// follows the heading under the pointer and must keep its momentum when
+	// the pointer crosses to the next one.
+	Card   motion.Spring
+	CardOn bool
+	Anim   bool
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
@@ -79,12 +83,12 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		s.Hover, s.Active = -1, -1
 		s.Rect = ui.Rect{}
 		s.Ys, s.Scales = nil, nil
-		s.CardOn = false
+		s.Card, s.CardOn = motion.Spring{}, false
 		return
 	}
 	if s.Revision != frame.Revision {
 		s.Hover = -1
-		s.CardOn = false
+		s.Card, s.CardOn = motion.Spring{}, false
 		s.Revision = frame.Revision
 	}
 	s.Anim = false
@@ -133,13 +137,22 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
 		if s.Hover >= 0 && s.Hover < len(s.Ys) {
+			now := ctx.Now()
 			center := strip.Y + s.Ys[s.Hover]
 			if !s.CardOn {
+				// The first frame is a placement, not a travel: the card opens
+				// on the heading the pointer found, then follows it.
 				s.CardOn = true
-				s.CardY = strip.Y + strip.H/2
+				s.Card = motion.Spring{Value: center, Target: center, At: now}
 			}
-			Step(&s.CardY, center, &s.Anim)
-			DrawPreview(ctx, bounds, strip, s.CardY, s.Hover, preview)
+			// A new heading only moves the target, so crossing headings carries
+			// the card's speed instead of restarting it from the old place.
+			s.Card.Target = center
+			s.Card.Advance(now)
+			if !s.Card.Landed() {
+				s.Anim = true
+			}
+			DrawPreview(ctx, bounds, strip, s.Card.Value, s.Hover, preview)
 		}
 	})
 	if s.Anim {
@@ -156,6 +169,10 @@ type Snapshot struct {
 	Rect          ui.Rect
 	Ys            []float32
 	Pitch         float32
+	// CardY is the preview card's centre and CardVelocity how fast it is
+	// moving, so a test can watch it follow a heading.
+	CardY        float32
+	CardVelocity float32
 }
 
 // Handle keeps pointer, animation and geometry state private to this package.
@@ -185,6 +202,7 @@ func (h *Handle) Snapshot() Snapshot {
 	return Snapshot{
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
+		CardY: h.state.Card.Value, CardVelocity: h.state.Card.Velocity,
 	}
 }
 
