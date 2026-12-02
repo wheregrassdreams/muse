@@ -50,7 +50,11 @@ func dropIndex(local float32, widths, rest []float32, dragged, held int) int {
 			// place by leaving the strip altogether. The way back stops on the
 			// seam instead.
 			if index == 0 && at < rest[i] {
-				at = rest[i]
+				// The front seam has no pill before it to give the bias
+				// back through, so it leans the other way: the first place is
+				// taken just inside the first pill, which is where a hand
+				// aimed at the front of the strip actually is.
+				at = rest[i] + reorderEdgeBias*w/2
 			}
 		}
 		if local < at {
