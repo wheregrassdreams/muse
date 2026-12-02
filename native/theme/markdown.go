@@ -18,9 +18,9 @@ func MarkdownColors(dark bool) MarkdownPalette {
 	if dark {
 		return MarkdownPalette{
 			Heading:                hexRGBA(0xf2f2f0),
-			Body:                   hexRGBA(0xdedddb),
+			Body:                   hexRGBA(0xc9c9c6),
 			InlineCodeBackground:   hexRGBA(0x2a2a2a),
-			InlineCodeText:         hexRGBA(0xdedddb),
+			InlineCodeText:         hexRGBA(0xc9c9c6),
 			Marker:                 hexRGBA(0x6f6f6c),
 			CodePanel:              color.RGBA{R: 255, G: 255, B: 255, A: 11},
 			Rule:                   color.RGBA{R: 255, G: 255, B: 255, A: 31},
