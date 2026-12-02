@@ -1,18 +1,14 @@
 package tabs
 
-// The reorder trigger is edge-biased and hysteretic. Both numbers are
-// eye-tuned against the browser strips this bar is compared with, not derived:
-// a quarter of a pill is enough of a nudge to take its place, and the hand has
-// to come back a further tenth before the pill takes it back, so a pointer
-// resting on the boundary cannot flutter between two places.
+// The reorder trigger sits on the seam between two places, not in a pill's
+// middle: it fires a little past the seam going right and a little short of it
+// coming back, so the hand travels as far to take a place as it does to give it
+// back, and the dead band between the two is twice the bias. The number is
+// eye-tuned against the browser strips this bar is compared with, not derived.
 const (
-	// reorderEdgeBias is how far into a pill the pointer must reach for the
-	// gap to move past it.
-	reorderEdgeBias float32 = 0.25
-	// reorderHysteresis is the dead band between the two directions, as a
-	// fraction of a pill: the return boundary sits at edgeBias - hysteresis,
-	// fifteen per cent in.
-	reorderHysteresis float32 = 0.10
+	// reorderEdgeBias is how far past the seam a rightward drag takes the
+	// neighbour's place, and how far short of it a leftward drag gives it back.
+	reorderEdgeBias float32 = 0.12
 )
 
 // restPlaces is the x each pill rests at, one tabGap apart, ignoring the gap a
@@ -33,22 +29,23 @@ func restPlaces(widths []float32) []float32 {
 
 // dropIndex is where the dragged pill would land: the number of the strip's
 // other pills the pointer has passed. held is the index the last frame picked,
-// and tells the two directions apart: the pill at that boundary is the next
-// one the pointer may pass at the edge bias, and the pill just behind it is
-// what the return must cross, a hysteresis wider. Without it every boundary
-// would answer to the same threshold, and a pointer parked on one would flip
-// the gap every frame.
+// and tells the two directions apart: taking a place needs the pointer a bias
+// past the seam, giving it back needs it a bias short of the same seam. The
+// order matters: the way back has to sit behind the way in, so a pointer that
+// stops between the two keeps the place it took. With both thresholds on the
+// same side of the seam the second frame would undo what the first just did,
+// and the gap would flip every frame.
 func dropIndex(local float32, widths, rest []float32, dragged, held int) int {
 	index := 0
 	for i, w := range widths {
 		if i == dragged {
 			continue
 		}
-		bias := reorderEdgeBias
+		at := rest[i] + reorderEdgeBias*w
 		if index < held {
-			bias -= reorderHysteresis
+			at = rest[i] - reorderEdgeBias*w
 		}
-		if local < rest[i]+bias*w {
+		if local < at {
 			break
 		}
 		index++

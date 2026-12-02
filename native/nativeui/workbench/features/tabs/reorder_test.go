@@ -23,10 +23,11 @@ func reorderTester(tabs []Tab, drag *DragState, actions *[]Action) *ui.Tester {
 	}, 900, 120, ui.TesterOptions{})
 }
 
-// The trigger is edge-biased, not the pill's middle: the gap takes the
-// neighbour's place a quarter of the way into it, and gives it back only when
-// the pointer retreats below fifteen per cent, so a hand resting between the
-// two cannot make the gap flutter.
+// The trigger straddles the seam, not the pill's middle: taking Gamma's place
+// needs the pointer twelve per cent past the seam, and giving it back needs it
+// twelve per cent short of the same seam, so the hand crosses the same distance
+// either way. The dead band between the two is twice that, so a hand resting in
+// it cannot make the gap flutter.
 func TestTheReorderTriggerIsEdgeBiasedAndHysteretic(t *testing.T) {
 	drag := &DragState{}
 	tester := reorderTester([]Tab{
@@ -45,22 +46,24 @@ func TestTheReorderTriggerIsEdgeBiasedAndHysteretic(t *testing.T) {
 	at := func(into float32) float32 { return gamma.X + into*gamma.W }
 
 	tester.Press(beta.X+beta.W/2, y)
-	step(tester, at(0.10), y)
+	step(tester, at(0.05), y)
 	if drag.Index != 1 {
-		t.Fatalf("a tenth into Gamma put the gap at %d, want 1: no swap yet", drag.Index)
+		t.Fatalf("a twentieth into Gamma put the gap at %d, want 1: no swap yet", drag.Index)
 	}
 	steps := []struct {
 		name  string
 		into  float32
 		index int
 	}{
-		{"under a quarter in", 0.24, 1},
-		{"a quarter in and past", 0.30, 2},
+		{"short of the seam", 0.11, 1},
+		{"past the seam", 0.14, 2},
 		{"half in", 0.49, 2},
-		// Now walking back: the return boundary is the fifteenth per cent.
-		{"still above the return edge", 0.20, 2},
-		{"under the return edge", 0.14, 1},
-		{"back to the edge", 0.05, 1},
+		// Now walking back: the return boundary is a bias short of the seam.
+		{"still past the seam", 0.05, 2},
+		{"on the seam", 0.00, 2},
+		{"short of the seam", -0.11, 2},
+		{"under the return edge", -0.14, 1},
+		{"back at the edge", -0.30, 1},
 	}
 	for _, tc := range steps {
 		step(tester, at(tc.into), y)
@@ -88,17 +91,17 @@ func TestAReorderParkedOnTheBoundarySettles(t *testing.T) {
 	at := func(into float32) float32 { return gamma.X + into*gamma.W }
 
 	tester.Press(beta.X+beta.W/2, y)
-	step(tester, at(0.24), y)
+	step(tester, at(0.11), y)
 	if drag.Index != 1 {
 		t.Fatalf("just short of the trigger: gap at %d, want 1", drag.Index)
 	}
 	index, changes := drag.Index, 0
-	// Jitter across the quarter boundary, inside the dead band: the gap may
+	// Jitter across the trigger boundary, inside the dead band: the gap may
 	// take the place once, and must then hold it.
 	for frame := 0; frame < 30; frame++ {
-		into := float32(0.249)
+		into := float32(0.119)
 		if frame%2 == 1 {
-			into = 0.251
+			into = 0.121
 		}
 		step(tester, at(into), y)
 		if drag.Index != index {
@@ -158,10 +161,11 @@ func step(tester *ui.Tester, x, y float32) {
 	tester.Frame()
 }
 
-// The trigger's numbers on a pill of a known width: a quarter in going right,
-// fifteen per cent in coming back, and the tenth of the width between them as
-// the dead band. At 160 DIP that is 40 / 24 DIP with a 16 DIP band; at 240
-// it is 60 / 36 with 24. The old midpoint fired at 80 and 120 DIP.
+// The trigger's numbers on a pill of a known width: a bias past the seam
+// going right, the same bias short of it coming back, and twice the bias as the
+// dead band. At 160 DIP that is 19.2 / 19.2 DIP with 38.4 to undo; at 240 it is
+// 28.8 / 28.8 with 57.6. The old rule fired at 25% in and returned at 15% in,
+// 40 / 24 with a 16 DIP band, both on the same side of the seam.
 func TestTheReorderThresholdsAreEdgeBiasedByWidth(t *testing.T) {
 	for _, width := range []float32{160, 240} {
 		widths := []float32{width, width}
@@ -174,12 +178,11 @@ func TestTheReorderThresholdsAreEdgeBiasedByWidth(t *testing.T) {
 			index int
 		}{
 			{"a tenth in", 0.10, 0, 0},
-			{"under a quarter in", 0.24, 0, 0},
-			{"a quarter in and past", 0.30, 0, 1},
+			{"past the seam", 0.13, 0, 1},
 			{"half in", 0.49, 0, 1},
-			{"back above the return edge", 0.20, 1, 1},
-			{"back under the return edge", 0.14, 1, 0},
-			{"back at the edge", 0.05, 1, 0},
+			{"inside the dead band", 0.10, 1, 1},
+			{"on the seam", 0.00, 1, 1},
+			{"under the return edge", -0.13, 1, 0},
 		}
 		for _, tc := range cases {
 			local := neighbour + tc.into*width
