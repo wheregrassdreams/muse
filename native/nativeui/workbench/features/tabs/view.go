@@ -311,9 +311,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
-	// Where the dragged pill would land, against the pills as they show now:
-	// the gap of the last frame is part of the layout the pointer is judged
-	// on, so picking a place is stable instead of chasing its own result.
+	// Where the dragged pill would land. The gap of the last frame is part of
+	// how the strip shows, but not of the frame the pointer is judged in: a
+	// boundary that moved with the gap would have to be crossed twice, which
+	// is what made the way back a whole pill long.
 	if dragged >= 0 {
 		// Where the pills start in the bar: after the history buttons, and
 		// after the Home pill, which takes its room whether it sits in the
@@ -340,15 +341,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			if model.Scroll != nil {
 				local += model.Scroll.X
 			}
-			for i := range model.Tabs {
-				if i == dragged {
-					continue
-				}
-				if local < xs[i]+widths[i]/2 {
-					break
-				}
-				insertAt++
-			}
+			insertAt = dropIndex(local, widths, restPlaces(widths), dragged, prev)
 		}
 	}
 	// The strip takes what is dragged onto it: a note from an overview opens
