@@ -1,40 +1,41 @@
 package nativeui
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/markdown"
+	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/theme"
+	"muse/workspace"
 )
 
 // A tab's preview follows the house hover-card rules: the pointer rests for the
 // same dwell the wiki-link preview uses, a leave keeps the card alive for the
-// same grace, and the card itself is paper, not a tooltip.
+// same grace, and the card is the note's page in a mat, not a tooltip.
 const (
 	tabPreviewDwell = 450 * time.Millisecond
 	tabPreviewLeave = 220 * time.Millisecond
 	tabPreviewIn    = 120 * time.Millisecond
 	tabPreviewOut   = 110 * time.Millisecond
-	// tabPreviewSlide is the time constant of the card following its tab. The
-	// card keeps its frame while the pointer crosses the strip, so a quick
-	// pass reads as the same card moving rather than one closing and another
-	// opening.
-	tabPreviewSlide = 70 * time.Millisecond
+	// tabPreviewSlide is the time the card takes to travel from one pill to
+	// the next. It is longer than the old 70 ms snap, and eased in and out, so
+	// the frame glides like a sheet being carried instead of jumping under the
+	// pointer. It still lands exactly on the target.
+	tabPreviewSlide = 150 * time.Millisecond
 	tabPreviewFrame = 16 * time.Millisecond
 
-	tabPreviewWidth  float32 = 340
-	tabPreviewHeight float32 = 240
-	tabPreviewPad    float32 = 14
+	// tabPreviewWidth and tabPreviewHeight are the card's box, eye-tuned
+	// against Craft's preview: a little more square than the old 340 x 240.
+	// The mat insets it and the page miniature's scale follows what is left;
+	// a narrow window narrows the card — never the type: the page keeps its
+	// scale floor and the mat crops instead.
+	tabPreviewWidth  float32 = 285
+	tabPreviewHeight float32 = 230
 	tabPreviewGap    float32 = 6
-	tabPreviewChars          = 220
+	// tabPreviewWindowMargin keeps the card off the window's edge.
+	tabPreviewWindowMargin float32 = 8
 )
 
 // tabPreviewState is one window's tab preview: where it is, where it is going,
@@ -45,21 +46,43 @@ type tabPreviewState struct {
 	opened  time.Time
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
-	// which eases toward it so the frame slides between tabs.
-	target ui.Rect
-	at     ui.Rect
-	moved  time.Time
+	// which eases toward it so the frame slides between tabs. from and slideTo
+	// are the flight in progress, so a retarget re-anchors at the current rect
+	// and the card never jumps.
+	target  ui.Rect
+	at      ui.Rect
+	from    ui.Rect
+	slideTo ui.Rect
+	slideAt time.Time
 
-	tabID, title, path string
-	dark               bool
-	doc                *markdownui.Doc
-	options            markdownui.Options
-	scroll             ui.ScrollState
+	tabID, path string
+	dark        bool
+	page        tabPreviewPage
+	// scroll is the hovered tab's own pane offset, in page DIPs: the card
+	// shows what switching to that tab would show, not the top of the file.
+	scroll float32
+}
+
+// tabPreviewCardEnabled is the user's choice of hover affordance: the page
+// miniature, or the pill's tooltip. The card is the default.
+func (a *App) tabPreviewCardEnabled() bool {
+	if a == nil || a.settingsPanel == nil {
+		return true
+	}
+	return a.settingsPanel.Runtime().Appearance.TabPreviewCard
 }
 
 // updateTabPreview advances the dwell, the slide and the leave grace from the
 // hover the strip reported this frame.
 func (a *App) updateTabPreview(c *ui.Context) {
+	if !a.tabPreviewCardEnabled() {
+		// The tooltip is the channel now: no dwell, no timers, and a card
+		// that was open when the setting flipped closes on this frame.
+		if a.tabPreview.tabID != "" || a.tabPreview.shown {
+			a.tabPreview = tabPreviewState{}
+		}
+		return
+	}
 	now := c.Now()
 	st := &a.tabPreview
 	hover := a.tabHover
@@ -67,67 +90,82 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	if hover.Valid {
 		if hover.TabID != st.tabID {
 			wasShown := st.shown
-			st.tabID, st.title, st.path = hover.TabID, hover.Title, hover.Path
-			st.dark = c.Theme().Dark
-			st.doc, st.options = a.tabPreviewDoc(hover.Path)
-			st.scroll = ui.ScrollState{}
+			st.tabID, st.path = hover.TabID, hover.Path
+			st.page = tabPreviewPage{}
 			if !wasShown {
 				st.opened = now
 			}
 			st.closing = time.Time{}
 		}
-		if !st.shown && now.Sub(st.opened) >= tabPreviewDwell {
-			st.shown = true
-			st.at = ui.Rect{X: hover.Rect.X, Y: hover.Rect.Y + hover.Rect.H + tabPreviewGap}
-		}
+		st.dark = c.Theme().Dark
+		// The pane is read every frame: its buffer covers unsaved edits and
+		// its scroll is the place switching to the tab would land on. Only a
+		// changed text costs a parse; the scroll alone is free.
+		st.page, st.scroll = a.refreshTabPreviewPage(st.page, workspace.TabID(hover.TabID), hover.Path, c.Theme().Font)
+		windowW, _ := c.Size()
 		st.target = ui.Rect{
 			X: hover.Rect.X,
 			Y: hover.Rect.Y + hover.Rect.H + tabPreviewGap,
-			W: tabPreviewWidth,
+			W: tabPreviewCardWidth(windowW),
 			H: tabPreviewHeight,
+		}
+		if !st.shown && now.Sub(st.opened) >= tabPreviewDwell {
+			st.shown = true
+			// Open at the pill's place at full size: the fade brings it in,
+			// and only a later target change has to travel.
+			st.at, st.from, st.slideTo = st.target, st.target, st.target
+			st.slideAt = now
 		}
 		if st.shown {
 			c.After(tabPreviewFrame)
 		} else {
 			c.After(tabPreviewDwell - now.Sub(st.opened))
 		}
-	} else if st.shown || st.tabID != "" {
+	} else if st.tabID != "" {
+		if !st.shown {
+			// The pointer left before the dwell finished, so no card ever
+			// opened: there is nothing to fade, and the state must not linger
+			// as a card that shows up after the pointer is gone.
+			*st = tabPreviewState{}
+			return
+		}
 		if st.closing.IsZero() {
 			st.closing = now.Add(tabPreviewLeave)
 		}
 		if now.Before(st.closing) {
 			c.After(tabPreviewFrame)
 		} else if now.Sub(st.closing) < tabPreviewOut {
-			st.shown = true // the fade-out is still drawing
-			c.After(tabPreviewFrame)
+			c.After(tabPreviewFrame) // the fade-out is still drawing
 		} else {
 			*st = tabPreviewState{}
 		}
 	}
 }
 
-// slideTabPreview moves the card a step toward its tab, so a pointer crossing
-// the strip carries one frame with it.
+// slideTabPreview moves the card along its flight. A flight starts and ends at
+// rest, so a move between two pills is one card travelling: position stays
+// continuous across a retarget, and the last step lands exactly on the target.
 func (st *tabPreviewState) slideTabPreview(now time.Time) {
 	if st.at == st.target {
-		st.moved = now
+		st.from, st.slideTo, st.slideAt = st.at, st.target, now
 		return
 	}
-	dt := now.Sub(st.moved)
-	if st.moved.IsZero() || dt > time.Second {
-		st.at, st.moved = st.target, now
+	if st.slideTo != st.target || st.slideAt.IsZero() {
+		st.from, st.slideTo, st.slideAt = st.at, st.target, now
+	}
+	k := float32(now.Sub(st.slideAt)) / float32(tabPreviewSlide)
+	if k >= 1 {
+		st.at, st.from, st.slideTo = st.target, st.target, st.target
+		st.slideAt = now
 		return
 	}
-	k := float32(dt) / float32(tabPreviewSlide)
-	if k > 1 {
-		k = 1
+	f := ui.EaseInOut(max(k, 0))
+	st.at = ui.Rect{
+		X: st.from.X + (st.slideTo.X-st.from.X)*f,
+		Y: st.from.Y + (st.slideTo.Y-st.from.Y)*f,
+		W: st.from.W + (st.slideTo.W-st.from.W)*f,
+		H: st.from.H + (st.slideTo.H-st.from.H)*f,
 	}
-	f := ui.EaseOut(k)
-	st.at.X += (st.target.X - st.at.X) * f
-	st.at.Y += (st.target.Y - st.at.Y) * f
-	st.at.W += (st.target.W - st.at.W) * f
-	st.at.H += (st.target.H - st.at.H) * f
-	st.moved = now
 }
 
 // tabPreviewAlpha is the card's opacity: it fades in when it opens and out
@@ -163,38 +201,53 @@ func stripFrontMatter(source string) string {
 	return source
 }
 
-// tabPreviewDoc parses the note behind a tab into the same document the other
-// preview surfaces render, with the app's Markdown environment so relative
-// images resolve as they do in the page.
-func (a *App) tabPreviewDoc(path string) (*markdownui.Doc, markdownui.Options) {
-	options := markdownui.Options{
-		BodyFontSize: a.editorBodySize(), Padding: 0, ContentWidth: tabPreviewWidth - 32,
-		ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
-		OnAsync: a.invalidate,
+// tabPreviewCardWidth keeps the card inside a narrow window: the type never
+// shrinks for it — the scale floor and the mat's crop absorb the loss.
+func tabPreviewCardWidth(windowW float32) float32 {
+	return min(tabPreviewWidth, max(windowW-2*tabPreviewWindowMargin, 1))
+}
+
+// tabPreviewLivePane reads the hovered tab's own pane: the text it is editing,
+// unsaved included, and where it is scrolled. A tab whose pane was never built
+// has no live buffer; the caller falls back to the file on disk.
+func (a *App) tabPreviewLivePane(tabID workspace.TabID) (source string, scroll float32, live bool) {
+	if a == nil || a.workspaceHost == nil || a.windows == nil {
+		return "", 0, false
 	}
-	if a.root == "" || path == "" {
-		return nil, options
-	}
-	absolute, ok := a.absoluteVaultPath(path)
+	tab, ok := a.tabByID(tabID)
 	if !ok {
-		return nil, options
+		return "", 0, false
 	}
-	data, err := os.ReadFile(filepath.Clean(absolute))
-	if err != nil {
-		return nil, options
+	panes := tab.Panes()
+	pane := tab.ActivePaneID
+	if pane == "" && len(panes) > 0 {
+		pane = panes[0].ID
 	}
-	options.BaseDir = filepath.Dir(absolute)
-	options.AssetRoot = a.root
-	options.ResolveImage = func(src, base, root string) string {
-		return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
+	handle := a.workspaceHost.PaneHandle(pane)
+	if pane == "" || handle.IsZero() {
+		return "", 0, false
 	}
-	return markdown.Parse(stripFrontMatter(string(data))), options
+	err := noteeditor.WithCommands(a.windows, handle, func(commands noteeditor.Commands) error {
+		source, live = commands.Source(), true
+		if navigation := commands.NavigationCommands(); navigation != nil {
+			scroll = max(navigation.ScrollY(), 0)
+		}
+		return nil
+	})
+	return source, scroll, live && err == nil
+}
+
+// tabPreviewCardX keeps the card fully on screen: a pill near either end of
+// the strip nudges the frame inward rather than letting it hang off the window.
+func tabPreviewCardX(x, width, windowW float32) float32 {
+	margin := tabPreviewWindowMargin
+	return min(max(x, margin), max(windowW-width-margin, margin))
 }
 
 // renderTabPreview draws the card above the page.
 func (a *App) renderTabPreview(c *ui.Context) {
 	st := &a.tabPreview
-	if !st.shown || st.tabID == "" {
+	if !a.tabPreviewCardEnabled() || !st.shown || st.tabID == "" || st.at.W <= 0 || st.at.H <= 0 {
 		return
 	}
 	now := c.Now()
@@ -204,30 +257,8 @@ func (a *App) renderTabPreview(c *ui.Context) {
 		return
 	}
 	windowW, _ := c.Size()
-	x := min(max(st.at.X, 8), max(windowW-st.at.W-8, 8))
-	card := ui.Box(c).Key("tab-preview").Absolute().Left(x).Top(st.at.Y).
-		Width(st.at.W).Height(min(st.at.H, 260)).Radius(10).Opacity(alpha).ZIndex(40).
-		Background(theme.Paper(st.dark)).Border(1, theme.PaperBorder(st.dark)).Clip().
-		Shadow(0, 6, 22, 0, ui.RGBA(0, 0, 0, 0.16))
-	card.Children(func() {
-		width := max(st.at.W-2*tabPreviewPad, 80)
-		height := max(min(st.at.H, 260)-2*tabPreviewPad, 60)
-		previewcard.Render(c, previewcard.ViewModel{
-			Eyebrow: filepath.Dir(st.path), Title: st.title, Body: st.doc,
-			Preparing: st.doc == nil,
-			Markdown:  st.options, Dark: st.dark,
-			Width: width, Height: height, MaxHeight: height,
-			Density: previewcard.CardDensity, Images: previewcard.CardImages,
-			// The card is chrome, not a page: a hairline band, the reading
-			// margin above and beside, and no band at the foot so the cut
-			// lands on the content.
-			CardPadding:     1,
-			ContentPaddingX: 16,
-			ContentPaddingY: 12,
-			FlushBottom:     true,
-			Scroll:          previewcard.Scroll{Enabled: true, EdgeFade: 14, State: &st.scroll},
-		})
-	})
+	x := tabPreviewCardX(st.at.X, st.at.W, windowW)
+	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H})
 }
 
 // A pill's press is a squeeze along the strip: it compresses while the pointer

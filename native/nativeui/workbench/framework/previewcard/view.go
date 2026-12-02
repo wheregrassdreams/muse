@@ -22,9 +22,6 @@ const (
 func Render(c *ui.Context, m ViewModel) ui.Element {
 	card, _, padY := m.pads()
 	padBottom := padY
-	if m.FlushBottom {
-		padBottom = 0
-	}
 	geom := m.Geometry
 	if geom == nil {
 		geom = &Geometry{}
@@ -217,9 +214,6 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 	// the foot, so a card can breathe without changing its vertical rhythm.
 	padX, padY := m.contentPads()
 	padBottom := padY
-	if m.FlushBottom {
-		padBottom = 0
-	}
 	content := ui.Column(c).FillWidth().MinHeight(0).Padding(padY, padX, padBottom, padX).Bind(&geom.Content)
 	if m.Scroll.Enabled {
 		if floor := m.viewportMax() - padY - padBottom; floor > 0 {

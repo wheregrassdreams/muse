@@ -58,6 +58,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		Press:   &a.tabPress,
 		Pressed: &a.tabPressed,
 		Hover:   &a.tabHover,
+		// The card and the tooltip are two channels for the same answer, so
+		// only the one the user chose shows: no tip while the card is enabled.
+		HideTooltip: a.tabPreviewCardEnabled(),
 		// Window controls drawn by the platform sit outside the strip; the bar
 		// must not pad a second time next to them.
 		RightInset: c.TitleBar().Right,

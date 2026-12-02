@@ -26,8 +26,12 @@ type Preferences struct {
 	// FlatEditor makes the editor fill the canvas instead of floating as a
 	// card. TabsInside keeps the tab strip on the editor surface; turning it
 	// off gives the classic chrome strip above the editor.
-	FlatEditor       bool   `json:"flatEditor"`
-	TabsInside       bool   `json:"tabsInside"`
+	FlatEditor bool `json:"flatEditor"`
+	TabsInside bool `json:"tabsInside"`
+	// TabPreviewCard shows a tab's note as a page miniature on hover. Nil
+	// keeps it on; an explicit false leaves the pill's tooltip as the only
+	// hover affordance, so the two channels never show together.
+	TabPreviewCard   *bool  `json:"tabPreviewCard,omitempty"`
 	Locale           string `json:"locale,omitempty"`
 	LocaleConfigured bool   `json:"localeConfigured,omitempty"`
 }

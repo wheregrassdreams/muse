@@ -110,6 +110,10 @@ type ViewModel struct {
 	Hover *Hover
 	// Pressed is filled by the view with the pill holding a press.
 	Pressed *Pressed
+	// HideTooltip drops the pills' tooltips while the host's own hover card is
+	// up: an open card is already the answer a tooltip would give, and the
+	// two must not stack.
+	HideTooltip bool
 }
 
 // Press is one pill's press feedback: ScaleX is its horizontal scale, 1 at
@@ -733,8 +737,9 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	b := ui.ButtonBase(c).Key("tab-pill-" + tab.ID).Width(width).Height(height).Shrink(0).Padding(0).
 		Radius(radius...).Label(tab.Title)
 	// A drag carries the pill's picture already: a tooltip under the pointer
-	// would name what the hand is holding.
-	if drag == nil || !drag.Drag.Active() {
+	// would name what the hand is holding. The host's hover card is the same
+	// case: once it is open it already names the note.
+	if (drag == nil || !drag.Drag.Active()) && !model.HideTooltip {
 		b = b.Tooltip(pillTooltip(tab))
 	}
 	// The pill carries the note it shows and its own id: dropping it on a

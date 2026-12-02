@@ -132,6 +132,8 @@
   "settingsFlatEditorDetail": "Turn off the floating card so the editor fills the canvas.",
   "settingsTabsInside": "Tabs Inside the Editor",
   "settingsTabsInsideDetail": "Turn off to use a separate tab strip above the editor.",
+  "settingsTabPreviewCard": "Tab Preview Card",
+  "settingsTabPreviewCardDetail": "Hovering a tab shows its note as a page miniature in a dark mat. Off uses the pill's tooltip instead.",
   "settingsWindowOpacity": "Window Background Opacity",
   "settingsWindowOpacityDetail": "Controls the tint over the blurred backdrop visible through the sidebar. The editor uses a fully opaque overlay. Default: 0.7.",
   "editorVimSearch": "Vim Search",

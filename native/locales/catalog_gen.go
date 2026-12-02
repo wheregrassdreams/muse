@@ -615,6 +615,18 @@ func SettingsTabsInsideDetail() string {
 	return Catalog.Format(i18n.Locale(), "settingsTabsInsideDetail", nil)
 }
 
+// SettingsTabPreviewCard says "标签页预览卡"
+// in the language the app shows.
+func SettingsTabPreviewCard() string {
+	return Catalog.Format(i18n.Locale(), "settingsTabPreviewCard", nil)
+}
+
+// SettingsTabPreviewCardDetail says "悬停标签页时，以深色卡纸展示笔记页面的缩略图。关闭后改用标签提示。"
+// in the language the app shows.
+func SettingsTabPreviewCardDetail() string {
+	return Catalog.Format(i18n.Locale(), "settingsTabPreviewCardDetail", nil)
+}
+
 // SettingsWindowOpacity says "窗口背景不透明度"
 // in the language the app shows.
 func SettingsWindowOpacity() string {
