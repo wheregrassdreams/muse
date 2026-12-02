@@ -178,11 +178,11 @@ const (
 	tabHeight   float32 = 32
 	tabRadius   float32 = 12
 	tabPadX     float32 = 12
-	tabGap      float32 = 8
+	tabGap      float32 = 2
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
-	tabMaxWidth float32 = 240
+	tabMaxWidth float32 = 180
 	tabClose    float32 = 12
 	tabDot      float32 = 4
 
