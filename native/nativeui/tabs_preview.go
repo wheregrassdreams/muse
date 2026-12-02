@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"math"
 	"strings"
 	"time"
 
@@ -9,6 +8,7 @@ import (
 
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
+	"muse/nativeui/workbench/framework/motion"
 	"muse/workspace"
 )
 
@@ -22,24 +22,6 @@ const (
 	tabPreviewOut   = 110 * time.Millisecond
 	tabPreviewFrame = 16 * time.Millisecond
 
-	// tabPreviewResponse and tabPreviewDamping are the card's spring: a 180 ms
-	// period at 0.90 damping, eye-tuned against Craft's preview. A spring
-	// rather than a duration curve because the card has to be 跟手: it starts
-	// moving on the frame the target changes, where a symmetric ease spends
-	// its first ~20 ms at rest, and a retarget can only move the target, so an
-	// interrupted flight keeps its velocity instead of restarting a leg.
-	tabPreviewResponse = 180 * time.Millisecond
-	tabPreviewDamping  = 0.90
-
-	// tabPreviewSubstep caps one integration step. ω is stiff enough that a
-	// 100 ms hitched frame taken in one step would fling the card past its
-	// target, so a frame is cut into steps the integrator can follow.
-	tabPreviewSubstep = 4 * time.Millisecond
-	// tabPreviewSettleDist and tabPreviewSettleVel are where the spring is
-	// pronounced landed; it then snaps, so a resting card has no permanent
-	// epsilon to jitter against and the last frame is exactly the target.
-	tabPreviewSettleDist float32 = 0.05 // DIP
-	tabPreviewSettleVel  float32 = 2    // DIP/s
 	// tabPreviewInScale is where the entrance starts: the card arrives at 96 %
 	// of its box, so its appearance is a short scale and fade and the position
 	// spring never has to carry the whole arrival.
@@ -65,10 +47,11 @@ type tabPreviewState struct {
 	opened  time.Time
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
-	// driven by a spring so the frame follows the pointer from the first frame
-	// and keeps its momentum when a new pill moves the target. vel is that
-	// momentum in DIP/s per axis, and stepped is the last time the spring
-	// advanced, so a step integrates the time that really passed.
+	// driven by the house spring (workbench/framework/motion) so the frame
+	// follows the pointer from the first frame and keeps its momentum when a
+	// new pill moves the target. vel is that momentum in DIP/s per axis, and
+	// stepped is the last time the spring advanced, so a step integrates the
+	// time that really passed.
 	target  ui.Rect
 	at      ui.Rect
 	vel     ui.Rect
@@ -161,62 +144,13 @@ func (a *App) updateTabPreview(c *ui.Context) {
 }
 
 // slideTabPreview advances the card's position spring by the time that has
-// really passed since the last advance. The card is a mass on a damped spring,
-// so it starts moving on the frame its target changes, and a retarget writes
-// the target only — the velocity it had is left alone, which is what carries a
-// card from one pill to the next instead of restarting it from rest.
+// really passed since the last advance. The primitive owns the integrator and
+// the tokens; the card hands it its state and takes it back, so a resting card
+// is exactly the target and a retarget keeps the velocity it had.
 func (st *tabPreviewState) slideTabPreview(now time.Time) {
-	if st.at == st.target {
-		st.vel = ui.Rect{}
-		st.stepped = now
-		return
-	}
-	if st.stepped.IsZero() || now.Before(st.stepped) {
-		// The first frame anchors the clock: there is no elapsed time yet.
-		st.stepped = now
-		return
-	}
-	omega := float32(2*math.Pi) / float32(tabPreviewResponse.Seconds())
-	zeta := float32(tabPreviewDamping)
-	for left := now.Sub(st.stepped); left > 0; {
-		dt := min(left, tabPreviewSubstep)
-		left -= dt
-		h := float32(dt.Seconds())
-		st.at.X, st.vel.X = tabPreviewSpringStep(st.at.X, st.vel.X, st.target.X, omega, zeta, h)
-		st.at.Y, st.vel.Y = tabPreviewSpringStep(st.at.Y, st.vel.Y, st.target.Y, omega, zeta, h)
-		st.at.W, st.vel.W = tabPreviewSpringStep(st.at.W, st.vel.W, st.target.W, omega, zeta, h)
-		st.at.H, st.vel.H = tabPreviewSpringStep(st.at.H, st.vel.H, st.target.H, omega, zeta, h)
-	}
-	st.stepped = now
-	if st.tabPreviewLanded() {
-		st.at, st.vel = st.target, ui.Rect{}
-	}
-}
-
-// tabPreviewSpringStep is one semi-implicit Euler step of
-//
-//	x'' = -ω²(x - target) - 2ζωx'
-//
-// Velocity first, then position with the new velocity: the symplectic form
-// stays stable under a stiff spring, where explicit Euler would feed energy
-// into a large step and throw the card past its target.
-func tabPreviewSpringStep(x, v, target, omega, zeta, h float32) (float32, float32) {
-	accel := -omega*omega*(x-target) - 2*zeta*omega*v
-	v += accel * h
-	x += v * h
-	return x, v
-}
-
-// tabPreviewLanded reports whether the card sits on its target to within a
-// sub-pixel and has stopped; the caller then puts it exactly there, so a card
-// at rest is the target, not a rounding error away from it.
-func (st *tabPreviewState) tabPreviewLanded() bool {
-	near := func(d, v float32) bool {
-		return d > -tabPreviewSettleDist && d < tabPreviewSettleDist &&
-			v > -tabPreviewSettleVel && v < tabPreviewSettleVel
-	}
-	return near(st.at.X-st.target.X, st.vel.X) && near(st.at.Y-st.target.Y, st.vel.Y) &&
-		near(st.at.W-st.target.W, st.vel.W) && near(st.at.H-st.target.H, st.vel.H)
+	spring := motion.RectSpring{Value: st.at, Velocity: st.vel, Target: st.target, At: st.stepped}
+	spring.Advance(now)
+	st.at, st.vel, st.stepped = spring.Value, spring.Velocity, spring.At
 }
 
 // tabPreviewScale is the card's entrance: it grows from 96 % of its box to the
@@ -226,11 +160,10 @@ func (st *tabPreviewState) tabPreviewScale(now time.Time) float32 {
 	if !st.shown || !st.closing.IsZero() {
 		return 1
 	}
-	t := now.Sub(st.opened)
-	if t >= tabPreviewIn {
-		return 1
-	}
-	return tabPreviewInScale + (1-tabPreviewInScale)*ui.EaseOut(max(float32(t)/float32(tabPreviewIn), 0))
+	return motion.Tween{
+		From: tabPreviewInScale, To: 1, Start: st.opened,
+		Duration: tabPreviewIn, Curve: ui.EaseOut,
+	}.At(now)
 }
 
 // tabPreviewEntranceRect shrinks a card's box about its centre for that scale.
@@ -250,15 +183,10 @@ func tabPreviewEntranceRect(at ui.Rect, scale float32) ui.Rect {
 // through the leave grace.
 func (st *tabPreviewState) tabPreviewAlpha(now time.Time) float32 {
 	if st.shown && st.closing.IsZero() {
-		if t := now.Sub(st.opened); t < tabPreviewIn {
-			return float32(t) / float32(tabPreviewIn)
-		}
-		return 1
+		return motion.Tween{From: 0, To: 1, Start: st.opened, Duration: tabPreviewIn}.At(now)
 	}
 	if !st.closing.IsZero() && now.After(st.closing) {
-		if t := now.Sub(st.closing); t < tabPreviewOut {
-			return 1 - float32(t)/float32(tabPreviewOut)
-		}
+		return motion.Tween{From: 1, To: 0, Start: st.closing, Duration: tabPreviewOut}.At(now)
 	}
 	return 1
 }
