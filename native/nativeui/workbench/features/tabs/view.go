@@ -97,6 +97,11 @@ type ViewModel struct {
 	// Drag is the strip's reorder in flight, owned by the host so the gap
 	// survives between frames. Unset leaves reordering off.
 	Drag *DragState
+	// RightInset is space the host already reserved outside the bar, such as a
+	// window's own caption buttons on the right. When set the bar gives up its
+	// trailing padding so the strip ends flush against that inset instead of
+	// leaving a second gap.
+	RightInset float32
 }
 
 // DragState is one reorder of the strip: which tab is out of the flow and
@@ -239,7 +244,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// The plus is the strip's last item, measured like a tab: the scroll has
 	// to reach it, not stop at the last pill before it. The bar's own padding
 	// follows it, so the end of the strip never rests on the window's edge.
-	contentWidth := homeRoom + stripWidth + barGap + controlSize + barPadding
+	barRightPadding := barPadding
+	if model.RightInset > 0 {
+		barRightPadding = 0
+	}
+	contentWidth := homeRoom + stripWidth + barGap + controlSize + barRightPadding
 
 	// The strip follows whatever became active into view: a note opened off
 	// the end, a tab chosen from a shortcut, the Home pill it had scrolled
@@ -266,7 +275,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dragGapX := float32(-1)
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
-		Padding(0, barPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
+		Padding(0, barRightPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()

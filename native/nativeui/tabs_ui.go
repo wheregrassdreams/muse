@@ -55,6 +55,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		// The strip's own motion memory rides with the reorder state, which
 		// this window already hands it every frame.
 		Motion: &a.tabsDrag.Motion,
+		// Window controls drawn by the platform sit outside the strip; the bar
+		// must not pad a second time next to them.
+		RightInset: c.TitleBar().Right,
 	}
 	switch style {
 	case tabs.Chrome:
