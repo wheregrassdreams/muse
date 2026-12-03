@@ -652,7 +652,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	a.configureEditorTopInset(c)
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
-			a.renderWorkspaceArrived(c, session)
+			a.renderCanvasNote(c, session)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -661,7 +661,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	// move into the tab strip, and the note starts at the top of the paper.
 	// Its top edge still blurs under the band editorEdge paints.
 	ui.Column(c).Fill().Children(func() {
-		a.renderWorkspaceArrived(c, session)
+		a.renderCanvasNote(c, session)
 	})
 }
 

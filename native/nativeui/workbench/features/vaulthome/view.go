@@ -589,6 +589,9 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, state 
 	// viewport clips but never scrolls, so the wheel turns the overview
 	// and a click on the note opens it like a click on the margin.
 	opts.Scroll = previewcard.Scroll{EdgeFade: cardFade}
+	// Opening this card starts the sheet's flight: a press wash would darken
+	// the paper on the click's frame, before the flight has moved anything.
+	opts.NoPressWash = true
 	// The click reads the rect the frame drew from a handle bound below: a
 	// card is a place in a scrolling, sliding grid, so the open transition
 	// starts from where the sheet actually stood, never from the pointer.
@@ -706,10 +709,9 @@ func noteRow(c *ui.Context, card Card, dark bool, state *GridState, moveFolders 
 	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
 		Padding(12, 18).Radius(rowRadius).AlignItems(ui.Start), dark).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
-	switch {
-	case b.Pressed():
-		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
-	case b.Hovered():
+	// No press wash: the list opens the same flight, and a darker sheet on
+	// the press would be a flash before it starts. Hover keeps its hairline.
+	if b.Hovered() {
 		b.BorderColor(theme.Divider(dark))
 	}
 	anchor := state.anchor(card.Path)

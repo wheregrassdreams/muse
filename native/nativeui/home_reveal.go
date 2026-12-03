@@ -73,6 +73,7 @@ func (a *App) beginHomeReveal(c *ui.Context, document string, anchor ui.Rect, ra
 		homePane: homePane,
 	}
 	a.revealNow = revealFrame{}
+	a.revealNoteDraws = 0
 }
 
 // advanceHomeReveal samples the transition before the window is built. It is
@@ -158,86 +159,136 @@ func revealTarget(content ui.Rect, flat, tabsOutside bool) (paperflight.Target, 
 	if sheet.W <= 2 || sheet.H <= 2 {
 		return paperflight.Target{}, false
 	}
-	return paperflight.Target{Rect: sheet, Radius: corners}, true
+	target := paperflight.Target{Rect: sheet, Radius: corners}
+	// The page is the canvas' own rect: the card paper less its 1 DIP
+	// hairline, or the flush page exactly. Mapping the note's layout to it and
+	// reaching it exactly is what makes the landing frame the ordinary page.
+	switch {
+	case !flat && tabsOutside:
+		target.Page = ui.Rect{X: sheet.X + 1, Y: sheet.Y + 1, W: sheet.W - 2, H: sheet.H - 2}
+	case !flat:
+		// The sheet starts under the band, where the card has no top hairline:
+		// only the left, right and bottom borders cut into the canvas.
+		target.Page = ui.Rect{X: sheet.X + 1, Y: sheet.Y, W: sheet.W - 2, H: sheet.H - 1}
+	default:
+		target.Page = sheet
+	}
+	if target.Page.W <= 2 || target.Page.H <= 2 {
+		return paperflight.Target{}, false
+	}
+	return target, true
 }
 
-// renderWorkspaceArrived draws the note canvas under the transition's landing:
-// the ink fades onto the paper that has just become the page, a thousandth
-// smaller as it settles. It is the plain workspace in every other frame.
-func (a *App) renderWorkspaceArrived(c *ui.Context, session *windowSession) {
-	if session != nil || !a.revealNow.Live {
+// renderCanvasNote draws the window's note: as the flying sheet while a home
+// card is still expanding, and as the plain workspace in every other frame.
+func (a *App) renderCanvasNote(c *ui.Context, session *windowSession) {
+	if session == nil && a.revealNow.Live && a.revealNow.Bare {
+		a.renderFlightCanvas(c, session)
+		return
+	}
+	a.renderWorkspace(c, session)
+}
+
+// renderFlightCanvas draws the flying sheet inside the canvas, under the
+// workspace: the paper first, then the real note page scaled onto it. The
+// note is laid out once, at the page's own size, and only its paint is
+// transformed, so nothing is reshaped and the ink is on the paper from the
+// first frame. The overview still recedes above it, in the overlay.
+func (a *App) renderFlightCanvas(c *ui.Context, session *windowSession) {
+	frame := a.revealNow
+	if session != nil || !frame.Live || !frame.Bare {
 		a.renderWorkspace(c, session)
 		return
 	}
-	scale := max(a.revealNow.ContentScale, 0.01)
-	ui.Box(c).Fill().MinWidth(0).MinHeight(0).
-		Opacity(a.revealNow.ContentAlpha).
-		Scale(scale, scale).TransformOrigin(0.5, 0.5).Children(func() {
+	// The shell has settled the sidebar's width by now, so the sheet aims at
+	// the page the canvas was actually laid out in. The note's page rect is
+	// also the origin of the canvas' own coordinate space.
+	target, ok := a.homeRevealTarget(c)
+	if !ok {
 		a.renderWorkspace(c, session)
+		return
+	}
+	progress := frame.Progress
+	sheet, radii := paperflight.SheetAt(a.reveal.flight.Anchor, target, progress)
+	content := paperflight.ContentAt(a.reveal.flight.Anchor, target.Page, progress)
+	// The spring never quite reaches 1. Once the paper and the note are
+	// within two DIPs of the page, draw them on it exactly, so the last frame
+	// of the flight and the page after the hand-off are the same geometry.
+	if rectDelta(sheet, target.Rect) < 2 && rectDelta(content, target.Page) < 2 {
+		progress = 1
+		sheet, radii = paperflight.SheetAt(a.reveal.flight.Anchor, target, progress)
+		content = paperflight.ContentAt(a.reveal.flight.Anchor, target.Page, progress)
+	}
+	a.revealNow.Sheet, a.revealNow.Radius, a.revealNow.Content = sheet, radii, content
+	a.revealNow.target = target
+	page := target.Page
+	dark := c.Theme().Dark
+
+	// The paper, under the ink. A flush page casts and draws no edge, so in
+	// flat mode the sheet gives both up over its last stretch.
+	edge := float32(1)
+	if a.flat {
+		edge = sheetEdgeAt(progress)
+	}
+	paperEl := ui.Box(c).Absolute().
+		Left(sheet.X - page.X).Top(sheet.Y - page.Y).
+		Width(sheet.W).Height(sheet.H).
+		Background(theme.Paper(dark))
+	if edge > 0 {
+		paperEl = paperEl.Border(1, theme.CardBorder(dark).Alpha(edge))
+		paperEl = theme.CardShadows(paperEl, dark, edge)
+	}
+	_ = paperEl.Radius(radii[0], radii[1], radii[2], radii[3]).
+		Opacity(frame.SheetAlpha).IgnoreInput(true)
+
+	// And the note's page, mapped from its own layout onto the content rect.
+	// The clip is the content rect the scale produces, so the miniature never
+	// spills outside the paper.
+	sx := content.W / page.W
+	sy := content.H / page.H
+	a.revealNoteDraws++
+	ui.Box(c).Absolute().
+		Left(content.X-page.X).Top(content.Y-page.Y).
+		Width(page.W).Height(page.H).
+		TransformOrigin(0, 0).Scale(sx, sy).Clip().
+		Opacity(frame.ContentAlpha).Children(func() {
+		ui.Column(c).Width(page.W).Height(page.H).Children(func() {
+			a.renderWorkspace(c, session)
+		})
 	})
 }
 
-// renderHomeReveal draws the transition over the note canvas: the overview
-// receding, then the card's paper sheet travelling to the editor's page. Both
-// are inert; the note is already the window's surface, so a press during the
-// flight reaches it instead of being swallowed by a decoration.
+// renderHomeReveal draws the overview receding over the note canvas. The
+// sheet and its ink are in the canvas below, so the overview is drawn after
+// them: its transparent page lets the growing sheet show through, and its own
+// cards stay above until they fade.
 func (a *App) renderHomeReveal(c *ui.Context) {
 	frame := a.revealNow
-	if a == nil || c == nil || !frame.Live {
+	if a == nil || c == nil || !frame.Live || frame.HomeAlpha <= 0.002 || frame.homePane.W <= 0 {
 		return
 	}
-	// The shell has settled the sidebar's visible width by this pass, so the
-	// sheet aims at the page the canvas was actually laid out in, not at the
-	// one the frame sampled before the panel moved.
-	topTucked := false
-	if frame.Bare {
-		if target, ok := a.homeRevealTarget(c); ok {
-			frame.Sheet, frame.Radius = paperflight.SheetAt(a.reveal.flight.Anchor, target, frame.Progress)
-			// The sheet's top edge is under the tab band once it is within a
-			// DIP of the page's own top; from then on its hairline there would
-			// draw a line the page does not have.
-			topTucked = frame.Sheet.Y <= target.Rect.Y+1
-		}
+	pane := frame.homePane
+	ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Size(pane.W, pane.H).
+		Opacity(frame.HomeAlpha).
+		Scale(frame.HomeScale, frame.HomeScale).TransformOrigin(0.5, 0.5).
+		IgnoreInput(true).Children(func() {
+		// The overview is still the live view model, so the outgoing page is
+		// redrawn from the same cached grid the click was aimed at: no
+		// snapshot to allocate and no stale copy to drift.
+		a.renderCollectionHome(c, pane)
+	})
+}
+
+// rectDelta is the largest distance between two rects' edges, in DIPs.
+func rectDelta(a, b ui.Rect) float32 {
+	return max(max(absF(a.X-b.X), absF(a.Y-b.Y)), max(absF(a.W-b.W), absF(a.H-b.H)))
+}
+
+func absF(v float32) float32 {
+	if v < 0 {
+		return -v
 	}
-	dark := c.Theme().Dark
-	if frame.HomeAlpha > 0.002 && frame.homePane.W > 0 {
-		pane := frame.homePane
-		ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Size(pane.W, pane.H).
-			Opacity(frame.HomeAlpha).
-			Scale(frame.HomeScale, frame.HomeScale).TransformOrigin(0.5, 0.5).
-			IgnoreInput(true).Children(func() {
-			// The overview is still the live view model, so the outgoing page
-			// is redrawn from the same cached grid the click was aimed at:
-			// no snapshot to allocate and no stale copy to drift.
-			a.renderCollectionHome(c, pane)
-		})
-	}
-	if !frame.Bare || frame.SheetAlpha <= 0.002 || frame.Sheet.W <= 2 || frame.Sheet.H <= 2 {
-		return
-	}
-	sheet := ui.Box(c).Absolute().
-		Left(frame.Sheet.X).Top(frame.Sheet.Y).
-		Width(frame.Sheet.W).Height(frame.Sheet.H).
-		Background(theme.Paper(dark))
-	// The floating card's shadow and hairline belong to the card language. A
-	// flush page has neither, so the sheet gives both up over its last stretch
-	// instead of dropping them on the frame it lands.
-	edge := float32(1)
-	if a.flat {
-		edge = sheetEdgeAt(frame.Progress)
-	}
-	if edge > 0 {
-		// The three lower edges keep their hairline: they are the page's own.
-		// The top edge's is dropped once it has tucked under the band.
-		if topTucked {
-			sheet = sheet.BorderWidth(0, 1, 1, 1).BorderColor(theme.CardBorder(dark).Alpha(edge))
-		} else {
-			sheet = sheet.Border(1, theme.CardBorder(dark).Alpha(edge))
-		}
-		sheet = theme.CardShadows(sheet, dark, edge)
-	}
-	_ = sheet.Radius(frame.Radius[0], frame.Radius[1], frame.Radius[2], frame.Radius[3]).
-		Opacity(frame.SheetAlpha).IgnoreInput(true)
+	return v
 }
 
 // sheetEdgeAt is how much of the card's hairline and shadow the sheet still

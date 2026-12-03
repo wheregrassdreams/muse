@@ -215,6 +215,10 @@ type App struct {
 	// only: the document, tab and history state are already the target's.
 	reveal    homeReveal
 	revealNow revealFrame
+	// revealNoteDraws counts the frames the flight has drawn the note in,
+	// so the headless tests can prove the ink layer is real even where the
+	// environment cannot shape the glyphs.
+	revealNoteDraws int
 	// collection-first sidebar state
 	librarySnapshot      library.Snapshot
 	libraryRoot          string

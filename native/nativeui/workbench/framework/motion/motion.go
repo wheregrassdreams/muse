@@ -69,30 +69,46 @@ type Spring struct {
 // through a retarget instead of restarting it from rest. The first call, and a
 // clock that went backwards, only anchor At.
 func (s *Spring) Advance(now time.Time) {
-	if s.Value == s.Target {
-		s.Velocity, s.At = 0, now
-		return
-	}
-	if s.At.IsZero() || now.Before(s.At) {
-		s.At = now
-		return
-	}
-	omega, zeta := frequency(), dampingRatio()
-	for left := now.Sub(s.At); left > 0; {
-		dt := min(left, Substep)
-		left -= dt
-		s.Value, s.Velocity = step(s.Value, s.Velocity, s.Target, omega, zeta, float32(dt.Seconds()))
-		if landed(s.Value-s.Target, s.Velocity) {
-			s.Value, s.Velocity, s.At = s.Target, 0, now
-			return
-		}
-	}
-	s.At = now
+	s.Value, s.Velocity, s.At = advanceScalar(s.At, now, s.Value, s.Velocity, s.Target,
+		frequency(), dampingRatio(), SettleDistance, SettleVelocity)
 }
 
 // Landed reports whether the spring sits on its target to within the settle
 // thresholds and has stopped.
 func (s *Spring) Landed() bool { return landed(s.Value-s.Target, s.Velocity) }
+
+// Progress is one axis on the house integrator for a value that is a fraction
+// rather than a distance in DIPs — a 0..1 progress — so it settles on its own
+// thresholds instead of the house 0.05 DIP, which would snap a normalized
+// value five percent early. Its velocity is in progress per second.
+//
+// A transition that interpolates one progress, as the home card's sheet does,
+// uses this: the position and the radii all read the one value, so no edge can
+// arrive on its own. Response and Damping of zero keep the house spring's.
+type Progress struct {
+	Value, Velocity, Target float32
+	// At is when the spring last advanced; zero anchors the first frame.
+	At time.Time
+	// Response and Damping tune this progress's spring; zero is the house
+	// spring's.
+	Response time.Duration
+	Damping  float32
+	// SettleDistance and SettleVelocity are where the value is pronounced
+	// landed, in progress per second for the latter.
+	SettleDistance, SettleVelocity float32
+}
+
+// Advance moves the progress to now under the same integrator as Spring.Advance.
+func (p *Progress) Advance(now time.Time) {
+	p.Value, p.Velocity, p.At = advanceScalar(p.At, now, p.Value, p.Velocity, p.Target,
+		frequencyFor(p.Response), dampingFor(p.Damping), p.SettleDistance, p.SettleVelocity)
+}
+
+// Landed reports whether the progress sits on its target to within its settle
+// thresholds and has stopped.
+func (p *Progress) Landed() bool {
+	return landedAt(p.Value-p.Target, p.Velocity, p.SettleDistance, p.SettleVelocity)
+}
 
 // Vec2Spring is two axes on the house spring, sharing one clock: X and Y are
 // independent, so a diagonal move arrives on both at once.
@@ -177,10 +193,49 @@ func (s *RectSpring) Landed() bool {
 }
 
 // frequency is the spring's angular frequency, from the house period.
-func frequency() float32 { return float32(2*math.Pi) / float32(Response.Seconds()) }
+func frequency() float32 { return frequencyFor(Response) }
+
+// frequencyFor is the angular frequency of a spring with period response;
+// zero is the house period.
+func frequencyFor(response time.Duration) float32 {
+	if response <= 0 {
+		response = Response
+	}
+	return float32(2*math.Pi) / float32(response.Seconds())
+}
 
 // dampingRatio is the house damping ratio.
-func dampingRatio() float32 { return float32(Damping) }
+func dampingRatio() float32 { return dampingFor(Damping) }
+
+// dampingFor is a damping ratio, the house one at zero.
+func dampingFor(damping float32) float32 {
+	if damping <= 0 {
+		return float32(Damping)
+	}
+	return damping
+}
+
+// advanceScalar steps one axis from at to now, snapping exactly onto target
+// once it is within distance of it and slower than velocity. The integrator is
+// the house one; the thresholds are the caller's, so a value in DIPs and a
+// value that is a fraction can both be pronounced landed where they belong.
+func advanceScalar(at, now time.Time, value, velocity, target, omega, zeta, distance, velocityLimit float32) (float32, float32, time.Time) {
+	if value == target {
+		return value, 0, now
+	}
+	if at.IsZero() || now.Before(at) {
+		return value, velocity, now
+	}
+	for left := now.Sub(at); left > 0; {
+		dt := min(left, Substep)
+		left -= dt
+		value, velocity = step(value, velocity, target, omega, zeta, float32(dt.Seconds()))
+		if landedAt(value-target, velocity, distance, velocityLimit) {
+			return target, 0, now
+		}
+	}
+	return value, velocity, now
+}
 
 // step is one semi-implicit Euler step of
 //
@@ -198,6 +253,9 @@ func step(x, v, target, omega, zeta, h float32) (float32, float32) {
 
 // landed is the settle test for one axis: close enough and slow enough that
 // the next frame may put it exactly on its target.
-func landed(d, v float32) bool {
-	return d > -SettleDistance && d < SettleDistance && v > -SettleVelocity && v < SettleVelocity
+func landed(d, v float32) bool { return landedAt(d, v, SettleDistance, SettleVelocity) }
+
+// landedAt is landed with the caller's thresholds.
+func landedAt(d, v, distance, velocity float32) bool {
+	return d > -distance && d < distance && v > -velocity && v < velocity
 }

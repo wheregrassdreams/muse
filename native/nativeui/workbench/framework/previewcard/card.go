@@ -345,6 +345,12 @@ type ViewModel struct {
 	// OnClick opens the note; OnDismiss closes a floating card.
 	OnClick   func()
 	OnDismiss func()
+	// NoPressWash keeps the paper its own colour while the card is pressed.
+	// A host that opens a transition from the card asks for this: the wash
+	// darkens the sheet on the press, a frame before anything moves, which
+	// reads as a flash at the start of the flight. The default (false) keeps
+	// the press feedback other surfaces have.
+	NoPressWash bool
 	// OnExpand asks the host to open the note in its own pane. Nil draws
 	// no affordance.
 	OnExpand func()

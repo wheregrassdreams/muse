@@ -103,13 +103,20 @@ func TestHomeCardExpandsIntoTheNotePage(t *testing.T) {
 	if a.revealNow.SheetAlpha != 0 {
 		t.Fatalf("the sheet starts at alpha %v, want the card itself", a.revealNow.SheetAlpha)
 	}
+	if !sameRect(a.revealNow.Content, anchor) {
+		t.Fatalf("the note starts at %+v, want the clicked card %+v", a.revealNow.Content, anchor)
+	}
 	if target.W <= anchor.W || target.H <= anchor.H {
 		t.Fatalf("page %+v is not larger than the card %+v", target, anchor)
 	}
+	if a.revealNoteDraws == 0 {
+		t.Fatal("the flight never drew the note's content")
+	}
 
-	// Halfway: every edge is strictly between the two rects, and the canvas
-	// below the sheet has not become paper yet.
-	tt.Advance(105 * time.Millisecond)
+	// Early in the flight: the paper and the note are both between the card
+	// and the page, the ink is up, and the note layer is the real workspace.
+	// One frame after the click, while the sheet's own fade is still running.
+	tt.Advance(20 * time.Millisecond)
 	mid := a.revealNow
 	if !mid.Live || !mid.Bare {
 		t.Fatalf("mid-flight frame is live=%v bare=%v", mid.Live, mid.Bare)
@@ -117,33 +124,28 @@ func TestHomeCardExpandsIntoTheNotePage(t *testing.T) {
 	if mid.Sheet == anchor || mid.Sheet == target {
 		t.Fatalf("mid sheet = %+v, want a size between the card and the page", mid.Sheet)
 	}
-	for _, edge := range []struct {
-		name      string
-		from, mid float32
-	}{
-		{"x", anchor.X, mid.Sheet.X},
-		{"y", anchor.Y, mid.Sheet.Y},
-	} {
-		if edge.mid >= edge.from {
-			t.Fatalf("mid sheet %s = %v, want it moving toward the page from %v", edge.name, edge.mid, edge.from)
-		}
+	if mid.Sheet.X >= anchor.X || mid.Sheet.Y >= anchor.Y {
+		t.Fatalf("mid sheet %+v, want it moving toward the page from %+v", mid.Sheet, anchor)
 	}
-	for _, edge := range []struct {
-		name      string
-		from, mid float32
-	}{
-		{"w", anchor.W, mid.Sheet.W},
-		{"h", anchor.H, mid.Sheet.H},
-	} {
-		if edge.mid <= edge.from {
-			t.Fatalf("mid sheet %s = %v, want it growing from %v", edge.name, edge.mid, edge.from)
-		}
+	if mid.Sheet.W <= anchor.W || mid.Sheet.H <= anchor.H || mid.Sheet.W >= target.W || mid.Sheet.H >= target.H {
+		t.Fatalf("mid sheet %+v is not between the card %+v and the page %+v", mid.Sheet, anchor, target)
 	}
-	if mid.Sheet.W >= target.W || mid.Sheet.H >= target.H {
-		t.Fatalf("mid sheet %+v already the page %+v", mid.Sheet, target)
+	if mid.Content.W <= anchor.W || mid.Content.H <= anchor.H || mid.Content.W >= mid.Sheet.W || mid.Content.H >= mid.Sheet.H {
+		t.Fatalf("mid note page %+v is not mapped inside the paper %+v", mid.Content, mid.Sheet)
 	}
-	// The sheet is opaque paper; the page's far corner it has not reached yet
-	// is still the overview's canvas.
+	if mid.ContentAlpha >= 1 || mid.ContentAlpha <= 0.5 {
+		t.Fatalf("mid note ink alpha = %v, want it up but still arriving", mid.ContentAlpha)
+	}
+	if mid.HomeAlpha >= 0.5 {
+		t.Fatalf("mid overview alpha = %v, want it receding", mid.HomeAlpha)
+	}
+	if wantsH := target.H / target.W; mid.Sheet.H/mid.Sheet.W < wantsH-0.35 {
+		// The page is wider than the card; the sheet must be on its way to the
+		// page's proportions, not a card merely moved.
+		t.Fatalf("mid sheet aspect = %.2f, page %.2f", mid.Sheet.H/mid.Sheet.W, wantsH)
+	}
+	// The paper covers the content; the page's far corner the sheet has not
+	// reached yet is still the window behind the receding overview.
 	img := tt.Image()
 	if d := paletteDistance(img, int(mid.Sheet.X+mid.Sheet.W/2), int(mid.Sheet.Y+mid.Sheet.H/2), theme.Paper(false)); d > 10 {
 		t.Fatalf("the flying sheet is not paper at its centre: distance %d", d)
@@ -171,6 +173,41 @@ func TestHomeCardExpandsIntoTheNotePage(t *testing.T) {
 	}
 	if !tt.HasText("Card Alpha") {
 		t.Fatalf("the note's content is not on the page; texts=%q", tt.Texts())
+	}
+}
+
+// TestPressingAHomeCardHoldsTheFlight: the note opens on the release, as it
+// always did, and holding the card neither starts the flight nor changes the
+// card's paper. The first flight frame is the overview the press began on.
+func TestPressingAHomeCardHoldsTheFlight(t *testing.T) {
+	a, tt, _ := homeCanvasFixture(t)
+	tt.SetWindowActive(true)
+	openOverview(t, tt)
+	card := homeCardRect(t, tt, "Card Alpha")
+	x, y := card.X+card.W/2, card.Y+card.H/2
+
+	tt.Move(x, y)
+	tt.Frame()
+	before := cloneImage(tt.Image())
+	tt.Press(x, y)
+	tt.Frame()
+	if !a.homeVisible || !a.reveal.flight.Start.IsZero() || a.revealNow.Live {
+		t.Fatalf("the press opened the note: home=%v live=%v", a.homeVisible, a.revealNow.Live)
+	}
+	if diff := differentPixels(before, tt.Image(), card); diff > 0 {
+		t.Fatalf("the card changed under the press: %d pixels", diff)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if !a.homeVisible || !a.reveal.flight.Start.IsZero() {
+		t.Fatal("holding the card started the flight before the release")
+	}
+	tt.Release(x, y)
+	tt.Frame()
+	if a.homeVisible || !a.revealNow.Live {
+		t.Fatalf("the release did not start the flight: home=%v live=%v", a.homeVisible, a.revealNow.Live)
+	}
+	if diff := differentPixels(before, tt.Image(), a.revealNow.homePane); diff > 0 {
+		t.Fatalf("the flight's first frame differs from the overview by %d pixels", diff)
 	}
 }
 
@@ -436,6 +473,16 @@ func TestRevealTargetNeedsAPage(t *testing.T) {
 	if target.Radius != [4]float32{0, 0, 10, 10} {
 		t.Fatalf("card sheet radii = %v, want square under the strip and rounded at the page", target.Radius)
 	}
+	if want := (ui.Rect{X: 9, Y: 53, W: 882, H: 638}); target.Page != want {
+		t.Fatalf("card note page = %+v, want the canvas rect %+v", target.Page, want)
+	}
+	cardOut, ok := revealTarget(content, false, true)
+	if !ok {
+		t.Fatal("a card canvas with a chrome strip produced no landing page")
+	}
+	if want := (ui.Rect{X: 9, Y: 45, W: 882, H: 646}); cardOut.Page != want {
+		t.Fatalf("card note page beside a chrome strip = %+v, want %+v", cardOut.Page, want)
+	}
 
 	flatIn, ok := revealTarget(content, true, false)
 	if !ok {
@@ -447,6 +494,9 @@ func TestRevealTargetNeedsAPage(t *testing.T) {
 	if flatIn.Radius != [4]float32{} {
 		t.Fatalf("flat sheet radii = %v, want square", flatIn.Radius)
 	}
+	if flatIn.Page != flatIn.Rect {
+		t.Fatalf("flat note page = %+v, want the whole sheet %+v", flatIn.Page, flatIn.Rect)
+	}
 	flatOut, ok := revealTarget(content, true, true)
 	if !ok {
 		t.Fatal("a flat canvas with a chrome strip produced no landing page")
@@ -454,6 +504,57 @@ func TestRevealTargetNeedsAPage(t *testing.T) {
 	if want := (ui.Rect{X: 0, Y: 88, W: 900, H: 612}); flatOut.Rect != want {
 		t.Fatalf("flat sheet under the chrome strip and the header = %+v, want %+v", flatOut.Rect, want)
 	}
+}
+
+// TestFlightCarriesTheNoteInk: while the sheet is in the air, the pixels
+// inside it are the note's own page, not blank paper. The headless tester on a
+// host without text shaping paints no glyphs at all, so the test first proves
+// the environment can draw ink on a normal page and skips where it cannot.
+func TestFlightCarriesTheNoteInk(t *testing.T) {
+	a, tt, _ := homeCanvasFixture(t)
+	tt.SetWindowActive(true)
+
+	// A normal note page: is this environment drawing ink at all?
+	openOverview(t, tt)
+	pill, ok := tt.Find("Card Beta")
+	if !ok || pill.Y > 60 {
+		t.Fatalf("no tab pill to open a note normally; rect=%+v texts=%q", pill, tt.Texts())
+	}
+	tt.ClickAt(pill.X+10, pill.Y+pill.H/2)
+	tt.Frame()
+	tt.Advance(120 * time.Millisecond)
+	page := a.paneRect
+	if ink := pageInk(tt.Image(), page, 24); ink == 0 {
+		t.Skip("this headless host cannot shape text, so no page has ink to compare")
+	}
+
+	openOverview(t, tt)
+	openCard(t, tt, "Card Alpha")
+	tt.Advance(45 * time.Millisecond)
+	if !a.revealNow.Live || a.revealNow.Landing {
+		t.Fatalf("no flying frame to sample: live=%v landing=%v", a.revealNow.Live, a.revealNow.Landing)
+	}
+	content := a.revealNow.Content
+	if ink := pageInk(tt.Image(), content, 2); ink == 0 {
+		t.Fatalf("the flying page at %+v is blank paper; want the note's ink on it", content)
+	}
+}
+
+// pageInk counts the pixels inside rect that are not the paper, inset by
+// margin to leave its own edge out.
+func pageInk(img *image.RGBA, rect ui.Rect, margin float32) int {
+	paper := theme.Paper(false)
+	left, top := int(rect.X+margin), int(rect.Y+margin)
+	right, bottom := int(rect.X+rect.W-margin), int(rect.Y+rect.H-margin)
+	ink := 0
+	for y := max(top, 0); y < min(bottom, img.Bounds().Dy()); y++ {
+		for x := max(left, 0); x < min(right, img.Bounds().Dx()); x++ {
+			if paletteDistance(img, x, y, paper) > 12 {
+				ink++
+			}
+		}
+	}
+	return ink
 }
 
 // cloneImage copies the tester's frame, whose buffer the next frame reuses.

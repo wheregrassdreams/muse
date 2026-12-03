@@ -11,9 +11,9 @@ import (
 
 // The transition is easier to judge in pixels than in assertions. Set
 // HOME_REVEAL_CAPTURE to a directory to write the frames that matter: the
-// click (the overview still whole), the flight's midpoint (the sheet flying
-// with the overview receding), the sheet as it reaches the page, and the
-// landing (the plain note page):
+// click (the overview still whole), the flight at 45 ms (the sheet and the
+// note's page flying with the overview receding), at 105 ms (the page almost
+// arrived), and the landing (the plain note page):
 //
 //	HOME_REVEAL_CAPTURE=../../docs/images/home-card-transition \
 //	  go test ./nativeui -run TestCaptureHomeCardTransition
@@ -38,17 +38,17 @@ func TestCaptureHomeCardTransition(t *testing.T) {
 		tt.Frame()
 		writeRevealShot(t, out, "flight-0ms", dark, tt.Image())
 
-		tt.Advance(105 * time.Millisecond)
+		tt.Advance(45 * time.Millisecond)
 		if !a.revealNow.Live {
 			t.Fatal("no flight to capture at its midpoint")
 		}
-		writeRevealShot(t, out, "flight-105ms", dark, tt.Image())
+		writeRevealShot(t, out, "flight-45ms", dark, tt.Image())
 
-		tt.Advance(85 * time.Millisecond)
+		tt.Advance(60 * time.Millisecond)
 		if !a.revealNow.Live || !a.revealNow.Bare {
 			t.Fatal("no flight to capture as it reaches the page")
 		}
-		writeRevealShot(t, out, "flight-190ms", dark, tt.Image())
+		writeRevealShot(t, out, "flight-105ms", dark, tt.Image())
 
 		tt.Advance(400 * time.Millisecond)
 		writeRevealShot(t, out, "flight-landed", dark, tt.Image())

@@ -73,7 +73,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			label = m.Title
 		}
 		cardEl = cardEl.Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer).OnClick(m.OnClick)
-		if m.Surface.Paper && cardEl.Pressed() {
+		if m.Surface.Paper && !m.NoPressWash && cardEl.Pressed() {
 			cardEl = cardEl.Background(theme.SidebarSelected(m.Dark).Over(theme.Paper(m.Dark)))
 		}
 	}
