@@ -2,13 +2,27 @@ package tableui
 
 import (
 	"image/color"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/grip"
-	tabletheme "muse/theme"
+)
+
+const (
+	// handleReach is how far a handle's hit area reaches across the table's
+	// edge: the strip is the target, and the pointer finds it from both sides.
+	handleReach float32 = 9
+	// handleOpen and handleClose time the strip growing into its plate and
+	// shrinking back. The plate is mostly there before the grip dots arrive,
+	// so the dots read as the mark's content, not as a second appearance.
+	handleOpen    = 120 * time.Millisecond
+	handleClose   = 180 * time.Millisecond
+	handleFrame   = 16 * time.Millisecond
+	handlePlateAt = 0.2
+	handleGripAt  = 0.55
 )
 
 type tableHandleKey struct {
@@ -39,10 +53,13 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 			if item.HorizontalOffset > 0 {
 				continue // the table's true left edge is outside its viewport
 			}
+			// The strip is the handle's home: its hit area reaches across the
+			// table's edge, so the pointer finds it from either side and no
+			// control sits outside the table any more.
 			r := ui.Rect{
-				X: viewport.X + item.Bounds.X - 18,
+				X: viewport.X + item.Bounds.X - handleReach,
 				Y: viewport.Y + item.Bounds.Y + (item.Rows[row]+item.Rows[row+1])/2 - textSize*1.15/2 - frame.ScrollY,
-				W: 14, H: textSize * 1.15,
+				W: 2 * handleReach, H: textSize * 1.15,
 			}
 			if visibleHandle(r, viewport) {
 				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Rows, row, r, locales.EditorSelectRow(row+1), textSize, accent, dark)
@@ -55,9 +72,9 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 				continue
 			}
 			r := ui.Rect{
-				X: viewport.X + (left+right)/2 - 10,
-				Y: viewport.Y + item.Bounds.Y - 18 - frame.ScrollY,
-				W: 20, H: 14,
+				X: viewport.X + (left+right)/2 - handleReach - 6,
+				Y: viewport.Y + item.Bounds.Y - handleReach - frame.ScrollY,
+				W: 2*handleReach + 12, H: 2 * handleReach,
 			}
 			if visibleHandle(r, viewport) {
 				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Columns, col, r, locales.EditorSelectColumn(col+1), textSize, accent, dark)
@@ -102,38 +119,80 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 				return false
 			})
 		_, _, over := el.PointerPosition()
+		// Two distances, two questions. The strip belongs to the pointer's
+		// row or column and shows from anywhere in it, as it always did; the
+		// plate it grows into is the pointer coming close to the strip itself.
 		hoverRow, hoverCol := HoverAxes(item, pointer)
-		hot := axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index
-		// hot is the pointer's cell standing beside this handle, not the
-		// handle being held: a held handle paints through the frame's drag
-		// preview. A pointer that is dragging past is no proximity.
-		if (over || hot) && !ctx.HoverSuppressed() {
-			ctx.After(40 * time.Millisecond)
-			el.Draw(func(p *ui.Painter, r ui.Rect) {
-				colors := tabletheme.MarkdownColors(dark)
-				bg := colorFromTheme(colors.TableControlBackground)
-				ink := grip.Ink(p.Theme(), dark)
-				accent = accent.Alpha(0.5)
-				cx, cy := r.X+r.W/2, r.Y+r.H/2
-				if axis == table.Rows {
-					p.Fill(ui.Rect{X: viewport.X + item.Bounds.X - 1.5, Y: cy - 9, W: 3, H: 18}, accent, 1.5)
-					if over {
-						plate := ui.Rect{X: cx - 5, Y: cy - 12, W: 10, H: 24}
-						p.Fill(plate, bg, 5)
-						grip.Grip(p, plate, grip.Vertical, ink)
-					}
-				} else {
-					p.Fill(ui.Rect{X: cx - 10, Y: viewport.Y + item.Bounds.Y - frame.ScrollY - 1.5, W: 20, H: 3}, accent, 1.5)
-					if over {
-						plate := ui.Rect{X: cx - 12, Y: cy - 5, W: 24, H: 10}
-						p.Fill(plate, bg, 5)
-						grip.Grip(p, plate, grip.Horizontal, ink)
-					}
-				}
-			})
+		hot := (axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index) &&
+			!ctx.HoverSuppressed()
+		active := over && !ctx.HoverSuppressed()
+		now := ctx.Now()
+		since, growing := c.host.HandlePhase(handlePhaseKey(frame.ScopeID, item.LineStart, axis, index), active, now)
+		grow := handleGrow(since, now, growing)
+		// The strip shows whenever the pointer is in its row or column; it
+		// only leaves once the pointer has gone and the growth has settled.
+		if !hot && !over && grow <= 0 {
+			return
 		}
+		if grow < 1 {
+			ctx.After(handleFrame)
+		}
+		el.Draw(func(p *ui.Painter, r ui.Rect) {
+			// The mark is the strip's own colour: what grows is the accent
+			// line, so the plate it becomes stays accent and only the dots
+			// arrive on top of it.
+			ink := ui.RGBA(255, 255, 255, 1)
+			cx, cy := r.X+r.W/2, r.Y+r.H/2
+			// The strip and the plate are the same mark at two sizes: the
+			// strip lies along the table's edge, the plate is what it becomes.
+			var strip, plate ui.Rect
+			var orient grip.Axis
+			if axis == table.Rows {
+				strip = ui.Rect{X: cx - 1.5, Y: cy - 9, W: 3, H: 18}
+				plate = ui.Rect{X: cx - 5, Y: cy - 12, W: 10, H: 24}
+				orient = grip.Vertical
+			} else {
+				strip = ui.Rect{X: cx - 10, Y: cy - 1.5, W: 20, H: 3}
+				plate = ui.Rect{X: cx - 12, Y: cy - 5, W: 24, H: 10}
+				orient = grip.Horizontal
+			}
+			mark := ui.Rect{
+				X: lerp(strip.X, plate.X, grow), Y: lerp(strip.Y, plate.Y, grow),
+				W: lerp(strip.W, plate.W, grow), H: lerp(strip.H, plate.H, grow),
+			}
+			// The strip is half-strength at rest; growing firms it up, so the
+			// plate reads as the same mark, denser. The plate is fully rounded
+			// at every size it passes through: the mark swells into a pill
+			// rather than a rectangle with softened corners.
+			p.Fill(mark, accent.Alpha(0.5+0.5*grow), min(mark.W, mark.H)/2)
+			if grow > handleGripAt {
+				grip.Grip(p, mark, orient, ink)
+			}
+		})
 	})
 }
+
+// handlePhaseKey names one handle across frames for the host's clock.
+func handlePhaseKey(scopeID uint64, lineStart int, axis table.Axis, index int) string {
+	return strconv.FormatUint(scopeID, 10) + ":" + strconv.Itoa(lineStart) + ":" +
+		strconv.Itoa(int(axis)) + ":" + strconv.Itoa(index)
+}
+
+// handleGrow is how far the strip has grown into its plate: it opens over
+// handleOpen when the pointer arrives and closes over handleClose after it
+// leaves, so a sweep across the table does not leave marks behind.
+func handleGrow(since, now time.Time, growing bool) float32 {
+	if since.IsZero() {
+		return 0
+	}
+	t := float32(now.Sub(since))
+	if growing {
+		return ui.EaseOut(min(max(t/float32(handleOpen), 0), 1))
+	}
+	return 1 - ui.EaseOut(min(max(t/float32(handleClose), 0), 1))
+}
+
+func lerp(a, b, t float32) float32 { return a + (b-a)*t }
 
 func pointerForEvent(bounds, viewport ui.Rect, scrollY float32, event ui.InputEvent) Point {
 	return Point{X: bounds.X + event.X - viewport.X, Y: bounds.Y + event.Y - viewport.Y + scrollY}
@@ -145,9 +204,6 @@ func visibleHandle(r, viewport ui.Rect) bool {
 
 func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	x, y := viewport.X+item.Bounds.X, viewport.Y+item.Bounds.Y-scrollY
-	colors := tabletheme.MarkdownColors(dark)
-	background := colorFromTheme(colors.TableControlBackground).Alpha(0.7)
-	ink := colorFromTheme(colors.TableControlInk)
 	ctx.After(16 * time.Millisecond)
 	ui.Overlay(ctx, func() {
 		ui.Box(ctx.Key(tableHandleKey{scopeID, item.LineStart, drag.Axis, drag.Index})).Absolute().Left(viewport.X).Top(viewport.Y).Width(viewport.W).Height(viewport.H).
@@ -170,24 +226,9 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, item Table
 				return false
 			}).Draw(func(p *ui.Painter, _ ui.Rect) {
 			p.Clip(viewport, 0, func() {
-				var thumb ui.Rect
-				if drag.Axis == table.Rows {
-					rail := ui.Rect{X: x - 17, Y: y, W: 14, H: item.Bounds.H}
-					p.Fill(rail, background, 7)
-					cy := max(y+14, min(viewport.Y+drag.Position-scrollY, y+item.Bounds.H-14))
-					thumb = ui.Rect{X: rail.X + 1, Y: cy - 14, W: 12, H: 28}
-				} else {
-					rail := ui.Rect{X: x, Y: y - 17, W: item.Viewport.W, H: 14}
-					p.Fill(rail, background, 7)
-					cx := max(x+14, min(viewport.X+drag.Position, x+item.Viewport.W-14))
-					thumb = ui.Rect{X: cx - 14, Y: rail.Y + 1, W: 28, H: 12}
-				}
-				p.Fill(thumb, ink, 6)
-				thumbAxis := grip.Vertical
-				if drag.Axis == table.Columns {
-					thumbAxis = grip.Horizontal
-				}
-				grip.Grip(p, thumb, thumbAxis, p.Theme().AccentText)
+				// A row or column is carried the way a block is: the table shows
+				// where it would land, and nothing slides along a track. The
+				// bar is the same marker the block drag drops with.
 				if drag.Moving && (drag.Gap < drag.First || drag.Gap > drag.Last+1) {
 					clip := ui.Rect{X: x - 2, Y: y - 2, W: item.Viewport.W + 4, H: item.Bounds.H + 4}
 					p.Clip(clip, 0, func() {
