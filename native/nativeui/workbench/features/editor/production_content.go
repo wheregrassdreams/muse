@@ -6,8 +6,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	"muse/nativeui/workbench/features/editor/navigationrail"
-	markdownui "muse/nativeui/workbench/framework/markdown"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
 const diagramPainterCacheLimit = 8

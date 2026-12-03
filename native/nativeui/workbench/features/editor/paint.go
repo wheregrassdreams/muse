@@ -125,6 +125,11 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	if e.blockDrag.dragging {
 		e.blockGhostSnapshot(p, ox, oy)
 	}
+	// A carried table band is copied the same way: from this pass's frame,
+	// before the overlay chrome is painted over it.
+	if e.tableHandleDrag != nil {
+		e.tableGhostSnapshot(p, ox, oy)
+	}
 	if hit, ok := e.imageChromeHit(); ok {
 		e.paintImageGrip(hit)
 	}
