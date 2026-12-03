@@ -47,6 +47,9 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 		if frame.Drag != nil {
 			if frame.Drag.LineStart == item.LineStart {
 				c.paintHandleDrag(ctx, viewport, Point{X: pointer.X, Y: pointer.Y}, item, *frame.Drag, frame.ScrollY, frame.ScopeID, dark)
+				// The handle is held, not dismissed: it stays in the hand at
+				// full size while the band it carries follows the pointer.
+				c.paintHeldHandle(ctx, viewport, pointer, item, *frame.Drag, frame.ScrollY, frame.ScopeID, dark)
 			}
 			continue
 		}
@@ -238,8 +241,19 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 		// The band itself follows the hand, ghosted, exactly as a carried block
 		// does: the pixels are the host's, the place is the pointer's.
 		if drag.Ghost != nil && drag.GhostW > 0 && drag.GhostH > 0 {
-			gx := min(max(viewport.X+pointer.X+handleGhostOffsetX, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
-			gy := min(max(viewport.Y+pointer.Y+handleGhostOffsetY, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
+			// The band is carried by the point it was grabbed at: the ghost
+			// keeps the press's place inside itself under the pointer, so it
+			// reads as the same band under the same hand, not as a copy that
+			// jumped away from the cursor.
+			dx, dy := handleGhostOffsetX, handleGhostOffsetY
+			if grabX, grabY, ok := dragGrabOffset(item, drag); ok {
+				dx, dy = grabX, grabY
+			}
+			// The pointer arrives in document space (it is what the cell hit
+			// test reads), so the page's scroll comes off once, here, where
+			// the overlay is placed in window space.
+			gx := min(max(viewport.X+pointer.X-dx, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
+			gy := min(max(viewport.Y+pointer.Y-scrollY-dy, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
 			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
 			ui.Overlay(ctx, func() {
 				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
@@ -266,11 +280,60 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 	})
 }
 
+// paintHeldHandle keeps the handle under the pointer for as long as the drag
+// runs. A press that made a grip vanish would read as a click that swallowed
+// its own affordance; held, the plate is what the hand is holding.
+func (c Component) paintHeldHandle(ctx *ui.Context, viewport ui.Rect, pointer ui.Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
+	// The plate stays on the edge it grew from: it slides along the table's
+	// own border with the hand instead of drifting to wherever inside the
+	// strip the press happened to land.
+	var plate ui.Rect
+	axis := grip.Vertical
+	if drag.Axis == table.Rows {
+		x := viewport.X + item.Bounds.X
+		plate = ui.Rect{X: x - 5, Y: viewport.Y + pointer.Y - scrollY - 12, W: 10, H: 24}
+	} else {
+		y := viewport.Y + item.Bounds.Y - scrollY
+		plate = ui.Rect{X: viewport.X + pointer.X - 12, Y: y - 5, W: 24, H: 10}
+		axis = grip.Horizontal
+	}
+	accent := ctx.Theme().Accent
+	ui.Overlay(ctx, func() {
+		ui.Box(ctx.Key(tableHeldKey{scopeID, item.LineStart})).Absolute().
+			Left(plate.X).Top(plate.Y).Width(plate.W).Height(plate.H).IgnoreInput(true).
+			Draw(func(p *ui.Painter, box ui.Rect) {
+				p.Fill(box, accent, min(box.W, box.H)/2)
+				grip.Grip(p, box, axis, ui.RGBA(255, 255, 255, 1))
+			})
+	})
+}
+
+// dragGrabOffset is where the press landed inside the band, in the component's
+// coordinates, so the ghost can keep it under the pointer.
+func dragGrabOffset(item Table, drag DragPreview) (dx, dy float32, ok bool) {
+	if drag.Axis == table.Rows {
+		if drag.First < 0 || drag.First >= len(item.Rows) {
+			return 0, 0, false
+		}
+		return drag.StartX - item.Bounds.X, drag.StartY - (item.Bounds.Y + item.Rows[drag.First]), true
+	}
+	if drag.First < 0 || drag.First >= len(item.Columns) {
+		return 0, 0, false
+	}
+	return drag.StartX - (item.Bounds.X + item.Columns[drag.First] - item.HorizontalOffset), drag.StartY - item.Bounds.Y, true
+}
+
+// tableHeldKey keys the plate a drag keeps in its hand.
+type tableHeldKey struct {
+	scopeID   uint64
+	lineStart int
+}
+
 // The carried band's ghost keeps the block drag's reading: a little clear of
 // the pointer, at the same strength.
 const (
-	handleGhostOffsetX float32 = 12
-	handleGhostOffsetY float32 = 8
+	handleGhostOffsetX float32 = 18
+	handleGhostOffsetY float32 = 16
 	handleGhostAlpha   float32 = 0.6
 )
 

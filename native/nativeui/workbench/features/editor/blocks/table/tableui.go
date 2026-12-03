@@ -194,6 +194,10 @@ type DragPreview struct {
 	First, Last    int
 	Index, Gap     int
 	Position       float32
+	// StartX and StartY are where the press landed, in the component's own
+	// coordinates: the ghost keeps that point under the pointer, so the band is
+	// carried by the place it was grabbed.
+	StartX, StartY float32
 	Moving         bool
 }
 

@@ -14,11 +14,13 @@ type saveActionsEditing struct {
 	state    documentapp.SessionState
 }
 
-func (e *saveActionsEditing) Snapshot() documentapp.EditingSnapshot { return e.snapshot }
+func (e *saveActionsEditing) Snapshot() documentapp.EditingSnapshot      { return e.snapshot }
 func (e *saveActionsEditing) PersistenceState() documentapp.SessionState { return e.state }
-func (*saveActionsEditing) BeginSave(time.Time) (documentapp.SaveRequest, bool) { return documentapp.SaveRequest{}, false }
-func (*saveActionsEditing) StartSave(documentapp.SaveRequest)                  {}
-func (*saveActionsEditing) CompleteSave(documentapp.SaveResult) bool             { return false }
+func (*saveActionsEditing) BeginSave(time.Time) (documentapp.SaveRequest, bool) {
+	return documentapp.SaveRequest{}, false
+}
+func (*saveActionsEditing) StartSave(documentapp.SaveRequest)        {}
+func (*saveActionsEditing) CompleteSave(documentapp.SaveResult) bool { return false }
 func (*saveActionsEditing) InvalidatePendingSave(string) (documentapp.SaveResult, bool, error) {
 	return documentapp.SaveResult{}, false, nil
 }
@@ -33,15 +35,17 @@ func (e *saveActionsEditing) Relocate(path string, revision document.Revision, s
 	e.snapshot.Path, e.snapshot.Revision, e.snapshot.DiskSource = path, revision, source
 	return nil
 }
-func (*saveActionsEditing) DeferExternal(document.Note) bool       { return false }
-func (*saveActionsEditing) TakeDeferredExternal() (document.Note, bool) { return document.Note{}, false }
-func (*saveActionsEditing) ReplaceUser(string) error               { return nil }
-func (*saveActionsEditing) ReplaceSystem(string) error             { return nil }
-func (*saveActionsEditing) ClearAutosave()                         {}
-func (*saveActionsEditing) ClearMetadataDeadline()                 {}
-func (*saveActionsEditing) SetConflict(string)                     {}
-func (*saveActionsEditing) PreserveDraft() (string, error)          { return "", nil }
-func (*saveActionsEditing) DeleteDraft(string) error                { return nil }
+func (*saveActionsEditing) DeferExternal(document.Note) bool { return false }
+func (*saveActionsEditing) TakeDeferredExternal() (document.Note, bool) {
+	return document.Note{}, false
+}
+func (*saveActionsEditing) ReplaceUser(string) error       { return nil }
+func (*saveActionsEditing) ReplaceSystem(string) error     { return nil }
+func (*saveActionsEditing) ClearAutosave()                 {}
+func (*saveActionsEditing) ClearMetadataDeadline()         {}
+func (*saveActionsEditing) SetConflict(string)             {}
+func (*saveActionsEditing) PreserveDraft() (string, error) { return "", nil }
+func (*saveActionsEditing) DeleteDraft(string) error       { return nil }
 
 func TestSaveActionsRequestsSaveAsForUntitledNote(t *testing.T) {
 	editing := &saveActionsEditing{}
@@ -51,8 +55,8 @@ func TestSaveActionsRequestsSaveAsForUntitledNote(t *testing.T) {
 		Workflows: func() documentapp.SessionWorkflows {
 			return documentapp.SessionWorkflows{Editing: editing, Save: func(string, string, document.Revision) error { return nil }}
 		},
-		CurrentPath:  func() string { return "" },
-		UntitledName: func() string { return "Untitled note" },
+		CurrentPath:   func() string { return "" },
+		UntitledName:  func() string { return "Untitled note" },
 		RequestSaveAs: func(path string) { requested = path },
 		NotifyError:   func(err error) { reported = err },
 	})

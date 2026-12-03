@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/markdown/images"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"muse/markdown/images"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	render "muse/nativeui/workbench/features/editor/render"
 )

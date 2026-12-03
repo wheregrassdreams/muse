@@ -146,6 +146,7 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 		frame.Drag = &tableui.DragPreview{
 			LineStart: drag.lineStart, Axis: drag.axis, First: drag.first, Last: drag.last,
 			Index: drag.index, Gap: drag.gap, Position: drag.position, Moving: drag.moving,
+			StartX: drag.startX, StartY: drag.startY,
 		}
 		if drag.ghost != nil {
 			frame.Drag.Ghost, frame.Drag.GhostW, frame.Drag.GhostH = drag.ghost.canvas, drag.ghost.w, drag.ghost.h
@@ -348,6 +349,17 @@ func (h editorTableUIHost) HandlePhase(key string, active bool, now time.Time) (
 	return h.editor.tableHandlePhase(key, active, now)
 }
 
+// clearTableHandlePhases drops every handle's timing. A reorder moves the
+// bands under the handles, so a phase kept from before the drop can belong to
+// a band that is now somewhere else.
+func (e *Editor) clearTableHandlePhases() {
+	e.tableHandlePhases = nil
+}
+
+// tableHandleSettleWindow is how long a drop's handles appear already grown:
+// long enough to cover the bands the reorder moved under the pointer.
+const tableHandleSettleWindow = 250 * time.Millisecond
+
 // tableHandlePhaseState is one handle's phase and when it began.
 type tableHandlePhaseState struct {
 	start  time.Time
@@ -359,6 +371,17 @@ type tableHandlePhaseState struct {
 func (e *Editor) tableHandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
 	if e.tableHandlePhases == nil {
 		e.tableHandlePhases = make(map[string]tableHandlePhaseState)
+	}
+	if !e.tableHandleSettleAt.IsZero() {
+		// Just after a drop the pointer is standing among handles the reorder
+		// moved under it. None of them should open: not the one the hand is on,
+		// which the drag itself already answered for, and not the neighbour the
+		// bands shifted into place. A strip still shows from the pointer's row
+		// or column; only the growth waits for the pointer to settle.
+		if now.Sub(e.tableHandleSettleAt) < tableHandleSettleWindow {
+			return time.Time{}, false
+		}
+		e.tableHandleSettleAt = time.Time{}
 	}
 	st, ok := e.tableHandlePhases[key]
 	if !ok {
