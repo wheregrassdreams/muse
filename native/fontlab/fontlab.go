@@ -3,9 +3,10 @@
 // and remembers which family and weight the document, headings, code and
 // window chrome are drawn in.
 //
-// Nothing here runs unless MUSE_FONT_LAB=1: the embed still makes the candidate
-// fonts part of a dev build, but a normal launch never pays for parsing them or
-// for the panel drawn in the window's overlay.
+// This file is built only with -tags fontlab: a normal build takes stub.go
+// instead, so the candidate faces and the panel never enter a shipped binary.
+//go:build fontlab
+
 package fontlab
 
 import (
@@ -32,7 +33,7 @@ var faceFiles embed.FS
 // Enabled reports whether this launch asked for the lab. Reading the variable
 // on every call keeps the wiring in nativeui honest: with it unset, none of the
 // overrides below return a family.
-func Enabled() bool { return os.Getenv("MUSE_FONT_LAB") == "1" }
+func Enabled() bool { return true }
 
 // target is one slot in the panel. The order is also the order the panel draws.
 type target int

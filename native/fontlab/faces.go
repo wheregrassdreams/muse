@@ -1,3 +1,5 @@
+//go:build fontlab
+
 package fontlab
 
 import (
