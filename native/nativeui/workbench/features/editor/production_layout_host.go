@@ -492,6 +492,11 @@ func (e *Editor) textFont(l *leaf) ui.Font {
 	if l.kind == kHeading && !l.pending {
 		f.Size = e.lk.headingSize(l.level)
 		f.Weight = headingWeight(l.level)
+		if e.opts.HeadingWeightH12 > 0 && l.level <= 2 {
+			f.Weight = e.opts.HeadingWeightH12
+		} else if e.opts.HeadingWeightH36 > 0 && l.level > 2 {
+			f.Weight = e.opts.HeadingWeightH36
+		}
 		f.LineHeight = render.HeadingLineHeight(l.level)
 	}
 	return f
