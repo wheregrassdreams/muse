@@ -1335,12 +1335,14 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			if e.quotePrefixOpen(l) {
 				l.view = e.view(l, l.w, false, syntax.IncrementalAlignNone)
 				l.h = max(l.h, l.view.h)
+				e.rememberHeight(l, l.view.h)
 			} else if (l.end > l.start && e.Caret() >= l.start && e.Caret() <= l.end) || (e.isComposing() && e.Caret() == l.start) {
 				// Shape source whitespace only while editing that blank line.
 				// This preserves a visible caret position within spaces without
 				// turning whitespace-only Markdown into a paragraph elsewhere.
 				l.view = e.view(l, l.w, false, syntax.IncrementalAlignNone)
 				l.h = max(l.h, l.view.h)
+				e.rememberHeight(l, l.view.h)
 			}
 			l.y = y
 			y += l.h
@@ -1408,6 +1410,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		}
 		if est <= 0 {
 			est = e.estimateHeight(l, l.w)
+			if h, ok := e.measuredHeight(l); ok {
+				est = h
+			}
 		}
 		at := y + max(top, prevBottom)
 		// A leaf near the viewport is shaped, and so is the one the caret
