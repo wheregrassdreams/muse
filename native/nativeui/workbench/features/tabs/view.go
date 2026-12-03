@@ -224,6 +224,25 @@ const (
 	tabClose    float32 = 12
 	tabDot      float32 = 4
 
+	// The close slot keeps tabClose in the pill's row, so the title and the
+	// pill's width never depend on how the close button behaves. The button
+	// itself is an absolute layer centered on that slot: tabCloseHit is its
+	// pointer target, comfortably wider and taller than the 12-DIP slot it
+	// replaces, and still bounded by the pill.
+	tabCloseHit float32 = 22
+	// The × arms span tabCloseRest DIP at rest and lengthen to tabCloseHover
+	// under the pointer. tabCloseStroke stays the same at both sizes: a Lucide
+	// icon scaled up would thicken its 2/24 stroke, so the × is drawn here.
+	// Rest keeps the size the replaced Lucide × actually inked: its path spans
+	// 12 of the 24 viewBox units, so a 10-DIP icon drew a 5-DIP ×. The stroke
+	// matches that icon's 2/24 weight at 10 DIP, so only the arms move.
+	tabCloseRest   float32 = 5
+	tabCloseHover  float32 = 8
+	tabCloseStroke float32 = 0.85
+	// tabCloseExtend is how long the arms take to lengthen, and to shorten
+	// again when the pointer leaves.
+	tabCloseExtend = 120 * time.Millisecond
+
 	controlSize float32 = 24
 	navSize     float32 = 26
 
@@ -891,40 +910,77 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
+			// The row reserves the close slot's width as a plain spacer; the
+			// button paints and takes the pointer from an absolute layer, so
+			// its larger target leaves the title and the pill's width alone.
+			ui.Box(c).Size(tabClose, tabClose).Shrink(0)
 			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
 	})
 }
 
-// closeButton is the tab's close slot. A tab with unsaved changes shows a dot
-// in the same 12-DIP box and swaps in the × while the pill is hovered, so the
-// marker never moves the title or changes the pill's width. The slot keeps the
-// close label either way: it always closes the tab.
+// closeButton is the tab's close slot. The slot itself is a tabClose-wide
+// spacer in the pill's row; the button is an absolute layer of tabCloseHit
+// centered on that spacer, so the pointer target is larger than the ink
+// without moving the title or the pill's width. A tab with unsaved changes
+// shows a dot in the same slot and swaps in the × while the pill is hovered,
+// so the marker never moves the title or changes the pill's width. The slot
+// keeps the close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(4).
+	// Center a tabCloseHit box on the slot: it ends tabPadX + tabClose/2 in
+	// from the pill's edge, mostly over the right padding and the ellipsis
+	// edge, never over the title itself.
+	b := ui.ButtonBase(c).Absolute().
+		Width(tabCloseHit).
+		Top((tabHeight - tabCloseHit) / 2).Bottom((tabHeight - tabCloseHit) / 2).
+		Right(tabPadX + tabClose/2 - tabCloseHit/2).
+		Shrink(0).Padding(0).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
-	}
-	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
 	// The × belongs to the hover and to clean tabs; a dirty tab rests on its
 	// dot. An inactive tab keeps the plain × it shows when hovered, since its
 	// resting slot (and the dot in it) is out of sight.
 	showClose := !tab.Dirty || hovered
-	b.Children(func() {
+	// Only the ink moves: the arms lengthen over the pointer and shorten
+	// again when it leaves, while the button's box stays where it is.
+	arm := tabCloseRest
+	if b.Hovered() {
+		arm = tabCloseHover
+	}
+	arm = b.AnimateTo("close-arm", arm, ui.Animation{Duration: tabCloseExtend, Ease: ui.EaseOut})
+	b.Draw(func(p *ui.Painter, box ui.Rect) {
 		tint := theme.SidebarIcon(dark)
 		if visible {
 			tint = theme.SidebarText(dark)
 		}
 		if showClose {
-			ui.Icon(c, icons.Close()).Size(10, 10).TextColor(tint)
+			paintCloseCross(p, box, arm, tint)
 			return
 		}
-		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
+		at := ui.Rect{
+			X: box.X + (box.W-tabDot)/2,
+			Y: box.Y + (box.H-tabDot)/2,
+			W: tabDot, H: tabDot,
+		}
+		p.Fill(at, tint, tabDot/2)
 	})
+}
+
+// paintCloseCross draws the × centered in box with arms arm DIP across and a
+// constant stroke weight. Drawing the two diagonals here rather than scaling
+// the Lucide icon keeps the stroke tabCloseStroke whatever the arm length is.
+func paintCloseCross(p *ui.Painter, box ui.Rect, arm float32, tint ui.Color) {
+	cx, cy := box.X+box.W/2, box.Y+box.H/2
+	half := arm / 2
+	var path ui.Path
+	path.MoveTo(cx-half, cy-half)
+	path.LineTo(cx+half, cy+half)
+	path.MoveTo(cx+half, cy-half)
+	path.LineTo(cx-half, cy+half)
+	p.StrokePath(&path, tabCloseStroke, tint)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.

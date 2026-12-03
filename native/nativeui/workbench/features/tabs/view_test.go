@@ -1316,8 +1316,9 @@ func closeSlotInk(tester *ui.Tester, label string) (cols, rows int, hollow bool,
 	return cols, rows, hollow, r, true
 }
 
-// tabWidth derives the pill's width from the title and its close slot, which
-// both sit a fixed padding in from the pill's edges.
+// tabWidth derives the pill's width from the title and the close slot's
+// centre. The close button's own box is larger than the slot and lies over the
+// padding, so the slot's tabClose width is what counts, not the box.
 func tabWidth(tester *ui.Tester, tab Tab) (float32, bool) {
 	title, ok := tester.Find(tab.Title)
 	if !ok {
@@ -1328,7 +1329,7 @@ func tabWidth(tester *ui.Tester, tab Tab) (float32, bool) {
 		return 0, false
 	}
 	left := title.X - tabPadX - tabIcon - tabInnerGap
-	right := close.X + close.W + tabPadX
+	right := close.X + close.W/2 + tabClose/2 + tabPadX
 	return right - left, true
 }
 
