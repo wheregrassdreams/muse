@@ -374,6 +374,9 @@ type Editor struct {
 	padTop       float32
 	padBottom    float32
 	docH         float32
+	// anchor keeps the block the view shows under the same pixel while the
+	// document above it is measured.
+	anchor scrollAnchor
 	// headerHandle is the optional document header's box. Its committed
 	// height is the page's header reservation: a row that draws nothing
 	// reserves nothing.
