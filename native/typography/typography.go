@@ -30,7 +30,10 @@ func SetHeadingWeights(h12, h36 int) {
 }
 
 func headingWeights() (int, int) {
-	h12, h36 := 700, 600
+	// Every level is set at the heading weight the face was chosen for: the
+	// scale carries its hierarchy in size, and only the two largest steps
+	// tighten their leading.
+	h12, h36 := 700, 700
 	if value := int(headingH12.Load()); value > 0 {
 		h12 = value
 	}
