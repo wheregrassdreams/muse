@@ -123,6 +123,10 @@ tap 到 3σ，`MaxSampleOffset = 3σ`）。在 fork 上实测，结论是**这�
   `replace` 与 `go.sum` 已同步到 `.1`。本机 `native/go.work`（未跟踪）的 fork 检出也从
   `muse/v0.8.3` 切到分支 `muse/v0.10.0`，workspace 与 CI 现在取同一份代码。**回退点仍是
   `v0.8.3-muse.7`**（`go.sum` 里保留着它的 `h1:`），把 `replace` 改回 `.7` 即可。
+- **2026-12-03 再升到 `v0.10.0-muse.2`**：graded blur 只 flatten 渐变显示的条带，条带之外按原样
+  直接绘制；`MYGO_GRADED_BLUR_LEVELS`（2..4，默认 3）与 `MYGO_GRADED_BLUR_BAND`（`0` 退回整层）
+  可在启动时调，`ui.SetGradedBlurLevels/Band` 可在运行时切。`native/go.mod`、`go.sum` 与本地
+  `go.work` 检出已同步到 `.2`；`v0.8.3-muse.7` 仍是回退点。
 - 现在 fork 的补丁面：**graded blur（保留）** + **3 条 PR-ready（未提）** + **GPU shader masks**。
 
 ## 3. 升级到 v0.10.0 的真实差异面
