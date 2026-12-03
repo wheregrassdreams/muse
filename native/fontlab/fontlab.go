@@ -133,6 +133,17 @@ func DocumentWeight() int { return selectedWeight(document) }
 // CodeWeight is the weight code and inline code are drawn at.
 func CodeWeight() int { return selectedWeight(code) }
 
+// HeadingWeights is the two weights the heading scale should take: the chosen
+// one for H3 to H6, and a step above it for H1 and H2, which is what keeps the
+// shipped 700 and 600 apart when the default 600 is selected.
+func HeadingWeights() (h12, h36 int) {
+	w := selectedWeight(heading)
+	if w <= 0 {
+		w = 600
+	}
+	return min(w+100, 900), w
+}
+
 // CodeFamily is the family code and inline code are set in, or "" to keep the
 // platform's monospaced face.
 func CodeFamily() string { return selectedFamily(code) }

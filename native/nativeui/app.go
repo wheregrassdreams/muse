@@ -901,6 +901,10 @@ func (a *App) editorOptions() editorui.Options {
 	if fontlab.Enabled() {
 		options.Font = editorFontFamily()
 		options.MonoFont = editorMonoFamily()
+		// The heading weights ride in the options so a change is a real
+		// option change, and the leaves laid out with the old weights are
+		// dropped instead of the frame keeping them.
+		options.HeadingWeightH12, options.HeadingWeightH36 = fontlab.HeadingWeights()
 	}
 	if a == nil || a.settingsPanel == nil {
 		return options

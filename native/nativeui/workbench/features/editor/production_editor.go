@@ -116,6 +116,10 @@ type Options struct {
 	// Font and MonoFont are the families of text and of code: the
 	// theme's font and the system's monospaced one when empty.
 	Font, MonoFont string
+	// HeadingWeightH12 and HeadingWeightH36 override the heading scale's two
+	// weights. Zero keeps the shared typography defaults; the font lab sets
+	// them so a weight change reaches leaves that are already laid out.
+	HeadingWeightH12, HeadingWeightH36 int
 	// MaxWidth caps the column of text (820 when 0); PadX is the least room
 	// beside it.
 	MaxWidth float32
@@ -663,6 +667,7 @@ func (e *Editor) SetOptions(opts Options) {
 	linkContextChanged := opts.LinkContext != e.opts.LinkContext
 	currentPathChanged := opts.CurrentPath != e.opts.CurrentPath
 	embedResolverChanged := (opts.ResolveWikiEmbed == nil) != (e.opts.ResolveWikiEmbed == nil)
+	headingWeightChanged := opts.HeadingWeightH12 != e.opts.HeadingWeightH12 || opts.HeadingWeightH36 != e.opts.HeadingWeightH36
 	headingMarkerRevealChanged := opts.HeadingMarkerReveal != e.opts.HeadingMarkerReveal
 	if codeChanged || frontmatterChanged {
 		e.parsed = invalidParsedRevision
@@ -700,7 +705,7 @@ func (e *Editor) SetOptions(opts Options) {
 	if linkContextChanged || currentPathChanged {
 		e.wikiEmbeds = nil
 	}
-	if linkRevisionChanged || linkContextChanged || currentPathChanged || embedResolverChanged || headingMarkerRevealChanged {
+	if linkRevisionChanged || linkContextChanged || currentPathChanged || embedResolverChanged || headingMarkerRevealChanged || headingWeightChanged {
 		e.leavesLaid = false
 		e.invalidate()
 	}
