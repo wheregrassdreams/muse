@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/ui"
 	render "muse/nativeui/workbench/features/editor/render"
 )
@@ -37,6 +39,10 @@ func (e *Editor) visibleRenderBlock(leaf *leaf, resources *editorRenderResources
 	if leaf == nil {
 		return nil
 	}
+	// A block just under an inserted line is painted from where it was and
+	// slides to where it belongs; the layout itself is already final, so only
+	// the paint is offset.
+	dy := e.glideOffset(leaf, time.Now())
 	var blocks []render.Block
 	view := leaf.view
 	if view == nil {
@@ -46,14 +52,14 @@ func (e *Editor) visibleRenderBlock(leaf *leaf, resources *editorRenderResources
 		w, h := view.layout.Size()
 		blocks = append(blocks, render.Block{
 			Kind:   render.TextBlock,
-			Bounds: ui.Rect{X: leaf.x, Y: leaf.y, W: max(w, leaf.w), H: max(h, leaf.h)},
-			Layout: view.layout, TextX: leaf.x - blockScrollOffset(leaf) + view.tx, TextY: leaf.y + view.ty,
+			Bounds: ui.Rect{X: leaf.x, Y: leaf.y + dy, W: max(w, leaf.w), H: max(h, leaf.h)},
+			Layout: view.layout, TextX: leaf.x - blockScrollOffset(leaf) + view.tx, TextY: leaf.y + dy + view.ty,
 		})
 	}
 	if view.block != nil {
 		object := view.block
 		object.refreshAssetBitmap()
-		bounds := ui.Rect{X: leaf.x - blockScrollOffset(leaf) + view.bx, Y: leaf.y + view.by, W: object.w, H: object.h}
+		bounds := ui.Rect{X: leaf.x - blockScrollOffset(leaf) + view.bx, Y: leaf.y + dy + view.by, W: object.w, H: object.h}
 		switch {
 		case object.embed != nil:
 			children := object.embed.visibleRenderBlocks(resources)

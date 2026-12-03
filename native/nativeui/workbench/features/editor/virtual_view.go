@@ -661,6 +661,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	if scrollbarAnimating {
 		c.After(16 * time.Millisecond)
 	}
+	if e.gliding(c.Now()) {
+		c.After(16 * time.Millisecond)
+	}
 	root := ui.Column(c).Fill()
 	root.Children(func() {
 		// page is the scrolling viewport: a dropped item lands on the page,

@@ -41,6 +41,8 @@ func (e *Editor) beginWithMerge(kind stepKind, mergePrevious bool) {
 	if kind == stepEdit && !mergePrevious {
 		e.breakCoalescing()
 	}
+	// Measure the document before the edit: what grows is what glides.
+	e.markInsertGlideBefore()
 	batch, err := e.Session.BeginTransaction(editormodel.TransactionOptions{
 		Group: historyGroup(kind), At: time.Now(), MergePrevious: mergePrevious,
 		BeforeMetadata: e.Session.CaptureHistory(),

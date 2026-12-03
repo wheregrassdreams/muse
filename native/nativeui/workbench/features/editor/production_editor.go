@@ -380,6 +380,9 @@ type Editor struct {
 	// heights remembers what blocks measured, so a block laid out once is
 	// never estimated again.
 	heights heightCache
+	// insertGlide is the room the last inserted line made, while the text under
+	// it slides into place.
+	insertGlide insertGlide
 	// headerHandle is the optional document header's box. Its committed
 	// height is the page's header reservation: a row that draws nothing
 	// reserves nothing.

@@ -1537,6 +1537,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			e.railNext = append(e.railNext, next)
 		}
 	}
+	// The document is measured: an edit that opened room for itself can now
+	// glide the text under it into place.
+	e.settleInsertGlide()
 }
 
 // leafMayContainImage is a cheap preflight for leaves in the virtual layout

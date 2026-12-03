@@ -91,6 +91,17 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	}
 
 	for _, l := range visible {
+		// A block under a line that was just inserted is painted where it was
+		// and eased to where the layout put it. The shift is on the leaf for
+		// the length of its paint only, so every part of it — text, markers,
+		// the chrome around it — moves together and the layout stays final.
+		dy := e.glideOffset(l, time.Now())
+		if dy != 0 && l.lineStart%7 == 0 {
+			glideDebug("paint leaf=%d y=%.1f dy=%.1f", l.lineStart, l.y, dy)
+		}
+		if dy != 0 {
+			l.y += dy
+		}
 		e.paintMarkers(p, l, ox, oy)
 		drawBlock := func() {
 			switch l.kind {
@@ -98,7 +109,9 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 				e.paintTable(p, l, ox, oy, t)
 				for _, row := range l.tab.rows {
 					for _, cell := range row {
+						cell.y += dy
 						e.paintUnit(p, cell, ox, oy)
+						cell.y -= dy
 					}
 				}
 			default:
@@ -118,6 +131,9 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 			drawBlock()
 		}
 		e.paintBlockHorizontalBar(p, l, ox, oy)
+		if dy != 0 {
+			l.y -= dy
+		}
 	}
 	// What the block a drag carries paints is what its ghost shows: it is
 	// taken here, before the caret and the image chrome, so neither rides with
