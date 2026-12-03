@@ -55,3 +55,19 @@ func TestDeletingALineGlidesTheTextBelow(t *testing.T) {
 		t.Fatalf("no block glides up after the deletion: %+v", h.e.insertGlide)
 	}
 }
+
+// TestALinewiseDeleteGlide: a whole line taken away by an operator — the vim
+// way — leaves the caret between blocks, and the glide must still find the
+// block that took the room back.
+func TestALinewiseDeleteGlide(t *testing.T) {
+	h := newHarness(t, "one\n\ntwo\n\nthree")
+	h.caretAt(len("one\n\n"))
+	h.e.replace(len("one\n\n"), len("one\n\ntwo\n"), "")
+	h.frame()
+	if h.e.insertGlide.down >= 0 {
+		t.Fatalf("linewise delete recorded no room lost: %+v", h.e.insertGlide)
+	}
+	if h.e.anchorLeafForGlide() == nil {
+		t.Fatal("no anchor block for the glide")
+	}
+}

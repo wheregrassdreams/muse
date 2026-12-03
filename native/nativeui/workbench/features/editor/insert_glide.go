@@ -77,13 +77,33 @@ func (e *Editor) settleInsertGlide() {
 	if abs(down) <= 0.5 {
 		return
 	}
-	leaf := e.leafAt(e.Caret())
+	leaf := e.anchorLeafForGlide()
 	if leaf == nil {
 		return
 	}
 	e.insertGlide.fromY, e.insertGlide.down, e.insertGlide.start = leaf.y, down, time.Now()
 	glideDebug("begin fromY=%.1f down=%.1f caret=%d leaf=%d", leaf.y, down, e.Caret(), leaf.lineStart)
 	e.invalidate()
+}
+
+// anchorLeafForGlide is the block the glide starts at: the caret's own, or the
+// next one when the caret sits between blocks — after a linewise delete the
+// caret rests on a blank line, and the block it now opens is the one that took
+// the room back.
+func (e *Editor) anchorLeafForGlide() *leaf {
+	if l := e.leafAt(e.Caret()); l != nil {
+		return l
+	}
+	caret := e.Caret()
+	for _, l := range e.visibleLeaves {
+		if l.end >= caret {
+			return l
+		}
+	}
+	if n := len(e.visibleLeaves); n > 0 {
+		return e.visibleLeaves[n-1]
+	}
+	return nil
 }
 
 // gliding reports whether the glide is still running, and ends it once it has
@@ -103,7 +123,16 @@ func (e *Editor) gliding(now time.Time) bool {
 // its place after an insertion, above it after a deletion, zero once the glide
 // is over.
 func (e *Editor) glideOffset(leaf *leaf, now time.Time) float32 {
-	if e.insertGlide.start.IsZero() || leaf == nil || leaf.y <= e.insertGlide.fromY {
+	if e.insertGlide.start.IsZero() || leaf == nil {
+		return 0
+	}
+	// An insertion leaves the caret's own block where it was and moves the ones
+	// under it; a deletion moves the caret's block too, since the room was
+	// taken from under it.
+	if e.insertGlide.down > 0 && leaf.y <= e.insertGlide.fromY {
+		return 0
+	}
+	if e.insertGlide.down < 0 && leaf.y < e.insertGlide.fromY {
 		return 0
 	}
 	progress := float32(now.Sub(e.insertGlide.start)) / float32(insertGlideDuration)
