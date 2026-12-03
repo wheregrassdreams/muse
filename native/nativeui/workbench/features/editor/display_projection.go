@@ -84,6 +84,9 @@ type istyle struct {
 	marker                                                                  bool
 	muted                                                                   bool
 	heading                                                                 bool
+	// weight is the run's own weight when the block resolves one, as a
+	// heading takes the scale's: zero keeps the inline style's answer.
+	weight int
 	// color and bg are the text's and its background's, as HTML sets
 	// them; zero for the look's.
 	color, bg ui.Color

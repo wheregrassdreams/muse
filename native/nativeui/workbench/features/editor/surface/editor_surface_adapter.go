@@ -131,6 +131,8 @@ func (e *editorSurfaceAdapter) Configure(settings PresentationSettings) {
 	options.Header = settings.Header
 	options.FontSize = settings.FontSize
 	options.LineHeight = settings.LineHeight
+	options.Font = settings.Font
+	options.MonoFont = settings.MonoFont
 	options.DisableSmartTypography = settings.DisableSmartTypography
 	options.HeadingMarkerReveal = settings.HeadingMarkerReveal
 	options.VimBlockWalk = editorui.VimBlockWalkFromString(settings.VimBlockWalk)
@@ -158,6 +160,7 @@ func (e *editorSurfaceAdapter) Settings() PresentationSettings {
 	return PresentationSettings{
 		Header:   options.Header,
 		FontSize: options.FontSize, LineHeight: options.LineHeight,
+		Font: options.Font, MonoFont: options.MonoFont,
 		DisableSmartTypography: options.DisableSmartTypography,
 		HeadingMarkerReveal:    options.HeadingMarkerReveal,
 		VimBlockWalk:           options.VimBlockWalk.String(),

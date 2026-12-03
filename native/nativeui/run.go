@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	documentsave "muse/application/document"
+	"muse/fontlab"
 	"muse/fonts"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
@@ -21,8 +22,10 @@ import (
 // composition and startup automation.
 func Run(deps Dependencies) error {
 	// The document face has to be in the engine before the first window asks
-	// it for text metrics.
+	// it for text metrics. The lab's candidates join it on the same terms, and
+	// only when this launch asked for the comparison.
 	fonts.Register()
+	fontlab.Register()
 	a := NewWithDependencies(deps)
 	closeGate := &shellui.CloseGate{}
 	runtime := shellui.NewRuntime(shellui.RuntimeOptions{
@@ -35,9 +38,14 @@ func Run(deps Dependencies) error {
 		// relation Craft uses, and it stops the light row from reading a few
 		// points above the tabs.
 		TrafficLightPosition: &mygo.Point{X: 12, Y: 18}, View: a.View,
-		OnWindow:        a.attachWindow,
-		InstallMenu:     a.installNativeMenu,
-		OnReady:         func() { a.startupFromEnvironment() },
+		OnWindow:    a.attachWindow,
+		InstallMenu: a.installNativeMenu,
+		OnReady:     func() { a.startupFromEnvironment() },
+		OnStarted: func() {
+			if fontlab.Enabled() {
+				a.openFontLabWindow()
+			}
+		},
 		OnThemeUpdated:  a.invalidate,
 		OnLocaleChanged: func(string) { a.invalidate() },
 		IsDirty: func() bool {
@@ -252,6 +260,25 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		mygo.Separator(),
 		{Label: locales.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
 	}
+	viewItems := []*mygo.MenuItem{
+		{Label: locales.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
+		{Label: locales.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
+		{Label: locales.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
+		{Label: locales.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
+		{Label: locales.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
+		{Label: locales.MenuHeaderFade(), Click: click(func() {
+			enabled := !a.headerFadeEnabled()
+			a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
+		})},
+	}
+	if fontlab.Enabled() {
+		// Development-only, so it is not in the localized menu: the lab itself
+		// is the only place this entry exists.
+		viewItems = append(viewItems, mygo.Separator(),
+			&mygo.MenuItem{Label: "Font Lab", Accelerator: "CmdOrCtrl+Alt+L", Click: click(a.toggleFontLabWindow)})
+	}
+	viewItems = append(viewItems, mygo.Separator(),
+		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
@@ -273,19 +300,7 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.MenuParagraph(), Submenu: paragraph},
 		{Label: locales.MenuFormat(), Submenu: format},
-		{Label: locales.MenuView(), Submenu: []*mygo.MenuItem{
-			{Label: locales.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
-			{Label: locales.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
-			{Label: locales.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
-			{Label: locales.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
-			{Label: locales.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
-			{Label: locales.MenuHeaderFade(), Click: click(func() {
-				enabled := !a.headerFadeEnabled()
-				a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
-			})},
-			mygo.Separator(),
-			{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)},
-		}},
+		{Label: locales.MenuView(), Submenu: viewItems},
 		{Role: mygo.RoleWindowMenu},
 	}))
 }

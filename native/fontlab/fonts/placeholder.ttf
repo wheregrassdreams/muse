@@ -1,0 +1,1 @@
+Placeholder: keeps //go:embed matching when no real face is present. See ../fontlab.go.
