@@ -64,7 +64,9 @@ type object struct {
 	width                 float32
 	// alt is drawn in a placeholder while bmp is nil.
 	alt string
-	// w, h and descent are the box's size, in DIPs.
+	// w, h and descent are the box's size, in DIPs. A picture's box comes from
+	// its source pixels and the column, not from whether this frame holds the
+	// decoded bitmap: see settleImageGeometry.
 	w, h, descent float32
 	// block makes the object occupy its own visual line.
 	block bool

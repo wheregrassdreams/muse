@@ -374,6 +374,12 @@ type Editor struct {
 	padTop       float32
 	padBottom    float32
 	docH         float32
+	// anchor keeps the block the view shows under the same pixel while the
+	// document above it is measured.
+	anchor scrollAnchor
+	// heights remembers what blocks measured, so a block laid out once is
+	// never estimated again.
+	heights heightCache
 	// headerHandle is the optional document header's box. Its committed
 	// height is the page's header reservation: a row that draws nothing
 	// reserves nothing.
@@ -955,6 +961,15 @@ func (e *Editor) sync() {
 // the parse before where the two show the same thing. Without it a
 // document laid out after every keystroke would look up the view of every
 // leaf, hashing all of its text to find it.
+//
+// An edit that changes the number of leaves (Enter, deleting a line) moves
+// every block after it, so the leaves are not paired by index. Instead they
+// are paired from the two ends around the edit: the prefix whose line starts
+// did not move, and the suffix, all of it moved by the same number of bytes.
+// The leaves the edit made or changed are the ones left in the middle, and
+// they alone are shaped again. Losing the measurements of the rest would
+// re-estimate them and move the whole page below the edit by the difference
+// between an estimate and a measured line.
 func carryViews(oldSrc, src string, old, next []*leaf) {
 	for i := 0; i < min(len(old), len(next)); i++ {
 		o, l := old[i], next[i]
@@ -965,28 +980,46 @@ func carryViews(oldSrc, src string, old, next []*leaf) {
 			l.horizontal = o.horizontal
 		}
 	}
-	if len(old) != len(next) {
+	if len(old) == len(next) {
+		for i, l := range next {
+			o := old[i]
+			if !sameLeaf(o, l) || !sameText(oldSrc, src, o, l) {
+				continue
+			}
+			carryLeafView(o, l)
+		}
 		return
 	}
-	for i, l := range next {
-		o := old[i]
-		if !sameLeaf(o, l) || !sameText(oldSrc, src, o, l) {
-			continue
+	if len(old) == 0 || len(next) == 0 {
+		return
+	}
+	// The prefix: the blocks the edit left where they were. The first leaf
+	// of the two parses is the same while their line starts agree; the edit
+	// changed the block it reached, so the run ends there and the block is
+	// shaped again.
+	pre := 0
+	for pre < len(old) && pre < len(next) {
+		o, l := old[pre], next[pre]
+		if o.lineStart != l.lineStart || !sameLeaf(o, l) || !sameText(oldSrc, src, o, l) {
+			break
 		}
-		l.horizontal = o.horizontal
-		l.view, l.geom = o.view, o.geom
-		// The height is an estimate until the leaf is shaped again: it is
-		// what the leaf took where it was last laid out.
-		l.h = o.h
-		if l.tab == nil {
-			continue
+		carryLeafView(o, l)
+		pre++
+	}
+	// The suffix: the blocks after the edit, all moved by the bytes it added
+	// or removed. They keep their content, so their line starts are the old
+	// ones plus that length. Matching from the end stops at the edit, and
+	// never runs into the prefix it already carried.
+	delta := len(src) - len(oldSrc)
+	oj, nk := len(old)-1, len(next)-1
+	for oj >= pre && nk >= pre {
+		o, l := old[oj], next[nk]
+		if o.lineStart+delta != l.lineStart || !sameMovedLeaf(oldSrc, src, o, l) {
+			break
 		}
-		for r, row := range l.tab.rows {
-			for c, cell := range row {
-				oc := o.tab.rows[r][c]
-				cell.view = oc.view
-			}
-		}
+		carryLeafView(o, l)
+		oj--
+		nk--
 	}
 }
 

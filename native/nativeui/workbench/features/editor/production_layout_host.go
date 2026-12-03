@@ -2,6 +2,7 @@ package editor
 
 import (
 	"image/color"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -1335,12 +1336,14 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			if e.quotePrefixOpen(l) {
 				l.view = e.view(l, l.w, false, syntax.IncrementalAlignNone)
 				l.h = max(l.h, l.view.h)
+				e.rememberHeight(l, l.view.h)
 			} else if (l.end > l.start && e.Caret() >= l.start && e.Caret() <= l.end) || (e.isComposing() && e.Caret() == l.start) {
 				// Shape source whitespace only while editing that blank line.
 				// This preserves a visible caret position within spaces without
 				// turning whitespace-only Markdown into a paragraph elsewhere.
 				l.view = e.view(l, l.w, false, syntax.IncrementalAlignNone)
 				l.h = max(l.h, l.view.h)
+				e.rememberHeight(l, l.view.h)
 			}
 			l.y = y
 			y += l.h
@@ -1408,6 +1411,9 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		}
 		if est <= 0 {
 			est = e.estimateHeight(l, l.w)
+			if h, ok := e.measuredHeight(l); ok {
+				est = h
+			}
 		}
 		at := y + max(top, prevBottom)
 		// A leaf near the viewport is shaped, and so is the one the caret
@@ -1572,7 +1578,48 @@ func (e *Editor) estimateHeight(l *leaf, width float32) float32 {
 	case kRule:
 		return s * 1.2
 	}
-	return layout.EstimateText(len(viewText(e.Source(), l)), width, s, e.lk.lh, l.kind == kHeading)
+	return e.estimateTextHeight(l, width)
+}
+
+// estimateTextHeight counts the lines shaping will make instead of guessing
+// from the byte count. The library's estimate assumes Latin script — a byte is
+// about half an em — so a Chinese paragraph is measured as roughly 1.8 times
+// the lines it has; the first real shaping then shortens the document, which is
+// the page moving on its own. A Han character is one em wide, a Latin letter
+// about half of one, so the estimate follows the text it measures.
+func (e *Editor) estimateTextHeight(l *leaf, width float32) float32 {
+	s := e.lk.size
+	line := s * e.lk.lh
+	if l.kind == kHeading {
+		line = render.HeadingLineHeight(l.level)
+	}
+	if width <= 0 {
+		return line
+	}
+	lines, run := float32(0), float32(0)
+	flush := func() {
+		lines += max(1, float32(math.Ceil(float64(run/width))))
+		run = 0
+	}
+	for _, r := range viewText(e.Source(), l) {
+		switch {
+		case r == '\n':
+			flush()
+		case r == '\t':
+			run += s * 4
+		case r >= 0x1100 && (r <= 0x115f || r >= 0x2e80 && r <= 0xa4cf ||
+			r >= 0xac00 && r <= 0xd7a3 || r >= 0xf900 && r <= 0xfaff ||
+			r >= 0xfe30 && r <= 0xfe4f || r >= 0xff00 && r <= 0xff60 ||
+			r >= 0xffe0 && r <= 0xffe6):
+			run += s
+		case r < 0x80:
+			run += s * 0.5
+		default:
+			run += s * 0.6
+		}
+	}
+	flush()
+	return max(lines, 1) * line
 }
 
 func codeLineMetrics(l *leaf) (count, byteCount int) {
