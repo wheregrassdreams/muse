@@ -2,6 +2,8 @@ package editor
 
 import (
 	"strings"
+
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
 )
@@ -190,5 +192,38 @@ func TestBackspaceInAListDoesNotDip(t *testing.T) {
 	}
 	if dip := worst - before; dip > 1 {
 		t.Fatalf("a list item dipped %.1f DIP while the blank line closed (%.1f -> %.1f)", dip, before, worst)
+	}
+}
+
+// TestBackspaceKeyInAListDoesNotDip drives the key event, not the editing
+// primitive: the input path also reveals the caret, and that is the part the
+// tests that called backspace directly never exercised.
+func TestBackspaceKeyInAListDoesNotDip(t *testing.T) {
+	src := "1. 第一项内容比较长，会换行成两行来模拟真实的样子，后面还有更多文字\n" +
+		"2. 第二项\n" +
+		"3. 第三项\n" +
+		"4. 第四项\n" +
+		"5. 第五项\n" +
+		"6. 第六项内容\n" +
+		"\n"
+	h := newHarness(t, src)
+	h.frame()
+	blank := strings.LastIndex(src, "\n\n") + 1
+	h.e.setSessionSelection(blank, blank)
+	h.frame()
+	before := paintedY(h.e, h.e.visibleLeaves[len(h.e.visibleLeaves)-1])
+	h.key(0, ui.KeyBackspace)
+	worst := before
+	for i := 0; i < 12; i++ {
+		h.tt.Advance(16 * time.Millisecond)
+		h.frame()
+		if vis := h.e.visibleLeaves; len(vis) > 0 {
+			if y := paintedY(h.e, vis[len(vis)-1]); y > worst {
+				worst = y
+			}
+		}
+	}
+	if dip := worst - before; dip > 1 {
+		t.Fatalf("a list item dipped %.1f DIP under a real key press (%.1f -> %.1f)", dip, before, worst)
 	}
 }

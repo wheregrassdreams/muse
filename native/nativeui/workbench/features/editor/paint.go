@@ -97,6 +97,13 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		// the chrome around it — moves together and the layout stays final.
 		dy := e.glideOffset(l, e.frameClock)
 		if dy != 0 {
+			// The reader's symptom is on screen, so the numbers are taken on
+			// screen: where the block is painted this frame, next to where the
+			// layout put it and where the viewport sits.
+			glideDebug("screen leaf=%d layout=%.1f dy=%.1f scroll=%.1f painted=%.1f",
+				l.lineStart, l.y, dy, e.scroll.Y, l.y+dy-e.scroll.Y)
+		}
+		if dy != 0 {
 			glideDebug("paint leaf=%d y=%.1f dy=%.1f", l.lineStart, l.y, dy)
 		}
 		if dy != 0 {
