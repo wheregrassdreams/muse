@@ -39,6 +39,7 @@ import (
 	"muse/document/frontmatter"
 	doctypes "muse/document/types"
 	"muse/events"
+	"muse/fontlab"
 	"muse/locales"
 	mdoc "muse/markdown"
 	"muse/markdown/images"
@@ -891,6 +892,12 @@ func (a *App) editorOptions() editorui.Options {
 			}
 		},
 	}
+	// A lab run sets the document and code faces; a normal launch leaves them
+	// empty so the theme's font keeps driving the editor.
+	if fontlab.Enabled() {
+		options.Font = editorFontFamily()
+		options.MonoFont = editorMonoFamily()
+	}
 	if a == nil || a.settingsPanel == nil {
 		return options
 	}
@@ -1308,6 +1315,7 @@ func (a *App) configureActiveNote(_ int) {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
 	}
 	current.FontSize, current.LineHeight = settings.FontSize, settings.LineHeight
+	current.Font, current.MonoFont = settings.Font, settings.MonoFont
 	current.DisableSmartTypography = settings.DisableSmartTypography
 	current.HeadingMarkerReveal, current.VimBlockWalk = settings.HeadingMarkerReveal, settings.VimBlockWalk.String()
 	current.Wikilinks = settings.Wikilinks

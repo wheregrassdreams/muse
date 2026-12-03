@@ -87,6 +87,9 @@ type Frame struct {
 	PanelToggleIcon  *ui.SVG
 	ThemeMode        uint8
 	AccentID         string
+	// Font overrides the theme's widget family for this frame. The font lab
+	// sets it; empty keeps the theme's own, so a normal launch is unchanged.
+	Font string
 }
 
 type ActionKind uint8
@@ -500,6 +503,9 @@ func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
 	t.Accent, t.AccentHover, t.AccentPressed = p.Accent, p.Hover, p.Pressed
 	t.AccentText, t.Selection, t.Focus = p.OnAccent, p.Selection, p.Accent
 	t.Radius, t.FontSize = 7, 13
+	if frame.Font != "" {
+		t.Font = frame.Font
+	}
 	c.SetTheme(&t)
 }
 

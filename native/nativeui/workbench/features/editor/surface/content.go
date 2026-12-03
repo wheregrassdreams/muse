@@ -184,8 +184,12 @@ type FormattingCommands interface {
 }
 
 type PresentationSettings struct {
-	Header                 func(*ui.Context)
-	FontSize, LineHeight   float32
+	Header               func(*ui.Context)
+	FontSize, LineHeight float32
+	// Font and MonoFont are the families the page and its code are set in: the
+	// font lab changes them without rebuilding the pane, so a comparison costs
+	// one repaint rather than a reopened document.
+	Font, MonoFont         string
 	DisableSmartTypography bool
 	HeadingMarkerReveal    bool
 	// VimBlockWalk is the editor's persisted spelling: "lines" walks a block's

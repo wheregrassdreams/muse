@@ -12,6 +12,7 @@ import (
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
+	"muse/fontlab"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/features/editor/textlayout"
@@ -31,24 +32,25 @@ type look struct {
 	softBreaks    bool
 	editingBreaks bool
 	// size is the body text's, lh its line height as a multiple of it.
-	size, lh   float32
-	font, mono string
-	text       ui.Color
-	muted      ui.Color
-	accent     ui.Color
-	heading    ui.Color
-	link       ui.Color
-	linkHover  ui.Color
-	marker     ui.Color
-	codeBg     ui.Color
-	codeText   ui.Color
-	panel      ui.Color
-	border     ui.Color
-	quoteBar   ui.Color
-	selection  ui.Color
-	caret      ui.Color
-	markBg     ui.Color
-	code       *editor.Theme
+	size, lh    float32
+	font, mono  string
+	headingFont string
+	text        ui.Color
+	muted       ui.Color
+	accent      ui.Color
+	heading     ui.Color
+	link        ui.Color
+	linkHover   ui.Color
+	marker      ui.Color
+	codeBg      ui.Color
+	codeText    ui.Color
+	panel       ui.Color
+	border      ui.Color
+	quoteBar    ui.Color
+	selection   ui.Color
+	caret       ui.Color
+	markBg      ui.Color
+	code        *editor.Theme
 }
 
 // lookKey is what of the look the shaped leaves depend on.
@@ -59,12 +61,13 @@ type lookKey struct {
 	editingBreaks bool
 	size, lh      float32
 	font, mono    string
+	headingFont   string
 	text          ui.Color
 	accent        ui.Color
 }
 
 func (lk *look) key() lookKey {
-	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, text: lk.text, accent: lk.accent}
+	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, text: lk.text, accent: lk.accent}
 }
 
 // setLook resolves the look from the theme and the options.
@@ -90,6 +93,9 @@ func (e *Editor) setLook(t *ui.Theme) {
 	if lk.mono == "" {
 		lk.mono = "monospace"
 	}
+	// The heading face is a lab-only override: empty keeps the body face,
+	// which is what every heading used before the lab existed.
+	lk.headingFont = fontlab.HeadingFamily()
 	markdownColors := theme.MarkdownColors(t.Dark)
 	lk.text = uiMarkdownColor(markdownColors.Body)
 	lk.heading = uiMarkdownColor(markdownColors.Heading)
@@ -128,7 +134,7 @@ func (lk *look) renderStyle() render.Style {
 		Dark: lk.dark, Text: lk.text, Muted: lk.muted, Accent: lk.accent,
 		Marker: lk.marker, Heading: lk.heading, Link: lk.link, LinkHover: lk.linkHover,
 		InlineCodeText: lk.codeText, InlineCodeBackground: lk.codeBg, MarkBackground: lk.markBg,
-		Font: lk.font, Mono: lk.mono,
+		Font: lk.font, Mono: lk.mono, HeadingFont: lk.headingFont,
 	}
 }
 
