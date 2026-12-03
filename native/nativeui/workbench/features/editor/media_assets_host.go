@@ -37,7 +37,7 @@ func (h editorMediaHost) LoadImage(path string, dataURL bool) *images.Asset {
 
 func (e *Editor) imageObject(destination, alt string, width float32, alone bool) *object {
 	image := media.NewImageObject(editorMediaHost{editor: e}, destination, alt, width, e.lk.size, alone)
-	return objectFromMediaImage(image)
+	return objectFromMediaImage(image, media.ImageSize{}, width)
 }
 
 func (e *Editor) sizedImage(destination, alt string, size media.ImageSize, width float32, alone bool) *object {
@@ -46,13 +46,17 @@ func (e *Editor) sizedImage(destination, alt string, size media.ImageSize, width
 		return nil
 	}
 	image.ApplySize(size, width)
-	return objectFromMediaImage(image)
+	return objectFromMediaImage(image, size, width)
 }
 
-func objectFromMediaImage(image *media.ImageObject) *object {
+// objectFromMediaImage turns the media projection into a layout object. Its
+// box is settled from the source's intrinsic pixels so the same picture keeps
+// the same height whether or not this frame still holds its decoded bitmap.
+func objectFromMediaImage(image *media.ImageObject, size media.ImageSize, width float32) *object {
 	if image == nil {
 		return nil
 	}
+	settleImageGeometry(image, size, width)
 	return &object{
 		asset: image.Asset, bmp: image.Bitmap, assetFrameVersion: image.FrameVersion,
 		imagePending: image.Pending, imagePath: image.Path, imageDest: image.Destination,

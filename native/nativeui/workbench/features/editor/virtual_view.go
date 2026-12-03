@@ -573,6 +573,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	t := c.Theme()
 	e.setLook(t)
 	e.frame++
+	e.beginScrollFrame()
 	e.frameClock = c.Now()
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
@@ -634,8 +635,17 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	e.layoutIfNeeded()
 	// A block that measured itself on this frame moved everything under it:
 	// keep the block the view is showing where it was before revealing the
-	// caret.
-	e.settleScrollAnchor()
+	// caret. The anchor claims the frame first; the reveal may later claim it
+	// only if the caret really moved, and puts the correction back on top
+	// instead of discarding it (see scroll_cause.go). A reader's scroll already
+	// owns a frame that starts with one: the anchor must not drag it back.
+	if !e.readerOwnsScroll() {
+		before := e.scroll.Y
+		e.settleScrollAnchor()
+		if delta := e.scroll.Y - before; delta != 0 {
+			e.claimScrollCompensation(delta)
+		}
+	}
 	e.pruneViews()
 	e.scrollIntoView()
 	e.advanceVisibleImageAssets(c)
@@ -687,7 +697,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 				el := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(h).Focusable().FocusRing(false).Bind(&e.handle).
 					Role(ui.RoleTextField).Label(label).
 					HandleTextInput(e.imeClient).Cursor(cursor).
-					HandleInput(e.input).Draw(drawEditor).ContextMenu(e.menu)
+					HandleInput(e.scrollInput).Draw(drawEditor).ContextMenu(e.menu)
 				if e.focusQuiet {
 					// A block's control gives the keyboard back without the
 					// reveal ui gives a Focus: the caret did not move, so the
@@ -1068,12 +1078,21 @@ func (e *Editor) scrollIntoView() {
 		return
 	}
 	if e.centerReveal {
+		// A reveal still waits for its frame: when the reader already owns it,
+		// the click that asked for the centre fires on the next frame instead
+		// of pulling the page out from under the wheel.
+		if !e.claimScrollCause(scrollReveal) {
+			return
+		}
 		e.centerReveal = false
 		e.wantReveal = false
 		e.revealBounds(e.centerBox, revealCenter, revealDuration)
 		return
 	}
 	if e.revealFirstLine {
+		if !e.claimScrollCause(scrollReveal) {
+			return
+		}
 		e.revealFirstLine = false
 		e.wantReveal = false
 		// The keyboard's way back to the top, at the same slow ease as the
@@ -1083,6 +1102,11 @@ func (e *Editor) scrollIntoView() {
 		return
 	}
 	if e.hasScrollTo {
+		// A deliberate jump lands where it aims; it outranks the anchor's
+		// correction rather than carrying it to the requested source range.
+		if !e.claimScrollCause(scrollReveal) {
+			return
+		}
 		e.revealHorizontalCaret(e.scrollTo)
 		e.hasScrollTo = false
 		e.wantReveal = false
@@ -1107,6 +1131,14 @@ func (e *Editor) scrollIntoView() {
 	if !e.wantReveal {
 		return
 	}
+	// The caret really moved, so this reveal outranks the anchor's
+	// compensation. It claims the frame and then adds that correction back on
+	// top of what it scrolls to: the reveal answers where the caret must be
+	// seen, the anchor answers where the page must stay, and the reveal may
+	// not throw the anchor's correction away.
+	if !e.claimScrollCause(scrollReveal) {
+		return
+	}
 	e.revealHorizontalCaret(e.selectionFocus())
 	e.wantReveal = false
 	r, ok := e.caretRectStatic(e.selectionFocus())
@@ -1118,12 +1150,34 @@ func (e *Editor) scrollIntoView() {
 	before := e.scroll.Y
 	switch {
 	case r.Y < e.scroll.Y+topMargin:
-		e.scroll.Y = max(r.Y-topMargin, 0)
+		e.scroll.Y = e.revealTarget(max(r.Y-topMargin, 0))
 	case r.Y+r.H > e.scroll.Y+e.viewH-margin:
-		e.scroll.Y = r.Y + r.H - e.viewH + margin
+		e.scroll.Y = e.revealTarget(r.Y + r.H - e.viewH + margin)
+	}
+	if e.scroll.Y != before {
+		// The viewport moved after the band was laid out for the old one: the
+		// blocks the new scroll exposes were never shaped, so they keep their
+		// estimate and the document's height moves on its own. Drop the layout
+		// so the next frame shapes what is actually on screen.
+		e.leavesLaid = false
+		e.invalidate()
 	}
 	revealDebug("reveal caret=%d rect=(x%.0f y%.0f h%.0f) scroll %.0f->%.0f viewH=%.0f docH=%.0f",
 		e.selectionFocus(), r.X, r.Y, r.H, before, e.scroll.Y, e.viewH, e.docH)
+}
+
+// revealTarget adds the anchor's correction from this frame to a caret
+// reveal's own target, once. The reveal's target is where the caret has to be
+// seen; the correction is what keeps a block measured a moment earlier under
+// the same pixel. Without it the reveal, writing an absolute position, would
+// undo the anchor and the page would jump.
+func (e *Editor) revealTarget(target float32) float32 {
+	target += e.takeScrollCompensation()
+	// A reveal that runs past the document's end would leave the viewport
+	// showing the overscan: the band laid out for it is shaped at a scroll the
+	// document does not have, so the blocks the clamp then exposes stay
+	// estimated and the page's height moves on its own.
+	return min(max(target, 0), max(e.docH-e.viewH, 0))
 }
 
 // revealAlign says where in the viewport a revealed source range sits.
