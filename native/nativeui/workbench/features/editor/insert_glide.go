@@ -60,6 +60,12 @@ type insertGlide struct {
 	// command, a paste — so the glide follows the edit, not a keystroke.
 	pending      float32
 	pendingLines int
+	// belowLine and belowY are the first block with content under the caret's
+	// own before the edit, and where it sat. Its movement is how far the text
+	// under the edit really travelled: a line count knows only how many
+	// newlines changed, and a list that turns loose moves by more.
+	belowLine int
+	belowY    float32
 }
 
 // markInsertGlideBefore records the document height an edit starts from. It is
@@ -72,6 +78,34 @@ func (e *Editor) markInsertGlideBefore() {
 	}
 	e.layoutIfNeeded()
 	e.insertGlide.pending = e.docH
+	e.insertGlide.belowLine, e.insertGlide.belowY = -1, 0
+	if below := e.contentLeafBelowCaret(); below != nil {
+		e.insertGlide.belowLine, e.insertGlide.belowY = below.lineStart, below.y
+	}
+}
+
+// contentLeafBelowCaret is the first block after the caret's own that paints
+// text: blank lines between blocks belong to no block's place and would report
+// a movement of zero.
+func (e *Editor) contentLeafBelowCaret() *leaf {
+	own := e.leafAt(e.Caret())
+	if own == nil {
+		return nil
+	}
+	seen := false
+	for _, l := range e.visibleLeaves {
+		if !seen {
+			if l == own {
+				seen = true
+			}
+			continue
+		}
+		if l.isLine() || l.kind == kBlank || l.kind == kPhantom {
+			continue
+		}
+		return l
+	}
+	return nil
 }
 
 // countGlideLines adds the lines an edit adds to or takes from the source.
