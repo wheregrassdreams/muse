@@ -2,6 +2,7 @@ package editor
 
 import (
 	"math"
+	"time"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
@@ -14,6 +15,7 @@ type tableHandleDrag struct {
 	axis                               tableAxis
 	startX, startY, position           float32
 	moving                             bool
+	ghost                              *tableGhost
 	revision                           uint64
 }
 
@@ -75,6 +77,12 @@ func (e *Editor) updateTableHandleDrag(x, y float32) {
 func (e *Editor) finishTableHandleDrag(canceled bool) {
 	d := e.tableHandleDrag
 	e.tableHandleDrag = nil
+	// The drop moves the bands under the handles; a phase kept from before it
+	// would light a strip that has just become another column or row. The
+	// handle the pointer is left on is already out, so it is marked settled:
+	// it appears where it was, without growing again after the drop.
+	e.clearTableHandlePhases()
+	e.tableHandleSettleAt = time.Now()
 	if d != nil && !canceled && d.moving && d.revision == e.Session.Revision() {
 		e.reorderTable(d.lineStart, d.axis, d.first, d.last, d.gap)
 	}

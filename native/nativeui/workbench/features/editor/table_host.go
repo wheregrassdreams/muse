@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
@@ -145,6 +146,10 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 		frame.Drag = &tableui.DragPreview{
 			LineStart: drag.lineStart, Axis: drag.axis, First: drag.first, Last: drag.last,
 			Index: drag.index, Gap: drag.gap, Position: drag.position, Moving: drag.moving,
+			StartX: drag.startX, StartY: drag.startY,
+		}
+		if drag.ghost != nil {
+			frame.Drag.Ghost, frame.Drag.GhostW, frame.Drag.GhostH = drag.ghost.canvas, drag.ghost.w, drag.ghost.h
 		}
 	}
 	for _, leaf := range e.paintVisibleSpan(e.scroll.Y-32, e.scroll.Y+e.viewH+32) {
@@ -336,6 +341,68 @@ func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Res
 // Focus is what the table's own controls ask for after a press: the keyboard
 // comes back, the page stays where it was (see focusWithoutScroll).
 func (h editorTableUIHost) Focus() { h.editor.focusWithoutScroll() }
+
+// HandlePhase remembers when each table handle entered its current phase, so
+// the strip can grow into its plate across frames while the component stays
+// stateless.
+func (h editorTableUIHost) HandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
+	return h.editor.tableHandlePhase(key, active, now)
+}
+
+// clearTableHandlePhases drops every handle's timing. A reorder moves the
+// bands under the handles, so a phase kept from before the drop can belong to
+// a band that is now somewhere else.
+func (e *Editor) clearTableHandlePhases() {
+	e.tableHandlePhases = nil
+}
+
+// tableHandleSettleWindow is how long a drop's handles appear already grown:
+// long enough to cover the bands the reorder moved under the pointer.
+const tableHandleSettleWindow = 250 * time.Millisecond
+
+// tableHandlePhaseState is one handle's phase and when it began.
+type tableHandlePhaseState struct {
+	start  time.Time
+	active bool
+}
+
+// tableHandlePhase starts a new phase when the handle's hover state flips and
+// reports the current one, so the view can time its growth.
+func (e *Editor) tableHandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
+	if e.tableHandlePhases == nil {
+		e.tableHandlePhases = make(map[string]tableHandlePhaseState)
+	}
+	if !e.tableHandleSettleAt.IsZero() {
+		// Just after a drop the pointer is standing among handles the reorder
+		// moved under it. None of them should open: not the one the hand is on,
+		// which the drag itself already answered for, and not the neighbour the
+		// bands shifted into place. A strip still shows from the pointer's row
+		// or column; only the growth waits for the pointer to settle.
+		if now.Sub(e.tableHandleSettleAt) < tableHandleSettleWindow {
+			return time.Time{}, false
+		}
+		e.tableHandleSettleAt = time.Time{}
+	}
+	st, ok := e.tableHandlePhases[key]
+	if !ok {
+		// A handle that has never been hovered has no phase and no shape: it
+		// must not be mistaken for one that has just left, or every strip in
+		// the table would paint once and shrink away on the first frame.
+		if !active {
+			return time.Time{}, false
+		}
+		st = tableHandlePhaseState{start: now, active: true}
+		e.tableHandlePhases[key] = st
+	} else if st.active != active {
+		st = tableHandlePhaseState{start: now, active: active}
+		e.tableHandlePhases[key] = st
+	}
+	// A handle that has finished shrinking has nothing left to time.
+	if !st.active && now.Sub(st.start) > 2*time.Second {
+		delete(e.tableHandlePhases, key)
+	}
+	return st.start, st.active
+}
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }
 

@@ -61,7 +61,7 @@ func addRowPlus() (float32, float32) {
 // rowHandle is the first row handle's plate centre, from previewFrame's first
 // row: rows 0 and 40, text 16.
 func rowHandle() (cx, cy float32) {
-	return previewViewport.X + 40 - 18 + 7, previewViewport.Y + 40 + 20
+	return previewViewport.X + 40, previewViewport.Y + 40 + 20
 }
 
 // TestADragPaintsNoAddRowPlate: the plate follows the pointer's proximity, and
@@ -127,12 +127,18 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 	tt.Move(700, 500)
 	tt.Frame()
 	quietPointer(tt, cx, cy)
-	if got := quietPixel(tt.Image(), line, cy); got != rest {
+	// The strip belongs to the pointer's row and may stay; the plate is the
+	// handle's answer to proximity, and a drag is not proximity: its outer
+	// band, which only the plate covers, goes back to the page.
+	plateOnlyX, plateOnlyY := cx-4, cy-10
+	if got := quietPixel(tt.Image(), plateOnlyX, plateOnlyY); got != rest {
 		t.Fatalf("the handle a drag crosses paints %v, want its resting %v", got, rest)
 	}
 
 	// The pointer's cell, not its box, is what a proximity hover reads: the
 	// line paints from a cell further along row 0 too, and rests under a drag.
+	// The strip belongs to the pointer's row, so a pointer working inside the
+	// row paints it; the plate still needs the pointer close to the strip.
 	inRowX, inRowY := previewViewport.X+50, previewViewport.Y+50
 	pointer = contentPoint(inRowX, inRowY)
 	tt.Release(cx, cy)
@@ -140,7 +146,7 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 	tt.Move(inRowX, inRowY)
 	tt.Frame()
 	if got := quietPixel(tt.Image(), line, cy); got == rest {
-		t.Fatalf("a hover in the handle's row left its line dark")
+		t.Fatalf("a pointer in the handle's row left its strip at rest %v", rest)
 	}
 	quietPointer(tt, inRowX, inRowY)
 	if got := quietPixel(tt.Image(), line, cy); got != rest {

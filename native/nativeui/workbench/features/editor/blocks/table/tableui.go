@@ -25,6 +25,11 @@ type Host interface {
 	EdgeAction(Action) (Result, error)
 	Focus()
 	MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool
+	// HandlePhase records a table handle's hover phase and reports when the
+	// phase it is in began. A handle grows out of its strip when the pointer
+	// arrives and shrinks back after it leaves, and the component keeps no
+	// state between frames: the host owns the clock.
+	HandlePhase(key string, active bool, now time.Time) (time.Time, bool)
 }
 
 // Component is the feature-owned UI entry point over the host contract.
@@ -180,12 +185,20 @@ type Frame struct {
 // DragPreview is the value-only presentation of an active handle drag. The
 // editor host owns the session and revision checks; tableui only paints it.
 type DragPreview struct {
-	LineStart   int
-	Axis        tablemodel.Axis
-	First, Last int
-	Index, Gap  int
-	Position    float32
-	Moving      bool
+	// Ghost is the carried band's own pixels, taken once by the host, and the
+	// size they show at. It rides beside the pointer, as a block drag's does.
+	Ghost          *ui.Canvas
+	GhostW, GhostH float32
+	LineStart      int
+	Axis           tablemodel.Axis
+	First, Last    int
+	Index, Gap     int
+	Position       float32
+	// StartX and StartY are where the press landed, in the component's own
+	// coordinates: the ghost keeps that point under the pointer, so the band is
+	// carried by the place it was grabbed.
+	StartX, StartY float32
+	Moving         bool
 }
 
 type Table struct {

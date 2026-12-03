@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
+	"muse/locales"
 )
 
 // wideDiagram is a Mermaid graph wider than the editor's column: pele lays a

@@ -89,14 +89,53 @@ func gripClusters(img *image.RGBA, r image.Rectangle) []image.Rectangle {
 	return out
 }
 
+// lightClusters groups the bright pixels inside r: the handle's plate is the
+// accent colour now, so its dots are the light marks on it.
+func lightClusters(img *image.RGBA, r image.Rectangle) []image.Rectangle {
+	var out []image.Rectangle
+	seen := map[image.Point]bool{}
+	light := func(p image.Point) bool {
+		if !p.In(r) {
+			return false
+		}
+		c := img.RGBAAt(p.X, p.Y)
+		return c.R > 200 && c.G > 200 && c.B > 200
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			start := image.Point{X: x, Y: y}
+			if seen[start] || !light(start) {
+				continue
+			}
+			box := image.Rect(x, y, x+1, y+1)
+			queue := []image.Point{start}
+			seen[start] = true
+			for len(queue) > 0 {
+				p := queue[len(queue)-1]
+				queue = queue[:len(queue)-1]
+				box = box.Union(image.Rect(p.X, p.Y, p.X+1, p.Y+1))
+				for _, next := range []image.Point{{p.X - 1, p.Y}, {p.X + 1, p.Y}, {p.X, p.Y - 1}, {p.X, p.Y + 1}} {
+					if !seen[next] && light(next) {
+						seen[next] = true
+						queue = append(queue, next)
+					}
+				}
+			}
+			out = append(out, box)
+		}
+	}
+	return out
+}
+
 func TestHoveredRowHandleDrawsTheSixDotGrip(t *testing.T) {
-	// The first row handle's plate is cx-5..cx+5, cy-12..cy+12; this geometry
-	// puts cx at 129 and cy at 160, so the plate is 124,148..134,172.
-	plate := image.Rect(124, 148, 134, 172)
+	// The first row handle's plate is cx-5..cx+5, cy-12..cy+12, and the
+	// handle now sits on the table's own edge: cx is 140 and cy is 160, so the
+	// plate is 135,148..145,172.
+	plate := image.Rect(135, 148, 145, 172)
 	img := renderPreview(t, previewFrame(nil), func(tt *ui.Tester) {
-		tt.Move(129, 160)
+		tt.Move(140, 160)
 	})
-	cs := gripClusters(img, plate.Inset(-1))
+	cs := lightClusters(img, plate.Inset(2))
 	if len(cs) != 6 {
 		t.Fatalf("hovered row handle = %d dots, want the six-dot grip: %+v", len(cs), cs)
 	}
