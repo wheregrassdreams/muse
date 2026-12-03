@@ -18,9 +18,9 @@ import (
 	"unsafe"
 
 	"github.com/egoist/mygo/ui"
+	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/navigation"
 	"muse/markdown/images"
-	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 )
 
 func stressTester(e *Editor) *ui.Tester {

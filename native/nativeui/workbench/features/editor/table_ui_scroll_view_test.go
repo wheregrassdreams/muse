@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"muse/locales"
 )
 
 func wideTableSource() string {

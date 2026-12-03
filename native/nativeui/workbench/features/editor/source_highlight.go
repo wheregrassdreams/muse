@@ -3,8 +3,8 @@ package editor
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/features/editor/render"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"muse/nativeui/workbench/features/editor/render"
 )
 
 // renderSourceTokens keeps each piece byte-for-byte tied to the same source
