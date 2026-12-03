@@ -35,6 +35,8 @@ type look struct {
 	size, lh    float32
 	font, mono  string
 	headingFont string
+	bodyWeight  int
+	monoWeight  int
 	text        ui.Color
 	muted       ui.Color
 	accent      ui.Color
@@ -62,12 +64,14 @@ type lookKey struct {
 	size, lh      float32
 	font, mono    string
 	headingFont   string
+	bodyWeight    int
+	monoWeight    int
 	text          ui.Color
 	accent        ui.Color
 }
 
 func (lk *look) key() lookKey {
-	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, text: lk.text, accent: lk.accent}
+	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, bodyWeight: lk.bodyWeight, monoWeight: lk.monoWeight, text: lk.text, accent: lk.accent}
 }
 
 // setLook resolves the look from the theme and the options.
@@ -93,9 +97,11 @@ func (e *Editor) setLook(t *ui.Theme) {
 	if lk.mono == "" {
 		lk.mono = "monospace"
 	}
-	// The heading face is a lab-only override: empty keeps the body face,
-	// which is what every heading used before the lab existed.
+	// The heading face and the text weights are lab-only overrides: empty or
+	// zero keeps the look every window had before the lab existed.
 	lk.headingFont = fontlab.HeadingFamily()
+	lk.bodyWeight = fontlab.DocumentWeight()
+	lk.monoWeight = fontlab.CodeWeight()
 	markdownColors := theme.MarkdownColors(t.Dark)
 	lk.text = uiMarkdownColor(markdownColors.Body)
 	lk.heading = uiMarkdownColor(markdownColors.Heading)
@@ -135,6 +141,7 @@ func (lk *look) renderStyle() render.Style {
 		Marker: lk.marker, Heading: lk.heading, Link: lk.link, LinkHover: lk.linkHover,
 		InlineCodeText: lk.codeText, InlineCodeBackground: lk.codeBg, MarkBackground: lk.markBg,
 		Font: lk.font, Mono: lk.mono, HeadingFont: lk.headingFont,
+		BodyWeight: lk.bodyWeight, MonoWeight: lk.monoWeight,
 	}
 }
 
@@ -736,7 +743,7 @@ func aloneImage(ins []syntax.IncrementalInline, src string) bool {
 
 // codeFont returns the font of code.
 func (e *Editor) codeFont() ui.Font {
-	return ui.Font{Family: e.lk.mono, Size: e.lk.size * 0.875, LineHeight: 1.6}
+	return ui.Font{Family: e.lk.mono, Size: e.lk.size * 0.875, Weight: e.lk.monoWeight, LineHeight: 1.6}
 }
 
 // isMermaid reports whether l is a fenced block of Mermaid.

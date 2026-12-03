@@ -41,6 +41,7 @@ func (a *App) installWindowOpener(runtime *shellui.Runtime) {
 	if a == nil || runtime == nil {
 		return
 	}
+	a.openToolWindow = runtime.OpenToolWindow
 	a.openWindow = func(session *windowSession) *mygo.Window {
 		window := runtime.OpenAuxiliaryWindow(a.viewFor(session), a.windowTitle(session), func() {
 			a.endWindowSession(session)

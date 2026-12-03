@@ -142,7 +142,11 @@ type App struct {
 	// openWindow is the toolkit seam that gives a session a window. Run
 	// installs the shell's factory; the headless toolkit has no application
 	// to open windows in, so the seam stays nil until then.
-	openWindow         func(*windowSession) *mygo.Window
+	openWindow func(*windowSession) *mygo.Window
+	// openToolWindow is the seam for a window that draws its own header and
+	// close, as the font lab does. nil until Run installs the shell's factory.
+	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
+	fontLabWindow      *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
 	workspaceHost      *workspaceui.Host

@@ -39,3 +39,24 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 		t.Fatalf("subscript span = %+v", sub)
 	}
 }
+
+func TestResolveInlineStyleCarriesBodyAndMonoWeights(t *testing.T) {
+	base := Style{Text: ui.RGB(20, 30, 40), Font: "body", Mono: "mono", BodyWeight: 500, MonoWeight: 700}
+
+	body := ResolveInlineStyle(base, InlineStyle{}, 16)
+	if body.Weight != 500 {
+		t.Errorf("body weight = %d, want 500", body.Weight)
+	}
+	bold := ResolveInlineStyle(base, InlineStyle{Bold: true}, 16)
+	if bold.Weight != 600 {
+		t.Errorf("bold weight = %d, want the 600 step above the body", bold.Weight)
+	}
+	code := ResolveInlineStyle(base, InlineStyle{Code: true}, 16)
+	if code.Weight != 700 {
+		t.Errorf("code weight = %d, want 700", code.Weight)
+	}
+	heading := ResolveInlineStyle(base, InlineStyle{Heading: true}, 16)
+	if heading.Weight != 0 {
+		t.Errorf("heading span weight = %d, want the heading scale's", heading.Weight)
+	}
+}

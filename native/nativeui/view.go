@@ -954,12 +954,6 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 		a.linkPreview.Render(c)
 	}
 	a.renderNavIconPicker(c)
-	// Drawn last so the switchboard stays above whatever else the window
-	// opened; a lab run is usually a comparison of the note behind it.
-	fontlab.RenderPanel(c, func() {
-		a.configureActiveNote(0)
-		a.invalidate()
-	})
 }
 
 // renderNavIconPicker places the picker beside the tree row it edits. Near the

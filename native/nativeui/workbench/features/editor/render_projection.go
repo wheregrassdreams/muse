@@ -79,6 +79,7 @@ func (e *Editor) renderStyle() render.Style {
 		Panel: e.lk.panel, Border: e.lk.border, Selection: e.lk.selection,
 		Caret: e.lk.caret, QuoteBar: e.lk.quoteBar, Font: e.lk.font,
 		Mono: e.lk.mono, HeadingFont: e.lk.headingFont,
+		BodyWeight: e.lk.bodyWeight, MonoWeight: e.lk.monoWeight,
 		FontSize: e.lk.size, LineHeight: e.lk.lh,
 		Heading: e.lk.heading, Marker: e.lk.marker, Link: e.lk.link, LinkHover: e.lk.linkHover,
 		InlineCodeText: e.lk.codeText, InlineCodeBackground: e.lk.codeBg, MarkBackground: e.lk.markBg,
