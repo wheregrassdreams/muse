@@ -7,6 +7,11 @@ import "github.com/egoist/mygo/ui"
 // with the host; style precedence and typography rules live here.
 func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 	span := ui.Span{Color: base.Text}
+	// A heading's weight comes from the heading scale; body text follows the
+	// lab's document weight, with emphasis never falling below its bold step.
+	if !st.Heading && base.BodyWeight > 0 {
+		span.Weight = base.BodyWeight
+	}
 	if st.Heading {
 		span.Color = base.Heading
 		if base.HeadingFont != "" {
@@ -20,7 +25,7 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 		}
 	}
 	if st.Bold {
-		span.Weight = 600
+		span.Weight = max(span.Weight, 600)
 	}
 	if st.Italic {
 		span.Italic = true
@@ -70,6 +75,9 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 	if st.Mono {
 		span.Font = base.Mono
 		span.Size = size * .9
+	}
+	if (st.Code || st.Mono) && base.MonoWeight > 0 {
+		span.Weight = base.MonoWeight
 	}
 	if st.Color.A != 0 {
 		span.Color = st.Color

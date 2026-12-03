@@ -127,6 +127,12 @@ func DocumentFamily() string { return selectedFamily(document) }
 // HeadingFamily is the family the heading scale is set in, or "".
 func HeadingFamily() string { return selectedFamily(heading) }
 
+// DocumentWeight is the weight the note body is drawn at.
+func DocumentWeight() int { return selectedWeight(document) }
+
+// CodeWeight is the weight code and inline code are drawn at.
+func CodeWeight() int { return selectedWeight(code) }
+
 // CodeFamily is the family code and inline code are set in, or "" to keep the
 // platform's monospaced face.
 func CodeFamily() string { return selectedFamily(code) }
@@ -142,6 +148,15 @@ func selectedFamily(t target) string {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
 	return lab.choices[t].Family
+}
+
+func selectedWeight(t target) int {
+	if !Enabled() {
+		return 0
+	}
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.choices[t].Weight
 }
 
 func defaultChoices(families []string) [targetCount]choice {

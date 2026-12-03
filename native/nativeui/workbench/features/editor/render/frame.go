@@ -30,8 +30,11 @@ type Style struct {
 	Font, Mono                                           string
 	// HeadingFont is the face headings use when it is set; empty keeps Font,
 	// which is what the scale used before the font lab offered a choice.
-	HeadingFont          string
-	FontSize, LineHeight float32
+	HeadingFont string
+	// BodyWeight and MonoWeight are the weights text and code are drawn at;
+	// zero keeps each face's own regular weight, as before the font lab.
+	BodyWeight, MonoWeight int
+	FontSize, LineHeight   float32
 }
 
 // BlockKind identifies the presentation shape of a visible block.
