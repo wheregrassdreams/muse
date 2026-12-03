@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/grip"
+	tabletheme "muse/theme"
 )
 
 const (
@@ -45,7 +46,7 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 		}
 		if frame.Drag != nil {
 			if frame.Drag.LineStart == item.LineStart {
-				c.paintHandleDrag(ctx, viewport, item, *frame.Drag, frame.ScrollY, frame.ScopeID, dark)
+				c.paintHandleDrag(ctx, viewport, Point{X: pointer.X, Y: pointer.Y}, item, *frame.Drag, frame.ScrollY, frame.ScopeID, dark)
 			}
 			continue
 		}
@@ -202,7 +203,7 @@ func visibleHandle(r, viewport ui.Rect) bool {
 	return r.W > 0 && r.H > 0 && r.X+r.W > viewport.X && r.X < viewport.X+viewport.W && r.Y+r.H > viewport.Y && r.Y < viewport.Y+viewport.H
 }
 
-func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
+func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	x, y := viewport.X+item.Bounds.X, viewport.Y+item.Bounds.Y-scrollY
 	ctx.After(16 * time.Millisecond)
 	ui.Overlay(ctx, func() {
@@ -226,28 +227,103 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, item Table
 				return false
 			}).Draw(func(p *ui.Painter, _ ui.Rect) {
 			p.Clip(viewport, 0, func() {
-				// A row or column is carried the way a block is: the table shows
-				// where it would land, and nothing slides along a track. The
-				// bar is the same marker the block drag drops with.
-				if drag.Moving && (drag.Gap < drag.First || drag.Gap > drag.Last+1) {
-					clip := ui.Rect{X: x - 2, Y: y - 2, W: item.Viewport.W + 4, H: item.Bounds.H + 4}
-					p.Clip(clip, 0, func() {
-						// The bar spans the table's visible width, or height,
-						// so the gap reads across the whole table and not just
-						// the cell under the pointer. Its box keeps the old
-						// 4 DIP band, and the token centres the 2 DIP bar in it,
-						// leaving the line where the drag would drop.
-						bar := grip.Accent(p.Theme())
-						if drag.Axis == table.Rows && drag.Gap >= 0 && drag.Gap < len(item.Rows) {
-							grip.Bar(p, ui.Rect{X: x - 1, Y: y + item.Rows[drag.Gap] - 2, W: item.Viewport.W + 2, H: 4}, bar)
-						} else if drag.Axis == table.Columns && drag.Gap >= 0 && drag.Gap < len(item.Columns) {
-							grip.Bar(p, ui.Rect{X: x + item.Columns[drag.Gap] - item.HorizontalOffset - 2, Y: y - 1, W: 4, H: item.Bounds.H + 2}, bar)
-						}
-					})
+				// The carried rows or columns fade under the page, exactly as a
+				// carried block does: the table reads as missing that band,
+				// which is what says it has been picked up.
+				if band, ok := dragBand(item, drag, x, y); ok {
+					p.Fill(band, tabletheme.Paper(dark).Alpha(handleDragFadeAlpha), 0)
 				}
 			})
 		})
+		// The band itself follows the hand, ghosted, exactly as a carried block
+		// does: the pixels are the host's, the place is the pointer's.
+		if drag.Ghost != nil && drag.GhostW > 0 && drag.GhostH > 0 {
+			gx := min(max(viewport.X+pointer.X+handleGhostOffsetX, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
+			gy := min(max(viewport.Y+pointer.Y+handleGhostOffsetY, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
+			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
+			ui.Overlay(ctx, func() {
+				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
+					Width(gw).Height(gh).Opacity(handleGhostAlpha).IgnoreInput(true).
+					Draw(func(p *ui.Painter, box ui.Rect) {
+						p.ImageRegion(ghost.Bitmap(), ui.Rect{W: gw, H: gh}, box, ui.ImageOptions{})
+					})
+			})
+		}
+		// The landing bar is the block drag's bar, motion included: it slides
+		// to the gap it would drop into and lights the page under it.
+		if bar, ok := dragBarRect(item, drag, x, y); ok {
+			el := ui.Box(ctx.Key(tableDragBarKey{scopeID, item.LineStart, drag.Axis})).Absolute().
+				Width(bar.W).Height(bar.H).IgnoreInput(true)
+			el.Left(el.AnimateTo("x", bar.X, grip.BarMotion))
+			el.Top(el.AnimateTo("y", bar.Y, grip.BarMotion))
+			el.Draw(func(p *ui.Painter, box ui.Rect) {
+				accent := grip.Accent(p.Theme())
+				line := ui.Rect{X: box.X, Y: box.Y + (box.H-grip.BarThickness)/2, W: box.W, H: grip.BarThickness}
+				p.Shadow(line, grip.BarThickness/2, 0, 0, 10, 0, accent.Alpha(0.45))
+				grip.Bar(p, box, accent)
+			})
+		}
 	})
+}
+
+// The carried band's ghost keeps the block drag's reading: a little clear of
+// the pointer, at the same strength.
+const (
+	handleGhostOffsetX float32 = 12
+	handleGhostOffsetY float32 = 8
+	handleGhostAlpha   float32 = 0.6
+)
+
+// tableGhostKey keys a drag's floating copy of the band it carries.
+type tableGhostKey struct {
+	scopeID   uint64
+	lineStart int
+}
+
+// handleDragFadeAlpha is how much of the page covers the rows or columns a
+// drag carries: the block drag's own value, so both reads as the same gesture.
+const handleDragFadeAlpha float32 = 0.55
+
+// tableDragBarKey keys a drag's landing bar so its slide follows the gap.
+type tableDragBarKey struct {
+	scopeID   uint64
+	lineStart int
+	axis      table.Axis
+}
+
+// dragBand is the rows or columns a drag carries, in table coordinates.
+func dragBand(item Table, drag DragPreview, x, y float32) (ui.Rect, bool) {
+	if drag.First < 0 || drag.Last < drag.First {
+		return ui.Rect{}, false
+	}
+	if drag.Axis == table.Rows {
+		if drag.Last+1 >= len(item.Rows) {
+			return ui.Rect{}, false
+		}
+		return ui.Rect{X: x, Y: y + item.Rows[drag.First], W: item.Viewport.W, H: item.Rows[drag.Last+1] - item.Rows[drag.First]}, true
+	}
+	if drag.Last+1 >= len(item.Columns) {
+		return ui.Rect{}, false
+	}
+	left := x + item.Columns[drag.First] - item.HorizontalOffset
+	return ui.Rect{X: left, Y: y, W: item.Columns[drag.Last+1] - item.Columns[drag.First], H: item.Bounds.H}, true
+}
+
+// dragBarRect is where the landing bar stands: the gap the drag would drop
+// into, across the whole table so it reads as the table's own boundary.
+func dragBarRect(item Table, drag DragPreview, x, y float32) (ui.Rect, bool) {
+	// The bar marks a move: a gap inside the band's own place would drop it
+	// where it already is, so nothing is drawn.
+	if !drag.Moving || (drag.Gap >= drag.First && drag.Gap <= drag.Last+1) {
+		return ui.Rect{}, false
+	}
+	if drag.Axis == table.Rows && drag.Gap >= 0 && drag.Gap < len(item.Rows) {
+		return ui.Rect{X: x - 1, Y: y + item.Rows[drag.Gap] - 2, W: item.Viewport.W + 2, H: 4}, true
+	}
+	if drag.Axis == table.Columns && drag.Gap >= 0 && drag.Gap < len(item.Columns) {
+		return ui.Rect{X: x + item.Columns[drag.Gap] - item.HorizontalOffset - 2, Y: y - 1, W: 4, H: item.Bounds.H + 2}, true
+	}
+	return ui.Rect{}, false
 }
 
 func colorFromTheme(c color.RGBA) ui.Color {

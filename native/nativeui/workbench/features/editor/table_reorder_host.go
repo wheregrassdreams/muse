@@ -14,6 +14,7 @@ type tableHandleDrag struct {
 	axis                               tableAxis
 	startX, startY, position           float32
 	moving                             bool
+	ghost                              *tableGhost
 	revision                           uint64
 }
 
