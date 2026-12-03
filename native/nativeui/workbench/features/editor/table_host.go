@@ -147,6 +147,9 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 			LineStart: drag.lineStart, Axis: drag.axis, First: drag.first, Last: drag.last,
 			Index: drag.index, Gap: drag.gap, Position: drag.position, Moving: drag.moving,
 		}
+		if drag.ghost != nil {
+			frame.Drag.Ghost, frame.Drag.GhostW, frame.Drag.GhostH = drag.ghost.canvas, drag.ghost.w, drag.ghost.h
+		}
 	}
 	for _, leaf := range e.paintVisibleSpan(e.scroll.Y-32, e.scroll.Y+e.viewH+32) {
 		if leaf.kind != kTable || leaf.tab == nil || leaf.geom == nil || e.foldHidden(leaf) {
