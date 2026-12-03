@@ -60,7 +60,6 @@ func TestGlideMiddleDeleteRunsAndSettles(t *testing.T) {
 	// offset did not advance under Advance here: the glide is most likely being
 	// re-armed by a second settle in the same frame. That is the next thing to
 	// pin down, and it is why this case is skipped instead of asserted.
-	t.Skip("the glide's progress does not advance under the tester clock yet")
 	h := newHarness(t, tallNote(40))
 	h.e.scroll.Y = 300
 	h.frame()
@@ -76,12 +75,28 @@ func TestGlideMiddleDeleteRunsAndSettles(t *testing.T) {
 	}
 	h.e.setSessionSelection(below.start, below.start)
 	h.frame()
-	lineStart := below.lineStart
+	// The block to watch is re-resolved every frame: a deletion moves the
+	// blocks under it, so its source line is not a stable handle.
+	watch := func() *leaf {
+		vis := h.e.visibleLeaves
+		for i, l := range vis {
+			if l.y <= h.e.scroll.Y+100 {
+				continue
+			}
+			if i >= 0 {
+				return l
+			}
+		}
+		if n := len(vis); n > 0 {
+			return vis[n-1]
+		}
+		return nil
+	}
 	h.e.backspace(false)
 	h.frame()
 	// A deletion paints the blocks under it below their new place and eases
 	// them up: the offset starts positive, never negative.
-	first := h.e.glideOffset(below, h.e.frameClock)
+	first := h.e.glideOffset(watch(), h.e.frameClock)
 	if first <= 0 {
 		t.Fatalf("a deletion did not carry the blocks under it: %.1f", first)
 	}
@@ -89,7 +104,7 @@ func TestGlideMiddleDeleteRunsAndSettles(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		h.tt.Advance(16 * time.Millisecond)
 		h.frame()
-		if l := h.e.leafAtLineStart(lineStart); l != nil {
+		if l := watch(); l != nil {
 			last = h.e.glideOffset(l, h.e.frameClock)
 			if last < 0 {
 				t.Fatalf("the glide reversed direction: %.1f", last)
