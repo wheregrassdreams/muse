@@ -9,6 +9,14 @@ native/Muse.exe
 native/build/
 native/.mygo/
 
+# Font Lab candidates downloaded for comparison; only the placeholders that keep
+# //go:embed valid are tracked.
+# The lab's candidate faces are downloaded, never committed: see
+# native/fontlab/fonts/README.md and its fetch.sh.
+native/fontlab/fonts/*
+!native/fontlab/fonts/README.md
+!native/fontlab/fonts/fetch.sh
+
 # 构建输出
 out/
 dist/

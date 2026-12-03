@@ -100,23 +100,26 @@ type RuntimeOptions struct {
 	View                 func(*ui.Context)
 	InstallMenu          func(*mygo.Window)
 	OnReady              func()
-	OnActivate           func(hasVisibleWindows bool)
-	OnLocaleChanged      func(string)
-	OnThemeUpdated       func()
-	OnWindowAllClosed    func()
-	OnWillQuit           func(*mygo.QuitEvent)
-	IsDirty              func() bool
-	IsBusy               func() bool
-	CloseDecision        func() CloseDecision
-	CompleteClose        func(approved bool)
-	ConfirmClose         func(done func(CloseResolution))
-	SaveBeforeClose      func() error
-	OnWindowClose        func()
-	OnRunExit            func()
-	OnMaximize           func()
-	UpdateTitle          func(*mygo.Window)
-	CapturePath          string
-	CaptureDelay         time.Duration
+	// OnStarted runs after the first window is up, for tools that open a
+	// window of their own and should land above it rather than under it.
+	OnStarted         func()
+	OnActivate        func(hasVisibleWindows bool)
+	OnLocaleChanged   func(string)
+	OnThemeUpdated    func()
+	OnWindowAllClosed func()
+	OnWillQuit        func(*mygo.QuitEvent)
+	IsDirty           func() bool
+	IsBusy            func() bool
+	CloseDecision     func() CloseDecision
+	CompleteClose     func(approved bool)
+	ConfirmClose      func(done func(CloseResolution))
+	SaveBeforeClose   func() error
+	OnWindowClose     func()
+	OnRunExit         func()
+	OnMaximize        func()
+	UpdateTitle       func(*mygo.Window)
+	CapturePath       string
+	CaptureDelay      time.Duration
 	// OnWindow receives the window once it exists, before it shows, so the
 	// app can redraw state that changes outside a frame.
 	OnWindow func(*mygo.Window)
@@ -147,6 +150,9 @@ func (r *Runtime) Run() error {
 			r.options.OnReady()
 		}
 		r.openWindow()
+		if r.options.OnStarted != nil {
+			r.options.OnStarted()
+		}
 	})
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
 		if r.options.OnActivate != nil {
@@ -189,6 +195,26 @@ func (r *Runtime) OpenWindow() *mygo.Window { return r.openWindow() }
 // give (the event loop has stopped) comes back nil, so the caller keeps its
 // single-window state.
 func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onClose func()) *mygo.Window {
+	return r.openAuxiliaryWindow(view, title, onClose, nil)
+}
+
+// OpenToolWindow opens a compact auxiliary window whose view draws its own
+// header and close control: the system's window buttons would sit over it and
+// duplicate the close. It is fixed to the size the content asks for, so a
+// four-row tool keeps the proportions its card was drawn at.
+func (r *Runtime) OpenToolWindow(view func(*ui.Context), title string, width, height int, onClose func()) *mygo.Window {
+	return r.openAuxiliaryWindow(view, title, onClose, func(o *mygo.WindowOptions) {
+		o.HideWindowButtons, o.TitleBarHeight = true, 0
+		if width > 0 {
+			o.Width, o.MinWidth = width, width
+		}
+		if height > 0 {
+			o.Height, o.MinHeight = height, height
+		}
+	})
+}
+
+func (r *Runtime) openAuxiliaryWindow(view func(*ui.Context), title string, onClose func(), configure func(*mygo.WindowOptions)) *mygo.Window {
 	if r == nil || view == nil {
 		return nil
 	}
@@ -196,6 +222,10 @@ func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onCl
 	// Two windows must not write the same saved geometry: the torn-out one
 	// opens at the app's default size rather than the first window's state.
 	o.StateKey = ""
+	tool := configure != nil
+	if tool {
+		configure(&o)
+	}
 	window := mygo.NewWindow(o)
 	if window.IsDestroyed() {
 		return nil
@@ -208,6 +238,10 @@ func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onCl
 			onClose()
 		}
 	})
+	if tool {
+		window.SetResizable(false)
+		window.Center()
+	}
 	window.Show()
 	window.Focus()
 	return window

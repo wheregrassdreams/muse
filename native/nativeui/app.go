@@ -39,6 +39,7 @@ import (
 	"muse/document/frontmatter"
 	doctypes "muse/document/types"
 	"muse/events"
+	"muse/fontlab"
 	"muse/locales"
 	mdoc "muse/markdown"
 	"muse/markdown/images"
@@ -141,7 +142,11 @@ type App struct {
 	// openWindow is the toolkit seam that gives a session a window. Run
 	// installs the shell's factory; the headless toolkit has no application
 	// to open windows in, so the seam stays nil until then.
-	openWindow         func(*windowSession) *mygo.Window
+	openWindow func(*windowSession) *mygo.Window
+	// openToolWindow is the seam for a window that draws its own header and
+	// close, as the font lab does. nil until Run installs the shell's factory.
+	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
+	fontLabWindow      *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
 	workspaceHost      *workspaceui.Host
@@ -891,6 +896,16 @@ func (a *App) editorOptions() editorui.Options {
 			}
 		},
 	}
+	// A lab run sets the document and code faces; a normal launch leaves them
+	// empty so the theme's font keeps driving the editor.
+	if fontlab.Enabled() {
+		options.Font = editorFontFamily()
+		options.MonoFont = editorMonoFamily()
+		// The heading weights ride in the options so a change is a real
+		// option change, and the leaves laid out with the old weights are
+		// dropped instead of the frame keeping them.
+		options.HeadingWeightH12, options.HeadingWeightH36 = fontlab.HeadingWeights()
+	}
 	if a == nil || a.settingsPanel == nil {
 		return options
 	}
@@ -1308,6 +1323,7 @@ func (a *App) configureActiveNote(_ int) {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
 	}
 	current.FontSize, current.LineHeight = settings.FontSize, settings.LineHeight
+	current.Font, current.MonoFont = settings.Font, settings.MonoFont
 	current.DisableSmartTypography = settings.DisableSmartTypography
 	current.HeadingMarkerReveal, current.VimBlockWalk = settings.HeadingMarkerReveal, settings.VimBlockWalk.String()
 	current.Wikilinks = settings.Wikilinks
