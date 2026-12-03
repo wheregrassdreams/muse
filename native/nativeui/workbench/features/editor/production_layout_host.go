@@ -37,22 +37,27 @@ type look struct {
 	headingFont string
 	bodyWeight  int
 	monoWeight  int
-	text        ui.Color
-	muted       ui.Color
-	accent      ui.Color
-	heading     ui.Color
-	link        ui.Color
-	linkHover   ui.Color
-	marker      ui.Color
-	codeBg      ui.Color
-	codeText    ui.Color
-	panel       ui.Color
-	border      ui.Color
-	quoteBar    ui.Color
-	selection   ui.Color
-	caret       ui.Color
-	markBg      ui.Color
-	code        *editor.Theme
+	// headingW12 and headingW36 are the heading scale's two weights, or zero
+	// for the shared typography defaults. They are part of the look so a lab
+	// change re-lays the leaves that were shaped with the old ones.
+	headingW12 int
+	headingW36 int
+	text       ui.Color
+	muted      ui.Color
+	accent     ui.Color
+	heading    ui.Color
+	link       ui.Color
+	linkHover  ui.Color
+	marker     ui.Color
+	codeBg     ui.Color
+	codeText   ui.Color
+	panel      ui.Color
+	border     ui.Color
+	quoteBar   ui.Color
+	selection  ui.Color
+	caret      ui.Color
+	markBg     ui.Color
+	code       *editor.Theme
 }
 
 // lookKey is what of the look the shaped leaves depend on.
@@ -66,12 +71,14 @@ type lookKey struct {
 	headingFont   string
 	bodyWeight    int
 	monoWeight    int
+	headingW12    int
+	headingW36    int
 	text          ui.Color
 	accent        ui.Color
 }
 
 func (lk *look) key() lookKey {
-	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, bodyWeight: lk.bodyWeight, monoWeight: lk.monoWeight, text: lk.text, accent: lk.accent}
+	return lookKey{dark: lk.dark, smart: lk.smart, softBreaks: lk.softBreaks, editingBreaks: lk.editingBreaks, size: lk.size, lh: lk.lh, font: lk.font, mono: lk.mono, headingFont: lk.headingFont, bodyWeight: lk.bodyWeight, monoWeight: lk.monoWeight, headingW12: lk.headingW12, headingW36: lk.headingW36, text: lk.text, accent: lk.accent}
 }
 
 // setLook resolves the look from the theme and the options.
@@ -102,6 +109,7 @@ func (e *Editor) setLook(t *ui.Theme) {
 	lk.headingFont = fontlab.HeadingFamily()
 	lk.bodyWeight = fontlab.DocumentWeight()
 	lk.monoWeight = fontlab.CodeWeight()
+	lk.headingW12, lk.headingW36 = fontlab.HeadingWeights()
 	markdownColors := theme.MarkdownColors(t.Dark)
 	lk.text = uiMarkdownColor(markdownColors.Body)
 	lk.heading = uiMarkdownColor(markdownColors.Heading)
@@ -125,7 +133,7 @@ func (e *Editor) setLook(t *ui.Theme) {
 
 // span returns how text in style st looks, in a leaf of text of size.
 func (lk *look) span(st istyle, size float32) ui.Span {
-	return render.ResolveInlineStyle(lk.renderStyle(), render.InlineStyle{
+	sp := render.ResolveInlineStyle(lk.renderStyle(), render.InlineStyle{
 		Bold: st.bold, Italic: st.italic, Strike: st.strike, Code: st.code,
 		Mono: st.mono, Link: st.link, Tag: st.tag, Under: st.under,
 		Mark: st.mark, Sup: st.sup, Sub: st.sub, Kbd: st.kbd,
@@ -133,6 +141,10 @@ func (lk *look) span(st istyle, size float32) ui.Span {
 		CodeJoined: st.codeJoined, Marker: st.marker, Muted: st.muted,
 		Heading: st.heading, Color: st.color, Background: st.bg,
 	}, size)
+	if st.weight > 0 && !st.bold {
+		sp.Weight = st.weight
+	}
+	return sp
 }
 
 func (lk *look) renderStyle() render.Style {
@@ -149,6 +161,18 @@ func (lk *look) renderStyle() render.Style {
 func (lk *look) headingSize(level int) float32 { return render.HeadingSize(level, lk.size) }
 
 func headingWeight(level int) int { return render.HeadingWeight(level) }
+
+// lookHeadingWeight is the heading scale's weight for a level as this frame's
+// look resolved it, falling back to the shared typography when the lab is off.
+func (lk *look) lookHeadingWeight(level int) int {
+	if level <= 2 && lk.headingW12 > 0 {
+		return lk.headingW12
+	}
+	if level > 2 && lk.headingW36 > 0 {
+		return lk.headingW36
+	}
+	return headingWeight(level)
+}
 
 // Spacing, in ems of the body text.
 const (
@@ -533,6 +557,7 @@ func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bo
 	st := istyle{}
 	if l.kind == kHeading && !l.pending {
 		st.heading = true
+		st.weight = e.lk.lookHeadingWeight(l.level)
 	}
 	if header {
 		st.bold = true
