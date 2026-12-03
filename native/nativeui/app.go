@@ -210,6 +210,11 @@ type App struct {
 	// homeVisible shows the active collection's overview instead of the
 	// editor. Tabs stay alive behind it; selecting a tab returns to the note.
 	homeVisible bool
+	// reveal is the one home card unfolding into the note it opened, and
+	// revealNow is its sample for the frame being built. Both are presentation
+	// only: the document, tab and history state are already the target's.
+	reveal    homeReveal
+	revealNow revealFrame
 	// collection-first sidebar state
 	librarySnapshot      library.Snapshot
 	libraryRoot          string

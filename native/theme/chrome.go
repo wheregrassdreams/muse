@@ -50,13 +50,21 @@ func Slot(dark bool) ui.Color {
 // smaller size, so they wear the same dress — a reader can tell the small one
 // is the big one's indicator only if both are cut from the same paper.
 func DressCard(el ui.Element, dark bool) ui.Element {
-	el = el.Background(Paper(dark)).Border(1, CardBorder(dark))
+	return CardShadows(el.Background(Paper(dark)).Border(1, CardBorder(dark)), dark, 1)
+}
+
+// CardShadows adds the two shadows a floating card casts, both faded by
+// opacity 0..1. A surface that is leaving the card language — the home card's
+// sheet flattening into the flush editor, which casts nothing — can give them
+// up over its last stretch instead of dropping them on the frame it lands.
+func CardShadows(el ui.Element, dark bool, opacity float32) ui.Element {
+	opacity = max(0, min(opacity, 1))
 	if dark {
-		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24)).
-			Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.42))
+		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24*opacity)).
+			Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.42*opacity))
 	}
-	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
-		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
+	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05*opacity)).
+		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11*opacity))
 }
 
 // CardBorder is the outline of a floating card. It is quieter than PaperBorder:

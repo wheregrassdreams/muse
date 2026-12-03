@@ -132,6 +132,13 @@ type Action struct {
 	TargetPath string
 	// Label is the title a copied link shows, when the surface has one.
 	Label string
+	// Anchor is the card's rect in window DIPs at the moment it was clicked,
+	// for the transition that opens the note out of it. Zero when the click
+	// did not come from a card or the view had no committed bounds.
+	Anchor ui.Rect
+	// AnchorRadius is the corner radius the clicked sheet showed: 14 for a
+	// grid card, 12 for a list row.
+	AnchorRadius float32
 }
 
 const (
@@ -141,6 +148,7 @@ const (
 	searchMinWidth   = 150
 	cardMinHeight    = 320
 	cardRadius       = 14
+	rowRadius        = 12
 	cardFade         = 34
 	excerptRuneLimit = 240
 	gridGap          = 16
@@ -223,7 +231,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			ui.Column(c).FillWidth().Padding(homeBodyTop, 24, 24, 24).Children(func() {
 				switch model.Mode {
 				case List:
-					listView(c, model.Cards, dark, model.MoveFolders, dispatch)
+					listView(c, model.Cards, dark, model.Grid, model.MoveFolders, dispatch)
 				default:
 					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, dispatch)
 				}
@@ -342,7 +350,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 	if state == nil {
 		// A bare embedding without a host width: the flexible columns are the
 		// only layout that needs no measurement.
-		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
+		masonryGrid(c, cards, dark, scroll, state, moveFolders, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
@@ -443,7 +451,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
-							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, dispatch)
+							noteCard(c, card, dark, layout.cardW, slot.h, state, moveFolders, dispatch)
 						})
 					}
 					// And the cards below it keep theirs as one sheet, so the
@@ -472,7 +480,7 @@ func gridSheet(c *ui.Context, height float32) {
 // estimated height as an empty sheet — because a live resize asks for this
 // frame again at every new width. Only the first screenful is distributed, so
 // a collection of thousands never builds a sheet per note for one frame.
-func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
+func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, state *GridState, moveFolders func() []string, dispatch func(Action)) {
 	if len(cards) > gridUnmeasuredCards {
 		cards = cards[:gridUnmeasuredCards]
 	}
@@ -486,7 +494,7 @@ func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState,
 				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
 					gridSheet(c, height)
 				} else {
-					noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
+					noteCard(c, card, dark, 0, 0, state, moveFolders, dispatch)
 				}
 				y += height + gridGap
 			}
@@ -571,7 +579,7 @@ func cardPreview(card Card, width float32) previewcard.ViewModel {
 // that heading is the card title, so the card never repeats a separate title
 // above it. Notes without a leading H1 fall back to the vault title at the
 // same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, state *GridState, moveFolders func() []string, dispatch func(Action)) {
 	opts := cardPreview(card, width)
 	opts.Markdown = card.Preview
 	opts.Dark = dark
@@ -581,7 +589,17 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	// viewport clips but never scrolls, so the wheel turns the overview
 	// and a click on the note opens it like a click on the margin.
 	opts.Scroll = previewcard.Scroll{EdgeFade: cardFade}
-	opts.OnClick = func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) }
+	// The click reads the rect the frame drew from a handle bound below: a
+	// card is a place in a scrolling, sliding grid, so the open transition
+	// starts from where the sheet actually stood, never from the pointer.
+	anchor := state.anchor(card.Path)
+	opts.OnClick = func() {
+		action := Action{Kind: OpenNote, Path: card.Path, AnchorRadius: cardRadius}
+		if anchor != nil {
+			action.Anchor = anchor.Bounds(c)
+		}
+		emit(dispatch, action)
+	}
 	if width <= 0 && height > 0 {
 		opts.MaxHeight = height
 	}
@@ -598,12 +616,15 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
 	cardMenu(b, card, moveFolders, dispatch)
+	if anchor != nil {
+		b.Bind(anchor)
+	}
 }
 
-func listView(c *ui.Context, cards []Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
+func listView(c *ui.Context, cards []Card, dark bool, state *GridState, moveFolders func() []string, dispatch func(Action)) {
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		for _, card := range cards {
-			noteRow(c, card, dark, moveFolders, dispatch)
+			noteRow(c, card, dark, state, moveFolders, dispatch)
 		}
 	})
 }
@@ -681,9 +702,9 @@ func moveToMenu(m *ui.Menu, notePath string, moveFolders func() []string, dispat
 }
 
 // noteRow is the compact list form: a title and one clipped plain-text line.
-func noteRow(c *ui.Context, card Card, dark bool, moveFolders func() []string, dispatch func(Action)) {
+func noteRow(c *ui.Context, card Card, dark bool, state *GridState, moveFolders func() []string, dispatch func(Action)) {
 	b := theme.DressCard(ui.ButtonBase(c).FillWidth().MinWidth(0).MinHeight(64).
-		Padding(12, 18).Radius(12).AlignItems(ui.Start), dark).
+		Padding(12, 18).Radius(rowRadius).AlignItems(ui.Start), dark).
 		Clip().Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(card.Title)
 	switch {
 	case b.Pressed():
@@ -691,7 +712,17 @@ func noteRow(c *ui.Context, card Card, dark bool, moveFolders func() []string, d
 	case b.Hovered():
 		b.BorderColor(theme.Divider(dark))
 	}
-	b.OnClick(func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) })
+	anchor := state.anchor(card.Path)
+	b.OnClick(func() {
+		action := Action{Kind: OpenNote, Path: card.Path, AnchorRadius: rowRadius}
+		if anchor != nil {
+			action.Anchor = anchor.Bounds(c)
+		}
+		emit(dispatch, action)
+	})
+	if anchor != nil {
+		b.Bind(anchor)
+	}
 	cardMenu(b, card, moveFolders, dispatch)
 	b.Children(func() {
 		ui.Column(c).FillWidth().MinWidth(0).Gap(3).Children(func() {

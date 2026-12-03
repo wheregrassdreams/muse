@@ -73,20 +73,29 @@ type Frame struct {
 	// HomeCanvas places the canvas content directly on the canvas instead of
 	// the floating editor card. The collection home uses it; editors leave it
 	// false (the zero value) so the card stays the default.
-	HomeCanvas       bool
-	WindowBlur       bool
-	WindowOpacity    float32
-	Surface          Surface
-	Background       ui.Color
-	Vibrant          bool
-	HideMouseCursor  bool
-	CursorUntil      time.Time
-	Window           *mygo.Window
-	PanelToggleLabel string
-	PanelToggleHint  string
-	PanelToggleIcon  *ui.SVG
-	ThemeMode        uint8
-	AccentID         string
+	HomeCanvas bool
+	// CanvasFlight draws the canvas without its own paper while a collection
+	// card unfolds into the note page: the card keeps its box and the room its
+	// hairline took, but paints no fill, border or shadow, because the
+	// expanding sheet is drawn over the window by the overlay pass.
+	CanvasFlight bool
+	// CanvasFlightProgress is how far that sheet has travelled, 0..1. The
+	// strip's band takes the page's colour with it, so the sheet lands on a
+	// band that is already paper instead of a band that snaps on arrival.
+	CanvasFlightProgress float32
+	WindowBlur           bool
+	WindowOpacity        float32
+	Surface              Surface
+	Background           ui.Color
+	Vibrant              bool
+	HideMouseCursor      bool
+	CursorUntil          time.Time
+	Window               *mygo.Window
+	PanelToggleLabel     string
+	PanelToggleHint      string
+	PanelToggleIcon      *ui.SVG
+	ThemeMode            uint8
+	AccentID             string
 	// Font overrides the theme's widget family for this frame. The font lab
 	// sets it; empty keeps the theme's own, so a normal launch is unchanged.
 	Font string
@@ -302,6 +311,32 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 	return ui.Rect{X: left, W: max(width-left, 0), H: height}
 }
 
+// CanvasPaper is the sheet the canvas shows in this frame, in window DIPs, and
+// its corner radius: the editor card's paper in card mode, or the flat canvas'
+// paper. content is the window less the open sidebar. The collection home's
+// card transition measures the page it expands into with this, so the sheet
+// and the page the shell paints are one geometry and the hand-off between them
+// cannot show a seam.
+func CanvasPaper(content ui.Rect, flat, tabsOutside bool) (ui.Rect, float32) {
+	if flat {
+		if tabsOutside {
+			// The chrome strip is above the paper, not on it.
+			return ui.Rect{X: content.X, Y: content.Y + TabsHeight, W: content.W, H: max(content.H-TabsHeight, 0)}, 0
+		}
+		return content, 0
+	}
+	top := content.Y + CanvasInset
+	if tabsOutside {
+		// The strip takes the canvas inset above the card; the card starts
+		// under the title band and keeps the side and bottom insets.
+		top = content.Y + titleBandHeight()
+	}
+	return ui.Rect{
+		X: content.X + CanvasInset, Y: top,
+		W: max(content.W-2*CanvasInset, 0), H: max(content.H-(top-content.Y)-CanvasInset, 0),
+	}, 10
+}
+
 func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect) {
 	if l.ports.RenderCanvas == nil {
 		return
@@ -375,9 +410,22 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// Tabs on the editor paper: the whole canvas is one continuous
 			// sheet. The tab row must live *inside* the paper column, not
 			// above it, or the window background shows as a grey band.
-			ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).
-				Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4).Children(func() {
+			paper := appearance.Paper(theme.Dark)
+			column := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Clip()
+			if frame.CanvasFlight {
+				// The sheet in the overlay is the page: the column keeps the
+				// room but paints the canvas colour the overview had, and only
+				// the strip's band takes the paper as the sheet arrives.
+				column = column.Background(appearance.Canvas(theme.Dark))
+			} else {
+				column = column.Background(paper)
+			}
+			column.Children(func() {
+				row := ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4)
+				if frame.CanvasFlight {
+					row = row.Background(appearance.Canvas(theme.Dark).Mix(paper, clamp(frame.CanvasFlightProgress, 0, 1)))
+				}
+				row.Children(func() {
 					if l.ports.RenderTabs != nil {
 						l.ports.RenderTabs(c)
 						ui.Spacer(c)
@@ -394,8 +442,22 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// paper and sits on the strip's bottom edge, so it joins the editor;
 		// history and document actions move into the editor's own header.
 		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
-			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+			chrome := appearance.Chrome(theme.Dark)
+			if frame.CanvasFlight {
+				chrome = appearance.Canvas(theme.Dark).Mix(chrome, clamp(frame.CanvasFlightProgress, 0, 1))
+			}
+			tabsRow(chrome, TabsHeight, 0, trafficInset)
+			paperColumn := ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip()
+			if frame.CanvasFlight {
+				// The header row is chrome above the sheet, so its band takes
+				// the page's paper as the sheet arrives instead of changing on
+				// the landing frame.
+				paperColumn = paperColumn.Background(appearance.Canvas(theme.Dark).
+					Mix(appearance.Paper(theme.Dark), clamp(frame.CanvasFlightProgress, 0, 1)))
+			} else {
+				paperColumn = paperColumn.Background(appearance.Paper(theme.Dark))
+			}
+			paperColumn.Children(func() {
 				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
 					if l.ports.RenderEditorHeader != nil {
 						l.ports.RenderEditorHeader(c)
@@ -420,10 +482,25 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
-			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip(), theme.Dark)
+			card := ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip()
+			if frame.CanvasFlight {
+				// The expanding sheet is the page while the flight runs: the
+				// card keeps the 1 DIP its hairline occupied, so the strip
+				// does not step, but paints nothing.
+				card = card.Border(1, ui.Transparent)
+			} else {
+				card = appearance.DressCard(card, theme.Dark)
+			}
 			card.Children(func() {
 				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow().Children(func() {
+					row := ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow()
+					if frame.CanvasFlight {
+						// The band sits on the sheet's future paper: start it
+						// on the canvas colour the overview had and hand it
+						// over to the page as the sheet arrives.
+						row = row.Background(appearance.Canvas(theme.Dark).Mix(appearance.Paper(theme.Dark), clamp(frame.CanvasFlightProgress, 0, 1)))
+					}
+					row.Children(func() {
 						if l.ports.RenderTabs != nil {
 							l.ports.RenderTabs(c)
 							ui.Spacer(c)

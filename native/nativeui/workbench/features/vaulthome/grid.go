@@ -29,6 +29,30 @@ type GridState struct {
 	// layout is the masonry of the collection, kept across frames and keyed
 	// by the view's revision and the settled width.
 	layout gridLayoutState
+	// anchors keeps one handle per card path, so a click can read the rect the
+	// last frame drew instead of retaining an element in a callback. The list
+	// rows share it: both modes open the same notes, and the open transition
+	// starts from whichever sheet the reader clicked.
+	anchors map[string]*ui.Handle
+}
+
+// anchor returns the stable handle of the card at path, or nil when the
+// overview has no state to keep it in. The handle is bound to the card on
+// every build; a click then reads the committed rect of the frame that drew
+// it.
+func (s *GridState) anchor(path string) *ui.Handle {
+	if s == nil || path == "" {
+		return nil
+	}
+	if s.anchors == nil {
+		s.anchors = make(map[string]*ui.Handle)
+	}
+	handle := s.anchors[path]
+	if handle == nil {
+		handle = &ui.Handle{}
+		s.anchors[path] = handle
+	}
+	return handle
 }
 
 // gridResizeSettle is how long a width has to stay put before the grid takes

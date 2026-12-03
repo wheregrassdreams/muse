@@ -441,6 +441,9 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	}
 	if session == nil {
 		a.fitPanelWidth(c)
+		// The card transition is sampled before anything is built, so the
+		// canvas, the strip and the overlay all read one frame of it.
+		a.advanceHomeReveal(c)
 	}
 	a.workbenchFor(session).Render(c)
 	// A history restore waits for the target's pane to be laid out; the frame
@@ -553,7 +556,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a.panelOpen {
 		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), locales.AiSidebarHide()
 	}
-	return shellui.Frame{
+	frame := shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
@@ -570,6 +573,14 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 		Font: chromeFont(),
 	}
+	if session == nil && a.revealNow.Live {
+		// The overlay draws the page while the card's sheet is still flying;
+		// the shell must not paint the paper underneath it, and the strip's
+		// band takes the page's colour as the sheet arrives.
+		frame.CanvasFlight = a.revealNow.Bare
+		frame.CanvasFlightProgress = a.revealNow.Progress
+	}
+	return frame
 }
 
 // chromeFont is the face the workbench chrome is set in: the lab's pick when a
@@ -641,7 +652,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	a.configureEditorTopInset(c)
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
-			a.renderWorkspace(c, session)
+			a.renderWorkspaceArrived(c, session)
 			a.renderEditorHeaderOverlay(c)
 		})
 		return
@@ -650,7 +661,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	// move into the tab strip, and the note starts at the top of the paper.
 	// Its top edge still blurs under the band editorEdge paints.
 	ui.Column(c).Fill().Children(func() {
-		a.renderWorkspace(c, session)
+		a.renderWorkspaceArrived(c, session)
 	})
 }
 
@@ -939,6 +950,11 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	// The overlay pass draws against the frame's own pane: a preview left over
 	// from a note canvas anchors inside the pane that is on screen now.
 	a.overlayPane = pane
+	if a.revealNow.Live {
+		// The card's sheet belongs above the canvas and under every modal the
+		// app can open during it.
+		a.renderHomeReveal(c)
+	}
 	if a.commandPalette != nil {
 		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}

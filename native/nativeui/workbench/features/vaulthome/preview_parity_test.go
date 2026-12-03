@@ -22,7 +22,7 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 
 	grid := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Width(cardW).Children(func() {
-			noteCard(c, card, false, cardW, cardH, nil, nil)
+			noteCard(c, card, false, cardW, cardH, nil, nil, nil)
 		})
 	}, 700, 600)
 	grid.Frame()

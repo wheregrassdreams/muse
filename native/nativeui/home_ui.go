@@ -46,7 +46,10 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		switch action.Kind {
 		case vaulthome.OpenNote:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
+				// The state moves now, as it always did; the transition only
+				// describes the swap it has already made.
 				a.openNoteInTab(absolute)
+				a.beginHomeReveal(c, absolute, action.Anchor, action.AnchorRadius, pane)
 			}
 		case vaulthome.CopyPath:
 			a.copyVaultPath(action.Path)
