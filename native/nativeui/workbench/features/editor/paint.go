@@ -96,7 +96,7 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		// the length of its paint only, so every part of it — text, markers,
 		// the chrome around it — moves together and the layout stays final.
 		dy := e.glideOffset(l, time.Now())
-		if dy != 0 && l.lineStart%7 == 0 {
+		if dy != 0 {
 			glideDebug("paint leaf=%d y=%.1f dy=%.1f", l.lineStart, l.y, dy)
 		}
 		if dy != 0 {

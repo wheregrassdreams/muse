@@ -71,3 +71,27 @@ func TestALinewiseDeleteGlide(t *testing.T) {
 		t.Fatal("no anchor block for the glide")
 	}
 }
+
+// TestVimLinewiseDeleteGlides: the operator the keyboard actually runs must
+// start the glide, not only the primitive it happens to call.
+func TestVimLinewiseDeleteGlides(t *testing.T) {
+	h := newHarness(t, "one\n\ntwo\n\nthree")
+	h.caretAt(len("one\n\n"))
+	if !h.e.applyVimLinewiseOperator("d") {
+		t.Skip("the harness has no linewise operator to run")
+	}
+	h.frame()
+	if h.e.insertGlide.down >= 0 {
+		t.Fatalf("vim linewise delete recorded no room lost: %+v", h.e.insertGlide)
+	}
+	var offset float32
+	for _, l := range h.e.visibleLeaves {
+		if o := h.e.glideOffset(l, time.Now()); o != 0 {
+			offset = o
+			break
+		}
+	}
+	if offset <= 0 {
+		t.Fatalf("no block glides up after the vim delete: %+v", h.e.insertGlide)
+	}
+}

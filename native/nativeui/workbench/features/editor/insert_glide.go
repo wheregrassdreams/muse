@@ -139,9 +139,11 @@ func (e *Editor) gliding(now time.Time) bool {
 	if e.insertGlide.start.IsZero() {
 		return false
 	}
-	if e.scroll.Y != e.insertGlide.scrollY {
-		// The page moved for its own reason (the caret was revealed): the
-		// glide's motion is already in that movement.
+	if e.scrollCauseNow() == scrollReader {
+		// The reader moved the page: their scroll is the answer, and the glide
+		// would play against it. A reveal or the anchor's compensation is the
+		// page keeping up with the edit, which is exactly when the glide
+		// belongs.
 		e.insertGlide = insertGlide{}
 		return false
 	}
