@@ -377,6 +377,9 @@ type Editor struct {
 	// anchor keeps the block the view shows under the same pixel while the
 	// document above it is measured.
 	anchor scrollAnchor
+	// heights remembers what blocks measured, so a block laid out once is
+	// never estimated again.
+	heights heightCache
 	// headerHandle is the optional document header's box. Its committed
 	// height is the page's header reservation: a row that draws nothing
 	// reserves nothing.
