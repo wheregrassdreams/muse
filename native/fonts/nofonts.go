@@ -7,7 +7,7 @@ package fonts
 
 // Family names the family the default build registers. Here it is only a name
 // in the font chain, resolved if the machine happens to have it.
-const Family = "OPPO Sans"
+const Family = "HarmonyOS Sans SC"
 
 // Register does nothing: there are no faces to add.
 func Register() {}

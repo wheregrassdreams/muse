@@ -27,11 +27,11 @@ func editorFontFamily() string {
 func platformEditorFontFamily() string {
 	switch runtime.GOOS {
 	case "darwin":
-		return "PingFang SC, Noto Sans SC, Helvetica Neue, sans-serif"
+		return "HarmonyOS Sans SC, PingFang SC, Noto Sans SC, Helvetica Neue, sans-serif"
 	case "windows":
-		return "OPPO Sans, Noto Sans SC, Microsoft YaHei UI, Segoe UI, sans-serif"
+		return "HarmonyOS Sans SC, Noto Sans SC, Microsoft YaHei UI, Segoe UI, sans-serif"
 	default:
-		return "Noto Sans CJK SC, Source Han Sans SC, Noto Sans SC, sans-serif"
+		return "HarmonyOS Sans SC, Noto Sans CJK SC, Source Han Sans SC, sans-serif"
 	}
 }
 

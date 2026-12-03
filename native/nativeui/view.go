@@ -13,6 +13,7 @@ import (
 	applicationvault "muse/application/vault"
 	doctypes "muse/document/types"
 	"muse/fontlab"
+	"muse/fonts"
 	"muse/locales"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
@@ -567,8 +568,18 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		ThemeMode: mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
-		Font: fontlab.ChromeFamily(),
+		Font: chromeFont(),
 	}
+}
+
+// chromeFont is the face the workbench chrome is set in: the lab's pick when a
+// lab build chose one, else the document face the app ships, so the sidebar,
+// the tabs and the menus speak the same type as the page.
+func chromeFont() string {
+	if face := fontlab.ChromeFamily(); face != "" {
+		return face
+	}
+	return fonts.Family
 }
 
 func (a *App) shellSurface() shellui.Surface {
