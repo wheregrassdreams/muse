@@ -12,6 +12,7 @@ import (
 
 	applicationvault "muse/application/vault"
 	doctypes "muse/document/types"
+	"muse/fontlab"
 	"muse/locales"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
@@ -566,6 +567,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		ThemeMode: mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
+		Font: fontlab.ChromeFamily(),
 	}
 }
 
@@ -952,6 +954,12 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 		a.linkPreview.Render(c)
 	}
 	a.renderNavIconPicker(c)
+	// Drawn last so the switchboard stays above whatever else the window
+	// opened; a lab run is usually a comparison of the note behind it.
+	fontlab.RenderPanel(c, func() {
+		a.configureActiveNote(0)
+		a.invalidate()
+	})
 }
 
 // renderNavIconPicker places the picker beside the tree row it edits. Near the

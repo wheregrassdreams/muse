@@ -9,6 +9,12 @@ native/Muse.exe
 native/build/
 native/.mygo/
 
+# Font Lab candidates downloaded for comparison; only the placeholders that keep
+# //go:embed valid are tracked.
+native/fontlab/fonts/*
+!native/fontlab/fonts/placeholder.ttf
+!native/fontlab/fonts/placeholder.otf
+
 # 构建输出
 out/
 dist/

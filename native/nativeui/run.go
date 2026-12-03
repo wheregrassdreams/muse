@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	documentsave "muse/application/document"
+	"muse/fontlab"
 	"muse/fonts"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
@@ -21,8 +22,10 @@ import (
 // composition and startup automation.
 func Run(deps Dependencies) error {
 	// The document face has to be in the engine before the first window asks
-	// it for text metrics.
+	// it for text metrics. The lab's candidates join it on the same terms, and
+	// only when this launch asked for the comparison.
 	fonts.Register()
+	fontlab.Register()
 	a := NewWithDependencies(deps)
 	closeGate := &shellui.CloseGate{}
 	runtime := shellui.NewRuntime(shellui.RuntimeOptions{

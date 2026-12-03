@@ -9,6 +9,9 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 	span := ui.Span{Color: base.Text}
 	if st.Heading {
 		span.Color = base.Heading
+		if base.HeadingFont != "" {
+			span.Font = base.HeadingFont
+		}
 	}
 	if st.Muted {
 		span.Color = base.Text.Mix(base.Muted, .25)

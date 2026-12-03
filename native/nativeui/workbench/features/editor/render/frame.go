@@ -28,7 +28,10 @@ type Style struct {
 	Heading, Marker, Link, LinkHover                     ui.Color
 	InlineCodeText, InlineCodeBackground, MarkBackground ui.Color
 	Font, Mono                                           string
-	FontSize, LineHeight                                 float32
+	// HeadingFont is the face headings use when it is set; empty keeps Font,
+	// which is what the scale used before the font lab offered a choice.
+	HeadingFont          string
+	FontSize, LineHeight float32
 }
 
 // BlockKind identifies the presentation shape of a visible block.
