@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -44,21 +45,41 @@ type insertGlide struct {
 	fromY float32
 	down  float32
 	start time.Time
-	// pending is the document height before an edit that may have made room.
-	// Any entry point that opens a transaction sets it — a key, a vim command,
-	// a paste — so the glide follows the edit and not a particular keystroke.
-	pending float32
+	// scrollY is the scroll the glide was measured at. A reveal that moves the
+	// page — typing on the last visible line — is a movement of its own, and
+	// the glide would fight it: the two cancel each other and the page reads as
+	// jumping up and back.
+	scrollY float32
+	// pending is the document height before an edit that may have made room,
+	// and pendingLines the lines that edit added or removed. The distance
+	// comes from the lines rather than from the height: a picture under the
+	// caret can be measured for the first time by the same relayout, which
+	// moves the document by far more than the line did.
+	//
+	// Any entry point that changes the source records them — a key, a vim
+	// command, a paste — so the glide follows the edit, not a keystroke.
+	pending      float32
+	pendingLines int
 }
 
 // markInsertGlideBefore records the document height an edit starts from. It is
-// called when a transaction opens, so whatever inserts text — the Enter key, a
-// vim command, a paste, an autocompletion — is measured the same way.
+// called from the one place that rewrites the source, so whatever inserts text
+// — the Enter key, a vim command, a paste, an autocompletion — is measured the
+// same way.
 func (e *Editor) markInsertGlideBefore() {
 	if e == nil || e.insertGlide.pending > 0 {
 		return
 	}
 	e.layoutIfNeeded()
 	e.insertGlide.pending = e.docH
+}
+
+// countGlideLines adds the lines an edit adds to or takes from the source.
+func (e *Editor) countGlideLines(old, text string) {
+	if e == nil {
+		return
+	}
+	e.insertGlide.pendingLines += strings.Count(text, "\n") - strings.Count(old, "\n")
 }
 
 // settleInsertGlide turns the room an edit made into a glide, once the layout
@@ -68,12 +89,17 @@ func (e *Editor) settleInsertGlide() {
 	if e == nil || e.insertGlide.pending <= 0 {
 		return
 	}
-	before := e.insertGlide.pending
 	e.insertGlide.pending = 0
 	// Positive when the edit opened room and negative when it closed some:
 	// the glide runs the same either way, the sign saying which way the text
-	// under it travels.
-	down := e.docH - before
+	// under it travels. The distance is the lines the edit added or removed at
+	// the document's leading, never the height the relayout happened to gain.
+	lines := e.insertGlide.pendingLines
+	e.insertGlide.pendingLines = 0
+	if lines == 0 {
+		return
+	}
+	down := float32(lines) * e.lk.size * e.lk.lh
 	if abs(down) <= 0.5 {
 		return
 	}
@@ -82,6 +108,7 @@ func (e *Editor) settleInsertGlide() {
 		return
 	}
 	e.insertGlide.fromY, e.insertGlide.down, e.insertGlide.start = leaf.y, down, time.Now()
+	e.insertGlide.scrollY = e.scroll.Y
 	glideDebug("begin fromY=%.1f down=%.1f caret=%d leaf=%d", leaf.y, down, e.Caret(), leaf.lineStart)
 	e.invalidate()
 }
@@ -110,6 +137,12 @@ func (e *Editor) anchorLeafForGlide() *leaf {
 // played out. It is written for the paint pass, which is the only reader.
 func (e *Editor) gliding(now time.Time) bool {
 	if e.insertGlide.start.IsZero() {
+		return false
+	}
+	if e.scroll.Y != e.insertGlide.scrollY {
+		// The page moved for its own reason (the caret was revealed): the
+		// glide's motion is already in that movement.
+		e.insertGlide = insertGlide{}
 		return false
 	}
 	if now.Sub(e.insertGlide.start) >= insertGlideDuration {

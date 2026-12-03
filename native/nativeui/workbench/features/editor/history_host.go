@@ -41,8 +41,6 @@ func (e *Editor) beginWithMerge(kind stepKind, mergePrevious bool) {
 	if kind == stepEdit && !mergePrevious {
 		e.breakCoalescing()
 	}
-	// Measure the document before the edit: what grows is what glides.
-	e.markInsertGlideBefore()
 	batch, err := e.Session.BeginTransaction(editormodel.TransactionOptions{
 		Group: historyGroup(kind), At: time.Now(), MergePrevious: mergePrevious,
 		BeforeMetadata: e.Session.CaptureHistory(),
@@ -64,6 +62,10 @@ func (e *Editor) replace(from, to int, text string) {
 	if old == text {
 		return
 	}
+	// Every rewrite of the source comes through here: measure what the edit
+	// changes about the document's lines before it lands.
+	e.markInsertGlideBefore()
+	e.countGlideLines(old, text)
 	e.clearTableVirtualEdit()
 	e.feedbackState.CancelYankFlash()
 	e.imageAlignments.Shift(from, to, len(text))
