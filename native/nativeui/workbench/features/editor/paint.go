@@ -95,7 +95,7 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		// and eased to where the layout put it. The shift is on the leaf for
 		// the length of its paint only, so every part of it — text, markers,
 		// the chrome around it — moves together and the layout stays final.
-		dy := e.glideOffset(l, time.Now())
+		dy := e.glideOffset(l, e.frameClock)
 		if dy != 0 {
 			glideDebug("paint leaf=%d y=%.1f dy=%.1f", l.lineStart, l.y, dy)
 		}

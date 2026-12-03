@@ -107,7 +107,7 @@ func (e *Editor) settleInsertGlide() {
 	if leaf == nil {
 		return
 	}
-	e.insertGlide.fromY, e.insertGlide.down, e.insertGlide.start = leaf.y, down, time.Now()
+	e.insertGlide.fromY, e.insertGlide.down, e.insertGlide.start = leaf.y, down, e.frameClock
 	e.insertGlide.scrollY = e.scroll.Y
 	glideDebug("begin fromY=%.1f down=%.1f caret=%d leaf=%d", leaf.y, down, e.Caret(), leaf.lineStart)
 	e.invalidate()
