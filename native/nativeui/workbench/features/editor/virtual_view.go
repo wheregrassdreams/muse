@@ -1,7 +1,9 @@
 package editor
 
 import (
+	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -630,10 +632,15 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	e.padTop = padTop
 	e.padBottom = max(e.viewH*0.35, e.lk.size*4)
 	e.layoutIfNeeded()
+	// A block that measured itself on this frame moved everything under it:
+	// keep the block the view is showing where it was before revealing the
+	// caret.
+	e.settleScrollAnchor()
 	e.pruneViews()
 	e.scrollIntoView()
 	e.advanceVisibleImageAssets(c)
 
+	e.captureScrollAnchor()
 	h := max(e.docH, e.viewH)
 	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X, e.scroll.Y)
 	if showBar {
@@ -1039,6 +1046,21 @@ func (e *Editor) advanceVisibleImageAssets(c *ui.Context) {
 	}
 }
 
+// revealDebug appends one line to a log beside the app's temp files, so a jump
+// that is too fast to see can be read afterwards. It is off unless
+// MUSE_REVEAL_DEBUG is set.
+func revealDebug(format string, args ...any) {
+	if os.Getenv("MUSE_REVEAL_DEBUG") == "" {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(os.TempDir(), "muse-reveal.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, format+"\n", args...)
+}
+
 // scrollIntoView scrolls the caret into view after it moved, or a source
 // offset to the top for ScrollToOffset.
 func (e *Editor) scrollIntoView() {
@@ -1093,12 +1115,15 @@ func (e *Editor) scrollIntoView() {
 	}
 	margin := min(e.lk.size*3, e.viewH/4)
 	topMargin := max(margin, e.opts.TopInset+8)
+	before := e.scroll.Y
 	switch {
 	case r.Y < e.scroll.Y+topMargin:
 		e.scroll.Y = max(r.Y-topMargin, 0)
 	case r.Y+r.H > e.scroll.Y+e.viewH-margin:
 		e.scroll.Y = r.Y + r.H - e.viewH + margin
 	}
+	revealDebug("reveal caret=%d rect=(x%.0f y%.0f h%.0f) scroll %.0f->%.0f viewH=%.0f docH=%.0f",
+		e.selectionFocus(), r.X, r.Y, r.H, before, e.scroll.Y, e.viewH, e.docH)
 }
 
 // revealAlign says where in the viewport a revealed source range sits.
