@@ -31,10 +31,11 @@ func glideDebug(format string, args ...any) {
 // jump.
 const insertGlideDuration = 140 * time.Millisecond
 
-// The glide is the room an inserted line makes. When a paragraph grows by a
-// line, everything under it moves down by that height in the layout; painted
-// from where it was, it slides into place, so the insertion reads as the line
-// being opened rather than the page jumping.
+// The glide is the room a line adds or gives back. When a paragraph grows or
+// shrinks by a line, everything under it moves in the layout; painted from
+// where it was, it slides into place, so an insertion reads as the line being
+// opened and a deletion as the line being closed, rather than the page
+// jumping.
 //
 // Only the blocks after the caret's leaf glide: the leaf the caret is in keeps
 // its own top, because its first line did not move, only the lines below the
@@ -61,16 +62,19 @@ func (e *Editor) markInsertGlideBefore() {
 }
 
 // settleInsertGlide turns the room an edit made into a glide, once the layout
-// has measured the new document. A change that did not grow the document —
-// typing a character, deleting a line — leaves nothing to glide.
+// has measured the new document. A change that left the document's height
+// alone — typing a character inside a line — has nothing to glide.
 func (e *Editor) settleInsertGlide() {
 	if e == nil || e.insertGlide.pending <= 0 {
 		return
 	}
 	before := e.insertGlide.pending
 	e.insertGlide.pending = 0
+	// Positive when the edit opened room and negative when it closed some:
+	// the glide runs the same either way, the sign saying which way the text
+	// under it travels.
 	down := e.docH - before
-	if down <= 0.5 {
+	if abs(down) <= 0.5 {
 		return
 	}
 	leaf := e.leafAt(e.Caret())
@@ -95,8 +99,9 @@ func (e *Editor) gliding(now time.Time) bool {
 	return true
 }
 
-// glideOffset is how far a leaf is painted from where it now belongs: negative
-// while it catches up, zero once the glide is over.
+// glideOffset is how far a leaf is painted from where it now belongs: below
+// its place after an insertion, above it after a deletion, zero once the glide
+// is over.
 func (e *Editor) glideOffset(leaf *leaf, now time.Time) float32 {
 	if e.insertGlide.start.IsZero() || leaf == nil || leaf.y <= e.insertGlide.fromY {
 		return 0

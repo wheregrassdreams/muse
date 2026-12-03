@@ -33,3 +33,25 @@ func TestEnterGlidesTheTextBelow(t *testing.T) {
 		t.Fatalf("no block glides below the insertion: %+v", h.e.insertGlide)
 	}
 }
+
+// TestDeletingALineGlidesTheTextBelow: closing a line takes the room back, and
+// the blocks under it start below where they belong.
+func TestDeletingALineGlidesTheTextBelow(t *testing.T) {
+	h := newHarness(t, "one\n\ntwo\n\nthree")
+	h.caretAt(len("one\n\n"))
+	h.e.backspace(false)
+	h.frame()
+	if h.e.insertGlide.down >= 0 {
+		t.Fatalf("deletion recorded as room made: %+v", h.e.insertGlide)
+	}
+	var offset float32
+	for _, l := range h.e.visibleLeaves {
+		if o := h.e.glideOffset(l, time.Now()); o != 0 {
+			offset = o
+			break
+		}
+	}
+	if offset <= 0 {
+		t.Fatalf("no block glides up after the deletion: %+v", h.e.insertGlide)
+	}
+}
