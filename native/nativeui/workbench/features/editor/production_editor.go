@@ -336,6 +336,7 @@ type Editor struct {
 	// selection leaves its table; anchor/caret alone cannot encode a rectangle.
 	tableDocumentRegion *tableSelection
 	tableVirtualEdit    *tableVirtualEditState
+	tableHandlePhases map[string]tableHandlePhaseState
 	tableHandleDrag     *tableHandleDrag
 	tableBridge         *tableContentBridge
 	// phantom is the empty paragraph the caret is in, if it is in one.

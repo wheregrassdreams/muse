@@ -25,6 +25,11 @@ type Host interface {
 	EdgeAction(Action) (Result, error)
 	Focus()
 	MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool
+	// HandlePhase records a table handle's hover phase and reports when the
+	// phase it is in began. A handle grows out of its strip when the pointer
+	// arrives and shrinks back after it leaves, and the component keeps no
+	// state between frames: the host owns the clock.
+	HandlePhase(key string, active bool, now time.Time) (time.Time, bool)
 }
 
 // Component is the feature-owned UI entry point over the host contract.

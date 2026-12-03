@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
@@ -336,6 +337,46 @@ func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Res
 // Focus is what the table's own controls ask for after a press: the keyboard
 // comes back, the page stays where it was (see focusWithoutScroll).
 func (h editorTableUIHost) Focus() { h.editor.focusWithoutScroll() }
+
+// HandlePhase remembers when each table handle entered its current phase, so
+// the strip can grow into its plate across frames while the component stays
+// stateless.
+func (h editorTableUIHost) HandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
+	return h.editor.tableHandlePhase(key, active, now)
+}
+
+// tableHandlePhaseState is one handle's phase and when it began.
+type tableHandlePhaseState struct {
+	start  time.Time
+	active bool
+}
+
+// tableHandlePhase starts a new phase when the handle's hover state flips and
+// reports the current one, so the view can time its growth.
+func (e *Editor) tableHandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
+	if e.tableHandlePhases == nil {
+		e.tableHandlePhases = make(map[string]tableHandlePhaseState)
+	}
+	st, ok := e.tableHandlePhases[key]
+	if !ok {
+		// A handle that has never been hovered has no phase and no shape: it
+		// must not be mistaken for one that has just left, or every strip in
+		// the table would paint once and shrink away on the first frame.
+		if !active {
+			return time.Time{}, false
+		}
+		st = tableHandlePhaseState{start: now, active: true}
+		e.tableHandlePhases[key] = st
+	} else if st.active != active {
+		st = tableHandlePhaseState{start: now, active: active}
+		e.tableHandlePhases[key] = st
+	}
+	// A handle that has finished shrinking has nothing left to time.
+	if !st.active && now.Sub(st.start) > 2*time.Second {
+		delete(e.tableHandlePhases, key)
+	}
+	return st.start, st.active
+}
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }
 

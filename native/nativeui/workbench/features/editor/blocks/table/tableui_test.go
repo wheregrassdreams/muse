@@ -2,6 +2,7 @@ package tableui
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
@@ -23,6 +24,12 @@ func (h *testHost) EdgeAction(action Action) (Result, error) {
 }
 func (*testHost) Focus()                                              {}
 func (*testHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
+
+// HandlePhase reports every phase as long settled: the pixel tests assert what
+// a handle paints, not how long it takes to grow there.
+func (*testHost) HandlePhase(_ string, active bool, now time.Time) (time.Time, bool) {
+	return now.Add(-time.Second), active
+}
 
 func TestComponentExposesFrameAndDispatchesTypedActions(t *testing.T) {
 	host := &testHost{frame: Frame{Tables: []Table{{LineStart: 17}}}}
