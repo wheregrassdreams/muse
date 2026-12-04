@@ -946,7 +946,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				iconTint = theme.SidebarIcon(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
-			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Grow(1).MinWidth(0)
+			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.
 			switch {
@@ -955,14 +955,18 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
-			// A title that runs out dissolves into the pill instead of ending in
-			// an ellipsis: the tab is a place, and a place's name should not
-			// trail off into three dots.
-			title = overflowfade.ScrollEdge{
-				Edges:     overflowfade.Edges{Right: true},
-				Treatment: overflowfade.Dissolve,
-				Reach:     tabFadeReach,
-			}.Apply(title, ui.Rect{W: width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap, H: height})
+			// A title that does not fit dissolves into the pill instead of ending
+			// in an ellipsis: the tab is a place, and a place's name should not
+			// trail off into three dots. A title that fits is left alone — the
+			// mask is a truncation, not a style.
+			titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
+			if measureText(c, tab.Title) > titleWidth {
+				title = overflowfade.ScrollEdge{
+					Edges:     overflowfade.Edges{Right: true},
+					Treatment: overflowfade.Dissolve,
+					Reach:     tabFadeReach,
+				}.Apply(title, ui.Rect{W: titleWidth, H: height})
+			}
 			if stylelab.TabClose() == stylelab.Hover {
 				// The trailing end dissolves instead of being cut, the way a
 				// scroll edge hands its content to the surface behind it. Only
