@@ -67,6 +67,7 @@ var (
 	tabStyleOptions = []opt{
 		{label: "Solid", value: Solid},
 		{label: "Glass", value: Glass},
+		{label: "Joined", value: Joined},
 		{label: "Tint", value: Tinted},
 	}
 

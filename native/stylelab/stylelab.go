@@ -32,8 +32,13 @@ const (
 
 	// Solid is the shipped active tab: an opaque paper pill. Glass is the
 	// Dia-style chosen tab: a translucent wash with a hairline and a soft lift.
-	Solid  = "solid"
-	Glass  = "glass"
+	Solid = "solid"
+	Glass = "glass"
+	// Joined is the browser-tab look: the chosen tab takes the page's own
+	// surface and reaches its top edge, so the tab reads as an extension of the
+	// page rather than a chip on the bar.
+	Joined = "joined"
+	// Tinted marks the chosen tab with the window accent instead of ink.
 	Tinted = "tinted"
 
 	// Resident keeps the close slot in the tab's flow. It is the default, so
@@ -118,7 +123,7 @@ func init() {
 		if loaded.TabClose == Hover {
 			lab.tabClose = Hover
 		}
-		if loaded.TabStyle == Glass || loaded.TabStyle == Tinted {
+		if loaded.TabStyle == Glass || loaded.TabStyle == Tinted || loaded.TabStyle == Joined {
 			lab.tabStyle = loaded.TabStyle
 		}
 		lab.guides = loaded.Guides
@@ -194,7 +199,7 @@ func TabStyle() string {
 
 // SetTabStyle chooses the active tab's paint and saves the choice.
 func SetTabStyle(style string) {
-	if style != Glass && style != Tinted {
+	if style != Glass && style != Tinted && style != Joined {
 		style = Solid
 	}
 	lab.mu.Lock()

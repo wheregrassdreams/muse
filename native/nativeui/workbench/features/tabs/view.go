@@ -884,6 +884,9 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
+	case tab.Active && stylelab.TabStyle() == stylelab.Joined:
+		// The page's own surface, so the tab and the card below are one piece.
+		bg = theme.Paper(dark)
 	case tab.Active && stylelab.TabStyle() == stylelab.Tinted:
 		// Dia tints the chosen tab with the page's own colour; we take the
 		// window accent, which is the colour the reader already reads as "this
@@ -933,6 +936,12 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
 				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
 				Radius(radius...).Background(bg)
+			if tab.Active && stylelab.TabStyle() == stylelab.Joined {
+				// Down to the card's top edge, with the bottom corners square:
+				// a rounded bottom would draw the seam the style is removing.
+				layer = ui.Box(c).Absolute().Left(pressedInset).Right(pressedInset).
+					Top(0).Bottom(-4).Radius(12, 12, 0, 0).Background(bg)
+			}
 			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
 				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
 					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
@@ -976,7 +985,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
-			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted {
+			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted || stylelab.TabStyle() == stylelab.Joined {
 				iconTint = theme.TabIconQuiet(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
@@ -986,7 +995,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			switch {
 			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
-			case stylelab.TabStyle() == stylelab.Glass, stylelab.TabStyle() == stylelab.Tinted:
+			case stylelab.TabStyle() == stylelab.Glass, stylelab.TabStyle() == stylelab.Tinted, stylelab.TabStyle() == stylelab.Joined:
 				// On a glass bar the dim step sits too far from the chosen tab:
 				// Dia keeps an unselected title readable and lets the pane do
 				// the marking. Half a step up, not a whole one.
