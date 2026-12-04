@@ -169,14 +169,14 @@ const (
 // to be black 42% — 2.9:1 on the band — which left the secondary tokens lighter
 // than it could go and the icons themselves hard to read. 68% is 6.5:1, and it
 // keeps the hierarchy: quiet ink sits below it.
-// SidebarIconActive is the icon of the row the list is on. It follows the
-// label's weight rather than the icon step, so a selected row reads as one lit
-// unit instead of bright text beside a dim glyph.
+// SidebarIconActive is the icon of the row the list is on. It steps up from
+// SidebarIcon but stays under the label: an icon that matches the text turns
+// the glyph into a second headline instead of the row's mark.
 func SidebarIconActive(dark bool) ui.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.88)
+		return ui.RGBA(255, 255, 255, 0.72)
 	}
-	return ui.RGBA(0, 0, 0, 0.82)
+	return ui.RGBA(0, 0, 0, 0.74)
 }
 
 func SidebarIcon(dark bool) ui.Color {
