@@ -9,11 +9,6 @@
 // with the shadow supplying the rest of the separation. Where it floats over a
 // photo or a dark backdrop, Frost swaps that fill for the glass material,
 // which blurs and tones what is under it so the button keeps its legibility.
-//
-// Emphasis solid turns the button over: an opaque circle filled with the
-// page's heading ink, the glyph cut out of the paper, and one soft shadow. It
-// is the block action row's mark: a small object floating over the block
-// rather than a chip laid on it, and it needs no border for its edge.
 package actionbutton
 
 import (
@@ -23,24 +18,12 @@ import (
 )
 
 // Shape is the corner of a button: a squircle for a generic action, a circle
-// for a round mark.
+// for the one button a surface offers on its own (a plus, a close).
 type Shape uint8
 
 const (
 	Squircle Shape = iota
 	Circle
-)
-
-// Emphasis is how a button sits on its surface: the paper chip the app's
-// toolbars wear, or the solid inverted mark a block's actions wear.
-type Emphasis uint8
-
-const (
-	// Paper is the translucent paper chip, with its hairline and glass option.
-	Paper Emphasis = iota
-	// Solid is an opaque inverted disc: dark in the light appearance and
-	// light in the dark one, with the page's paper showing through the glyph.
-	Solid
 )
 
 // Frost is how a button's surface relates to what is under it: paper, or glass
@@ -111,24 +94,6 @@ const (
 	// DarkPaperLift brightens theme.Paper in the dark appearance until the
 	// button reads as a raised surface on a #202020 block rather than a hole.
 	DarkPaperLift float32 = 0.06
-
-	// SolidIconRatio is the glyph's side as a share of a solid button's
-	// diameter: a little under half, so the disc has generous padding around
-	// the mark and reads as one object. The 26 DIP block disc takes a 12.5
-	// DIP glyph.
-	SolidIconRatio float32 = 0.48
-	// The solid disc's lift: down two, six of blur, shrunk a DIP so the
-	// shadow hugs the circle instead of spreading into a second edge.
-	SolidShadowOffset     float32 = 2
-	SolidShadowBlur       float32 = 6
-	SolidShadowSpread     float32 = -1
-	SolidLightShadowAlpha float32 = 0.20
-	SolidDarkShadowAlpha  float32 = 0.45
-	// SolidHoverLift and SolidPressedLift mix the glyph's paper into the
-	// disc, so hover reads as a little more light on the mark rather than as
-	// a second fill or a border.
-	SolidHoverLift   float32 = 0.07
-	SolidPressedLift float32 = 0.13
 )
 
 // Model is one button: its icon, its accessible name, and how it reads.
@@ -137,7 +102,6 @@ type Model struct {
 	Icon     *ui.SVG
 	Label    string // accessible name and tooltip
 	Shape    Shape
-	Emphasis Emphasis
 	Size     float32 // 0 = DefaultSize
 	Frost    Frost
 	Selected bool
@@ -168,18 +132,14 @@ func Render(c *ui.Context, m Model) ui.Element {
 	fill, opacity := paper, FillOpacity
 	ink := theme.SidebarIcon(dark)
 	border := theme.PaperBorder(dark)
-	solid := m.Emphasis == Solid
-	if solid {
-		fill, ink = solidFill(dark), solidInk(dark)
-	}
 
-	if !solid && m.Selected {
+	if m.Selected {
 		// The selection is the state; the accent says it, as it does on a
 		// selected row, with the icon on the accent to stay legible.
 		fill, opacity, ink = t.Accent, SelectedOpacity, t.Accent
 		border = t.Accent.Alpha(SelectedBorderOpacity)
 	}
-	if !solid && m.Danger {
+	if m.Danger {
 		// Danger owns the ink even when selected: the red must never hide.
 		ink = t.Danger
 	}
@@ -187,15 +147,11 @@ func Render(c *ui.Context, m Model) ui.Element {
 	b := ui.ButtonBase(c).Size(size, size).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).
 		Radius(m.Shape.radius(size)).
+		Shadow(0, ShadowOffset, ShadowBlur, 0, shadow(dark)).
 		Focusable().FocusRing(false).
 		Role(ui.RoleButton).
 		Cursor(ui.CursorPointer).
 		Label(m.Label)
-	if solid {
-		b = b.Shadow(0, SolidShadowOffset, SolidShadowBlur, SolidShadowSpread, solidShadow(dark))
-	} else {
-		b = b.Shadow(0, ShadowOffset, ShadowBlur, 0, shadow(dark))
-	}
 	if m.Key != "" {
 		b = b.Key(m.Key)
 	}
@@ -204,16 +160,6 @@ func Render(c *ui.Context, m Model) ui.Element {
 	}
 
 	switch {
-	case solid:
-		// The disc keeps its fill and only lets the glyph's paper in a
-		// little: a second colour would read as a state chip on an object
-		// that is meant to stay one object.
-		switch {
-		case b.Pressed():
-			fill = fill.Mix(ink, SolidPressedLift)
-		case b.Hovered():
-			fill = fill.Mix(ink, SolidHoverLift)
-		}
 	case m.Selected:
 		switch {
 		case b.Pressed():
@@ -238,9 +184,7 @@ func Render(c *ui.Context, m Model) ui.Element {
 			opacity = HoverOpacity
 		}
 	}
-	if solid {
-		b.Background(fill)
-	} else if m.Frost == FrostNone {
+	if m.Frost == FrostNone {
 		b.Background(fill.Alpha(opacity))
 	} else {
 		// Glass tints by its alpha, so the state lifts the tint where the
@@ -263,16 +207,10 @@ func Render(c *ui.Context, m Model) ui.Element {
 			Interactive: true,
 		})
 	}
-	if !solid {
-		b.Border(BorderWidth, border)
-	}
+	b.Border(BorderWidth, border)
 
-	iconSize := IconSize
-	if solid {
-		iconSize = size * SolidIconRatio
-	}
 	b.Children(func() {
-		ui.Icon(c, m.Icon).Size(iconSize, iconSize).TextColor(ink)
+		ui.Icon(c, m.Icon).Size(IconSize, IconSize).TextColor(ink)
 	})
 
 	if b.Clicked() && m.OnClick != nil {
@@ -315,28 +253,4 @@ func shadow(dark bool) ui.Color {
 		return ui.RGBA(0, 0, 0, DarkShadowAlpha)
 	}
 	return ui.RGBA(0, 0, 0, LightShadowAlpha)
-}
-
-// solidShadow is the one shadow under a solid disc. It is broader than the
-// paper chip's because the disc is opaque and needs the lift to separate it
-// from the block; the dark appearance needs more black for the same read.
-func solidShadow(dark bool) ui.Color {
-	if dark {
-		return ui.RGBA(0, 0, 0, SolidDarkShadowAlpha)
-	}
-	return ui.RGBA(0, 0, 0, SolidLightShadowAlpha)
-}
-
-// solidFill is the disc's body: the content heading's ink, near-black on
-// paper and near-white on the dark page. It is opaque, so the block never
-// shows through the mark.
-func solidFill(dark bool) ui.Color {
-	c := theme.MarkdownColors(dark).Heading
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
-}
-
-// solidInk is the glyph cut out of the disc: the page's paper, so the mark
-// has the same contrast in both appearances.
-func solidInk(dark bool) ui.Color {
-	return theme.Paper(dark)
 }

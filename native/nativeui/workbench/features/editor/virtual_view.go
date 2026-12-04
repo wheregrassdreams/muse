@@ -23,6 +23,7 @@ import (
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/actionbutton"
 	"muse/nativeui/workbench/framework/components/blockactions"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 )
 
@@ -859,7 +860,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 
 // imageActionRowWidth is the room the image actions need inside the picture:
 // two buttons, the gap between them, and the row's inset on either side.
-const imageActionRowWidth = 2*blockactions.DefaultSize + blockactions.Gap + 2*blockactions.DefaultPadding
+const imageActionRowWidth = 2*actionbutton.DefaultSize + blockactions.Gap + 2*blockactions.DefaultPadding
 
 // imageActionsView floats a hovered image's actions at its top-right corner in
 // the shared block action row. It runs in the build pass, so a button's click is
@@ -867,34 +868,15 @@ const imageActionRowWidth = 2*blockactions.DefaultSize + blockactions.Gap + 2*bl
 //
 // The box comes from the last paint, which publishes the image hits, and is
 // converted from the document's coordinates to the window's: an overlay lives
-// in the window, not in the scrolled page. The row outlives the pointer by one
-// fade, so the hit it last belonged to is kept for the frames that fade it out.
+// in the window, not in the scrolled page.
 func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
-	if e.blockActionHidden() {
-		e.imageActionReveal.hideNow()
-		e.imageActionHitOK = false
-		return
-	}
 	hit, ok := e.imageChromeHit()
 	if !ok {
 		hit, ok = e.pictureEnteredChromeHit()
 	}
-	ok = ok && hit.obj != nil
-	if ok {
-		e.imageActionHit, e.imageActionHitOK = hit, true
-	}
-	reveal, moving := e.imageActionReveal.step(c.Now(), ok)
-	if moving {
-		c.After(blockActionFrame)
-	}
-	if reveal <= 0.001 {
-		e.imageActionHitOK = false
+	if !ok || hit.obj == nil {
 		return
 	}
-	if !e.imageActionHitOK {
-		return
-	}
-	hit = e.imageActionHit
 	box := hit.box
 	if hit.leaf != nil && e.pictureEntered(hit.leaf) {
 		// The row rides where the picture settles, not where the ramp has it
@@ -917,15 +899,8 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	// The document's painter clips to the viewport; a window overlay does not,
 	// so an image whose top edge has scrolled away keeps its corner row out of
 	// the window's own chrome.
-	if bounds.Y < viewport.Y || bounds.Y > viewport.Y+viewport.H || bounds.Y+bounds.H < viewport.Y {
+	if bounds.Y < viewport.Y {
 		return
-	}
-	scrim := e.imageActionScrimBox(hit)
-	scrimBounds := ui.Rect{
-		X: viewport.X + scrim.X,
-		Y: viewport.Y - e.scroll.Y + scrim.Y,
-		W: scrim.W,
-		H: scrim.H,
 	}
 	path, leaf := hit.obj.imagePath, hit.leaf
 	// A click lands on a button, which takes the press's focus; the editor
@@ -933,28 +908,23 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	blockactions.Render(c, blockactions.Model{
 		Bounds: bounds,
 		Dark:   e.lk.dark,
-		Frost:  actionbutton.FrostClear,
+		// The row sits on the picture: clear glass keeps its colours.
+		Frost: actionbutton.FrostClear,
 		Actions: []blockactions.Action{
-			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: blockActionIcon("zoom-in"), Run: func() {
+			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
 				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
-			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: blockActionIcon("code-xml"), Run: func() {
+			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
 				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
 				}
 			}},
 		},
-		Visible:     true,
-		Opacity:     reveal,
-		Inert:       !ok,
-		Scrim:       true,
-		ScrimBounds: scrimBounds,
-		ScrimRadius: imageSlotRadius,
-		Clip:        viewport,
+		Visible: true,
 	})
 }
 
@@ -963,55 +933,17 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 // the picture. It runs in the build pass, so the button's click is applied by
 // the frame that draws it, and before the table's chrome, so a cell menu still
 // sits above it.
-//
-// Each table keeps its own fade, because a table that shows its source keeps
-// its button while another table under the pointer shows one too. A row that
-// is fading out keeps its last box: its leaf may already be gone from the
-// layout, but the scrim still has to draw back over the place it occupied.
 func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
-	if e.blockActionHidden() {
-		clear(e.tableActions)
-		return
-	}
-	if e.tableActions == nil {
-		e.tableActions = make(map[int]*tableActionEntry)
-	}
-	current := make(map[int]*leaf)
 	for _, l := range e.leaves {
-		if e.gridBlock(l) && e.showsSourceControl(l) {
-			current[l.lineStart] = l
-		}
-	}
-	for start, l := range current {
-		entry := e.tableActions[start]
-		if entry == nil {
-			entry = &tableActionEntry{}
-			e.tableActions[start] = entry
-		}
-		entry.box = e.tableSourceBounds(l)
-	}
-	now := c.Now()
-	animating := false
-	for start, entry := range e.tableActions {
-		l, shown := current[start]
-		reveal, moving := entry.reveal.step(now, shown)
-		animating = animating || moving
-		if reveal <= 0.001 {
-			if !shown {
-				delete(e.tableActions, start)
-			}
+		if !e.gridBlock(l) || !e.showsSourceControl(l) {
 			continue
 		}
-		box := entry.box
-		if shown && l != nil {
-			box = e.tableSourceBounds(l)
-			entry.box = box
-		}
+		box := e.tableSourceBounds(l)
 		// The token insets its button from the box's corner. A table too small
 		// to hold the inset button shows none, rather than drawing past its
 		// edge: the control never leaves the table's box.
-		if box.W < blockactions.DefaultSize+2*blockactions.DefaultPadding ||
-			box.H < blockactions.DefaultSize+2*blockactions.DefaultPadding {
+		if box.W < actionbutton.DefaultSize+2*blockactions.DefaultPadding ||
+			box.H < actionbutton.DefaultSize+2*blockactions.DefaultPadding {
 			continue
 		}
 		bounds := ui.Rect{
@@ -1023,32 +955,22 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		// The document's painter clips to the viewport; a window overlay does
 		// not, so keep a control whose corner has scrolled away out of the
 		// window's own chrome.
-		if bounds.Y+blockactions.DefaultPadding < viewport.Y || bounds.Y > viewport.Y+viewport.H {
+		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
 			continue
 		}
-		table := l
 		blockactions.Render(c, blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
-			Frost:  actionbutton.FrostRegular,
+			// The row sits over the page: regular glass frosts it.
+			Frost: actionbutton.FrostRegular,
 			Actions: []blockactions.Action{
-				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: blockActionIcon("code-xml"), Run: func() {
-					if table == nil {
-						return
-					}
+				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
 					e.focusWithoutScroll()
-					e.toggleSource(table)
+					e.toggleSource(l)
 				}},
 			},
 			Visible: true,
-			Opacity: reveal,
-			Inert:   !shown,
-			Scrim:   true,
-			Clip:    viewport,
 		})
-	}
-	if animating {
-		c.After(blockActionFrame)
 	}
 }
 

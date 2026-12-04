@@ -367,14 +367,6 @@ type Editor struct {
 	// imageAlignments stores per-image presentation overrides by source offset.
 	// Standalone images default to centered; false is an explicit left alignment.
 	imageAlignments media.ImageAlignmentState
-	// The picture action row's fade and the hit it last belonged to, kept so
-	// the row can still fade out after the pointer leaves the picture.
-	imageActionReveal actionReveal
-	imageActionHit    imageHit
-	imageActionHitOK  bool
-	// tableActions keeps one fade per table with a source control, keyed by
-	// the table's first line: more than one table can show a row at a time.
-	tableActions map[int]*tableActionEntry
 
 	// The element's size and where the column of text is in it.
 	elemW, viewH float32
