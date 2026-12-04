@@ -169,6 +169,17 @@ const (
 // to be black 42% — 2.9:1 on the band — which left the secondary tokens lighter
 // than it could go and the icons themselves hard to read. 68% is 6.5:1, and it
 // keeps the hierarchy: quiet ink sits below it.
+// TabIconQuiet is an unselected tab's icon on a glass bar. The shipped bar can
+// let it fall to SidebarIconQuiet because the chosen tab is a sheet of paper; a
+// glass pane marks itself with its edge, so the rest of the strip has to stay
+// readable and the glyph keeps the title company.
+func TabIconQuiet(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.60)
+	}
+	return ui.RGBA(0, 0, 0, 0.66)
+}
+
 // SidebarActionIcon is the ink of the sidebar's own actions — search, new
 // note. They are a step above a list row's icon: the row's mark labels an item,
 // an action is something the reader can do, and the two drawing at one weight

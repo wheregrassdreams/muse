@@ -968,7 +968,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
 			} else if stylelab.TabStyle() == stylelab.Glass {
-				iconTint = theme.SidebarIconQuiet(dark)
+				iconTint = theme.TabIconQuiet(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
