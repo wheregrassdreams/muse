@@ -933,39 +933,42 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// row: an in-flow box would take a slot and push the icon and
 			// the close slot. Absolute keeps it out of the layout, so a
 			// press can narrow the paint alone.
-			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
-				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
-				Radius(radius...).Background(bg)
-			if tab.Active && stylelab.TabStyle() == stylelab.Joined {
-				// Down to the card's top edge, with the bottom corners square:
-				// a rounded bottom would draw the seam the style is removing.
-				layer = ui.Box(c).Absolute().Left(pressedInset).Right(pressedInset).
-					Top(0).Bottom(-4).Radius(12, 12, 0, 0).Background(bg)
+			joined := tab.Active && stylelab.TabStyle() == stylelab.Joined
+		layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
+			Left(pressedInset).Right(pressedInset).Top(0)
+		if joined {
+			// The page's surface, run down to the card's top edge with square
+			// bottom corners: the tab and the page are one piece, and a
+			// rounded bottom would draw the seam this style removes. The border
+			// and the lift stay, on the three edges that still meet the bar.
+			layer = layer.Bottom(-4).Radius(12, 12, 0, 0).Background(bg).
+				Border(1, theme.PaperBorder(dark)).
+				Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+		} else {
+			layer = layer.Bottom(0).Radius(radius...).Background(bg)
+		}
+		if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
+			layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
+				Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+		}
+		if tab.Active && stylelab.TabStyle() == stylelab.Glass {
+			// A hairline and a shadow do the thickness an opaque fill would:
+			// the border is a fraction of a DIP of ink, the shadow lifts the
+			// pane off the bar without drawing an edge. Softness is a wide,
+			// weak shadow and a border that barely carries ink.
+			if dark {
+				layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
+			} else {
+				layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
 			}
-			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
-				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
-					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
-			}
-			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
-				// A hairline and a shadow do the thickness an opaque fill
-				// would: the border is a fraction of a DIP of ink, the shadow
-				// lifts the pane off the bar without drawing an edge.
-				// Softness is a wide, weak shadow and a border that barely
-				// carries ink: a hard edge would read as a drawn outline.
-				if dark {
-					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
-						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
-				} else {
-					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
-						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
-				}
-			}
-			if lifted {
-				// A pill in the hand wears the card's own outline and lift:
-				// the filled box alone would still read as a patch of the
-				// bar, and in the dark appearance paper sits almost on it.
-				layer = theme.DressCard(layer, dark).Background(bg)
-			}
+		}
+		if lifted {
+			// A pill in the hand wears the card's own outline and lift: the
+			// filled box alone would still read as a patch of the bar.
+			layer = theme.DressCard(layer, dark).Background(bg)
+		}
 			layer.IgnoreInput(true)
 		}
 		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
