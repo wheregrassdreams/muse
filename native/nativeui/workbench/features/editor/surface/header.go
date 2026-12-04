@@ -150,7 +150,7 @@ func headerIcon(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui
 // has, so it is spent on ink: a dead control keeps its shape and loses its
 // brightness, which is the difference the eye reads without a second cue.
 func headerButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, fn func()) ui.Element {
-	b := ui.ButtonBase(c).Width(26).Height(26).Radius(6).Padding(0).
+	b := ui.ButtonBase(c).Width(26).Height(26).Radius(7).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
 	if !enabled {
 		tint = tint.Alpha(0.28)

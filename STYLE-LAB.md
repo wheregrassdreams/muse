@@ -110,3 +110,9 @@ sidebar 顶栏和编辑器 header 都在 44 高、且 tabs-outside 时都从标�
   `editorHeaderH` 全部引用它，单边改不会再静默错位。
 - `docs/visual-language.md` §14 记录这条语义，并写明：tabs-inside 时缝会断开
   （卡片多一条 tab 行 + inset），sidebar 不跟着下移，这是布局差异不是漂移。
+
+### 实验 16 — 控件圆角统一到 7（2026-12-04）
+
+tab strip 的 nav/plus/info/more 与文档 header 的按钮原来都是 6，sidebar 的操作按钮和
+行是 7 —— 同一"控件"类里差 1px。统一取 7。胶囊 14、面 10、圆 8（关闭键）保持不动：
+圆角表达的是物体类别，跨类对齐会毁掉语义。

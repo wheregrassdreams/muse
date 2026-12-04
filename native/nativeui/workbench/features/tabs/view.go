@@ -981,7 +981,7 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 	if !enabled {
 		tint = tint.Alpha(0.35)
 	}
-	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if enabled {
 		if b.Hovered() {
@@ -994,7 +994,7 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 
 func plusButton(c *ui.Context, dispatch func(Action)) {
 	label := locales.DocumentNew()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
@@ -1006,7 +1006,7 @@ func plusButton(c *ui.Context, dispatch func(Action)) {
 }
 
 func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action), kind ActionKind) {
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
@@ -1019,7 +1019,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action)
 
 func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
 	label := locales.DocumentMore()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
