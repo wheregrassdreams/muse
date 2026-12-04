@@ -423,7 +423,10 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// canvas inset too: the first pill then stands on the same column
 			// as the document header's first control, which is measured from
 			// the card's edge. Without it the two columns sit eight apart.
-			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+CanvasInset+4)
+			// The band keeps its own height but starts two DIP down, the same
+			// correction the other three edges of the window carry: the strip
+			// then reads as sitting inside the frame, not against it.
+			tabsRow(ui.Color{}, titleBandHeight()+WindowEdgeInset, WindowEdgeInset, trafficInset+CanvasInset+4)
 			// With no inset the card starts on the sidebar's own first line,
 			// and the two chrome bands (sidebar identity, document header)
 			// meet as one seam across the window. That is the layout this
