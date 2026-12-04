@@ -100,6 +100,8 @@ func Note() *ui.SVG           { return must("file-text") }
 func OpenFile() *ui.SVG       { return must("file-up") }
 func FolderOpen() *ui.SVG     { return must("folder-open") }
 func Files() *ui.SVG          { return must("files") }
+// Library is the vault's own mark: a shelf of notes, which is what a vault is.
+func Library() *ui.SVG { return must("library") }
 func Outline() *ui.SVG        { return must("list") }
 func Search() *ui.SVG         { return must("search") }
 func AI() *ui.SVG             { return must("sparkles") }
