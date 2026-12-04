@@ -74,17 +74,19 @@ var lab struct {
 	iconSet  string
 	tabClose string
 	guides   bool
-	// brightness is the window's background move in percent, from -20 to 20.
-	brightness int
+	// canvas and paper are the two background moves in percent, -20 to 20:
+	// the window's base and the page the editor draws on.
+	canvas, paper int
 }
 
 // savedState is the on-disk shape. Unknown or missing fields fall back to the
 // defaults, so a file written by an older lab still opens.
 type savedState struct {
-	IconSet    string `json:"iconSet"`
-	TabClose   string `json:"tabClose"`
-	Guides     bool   `json:"guides"`
-	Brightness int    `json:"brightness"`
+	IconSet  string `json:"iconSet"`
+	TabClose string `json:"tabClose"`
+	Guides   bool   `json:"guides"`
+	Canvas   int    `json:"canvas"`
+	Paper    int    `json:"paper"`
 }
 
 func init() {
@@ -103,34 +105,59 @@ func init() {
 			lab.tabClose = Hover
 		}
 		lab.guides = loaded.Guides
-		if loaded.Brightness >= -20 && loaded.Brightness <= 20 {
-			lab.brightness = loaded.Brightness
+		if loaded.Canvas >= -20 && loaded.Canvas <= 20 {
+			lab.canvas = loaded.Canvas
+		}
+		if loaded.Paper >= -20 && loaded.Paper <= 20 {
+			lab.paper = loaded.Paper
 		}
 	}
 }
 
-// Brightness is the window's background move in percent, -20 to 20.
-func Brightness() int {
+// CanvasMove is the window base's move in percent, -20 to 20.
+func CanvasMove() int {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
-	return lab.brightness
+	return lab.canvas
 }
 
-// SetBrightness moves the window's backgrounds and saves the choice.
-func SetBrightness(percent int) {
-	if percent < -20 {
-		percent = -20
-	}
-	if percent > 20 {
-		percent = 20
-	}
+// SetCanvasMove moves the window's base and saves the choice.
+func SetCanvasMove(percent int) {
 	lab.mu.Lock()
 	defer lab.mu.Unlock()
-	if lab.brightness == percent {
+	if lab.canvas == clampPercent(percent) {
 		return
 	}
-	lab.brightness = percent
+	lab.canvas = clampPercent(percent)
 	saveLocked()
+}
+
+// PaperMove is the page's move in percent, -20 to 20.
+func PaperMove() int {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.paper
+}
+
+// SetPaperMove moves the page the editor draws on and saves the choice.
+func SetPaperMove(percent int) {
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.paper == clampPercent(percent) {
+		return
+	}
+	lab.paper = clampPercent(percent)
+	saveLocked()
+}
+
+func clampPercent(v int) int {
+	if v < -20 {
+		return -20
+	}
+	if v > 20 {
+		return 20
+	}
+	return v
 }
 
 // IconSet is the icon set the app should draw with.
@@ -225,10 +252,11 @@ func readState() (savedState, error) {
 // dialog in the middle of a comparison.
 func saveLocked() {
 	data, err := json.MarshalIndent(savedState{
-		IconSet:    lab.iconSet,
-		TabClose:   lab.tabClose,
-		Guides:     lab.guides,
-		Brightness: lab.brightness,
+		IconSet:  lab.iconSet,
+		TabClose: lab.tabClose,
+		Guides:   lab.guides,
+		Canvas:   lab.canvas,
+		Paper:    lab.paper,
 	}, "", "  ")
 	if err != nil {
 		log.Printf("stylelab: cannot encode choices: %v", err)

@@ -3,8 +3,6 @@
 package stylelab
 
 import (
-	"strconv"
-
 	"github.com/egoist/mygo/ui"
 
 	"muse/theme"
@@ -51,17 +49,6 @@ var (
 	guidesOptions = []opt{
 		{label: "Off", value: GuideOff},
 		{label: "On", value: GuideOn},
-	}
-	// Brightness moves the window's own surfaces: the canvas, the chrome band
-	// and the paper together, so a pass can judge the whole window at another
-	// level. Five steps is enough to see the direction; the exact value is an
-	// eye call, not a measurement.
-	brightnessOptions = []opt{
-		{label: "-20", value: "-20"},
-		{label: "-10", value: "-10"},
-		{label: "0", value: "0"},
-		{label: "+10", value: "10"},
-		{label: "+20", value: "20"},
 	}
 )
 
@@ -110,10 +97,17 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 			SetGuides(value == GuideOn)
 			notify(changed)
 		})
-		renderGroup(c, "Background", brightnessOptions, strconv.Itoa(Brightness()), func(value string) {
-			percent, _ := strconv.Atoi(value)
-			SetBrightness(percent)
-			theme.SetBackgroundShift(float32(percent) / 100)
+		// Two moves, two sliders: the window's own base behind everything, and
+		// the page the editor draws on. They are separate surfaces, so a pass
+		// can lift the page off the window without washing the window out.
+		sliderRow(c, "Window", CanvasMove(), func(percent int) {
+			SetCanvasMove(percent)
+			theme.SetCanvasShift(float32(percent) / 100)
+			notify(changed)
+		})
+		sliderRow(c, "Editor page", PaperMove(), func(percent int) {
+			SetPaperMove(percent)
+			theme.SetPaperShift(float32(percent) / 100)
 			notify(changed)
 		})
 		// The sections other development harnesses registered: the font lab
@@ -197,6 +191,30 @@ func segment(c *ui.Context, option opt, selected bool, choose func(string)) {
 		}
 		ui.Text(c, option.label).FontSize(11).TextColor(tint).IgnoreInput(true)
 	})
+}
+
+// sliderRow is one labelled continuous switch. The slider writes through its
+// pointer while it is dragged, so the change is applied on the frame it
+// happens; the panel's host repaints the window from the same callback.
+func sliderRow(c *ui.Context, label string, percent int, set func(int)) {
+	dark := c.Theme().Dark
+	group := ui.Column(c).FillWidth().Gap(labelGap)
+	group.Children(func() {
+		ui.Text(c, label).FontSize(10.5).TextColor(theme.SidebarIconQuiet(dark)).IgnoreInput(true)
+		next := float64(percent)
+		ui.Slider(c, &next, -20, 20).Width(WindowWidth - 2*cardPadding).Label(label)
+		if got := int(round(next)); got != percent {
+			set(got)
+		}
+	})
+}
+
+// round is the slider's step: the lab shows whole percents.
+func round(v float64) float64 {
+	if v < 0 {
+		return float64(int(v - 0.5))
+	}
+	return float64(int(v + 0.5))
 }
 
 // renderSection draws one registered group: the same caption as the built-in

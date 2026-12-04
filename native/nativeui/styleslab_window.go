@@ -18,7 +18,8 @@ func (a *App) openStyleLabWindow() {
 	}
 	// The saved background move is a property of the window, not of the panel:
 	// apply it before the panel is up, so the first frame already has it.
-	theme.SetBackgroundShift(float32(stylelab.Brightness()) / 100)
+	theme.SetCanvasShift(float32(stylelab.CanvasMove()) / 100)
+	theme.SetPaperShift(float32(stylelab.PaperMove()) / 100)
 	if a.styleLabWindow != nil && !a.styleLabWindow.IsDestroyed() {
 		a.styleLabWindow.Show()
 		a.styleLabWindow.Focus()
