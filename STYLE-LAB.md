@@ -101,3 +101,12 @@ repository（vault 记号）、search、edit（新建）。同样是 24 viewBox 
 “看起来小”其实不是尺寸：catalog 的图标是 stroke 2，Iconoir 自带 1.5；16px 下分别
 是 1.33px 和 1.0px 的笔画，细一圈就显得小一号。把 Iconoir 这四张改到 2，vault 记号
 15→16 和导航图标同尺寸。
+
+### 实验 14 — 固定 chrome band 这条缝（2026-12-04）
+
+sidebar 顶栏和编辑器 header 都在 44 高、且 tabs-outside 时都从标题带下沿开始，
+于是缝对齐了 —— 但这是四个独立 `= 44` 碰出来的。
+- `theme.ChromeBand = 44`：`titleBand`、`barHeight`、`brandRowHeight`、
+  `editorHeaderH` 全部引用它，单边改不会再静默错位。
+- `docs/visual-language.md` §14 记录这条语义，并写明：tabs-inside 时缝会断开
+  （卡片多一条 tab 行 + inset），sidebar 不跟着下移，这是布局差异不是漂移。

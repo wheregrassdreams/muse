@@ -417,6 +417,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// active tab is centred between the window's edge and the card
 			// instead of sitting high with the whole inset hanging below it.
 			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+4)
+			// With no inset the card starts on the sidebar's own first line,
+			// and the two chrome bands (sidebar identity, document header)
+			// meet as one seam across the window. That is the layout this
+			// inset exists for; a card that starts lower draws its header a
+			// band below the sidebar's.
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {

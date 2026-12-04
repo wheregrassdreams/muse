@@ -296,7 +296,7 @@ type Action struct {
 
 const (
 	dragRowMinHeight = 44
-	brandRowHeight   = 44
+	brandRowHeight   = theme.ChromeBand
 	rowHeight        = 28
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps

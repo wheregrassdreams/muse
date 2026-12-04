@@ -856,9 +856,16 @@ the paper, §1) and not for a hover wash (§4).
 - a flush paper's hairline is `PaperBorder` (7 % / 9 %); a floating card's is
   `CardBorder` (5 % / 5 %). The weaker hairline belongs to the shadowed surface,
   because the shadow already draws the edge.
+- **one chrome band**: every panel's first row is **44** (`theme.ChromeBand`) —
+  the window's title band, the tab strip, the sidebar's identity row and the
+  document header. With the strip outside the card the sidebar and the card
+  start that band on the same line, so the two rows meet as **one seam across
+  the window**; the eye reads a band, not two columns. 
 
 **Where** — `native/theme/chrome.go`: `Canvas`, `Chrome`, `Paper`, `PaperBorder`,
-`CardBorder`, `Divider`; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
+`CardBorder`, `Divider`, `ChromeBand`; `sidebar/view.go:brandRowHeight`,
+`tabs/view.go:barHeight`, `nativeui/legacy_canvas_geometry.go:editorHeaderH`
+and `titleBand` all reference the band; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
 and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
 `dividerInset`, `dividerFade`.
 
@@ -881,6 +888,12 @@ and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
   which is the catalogued one.
 - The home's page *is* Canvas, so "the base is only under the paper" is not true:
   the home has no paper, and its cards float directly on the base.
+- **The seam holds only while the strip is outside the card.** Tabs-inside adds
+  the canvas inset and the strip row above the card, so the document header
+  starts a band lower than the sidebar's identity row. That is a composition
+  difference, not drift: the sidebar is deliberately not padded to follow the
+  card, because a floating identity row above a card that owns its own chrome
+  is the intended shape of that layout.
 
 ## 15. 药丸悬停 / Hover pill
 

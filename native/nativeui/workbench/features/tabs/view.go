@@ -202,7 +202,7 @@ type Action struct {
 }
 
 const (
-	barHeight float32 = 44
+	barHeight float32 = theme.ChromeBand
 	// barPadding is the chrome grid's inset: the tab strip and the document
 	// header above the paper share it, so the first pill and the header's
 	// first control stand on one vertical line, clear of the card's corner.

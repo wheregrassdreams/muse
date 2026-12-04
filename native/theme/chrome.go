@@ -2,6 +2,14 @@ package theme
 
 import "github.com/egoist/mygo/ui"
 
+// ChromeBand is the height of a panel's first row. The sidebar's identity
+// row, the document header, the tab strip and the window's title band are all
+// one band tall, and when the tab strip sits outside the card the sidebar and
+// the card start their first row on the same line — the two panels then read
+// as one horizontal seam across the window instead of as two separate
+// columns. That seam is deliberate; this number is what holds it.
+const ChromeBand float32 = 44
+
 // Chrome surfaces for the redesigned shell. Feature packages use these
 // semantic colors instead of hard-coded hex values so light and dark mode
 // stay in step. The neutral greys deliberately avoid the warm/beige cast the
