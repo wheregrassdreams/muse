@@ -338,6 +338,7 @@ func saveLocked() {
 	data, err := json.MarshalIndent(savedState{
 		IconSet:  lab.iconSet,
 		TabClose: lab.tabClose,
+		TabStyle: lab.tabStyle,
 		Guides:   lab.guides,
 		Canvas:   lab.canvas,
 		Paper:    lab.paper,

@@ -5,6 +5,7 @@
 package tabs
 
 import (
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -106,10 +107,6 @@ type ViewModel struct {
 	// Press is the pill's press feedback: the tab it names is squeezed
 	// horizontally by ScaleX while the pointer holds it.
 	Press *Press
-	// ActiveRect is where the chosen pill was drawn last frame, in window
-	// coordinates. The joined style bridges from its bottom edge to the bar's
-	// floor with it.
-	ActiveRect ui.Rect
 	// Hover is filled by the view with the pill under the pointer, in window
 	// coordinates. The host owns the dwell and the card; the view only reports.
 	Hover *Hover
@@ -483,7 +480,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						}
 						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, bar.Bounds(), dispatch)
+							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, bar, viewport, dispatch)
 						})
 						pills.Width(stripWidth + extra)
 						plusButton(c, dispatch)
@@ -624,16 +621,134 @@ func layoutPills(tabs []Tab, widths []float32, shown []acting, leaving []exit) [
 	return items
 }
 
+// joinedFillet is the radius of the shoulders where the chosen tab's sides
+// meet the page. It is the strip's own gap between pills: the shoulder fills
+// the bar the strip already leaves beside the tab, and no more.
+const joinedFillet float32 = 4
+
+// joinedTarget is the chosen pill of the frame and the box that clips it.
+// Both are read again when the bridge paints, after the frame's layout, so
+// the join is never one frame behind the strip.
+type joinedTarget struct {
+	pill, clip ui.Element
+	// inset is the press squeeze: the fill is drawn that far inside the pill
+	// while the pointer holds it, so the bridge follows the paint, not the box.
+	inset float32
+	valid bool
+}
+
+// joinedPageGap is the distance from the bar's floor to the page's first
+// pixel. A floating card draws its outline between them; a flush editor and
+// a strip inside the card start on the floor itself.
+func joinedPageGap(style Style) float32 {
+	if style == Floating {
+		return 1
+	}
+	return 0
+}
+
+// joinedBridge paints the chosen tab into the page: a piece of the page's
+// surface from the pill's bottom edge to the card's first pixel, and a pair
+// of shoulders where the tab's sides meet the page.
+//
+// It paints in the window's overlay, after the card, because the card's own
+// outline and shadow paint after the bar: a bridge drawn among the pills
+// would still have a hairline across it, and the strip clips a child at its
+// floor anyway.
+func joinedBridge(c *ui.Context, model ViewModel, dark bool, target *joinedTarget, bar, viewport ui.Element) {
+	surface := model.Surface
+	if surface.A == 0 {
+		surface = theme.Canvas(dark)
+	}
+	paper := theme.Paper(dark)
+	gap := joinedPageGap(model.Style)
+	ui.Overlay(c, func() {
+		ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).IgnoreInput(true).
+			Draw(func(p *ui.Painter, _ ui.Rect) {
+				pill := target.pill.Bounds()
+				barRect := bar.Bounds()
+				clip := target.clip.Bounds()
+				room := viewport.Bounds()
+				if pill.W <= 0 || barRect.W <= 0 {
+					return
+				}
+				top := pill.Y + pill.H
+				page := barRect.Y + barRect.H + gap
+				if page <= top {
+					return
+				}
+				// The pill's own box is the paint, but the strip clips it. Take
+				// the visible width from its clip and from the viewport, so a
+				// tab scrolling out of the strip cannot leave a bridge behind.
+				x0, x1 := pill.X+target.inset, pill.X+pill.W-target.inset
+				if x1 <= x0 {
+					return
+				}
+				left, right := x0, x1
+				x0 = max(x0, clip.X, room.X)
+				x1 = min(x1, clip.X+clip.W, room.X+room.W)
+				if x1-x0 <= 0 {
+					return
+				}
+				p.Fill(ui.Rect{X: x0, Y: top, W: x1 - x0, H: page - top}, paper, 0)
+				// A shoulder belongs only to an edge the strip still shows; a
+				// clipped side is a cut, not the tab's own corner.
+				const eps = 0.01
+				r := min(joinedFillet, page-top)
+				if x0 <= left+eps {
+					joinedShoulder(p, paper, surface, left, page, r, true)
+				}
+				if x1 >= right-eps {
+					joinedShoulder(p, paper, surface, right, page, r, false)
+				}
+			})
+	})
+}
+
+// joinedShoulder paints one bottom corner. left says which side of the tab x
+// is. A square of the bar's surface covers the corner, and a disc of the
+// page's surface sits over the square's inner corner: the bar's colour is
+// what remains, a concave quarter round that shrinks to nothing exactly at
+// the page line, while the tab's own edge flares into the page.
+//
+// The disc is a real circle, not a rounded box: the toolkit curves box
+// corners the continuous Apple way, which covers nearly the whole square at
+// this radius and would leave a two DIP shoulder instead of four.
+func joinedShoulder(p *ui.Painter, paper, surface ui.Color, x, page, r float32, left bool) {
+	if r <= 0 {
+		return
+	}
+	// The pill's own fill is a box, and the painter snaps its edges to whole
+	// device pixels. Snap the shoulder to the same line: the disc is a curve
+	// and keeps its subpixel place, so an unsnapped edge would leave a hair of
+	// bar colour along the outer side.
+	scale := p.Scale()
+	x = float32(math.Round(float64(x*scale))) / scale
+	page = float32(math.Round(float64(page*scale))) / scale
+	square := ui.Rect{X: x, Y: page - r, W: r, H: r}
+	if left {
+		square.X = x - r
+	}
+	p.Fill(square, surface, 0)
+	var disc ui.Path
+	disc.Circle(x, page, r)
+	p.FillPath(&disc, paper)
+}
+
 // stripPills lays the strip's pills out in its own coordinates: the pills that
 // stay take their place in the flow the gap opened, the lifted one stays out of
 // the flow, and the gap is painted where a drop would put it.
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, barRect ui.Rect, dispatch func(Action)) (extra float32) {
+func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, bar, viewport ui.Element, dispatch func(Action)) (extra float32) {
 	now := c.Now()
 	natural := float32(0)
 	others := len(model.Tabs) > 1
+	// The chosen pill this frame, with the box that clips it: the joined
+	// style draws its bridge from those two boxes as they are laid out in
+	// this frame, not from last frame's.
+	var joined *joinedTarget
 	for _, item := range layoutPills(model.Tabs, widths, shown, leaving) {
 		tab := item.tab
 		if item.index >= 0 && item.index == dragged {
@@ -648,7 +763,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
 				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, nil, dispatch)
 			})
 			continue
 		}
@@ -671,20 +786,29 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
 				IgnoreInput(true)
 			ghost.Children(func() {
-				tabView(c, model, tab, item.full, false, dark, nil, 1, false, dispatch)
+				tabView(c, model, tab, item.full, false, dark, nil, 1, false, nil, dispatch)
 			})
 		case item.shown < item.full:
 			// Growing in: the box opens while the pill inside keeps its full
 			// width, clipped, so the label is uncovered rather than re-wrapped
 			// narrower and narrower.
 			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
+			candidate := &joinedTarget{clip: grow}
 			grow.Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
+			if candidate.valid {
+				joined = candidate
+			}
 		default:
-			ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
+			box := ui.Box(c).Translate(dx, 0).Shrink(0)
+			candidate := &joinedTarget{clip: box}
+			box.Children(func() {
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
+			if candidate.valid {
+				joined = candidate
+			}
 		}
 		natural += item.shown + tabGap
 	}
@@ -695,21 +819,12 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
 			Background(theme.SidebarSelected(dark).Alpha(0.55))
 	}
-	// The joined style bridges the chosen pill's bottom edge to the bar's
-	// floor with a piece of the page's own surface. It is drawn here rather
-	// than inside the pill because a pill clips its children, which is what
-	// left a four DIP gap under the chosen tab.
-	if stylelab.TabStyle() == stylelab.Joined {
-		active := model.ActiveRect
-		if barRect.W > 0 && active.W > 0 {
-			left := active.X - barRect.X - barPadding
-			top := active.Y + active.H - barRect.Y
-			height := barRect.Y + barRect.H - (active.Y + active.H)
-			if height > 0 {
-				ui.Box(c).Absolute().Left(left).Top(top).Width(active.W).Height(height).
-					Background(theme.Paper(dark)).IgnoreInput(true)
-			}
-		}
+	// The joined style bridges the chosen pill's bottom edge to the page. It
+	// is drawn in the window's overlay rather than in the bar because the bar
+	// paints before the card, so a sibling here would still be covered by the
+	// card's own outline, and because the strip clips a child at its floor.
+	if stylelab.TabStyle() == stylelab.Joined && dragged < 0 && joined != nil {
+		joinedBridge(c, model, dark, joined, bar, viewport)
 	}
 	if model.Drag != nil && model.Drag.Reflow.Moving() {
 		c.After(16 * time.Millisecond)
@@ -833,7 +948,7 @@ func liftedPaper(dark bool) ui.Color {
 // lifted marks the pill the hand is carrying out of the strip: it keeps a
 // surface of its own whatever its active state, since a flat inactive pill is
 // deliberately transparent and would leave bare ink flying over the bar.
-func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, dispatch func(Action)) {
+func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, target *joinedTarget, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch model.Style {
@@ -869,9 +984,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
-	if tab.Active {
-		model.ActiveRect = b.Bounds()
-	}
+	// The joined paint belongs to the styles that sit on the bar: on the
+	// paper itself (Inline) the quiet grey pill is the chosen one in every
+	// paint, so the page surface would change what the layout means.
+	joined := tab.Active && !lifted && model.Style != Inline && stylelab.TabStyle() == stylelab.Joined
 	if stylelab.Enabled() {
 		// The overlay audits real edges, so the pill registers the box it is
 		// actually drawn at this frame rather than a token.
@@ -883,6 +999,12 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	pressedInset := float32(0)
 	if model.Press != nil && model.Press.ID == tab.ID && model.Press.ScaleX > 0 && model.Press.ScaleX < 1 {
 		pressedInset = width * (1 - model.Press.ScaleX) / 2
+	}
+	if joined && target != nil {
+		// The bridge reads these boxes again when it paints, after this
+		// frame's layout, so it never joins the page one frame behind, and it
+		// squeezes with the fill while the pill is held.
+		target.pill, target.inset, target.valid = b, pressedInset, true
 	}
 	if model.Pressed != nil && b.Pressed() {
 		model.Pressed.TabID, model.Pressed.Valid = tab.ID, true
@@ -907,7 +1029,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
-	case tab.Active && stylelab.TabStyle() == stylelab.Joined:
+	case tab.Active && joined:
 		// The page's own surface, so the tab and the card below are one piece.
 		bg = theme.Paper(dark)
 	case tab.Active && stylelab.TabStyle() == stylelab.Tinted:
@@ -956,42 +1078,43 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// row: an in-flow box would take a slot and push the icon and
 			// the close slot. Absolute keeps it out of the layout, so a
 			// press can narrow the paint alone.
-			joined := tab.Active && stylelab.TabStyle() == stylelab.Joined
-		layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
-			Left(pressedInset).Right(pressedInset).Top(0)
-		if joined {
-			// The page's surface, run down to the card's top edge with square
-			// bottom corners: the tab and the page are one piece, and a
-			// rounded bottom would draw the seam this style removes. The border
-			// and the lift stay, on the three edges that still meet the bar.
-			layer = layer.Bottom(-4).Radius(12, 12, 0, 0).Background(bg).
-				Border(1, theme.PaperBorder(dark)).
-				Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
-		} else {
-			layer = layer.Bottom(0).Radius(radius...).Background(bg)
-		}
-		if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
-			layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
-				Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
-		}
-		if tab.Active && stylelab.TabStyle() == stylelab.Glass {
-			// A hairline and a shadow do the thickness an opaque fill would:
-			// the border is a fraction of a DIP of ink, the shadow lifts the
-			// pane off the bar without drawing an edge. Softness is a wide,
-			// weak shadow and a border that barely carries ink.
-			if dark {
-				layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
-					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
+			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
+				Left(pressedInset).Right(pressedInset).Top(0)
+			if joined {
+				// The page's surface, run down to the card's top edge with square
+				// bottom corners: the tab and the page are one piece, and a
+				// rounded bottom would draw the seam this style removes. The
+				// outline and the lift stay on the three edges that still meet the
+				// bar; the fourth edge is left open, because a bottom border would
+				// draw the line the bridge is there to remove.
+				layer = layer.Bottom(-4).Radius(12, 12, 0, 0).Background(bg).
+					BorderWidth(1, 1, 0, 1).BorderColor(theme.PaperBorder(dark)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
 			} else {
-				layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
-					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
+				layer = layer.Bottom(0).Radius(radius...).Background(bg)
 			}
-		}
-		if lifted {
-			// A pill in the hand wears the card's own outline and lift: the
-			// filled box alone would still read as a patch of the bar.
-			layer = theme.DressCard(layer, dark).Background(bg)
-		}
+			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
+				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+			}
+			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
+				// A hairline and a shadow do the thickness an opaque fill would:
+				// the border is a fraction of a DIP of ink, the shadow lifts the
+				// pane off the bar without drawing an edge. Softness is a wide,
+				// weak shadow and a border that barely carries ink.
+				if dark {
+					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
+				} else {
+					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
+				}
+			}
+			if lifted {
+				// A pill in the hand wears the card's own outline and lift: the
+				// filled box alone would still read as a patch of the bar.
+				layer = theme.DressCard(layer, dark).Background(bg)
+			}
 			layer.IgnoreInput(true)
 		}
 		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
