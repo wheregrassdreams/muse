@@ -946,7 +946,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				iconTint = theme.SidebarIcon(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
-			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("").Grow(1).MinWidth(0)
+			// The toolkit reads an empty ellipsis as "…", so the cut is marked
+			// with a zero-width space: the title ends on the dissolve below and
+			// on nothing else.
+			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("\u200b").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.
 			switch {
@@ -960,7 +963,13 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// trail off into three dots. A title that fits is left alone — the
 			// mask is a truncation, not a style.
 			titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
-			if measureText(c, tab.Title) > titleWidth {
+			// A short title still dissolves where the hover close lies over it:
+			// the close takes no room, so the label runs under it otherwise.
+			fading := measureText(c, tab.Title) > titleWidth
+			if stylelab.TabClose() == stylelab.Hover && (hovered || tab.Dirty) {
+				fading = true
+			}
+			if fading {
 				title = overflowfade.ScrollEdge{
 					Edges:     overflowfade.Edges{Right: true},
 					Treatment: overflowfade.Dissolve,
