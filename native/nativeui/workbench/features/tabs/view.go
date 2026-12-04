@@ -248,7 +248,7 @@ const (
 	// tabFadeReach is how much of the title's trailing end dissolves while
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
-	tabFadeReach float32 = 20
+	tabFadeReach float32 = 10
 	tabDot       float32 = 4
 
 	controlSize float32 = 24
