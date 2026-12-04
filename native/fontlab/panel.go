@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	icons "muse/nativeui/workbench/framework/components/icons"
+	"muse/stylelab"
 	"muse/theme"
 )
 
@@ -41,7 +42,7 @@ func RenderWindow(c *ui.Context, changed func(), onClose func()) {
 	if c == nil || !Enabled() {
 		return
 	}
-	rows, families := panelSnapshot()
+	_, families := panelSnapshot()
 	dark := c.Theme().Dark
 	// The card is the whole window, rounded corners included; what falls
 	// outside its radius is the window material, not a second frame.
@@ -51,12 +52,34 @@ func RenderWindow(c *ui.Context, changed func(), onClose func()) {
 		Border(1, theme.PaperBorder(dark))
 	card.Children(func() {
 		renderHeader(c, len(families), dark, onClose)
-		body := ui.Column(c).FillWidth().Gap(6)
-		body.Children(func() {
-			for i := range rows {
-				renderRow(c, target(i), rows[i], changed)
-			}
-		})
+		RenderSection(c, changed)
+	})
+}
+
+// sectionHeight is the room the four targets take inside a host's card: the
+// caption, its gap, the rows and the gaps between them. The Style Lab adds it
+// to its own window when this harness registers below.
+const sectionHeight = 14 + 5 + int(targetCount)*int(rowHeight) + (int(targetCount)-1)*6
+
+func init() {
+	// The Style Lab draws one panel for every switch a lab build carries, so
+	// this harness hands it the rows rather than opening a second window.
+	stylelab.RegisterSection(stylelab.Section{Label: "Fonts", Height: sectionHeight, Render: RenderSection})
+}
+
+// RenderSection draws the four target rows for a host that supplies the card,
+// as the Style Lab does. RenderWindow is the same rows under this package's
+// own header and close control.
+func RenderSection(c *ui.Context, changed func()) {
+	if c == nil || !Enabled() {
+		return
+	}
+	rows, _ := panelSnapshot()
+	body := ui.Column(c).FillWidth().Gap(6)
+	body.Children(func() {
+		for i := range rows {
+			renderRow(c, target(i), rows[i], changed)
+		}
 	})
 }
 

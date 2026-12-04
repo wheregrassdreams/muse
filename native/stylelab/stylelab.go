@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The values the panel offers. They are strings rather than enums so the JSON
@@ -38,6 +40,27 @@ const (
 
 // Enabled reports whether this build carries the style lab.
 func Enabled() bool { return true }
+
+// Section is one group another development harness contributes to the panel.
+// It is registered rather than imported: the icons package already imports
+// this one, and a font harness that imports icons would close the cycle.
+type Section struct {
+	Label  string
+	Height int
+	Render func(c *ui.Context, changed func())
+}
+
+var sections []Section
+
+// RegisterSection adds a group to the panel and grows the window by its
+// height. Harnesses call it from init, before any window is opened.
+func RegisterSection(section Section) {
+	if section.Render == nil {
+		return
+	}
+	sections = append(sections, section)
+	WindowHeight += section.Height
+}
 
 // lab is read while windows draw, so a choice is one short critical section;
 // writes are the rare path and may save to disk while holding it.

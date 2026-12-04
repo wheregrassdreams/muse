@@ -27,6 +27,18 @@ const (
 // Enabled reports whether this build carries the style lab.
 func Enabled() bool { return false }
 
+// Section is one group another development harness contributes to the panel.
+// A normal build has no panel, so the shape only has to satisfy the caller.
+type Section struct {
+	Label  string
+	Height int
+	Render func(c *ui.Context, changed func())
+}
+
+// RegisterSection is a no-op in a normal build: there is no panel to hold the
+// group and no window to grow.
+func RegisterSection(Section) {}
+
 // IconSet and TabClose are the shipped choices; a normal build cannot change
 // them.
 func IconSet() string  { return Lucide }

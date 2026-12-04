@@ -13,9 +13,10 @@ import (
 // the card's: 14 DIP of padding on every side, a 24 DIP header, then a group
 // per switch.
 const (
-	// The window is the card: no margin, no second chrome around it.
-	WindowWidth  = 288
-	WindowHeight = 176
+	// The window is the card: no margin, no second chrome around it. Its
+	// height grows with the sections other harnesses register, so one panel
+	// holds every switch a lab build carries.
+	WindowWidth = 336
 
 	cardPadding  = 14
 	headerSize   = 24
@@ -24,6 +25,11 @@ const (
 	segmentSize  = 28
 	segmentInset = 2
 )
+
+// WindowHeight is the card's own height: the padding, the header and the two
+// groups. RegisterSection adds a section's height to it before any window
+// opens, so a panel with the font rows in it is taller.
+var WindowHeight int = 176
 
 // opt is one choice in a segmented group.
 type opt struct {
@@ -79,6 +85,12 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 			SetTabClose(value)
 			notify(changed)
 		})
+		// The sections other development harnesses registered: the font lab
+		// contributes its four target rows here, so one window tunes the type
+		// and the style together.
+		for _, section := range sections {
+			renderSection(c, section, changed)
+		}
 	})
 }
 
@@ -153,6 +165,17 @@ func segment(c *ui.Context, option opt, selected bool, choose func(string)) {
 			tint = theme.SidebarText(dark)
 		}
 		ui.Text(c, option.label).FontSize(11).TextColor(tint).IgnoreInput(true)
+	})
+}
+
+// renderSection draws one registered group: the same caption as the built-in
+// groups, then whatever the harness draws under it.
+func renderSection(c *ui.Context, section Section, changed func()) {
+	dark := c.Theme().Dark
+	group := ui.Column(c).FillWidth().Gap(labelGap)
+	group.Children(func() {
+		ui.Text(c, section.Label).FontSize(10.5).TextColor(theme.SidebarIconQuiet(dark)).IgnoreInput(true)
+		section.Render(c, changed)
 	})
 }
 

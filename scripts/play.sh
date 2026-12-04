@@ -7,7 +7,8 @@
 #   sh scripts/play.sh --once       build, open it once, stop with the window
 #   sh scripts/play.sh --windows    cross-build Muse.exe and `open` that, for
 #                                   the Windows side of a VM (same watch loop)
-#   sh scripts/play.sh --stylelab   build with the Style Lab mounted; combine
+#   sh scripts/play.sh --stylelab   build with the Style Lab mounted (fonts,
+#                                   icons and tab close in one panel); combine
 #                                   it with --windows for the comparison exe
 #
 # --stylelab builds into the same output path as a plain run, so the two
@@ -41,7 +42,7 @@ for arg in "$@"; do
   case "$arg" in
     --windows) target=windows ;;
     --build-only|--once) mode=$arg ;;
-    --stylelab) MUSE_TAGS=${MUSE_TAGS:+$MUSE_TAGS,}stylelab ;;
+    --stylelab) MUSE_TAGS=${MUSE_TAGS:+$MUSE_TAGS,}stylelab,fontlab ;;
   esac
 done
 # go.sh reads MUSE_TAGS from the environment to add -tags stylelab.
@@ -88,6 +89,11 @@ launch() {
       # into the \\wsl.localhost form the Windows process can open; the pid is
       # ours to stop. The cache stays on the Windows side: an index written
       # across the 9p boundary is slower than rebuilding it.
+      # A window the last run left behind keeps its vault open: the reset
+      # below wipes that vault, and the stale app may then crash reading it.
+      if tasklist.exe 2>/dev/null | grep -qi 'Muse.exe'; then
+        echo "warning: another Muse.exe is running; close it (taskkill /F /IM Muse.exe) if this window looks stale" >&2
+      fi
       echo "opening $exe"
       ( cd native && \
           WSLENV="${WSLENV:+$WSLENV:}MUSE_WORKSPACE/p:MUSE_OPEN/p" \

@@ -276,7 +276,9 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		// Development-only, so these are not in the localized menu: the labs
 		// themselves are the only place the entries exist.
 		viewItems = append(viewItems, mygo.Separator())
-		if fontlab.Enabled() {
+		// With the Style Lab built in, the font rows live inside its panel:
+		// one window tunes the type and the style together.
+		if fontlab.Enabled() && !stylelab.Enabled() {
 			viewItems = append(viewItems,
 				&mygo.MenuItem{Label: "Font Lab", Accelerator: "CmdOrCtrl+Alt+L", Click: click(a.toggleFontLabWindow)})
 		}
