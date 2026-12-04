@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/stylelab"
 	"muse/theme"
 )
 
@@ -733,13 +735,22 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		opts.Anchor(row)
 	}
 	row.OnClick(onClick)
+	var iconEl, textEl ui.Element
 	row.Children(func() {
-		ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(dark))
+		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(dark))
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
-			ui.Text(c, label).FontSize(13).FontWeight(500).
+			textEl = ui.Text(c, label).FontSize(13).FontWeight(500).
 				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 		})
 	})
+	if stylelab.Enabled() {
+		// The row audits as three boxes: the container, the icon's square and
+		// the label's run. The bounds are the previous frame's, which is what a
+		// guide should show anyway — the box that was actually drawn.
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "row " + label, Rect: row.Bounds(), Container: true})
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "icon", Rect: iconEl.Bounds()})
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "text", Rect: textEl.Bounds()})
+	}
 }
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their

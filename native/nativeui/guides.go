@@ -51,7 +51,7 @@ func (a *App) renderGuides(c *ui.Context) {
 			renderFineGrid(c, w, h, dark)
 		}
 		if showGuides {
-			a.renderStructure(c, w, h, ink)
+			a.registerStructure(w, h)
 			renderBoxes(c, ink)
 		}
 	})
@@ -80,40 +80,35 @@ func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
 	}
 }
 
-// renderStructure draws the edges the window really has, each labelled with
-// its DIP offset. A line here is the claim "this edge is at this number", so an
-// audit reads the labels instead of counting cells.
-func (a *App) renderStructure(c *ui.Context, w, h float32, ink ui.Color) {
+// registerStructure puts the window's own edges into the registry, so they are
+// drawn by the same group switches and colours as every other layer: the chrome
+// band's two edges, the window's sides, the editor card and its reading column.
+// Nothing here guesses a number — the band and the card are read from the shell
+// and the pane the last frame laid out.
+func (a *App) registerStructure(w, h float32) {
 	band := shell.TabsHeight
-	inset := shell.CanvasInset
-	// The chrome band: its two edges are the strip's ceiling and floor.
-	hLine(c, 0, w, ink)
-	hLine(c, band, w, ink)
-	vLine(c, 0, h, ink)
-	vLine(c, w-1, h, ink)
-	label(c, "0", 4, 2, ink)
-	label(c, "band "+dip(band), 4, band-14, ink)
+	// Chrome: the band's top and bottom edges and the window's own sides.
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band top", Rect: ui.Rect{X: 0, Y: 0, W: w, H: 1}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band floor", Rect: ui.Rect{X: 0, Y: band - 1, W: w, H: 1}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "window left", Rect: ui.Rect{X: 0, Y: 0, W: 1, H: h}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "window right", Rect: ui.Rect{X: w - 1, Y: 0, W: 1, H: h}})
 
-	// The editor card the reader sees: the content pane, inset by the canvas
-	// margin. Its top edge is where the band leaves off.
 	pane := a.paneRect
-	if pane.W > 0 {
-		hLine(c, pane.Y, pane.W, ink)
-		// The two verticals run the whole window: they mark the card's column,
-		// not the card's own height, so they line up with the floor too.
-		vLine(c, pane.X, h, ink)
-		vLine(c, pane.X+pane.W-1, h, ink)
-		label(c, "pane x="+dip(pane.X)+" y="+dip(pane.Y), pane.X+4, pane.Y+2, ink)
-		// The reading column: the pane's own width, centred, which is what a
-		// text block's edges should line up with.
-		if col := float32(700); col > 0 && col < pane.W {
-			left := pane.X + (pane.W-col)/2
-			vLine(c, left, h, ink)
-			vLine(c, left+col-1, h, ink)
-			label(c, "column "+dip(col), left+3, pane.Y+18, ink)
-		}
+	if pane.W <= 0 {
+		return
 	}
-	_ = inset
+	// Page: the card the reader sees, the floor it ends on, and the reading
+	// column inside it — the three edges a note's text is judged against.
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "card", Rect: pane, Container: true})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "page floor", Rect: ui.Rect{X: pane.X, Y: pane.Y + pane.H - 1, W: pane.W, H: 1}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "pane left", Rect: ui.Rect{X: pane.X, Y: 0, W: 1, H: h}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "pane right", Rect: ui.Rect{X: pane.X + pane.W - 1, Y: 0, W: 1, H: h}})
+	if col := float32(700); col > 0 && col < pane.W {
+		left := pane.X + (pane.W-col)/2
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "column", Rect: ui.Rect{X: left, Y: pane.Y, W: col, H: 1}})
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "column left", Rect: ui.Rect{X: left, Y: 0, W: 1, H: h}})
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupPage, Name: "column right", Rect: ui.Rect{X: left + col - 1, Y: 0, W: 1, H: h}})
+	}
 }
 
 // Group colours: one hue per layer, so a stack of boxes reads by colour. The
