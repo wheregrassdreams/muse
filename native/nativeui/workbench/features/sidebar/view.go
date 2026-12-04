@@ -363,10 +363,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	labels := model.Labels.withDefaults()
-	// Twelve, not ten: the list's content then starts on the chrome grid's
-	// twenty (twelve here plus a row's own eight), the same column the
-	// document header's first control stands on.
-	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 12).Children(func() {
+	// Twelve on the left, eight on the right: the list's content then starts
+	// on the chrome grid's twenty (twelve here plus a row's own eight), the
+	// same column the document header's first control stands on, while the
+	// gutter to the card is sixteen instead of twenty. The card keeps its own
+	// eight: that room is the shadow's, not a spacing decision.
+	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 8, 0, 12).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections
