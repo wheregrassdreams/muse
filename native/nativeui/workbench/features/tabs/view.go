@@ -962,10 +962,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// in an ellipsis: the tab is a place, and a place's name should not
 			// trail off into three dots. A title that fits is left alone — the
 			// mask is a truncation, not a style.
-			// The title runs to four DIP of the close rather than to the close's
-			// slot padding: the slot exists to keep the mark off the pill's edge,
-			// not to leave the name short of it.
-			titleWidth := width - tabPadX - tabIcon - tabInnerGap - 4
+			// The room the title really has: the row's padding, then the mark
+			// and the gap, then the close slot. Cutting the mask at anything
+			// wider than this leaves a fade with nothing under it.
+			titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap - tabClose
 			// A short title still dissolves where the hover close lies over it:
 			// the close takes no room, so the label runs under it otherwise.
 			fading := measureText(c, tab.Title) > titleWidth
