@@ -14,6 +14,7 @@ import (
 	icons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/stylelab"
 	"muse/theme"
 )
 
@@ -224,7 +225,11 @@ const (
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
-	tabMaxWidth float32 = 180
+	// hoverTabMinWidth is the hover variant's floor: the close no longer takes
+	// a slot, so a short title would otherwise make a pill that reads as a
+	// squeezed label rather than as a target.
+	hoverTabMinWidth float32 = 90
+	tabMaxWidth      float32 = 180
 	// tabClose is the close slot's box, not the × in it: the hover fill is the
 	// box, so the slot sets how big that fill reads. The box stays wider than
 	// the glyph by a comfortable margin.
@@ -234,7 +239,14 @@ const (
 	// above and below it, or the × drifts off centre in a pill whose corners
 	// are already near a capsule.
 	tabPadEnd float32 = (tabHeight - tabClose) / 2
-	tabDot    float32 = 4
+	// hoverTabPadEnd is the hover variant's trailing padding: the label's own
+	// air, now that the close floats instead of taking a slot.
+	hoverTabPadEnd float32 = 14
+	// tabFadeReach is how much of the title's trailing end dissolves while
+	// the close is over it: the same trick a scroll edge uses, so the label
+	// sinks into the pill instead of stopping at it.
+	tabFadeReach float32 = 20
+	tabDot       float32 = 4
 
 	controlSize float32 = 24
 	navSize     float32 = 26
@@ -244,6 +256,24 @@ const (
 	minDrag     float32 = 18
 	minTrailing float32 = 8
 )
+
+// tabMinWidthFor is the pill's floor under the selected close treatment.
+func tabMinWidthFor() float32 {
+	if stylelab.TabClose() == stylelab.Hover {
+		return hoverTabMinWidth
+	}
+	return tabMinWidth
+}
+
+// tabPadEndFor is the pill's trailing padding under the selected close
+// treatment: the resident close takes a slot, while the hover close floats
+// over the label's own trailing air.
+func tabPadEndFor() float32 {
+	if stylelab.TabClose() == stylelab.Hover {
+		return hoverTabPadEnd
+	}
+	return tabPadEnd
+}
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
 const homeLabel = "Home"
@@ -692,11 +722,22 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 // sum exceeds the viewport instead of shrinking or clipping titles away.
 func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
+	// One read for the strip: the treatment does not change between tabs in a
+	// frame, and the formula below must use the same one for every pill.
+	hover := stylelab.TabClose() == stylelab.Hover
 	for i, tab := range tabs {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
 		// as wide as a clean one.
-		w := measureText(c, tab.Title) + tabPadX + tabPadEnd + tabIcon + 2*tabInnerGap + tabClose
-		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
+		w := measureText(c, tab.Title) + tabPadX + tabPadEndFor() + tabIcon
+		if hover {
+			// The close is not part of the pill: it lies over the title's
+			// trailing end while the pill is hovered, so a resting tab pays no
+			// width for a control that is not there.
+			w += tabInnerGap
+		} else {
+			w += 2*tabInnerGap + tabClose
+		}
+		widths[i] = min(max(w, tabMinWidthFor()), tabMaxWidth)
 	}
 	return widths
 }
@@ -878,7 +919,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			}
 			layer.IgnoreInput(true)
 		}
-		content := ui.Row(c).Fill().Padding(0, tabPadEnd, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if fill {
 			// Absolute children paint and take the pointer above the flow,
 			// so the fill would cover the content and win the close slot's
@@ -905,6 +946,30 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				title.TextColor(theme.SidebarText(dark))
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
+			}
+			if stylelab.TabClose() == stylelab.Hover {
+				// The trailing end dissolves instead of being cut, the way a
+				// scroll edge hands its content to the surface behind it. Only
+				// the last DIPs go: the close or the unsaved dot is what needs
+				// the quiet field, and the rest of the title keeps its ink.
+				titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
+				if hovered || tab.Dirty {
+					title = overflowfade.ScrollEdge{
+						Edges:     overflowfade.Edges{Right: true},
+						Treatment: overflowfade.Dissolve,
+						Reach:     tabFadeReach,
+					}.Apply(title, ui.Rect{W: titleWidth, H: height})
+				}
+				switch {
+				case hovered:
+					// The close lies over the dissolved end: it takes no room,
+					// so nothing shifts, and the label does not lose a
+					// character.
+					hoverCloseButton(c, tab, dark, height, dispatch)
+				case tab.Dirty:
+					dirtyMark(c, dark, height)
+				}
+				return
 			}
 			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
@@ -943,6 +1008,42 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 		}
 		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
 	})
+}
+
+// hoverCloseButton is the hover variant's close target. It exists only while
+// the pill is hovered, and it lies over the title rather than beside it: the
+// label's end has already dissolved into the pill, so the × lands on that
+// quiet field and no neighbour moves when it appears.
+func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatch func(Action)) {
+	// The target sits the same distance from the pill's right edge as from its
+	// top and bottom, so it reads as held by the pill rather than pushed
+	// against one side.
+	inset := (height - tabClose) / 2
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
+		Absolute().Right(inset).Top(inset).
+		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+	b.ZIndex(2)
+	if b.Hovered() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
+	b.Children(func() {
+		tint := theme.SidebarIconQuiet(dark)
+		if b.Hovered() {
+			tint = theme.SidebarIcon(dark)
+		}
+		ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
+	})
+}
+
+// dirtyMark is the unsaved marker on a tab at rest in the hover variant. It is
+// the only thing a resting pill spends room on, and only when there is
+// something to say; the close takes its place while the pointer is in the
+// pill.
+func dirtyMark(c *ui.Context, dark bool, height float32) {
+	ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
+		Background(theme.SidebarIconQuiet(dark)).
+		Absolute().Right(hoverTabPadEnd + 2).Top((height - tabDot) / 2).ZIndex(2)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.
