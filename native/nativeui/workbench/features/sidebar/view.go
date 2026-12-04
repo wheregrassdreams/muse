@@ -494,7 +494,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		// own menu mark, and a second chevron beside "new" made the corner
 		// read as three menus. The folder action lives in the vault's menu,
 		// where a vault-level action belongs.
-		iconButton(c, icons.IconoirEdit(), labels.New, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.PenNewSquare(), labels.New, theme.SidebarIconQuiet(dark), func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 	})
