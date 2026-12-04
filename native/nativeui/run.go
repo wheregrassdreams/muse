@@ -38,7 +38,7 @@ func Run(deps Dependencies) error {
 		// and the active tab is 32 high, so its centre is 26 down. That is the
 		// relation Craft uses, and it stops the light row from reading a few
 		// points above the tabs.
-		TrafficLightPosition: &mygo.Point{X: 12, Y: 16}, View: a.View,
+		TrafficLightPosition: &mygo.Point{X: 12, Y: 18}, View: a.View,
 		OnWindow:    a.attachWindow,
 		InstallMenu: a.installNativeMenu,
 		OnReady: func() {

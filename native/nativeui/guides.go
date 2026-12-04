@@ -91,9 +91,12 @@ func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
 // Nothing here guesses a number — the band and the card are read from the shell
 // and the pane the last frame laid out.
 func (a *App) registerStructure(w, h float32) {
-	band := shell.TabsHeight
+	// The band starts at the window-edge correction and keeps its own height, so
+	// its two edges are the correction and the correction plus the band.
+	bandTop := theme.WindowEdgeInset
+	band := bandTop + shell.TabsHeight
 	// Chrome: the band's top and bottom edges and the window's own sides.
-	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band top", Rect: ui.Rect{X: 0, Y: 0, W: w, H: 1}})
+	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band top", Rect: ui.Rect{X: 0, Y: bandTop, W: w, H: 1}})
 	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band floor", Rect: ui.Rect{X: 0, Y: band - 1, W: w, H: 1}})
 	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "window left", Rect: ui.Rect{X: 0, Y: 0, W: 1, H: h}})
 	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "window right", Rect: ui.Rect{X: w - 1, Y: 0, W: 1, H: h}})
