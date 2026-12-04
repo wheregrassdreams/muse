@@ -20,7 +20,6 @@
 # Environment:
 #   MUSE_DEPS        module mirror directory (default: the checkout's go.work,
 #                    then any sibling worktree that has native/.mygo/deps)
-#   MUSE_GO          go command (default: sh scripts/go.sh from the worktree)
 #   MUSE_SHOT_TEST_ARGS extra args passed to the test run
 set -eu
 
@@ -28,7 +27,7 @@ cd "$(dirname "$0")/.."
 . scripts/common.sh
 
 usage() {
-  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 base=HEAD~1
@@ -219,6 +218,8 @@ diffbin="$work/shotsdiff"
 }
 
 sheet="$out/index.html"
+summary="$work/summary"
+: > "$summary"
 base_label_html=$(html_escape "$base_label")
 base_sha_short=$(printf '%s' "$base_sha" | cut -c1-12)
 {
@@ -290,7 +291,7 @@ EOF
 </div>
 </article>
 EOF
-      printf '%-28s %7s%%\n' "$scene" "$pct"
+      printf '%-28s %7s%%\n' "$scene" "$pct" >> "$summary"
     done < "$scenes"
     printf '</section>\n'
   done < "$work/revs-pairs"
@@ -301,5 +302,6 @@ EOF
 EOF
 } > "$sheet"
 
+cat "$summary"
 say "shots: $out"
 say "sheet: $sheet"
