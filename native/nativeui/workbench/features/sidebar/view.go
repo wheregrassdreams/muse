@@ -472,7 +472,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				// The vault is a place, not a product: its name is set at the
 				// weight of the list below, so the eye reads it as a location
 				// rather than as a masthead.
-				rects.name = ui.Text(c, vaultLabel(model)).FontSize(13).FontWeight(500).
+				rects.name = ui.Text(c, vaultLabel(model)).FontSize(12).FontWeight(500).
 					TextColor(theme.SidebarText(dark)).SingleLine().Bounds()
 			}
 			rects.menu = vaultChevron(c, dark)
@@ -749,7 +749,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	row.Children(func() {
 		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(iconInk)
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
-			textEl = ui.Text(c, label).FontSize(13).FontWeight(500).
+			textEl = ui.Text(c, label).FontSize(12).FontWeight(500).
 				TextColor(labelInk).SingleLine().Ellipsis("…")
 		})
 	})
@@ -1036,13 +1036,13 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			if row.Selected {
 				ink = theme.SidebarText(dark)
 			}
-			ui.Text(c, title).FontSize(12.5).FontWeight(500).
+			ui.Text(c, title).FontSize(12).FontWeight(500).
 				TextColor(ink).SingleLine().Ellipsis("…")
 		})
 		if row.Directory && row.Count > 0 {
 			// What the folder holds, quiet at its edge: fixed width, so the
 			// title takes the trim and the number never moves.
-			ui.Text(c, strconv.Itoa(row.Count)).FontSize(10.5).FontWeight(500).
+			ui.Text(c, strconv.Itoa(row.Count)).FontSize(10).FontWeight(500).
 				TextColor(theme.SidebarIconQuiet(dark)).
 				FontFeatures("tnum").SingleLine().Shrink(0)
 		}
@@ -1192,7 +1192,7 @@ func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
 		row.Background(hoverFill(t))
 	}
 	row.Children(func() {
-		ui.Text(c, label).FontSize(10.5).FontWeight(650).
+		ui.Text(c, label).FontSize(10).FontWeight(650).
 			TextColor(theme.Eyebrow(dark)).SingleLine().Ellipsis("…").Grow(1)
 		if controls.onNew != nil {
 			eyebrowButton(c, label, icons.Plus(), controls.newLabel, shown, controls.onNew)
