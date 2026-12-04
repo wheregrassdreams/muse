@@ -34,9 +34,9 @@ func platformWindowControlInset() float32 {
 // Windows and Linux centre their caption buttons in TitleBarHeight, so the band
 // must be that height for the strip and the buttons to share one axis.
 func titleBandHeight() float32 {
-	if runtime.GOOS == "darwin" {
-		return TabsHeight + CanvasInset
-	}
+	// One band on every platform: the strip, the sidebar's top row and the
+	// caption buttons share a single 44-DIP centre line, so the window is the
+	// same shape on macOS and Windows and the card below keeps its own margin.
 	return TabsHeight
 }
 
