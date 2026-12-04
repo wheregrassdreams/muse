@@ -45,11 +45,9 @@ const (
 	TabsHeight float32 = 44
 	// CanvasInset is the floating editor card's margin inside the canvas.
 	CanvasInset float32 = 4
-	// WindowEdgeInset is the optical correction for the window's own edge. A
-	// surface that stops near a rounded, shadowed frame reads closer than it
-	// is, so the card keeps two DIP of correction before its own margin; the
-	// ring the eye measures is the two together.
-	WindowEdgeInset float32 = 2
+	// WindowEdgeInset is the shared correction for the window's edge; it lives
+	// in theme so the sidebar can read the same number.
+	WindowEdgeInset = appearance.WindowEdgeInset
 )
 
 // Surface identifies the workbench surface currently hosted in the context

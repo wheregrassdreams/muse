@@ -369,7 +369,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// (four here plus a row's own eight), and the gutter to the card is
 	// twelve as well. The sidebar is measured from the window, not from the
 	// card, so a panel this narrow does not inherit the card's columns.
-	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 4).Children(func() {
+	// Four of the list's own margin plus the window's edge correction, so the
+	// row fill keeps the same ring from the frame that the card does.
+	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 4+theme.WindowEdgeInset).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections

@@ -2,6 +2,12 @@ package theme
 
 import "github.com/egoist/mygo/ui"
 
+// WindowEdgeInset is the optical correction for the window's own edge: a
+// surface that stops near a rounded, shadowed frame reads closer than it is,
+// so the card and the sidebar keep two DIP of correction before their own
+// margin. The ring the eye measures is the two together.
+const WindowEdgeInset float32 = 2
+
 // ChromeBand is the height of a panel's first row. The sidebar's identity
 // row, the document header, the tab strip and the window's title band are all
 // one band tall, and when the tab strip sits outside the card the sidebar and
