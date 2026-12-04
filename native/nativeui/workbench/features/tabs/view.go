@@ -210,11 +210,12 @@ const (
 	// the ink it cuts and the strip is only a bar high.
 	tabEdgeReach float32 = 10
 
-	// The pill fills about three quarters of the bar and rounds at roughly a
-	// third of its own height. A shorter pill with a smaller radius read as a
-	// squashed strip next to the paper below it.
+	// The pill fills about three quarters of the bar and rounds to nearly a
+	// capsule: 14 on a 32-DIP pill leaves only a short straight run on each
+	// side, which is what makes the strip read as pills rather than as a cut
+	// strip. The two top corners of a Chrome tab carry the same number.
 	tabHeight   float32 = 32
-	tabRadius   float32 = 12
+	tabRadius   float32 = 14
 	tabPadX     float32 = 12
 	tabGap      float32 = 2
 	tabInnerGap float32 = 6
@@ -907,7 +908,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // marker never moves the title or changes the pill's width. The slot keeps the
 // close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
