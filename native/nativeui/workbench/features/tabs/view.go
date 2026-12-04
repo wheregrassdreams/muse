@@ -218,7 +218,7 @@ const (
 	// capsule: 14 on a 32-DIP pill leaves only a short straight run on each
 	// side, which is what makes the strip read as pills rather than as a cut
 	// strip. The two top corners of a Chrome tab carry the same number.
-	tabHeight   float32 = 32
+	tabHeight   float32 = 38
 	tabRadius   float32 = 14
 	tabPadX     float32 = 12
 	tabGap      float32 = 2

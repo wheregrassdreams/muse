@@ -71,7 +71,6 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 	if c == nil || !Enabled() {
 		return
 	}
-	iconSet, tabClose := IconSet(), TabClose()
 	dark := c.Theme().Dark
 	// The card is the whole window, rounded corners included; what falls
 	// outside its radius is the window material, not a second frame.
@@ -81,6 +80,30 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 		Border(1, theme.PaperBorder(dark))
 	card.Children(func() {
 		renderHeader(c, dark, onClose)
+		// The groups scroll: a lab build can carry more harnesses than the
+		// window is tall, and the panel is a tool, not a tuned layout.
+		ui.Scroll(c).Grow(1).TrackScroll(scrollState(c)).Children(func() {
+			body := ui.Column(c).FillWidth().Gap(groupGap)
+			body.Children(func() { renderGroups(c, dark, changed) })
+		})
+	})
+}
+
+var scrolls = map[*ui.Context]*ui.ScrollState{}
+
+func scrollState(c *ui.Context) *ui.ScrollState {
+	if st, ok := scrolls[c]; ok {
+		return st
+	}
+	st := &ui.ScrollState{}
+	scrolls[c] = st
+	return st
+}
+
+// renderGroups draws the switches, in the order a pass uses them.
+func renderGroups(c *ui.Context, dark bool, changed func()) {
+	{
+		iconSet, tabClose := IconSet(), TabClose()
 		renderGroup(c, "Icons", iconOptions, iconSet, func(value string) {
 			SetIconSet(value)
 			notify(changed)
@@ -116,7 +139,7 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 		for _, section := range sections {
 			renderSection(c, section, changed)
 		}
-	})
+	}
 }
 
 // renderHeader keeps the title and the close button on one line. The header is
