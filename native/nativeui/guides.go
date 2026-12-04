@@ -18,6 +18,8 @@ import (
 const (
 	guideStep  float32 = 4
 	guideMajor float32 = 16
+	// guideTick is how far the content marks reach in from each window edge.
+	guideTick float32 = 18
 )
 
 // renderGuides draws the grid over the whole window when the Style Lab asks
@@ -57,16 +59,20 @@ func (a *App) renderGuides(c *ui.Context) {
 		for _, top := range []float32{theme.ChromeBand, 2 * theme.ChromeBand} {
 			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(band).IgnoreInput(true)
 		}
-		// The content's own top and bottom inside each band. They are the
-		// vertical padding of the two rows: the tab pill is 32 in a 44 band
-		// (6 above, 6 below), the vault pill and the header's controls are 26
-		// (9 and 9). Same band, different content height — the lines make that
-		// visible instead of leaving it to feel.
+		// The content's own top and bottom inside each band: the tab pill is 32
+		// in a 44 band (6 above, 6 below), the vault pill and the header's
+		// controls are 26 (9 and 9). These values do not fall on the four-DIP
+		// lattice, so they are drawn as ticks at the window's edges rather than
+		// as full-width lines: a line in the grid's own grey that sat between
+		// grid lines read as part of the grid, which is why it looked absent.
 		for _, top := range []float32{
 			(theme.ChromeBand - 32) / 2, theme.ChromeBand - (theme.ChromeBand-32)/2,
 			theme.ChromeBand + (theme.ChromeBand-26)/2, 2*theme.ChromeBand - (theme.ChromeBand-26)/2,
 		} {
-			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(major).IgnoreInput(true)
+			for _, left := range []float32{0, w - guideTick} {
+				ui.Box(c).Absolute().Left(left).Top(top).Width(guideTick).Height(1).
+					Background(band).IgnoreInput(true)
+			}
 		}
 		// The two bands' content columns, each measured from its own origin:
 		// the sidebar's body padding plus a row's, the tab strip's own inset,
