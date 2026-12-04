@@ -358,7 +358,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dragGapX := float32(-1)
 
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
-		Padding(0, barRightPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
+		Padding(0, barRightPadding, 0, barPadding).Gap(barGap).AlignItems(barAlign())
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
@@ -941,7 +941,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// bottom corners: the tab and the page are one piece, and a
 			// rounded bottom would draw the seam this style removes. The border
 			// and the lift stay, on the three edges that still meet the bar.
-			layer = layer.Bottom(-4).Radius(12, 12, 0, 0).Background(bg).
+			layer = layer.Bottom(0).Radius(12, 12, 0, 0).Background(bg).
 				Border(1, theme.PaperBorder(dark)).
 				Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
 		} else {
@@ -1153,6 +1153,16 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 		b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	}
 	b.Children(func() { ui.Icon(c, icon).Size(14, 14).TextColor(tint) })
+}
+
+// barAlign puts the strip on its floor in the joined style, so the chosen pill
+// meets the card's top edge instead of hanging four DIP above it. Every other
+// style keeps the pills centred on the band.
+func barAlign() ui.Align {
+	if stylelab.TabStyle() == stylelab.Joined {
+		return ui.End
+	}
+	return ui.Center
 }
 
 func plusButton(c *ui.Context, dispatch func(Action)) {
