@@ -65,7 +65,6 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		// document header.
 		height = 44
 	}
-	bar := c.TitleBar()
 	// The header shares the tab strip's chrome grid — the same 12 as
 	// barPadding, so the first control and the first pill stand on one line
 	// and the row clears the card's corner. The window's caption reserve is
