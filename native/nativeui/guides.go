@@ -9,6 +9,7 @@ import (
 
 	"muse/nativeui/workbench/framework/shell"
 	"muse/stylelab"
+	"muse/theme"
 )
 
 // The style lab draws two overlays, and they answer different questions.
@@ -64,16 +65,20 @@ func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
 	if dark {
 		minor, major = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11)
 	}
-	for x := float32(0); x <= w; x += guideStep {
+	// The window's edge correction moves every surface two DIP in, so the mesh
+	// is drawn from the same origin: a line now falls on the edge it is meant
+	// to judge instead of half a cell away from it.
+	origin := theme.WindowEdgeInset
+	for x := origin; x <= w; x += guideStep {
 		line := minor
-		if math.Mod(float64(x), float64(guideMajor)) == 0 {
+		if math.Mod(float64(x-origin), float64(guideMajor)) == 0 {
 			line = major
 		}
 		ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(line).IgnoreInput(true)
 	}
-	for y := float32(0); y <= h; y += guideStep {
+	for y := origin; y <= h; y += guideStep {
 		line := minor
-		if math.Mod(float64(y), float64(guideMajor)) == 0 {
+		if math.Mod(float64(y-origin), float64(guideMajor)) == 0 {
 			line = major
 		}
 		ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(line).IgnoreInput(true)
