@@ -898,7 +898,7 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 - brand pill: height **26**, radius **7**, horizontal padding **6**, gap **6**;
   it wraps badge + name + chevron, and the name drops out below 214 DIP (246 with
   the assistant button) so the pill never truncates to an ellipsis.
-- tab pill: height **32**, radius **12**, active = paper, hover = `SurfaceHover`;
+- tab pill: height **32**, radius **14**, active = paper, hover = `SurfaceHover`;
   the close `×` appears on the active/hovered tab, inside the same pill.
 - row pill: height **28**, radius **7**, padding `0, 8`, gap 8; the icon and the
   label share one fill.
@@ -912,8 +912,8 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 
 **Divergence** —
 
-- **"Pill" is not one radius**: 6 (eyebrow), 7 (brand, row), 12 (tab). The tab's
-  12 is the paper tab shape, but the same 12 is used for a hovered *inactive*
+- **"Pill" is not one radius**: 6 (eyebrow), 7 (brand, row), 14 (tab). The tab's
+  14 is the paper tab shape, but the same 14 is used for a hovered *inactive*
   tab, so a hover fill and a selected pill share a corner while the sidebar's
   hover pill does not.
 - Heights 26 / 28 / 32, and the backlinks and palette rows are 30 with radius 6
