@@ -175,9 +175,9 @@ const (
 // made the header read as two more rows.
 func SidebarActionIcon(dark bool) ui.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.70)
+		return ui.RGBA(255, 255, 255, 0.60)
 	}
-	return ui.RGBA(0, 0, 0, 0.74)
+	return ui.RGBA(0, 0, 0, 0.66)
 }
 
 // SidebarIconActive is the icon of the row the list is on. It steps up from
