@@ -1106,14 +1106,24 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 
 func plusButton(c *ui.Context, dispatch func(Action)) {
 	label := locales.DocumentNew()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
+	// The new-tab control is the same block as a tab: same height, same radius,
+	// so the strip's last item is a pill-shaped target rather than a small
+	// square sitting in a row of them.
+	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		ui.Icon(c, icons.Plus()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		// Drawn rather than taken from the icon set: the mark wants to be a
+		// hair thicker than Lucide's 2/24 at this size, and two bars give that
+		// without a second icon.
+		tint := theme.SidebarIcon(c.Theme().Dark)
+		ui.Box(c).Size(14, 14).Children(func() {
+			ui.Box(c).Absolute().Left(0).Top(6).Width(14).Height(2).Radius(1).Background(tint)
+			ui.Box(c).Absolute().Left(6).Top(0).Width(2).Height(14).Radius(1).Background(tint)
+		})
 	})
 }
 
