@@ -226,7 +226,12 @@ const (
 	// box, so the slot sets how big that fill reads. The box stays wider than
 	// the glyph by a comfortable margin.
 	tabClose float32 = 16
-	tabDot   float32 = 4
+	// tabPadEnd is the pill's trailing padding. The close slot is a box of its
+	// own, so the distance from it to the pill's edge has to match the one
+	// above and below it, or the × drifts off centre in a pill whose corners
+	// are already near a capsule.
+	tabPadEnd float32 = (tabHeight - tabClose) / 2
+	tabDot    float32 = 4
 
 	controlSize float32 = 24
 	navSize     float32 = 26
@@ -687,7 +692,7 @@ func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	for i, tab := range tabs {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
 		// as wide as a clean one.
-		w := measureText(c, tab.Title) + 2*tabPadX + tabIcon + 2*tabInnerGap + tabClose
+		w := measureText(c, tab.Title) + tabPadX + tabPadEnd + tabIcon + 2*tabInnerGap + tabClose
 		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
 	}
 	return widths
@@ -870,7 +875,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			}
 			layer.IgnoreInput(true)
 		}
-		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		content := ui.Row(c).Fill().Padding(0, tabPadEnd, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if fill {
 			// Absolute children paint and take the pointer above the flow,
 			// so the fill would cover the content and win the close slot's
