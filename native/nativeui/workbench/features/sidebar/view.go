@@ -363,6 +363,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 10).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
+		// One rule, under the identity row: the vault's own line is the only
+		// thing the list below is separated from. The sections inside the list
+		// are named by their eyebrows and need no second device.
+		divider(c)
 		// Collections, types and the vault's tree scroll as one page, so the
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
@@ -389,7 +393,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		body.Children(func() {
 			collectionRows(c, model.Collections, dispatch)
 			if len(model.Types) > 0 {
-				divider(c)
 				eyebrow(c, labels.Types, eyebrowControls{
 					collapseLabel: labels.Collapse, expandLabel: labels.Expand,
 					collapsed: model.TypesCollapsed,
@@ -399,7 +402,6 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					typeRows(c, model.Types, model.TypeEdit, labels, dispatch)
 				}
 			}
-			divider(c)
 			eyebrow(c, labels.Folders, eyebrowControls{
 				newLabel:      labels.NewFolder,
 				collapseLabel: labels.Collapse, expandLabel: labels.Expand,
