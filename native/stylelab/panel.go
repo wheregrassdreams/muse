@@ -1,0 +1,163 @@
+//go:build stylelab
+
+package stylelab
+
+import (
+	"github.com/egoist/mygo/ui"
+
+	"muse/theme"
+)
+
+// The window's own frame is fixed: the header and the two groups are all it
+// shows, so extra height would only be empty paper. The measurements below are
+// the card's: 14 DIP of padding on every side, a 24 DIP header, then a group
+// per switch.
+const (
+	// The window is the card: no margin, no second chrome around it.
+	WindowWidth  = 288
+	WindowHeight = 176
+
+	cardPadding  = 14
+	headerSize   = 24
+	groupGap     = 12
+	labelGap     = 5
+	segmentSize  = 28
+	segmentInset = 2
+)
+
+// opt is one choice in a segmented group.
+type opt struct {
+	label string
+	value string
+}
+
+var (
+	iconOptions = []opt{
+		{label: "Lucide", value: Lucide},
+		{label: "Solar", value: Solar},
+	}
+	tabCloseOptions = []opt{
+		{label: "Always", value: Resident},
+		{label: "On hover", value: Hover},
+	}
+)
+
+// RenderPanel draws the panel for a host that supplies its own frame. The
+// hosted window uses RenderWindow instead, which adds the close control.
+func RenderPanel(c *ui.Context, changed func()) {
+	renderCard(c, changed, nil)
+}
+
+// RenderWindow draws the lab's own window: a paper card on the window material,
+// with a header that closes it. changed runs after a click so every window
+// repaints with the new style; onClose closes this window without touching the
+// app or the choices.
+func RenderWindow(c *ui.Context, changed func(), onClose func()) {
+	renderCard(c, changed, onClose)
+}
+
+// renderCard draws the panel with an optional close control in its header.
+func renderCard(c *ui.Context, changed func(), onClose func()) {
+	if c == nil || !Enabled() {
+		return
+	}
+	iconSet, tabClose := IconSet(), TabClose()
+	dark := c.Theme().Dark
+	// The card is the whole window, rounded corners included; what falls
+	// outside its radius is the window material, not a second frame.
+	c.Root().Background(ui.Transparent)
+	card := ui.Column(c).Fill().Padding(cardPadding).Gap(groupGap).
+		Background(theme.Paper(dark)).Radius(10).
+		Border(1, theme.PaperBorder(dark))
+	card.Children(func() {
+		renderHeader(c, dark, onClose)
+		renderGroup(c, "Icons", iconOptions, iconSet, func(value string) {
+			SetIconSet(value)
+			notify(changed)
+		})
+		renderGroup(c, "Tab close", tabCloseOptions, tabClose, func(value string) {
+			SetTabClose(value)
+			notify(changed)
+		})
+	})
+}
+
+// renderHeader keeps the title and the close button on one line. The header is
+// the drag handle, so its labels stay out of the pointer's way.
+func renderHeader(c *ui.Context, dark bool, onClose func()) {
+	row := ui.Row(c).FillWidth().Height(headerSize).AlignItems(ui.Center).Gap(8).DragWindow()
+	row.Children(func() {
+		ui.Text(c, "Style Lab").FontSize(13).Bold().TextColor(theme.SidebarText(dark)).IgnoreInput(true)
+		ui.Spacer(c)
+		if onClose != nil {
+			closeButton(c, dark, onClose)
+		}
+	})
+}
+
+// closeButton follows the tab strip's close: a quiet mark at rest, the full
+// text color over a soft hover fill.
+func closeButton(c *ui.Context, dark bool, onClose func()) {
+	b := ui.ButtonBase(c).Size(24, 24).Shrink(0).Padding(0).Radius(6).
+		Label("Close Style Lab").Tooltip("Close Style Lab")
+	hovered := b.Hovered()
+	if hovered {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.OnClick(func() {
+		if onClose != nil {
+			onClose()
+		}
+	})
+	b.Children(func() {
+		tint := theme.SidebarIcon(dark)
+		if hovered {
+			tint = theme.SidebarText(dark)
+		}
+		ui.Text(c, "×").FontSize(14).TextColor(tint).IgnoreInput(true)
+	})
+}
+
+// renderGroup draws one labelled switch: the caption, then the segmented row.
+// It reads the selected value once, at the top of the frame, so a click cannot
+// change the rows halfway through a draw.
+func renderGroup(c *ui.Context, label string, options []opt, selected string, choose func(string)) {
+	dark := c.Theme().Dark
+	group := ui.Column(c).FillWidth().Gap(labelGap)
+	group.Children(func() {
+		ui.Text(c, label).FontSize(10.5).TextColor(theme.SidebarIconQuiet(dark)).IgnoreInput(true)
+		row := ui.Row(c).FillWidth().Height(segmentSize).Padding(segmentInset).Gap(segmentInset).
+			Radius(7).Background(c.Theme().SurfaceHover)
+		row.Children(func() {
+			for _, option := range options {
+				segment(c, option, option.value == selected, choose)
+			}
+		})
+	})
+}
+
+// segment is one half of a segmented control: a full-width click target whose
+// selected state is a raised paper pill, so the row reads as a radio group
+// rather than as two unrelated buttons.
+func segment(c *ui.Context, option opt, selected bool, choose func(string)) {
+	dark := c.Theme().Dark
+	b := ui.ButtonBase(c).Grow(1).Height(segmentSize - 2*segmentInset).
+		Padding(0).Radius(5).Label(option.label).Tooltip(option.label)
+	if selected {
+		b.Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark))
+	}
+	b.OnClick(func() { choose(option.value) })
+	b.Children(func() {
+		tint := theme.SidebarIcon(dark)
+		if selected {
+			tint = theme.SidebarText(dark)
+		}
+		ui.Text(c, option.label).FontSize(11).TextColor(tint).IgnoreInput(true)
+	})
+}
+
+func notify(changed func()) {
+	if changed != nil {
+		changed()
+	}
+}

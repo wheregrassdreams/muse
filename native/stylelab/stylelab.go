@@ -1,0 +1,164 @@
+// Package stylelab is a development-only style harness. It keeps the two
+// choices the running app can switch between: the icon set, and whether a tab
+// carries a resident close slot or shows its close only under the pointer.
+//
+// This file is built only with -tags stylelab: a normal build takes stub.go
+// instead, so the panel never enters a shipped binary and every call site
+// compiles unchanged.
+//go:build stylelab
+
+package stylelab
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+// The values the panel offers. They are strings rather than enums so the JSON
+// file stays readable and an unknown value from an older file is easy to spot.
+const (
+	// Lucide is the catalog the app ships: the default, and the only set a
+	// production build has.
+	Lucide = "lucide"
+	// Solar is the linear set the lab compares against it. Only the ids the
+	// icons package maps change; everything else keeps its Lucide mark.
+	Solar = "solar"
+
+	// Resident keeps the close slot in the tab's flow. It is the default, so
+	// the lab starts on the layout the app ships.
+	Resident = "resident"
+	// Hover takes the close out of the flow and overlays it on the title's
+	// dissolved trailing end.
+	Hover = "hover"
+)
+
+// Enabled reports whether this build carries the style lab.
+func Enabled() bool { return true }
+
+// lab is read while windows draw, so a choice is one short critical section;
+// writes are the rare path and may save to disk while holding it.
+var lab struct {
+	mu       sync.RWMutex
+	iconSet  string
+	tabClose string
+}
+
+// savedState is the on-disk shape. Unknown or missing fields fall back to the
+// defaults, so a file written by an older lab still opens.
+type savedState struct {
+	IconSet  string `json:"iconSet"`
+	TabClose string `json:"tabClose"`
+}
+
+func init() {
+	lab.iconSet, lab.tabClose = Lucide, Resident
+	loaded, err := readState()
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		// First run: the defaults are already in place.
+	case err != nil:
+		log.Printf("stylelab: using defaults: %v", err)
+	default:
+		if loaded.IconSet == Solar {
+			lab.iconSet = Solar
+		}
+		if loaded.TabClose == Hover {
+			lab.tabClose = Hover
+		}
+	}
+}
+
+// IconSet is the icon set the app should draw with.
+func IconSet() string {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.iconSet
+}
+
+// TabClose is how a tab offers its close control.
+func TabClose() string {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.tabClose
+}
+
+// SetIconSet chooses the icon set. An unknown value falls back to Lucide, so
+// the app can always draw something.
+func SetIconSet(set string) {
+	if set != Solar {
+		set = Lucide
+	}
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.iconSet == set {
+		return
+	}
+	lab.iconSet = set
+	saveLocked()
+}
+
+// SetTabClose chooses how tabs offer their close control. An unknown value
+// falls back to the shipped resident layout.
+func SetTabClose(mode string) {
+	if mode != Hover {
+		mode = Resident
+	}
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.tabClose == mode {
+		return
+	}
+	lab.tabClose = mode
+	saveLocked()
+}
+
+func configDir() string {
+	if dir := os.Getenv("MUSE_CONFIG_DIR"); dir != "" {
+		return dir
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		base = os.TempDir()
+	}
+	return filepath.Join(base, "Muse")
+}
+
+func configPath() string { return filepath.Join(configDir(), "stylelab.json") }
+
+func readState() (savedState, error) {
+	data, err := os.ReadFile(configPath())
+	if err != nil {
+		return savedState{}, err
+	}
+	var file savedState
+	if err := json.Unmarshal(data, &file); err != nil {
+		return savedState{}, err
+	}
+	return file, nil
+}
+
+// saveLocked writes the choices for the next launch. The caller holds lab.mu.
+// The lab is a development tool, so a failed write is a log line rather than a
+// dialog in the middle of a comparison.
+func saveLocked() {
+	data, err := json.MarshalIndent(savedState{
+		IconSet:  lab.iconSet,
+		TabClose: lab.tabClose,
+	}, "", "  ")
+	if err != nil {
+		log.Printf("stylelab: cannot encode choices: %v", err)
+		return
+	}
+	dir := configDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		log.Printf("stylelab: cannot create %s: %v", dir, err)
+		return
+	}
+	if err := os.WriteFile(configPath(), append(data, '\n'), 0o600); err != nil {
+		log.Printf("stylelab: cannot save choices: %v", err)
+	}
+}
