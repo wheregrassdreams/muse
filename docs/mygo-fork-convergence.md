@@ -1,4 +1,57 @@
-# mygo fork 收敛：v0.8.3-muse.6 离上游有多远（2026-12-01）
+# mygo fork 收敛：从 v0.8.3 到 v0.11.1（2026-12-04 更新）
+
+## 0. 当前状态：v0.11.1（本节取代下面 v0.8.3 / v0.10 的记录）
+
+- **基线**：fork 的 `v0.11.1`（upstream `a6b14439`），分支 `muse/v0.11.1`，tag
+  `v0.11.1-muse.2`。回退点：`v0.10.0-muse.3`、`v0.8.3-muse.7`。
+- **携带的补丁（4 条）**：`GradedBlur`（含 `v0.10.0-muse.3` 的 flatten-once、band 与
+  两个开关）、wheel 穿浮层、hover 静音（`Context.HoverSuppressed`）、`Context.Drag`。
+  另加 1 条 PR-ready：**已完成解析的源码里未闭合的 `\[` 是转义文字**，不是 math 块
+  （`v0.11.1-muse.2`，上游解析器的行为差异，编辑器依赖它）。
+- **暂缓**：GPU shader clip mask。`v0.11.1` 改过 `shader.metal`，生成 Metal 库需要
+  Xcode，本机没有；CPU 的 `internal/raster/clipmask.go` 仍是默认路径，**像素不变**，
+  只是 Metal 滚动帧 CPU 成本回到 `v0.10` 未打这两条补丁时的水平。恢复步骤写在 fork 的
+  `MUSE_PATCH.md`（重新应用 `v0.10.0-muse.3` 的 `28ae2e1d`、`696852ef` 后用
+  `go generate` 重新生成）。
+- **依赖**：`native/go.mod` 的 `replace` 指向 `v0.11.1-muse.2`；`muse-editor` 升到
+  `v0.1.0-muse.2`，它不再自带一份解析器。
+- **解析器去重（本次最大收益）**：`muse-editor/markdown/syntax/internal/incremental`
+  的 5,499 行拷贝（MIT MyGo，源自 `v0.8.3-muse.2`）删除，改 import
+  `github.com/egoist/mygo/ui/markdown/parser`。为了保持 Muse 的读法：
+  - GFM 常量与默认扩展都去掉 `ExtTagFilter`：编辑器自己画 HTML 块，不把
+    `<script>`/`<style>` 转义成文字（旧拷贝的行为）；
+  - 去掉 `SetSingleLine`（上游没有这个 API），大 data-URL 单行图片改走普通 `Set`：
+    语义相同，只是 `v0.8.3-muse.2` 那版为超大单行做的扫描优化没有了；
+  - 上游新增的 Frontmatter / TagFilter / 表格归属修复都随解析器一起进来，行为差异由
+    muse-editor 的 CommonMark 652 例一致性测试与 app 的编辑器测试把守。
+- **验证**：
+  - `go build ./...`：workspace（`go.work` 指本地 fork 目录）与 `GOWORK=off`（模块
+    代理路径）都通过；
+  - muse-editor 全量 `go test`：0 失败；
+  - `nativeui/workbench/features/editor/...`：失败集合与 v0.10 基线逐条相同（107 条，
+    全部由本机缺 Pango/GObject 或夹具引起；补 `LD_LIBRARY_PATH` 后跑，两棵树的失败
+    名单完全一致）；
+  - `nativeui/workbench/...` 的全量对照见本次迁移的日志。
+- **还没换的（都是 UI 可见或会改行为，为了保持外观先不动）**：
+  1. 只读 Markdown 视图（`nativeui/workbench/framework/markdown`，3,633 行）→
+     `ui/markdown`：预览卡、链接预览、反链、目录、notepreview 的排版、Mark 高亮与
+     高度估算要整体重做，Mermaid/公式/图片要走 `Code`/`Math`/`LoadImage` 钩子；
+  2. 命令面板（341 行）→ `ui/command`：调色板/列表的外观由 mygo 决定，字号、间距、
+     图标、悬停样式都会变；
+  3. 网络图片（`markdown/images` 约 800 行抓取与缓存）→ `ui/netimage`：它是元素级
+     API，编辑器是 painter 级，接进来要改图片宿主；
+  4. 剪贴板 flavours（`native/copy` 598 行）→ `ui/richtext` 的 codec 与 `transfer`：
+     上游作用于它自己的富文本模型，不是我们的 Block；
+  5. `platform/cachepath`（38 行）→ `mygo.App.Path(PathCache)`：会失去
+     `MUSE_CACHE_DIR` 的测试隔离，收益太小。
+- **v0.11 新增、不需要我们改代码就能用的**：`crash.log`（mygo 启动时自动挂）、
+  `ui.FindBar`、`ui/editor` 的 `SetBlocks`/`ShowPopup`、`ui/richtext` 表格、
+  `ui/markdown` 的 frontmatter 折叠、平台侧的回收站落点 / 触摸板 swipe / 窗口圆角 /
+  FitWindow / 缩略图工具栏 / Mac 键位、字体的可变字体描述符。
+
+下面的 §1–§7 是 2026-12-01/02 针对 **v0.8.3-muse.6 / v0.10.0** 的记录，数字与结论
+在当时的基线上成立，作为历史保留。
+
 
 结论先给：**今天做不到零补丁**，但 fork 的 11 条提交里只有 **1 条（GPU 的 shader clip mask）放不进 Muse
 或插件**。其余可以拆成「app 已经有等价实现」「插件能接」「一次约 50–70 行、不改公开 API 的上游 PR」。

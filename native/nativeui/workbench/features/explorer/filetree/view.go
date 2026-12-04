@@ -290,7 +290,8 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 	listTheme.Accent = ui.Transparent
 	listTheme.AccentText = t.Text
 	c.SetTheme(&listTheme)
-	list := ui.List(c, listState, len(entries), func(i int) {
+	var list ui.Element
+	list = ui.List(c, listState, len(entries), func(i int) {
 		entry := entries[i]
 		// Keep these semantic states separate even while they share one visual treatment.
 		selected := state.owns(entry.ID)
@@ -440,6 +441,11 @@ func Render[T any](c *ui.Context, handle *Handle, model ViewModel, drag DragPort
 		attachContextMenu(row, entry.ID, entry.ContextActions, dispatchState)
 		if entry.CanSelect || entry.CanExpand || entry.CanOpen {
 			row.OnClick(func() {
+				// A row is a button: the click focuses it, and since MyGo
+				// v0.11.1 a focused button in a row takes Enter as a click
+				// of its own. Give the list the keyboard back so that Enter
+				// still submits the row, as it did before the upgrade.
+				list.Focus()
 				pointerActivated = true
 				mods := row.ClickModifiers()
 				if entry.CanSelect && listState.Selected != nil {
