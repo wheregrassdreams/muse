@@ -927,10 +927,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			}
 			layer.IgnoreInput(true)
 		}
-		// Four on the trailing side, not the close slot's ten: the slot's own
-		// padding is what put a hole between the name and the mark. The title
-		// then runs to within four DIP of the close.
-		content := ui.Row(c).Fill().Padding(0, 4, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if fill {
 			// Absolute children paint and take the pointer above the flow,
 			// so the fill would cover the content and win the close slot's
