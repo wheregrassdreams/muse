@@ -46,7 +46,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	history := a.historyFor(session)
 	model := tabs.ViewModel{
 		Mode: mode, Style: style, HomeActive: home,
-		ShowHome: !flat, ShowHistory: flat && a.tabsInside,
+		// Style experiment: the strip is tabs only. Home stays a rail
+		// destination, so the pill no longer takes the first slot.
+		ShowHome: false, ShowHistory: flat && a.tabsInside,
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,

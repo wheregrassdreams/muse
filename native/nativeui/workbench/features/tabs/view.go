@@ -221,8 +221,11 @@ const (
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
 	tabMaxWidth float32 = 180
-	tabClose    float32 = 12
-	tabDot      float32 = 4
+	// tabClose is the close slot's box, not the × in it: the hover fill is the
+	// box, so the slot sets how big that fill reads. The box stays wider than
+	// the glyph by a comfortable margin.
+	tabClose float32 = 16
+	tabDot   float32 = 4
 
 	controlSize float32 = 24
 	navSize     float32 = 26
@@ -877,9 +880,12 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			content.Opacity(max(ink, 0))
 		}
 		content.Children(func() {
-			iconTint := theme.SidebarIcon(dark)
+			// The note glyph is a marker, not a second title: it sits a step
+			// under the label's ink in both states, so a row of tabs reads as
+			// text with a cue rather than as icon-and-text pairs.
+			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
-				iconTint = theme.SidebarText(dark)
+				iconTint = theme.SidebarIcon(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
@@ -901,7 +907,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // marker never moves the title or changes the pill's width. The slot keeps the
 // close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(4).
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(6).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
@@ -915,12 +921,15 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 	// resting slot (and the dot in it) is out of sight.
 	showClose := !tab.Dirty || hovered
 	b.Children(func() {
-		tint := theme.SidebarIcon(dark)
-		if visible {
-			tint = theme.SidebarText(dark)
+		// The close mark is the quietest ink on the pill: a tab is closed on
+		// purpose, so the target does not advertise itself. It lifts one step
+		// on its own hover, which is the moment it is about to be hit.
+		tint := theme.SidebarIconQuiet(dark)
+		if b.Hovered() {
+			tint = theme.SidebarIcon(dark)
 		}
 		if showClose {
-			ui.Icon(c, icons.Close()).Size(10, 10).TextColor(tint)
+			ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
 			return
 		}
 		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
