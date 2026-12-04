@@ -249,7 +249,7 @@ func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
 	case library.Inbox:
 		return componenticons.Inbox()
 	case library.All:
-		return componenticons.AllNotes()
+		return componenticons.IconoirRepository()
 	case library.Recent:
 		return componenticons.Clock()
 	case library.Archive:
