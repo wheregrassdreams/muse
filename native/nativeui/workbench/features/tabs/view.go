@@ -248,7 +248,7 @@ const (
 	// tabFadeReach is how much of the title's trailing end dissolves while
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
-	tabFadeReach float32 = 8
+	tabFadeReach float32 = 20
 	tabDot       float32 = 4
 
 	controlSize float32 = 24
@@ -946,10 +946,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				iconTint = theme.SidebarIcon(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
-			// The toolkit reads an empty ellipsis as "…", so the cut is marked
-			// with a zero-width space: the title ends on the dissolve below and
-			// on nothing else.
-			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("\u200b").Grow(1).MinWidth(0)
+			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.
 			switch {
@@ -958,32 +955,19 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
-			// A title that does not fit dissolves into the pill instead of ending
-			// in an ellipsis: the tab is a place, and a place's name should not
-			// trail off into three dots. A title that fits is left alone — the
-			// mask is a truncation, not a style.
-			// The room the title really has: the row's padding, then the mark
-			// and the gap, then the close slot. Cutting the mask at anything
-			// wider than this leaves a fade with nothing under it.
-			titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap - tabClose
-			// A short title still dissolves where the hover close lies over it:
-			// the close takes no room, so the label runs under it otherwise.
-			fading := measureText(c, tab.Title) > titleWidth
-			if stylelab.TabClose() == stylelab.Hover && (hovered || tab.Dirty) {
-				fading = true
-			}
-			if fading {
-				title = overflowfade.ScrollEdge{
-					Edges:     overflowfade.Edges{Right: true},
-					Treatment: overflowfade.Dissolve,
-					Reach:     tabFadeReach,
-				}.Apply(title, ui.Rect{W: titleWidth, H: height})
-			}
 			if stylelab.TabClose() == stylelab.Hover {
 				// The trailing end dissolves instead of being cut, the way a
 				// scroll edge hands its content to the surface behind it. Only
 				// the last DIPs go: the close or the unsaved dot is what needs
 				// the quiet field, and the rest of the title keeps its ink.
+				titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
+				if hovered || tab.Dirty {
+					title = overflowfade.ScrollEdge{
+						Edges:     overflowfade.Edges{Right: true},
+						Treatment: overflowfade.Dissolve,
+						Reach:     tabFadeReach,
+					}.Apply(title, ui.Rect{W: titleWidth, H: height})
+				}
 				switch {
 				case hovered:
 					// The close lies over the dissolved end: it takes no room,
@@ -1132,7 +1116,14 @@ func plusButton(c *ui.Context, dispatch func(Action)) {
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		ui.Icon(c, icons.Plus()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		// Drawn rather than taken from the icon set: the mark wants to be a
+		// hair thicker than Lucide's 2/24 at this size, and two bars give that
+		// without a second icon.
+		tint := theme.SidebarIcon(c.Theme().Dark)
+		ui.Box(c).Size(14, 14).Children(func() {
+			ui.Box(c).Absolute().Left(0).Top(6).Width(14).Height(2).Radius(1).Background(tint)
+			ui.Box(c).Absolute().Left(6).Top(0).Width(2).Height(14).Radius(1).Background(tint)
+		})
 	})
 }
 
