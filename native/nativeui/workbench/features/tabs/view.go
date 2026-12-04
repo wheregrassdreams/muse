@@ -248,7 +248,7 @@ const (
 	// tabFadeReach is how much of the title's trailing end dissolves while
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
-	tabFadeReach float32 = 10
+	tabFadeReach float32 = 8
 	tabDot       float32 = 4
 
 	controlSize float32 = 24
@@ -962,7 +962,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// in an ellipsis: the tab is a place, and a place's name should not
 			// trail off into three dots. A title that fits is left alone — the
 			// mask is a truncation, not a style.
-			titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
+			// The title runs to four DIP of the close rather than to the close's
+			// slot padding: the slot exists to keep the mark off the pill's edge,
+			// not to leave the name short of it.
+			titleWidth := width - tabPadX - tabIcon - tabInnerGap - 4
 			// A short title still dissolves where the hover close lies over it:
 			// the close takes no room, so the label runs under it otherwise.
 			fading := measureText(c, tab.Title) > titleWidth
