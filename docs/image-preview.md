@@ -28,5 +28,7 @@ Vim/Helix 非插入模式使用实心方块光标；方块宽度跟随当前字�
 - **一张图一个 bitmap**：`framework/imagebitmap` 按“解码后的 `images.Asset`”共享 `ui.Bitmap`。同一张图在正文出现两次只上传一次；正文和 tab 预览请求同一宽度档时也共享，宽度档不同则按各自显示尺寸解码，不会为了共享而保留一张过大的纹理。视图重建和 GC 不会让它重新上传。缓存有 64 MiB 的像素预算，被淘汰后仍持有旧 bitmap 的视图会被直接收编，而不是再建一张。
 - **预览表面不播放动画**：卡片、tab 预览、悬浮卡片和拖动缩略图只显示首帧，不调用 `c.After`。GIF 的时钟只属于正文里真正可见的图片，否则一个 20 ms 的动画会让整个首页或整个 tab 预览持续重绘。
 - **灾难状态**：头信息到达前，正文图片保留稳定的占位高度；解码中显示低对比骨架和“图片加载中…”；失败时落到缺失图片提示。无论哪种状态，旁边的文字、滚动和其他面板都不等图片。
+- **跨文件系统（Windows 读 WSL 路径）**：真正的慢往往不是 decode，而是每次布局都要做的 `Stat` / `EvalSymlinks`。这些元数据答案现在按文件端口、路径做有界 TTL 缓存；vault watcher 刷新时清空缓存，所以外部改图仍会重新读取。读文件用 `imagefiles.Local` 的 `ReadFile`，在 worker 上；不同显示宽度共用一份编码字节（`SourceCacheBytes`，32 MiB），不会因为正文/tab 预览/卡片宽度不同把同一张大图从 9p 重读几遍。
+- **可观测性**：`play.sh` 的 memory 日志新增 `image_io_calls`、`image_io_hits`、`image_io_time_ms`、`image_encoded_entries`、`image_encoded_bytes` 和已有的 `image_bitmap_*`。如果 `image_io_time_ms` 很高而 `image_io_hits` 很低，问题在挂载点而不是图片管线。
 
-对应的回归测试：`framework/imagebitmap` 的共享/收编测试、`image_animation_test.go` 的“预览不排帧”、编辑器 `TestTwoPlacementsOfAPictureShareOneBitmap`、`TestAPendingPictureShowsASkeletonInItsBox` 与 `TestLayoutStabilityPictureBoxIgnoresBitmap`。
+对应的回归测试：`framework/imagebitmap` 的共享/收编测试、`image_animation_test.go` 的“预览不排帧”、编辑器 `TestTwoPlacementsOfAPictureShareOneBitmap`、`TestAPendingPictureShowsASkeletonInItsBox`、`TestLayoutStabilityPictureBoxIgnoresBitmap`、`TestHomeLayoutResolvesItsPicturesOnce`，以及 `markdown/images` 的元数据缓存和“不同宽度只读一次文件”测试。

@@ -15,6 +15,7 @@ import (
 	"muse/fontlab"
 	"muse/fonts"
 	"muse/locales"
+	"muse/markdown/images"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
@@ -340,6 +341,9 @@ func (a *App) pollVault(c *ui.Context) {
 		indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
 		a.vaultSnapshot = result.Snapshot
 		if result.Kind == applicationvault.FilesRefreshed {
+			// A picture may have been replaced or a symlink retargeted; the
+			// resolver's short metadata cache must not keep the old answer.
+			images.InvalidateLocalMetadata()
 			a.reconcileRefreshedDocuments(result)
 		}
 		if indexChanged {

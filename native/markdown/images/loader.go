@@ -32,12 +32,15 @@ type LoadOptions struct {
 // hit rate a caller sees.
 type Loader struct {
 	cache        *AssetCache
+	sources      *sourceCache
 	hits, misses atomic.Int64
 }
 
 // NewLoader creates a loader with one decoded LRU of maxCachedBytes. The cache
 // weight uses the same estimates as the built-in 64MiB global loader.
-func NewLoader(maxCachedBytes int64) *Loader { return &Loader{cache: NewAssetCache(maxCachedBytes)} }
+func NewLoader(maxCachedBytes int64) *Loader {
+	return &Loader{cache: NewAssetCache(maxCachedBytes), sources: newSourceCache(SourceCacheBytes)}
+}
 
 var defaultLoader = NewLoader(DefaultAssetCacheBytes)
 
@@ -54,6 +57,26 @@ func (l *Loader) CacheStats() (int, int64) {
 		return 0, 0
 	}
 	return l.cache.Stats()
+}
+
+// EncodedCacheStats reports the source bytes retained for other display
+// widths: entries and bytes. It is the counterpart to CacheStats' decoded
+// pixels. The package-level function reports the default loader's cache.
+func EncodedCacheStats() (entries int, bytes int64) {
+	if defaultLoader == nil {
+		return 0, 0
+	}
+	return defaultLoader.EncodedCacheStats()
+}
+
+// EncodedCacheStats reports the source bytes retained for other display
+// widths: entries and bytes. It is the counterpart to CacheStats' decoded
+// pixels.
+func (l *Loader) EncodedCacheStats() (entries int, bytes int64) {
+	if l == nil {
+		return 0, 0
+	}
+	return l.sources.Stats()
 }
 
 // HitStats reports requests that reused a decoded asset and ones that had to
@@ -112,7 +135,7 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 			return failedAsset(err)
 		}
 		path = absPath
-		st, err := options.Source.LocalFiles.Stat(path)
+		st, err := statLocal(options.Source.LocalFiles, path)
 		if err != nil || !st.Mode().IsRegular() {
 			if err == nil {
 				err = fs.ErrInvalid
@@ -149,6 +172,21 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 	if key.Kind == AssetRemote || key.Kind == AssetData {
 		loadPath = src
 	}
+	modNanos := mod.UnixNano()
+	if key.Kind == AssetFile && l.sources != nil {
+		if data, ok := l.sources.get(path, modNanos, size); ok {
+			SubmitDecode(func() {
+				// A width that reuses these bytes is a new Asset: publish its
+				// header here too, or the layout would wait for the pixels.
+				if intrinsic, ok := IntrinsicSize(data); ok {
+					a.publishIntrinsicSize(intrinsic)
+				}
+				decoded, decodeErr := DecodeAt(data, width, nil)
+				a.finish(decoded, decodeErr)
+			})
+			return a
+		}
+	}
 	LoadSourceBytes(loadPath, SourceOptions{LocalFiles: options.Source.LocalFiles}, options.Store, func(data []byte, err error) {
 		if err != nil {
 			a.fail(err)
@@ -158,8 +196,11 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 		// holds, before the pixel job waits for a decode slot. A page with
 		// several pictures then reserves every box while the first pixels are
 		// still decoding, instead of growing a line at a time.
-		if size, ok := IntrinsicSize(data); ok {
-			a.publishIntrinsicSize(size)
+		if intrinsic, ok := IntrinsicSize(data); ok {
+			a.publishIntrinsicSize(intrinsic)
+		}
+		if key.Kind == AssetFile && l.sources != nil {
+			l.sources.put(path, modNanos, size, data)
 		}
 		SubmitDecode(func() {
 			// Decode at the bucket's width, not the requested one: every

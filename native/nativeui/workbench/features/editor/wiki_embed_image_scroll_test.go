@@ -52,15 +52,25 @@ func TestWikiEmbedImageLoadReflowsHostAndRendersAfterScroll(t *testing.T) {
 	if e.assetGen.Load() == 0 {
 		t.Fatal("embedded image completion did not invalidate the host layout")
 	}
-	tt.Frame()
-	outer = findEmbeddedNoteObject(e)
-	if outer == nil || outer.embed == nil {
-		t.Fatal("host lost its wiki embed after image completion")
-	}
-	outer.embed.layoutIfNeeded()
-	wantHeight := outer.embed.docH + 2*e.lk.size*0.55
-	if outer.h+1 < wantHeight {
-		t.Fatalf("host embed height %.1f clips loaded child height %.1f", outer.h, wantHeight)
+	// Asset.Loaded turns true before its waiters run: the host's reflow may
+	// land one frame after the test observes the completion. Keep measuring
+	// until the host catches up, and fail if it never does.
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		tt.Frame()
+		outer = findEmbeddedNoteObject(e)
+		if outer == nil || outer.embed == nil {
+			t.Fatal("host lost its wiki embed after image completion")
+		}
+		outer.embed.layoutIfNeeded()
+		wantHeight := outer.embed.docH + 2*e.lk.size*0.55
+		if outer.h+1 >= wantHeight {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("host embed height %.1f clips loaded child height %.1f", outer.h, wantHeight)
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
 
 	var outerLeaf *leaf

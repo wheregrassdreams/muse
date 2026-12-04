@@ -103,7 +103,7 @@ func LoadSourceBytes(src string, options SourceOptions, store CacheStore, comple
 		SubmitDecode(func() { complete(nil, fs.ErrNotExist) })
 		return
 	}
-	SubmitDecode(func() { data, err := options.LocalFiles.ReadFile(path); complete(data, err) })
+	SubmitDecode(func() { data, err := readLocal(options.LocalFiles, path); complete(data, err) })
 }
 
 // ReadLocalSource synchronously resolves and reads a local source for APIs
@@ -120,14 +120,11 @@ func ReadLocalSource(src string, options SourceOptions) ([]byte, error) {
 	if path == "" {
 		return nil, fs.ErrNotExist
 	}
-	return options.LocalFiles.ReadFile(path)
+	return readLocal(options.LocalFiles, path)
 }
 
 func stat(files LocalFiles, path string) (fs.FileInfo, error) {
-	if files == nil {
-		return nil, ErrLocalFilesRequired
-	}
-	return files.Stat(path)
+	return statLocal(files, path)
 }
 
 func resolvePath(src, base string) string {
@@ -163,7 +160,7 @@ func pathWithinRoot(path, root string, files LocalFiles) bool {
 	if files == nil {
 		return false
 	}
-	resolvedRoot, err := files.EvalSymlinks(absRoot)
+	resolvedRoot, err := evalSymlinksLocal(files, absRoot)
 	if err != nil {
 		return false
 	}
@@ -175,7 +172,7 @@ func evalPathWithMissingSuffix(files LocalFiles, path string) (string, error) {
 	current := path
 	var suffix []string
 	for {
-		resolved, err := files.EvalSymlinks(current)
+		resolved, err := evalSymlinksLocal(files, current)
 		if err == nil {
 			for i := len(suffix) - 1; i >= 0; i-- {
 				resolved = filepath.Join(resolved, suffix[i])

@@ -23,6 +23,11 @@ type Snapshot struct {
 	ImageCacheEstimatedBytes int64
 	ImageBitmapEntries       int
 	ImageBitmapBytes         int64
+	ImageIOCalls             int64
+	ImageIOHits              int64
+	ImageIOTime              int64
+	ImageEncodedEntries      int
+	ImageEncodedBytes        int64
 	ImageDecodePending       int
 	ImageDecodeActive        int
 }
@@ -118,11 +123,13 @@ func Log(snapshot func() Snapshot) {
 		})
 	}
 	e := state.Editor
-	log.Printf("memory: heap_alloc=%d heap_inuse=%d heap_idle=%d heap_released=%d heap_sys=%d heap_objects=%d stack_inuse=%d stack_sys=%d sys=%d total_alloc=%d gc_cycles=%d gc_pause_total_ms=%.2f goroutines=%d image_cache_entries=%d image_cache_estimated_bytes=%d image_bitmap_entries=%d image_bitmap_bytes=%d image_decode_pending=%d image_decode_active=%d doc_source_bytes=%d doc_leaves=%d doc_virtual=%t doc_image_candidate_leaves=%d doc_image_views=%d doc_image_assets=%d doc_loaded_image_assets=%d doc_image_pixel_bytes_estimate=%d",
+	log.Printf("memory: heap_alloc=%d heap_inuse=%d heap_idle=%d heap_released=%d heap_sys=%d heap_objects=%d stack_inuse=%d stack_sys=%d sys=%d total_alloc=%d gc_cycles=%d gc_pause_total_ms=%.2f goroutines=%d image_cache_entries=%d image_cache_estimated_bytes=%d image_bitmap_entries=%d image_bitmap_bytes=%d image_io_calls=%d image_io_hits=%d image_io_time_ms=%.2f image_encoded_entries=%d image_encoded_bytes=%d image_decode_pending=%d image_decode_active=%d doc_source_bytes=%d doc_leaves=%d doc_virtual=%t doc_image_candidate_leaves=%d doc_image_views=%d doc_image_assets=%d doc_loaded_image_assets=%d doc_image_pixel_bytes_estimate=%d",
 		mem.HeapAlloc, mem.HeapInuse, mem.HeapIdle, mem.HeapReleased, mem.HeapSys, mem.HeapObjects,
 		mem.StackInuse, mem.StackSys, mem.Sys, mem.TotalAlloc, mem.NumGC,
 		float64(mem.PauseTotalNs)/1e6, runtime.NumGoroutine(), state.ImageCacheEntries, state.ImageCacheEstimatedBytes,
 		state.ImageBitmapEntries, state.ImageBitmapBytes,
+		state.ImageIOCalls, state.ImageIOHits, float64(state.ImageIOTime)/1e6,
+		state.ImageEncodedEntries, state.ImageEncodedBytes,
 		state.ImageDecodePending, state.ImageDecodeActive, e.SourceBytes, e.Leaves, e.VirtualLayout,
 		e.ImageCandidateLeaves, e.ImageAssetViews, e.ImageAssets, e.LoadedImageAssets, e.ImagePixelBytes)
 }

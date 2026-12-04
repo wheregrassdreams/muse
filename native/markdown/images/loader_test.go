@@ -148,3 +148,66 @@ func TestLoaderCoalescesRemoteFetchAndCallbacks(t *testing.T) {
 		t.Fatalf("remote disk-cache entries=%d, want 1", entries)
 	}
 }
+
+// TestLoaderReusesEncodedBytesAcrossDisplayWidths: a page, a card and a
+// thumbnail decode the same picture for different widths. On a network mount
+// the file read is the expensive part, so the encoded bytes are kept once and
+// every width decodes from them.
+func TestLoaderReusesEncodedBytesAcrossDisplayWidths(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "photo.png")
+	data := pngFixture(t, 240, 120)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := &countingLocalFiles{}
+	l := NewLoader(8 << 20)
+	options := LoadOptions{Source: SourceOptions{LocalFiles: files}}
+	loaded := make(chan struct{}, 2)
+	page := l.Load(path, LoadOptions{Source: options.Source, TargetWidth: 240}, nil, func() { loaded <- struct{}{} })
+	waitLoaded(t, loaded)
+	if got := files.read.Load(); got != 1 {
+		t.Fatalf("page read the file %d times, want 1", got)
+	}
+	card := l.Load(path, LoadOptions{Source: options.Source, TargetWidth: 120}, nil, func() { loaded <- struct{}{} })
+	waitLoaded(t, loaded)
+	if got := files.read.Load(); got != 1 {
+		t.Fatalf("card re-read the file over the page's bytes: reads=%d", got)
+	}
+	if page == card {
+		t.Fatal("two display widths shared one decoded asset")
+	}
+	if p, ok := card.IntrinsicSize(); !ok || p != image.Pt(240, 120) {
+		t.Fatalf("the second width did not publish the header: %v %v", p, ok)
+	}
+	if entries, bytes := l.EncodedCacheStats(); entries != 1 || bytes != int64(len(data)) {
+		t.Fatalf("encoded cache = %d entries, %d bytes; want the file's %d bytes", entries, bytes, len(data))
+	}
+}
+
+// TestLoaderRereadsEncodedBytesWhenTheFileChanges: the bytes key includes the
+// file identity, so a replaced picture is read again rather than reused.
+func TestLoaderRereadsEncodedBytesWhenTheFileChanges(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "photo.png")
+	if err := os.WriteFile(path, pngFixture(t, 120, 60), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := &countingLocalFiles{}
+	l := NewLoader(8 << 20)
+	loaded := make(chan struct{}, 2)
+	l.Load(path, LoadOptions{Source: SourceOptions{LocalFiles: files}}, nil, func() { loaded <- struct{}{} })
+	waitLoaded(t, loaded)
+	if err := os.WriteFile(path, pngFixture(t, 160, 80), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	InvalidateLocalMetadata()
+	changed := l.Load(path, LoadOptions{Source: SourceOptions{LocalFiles: files}}, nil, func() { loaded <- struct{}{} })
+	waitLoaded(t, loaded)
+	if got := files.read.Load(); got != 2 {
+		t.Fatalf("changed picture was read %d times, want the first and the new bytes", got)
+	}
+	if p, ok := changed.IntrinsicSize(); !ok || p != image.Pt(160, 80) {
+		t.Fatalf("changed picture size = (%v,%v), want (160,80)", p, ok)
+	}
+}

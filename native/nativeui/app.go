@@ -2591,10 +2591,15 @@ func (a *App) memoryDiagnosticsSnapshot() diagnostics.Snapshot {
 	pending, active := markdownui.ImageDecodeQueueStats()
 	cacheEntries, cacheBytes := markdownui.ImageAssetCacheStats()
 	bitmapEntries, bitmapBytes := imagebitmap.Stats()
+	io := images.LocalIOStats()
+	encodedEntries, encodedBytes := images.EncodedCacheStats()
 	return diagnostics.Snapshot{
 		VaultReady: vaultReady, Editor: editor,
 		ImageCacheEntries: cacheEntries, ImageCacheEstimatedBytes: cacheBytes,
 		ImageBitmapEntries: bitmapEntries, ImageBitmapBytes: bitmapBytes,
+		ImageIOCalls: io.Stats + io.Evals + io.Reads, ImageIOHits: io.StatHits + io.EvalHits,
+		ImageIOTime:         int64(io.StatTime + io.EvalTime + io.ReadTime),
+		ImageEncodedEntries: encodedEntries, ImageEncodedBytes: encodedBytes,
 		ImageDecodePending: pending, ImageDecodeActive: active,
 	}
 }
