@@ -8,6 +8,10 @@ import (
 	icons "muse/nativeui/workbench/framework/components/icons"
 )
 
+// chromeInset is the chrome grid's horizontal inset: the tab strip's
+// barPadding. The header is the same row family, so it takes the same number.
+const chromeInset float32 = 12
+
 type HeaderActionKind uint8
 
 const (
@@ -62,12 +66,13 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		height = 44
 	}
 	bar := c.TitleBar()
-	// The header shares the tab strip's rhythm: one inset for the chrome row,
-	// not a margin around a floating bar. The window's caption reserve on the
-	// right is deliberately not kept here: the controls this row owns are the
-	// document's, and the window's own buttons are the shell's business.
+	// The header shares the tab strip's chrome grid — the same 12 as
+	// barPadding, so the first control and the first pill stand on one line
+	// and the row clears the card's corner. The window's caption reserve is
+	// deliberately not kept: the controls this row owns are the document's,
+	// and the window's buttons are the shell's business.
 	row := ui.Row(c).Height(height).Shrink(0).
-		Padding(0, 10, 0, 10+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
+		Padding(0, chromeInset, 0, chromeInset+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
 	if model.Flat {
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(2)
 	}
