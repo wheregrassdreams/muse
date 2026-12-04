@@ -469,14 +469,14 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButton(c, icons.Search(), labels.Search, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.IconoirSearch(), labels.Search, theme.SidebarIconQuiet(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
 		// One plus, not a split button: the row already carries the vault's
 		// own menu mark, and a second chevron beside "new" made the corner
 		// read as three menus. The folder action lives in the vault's menu,
 		// where a vault-level action belongs.
-		iconButton(c, icons.Plus(), labels.New, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.IconoirEdit(), labels.New, theme.SidebarIconQuiet(dark), func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 	})
@@ -491,7 +491,7 @@ func logo(c *ui.Context, dark bool) ui.Rect {
 		Justify(ui.Center).AlignItems(ui.Center)
 	rect := box.Bounds()
 	box.Children(func() {
-		ui.Icon(c, icons.Folder()).Size(15, 15).TextColor(theme.SidebarIconQuiet(dark))
+		ui.Icon(c, icons.IconoirRepository()).Size(15, 15).TextColor(theme.SidebarIconQuiet(dark))
 	})
 	return rect
 }

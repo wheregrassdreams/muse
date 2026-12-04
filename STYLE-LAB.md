@@ -90,3 +90,10 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
   新建文件夹移进 vault 菜单 —— 一个行里只剩一个菜单记号（`chevrons-up-down`，
   12px，安静墨色）。
 - 四个图标的墨色统一到 `SidebarIconQuiet`。
+
+### 实验 13 — 三个记号改用 Iconoir（2026-12-04）
+
+vault 行不再借 catalog 的图标，改用 Iconoir（MIT, © 2021 Luca Burgio）：
+repository（vault 记号）、search、edit（新建）。同样是 24 viewBox / 1.5 描边，
+但笔法不同：repository 是一个带书签的"架子"，比 folder 更像"一个存放记录的地方"。
+这四个 id 故意放在 icon set 开关之外 —— 它们是逐行挑的，切 Lucide/Solar 不该动它们。
