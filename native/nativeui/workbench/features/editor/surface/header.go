@@ -72,7 +72,7 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	// deliberately not kept: the controls this row owns are the document's,
 	// and the window's buttons are the shell's business.
 	row := ui.Row(c).Height(height).Shrink(0).
-		Padding(0, chromeInset, 0, chromeInset+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
+		Padding(0, chromeInset, 0, chromeInset).Gap(2).DragWindow().AlignItems(ui.Center)
 	if model.Flat {
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(2)
 	}
