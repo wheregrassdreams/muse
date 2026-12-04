@@ -9,8 +9,8 @@ fork are ordinary Go module versions, not sibling checkouts, so there is no
 | repo | visibility | how it arrives | version |
 | --- | --- | --- | --- |
 | `github.com/wheregrassdreams/muse` (this fork; upstream `CarlOpenLab/muse`) | public | `git clone` | the branch you are building |
-| `github.com/wheregrassdreams/mygo` (fork of `egoist/mygo`) | public | module, via the `replace` in `native/go.mod` | the tag that `replace` names (currently `v0.11.1-muse.2`) |
-| `github.com/wheregrassdreams/muse-editor` | **private** | module, via `require` in `native/go.mod` | `v0.1.0-muse.3` |
+| `github.com/wheregrassdreams/mygo` (fork of `egoist/mygo`) | public | module, via the `replace` in `native/go.mod` | the tag that `replace` names (currently `v0.11.1-muse.3`) |
+| `github.com/wheregrassdreams/muse-editor` | **private** | module, via `require` in `native/go.mod` | `v0.1.0-muse.4` |
 
 The last one is the text/markdown engine the editor is built on. It is private,
 which is the only reason a build needs credentials (§3).

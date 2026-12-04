@@ -3,27 +3,38 @@
 ## 0. 当前状态：v0.11.1（本节取代下面 v0.8.3 / v0.10 的记录）
 
 - **基线**：fork 的 `v0.11.1`（upstream `a6b14439`），分支 `muse/v0.11.1`，tag
-  `v0.11.1-muse.2`。回退点：`v0.10.0-muse.3`、`v0.8.3-muse.7`。
-- **携带的补丁（4 条）**：`GradedBlur`（含 `v0.10.0-muse.3` 的 flatten-once、band 与
+  `v0.11.1-muse.3`。回退点：`v0.10.0-muse.3`、`v0.8.3-muse.7`。
+- **携带的补丁（5 条）**：`GradedBlur`（含 `v0.10.0-muse.3` 的 flatten-once、band 与
   两个开关）、wheel 穿浮层、hover 静音（`Context.HoverSuppressed`）、`Context.Drag`。
-  另加 1 条 PR-ready：**已完成解析的源码里未闭合的 `\[` 是转义文字**，不是 math 块
-  （`v0.11.1-muse.2`，上游解析器的行为差异，编辑器依赖它）。
+  另加 2 条 PR-ready 的解析器补丁：**已完成解析的源码里未闭合的 `\[` 是转义文字**，
+  不是 math 块（`v0.11.1-muse.2`）；**`SetSingleLine`：解析一整段不透明单行**（如超大
+  图片的 data URL），不必为找行尾扫描整个 payload（`v0.11.1-muse.3`）。
 - **暂缓**：GPU shader clip mask。`v0.11.1` 改过 `shader.metal`，生成 Metal 库需要
   Xcode，本机没有；CPU 的 `internal/raster/clipmask.go` 仍是默认路径，**像素不变**，
   只是 Metal 滚动帧 CPU 成本回到 `v0.10` 未打这两条补丁时的水平。恢复步骤写在 fork 的
   `MUSE_PATCH.md`（重新应用 `v0.10.0-muse.3` 的 `28ae2e1d`、`696852ef` 后用
   `go generate` 重新生成）。
-- **依赖**：`native/go.mod` 的 `replace` 指向 `v0.11.1-muse.2`；`muse-editor` 升到
-  `v0.1.0-muse.3`，它不再自带一份解析器。
+- **依赖**：`native/go.mod` 的 `replace` 指向 `v0.11.1-muse.3`；`muse-editor` 升到
+  `v0.1.0-muse.4`，它不再自带一份解析器。
 - **解析器去重（本次最大收益）**：`muse-editor/markdown/syntax/internal/incremental`
   的 5,499 行拷贝（MIT MyGo，源自 `v0.8.3-muse.2`）删除，改 import
   `github.com/egoist/mygo/ui/markdown/parser`。为了保持 Muse 的读法：
   - GFM 常量与默认扩展都去掉 `ExtTagFilter`：编辑器自己画 HTML 块，不把
     `<script>`/`<style>` 转义成文字（旧拷贝的行为）；
-  - 去掉 `SetSingleLine`（上游没有这个 API），大 data-URL 单行图片改走普通 `Set`：
-    语义相同，只是 `v0.8.3-muse.2` 那版为超大单行做的扫描优化没有了；
+  - `SetSingleLine` 没有丢：它作为 fork 补丁回来了（`v0.11.1-muse.3`），大 data-URL
+    单行图片仍走单行快速路径。实测 20 MB 的 `Set` 为 3.2 ms（没有该 API 时 7.4 ms，
+    `v0.10` 3.3 ms），50 MB 为 8.8 ms（19.1 ms；`v0.10` 9.0 ms）；这段成本本来也被
+    data URL 的 Base64 校验（20 MB 约 22 ms、50 MB 约 55 ms）盖住；
   - 上游新增的 Frontmatter / TagFilter / 表格归属修复都随解析器一起进来，行为差异由
     muse-editor 的 CommonMark 652 例一致性测试与 app 的编辑器测试把守。
+- **性能（同机 `testing.Benchmark`，旧 = v0.10 拷贝，新 = v0.11.1）**：整篇解析反而更快，
+  因为上游解析器比 `v0.8.3-muse.2` 的拷贝省分配：
+  - 1 MB 合成文档 `parser.Set`：16.0 ms / 35.8 MB → 10.9 ms / 26.3 MB；
+  - 1 MB 真实文档（重复 `docs/native-migration.md`）：5.7 ms / 12.9 MB → 3.0 ms / 5.7 MB；
+  - `Parse+projection`：68.2 ms → 56.4 ms（合成），19.1 ms → 14.0 ms（真实）；
+  - 200 KB 上连续 2000 次编辑：1.76–2.08 s 区间内两边基本相同（该基准被每次重建整篇
+    source 的字符串分配主导，约 4.4 GB），没有回归。
+
 - **验证**：
   - `go build ./...`：workspace（`go.work` 指本地 fork 目录）与 `GOWORK=off`（模块
     代理路径）都通过；

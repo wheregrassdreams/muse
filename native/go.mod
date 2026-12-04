@@ -6,14 +6,14 @@ require (
 	github.com/anyproto/tantivy-go v1.0.6
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de
 	github.com/blevesearch/bleve/v2 v2.6.4
-	github.com/egoist/mygo v0.11.1-muse.2
+	github.com/egoist/mygo v0.11.1-muse.3
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-text/typesetting v0.3.5
 	github.com/gofrs/flock v0.13.0
 	github.com/luo-studio/go-tex v0.0.0-20260508062349-60635a3613c5
 	github.com/m8rge/go-scaled-png v1.0.0
 	github.com/tdewolff/canvas v0.0.0-20260406091912-5d4f7059846e
-	github.com/wheregrassdreams/muse-editor v0.1.0-muse.3
+	github.com/wheregrassdreams/muse-editor v0.1.0-muse.4
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -83,4 +83,4 @@ require (
 
 tool github.com/egoist/mygo/cmd/mygo
 
-replace github.com/egoist/mygo => github.com/wheregrassdreams/mygo v0.11.1-muse.2
+replace github.com/egoist/mygo => github.com/wheregrassdreams/mygo v0.11.1-muse.3
