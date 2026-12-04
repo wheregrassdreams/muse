@@ -420,7 +420,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// canvas inset too: the first pill then stands on the same column
 			// as the document header's first control, which is measured from
 			// the card's edge. Without it the two columns sit eight apart.
-			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+CanvasInset)
+			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+CanvasInset+4)
 			// With no inset the card starts on the sidebar's own first line,
 			// and the two chrome bands (sidebar identity, document header)
 			// meet as one seam across the window. That is the layout this
@@ -428,7 +428,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// band below the sidebar's.
 			cardTopInset = 0
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset-4, CanvasInset-4, CanvasInset-4).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset-4, CanvasInset-4, CanvasInset).Children(func() {
 			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip(), theme.Dark)
 			card.Children(func() {
 				if !frame.TabsOutside {
