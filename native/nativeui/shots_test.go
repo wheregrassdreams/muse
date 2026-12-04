@@ -14,6 +14,9 @@ package nativeui
 // the fonts this machine has.
 
 import (
+	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -27,7 +30,31 @@ import (
 const (
 	shotWidth  = 1400
 	shotHeight = 900
+	// shotScale renders at two device pixels per DIP so a small label is
+	// readable in the sheet, not resampled up from one.
+	shotScale = 2
 )
+
+// shotBackground puts a checkerboard behind the window. The material around
+// the card is translucent, and a transparent PNG shows whatever the viewer's
+// page is: the checker makes a see-through area a fact rather than a guess.
+func shotBackground(img *image.RGBA) *image.RGBA {
+	b := img.Bounds()
+	out := image.NewRGBA(b)
+	cell := 8 * shotScale
+	dark, light := color.RGBA{0x3e, 0x3e, 0x3e, 0xff}, color.RGBA{0x4a, 0x4a, 0x4a, 0xff}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := light
+			if ((x/cell)+(y/cell))%2 == 0 {
+				c = dark
+			}
+			out.SetRGBA(x, y, c)
+		}
+	}
+	draw.Draw(out, b, img, b.Min, draw.Over)
+	return out
+}
 
 // shotDoc is long enough to scroll a line under the chrome band, and varied
 // enough that headings, body text and a quote are all on screen at rest.
@@ -83,6 +110,7 @@ func TestShots(t *testing.T) {
 	tt := ui.NewTesterWith(a.View, shotWidth, shotHeight, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
 	})
+	tt.SetScale(shotScale)
 	// Wait for the vault index before opening the rest of the tabs: the
 	// sidebar scene reads the library the index builds, and a cold or busy
 	// machine can take longer than the four seconds the shared fixture gives.
@@ -114,6 +142,7 @@ func TestShots(t *testing.T) {
 		if img == nil {
 			t.Fatalf("%s: the tester drew no image", name)
 		}
+		img = shotBackground(img)
 		f, err := os.Create(filepath.Join(dir, name+".png"))
 		if err != nil {
 			t.Fatal(err)
