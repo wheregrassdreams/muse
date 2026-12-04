@@ -370,8 +370,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// twelve as well. The sidebar is measured from the window, not from the
 	// card, so a panel this narrow does not inherit the card's columns.
 	// Four of the list's own margin plus the window's edge correction, so the
-	// row fill keeps the same ring from the frame that the card does.
-	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 4+theme.WindowEdgeInset).Children(func() {
+	// row fill keeps the same ring from the frame that the card does. The same
+	// correction goes on top: the brand row then starts where the card does and
+	// its centre line meets the document header's instead of sitting two DIP
+	// above it.
+	ui.Column(c).Fill().Background(ui.Transparent).
+		Padding(theme.WindowEdgeInset, 4+theme.WindowEdgeInset).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections
