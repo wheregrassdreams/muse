@@ -260,6 +260,12 @@ func (r *Runtime) windowOptions(title string, content mygo.Content) mygo.WindowO
 		TitleBarStyle: o.TitleBarStyle, TitleBarHeight: o.TitleBarHeight,
 		TrafficLightPosition: o.TrafficLightPosition,
 		HideWindowButtons:    o.HideWindowButtons,
+		// The native inspector is compiled in unless the build says
+		// mygo_noinspector, and Auto resolves to mygo.IsDev(): a play build
+		// (go build, not mygo build) keeps it, while MYGO_ENV=production
+		// turns it off. The flag reaches a Content window's inspector too, so
+		// the lab can be inspected.
+		Page: mygo.PageOptions{DevTools: mygo.DevToolsAuto},
 	}
 }
 
