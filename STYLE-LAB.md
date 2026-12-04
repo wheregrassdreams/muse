@@ -81,3 +81,13 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 三个点比 chevron 的细笔画像素多，同 alpha 下会显得更重。禁用态统一收进
 `headerButton`：乘以 0.28（nav 禁用实际落到 ≈0.17，action ≈0.13），形状还在、
 亮度掉下去，不额外加第二个提示。
+
+### 实验 10（分叉 lab/tab-close）— 关闭键只在 hover 出现（2026-12-04）
+
+- 常驻 × 取消：`allocateTabs` 不再加 `tabClose`，药丸宽度只算 icon + 一个
+  inner gap + 标题 + 两端内边距；选中 tab 静止时也没有 ×。
+- hover 时 × 从标题的余量里"长"出来：title `Grow(1)` 让出 16+6，标题被省略号
+  截短、同时降到 0.62 透明度（隐入），× 落在这块安静的区域上，药丸总宽不变，
+  邻居不移动。
+- 脏标记：只在未 hover 且 dirty 时占 `tabDot+2` 的窄位；hover 时让位给 ×。
+- × 自身 hover 才加 `SurfaceHover` 圆形底，平时只有药丸底色。

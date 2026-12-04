@@ -693,9 +693,13 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
 	for i, tab := range tabs {
-		// The unsaved marker shares the close slot, so a dirty pill is exactly
-		// as wide as a clean one.
-		w := measureText(c, tab.Title) + tabPadX + tabPadEnd + tabIcon + 2*tabInnerGap + tabClose
+		// The close is not part of the pill: it arrives on hover out of the
+		// title's own room, so a resting tab spends nothing on a control that
+		// is not there. An unsaved tab keeps the dot's few DIPs.
+		w := measureText(c, tab.Title) + tabPadX + tabPadEnd + tabIcon + tabInnerGap
+		if tab.Dirty {
+			w += tabDot + 2
+		}
 		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
 	}
 	return widths
@@ -906,42 +910,48 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
-			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
+			switch {
+			case hovered:
+				// The close takes the title's room rather than sitting beside
+				// it: the pill keeps its width, the label ellipsizes, and the
+				// label steps back so the × has a calm field to land on.
+				title.Opacity(0.62)
+				closeButton(c, tab, dark, dispatch)
+			case tab.Dirty:
+				dirtyMark(c, dark)
+			}
 		})
 	})
 }
 
-// closeButton is the tab's close slot. A tab with unsaved changes shows a dot
-// in the same 12-DIP box and swaps in the × while the pill is hovered, so the
-// marker never moves the title or changes the pill's width. The slot keeps the
-// close label either way: it always closes the tab.
-func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
+// closeButton is the tab's close target. It exists only while the pill is
+// hovered: a tab that is not being aimed at has no × and pays no width for
+// one. The hover fill is already the pill's own, so the target only paints a
+// second background while the pointer is on the × itself.
+func closeButton(c *ui.Context, tab Tab, dark bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
-	if !visible {
-		b.Opacity(0).IgnoreInput(true)
-	}
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
-	// The × belongs to the hover and to clean tabs; a dirty tab rests on its
-	// dot. An inactive tab keeps the plain × it shows when hovered, since its
-	// resting slot (and the dot in it) is out of sight.
-	showClose := !tab.Dirty || hovered
 	b.Children(func() {
-		// The close mark is the quietest ink on the pill: a tab is closed on
-		// purpose, so the target does not advertise itself. It lifts one step
-		// on its own hover, which is the moment it is about to be hit.
 		tint := theme.SidebarIconQuiet(dark)
 		if b.Hovered() {
 			tint = theme.SidebarIcon(dark)
 		}
-		if showClose {
-			ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
-			return
-		}
-		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
+		ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
+	})
+}
+
+// dirtyMark is the unsaved marker on a tab at rest. It is the only thing a
+// resting pill spends room on, and only when there is something to say; the
+// close takes its place while the pointer is in the pill.
+func dirtyMark(c *ui.Context, dark bool) {
+	ui.Row(c).Width(tabDot + 2).Height(tabClose).Shrink(0).
+		Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
+			Background(theme.SidebarIconQuiet(dark))
 	})
 }
 
