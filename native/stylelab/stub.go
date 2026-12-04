@@ -18,6 +18,8 @@ const (
 // The choices a tagged build knows about. A normal build has one answer each,
 // so the call sites that compare against these compile to a constant path.
 const (
+	Solid    = "solid"
+	Glass    = "glass"
 	Lucide   = "lucide"
 	Solar    = "solar"
 	Resident = "resident"
@@ -51,10 +53,12 @@ func SetTabClose(string) {}
 
 // Guides and SetGuides exist for the same reason: a normal build has no grid
 // to draw and nothing to save.
-func Guides() bool   { return false }
-func SetGuides(bool) {}
-func Grid() bool     { return false }
-func SetGrid(bool)   {}
+func TabStyle() string   { return Solid }
+func SetTabStyle(string) {}
+func Guides() bool       { return false }
+func SetGuides(bool)     {}
+func Grid() bool         { return false }
+func SetGrid(bool)       {}
 
 // The two background moves exist for the same reason: a normal build has
 // nothing to adjust.

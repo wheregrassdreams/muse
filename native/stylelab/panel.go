@@ -64,6 +64,11 @@ var (
 		{GroupContent, "Content"},
 	}
 
+	tabStyleOptions = []opt{
+		{label: "Solid", value: Solid},
+		{label: "Glass", value: Glass},
+	}
+
 	// The fine mesh is a second, denser layer: useful when hunting a number
 	// that is off the grid, too loud to judge an edge by.
 	gridOptions = []opt{
@@ -130,6 +135,10 @@ func renderGroups(c *ui.Context, dark bool, changed func()) {
 		})
 		renderGroup(c, "Tab close", tabCloseOptions, tabClose, func(value string) {
 			SetTabClose(value)
+			notify(changed)
+		})
+		renderGroup(c, "Tab style", tabStyleOptions, TabStyle(), func(value string) {
+			SetTabStyle(value)
 			notify(changed)
 		})
 		guides := GuideOff

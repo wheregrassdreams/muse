@@ -30,6 +30,11 @@ const (
 	// icons package maps change; everything else keeps its Lucide mark.
 	Solar = "solar"
 
+	// Solid is the shipped active tab: an opaque paper pill. Glass is the
+	// Dia-style chosen tab: a translucent wash with a hairline and a soft lift.
+	Solid = "solid"
+	Glass = "glass"
+
 	// Resident keeps the close slot in the tab's flow. It is the default, so
 	// the lab starts on the layout the app ships.
 	Resident = "resident"
@@ -74,6 +79,7 @@ var lab struct {
 	iconSet  string
 	tabClose string
 	guides   bool
+	tabStyle string
 	grid     bool
 	// groups are the overlay layers the panel has switched on, by name.
 	groups map[string]bool
@@ -87,6 +93,7 @@ var lab struct {
 type savedState struct {
 	IconSet  string `json:"iconSet"`
 	TabClose string `json:"tabClose"`
+	TabStyle string `json:"tabStyle"`
 	Guides   bool   `json:"guides"`
 	Grid     bool   `json:"grid"`
 	Canvas   int    `json:"canvas"`
@@ -95,6 +102,7 @@ type savedState struct {
 
 func init() {
 	lab.iconSet, lab.tabClose, lab.guides = Lucide, Resident, true
+	lab.tabStyle = Solid
 	lab.groups = map[string]bool{GroupChrome: true, GroupPage: true}
 	loaded, err := readState()
 	switch {
@@ -108,6 +116,9 @@ func init() {
 		}
 		if loaded.TabClose == Hover {
 			lab.tabClose = Hover
+		}
+		if loaded.TabStyle == Glass {
+			lab.tabStyle = Glass
 		}
 		lab.guides = loaded.Guides
 		lab.grid = loaded.Grid
@@ -171,6 +182,27 @@ func IconSet() string {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
 	return lab.iconSet
+}
+
+// TabStyle is how the active tab is painted.
+func TabStyle() string {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.tabStyle
+}
+
+// SetTabStyle chooses the active tab's paint and saves the choice.
+func SetTabStyle(style string) {
+	if style != Glass {
+		style = Solid
+	}
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.tabStyle == style {
+		return
+	}
+	lab.tabStyle = style
+	saveLocked()
 }
 
 // Guides reports whether the spacing grid is drawn over the main window.

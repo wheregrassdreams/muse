@@ -884,6 +884,15 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
+	case tab.Active && stylelab.TabStyle() == stylelab.Glass:
+		// The Dia-style chosen tab: a translucent wash over the strip, a
+		// hairline that reads thinner than a pixel, and a soft lift. It is a
+		// pane of glass on the bar rather than a sheet of paper on it.
+		if dark {
+			bg = ui.RGBA(255, 255, 255, 0.10)
+		} else {
+			bg = ui.RGBA(0, 0, 0, 0.05)
+		}
 	case tab.Active:
 		bg = theme.Paper(dark)
 	case model.Style == Chrome:
@@ -919,6 +928,18 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
 				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
 				Radius(radius...).Background(bg)
+			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
+				// A hairline and a shadow do the thickness an opaque fill
+				// would: the border is a fraction of a DIP of ink, the shadow
+				// lifts the pane off the bar without drawing an edge.
+				if dark {
+					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.10)).
+						Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.45))
+				} else {
+					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.06)).
+						Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.10))
+				}
+			}
 			if lifted {
 				// A pill in the hand wears the card's own outline and lift:
 				// the filled box alone would still read as a patch of the
