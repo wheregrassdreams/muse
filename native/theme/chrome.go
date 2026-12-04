@@ -169,6 +169,17 @@ const (
 // to be black 42% — 2.9:1 on the band — which left the secondary tokens lighter
 // than it could go and the icons themselves hard to read. 68% is 6.5:1, and it
 // keeps the hierarchy: quiet ink sits below it.
+// SidebarActionIcon is the ink of the sidebar's own actions — search, new
+// note. They are a step above a list row's icon: the row's mark labels an item,
+// an action is something the reader can do, and the two drawing at one weight
+// made the header read as two more rows.
+func SidebarActionIcon(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.70)
+	}
+	return ui.RGBA(0, 0, 0, 0.74)
+}
+
 // SidebarIconActive is the icon of the row the list is on. It steps up from
 // SidebarIcon but stays under the label: an icon that matches the text turns
 // the glyph into a second headline instead of the row's mark.

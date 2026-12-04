@@ -483,18 +483,18 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		})
 		ui.Spacer(c)
 		if model.ShowAI {
-			iconButton(c, icons.AI(), labels.AI, theme.SidebarIcon(dark), func() {
+			iconButton(c, icons.AI(), labels.AI, theme.SidebarActionIcon(dark), func() {
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButton(c, icons.Search(), labels.Search, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.Search(), labels.Search, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
 		// One plus, not a split button: the row already carries the vault's
 		// own menu mark, and a second chevron beside "new" made the corner
 		// read as three menus. The folder action lives in the vault's menu,
 		// where a vault-level action belongs.
-		iconButton(c, icons.New(), labels.New, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 	})
