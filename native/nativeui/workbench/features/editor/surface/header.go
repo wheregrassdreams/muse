@@ -63,11 +63,11 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	}
 	bar := c.TitleBar()
 	// The header shares the tab strip's rhythm: one inset for the chrome row,
-	// not a margin around a floating bar. bar.Right is the window's caption
-	// reserve, so only it is added on the right; the left inset clears the
-	// traffic lights on a host that draws them.
+	// not a margin around a floating bar. The window's caption reserve on the
+	// right is deliberately not kept here: the controls this row owns are the
+	// document's, and the window's own buttons are the shell's business.
 	row := ui.Row(c).Height(height).Shrink(0).
-		Padding(0, 10+bar.Right, 0, 10+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
+		Padding(0, 10, 0, 10+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
 	if model.Flat {
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(2)
 	}
@@ -76,14 +76,10 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		tint := chromeInk(dark)
 		headerIcon(c, icons.ChevronLeft(), locales.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
 		headerIcon(c, icons.Chevron(), locales.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
-		// The location is the header's only text, so it is the anchor: the
-		// route stays quiet and the file name carries the ink, which is what
-		// makes a long path read as a place instead of a truncated string.
-		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.Center).Padding(8, 0).Children(func() {
-			vw, _ := c.Size()
-			avail := vw - 56 - model.PanelWidth - 220
-			pathLabel(c, tailPath(c, model.Path, 12.5, avail), 12.5, dark)
-		})
+		// The location is a tooltip and the tab's job now: the row keeps only
+		// the controls, so the middle stays empty and the two clusters sit at
+		// the ends where the eye already looks for them.
+		ui.Box(c).Grow(1).Shrink(0)
 		// Four controls and the location: the simplest row that still does
 		// everything the document header is for. The mode, the word count and
 		// the dirty mark are the page's own information, not chrome.
