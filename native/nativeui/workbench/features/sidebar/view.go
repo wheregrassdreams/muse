@@ -331,6 +331,9 @@ const (
 	// heading, and the label alone would leave the section's two actions
 	// homeless.
 	eyebrowHeight = 28
+	// sectionBreak is the room between two groups of the list, now that no
+	// rule divides them.
+	sectionBreak = 12
 	// A section divider is inset from both sides and fainter than the theme's
 	// 9% black, which reads as a border. The colour's own alpha is multiplied,
 	// so 0.78 of it lands at about 7%: enough to see, not enough to box the
@@ -366,10 +369,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 12).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
-		// One rule, under the identity row: the vault's own line is the only
-		// thing the list below is separated from. The sections inside the list
-		// are named by their eyebrows and need no second device.
-		divider(c)
+		// The rule is kept as a component but not drawn for now: the sections
+		// are separated by room alone, and the eyebrow above each one names
+		// it. divider(c) is where it goes if the space stops being enough.
 		// Collections, types and the vault's tree scroll as one page, so the
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
@@ -396,6 +398,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		body.Children(func() {
 			collectionRows(c, model.Collections, dispatch)
 			if len(model.Types) > 0 {
+				sectionGap(c)
 				eyebrow(c, labels.Types, eyebrowControls{
 					collapseLabel: labels.Collapse, expandLabel: labels.Expand,
 					collapsed: model.TypesCollapsed,
@@ -405,6 +408,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					typeRows(c, model.Types, model.TypeEdit, labels, dispatch)
 				}
 			}
+			sectionGap(c)
 			eyebrow(c, labels.Folders, eyebrowControls{
 				newLabel:      labels.NewFolder,
 				collapseLabel: labels.Collapse, expandLabel: labels.Expand,
@@ -1199,6 +1203,13 @@ func divider(c *ui.Context) {
 	ui.Row(c).FillWidth().Shrink(0).Padding(8, dividerInset).Children(func() {
 		ui.Box(c).FillWidth().Height(1).Background(theme.Divider(c.Theme().Dark).Alpha(dividerFade))
 	})
+}
+
+// sectionGap is the room the rule used to give: the list's sections are
+// separated by space alone now, and the eyebrow above each one is what names
+// it, so the gap is sized like a break rather than like a row.
+func sectionGap(c *ui.Context) {
+	ui.Box(c).Height(sectionBreak).Shrink(0)
 }
 
 // hoverFill is the row hover the whole app shares (theme.RowHover): one
