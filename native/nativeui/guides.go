@@ -18,8 +18,6 @@ import (
 const (
 	guideStep  float32 = 4
 	guideMajor float32 = 16
-	// guideTick is how far the content marks reach in from each window edge.
-	guideTick float32 = 18
 )
 
 // renderGuides draws the grid over the whole window when the Style Lab asks
@@ -34,9 +32,9 @@ func (a *App) renderGuides(c *ui.Context) {
 		return
 	}
 	dark := c.Theme().Dark
-	minor, major, band := ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.10), ui.RGBA(0, 0, 0, 0.26)
+	minor, major, content, band := ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.10), ui.RGBA(0, 0, 0, 0.17), ui.RGBA(0, 0, 0, 0.26)
 	if dark {
-		minor, major, band = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11), ui.RGBA(255, 255, 255, 0.28)
+		minor, major, content, band = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11), ui.RGBA(255, 255, 255, 0.18), ui.RGBA(255, 255, 255, 0.28)
 	}
 	layer := ui.Box(c).Absolute().Left(0).Top(0).Width(w).Height(h).ZIndex(70).IgnoreInput(true)
 	layer.Children(func() {
@@ -61,18 +59,16 @@ func (a *App) renderGuides(c *ui.Context) {
 		}
 		// The content's own top and bottom inside each band: the tab pill is 32
 		// in a 44 band (6 above, 6 below), the vault pill and the header's
-		// controls are 26 (9 and 9). These values do not fall on the four-DIP
-		// lattice, so they are drawn as ticks at the window's edges rather than
-		// as full-width lines: a line in the grid's own grey that sat between
-		// grid lines read as part of the grid, which is why it looked absent.
+		// controls are 26 (9 and 9). They run the width of the window like the
+		// band edges, in a step between the grid and the edges: the grid is
+		// the lattice, these are the things measured against it, and the band
+		// edges are where the rows themselves end.
 		for _, top := range []float32{
 			(theme.ChromeBand - 32) / 2, theme.ChromeBand - (theme.ChromeBand-32)/2,
 			theme.ChromeBand + (theme.ChromeBand-26)/2, 2*theme.ChromeBand - (theme.ChromeBand-26)/2,
 		} {
-			for _, left := range []float32{0, w - guideTick} {
-				ui.Box(c).Absolute().Left(left).Top(top).Width(guideTick).Height(1).
-					Background(band).IgnoreInput(true)
-			}
+			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).
+				Background(content).IgnoreInput(true)
 		}
 		// The two bands' content columns, each measured from its own origin:
 		// the sidebar's body padding plus a row's, the tab strip's own inset,
