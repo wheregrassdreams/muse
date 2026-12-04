@@ -967,6 +967,8 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
+			} else if stylelab.TabStyle() == stylelab.Glass {
+				iconTint = theme.SidebarIconQuiet(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
@@ -975,6 +977,11 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			switch {
 			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
+			case stylelab.TabStyle() == stylelab.Glass:
+				// On a glass bar the dim step sits too far from the chosen tab:
+				// Dia keeps an unselected title readable and lets the pane do
+				// the marking. Half a step up, not a whole one.
+				title.TextColor(theme.SidebarTextQuiet(dark))
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
