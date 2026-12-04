@@ -794,18 +794,37 @@ const (
 // between its two layers the way Zen's tab-group folder does: the same artwork
 // skewed apart, so the icon opens with the row instead of swapping glyphs.
 func drawFolderIcon(c *ui.Context, line ui.Element, row TreeRow, tint ui.Color) {
-	if row.Directory && icons.ZenFolderBack() != nil {
-		target := float32(0)
-		if row.Expanded {
-			target = 1
+	if row.Directory {
+		back, front, ok := folderLayers(c, tint)
+		if ok {
+			target := float32(0)
+			if row.Expanded {
+				target = 1
+			}
+			k := line.AnimateTo("folder-open", target, folderOpenAnimation)
+			// The mark keeps the row's ink, so a folder sits in the sidebar's
+			// hierarchy rather than becoming a second accent beside it.
+			drawFolderMark(c, k, back, front, tint)
+			return
 		}
-		k := line.AnimateTo("folder-open", target, folderOpenAnimation)
-		// The mark keeps the row's ink, so a folder sits in the sidebar's
-		// hierarchy rather than becoming a second accent beside it.
-		drawFolderMark(c, k, tint)
-		return
 	}
 	ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(tint)
+}
+
+// folderLayers resolves the folder's three colours for this appearance. They are
+// flattened against the sidebar's ground first: the layers overlap while the
+// mark opens, and a translucent front would show the back through it.
+func folderLayers(c *ui.Context, tint ui.Color) (back, front *ui.SVG, ok bool) {
+	dark := c.Theme().Dark
+	ground := theme.Canvas(dark)
+	band := tint.Alpha(0.32).Over(ground)
+	panel := tint.Alpha(0.62).Over(ground)
+	edge := tint.Alpha(0.95).Over(ground)
+	b, f := icons.ZenFolder(icons.FolderInk{Behind: band, Front: panel, Stroke: edge})
+	if b == nil || f == nil {
+		return nil, nil, false
+	}
+	return b, f, true
 }
 
 // drawFolderMark paints the two layers at progress k, 0 closed and 1 open.
@@ -816,7 +835,7 @@ func drawFolderIcon(c *ui.Context, line ui.Element, row TreeRow, tint ui.Color) 
 // Zen's paths inside the SVG, not the element's centre: the scale and skew turn
 // about the folder's upper-left corner, which is what makes the open pose lean
 // out to the left the way the reference does.
-func drawFolderMark(c *ui.Context, k float32, tint ui.Color) {
+func drawFolderMark(c *ui.Context, k float32, backSVG, frontSVG *ui.SVG, tint ui.Color) {
 	size := float32(folderMark)
 	unit := size / 27
 	// The artwork has 5.625 units of empty field around it; nudge the larger
@@ -827,13 +846,13 @@ func drawFolderMark(c *ui.Context, k float32, tint ui.Color) {
 	box.Children(func() {
 		// The two layers sit on top of each other, each as large as the mark;
 		// a box would otherwise stack them in flow.
-		back := ui.Image(c, icons.ZenFolderBack()).Absolute().
+		back := ui.Image(c, backSVG).Absolute().
 			Left(-left).Top(top).Size(size, size).TextColor(tint)
 		back.Transform(ui.Scaling(1-0.15*k, 1-0.15*k).
 			Then(ui.Translation(-4*unit*k, 2*unit*k)).
 			Then(ui.Skewing(16*k, 0))).
 			TransformOrigin(0, 0)
-		front := ui.Image(c, icons.ZenFolderFront()).Absolute().
+		front := ui.Image(c, frontSVG).Absolute().
 			Left(-left).Top(top).Size(size, size).TextColor(tint)
 		front.Transform(ui.Scaling(1-0.15*k, 1-0.15*k).
 			Then(ui.Translation(8*unit*k, 2*unit*k)).
