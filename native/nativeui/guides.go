@@ -98,15 +98,17 @@ func (a *App) renderStructure(c *ui.Context, w, h float32, ink ui.Color) {
 	pane := a.paneRect
 	if pane.W > 0 {
 		hLine(c, pane.Y, pane.W, ink)
-		vLine(c, pane.X, pane.H, ink)
-		vLine(c, pane.X+pane.W-1, pane.H, ink)
-		label(c, "pane "+dip(pane.X)+","+dip(pane.Y), pane.X+4, pane.Y+2, ink)
+		// The two verticals run the whole window: they mark the card's column,
+		// not the card's own height, so they line up with the floor too.
+		vLine(c, pane.X, h, ink)
+		vLine(c, pane.X+pane.W-1, h, ink)
+		label(c, "pane x="+dip(pane.X)+" y="+dip(pane.Y), pane.X+4, pane.Y+2, ink)
 		// The reading column: the pane's own width, centred, which is what a
 		// text block's edges should line up with.
 		if col := float32(700); col > 0 && col < pane.W {
 			left := pane.X + (pane.W-col)/2
-			vLine(c, left, pane.H, ink)
-			vLine(c, left+col-1, pane.H, ink)
+			vLine(c, left, h, ink)
+			vLine(c, left+col-1, h, ink)
 			label(c, "column "+dip(col), left+3, pane.Y+18, ink)
 		}
 	}
