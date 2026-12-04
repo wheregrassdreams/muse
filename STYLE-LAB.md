@@ -36,3 +36,17 @@
 图片里 × 离右缘明显比离上下远：上下是 `(32-16)/2=8`，右边是标签的 12。
 新增 `tabPadEnd = (tabHeight-tabClose)/2`，只作用于 trailing 侧；`allocateTabs`
 的宽度公式同步换成 `tabPadX + tabPadEnd`，药丸不会多出 4px 空档。
+
+### 实验 3 — header 常驻浮条（2026-12-04）
+
+原来的 `renderEditorHeaderOverlay` 只在悬停时出现，底下垫 paper + 1px 分割线，
+正好把 graded blur 盖住；头部本身是"占位工具栏"：所有图标同一墨色，路径是一整串
+被宽度硬截断的灰字，`vim Normal` 当普通文本排在旁边。
+
+- `nativeui/view.go`：overlay 常驻、去掉填充与分割线、去掉 hover probe 与
+  `editorHeaderHovered`；blur 成为唯一分隔。
+- `nativeui/workbench/features/editor/surface/header.go`
+  - `chromeInk`：控件静止墨色 0.58/0.55（原来是深色下 0.92 的近白）。
+  - 路径改两段式：目录 `routeInk` 0.40/0.42，文件名 `nameInk` 0.76/0.70。
+  - 键位标签收成 20px 胶囊（11px 字、radius 10、SurfaceHover 0.55）。
+  - 操作组前加 4px 呼吸，禁用态降到 0.30。
