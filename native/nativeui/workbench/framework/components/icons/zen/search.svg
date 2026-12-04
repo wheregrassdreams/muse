@@ -1,0 +1,5 @@
+<!-- Zen Browser icon. Source: src/browser/themes/shared/zen-icons/nucleo/search-glass.svg
+     magnifier, 45 deg handle
+     Nucleo icons are (C) Nucleo and may not be redistributed without a Nucleo
+     licence; see nucleo-copyright-notice.html in the Zen repo. -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 18 18"><path d="M7.75 1.5A6.25 6.25 0 0 1 14 7.75a6.22 6.22 0 0 1-1.334 3.855l3.614 3.615a.75.75 0 0 1-1.06 1.06l-3.615-3.614A6.22 6.22 0 0 1 7.75 14a6.25 6.25 0 0 1 0-12.5m0 1.5a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5"/></svg>

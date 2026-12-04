@@ -487,7 +487,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButton(c, icons.IconoirSearch(), labels.Search, theme.SidebarIconQuiet(dark), func() {
+		iconButton(c, icons.MinimalisticMagnifier(), labels.Search, theme.SidebarIconQuiet(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
 		// One plus, not a split button: the row already carries the vault's
