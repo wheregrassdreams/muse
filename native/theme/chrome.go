@@ -183,6 +183,16 @@ func SidebarIconQuiet(dark bool) ui.Color {
 	return ui.RGBA(0, 0, 0, 0.58)
 }
 
+// SidebarTextQuiet is a row's label when it is not the current one. It is a
+// step below SidebarText and still clears the text floor: a list reads by which
+// row is lit, not by every row shouting the same.
+func SidebarTextQuiet(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.80)
+	}
+	return ui.RGBA(0, 0, 0, 0.74)
+}
+
 func SidebarText(dark bool) ui.Color {
 	if dark {
 		return ui.Hex("#ededed")

@@ -737,12 +737,18 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		opts.Anchor(row)
 	}
 	row.OnClick(onClick)
+	// A row that is not the current one sits a step below it, so the list has
+	// one lit row instead of twenty equally loud ones.
+	labelInk := theme.SidebarTextQuiet(dark)
+	if selected {
+		labelInk = theme.SidebarText(dark)
+	}
 	var iconEl, textEl ui.Element
 	row.Children(func() {
 		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(dark))
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			textEl = ui.Text(c, label).FontSize(13).FontWeight(500).
-				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+				TextColor(labelInk).SingleLine().Ellipsis("…")
 		})
 	})
 	if stylelab.Enabled() {
@@ -1020,8 +1026,12 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 		}
 		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+			ink := theme.SidebarTextQuiet(dark)
+			if row.Selected {
+				ink = theme.SidebarText(dark)
+			}
 			ui.Text(c, title).FontSize(12.5).FontWeight(500).
-				TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
+				TextColor(ink).SingleLine().Ellipsis("…")
 		})
 		if row.Directory && row.Count > 0 {
 			// What the folder holds, quiet at its edge: fixed width, so the
