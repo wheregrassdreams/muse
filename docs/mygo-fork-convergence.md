@@ -31,7 +31,10 @@
   - `nativeui/workbench/features/editor/...`：失败集合与 v0.10 基线逐条相同（107 条，
     全部由本机缺 Pango/GObject 或夹具引起；补 `LD_LIBRARY_PATH` 后跑，两棵树的失败
     名单完全一致）；
-  - `nativeui/workbench/...` 的全量对照见本次迁移的日志。
+  - `go test ./...`（两棵树，带同一套 Pango/GObject 库路径）：v0.10 基线 122 条独有失败，
+    v0.11.1 树 117 条，**没有新增**；少的 5 条都在 `application/document` 的恢复类用例，
+    属于本就时序敏感、偶发失败的测试；
+  - `nativeui/workbench/...` 的失败集合与基线逐条相同（113 条）。
 - **还没换的（都是 UI 可见或会改行为，为了保持外观先不动）**：
   1. 只读 Markdown 视图（`nativeui/workbench/framework/markdown`，3,633 行）→
      `ui/markdown`：预览卡、链接预览、反链、目录、notepreview 的排版、Mark 高亮与
@@ -43,7 +46,15 @@
   4. 剪贴板 flavours（`native/copy` 598 行）→ `ui/richtext` 的 codec 与 `transfer`：
      上游作用于它自己的富文本模型，不是我们的 Block；
   5. `platform/cachepath`（38 行）→ `mygo.App.Path(PathCache)`：会失去
-     `MUSE_CACHE_DIR` 的测试隔离，收益太小。
+     `MUSE_CACHE_DIR` 的测试隔离，收益太小；
+  6. 递归文件监视（`vault/watch` 392 行 + `platform/.../watcher` 118 行）→
+     `mygo.WatchFiles`：它的快照式监视在 Linux/Windows 默认最多 8192 个条目
+     （`MaxEntries`），大 vault 会直接 `ErrWatchLimit`；我们的适配器按目录挂句柄，
+     不受这个上限约束，所以先保留。
+- **升级带来的一处行为差异（已修）**：v0.11.1 让列表行内获得焦点的按钮接管 Enter
+  （"Enter clicks a button inside a list's rows"）。文件树的行本身就是按钮，所以点击行
+  后按 Enter 会变成再次点击该行，而不再走 `list.Submitted()`。现在行被点击时把键盘焦点
+  交回列表（`list.Focus()`），Enter 仍提交当前行，外观不变。
 - **v0.11 新增、不需要我们改代码就能用的**：`crash.log`（mygo 启动时自动挂）、
   `ui.FindBar`、`ui/editor` 的 `SetBlocks`/`ShowPopup`、`ui/richtext` 表格、
   `ui/markdown` 的 frontmatter 折叠、平台侧的回收站落点 / 触摸板 swipe / 窗口圆角 /
