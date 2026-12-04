@@ -5,6 +5,8 @@
 #   sh scripts/play.sh              build, open it, rebuild and reopen on save
 #   sh scripts/play.sh --build-only build it and leave the note ready
 #   sh scripts/play.sh --once       build, open it once, stop with the window
+#   sh scripts/play.sh --windows    cross-build Muse.exe and `open` that, for
+#                                   the Windows side of a VM (same watch loop)
 #
 # A rebuild is a new binary, so the window closes and opens again; the window
 # keeps its place (window-state.json), so the note comes back where it was.
@@ -26,7 +28,16 @@ fixture=native/testdata/vault-fixture
 vault_abs=$(pwd)/$out/vault
 cache_abs=$(pwd)/$out/cache
 note_abs=$vault_abs/Home.md
-mode=${1:-watch}
+mode=watch
+# target=native builds for this host; target=windows cross-builds the exe the
+# VM runs. MUSE_PLAY_TARGET is the same switch without the flag.
+target=${MUSE_PLAY_TARGET:-native}
+for arg in "$@"; do
+  case "$arg" in
+    --windows) target=windows ;;
+    --build-only|--once) mode=$arg ;;
+  esac
+done
 
 # A fresh copy for every launch: the fixture vault is fixed test input, not a
 # note library to keep. Edits made in it are gone when the window opens again.
@@ -38,13 +49,54 @@ reset() {
 }
 
 build() {
+  if [ "$target" = windows ]; then
+    # bleve is the pure-Go backend, so the exe cross-builds here without a C
+    # toolchain, and the host's own signing means nothing to it.
+    MUSE_SEARCH_BACKEND=bleve GOOS=windows GOARCH=amd64 \
+      muse_go_build "$muse_root/$out/Muse.exe"
+    return 0
+  fi
   muse_go_build "$muse_root/$out/Muse"
   muse_sign "$muse_root/$out/Muse"
+}
+
+# wsl names its kernel; there a Windows exe is a local binary that runs with
+# the environment and the pid of an ordinary child.
+is_wsl() {
+  case "$(uname -r)" in
+    *[Mm]icrosoft*|*WSL*) return 0 ;;
+  esac
+  return 1
 }
 
 # The editor resolves its resources from its own directory, so it starts
 # there; exec keeps the pid the one to stop.
 launch() {
+  if [ "$target" = windows ]; then
+    exe=$muse_root/$out/Muse.exe
+    mkdir -p "$diagnostics_abs"
+    if is_wsl; then
+      # WSL runs the exe itself, and WSLENV's /p translates the vault paths
+      # into the \\wsl.localhost form the Windows process can open; the pid is
+      # ours to stop. The cache stays on the Windows side: an index written
+      # across the 9p boundary is slower than rebuilding it.
+      echo "opening $exe"
+      ( cd native && \
+          WSLENV="${WSLENV:+$WSLENV:}MUSE_WORKSPACE/p:MUSE_OPEN/p" \
+          MUSE_WORKSPACE="$vault_abs" \
+          MUSE_OPEN="$note_abs" \
+          exec "$exe" ) >> "$diagnostics_log" 2>&1 &
+      pid=$!
+      return 0
+    fi
+    # Elsewhere `open` hands the exe to the Windows host. It starts its own
+    # process tree, so there is no child to hold; it also cannot carry MUSE_*
+    # over, so that window keeps the vault it had last.
+    echo "opening $exe"
+    open -n "$exe"
+    pid=
+    return 0
+  fi
   mkdir -p "$diagnostics_abs"
   if [ "$diagnostics_log_started" = 0 ]; then
     : > "$diagnostics_log"
@@ -80,10 +132,17 @@ sources() {
 pid=
 diagnostics_log_started=0
 stop() {
-  [ -n "$pid" ] || return 0
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-  pid=
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    pid=
+    return 0
+  fi
+  if [ "$target" = windows ]; then
+    # Best effort: a window `open` started is not our child, so it is killed by
+    # name. If it misses, the next build opens beside it.
+    pkill -f 'Muse\.exe' 2>/dev/null || true
+  fi
 }
 
 reset
@@ -95,7 +154,11 @@ fi
 
 launch
 if [ "$mode" = --once ]; then
-  wait "$pid"
+  if [ -n "$pid" ]; then
+    wait "$pid"
+  else
+    echo "opened the exe; --once does not track that window"
+  fi
   exit 0
 fi
 
@@ -105,8 +168,9 @@ echo "watching native/**/*.go and $fixture — save a file to reopen the note"
 while :; do
   sleep 0.4
   if [ -z "$(sources "$stamp")" ]; then
-    # The window closing is the end of the session.
-    kill -0 "$pid" 2>/dev/null || exit 0
+    # The window closing is the end of the session. A window `open` started
+    # elsewhere is not ours to watch, so only a tracked pid ends the loop.
+    [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && exit 0
     continue
   fi
   touch "$stamp"
