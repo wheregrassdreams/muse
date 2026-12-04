@@ -71,7 +71,7 @@ func (a *App) renderGuides(c *ui.Context) {
 		if panel > 0 {
 			columns := []float32{
 				10 + 8,         // sidebar: body padding + row padding
-				panel + 12,     // tab strip: barPadding from the canvas
+				panel + 8 + 12, // tab strip: canvas inset + barPadding
 				panel + 8 + 12, // header: canvas inset + chromeInset
 			}
 			for _, x := range columns {
