@@ -363,12 +363,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	labels := model.Labels.withDefaults()
-	// Eight a side: the list's content starts sixteen from the window's edge
-	// (eight here plus a row's own eight), and the gutter to the card is the
-	// same sixteen. Twenty — the document header's own column — read a touch
-	// wide beside a panel this narrow, and the two panels are separated
-	// anyway; the sidebar is measured from the window, not from the card.
-	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 8).Children(func() {
+	// Four a side: the list's content starts twelve from the window's edge
+	// (four here plus a row's own eight), and the gutter to the card is
+	// twelve as well. The sidebar is measured from the window, not from the
+	// card, so a panel this narrow does not inherit the card's columns.
+	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 4).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections

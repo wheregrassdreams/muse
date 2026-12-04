@@ -83,7 +83,7 @@ func (a *App) renderGuides(c *ui.Context) {
 		}
 		if panel > 0 {
 			columns := []float32{
-				8 + 8,          // sidebar: body padding + row padding
+				4 + 8,          // sidebar: body padding + row padding
 				panel + 8 + 12, // tab strip: canvas inset + barPadding
 				panel + 8 + 12, // header: canvas inset + chromeInset
 			}
@@ -94,7 +94,7 @@ func (a *App) renderGuides(c *ui.Context) {
 			// The sidebar's own columns, over its whole height: the box a row
 			// starts in, the glyph column inside it (the row's own 8), and the
 			// label after the 16-DIP glyph and its 8-DIP gap.
-			for _, x := range []float32{8, 8 + 8, 8 + 8 + 16 + 8} {
+			for _, x := range []float32{4, 4 + 8, 4 + 8 + 16 + 8} {
 				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).
 					Background(content).IgnoreInput(true)
 			}
