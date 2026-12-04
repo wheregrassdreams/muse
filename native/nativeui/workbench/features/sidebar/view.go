@@ -299,7 +299,7 @@ type Action struct {
 const (
 	dragRowMinHeight = 44
 	brandRowHeight   = theme.ChromeBand
-	rowHeight        = 28
+	rowHeight        = 32
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps
 	// the folder's icon in the collections' column instead of one slot to the
@@ -615,7 +615,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 	if len(collections) == 0 {
 		return
 	}
-	ui.Column(c).FillWidth().Shrink(0).Gap(4).Children(func() {
+	ui.Column(c).FillWidth().Shrink(0).Gap(0).Children(func() {
 		for _, collection := range collections {
 			collection := collection
 			navRow(c, collectionIcon(collection), collection.Label, collection.Selected, func() {
@@ -626,7 +626,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 }
 
 func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
-	ui.Column(c).FillWidth().Shrink(0).Gap(4).Children(func() {
+	ui.Column(c).FillWidth().Shrink(0).Gap(0).Children(func() {
 		for _, folder := range types {
 			folder := folder
 			if edit != nil && edit.CollectionID == folder.ID {
@@ -782,7 +782,7 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState
 		return
 	}
 	now := c.Now()
-	ui.Column(c).FillWidth().Gap(4).Children(func() {
+	ui.Column(c).FillWidth().Gap(0).Children(func() {
 		for i, row := range rows {
 			row := row
 			// A row the tree pushed aside — a folder opened, a note moved in
