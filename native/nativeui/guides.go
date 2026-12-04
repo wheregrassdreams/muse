@@ -52,6 +52,7 @@ func (a *App) renderGuides(c *ui.Context) {
 		}
 		if showGuides {
 			a.renderStructure(c, w, h, ink)
+			renderBoxes(c, ink)
 		}
 	})
 }
@@ -115,12 +116,81 @@ func (a *App) renderStructure(c *ui.Context, w, h float32, ink ui.Color) {
 	_ = inset
 }
 
-func hLine(c *ui.Context, y, w float32, ink ui.Color) {
-	ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(ink).IgnoreInput(true)
+// Group colours: one hue per layer, so a stack of boxes reads by colour. The
+// values are picked to hold against both appearances; the fine grid is what
+// carries the neutral ink.
+var groupInk = map[string]ui.Color{
+	"chrome":  ui.RGBA(255, 255, 255, 0.55),
+	"page":    ui.RGBA(76, 141, 255, 0.75),
+	"tabs":    ui.RGBA(60, 200, 130, 0.75),
+	"sidebar": ui.RGBA(255, 165, 70, 0.75),
+	"content": ui.RGBA(190, 130, 255, 0.75),
 }
 
-func vLine(c *ui.Context, x, h float32, ink ui.Color) {
-	ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(ink).IgnoreInput(true)
+// renderBoxes draws what the layout registered this frame: a full rectangle for
+// a content box, four corner ticks for a container, deduplicated so a shared
+// edge is drawn once by the group that owns it.
+func renderBoxes(c *ui.Context, ink ui.Color) {
+	boxes := stylelab.Boxes()
+	if len(boxes) == 0 {
+		return
+	}
+	on := stylelab.EnabledGroups()
+	seen := map[[3]int]bool{} // quantised edge key: kind, axis, coordinate
+	key := func(kind, axis int, v float32) [3]int {
+		return [3]int{kind, axis, int(v + 0.5)}
+	}
+	for _, box := range boxes {
+		if !on[box.Group] {
+			continue
+		}
+		colour, ok := groupInk[box.Group]
+		if !ok {
+			colour = ink
+		}
+		r := box.Rect
+		if r.W <= 0 || r.H <= 0 {
+			continue
+		}
+		if box.Container {
+			tick := float32(8)
+			for _, p := range [][2]float32{{0, 0}, {r.W - tick, 0}, {0, r.H - 1}, {r.W - tick, r.H - 1}} {
+				if seen[key(0, 0, r.X+p[0])] {
+					continue
+				}
+				seen[key(0, 0, r.X+p[0])] = true
+				ui.Box(c).Absolute().Left(r.X + p[0]).Top(r.Y + p[1]).Width(tick).Height(1).Background(colour).IgnoreInput(true)
+			}
+			for _, p := range [][2]float32{{0, 0}, {r.W - 1, 0}, {0, r.H - tick}, {r.W - 1, r.H - tick}} {
+				if seen[key(0, 1, r.Y+p[1])] {
+					continue
+				}
+				seen[key(0, 1, r.Y+p[1])] = true
+				ui.Box(c).Absolute().Left(r.X + p[0]).Top(r.Y + p[1]).Width(1).Height(tick).Background(colour).IgnoreInput(true)
+			}
+			continue
+		}
+		hLine(c, r.Y, r.W, colour, r.X)
+		hLine(c, r.Y+r.H-1, r.W, colour, r.X)
+		vLine(c, r.X, r.H, colour, r.Y)
+		vLine(c, r.X+r.W-1, r.H, colour, r.Y)
+	}
+}
+
+func hLine(c *ui.Context, y, w float32, ink ui.Color, x ...float32) {
+	left := float32(0)
+	if len(x) > 0 {
+		left = x[0]
+	}
+	ui.Box(c).Absolute().Left(left).Top(y).Width(w).Height(1).Background(ink).IgnoreInput(true)
+}
+
+func vLine(c *ui.Context, x, h float32, ink ui.Color, y ...float32) {
+	top := float32(0)
+	if len(y) > 0 {
+		top = y[0]
+	}
+	ui.Box(c).Absolute().Left(x).Top(top).Width(1).Height(h).Background(ink).IgnoreInput(true)
 }
 
 // label puts a DIP value beside its line, so the number is read rather than

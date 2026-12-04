@@ -75,6 +75,8 @@ var lab struct {
 	tabClose string
 	guides   bool
 	grid     bool
+	// groups are the overlay layers the panel has switched on, by name.
+	groups map[string]bool
 	// canvas and paper are the two background moves in percent, -20 to 20:
 	// the window's base and the page the editor draws on.
 	canvas, paper int
@@ -93,6 +95,7 @@ type savedState struct {
 
 func init() {
 	lab.iconSet, lab.tabClose, lab.guides = Lucide, Resident, true
+	lab.groups = map[string]bool{GroupChrome: true, GroupPage: true}
 	loaded, err := readState()
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -175,6 +178,27 @@ func Guides() bool {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
 	return lab.guides
+}
+
+// GroupOn reports whether one overlay group is drawn.
+func GroupOn(group string) bool {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.groups[group]
+}
+
+// SetGroup turns one overlay group on or off and saves the choice.
+func SetGroup(group string, on bool) {
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.groups == nil {
+		lab.groups = map[string]bool{}
+	}
+	if lab.groups[group] == on {
+		return
+	}
+	lab.groups[group] = on
+	saveLocked()
 }
 
 // Grid reports whether the fine four-DIP mesh is drawn as well. It is off by

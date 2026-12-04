@@ -10,6 +10,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"muse/stylelab"
+
 	applicationvault "muse/application/vault"
 	doctypes "muse/document/types"
 	"muse/fontlab"
@@ -445,6 +447,7 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if session == nil {
 		a.fitPanelWidth(c)
 	}
+	stylelab.ResetBoxes()
 	a.workbenchFor(session).Render(c)
 	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame

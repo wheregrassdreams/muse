@@ -849,6 +849,11 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
+	if stylelab.Enabled() {
+		// The overlay audits real edges, so the pill registers the box it is
+		// actually drawn at this frame rather than a token.
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupTabs, Name: "pill " + tab.ID, Rect: b.Bounds()})
+	}
 	// A press narrows the pill's paint, never its box: the strip's layout is
 	// the same whether a tab is being pressed or resting, so no neighbour
 	// moves while the finger is down.

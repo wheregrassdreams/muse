@@ -50,6 +50,20 @@ var (
 		{label: "Off", value: GuideOff},
 		{label: "On", value: GuideOn},
 	}
+	// The overlay's layers, each with its own colour so a stack of boxes is
+	// read by hue rather than by counting. Chrome and page are on by default:
+	// they are the two an edge audit starts from.
+	groupRows = []struct {
+		group string
+		label string
+	}{
+		{GroupChrome, "Chrome"},
+		{GroupPage, "Page"},
+		{GroupTabs, "Tabs"},
+		{GroupSidebar, "Sidebar"},
+		{GroupContent, "Content"},
+	}
+
 	// The fine mesh is a second, denser layer: useful when hunting a number
 	// that is off the grid, too loud to judge an edge by.
 	gridOptions = []opt{
@@ -126,6 +140,17 @@ func renderGroups(c *ui.Context, dark bool, changed func()) {
 			SetGuides(value == GuideOn)
 			notify(changed)
 		})
+		for _, row := range groupRows {
+			state := GuideOff
+			if GroupOn(row.group) {
+				state = GuideOn
+			}
+			group := row.group
+			renderGroup(c, row.label, gridOptions, state, func(value string) {
+				SetGroup(group, value == GuideOn)
+				notify(changed)
+			})
+		}
 		grid := GuideOff
 		if Grid() {
 			grid = GuideOn
