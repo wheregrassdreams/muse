@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -66,17 +67,44 @@ func TestShots(t *testing.T) {
 	}
 	home := filepath.Join(root, "Home.md")
 
-	// The fixture copy waits for the vault index, so the sidebar scene does not
-	// race the asynchronous search and library ticks.
-	a, _, _ := runtimeFixtureAt(t, root, home)
-	for _, note := range shotNotes[1:] {
-		a.openNoteInTab(filepath.Join(root, filepath.FromSlash(note.path)))
-	}
-	a.openNoteInTab(home)
+	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	a := New()
+	configureVaultPorts(t, a)
+	withDocumentPorts(t, a)
+	a.setWorkspace(root)
+	a.requestOpen(home)
+	t.Cleanup(func() {
+		if a.vault != nil {
+			_ = a.vault.Close()
+		}
+	})
 
 	tt := ui.NewTesterWith(a.View, shotWidth, shotHeight, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
 	})
+	// Wait for the vault index before opening the rest of the tabs: the
+	// sidebar scene reads the library the index builds, and a cold or busy
+	// machine can take longer than the four seconds the shared fixture gives.
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		tt.Frame()
+		if a.vault != nil && a.vaultSnapshot.Ready &&
+			(a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("vault did not become ready: %+v", a.vaultSnapshot)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for _, note := range shotNotes[1:] {
+		a.openNoteInTab(filepath.Join(root, filepath.FromSlash(note.path)))
+	}
+	a.openNoteInTab(home)
+	// A window that is not the active one draws no caret and no source
+	// markers, which keeps the at-rest scene about the page, not a blink.
+	tt.SetFocused(false)
 	tt.Frame()
 	tt.Frame()
 
