@@ -884,6 +884,11 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
+	case tab.Active && stylelab.TabStyle() == stylelab.Tinted:
+		// Dia tints the chosen tab with the page's own colour; we take the
+		// window accent, which is the colour the reader already reads as "this
+		// one". A wash, not a fill: the title stays the brightest thing.
+		bg = c.Theme().Accent.Alpha(0.22)
 	case tab.Active && stylelab.TabStyle() == stylelab.Glass:
 		// The Dia-style chosen tab: a translucent wash over the strip, a
 		// hairline that reads thinner than a pixel, and a soft lift. It is a
@@ -928,6 +933,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
 				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
 				Radius(radius...).Background(bg)
+			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
+				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+			}
 			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
 				// A hairline and a shadow do the thickness an opaque fill
 				// would: the border is a fraction of a DIP of ink, the shadow
@@ -967,7 +976,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
-			} else if stylelab.TabStyle() == stylelab.Glass {
+			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted {
 				iconTint = theme.TabIconQuiet(dark)
 			}
 			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
@@ -977,7 +986,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			switch {
 			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
-			case stylelab.TabStyle() == stylelab.Glass:
+			case stylelab.TabStyle() == stylelab.Glass, stylelab.TabStyle() == stylelab.Tinted:
 				// On a glass bar the dim step sits too far from the chosen tab:
 				// Dia keeps an unselected title readable and lets the pane do
 				// the marking. Half a step up, not a whole one.

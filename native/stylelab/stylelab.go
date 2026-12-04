@@ -32,8 +32,9 @@ const (
 
 	// Solid is the shipped active tab: an opaque paper pill. Glass is the
 	// Dia-style chosen tab: a translucent wash with a hairline and a soft lift.
-	Solid = "solid"
-	Glass = "glass"
+	Solid  = "solid"
+	Glass  = "glass"
+	Tinted = "tinted"
 
 	// Resident keeps the close slot in the tab's flow. It is the default, so
 	// the lab starts on the layout the app ships.
@@ -117,8 +118,8 @@ func init() {
 		if loaded.TabClose == Hover {
 			lab.tabClose = Hover
 		}
-		if loaded.TabStyle == Glass {
-			lab.tabStyle = Glass
+		if loaded.TabStyle == Glass || loaded.TabStyle == Tinted {
+			lab.tabStyle = loaded.TabStyle
 		}
 		lab.guides = loaded.Guides
 		lab.grid = loaded.Grid
@@ -193,7 +194,7 @@ func TabStyle() string {
 
 // SetTabStyle chooses the active tab's paint and saves the choice.
 func SetTabStyle(style string) {
-	if style != Glass {
+	if style != Glass && style != Tinted {
 		style = Solid
 	}
 	lab.mu.Lock()

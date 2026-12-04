@@ -20,6 +20,7 @@ const (
 const (
 	Solid    = "solid"
 	Glass    = "glass"
+	Tinted   = "tinted"
 	Lucide   = "lucide"
 	Solar    = "solar"
 	Resident = "resident"

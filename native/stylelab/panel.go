@@ -67,6 +67,7 @@ var (
 	tabStyleOptions = []opt{
 		{label: "Solid", value: Solid},
 		{label: "Glass", value: Glass},
+		{label: "Tint", value: Tinted},
 	}
 
 	// The fine mesh is a second, denser layer: useful when hunting a number
