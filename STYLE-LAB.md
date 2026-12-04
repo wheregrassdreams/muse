@@ -89,7 +89,6 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
   新建文件夹移进 vault 菜单 —— 一个行里只剩一个菜单记号（`chevrons-up-down`，
   12px，安静墨色）。
 - 四个图标的墨色统一到 `SidebarIconQuiet`。
-
 ### 实验 13 — 三个记号改用 Iconoir（2026-12-04）
 
 vault 行不再借 catalog 的图标，改用 Iconoir（MIT, © 2021 Luca Burgio）：
