@@ -294,8 +294,6 @@ type Action struct {
 	Label string
 }
 
-var logoPurple = ui.Hex("#7c5cff")
-
 const (
 	dragRowMinHeight = 44
 	brandRowHeight   = 44
@@ -455,9 +453,12 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		}
 		pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
 		pill.Children(func() {
-			rects.badge = logo(c)
+			rects.badge = logo(c, dark)
 			if rects.nameShown {
-				rects.name = ui.Text(c, vaultLabel(model)).FontSize(14).FontWeight(600).
+				// The vault is a place, not a product: its name is set at the
+				// weight of the list below, so the eye reads it as a location
+				// rather than as a masthead.
+				rects.name = ui.Text(c, vaultLabel(model)).FontSize(13).FontWeight(500).
 					TextColor(theme.SidebarText(dark)).SingleLine().Bounds()
 			}
 			rects.menu = vaultChevron(c, dark)
@@ -468,22 +469,29 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButton(c, icons.Search(), labels.Search, theme.SidebarIcon(dark), func() {
+		iconButton(c, icons.Search(), labels.Search, theme.SidebarIconQuiet(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
-		newNoteGroup(c, labels, dispatch)
+		// One plus, not a split button: the row already carries the vault's
+		// own menu mark, and a second chevron beside "new" made the corner
+		// read as three menus. The folder action lives in the vault's menu,
+		// where a vault-level action belongs.
+		iconButton(c, icons.Plus(), labels.New, theme.SidebarIconQuiet(dark), func() {
+			emit(dispatch, Action{Kind: NewNote})
+		})
 	})
 	return rects
 }
 
-// logo is the vault's mark: a small solid tile, deliberately no bigger than
-// the name it stands beside.
-func logo(c *ui.Context) ui.Rect {
-	box := ui.Box(c).Size(brandBadge, brandBadge).Shrink(0).Radius(5).Background(logoPurple).
+// logo is the vault's mark. The vault is a folder, and the app has no brand
+// of its own to put here: a saturated tile carrying an initial reads as a
+// product logo, which is the one thing a place in the sidebar is not.
+func logo(c *ui.Context, dark bool) ui.Rect {
+	box := ui.Box(c).Size(brandBadge, brandBadge).Shrink(0).
 		Justify(ui.Center).AlignItems(ui.Center)
 	rect := box.Bounds()
 	box.Children(func() {
-		ui.Text(c, "M").FontSize(11).FontWeight(700).TextColor(ui.RGBA(255, 255, 255, 1))
+		ui.Icon(c, icons.Folder()).Size(15, 15).TextColor(theme.SidebarIconQuiet(dark))
 	})
 	return rect
 }
@@ -524,7 +532,7 @@ func vaultChevron(c *ui.Context, dark bool) ui.Rect {
 	icon := ui.Box(c).Size(14, 14).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
 	rect := icon.Bounds()
 	icon.Children(func() {
-		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(13, 13).TextColor(theme.SidebarIcon(dark))
+		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(12, 12).TextColor(theme.SidebarIconQuiet(dark))
 	})
 	return rect
 }
@@ -562,33 +570,13 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 	if menu.Item(labels.Search).Chosen() {
 		emit(dispatch, Action{Kind: Search})
 	}
+	menu.Separator()
+	if menu.Item(labels.NewFolder).Chosen() {
+		emit(dispatch, Action{Kind: NewFolder})
+	}
 	if model.ShowAI && menu.Item(labels.AI).Chosen() {
 		emit(dispatch, Action{Kind: ToggleAI})
 	}
-}
-
-func newNoteGroup(c *ui.Context, labels Labels, dispatch func(Action)) {
-	t := c.Theme()
-	iconButton(c, icons.New(), labels.New, theme.SidebarIcon(t.Dark), func() {
-		emit(dispatch, Action{Kind: NewNote})
-	})
-	chevron := ui.ButtonBase(c).Size(18, 26).Shrink(0).Radius(6).Padding(0).
-		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-		Label(labels.NewMenu).Tooltip(labels.NewMenu)
-	if chevron.Hovered() {
-		chevron.Background(hoverFill(t))
-	}
-	chevron.Menu(func(menu *ui.Menu) {
-		if menu.Item(labels.NewNote).Chosen() {
-			emit(dispatch, Action{Kind: NewNote})
-		}
-		if menu.Item(labels.NewFolder).Chosen() {
-			emit(dispatch, Action{Kind: NewFolder})
-		}
-	})
-	chevron.Children(func() {
-		ui.Icon(c, icons.ChevronDown()).Size(11, 11).TextColor(theme.SidebarIcon(t.Dark))
-	})
 }
 
 // iconButton is the 26x26 chrome button shared by the brand and footer rows.
