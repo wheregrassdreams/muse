@@ -932,12 +932,14 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				// A hairline and a shadow do the thickness an opaque fill
 				// would: the border is a fraction of a DIP of ink, the shadow
 				// lifts the pane off the bar without drawing an edge.
+				// Softness is a wide, weak shadow and a border that barely
+				// carries ink: a hard edge would read as a drawn outline.
 				if dark {
-					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.10)).
-						Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.45))
+					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
 				} else {
-					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.06)).
-						Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.10))
+					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
 				}
 			}
 			if lifted {
