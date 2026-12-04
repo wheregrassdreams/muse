@@ -43,9 +43,9 @@ const (
 	// that shows above the front panel.
 	zenFolderBack = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 27 27" fill="none">
 <style>
-.back-flat{fill:#e2e2e1}
+.back-flat{fill:#b8b8b8}
 .outline{stroke-opacity:1}
-@media (prefers-color-scheme: dark){.back-flat{fill:#3b3b3b}.outline{stroke-opacity:.70}}
+@media (prefers-color-scheme: dark){.back-flat{fill:#8f8f8f}.outline{stroke-opacity:.70}}
 </style>
 <defs>
 <linearGradient gradientUnits="userSpaceOnUse" x1="14" y1="5.625" x2="14" y2="22.375" id="zen-folder-back-grad">
@@ -70,8 +70,8 @@ const (
 </linearGradient>
 </defs>
 <style>
-.front-flat{fill:#b9b9b8}
-@media (prefers-color-scheme: dark){.front-flat{fill:#2b2b2b}}
+.front-flat{fill:#7f7f7f}
+@media (prefers-color-scheme: dark){.front-flat{fill:#606060}}
 </style>
 <rect x="5.625" y="9.625" width="16.75" height="12.75" rx="2.375" class="front-flat"/>
 <rect x="5.625" y="9.625" width="16.75" height="12.75" rx="2.375" class="outline" fill="url(#zen-folder-front-grad)" fill-opacity="0.1" stroke="currentColor" stroke-width="1.5"/>
