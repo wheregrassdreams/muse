@@ -223,7 +223,7 @@ const (
 	tabGap      float32 = 2
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
-	tabMinWidth float32 = 64
+	tabMinWidth float32 = 96
 	tabMaxWidth float32 = 180
 	// tabClose is the close slot's box, not the × in it: the hover fill is the
 	// box, so the slot sets how big that fill reads. The box stays wider than
@@ -233,11 +233,10 @@ const (
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
 	tabFadeReach float32 = 20
-	// tabPadEnd is the pill's trailing padding. The close slot is a box of its
-	// own, so the distance from it to the pill's edge has to match the one
-	// above and below it, or the × drifts off centre in a pill whose corners
-	// are already near a capsule.
-	tabPadEnd float32 = (tabHeight - tabClose) / 2
+	// tabPadEnd is the pill's trailing padding. The close no longer sits in the
+	// flow, so this is the label's own air: a short title must not end on the
+	// pill's edge, and the × floats inside the same margin.
+	tabPadEnd float32 = 14
 	tabDot    float32 = 4
 
 	controlSize float32 = 24

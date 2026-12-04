@@ -93,3 +93,7 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
   标题尾部 20 DIP 渐隐进药丸底色，× 落在这块溶开的区域上。
 - 脏标记同样是绝对定位，未 hover 时 4px 点在标题尾部；hover 时让位给 ×。
 - × 自身 hover 才加 `SurfaceHover` 圆形底。
+
+短标题（Home）此前药丸被内容挤到 ~82，且右侧只剩 8 DIP：
+- `tabMinWidth` 64 → 96；`tabPadEnd` 改为固定 14（不再从 close 盒推导，因为
+  它已经不进流了）。× 和脏点都跟着移到 Right(14)。
