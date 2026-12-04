@@ -57,5 +57,20 @@ func (a *App) renderGuides(c *ui.Context) {
 		for _, top := range []float32{theme.ChromeBand, 2 * theme.ChromeBand} {
 			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(band).IgnoreInput(true)
 		}
+		// The two bands' content columns, each measured from its own origin:
+		// the sidebar's body padding plus a row's, the tab strip's own inset,
+		// and the document header's inset inside the card. Drawing them is how
+		// the drift between the three origins shows.
+		if panel := a.panelW; panel > 0 {
+			columns := []float32{
+				10 + 8,         // sidebar: body padding + row padding
+				panel + 12,     // tab strip: barPadding from the canvas
+				panel + 8 + 12, // header: canvas inset + chromeInset
+			}
+			for _, x := range columns {
+				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(2 * theme.ChromeBand).
+					Background(band).IgnoreInput(true)
+			}
+		}
 	})
 }

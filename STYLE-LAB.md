@@ -114,3 +114,9 @@ sidebar 顶栏和编辑器 header 都在 44 高、且 tabs-outside 时都从标�
 tab strip 的 nav/plus/info/more 与文档 header 的按钮原来都是 6，sidebar 的操作按钮和
 行是 7 —— 同一"控件"类里差 1px。统一取 7。胶囊 14、面 10、圆 8（关闭键）保持不动：
 圆角表达的是物体类别，跨类对齐会毁掉语义。
+
+### 实验 17 — 网格加三条 padding 线（2026-12-04）
+
+只在两条 band 的高度内（y 0..88）画，而且是三条**不同原点**的列：
+sidebar `10+8=18`、tab strip `panel+12`、header `panel+8+12=panel+20`。
+画出来就能看到三者不重合——这不是错，是三个容器的内边距。
