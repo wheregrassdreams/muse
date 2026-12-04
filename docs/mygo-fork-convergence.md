@@ -34,7 +34,10 @@
   - `go test ./...`（两棵树，带同一套 Pango/GObject 库路径）：v0.10 基线 122 条独有失败，
     v0.11.1 树 117 条，**没有新增**；少的 5 条都在 `application/document` 的恢复类用例，
     属于本就时序敏感、偶发失败的测试；
-  - `nativeui/workbench/...` 的失败集合与基线逐条相同（113 条）。
+  - `nativeui/workbench/...` 的失败集合与基线逐条相同（113 条）；
+  - 视觉：`cmd/mdshot` 渲染 `testdata/all-syntax.md` 与 `testdata/playground.md`
+    的 PNG，在浅色与深色两套主题下与 v0.10 树逐字节相同（SHA-256 一致），
+    说明解析器换实现没有动到只读视图的像素。
 - **还没换的（都是 UI 可见或会改行为，为了保持外观先不动）**：
   1. 只读 Markdown 视图（`nativeui/workbench/framework/markdown`，3,633 行）→
      `ui/markdown`：预览卡、链接预览、反链、目录、notepreview 的排版、Mark 高亮与
