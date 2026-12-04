@@ -106,6 +106,10 @@ type ViewModel struct {
 	// Press is the pill's press feedback: the tab it names is squeezed
 	// horizontally by ScaleX while the pointer holds it.
 	Press *Press
+	// ActiveRect is where the chosen pill was drawn last frame, in window
+	// coordinates. The joined style bridges from its bottom edge to the bar's
+	// floor with it.
+	ActiveRect ui.Rect
 	// Hover is filled by the view with the pill under the pointer, in window
 	// coordinates. The host owns the dwell and the card; the view only reports.
 	Hover *Hover
@@ -479,7 +483,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						}
 						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, bar.Bounds(), dispatch)
 						})
 						pills.Width(stripWidth + extra)
 						plusButton(c, dispatch)
@@ -626,7 +630,7 @@ func layoutPills(tabs []Tab, widths []float32, shown []acting, leaving []exit) [
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, dispatch func(Action)) (extra float32) {
+func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, barRect ui.Rect, dispatch func(Action)) (extra float32) {
 	now := c.Now()
 	natural := float32(0)
 	others := len(model.Tabs) > 1
@@ -690,6 +694,22 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 		ui.Box(c).Absolute().Left(gapX).Top(0).
 			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
 			Background(theme.SidebarSelected(dark).Alpha(0.55))
+	}
+	// The joined style bridges the chosen pill's bottom edge to the bar's
+	// floor with a piece of the page's own surface. It is drawn here rather
+	// than inside the pill because a pill clips its children, which is what
+	// left a four DIP gap under the chosen tab.
+	if stylelab.TabStyle() == stylelab.Joined {
+		active := model.ActiveRect
+		if barRect.W > 0 && active.W > 0 {
+			left := active.X - barRect.X - barPadding
+			top := active.Y + active.H - barRect.Y
+			height := barRect.Y + barRect.H - (active.Y + active.H)
+			if height > 0 {
+				ui.Box(c).Absolute().Left(left).Top(top).Width(active.W).Height(height).
+					Background(theme.Paper(dark)).IgnoreInput(true)
+			}
+		}
 	}
 	if model.Drag != nil && model.Drag.Reflow.Moving() {
 		c.After(16 * time.Millisecond)
@@ -849,6 +869,9 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
+	if tab.Active {
+		model.ActiveRect = b.Bounds()
+	}
 	if stylelab.Enabled() {
 		// The overlay audits real edges, so the pill registers the box it is
 		// actually drawn at this frame rather than a token.
