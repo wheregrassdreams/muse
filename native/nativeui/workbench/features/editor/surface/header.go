@@ -90,9 +90,9 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		// the dirty mark are the page's own information, not chrome.
 		ui.Box(c).Width(6).Shrink(0)
 		if model.Properties {
-			headerIcon(c, icons.ListRows(), locales.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
+			headerIcon(c, icons.List(), locales.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
 		} else {
-			info := headerButton(c, icons.ListRows(), locales.DocumentInfo(), true, actionInk(dark), nil)
+			info := headerButton(c, icons.List(), locales.DocumentInfo(), true, actionInk(dark), nil)
 			info.Menu(func(menu *ui.Menu) {
 				for _, item := range model.InfoItems {
 					menu.Item(item)
