@@ -306,8 +306,8 @@ const (
 	// right of it.
 	rowSlot = 8
 	// rowIndent is how far one level of the tree moves a row in.
-	rowIndent    = 14
-	rowRadius    = 7
+	rowIndent    = 16
+	rowRadius    = 8
 	footerHeight = 32
 	// The brand row holds the app's name only when the panel is at least
 	// this wide; below it the name would truncate to an ellipsis, so the
@@ -613,7 +613,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 	if len(collections) == 0 {
 		return
 	}
-	ui.Column(c).FillWidth().Shrink(0).Gap(1).Children(func() {
+	ui.Column(c).FillWidth().Shrink(0).Gap(4).Children(func() {
 		for _, collection := range collections {
 			collection := collection
 			navRow(c, collectionIcon(collection), collection.Label, collection.Selected, func() {
@@ -624,7 +624,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 }
 
 func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
-	ui.Column(c).FillWidth().Shrink(0).Gap(1).Children(func() {
+	ui.Column(c).FillWidth().Shrink(0).Gap(4).Children(func() {
 		for _, folder := range types {
 			folder := folder
 			if edit != nil && edit.CollectionID == folder.ID {
@@ -774,7 +774,7 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState
 		return
 	}
 	now := c.Now()
-	ui.Column(c).FillWidth().Gap(1).Children(func() {
+	ui.Column(c).FillWidth().Gap(4).Children(func() {
 		for i, row := range rows {
 			row := row
 			// A row the tree pushed aside — a folder opened, a note moved in

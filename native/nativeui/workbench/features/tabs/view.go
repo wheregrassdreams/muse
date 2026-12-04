@@ -212,7 +212,7 @@ const (
 
 	// tabEdgeReach is the strip's cut edge: narrow, because a pill is close to
 	// the ink it cuts and the strip is only a bar high.
-	tabEdgeReach float32 = 10
+	tabEdgeReach float32 = 12
 
 	// The pill fills about three quarters of the bar and rounds to nearly a
 	// capsule: 14 on a 32-DIP pill leaves only a short straight run on each
@@ -222,7 +222,7 @@ const (
 	// band, the pill and the card below share the same lines: the band is 44
 	// (11 cells), the pill 36 (9), and the 4 left over sits above and below it.
 	tabHeight   float32 = 36
-	tabRadius   float32 = 14
+	tabRadius   float32 = 16
 	tabPadX     float32 = 12
 	tabGap      float32 = 4
 	tabInnerGap float32 = 8
@@ -231,8 +231,8 @@ const (
 	// hoverTabMinWidth is the hover variant's floor: the close no longer takes
 	// a slot, so a short title would otherwise make a pill that reads as a
 	// squeezed label rather than as a target.
-	hoverTabMinWidth float32 = 90
-	tabMaxWidth      float32 = 180
+	hoverTabMinWidth float32 = 88
+	tabMaxWidth      float32 = 176
 	// tabClose is the close slot's box, not the × in it: the hover fill is the
 	// box, so the slot sets how big that fill reads. The box stays wider than
 	// the glyph by a comfortable margin.
@@ -244,7 +244,7 @@ const (
 	tabPadEnd float32 = (tabHeight - tabClose) / 2
 	// hoverTabPadEnd is the hover variant's trailing padding: the label's own
 	// air, now that the close floats instead of taking a slot.
-	hoverTabPadEnd float32 = 14
+	hoverTabPadEnd float32 = 12
 	// tabFadeReach is how much of the title's trailing end dissolves while
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
