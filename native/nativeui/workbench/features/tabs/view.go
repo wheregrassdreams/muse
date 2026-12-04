@@ -229,6 +229,10 @@ const (
 	// box, so the slot sets how big that fill reads. The box stays wider than
 	// the glyph by a comfortable margin.
 	tabClose float32 = 16
+	// tabFadeReach is how much of the title's trailing end dissolves while
+	// the close is over it: the same trick a scroll edge uses, so the label
+	// sinks into the pill instead of stopping at it.
+	tabFadeReach float32 = 20
 	// tabPadEnd is the pill's trailing padding. The close slot is a box of its
 	// own, so the distance from it to the pill's edge has to match the one
 	// above and below it, or the × drifts off centre in a pill whose corners
@@ -693,13 +697,10 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
 	for i, tab := range tabs {
-		// The close is not part of the pill: it arrives on hover out of the
-		// title's own room, so a resting tab spends nothing on a control that
-		// is not there. An unsaved tab keeps the dot's few DIPs.
+		// The close is not part of the pill: it lies over the title's trailing
+		// end while the pill is hovered, so a resting tab pays no width for a
+		// control that is not there.
 		w := measureText(c, tab.Title) + tabPadX + tabPadEnd + tabIcon + tabInnerGap
-		if tab.Dirty {
-			w += tabDot + 2
-		}
 		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
 	}
 	return widths
@@ -910,27 +911,39 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
 			}
+			// The trailing end dissolves instead of being cut, the way a
+			// scroll edge hands its content to the surface behind it. Only the
+			// last DIPs go: the close or the unsaved dot is what needs the
+			// quiet field, and the rest of the title keeps its ink.
+			titleWidth := width - tabPadX - tabPadEnd - tabIcon - tabInnerGap
+			if hovered || tab.Dirty {
+				title = overflowfade.ScrollEdge{
+					Edges:     overflowfade.Edges{Right: true},
+					Treatment: overflowfade.Dissolve,
+					Reach:     tabFadeReach,
+				}.Apply(title, ui.Rect{W: titleWidth, H: height})
+			}
 			switch {
 			case hovered:
-				// The close takes the title's room rather than sitting beside
-				// it: the pill keeps its width, the label ellipsizes, and the
-				// label steps back so the × has a calm field to land on.
-				title.Opacity(0.62)
-				closeButton(c, tab, dark, dispatch)
+				// The close lies over the dissolved end: it takes no room, so
+				// nothing shifts, and the label does not lose a character.
+				closeButton(c, tab, dark, height, dispatch)
 			case tab.Dirty:
-				dirtyMark(c, dark)
+				dirtyMark(c, dark, height)
 			}
 		})
 	})
 }
 
 // closeButton is the tab's close target. It exists only while the pill is
-// hovered: a tab that is not being aimed at has no × and pays no width for
-// one. The hover fill is already the pill's own, so the target only paints a
-// second background while the pointer is on the × itself.
-func closeButton(c *ui.Context, tab Tab, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
+// hovered, and it lies over the title rather than beside it: the label's end
+// has already dissolved into the pill, so the × lands on that quiet field and
+// no neighbour moves when it appears.
+func closeButton(c *ui.Context, tab Tab, dark bool, height float32, dispatch func(Action)) {
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
+		Absolute().Right(tabPadEnd).Top((height - tabClose) / 2).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+	b.ZIndex(2)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
@@ -947,12 +960,10 @@ func closeButton(c *ui.Context, tab Tab, dark bool, dispatch func(Action)) {
 // dirtyMark is the unsaved marker on a tab at rest. It is the only thing a
 // resting pill spends room on, and only when there is something to say; the
 // close takes its place while the pointer is in the pill.
-func dirtyMark(c *ui.Context, dark bool) {
-	ui.Row(c).Width(tabDot + 2).Height(tabClose).Shrink(0).
-		Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
-			Background(theme.SidebarIconQuiet(dark))
-	})
+func dirtyMark(c *ui.Context, dark bool, height float32) {
+	ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
+		Background(theme.SidebarIconQuiet(dark)).
+		Absolute().Right(tabPadEnd + 2).Top((height - tabDot) / 2).ZIndex(2)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.

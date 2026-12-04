@@ -86,8 +86,10 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 
 - 常驻 × 取消：`allocateTabs` 不再加 `tabClose`，药丸宽度只算 icon + 一个
   inner gap + 标题 + 两端内边距；选中 tab 静止时也没有 ×。
-- hover 时 × 从标题的余量里"长"出来：title `Grow(1)` 让出 16+6，标题被省略号
-  截短、同时降到 0.62 透明度（隐入），× 落在这块安静的区域上，药丸总宽不变，
-  邻居不移动。
-- 脏标记：只在未 hover 且 dirty 时占 `tabDot+2` 的窄位；hover 时让位给 ×。
-- × 自身 hover 才加 `SurfaceHover` 圆形底，平时只有药丸底色。
+- hover 时 × **绝对定位覆盖**在标题尾部（Right 8，垂直居中，ZIndex 2），不占
+  流内宽度：标题一个字都不少，药丸宽度不变，邻居不移动。
+- 真正的"隐入"是 scroll edge 那套：hover（或 dirty）时给标题套
+  `overflowfade.ScrollEdge{Edges:Right, Treatment:Dissolve, Reach:20}`，
+  标题尾部 20 DIP 渐隐进药丸底色，× 落在这块溶开的区域上。
+- 脏标记同样是绝对定位，未 hover 时 4px 点在标题尾部；hover 时让位给 ×。
+- × 自身 hover 才加 `SurfaceHover` 圆形底。
