@@ -81,10 +81,3 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 三个点比 chevron 的细笔画像素多，同 alpha 下会显得更重。禁用态统一收进
 `headerButton`：乘以 0.28（nav 禁用实际落到 ≈0.17，action ≈0.13），形状还在、
 亮度掉下去，不额外加第二个提示。
-
-### 实验 8 — info 换 lucide `list`（2026-12-04）
-
-作者要 "o- / o-" 两行符号。lucide 目录里没有两行版本：`list` 正是
-"圆点+横线"结构，但是三行（`M3 5h.01` ×3 + `M8 5h13` ×3）。按要求不自绘，
-直接换 `icons.List()`。若 16px 下三行偏密，备选 `align-left`（纯横线）、
-`table-properties`（带框表格）。
