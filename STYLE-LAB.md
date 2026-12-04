@@ -120,3 +120,10 @@ tab strip 的 nav/plus/info/more 与文档 header 的按钮原来都是 6，side
 只在两条 band 的高度内（y 0..88）画，而且是三条**不同原点**的列：
 sidebar `10+8=18`、tab strip `panel+12`、header `panel+8+12=panel+20`。
 画出来就能看到三者不重合——这不是错，是三个容器的内边距。
+
+### 实验 18 — 网格坐标修正 + fontlab 面板退休（2026-12-04）
+
+- 三条 padding 线原来用 `a.panelW`（只在开关面板时刷新的缓存），侧栏被拖动后仍是默认
+  156，于是线画到 168/176 去了。改用 `a.panelWidth`（拖动会更新），真值 228 → 240/248。
+- fontlab 的独立窗口和 `View → Font Lab` 撤掉：它的四行早已注册进 Style Lab 面板，
+  两个入口是同一个职责。`build-fontlab.sh` 改为同时挂 `fontlab,stylelab`。

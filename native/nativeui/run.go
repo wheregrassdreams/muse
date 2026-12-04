@@ -42,11 +42,7 @@ func Run(deps Dependencies) error {
 		OnWindow:    a.attachWindow,
 		InstallMenu: a.installNativeMenu,
 		OnReady:     func() { a.startupFromEnvironment() },
-		OnStarted: func() {
-			if fontlab.Enabled() {
-				a.openFontLabWindow()
-			}
-		},
+
 		OnThemeUpdated:  a.invalidate,
 		OnLocaleChanged: func(string) { a.invalidate() },
 		IsDirty: func() bool {
@@ -272,20 +268,12 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 			a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 		})},
 	}
-	if fontlab.Enabled() || stylelab.Enabled() {
-		// Development-only, so these are not in the localized menu: the labs
-		// themselves are the only place the entries exist.
-		viewItems = append(viewItems, mygo.Separator())
-		// With the Style Lab built in, the font rows live inside its panel:
-		// one window tunes the type and the style together.
-		if fontlab.Enabled() && !stylelab.Enabled() {
-			viewItems = append(viewItems,
-				&mygo.MenuItem{Label: "Font Lab", Accelerator: "CmdOrCtrl+Alt+L", Click: click(a.toggleFontLabWindow)})
-		}
-		if stylelab.Enabled() {
-			viewItems = append(viewItems,
-				&mygo.MenuItem{Label: "Style Lab", Accelerator: "CmdOrCtrl+Alt+S", Click: click(a.toggleStyleLabWindow)})
-		}
+	if stylelab.Enabled() {
+		// Development-only, so it is not in the localized menu: the lab is the
+		// only place the entry exists. The font rows register into the same
+		// panel, so this is the one window a lab build opens.
+		viewItems = append(viewItems, mygo.Separator(),
+			&mygo.MenuItem{Label: "Style Lab", Accelerator: "CmdOrCtrl+Alt+S", Click: click(a.toggleStyleLabWindow)})
 	}
 	viewItems = append(viewItems, mygo.Separator(),
 		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})

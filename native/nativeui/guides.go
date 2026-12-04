@@ -61,7 +61,14 @@ func (a *App) renderGuides(c *ui.Context) {
 		// the sidebar's body padding plus a row's, the tab strip's own inset,
 		// and the document header's inset inside the card. Drawing them is how
 		// the drift between the three origins shows.
-		if panel := a.panelW; panel > 0 {
+		// The dragged width, not the cached one: panelW is only refreshed when
+		// the panel is toggled, so a resized sidebar left these lines at the
+		// panel's default and they read as drift in the grid itself.
+		panel := a.panelWidth
+		if panel <= 0 {
+			panel = a.panelW
+		}
+		if panel > 0 {
 			columns := []float32{
 				10 + 8,         // sidebar: body padding + row padding
 				panel + 12,     // tab strip: barPadding from the canvas

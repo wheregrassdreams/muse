@@ -147,7 +147,6 @@ type App struct {
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
 	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	fontLabWindow      *mygo.Window
 	styleLabWindow     *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
