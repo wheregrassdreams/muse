@@ -740,12 +740,14 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	// A row that is not the current one sits a step below it, so the list has
 	// one lit row instead of twenty equally loud ones.
 	labelInk := theme.SidebarTextQuiet(dark)
+	iconInk := theme.SidebarIcon(dark)
 	if selected {
 		labelInk = theme.SidebarText(dark)
+		iconInk = theme.SidebarIconActive(dark)
 	}
 	var iconEl, textEl ui.Element
 	row.Children(func() {
-		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(dark))
+		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(iconInk)
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			textEl = ui.Text(c, label).FontSize(13).FontWeight(500).
 				TextColor(labelInk).SingleLine().Ellipsis("…")
@@ -1024,7 +1026,11 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 				ui.Icon(c, glyph).Size(9, 9).TextColor(theme.SidebarIconQuiet(dark))
 			})
 		}
-		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
+		rowIconInk := theme.SidebarIcon(dark)
+		if row.Selected {
+			rowIconInk = theme.SidebarIconActive(dark)
+		}
+		ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(rowIconInk)
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			ink := theme.SidebarTextQuiet(dark)
 			if row.Selected {
