@@ -58,6 +58,13 @@ reset() {
 }
 
 build() {
+  # The window runs from the very file this is about to rewrite. On WSL the
+  # write is not blocked by the running process, and the running app's code
+  # pages change under it: it then dies with a corrupted symbol table. Close
+  # the window before saving, or let this script stop it first.
+  if [ "$target" = windows ] && tasklist.exe 2>/dev/null | grep -qi 'Muse.exe'; then
+    echo "warning: a Muse.exe is still running; rebuilding under it corrupts that window" >&2
+  fi
   if [ "$target" = windows ]; then
     # bleve is the pure-Go backend, so the exe cross-builds here without a C
     # toolchain, and the host's own signing means nothing to it.
