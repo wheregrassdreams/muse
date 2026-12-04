@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/stylelab"
+	"muse/theme"
 )
 
 // openStyleLabWindow gives the style switches a window of their own. The lab
@@ -15,6 +16,9 @@ func (a *App) openStyleLabWindow() {
 	if a == nil || !stylelab.Enabled() || a.openToolWindow == nil {
 		return
 	}
+	// The saved background move is a property of the window, not of the panel:
+	// apply it before the panel is up, so the first frame already has it.
+	theme.SetBackgroundShift(float32(stylelab.Brightness()) / 100)
 	if a.styleLabWindow != nil && !a.styleLabWindow.IsDestroyed() {
 		a.styleLabWindow.Show()
 		a.styleLabWindow.Focus()

@@ -54,6 +54,11 @@ func SetTabClose(string) {}
 func Guides() bool   { return false }
 func SetGuides(bool) {}
 
+// Brightness and SetBrightness exist for the same reason: a normal build has
+// no window move to apply.
+func Brightness() int   { return 0 }
+func SetBrightness(int) {}
+
 // RenderPanel and RenderWindow draw nothing: a normal build has no panel.
 func RenderPanel(c *ui.Context, changed func())                  {}
 func RenderWindow(c *ui.Context, changed func(), onClose func()) {}

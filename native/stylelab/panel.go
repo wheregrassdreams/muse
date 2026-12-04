@@ -3,6 +3,8 @@
 package stylelab
 
 import (
+	"strconv"
+
 	"github.com/egoist/mygo/ui"
 
 	"muse/theme"
@@ -29,7 +31,7 @@ const (
 // WindowHeight is the card's own height: the padding, the header and the two
 // groups. RegisterSection adds a section's height to it before any window
 // opens, so a panel with the font rows in it is taller.
-var WindowHeight int = 235
+var WindowHeight int = 300
 
 // opt is one choice in a segmented group.
 type opt struct {
@@ -49,6 +51,17 @@ var (
 	guidesOptions = []opt{
 		{label: "Off", value: GuideOff},
 		{label: "On", value: GuideOn},
+	}
+	// Brightness moves the window's own surfaces: the canvas, the chrome band
+	// and the paper together, so a pass can judge the whole window at another
+	// level. Five steps is enough to see the direction; the exact value is an
+	// eye call, not a measurement.
+	brightnessOptions = []opt{
+		{label: "-20", value: "-20"},
+		{label: "-10", value: "-10"},
+		{label: "0", value: "0"},
+		{label: "+10", value: "10"},
+		{label: "+20", value: "20"},
 	}
 )
 
@@ -95,6 +108,12 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 		}
 		renderGroup(c, "Guides", guidesOptions, guides, func(value string) {
 			SetGuides(value == GuideOn)
+			notify(changed)
+		})
+		renderGroup(c, "Background", brightnessOptions, strconv.Itoa(Brightness()), func(value string) {
+			percent, _ := strconv.Atoi(value)
+			SetBrightness(percent)
+			theme.SetBackgroundShift(float32(percent) / 100)
 			notify(changed)
 		})
 		// The sections other development harnesses registered: the font lab

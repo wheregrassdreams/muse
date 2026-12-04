@@ -14,14 +14,49 @@ const ChromeBand float32 = 44
 // semantic colors instead of hard-coded hex values so light and dark mode
 // stay in step. The neutral greys deliberately avoid the warm/beige cast the
 // first pass picked up from the prototype's wallpaper.
+// backgroundShift moves the window's own surfaces together — canvas, chrome
+// and paper — so a style pass can judge the whole window at another
+// brightness without editing the tokens. Zero is exactly today's colours.
+var backgroundShift float32
+
+// SetBackgroundShift moves those three surfaces toward white (positive) or
+// black (negative), clamped so a lab pass cannot turn the window into a solid.
+func SetBackgroundShift(v float32) {
+	if v < -0.6 {
+		v = -0.6
+	}
+	if v > 0.6 {
+		v = 0.6
+	}
+	backgroundShift = v
+}
+
+// BackgroundShift reports the current move, for a harness that needs to draw
+// its own preview of it.
+func BackgroundShift() float32 { return backgroundShift }
+
+// shifted applies the move to one surface colour.
+func shifted(c ui.Color) ui.Color {
+	if backgroundShift == 0 {
+		return c
+	}
+	target := ui.RGB(0, 0, 0)
+	t := -backgroundShift
+	if backgroundShift > 0 {
+		target, t = ui.RGB(255, 255, 255), backgroundShift
+	}
+	moved := c.Mix(target, t)
+	return moved.Alpha(float32(c.A) / 255)
+}
+
 func Canvas(dark bool) ui.Color {
 	if dark {
 		// The window's base reads as a dark room, not a black one. Only the base
 		// lifts: the paper above it is already a layer of its own, and brightening
 		// that would wash the page the content sits on.
-		return ui.Hex("#1e1e1e")
+		return shifted(ui.Hex("#1e1e1e"))
 	}
-	return ui.Hex("#e5e5e5")
+	return shifted(ui.Hex("#e5e5e5"))
 }
 
 // Chrome is the separate tab-strip surface used above a flush editor. It is
@@ -29,16 +64,16 @@ func Canvas(dark bool) ui.Color {
 // window's base background left exposed.
 func Chrome(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#141414")
+		return shifted(ui.Hex("#141414"))
 	}
-	return ui.Hex("#d9d9d9")
+	return shifted(ui.Hex("#d9d9d9"))
 }
 
 func Paper(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#202020")
+		return shifted(ui.Hex("#202020"))
 	}
-	return ui.Hex("#fbfbfb")
+	return shifted(ui.Hex("#fbfbfb"))
 }
 
 // Slot is the recessed surface a block sits in when it holds something other

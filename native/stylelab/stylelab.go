@@ -74,14 +74,17 @@ var lab struct {
 	iconSet  string
 	tabClose string
 	guides   bool
+	// brightness is the window's background move in percent, from -20 to 20.
+	brightness int
 }
 
 // savedState is the on-disk shape. Unknown or missing fields fall back to the
 // defaults, so a file written by an older lab still opens.
 type savedState struct {
-	IconSet  string `json:"iconSet"`
-	TabClose string `json:"tabClose"`
-	Guides   bool   `json:"guides"`
+	IconSet    string `json:"iconSet"`
+	TabClose   string `json:"tabClose"`
+	Guides     bool   `json:"guides"`
+	Brightness int    `json:"brightness"`
 }
 
 func init() {
@@ -100,7 +103,34 @@ func init() {
 			lab.tabClose = Hover
 		}
 		lab.guides = loaded.Guides
+		if loaded.Brightness >= -20 && loaded.Brightness <= 20 {
+			lab.brightness = loaded.Brightness
+		}
 	}
+}
+
+// Brightness is the window's background move in percent, -20 to 20.
+func Brightness() int {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.brightness
+}
+
+// SetBrightness moves the window's backgrounds and saves the choice.
+func SetBrightness(percent int) {
+	if percent < -20 {
+		percent = -20
+	}
+	if percent > 20 {
+		percent = 20
+	}
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.brightness == percent {
+		return
+	}
+	lab.brightness = percent
+	saveLocked()
 }
 
 // IconSet is the icon set the app should draw with.
@@ -195,9 +225,10 @@ func readState() (savedState, error) {
 // dialog in the middle of a comparison.
 func saveLocked() {
 	data, err := json.MarshalIndent(savedState{
-		IconSet:  lab.iconSet,
-		TabClose: lab.tabClose,
-		Guides:   lab.guides,
+		IconSet:    lab.iconSet,
+		TabClose:   lab.tabClose,
+		Guides:     lab.guides,
+		Brightness: lab.brightness,
 	}, "", "  ")
 	if err != nil {
 		log.Printf("stylelab: cannot encode choices: %v", err)
