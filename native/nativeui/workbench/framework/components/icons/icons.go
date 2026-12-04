@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
+	"muse/stylelab"
 	"muse/ui/iconlibrary"
 )
 
@@ -21,7 +22,17 @@ const fineStroke = "1.5"
 
 // Lookup adapts one catalog entry to a MyGo SVG. The parsed SVG is shared and
 // immutable; callers apply their own size and color when rendering it.
+//
+// Under the Style Lab's Solar setting, a mapped id comes from the Solar table
+// instead; uncompiled labs and unmapped ids take the catalog path. The two
+// tables keep separate caches, so toggling the set never leaves one set's
+// parse in the other's map.
 func Lookup(id string) (*ui.SVG, bool) {
+	if stylelab.IconSet() == stylelab.Solar {
+		if icon, ok := solarIcon(id); ok {
+			return icon, true
+		}
+	}
 	if cached, ok := parsed.Load(id); ok {
 		return cached.(*ui.SVG), true
 	}
@@ -42,6 +53,11 @@ func Lookup(id string) (*ui.SVG, bool) {
 // beside Lookup's, so a frame neither parses nor re-strokes anything. It
 // panics on an id outside the catalog, as the named accessors below do.
 func Fine(id string) *ui.SVG {
+	if stylelab.IconSet() == stylelab.Solar {
+		if icon, ok := solarFineIcon(id); ok {
+			return icon
+		}
+	}
 	if cached, ok := fine.Load(id); ok {
 		return cached.(*ui.SVG)
 	}
