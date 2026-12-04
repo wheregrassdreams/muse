@@ -90,9 +90,9 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		// the dirty mark are the page's own information, not chrome.
 		ui.Box(c).Width(6).Shrink(0)
 		if model.Properties {
-			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, tint, dispatch, HeaderOpenProperties)
+			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
 		} else {
-			info := headerButton(c, icons.Info(), locales.DocumentInfo(), false, tint, nil)
+			info := headerButton(c, icons.Info(), locales.DocumentInfo(), true, actionInk(dark), nil)
 			info.Menu(func(menu *ui.Menu) {
 				for _, item := range model.InfoItems {
 					menu.Item(item)
@@ -103,7 +103,7 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 				}
 			})
 		}
-		more := headerButton(c, icons.More(), locales.DocumentMore(), false, tint, nil)
+		more := headerButton(c, icons.More(), locales.DocumentMore(), true, actionInk(dark), nil)
 		more.Menu(func(menu *ui.Menu) {
 			if model.CanExport {
 				menu.Submenu(locales.DocumentExport(), func(export *ui.Menu) {
@@ -143,16 +143,18 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 }
 
 func headerIcon(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, dispatch func(HeaderAction), action HeaderActionKind) {
-	fn := func() { dispatchHeader(dispatch, action) }
-	if !enabled {
-		tint = tint.Alpha(0.30)
-	}
-	headerButton(c, icon, label, enabled, tint, fn)
+	headerButton(c, icon, label, enabled, tint, func() { dispatchHeader(dispatch, action) })
 }
 
+// headerButton draws one header control. enabled is the only state the row
+// has, so it is spent on ink: a dead control keeps its shape and loses its
+// brightness, which is the difference the eye reads without a second cue.
 func headerButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, fn func()) ui.Element {
 	b := ui.ButtonBase(c).Width(26).Height(26).Radius(6).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
+	if !enabled {
+		tint = tint.Alpha(0.28)
+	}
 	if b.Hovered() && enabled {
 		b.Background(c.Theme().SurfaceHover)
 	}
@@ -177,6 +179,16 @@ func chromeInk(dark bool) ui.Color {
 		return ui.RGBA(255, 255, 255, 0.58)
 	}
 	return ui.RGBA(0, 0, 0, 0.55)
+}
+
+// actionInk is the right cluster's ink. A circle and three dots carry more
+// pixels than a chevron's stroke, so the same alpha reads heavier there: at
+// 0.46 the two groups look equally quiet, and the row keeps one weight.
+func actionInk(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.46)
+	}
+	return ui.RGBA(0, 0, 0, 0.44)
 }
 
 // routeInk and nameInk split a location. The folders are the way there and

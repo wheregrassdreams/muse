@@ -74,3 +74,10 @@
 - `tabs/view.go`：`barPadding` 8 → 12。
 - `header.go`：新增 `chromeInset = 12`，左右一致（左侧另加 `bar.Left`）。
 选 12 而不是 8，是因为卡片圆角 14：8 会让控件的 hover 底色切进圆弧。
+
+### 实验 7 — 右侧按钮降墨（2026-12-04）
+
+info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一档 —— 圆环和
+三个点比 chevron 的细笔画像素多，同 alpha 下会显得更重。禁用态统一收进
+`headerButton`：乘以 0.28（nav 禁用实际落到 ≈0.17，action ≈0.13），形状还在、
+亮度掉下去，不额外加第二个提示。
