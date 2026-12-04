@@ -940,7 +940,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	// from a note canvas anchors inside the pane that is on screen now.
 	a.overlayPane = pane
 	if a.commandPalette != nil {
-		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
+		a.commandPalette.Render(c, a.dispatchCommandPaletteCommand)
 	}
 	if a.workspaceSearch != nil && a.workspaceSearch.IsOpen() {
 		a.renderWorkspaceSearch(c)

@@ -1666,21 +1666,13 @@ func (a *App) closeCommandPalette() {
 	}
 }
 
-func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
-	if a == nil || a.commandPalette == nil {
+// dispatchCommandPaletteCommand runs the command the palette chose.
+func (a *App) dispatchCommandPaletteCommand(id commandpalette.CommandID) {
+	if a == nil || id == "" {
 		return
 	}
-	routed := a.commandPalette.Apply(action)
-	switch routed.Kind {
-	case commandpalette.Execute:
-		a.runPaletteCommand(routed.ID)
-	case commandpalette.Dismiss:
-		a.invalidate()
-	case 0:
-		if action.Kind == commandpalette.QueryChanged || action.Kind == commandpalette.MoveSelection {
-			a.invalidate()
-		}
-	}
+	a.runPaletteCommand(id)
+	a.invalidate()
 }
 
 func (a *App) runPaletteCommand(id commandpalette.CommandID) {
@@ -1718,12 +1710,6 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	default:
 		// The host emits Execute only for an ID in its visible candidate list.
 		a.invalidate()
-	}
-}
-
-func (a *App) commandPaletteDialog(c *ui.Context) {
-	if a != nil && a.commandPalette != nil {
-		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
 }
 

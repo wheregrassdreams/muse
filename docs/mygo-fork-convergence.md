@@ -49,19 +49,24 @@
   - 视觉：`cmd/mdshot` 渲染 `testdata/all-syntax.md` 与 `testdata/playground.md`
     的 PNG，在浅色与深色两套主题下与 v0.10 树逐字节相同（SHA-256 一致），
     说明解析器换实现没有动到只读视图的像素。
+- **已换（追加）：命令面板 → `ui/command`**（用户拍板接受新外观）。
+  `nativeui/workbench/features/commandpalette` 只保留目录、宿主与 Hint→Shortcut 的
+  解析，渲染、搜索、键盘、滚动与无障碍交给 MyGo；外观是居中的 48 DIP 行、
+  平台化快捷键标签、无底部计数，选中行沿用 `theme.RowSelected`（见
+  `paletteTheme`）。代码 341→194 行，测试 314→126 行；命令执行路径不变。
 - **还没换的（都是 UI 可见或会改行为，为了保持外观先不动）**：
   1. 只读 Markdown 视图（`nativeui/workbench/framework/markdown`，3,633 行）→
      `ui/markdown`：预览卡、链接预览、反链、目录、notepreview 的排版、Mark 高亮与
      高度估算要整体重做，Mermaid/公式/图片要走 `Code`/`Math`/`LoadImage` 钩子；
-  2. 命令面板（341 行）→ `ui/command`：调色板/列表的外观由 mygo 决定，字号、间距、
-     图标、悬停样式都会变；
-  3. 网络图片（`markdown/images` 约 800 行抓取与缓存）→ `ui/netimage`：它是元素级
+     试排后字号/行距/配色可以对齐，但软换行、代码卡、表格、`Marks` 与预览预算
+     仍没有对应 API，净省只有约 1.1–1.4k 行，先不动；
+  2. 网络图片（`markdown/images` 约 800 行抓取与缓存）→ `ui/netimage`：它是元素级
      API，编辑器是 painter 级，接进来要改图片宿主；
-  4. 剪贴板 flavours（`native/copy` 598 行）→ `ui/richtext` 的 codec 与 `transfer`：
+  3. 剪贴板 flavours（`native/copy` 598 行）→ `ui/richtext` 的 codec 与 `transfer`：
      上游作用于它自己的富文本模型，不是我们的 Block；
-  5. `platform/cachepath`（38 行）→ `mygo.App.Path(PathCache)`：会失去
+  4. `platform/cachepath`（38 行）→ `mygo.App.Path(PathCache)`：会失去
      `MUSE_CACHE_DIR` 的测试隔离，收益太小；
-  6. 递归文件监视（`vault/watch` 392 行 + `platform/.../watcher` 118 行）→
+  5. 递归文件监视（`vault/watch` 392 行 + `platform/.../watcher` 118 行）→
      `mygo.WatchFiles`：它的快照式监视在 Linux/Windows 默认最多 8192 个条目
      （`MaxEntries`），大 vault 会直接 `ErrWatchLimit`；我们的适配器按目录挂句柄，
      不受这个上限约束，所以先保留。

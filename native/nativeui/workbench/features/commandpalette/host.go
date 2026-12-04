@@ -1,87 +1,68 @@
 package commandpalette
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/command"
+	"muse/locales"
+)
 
-// Host owns the command palette's transient interaction state and the command
-// candidates supplied by the composition root. It projects candidates for the
-// view and returns typed intent; it never owns command availability or effects.
+// Host owns the palette's state and the candidate snapshot. It never owns
+// command availability or effects: the composition root builds the catalog and
+// runs the CommandID the palette reports.
 type Host struct {
-	state    Handle
-	commands []Command
+	state command.State
+	items []command.Item
 }
 
-func NewHost() *Host { return &Host{state: NewHandle()} }
+func NewHost() *Host { return &Host{} }
 
 // Open replaces the candidate snapshot and opens a fresh query session.
 func (h *Host) Open(commands []Command) {
+	if h == nil {
+		return
+	}
 	h.SetCommands(commands)
-	h.state.Open()
+	h.state.Open = true
+	h.state.Query = ""
+	h.state.Label = locales.CommandPaletteTitle()
+	h.state.Placeholder = locales.CommandPalettePlaceholder()
+	h.state.EmptyText = locales.CommandPaletteNoMatch()
 }
 
-// SetCommands refreshes candidates without changing query or selection state.
+// SetCommands refreshes candidates without changing the query or the choice.
 func (h *Host) SetCommands(commands []Command) {
-	h.ensureState()
-	h.commands = append(h.commands[:0], commands...)
+	if h == nil {
+		return
+	}
+	h.items = h.items[:0]
+	for _, command := range commands {
+		h.items = append(h.items, command.item())
+	}
 }
 
 func (h *Host) Close() {
-	h.ensureState()
-	h.state.Close()
-}
-
-func (h *Host) IsOpen() bool { return h != nil && h.state.IsOpen() }
-
-// ViewModel returns the current filtered and selected command projection.
-func (h *Host) ViewModel() ViewModel {
 	if h == nil {
-		return ViewModel{}
-	}
-	return h.state.ViewModel(h.commands)
-}
-
-// Apply consumes presentation actions and returns only intents that the root
-// must route. Query and selection changes remain inside this feature. Execute
-// is accepted only for a currently visible candidate and carries its stable ID.
-func (h *Host) Apply(action Action) Action {
-	if h == nil {
-		return Action{}
-	}
-	switch action.Kind {
-	case QueryChanged, MoveSelection:
-		h.state.Apply(action)
-		return Action{}
-	case Dismiss:
-		h.Close()
-		return Action{Kind: Dismiss}
-	case Execute:
-		for _, command := range h.ViewModel().Commands {
-			if action.ID != "" && command.ID == action.ID {
-				h.Close()
-				return Action{Kind: Execute, ID: command.ID}
-			}
-		}
-	}
-	return Action{}
-}
-
-// Render renders the current projection and dispatches typed root intents when
-// the user selects a command or dismisses the palette. The callback carries no
-// app-specific behavior and may only route the resulting action.
-func (h *Host) Render(c *ui.Context, dispatch func(Action)) {
-	if h == nil || !h.IsOpen() {
 		return
 	}
-	Render(c, h.ViewModel(), func(action Action) {
-		if routed := h.Apply(action); routed.Kind != 0 {
-			if dispatch != nil {
-				dispatch(routed)
-			}
-		}
-	})
+	h.state.Open = false
+	h.state.Query = ""
 }
 
-func (h *Host) ensureState() {
-	if h.state.state == nil {
-		h.state = NewHandle()
+func (h *Host) IsOpen() bool { return h != nil && h.state.Open }
+
+// Render shows the palette, in Muse's colors, and dispatches the command the
+// user chose. It is called every frame, open or closed, so the palette can
+// clear its query and report a choice made while it closes.
+func (h *Host) Render(c *ui.Context, dispatch func(CommandID)) {
+	if h == nil {
+		return
+	}
+	prev := c.Theme()
+	pal := paletteTheme(prev)
+	c.SetTheme(&pal)
+	id, chosen := command.Palette(c, &h.state, h.items)
+	c.SetTheme(prev)
+	if chosen && id != "" && dispatch != nil {
+		dispatch(CommandID(id))
 	}
 }
