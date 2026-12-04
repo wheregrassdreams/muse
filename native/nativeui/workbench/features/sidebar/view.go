@@ -360,7 +360,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	labels := model.Labels.withDefaults()
-	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 10).Children(func() {
+	// Twelve, not ten: the list's content then starts on the chrome grid's
+	// twenty (twelve here plus a row's own eight), the same column the
+	// document header's first control stands on.
+	ui.Column(c).Fill().Background(ui.Transparent).Padding(0, 12).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// One rule, under the identity row: the vault's own line is the only
