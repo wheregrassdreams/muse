@@ -159,10 +159,21 @@ EOF
   rm -rf -- "$dir"
   mkdir -p "$dir"
   say "rendering $label ($sha)"
-  if ! ( cd "$wt/native" && \
+  render_log="$work/render-$sha.log"
+  status_file="$work/render-$sha.status"
+  rm -f "$status_file"
+  { ( cd "$wt/native" && \
       MUSE_SHOT_DIR="$dir" MUSE_SEARCH_BACKEND=bleve \
-      sh "$wt/scripts/go.sh" test ./nativeui -run '^TestShots$' -count=1 ${MUSE_SHOT_TEST_ARGS:-} ); then
+      sh "$wt/scripts/go.sh" test ./nativeui -run '^TestShots$' -count=1 ${MUSE_SHOT_TEST_ARGS:-} ) 2>&1; \
+    printf '%s\n' "$?" > "$status_file"; } | tee "$render_log"
+  status=$(cat "$status_file")
+  if [ "$status" -ne 0 ]; then
     echo "shots: rendering $label failed" >&2
+    return 1
+  fi
+  if grep -q 'text will not show' "$render_log"; then
+    echo "shots: Pango could not be loaded, so the screenshots have no text" >&2
+    echo "       install Pango/cairo/fontconfig, or set LD_LIBRARY_PATH to them" >&2
     return 1
   fi
   if ! ls "$dir"/*.png >/dev/null 2>&1; then
