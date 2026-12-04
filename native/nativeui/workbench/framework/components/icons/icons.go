@@ -79,12 +79,18 @@ func must(id string) *ui.SVG {
 	return icon
 }
 
-func New() *ui.SVG            { return must("square-pen") }
-func Home() *ui.SVG           { return must("house") }
-func Inbox() *ui.SVG          { return must("inbox") }
-func Clock() *ui.SVG          { return must("clock") }
-func Archive() *ui.SVG        { return must("archive") }
-func Grid() *ui.SVG           { return must("layout-grid") }
+func New() *ui.SVG     { return must("square-pen") }
+func Home() *ui.SVG    { return must("house") }
+func Inbox() *ui.SVG   { return must("inbox") }
+func Clock() *ui.SVG   { return must("clock") }
+func Archive() *ui.SVG { return must("archive") }
+func Grid() *ui.SVG    { return must("layout-grid") }
+
+// AllNotes is the destination that holds every note. A stack of pages reads as
+// "all the notes"; the four-square grid it replaces read as a view switch, the
+// same mark the library's grid button uses, so the two said different things
+// with one symbol.
+func AllNotes() *ui.SVG       { return must("files") }
 func List() *ui.SVG           { return must("list") }
 func Coffee() *ui.SVG         { return must("coffee") }
 func Calendar() *ui.SVG       { return must("calendar") }
