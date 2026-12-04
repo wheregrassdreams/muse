@@ -42,6 +42,11 @@ func Lookup(id string) (*ui.SVG, bool) {
 // beside Lookup's, so a frame neither parses nor re-strokes anything. It
 // panics on an id outside the catalog, as the named accessors below do.
 func Fine(id string) *ui.SVG {
+	// Solar's linear marks are already drawn at the fine weight, so the
+	// re-stroke pass would be a no-op on them.
+	if icon, ok := solarIcon(id); ok {
+		return icon
+	}
 	if cached, ok := fine.Load(id); ok {
 		return cached.(*ui.SVG)
 	}
@@ -56,6 +61,9 @@ func Fine(id string) *ui.SVG {
 }
 
 func must(id string) *ui.SVG {
+	if icon, ok := solarIcon(id); ok {
+		return icon
+	}
 	icon, ok := Lookup(id)
 	if !ok {
 		panic("nativeui/icons: missing catalog icon " + id)

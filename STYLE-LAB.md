@@ -81,3 +81,17 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 三个点比 chevron 的细笔画像素多，同 alpha 下会显得更重。禁用态统一收进
 `headerButton`：乘以 0.28（nav 禁用实际落到 ≈0.17，action ≈0.13），形状还在、
 亮度掉下去，不额外加第二个提示。
+
+### 实验 11（分叉 lab/solar）— 换 Solar linear 图标试水（2026-12-04）
+
+来源 @solar-icons/react 2.8.0（MIT，© 2024 Hakim Saoudi），只取 linear 样式。
+它们是 24 viewBox、stroke 1.5、fill none —— 正好和 lucide 的 Fine 权重一致。
+
+映射 17 个（rail / tabs / header 上最先被看到的）：
+file-text→document-text、chevron-left/right→alt-arrow-*、info→info-circle、
+ellipsis→menu-dots、x→close、plus→add、house→home、clock→clock-circle、
+archive→archive、layout-grid→widget、sparkles→stars、sun/moon、settings、
+folder→folder、files→documents。没映射的（search、image、panel 等）继续用 lucide。
+
+实现：`icons/solar.go` 一张 id→SVG 表，`must()` / `Fine()` 先查它，查不到回落
+catalog —— 所以删掉这个文件就回到原图标，调用点一行都不用动。
