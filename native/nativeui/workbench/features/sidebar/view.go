@@ -307,7 +307,7 @@ const (
 	rowSlot = 8
 	// rowIndent is how far one level of the tree moves a row in.
 	rowIndent    = 16
-	rowRadius    = 8
+	rowRadius    = 12
 	footerHeight = 32
 	// The brand row holds the app's name only when the panel is at least
 	// this wide; below it the name would truncate to an ellipsis, so the
