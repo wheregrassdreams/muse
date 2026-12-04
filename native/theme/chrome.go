@@ -174,9 +174,9 @@ const (
 // the glyph into a second headline instead of the row's mark.
 func SidebarIconActive(dark bool) ui.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.80)
+		return ui.RGBA(255, 255, 255, 0.74)
 	}
-	return ui.RGBA(0, 0, 0, 0.80)
+	return ui.RGBA(0, 0, 0, 0.76)
 }
 
 func SidebarIcon(dark bool) ui.Color {
