@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/markdown"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
 	"muse/workspace"
@@ -176,9 +177,23 @@ func renderTabPreviewMiniature(c *ui.Context, page tabPreviewPage, scroll, inner
 		TransformOrigin(0, 0).Scale(k, k).IgnoreInput(true).
 		Children(func() {
 			ui.Column(c).Fill().Padding(0, tabPreviewPagePadX).Children(func() {
-				markdownui.View(c, page.doc, page.options).Scrollbars(false)
+				// The miniature draws the page at k, so a picture needs the
+				// page column at k of its width, not the page's full density.
+				options := page.options
+				options.ImageTargetWidth = tabPreviewImageTargetWidth(k)
+				markdownui.View(c, page.doc, options).Scrollbars(false)
 			})
 		})
+}
+
+// tabPreviewImageTargetWidth is the device pixels a picture on the miniature
+// page can show: the page column at the card's scale. The loader never
+// upscales, so a smaller picture keeps its own pixels.
+func tabPreviewImageTargetWidth(scale float32) int {
+	if scale <= 0 {
+		return 0
+	}
+	return imagebitmap.TargetWidth(tabPreviewPageColumn * scale)
 }
 
 // tabPreviewScale is the page's uniform scale inside an inner rect: it fits

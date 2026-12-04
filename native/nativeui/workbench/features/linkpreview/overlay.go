@@ -63,11 +63,11 @@ func (h handle) SetOverlayHovered(hovered bool, now time.Time) {
 	h.setOverlayHoveredAt(hovered, now)
 }
 
-func (h handle) AdvanceImage(now time.Time) (time.Duration, *ui.Bitmap) {
+func (h handle) StillImage() *ui.Bitmap {
 	if h.state == nil {
-		return 0, nil
+		return nil
 	}
-	return h.state.AdvanceImage(now)
+	return h.state.StillImage()
 }
 
 // Tick advances the dwell and leave-grace lifecycle. It returns whether the
@@ -172,10 +172,10 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	if ports.ResolveImage != nil {
 		if imagePath, ok := ports.ResolveImage(s.Target); ok && imagePath != "" {
 			s.EnsureImage(imagePath, ports.LoadImage)
-			next, bitmap := s.AdvanceImage(c.Now())
-			if next > 0 {
-				c.After(next)
-			}
+			// A hover card is a still picture: its first frame is enough, and
+			// its clock would repaint the popover for a frame the reader never
+			// asked to see.
+			bitmap := s.StillImage()
 			linkpreviewRenderImage(c, imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
 				h.setOverlayHovered(hovered)
 			})

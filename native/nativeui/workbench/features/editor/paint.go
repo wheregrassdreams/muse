@@ -785,7 +785,11 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 	if panel {
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.panel, Radius: 6}, false)
 	}
-	if o.imagePending {
+	if o.asset != nil && !o.asset.Loaded() {
+		// The box is already the picture's room. Fill it with the quiet
+		// skeleton previews use, so a slow decode reads as a picture on its
+		// way instead of an empty page that later jumps.
+		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.border.Alpha(.35), Radius: 6}, false)
 		label := o.alt
 		if label == "" {
 			label = locales.EditorImageLoading()

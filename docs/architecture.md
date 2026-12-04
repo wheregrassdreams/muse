@@ -141,6 +141,7 @@ native/
 │       │   │   ├── keybindings/   # platform-neutral key strokes and sequence matching
 │       │   │   └── dragdrop/      # cross-feature drag values and native transfer adapters
 │       │   ├── markdown/          # reusable MyGo Markdown and media presentation
+│       │   ├── imagebitmap/       # one renderer bitmap per decoded picture, shared by surfaces
 │       │   ├── diagnostics/       # opt-in runtime and resource diagnostics
 │       │   └── components/        # low-level, cross-feature visual primitives
 │       │       ├── icons/
@@ -225,6 +226,7 @@ Within `framework/`, these are peer infrastructure systems with non-overlapping 
 |---|---|---|
 | `framework/interactions/` | Cross-feature input, commands, focus, context, keybindings, and drag/drop | Shared user interaction mechanics belong together; feature handlers remain with features |
 | `framework/markdown/` | Reusable Markdown drawing consumed by multiple features | Shared presentation is separate from each feature's interaction and lifecycle |
+| `framework/imagebitmap/` | The single MyGo bitmap per decoded image asset, shared by the editor and preview surfaces | Renderer-resource lifetime is neither a feature's nor the decode pipeline's: it is the seam between them |
 | `framework/shell/` | App chrome, event pumping, and toolkit lifecycle | Owns application-frame presentation and runtime, not feature policy |
 | `framework/workspace/` | MyGo presentation of tabs/splits and hosted pane slots | Owns layout projection, not durable layout policy or host lifecycle |
 | `framework/hosting/` | Generic live pane/window host contract and lifecycle | Owns stable host handles and placement across features |
@@ -570,5 +572,6 @@ Measured during the layout checkpoint: baseline `main` at `c250b054` has 68,289 
 - 2026-11-18: Explorer's `filetree` child package owns Explorer-specific tree view mechanics. The parent `features/explorer` package owns a per-window controller, immutable row/model snapshots, toolkit capabilities, and typed feature actions; it adapts those values to application/workspace APIs without taking `*App`. Vault mutation/path/drop rules remain in `application/vault`. `nativeui/dragdrop` owns the cross-feature drag values and native transfer adapter as one capability; do not split its payload into a peer leaf package.
 - 2026-11-18: Sibling boundaries must balance responsibility distribution as well as avoid category/member collisions. `workbench` has two peers (`framework` and `features`); framework capability groups contain only peer systems. A one-child `rendering/markdown` wrapper was flattened to `framework/markdown`; `components` and `dialogs` are pure grouping directories with peer packages, and `search` now groups `workspace` search and `findreplace` as sibling surfaces. Size and depth may differ, but no directory mixes a broad complete feature with a separately extracted peer capability.
 - 2026-11-18: `application/vault` retains the active session aggregate because it owns index/catalog/watcher/link graph/search-index startup, refresh and close fencing. File-operation/catalog use cases, non-session link navigation/index workflows, and icon preferences are separate peers because they are composed outside Session and do not share its resource lifetime. The OS-backed search indexer is a concrete platform capability at `platform/vaultsearchindexer`, with no one-child `platform/process` wrapper.
+- 2026-12-04: `framework/imagebitmap` is the UI-layer owner of the renderer bitmap for one decoded `markdown/images.Asset`. The decode pipeline stays renderer-neutral, and no feature may build a second bitmap for the same asset: the editor, preview cards, tab previews, hover cards and drag thumbnails all share one texture. Its budget bounds the pixels the shared bitmaps keep reachable; an evicted entry is adopted again from the caller that still holds it instead of being uploaded anew.
 
 Do not weaken these criteria to close the goal. If any criterion remains open, keep the goal active and continue the refactor.

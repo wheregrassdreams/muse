@@ -7,9 +7,8 @@
 package previewcard
 
 import (
-	"math"
-
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
@@ -66,11 +65,6 @@ const (
 	// the card's edge, after the fades; a fade over that band would wash the
 	// thumb's ends into the paper.
 	fadeBarBand = 8
-	// previewImageScale is the device pixels per DIP a card's pictures are
-	// decoded for. The renderer paints DIPs onto a Retina surface, so the 2x
-	// pixels are the ones on screen; a card never magnifies its pictures, and
-	// the editor keeps its own source-resolution path.
-	previewImageScale = 2
 )
 
 // TypeRamp is a card's own type scale, named rather than multiplied. A card
@@ -442,7 +436,7 @@ func (m ViewModel) imageTargetWidth() int {
 		return 0
 	}
 	if w := m.contentWidth(); w > 0 {
-		return max(int(math.Ceil(float64(w)*previewImageScale)), 1)
+		return imagebitmap.TargetWidth(w)
 	}
 	return 0
 }

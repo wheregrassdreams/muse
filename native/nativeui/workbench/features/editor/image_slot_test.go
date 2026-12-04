@@ -417,6 +417,10 @@ func TestVimWalkLinesVisitsEveryVirtualLine(t *testing.T) {
 func TestVimWalkOneStopAndExitSlide(t *testing.T) {
 	h, imageAt := pictureBlockHarness(t, 120, 1000, VimWalkOneStop)
 	moveVimIntoPicture(t, h, imageAt, VimWalkOneStop)
+	// Put the frame clock ahead of wall time, so the slide's timeline is the
+	// tester's and every sample below lands at a known progress.
+	h.tt.Advance(time.Second)
+	h.frame()
 	if state, active := h.e.vimImageRowState(); active {
 		t.Fatalf("single-stop walk entered virtual rows: %+v", state)
 	}
@@ -436,7 +440,7 @@ func TestVimWalkOneStopAndExitSlide(t *testing.T) {
 	if !ok {
 		t.Fatal("the destination has no caret geometry")
 	}
-	if !h.e.vimSlideActive(time.Now()) {
+	if !h.e.vimSlideActive(h.tt.Now()) {
 		t.Fatal("leaving the single stop did not start a slide")
 	}
 	immediate, _ := h.e.caretRect(destination)
@@ -444,13 +448,17 @@ func TestVimWalkOneStopAndExitSlide(t *testing.T) {
 	if immediate.Y <= lo || immediate.Y >= hi {
 		t.Fatalf("immediate slide y = %.1f, want between %.1f and %.1f", immediate.Y, lo, hi)
 	}
-	time.Sleep(45 * time.Millisecond)
+	// Drive the slide with the tester's clock, not wall time: on a loaded
+	// machine the 170 ms slide can otherwise finish before the mid sample.
+	h.tt.Advance(vimBlockExitDuration / 2)
+	h.frame()
 	mid, _ := h.e.caretRect(destination)
 	lo, hi = min(immediate.Y, static.Y), max(immediate.Y, static.Y)
 	if mid.Y <= lo || mid.Y >= hi {
 		t.Fatalf("mid-slide y = %.1f, want strictly between %.1f and %.1f", mid.Y, lo, hi)
 	}
-	time.Sleep(vimBlockExitDuration)
+	h.tt.Advance(vimBlockExitDuration / 2)
+	h.frame()
 	if end, _ := h.e.caretRect(destination); math.Abs(float64(end.Y-static.Y)) > .01 {
 		t.Fatalf("slide ended at y %.1f, want %.1f", end.Y, static.Y)
 	}

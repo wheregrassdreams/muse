@@ -154,11 +154,19 @@ func (l *Loader) Load(src string, options LoadOptions, onSize, onLoad func()) *A
 			a.fail(err)
 			return
 		}
+		// Publish the source's dimensions from the bytes this read already
+		// holds, before the pixel job waits for a decode slot. A page with
+		// several pictures then reserves every box while the first pixels are
+		// still decoding, instead of growing a line at a time.
+		if size, ok := IntrinsicSize(data); ok {
+			a.publishIntrinsicSize(size)
+		}
 		SubmitDecode(func() {
 			// Decode at the bucket's width, not the requested one: every
 			// request inside the bucket then draws from at least its own
-			// pixels, so a window drag never softens a picture.
-			decoded, decodeErr := DecodeAt(data, width, a.publishIntrinsicSize)
+			// pixels, so a window drag never softens a picture. The header
+			// was published above, so the decode reports no size of its own.
+			decoded, decodeErr := DecodeAt(data, width, nil)
 			data = nil
 			a.finish(decoded, decodeErr)
 		})

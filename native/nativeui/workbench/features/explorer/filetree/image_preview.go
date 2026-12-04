@@ -6,8 +6,14 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
+
+// imageHoverDIP is the width the 280x220 hover card decodes a picture for. The
+// shared display density turns it into device pixels, so the thumbnail is sharp
+// without keeping the source's plane for a box at most 254 DIP wide.
+const imageHoverDIP float32 = 280
 
 // ImagePreview is the presentation input for the hover preview rendered next
 // to a file-tree row. The caller owns the hovered path and cache capability.
@@ -26,14 +32,13 @@ func RenderImagePreview(c *ui.Context, preview ImagePreview) bool {
 	if preview.Path == "" {
 		return false
 	}
-	asset := markdownui.LoadImageAssetWithLocalFiles(preview.Path, "", preview.LocalFiles, preview.CacheStore, nil, preview.OnLoad)
+	asset := markdownui.LoadImageAssetForDisplay(preview.Path, "", imagebitmap.TargetWidth(imageHoverDIP), preview.LocalFiles, preview.CacheStore, nil, preview.OnLoad)
 	if asset == nil {
 		return false
 	}
-	if next, _ := asset.Advance(c.Now()); next > 0 {
-		c.After(next)
-	}
-	bmp := asset.Bitmap()
+	// A thumbnail is a still picture: it shows one frame and never moves the
+	// animation's clock.
+	bmp := asset.BitmapStill()
 	vw, vh := c.Size()
 	boxRect := PlaceImagePreview(ui.Rect{W: vw, H: vh}, preview.Anchor, 280, 220)
 	t := c.Theme()

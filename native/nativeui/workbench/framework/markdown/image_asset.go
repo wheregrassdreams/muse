@@ -9,14 +9,18 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/imagebitmap"
 )
 
 // ImageAsset adapts a feature-owned neutral image Asset to MyGo's Bitmap.
 // The image pipeline, source cache, decode budget, and GIF clock live in
 // muse/markdown/images; this type only owns the renderer bitmap handle.
 type ImageAsset struct {
-	core    *images.Asset
-	mu      sync.Mutex
+	core *images.Asset
+	// bitmap and version are the renderer bitmap last returned for core and
+	// the frame it shows. The shared imagebitmap cache owns its lifetime; the
+	// fields let this adapter adopt a bitmap that outlived an eviction instead
+	// of building a second one.
 	bitmap  *ui.Bitmap
 	version uint64
 }
@@ -110,10 +114,24 @@ func loadImageAsset(src, baseDir string, files images.LocalFiles, store images.C
 }
 
 // Bitmap returns the adapter bitmap for the current neutral frame, if loaded.
+// It is the shared bitmap for the feature Asset, so every surface drawing the
+// same picture shares one texture.
 func (a *ImageAsset) Bitmap() *ui.Bitmap {
-	a.syncBitmap()
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	if a == nil || a.core == nil {
+		return nil
+	}
+	a.bitmap, a.version = imagebitmap.Bitmap(a.core, a.bitmap, a.version)
+	return a.bitmap
+}
+
+// BitmapStill returns the one frame a still surface shows. It publishes a
+// picture's first frame when nothing has yet, but never advances an animation:
+// a card, a thumbnail or a tab preview is a photograph of a note.
+func (a *ImageAsset) BitmapStill() *ui.Bitmap {
+	if a == nil || a.core == nil {
+		return nil
+	}
+	a.bitmap, a.version = imagebitmap.Still(a.core, a.bitmap, a.version)
 	return a.bitmap
 }
 
@@ -147,33 +165,8 @@ func (a *ImageAsset) Advance(now time.Time) (time.Duration, bool) {
 		return 0, false
 	}
 	next, changed := a.core.Advance(now)
-	a.syncBitmap()
+	a.bitmap, a.version = imagebitmap.Bitmap(a.core, a.bitmap, a.version)
 	return next, changed
-}
-
-func (a *ImageAsset) syncBitmap() {
-	if a == nil || a.core == nil {
-		return
-	}
-	version := a.core.FrameVersion()
-	if version == 0 {
-		return
-	}
-	frame := a.core.CurrentFrame()
-	if frame == nil {
-		return
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.version == version {
-		return
-	}
-	if a.bitmap == nil {
-		a.bitmap = ui.NewBitmap(frame)
-	} else {
-		a.bitmap.Update(frame)
-	}
-	a.version = version
 }
 
 func (a *ImageAsset) frameIndex() int {

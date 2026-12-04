@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/imagebitmap"
 )
 
 // ImageHost is the narrow capability used by the media subsystem to resolve
@@ -12,7 +13,22 @@ import (
 // remain with the editor host.
 type ImageHost interface {
 	ResolveImage(destination string) string
-	LoadImage(resolved string, dataURL bool) *images.Asset
+	LoadImage(resolved string, dataURL bool, targetWidth int) *images.Asset
+}
+
+// editorImageMaxDIP is the widest a picture is drawn on the page, the cap
+// drawImage applies to a picture's natural width. A display-width decode above
+// it would only upload pixels the page never shows.
+const editorImageMaxDIP float32 = 720
+
+// ImageTargetWidth is the device-pixel width a picture drawn in a width-DIP
+// column needs: two pixels per DIP, bounded by the width the page can show.
+// Zero leaves the source resolution for a caller with no measured box.
+func ImageTargetWidth(width float32) int {
+	if width <= 0 {
+		return 0
+	}
+	return imagebitmap.TargetWidth(min(width, editorImageMaxDIP))
 }
 
 // ImageSyntax identifies the source representation used by an image control.
@@ -47,7 +63,6 @@ type ImageObject struct {
 	Asset        *images.Asset
 	Bitmap       *ui.Bitmap
 	FrameVersion uint64
-	Pending      bool
 	Path         string
 	Destination  string
 	Alt          string
@@ -55,6 +70,9 @@ type ImageObject struct {
 	Height       float32
 	Descent      float32
 	Block        bool
+	// settled records that Width and Height came from the source's own size,
+	// so a bitmap arriving later cannot move the block.
+	settled bool
 }
 
 // NewImageObject creates the layout projection using intrinsic geometry when
@@ -64,7 +82,7 @@ func NewImageObject(host ImageHost, destination, alt string, width, fontSize flo
 		return nil
 	}
 	path := host.ResolveImage(destination)
-	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"))
+	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"), ImageTargetWidth(width))
 	obj := &ImageObject{Path: path, Destination: destination, Alt: alt, Block: alone}
 	if asset == nil {
 		obj.Width = max(width, 80)
@@ -75,7 +93,7 @@ func NewImageObject(host ImageHost, destination, alt string, width, fontSize flo
 		obj.Descent = obj.Height * .25
 		return obj
 	}
-	obj.Asset, obj.Pending = asset, !asset.Loaded()
+	obj.Asset = asset
 	obj.Refresh()
 	intrinsic, hasIntrinsic := asset.IntrinsicSize()
 	if obj.Bitmap == nil {
@@ -89,16 +107,31 @@ func NewImageObject(host ImageHost, destination, alt string, width, fontSize flo
 		if hasIntrinsic {
 			obj.Width, obj.Height = ImageSizeAtWidth(float32(intrinsic.X), float32(intrinsic.Y), width)
 			obj.Descent = 0
+			obj.settled = true
 		}
 		return obj
 	}
 	if hasIntrinsic {
 		obj.Width, obj.Height = ImageSizeAtWidth(float32(intrinsic.X), float32(intrinsic.Y), width)
+		obj.settled = true
 		return obj
 	}
 	w, h := obj.Bitmap.Size()
 	obj.Width, obj.Height = ImageSizeAtWidth(float32(w), float32(h), width)
+	obj.settled = true
 	return obj
+}
+
+// Settled reports whether the object's box came from the source's own size, so
+// a bitmap arriving cannot change it.
+func (obj *ImageObject) Settled() bool { return obj != nil && obj.settled }
+
+// MarkSettled records that a caller measured the box from the source's memory
+// of its size, as the editor does when the asset itself no longer reports it.
+func (obj *ImageObject) MarkSettled() {
+	if obj != nil {
+		obj.settled = true
+	}
 }
 
 // ApplySize applies source-declared HTML/wiki dimensions and clamps them to

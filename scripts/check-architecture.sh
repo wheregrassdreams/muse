@@ -226,6 +226,7 @@ for package in \
   native/nativeui/workbench/features/editor/projection \
   native/nativeui/workbench/features/editor/textlayout \
   native/nativeui/workbench/framework/markdown \
+  native/nativeui/workbench/framework/imagebitmap \
   native/nativeui/workbench/features/dialogs/document \
   native/nativeui/workbench/features/dialogs/export \
   native/nativeui/workbench/features/linkpreview \

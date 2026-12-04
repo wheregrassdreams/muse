@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"muse/markdown/images"
+	media "muse/nativeui/workbench/features/editor/blocks/media"
 )
 
 // A stable page is one the reader can trust: scrolling does not rewrite the
@@ -242,6 +243,9 @@ func TestLayoutStabilityPictureBoxIgnoresBitmap(t *testing.T) {
 	loaded := make(chan struct{}, 1)
 	asset := images.Load(path, images.LoadOptions{
 		Source: images.SourceOptions{LocalFiles: editorTestLocalFiles{}},
+		// The page decodes a picture for its display box; the fixture must
+		// land on the same cache entry the layout will ask for.
+		TargetWidth: media.ImageTargetWidth(820),
 	}, nil, func() { loaded <- struct{}{} })
 	select {
 	case <-loaded:

@@ -55,7 +55,7 @@ type object struct {
 	math                  *texmath.Raster
 	asset                 *images.Asset
 	assetFrameVersion     uint64
-	imagePending          bool
+	imageSettled          bool
 	embed                 *Editor
 	embedBlocked          string
 	imagePath             string

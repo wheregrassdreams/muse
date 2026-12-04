@@ -125,10 +125,15 @@ type Options struct {
 	// ImageRadius clips a standalone image's corners, 0 for square ones.
 	ImageRadius float32
 	// ImageTargetWidth decodes a preview's pictures for a display box of this
-	// many device pixels instead of the source resolution, which is what a
-	// card can actually draw. Zero keeps the source, as the editor needs for
-	// zooming. It only affects previews that fit a picture into their box.
+	// many device pixels instead of the source resolution, which is what the
+	// surface can actually draw. Zero keeps the source, as the editor needs for
+	// zooming. ImageFit still decides how the picture takes its box; a natural
+	// picture drawn at the page's width is simply decoded at display density.
 	ImageTargetWidth int
+	// AnimateImages plays an animated source in this view. Previews leave it
+	// off: a card is a still picture of a note, and animating a frame the
+	// reader cannot see would repaint the whole card at the animation's rate.
+	AnimateImages bool
 	// Marks are passages to tint behind their text, as a search hit, the
 	// source of a preview or the part of a note already read.
 	Marks []Mark
@@ -817,7 +822,7 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 	}
 	var asset *ImageAsset
 	if path != "" {
-		if s.o.ImageTargetWidth > 0 && s.o.ImageFit != ImageNatural {
+		if s.o.ImageTargetWidth > 0 {
 			asset = LoadImageAssetForDisplay(path, "", s.o.ImageTargetWidth, s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
 		} else {
 			asset = LoadImageAssetWithLocalFiles(path, "", s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
@@ -827,11 +832,18 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 		imagePlaceholder(c, b.Src, b.Src, t, s.o.OnImagePreview)
 		return
 	}
-	next, _ := asset.Advance(c.Now())
-	if next > 0 {
-		c.After(next)
+	var bmp *ui.Bitmap
+	if s.o.AnimateImages {
+		next, _ := asset.Advance(c.Now())
+		if next > 0 {
+			c.After(next)
+		}
+		bmp = asset.Bitmap()
+	} else {
+		// A preview is a still picture of the note: show one frame, never
+		// schedule its clock.
+		bmp = asset.BitmapStill()
 	}
-	bmp := asset.Bitmap()
 	if bmp == nil {
 		// The pixels are still decoding. A preview reserves the picture's box
 		// and draws a skeleton in it: the old fallback read as a missing file

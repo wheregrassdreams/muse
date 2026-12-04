@@ -400,7 +400,29 @@ func (e *Editor) layoutVirtualBand() bool {
 	if i := sort.Search(len(leaves), func(i int) bool { return leaves[i].end >= e.Caret() }); i < len(leaves) {
 		leaves[i].y = e.virtualY(i)
 	}
+	e.dropFarImageViews()
 	return true
+}
+
+// dropFarImageViews releases decoded image views well outside the viewport. A
+// band layout visits only the new band, so a scroll that jumps far would keep
+// every picture it passed until the periodic prune; a picture's bitmap is the
+// one view worth dropping immediately.
+func (e *Editor) dropFarImageViews() {
+	if e.viewH <= 0 {
+		return
+	}
+	margin := max(e.viewH*2, e.lk.size*24)
+	top, bottom := e.scroll.Y-margin, e.scroll.Y+e.viewH+margin
+	for _, l := range e.visibleLeaves {
+		if l.view == nil || !l.view.hasImageAsset() || l.y+l.h >= top && l.y <= bottom {
+			continue
+		}
+		if e.Caret() >= leafLo(e, l) && e.Caret() <= l.end {
+			continue
+		}
+		l.view = nil
+	}
 }
 
 func (e *Editor) virtualY(i int) float32 {
@@ -1025,7 +1047,10 @@ func (e *Editor) advanceVisibleImageAssets(c *ui.Context) {
 					}
 				}
 				o.refreshAssetBitmap()
-				if !hadObjectBitmap && o.bmp != nil {
+				if !hadObjectBitmap && o.bmp != nil && !o.imageSettled {
+					// The bitmap is the only size this picture ever gave: measure
+					// the block from it. A settled box already came from the
+					// header, so the arriving bitmap only changes paint.
 					layoutChanged = true
 				}
 			}

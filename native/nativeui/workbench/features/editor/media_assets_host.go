@@ -24,15 +24,18 @@ func (h editorMediaHost) ResolveImage(destination string) string {
 	})
 }
 
-func (h editorMediaHost) LoadImage(path string, dataURL bool) *images.Asset {
+func (h editorMediaHost) LoadImage(path string, dataURL bool, targetWidth int) *images.Asset {
 	e := h.editor
 	source := images.SourceOptions{BaseDir: e.opts.BaseDir, Root: e.opts.AssetRoot, LocalFiles: e.opts.ImageLocalFiles}
 	if dataURL {
 		return e.dataImageAssets.Load(path, images.LoadOptions{
 			Source: images.SourceOptions{LocalFiles: e.opts.ImageLocalFiles}, Store: e.opts.ImageCacheStore,
-		}, e.assetLoaded, e.assetLoaded)
+			TargetWidth: targetWidth,
+		}, e.assetMeasured, e.assetLoaded)
 	}
-	return images.Load(path, images.LoadOptions{Source: source, Store: e.opts.ImageCacheStore}, e.assetLoaded, e.assetLoaded)
+	return images.Load(path, images.LoadOptions{
+		Source: source, Store: e.opts.ImageCacheStore, TargetWidth: targetWidth,
+	}, e.assetMeasured, e.assetLoaded)
 }
 
 func (e *Editor) imageObject(destination, alt string, width float32, alone bool) *object {
@@ -59,7 +62,8 @@ func objectFromMediaImage(image *media.ImageObject, size media.ImageSize, width 
 	settleImageGeometry(image, size, width)
 	return &object{
 		asset: image.Asset, bmp: image.Bitmap, assetFrameVersion: image.FrameVersion,
-		imagePending: image.Pending, imagePath: image.Path, imageDest: image.Destination,
+		imageSettled: image.Settled(),
+		imagePath:    image.Path, imageDest: image.Destination,
 		alt: image.Alt, w: image.Width, h: image.Height, descent: image.Descent, block: image.Block,
 		mediaImage: image,
 	}
@@ -93,9 +97,18 @@ func (o *object) refreshAssetBitmap() {
 	o.bmp, o.assetFrameVersion = media.RefreshImageBitmap(o.asset, o.bmp, o.assetFrameVersion)
 }
 
-// assetLoaded invalidates the host projection after media resolution or decode.
-func (e *Editor) assetLoaded() {
+// assetMeasured bumps the layout generation when a source's header arrives:
+// the box the picture will take is now known, and the page must measure again.
+func (e *Editor) assetMeasured() {
 	e.assetGen.Add(1)
+	e.assetLoaded()
+}
+
+// assetLoaded asks for a frame once pixels land. It does not invalidate the
+// layout: the header has already settled the box, and the paint refreshes the
+// block's bitmap in place. A picture whose header never named a size is
+// re-measured by advanceVisibleImageAssets when its bitmap arrives.
+func (e *Editor) assetLoaded() {
 	if e.opts.Invalidate != nil {
 		e.opts.Invalidate()
 	}

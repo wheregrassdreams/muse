@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
@@ -222,15 +223,16 @@ func RenderDragProjection(c *ui.Context, handle *Handle, model DragProjection) {
 	})
 }
 
+// imageDragDIP is the width a dragged picture's 184x88 thumbnail decodes for.
+const imageDragDIP float32 = 184
+
 func renderDragImage(c *ui.Context, model DragProjection, t *ui.Theme) {
-	asset := markdownui.LoadImageAssetWithLocalFiles(model.ImagePath, "", model.LocalFiles, model.ImageCacheStore, nil, model.OnImageLoad)
+	asset := markdownui.LoadImageAssetForDisplay(model.ImagePath, "", imagebitmap.TargetWidth(imageDragDIP), model.LocalFiles, model.ImageCacheStore, nil, model.OnImageLoad)
 	if asset == nil {
 		return
 	}
-	if next, _ := asset.Advance(c.Now()); next > 0 {
-		c.After(next)
-	}
-	bmp := asset.Bitmap()
+	// The drag carries a still thumbnail; see RenderImagePreview.
+	bmp := asset.BitmapStill()
 	box := ui.Box(c).Key("tree-drag-image-thumbnail").Label(locales.FilesDragImageThumbnail()).FillWidth().Height(88).
 		Radius(7).Background(t.Background).Clip().Center()
 	box.Children(func() {

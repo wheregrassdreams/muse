@@ -16,8 +16,9 @@ type DataImageAssets struct {
 }
 
 type dataImageAssetKey struct {
-	data *byte
-	len  int
+	data  *byte
+	len   int
+	width int
 }
 
 // ResetForRevision releases assets retained for the previous source revision.
@@ -38,7 +39,7 @@ func (c *DataImageAssets) Load(src string, options images.LoadOptions, loaded, i
 	if c == nil {
 		return images.Load(src, options, loaded, intrinsicChanged)
 	}
-	key := dataImageAssetKey{data: unsafe.StringData(src), len: len(src)}
+	key := dataImageAssetKey{data: unsafe.StringData(src), len: len(src), width: options.TargetWidth}
 	if asset := c.items[key]; asset != nil {
 		return asset
 	}

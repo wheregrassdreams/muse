@@ -88,16 +88,15 @@ func (s *state) EnsureImage(path string, load func(string) *markdownui.ImageAsse
 	}
 }
 
-// AdvanceImage advances an animated preview and returns its next frame
-// deadline together with the currently available renderer bitmap.
-func (s *state) AdvanceImage(now time.Time) (time.Duration, *ui.Bitmap) {
+// StillImage shows one frame of the image resource, without scheduling an
+// animation: the hover card is a photograph of the picture, not a player.
+func (s *state) StillImage() *ui.Bitmap {
 	if s.imageAsset == nil {
 		s.imageBitmap = nil
-		return 0, nil
+		return nil
 	}
-	next, _ := s.imageAsset.Advance(now)
-	s.imageBitmap = s.imageAsset.Bitmap()
-	return next, s.imageBitmap
+	s.imageBitmap = s.imageAsset.BitmapStill()
+	return s.imageBitmap
 }
 
 // ImagePath reports the source associated with the active preview.

@@ -71,6 +71,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/diagnostics"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
@@ -2589,9 +2590,11 @@ func (a *App) memoryDiagnosticsSnapshot() diagnostics.Snapshot {
 	a.mainMu.Unlock()
 	pending, active := markdownui.ImageDecodeQueueStats()
 	cacheEntries, cacheBytes := markdownui.ImageAssetCacheStats()
+	bitmapEntries, bitmapBytes := imagebitmap.Stats()
 	return diagnostics.Snapshot{
 		VaultReady: vaultReady, Editor: editor,
 		ImageCacheEntries: cacheEntries, ImageCacheEstimatedBytes: cacheBytes,
+		ImageBitmapEntries: bitmapEntries, ImageBitmapBytes: bitmapBytes,
 		ImageDecodePending: pending, ImageDecodeActive: active,
 	}
 }
@@ -2616,7 +2619,10 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 			return linkpreview.NoteTarget{Title: note.Title, Path: note.Path, Source: note.Source, Offset: note.Offset, Root: note.Root}, true
 		},
 		LoadImage: func(path string) *markdownui.ImageAsset {
-			return markdownui.LoadImageAssetWithLocalFiles(path, "", a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
+			// The hover card draws a 280-DIP thumbnail; the shared display
+			// density is all it can show, so the source's full plane never
+			// reaches the GPU for a picture the card shrinks anyway.
+			return markdownui.LoadImageAssetForDisplay(path, "", imagebitmap.TargetWidth(280), a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
 		},
 		ResolveAnchor: a.resolvePreviewAnchor,
 		// A preview is bounded by the editor's pane, not the window: it must not
