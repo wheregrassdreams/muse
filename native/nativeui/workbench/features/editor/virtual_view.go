@@ -584,9 +584,9 @@ func (e *Editor) estimatedLines(l *leaf, width float32) int {
 // The title's own top margin is dropped for the first block, so the page has
 // one spacing, not stacked margins.
 const (
-	pageInset       = 20
+	pageInset       = 16
 	metadataToTitle = 12
-	titleToBody     = 18
+	titleToBody     = 16
 )
 
 // View builds the editor: a scroll view of the document as one surface
