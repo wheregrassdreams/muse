@@ -83,13 +83,20 @@ func (a *App) renderGuides(c *ui.Context) {
 		}
 		if panel > 0 {
 			columns := []float32{
-				10 + 8,         // sidebar: body padding + row padding
+				12 + 8,         // sidebar: body padding + row padding
 				panel + 8 + 12, // tab strip: canvas inset + barPadding
 				panel + 8 + 12, // header: canvas inset + chromeInset
 			}
 			for _, x := range columns {
 				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(2 * theme.ChromeBand).
 					Background(band).IgnoreInput(true)
+			}
+			// The sidebar's own columns, over its whole height: the list's
+			// content, a row's content inside it, and the label column after
+			// the 16-DIP icon and its 8-DIP gap.
+			for _, x := range []float32{12 + 8, 12 + 8 + 8, 12 + 8 + 8 + 16 + 8} {
+				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).
+					Background(content).IgnoreInput(true)
 			}
 		}
 	})
