@@ -64,7 +64,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | a 3 DIP band between a card's edge and its scrollbar | the card padding | 13 |
 | `#1e1e1e` showing under `#202020`, or `#141414` as the flat tab strip | the window's surfaces | 14 |
 | one rounded fill behind a badge + name + chevron | a hover pill | 15 |
-| a 30 DIP translucent icon button at a block's corner | the action row | 16 |
+| a 26 DIP filled disc at a block's corner, over a 7 % wash | the action row | 16 |
 | 180 / 170 / 150 / 120 ms | motion | 17 |
 | three rounded bars holding a paragraph's shape | the skeleton | 18 |
 | a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
@@ -941,59 +941,71 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 ## 16. 动作行 / Action row
 
 **意图 / Intent** — a block's actions float in its top-right corner as small,
-translucent, hairline-bordered buttons; on paper they are a light chip, over a
-picture they are clear glass, over the page they are regular glass — never a
-solid toolbar.
+opaque, high-contrast discs: near-black on paper with a paper-light glyph,
+near-white on the dark page with the page's dark glyph — no border, one soft
+shadow, and a generous ring of padding around the mark. While they show, a
+low-alpha wash covers the block itself, so the surface below recedes and the
+disc lifts. A block action answers the pointer; it is not a toolbar chip.
 
 **When** — while an image block is hovered or selected (preview + source), while
-a table is hovered (source), and the image preview's toolbar. **Not** on a block
-too small to hold the row (an image narrower than 82 DIP, a table shorter than
-30 + 2 × 8), **not** when the corner has scrolled out of the viewport (the row is
-an overlay and is not clipped by the document), and **no frost on flat paper** —
-there the button is the paper chip, and glass over paper has nothing to blur.
+a table is hovered or shows its source, and the image preview's toolbar. The
+block row fades in and out with its scrim over 140 ms; it is snapped off while a
+block is dragged, a picture is resized, or text is selected. **Not** on a block
+too small to hold the row (an image narrower than 74 DIP, a table shorter than
+26 + 2 × 8), **not** when the corner has scrolled out of the viewport (the row
+is a window overlay and is not clipped by the document).
 
 **Form** —
 
-- button side **30 DIP** (`actionbutton.DefaultSize`; a caller may pass 24/28 but
-  none does today), icon **16 DIP** (`icons.Fine`, a thin 24-unit asset), squircle
-  radius **10** (`size / 3`); a circle (the one solo button, a close) is
-  `size / 2`.
-- flat paper: fill `Paper` × **0.72** opacity, border 1 `PaperBorder`, a
-  `(x 0, y 1, blur 2)` shadow at black 12 % light / 35 % dark; hover **0.88**,
-  pressed **0.96**.
-- selected: accent fill **0.12**, accent border **0.30**, icon on the accent;
-  hover/press deepen to 0.18 / 0.24. Danger mixes red at 0.14 / 0.22 with a
-  0.35 border and owns the ink.
-- frost: `FrostClear` over a photograph or the dark image backdrop (the image
-  row, the image preview toolbar); `FrostRegular` over the page (the table's
-  source row); `FrostNone` on flat paper. Frost keeps the same paper tint as its
-  alpha, and *lifts* it (+0.04 hover, +0.08 press) instead of turning the fill
-  more solid; the pane grows on `Interactive`.
-- row: gap **6**, inset **8** from the block's top/right, buttons listed
-  right-to-left so the first action is nearest the corner.
+- block row: disc **26 DIP** (`blockactions.DefaultSize`), icon **12.5 DIP**
+  (0.48 × the diameter, `icons.Lookup` at Lucide's stock 2 stroke, which keeps
+  the mark from thinning to a hairline), circle radius **13**. The disc is the
+  hit target. Gap **6**, inset **8** from the block's top/right, actions
+  right-to-left so the first is nearest the corner.
+- fill: `theme.MarkdownColors(dark).Heading` — `#1d1d1c` light, `#f2f2f0`
+  dark; the glyph is `theme.Paper(dark)` — `#fbfbfb` light, `#202020` dark.
+  No border. Hover mixes **7 %** of the glyph into the disc, pressed **13 %**.
+- shadow: one `(x 0, y 2, blur 6, spread -1)` shadow at black **20 %** light /
+  **45 %** dark.
+- scrim: black **0.07** light / **0.20** dark over the block's own box, on the
+  same opacity as the row. A picture's block is its column-wide slot, while the
+  row keeps to the bitmap's top-right; a table's is `tableSourceBounds`. The
+  scrim ignores input and never covers the window.
+- image preview toolbar: still the paper chip — 30 DIP, 16 DIP `icons.Fine`
+  icon, squircle radius 10 (circle 15), fill `Paper` × 0.72 with a 1 DIP
+  `PaperBorder`, one `(0, 1, 2)` shadow at 12 % / 35 % black; hover 0.88,
+  pressed 0.96.
+- selected/danger/frost remain on the chip path: accent 0.12 / border 0.30,
+  danger 0.14 / 0.22 with a 0.35 border, frost lifts 0.04 / 0.08. The solid
+  block disc ignores those states and is intentionally one object.
 
 **Where** — `native/nativeui/workbench/framework/components/actionbutton/actionbutton.go`:
-`DefaultSize`, `IconSize`, `RadiusDivisor`, `FillOpacity`, `Frost*`,
-`Selected*`, `Danger*`, `Render`;
+`Emphasis`, `Solid*`, `Render`, `solidFill`, `solidInk`, `solidShadow`;
 `native/nativeui/workbench/framework/components/blockactions/blockactions.go`:
-`DefaultPadding`, `Gap`, `Render`;
-`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`
-(`FrostClear`), `tableSourceActionsView` (`FrostRegular`);
+`DefaultSize`, `ScrimLight`, `ScrimDark`, `Render`, `blockScrim`;
+`native/nativeui/workbench/features/editor/block_actions.go`:
+`actionReveal`, `blockActionHidden`, `blockActionIcon`, `imageActionScrimBox`;
+`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`,
+`tableSourceActionsView`;
 `native/nativeui/workbench/features/imagepreview/view.go:toolbarButton`.
 
 **Divergence** —
 
-- **The buttons are 30 DIP, not 24/28.** The circulating "16 DIP icons in 24/28
-  DIP buttons" does not match: both the block row and the image-preview toolbar
-  use `DefaultSize` 30 with a 16 DIP icon. 24/28 exist nowhere in the action
-  chrome (the tab bar's controls are 24/26, a different family).
+- **The block row and the preview toolbar are two sizes now.** The block row is
+  26 DIP with a 12.5 DIP mark; the preview toolbar keeps
+  `actionbutton.DefaultSize` 30 with a 16 DIP `Fine` mark. Both use the same
+  button component, but only the block row asks for `Emphasis: Solid`.
 - **Two row implementations**: `blockactions` composes the row (inset, gap,
-  reverse order, overlay, theme flip) and `imagepreview` reuses only the button,
-  with its own `toolbarGap` 8 and a fixed 4 × 30 + readout width. A change to the
-  row's gap or inset will not reach the preview toolbar.
+  reverse order, overlay, theme flip, scrim, fade) and `imagepreview` reuses only
+  the button, with its own `toolbarGap` 8 and a fixed 4 × 30 + readout width. A
+  change to the row's gap or inset will not reach the preview toolbar.
 - **`Selected` is dead state**: `actionbutton.Model.Selected` is implemented
   (accent 0.12 / border 0.30) and no current caller sets it. The first caller to
   use it will be inventing the semantic, not reusing one.
+- **The drag grip keeps its six dots.** It lives in a 12 × 26 DIP hit box in the
+  left gutter; a 24–28 DIP disc would need the gutter's shared geometry (also
+  used by table handles and the Vim image-row marker) to move, so the grip is
+  intentionally outside this pass.
 - The image row is placed on the picture's box, the table's on `tableViewportWidth`
   (the *visible* box, not the table's full width), so a table with horizontally
   hidden columns puts its button at the visible right edge. That is deliberate
@@ -1019,6 +1031,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 | Vim block exit / one-stop slide | **170 ms** | `easeOutCubic` | `vimhost.go` |
 | reveal (outline, first line, clicked image) | **170 ms** | ease-in-out | `virtual_view.go` |
 | insertion bar slide | **150 ms** | `ui.EaseOut` | `grip.go:BarMotion` |
+| block action row + scrim fade | **140 ms** | `ui.EaseOut`, `NonMotion` | `block_actions.go` |
 | grip ink / bar fade | **120 ms** | `ui.EaseOut`, `NonMotion` | `grip.go:InkMotion` |
 | list reflow (rows close ranks) | **180 ms** | `motion.Tween` on `ui.EaseOut` (§23), retargets from where a row shows | `dnd/reflow.go` |
 | home grid card move | **240 ms** | `1-(1-k)³` | `vaulthome/grid.go` |
