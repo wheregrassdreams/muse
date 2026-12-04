@@ -491,7 +491,7 @@ func logo(c *ui.Context, dark bool) ui.Rect {
 		Justify(ui.Center).AlignItems(ui.Center)
 	rect := box.Bounds()
 	box.Children(func() {
-		ui.Icon(c, icons.IconoirRepository()).Size(15, 15).TextColor(theme.SidebarIconQuiet(dark))
+		ui.Icon(c, icons.IconoirRepository()).Size(16, 16).TextColor(theme.SidebarIconQuiet(dark))
 	})
 	return rect
 }

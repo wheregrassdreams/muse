@@ -97,3 +97,7 @@ vault 行不再借 catalog 的图标，改用 Iconoir（MIT, © 2021 Luca Burgio
 repository（vault 记号）、search、edit（新建）。同样是 24 viewBox / 1.5 描边，
 但笔法不同：repository 是一个带书签的"架子"，比 folder 更像"一个存放记录的地方"。
 这四个 id 故意放在 icon set 开关之外 —— 它们是逐行挑的，切 Lucide/Solar 不该动它们。
+
+“看起来小”其实不是尺寸：catalog 的图标是 stroke 2，Iconoir 自带 1.5；16px 下分别
+是 1.33px 和 1.0px 的笔画，细一圈就显得小一号。把 Iconoir 这四张改到 2，vault 记号
+15→16 和导航图标同尺寸。
