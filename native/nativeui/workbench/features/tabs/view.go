@@ -223,7 +223,7 @@ const (
 	tabGap      float32 = 2
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
-	tabMinWidth float32 = 84
+	tabMinWidth float32 = 90
 	tabMaxWidth float32 = 180
 	// tabClose is the close slot's box, not the × in it: the hover fill is the
 	// box, so the slot sets how big that fill reads. The box stays wider than
@@ -235,7 +235,7 @@ const (
 	tabFadeReach float32 = 20
 	// tabPadEnd is the pill's trailing padding: the label's own air, now that
 	// the close floats instead of taking a slot.
-	tabPadEnd float32 = 12
+	tabPadEnd float32 = 14
 	tabDot    float32 = 4
 
 	controlSize float32 = 24
