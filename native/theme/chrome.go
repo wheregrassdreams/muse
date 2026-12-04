@@ -174,9 +174,9 @@ const (
 // the glyph into a second headline instead of the row's mark.
 func SidebarIconActive(dark bool) ui.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.72)
+		return ui.RGBA(255, 255, 255, 0.80)
 	}
-	return ui.RGBA(0, 0, 0, 0.74)
+	return ui.RGBA(0, 0, 0, 0.80)
 }
 
 func SidebarIcon(dark bool) ui.Color {
@@ -209,9 +209,9 @@ func SidebarTextQuiet(dark bool) ui.Color {
 
 func SidebarText(dark bool) ui.Color {
 	if dark {
-		return ui.Hex("#ededed")
+		return ui.Hex("#ffffff")
 	}
-	return ui.Hex("#262626")
+	return ui.Hex("#0f0f0f")
 }
 
 // TextMuted is the muted body ink: a path, a count, a hint. It is text, so it
