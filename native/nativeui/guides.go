@@ -65,7 +65,7 @@ func (a *App) renderGuides(c *ui.Context) {
 		// edges are where the rows themselves end.
 		for _, top := range []float32{
 			(theme.ChromeBand - 32) / 2, theme.ChromeBand - (theme.ChromeBand-32)/2,
-			theme.ChromeBand + (theme.ChromeBand-26)/2, 2*theme.ChromeBand - (theme.ChromeBand-26)/2,
+			theme.ChromeBand + (theme.ChromeBand-28)/2, 2*theme.ChromeBand - (theme.ChromeBand-28)/2,
 		} {
 			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).
 				Background(content).IgnoreInput(true)

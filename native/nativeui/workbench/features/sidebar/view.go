@@ -323,7 +323,7 @@ const (
 	// The badge is a mark, not a button: it reads as one with the name beside
 	// it only while it stays close to the name's size.
 	brandBadge    = 20
-	brandPillH    = 26
+	brandPillH    = 28
 	brandPillPadH = 7
 
 	// An eyebrow is a quiet label until the pointer is in it, then a row with
