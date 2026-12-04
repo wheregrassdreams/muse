@@ -30,3 +30,9 @@
   - 关闭键：盒子 12 → 16（= hover 底色的尺寸，每 tab 因此宽 4px），`×` 10 → 11，圆角 4 → 6。
   - 关闭键墨色：静止 `SidebarIconQuiet`（原来是 `SidebarText`），自身 hover 时升到 `SidebarIcon`。
 - `scripts/play.sh`：新增 `--windows` / `MUSE_PLAY_TARGET=windows`，bleve 交叉编译 `out/Muse.exe` 后 `open -n`；watch 循环照旧重启。
+
+### 实验 2 — 关闭键靠右（2026-12-04）
+
+图片里 × 离右缘明显比离上下远：上下是 `(32-16)/2=8`，右边是标签的 12。
+新增 `tabPadEnd = (tabHeight-tabClose)/2`，只作用于 trailing 侧；`allocateTabs`
+的宽度公式同步换成 `tabPadX + tabPadEnd`，药丸不会多出 4px 空档。
