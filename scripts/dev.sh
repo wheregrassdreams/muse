@@ -3,6 +3,10 @@
 # keeps permission grants (files and folders, screen recording) across
 # rebuilds.
 set -eu
+# This branch is the style lab: the panel and the spacing guides live behind
+# the stylelab tag, so a dev run here carries it unless asked otherwise.
+MUSE_TAGS="${MUSE_TAGS-stylelab}"
+export MUSE_TAGS
 cd "$(dirname "$0")/.."
 . scripts/common.sh
 
