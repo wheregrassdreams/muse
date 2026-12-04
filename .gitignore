@@ -8,6 +8,9 @@ native/Muse
 native/Muse.exe
 native/build/
 native/.mygo/
+# A build can land in a nested path when -o is relative to -C; ignore the
+# artifact wherever it appears, not only under native/.
+**/.mygo/
 
 # Font Lab candidates downloaded for comparison; only the placeholders that keep
 # //go:embed valid are tracked.
