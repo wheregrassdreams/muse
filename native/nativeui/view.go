@@ -446,6 +446,7 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 		a.fitPanelWidth(c)
 	}
 	a.workbenchFor(session).Render(c)
+	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.

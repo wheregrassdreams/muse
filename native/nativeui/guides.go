@@ -1,0 +1,61 @@
+//go:build stylelab
+
+package nativeui
+
+import (
+	"math"
+
+	"github.com/egoist/mygo/ui"
+
+	"muse/stylelab"
+	"muse/theme"
+)
+
+// The spacing grid is a development overlay: four-DIP lines, a stronger line
+// every sixteen, and the chrome band's two edges drawn at full weight. It is
+// meant to be switched on while auditing rhythm — it shows which numbers in a
+// row sit off the grid, not what the row should be designed to.
+const (
+	guideStep  float32 = 4
+	guideMajor float32 = 16
+)
+
+// renderGuides draws the grid over the whole window when the Style Lab asks
+// for it. A production build takes guides_off.go instead, so neither this
+// frame nor its strings reach a shipped binary.
+func (a *App) renderGuides(c *ui.Context) {
+	if c == nil || !stylelab.Guides() {
+		return
+	}
+	w, h := c.Size()
+	if w <= 0 || h <= 0 {
+		return
+	}
+	dark := c.Theme().Dark
+	minor, major, band := ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.10), ui.RGBA(0, 0, 0, 0.26)
+	if dark {
+		minor, major, band = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11), ui.RGBA(255, 255, 255, 0.28)
+	}
+	layer := ui.Box(c).Absolute().Left(0).Top(0).Width(w).Height(h).ZIndex(70).IgnoreInput(true)
+	layer.Children(func() {
+		for x := float32(0); x <= w; x += guideStep {
+			line := minor
+			if math.Mod(float64(x), float64(guideMajor)) == 0 {
+				line = major
+			}
+			ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(line).IgnoreInput(true)
+		}
+		for y := float32(0); y <= h; y += guideStep {
+			line := minor
+			if math.Mod(float64(y), float64(guideMajor)) == 0 {
+				line = major
+			}
+			ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(line).IgnoreInput(true)
+		}
+		// The seam this app keeps: the title band's foot, and the chrome band
+		// the two panels share under it.
+		for _, top := range []float32{theme.ChromeBand, 2 * theme.ChromeBand} {
+			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(band).IgnoreInput(true)
+		}
+	})
+}

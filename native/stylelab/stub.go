@@ -49,6 +49,11 @@ func TabClose() string { return Resident }
 func SetIconSet(string)  {}
 func SetTabClose(string) {}
 
+// Guides and SetGuides exist for the same reason: a normal build has no grid
+// to draw and nothing to save.
+func Guides() bool   { return false }
+func SetGuides(bool) {}
+
 // RenderPanel and RenderWindow draw nothing: a normal build has no panel.
 func RenderPanel(c *ui.Context, changed func())                  {}
 func RenderWindow(c *ui.Context, changed func(), onClose func()) {}

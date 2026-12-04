@@ -36,6 +36,11 @@ const (
 	// Hover takes the close out of the flow and overlays it on the title's
 	// dissolved trailing end.
 	Hover = "hover"
+
+	// Guides draws the spacing grid over the main window: four-DIP lines, a
+	// sixteen-DIP major line, and the chrome band's own two edges.
+	GuideOff = "off"
+	GuideOn  = "on"
 )
 
 // Enabled reports whether this build carries the style lab.
@@ -68,6 +73,7 @@ var lab struct {
 	mu       sync.RWMutex
 	iconSet  string
 	tabClose string
+	guides   bool
 }
 
 // savedState is the on-disk shape. Unknown or missing fields fall back to the
@@ -75,6 +81,7 @@ var lab struct {
 type savedState struct {
 	IconSet  string `json:"iconSet"`
 	TabClose string `json:"tabClose"`
+	Guides   bool   `json:"guides"`
 }
 
 func init() {
@@ -92,6 +99,7 @@ func init() {
 		if loaded.TabClose == Hover {
 			lab.tabClose = Hover
 		}
+		lab.guides = loaded.Guides
 	}
 }
 
@@ -100,6 +108,24 @@ func IconSet() string {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
 	return lab.iconSet
+}
+
+// Guides reports whether the spacing grid is drawn over the main window.
+func Guides() bool {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.guides
+}
+
+// SetGuides turns the spacing grid on or off and saves the choice.
+func SetGuides(on bool) {
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.guides == on {
+		return
+	}
+	lab.guides = on
+	saveLocked()
 }
 
 // TabClose is how a tab offers its close control.
@@ -171,6 +197,7 @@ func saveLocked() {
 	data, err := json.MarshalIndent(savedState{
 		IconSet:  lab.iconSet,
 		TabClose: lab.tabClose,
+		Guides:   lab.guides,
 	}, "", "  ")
 	if err != nil {
 		log.Printf("stylelab: cannot encode choices: %v", err)

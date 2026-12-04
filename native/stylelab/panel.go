@@ -29,7 +29,7 @@ const (
 // WindowHeight is the card's own height: the padding, the header and the two
 // groups. RegisterSection adds a section's height to it before any window
 // opens, so a panel with the font rows in it is taller.
-var WindowHeight int = 176
+var WindowHeight int = 235
 
 // opt is one choice in a segmented group.
 type opt struct {
@@ -45,6 +45,10 @@ var (
 	tabCloseOptions = []opt{
 		{label: "Always", value: Resident},
 		{label: "On hover", value: Hover},
+	}
+	guidesOptions = []opt{
+		{label: "Off", value: GuideOff},
+		{label: "On", value: GuideOn},
 	}
 )
 
@@ -83,6 +87,14 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 		})
 		renderGroup(c, "Tab close", tabCloseOptions, tabClose, func(value string) {
 			SetTabClose(value)
+			notify(changed)
+		})
+		guides := GuideOff
+		if Guides() {
+			guides = GuideOn
+		}
+		renderGroup(c, "Guides", guidesOptions, guides, func(value string) {
+			SetGuides(value == GuideOn)
 			notify(changed)
 		})
 		// The sections other development harnesses registered: the font lab
