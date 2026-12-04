@@ -139,22 +139,33 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 			}
 			return vaultfilecatalog.New(source), nil
 		},
-		FileOperations:  vaultfilesapp.NewFileOperations(vaultfiles.New(trashItem)),
-		RecentItems:     workspaceapp.NewRecentItems(recentstore.New(recentstore.DefaultPath())),
-		NavIcons:        navIcons,
-		Places:          places,
-		ImageCacheStore: images,
-		ImageLocalFiles: imageLocalFiles,
-		TemporaryImages: temporaryImageStore,
-		NewWatcher: func(root string) (applicationvault.WatcherPort, error) {
-			backend, err := filesystemwatcher.New()
-			if err != nil {
-				return nil, err
-			}
-			return vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
-		},
+		FileOperations:    vaultfilesapp.NewFileOperations(vaultfiles.New(trashItem)),
+		RecentItems:       workspaceapp.NewRecentItems(recentstore.New(recentstore.DefaultPath())),
+		NavIcons:          navIcons,
+		Places:            places,
+		ImageCacheStore:   images,
+		ImageLocalFiles:   imageLocalFiles,
+		TemporaryImages:   temporaryImageStore,
+		NewWatcher:        newVaultWatcher,
 		vaultSearchWorker: searchWorker,
 	}, nil
+}
+
+// newVaultWatcher returns an untyped nil interface when the watch cannot be
+// started. Returning vaultwatch.New's typed nil directly would make
+// `watcher != nil` true in the session and panic on Events(); a vault on a
+// filesystem the watcher cannot cover (a Windows build pointed at a WSL path)
+// must still open, just without live invalidations.
+func newVaultWatcher(root string) (applicationvault.WatcherPort, error) {
+	backend, err := filesystemwatcher.New()
+	if err != nil {
+		return nil, err
+	}
+	watcher, err := vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+	if err != nil {
+		return nil, err
+	}
+	return watcher, nil
 }
 
 // RebuildVaultSearchIndex constructs only the ports required by the headless
