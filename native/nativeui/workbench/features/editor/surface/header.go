@@ -69,29 +69,37 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	}
 	row.Children(func() {
 		ui.Box(c).Width(max(float32(30), bar.Left+38-model.PanelWidth)).Shrink(0)
-		tint := c.Theme().TextMuted
-		if c.Theme().Dark {
-			tint = ui.RGBA(255, 255, 255, 0.92)
-		}
+		dark := c.Theme().Dark
+		tint := chromeInk(dark)
 		headerIcon(c, icons.ChevronLeft(), locales.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
 		headerIcon(c, icons.Chevron(), locales.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
+		// The location is the header's only text, so it is the anchor: the
+		// route stays quiet and the file name carries the ink, which is what
+		// makes a long path read as a place instead of a truncated string.
 		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.Center).Padding(8, 0).Children(func() {
 			vw, _ := c.Size()
 			avail := vw - 56 - model.PanelWidth - 220
-			ui.Text(c, tailPath(c, model.Path, 12.5, avail)).FontSize(12.5).TextColor(c.Theme().TextMuted).SingleLine()
+			pathLabel(c, tailPath(c, model.Path, 12.5, avail), 12.5, dark)
 		})
 		if model.ImageDocument {
 			headerIcon(c, icons.Image(), locales.ToolbarGlobalPreview(), true, tint, dispatch, HeaderOpenImagePreview)
 		}
+		// The keymap is a state of the editor, not a document action: it wears
+		// a quiet chip so it reads as a mode beside the note's own controls
+		// instead of as another line of text.
 		if model.Mode != "" {
-			ui.Text(c, model.Mode).FontSize(11).TextColor(c.Theme().TextMuted).Label(locales.DocumentMode())
+			ui.Row(c).Height(20).Padding(0, 8, 0, 8).Radius(10).
+				Background(c.Theme().SurfaceHover.Alpha(0.55)).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, model.Mode).FontSize(11).TextColor(chromeInk(dark)).SingleLine()
+			})
 		}
 		if model.Status != "" {
-			ui.Text(c, model.Status).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
+			ui.Text(c, model.Status).FontSize(11).TextColor(chromeInk(dark)).SingleLine().Ellipsis("…")
 		}
 		if model.Dirty && !model.ImageDocument {
 			headerIcon(c, icons.Save(), locales.MenuSave(), true, tint, dispatch, HeaderSave)
 		}
+		ui.Box(c).Width(4).Shrink(0)
 		if model.Properties {
 			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, tint, dispatch, HeaderOpenProperties)
 		} else {
@@ -142,12 +150,13 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 			}
 		})
 	})
+
 }
 
 func headerIcon(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, dispatch func(HeaderAction), action HeaderActionKind) {
 	fn := func() { dispatchHeader(dispatch, action) }
 	if !enabled {
-		tint = tint.Alpha(0.35)
+		tint = tint.Alpha(0.30)
 	}
 	headerButton(c, icon, label, enabled, tint, fn)
 }
@@ -169,6 +178,44 @@ func dispatchHeader(dispatch func(HeaderAction), kind HeaderActionKind) {
 	if dispatch != nil {
 		dispatch(HeaderAction{Kind: kind})
 	}
+}
+
+// The header sits on the page's graded blur, not on a fill of its own, so its
+// ink has to stay a step under the document's: a control that is legible
+// enough to use and quiet enough not to compete with the note under it.
+func chromeInk(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.58)
+	}
+	return ui.RGBA(0, 0, 0, 0.55)
+}
+
+// routeInk and nameInk split a location. The folders are the way there and
+// the file name is the destination, so only the last segment carries the
+// stronger ink; a single dark string reads as a path only because it is one.
+func routeInk(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.40)
+	}
+	return ui.RGBA(0, 0, 0, 0.42)
+}
+
+func nameInk(dark bool) ui.Color {
+	if dark {
+		return ui.RGBA(255, 255, 255, 0.76)
+	}
+	return ui.RGBA(0, 0, 0, 0.70)
+}
+
+// pathLabel draws an already measured path as two inks. It keeps the trailing
+// separator in the quiet half so the segments do not run together.
+func pathLabel(c *ui.Context, path string, size float32, dark bool) {
+	if cut := strings.LastIndex(path, "/"); cut >= 0 {
+		ui.Text(c, path[:cut+1]).FontSize(size).TextColor(routeInk(dark)).SingleLine()
+		ui.Text(c, path[cut+1:]).FontSize(size).TextColor(nameInk(dark)).SingleLine()
+		return
+	}
+	ui.Text(c, path).FontSize(size).TextColor(nameInk(dark)).SingleLine()
 }
 
 func tailPath(c *ui.Context, path string, size, width float32) string {

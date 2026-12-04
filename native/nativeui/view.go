@@ -26,7 +26,6 @@ import (
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
 	domainsearch "muse/search"
-	appearance "muse/theme"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -709,27 +708,18 @@ func (a *App) renderEditorHeaderFor(c *ui.Context, flat bool, session *windowSes
 	})
 }
 
-// renderEditorHeaderOverlay keeps the document header out of the layout and
-// reveals it only while the pointer is over the top strip of the floating
-// card. The strip already sits above the metadata header's top spacing, so
-// showing it never shifts or covers the note.
+// renderEditorHeaderOverlay floats the document header over the page's top
+// band. The strip is transparent on purpose: the graded blur behind it is the
+// separation, and a fill or a hairline would be a second one laid over the
+// pixels the blur just softened. The header is always there, so the note's
+// location stays readable while the note scrolls under it.
 func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
 	if a == nil || c == nil {
 		return
 	}
-	probe := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
-		Key("editor-header-probe")
-	if !a.editorHeaderHovered && !probe.Hovered() {
-		return
-	}
 	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
-		Background(appearance.Paper(c.Theme().Dark)).
-		BorderWidth(0, 0, 1, 0).BorderColor(appearance.Divider(c.Theme().Dark))
+		Key("editor-header")
 	bar.Children(func() { a.renderEditorHeader(c, false) })
-	_, _, over := bar.PointerPosition()
-	// A drag passing the top of the card does not reveal the header: what the
-	// hover shows is chrome, and chrome is not a drop target either.
-	a.editorHeaderHovered = over && !c.HoverSuppressed()
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {

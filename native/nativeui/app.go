@@ -267,9 +267,6 @@ type App struct {
 	// The component cache retains its shader resources for this window lifetime.
 	headerFadeCache overflowfade.FadeCache
 	themeApplied    int
-	// editorHeaderHovered keeps the floating document header alive while the
-	// pointer is over the header itself, not only over the probe strip.
-	editorHeaderHovered bool
 
 	// context panel
 	panel      shellui.Surface
