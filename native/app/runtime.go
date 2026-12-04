@@ -151,7 +151,16 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 			if err != nil {
 				return nil, err
 			}
-			return vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+			watcher, err := vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+			if err != nil {
+				// Return the interface itself, not a nil *Watcher in it: a
+				// typed nil passes the session's nil check and then panics on
+				// the first Events call. On Windows a vault reached over a
+				// UNC path has no change notifications to subscribe to, and
+				// this is how the session learns to run without a watcher.
+				return nil, err
+			}
+			return watcher, nil
 		},
 		vaultSearchWorker: searchWorker,
 	}, nil
