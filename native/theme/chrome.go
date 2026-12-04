@@ -181,9 +181,9 @@ func SidebarIconActive(dark bool) ui.Color {
 
 func SidebarIcon(dark bool) ui.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.60)
+		return ui.RGBA(255, 255, 255, 0.54)
 	}
-	return ui.RGBA(0, 0, 0, 0.68)
+	return ui.RGBA(0, 0, 0, 0.62)
 }
 
 // SidebarIconQuiet is the ink of secondary glyphs a reader still needs: a
