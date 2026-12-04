@@ -14,7 +14,7 @@
   `MUSE_PATCH.md`（重新应用 `v0.10.0-muse.3` 的 `28ae2e1d`、`696852ef` 后用
   `go generate` 重新生成）。
 - **依赖**：`native/go.mod` 的 `replace` 指向 `v0.11.1-muse.2`；`muse-editor` 升到
-  `v0.1.0-muse.2`，它不再自带一份解析器。
+  `v0.1.0-muse.3`，它不再自带一份解析器。
 - **解析器去重（本次最大收益）**：`muse-editor/markdown/syntax/internal/incremental`
   的 5,499 行拷贝（MIT MyGo，源自 `v0.8.3-muse.2`）删除，改 import
   `github.com/egoist/mygo/ui/markdown/parser`。为了保持 Muse 的读法：

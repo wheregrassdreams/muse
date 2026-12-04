@@ -13,7 +13,7 @@ require (
 	github.com/luo-studio/go-tex v0.0.0-20260508062349-60635a3613c5
 	github.com/m8rge/go-scaled-png v1.0.0
 	github.com/tdewolff/canvas v0.0.0-20260406091912-5d4f7059846e
-	github.com/wheregrassdreams/muse-editor v0.1.0-muse.2
+	github.com/wheregrassdreams/muse-editor v0.1.0-muse.3
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.48.0
 	gopkg.in/yaml.v3 v3.0.1

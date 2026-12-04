@@ -162,6 +162,8 @@ github.com/wheregrassdreams/muse-editor v0.1.0-muse.1 h1:yRXtX++Qnu7UI72ms7Wtopc
 github.com/wheregrassdreams/muse-editor v0.1.0-muse.1/go.mod h1:UnbYN1C5xmEbyKUFWqxyNvdngcXjRQv6WD/B1ExCqj0=
 github.com/wheregrassdreams/muse-editor v0.1.0-muse.2 h1:OWnVzFRYAPgrlAR4g5kQq2o8+SacyGGB1s0BxqTKEx0=
 github.com/wheregrassdreams/muse-editor v0.1.0-muse.2/go.mod h1:xcHcEzQcC9dDpueCkgiGZ+FPBS+3/zMgXmpJiHpK9s8=
+github.com/wheregrassdreams/muse-editor v0.1.0-muse.3 h1:SwYOlBaX7yuZhHJq+kZ8B6P1MSZ41mpxPa+Bx7WdfRg=
+github.com/wheregrassdreams/muse-editor v0.1.0-muse.3/go.mod h1:xcHcEzQcC9dDpueCkgiGZ+FPBS+3/zMgXmpJiHpK9s8=
 github.com/wheregrassdreams/mygo v0.10.0-muse.1 h1:ysawYkF1mc1+4V/aTUWyCJSYwc3ZllpyeHQTshkcNQs=
 github.com/wheregrassdreams/mygo v0.10.0-muse.1/go.mod h1:Hw9sxdSQ4tHuehHw5Q6alR1qTS8kgv3oSFxEejg+7qo=
 github.com/wheregrassdreams/mygo v0.10.0-muse.2 h1:SFnXPpXEPeI5qWJ6mqGV8fZsf2YiQ4sV1ML7941uADk=
