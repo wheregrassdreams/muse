@@ -44,7 +44,12 @@ const (
 	// TabsHeight is the global document-tab strip above the editor area.
 	TabsHeight float32 = 44
 	// CanvasInset is the floating editor card's margin inside the canvas.
-	CanvasInset float32 = 8
+	CanvasInset float32 = 4
+	// WindowEdgeInset is the optical correction for the window's own edge. A
+	// surface that stops near a rounded, shadowed frame reads closer than it
+	// is, so the card keeps two DIP of correction before its own margin; the
+	// ring the eye measures is the two together.
+	WindowEdgeInset float32 = 2
 )
 
 // Surface identifies the workbench surface currently hosted in the context
@@ -428,7 +433,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// band below the sidebar's.
 			cardTopInset = 0
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset).Children(func() {
 			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(12).Clip(), theme.Dark)
 			card.Children(func() {
 				if !frame.TabsOutside {
