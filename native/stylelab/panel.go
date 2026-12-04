@@ -50,6 +50,12 @@ var (
 		{label: "Off", value: GuideOff},
 		{label: "On", value: GuideOn},
 	}
+	// The fine mesh is a second, denser layer: useful when hunting a number
+	// that is off the grid, too loud to judge an edge by.
+	gridOptions = []opt{
+		{label: "Off", value: GuideOff},
+		{label: "On", value: GuideOn},
+	}
 )
 
 // RenderPanel draws the panel for a host that supplies its own frame. The
@@ -118,6 +124,14 @@ func renderGroups(c *ui.Context, dark bool, changed func()) {
 		}
 		renderGroup(c, "Guides", guidesOptions, guides, func(value string) {
 			SetGuides(value == GuideOn)
+			notify(changed)
+		})
+		grid := GuideOff
+		if Grid() {
+			grid = GuideOn
+		}
+		renderGroup(c, "Fine grid", gridOptions, grid, func(value string) {
+			SetGrid(value == GuideOn)
 			notify(changed)
 		})
 		// Two moves, two sliders: the window's own base behind everything, and

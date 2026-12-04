@@ -74,6 +74,7 @@ var lab struct {
 	iconSet  string
 	tabClose string
 	guides   bool
+	grid     bool
 	// canvas and paper are the two background moves in percent, -20 to 20:
 	// the window's base and the page the editor draws on.
 	canvas, paper int
@@ -85,12 +86,13 @@ type savedState struct {
 	IconSet  string `json:"iconSet"`
 	TabClose string `json:"tabClose"`
 	Guides   bool   `json:"guides"`
+	Grid     bool   `json:"grid"`
 	Canvas   int    `json:"canvas"`
 	Paper    int    `json:"paper"`
 }
 
 func init() {
-	lab.iconSet, lab.tabClose = Lucide, Resident
+	lab.iconSet, lab.tabClose, lab.guides = Lucide, Resident, true
 	loaded, err := readState()
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -105,6 +107,7 @@ func init() {
 			lab.tabClose = Hover
 		}
 		lab.guides = loaded.Guides
+		lab.grid = loaded.Grid
 		if loaded.Canvas >= -20 && loaded.Canvas <= 20 {
 			lab.canvas = loaded.Canvas
 		}
@@ -172,6 +175,25 @@ func Guides() bool {
 	lab.mu.RLock()
 	defer lab.mu.RUnlock()
 	return lab.guides
+}
+
+// Grid reports whether the fine four-DIP mesh is drawn as well. It is off by
+// default: at 2x it is dense enough to hide the edges it is meant to judge.
+func Grid() bool {
+	lab.mu.RLock()
+	defer lab.mu.RUnlock()
+	return lab.grid
+}
+
+// SetGrid turns the fine mesh on or off and saves the choice.
+func SetGrid(on bool) {
+	lab.mu.Lock()
+	defer lab.mu.Unlock()
+	if lab.grid == on {
+		return
+	}
+	lab.grid = on
+	saveLocked()
 }
 
 // SetGuides turns the spacing grid on or off and saves the choice.

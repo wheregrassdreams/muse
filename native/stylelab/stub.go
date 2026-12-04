@@ -53,6 +53,8 @@ func SetTabClose(string) {}
 // to draw and nothing to save.
 func Guides() bool   { return false }
 func SetGuides(bool) {}
+func Grid() bool     { return false }
+func SetGrid(bool)   {}
 
 // The two background moves exist for the same reason: a normal build has
 // nothing to adjust.

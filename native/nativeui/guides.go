@@ -7,24 +7,33 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"muse/nativeui/workbench/framework/shell"
 	"muse/stylelab"
-	"muse/theme"
 )
 
-// The spacing grid is a development overlay: four-DIP lines, a stronger line
-// every sixteen, and the chrome band's two edges drawn at full weight. It is
-// meant to be switched on while auditing rhythm — it shows which numbers in a
-// row sit off the grid, not what the row should be designed to.
+// The style lab draws two overlays, and they answer different questions.
+//
+//   - Guides are structural: the edges the window actually has — the chrome
+//     band's top and bottom, the editor card, the reading column, the sidebar's
+//     edge — each labelled with its DIP value. One look says which edge sits
+//     off the grid.
+//   - The fine grid is a four-DIP mesh with a stronger line every sixteen. It
+//     is off by default: at 2x it is dense enough to hide the edges it is meant
+//     to judge, so it is for hunting a stray number, not for auditing a layout.
 const (
 	guideStep  float32 = 4
 	guideMajor float32 = 16
 )
 
-// renderGuides draws the grid over the whole window when the Style Lab asks
-// for it. A production build takes guides_off.go instead, so neither this
-// frame nor its strings reach a shipped binary.
+// renderGuides draws the overlays over the window, above the content so an
+// edge can be compared with the line it should sit on. Both are thin and
+// cheap; neither takes input, so the window underneath still works.
 func (a *App) renderGuides(c *ui.Context) {
-	if c == nil || !stylelab.Guides() {
+	if c == nil {
+		return
+	}
+	showGuides, showGrid := stylelab.Guides(), stylelab.Grid()
+	if !showGuides && !showGrid {
 		return
 	}
 	w, h := c.Size()
@@ -32,72 +41,125 @@ func (a *App) renderGuides(c *ui.Context) {
 		return
 	}
 	dark := c.Theme().Dark
-	minor, major, content, band := ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.10), ui.RGBA(0, 0, 0, 0.17), ui.RGBA(0, 0, 0, 0.26)
+	ink := ui.RGBA(0, 0, 0, 0.55)
 	if dark {
-		minor, major, content, band = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11), ui.RGBA(255, 255, 255, 0.18), ui.RGBA(255, 255, 255, 0.28)
+		ink = ui.RGBA(255, 255, 255, 0.6)
 	}
 	layer := ui.Box(c).Absolute().Left(0).Top(0).Width(w).Height(h).ZIndex(70).IgnoreInput(true)
 	layer.Children(func() {
-		for x := float32(0); x <= w; x += guideStep {
-			line := minor
-			if math.Mod(float64(x), float64(guideMajor)) == 0 {
-				line = major
-			}
-			ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(line).IgnoreInput(true)
+		if showGrid {
+			renderFineGrid(c, w, h, dark)
 		}
-		for y := float32(0); y <= h; y += guideStep {
-			line := minor
-			if math.Mod(float64(y), float64(guideMajor)) == 0 {
-				line = major
-			}
-			ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(line).IgnoreInput(true)
-		}
-		// The seam this app keeps: the title band's foot, and the chrome band
-		// the two panels share under it.
-		for _, top := range []float32{theme.ChromeBand, 2 * theme.ChromeBand} {
-			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(band).IgnoreInput(true)
-		}
-		// The content's own top and bottom inside each band: the tab pill is 32
-		// in a 44 band (6 above, 6 below), the vault pill and the header's
-		// controls are 26 (9 and 9). They run the width of the window like the
-		// band edges, in a step between the grid and the edges: the grid is
-		// the lattice, these are the things measured against it, and the band
-		// edges are where the rows themselves end.
-		for _, top := range []float32{
-			(theme.ChromeBand - 32) / 2, theme.ChromeBand - (theme.ChromeBand-32)/2,
-			theme.ChromeBand + (theme.ChromeBand-28)/2, 2*theme.ChromeBand - (theme.ChromeBand-28)/2,
-		} {
-			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).
-				Background(content).IgnoreInput(true)
-		}
-		// The two bands' content columns, each measured from its own origin:
-		// the sidebar's body padding plus a row's, the tab strip's own inset,
-		// and the document header's inset inside the card. Drawing them is how
-		// the drift between the three origins shows.
-		// The dragged width, not the cached one: panelW is only refreshed when
-		// the panel is toggled, so a resized sidebar left these lines at the
-		// panel's default and they read as drift in the grid itself.
-		panel := a.panelWidth
-		if panel <= 0 {
-			panel = a.panelW
-		}
-		if panel > 0 {
-			columns := []float32{
-				4 + 8,          // sidebar: body padding + row padding
-				panel + 8 + 12, // tab strip: canvas inset + barPadding
-				panel + 8 + 12, // header: canvas inset + chromeInset
-			}
-			for _, x := range columns {
-				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(2 * theme.ChromeBand).
-					Background(band).IgnoreInput(true)
-			}
-			// The sidebar's own columns, over its whole height: the box a row
-			// starts in, the glyph column inside it (the row's own 8), and the
-			// label after the 16-DIP glyph and its 8-DIP gap.
-			for _, x := range []float32{4, 4 + 8, 4 + 8 + 16 + 8} {
-				ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).
-					Background(content).IgnoreInput(true)
-			}
+		if showGuides {
+			a.renderStructure(c, w, h, ink)
 		}
 	})
+}
+
+// renderFineGrid is the mesh: every four DIP a faint line, every sixteen a
+// stronger one.
+func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
+	minor, major := ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.10)
+	if dark {
+		minor, major = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11)
+	}
+	for x := float32(0); x <= w; x += guideStep {
+		line := minor
+		if math.Mod(float64(x), float64(guideMajor)) == 0 {
+			line = major
+		}
+		ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(line).IgnoreInput(true)
+	}
+	for y := float32(0); y <= h; y += guideStep {
+		line := minor
+		if math.Mod(float64(y), float64(guideMajor)) == 0 {
+			line = major
+		}
+		ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(line).IgnoreInput(true)
+	}
+}
+
+// renderStructure draws the edges the window really has, each labelled with
+// its DIP offset. A line here is the claim "this edge is at this number", so an
+// audit reads the labels instead of counting cells.
+func (a *App) renderStructure(c *ui.Context, w, h float32, ink ui.Color) {
+	band := shell.TabsHeight
+	inset := shell.CanvasInset
+	// The chrome band: its two edges are the strip's ceiling and floor.
+	hLine(c, 0, w, ink)
+	hLine(c, band, w, ink)
+	vLine(c, 0, h, ink)
+	vLine(c, w-1, h, ink)
+	label(c, "0", 4, 2, ink)
+	label(c, "band "+dip(band), 4, band-14, ink)
+
+	// The editor card the reader sees: the content pane, inset by the canvas
+	// margin. Its top edge is where the band leaves off.
+	pane := a.paneRect
+	if pane.W > 0 {
+		hLine(c, pane.Y, pane.W, ink)
+		vLine(c, pane.X, pane.H, ink)
+		vLine(c, pane.X+pane.W-1, pane.H, ink)
+		label(c, "pane "+dip(pane.X)+","+dip(pane.Y), pane.X+4, pane.Y+2, ink)
+		// The reading column: the pane's own width, centred, which is what a
+		// text block's edges should line up with.
+		if col := float32(700); col > 0 && col < pane.W {
+			left := pane.X + (pane.W-col)/2
+			vLine(c, left, pane.H, ink)
+			vLine(c, left+col-1, pane.H, ink)
+			label(c, "column "+dip(col), left+3, pane.Y+18, ink)
+		}
+	}
+	_ = inset
+}
+
+func hLine(c *ui.Context, y, w float32, ink ui.Color) {
+	ui.Box(c).Absolute().Left(0).Top(y).Width(w).Height(1).Background(ink).IgnoreInput(true)
+}
+
+func vLine(c *ui.Context, x, h float32, ink ui.Color) {
+	ui.Box(c).Absolute().Left(x).Top(0).Width(1).Height(h).Background(ink).IgnoreInput(true)
+}
+
+// label puts a DIP value beside its line, so the number is read rather than
+// counted.
+func label(c *ui.Context, text string, x, y float32, ink ui.Color) {
+	ui.Box(c).Absolute().Left(x).Top(y).Padding(1, 3, 1, 3).Radius(3).
+		Background(ui.RGBA(0, 0, 0, 0.55)).IgnoreInput(true).Children(func() {
+		ui.Text(c, text).FontSize(9).TextColor(ink).IgnoreInput(true)
+	})
+}
+
+func dip(v float32) string {
+	whole := int(v)
+	frac := int((v - float32(whole)) * 10)
+	if frac < 0 {
+		frac = -frac
+	}
+	if frac == 0 {
+		return itoa(whole)
+	}
+	return itoa(whole) + "." + itoa(frac)
+}
+
+func itoa(v int) string {
+	if v == 0 {
+		return "0"
+	}
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	var buf [8]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
 }
