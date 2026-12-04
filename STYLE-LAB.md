@@ -88,10 +88,3 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 "圆点+横线"结构，但是三行（`M3 5h.01` ×3 + `M8 5h13` ×3）。按要求不自绘，
 直接换 `icons.List()`。若 16px 下三行偏密，备选 `align-left`（纯横线）、
 `table-properties`（带框表格）。
-
-### 实验 9 — 两行 "o-"（2026-12-04）
-
-扫了全部 2356 个 lucide svg：没有两行 dot+line 的图标；`list` 是三行，
-`clipboard-list` 是"剪贴板里两行"。所以按作者画的形状，取 lucide `list` 的
-原始坐标，去掉中间一行（y 9 / 15，圆点 x3，横线 x8–21），描边保持 2 与同一行
-的 chevron/ellipsis 一致。不是重新画的图形，是同一套几何减一行。
