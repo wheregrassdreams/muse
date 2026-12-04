@@ -1041,9 +1041,12 @@ func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatc
 // something to say; the close takes its place while the pointer is in the
 // pill.
 func dirtyMark(c *ui.Context, dark bool, height float32) {
+	// The dot keeps the ×'s centre, so the two never look like different
+	// targets in the same place.
+	inset := (height - tabDot) / 2
 	ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
 		Background(theme.SidebarIconQuiet(dark)).
-		Absolute().Right(hoverTabPadEnd + 2).Top((height - tabDot) / 2).ZIndex(2)
+		Absolute().Right(inset).Top(inset).ZIndex(2)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.
