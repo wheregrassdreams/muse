@@ -62,13 +62,16 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		height = 44
 	}
 	bar := c.TitleBar()
-	right := float32(18) + bar.Right
-	row := ui.Row(c).Height(height).Shrink(0).Padding(0, right, 0, 6).Gap(2).DragWindow().AlignItems(ui.Center)
+	// The header shares the tab strip's rhythm: one inset for the chrome row,
+	// not a margin around a floating bar. bar.Right is the window's caption
+	// reserve, so only it is added on the right; the left inset clears the
+	// traffic lights on a host that draws them.
+	row := ui.Row(c).Height(height).Shrink(0).
+		Padding(0, 10+bar.Right, 0, 10+bar.Left).Gap(2).DragWindow().AlignItems(ui.Center)
 	if model.Flat {
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(2)
 	}
 	row.Children(func() {
-		ui.Box(c).Width(max(float32(30), bar.Left+38-model.PanelWidth)).Shrink(0)
 		dark := c.Theme().Dark
 		tint := chromeInk(dark)
 		headerIcon(c, icons.ChevronLeft(), locales.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
@@ -81,25 +84,10 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 			avail := vw - 56 - model.PanelWidth - 220
 			pathLabel(c, tailPath(c, model.Path, 12.5, avail), 12.5, dark)
 		})
-		if model.ImageDocument {
-			headerIcon(c, icons.Image(), locales.ToolbarGlobalPreview(), true, tint, dispatch, HeaderOpenImagePreview)
-		}
-		// The keymap is a state of the editor, not a document action: it wears
-		// a quiet chip so it reads as a mode beside the note's own controls
-		// instead of as another line of text.
-		if model.Mode != "" {
-			ui.Row(c).Height(20).Padding(0, 8, 0, 8).Radius(10).
-				Background(c.Theme().SurfaceHover.Alpha(0.55)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, model.Mode).FontSize(11).TextColor(chromeInk(dark)).SingleLine()
-			})
-		}
-		if model.Status != "" {
-			ui.Text(c, model.Status).FontSize(11).TextColor(chromeInk(dark)).SingleLine().Ellipsis("…")
-		}
-		if model.Dirty && !model.ImageDocument {
-			headerIcon(c, icons.Save(), locales.MenuSave(), true, tint, dispatch, HeaderSave)
-		}
-		ui.Box(c).Width(4).Shrink(0)
+		// Four controls and the location: the simplest row that still does
+		// everything the document header is for. The mode, the word count and
+		// the dirty mark are the page's own information, not chrome.
+		ui.Box(c).Width(6).Shrink(0)
 		if model.Properties {
 			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, tint, dispatch, HeaderOpenProperties)
 		} else {
