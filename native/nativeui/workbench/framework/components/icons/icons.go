@@ -63,13 +63,23 @@ func must(id string) *ui.SVG {
 	return icon
 }
 
-func New() *ui.SVG            { return must("square-pen") }
-func Home() *ui.SVG           { return must("house") }
-func Inbox() *ui.SVG          { return must("inbox") }
-func Clock() *ui.SVG          { return must("clock") }
-func Archive() *ui.SVG        { return must("archive") }
-func Grid() *ui.SVG           { return must("layout-grid") }
-func List() *ui.SVG           { return must("list") }
+func New() *ui.SVG     { return must("square-pen") }
+func Home() *ui.SVG    { return must("house") }
+func Inbox() *ui.SVG   { return must("inbox") }
+func Clock() *ui.SVG   { return must("clock") }
+func Archive() *ui.SVG { return must("archive") }
+func Grid() *ui.SVG    { return must("layout-grid") }
+func List() *ui.SVG    { return must("list") }
+
+// listRows is lucide's list with its middle row taken out. The catalog draws
+// the mark only three times over, which at a button's size reads as a
+// document outline; two rows read as a pair of properties. The viewBox,
+// coordinates and stroke are lucide's own — the third row is the only thing
+// this build removes.
+var listRows = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h.01"/><path d="M3 15h.01"/><path d="M8 9h13"/><path d="M8 15h13"/></svg>`))
+
+// ListRows is the two-row form of lucide's list.
+func ListRows() *ui.SVG       { return listRows }
 func Coffee() *ui.SVG         { return must("coffee") }
 func Calendar() *ui.SVG       { return must("calendar") }
 func Checklist() *ui.SVG      { return must("list-checks") }
