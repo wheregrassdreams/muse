@@ -218,11 +218,14 @@ const (
 	// capsule: 14 on a 32-DIP pill leaves only a short straight run on each
 	// side, which is what makes the strip read as pills rather than as a cut
 	// strip. The two top corners of a Chrome tab carry the same number.
-	tabHeight   float32 = 38
+	// Every number here is a multiple of the style grid's 4 DIP, so the tab
+	// band, the pill and the card below share the same lines: the band is 44
+	// (11 cells), the pill 36 (9), and the 4 left over sits above and below it.
+	tabHeight   float32 = 36
 	tabRadius   float32 = 14
 	tabPadX     float32 = 12
-	tabGap      float32 = 2
-	tabInnerGap float32 = 6
+	tabGap      float32 = 4
+	tabInnerGap float32 = 8
 	tabIcon     float32 = 14
 	tabMinWidth float32 = 64
 	// hoverTabMinWidth is the hover variant's floor: the close no longer takes
