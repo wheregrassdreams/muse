@@ -148,6 +148,7 @@ type App struct {
 	// close, as the font lab does. nil until Run installs the shell's factory.
 	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
 	fontLabWindow      *mygo.Window
+	styleLabWindow     *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
 	workspaceHost      *workspaceui.Host

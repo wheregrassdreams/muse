@@ -15,6 +15,7 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/settings"
 	shellui "muse/nativeui/workbench/framework/shell"
+	"muse/stylelab"
 )
 
 // Run is the native executable's compatibility entry. Runtime lifecycle and
@@ -271,11 +272,18 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 			a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 		})},
 	}
-	if fontlab.Enabled() {
-		// Development-only, so it is not in the localized menu: the lab itself
-		// is the only place this entry exists.
-		viewItems = append(viewItems, mygo.Separator(),
-			&mygo.MenuItem{Label: "Font Lab", Accelerator: "CmdOrCtrl+Alt+L", Click: click(a.toggleFontLabWindow)})
+	if fontlab.Enabled() || stylelab.Enabled() {
+		// Development-only, so these are not in the localized menu: the labs
+		// themselves are the only place the entries exist.
+		viewItems = append(viewItems, mygo.Separator())
+		if fontlab.Enabled() {
+			viewItems = append(viewItems,
+				&mygo.MenuItem{Label: "Font Lab", Accelerator: "CmdOrCtrl+Alt+L", Click: click(a.toggleFontLabWindow)})
+		}
+		if stylelab.Enabled() {
+			viewItems = append(viewItems,
+				&mygo.MenuItem{Label: "Style Lab", Accelerator: "CmdOrCtrl+Alt+S", Click: click(a.toggleStyleLabWindow)})
+		}
 	}
 	viewItems = append(viewItems, mygo.Separator(),
 		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
