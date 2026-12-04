@@ -462,13 +462,19 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	if tooltip == "" {
 		tooltip = label
 	}
-	// One fixed x keeps the glyph still while the sidebar slides; it is
-	// already clear of the traffic lights in both states.
+	// With the panel open the toggle moves to the panel's own trailing edge, one
+	// cell in from it, so it sits next to the strip instead of beside the
+	// traffic lights; folded, it keeps the fixed x that clears them.
 	x := collapsedPanelToggleX
+	if frame.PanelOpen && frame.PanelWidth > 0 {
+		x = frame.PanelWidth - 26 - 12
+	}
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
-	top := max(c.TitleBar().Height, 44)/2 - 13
+	// The strip's own centre line, correction included, so the toggle shares the
+	// tabs' axis rather than the raw title bar's.
+	top := WindowEdgeInset + TabsHeight/2 - 13
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
 		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
 	if button.Hovered() {

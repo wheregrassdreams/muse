@@ -1116,14 +1116,7 @@ func plusButton(c *ui.Context, dispatch func(Action)) {
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		// Drawn rather than taken from the icon set: the mark wants to be a
-		// hair thicker than Lucide's 2/24 at this size, and two bars give that
-		// without a second icon.
-		tint := theme.SidebarIcon(c.Theme().Dark)
-		ui.Box(c).Size(14, 14).Children(func() {
-			ui.Box(c).Absolute().Left(0).Top(6).Width(14).Height(2).Radius(1).Background(tint)
-			ui.Box(c).Absolute().Left(6).Top(0).Width(2).Height(14).Radius(1).Background(tint)
-		})
+		ui.Icon(c, icons.Plus()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
 	})
 }
 
