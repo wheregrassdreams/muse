@@ -50,3 +50,12 @@
   - 路径改两段式：目录 `routeInk` 0.40/0.42，文件名 `nameInk` 0.76/0.70。
   - 键位标签收成 20px 胶囊（11px 字、radius 10、SurfaceHover 0.55）。
   - 操作组前加 4px 呼吸，禁用态降到 0.30。
+
+### 实验 4 — header 只剩四个按钮（2026-12-04）
+
+从最简形式重来：只保留 back/forward/info/more 与路径。键位胶囊、字数/状态、
+未保存图标、图片预览图标全部撤掉 —— 那些是页面的信息，不是 chrome。
+
+- 内边距改成与 tab strip 同一节奏：左右各 10，右侧再加 `TitleBar.Right`
+  （Windows 标题栏按钮的预留，不是 margin）；删掉原来 `max(30, bar.Left+38-panelW)`
+  魔法 spacer。
