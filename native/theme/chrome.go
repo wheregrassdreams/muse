@@ -153,12 +153,13 @@ func RowHover(hover ui.Color) ui.Color {
 }
 
 const (
-	// rowSelectedFade keeps a selected row quiet: 55% of the surface tint is
-	// 4.1% black light and 5.5% white dark over the window's base.
-	rowSelectedFade float32 = 0.55
-	// rowHoverFade is how much of the surface hover a row keeps: 60% lands at
-	// 2.7% light and 4.2% dark, a step under a selected row.
-	rowHoverFade float32 = 0.6
+	// rowSelectedFade keeps a selected row quiet: 42% of the surface tint is
+	// 3.2% black light and 4.2% white dark over the window's base. On the dark
+	// canvas a 5.5% wash read as a lit panel rather than a row.
+	rowSelectedFade float32 = 0.42
+	// rowHoverFade is how much of the surface hover a row keeps: 45% lands at
+	// 2.0% light and 3.2% dark, a step under a selected row.
+	rowHoverFade float32 = 0.45
 )
 
 // SidebarIcon is the primary ink of a row's icon. In light appearance it used
