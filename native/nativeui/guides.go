@@ -57,6 +57,17 @@ func (a *App) renderGuides(c *ui.Context) {
 		for _, top := range []float32{theme.ChromeBand, 2 * theme.ChromeBand} {
 			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(band).IgnoreInput(true)
 		}
+		// The content's own top and bottom inside each band. They are the
+		// vertical padding of the two rows: the tab pill is 32 in a 44 band
+		// (6 above, 6 below), the vault pill and the header's controls are 26
+		// (9 and 9). Same band, different content height — the lines make that
+		// visible instead of leaving it to feel.
+		for _, top := range []float32{
+			(theme.ChromeBand - 32) / 2, theme.ChromeBand - (theme.ChromeBand-32)/2,
+			theme.ChromeBand + (theme.ChromeBand-26)/2, 2*theme.ChromeBand - (theme.ChromeBand-26)/2,
+		} {
+			ui.Box(c).Absolute().Left(0).Top(top).Width(w).Height(1).Background(major).IgnoreInput(true)
+		}
 		// The two bands' content columns, each measured from its own origin:
 		// the sidebar's body padding plus a row's, the tab strip's own inset,
 		// and the document header's inset inside the card. Drawing them is how
