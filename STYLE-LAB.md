@@ -97,3 +97,7 @@ info/more 用 `actionInk`：深色 0.46 / 浅色 0.44，比导航的 0.58 低一
 短标题（Home）此前药丸被内容挤到 ~82，且右侧只剩 8 DIP：
 - `tabMinWidth` 64 → 96；`tabPadEnd` 改为固定 14（不再从 close 盒推导，因为
   它已经不进流了）。× 和脏点都跟着移到 Right(14)。
+
+收一档：`tabMinWidth` 96 → 84，`tabPadEnd` 14 → 12；× 改为
+`Right/Top = (height-tabClose)/2 = 8`，右侧与上下完全等距，并因此压在标题尾部
+（标题盒到 12），正好落在溶解区上。脏点取同一圆心：`(height-tabDot)/2 = 14`。

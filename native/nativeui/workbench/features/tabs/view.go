@@ -223,7 +223,7 @@ const (
 	tabGap      float32 = 2
 	tabInnerGap float32 = 6
 	tabIcon     float32 = 14
-	tabMinWidth float32 = 96
+	tabMinWidth float32 = 84
 	tabMaxWidth float32 = 180
 	// tabClose is the close slot's box, not the × in it: the hover fill is the
 	// box, so the slot sets how big that fill reads. The box stays wider than
@@ -233,10 +233,9 @@ const (
 	// the close is over it: the same trick a scroll edge uses, so the label
 	// sinks into the pill instead of stopping at it.
 	tabFadeReach float32 = 20
-	// tabPadEnd is the pill's trailing padding. The close no longer sits in the
-	// flow, so this is the label's own air: a short title must not end on the
-	// pill's edge, and the × floats inside the same margin.
-	tabPadEnd float32 = 14
+	// tabPadEnd is the pill's trailing padding: the label's own air, now that
+	// the close floats instead of taking a slot.
+	tabPadEnd float32 = 12
 	tabDot    float32 = 4
 
 	controlSize float32 = 24
@@ -939,8 +938,12 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // has already dissolved into the pill, so the × lands on that quiet field and
 // no neighbour moves when it appears.
 func closeButton(c *ui.Context, tab Tab, dark bool, height float32, dispatch func(Action)) {
+	// The target sits the same distance from the pill's right edge as from its
+	// top and bottom, so it reads as held by the pill rather than pushed
+	// against one side.
+	inset := (height - tabClose) / 2
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
-		Absolute().Right(tabPadEnd).Top((height - tabClose) / 2).
+		Absolute().Right(inset).Top(inset).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	b.ZIndex(2)
 	if b.Hovered() {
