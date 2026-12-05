@@ -85,8 +85,9 @@ type ViewModel struct {
 	// owns it so the field keeps its text between frames.
 	TypeEdit *TypeEdit
 	Labels   Labels
-	// Width is the panel's own width. The brand row drops the app's name
-	// rather than truncate it when the panel cannot hold it.
+	// Width is the panel's own width. The brand row derives its name's room
+	// from it: the panel less the sidebar's edge padding, the badge, the
+	// chevron and the action cluster, with the gap between them reserved.
 	Width float32
 	// ScrollEdge softens the rows as they scroll under the brand row.
 	ScrollEdge bool
@@ -300,6 +301,12 @@ const (
 	dragRowMinHeight = 44
 	brandRowHeight   = theme.ChromeBand
 	rowHeight        = 32
+	// sidebarEdgePad is the room the sidebar keeps between the window's edge
+	// and its rows: four DIP of its own plus the window's optical correction,
+	// so a row's fill stands off the frame by the same ring the card does.
+	// The brand row is laid out inside it, and the name's arithmetic starts
+	// from the width it leaves.
+	sidebarEdgePad = 4 + theme.WindowEdgeInset
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps
 	// the folder's icon in the collections' column instead of one slot to the
@@ -309,13 +316,6 @@ const (
 	rowIndent    = 16
 	rowRadius    = 12
 	footerHeight = 32
-	// The brand row holds the app's name only when the panel is at least
-	// this wide; below it the name would truncate to an ellipsis, so the
-	// logo alone carries the identity. The assistant button costs one more
-	// icon and its gap.
-	brandNameMinWidth   = 214
-	brandNameMinWidthAI = 246
-
 	// The brand row is one group — badge, vault name, its menu — set in from
 	// the panel's edge by as much as a navigation row sets its own contents,
 	// so the badge stands over the row icons rather than out at the edge.
@@ -325,8 +325,35 @@ const (
 	// The badge is a mark, not a button: it reads as one with the name beside
 	// it only while it stays close to the name's size.
 	brandBadge    = 20
+	brandChevron  = 14
 	brandPillH    = 28
 	brandPillPadH = 7
+	// brandPillFixed is the pill's width around the name: the pad, the badge,
+	// the gap, the chevron, the gap, the pad. Both gaps count because the
+	// name sits between them; when the name folds the two collapse into one
+	// and the pill is 52, which is why folding is never a squeeze.
+	brandPillFixed = 2*brandPillPad + brandBadge + 2*brandGap + brandChevron
+
+	// chromeButtonSize is the square one chrome action takes. The cluster's
+	// width is what the name's room subtracts, so the two numbers cannot
+	// drift apart.
+	chromeButtonSize = 28
+
+	// brandActionsGap is the room the row keeps between the pill and the
+	// right-hand action cluster. Eight is the sidebar's own gap: a row sets
+	// its icon eight from its label and a folder heading sets its controls
+	// eight apart, so the brand row's two groups breathe like every other
+	// pair in the panel. It is reserved before the name gets a pixel; it is
+	// not leftover space.
+	brandActionsGap = 8
+
+	// brandNameMinReadable is the narrowest name box that still names
+	// something. At the row's 12 DIP face "muse…" measures 41.7 DIP and a
+	// glyph plus the ellipsis measures about 21, so 48 holds four letters and
+	// the ellipsis with a little air: the cut still reads as a word. Under
+	// that the box holds one or two glyphs and a dot — a stub — so the name
+	// folds and the badge alone carries the identity.
+	brandNameMinReadable = 48
 
 	// An eyebrow is a quiet label until the pointer is in it, then a row with
 	// its own controls: craft puts a plus and a fold chevron on the folder
@@ -375,7 +402,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// its centre line meets the document header's instead of sitting two DIP
 	// above it.
 	ui.Column(c).Fill().Background(ui.Transparent).
-		Padding(theme.WindowEdgeInset, 4+theme.WindowEdgeInset).Children(func() {
+		Padding(theme.WindowEdgeInset, sidebarEdgePad).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections
@@ -455,12 +482,25 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 	t := c.Theme()
 	dark := t.Dark
 	var rects brandRects
-	ui.Row(c).Height(brandRowHeight).Shrink(0).Padding(0, 0, 0, brandInset).Children(func() {
+	// The name's room is an arithmetic, not a width guess: the row's own
+	// width, less the pill's fixed parts, less the action cluster, less the
+	// gap between them. The label is measured with the face the row draws it
+	// in, so a short name keeps its width and a long one knows what the cut
+	// costs.
+	label := vaultLabel(model)
+	textWidth, _ := c.MeasureText(0, ui.Span{Text: label, Size: 12, Weight: 500})
+	layout := brandNameAt(brandRowWidth(model.Width), brandActionWidth(model.ShowAI), textWidth)
+	rects.nameShown = layout.Shown
+	// The row clips to its own box. Its height is 44 and its content 28, and
+	// no future change to either may paint over the rows below; the
+	// arithmetic above keeps the name inside the row, and the clip is the
+	// guarantee that the row never lends its ink to a neighbour.
+	ui.Row(c).Height(brandRowHeight).Shrink(0).AlignItems(ui.Center).
+		Padding(0, 0, 0, brandInset).Clip().Children(func() {
 		// The badge, the name and the menu are one control, as a vault switcher
 		// is: the pointer anywhere in it lights the whole pill, and a click
 		// opens the menu the chevron points at. Lighting only the chevron would
 		// say the name beside it is text, which nobody can click.
-		rects.nameShown = brandNameShown(model)
 		// The pill is the vault switcher and is named by what it does — the
 		// menu's own first action — while the tooltip says which vault it is.
 		pill := ui.Row(c).Key("sidebar-brand").Shrink(0).Height(brandPillH).Radius(brandPillPadH).
@@ -472,12 +512,15 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
 		pill.Children(func() {
 			rects.badge = logo(c, dark)
-			if rects.nameShown {
+			if layout.Shown {
 				// The vault is a place, not a product: its name is set at the
 				// weight of the list below, so the eye reads it as a location
-				// rather than as a masthead.
-				rects.name = ui.Text(c, vaultLabel(model)).FontSize(12).FontWeight(500).
-					TextColor(theme.SidebarText(dark)).SingleLine().Bounds()
+				// rather than as a masthead. The box is the room the gap rule
+				// left it: wider text truncates with an ellipsis here, and the
+				// name never reaches the action cluster.
+				rects.name = ui.Text(c, label).FontSize(12).FontWeight(500).
+					TextColor(theme.SidebarText(dark)).SingleLine().
+					MaxWidth(layout.Width).Bounds()
 			}
 			rects.menu = vaultChevron(c, dark)
 		})
@@ -530,14 +573,53 @@ func vaultLabel(model ViewModel) string {
 	return appName(model.AppName)
 }
 
-// brandNameShown reports whether the panel is wide enough to hold the name
-// instead of truncating it to an ellipsis.
-func brandNameShown(model ViewModel) bool {
-	width := float32(brandNameMinWidth)
-	if model.ShowAI {
-		width = brandNameMinWidthAI
+// brandRowWidth is the width the brand row is laid out in: the panel's width
+// less the sidebar's own edge padding on both sides, which the root column
+// takes before the row ever sees the space.
+func brandRowWidth(panelWidth float32) float32 {
+	return panelWidth - 2*sidebarEdgePad
+}
+
+// brandActionWidth is the right-hand cluster's width: one chrome button per
+// action the panel shows. The assistant is the one action that comes and
+// goes, and it costs the name its own button plus nothing else.
+func brandActionWidth(showAI bool) float32 {
+	actions := float32(2)
+	if showAI {
+		actions = 3
 	}
-	return model.Width >= width
+	return actions * chromeButtonSize
+}
+
+// brandNameLayout is what the brand row decides about the vault's name from
+// widths alone: whether it is drawn, how wide its text box may be, and whether
+// that box cuts the text. The whole rule is here:
+//
+//	available = rowWidth - brandPillFixed - actionsWidth - brandActionsGap
+//
+// and the name is drawn while available is at least brandNameMinReadable. So
+// the name folds when the gap to the action cluster runs out, not when the
+// panel crosses some arbitrary width: a wider cluster (the assistant button)
+// moves the fold inward by exactly its own width, and a wider panel moves it
+// out until the measured name no longer needs the ellipsis.
+type brandNameLayout struct {
+	// Shown reports whether the name is drawn at all.
+	Shown bool
+	// Width is the text box's maximum width in DIP; zero when the name folds.
+	Width float32
+	// Truncated reports that the measured name is wider than Width, so the
+	// row draws it with an ellipsis.
+	Truncated bool
+}
+
+// brandNameAt applies the brand row's rule to measured widths. It is pure so
+// the policy can be tested at any width without laying out a window.
+func brandNameAt(rowWidth, actionsWidth, textWidth float32) brandNameLayout {
+	available := rowWidth - brandPillFixed - actionsWidth - brandActionsGap
+	if available < brandNameMinReadable {
+		return brandNameLayout{}
+	}
+	return brandNameLayout{Shown: true, Width: available, Truncated: textWidth > available}
 }
 
 // vaultMenu is the small chevron beside the brand name. The menu is rendered
@@ -547,7 +629,7 @@ func brandNameShown(model ViewModel) bool {
 func vaultChevron(c *ui.Context, dark bool) ui.Rect {
 	// Two chevrons facing away read as "choose / switch", where one pointing
 	// down reads as "expand this section".
-	icon := ui.Box(c).Size(14, 14).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
+	icon := ui.Box(c).Size(brandChevron, brandChevron).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
 	rect := icon.Bounds()
 	icon.Children(func() {
 		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(12, 12).TextColor(theme.SidebarIconQuiet(dark))
@@ -597,11 +679,12 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 	}
 }
 
-// iconButton is the 26x26 chrome button shared by the brand and footer rows.
+// iconButton is the chrome button shared by the brand and footer rows: one
+// chromeButtonSize square, so the brand row can count the cluster it leaves.
 func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClick func()) {
 	// The chrome's buttons read at the size of the row they sit over: a 24 box
 	// with a 14 icon left the brand row looking like it was drawn at 80%.
-	button := ui.ButtonBase(c).Size(28, 28).Shrink(0).Radius(7).Padding(0).
+	button := ui.ButtonBase(c).Size(chromeButtonSize, chromeButtonSize).Shrink(0).Radius(7).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 		Label(label).Tooltip(label)
 	if button.Hovered() && onClick != nil {

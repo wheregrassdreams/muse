@@ -129,9 +129,11 @@ func TestToolbarDispatchesSearchNewSettingsAndAI(t *testing.T) {
 	}
 }
 
-func TestNewMenuDispatchesNewFolder(t *testing.T) {
+// The brand row carries one plus, not a split button; a folder is created
+// from the vault menu, where a vault-level action belongs.
+func TestVaultMenuDispatchesNewFolder(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
-	if err := tester.Click("New menu"); err != nil {
+	if err := tester.Click("Switch vault"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.ChooseMenuItem("New folder"); err != nil {
@@ -235,22 +237,29 @@ func TestSidebarScrollsAsOnePage(t *testing.T) {
 	}
 }
 
-// TestBrandRowDropsTheNameRatherThanTruncateIt: the panel's opening width can
-// be narrower than the row's fixed parts plus the app's name. Every icon then
-// keeps its place and the logo alone carries the identity, instead of the name
-// trailing off into an ellipsis.
-func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
+// TestBrandRowFoldsTheNameWhenTheGapRunsOut: the name is kept while the row
+// can give it brandNameMinReadable between the pill and the action cluster.
+// The boundary is the gap arithmetic, not a panel width:
+//
+//	2*sidebarEdgePad + brandPillFixed + actions + brandActionsGap + min
+//	12 + 58 + 56 + 8 + 48 = 182  (no assistant)
+//	12 + 58 + 84 + 8 + 48 = 210  (with the assistant button)
+//
+// At 213 without the assistant — the width the old 214 rule folded at — the
+// name now survives, and it only goes when the gap itself is under 48.
+func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 	for _, tc := range []struct {
 		width float32
 		ai    bool
 		named bool
 	}{
 		{268, false, true},
-		{214, false, true},
-		{213, false, false},
-		{268, true, true},
-		{246, true, true},
-		{245, true, false},
+		{216, false, true},
+		{213, false, true},
+		{182, false, true},
+		{181, false, false},
+		{210, true, true},
+		{209, true, false},
 	} {
 		model := testModel()
 		model.ShowAI = tc.ai
@@ -258,7 +267,7 @@ func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
 		var rects brandRects
 		var texts []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(0, 10).Children(func() {
+			ui.Column(c).Fill().Padding(0, sidebarEdgePad).Children(func() {
 				rects = brandRow(c, model, DefaultLabels(), func(Action) {})
 			})
 		}, int(tc.width), 640, ui.TesterOptions{})
