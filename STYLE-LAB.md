@@ -491,14 +491,26 @@ bar 在它外面，正是用户说的「paper 鼓进 bar」。第二版又把纸
 - **path 从 pill 的底边开始，而不是顶边**：join 画在 pill 之后（editor surface 的背景里），从顶边
   开始会盖住 pill 自己的图标、标题和 1 DIP 描边。tab 的圆顶仍由 pill 自己画；join 的直边与 pill
   的直边同宽对齐。
-- **path 下面先铺一层 bar ground**：join 画在 card 自己的 paper 和描边之后，如果只填 paper path，
-  flare 外侧的 cove 会露出 card 的 paper/描边，而不是 bar。ground 只在最后 r 高、`L-r..R+r` 宽，
-  用 `model.Surface`（card 布局 `Canvas`，strip `Chrome`）；paper path 盖住 flare，留下的就是
-  两个 bar 的 cove。它不是第二条 tab 形状。
+- **不铺任何 bar 矩形**：cove 在 page line 以上，bar 本来就在那里画；整块 bar 矩形会在半透明的
+  strip 上变成更实的两块补丁（用户在整窗里看到了），现在完全删掉。
+- **page 的描边和 tab 的描边是一条 open stroke**：从 `L-r-margin` 的页面顶边开始，沿页面顶边到
+  `L-r`，flare 弧上到 `(L, P-r)`，沿 tab 左边上到 pill 的 `tabRadius`，绕过 pill 顶、右边、镜像
+  flare，再沿页面顶边到 `R+r+margin`。用 `PaperBorder`、`CardBorderWidth`、`ButtCap` 描边。
+  tab 自己的 1 DIP 描边在 Joined 下设为透明（宽度保留，布局不动），由这条 stroke 代替。
+- **join 的 paper 色来自 card 真正画的那层 surface**：shell 把 `appearance.Paper(theme.Dark)`
+  通过 `DrawEditorJoin` 传给 `Join.Paint`，和 `DressCard`、strip 的 paper column 用的是同一个
+  调用（包括 stylelab 的 `paperShift`）；不再在 tabs 里另取一个常量。tab 的 `bg` 也是
+  `theme.Paper(dark)`，所以 join 和 page 不会在 light 下漂成 #fb vs #d3。
+- **card 的顶边跨过 tab 时跳过**：在 `surface.Y .. surface.Y+pageInset`（card 1 DIP，strip 0）
+  这一行，用 `Paper` 遮住 card 自己的顶边，范围就是 stroke 的整段 `L-r-margin .. R+r+margin`；
+  stroke 随后画上去，两条线在 `sx0`/`sx1` 以 butt cap 相接。遮的是 card 的 1 DIP，不是 bar；
+  同色、同宽、同 pixel snapping。editor card 自己的描边也改成 `PaperBorder`，所以 junction 不会
+  出现第二种颜色。
 - `r = min(tabGap, P - pillBottom)`：flare 的半径就是 strip 自己的 pill 间距，gap 变小时跟着收。
 - path 高 = `P - (pill.Y+pill.H)`：药丸在 bar 里居中，露在它下面的就是 `(barHeight-pillHeight)/2`，
   再加大 page 的描边；`P` 是 surface 的 box + `CardBorderWidth`（浮动 card 1 DIP，flush strip 0）。
-- 药丸底边仍是 `BorderWidth(1,1,0,1)`；字形掩码 Joined vs Solid 相同。
+- 药丸底边仍是 `BorderWidth(1,1,0,1)`；Joined 时颜色透明，描边由上面的 open stroke 画；
+  字形掩码 Joined vs Solid 相同。
 
 **尺寸变化验证**（临时改 `theme.ChromeBand`/probe band +4，和 `tabHeight` -4，验证后已还原）：
 
@@ -515,16 +527,30 @@ paper；`left+2`/`right-2` 在最后 r 内先 bar 后 paper，正是 cove 与 fl
 card 内容区（`x=12..1632, y=94..520` @2x）`compare -metric AE` 为 **0**。path 止于 page，且 `Draw`
 在 children 之前；content 不会被盖。
 
-**整窗验证**：真机 2x 截整窗 `/tmp/joined-tab/app-flare-dark.png`、`app-flare-light.png`，选中的
-Design Notes pill 直边在 `x=824..1074`（2x，即 412..537 DIP，**tab 宽 125 DIP**）；在 page line
-上 paper 外扩到 `x=816..1082`（2x，408..541 DIP，**paper 宽 133 DIP**）。paper 在 page line 比 tab
-**宽 8 DIP**（每侧 4 DIP 的 flare），bar 的 cove 在 flare 外侧、弧属于 bar。整窗看，tab 的底是
-向外铺开的纸裙，bar 从两侧凹进来，没有向内的脚、没有台阶、没有缝。
-每个 cove 的 4x crop：`app-flare-dark-foot-left/right.png`、`app-flare-light-foot-left/right.png`；
-`content-joined.png`/`content-solid.png`；`final8-*.png`。
+**整窗验证**：真机 2x 截整窗 `/tmp/joined-tab/app-pagecolor-dark.png`、`app-pagecolor-light.png`，
+选中的 Design Notes pill 直边在 `x=875..1125`（2x，即 437.5..562.5 DIP，**tab 宽 125 DIP**）；
+page line 上 paper 外扩到 `x=867..1133`（433.5..566.5 DIP，**paper 宽 133 DIP**）。paper 在 page
+line 比 tab **宽 8 DIP**（每侧 4 DIP 的 flare），bar 的 cove 在 flare 外侧、弧属于 bar。整窗看，
+tab 的底是向外铺开的纸裙，bar 从两侧凹进来，没有向内的脚、没有台阶、没有灰块、没有缝。
+
+bar 一色的采样（y=88 @2x，cove 中段）：dark `bar left of left cove x=860 = 54`，`inside left
+cove x=870 = 54`，`inside right cove x=1130 = 54`，`bar right of right cove x=1140 = 54`；light
+对应为 `229 / 229 / 229 / 229`。同一个 cove 的内侧是 paper，所以“左/中/右”取的是左侧 cove 的
+左、cove 内、以及右侧 cove 的镜像位置；三点与旁边的 bar 完全一致。cove 里没有 bar ground 的
+4 DIP 补丁；cove 的 bar 就是 strip 的 bar。
+
+**join 与 page 同色**：同一列 `x=1000`，tab join 内 y=88、page 内 y=100：
+dark `27,27,27` / `27,27,27`；light `211,211,211` / `211,211,211`，逐 level 相等。light 的
+junction crop 里，左上是 **bar**（`229`，strip 自己的 surface），右下是 tab/page（`211`）；
+两者是不同层，join 与 page 之间没有 step。
+
+**mouth 的 1 DIP**：y=93（page line 94 上方一行）在 tab 中心 `x=1000` 和 `±2 DIP`（996/1004）
+dark = `27,27,27`，light = `211,211,211`，是 paper；card 的顶边在 stroke 的 x 范围内被遮掉，
+没有横线穿过 tab 的嘴。stroke 的页面段/flare 在两侧；fresh light junction 8x：
+`app-pagecolor-light-junction-left.png`；`app-pagecolor-dark-junction-left.png`；右侧 cove 4x：
+`app-stroke-dark-cove-right.png`、`app-stroke-light-cove-right.png`。
 
 **仍不同 / 未做**：滚动到 strip 两端时，`overflowfade` 会把药丸溶解，但 join 不跟着淡（只在两端
 12 DIP 内可见）；浮动 card 的圆角与首位 tab 的裙边在同一处相遇，card 的 1 DIP 圆角描边被裙边吃掉约
-1 DIP；窗口开 vibrancy/透明度时，cove 的 bar ground 是不透明的（最后 r 高，`Canvas`/`Chrome`），
-会比周围半透明的 bar 实一点；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
+1 DIP；card 的顶边在 stroke 的 x 范围内用 paper 遮住（不是 bar patch），stroke 用 PaperBorder；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
 里漏掉的 `TabStyle` 补进 `stylelab.json`，否则面板选完 Joined 重启就丢。

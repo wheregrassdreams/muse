@@ -118,7 +118,7 @@ type LayoutPorts struct {
 	Frame              func() Frame
 	RenderPanel        func(*ui.Context, Surface)
 	RenderTabs         func(*ui.Context)
-	DrawEditorJoin     func(*ui.Context, ui.Element, float32)
+	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color)
 	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
@@ -401,7 +401,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
 			paper := ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark))
 			if l.ports.DrawEditorJoin != nil {
-				l.ports.DrawEditorJoin(c, paper, 0)
+				l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark))
 			}
 			paper.Children(func() {
 				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
@@ -446,8 +446,12 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// keeps the same rounded box through an inner clip, inset by the
 			// outline's width.
 			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(12), theme.Dark)
+			// The join's open stroke and the card's outline are one line, so
+			// both take PaperBorder. Only the top span is skipped; the join
+			// strokes it with the tab's sides.
+			card.BorderColor(appearance.PaperBorder(theme.Dark))
 			if l.ports.DrawEditorJoin != nil {
-				l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth)
+				l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth, appearance.Paper(theme.Dark))
 			}
 			card.Children(func() {
 				content := ui.Column(c).Fill().Clip().Radius(12 - appearance.CardBorderWidth)

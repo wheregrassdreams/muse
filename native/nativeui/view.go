@@ -79,8 +79,10 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			}
 			a.renderEditorCanvas(c, pane, flat, session)
 		},
-		RenderTabs:         func(c *ui.Context) { a.renderTabsBarFor(c, session) },
-		DrawEditorJoin:     func(_ *ui.Context, surface ui.Element, pageInset float32) { a.tabJoin.Paint(surface, pageInset) },
+		RenderTabs: func(c *ui.Context) { a.renderTabsBarFor(c, session) },
+		DrawEditorJoin: func(_ *ui.Context, surface ui.Element, pageInset float32, page ui.Color) {
+			a.tabJoin.Paint(surface, pageInset, page)
+		},
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
