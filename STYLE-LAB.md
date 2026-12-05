@@ -449,7 +449,8 @@ revert 后保留「顶部 2 DIP 补偿」（见实验 32），只回退左边。
 
 意图：选中的 tab 不是「bar 上的一张纸」，而是**页面本身长出来的一角**：纸面一直落到 card 的第一颗
 像素，接缝处没有 bar 的颜色、没有 card 的 1 DIP 描边、没有投影横线；两侧底角是 Chrome/Dia 那种
-4 DIP 的**内凹圆肩**（bar 的颜色收成一条凹弧，纸面向外铺开）。布局一律不动。
+4 DIP 的**内凹圆脚**：bar 从纸面里切掉一个四分之一圆，纸的底角向内收。tab 的宽度始终等于 pill，
+底部绝不向外扩。布局一律不动。
 
 **先量原因，再改**。在 2x 下把 strip+card 顶部渲染出来，从药丸下沿逐行取 RGB：
 
@@ -464,30 +465,63 @@ revert 后保留「顶部 2 DIP 补偿」（见实验 32），只回退左边。
 `active.W > 0` 不成立，**桥从来没画过**。调试打印证实每一帧都是 `active={X:0 Y:0 W:0 H:0}`。
 纵使把它填对，桥画在 bar 里也仍会被后画的 card 描边和阴影盖住——bar 是 card 的前一个兄弟。
 
-实现（`native/nativeui/workbench/features/tabs/view.go`）：
+第一版把桥画在 window overlay 里；它能盖住描边，但形状画反了：纸面在页面上沿鼓出一个 4 DIP 的圆包，
+bar 在它外面，正是用户说的「paper 鼓进 bar」。第二版又把纸铺成方块，tab 到页面上沿时向两侧各宽出
+4 DIP，成了裙摆；从整窗看就是蘑菇。最终改为**只在 paper 矩形内部切角**，桥宽永远等于 pill 宽。
 
-- **画在 window overlay 里**：card 之后才画，才能盖住它的 1 DIP 描边和顶部投影。桥与圆肩只在
-  有 active 药丸、且不在拖拽时出现。
-- **painting 时读几何**：`tabView` 把药丸的 `ui.Element` 与裁剪它的 box 交给收尾的 `joinedBridge`；
-  `Draw` 回调在 layout 之后才取 `Bounds()`，不读上一帧的 `ActiveRect`（缩放后立即对得上）。
-  桥的纵向终点是 `bar.Bounds()` 的底 + `joinedPageGap`（浮动 card 为 1 DIP 描边，flush strip 为 0）。
-- **桥**：`pill.X..X+W` × `pillBottom..page`，填充 `theme.Paper`。水平方向与药丸的裁剪 box、viewport
-  取交集：被滚动裁掉的一侧只画可见部分，也不画那一侧的肩；按下时随 fill 的内缩一起收。
-- **肩**：半径 4（= `tabGap`）。每个底角先铺一块 4×4 的 bar 表面（`model.Surface`：card 布局是
-  `Canvas`，strip 是 `Chrome`），再用 `p.FillPath` 画一个**真圆** `Circle(x, page, 4)` 盖住内角；
-  剩下的 bar 颜色就是那条凹弧，正好在页面上沿收成零，纸面在页面上沿向外鼓出 4 DIP。
-  不能用圆角 box：macOS 的 continuous corner 在半径=半宽时几乎盖满整格，只留 2 DIP 肩。
-- **药丸底边**：`Border(1,…)` 改成 `BorderWidth(1,1,0,1)`，第四边留空——那正是要消掉的那条线。
-  fill 是绝对定位的 sibling，不参加药丸的内容布局，所以少一条底边不会移动图标/标题：
-  Joined 与 Solid 的 Home 字形掩码逐像素相同（bbox 19,21→169,46，862 个暗像素）。
+**接缝属于 editor 自己的背景，不属于 overlay。**
 
-验证：`ui.NewTester` @2x，light/dark × Home/长标题 × 首位/末位 × resident/hover × 拖动/缩放，
-PNG 与逐行 RGB 存在 `/tmp/joined-tab/`。药丸下沿到页面上沿的每个采样行都是单一 `Paper`；
-两肩的 4×4 区域逐行打印出 bar 像素 4→2→1→1→0（`~` 是弧线的抗锯齿），是曲线不是直角。
-拖动中不画桥（松开后的下一帧恢复）。
+- `tabs.Join`（`view.go`）：view 画 strip 时把选中药丸的 `Pill`、裁剪 `Clip`、viewport `Room`、按下
+  内缩和 paper/bar 颜色写进 host 的 `Join`。它只交接几何，不画。
+- `App` 的 `tabJoin` 每帧清空；`nativeui/view.go` 把 `DrawEditorJoin` 端口接到 `tabJoin.Paint`。
+- shell：card 在 `DressCard` 之后、`card.Children` 之前调用端口；`Join.Paint` 把 `draw` 挂到
+  surface 的 `Draw`（背景/描边之后、children 之前）。flush strip 的 paper column 同样。
+- card 自己不再 `Clip()`：有 border 的 clip 元素会在 children 之后补画描边，正好压在 join 上。
+  内层加一个 `.Fill().Clip().Radius(12 - CardBorderWidth)` 的内容盒，保持原来的圆角裁剪；
+  card 的描边因此在 join 之前画，join 能盖住 tab 下那一小段，content 被内层裁在里面。
 
-**仍不同 / 未做**：滚动到 strip 两端时，`overflowfade` 会把药丸溶解，但 overlay 里的桥不跟着淡
-（只在两端 12 DIP 内可见）；浮动 card 的圆角与首位 tab 的肩在同一处相遇，card 的 1 DIP 圆角描边被
-肩吃掉约 1 DIP；窗口开 vibrancy/透明度时，肩的 bar 表面是不透明的 `Canvas`（桥要盖住 card 描边），
-会比周围半透明的 bar 实一点，范围 4×4 DIP；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。
-另外把 `saveLocked` 里漏掉的 `TabStyle` 补进 `stylelab.json`，否则面板选完 Joined 重启就丢。
+**几何（左边；右边镜像。`L` 是 tab 的左沿，`P` 是页面第一颗像素）：**
+
+- **一整条闭合 path**：`x = pill.X..X+W`，`y = pillBottom..P`。上边是 pill 的宽度，不圆角；底角
+  半径 `r`，用标准四分之一圆控制点 `k=0.5522847498`。`FillPath` 只填一次 paper。没有 bridge
+  rect，也没有 paper 方块或两个圆片。
+- **path 从 pill 的底边开始，而不是顶边**：join 画在 pill 之后（editor surface 的背景里），从顶边
+  开始会盖住 pill 自己的图标、标题和 1 DIP 描边。tab 的圆顶仍由 pill 自己画；join 的直边与 pill
+  的直边同宽对齐，所以合起来是一条轮廓，顶部圆角来自 pill。
+- **path 下面先铺一层 bar ground**：join 画在 card 自己的 paper 和描边之后，如果只填 paper path，
+  两个底角的切空会露出 card 的 paper/描边，而不是 bar。ground 是同宽同高的一块 bar 表面（
+  `model.Surface`，card 布局是 `Canvas`，strip 是 `Chrome`），paper path 盖在它上面；看得见的
+  bar 只有两个脚。它不是第二条 tab 形状。
+- `r = min(tabGap, P - pillBottom)`：脚半径就是 strip 自己的 pill 间距，gap 变小时跟着收。
+- path 高 = `P - (pill.Y+pill.H)`：药丸在 bar 里居中，露在它下面的就是 `(barHeight-pillHeight)/2`，
+  再加大 page 的描边；`P` 是 surface 的 box + `CardBorderWidth`（浮动 card 1 DIP，flush strip 0）。
+- 药丸底边仍是 `BorderWidth(1,1,0,1)`；字形掩码 Joined vs Solid 相同。
+
+**尺寸变化验证**（临时改 `theme.ChromeBand`/probe band +4，和 `tabHeight` -4，验证后已还原）：
+
+| 场景 | pill bottom | page | bridge | r | pill height |
+| --- | --- | --- | --- | --- | --- |
+| 当前 | 42 | 47 | 5 | 4 | 36 |
+| band +4 | 44 | 51 | 7 | 4 | 36 |
+| pill -4 | 40 | 47 | 7 | 4 | 32 |
+
+三种情况下 `pillBottom..page` 的中心列（`left+10`/`centre`/`right-10`）每个 0.5 DIP 采样行都是
+paper；`left+2`/`right-2` 只在最后 r 内是 bar 的脚，符合几何。r 仍为 `tabGap`。
+
+**内容安全**：probe 在 card 内容的第一颗像素放 8 DIP 红块、下面放 64 DIP 蓝块；Joined 与 Solid 的
+card 内容区（`x=12..1632, y=94..520` @2x）`compare -metric AE` 为 **0**。桥止于 page，且 `Draw`
+在 children 之前；content 不会被盖。
+
+**整窗验证**：真机 2x 截整窗 `/tmp/joined-tab/app-path-dark.png`、`app-path-light.png`，选中的
+Design Notes pill 在 `x=824..1074`（2x，即 412..537 DIP，**宽 125 DIP**）。path 和 ground 的左右
+边界都是 824/1074：从 pill 下沿到 page line，**最宽处 125 DIP = pill 宽 125 DIP**，没有任何像素
+越出 pill；page line 上 paper 从 832 到 1066（**117 DIP**），两侧各 4 DIP 是 bar 色的脚。整窗看
+是一个宽度、两个小脚，没有裙摆。
+每个脚的 4x crop：`app-path-dark-foot-left/right.png`、`app-path-light-foot-left/right.png`；
+`content-joined.png`/`content-solid.png`；`final8-*.png`。
+
+**仍不同 / 未做**：滚动到 strip 两端时，`overflowfade` 会把药丸溶解，但 join 不跟着淡（只在两端
+12 DIP 内可见）；浮动 card 的圆角与首位 tab 的脚在同一处相遇，card 的 1 DIP 圆角描边被脚吃掉约
+1 DIP；窗口开 vibrancy/透明度时，脚的 bar ground 是不透明的（约 4×4 DIP 的角，`Canvas`/`Chrome`），
+会比周围半透明的 bar 实一点；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
+里漏掉的 `TabStyle` 补进 `stylelab.json`，否则面板选完 Joined 重启就丢。

@@ -230,10 +230,13 @@ type App struct {
 	// tabPress is the pill's squeeze while it is held, tabPressed what the
 	// strip reported this frame, and tabHover the pill the pointer rests on;
 	// tabPreview owns the card's dwell, slide and leave grace.
-	tabPress      tabsui.Press
-	tabPressed    tabsui.Pressed
-	tabHold       tabPressState
-	tabHover      tabsui.Hover
+	tabPress   tabsui.Press
+	tabPressed tabsui.Pressed
+	tabHold    tabPressState
+	tabHover   tabsui.Hover
+	// tabJoin is the chosen pill this frame, which the editor's own surface
+	// reads to grow the joined tab's tongue under it.
+	tabJoin       tabsui.Join
 	tabPreview    tabPreviewState
 	sidebarScroll ui.ScrollState
 	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away

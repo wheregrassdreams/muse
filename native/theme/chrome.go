@@ -100,7 +100,7 @@ func Slot(dark bool) ui.Color {
 // smaller size, so they wear the same dress — a reader can tell the small one
 // is the big one's indicator only if both are cut from the same paper.
 func DressCard(el ui.Element, dark bool) ui.Element {
-	el = el.Background(Paper(dark)).Border(1, CardBorder(dark))
+	el = el.Background(Paper(dark)).Border(CardBorderWidth, CardBorder(dark))
 	if dark {
 		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24)).
 			Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.42))
@@ -108,6 +108,10 @@ func DressCard(el ui.Element, dark bool) ui.Element {
 	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
 		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
 }
+
+// CardBorderWidth is the outline's width, in DIP. The joined tab's tongue has
+// to start at the page's first pixel, which is this far inside the card's box.
+const CardBorderWidth float32 = 1
 
 // CardBorder is the outline of a floating card. It is quieter than PaperBorder:
 // a card sits on a shadow, and a strong hairline draws the box the shadow is

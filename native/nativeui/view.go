@@ -24,6 +24,7 @@ import (
 	"muse/nativeui/workbench/features/explorer"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/sidebar"
+	tabsui "muse/nativeui/workbench/features/tabs"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
@@ -79,6 +80,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			a.renderEditorCanvas(c, pane, flat, session)
 		},
 		RenderTabs:         func(c *ui.Context) { a.renderTabsBarFor(c, session) },
+		DrawEditorJoin:     func(_ *ui.Context, surface ui.Element, pageInset float32) { a.tabJoin.Paint(surface, pageInset) },
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
@@ -448,6 +450,10 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 		a.fitPanelWidth(c)
 	}
 	stylelab.ResetBoxes()
+	// The strip fills the join while it draws; the editor surface reads it
+	// later in this same frame. A window that draws no joined strip leaves it
+	// empty rather than inheriting the last frame's.
+	a.tabJoin = tabsui.Join{}
 	a.workbenchFor(session).Render(c)
 	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame

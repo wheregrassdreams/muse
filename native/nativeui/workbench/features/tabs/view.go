@@ -5,7 +5,6 @@
 package tabs
 
 import (
-	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -96,6 +95,10 @@ type ViewModel struct {
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
 	Surface ui.Color
+	// Join is the chosen tab of the frame, which the view fills while drawing
+	// the strip and the editor's own background paints from before its
+	// children. Unset leaves the joined style without a tongue.
+	Join *Join
 	// Drag is the strip's reorder in flight, owned by the host so the gap
 	// survives between frames. Unset leaves reordering off.
 	Drag *DragState
@@ -289,6 +292,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	dark := c.Theme().Dark
+	if model.Join != nil {
+		*model.Join = Join{}
+	}
 
 	// The widths the strip settles at, and the ones it shows this frame: a tab
 	// just added grows from nothing, and one just closed shrinks out.
@@ -480,7 +486,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						}
 						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, bar, viewport, dispatch)
+							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, viewport, dispatch)
 						})
 						pills.Width(stripWidth + extra)
 						plusButton(c, dispatch)
@@ -621,118 +627,101 @@ func layoutPills(tabs []Tab, widths []float32, shown []acting, leaving []exit) [
 	return items
 }
 
-// joinedFillet is the radius of the shoulders where the chosen tab's sides
-// meet the page. It is the strip's own gap between pills: the shoulder fills
-// the bar the strip already leaves beside the tab, and no more.
-const joinedFillet float32 = 4
-
 // joinedTarget is the chosen pill of the frame and the box that clips it.
-// Both are read again when the bridge paints, after the frame's layout, so
-// the join is never one frame behind the strip.
+// Both are read again when the editor paints the tongue, after the frame's
+// layout, so the join is never one frame behind the strip.
 type joinedTarget struct {
 	pill, clip ui.Element
 	// inset is the press squeeze: the fill is drawn that far inside the pill
-	// while the pointer holds it, so the bridge follows the paint, not the box.
+	// while the pointer holds it, so the tongue follows the paint, not the box.
 	inset float32
 	valid bool
 }
 
-// joinedPageGap is the distance from the bar's floor to the page's first
-// pixel. A floating card draws its outline between them; a flush editor and
-// a strip inside the card start on the floor itself.
-func joinedPageGap(style Style) float32 {
-	if style == Floating {
-		return 1
-	}
-	return 0
+// Join is the chosen tab of the frame, in window coordinates, for the editor's
+// own surface to grow a tongue under it. The host owns it and hands it to the
+// view every frame; the view fills it while drawing the strip, and the editor's
+// background paints it before its children.
+//
+// It is not an overlay: a layer over the card would also cover whatever the
+// page drew in its first few DIP. Painted from the surface's own Draw, the
+// tongue shows after the bar and the surface's outline, and under the content.
+type Join struct {
+	Pill, Clip, Room ui.Element
+	// Inset is the press squeeze: the fill is drawn that far inside the pill,
+	// so the tongue follows the paint, not the box.
+	Inset float32
+	// Paper and Surface are the page's and the bar's colour for the frame.
+	Paper, Surface ui.Color
+	Valid          bool
 }
 
-// joinedBridge paints the chosen tab into the page: a piece of the page's
-// surface from the pill's bottom edge to the card's first pixel, and a pair
-// of shoulders where the tab's sides meet the page.
-//
-// It paints in the window's overlay, after the card, because the card's own
-// outline and shadow paint after the bar: a bridge drawn among the pills
-// would still have a hairline across it, and the strip clips a child at its
-// floor anyway.
-func joinedBridge(c *ui.Context, model ViewModel, dark bool, target *joinedTarget, bar, viewport ui.Element) {
-	surface := model.Surface
-	if surface.A == 0 {
-		surface = theme.Canvas(dark)
-	}
-	paper := theme.Paper(dark)
-	gap := joinedPageGap(model.Style)
-	ui.Overlay(c, func() {
-		ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).IgnoreInput(true).
-			Draw(func(p *ui.Painter, _ ui.Rect) {
-				pill := target.pill.Bounds()
-				barRect := bar.Bounds()
-				clip := target.clip.Bounds()
-				room := viewport.Bounds()
-				if pill.W <= 0 || barRect.W <= 0 {
-					return
-				}
-				top := pill.Y + pill.H
-				page := barRect.Y + barRect.H + gap
-				if page <= top {
-					return
-				}
-				// The pill's own box is the paint, but the strip clips it. Take
-				// the visible width from its clip and from the viewport, so a
-				// tab scrolling out of the strip cannot leave a bridge behind.
-				x0, x1 := pill.X+target.inset, pill.X+pill.W-target.inset
-				if x1 <= x0 {
-					return
-				}
-				left, right := x0, x1
-				x0 = max(x0, clip.X, room.X)
-				x1 = min(x1, clip.X+clip.W, room.X+room.W)
-				if x1-x0 <= 0 {
-					return
-				}
-				p.Fill(ui.Rect{X: x0, Y: top, W: x1 - x0, H: page - top}, paper, 0)
-				// A shoulder belongs only to an edge the strip still shows; a
-				// clipped side is a cut, not the tab's own corner.
-				const eps = 0.01
-				r := min(joinedFillet, page-top)
-				if x0 <= left+eps {
-					joinedShoulder(p, paper, surface, left, page, r, true)
-				}
-				if x1 >= right-eps {
-					joinedShoulder(p, paper, surface, right, page, r, false)
-				}
-			})
-	})
-}
-
-// joinedShoulder paints one bottom corner. left says which side of the tab x
-// is. A square of the bar's surface covers the corner, and a disc of the
-// page's surface sits over the square's inner corner: the bar's colour is
-// what remains, a concave quarter round that shrinks to nothing exactly at
-// the page line, while the tab's own edge flares into the page.
-//
-// The disc is a real circle, not a rounded box: the toolkit curves box
-// corners the continuous Apple way, which covers nearly the whole square at
-// this radius and would leave a two DIP shoulder instead of four.
-func joinedShoulder(p *ui.Painter, paper, surface ui.Color, x, page, r float32, left bool) {
-	if r <= 0 {
+// Paint grows the tongue on surface, whose first pixel sits pageInset DIP
+// below its border box. surface is the editor's own element (the floating
+// card or the flush paper); its top is the bar's floor. The callback runs
+// after the surface's background and outline and before its children.
+func (j *Join) Paint(surface ui.Element, pageInset float32) {
+	if j == nil || !j.Valid {
 		return
 	}
-	// The pill's own fill is a box, and the painter snaps its edges to whole
-	// device pixels. Snap the shoulder to the same line: the disc is a curve
-	// and keeps its subpixel place, so an unsnapped edge would leave a hair of
-	// bar colour along the outer side.
-	scale := p.Scale()
-	x = float32(math.Round(float64(x*scale))) / scale
-	page = float32(math.Round(float64(page*scale))) / scale
-	square := ui.Rect{X: x, Y: page - r, W: r, H: r}
-	if left {
-		square.X = x - r
+	// Take the state now: another window may reset and refill the host's join
+	// before this surface paints.
+	join := *j
+	surface.Draw(func(p *ui.Painter, r ui.Rect) { join.draw(p, r, pageInset) })
+}
+
+// draw paints the tongue: the page's surface from the pill's bottom edge to
+// the page's first pixel, and the two feet where the tab's bottom corners are
+// cut back by the bar.
+func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32) {
+	pill := j.Pill.Bounds()
+	clip := j.Clip.Bounds()
+	room := j.Room.Bounds()
+	if pill.W <= 0 || surface.W <= 0 {
+		return
 	}
-	p.Fill(square, surface, 0)
-	var disc ui.Path
-	disc.Circle(x, page, r)
-	p.FillPath(&disc, paper)
+	// The surface sits on the bar's floor, so its top is that floor: what the
+	// pill leaves under itself is the centring gap, (barHeight-pillHeight)/2,
+	// read from the boxes rather than written down. The page starts one
+	// outline further in, at the surface's first pixel.
+	top := pill.Y + pill.H
+	page := surface.Y + pageInset
+	if page <= top {
+		return
+	}
+	x0, x1 := pill.X+j.Inset, pill.X+pill.W-j.Inset
+	if x1 <= x0 {
+		return
+	}
+	// A tab scrolling out of the strip leaves no tongue behind it.
+	x0 = max(x0, clip.X, room.X)
+	x1 = min(x1, clip.X+clip.W, room.X+room.W)
+	if x1-x0 <= 0 {
+		return
+	}
+	// The join paints after the bar and after the card's own paper and
+	// outline, so the bar has to be laid back down behind the feet. This is
+	// the bar, not the tab: the paper's only silhouette is the one path below,
+	// and the ground is what its two bottom corners are cut out of.
+	p.Fill(ui.Rect{X: x0, Y: top, W: x1 - x0, H: page - top}, j.Surface, 0)
+	// One closed path is the whole tab from the pill's bottom to the page's
+	// first pixel. Its sides are the pill's sides, so its width never changes;
+	// only the last r of height curves, into the two feet. The top corners are
+	// square because the pill above them already owns the tab's rounded top:
+	// the join is painted after the pill, so a path that started at the pill's
+	// top would cover its label and its own outline.
+	r := min(tabGap, page-top)
+	const k = 0.5522847498
+	var q ui.Path
+	q.MoveTo(x0, top)
+	q.LineTo(x1, top)
+	q.LineTo(x1, page-r)
+	q.CubeTo(x1, page-r+k*r, x1-r+k*r, page, x1-r, page)
+	q.LineTo(x0+r, page)
+	q.CubeTo(x0+r-k*r, page, x0, page-r+k*r, x0, page-r)
+	q.LineTo(x0, top)
+	q.Close()
+	p.FillPath(&q, j.Paper)
 }
 
 // stripPills lays the strip's pills out in its own coordinates: the pills that
@@ -741,7 +730,7 @@ func joinedShoulder(p *ui.Painter, paper, surface ui.Color, x, page, r float32, 
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, bar, viewport ui.Element, dispatch func(Action)) (extra float32) {
+func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, viewport ui.Element, dispatch func(Action)) (extra float32) {
 	now := c.Now()
 	natural := float32(0)
 	others := len(model.Tabs) > 1
@@ -819,12 +808,20 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
 			Background(theme.SidebarSelected(dark).Alpha(0.55))
 	}
-	// The joined style bridges the chosen pill's bottom edge to the page. It
-	// is drawn in the window's overlay rather than in the bar because the bar
-	// paints before the card, so a sibling here would still be covered by the
-	// card's own outline, and because the strip clips a child at its floor.
-	if stylelab.TabStyle() == stylelab.Joined && dragged < 0 && joined != nil {
-		joinedBridge(c, model, dark, joined, bar, viewport)
+	// The joined style hands the chosen pill to the editor's own background,
+	// which grows a tongue upward from its first pixel before its children
+	// paint. It belongs there rather than in this bar: a bar sibling paints
+	// before the card, and an overlay would paint over the page's content.
+	if stylelab.TabStyle() == stylelab.Joined && dragged < 0 && joined != nil && model.Join != nil {
+		j := model.Join
+		j.Pill, j.Clip, j.Room = joined.pill, joined.clip, viewport
+		j.Inset = joined.inset
+		j.Paper = theme.Paper(dark)
+		j.Surface = model.Surface
+		if j.Surface.A == 0 {
+			j.Surface = theme.Canvas(dark)
+		}
+		j.Valid = true
 	}
 	if model.Drag != nil && model.Drag.Reflow.Moving() {
 		c.After(16 * time.Millisecond)

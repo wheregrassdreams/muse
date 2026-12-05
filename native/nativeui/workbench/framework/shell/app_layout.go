@@ -118,6 +118,7 @@ type LayoutPorts struct {
 	Frame              func() Frame
 	RenderPanel        func(*ui.Context, Surface)
 	RenderTabs         func(*ui.Context)
+	DrawEditorJoin     func(*ui.Context, ui.Element, float32)
 	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
@@ -398,7 +399,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// history and document actions move into the editor's own header.
 		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
 			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+			paper := ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark))
+			if l.ports.DrawEditorJoin != nil {
+				l.ports.DrawEditorJoin(c, paper, 0)
+			}
+			paper.Children(func() {
 				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
 					if l.ports.RenderEditorHeader != nil {
 						l.ports.RenderEditorHeader(c)
@@ -435,18 +440,29 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			cardTopInset = 0
 		}
 		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset).Children(func() {
-			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(12).Clip(), theme.Dark)
+			// The card itself does not clip: the join paints on its
+			// background, under the content, and a card that clipped would
+			// paint its own outline over that join at the end. The content
+			// keeps the same rounded box through an inner clip, inset by the
+			// outline's width.
+			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(12), theme.Dark)
+			if l.ports.DrawEditorJoin != nil {
+				l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth)
+			}
 			card.Children(func() {
-				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow().Children(func() {
-						if l.ports.RenderTabs != nil {
-							l.ports.RenderTabs(c)
-							ui.Spacer(c)
-						}
+				content := ui.Column(c).Fill().Clip().Radius(12 - appearance.CardBorderWidth)
+				content.Children(func() {
+					if !frame.TabsOutside {
+						ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow().Children(func() {
+							if l.ports.RenderTabs != nil {
+								l.ports.RenderTabs(c)
+								ui.Spacer(c)
+							}
+						})
+					}
+					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+						l.ports.RenderCanvas(c, pane, false)
 					})
-				}
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, false)
 				})
 			})
 		})

@@ -22,6 +22,7 @@ type Composition struct {
 	Frame              func() Frame
 	Surfaces           map[Surface]SurfaceRenderer
 	RenderTabs         func(*ui.Context)
+	DrawEditorJoin     func(*ui.Context, ui.Element, float32)
 	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
@@ -46,6 +47,7 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 			}
 		},
 		RenderTabs:         composition.RenderTabs,
+		DrawEditorJoin:     composition.DrawEditorJoin,
 		RenderCanvas:       composition.RenderCanvas,
 		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
