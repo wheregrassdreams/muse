@@ -23,6 +23,11 @@
 # Set MUSE_MEMORY_DIAGNOSTICS=0 to disable snapshots or override
 # MUSE_MEMORY_PROFILE_PATH to choose another heap profile location.
 set -eu
+# Same defaults as dev.sh: no cgo, pure-Go search, and the SDK stamp that gives
+# the window macOS 27's chrome (only the 15.1 SDK is installed here). Override
+# any of them from the environment, e.g. CGO_ENABLED=1 sh scripts/play.sh.
+export CGO_ENABLED="${CGO_ENABLED-0}"
+export MUSE_SEARCH_BACKEND="${MUSE_SEARCH_BACKEND-bleve}"
 cd "$(dirname "$0")/.."
 . scripts/common.sh
 
