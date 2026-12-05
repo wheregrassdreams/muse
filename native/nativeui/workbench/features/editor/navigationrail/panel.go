@@ -40,6 +40,12 @@ type panelState struct {
 	Veil       float32
 	HoverSince time.Time
 	LeftSince  time.Time
+	// WasDown is the press edge, and LastPress is the guard behind it: the
+	// toolkit can report one press on more than one frame (a click and its
+	// release, or two frames of one press), and one press must resolve one row
+	// once — twice opens the outline twice and jumps twice.
+	WasDown   bool
+	LastPress time.Time
 	// Offsets are the heading offsets the panel drew, in list order: the press
 	// resolves against these rather than against the frame that happens to be
 	// in hand when the click arrives.
@@ -246,13 +252,22 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 		// way out reads as a ghost that outlives the frame.
 		box = box.Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil))
 	}
-	// The panel sits over the page: it takes the press so a click on a row is
-	// the panel's, not the document's caret beneath, and it resolves the press
-	// from where the pointer is rather than from which row was hovered.
-	box.OnClick(func() {
-		px, py, _ := box.PointerPosition()
-		s.pressPanel(frame, panel, jump, p.Rect.X+px, p.Rect.Y+py)
-	})
+	// The panel sits over the page, so it takes the press itself: a click meant
+	// for a row must not place a caret in the document beneath.
+	// Resolve on the press, not on the click. A click needs the press and the
+	// release to land on the same element, and on the frame the surface opens
+	// the box is measured while the rows are not: the press hit the box, the
+	// release hits a row, and neither ever completes a click. The press itself
+	// is read by position, which the box always has.
+	down := box.PressedInside()
+	if down && !p.WasDown && now.Sub(p.LastPress) > PanelPressGap {
+		p.LastPress = now
+		if px, py, ok := box.PointerPosition(); ok {
+			b := box.Bounds()
+			s.pressPanel(frame, panel, jump, b.X+px, b.Y+py)
+		}
+	}
+	p.WasDown = down
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
@@ -394,7 +409,8 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height floa
 					ui.Text(ctx, panelRowText(titles, i, item)).SingleLine().Ellipsis("…").
 						FontSize(PanelRowSize).FontWeight(PanelRowWeight).TextColor(ink)
 				})
-				row.OnClick(func() { selectRow(i) })
+				// The press is resolved once, by position, in drawPanel: a row
+				// that also answered its own click made one press jump twice.
 			}
 		})
 	})
@@ -426,7 +442,6 @@ func drawPanelAction(ctx *ui.Context, panel Panel, open func()) {
 	row.Label(locales.EditorRailOpenSidebar()).Cursor(ui.CursorPointer).Children(func() {
 		ui.Text(ctx, locales.EditorRailOpenSidebar()).FontSize(PanelRowSize).TextColor(theme.TextMuted)
 	})
-	row.OnClick(open)
 }
 
 func (p *Panel) titles() []string {

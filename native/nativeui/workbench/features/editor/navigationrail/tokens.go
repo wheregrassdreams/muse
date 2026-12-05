@@ -116,6 +116,9 @@ const (
 	// the hand travelling between the rail and the panel, or across the page's
 	// edge, is not a dismissal.
 	PanelGrace = 140 * time.Millisecond
+	// PanelPressGap is how close two press reports must be to count as one:
+	// the toolkit can deliver a single click over more than one frame.
+	PanelPressGap = 250 * time.Millisecond
 
 	// PanelVeilFloor is the ink the surface already has on its first frame:
 	// the seed box is visible, so nothing appears out of nothing. The fade is

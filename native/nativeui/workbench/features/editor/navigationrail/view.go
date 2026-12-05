@@ -126,7 +126,9 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 			s.Hover = hover
 			ctx.Invalidate()
 		}
-		if s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
+		// While the panel is open it owns every press in its own box; the rail
+		// forwarding below is for the moment before it appears.
+		if !s.Panel.On && s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
 		s.advancePanel(frame, panel, now, still, railHover)
