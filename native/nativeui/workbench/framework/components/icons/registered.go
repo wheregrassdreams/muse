@@ -41,6 +41,11 @@ func Registered(id string) *ui.SVG {
 	return actual.(*ui.SVG)
 }
 
+// PlusMark and CloseMark are the tab bar's plus and close, in Lucide's own
+// weight rather than the icon set's thinner line.
+func PlusMark() *ui.SVG  { return Registered("plus-mark") }
+func CloseMark() *ui.SVG { return Registered("x-mark") }
+
 // ChevronDownMark is Lucide's chevron for the chrome's small menu corners.
 func ChevronDownMark() *ui.SVG { return Registered("chevron-down-mark") }
 

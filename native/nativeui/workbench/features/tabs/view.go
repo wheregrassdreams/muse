@@ -1343,7 +1343,7 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 			tint = theme.SidebarIcon(dark)
 		}
 		if showClose {
-			ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
+			ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
 			return
 		}
 		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
@@ -1372,7 +1372,7 @@ func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatc
 		if b.Hovered() {
 			tint = theme.SidebarIcon(dark)
 		}
-		ui.Icon(c, icons.Close()).Size(11, 11).TextColor(tint)
+		ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
 	})
 }
 
@@ -1448,7 +1448,7 @@ func plusButton(c *ui.Context, dispatch func(Action)) {
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		ui.Icon(c, icons.Plus()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		ui.Icon(c, icons.PlusMark()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
 	})
 }
 
