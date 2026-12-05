@@ -1325,7 +1325,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 // label is 210, i.e. about 1.9:1 against the row — it is a hint of weight, not
 // a second label. Ours was 4.5:1, which read as a value in its own right.
 const (
-	rowCountSize float32 = 11
+	rowCountSize float32 = 12
 	// rowCountInk is the fraction of the row's quiet ink: the reference's count
 	// sits at roughly a fifth of the label's contrast.
 	rowCountInk float32 = 0.36
