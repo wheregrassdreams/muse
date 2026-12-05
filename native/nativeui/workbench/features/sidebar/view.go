@@ -346,12 +346,13 @@ const (
 
 	// brandNewMenuGap and brandNewMenu are the plus's menu: the gap to its
 	// corner and the corner itself, which the row counts with the actions.
-	brandNewMenuGap float32 = 2
-	brandNewMenu    float32 = 14
+	brandNewMenuGap   float32 = 2
+	brandNewMenuShift float32 = -4
+	brandNewMenu      float32 = 14
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
-	brandCornerGlyph float32 = 11
+	brandCornerGlyph float32 = 13
 
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
@@ -568,7 +569,13 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		// The plus's menu corner rides on its trailing side, two DIP away, so
 		// the pair reads as one control that can make more than a note.
 		ui.Box(c).Width(brandNewMenuGap).Shrink(0)
-		newNoteMenu(c, dark, labels, dispatch)
+		// The corner tucks under the plus's edge: a translation, not a negative
+		// gap, so the row still lays out a positive width. Their hit boxes
+		// overlap by that much, which is the price of the mark reading as one
+		// control; the clickable split can be redrawn later without moving it.
+		ui.Box(c).Translate(brandNewMenuShift, 0).Shrink(0).Children(func() {
+			newNoteMenu(c, dark, labels, dispatch)
+		})
 	})
 	return rects
 }
