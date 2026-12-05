@@ -63,10 +63,19 @@ var (
 	// to the next grid step so the box clears the lights instead of covering
 	// them. At 36/16 that is ceil4(10) = 12.
 	panelToggleInkGutter = gridCeil(panelTogglePad)
+	// panelToggleGutter is the air between the toggle and the strip's first
+	// pill, measured past the ink: one grid gutter on top of the bar's own
+	// leading pad, so the toggle's hover field does not end up against the pill.
+	panelToggleGutter = 8
 	// The toggle's box and the strip both hang off the glyph's edge: the box
 	// leads by panelTogglePad, the strip is measured from the same edge.
 	collapsedPanelToggleX = panelWindowControlInset + panelToggleInkGutter - panelTogglePad
-	collapsedHeaderInset  = collapsedPanelToggleX + panelTogglePad + panelToggleGlyph - cardContentInset
+	// collapsedHeaderInset puts the first pill one more step past the ink: the
+	// toggle's hover field is a 36 DIP box, so a pill at glyph+12 leaves the
+	// field two DIP from it and the two read as crowded the moment the field
+	// appears. The extra step is a gutter, not a gap, so the air survives a
+	// change of box or glyph size.
+	collapsedHeaderInset = collapsedPanelToggleX + panelTogglePad + panelToggleGlyph + panelToggleGutter - cardContentInset
 )
 
 // gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.
