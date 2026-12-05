@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"math"
 	"runtime"
 	"time"
 
@@ -10,23 +11,49 @@ import (
 	appearance "muse/theme"
 )
 
+// The panel toggle is a 24 DIP square, the grid's 8+16 step, centred on the
+// title band's 24 DIP axis. Its two homes are derived, not picked:
+//
+//   - open, its trailing edge stops panelToggleInset short of the sidebar's
+//     trailing edge. A sidebar row's content ends 14 DIP in (WindowEdgeInset 2
+//   - the band's pad 4 + a row's pad 8); 16 is that relationship on the 4 DIP
+//     grid, so the button stays in the sidebar's band instead of reading as
+//     the first control of the content pane.
+//   - folded, its leading edge keeps a full panelToggleGutter past the traffic
+//     lights' box; the dock is then lifted to the next 4 DIP multiple so the
+//     box itself starts on the grid.
+const (
+	panelToggleSize   float32 = 24
+	panelToggleInset  float32 = 16
+	panelToggleGutter float32 = 8
+)
+
 // macOS draws its traffic lights inside the title band, so the folded panel
 // leaves room for them. Windows and Linux draw their buttons at the right edge
 // instead, and reserving the same left inset there only produced an empty gap.
 var (
 	panelWindowControlInset = platformWindowControlInset()
 	// With the panel folded the titlebar has to make room for both the native
-	// traffic lights and the floating panel toggle. The old inset only counted
-	// the lights, so the toggle and the tab row overlapped them.
-	collapsedPanelToggleX = panelWindowControlInset + 12
-	collapsedHeaderInset  = collapsedPanelToggleX + 26 + 8
+	// traffic lights and the floating panel toggle.
+	collapsedPanelToggleX = gridCeil(panelWindowControlInset + panelToggleGutter)
+	collapsedHeaderInset  = collapsedPanelToggleX + panelToggleSize + panelToggleGutter
 )
 
 func platformWindowControlInset() float32 {
 	if runtime.GOOS == "darwin" {
-		return 56
+		// mygo's layoutTrafficLights pins the close button at x=12 and spaces
+		// the three 14 DIP buttons 20 apart, so the zoom button's right edge is
+		// 12 + 2*20 + 14 = 66. The old 56 counted the lights by eye and left the
+		// toggle two DIP off them.
+		return 66
 	}
 	return 0
+}
+
+// gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.
+func gridCeil(v float32) float32 {
+	const cell float32 = 4
+	return float32(math.Ceil(float64(v/cell))) * cell
 }
 
 // titleBandHeight is the height of the strip's band when the tabs sit outside
@@ -189,14 +216,17 @@ func (l *Layout) Render(c *ui.Context) {
 	// the previous frame's, so a fresh window falls back to the frame's own
 	// geometry instead of handing the canvas the window's rect.
 	pane := l.contentPane(c, frame)
+	// The toggle rides the panel's animated width, so the width the panel
+	// reports this frame has to outlive the row that draws it.
+	var panelWidth float32
 	row.Children(func() {
-		panelWidth := l.renderPanel(c, frame)
+		panelWidth = l.renderPanel(c, frame)
 		l.renderCanvas(c, frame, panelWidth, pane)
 		if l.ports.RenderInspector != nil {
 			l.ports.RenderInspector(c)
 		}
 	})
-	l.renderPanelToggle(c, frame)
+	l.renderPanelToggle(c, frame, panelWidth)
 	if l.ports.RenderOverlays != nil {
 		l.ports.RenderOverlays(c, pane)
 	}
@@ -269,8 +299,24 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 // folded away, so its controls clear the window's traffic lights: none when
 // the panel is open, its most when the panel is gone.
 func HeaderInset(panelWidth, full float32) float32 {
-	progress := 1 - clamp(panelWidth/positive(full, 156), 0, 1)
-	return collapsedHeaderInset * progress
+	return collapsedHeaderInset * (1 - panelProgress(panelWidth, full))
+}
+
+// panelProgress is how far the panel's animated width has travelled from
+// folded (0) to open (1). The header inset and the toggle both read it, so
+// neither invents an animation of its own.
+func panelProgress(panelWidth, full float32) float32 {
+	return clamp(panelWidth/positive(full, 156), 0, 1)
+}
+
+// panelToggleX places the toggle against the panel's animated trailing edge,
+// panelToggleInset behind it, until folding brings the edge past the dock.
+// A plain lerp between the two endpoints would put the button out over the
+// content pane while the edge is still left of it; clamping keeps the toggle
+// travelling with the pane itself.
+func panelToggleX(panelWidth, full, dock float32) float32 {
+	edge := positive(full, 156) * panelProgress(panelWidth, full)
+	return max(dock, edge-panelToggleInset-panelToggleSize)
 }
 
 // contentPane is the rect the canvas content occupies this frame, in window
@@ -473,7 +519,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	})
 }
 
-func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
+func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float32) {
 	icon, label := frame.PanelToggleIcon, frame.PanelToggleLabel
 	if label == "" || icon == nil {
 		return
@@ -482,21 +528,21 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	if tooltip == "" {
 		tooltip = label
 	}
-	// With the panel open the toggle moves to the panel's own trailing edge, one
-	// cell in from it, so it sits next to the strip instead of beside the
-	// traffic lights; folded, it keeps the fixed x that clears them.
-	x := collapsedPanelToggleX
-	if frame.PanelOpen && frame.PanelWidth > 0 {
-		x = frame.PanelWidth - 26 - 12
-	}
+	// The x is a function of the sidebar's own trailing edge, not a second
+	// animation: the panel's animated width is the progress, so the toggle
+	// travels with the fold and docks clear of the traffic lights.
+	x := panelToggleX(panelWidth, frame.PanelWidth, collapsedPanelToggleX)
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
 	// The strip's own centre line, correction included, so the toggle shares the
-	// tabs' axis rather than the raw title bar's.
-	top := WindowEdgeInset + TabsHeight/2 - 13
+	// tabs' axis rather than the raw title bar's. The 24 DIP box puts its top on
+	// the grid at 12.
+	top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2
+	// The button is the hit box and the visual box; the icon only paints in it,
+	// so the pointer target is exactly the square the user sees.
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
-		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
+		Size(panelToggleSize, panelToggleSize).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
 	if button.Hovered() {
 		button.Background(c.Theme().SurfaceHover)
 	}

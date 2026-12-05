@@ -465,7 +465,7 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 	}
 }
 
-func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
+func TestPanelToggleTravelsWithTheFold(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
 	layout := NewLayout(LayoutPorts{
@@ -484,16 +484,63 @@ func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
 	if !ok {
 		t.Fatal("panel toggle is missing")
 	}
+	wantOpen := float32(248) - panelToggleInset - panelToggleSize
+	if openToggle.X != wantOpen || openToggle.W != panelToggleSize {
+		t.Fatalf("open toggle = %+v, want x=%.0f width=%.0f", openToggle, wantOpen, panelToggleSize)
+	}
 	if err := tester.Click("sidebar"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
+	tester.Advance(15 * time.Millisecond)
+	tester.Frame()
+	midToggle, ok := tester.Find("sidebar")
+	if !ok || midToggle.X <= collapsedPanelToggleX || midToggle.X >= openToggle.X {
+		t.Fatalf("mid-fold toggle = %+v, want strictly between %.0f and %.0f", midToggle, collapsedPanelToggleX, openToggle.X)
+	}
+	tester.Advance(200 * time.Millisecond)
+	tester.Frame()
 	closedToggle, ok := tester.Find("sidebar")
-	if !ok || closedToggle.X != collapsedPanelToggleX || openToggle.X != collapsedPanelToggleX {
-		t.Fatalf("toggle positions open=%+v closed=%+v, want both x=%.1f", openToggle, closedToggle, collapsedPanelToggleX)
+	if !ok || closedToggle.X != collapsedPanelToggleX || closedToggle.W != panelToggleSize {
+		t.Fatalf("closed toggle = %+v, want x=%.0f width=%.0f", closedToggle, collapsedPanelToggleX, panelToggleSize)
 	}
 	if open {
 		t.Fatal("toggle click did not close panel")
+	}
+}
+
+func TestPanelTogglePlacementOnTheGrid(t *testing.T) {
+	const (
+		full         = float32(248)
+		trafficRight = float32(66)
+	)
+	dock := gridCeil(trafficRight + panelToggleGutter)
+	xs := []float32{
+		panelToggleX(0, full, dock),
+		panelToggleX(full/2, full, dock),
+		panelToggleX(full, full, dock),
+	}
+	want := []float32{76, 84, 208}
+	t.Logf("toggle x: folded %.0f, half-fold %.0f, open %.0f DIP", xs[0], xs[1], xs[2])
+	for i := range xs {
+		if xs[i] != want[i] {
+			t.Fatalf("toggle x at progress %.1f = %.0f, want %.0f (all: %v)", float32(i)/2, xs[i], want[i], xs)
+		}
+		if xs[i] != gridCeil(xs[i]) {
+			t.Fatalf("toggle x %.1f is off the 4 DIP grid", xs[i])
+		}
+	}
+	if xs[1] <= xs[0] || xs[1] >= xs[2] {
+		t.Fatalf("mid-fold x %.0f is not between %.0f and %.0f", xs[1], xs[0], xs[2])
+	}
+	if gap := xs[0] - trafficRight; gap < panelToggleGutter {
+		t.Fatalf("folded gap to traffic lights = %.0f, want at least %.0f", gap, panelToggleGutter)
+	}
+	if gap := full - (xs[2] + panelToggleSize); gap != panelToggleInset {
+		t.Fatalf("open gap to the divider = %.0f, want %.0f", gap, panelToggleInset)
+	}
+	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 12 || top != gridCeil(top) {
+		t.Fatalf("toggle top = %.0f, want 12 on the grid", top)
 	}
 }
 
