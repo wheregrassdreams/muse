@@ -230,13 +230,16 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, height float32, sc
 		}
 		row.Children(func() {
 			label := ui.Text(ctx, panelRowText(titles, i, item)).SingleLine().Ellipsis("…")
+			// Every title carries weight here: the panel is a map of the page's
+			// own headings, and a map drawn in book weight reads as an index of
+			// footnotes. Depth is said by indent and ink, and the active row is
+			// one step heavier than the rest.
+			label.FontSize(PanelRowSize).FontWeight(500).TextColor(theme.Text)
 			switch {
 			case i == frame.Active:
-				label.FontSize(PanelRowSize).FontWeight(600).TextColor(theme.Text)
-			case item.Level <= 2:
-				label.FontSize(PanelRowSize).TextColor(theme.Text)
-			default:
-				label.FontSize(PanelRowSize).TextColor(theme.TextMuted)
+				label = label.FontWeight(600)
+			case item.Level > 2:
+				label = label.TextColor(theme.TextMuted)
 			}
 		})
 		row.OnClick(func() { selectRow(i) })
