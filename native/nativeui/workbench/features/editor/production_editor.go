@@ -544,6 +544,13 @@ type Editor struct {
 	// railFlash is the heading the last jump landed on: a wash that fades,
 	// so the page answers the rail's jump without the rail staying marked.
 	railFlash railFlash
+	// railPin is the heading an explicit jump is travelling to. While the page
+	// is still moving, the caret can sit off screen and the scroll position can
+	// still belong to the old section, so asking those would make the rail
+	// answer with a heading in between. The pin holds the destination until the
+	// jump lands.
+	railPin    int
+	railPinned bool
 	// hoverBlock is the start of the block the pointer is on, or -1: a
 	// block shows its source control there (see showsSourceControl).
 	hoverBlock int

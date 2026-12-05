@@ -25,6 +25,9 @@ func (e *Editor) HeadingRailSnapshot(viewport navigationrail.ViewportSize) navig
 		ActiveColor: color.RGBA{R: e.lk.heading.R, G: e.lk.heading.G, B: e.lk.heading.B, A: e.lk.heading.A},
 		HoverColor:  color.RGBA{R: e.lk.muted.R, G: e.lk.muted.G, B: e.lk.muted.B, A: e.lk.muted.A},
 	}
+	if e.railPinned && !e.pageJump && !e.scroll.Scrolling() {
+		e.railPinned = false
+	}
 	if !navigationrail.ShouldShow(len(e.railLeaves), e.docH, e.viewH, viewport.Width, viewport.Height) {
 		return frame
 	}
@@ -80,6 +83,12 @@ func (e *Editor) railCurrent() int {
 	if n == 0 {
 		return -1
 	}
+	// A jump in flight owns the answer: neither the caret (which may be off
+	// screen for the first frames) nor the scroll position (which is still the
+	// old section's) describes where the person asked to be.
+	if e.railPinned {
+		return e.railPin
+	}
 	// The caret decides first, wherever the page happens to be scrolled to: a
 	// document read from the top still has a caret a few lines down, and the
 	// top-edge rule used to answer "first heading" for the whole of it.
@@ -121,6 +130,7 @@ func (e *Editor) railJump(i int) {
 	if i < 0 || i >= len(e.railLeaves) {
 		return
 	}
+	e.railPin, e.railPinned = i, true
 	e.NavigateToOffset(e.railLeaves[i].start, layout.PageJumpCenter)
 	e.Focus()
 	// The page answers the jump: the heading it landed on holds a quiet wash

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"muse/nativeui/workbench/features/editor/navigationrail"
 )
@@ -146,6 +147,39 @@ func TestRailActiveFollowsTheCaretAtTheTopOfTheDocument(t *testing.T) {
 	h.scrollTo(h.e.docH - h.e.viewH)
 	if got := railActive(h); got != len(h.e.railLeaves)-1 {
 		t.Fatalf("after scrolling away from the caret: active = %d, want the last heading", got)
+	}
+}
+
+// TestRailActiveHoldsTheJumpDestination pins the reported bounce: clicking a
+// row far down the list used to make the wash travel back to the heading at the
+// top (the scroll position still belonged to it) before coming down again.
+func TestRailActiveHoldsTheJumpDestination(t *testing.T) {
+	h := newHarness(t, compactRailDoc(24))
+	h.frame()
+	target := 18
+	if target >= len(h.e.railLeaves) {
+		t.Fatalf("the document has %d headings, want at least %d", len(h.e.railLeaves), target+1)
+	}
+	h.e.railJump(target)
+	// The first frame after the request: the page has not moved yet, and the
+	// caret is not where it was asked to be.
+	if got := railActive(h); got != target {
+		t.Fatalf("the frame after the jump reports %d, want the destination %d", got, target)
+	}
+	h.frame()
+	if got := railActive(h); got != target {
+		t.Fatalf("a frame later the rail reports %d, want %d", got, target)
+	}
+	// Once the page has landed, the pin gives way to the normal rule.
+	for i := 0; i < 40 && (h.e.pageJump || h.e.scroll.Scrolling()); i++ {
+		h.tt.Advance(16 * time.Millisecond)
+		h.frame()
+	}
+	if h.e.railPinned {
+		t.Fatal("the pin outlived the jump")
+	}
+	if got := railActive(h); got != target {
+		t.Fatalf("after landing the rail reports %d, want %d", got, target)
 	}
 }
 
