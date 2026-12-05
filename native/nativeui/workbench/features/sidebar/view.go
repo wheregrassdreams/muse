@@ -339,6 +339,12 @@ const (
 	// drift apart.
 	chromeButtonSize = 28
 
+	// brandSearchGap is the total air between the search action and the
+	// new-note action: the plus is pinned to the trailing edge, so this gap is
+	// what places search. The row's own gap is already between them, so only
+	// the difference is added.
+	brandSearchGap float32 = 8
+
 	// brandActionsGap is the room the row keeps between the pill and the
 	// right-hand action cluster. Eight is the sidebar's own gap: a row sets
 	// its icon eight from its label and a folder heading sets its controls
@@ -533,6 +539,12 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		iconButton(c, icons.Search(), labels.Search, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
+		// New note is pinned to the row's trailing edge and search sits one
+		// step away from it: the two verbs are not a single cluster, and the
+		// gap belongs to search's trailing side so the plus never moves.
+		if pad := brandSearchPad(); pad > 0 {
+			ui.Box(c).Width(pad).Shrink(0)
+		}
 		// One plus, not a split button: the row already carries the vault's
 		// own menu mark, and a second chevron beside "new" made the corner
 		// read as three menus. The folder action lives in the vault's menu,
@@ -576,6 +588,13 @@ func vaultLabel(model ViewModel) string {
 // brandRowWidth is the width the brand row is laid out in: the panel's width
 // less the sidebar's own edge padding on both sides, which the root column
 // takes before the row ever sees the space.
+// brandSearchPad is the extra air between search and the pinned plus, on top of
+// the row's own gap. Never negative: a row gap wider than the target simply
+// means no extra padding.
+func brandSearchPad() float32 {
+	return max(brandSearchGap-brandGap, 0)
+}
+
 func brandRowWidth(panelWidth float32) float32 {
 	return panelWidth - 2*sidebarEdgePad
 }
@@ -588,7 +607,9 @@ func brandActionWidth(showAI bool) float32 {
 	if showAI {
 		actions = 3
 	}
-	return actions * chromeButtonSize
+	// The cluster carries the extra air between search and the pinned plus, so
+	// the name's room has to pay for it or the fold arrives a step late.
+	return actions*chromeButtonSize + brandSearchPad()
 }
 
 // brandNameLayout is what the brand row decides about the vault's name from
