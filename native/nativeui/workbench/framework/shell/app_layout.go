@@ -62,7 +62,11 @@ var (
 	// panelToggleInkGutter is the folded gutter, lifted from the box's own pad
 	// to the next grid step so the box clears the lights instead of covering
 	// them. At 36/16 that is ceil4(10) = 12.
-	panelToggleInkGutter = gridCeil(panelTogglePad)
+	// panelToggleInkGutter clears the window controls by a full pad, not by a
+	// hair: the toggle wears a 36 DIP field, so at an ink gap of the lights'
+	// own padding the field touches the green button on macOS 27, where the
+	// lights sit a little larger than the layout's older numbers assumed.
+	panelToggleInkGutter = gridCeil(panelTogglePad + 8)
 	// panelToggleGutter is the air between the toggle and the strip's first
 	// pill, measured past the ink: one grid gutter on top of the bar's own
 	// leading pad, so the toggle's hover field does not end up against the pill.
