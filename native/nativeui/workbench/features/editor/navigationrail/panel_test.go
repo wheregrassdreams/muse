@@ -157,9 +157,9 @@ func TestThePanelWaitsForARestThenOpens(t *testing.T) {
 	}
 }
 
-// TestThePanelGrowsFromTheCardsOwnBox: the first frame of the surface is an
-// object that already exists — the retired card's box at the veil floor — and
-// the full list is reached from there, not from nothing.
+// TestThePanelGrowsFromItsOwnBox: the first frame is the surface almost at its
+// size — a breath of growth rather than a transformation — and its right edge
+// is already the rail column's, with ink above the floor.
 func TestThePanelGrowsFromTheCardsOwnBox(t *testing.T) {
 	h := newPanelHarness(t, 10, 4, panelWindowW, panelWindowH)
 	h.hoverTooth(4)
@@ -168,11 +168,13 @@ func TestThePanelGrowsFromTheCardsOwnBox(t *testing.T) {
 	if !s.PanelOn {
 		t.Fatal("the panel did not open on the dwell frame")
 	}
-	if s.PanelBox.W < CardWidth || math.Abs(float64(s.PanelBox.W-CardWidth)) > 4 {
-		t.Fatalf("the first frame is %.1f DIP wide, want the card's %.0f", s.PanelBox.W, CardWidth)
+	// The seed is the full rect scaled by PanelOpenGrow: a few DIP of arrival,
+	// not a card-sized box unfolding into a list.
+	if s.PanelBox.W < PanelWidth*PanelOpenGrow-1 || s.PanelBox.W > PanelWidth-0.5 {
+		t.Fatalf("the first frame is %.1f DIP wide, want about %.0f", s.PanelBox.W, PanelWidth*PanelOpenGrow)
 	}
-	if math.Abs(float64(s.PanelBox.H-CardHeight)) > 4 {
-		t.Fatalf("the first frame is %.1f DIP tall, want the card's %.0f", s.PanelBox.H, CardHeight)
+	if s.PanelBox.H >= h.snap().PanelRect.H {
+		t.Fatalf("the first frame is already at its full height %.1f; nothing would arrive", s.PanelBox.H)
 	}
 	if got, want := s.PanelBox.X+s.PanelBox.W, h.strip.X+h.strip.W; math.Abs(float64(got-want)) > 0.01 {
 		t.Fatalf("the seed's right edge %.1f is not the rail column's %.1f", got, want)

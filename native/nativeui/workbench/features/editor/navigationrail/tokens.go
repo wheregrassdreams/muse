@@ -77,7 +77,11 @@ const (
 	// a rest and leaves only after a grace, so crossing the trail on the way to
 	// the scrollbar never opens it and crossing between the rail and the panel
 	// never dismisses it.
-	PanelWidth     = float32(300)
+	PanelWidth = float32(300)
+	// PanelOpenGrow is the fraction of the full rect the surface starts at: a
+	// few percent, enough to read as arriving rather than appearing, small
+	// enough that the list behind it is already legible on the first frame.
+	PanelOpenGrow  = float32(0.94)
 	PanelRadius    = CardRadius
 	PanelRowHeight = float32(30)
 	// PanelPad is the one inset on every side of the panel's content: the top

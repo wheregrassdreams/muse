@@ -200,14 +200,18 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	// The surface does not unfold from nothing: its first frame is the retired
-	// card's own box, and it grows from there to the full list. Width and
-	// height travel on the same spring, the box keeps its centre on the tooth
-	// that opened it, and it is clipped to itself while it is smaller than its
-	// content.
-	seedW, seedH := min(CardWidth, width), min(CardHeight, height)
-	w := seedW + (width-seedW)*ease
-	h := seedH + (height-seedH)*ease
+	// The surface arrives almost at its size: the box starts at PanelOpenGrow of
+	// the full rect and settles the last few DIP, so opening is a breath rather
+	// than a transformation, and the ink carries most of the change. Closing is
+	// a dissolve only — the box holds still while the ink leaves — because two
+	// stages on the way out read as a delay.
+	grow := ease
+	if !p.On {
+		grow = 1
+	}
+	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
+	w := width * scale
+	h := height * scale
 	boxTop := top + (height-h)/2
 	p.Box = ui.Rect{X: right - w, Y: boxTop, W: w, H: h}
 	inner := max(w-2*PanelPad, 0)
