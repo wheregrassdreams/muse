@@ -66,7 +66,7 @@ var (
 	// panelToggleGutter is the air between the toggle and the strip's first
 	// pill, measured past the ink: one grid gutter on top of the bar's own
 	// leading pad, so the toggle's hover field does not end up against the pill.
-	panelToggleGutter = 8
+	panelToggleGutter float32 = 8
 	// The toggle's box and the strip both hang off the glyph's edge: the box
 	// leads by panelTogglePad, the strip is measured from the same edge.
 	collapsedPanelToggleX = panelWindowControlInset + panelToggleInkGutter - panelTogglePad
