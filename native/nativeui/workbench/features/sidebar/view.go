@@ -354,6 +354,10 @@ const (
 	chromeGlyph          float32 = 16
 	brandSearchGlyphStep float32 = 1
 	brandNewGlyphStep    float32 = 1
+	// brandTrailingShift takes the action cluster toward the panel's trailing
+	// edge: the row bleeds out of the panel's own padding by this much, so the
+	// cluster sits nearer the divider without moving the pill.
+	brandTrailingShift float32 = 2
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
@@ -522,6 +526,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 	// arithmetic above keeps the name inside the row, and the clip is the
 	// guarantee that the row never lends its ink to a neighbour.
 	ui.Row(c).Height(brandRowHeight).Shrink(0).AlignItems(ui.Center).
+		Margin(0, -brandTrailingShift, 0, 0).
 		Padding(0, 0, 0, brandInset).Clip().Children(func() {
 		// The badge, the name and the menu are one control, as a vault switcher
 		// is: the pointer anywhere in it lights the whole pill, and a click
