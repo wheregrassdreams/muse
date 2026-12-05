@@ -130,8 +130,17 @@ func ChevronDown() *ui.SVG    { return must("chevron-down") }
 // window variant in the reference is not part of Lucide (or the other
 // open-source sets we checked), so we prefer the upstream asset over a
 // hand-drawn approximation.
-func PanelLeftClose() *ui.SVG { return must("panel-left") }
-func PanelLeftOpen() *ui.SVG  { return must("panel-left") }
+func PanelLeftClose() *ui.SVG { return sidebarMark() }
+func PanelLeftOpen() *ui.SVG  { return sidebarMark() }
+
+// sidebarMark is the toggle's glyph: Lucide's panel-left unless the lab is
+// trying the alternative mark.
+func sidebarMark() *ui.SVG {
+	if alt := SidebarLeftLab(); alt != nil {
+		return alt
+	}
+	return must("panel-left")
+}
 
 func ArrowUp() *ui.SVG   { return must("arrow-up") }
 func Stop() *ui.SVG      { return must("square") }
