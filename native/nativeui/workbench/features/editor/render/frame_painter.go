@@ -49,6 +49,10 @@ func PaintOverlay(p *ui.Painter, overlay Overlay) {
 			if overlay.Layout != nil {
 				overlay.Layout.Draw(p, overlay.X, overlay.Y, overlay.Color)
 			}
+		case IconOverlay:
+			if overlay.Icon != nil {
+				p.Icon(overlay.Icon, overlay.Bounds, overlay.Color)
+			}
 		}
 	}
 	if overlay.Clip.W > 0 && overlay.Clip.H > 0 {

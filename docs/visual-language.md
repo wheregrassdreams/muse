@@ -1169,11 +1169,13 @@ markers, code panels).
   zoom. The ranks now read: marker 3.2–3.6:1 (furniture), eyebrow 4.6:1, muted
   text 4.6:1, quiet glyphs 5.0:1, primary 7.2:1 (§10) — five inks, each with a
   stated floor (`theme/ink_floor_test.go`).
-- **The external mark is neither furniture nor content**: it is a vector from
-  Solar's line set, in the link ink at 60%, not a glyph from the text face. The
-  glyph it replaced (`↗`) inherited the type's weight and hinting and read as an
-  afterthought; the set's box-and-arrow carries the same "leaves here" idea
-  without borrowing the text's voice.
+- **The external mark is neither furniture nor content**: it is Lucide's own
+  vector, parsed once and shown as a mask in the link ink at 85%, not a glyph
+  from the text face. The glyph it replaced (`↗`) inherited the type's weight
+  and hinting and read as an afterthought; the set's box-and-arrow carries the
+  same "leaves here" idea without borrowing the text's voice. It is the path,
+  not a trace of it: an early trace put the arrow's shaft on the box's top edge
+  and read as a tick beside the label.
 - **The rule is editor-only.** `previewcard` and the markdown renderer draw the
   rendered note, so a preview never shows a marker; the same note in the editor
   and in a hover preview differs by all of this furniture.

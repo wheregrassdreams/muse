@@ -1,7 +1,7 @@
 package editor
 
 import (
-	"math"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/features/editor/render"
@@ -19,12 +19,47 @@ import (
 // and drawn in the link ink at 85%. It is an inline object, so the following
 // text keeps the gap instead of the mark overprinting it.
 const (
-	externalMarkEm       = 0.75
-	externalMarkGapEm    = 0.18
-	externalMarkXHeight  = 0.53
-	externalMarkViewSpan = 20.0
-	externalMarkStroke   = 2.0
+	externalMarkEm      = 0.75
+	externalMarkGapEm   = 0.18
+	externalMarkXHeight = 0.53
+	// externalMarkInkSpan is the part of the viewBox the stroke covers: 3..21
+	// plus half the 2.0 stroke on each side. A mark that draws `mark` DIP of
+	// ink is therefore a 24/20 icon.
+	externalMarkInkSpan = 20.0
+	externalMarkViewBox = 24.0
+	externalMarkStroke  = 2.0
 )
+
+// externalMarkPath is Lucide's external-link geometry as one path, the three
+// subpaths the set draws separately in its SVG: the arrow's corner, the
+// diagonal that leaves the box, and the box itself, open at its top-right.
+//
+// The diagonal's `m-11 5` is a relative moveto from the arrow's corner (21,9),
+// which puts its tail at (10,14). Tracing the path by hand once put it at
+// (10,8), and the short shaft read as a tick on the box's top edge instead of
+// an arrow rising out of it; keeping the path data, parsed, keeps the moveto
+// honest.
+const externalMarkPath = "M15 3h6v6m-11 5L21 3m-3 10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+
+// externalMarkSVG is that path as the set's own asset: a 24-unit viewBox,
+// 2.0 stroke, round caps and joins, no fill.
+const externalMarkSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="` + externalMarkPath + `"/></svg>`
+
+var (
+	externalMarkOnce sync.Once
+	externalMarkIcon *ui.SVG
+)
+
+// externalMarkGlyph parses the mark's SVG once. The painter shows it as a
+// mask in the link ink, as the rest of the app shows its icons, so every
+// subpath, the relative moveto and the arcs reach the screen as the set drew
+// them rather than as a trace of them.
+func externalMarkGlyph() *ui.SVG {
+	externalMarkOnce.Do(func() {
+		externalMarkIcon = ui.MustParseSVG([]byte(externalMarkSVG))
+	})
+	return externalMarkIcon
+}
 
 // ExternalMarkBox returns the room the mark takes after a link label: the gap
 // plus the mark, its height, and how far its box reaches below the baseline so
@@ -37,47 +72,37 @@ func ExternalMarkBox(size float32) (width, height, descent float32) {
 // ExternalMarkGap is the space between the label's last glyph and the mark.
 func ExternalMarkGap(size float32) float32 { return size * externalMarkGapEm }
 
-// ExternalMarkStroke is the Lucide 2.0-unit stroke at this type size.
-func ExternalMarkStroke(size float32) float32 {
-	return size * externalMarkEm / externalMarkViewSpan * externalMarkStroke
+// externalMarkGlyphRect is the room the 24-unit icon needs when its ink fills
+// the mark's own box: the ink spans 2..22 of the viewBox, so the icon is 24/20
+// of the ink box and begins two units before it.
+func externalMarkGlyphRect(box ui.Rect) ui.Rect {
+	unit := box.W / externalMarkInkSpan
+	side := externalMarkViewBox * unit
+	return ui.Rect{X: box.X - 2*unit, Y: box.Y - 2*unit, W: side, H: side}
 }
 
-// externalMarkPoints maps Lucide's external-link into r, the mark's own box.
-// The box is open at its top-right: it runs from the right side down, round the
-// bottom and the left, to the top edge. The arrow is the corner and the
-// diagonal that leaves through the opening. A NaN pair separates the strokes,
-// as StrokePolyline expects.
-func externalMarkPoints(r ui.Rect) [][2]float32 {
-	mark := min(r.H, r.W)
-	if mark <= 0 {
-		return nil
+// externalMarkBox is the mark's own box inside the inline object's room.
+//
+// The object's width is the gap before the mark and then the mark, except at
+// the end of a block, where only the gap takes width and the mark hangs past
+// the last word into the margin; taking the lesser side of the object would
+// draw a gap-width dot exactly where a block ends, which is where most links
+// that leave the app sit.
+//
+// Its reach is the mark plus its descent: the layout holds ObjectHeight above
+// the baseline and ObjectDescent below, so the mark's box starts descent below
+// the object's top and is the mark tall. Drawing the whole reach would make
+// the mark 15% too large at 15 DIP and lift it off the x-height's centre.
+func externalMarkBox(r ui.Rect, descent float32) (ui.Rect, bool) {
+	mark := r.H - descent
+	if mark <= 0 || r.W <= 0 {
+		return ui.Rect{}, false
 	}
-	scale := mark / externalMarkViewSpan
-	// The path's outer ink begins at 3 - 1 (half the 2.0 stroke) = 2.
-	ox := r.X - 2*scale
-	oy := r.Y - 2*scale
-	at := func(x, y float32) [2]float32 {
-		return [2]float32{ox + x*scale, oy + y*scale}
+	gap := r.W - mark
+	if gap < 0 {
+		gap = r.W
 	}
-	nan := [2]float32{float32(math.NaN()), float32(math.NaN())}
-	points := make([][2]float32, 0, 24)
-	points = append(points, at(18, 13), at(18, 19))
-	arc := func(cx, cy, from float64) {
-		const segments = 4
-		for i := 1; i <= segments; i++ {
-			angle := from + math.Pi/2*float64(i)/segments
-			points = append(points, at(float32(cx+2*math.Cos(angle)), float32(cy+2*math.Sin(angle))))
-		}
-	}
-	arc(16, 19, 0) // bottom-right
-	points = append(points, at(5, 21))
-	arc(5, 19, math.Pi/2) // bottom-left
-	points = append(points, at(3, 8))
-	arc(5, 8, math.Pi) // top-left
-	points = append(points, at(11, 6), nan)
-	points = append(points, at(15, 3), at(21, 3), at(21, 9), nan)
-	points = append(points, at(10, 8), at(21, 3))
-	return points
+	return ui.Rect{X: r.X + gap, Y: r.Y + descent, W: mark, H: mark}, true
 }
 
 // paintExternalLinkMark draws the mark in the link's ink at 85%: quiet enough
@@ -87,20 +112,15 @@ func (e *Editor) paintExternalLinkMark(o *object, r ui.Rect) {
 	if o == nil {
 		return
 	}
-	mark := min(r.H, r.W)
-	if mark <= 0 {
+	box, ok := externalMarkBox(r, o.descent)
+	if !ok {
 		return
 	}
-	gap := r.W - mark
-	if gap < 0 {
-		// The block ends here, so the object box is the gap alone and the mark
-		// hangs past it into the margin.
-		gap, mark = r.W, r.H
-	}
-	box := ui.Rect{X: r.X + gap, Y: r.Y, W: mark, H: mark}
 	ink := e.linkInkAt(o.linkRange).Alpha(externalMarkInkAlpha)
-	width := ExternalMarkStroke(e.lk.size)
 	e.addRenderOverlay(render.Overlay{
-		Kind: render.PolylineOverlay, Points: externalMarkPoints(box), Width: width, Color: ink,
+		Kind:   render.IconOverlay,
+		Icon:   externalMarkGlyph(),
+		Bounds: externalMarkGlyphRect(box),
+		Color:  ink,
 	}, true)
 }
