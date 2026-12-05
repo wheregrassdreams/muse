@@ -565,22 +565,31 @@ join 不再从别处借几何，也不再看别的状态：
 158 → 217 light），用 `grip.InkMotion`（120 ms、EaseOut、NonMotion）淡；字段保留。静息值仍走
 侧栏的图标梯，hover 才点亮，不是把 hover 色当静息色。
 
-**列**：按钮换成 36 的 block 后，16 的 inset 把 16 的 glyph 推到分隔线内 26 DIP，而侧栏行内容只
-收进 14（`WindowEdgeInset 2 + band pad 4 + row pad 8`），两者差 12——箭头指的就是这条缝。
+**展开列**：按钮换成 36 的 block 后，16 的 inset 把 16 的 glyph 推到分隔线内 26 DIP，而侧栏行
+内容只收进 14（`WindowEdgeInset 2 + band pad 4 + row pad 8`），两者差 12——箭头指的就是这条缝。
 改的是关系：**glyph 的右沿 = 行内容的右沿**。`panelToggleInset = 14 − (36−16)/2 = 4`，
-x 仍是 `panelWidth − inset − size`（248 → **208**），glyph 右沿 234，净空 **14**。box 或 glyph
+x = `panelWidth − inset − size`（248 → **208**），glyph 右沿 234，净空 **14**。box 或 glyph
 尺寸再变，inset 自动跟。
+
+**折叠列**：同理，**glyph 左沿** = 灯箱右沿 + gutter，但 gutter 不能只取 8——`x = 66 + 8 − 10 = 64`
+会让 36 的 box 压进灯箱 2 DIP。清除条件是
+`lightsRight + gutter − pad ≥ lightsRight`，即 `gutter ≥ pad`，再把 gutter 抬到 4 DIP 格：
+`gutter = ceil4(10) = 12`，`x = 66 + 12 − 10 = 68`。box 68..104（离灯箱 **2 DIP**，不重叠），
+glyph 78..94，灯箱到 glyph **12**。strip 仍按 ink 量：`glyphRight + 8 = 102`（今天 120，少 18），
+绝对首 tab = `9 + 102 = 111`，因为 `collapsedHeaderInset` 是从 card 左沿算的偏移，不是窗口坐标。
+（上一封的 glyph 72..96 / strip 104 是按 24 的 glyph 算的；实际 glyph 16，故为 78..94 / 102。）
 
 **双向动画**：上一版的 x 跟着可见边后退 40 DIP，再用 `max(dock, …)` 兜住，结果折叠时按钮在
 progress 约 0.42 就到达 dock（EaseOut 让它更早），后面停着不动，读成「收起不动画」；展开
 则要等边越过按钮才起步。现在改成在 **两个端点之间**按同一个 `panelProgress` 插值：
 `dock + (open − dock) × progress`，`panelToggleX` 不读 `PanelOpen`。248 宽时
-**76 → 142 → 208**，expand 与 collapse 是同一路径的正反读法。
+**68 → 138 → 208**，expand 与 collapse 是同一路径的正反读法。
 
-**验证**：纯函数测试打印 expand `76 / 142 / 208`、collapse `208 / 142 / 76`；hover 墨 alpha
+**验证**：纯函数测试打印 expand `68 / 138 / 208`、collapse `208 / 138 / 68`，以及
+`folded: box 68..104, glyph 78..94, lights gap 12, strip 102, box/lights -2`；hover 墨 alpha
 dark `138 / 178 / 217`、light `158 / 188 / 217`；2x 渲染 `/tmp/toggle-place/expanded.png`、
 `hover.png`、`mid-collapse.png`、`collapsed.png`。
 
-**待看**：直线插值在折叠中段会让按钮短暂跑到内容卡上（progress 0.5 时边在 124、按钮在 142）；
+**待看**：直线插值在折叠中段会让按钮短暂跑到内容卡上（progress 0.5 时边在 124、按钮在 138）；
 这是为了让整段 180 ms 都有位移而做的取舍。若仍觉得它「离开侧栏」，下一版得接受按钮在折叠前
 半段停住，二者不可兼得。
