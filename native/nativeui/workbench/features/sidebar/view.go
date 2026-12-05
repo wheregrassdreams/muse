@@ -361,6 +361,9 @@ const (
 	// edge: the row bleeds out of the panel's own padding by this much, so the
 	// cluster sits nearer the divider without moving the pill.
 	brandTrailingShift float32 = 2
+	// brandActionDim is how far the row's verbs sit under the chrome's action
+	// ink: a small step, not a tier.
+	brandActionDim float32 = 0.94
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
@@ -563,11 +566,11 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		})
 		ui.Spacer(c)
 		if model.ShowAI {
-			iconButton(c, icons.AI(), labels.AI, theme.SidebarActionIcon(dark), func() {
+			iconButton(c, icons.AI(), labels.AI, brandActionInk(dark), func() {
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButtonSized(c, icons.Search(), labels.Search, theme.SidebarActionIcon(dark), chromeGlyph-brandSearchGlyphStep, func() {
+		iconButtonSized(c, icons.Search(), labels.Search, brandActionInk(dark), chromeGlyph-brandSearchGlyphStep, func() {
 			emit(dispatch, Action{Kind: Search})
 		})
 		// New note is pinned to the row's trailing edge and search sits one
@@ -576,7 +579,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		if pad := brandSearchPad(); pad > 0 {
 			ui.Box(c).Width(pad).Shrink(0)
 		}
-		iconButtonSized(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), chromeGlyph-brandNewGlyphStep, func() {
+		iconButtonSized(c, icons.New(), labels.New, brandActionInk(dark), chromeGlyph-brandNewGlyphStep, func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 		// The plus's menu corner rides on its trailing side, two DIP away, so
@@ -772,6 +775,13 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClic
 // iconButtonSized is iconButton with a mark of its own size: the plus draws a
 // step smaller than search so the pair reads as a mark and its tail rather than
 // two equal verbs.
+// brandActionInk is the brand row's verbs: the chrome's action ink, one small
+// step down, so the row sits under the title it belongs to rather than level
+// with it.
+func brandActionInk(dark bool) ui.Color {
+	return theme.SidebarActionIcon(dark).Alpha(brandActionDim)
+}
+
 func iconButtonSized(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, size float32, onClick func()) {
 	// The chrome's buttons read at the size of the row they sit over: a 24 box
 	// with a 14 icon left the brand row looking like it was drawn at 80%.
