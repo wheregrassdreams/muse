@@ -42,6 +42,13 @@ const (
 	// two DIP more length and half a DIP more thickness. Neighbours keep
 	// their own rects; right alignment means the growth goes left.
 	TickHoverLength = float32(2)
+
+	// The hover card: the page's surface, its own hairline, the card family's
+	// corner, and type one step under the page's so the card reads as a
+	// whisper beside the rail rather than a second document.
+	CardRadius      = float32(12)
+	CardTitleSize   = float32(13)
+	CardExcerptSize = float32(12)
 	TickHoverHeight = float32(0.5)
 
 	// The four inks are fractions of the host's colour for that state, not

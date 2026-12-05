@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/motion"
+	appearance "muse/theme"
 )
 
 type Item struct {
@@ -417,14 +418,19 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 	if theme.Dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	card := ui.Box(ctx).Absolute().Left(left).Top(top).Width(right-left).Radius(10).
-		Padding(8, 12).Background(theme.Surface).Border(1, theme.Border).Shadow(0, 6, 18, 0, shade)
+	// The card is the page's own surface lifted a step, not a panel: the same
+	// hairline-and-lift the rest of the app uses, so it reads as belonging to
+	// the rail rather than as a dialog that happens to be near it.
+	card := ui.Box(ctx).Absolute().Left(left).Top(top).Width(right-left).Radius(CardRadius).
+		Padding(10, 14).Background(appearance.Paper(theme.Dark)).
+		Border(1, appearance.PaperBorder(theme.Dark)).
+		Shadow(0, 8, 24, -2, shade)
 	card.Children(func() {
 		ui.Column(ctx).GapY(2).Children(func() {
-			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(14).FontWeight(600).
+			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).
 				TextColor(theme.Text).SingleLine().Ellipsis("…")
 			if item.Excerpt != "" {
-				ui.Text(ctx, item.Excerpt).FontSize(12).TextColor(theme.TextMuted).MaxLines(2)
+				ui.Text(ctx, item.Excerpt).FontSize(CardExcerptSize).TextColor(theme.TextMuted).MaxLines(2)
 			}
 		})
 	})
