@@ -77,8 +77,11 @@ const (
 	PanelWidth     = float32(300)
 	PanelRadius    = CardRadius
 	PanelRowHeight = float32(30)
-	PanelPadX      = float32(10)
+	// PanelPadY is the inset on every side: the first row sits as far from the
+	// panel's top as it does from its side, which is what makes the wash look
+	// like a row inside a box rather than a block pressed to the edge.
 	PanelPadY      = float32(6)
+	PanelPadX      = PanelPadY
 	PanelRowRadius = float32(6)
 	// PanelRowSize is the page's meta size: the panel is a map of the page,
 	// not a second copy of it.
