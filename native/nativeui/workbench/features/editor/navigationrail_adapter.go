@@ -80,14 +80,19 @@ func (e *Editor) railCurrent() int {
 	if n == 0 {
 		return -1
 	}
-	if e.scroll.Y <= railEdge {
-		return 0
-	}
-	if maxOff := e.docH - e.viewH; maxOff > 0 && e.scroll.Y >= maxOff-railEdge {
-		return n - 1
-	}
+	// The caret decides first, wherever the page happens to be scrolled to: a
+	// document read from the top still has a caret a few lines down, and the
+	// top-edge rule used to answer "first heading" for the whole of it.
 	line, ok := e.railCaretLine()
 	if !ok {
+		// No caret on screen: the scroll position answers, and the two ends of
+		// the document keep their first and last heading.
+		if e.scroll.Y <= railEdge {
+			return 0
+		}
+		if maxOff := e.docH - e.viewH; maxOff > 0 && e.scroll.Y >= maxOff-railEdge {
+			return n - 1
+		}
 		line = e.scroll.Y + e.viewH/2
 	}
 	i := sort.Search(n, func(i int) bool { return e.virtualYFor(e.railLeaves[i]) > line })

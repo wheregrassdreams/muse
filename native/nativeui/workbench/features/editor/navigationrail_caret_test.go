@@ -123,6 +123,32 @@ func TestRailActiveUsesTheViewportWithoutACaret(t *testing.T) {
 	}
 }
 
+// TestRailActiveFollowsTheCaretAtTheTopOfTheDocument is the case the top-edge
+// shortcut used to swallow: the page is read from its first line, the caret is
+// a heading or two down, and the rail answered "first heading" for the whole of
+// that region because the scroll position was near zero.
+func TestRailActiveFollowsTheCaretAtTheTopOfTheDocument(t *testing.T) {
+	h := newHarness(t, compactRailDoc(24))
+	h.frame()
+	h.scrollTo(0)
+	if len(h.e.railLeaves) < 2 {
+		t.Fatalf("the document has %d headings, want at least 2", len(h.e.railLeaves))
+	}
+	second := h.e.railLeaves[1]
+	if second.y >= h.e.scroll.Y+h.e.viewH {
+		t.Fatalf("the second heading is already off screen: %v..%v", h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+	}
+	h.caretWithoutReveal(second.start + 1)
+	if got := railActive(h); got != 1 {
+		t.Fatalf("caret in the second heading at the top of the document: active = %d, want 1", got)
+	}
+	// Scrolling the caret away leaves the scroll position in charge again.
+	h.scrollTo(h.e.docH - h.e.viewH)
+	if got := railActive(h); got != len(h.e.railLeaves)-1 {
+		t.Fatalf("after scrolling away from the caret: active = %d, want the last heading", got)
+	}
+}
+
 // TestRailActiveKeepsTheDocumentEdges: the two edge cases stay ahead of the
 // caret rule — the very top is the first heading, the very bottom the last.
 func TestRailActiveKeepsTheDocumentEdges(t *testing.T) {
