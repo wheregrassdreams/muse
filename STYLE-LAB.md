@@ -575,9 +575,13 @@ x = `panelWidth − inset − size`（248 → **208**），glyph 右沿 234，�
 会让 36 的 box 压进灯箱 2 DIP。清除条件是
 `lightsRight + gutter − pad ≥ lightsRight`，即 `gutter ≥ pad`，再把 gutter 抬到 4 DIP 格：
 `gutter = ceil4(10) = 12`，`x = 66 + 12 − 10 = 68`。box 68..104（离灯箱 **2 DIP**，不重叠），
-glyph 78..94，灯箱到 glyph **12**。strip 仍按 ink 量：`glyphRight + 8 = 102`（今天 120，少 18），
-绝对首 tab = `9 + 102 = 111`，因为 `collapsedHeaderInset` 是从 card 左沿算的偏移，不是窗口坐标。
-（上一封的 glyph 72..96 / strip 104 是按 24 的 glyph 算的；实际 glyph 16，故为 78..94 / 102。）
+glyph 78..94，灯箱到 glyph **12**。
+
+strip 里的第一个 pill 按 pill 自己的边缘量：`pill = glyphRight + 12 = 106`。这里的 12 不是另加的
+gap，而是 tab bar 本来就在第一个 pill 前留的 `tabsBarLeadingInset`；card 内容又先收进
+`cardContentInset = 7`。所以行偏移是 `glyphRight − cardContent = 94 − 7 = 87`，
+pill = `7 + 87 + 12 = 106`，12 在公式里正好抵消。`collapsedHeaderInset = 87`
+（上一版的 80 让 pill 落到 101，实测几乎贴住按钮；再上一版从 box 右沿量，才有 120 的死带）。
 
 **双向动画**：上一版的 x 跟着可见边后退 40 DIP，再用 `max(dock, …)` 兜住，结果折叠时按钮在
 progress 约 0.42 就到达 dock（EaseOut 让它更早），后面停着不动，读成「收起不动画」；展开
@@ -586,9 +590,11 @@ progress 约 0.42 就到达 dock（EaseOut 让它更早），后面停着不动�
 **68 → 138 → 208**，expand 与 collapse 是同一路径的正反读法。
 
 **验证**：纯函数测试打印 expand `68 / 138 / 208`、collapse `208 / 138 / 68`，以及
-`folded: box 68..104, glyph 78..94, lights gap 12, strip 102, box/lights -2`；hover 墨 alpha
-dark `138 / 178 / 217`、light `158 / 188 / 217`；2x 渲染 `/tmp/toggle-place/expanded.png`、
-`hover.png`、`mid-collapse.png`、`collapsed.png`。
+`folded: lights right 66, glyph right 94, pill left 106, gap 12, box/lights -2`；hover 墨 alpha
+dark `138 / 178 / 217`、light `158 / 188 / 217`。2x 渲染（`ui.NewTester` + 真 `tabs.Render`）：
+`/tmp/toggle-place/folded-2x.png`（三个数即上面一行）、`expanded.png`、`hover.png`、
+`mid-collapse.png`、`collapsed.png`。真窗口 2x 截图也量到 glyph 78..93、灯箱间隙 13.5，
+与渲染差 1 DIP 的取整。
 
 **待看**：直线插值在折叠中段会让按钮短暂跑到内容卡上（progress 0.5 时边在 124、按钮在 138）；
 这是为了让整段 180 ms 都有位移而做的取舍。若仍觉得它「离开侧栏」，下一版得接受按钮在折叠前
