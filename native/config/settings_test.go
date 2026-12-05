@@ -81,3 +81,42 @@ func TestDocumentPropertyFileRoundTripAndPathNormalization(t *testing.T) {
 		t.Fatalf("other note preferences = %#v", got)
 	}
 }
+
+func TestEditorTypeDefaultsAndRoundTrip(t *testing.T) {
+	// A profile written before the type fields existed, and a zero struct,
+	// both read as the shipped 15 / 1.5 rather than as zero.
+	legacy, err := DecodeEditorSettings([]byte(`{"keymap":"default"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacy.FontSize != DefaultFontSize || legacy.LineHeight != DefaultLineHeight {
+		t.Fatalf("legacy type defaults = %.2f / %.2f, want %.2f / %.2f",
+			legacy.FontSize, legacy.LineHeight, DefaultFontSize, DefaultLineHeight)
+	}
+	if got := NormalizeEditorSettings(EditorSettings{}); got.FontSize != DefaultFontSize || got.LineHeight != DefaultLineHeight {
+		t.Fatalf("zero editor settings = %.2f / %.2f", got.FontSize, got.LineHeight)
+	}
+	// A chosen value is written and read back; the defaults never become zero.
+	encoded, err := EncodeEditorSettings(EditorSettings{Keymap: "default", FontSize: 17, LineHeight: 1.7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeEditorSettings(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.FontSize != 17 || decoded.LineHeight != 1.7 {
+		t.Fatalf("round trip = %.2f / %.2f, want 17 / 1.7", decoded.FontSize, decoded.LineHeight)
+	}
+	defaults, err := EncodeEditorSettings(DefaultEditorSettings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := DecodeEditorSettings(defaults)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.FontSize != 15 || read.LineHeight != 1.5 {
+		t.Fatalf("shipped defaults round trip = %.2f / %.2f", read.FontSize, read.LineHeight)
+	}
+}

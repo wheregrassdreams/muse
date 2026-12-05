@@ -71,17 +71,18 @@ var nextEditorScopeID atomic.Uint64
 
 // Options configure an editor. The app sets them before building the
 // editor and changes them as its settings change.
-// The page's own type: 15 DIP on a 1.6 line. The column is set for reading a
-// sentence at a time, and at this size the paragraph holds about a hand's span
-// of words before it wraps.
+// The page's own type: 15 DIP on a 1.5 line, the shipped default the Settings
+// panel shows and persists. The column is set for reading a sentence at a
+// time, and at this size the paragraph holds about a hand's span of words
+// before it wraps.
 const (
 	defaultBodySize   float32 = 15
-	defaultLineHeight float32 = 1.6
+	defaultLineHeight float32 = 1.5
 )
 
 type Options struct {
 	// FontSize is the body text's size in DIPs (15 when 0), LineHeight its
-	// line height as a multiple of it (1.75 when 0).
+	// line height as a multiple of it (1.5 when 0).
 	FontSize   float32
 	LineHeight float32
 	// DisableSmartTypography opts out of bounded Knuth-Plass paragraph layout.

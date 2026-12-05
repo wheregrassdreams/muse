@@ -97,3 +97,30 @@ func TestLayoutPreferencesApplyAndPersist(t *testing.T) {
 		t.Fatalf("persisted layout=%+v", repository.preferences)
 	}
 }
+
+func TestEditorTypePreferenceRoundTripsAcrossAdapters(t *testing.T) {
+	repository := &memorySettingsRepository{preferences: config.DefaultPreferences(), editor: config.DefaultEditorSettings()}
+	first := NewNativeHost(NativePorts{Configuration: repository})
+	if err := first.Load(); err != nil {
+		t.Fatal(err)
+	}
+	// A reader who never touched the sliders keeps the shipped type.
+	if runtime := first.Runtime(); runtime.Appearance.FontSize != 15 || runtime.Appearance.LineHeight != 1.5 {
+		t.Fatalf("untouched type = %.2f / %.2f, want 15 / 1.5", runtime.Appearance.FontSize, runtime.Appearance.LineHeight)
+	}
+	first.Dispatch(Action{Kind: FontSizeChanged, Number: 17})
+	first.Dispatch(Action{Kind: LineHeightChanged, Number: 1.7})
+	if repository.editor.FontSize != 17 || repository.editor.LineHeight != 1.7 {
+		t.Fatalf("persisted type = %.2f / %.2f, want 17 / 1.7", repository.editor.FontSize, repository.editor.LineHeight)
+	}
+	// A new adapter over the same repository is the next launch: it reads the
+	// saved numbers, not its constructor's guesses.
+	next := NewNativeHost(NativePorts{Configuration: repository})
+	if err := next.Load(); err != nil {
+		t.Fatal(err)
+	}
+	runtime := next.Runtime()
+	if runtime.Appearance.FontSize != 17 || runtime.Appearance.LineHeight != 1.7 {
+		t.Fatalf("next launch type = %.2f / %.2f, want 17 / 1.7", runtime.Appearance.FontSize, runtime.Appearance.LineHeight)
+	}
+}
