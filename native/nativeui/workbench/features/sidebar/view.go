@@ -1332,7 +1332,7 @@ const (
 )
 
 func drawRowCount(c *ui.Context, count int, dark bool) {
-	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(450).
+	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(400).
 		TextColor(theme.SidebarTextQuiet(dark).Alpha(rowCountInk)).
 		FontFeatures("tnum").SingleLine().Shrink(0)
 }
