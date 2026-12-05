@@ -43,14 +43,20 @@ mode=watch
 # target=native builds for this host; target=windows cross-builds the exe the
 # VM runs. MUSE_PLAY_TARGET is the same switch without the flag.
 target=${MUSE_PLAY_TARGET:-native}
+# This branch is the style lab, so the panel is mounted unless --plain asks for
+# a shipped feature set.
+plain=0
 for arg in "$@"; do
   case "$arg" in
     --windows) target=windows ;;
     --build-only|--once) mode=$arg ;;
-    --stylelab) MUSE_TAGS=${MUSE_TAGS:+$MUSE_TAGS,}stylelab,fontlab ;;
+    --plain) plain=1 ;;
   esac
 done
 # go.sh reads MUSE_TAGS from the environment to add -tags stylelab.
+if [ "$plain" -eq 0 ]; then
+  MUSE_TAGS=${MUSE_TAGS:+$MUSE_TAGS,}stylelab,fontlab
+fi
 export MUSE_TAGS="${MUSE_TAGS:-}"
 
 # A fresh copy for every launch: the fixture vault is fixed test input, not a

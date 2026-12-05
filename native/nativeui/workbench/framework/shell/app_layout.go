@@ -46,7 +46,11 @@ const (
 	sidebarRowContentInset = WindowEdgeInset + 4 + 8
 	// panelToggleInset leaves room for the glyph's half of the box: the glyph's
 	// trailing edge, not the box's, lands on sidebarRowContentInset.
-	panelToggleInset = sidebarRowContentInset - panelTogglePad
+	// The anchor sits a step closer to the divider than the rows' content does:
+	// it is the seam's marker, and at the row's inset it read as one more row
+	// item rather than as the edge of the panel.
+	panelToggleEdgeStep = 4
+	panelToggleInset    = sidebarRowContentInset - panelToggleEdgeStep - panelTogglePad
 
 	// The strip's first pill is not at its row's edge: the tab bar pads its own
 	// tabsBarLeadingInset before it, and the row itself starts cardContentInset
