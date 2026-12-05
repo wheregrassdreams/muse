@@ -367,7 +367,7 @@ const (
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
-	brandCornerGlyph float32 = 13
+	brandCornerGlyph float32 = 12
 
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
