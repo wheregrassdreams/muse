@@ -12,8 +12,9 @@ import (
 const (
 	linkHoverDuration = 150 * time.Millisecond
 	linkHoverFrame    = 16 * time.Millisecond
-	// externalMarkInkAlpha keeps the external mark subordinate to the label.
-	externalMarkInkAlpha = 0.6
+	// externalMarkInkAlpha keeps the external mark subordinate to the label
+	// while the 2.0 stroke still carries at 0.75 em.
+	externalMarkInkAlpha = 0.85
 )
 
 // advanceLinkGlow steps every tracked link toward its target: the link under

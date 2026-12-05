@@ -1135,8 +1135,21 @@ preview card, which draws the rendered note.
   `theme.From(accent).Link`, tuned to ≥ 4.5:1). Wiki embeds use `![[` / `]]` as
   markers and the target/alias in link ink.
 - link source: `[`, `]`, `(` … `)` are markers when revealed; the label is link
-  ink; when not revealed, an external target gets a `↗` at **0.72 × font size**
-  after the label, with no underline.
+  ink. At rest an internal link has **no underline**; an external target gets a
+  **1 DIP hairline at 38% of the link ink, 1.5 DIP below the baseline at 15 DIP
+  type** (0.1 em, so it scales), so leaving the app is visible without shouting.
+  Hover — and the caret inside a link — lifts the ink to `LinkHover` and takes
+  the underline to full ink over **150 ms**.
+- an external target also ends with **Lucide `external-link`**, not a font
+  glyph: **0.75 em tall** (~11.25 DIP at 15), **0.18 em** after the label, its
+  box centred on the x-height's centre so the arrow's tip reaches about cap
+  height, drawn in the link ink at **85% alpha**, and lifted with the label on
+  hover. The mark's box is an inline object, so the following text keeps its
+  gap; when the link ends its block, only the gap takes width and the mark
+  hangs past the last word into the margin, so it never widens the line to make
+  room for itself. Lucide's 2.0 stroke survives the scale at about 1.1 DIP; the line-set
+  arrows tried before it (Solar `square-top-down`, `arrow-right-up`) either
+  thinned to a smudge or read as a bare tick beside 15 DIP text.
 - wiki source: `[[`, `]]` and the `|` are markers; the label is link ink. When
   not revealed the brackets are not drawn at all — a wiki link reads as its label.
 - inline code/math delimiters use the same marker ink (`codeMarker`), so the
@@ -1156,10 +1169,11 @@ markers, code panels).
   zoom. The ranks now read: marker 3.2–3.6:1 (furniture), eyebrow 4.6:1, muted
   text 4.6:1, quiet glyphs 5.0:1, primary 7.2:1 (§10) — five inks, each with a
   stated floor (`theme/ink_floor_test.go`).
-- **The external-link arrow is neither furniture nor content**: it is drawn in
-  the link span at 0.72× with underline explicitly off, so it inherits the link's
-  colour but not its underline. A reader cannot tell whether it is a mark or a
-  glyph.
+- **The external mark is neither furniture nor content**: it is a vector from
+  Solar's line set, in the link ink at 60%, not a glyph from the text face. The
+  glyph it replaced (`↗`) inherited the type's weight and hinting and read as an
+  afterthought; the set's box-and-arrow carries the same "leaves here" idea
+  without borrowing the text's voice.
 - **The rule is editor-only.** `previewcard` and the markdown renderer draw the
   rendered note, so a preview never shows a marker; the same note in the editor
   and in a hover preview differs by all of this furniture.

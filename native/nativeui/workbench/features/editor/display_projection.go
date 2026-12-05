@@ -142,8 +142,10 @@ type builder struct {
 	// sourceLine tells a picture block's entered Markdown line: its image
 	// draws its own source, styled, and the object below it is the caller's.
 	sourceLine bool
-	// fontSize is the size of the leaf's text.
+	// fontSize is the size of the leaf's text; blockEnd is the leaf's end,
+	// so a trailing external mark can hang past the last word.
 	fontSize float32
+	blockEnd int
 	// starts are the offsets of the lines of the leaf's block, where a
 	// line break inside an inline ends; cell tells a table's cell.
 	starts []int
@@ -490,6 +492,7 @@ func (b *builder) gap(to int, st istyle) {
 // from to to.
 func (b *builder) inlines(ins []syntax.IncrementalInline, from, to int, st istyle) {
 	b.pos = from
+	b.blockEnd = to
 	b.walk(ins, 0, len(ins), st)
 	b.gap(to, st)
 	b.finish(to)
@@ -866,6 +869,12 @@ func (b *builder) link(ins []syntax.IncrementalInline, i int, st istyle) {
 		// Solar path is painted into its box.
 		mark := &object{linkMark: true, linkRange: Range{Start: in.Start, End: in.End}}
 		mark.w, mark.h, mark.descent = ExternalMarkBox(b.fontSize)
+		if strings.TrimSpace(b.src[in.End:b.blockEnd]) == "" {
+			// The link ends the block, and so its last line: the mark may hang
+			// past the last word into the margin rather than widen the line
+			// and wrap the link to keep room for furniture.
+			mark.w = ExternalMarkGap(b.fontSize)
+		}
 		sp := b.span(inner)
 		sp.Underline, sp.DottedUnderline = false, false
 		b.deco(in.End, "", sp, mark)

@@ -312,3 +312,31 @@ func pointForSource(t *testing.T, e *Editor, off int) (float32, float32) {
 	r := rects[0]
 	return l.x + l.view.tx + r.X + r.W/2, l.y + l.view.ty + r.Y + r.H/2
 }
+
+func TestCaretInsideALinkIsItsHover(t *testing.T) {
+	const src = "[one](note.md)   tail"
+	h := newHarness(t, src)
+	h.caretAt(len(src))
+	h.frame()
+	settleLinkHover(h)
+	base := linkStyleAt(t, h.e, strings.Index(src, "one"))
+	if base.Underline {
+		t.Fatalf("internal link at rest is underlined: %+v", base)
+	}
+	// The caret in the label is the reader standing in the link: it takes the
+	// hover ink and underline, with no pointer involved.
+	h.caretAt(strings.Index(src, "one") + 1)
+	h.frame()
+	settleLinkHover(h)
+	inside := linkStyleAt(t, h.e, strings.Index(src, "one"))
+	if inside.Color == base.Color || !inside.Underline {
+		t.Fatalf("caret in link = %+v, want hover ink and underline", inside)
+	}
+	// Leaving the link lowers it again.
+	h.caretAt(len(src))
+	h.frame()
+	settleLinkHover(h)
+	if after := linkStyleAt(t, h.e, strings.Index(src, "one")); after.Color != base.Color || after.Underline {
+		t.Fatalf("caret left link = %+v, want rest ink", after)
+	}
+}
