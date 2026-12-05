@@ -107,7 +107,8 @@ func (e *Editor) NavigateToOffset(off int, align layout.PageJumpAlignment) {
 	off = e.normalize(off, 1)
 	e.setSessionSelection(off, off)
 	e.scrollTo, e.hasScrollTo = off, true
-	e.pageJump, e.pageJumpAlign = true, align
+	e.pageJump, e.pageJumpFrame = true, e.frame
+	e.pageJumpAlign = align
 	e.scrollCenter = align == layout.PageJumpCenter
 	e.scrollPlacement = 0
 	e.wantReveal = false

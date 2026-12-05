@@ -439,6 +439,7 @@ type Editor struct {
 	scrollCenter    bool
 	scrollPlacement input.CaretLinePlacement
 	pageJump        bool
+	pageJumpFrame   uint64
 	pageJumpAlign   layoutindex.PageJumpAlignment
 
 	// The pointer: a drag selecting by characters, words or blocks, from
@@ -551,6 +552,10 @@ type Editor struct {
 	// jump lands.
 	railPin    int
 	railPinned bool
+	// railJumpIdx/Frame debounce a heading jumped to twice by one press: the
+	// rail's own handler and the panel row can both see the same click.
+	railJumpIdx   int
+	railJumpFrame uint64
 	// hoverBlock is the start of the block the pointer is on, or -1: a
 	// block shows its source control there (see showsSourceControl).
 	hoverBlock int
@@ -1386,6 +1391,13 @@ func (e *Editor) lastStop() int {
 // setCaret moves the caret to off, keeping the anchor when extend is set,
 // and leaves the phantom unless the caret stays in it.
 func (e *Editor) setCaret(off int, extend bool) {
+	if e.pageJump && e.pageJumpFrame == e.frame {
+		// The jump the reader asked for started on this frame. A caret
+		// placement arriving in the same event is the page beneath the chrome
+		// answering a press it does not own: its offset was computed before
+		// the jump and would cancel it on the first step.
+		return
+	}
 	previous := e.Caret()
 	if !extend {
 		e.tableDocumentRegion = nil

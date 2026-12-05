@@ -131,6 +131,10 @@ func (e *Editor) railJump(i int) {
 		return
 	}
 	e.railPin, e.railPinned = i, true
+	if e.railJumpIdx == i && e.frame <= e.railJumpFrame+1 {
+		return
+	}
+	e.railJumpIdx, e.railJumpFrame = i, e.frame
 	e.NavigateToOffset(e.railLeaves[i].start, layout.PageJumpCenter)
 	e.Focus()
 	// The page answers the jump: the heading it landed on holds a quiet wash
