@@ -308,7 +308,15 @@ const (
 	// so a row's fill stands off the frame by the same ring the card does.
 	// The brand row is laid out inside it, and the name's arithmetic starts
 	// from the width it leaves.
+	// sidebarEdgePad is the room the sidebar keeps between the window's edge
+	// and its content: the window's own edge on the outer side, and half the
+	// pane seam on the side that faces the page, since the page gives the
+	// other half.
 	sidebarEdgePad = 4 + theme.WindowEdgeInset
+	// sidebarTrailingPad is the panel's half of the pane seam: the page adds
+	// the other half, so the gap between the two never inherits a change made
+	// to either side's own padding.
+	sidebarTrailingPad = 4
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps
 	// the folder's icon in the collections' column instead of one slot to the
@@ -441,8 +449,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// correction goes on top: the brand row then starts where the card does and
 	// its centre line meets the document header's instead of sitting two DIP
 	// above it.
+	// The panel's two sides are not the same measure: the window's own edge on
+	// the outer side, and half the seam on the side that faces the page, which
+	// gives the other half. The rows' eight DIP then sits inside those, not on
+	// top of them.
 	ui.Column(c).Fill().Background(ui.Transparent).
-		Padding(theme.WindowEdgeInset, sidebarEdgePad).Children(func() {
+		Padding(theme.WindowEdgeInset, sidebarEdgePad, theme.WindowEdgeInset, sidebarTrailingPad).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections

@@ -32,7 +32,7 @@ import (
 const (
 	// The bar's controls wear the tabs' block: same height, same radius, so the
 	// row reads as one set rather than a small square beside a row of pills.
-	panelToggleSize  float32 = 36
+	panelToggleSize float32 = 36
 	// panelToggleGlyph is the seam's anchor, not a small switch: at the panel's
 	// trailing edge the icon has to hold the weight of the sidebar behind it.
 	// 18 is one and a half times a 12–13 px label's cap height — the size at
@@ -129,6 +129,11 @@ const (
 	// WindowEdgeInset is the shared correction for the window's edge; it lives
 	// in theme so the sidebar can read the same number.
 	WindowEdgeInset = appearance.WindowEdgeInset
+	// PaneSeam is the air between the panel and the page. It is a seam, so it
+	// is wider than the window's own edge (WindowEdgeInset): an enclosed gap
+	// reads larger than the same gap on the window's rim, and halving the two
+	// sides keeps the page's left edge from drifting as the panel changes.
+	PaneSeam float32 = 8
 )
 
 // Surface identifies the workbench surface currently hosted in the context
@@ -554,7 +559,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// band below the sidebar's.
 			cardTopInset = 0
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset).Children(func() {
+		// The seam between the panel and the page is its own measure, not the
+		// sum of two unrelated insets: each side gives half of PaneSeam, so the
+		// seam stays what it was defined as when either side's padding changes
+		// for another reason.
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, PaneSeam/2).Children(func() {
 			// The card itself does not clip: the join paints on its
 			// background, under the content, and a card that clipped would
 			// paint its own outline over that join at the end. The content
