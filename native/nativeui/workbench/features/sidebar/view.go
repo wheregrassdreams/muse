@@ -506,7 +506,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Scroll != nil && model.ScrollIndicator != nil {
 			lane = model.ScrollIndicator.Lane(
 				laneSignature(model, width, height),
-				sidebarContentHeight(model),
+				sidebarContentHeight(c, model),
 				sidebarViewportHeight(height),
 				ui.ScrollbarStyle{}.Resolve(t).TrackWidth+scrollLaneGap,
 			)
@@ -1765,7 +1765,7 @@ func sidebarViewportHeight(windowHeight float32) float32 {
 // sidebarContentHeight is the list's own height before layout: every row is a
 // fixed height and no label wraps, so the sum is the model's rows plus the
 // section breaks and eyebrows that separate the groups.
-func sidebarContentHeight(model ViewModel) float32 {
+func sidebarContentHeight(c *ui.Context, model ViewModel) float32 {
 	h := float32(len(model.Collections)) * rowHeight
 	if len(model.Types) > 0 {
 		h += sectionBreak + eyebrowHeight
@@ -1776,14 +1776,31 @@ func sidebarContentHeight(model ViewModel) float32 {
 	h += sectionBreak + eyebrowHeight
 	if !model.FoldersCollapsed {
 		if len(model.Tree) == 0 {
-			// The empty-folder message: the row's 8 DIP top and bottom plus
-			// one line, which is the same measure as a row.
-			h += rowHeight
+			h += emptyTreeHeight(c, model)
 		} else {
 			h += float32(len(model.Tree)) * rowHeight
 		}
 	}
 	return h
+}
+
+// emptyTreeHeight is the empty-folder message: its row's 8 DIP top and bottom
+// plus the wrapped label. The label is the one text in the scrolling list that
+// wraps, so it is measured at the panel's width rather than counted as a row.
+func emptyTreeHeight(c *ui.Context, model ViewModel) float32 {
+	width := model.Width
+	if width <= 0 {
+		width, _ = c.Size()
+	}
+	width = max(width-sidebarEdgePad-sidebarTrailingPad-2*8, 1)
+	label := model.Labels.EmptyTree
+	if label == "" {
+		return 2 * 8
+	}
+	tw, th := c.MeasureText(0, ui.Span{Text: label, Size: 12})
+	th = max(th, 1)
+	lines := max(int((tw+width-0.5)/width), 1)
+	return 2*8 + float32(lines)*th
 }
 
 func laneSignature(model ViewModel, width, height float32) uint64 {

@@ -86,18 +86,21 @@ func TestSidebarFirstFrameAlreadyHasTheLane(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var theme ui.Theme
+			var ctx *ui.Context
 			builds := 0
 			tt := ui.NewTesterWith(func(c *ui.Context) {
 				theme = *c.Theme()
+				ctx = c
 				builds++
 				Render(c, tc.model, nil)
 			}, w, h, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			if builds != 1 {
 				t.Fatalf("the view built %d times before the first frame, want 1", builds)
 			}
-			if tc.overflow != (sidebarContentHeight(tc.model) > sidebarViewportHeight(h)) {
+			content := sidebarContentHeight(ctx, tc.model)
+			if tc.overflow != (content > sidebarViewportHeight(h)) {
 				t.Fatalf("estimate %v overflowing=%v, fixture says %v",
-					sidebarContentHeight(tc.model), sidebarContentHeight(tc.model) > sidebarViewportHeight(h), tc.overflow)
+					content, content > sidebarViewportHeight(h), tc.overflow)
 			}
 			style := ui.ScrollbarStyle{}.Resolve(&theme)
 			want := full
@@ -156,13 +159,17 @@ func TestSidebarContentEstimateMatchesMaxY(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.model.Scroll = &ui.ScrollState{}
 			tc.model.ScrollIndicator = &scrollbar.Indicator{}
-			tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, tc.model, nil) }, w, h,
-				ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+			var ctx *ui.Context
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				ctx = c
+				Render(c, tc.model, nil)
+			}, w, h, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.Frame()
-			want := sidebarContentHeight(tc.model) > sidebarViewportHeight(h)
+			content := sidebarContentHeight(ctx, tc.model)
+			want := content > sidebarViewportHeight(h)
 			if got := tc.model.Scroll.MaxY > 0.5; got != want {
 				t.Fatalf("MaxY overflow=%v, estimate says %v (content %.1f, viewport %.1f)",
-					got, want, sidebarContentHeight(tc.model), sidebarViewportHeight(h))
+					got, want, content, sidebarViewportHeight(h))
 			}
 		})
 	}
