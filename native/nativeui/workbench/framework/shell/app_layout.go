@@ -19,20 +19,33 @@ import (
 // once the box's own centring is taken out; change either size and the
 // inset follows.
 //
-// Folded, the box keeps a full panelToggleGutter past the traffic lights'
-// box and is lifted to the next 4 DIP multiple so it starts on the grid.
+// Folded, the glyph — not the box — keeps panelToggleInkGutter past the
+// traffic lights: the box's padding is a hit target, not a gap. The strip's
+// first tab is measured from the glyph's trailing edge for the same reason.
+//
+// The folded gutter is not free: moving by ink alone would let the box slide
+// over the lights. The clearing inequality is
+//
+//	lightsRight + gutter - pad >= lightsRight  =>  gutter >= pad
+//
+// and the gutter is then rounded up to the 4 DIP grid.
 const (
 	// The bar's controls wear the tabs' block: same height, same radius, so the
 	// row reads as one set rather than a small square beside a row of pills.
-	panelToggleSize   float32 = 36
-	panelToggleGlyph  float32 = 16
-	panelToggleGutter float32 = 8
+	panelToggleSize  float32 = 36
+	panelToggleGlyph float32 = 16
+	// panelTogglePad is the box's own air around the glyph. It belongs to the
+	// hit target; no spacing may be measured from the box's edge instead.
+	panelTogglePad = (panelToggleSize - panelToggleGlyph) / 2
+	// panelToggleStripGutter is the ink gap from the toggle to the strip's
+	// first tab, smaller than the light's gutter because both belong to chrome.
+	panelToggleStripGutter float32 = 8
 	// sidebarRowContentInset is where a sidebar row's content ends, measured
 	// from the band's trailing edge: WindowEdgeInset 2 + band pad 4 + row pad 8.
 	sidebarRowContentInset = WindowEdgeInset + 4 + 8
 	// panelToggleInset leaves room for the glyph's half of the box: the glyph's
 	// trailing edge, not the box's, lands on sidebarRowContentInset.
-	panelToggleInset = sidebarRowContentInset - (panelToggleSize-panelToggleGlyph)/2
+	panelToggleInset = sidebarRowContentInset - panelTogglePad
 )
 
 // macOS draws its traffic lights inside the title band, so the folded panel
@@ -40,11 +53,21 @@ const (
 // instead, and reserving the same left inset there only produced an empty gap.
 var (
 	panelWindowControlInset = platformWindowControlInset()
-	// With the panel folded the titlebar has to make room for both the native
-	// traffic lights and the floating panel toggle.
-	collapsedPanelToggleX = gridCeil(panelWindowControlInset + panelToggleGutter)
-	collapsedHeaderInset  = collapsedPanelToggleX + panelToggleSize + panelToggleGutter
+	// panelToggleInkGutter is the folded gutter, lifted from the box's own pad
+	// to the next grid step so the box clears the lights instead of covering
+	// them. At 36/16 that is ceil4(10) = 12.
+	panelToggleInkGutter = gridCeil(panelTogglePad)
+	// The toggle's box and the strip both hang off the glyph's edge: the box
+	// leads by panelTogglePad, the strip follows by panelToggleStripGutter.
+	collapsedPanelToggleX = panelWindowControlInset + panelToggleInkGutter - panelTogglePad
+	collapsedHeaderInset  = collapsedPanelToggleX + panelTogglePad + panelToggleGlyph + panelToggleStripGutter
 )
+
+// gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.
+func gridCeil(v float32) float32 {
+	const cell float32 = 4
+	return float32(math.Ceil(float64(v/cell))) * cell
+}
 
 func platformWindowControlInset() float32 {
 	if runtime.GOOS == "darwin" {
@@ -55,12 +78,6 @@ func platformWindowControlInset() float32 {
 		return 66
 	}
 	return 0
-}
-
-// gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.
-func gridCeil(v float32) float32 {
-	const cell float32 = 4
-	return float32(math.Ceil(float64(v/cell))) * cell
 }
 
 // titleBandHeight is the height of the strip's band when the tabs sit outside

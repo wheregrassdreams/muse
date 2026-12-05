@@ -547,7 +547,7 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 		full         = float32(248)
 		trafficRight = float32(66)
 	)
-	dock := gridCeil(trafficRight + panelToggleGutter)
+	dock := trafficRight + panelToggleInkGutter - panelTogglePad
 	open := full - panelToggleInset - panelToggleSize
 	if panelToggleInset != 4 {
 		t.Fatalf("panelToggleInset = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset)
@@ -557,7 +557,7 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 	}
 	// The gap belongs to the ink, not the box: the glyph's trailing edge has
 	// to land on the sidebar row content's column.
-	glyphRight := open + (panelToggleSize-panelToggleGlyph)/2 + panelToggleGlyph
+	glyphRight := open + panelTogglePad + panelToggleGlyph
 	if gap := full - glyphRight; gap != sidebarRowContentInset {
 		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset)
 	}
@@ -586,12 +586,28 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 			t.Fatalf("%s endpoints = %.0f..%.0f, want %.0f..%.0f", direction.name, xs[0], xs[2], wantStart, wantEnd)
 		}
 	}
-	if open != 208 || dock != 76 {
-		t.Fatalf("toggle homes = %.0f and %.0f, want 76 and 208", dock, open)
+	if open != 208 || dock != 68 {
+		t.Fatalf("toggle homes = %.0f and %.0f, want 68 and 208", dock, open)
 	}
-	if gap := dock - trafficRight; gap < panelToggleGutter {
-		t.Fatalf("folded gap to traffic lights = %.0f, want at least %.0f", gap, panelToggleGutter)
+	if panelToggleInkGutter != 12 {
+		t.Fatalf("panelToggleInkGutter = %.0f, want ceil4(10) = 12", panelToggleInkGutter)
 	}
+	if overlap := trafficRight - dock; overlap > 0 {
+		t.Fatalf("folded box overlaps the lights by %.0f DIP", overlap)
+	}
+	glyphLeft := dock + panelTogglePad
+	glyphRight = glyphLeft + panelToggleGlyph
+	if gap := glyphLeft - trafficRight; gap != panelToggleInkGutter {
+		t.Fatalf("folded ink gap to traffic lights = %.0f, want %.0f", gap, panelToggleInkGutter)
+	}
+	if collapsedHeaderInset != 102 {
+		t.Fatalf("collapsedHeaderInset = %.0f, want 102 (glyph right 94 + 8)", collapsedHeaderInset)
+	}
+	if gap := collapsedHeaderInset - glyphRight; gap != panelToggleStripGutter {
+		t.Fatalf("strip ink gap after the toggle = %.0f, want %.0f", gap, panelToggleStripGutter)
+	}
+	t.Logf("folded: box %.0f..%.0f, glyph %.0f..%.0f, lights gap %.0f, strip %.0f, box/lights %+.0f",
+		dock, dock+panelToggleSize, glyphLeft, glyphRight, glyphLeft-trafficRight, collapsedHeaderInset, trafficRight-dock)
 	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 6 {
 		t.Fatalf("toggle top = %.0f, want 6", top)
 	}
