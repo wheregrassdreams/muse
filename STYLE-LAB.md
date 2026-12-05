@@ -557,3 +557,30 @@ join 不再从别处借几何，也不再看别的状态：
 **仍不同 / 未做**：滚动到 strip 两端时，`overflowfade` 会把药丸溶解，但 join 不跟着淡（只在两端
 12 DIP 内可见）；首位 tab 的 flare 现在被 card 的 rounded page clip 住，不再越过 card 圆角；card 的顶边在 stroke 的 x 范围内用 paper 遮住（不是 bar patch），stroke 用 PaperBorder；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
 里漏掉的 `TabStyle` 补进 `stylelab.json`，否则面板选完 Joined 重启就丢。
+
+### 实验 47 — 折叠按钮：墨色、列、双向动画（2026-12-05）
+
+**墨色**：hover 只画 `SurfaceHover` 时，图标仍是静息墨，按钮读成「灰块 + 暗图标」。现在图标从
+`SidebarIcon`（dark 54% / light 62%）走到 `SidebarText` 的 **85%**（alpha 138 → 217 dark，
+158 → 217 light），用 `grip.InkMotion`（120 ms、EaseOut、NonMotion）淡；字段保留。静息值仍走
+侧栏的图标梯，hover 才点亮，不是把 hover 色当静息色。
+
+**列**：按钮换成 36 的 block 后，16 的 inset 把 16 的 glyph 推到分隔线内 26 DIP，而侧栏行内容只
+收进 14（`WindowEdgeInset 2 + band pad 4 + row pad 8`），两者差 12——箭头指的就是这条缝。
+改的是关系：**glyph 的右沿 = 行内容的右沿**。`panelToggleInset = 14 − (36−16)/2 = 4`，
+x 仍是 `panelWidth − inset − size`（248 → **208**），glyph 右沿 234，净空 **14**。box 或 glyph
+尺寸再变，inset 自动跟。
+
+**双向动画**：上一版的 x 跟着可见边后退 40 DIP，再用 `max(dock, …)` 兜住，结果折叠时按钮在
+progress 约 0.42 就到达 dock（EaseOut 让它更早），后面停着不动，读成「收起不动画」；展开
+则要等边越过按钮才起步。现在改成在 **两个端点之间**按同一个 `panelProgress` 插值：
+`dock + (open − dock) × progress`，`panelToggleX` 不读 `PanelOpen`。248 宽时
+**76 → 142 → 208**，expand 与 collapse 是同一路径的正反读法。
+
+**验证**：纯函数测试打印 expand `76 / 142 / 208`、collapse `208 / 142 / 76`；hover 墨 alpha
+dark `138 / 178 / 217`、light `158 / 188 / 217`；2x 渲染 `/tmp/toggle-place/expanded.png`、
+`hover.png`、`mid-collapse.png`、`collapsed.png`。
+
+**待看**：直线插值在折叠中段会让按钮短暂跑到内容卡上（progress 0.5 时边在 124、按钮在 142）；
+这是为了让整段 180 ms 都有位移而做的取舍。若仍觉得它「离开侧栏」，下一版得接受按钮在折叠前
+半段停住，二者不可兼得。
