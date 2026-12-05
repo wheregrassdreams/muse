@@ -225,13 +225,22 @@ const (
 	// Every number here is a multiple of the style grid's 4 DIP, so the tab
 	// band, the pill and the card below share the same lines: the band is 44
 	// (11 cells), the pill 36 (9), and the 4 left over sits above and below it.
-	tabHeight   float32 = 36
-	tabRadius   float32 = 16
-	tabPadX     float32 = 12
-	tabGap      float32 = 4
-	tabInnerGap float32 = 8
-	tabIcon     float32 = 14
-	tabMinWidth float32 = 64
+	tabHeight float32 = 36
+	tabRadius float32 = 16
+	// joinedTopRadius is the joined tab's own top corner, smaller than the
+	// ordinary pill's because the tab is now the page's corner. The fill and
+	// its top border are drawn together from it; the join's side stroke
+	// begins where that corner's straight side starts.
+	joinedTopRadius float32 = 12
+	// tabJoinRadius is the bottom flare's radius. It is not the strip's gap:
+	// the join may begin above the pill's bottom edge because it paints the
+	// pill's own paper, so only the pill's own height limits it.
+	tabJoinRadius float32 = 8
+	tabPadX       float32 = 12
+	tabGap        float32 = 4
+	tabInnerGap   float32 = 8
+	tabIcon       float32 = 14
+	tabMinWidth   float32 = 64
 	// hoverTabMinWidth is the hover variant's floor: the close no longer takes
 	// a slot, so a short title would otherwise make a pill that reads as a
 	// squeezed label rather than as a target.
@@ -661,22 +670,24 @@ type Join struct {
 // Paint grows the tongue on surface, whose first pixel sits pageInset DIP
 // below its border box. page is the colour that surface actually paints
 // (the card's own Paper in the current appearance), passed by the editor.
-// The callback runs after the surface's background and outline and before
-// its children.
-func (j *Join) Paint(surface ui.Element, pageInset float32, page ui.Color) {
+// radius is the surface's own corner, or zero for a flush page; the page-level
+// part of the join is clipped to it so a first tab cannot overhang the card's
+// rounded page. The callback runs after the surface's background and outline
+// and before its children.
+func (j *Join) Paint(surface ui.Element, pageInset float32, page ui.Color, radius float32) {
 	if j == nil || !j.Valid {
 		return
 	}
 	// Take the state now: another window may reset and refill the host's join
 	// before this surface paints.
 	join := *j
-	surface.Draw(func(p *ui.Painter, r ui.Rect) { join.draw(p, r, pageInset, page) })
+	surface.Draw(func(p *ui.Painter, r ui.Rect) { join.draw(p, r, pageInset, page, radius) })
 }
 
 // draw paints the tongue: the page's surface from the pill's bottom edge to
 // the page's first pixel, where the paper flares out and the bar fills the
 // two coves beside it.
-func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor ui.Color) {
+func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor ui.Color, radius float32) {
 	pill := j.Pill.Bounds()
 	clip := j.Clip.Bounds()
 	room := j.Room.Bounds()
@@ -687,9 +698,9 @@ func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor
 	// pill leaves under itself is the centring gap, (barHeight-pillHeight)/2,
 	// read from the boxes rather than written down. The page starts one
 	// outline further in, at the surface's first pixel.
-	top := pill.Y + pill.H
+	pillBottom := pill.Y + pill.H
 	page := surface.Y + pageInset
-	if page <= top {
+	if page <= pillBottom {
 		return
 	}
 	x0, x1 := pill.X+j.Inset, pill.X+pill.W-j.Inset
@@ -705,7 +716,10 @@ func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor
 	}
 	const eps = 0.01
 	showLeft, showRight := x0 <= left+eps, x1 >= right-eps
-	r := min(tabGap, page-top)
+	// The flare may start above the pill's bottom: the join is the pill's own
+	// paper, so it can run up into the pill. Only the pill's height limits it.
+	r := min(tabJoinRadius, tabHeight/2)
+	joinTop := page - r
 	margin := tabGap
 	sx0, sx1 := x0-r, x1+r
 	if showLeft {
@@ -718,60 +732,106 @@ func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor
 	} else {
 		sx1 = x1
 	}
-	pillTop := pill.Y
-	// The card's top outline is part of the join's stroke, so mask its own
-	// top border across the stroke's span. This is paper, not a bar patch:
-	// the bar already paints every cove pixel above this one-DIP row.
-	if pageInset > 0 {
-		p.Fill(ui.Rect{X: sx0, Y: surface.Y, W: sx1 - sx0, H: pageInset}, pageColor, 0)
+	paint := func() {
+		// The card's top outline is part of the join's stroke, so mask its own
+		// top border across the stroke's span. This is paper, not a bar patch:
+		// the bar already paints every cove pixel above this one-DIP row.
+		if pageInset > 0 {
+			p.Fill(ui.Rect{X: sx0, Y: surface.Y, W: sx1 - sx0, H: pageInset}, pageColor, 0)
+		}
+		// One closed path is the paper: the tab's width down to the flare, then
+		// out to the page line. The top edge is inside the pill when the flare
+		// reaches above its bottom; the pill's own fill carries it.
+		const k = 0.5522847498
+		var q ui.Path
+		q.MoveTo(x0, joinTop)
+		q.LineTo(x1, joinTop)
+		if showRight {
+			q.CubeTo(x1, joinTop+k*r, x1+r-k*r, page, x1+r, page)
+		} else {
+			q.LineTo(x1, page)
+		}
+		if showLeft {
+			q.LineTo(x0-r, page)
+			q.CubeTo(x0-r+k*r, page, x0, joinTop+k*r, x0, joinTop)
+		} else {
+			q.LineTo(x0, page)
+			q.LineTo(x0, joinTop)
+		}
+		q.Close()
+		p.FillPath(&q, pageColor)
+		// The top border is the pill's own, drawn from the same layer as its
+		// fill, so the continuous corners cannot disagree with the paper. The
+		// join's stroke therefore starts on the straight side, below that
+		// corner, and goes down the side, around the flare and out along the
+		// page edge. The two meet on the straight segment, with the same ink,
+		// width and cap.
+		by := surface.Y + pageInset/2
+		half := theme.CardBorderWidth / 2
+		topSide := pill.Y + joinedTopRadius
+		if showLeft {
+			var ls ui.Path
+			ls.MoveTo(sx0, by)
+			ls.LineTo(x0-r, by)
+			ls.CubeTo(x0-r+k*r, by, x0+half, by-r+k*r, x0+half, by-r)
+			ls.LineTo(x0+half, topSide)
+			ls.Cap(ui.ButtCap)
+			p.StrokePath(&ls, theme.CardBorderWidth, j.Border)
+		} else {
+			var ls ui.Path
+			ls.MoveTo(x0+half, by)
+			ls.LineTo(x0+half, topSide)
+			ls.Cap(ui.ButtCap)
+			p.StrokePath(&ls, theme.CardBorderWidth, j.Border)
+		}
+		if showRight {
+			var rs ui.Path
+			rs.MoveTo(x1-half, topSide)
+			rs.LineTo(x1-half, by-r)
+			rs.CubeTo(x1-half, by-r+k*r, x1+r-k*r, by, x1+r, by)
+			rs.LineTo(sx1, by)
+			rs.Cap(ui.ButtCap)
+			p.StrokePath(&rs, theme.CardBorderWidth, j.Border)
+		} else {
+			var rs ui.Path
+			rs.MoveTo(x1-half, topSide)
+			rs.LineTo(x1-half, by)
+			rs.Cap(ui.ButtCap)
+			p.StrokePath(&rs, theme.CardBorderWidth, j.Border)
+		}
 	}
-	// One closed path is the paper: the pill's width down to the page line,
-	// flaring r DIP outward on each visible side.
+	// The page-level part of the join belongs to the card's rounded page; the
+	// tab above it is outside the card. Clip their union, so the first tab's
+	// flare cannot overhang the card's corner and leave a burr on the bar.
+	if radius > 0 {
+		var clip ui.Path
+		addRoundedRect(&clip, surface, radius)
+		clip.MoveTo(sx0, pill.Y)
+		clip.LineTo(sx1, pill.Y)
+		clip.LineTo(sx1, surface.Y)
+		clip.LineTo(sx0, surface.Y)
+		clip.Close()
+		p.ClipPath(&clip, paint)
+	} else {
+		paint()
+	}
+}
+
+// addRoundedRect appends a clockwise rounded rectangle, with the same quarter
+// control points as the rest of the tab geometry.
+func addRoundedRect(q *ui.Path, r ui.Rect, radius float32) {
 	const k = 0.5522847498
-	var q ui.Path
-	q.MoveTo(x0, top)
-	q.LineTo(x1, top)
-	if showRight {
-		q.LineTo(x1, page-r)
-		q.CubeTo(x1, page-r+k*r, x1+r-k*r, page, x1+r, page)
-	} else {
-		q.LineTo(x1, page)
-	}
-	if showLeft {
-		q.LineTo(x0-r, page)
-		q.CubeTo(x0-r+k*r, page, x0, page-r+k*r, x0, page-r)
-	} else {
-		q.LineTo(x0, page)
-	}
-	q.LineTo(x0, top)
+	radius = min(radius, min(r.W, r.H)/2)
+	q.MoveTo(r.X+radius, r.Y)
+	q.LineTo(r.X+r.W-radius, r.Y)
+	q.CubeTo(r.X+r.W-radius+k*radius, r.Y, r.X+r.W, r.Y+radius-k*radius, r.X+r.W, r.Y+radius)
+	q.LineTo(r.X+r.W, r.Y+r.H-radius)
+	q.CubeTo(r.X+r.W, r.Y+r.H-radius+k*radius, r.X+r.W-radius+k*radius, r.Y+r.H, r.X+r.W-radius, r.Y+r.H)
+	q.LineTo(r.X+radius, r.Y+r.H)
+	q.CubeTo(r.X+radius-k*radius, r.Y+r.H, r.X, r.Y+r.H-radius+k*radius, r.X, r.Y+r.H-radius)
+	q.LineTo(r.X, r.Y+radius)
+	q.CubeTo(r.X, r.Y+radius-k*radius, r.X+radius-k*radius, r.Y, r.X+radius, r.Y)
 	q.Close()
-	p.FillPath(&q, pageColor)
-	// One open path is the outline: the page's top edge, the flare, the tab's
-	// side, its rounded top, the other side and flare, and the page's top edge
-	// again. Its ink and width are the card's, and butt caps meet the card's
-	// own border exactly at the mask's ends.
-	by := surface.Y + pageInset/2
-	var st ui.Path
-	if showLeft {
-		st.MoveTo(sx0, by)
-		st.LineTo(x0-r, by)
-		st.CubeTo(x0-r+k*r, by, x0, by-r+k*r, x0, by-r)
-	} else {
-		st.MoveTo(x0, by)
-	}
-	st.LineTo(x0, pillTop+tabRadius)
-	st.CubeTo(x0, pillTop+tabRadius-k*tabRadius, x0+tabRadius-k*tabRadius, pillTop, x0+tabRadius, pillTop)
-	st.LineTo(x1-tabRadius, pillTop)
-	st.CubeTo(x1-tabRadius+k*tabRadius, pillTop, x1, pillTop+tabRadius-k*tabRadius, x1, pillTop+tabRadius)
-	st.LineTo(x1, by-r)
-	if showRight {
-		st.CubeTo(x1, by-r+k*r, x1+r-k*r, by, x1+r, by)
-		st.LineTo(sx1, by)
-	} else {
-		st.LineTo(x1, by)
-	}
-	st.Cap(ui.ButtCap)
-	p.StrokePath(&st, theme.CardBorderWidth, j.Border)
 }
 
 // stripPills lays the strip's pills out in its own coordinates: the pills that
@@ -862,7 +922,8 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 	// which grows a tongue upward from its first pixel before its children
 	// paint. It belongs there rather than in this bar: a bar sibling paints
 	// before the card, and an overlay would paint over the page's content.
-	if stylelab.TabStyle() == stylelab.Joined && dragged < 0 && joined != nil && model.Join != nil {
+	chosenLifted := dragged >= 0 && dragged < len(model.Tabs) && model.Tabs[dragged].Active
+	if stylelab.TabStyle() == stylelab.Joined && !chosenLifted && joined != nil && model.Join != nil {
 		j := model.Join
 		j.Pill, j.Clip, j.Room = joined.pill, joined.clip, viewport
 		j.Inset = joined.inset
@@ -1134,14 +1195,11 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				// outline and the lift stay on the three edges that still meet the
 				// bar; the fourth edge is left open, because a bottom border would
 				// draw the line the bridge is there to remove.
-				border := theme.PaperBorder(dark)
-				if joined {
-					// The join draws the tab's outline as one open stroke with
-					// the page's; a second border here would double it.
-					border = ui.Color{}
-				}
-				layer = layer.Bottom(-4).Radius(12, 12, 0, 0).Background(bg).
-					BorderWidth(1, 1, 0, 1).BorderColor(border).
+				// Only the top border is the pill's. It is drawn from the same
+				// layer as the fill, so its continuous corner is the fill's
+				// corner; the join's two side strokes begin where it ends.
+				layer = layer.Bottom(-4).Radius(joinedTopRadius, joinedTopRadius, 0, 0).Background(bg).
+					BorderWidth(1, 0, 0, 0).BorderColor(theme.PaperBorder(dark)).
 					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
 			} else {
 				layer = layer.Bottom(0).Radius(radius...).Background(bg)

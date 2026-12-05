@@ -109,6 +109,10 @@ func DressCard(el ui.Element, dark bool) ui.Element {
 		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
 }
 
+// CardRadius is the floating card's own corner. The join clips its page-level
+// flare to this shape, so a first tab cannot overhang the card's rounded page.
+const CardRadius float32 = 12
+
 // CardBorderWidth is the outline's width, in DIP. The joined tab's tongue has
 // to start at the page's first pixel, which is this far inside the card's box.
 const CardBorderWidth float32 = 1

@@ -493,115 +493,67 @@ bar 在它外面，正是用户说的「paper 鼓进 bar」。第二版又把纸
   的直边同宽对齐。
 - **不铺任何 bar 矩形**：cove 在 page line 以上，bar 本来就在那里画；整块 bar 矩形会在半透明的
   strip 上变成更实的两块补丁（用户在整窗里看到了），现在完全删掉。
-- **page 的描边和 tab 的描边是一条 open stroke**：从 `L-r-margin` 的页面顶边开始，沿页面顶边到
-  `L-r`，flare 弧上到 `(L, P-r)`，沿 tab 左边上到 pill 的 `tabRadius`，绕过 pill 顶、右边、镜像
-  flare，再沿页面顶边到 `R+r+margin`。用 `PaperBorder`、`CardBorderWidth`、`ButtCap` 描边。
-  tab 自己的 1 DIP 描边在 Joined 下设为透明（宽度保留，布局不动），由这条 stroke 代替。
+- **顶部不再画第二段圆角**：Joined 的 pill 自己保留 **top border only**（`BorderWidth(1,0,0,0)`，
+  `PaperBorder`、`CardBorderWidth`），它和填充来自同一层、同一个 `joinedTopRadius`，所以顶角是
+  填充的 continuous corner，不会再出现 circle vs squircle 的 1.5 DIP 内切。join 的描边从
+  `pill.Y+joinedTopRadius` 的**直边**开始，x 在 pill 边框的中心（`L+half`/`R-half`），向下的
+  side → flare → page edge；两条 side stroke 和 pill 的顶边框在直边切点以同样的 cap/snapping
+  相接，不再画顶角。
+- **底部 flare 与 gap 解耦**：`tabJoinRadius=8`，`r=min(tabJoinRadius, tabHeight/2)`，**不再**
+  用 `tabGap`/`page-pillBottom` 封顶。join 的填充 path 从 `page-r` 开始，pill 的方底角落在
+  path 内；flare 可以高过 pill 的底边，因为 join 画的是 pill 自己的纸。6 DIP 和 8 DIP 并排
+  渲染（`radius-6-8.png`，上 6 下 8），选 **8**：6 已经接近旧的 4，8 的弧才读得出裙边；8 只
+  进入 pill 底部 3 DIP，标题/图标的字形在 39 DIP 以上，未受影响。上限只剩 `tabHeight/2=18`。
+- **page 的描边和 tab 的描边仍是一条线**：card 的顶边在 stroke span 内用 `Paper` 遮 1 DIP；
+  editor card 的边改为 `PaperBorder`；join 的 page edge/side 用同色同宽；两条 side stroke 和
+  pill 的顶边框相接。
+- **第一只 tab 的 flare 被 card 的圆角裁住**：join 的 page-level 部分 clip 到 card 的 rounded
+  page；tab 体在上方不受裁。clip path = card rounded rect（`CardRadius`）+ pill 上方到 card 顶
+  的矩形。首位 tab 的 flare 不再越过 card 的圆角落在 bar 上；pixel 4×4 只剩 card 边框/arc 的
+  单调过渡。`CardRadius` 现在是 theme token，shell 的 card/wrapper/port 都用它。
+- **drag 不再关掉 join**：旧条件是 `dragged < 0`；现在只看**被选中的 tab 自己是否被拿起**
+  （`model.Tabs[dragged].Active`）。别的 pill 在手里时，join 仍跟随 strip 当前选中的 tab box；
+  选中的 tab 自己 lifted 才消失。
+- `r = min(tabJoinRadius, tabHeight/2)`；path 高 = `r`；页面的第一颗像素仍是
+  `surface.Y+CardBorderWidth`，fill 从 `page-r` 到 `page`。
+- 药丸顶边框 `BorderWidth(1,0,0,0)`；两侧由 join side strokes 补；字形掩码 Joined vs Solid 相同。
 - **join 的 paper 色来自 card 真正画的那层 surface**：shell 把 `appearance.Paper(theme.Dark)`
-  通过 `DrawEditorJoin` 传给 `Join.Paint`，和 `DressCard`、strip 的 paper column 用的是同一个
-  调用（包括 stylelab 的 `paperShift`）；不再在 tabs 里另取一个常量。tab 的 `bg` 也是
-  `theme.Paper(dark)`，所以 join 和 page 不会在 light 下漂成 #fb vs #d3。
-- **card 的顶边跨过 tab 时跳过**：在 `surface.Y .. surface.Y+pageInset`（card 1 DIP，strip 0）
-  这一行，用 `Paper` 遮住 card 自己的顶边，范围就是 stroke 的整段 `L-r-margin .. R+r+margin`；
-  stroke 随后画上去，两条线在 `sx0`/`sx1` 以 butt cap 相接。遮的是 card 的 1 DIP，不是 bar；
-  同色、同宽、同 pixel snapping。editor card 自己的描边也改成 `PaperBorder`，所以 junction 不会
-  出现第二种颜色。
-- `r = min(tabGap, P - pillBottom)`：flare 的半径就是 strip 自己的 pill 间距，gap 变小时跟着收。
-- path 高 = `P - (pill.Y+pill.H)`：药丸在 bar 里居中，露在它下面的就是 `(barHeight-pillHeight)/2`，
-  再加大 page 的描边；`P` 是 surface 的 box + `CardBorderWidth`（浮动 card 1 DIP，flush strip 0）。
-- 药丸底边仍是 `BorderWidth(1,1,0,1)`；Joined 时颜色透明，描边由上面的 open stroke 画；
-  字形掩码 Joined vs Solid 相同。
+  通过 `DrawEditorJoin` 传给 `Join.Paint`（和 `DressCard`、strip paper column 同一个调用，
+  包含 stylelab 的 `paperShift`）；join 和 page 不再漂成 #fb vs #d3。
 
-**尺寸变化验证**（临时改 `theme.ChromeBand`/probe band +4，和 `tabHeight` -4，验证后已还原）：
-
-| 场景 | pill bottom | page | path 高 | r | pill height |
-| --- | --- | --- | --- | --- | --- |
-| 当前 | 42 | 47 | 5 | 4 | 36 |
-| band +4 | 44 | 51 | 7 | 4 | 36 |
-| pill -4 | 40 | 47 | 7 | 4 | 32 |
-
-三种情况下 `pillBottom..page` 的中心列（`left+10`/`centre`/`right-10`）每个 0.5 DIP 采样行都是
-paper；`left+2`/`right-2` 在最后 r 内先 bar 后 paper，正是 cove 与 flare 的关系。r 仍为 `tabGap`。
+**尺寸 / 半径**：`r=min(tabJoinRadius=8, tabHeight/2)`，与 `tabGap` 和 pill 下方的 gap 无关；
+path 从 `page-r` 到 `page`，pill 的方底角在 path 内。band+4 / pill−4 的 page/pillBottom 仍随
+token 走，但 r 只由 `tabJoinRadius` 和 `tabHeight/2` 决定；6 DIP 与 8 DIP 的并排渲染见
+`/tmp/joined-tab/radius-6-8.png`（上 6、下 8），选 8。
 
 **内容安全**：probe 在 card 内容的第一颗像素放 8 DIP 红块、下面放 64 DIP 蓝块；Joined 与 Solid 的
 card 内容区（`x=12..1632, y=94..520` @2x）`compare -metric AE` 为 **0**。path 止于 page，且 `Draw`
 在 children 之前；content 不会被盖。
 
-**整窗验证**：真机 2x 截整窗 `/tmp/joined-tab/app-pagecolor-dark.png`、`app-pagecolor-light.png`，
-选中的 Design Notes pill 直边在 `x=875..1125`（2x，即 437.5..562.5 DIP，**tab 宽 125 DIP**）；
-page line 上 paper 外扩到 `x=867..1133`（433.5..566.5 DIP，**paper 宽 133 DIP**）。paper 在 page
-line 比 tab **宽 8 DIP**（每侧 4 DIP 的 flare），bar 的 cove 在 flare 外侧、弧属于 bar。整窗看，
-tab 的底是向外铺开的纸裙，bar 从两侧凹进来，没有向内的脚、没有台阶、没有灰块、没有缝。
+**整窗验证**（这一轮）：
+- 6 vs 8：`/tmp/joined-tab/radius6-dark/light.png`、`radius8-dark/light.png`，并排
+  `radius-6-8.png`（上 6、下 8）。
+- 顶角：`radius8-top8.png` 8x；顶边框与填充同层，join side 从直边起，顶角没有第二段圆弧。
+  top side 在 0.5/1 DIP 内的像素是边框/填充，没有多于边框的内切线。
+- 底 flare：`radius8-bottom8.png` 8x；第一只 tab 的 lower-left：`attr2-dark.png` 4×4 在
+  y=93 是 `27,27,27`（paper），y=94 是 `46,43,40,38`（card 边框/arc 的单调过渡），y=95
+  `29,27,27,27`，y=96 全 27；没有比两侧都暗的 stray pixel。bar ground 早已删掉。
+- 拖别的 tab：`drag-mid.png`（mid-drag，选中的 Design Notes join 仍在）和
+  `drag-released.png`（release 后）。mid/resting/released 的同一列 x=985/977，pill bottom
+  → page 的 y=84..96 都是 **27,27,27**（released 的 y=96 被 hover 预览卡覆盖，不改 join）。
+- join 与 page 同色：y=88 / y=100 在 dark `27/27`、light `211/211`；mouth 的 1 DIP 是 paper。
 
-bar 一色的采样（y=88 @2x，cove 中段）：dark `bar left of left cove x=860 = 54`，`inside left
-cove x=870 = 54`，`inside right cove x=1130 = 54`，`bar right of right cove x=1140 = 54`；light
-对应为 `229 / 229 / 229 / 229`。同一个 cove 的内侧是 paper，所以“左/中/右”取的是左侧 cove 的
-左、cove 内、以及右侧 cove 的镜像位置；三点与旁边的 bar 完全一致。cove 里没有 bar ground 的
-4 DIP 补丁；cove 的 bar 就是 strip 的 bar。
+**四个缺陷，一个故事**：顶角曲率、flare 半径、底角 burr、drag gating，都是同一件事——
+join 不再从别处借几何，也不再看别的状态：
 
-**join 与 page 同色**：同一列 `x=1000`，tab join 内 y=88、page 内 y=100：
-dark `27,27,27` / `27,27,27`；light `211,211,211` / `211,211,211`，逐 level 相等。light 的
-junction crop 里，左上是 **bar**（`229`，strip 自己的 surface），右下是 tab/page（`211`）；
-两者是不同层，join 与 page 之间没有 step。
+- 顶角不再由 join 重画，交给 pill 自己的 top border（它和填充同层同 `joinedTopRadius`）；
+- 底 flare 由 `tabJoinRadius` 自己决定（8），fill 从 `page-r` 起，pill 的方底角落进去；
+- first tab 的 page-level flare clip 到 card 的 rounded page（`CardRadius`），不再在 card 角上留 burr；
+- join 只跟选中的 tab 走：只有选中的 tab 自己被拿起才消失，别的 pill 在手里时它不动。
 
-**mouth 的 1 DIP**：y=93（page line 94 上方一行）在 tab 中心 `x=1000` 和 `±2 DIP`（996/1004）
-dark = `27,27,27`，light = `211,211,211`，是 paper；card 的顶边在 stroke 的 x 范围内被遮掉，
-没有横线穿过 tab 的嘴。stroke 的页面段/flare 在两侧；fresh light junction 8x：
-`app-pagecolor-light-junction-left.png`；`app-pagecolor-dark-junction-left.png`；右侧 cove 4x：
-`app-stroke-dark-cove-right.png`、`app-stroke-light-cove-right.png`。
+这样 join 的几何完全由 join 自己（和它自己的 token）拥有；card、pill、drag 只提供输入，
+不再各自决定它的一段。
 
 **仍不同 / 未做**：滚动到 strip 两端时，`overflowfade` 会把药丸溶解，但 join 不跟着淡（只在两端
-12 DIP 内可见）；浮动 card 的圆角与首位 tab 的裙边在同一处相遇，card 的 1 DIP 圆角描边被裙边吃掉约
-1 DIP；card 的顶边在 stroke 的 x 范围内用 paper 遮住（不是 bar patch），stroke 用 PaperBorder；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
+12 DIP 内可见）；首位 tab 的 flare 现在被 card 的 rounded page clip 住，不再越过 card 圆角；card 的顶边在 stroke 的 x 范围内用 paper 遮住（不是 bar patch），stroke 用 PaperBorder；Home 不是 tab，Joined 下仍是一块独立的 paper 药丸。另外把 `saveLocked`
 里漏掉的 `TabStyle` 补进 `stylelab.json`，否则面板选完 Joined 重启就丢。
-
-### 实验 47 — tab 栏悬停块的「半径规则」（2026-12-05，待选）
-
-问题：同一行里有三种半径规则，`+` 在 36×36 上用 16 的半径（44%），读成圆形，比 tab 的胶囊还抢眼。
-
-| 方案 | tab | `+` | 导航箭头 | 结果 |
-| --- | --- | --- | --- | --- |
-| **A 全统一**（当前试的） | 36 高 / r16 | **36 高 / r16** | **36 高 / r16**（原 26 / r7） | 所有悬停块同高同角，只有宽度不同；代价是箭头块明显变大 |
-| B 形状分类 | 36 / r18（真胶囊） | 36 / r10（圆角方块） | 28 / r8 | 每类自洽，但一行里仍有两套数字 |
-| C 只统一高度 | 36 / r16 | 36 / r10 | 36 / r8 | 命中与悬停高度一致，圆角随形状走 |
-| D 只统一半径 | 36 / r12 | 36 / r12 | 28 / r12 | 胶囊感变弱，接近「圆角矩形行」 |
-
-判据（选择时看这三点）：
-
-1. **悬停块的高度**是否一致——这是「同一行」最直接的信号，比半径重要；
-2. **半径占短边的比例**是否落在同一区间（胶囊 ≤ 15%、方块 25–35%、圆 50%）；
-3. 悬停之后，**选中态仍然要能压过悬停**，否则整行会平掉。
-
-A 已实现待看；如果不合适，按 B 或 C 各改一次再比。
-
-### 实验 48 — 折叠按钮：落格、留缝、跟着折叠走（2026-12-05）
-
-问题：展开时按钮 `panelWidth − 26 − 12`，248 宽的侧栏落在 x=210，box 右沿到分隔线只余 **12 DIP**，
-读成内容区的第一个控件；收起时 `56 + 12 = 68`，而红绿灯的 box 右沿是
-`12 + 2×20 + 14 = 66`（mygo `layoutTrafficLights` 的三个 14 DIP 按钮，间距 20），只余 **2 DIP**，
-挤着窗口按钮。二态之间还是硬切，折叠动画走到一半时按钮先跳过去。
-
-改：按钮本身从 26 收到 **24**（4 DIP 格的 6 格），纵向 `2 + 44/2 − 12 = 12`，box 在格上且中轴仍是 24。
-
-| 状态 | 位置 | 到参照的净空 |
-| --- | --- | --- |
-| 展开 | `x = panelWidth − 16 − 24`（248 → **208**） | 到分隔线 **16**（侧栏行内容收进 14：2 窗口补偿 + 4 带内 pad + 8 行 pad；16 是同一关系在格上的下一级） |
-| 收起 | `x = gridCeil(66 + 8)` = **76** | 到红绿灯 box **10**（≥ 8 的整条 gutter） |
-
-二态的 x 都是格倍数（76 = 19×4，208 = 52×4），`collapsedHeaderInset` 随之从 102 收到
-`76 + 24 + 8 = 108`，tab 栏仍保持按钮后 8 DIP 的净空。
-
-动效：折叠本来就把侧栏宽度 `AnimateTo` 到目标，`renderPanel` 每帧返回这个可见宽度；按钮直接读同一个
-进度（`panelProgress = visible / target`，与 `HeaderInset` 共用），位置是
-`max(dock, progress × target − 40)`。不是另起一段动画，也不是在两端之间做直线插值：直线插值在
-progress 0.5 时会把按钮送到 142，而侧栏边才 124，按钮会浮到内容卡上；贴着可见边后退 40 才是“跟着
-侧栏走”。三个采样：**0 → 76，0.5 → 84，1 → 208 DIP**。
-
-验证：`shell` 包纯函数测试打印上述三个 x；2x 渲染（`ui.NewTester`，900×320，深色）：
-`/tmp/toggle-place/expanded.png`、`/tmp/toggle-place/half-collapsed.png`、
-`/tmp/toggle-place/collapsed.png`。命中框就是 24×24 的可视框，tooltip 不变。
-
-**待看**：按钮在展开态与侧栏行内容的右沿只差 2 DIP（行内容到边 14、按钮到边 16），icon 本身再收进
-4；如果实看仍偏“行内动作”，下一档是 20（会把按钮再往左推 4 DIP）。收起态 10 DIP 的净空是
-`ceil4` 的结果，若以后红绿灯 box 变化，`gridCeil` 会自动把它抬到下一格。
-
