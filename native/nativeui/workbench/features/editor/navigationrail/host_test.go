@@ -21,7 +21,7 @@ func TestHandleConsumesDetachedFrameAndTypedNavigationActions(t *testing.T) {
 	handle := NewHandle()
 	bounds := ui.Rect{X: 20, Y: 30, W: 320, H: 240}
 	tester := ui.NewTester(func(c *ui.Context) {
-		handle.Draw(c, bounds, host.frame, func(index int) Preview {
+		handle.Draw(c, bounds, host.frame, Panel{}, func(index int) Preview {
 			host.previews = append(host.previews, index)
 			return Preview{Title: "Heading"}
 		}, func(revision uint64, offset int) {

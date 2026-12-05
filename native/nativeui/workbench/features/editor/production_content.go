@@ -28,7 +28,12 @@ func (e *Editor) Render(ctx *ui.Context) {
 	viewport := e.ViewportBounds()
 	bounds := ui.Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H}
 	frame := e.HeadingRailSnapshot(navigationrail.ViewportSize{Width: bounds.W, Height: bounds.H})
-	e.rail.Draw(ctx, bounds, frame, e.HeadingRailPreview, func(revision uint64, offset int) {
+	panel := navigationrail.Panel{
+		Titles:      e.railPanelTitles,
+		SidebarOpen: e.opts.OutlineInSidebar != nil && e.opts.OutlineInSidebar(),
+		OpenSidebar: e.opts.OpenOutlineInSidebar,
+	}
+	e.rail.Draw(ctx, bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
 	})
 	if frame, ok := e.InlineMathPreview(); ok {

@@ -205,6 +205,12 @@ type Options struct {
 	LinkRevision uint64
 	// LinkContext identifies the current document/workspace context for relative wiki resolution.
 	LinkContext string
+	// OutlineInSidebar reports whether the outline is the sidebar's surface
+	// now, so the heading rail's panel offers to show it only while it is not.
+	OutlineInSidebar func() bool
+	// OpenOutlineInSidebar shows the outline in the sidebar, from the rail's
+	// panel. The rail owns the row; the app owns what it does.
+	OpenOutlineInSidebar func()
 	// OnImagePreview opens an image preview for its resolved local path or URL.
 	OnImagePreview func(pathOrURL string)
 	// OnDiagramPreview opens the selected Mermaid block in an app-owned
@@ -531,6 +537,10 @@ type Editor struct {
 	railReady    bool
 	railItems    []navigationrail.Item
 	railItemsRev uint64
+	// railTitles is the list panel's headings, projected only while the panel
+	// is on screen and kept until the revision changes.
+	railTitles    []string
+	railTitlesRev uint64
 	// hoverBlock is the start of the block the pointer is on, or -1: a
 	// block shows its source control there (see showsSourceControl).
 	hoverBlock int

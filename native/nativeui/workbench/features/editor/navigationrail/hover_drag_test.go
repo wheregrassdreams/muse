@@ -26,7 +26,7 @@ func TestADragAcrossTheHeadingRailOpensNoCard(t *testing.T) {
 			// the card's pixels.
 			dnd.Carries(ui.Box(c).Absolute().Left(2).Top(2).Width(8).Height(8),
 				dnd.Item{Kind: dnd.Note, ID: "a.md", Label: "a"}, "test")
-			handle.Draw(c, bounds, frame, func(int) Preview {
+			handle.Draw(c, bounds, frame, Panel{}, func(int) Preview {
 				previews++
 				return Preview{Title: "Roadmap", Level: 2}
 			}, nil)

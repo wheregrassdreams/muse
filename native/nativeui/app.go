@@ -889,6 +889,8 @@ func (a *App) editorOptions() editorui.Options {
 		ResolveWikiEmbed:          a.resolveWikiEmbed,
 		ResolveWikiLink:           a.resolveWikiLinkStyle,
 		OnImagePreview:            a.openImagePreview,
+		OutlineInSidebar:          func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
+		OpenOutlineInSidebar:      func() { a.selectPanel(shellui.SurfaceOutline) },
 		OnDiagramPreview:          a.openMermaidPreview,
 		OnCopied:                  a.notice,
 		SaveImage:                 a.saveEditorImage,

@@ -44,21 +44,21 @@ func TestTheQuietRhythmMatchesTheReference(t *testing.T) {
 		motion.Response, motion.Damping, motion.Substep, motion.SettleDistance, motion.SettleVelocity)
 }
 
-// TestActiveIsShorterAndHoverGrowsBack: the brightest tooth is the short one,
-// and the hover adds two DIP of length and half a DIP of height to whichever
-// tooth owns it. The active-hover tooth still never becomes the longest.
-func TestActiveIsShorterAndHoverGrowsBack(t *testing.T) {
+// TestTheActiveToothStretchesAndHoverGrowsBack: the active tooth is two DIP
+// longer than the field, and the hover adds two DIP of length and half a DIP of
+// height to whichever tooth owns it, so the active-hover tooth is the longest.
+func TestTheActiveToothStretchesAndHoverGrowsBack(t *testing.T) {
 	frame := testFrame()
 	rest := tickStyleFor(false, false, frame)
 	hover := tickStyleFor(false, true, frame)
 	active := tickStyleFor(true, false, frame)
 	activeHover := tickStyleFor(true, true, frame)
 
-	if active.Length >= rest.Length {
-		t.Fatalf("active tooth is %.1f DIP, not shorter than the resting %.1f", active.Length, rest.Length)
+	if active.Length <= rest.Length {
+		t.Fatalf("active tooth is %.1f DIP, not longer than the resting %.1f", active.Length, rest.Length)
 	}
-	if active.Length != rest.Length-ActiveTickShorter {
-		t.Fatalf("active tooth = %.1f, want rest %.1f - %.1f", active.Length, rest.Length, ActiveTickShorter)
+	if active.Length != rest.Length+ActiveTickStretch {
+		t.Fatalf("active tooth = %.1f, want rest %.1f + %.1f", active.Length, rest.Length, ActiveTickStretch)
 	}
 	if hover.Length-rest.Length != TickHoverLength || hover.Height-rest.Height != TickHoverHeight {
 		t.Fatalf("hover = %+v from rest %+v, want +%.1f length and +%.1f height",
@@ -68,9 +68,8 @@ func TestActiveIsShorterAndHoverGrowsBack(t *testing.T) {
 		t.Fatalf("active hover = %+v from active %+v, want +%.1f length and +%.1f height",
 			activeHover, active, TickHoverLength, TickHoverHeight)
 	}
-	if activeHover.Length >= hover.Length {
-		t.Fatalf("the active-hover tooth (%.1f) is as long as the brightest hover (%.1f); the brightest must stay short",
-			activeHover.Length, hover.Length)
+	if activeHover.Length <= hover.Length {
+		t.Fatalf("the active-hover tooth (%.1f) is no longer than the hover (%.1f)", activeHover.Length, hover.Length)
 	}
 }
 

@@ -744,6 +744,8 @@
   "aiApiKey": "API Key",
   "aiSystemPromptPlaceholder": "你是 Muse…",
   "editorHeadingLevelLabel": "H{level, number} · {heading}",
+  "editorRailOpenSidebar": "在侧栏打开",
+  "editorRailOutlineShown": "大纲已在侧栏",
   "sidebarFixedFooter": "侧栏固定底栏",
   "treeTrashDropTarget": "文件树废纸篓放置区",
   "treeTrashHintColumn": "废纸篓投放提示",

@@ -97,3 +97,27 @@ func TestHeadingRailSnapshotHiddenWithoutScrollableContent(t *testing.T) {
 		t.Fatal("rail snapshot visible when the document does not scroll")
 	}
 }
+
+// TestHeadingRailPanelListsTheRailsOwnHeadings: the panel's list is the rail's
+// own projection, in the same order, so a highlighted row and an active tooth
+// can only ever name the same heading.
+func TestHeadingRailPanelListsTheRailsOwnHeadings(t *testing.T) {
+	h := newHarness(t, railDoc(6))
+	h.frame()
+	frame := h.e.HeadingRailSnapshot(navigationrail.ViewportSize{Width: 400, Height: 400})
+	titles := h.e.railPanelTitles()
+	if len(titles) != len(frame.Items) {
+		t.Fatalf("panel titles = %d, rail items = %d", len(titles), len(frame.Items))
+	}
+	for i, title := range titles {
+		if want := fmt.Sprintf("Heading %d", i); title != want {
+			t.Fatalf("title %d = %q, want %q", i, title, want)
+		}
+	}
+	if !strings.Contains(titles[frame.Active], fmt.Sprintf("Heading %d", frame.Active)) {
+		t.Fatalf("the active row %q does not name the active heading %d", titles[frame.Active], frame.Active)
+	}
+	if again := h.e.railPanelTitles(); &again[0] != &titles[0] {
+		t.Fatal("the panel's list is rebuilt on every frame instead of once per revision")
+	}
+}

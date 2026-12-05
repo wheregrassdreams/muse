@@ -3643,6 +3643,18 @@ func EditorHeadingLevelLabel(level int, heading string) string {
 	return Catalog.Format(i18n.Locale(), "editorHeadingLevelLabel", map[string]any{"level": level, "heading": heading})
 }
 
+// EditorRailOpenSidebar says "在侧栏打开"
+// in the language the app shows.
+func EditorRailOpenSidebar() string {
+	return Catalog.Format(i18n.Locale(), "editorRailOpenSidebar", nil)
+}
+
+// EditorRailOutlineShown says "大纲已在侧栏"
+// in the language the app shows.
+func EditorRailOutlineShown() string {
+	return Catalog.Format(i18n.Locale(), "editorRailOutlineShown", nil)
+}
+
 // SidebarFixedFooter says "侧栏固定底栏"
 // in the language the app shows.
 func SidebarFixedFooter() string { return Catalog.Format(i18n.Locale(), "sidebarFixedFooter", nil) }

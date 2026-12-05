@@ -28,7 +28,7 @@ func TestTheHeadingCardFollowsAndKeepsItsMomentum(t *testing.T) {
 	theme := ui.LightTheme()
 	tester := ui.NewTester(func(c *ui.Context) {
 		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			handle.Draw(c, bounds, frame, func(int) Preview { return Preview{Title: "Heading"} }, nil)
+			handle.Draw(c, bounds, frame, Panel{}, func(int) Preview { return Preview{Title: "Heading"} }, nil)
 		})
 	}, 400, 360)
 	tester.Frame()

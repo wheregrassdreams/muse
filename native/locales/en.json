@@ -744,6 +744,8 @@
   "aiApiKey": "API Key",
   "aiSystemPromptPlaceholder": "You are Muse…",
   "editorHeadingLevelLabel": "H{level, number} · {heading}",
+  "editorRailOpenSidebar": "Open in sidebar",
+  "editorRailOutlineShown": "Outline is in the sidebar",
   "sidebarFixedFooter": "Fixed sidebar footer",
   "treeTrashDropTarget": "File tree Trash drop target",
   "treeTrashHintColumn": "Trash drop hint area",

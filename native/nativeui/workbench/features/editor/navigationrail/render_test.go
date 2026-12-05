@@ -71,7 +71,7 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		c.SetTheme(base)
 		ui.Column(c).Fill().Background(page).Children(func() {
-			handle.Draw(c, bounds, frame, nil, nil)
+			handle.Draw(c, bounds, frame, Panel{}, nil, nil)
 		})
 	}, renderWidth, renderHeight, ui.TesterOptions{})
 	tt.SetScale(renderScale)
@@ -109,7 +109,7 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 	rest := shot("rest")
 	assertRailRhythm(t, name, rest, strip, ys, pitch)
 	assertRailInk(t, name, page, rest, strip, ys, [3]string{"inactive", "active", "inactive"})
-	assertRailWidths(t, name, rest, strip, ys, []float32{TickLength, TickLength - ActiveTickShorter, TickLength})
+	assertRailWidths(t, name, rest, strip, ys, []float32{TickLength, TickLength + ActiveTickStretch, TickLength})
 
 	x := strip.X + strip.W - TickLength/2
 	for i, state := range []string{"hover1", "hover2", "hover3"} {
@@ -122,7 +122,7 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 			want[1] = "active-hover"
 		}
 		assertRailInk(t, name, page, img, strip, ys, want)
-		lengths := []float32{TickLength, TickLength - ActiveTickShorter, TickLength}
+		lengths := []float32{TickLength, TickLength + ActiveTickStretch, TickLength}
 		lengths[i] += TickHoverLength
 		assertRailWidths(t, name, img, strip, ys, lengths)
 		if got, wantPx := markHeight(img, strip, ys[i]), int((TickHeight+TickHoverHeight)*renderScale); absInt(got-wantPx) > 1 {

@@ -55,6 +55,7 @@ type state struct {
 	Card   motion.Spring
 	CardOn bool
 	Anim   bool
+	Panel  panelState
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
@@ -81,7 +82,7 @@ func (s *state) ensureTicks(count int, frame Frame, now time.Time) {
 
 // Draw paints the rail and reports heading jumps through the supplied host
 // action. Preview data is requested only for the currently hovered heading.
-func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(int) Preview, jump func(uint64, int)) {
+func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	if s == nil || ctx == nil {
 		return
 	}
@@ -90,6 +91,7 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		s.Rect = ui.Rect{}
 		s.Ys, s.Ticks = nil, nil
 		s.Card, s.CardOn = motion.Spring{}, false
+		s.Panel = panelState{}
 		return
 	}
 	if s.Revision != frame.Revision {
@@ -121,7 +123,8 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		hover := -1
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at.
-		if over && !ctx.HoverSuppressed() {
+		railHover := over && !ctx.HoverSuppressed()
+		if railHover {
 			hover = IndexAt(s.Ys, s.Pitch, pointerY)
 		}
 		if hover != s.Hover {
@@ -134,6 +137,10 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		if s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
+		s.advancePanel(frame, panel, now, still, railHover)
+		// The card is the panel's seed: it holds the rail's read-out while the
+		// hand rests, then fades under the surface growing out of it.
+		ease := s.Panel.ease()
 		if s.Hover >= 0 && s.Hover < len(s.Ys) {
 			center := strip.Y + s.Ys[s.Hover]
 			if !s.CardOn {
@@ -149,13 +156,24 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 			if !s.Card.Landed() {
 				s.Anim = true
 			}
-			DrawPreview(ctx, bounds, strip, s.Card.Value, s.Hover, preview)
+			DrawPreview(ctx, bounds, strip, s.Card.Value, s.Hover, preview, 1-min(1, ease*2.5))
+		}
+		if s.Panel.draws() {
+			s.drawPanel(ctx, bounds, frame, panel, jump)
 		}
 	})
-	if s.Anim {
-		ctx.After(tickFrame)
-	} else if s.Hover >= 0 {
-		ctx.After(80 * time.Millisecond)
+	// Ask for the earliest frame anyone is waiting on: the panel's dwell or
+	// grace deadline, the springs' cadence while they move, or the slow poll
+	// that keeps the card under a still pointer.
+	wait := s.panelWait(now)
+	if s.Anim && (wait <= 0 || tickFrame < wait) {
+		wait = tickFrame
+	}
+	if wait <= 0 && s.Hover >= 0 {
+		wait = 80 * time.Millisecond
+	}
+	if wait > 0 {
+		ctx.After(wait)
 	}
 }
 
@@ -170,6 +188,14 @@ type Snapshot struct {
 	// moving, so a test can watch it follow a heading.
 	CardY        float32
 	CardVelocity float32
+	// PanelOn is whether the list panel is open or closing, PanelOpen how far
+	// its spring has carried it (0 closed, 1 open), PanelRect its box before
+	// the opening clip, and PanelScroll the list's offset, so a test can watch
+	// the surface and the row it opened on.
+	PanelOn     bool
+	PanelOpen   float32
+	PanelRect   ui.Rect
+	PanelScroll float32
 }
 
 // Handle keeps pointer, animation and geometry state private to this package.
@@ -186,9 +212,9 @@ func (h *Handle) Reset() {
 	}
 }
 
-func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(int) Preview, jump func(uint64, int)) {
+func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	if h != nil && h.state != nil {
-		h.state.Draw(ctx, bounds, frame, preview, jump)
+		h.state.Draw(ctx, bounds, frame, panel, preview, jump)
 	}
 }
 
@@ -200,6 +226,8 @@ func (h *Handle) Snapshot() Snapshot {
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
 		CardY: h.state.Card.Value, CardVelocity: h.state.Card.Velocity,
+		PanelOn: h.state.Panel.On, PanelOpen: h.state.Panel.ease(),
+		PanelRect: h.state.Panel.Rect, PanelScroll: h.state.Panel.Scroll.Y,
 	}
 }
 
@@ -401,7 +429,20 @@ func IndexAt(ys []float32, pitch, y float32) int {
 	return min(max(int((y-top)/pitch), 0), len(ys)-1)
 }
 
-func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview) {
+// PreviewCardRect places the hover card. Its right edge is the rail column's
+// right edge, so the card grows out of the trail and covers the teeth instead
+// of floating in a gap beside them; it grows leftwards one card width toward
+// the page, clamped to the window, and it is centred on the hovered tooth while
+// staying inside the page's height.
+func PreviewCardRect(bounds, strip ui.Rect, center float32) ui.Rect {
+	const cardHeight = float32(66)
+	right := strip.X + strip.W
+	left := max(right-min(CardWidth, bounds.W-16), bounds.X+4)
+	top := min(max(center-cardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-cardHeight, bounds.Y+6))
+	return ui.Rect{X: left, Y: top, W: right - left, H: cardHeight}
+}
+
+func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
 	if preview == nil {
 		return
 	}
@@ -410,10 +451,7 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 		return
 	}
 	theme := ctx.Theme()
-	right := strip.X - 8
-	left := max(right-min(CardWidth, bounds.W-16), bounds.X+4)
-	const cardHeight = float32(66)
-	top := min(max(center-cardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-cardHeight, bounds.Y+6))
+	cardRect := PreviewCardRect(bounds, strip, center)
 	shade := ui.RGBA(0, 0, 0, 0.12)
 	if theme.Dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
@@ -421,10 +459,14 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 	// The card is the page's own surface lifted a step, not a panel: the same
 	// hairline-and-lift the rest of the app uses, so it reads as belonging to
 	// the rail rather than as a dialog that happens to be near it.
-	card := ui.Box(ctx).Absolute().Left(left).Top(top).Width(right-left).Radius(CardRadius).
+	card := ui.Box(ctx).Absolute().Left(cardRect.X).Top(cardRect.Y).Width(cardRect.W).Radius(CardRadius).
+		Opacity(opacity).
 		Padding(10, 14).Background(appearance.Paper(theme.Dark)).
 		Border(1, appearance.PaperBorder(theme.Dark)).
-		Shadow(0, 8, 24, -2, shade)
+		Shadow(0, 8, 24, -2, shade).
+		// The card covers the teeth, but the pointer must still reach them:
+		// it is a read-out of the rail, not a surface that takes the hand.
+		HitTest(func(x, y float32, r ui.Rect) bool { return false })
 	card.Children(func() {
 		ui.Column(ctx).GapY(2).Children(func() {
 			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).

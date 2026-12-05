@@ -31,13 +31,11 @@ const (
 
 	// ActiveTickStretch is how much longer the active tooth is than the field:
 	// only the active tooth and the one under the pointer ever move, so length
-	// is what says "this one", while the ink says how loudly.
+	// is what says "this one", while the ink says how loudly. The crop's bright
+	// middle tick is short, but a short active tooth sat under the pointer's
+	// own enlargement; the shipped reading makes the active tooth the long one
+	// at rest and lets the hover add its two DIP on top.
 	ActiveTickStretch = float32(2)
-	// ActiveTickShorter is what makes the brightest tooth the short one:
-	// rest 8 DIP, active 6 DIP, exactly the crop's reading. A hover adds
-	// TickHoverLength back, so an active tick still stays shorter than an
-	// inactive one at rest.
-	ActiveTickShorter = float32(2)
 	// TickHoverLength and TickHoverHeight are the whole hover enlargement:
 	// two DIP more length and half a DIP more thickness. Neighbours keep
 	// their own rects; right alignment means the growth goes left.
@@ -70,6 +68,38 @@ const (
 	// ActiveHoverInk is one step more for the active tick under the pointer,
 	// not a new level.
 	ActiveHoverInk = float32(0.88)
+
+	// The list panel is the card grown up: the same surface, hairline and
+	// radius, wide enough for a heading and its indent. It appears only after
+	// a rest and leaves only after a grace, so crossing the trail on the way to
+	// the scrollbar never opens it and crossing between the rail and the panel
+	// never dismisses it.
+	PanelWidth     = float32(300)
+	PanelRadius    = CardRadius
+	PanelRowHeight = float32(30)
+	PanelPadX      = float32(10)
+	PanelPadY      = float32(6)
+	PanelRowRadius = float32(6)
+	// PanelRowSize is the page's meta size: the panel is a map of the page,
+	// not a second copy of it.
+	PanelRowSize = float32(12.5)
+	// PanelIndentStep is one level's step: a nudge, like the teeth's, not a
+	// tree's full indent.
+	PanelIndentStep = float32(10)
+	// PanelSeparatorGap is the air on each side of the 1 DIP hairline that
+	// holds the action row apart from the list.
+	PanelSeparatorGap = float32(6)
+	// panelMargin keeps the surface off the window's edge.
+	panelMargin = float32(6)
+
+	// PanelDwell is how long the pointer must rest on the rail before the list
+	// opens: short enough to feel immediate when the reader stops, long enough
+	// that crossing the trail to the scrollbar does not flash it.
+	PanelDwell = 240 * time.Millisecond
+	// PanelGrace is how long a surface survives after the pointer leaves it:
+	// the hand travelling between the rail and the panel, or across the page's
+	// edge, is not a dismissal.
+	PanelGrace = 200 * time.Millisecond
 
 	// tickFrame is the animation cadence while any tick spring is moving.
 	tickFrame = 16 * time.Millisecond
