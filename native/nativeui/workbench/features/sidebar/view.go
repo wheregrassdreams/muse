@@ -363,7 +363,7 @@ const (
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
 	// what places search. The row's own gap is already between them, so only
 	// the difference is added.
-	brandSearchGap float32 = 8
+	brandSearchGap float32 = 7
 
 	// brandActionsGap is the room the row keeps between the pill and the
 	// right-hand action cluster. Eight is the sidebar's own gap: a row sets
