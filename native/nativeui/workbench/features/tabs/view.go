@@ -255,8 +255,11 @@ const (
 	tabFadeReach float32 = 20
 	tabDot       float32 = 4
 
-	controlSize float32 = 24
-	navSize     float32 = 26
+	// Every control in the strip shares the tab's block: same height, same
+	// radius, so a hover reads the same whether it lands on a pill, on new tab
+	// or on an arrow. Only the width differs.
+	controlSize float32 = tabHeight
+	navSize     float32 = tabHeight
 
 	// minDrag keeps a strip the window can be dragged by at the bar's end;
 	// minTrailing keeps the flat bar's trailing buttons off the strip.
