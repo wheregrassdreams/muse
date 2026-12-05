@@ -347,7 +347,7 @@ const (
 	// brandNewMenuGap and brandNewMenu are the plus's menu: the gap to its
 	// corner and the corner itself, which the row counts with the actions.
 	brandNewMenuGap   float32 = 2
-	brandNewMenuShift float32 = -4
+	brandNewMenuShift float32 = -5
 	brandNewMenu      float32 = 14
 	// chromeGlyph is a chrome action's mark; brandNewGlyphStep is how much
 	// smaller the plus draws, so it sits under the corner it owns.
