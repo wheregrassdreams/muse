@@ -40,6 +40,7 @@ type panelState struct {
 	Rect       ui.Rect
 	Box        ui.Rect
 	Scroll     ui.ScrollState
+	Rows       int
 	Hover      bool
 	HoverRow   int
 	scrollOnce bool
@@ -133,7 +134,7 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 	if !p.On && p.Open.Value < panelTravel*0.01 && p.Veil < 0.01 {
 		p.Open.Value, p.Open.Velocity = 0, 0
 		p.Hover, p.Rect, p.Box, p.Veil, p.HoverRow = false, ui.Rect{}, ui.Rect{}, 0, -1
-		p.Scroll, p.scrollOnce, p.Wash, p.WashPlaced = ui.ScrollState{}, false, motion.RectSpring{}, false
+		p.Scroll, p.scrollOnce, p.Rows, p.Wash, p.WashPlaced = ui.ScrollState{}, false, 0, motion.RectSpring{}, false
 	}
 }
 
@@ -191,6 +192,7 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	top := min(max(mid-height/2, bounds.Y+panelMargin), bounds.Y+bounds.H-panelMargin-height)
 	left := right - width
 	p.Rect = ui.Rect{X: left, Y: top, W: width, H: height}
+	p.Rows = rows
 	if p.scrollOnce {
 		// The active row is the one the panel opened on: put it in the list's
 		// middle, clamped to a list that either fits whole or must scroll. The
@@ -236,6 +238,13 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 		// way out reads as a ghost that outlives the frame.
 		box = box.Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil))
 	}
+	// The panel sits over the page: it takes the press so a click on a row is
+	// the panel's, not the document's caret beneath, and it resolves the press
+	// from where the pointer is rather than from which row was hovered.
+	box.OnClick(func() {
+		px, py, _ := box.PointerPosition()
+		s.pressPanel(frame, panel, jump, p.Rect.X+px, p.Rect.Y+py)
+	})
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
@@ -271,6 +280,35 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 // leave together on a close.
 func withVeil(c ui.Color, veil float32) ui.Color {
 	return c.Alpha(veil)
+}
+
+// pressPanel turns a press inside the open panel into a row jump or the action
+// row. It uses the press's own position, so a hand that rested while the panel
+// opened does not need a first click to teach the pointer where it is.
+func (s *state) pressPanel(frame Frame, panel Panel, jump func(uint64, int), gx, gy float32) bool {
+	p := &s.Panel
+	if !p.On || p.Rows == 0 || !p.Rect.Contains(gx, gy) {
+		return false
+	}
+	top := p.Rect.Y + PanelPad
+	bottom := p.Rect.Y + p.Rect.H - PanelPad - (2*PanelSeparatorGap + 1 + PanelRowHeight)
+	if gy >= top && gy < bottom {
+		row := int((gy - top + p.Scroll.Y) / PanelRowHeight)
+		if row >= 0 && row < len(frame.Items) {
+			if jump != nil {
+				jump(frame.Revision, frame.Items[row].Offset)
+			}
+			return true
+		}
+	}
+	if gy >= p.Rect.Y+p.Rect.H-PanelPad-PanelRowHeight {
+		if !panel.SidebarOpen && panel.OpenSidebar != nil {
+			panel.OpenSidebar()
+		}
+		return true
+	}
+	// The insets and the separator are the panel's too.
+	return true
 }
 
 // advanceWash moves the one floating selection rectangle to the active row.

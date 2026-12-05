@@ -109,9 +109,10 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	s.Rect = strip
 	ui.Overlay(ctx, func() {
 		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
-			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).Draw(func(p *ui.Painter, r ui.Rect) {
-			drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
-		})
+			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
+			})
 		_, pointerY, over := rail.PointerPosition()
 		hover := -1
 		// A drag crossing the rail is not a hover: the card would light a
@@ -420,6 +421,19 @@ func TriggerIndex(ys []float32, y float32) int {
 		}
 	}
 	return best
+}
+
+// toothAt maps a window point to a tooth in the rail's strip, using the same
+// band the pointer trigger uses.
+func toothAt(strip ui.Rect, ys []float32, x, y float32) (int, bool) {
+	if strip.W <= 0 || !strip.Contains(x, y) {
+		return 0, false
+	}
+	i := TriggerIndex(ys, y-strip.Y)
+	if i < 0 || i >= len(ys) {
+		return 0, false
+	}
+	return i, true
 }
 
 func abs32(v float32) float32 {

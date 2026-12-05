@@ -552,3 +552,32 @@ func TestTheTriggerIsTheTeethBandNotTheColumn(t *testing.T) {
 		t.Fatal("3 DIP from a tooth did not open the panel")
 	}
 }
+
+// TestAPressOnThePanelIsResolvedWhereItLands: the panel answers a press from
+// its position, not from the row that happened to be hovered, so a hand that
+// rested while it opened does not need a first click to teach the pointer.
+func TestAPressOnThePanelIsResolvedWhereItLands(t *testing.T) {
+	h := newPanelHarness(t, 10, 2, panelWindowW, panelWindowH)
+	h.hoverTooth(2)
+	h.settle()
+	s := h.snap()
+	frame := h.frame
+	panel := Panel{OpenSidebar: func() { h.opened++ }}
+	jump := func(_ uint64, offset int) { h.jumped = append(h.jumped, offset) }
+	row := 5
+	x := s.PanelRect.X + 80
+	y := s.PanelRect.Y + PanelPad + float32(row)*PanelRowHeight - s.PanelScroll + PanelRowHeight/2
+	if !h.handle.state.pressPanel(frame, panel, jump, x, y) {
+		t.Fatal("the press was not taken by the panel")
+	}
+	if len(h.jumped) != 1 || h.jumped[0] != frame.Items[row].Offset {
+		t.Fatalf("the press jumped to %v, want the row's offset %d", h.jumped, frame.Items[row].Offset)
+	}
+	actionY := s.PanelRect.Y + s.PanelRect.H - PanelPad - PanelRowHeight/2
+	if !h.handle.state.pressPanel(frame, panel, jump, x, actionY) || h.opened != 1 {
+		t.Fatalf("the action row was not taken (opened %d)", h.opened)
+	}
+	if h.handle.state.pressPanel(frame, panel, jump, 4, 4) {
+		t.Fatal("a press outside the panel was taken")
+	}
+}
