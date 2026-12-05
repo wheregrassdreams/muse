@@ -541,6 +541,9 @@ type Editor struct {
 	// is on screen and kept until the revision changes.
 	railTitles    []string
 	railTitlesRev uint64
+	// railFlash is the heading the last jump landed on: a wash that fades,
+	// so the page answers the rail's jump without the rail staying marked.
+	railFlash railFlash
 	// hoverBlock is the start of the block the pointer is on, or -1: a
 	// block shows its source control there (see showsSourceControl).
 	hoverBlock int

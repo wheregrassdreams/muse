@@ -609,6 +609,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	if e.linkGlowAnimating() {
 		c.After(linkHoverFrame)
 	}
+	if e.railFlash.armed || (!e.railFlash.at.IsZero() && railFlashAlpha(e.frameClock.Sub(e.railFlash.at)) > 0) {
+		c.After(16 * time.Millisecond)
+	}
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
 	// A grip reports its drag as the content below is built; a frame none

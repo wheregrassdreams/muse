@@ -49,13 +49,8 @@ type state struct {
 	Ys       []float32
 	Pitch    float32
 	Ticks    []tickMotion
-	// Card is the preview card's centre: the house spring, because the card
-	// follows the heading under the pointer and must keep its momentum when
-	// the pointer crosses to the next one.
-	Card   motion.Spring
-	CardOn bool
-	Anim   bool
-	Panel  panelState
+	Anim     bool
+	Panel    panelState
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
@@ -90,13 +85,11 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 		s.Hover, s.Active = -1, -1
 		s.Rect = ui.Rect{}
 		s.Ys, s.Ticks = nil, nil
-		s.Card, s.CardOn = motion.Spring{}, false
 		s.Panel = panelState{}
 		return
 	}
 	if s.Revision != frame.Revision {
 		s.Hover = -1
-		s.Card, s.CardOn = motion.Spring{}, false
 		s.Revision = frame.Revision
 	}
 	s.Anim = false
@@ -123,43 +116,24 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 		hover := -1
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at.
-		railHover := over && !ctx.HoverSuppressed()
+		// The rail's surface is the teeth's band, not the column behind them.
+		railHover := over && !ctx.HoverSuppressed() && InTrigger(s.Ys, pointerY)
 		if railHover {
-			hover = IndexAt(s.Ys, s.Pitch, pointerY)
+			hover = TriggerIndex(s.Ys, pointerY)
 		}
 		if hover != s.Hover {
 			s.Hover = hover
-			if hover < 0 {
-				s.CardOn = false
-			}
 			ctx.Invalidate()
 		}
 		if s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
 		s.advancePanel(frame, panel, now, still, railHover)
-		// The card is the panel's seed: it holds the rail's read-out while the
-		// hand rests, then fades under the surface growing out of it.
-		ease := s.Panel.ease()
-		if s.Hover >= 0 && s.Hover < len(s.Ys) {
-			center := strip.Y + s.Ys[s.Hover]
-			if !s.CardOn {
-				// The first frame is a placement, not a travel: the card opens
-				// on the heading the pointer found, then follows it.
-				s.CardOn = true
-				s.Card = motion.Spring{Value: center, Target: center, At: now}
-			}
-			// A new heading only moves the target, so crossing headings carries
-			// the card's speed instead of restarting it from the old place.
-			s.Card.Target = center
-			s.Card.Advance(now)
-			if !s.Card.Landed() {
-				s.Anim = true
-			}
-			DrawPreview(ctx, bounds, strip, s.Card.Value, s.Hover, preview, 1-min(1, ease*2.5))
-		}
-		if s.Panel.draws() {
-			s.drawPanel(ctx, bounds, frame, panel, jump)
+		// The panel is the rail's only hover surface: the old single-heading
+		// card is retired (see DrawPreview), so nothing is painted here until
+		// the surface itself is drawn below.
+		if s.Panel.draws(now) {
+			s.drawPanel(ctx, bounds, frame, panel, jump, now)
 		}
 	})
 	// Ask for the earliest frame anyone is waiting on: the panel's dwell or
@@ -168,9 +142,6 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	wait := s.panelWait(now)
 	if s.Anim && (wait <= 0 || tickFrame < wait) {
 		wait = tickFrame
-	}
-	if wait <= 0 && s.Hover >= 0 {
-		wait = 80 * time.Millisecond
 	}
 	if wait > 0 {
 		ctx.After(wait)
@@ -184,18 +155,22 @@ type Snapshot struct {
 	Rect          ui.Rect
 	Ys            []float32
 	Pitch         float32
-	// CardY is the preview card's centre and CardVelocity how fast it is
-	// moving, so a test can watch it follow a heading.
-	CardY        float32
-	CardVelocity float32
 	// PanelOn is whether the list panel is open or closing, PanelOpen how far
-	// its spring has carried it (0 closed, 1 open), PanelRect its box before
-	// the opening clip, and PanelScroll the list's offset, so a test can watch
-	// the surface and the row it opened on.
+	// its spring has carried it (0 closed, 1 open), PanelRect its full box,
+	// PanelBox the box as it is drawn on this frame, PanelVeil the content's
+	// opacity, and PanelScroll the list's offset, so a test can watch the
+	// surface and the row it opened on.
 	PanelOn     bool
 	PanelOpen   float32
 	PanelRect   ui.Rect
+	PanelBox    ui.Rect
+	PanelVeil   float32
 	PanelScroll float32
+	// Wash is the floating selection rectangle in the list's content space and
+	// PanelHoverRow the row under the pointer, so a test can watch the mark
+	// travel and settle on the active row.
+	Wash          ui.Rect
+	PanelHoverRow int
 }
 
 // Handle keeps pointer, animation and geometry state private to this package.
@@ -225,9 +200,10 @@ func (h *Handle) Snapshot() Snapshot {
 	return Snapshot{
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
-		CardY: h.state.Card.Value, CardVelocity: h.state.Card.Velocity,
 		PanelOn: h.state.Panel.On, PanelOpen: h.state.Panel.ease(),
-		PanelRect: h.state.Panel.Rect, PanelScroll: h.state.Panel.Scroll.Y,
+		PanelRect: h.state.Panel.Rect, PanelBox: h.state.Panel.Box, PanelVeil: h.state.Panel.Veil,
+		PanelScroll: h.state.Panel.Scroll.Y,
+		Wash:        h.state.Panel.Wash.Value, PanelHoverRow: h.state.Panel.HoverRow,
 	}
 }
 
@@ -414,10 +390,50 @@ func Positions(dst []float32, count int, height float32, pitch *float32) []float
 	return dst
 }
 
+// TriggerPad is how near a tooth's ink the pointer may rest and still count as
+// aiming at the rail. The column is tall and empty above and below the comb:
+// without this the whole page-edge band opened the panel.
+const TriggerPad = float32(4)
+
+// InTrigger reports whether y is in the teeth's band: the marks plus
+// TriggerPad above the first and below the last. It is the rail's pointer
+// surface, not its column.
+func InTrigger(ys []float32, y float32) bool {
+	if len(ys) == 0 {
+		return false
+	}
+	top := ys[0] - TickHeight/2 - TriggerPad
+	bottom := ys[len(ys)-1] + TickHeight/2 + TriggerPad
+	return y >= top && y <= bottom
+}
+
+// TriggerIndex is the tooth the pointer would pick at y: the nearest one, while
+// y is inside the teeth's band, and nothing outside it.
+func TriggerIndex(ys []float32, y float32) int {
+	if !InTrigger(ys, y) {
+		return -1
+	}
+	best := 0
+	for i := range ys {
+		if abs32(ys[i]-y) < abs32(ys[best]-y) {
+			best = i
+		}
+	}
+	return best
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
 // IndexAt gives every heading a full pitch-tall row even though the mark is
 // two DIP: the pointer may arrive anywhere on the tooth's rung, not only on
 // the ink. The small end padding lets the first and last row be caught from
-// just outside the strip.
+// just outside the strip. It is the row's index without the band test, which
+// TriggerIndex applies on top.
 func IndexAt(ys []float32, pitch, y float32) int {
 	if len(ys) == 0 || pitch <= 0 {
 		return -1
@@ -435,13 +451,20 @@ func IndexAt(ys []float32, pitch, y float32) int {
 // the page, clamped to the window, and it is centred on the hovered tooth while
 // staying inside the page's height.
 func PreviewCardRect(bounds, strip ui.Rect, center float32) ui.Rect {
-	const cardHeight = float32(66)
 	right := strip.X + strip.W
 	left := max(right-min(CardWidth, bounds.W-16), bounds.X+4)
-	top := min(max(center-cardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-cardHeight, bounds.Y+6))
-	return ui.Rect{X: left, Y: top, W: right - left, H: cardHeight}
+	top := min(max(center-CardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-CardHeight, bounds.Y+6))
+	return ui.Rect{X: left, Y: top, W: right - left, H: CardHeight}
 }
 
+// DrawPreview is retired. The rail's hover surface is now the list panel
+// (panel.go): one surface, one anchor, one active heading. The card remains
+// here, with PreviewCardRect, because its geometry is the panel's seed and the
+// user asked for the code to be kept for reference — do not re-wire it beside
+// the panel: two hover surfaces opened by the same pointer was the defect.
+//
+// Its right edge sat on the rail column's right edge (the panel's anchor too),
+// so this is the one place to read what the card used to be.
 func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
 	if preview == nil {
 		return

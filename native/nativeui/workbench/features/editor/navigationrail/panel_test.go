@@ -1,11 +1,13 @@
 package navigationrail
 
-// The list panel's behaviour: a rest opens it, the rail and the panel are one
-// hover surface, the highlighted row is the frame's active heading, a row
-// jumps and closes, and the action row shows the outline or says it is there.
+// The list panel's behaviour: a rest opens it from a surface that already
+// exists, the rail and the panel are one hover surface, the wash travels to
+// the frame's active heading and stays when a row is used, the pointer's row
+// is marked separately, and the ink fades on its own track.
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"testing"
 	"time"
@@ -43,10 +45,8 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 	t.Helper()
 	h := &panelHarness{t: t, dark: dark}
 	items := make([]Item, headings)
-	levels := make([]int, headings)
 	for i := range items {
 		items[i] = Item{Offset: 1000 + i*100, Level: i%3 + 1}
-		levels[i] = items[i].Level
 	}
 	h.frame = Frame{Visible: true, Revision: 7, Active: active, Items: items}
 	h.frame.MarkerColor = appearance.MarkdownColors(dark).Marker
@@ -88,8 +88,6 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 
 func (h *panelHarness) snap() Snapshot { return h.handle.Snapshot() }
 
-// toothX is a point on the rail's teeth; a tooth's row is 10 DIP tall, so the
-// centre of the mark is the row's centre.
 func (h *panelHarness) toothX() float32 { return h.strip.X + h.strip.W - Width/2 }
 
 func (h *panelHarness) toothY(i int) float32 { return h.strip.Y + h.ys[i] }
@@ -100,12 +98,41 @@ func (h *panelHarness) hoverTooth(i int) {
 	h.tt.Frame()
 }
 
-// settle advances past the dwell and the spring so the panel is fully open.
+// settle advances past the dwell and every spring, so the panel, the ink and
+// the wash are all at rest.
 func (h *panelHarness) settle() {
 	h.tt.Advance(PanelDwell + 40*time.Millisecond)
 	h.tt.Frame()
-	h.tt.Advance(400 * time.Millisecond)
+	for i := 0; i < 6; i++ {
+		h.tt.Advance(120 * time.Millisecond)
+		h.tt.Frame()
+	}
+}
+
+// openFirstFrame advances to the exact frame the panel opens on.
+func (h *panelHarness) openFirstFrame() {
+	h.tt.Advance(PanelDwell + time.Millisecond)
 	h.tt.Frame()
+}
+
+// inner is the list's content width at the panel's one inset.
+func (h *panelHarness) inner() float32 { return h.snap().PanelRect.W - 2*PanelPad }
+
+// rowY is a row's centre in window coordinates, as the list is scrolled now.
+func (h *panelHarness) rowY(i int) float32 {
+	s := h.snap()
+	return s.PanelRect.Y + PanelPad + float32(i)*PanelRowHeight - s.PanelScroll + PanelRowHeight/2
+}
+
+// rowRightX is a point inside a row, clear of its text.
+func (h *panelHarness) rowRightX() float32 {
+	return h.snap().PanelRect.X + h.snap().PanelRect.W - PanelPad - 6
+}
+
+// washTarget is the content-space rect the wash must settle on for a heading.
+func (h *panelHarness) washTarget(i int) ui.Rect {
+	depth := float32(max(h.frame.Items[i].Level-1, 0)) * PanelIndentStep
+	return ui.Rect{X: depth, Y: float32(i) * PanelRowHeight, W: max(h.inner()-depth, 0), H: PanelRowHeight}
 }
 
 func TestThePanelWaitsForARestThenOpens(t *testing.T) {
@@ -128,100 +155,248 @@ func TestThePanelWaitsForARestThenOpens(t *testing.T) {
 	}
 }
 
-func TestTheRailAndThePanelAreOneHoverSurface(t *testing.T) {
-	h := newPanelHarness(t, 8, 3, panelWindowW, panelWindowH)
-	h.hoverTooth(3)
-	h.settle()
-	open := h.snap()
-	if !open.PanelOn {
-		t.Fatal("the panel did not open")
+// TestThePanelGrowsFromTheCardsOwnBox: the first frame of the surface is an
+// object that already exists — the retired card's box at the veil floor — and
+// the full list is reached from there, not from nothing.
+func TestThePanelGrowsFromTheCardsOwnBox(t *testing.T) {
+	h := newPanelHarness(t, 10, 4, panelWindowW, panelWindowH)
+	h.hoverTooth(4)
+	h.openFirstFrame()
+	s := h.snap()
+	if !s.PanelOn {
+		t.Fatal("the panel did not open on the dwell frame")
 	}
-	// Travel into the panel's body and wait well past the grace.
-	h.tt.Move(open.PanelRect.X+60, open.PanelRect.Y+open.PanelRect.H/2)
-	h.tt.Frame()
-	h.tt.Advance(PanelGrace + 100*time.Millisecond)
-	h.tt.Frame()
-	if !h.snap().PanelOn {
-		t.Fatal("the panel closed while the pointer was inside it: the rail and the panel are not one surface")
+	if s.PanelBox.W < CardWidth || math.Abs(float64(s.PanelBox.W-CardWidth)) > 4 {
+		t.Fatalf("the first frame is %.1f DIP wide, want the card's %.0f", s.PanelBox.W, CardWidth)
 	}
-	// Leave the surface entirely.
-	h.tt.Move(4, 4)
-	h.tt.Frame()
-	h.tt.Frame()
-	h.tt.Advance(PanelGrace + 40*time.Millisecond)
-	h.tt.Frame()
-	if h.snap().PanelOn {
-		t.Fatalf("the panel is still open %v after the pointer left it", PanelGrace)
+	if math.Abs(float64(s.PanelBox.H-CardHeight)) > 4 {
+		t.Fatalf("the first frame is %.1f DIP tall, want the card's %.0f", s.PanelBox.H, CardHeight)
 	}
-	// Closing is the opening motion in reverse: the surface is still on its
-	// way back into the rail, not gone on the frame the grace expires.
-	if got := h.snap().PanelOpen; got <= 0 || got >= 1 {
-		t.Fatalf("the closing panel is %.2f open, want it still travelling", got)
+	if got, want := s.PanelBox.X+s.PanelBox.W, h.strip.X+h.strip.W; math.Abs(float64(got-want)) > 0.01 {
+		t.Fatalf("the seed's right edge %.1f is not the rail column's %.1f", got, want)
+	}
+	if s.PanelVeil < PanelVeilFloor-0.01 {
+		t.Fatalf("the first frame's ink is %.2f, below the visible floor %.2f", s.PanelVeil, PanelVeilFloor)
 	}
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
-	if got := h.snap().PanelOpen; got != 0 {
-		t.Fatalf("the closed panel is %.2f open, want 0", got)
+	s = h.snap()
+	if s.PanelBox.W != s.PanelRect.W || s.PanelBox.H != s.PanelRect.H {
+		t.Fatalf("the settled box %+v is not the full one %+v", s.PanelBox, s.PanelRect)
 	}
 }
 
-// TestThePanelHighlightsTheActiveHeading: the row wash follows Frame.Active,
-// the same index the active tooth reads. It samples the row's own background
-// clear of its text, and moves the active index to prove where it comes from.
-func TestThePanelHighlightsTheActiveHeading(t *testing.T) {
-	for _, active := range []int{1, 5} {
+// TestThePanelWashStartsOnTheActiveRow: the floating mark is placed, not
+// travelled to, when the surface opens.
+func TestThePanelWashStartsOnTheActiveRow(t *testing.T) {
+	for _, active := range []int{1, 4} {
 		h := newPanelHarness(t, 8, active, panelWindowW, panelWindowH)
 		h.hoverTooth(active)
 		h.settle()
-		// Take the pointer off the surface so no hover wash can be mistaken
-		// for the selection; the grace keeps the panel open while sampling.
-		h.tt.Move(4, 4)
-		h.tt.Frame()
-		h.tt.Frame()
-		h.tt.Advance(40 * time.Millisecond)
-		h.tt.Frame()
-		snap := h.snap()
-		if !snap.PanelOn {
-			t.Fatal("the panel closed before it could be sampled")
-		}
-		paper := appearance.Paper(true)
-		highlighted := -1
-		for i := 0; i < 8; i++ {
-			y := snap.PanelRect.Y + PanelPadY + float32(i)*PanelRowHeight + PanelRowHeight/2
-			if y > snap.PanelRect.Y+snap.PanelRect.H-PanelRowHeight {
-				continue
-			}
-			x := snap.PanelRect.X + snap.PanelRect.W - 20
-			if differs(pixelAt(h.tt.Image(), int(x), int(y)), paper) {
-				if highlighted >= 0 {
-					t.Fatalf("rows %d and %d both look selected", highlighted, i)
-				}
-				highlighted = i
-			}
-		}
-		if highlighted != active {
-			t.Fatalf("the panel highlighted row %d, want the frame's active heading %d", highlighted, active)
+		if got, want := h.snap().Wash, h.washTarget(active); got != want {
+			t.Fatalf("active %d: wash %+v, want the row's own rect %+v", active, got, want)
 		}
 	}
 }
 
-func TestThePanelJumpsToARowAndCloses(t *testing.T) {
-	h := newPanelHarness(t, 8, 2, panelWindowW, panelWindowH)
+// TestThePanelHoversTheRowUnderThePointer: the pointer's row carries the app's
+// hover wash, quieter than the selection, and the selection wins where they
+// meet (the pointer on the active row leaves one mark, not two).
+func TestThePanelHoversTheRowUnderThePointer(t *testing.T) {
+	h := newPanelHarness(t, 10, 2, panelWindowW, panelWindowH)
 	h.hoverTooth(2)
 	h.settle()
-	snap := h.snap()
-	target := 5
-	x := snap.PanelRect.X + 80
-	y := snap.PanelRect.Y + PanelPadY + float32(target)*PanelRowHeight + PanelRowHeight/2
+	paper := appearance.Paper(true)
+	delta := func(row int) float64 {
+		return lumaDelta(pixelAt(h.tt.Image(), int(h.rowRightX()), int(h.rowY(row))), paper)
+	}
+	// Rest on row 6.
+	h.tt.Move(h.snap().PanelRect.X+80, h.rowY(6))
+	h.tt.Frame()
+	h.tt.Frame()
+	if got := h.snap().PanelHoverRow; got != 6 {
+		t.Fatalf("the pointer's row = %d, want 6", got)
+	}
+	active, hovered, other := delta(2), delta(6), delta(8)
+	if hovered <= 0 {
+		t.Fatalf("row 6 has no hover wash (delta %.1f)", hovered)
+	}
+	if active <= hovered {
+		t.Fatalf("the active row (%.1f) is not stronger than the hovered one (%.1f)", active, hovered)
+	}
+	if other != 0 {
+		t.Fatalf("row 8 is washed with no pointer and no selection (delta %.1f)", other)
+	}
+	// Rest on the active row: one mark, the selection.
+	h.tt.Move(h.snap().PanelRect.X+80, h.rowY(2))
+	h.tt.Frame()
+	h.tt.Frame()
+	if got := h.snap().PanelHoverRow; got != 2 {
+		t.Fatalf("the pointer's row = %d, want the active 2", got)
+	}
+	if got := delta(2); math.Abs(got-active) > 2 {
+		t.Fatalf("the active row's wash changed from %.1f to %.1f under the pointer", active, got)
+	}
+	if got := delta(6); got != 0 {
+		t.Fatalf("row 6 kept its hover wash after the pointer left (delta %.1f)", got)
+	}
+}
+
+// TestUsingARowKeepsThePanelOpen: the jump moves the active heading and the
+// wash travels to the chosen row; the surface stays, so the list you were
+// reading does not vanish.
+func TestUsingARowKeepsThePanelOpen(t *testing.T) {
+	h := newPanelHarness(t, 10, 1, panelWindowW, panelWindowH)
+	h.hoverTooth(1)
+	h.settle()
+	before := h.tt.Image()
+	scrollBefore := h.snap().PanelScroll
+	x, y := h.snap().PanelRect.X+80, h.rowY(5)
 	h.tt.Move(x, y)
 	h.tt.Frame()
 	h.tt.ClickAt(x, y)
 	h.tt.Frame()
-	if len(h.jumped) != 1 || h.jumped[0] != h.frame.Items[target].Offset {
-		t.Fatalf("jumped to %v, want the row's offset %d", h.jumped, h.frame.Items[target].Offset)
+	if len(h.jumped) != 1 || h.jumped[0] != h.frame.Items[5].Offset {
+		t.Fatalf("jumped to %v, want the row's offset %d", h.jumped, h.frame.Items[5].Offset)
 	}
-	if h.snap().PanelOn {
-		t.Fatal("the panel stayed open after a row was chosen")
+	if !h.snap().PanelOn {
+		t.Fatal("using a row closed the panel")
+	}
+	if got := h.snap().PanelScroll; got != scrollBefore {
+		t.Fatalf("the click moved the list's scroll %v -> %v", scrollBefore, got)
+	}
+	// The host answers a jump with a new active heading; the wash travels.
+	h.frame.Active = 5
+	h.tt.Frame()
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
+	if got, want := h.snap().Wash, h.washTarget(5); got != want {
+		t.Fatalf("the wash settled at %+v, want the clicked row %+v", got, want)
+	}
+	// Nothing but the wash may have changed: the type is the same on every row.
+	after := h.tt.Image()
+	h.assertOnlyWashChanged(before, after, h.washTarget(1), h.washTarget(5))
+}
+
+// assertOnlyWashChanged fails if a pixel outside the two wash rects differs.
+func (h *panelHarness) assertOnlyWashChanged(before, after *image.RGBA, old, next ui.Rect) {
+	h.t.Helper()
+	listTop := h.snap().PanelRect.Y + PanelPad
+	scroll := h.snap().PanelScroll
+	inside := func(x, y float32) bool {
+		for _, r := range []ui.Rect{old, next} {
+			r = ui.Rect{X: h.snap().PanelRect.X + PanelPad + r.X, Y: listTop + r.Y - scroll, W: r.W, H: r.H}
+			if x >= r.X-2 && x <= r.X+r.W+2 && y >= r.Y-2 && y <= r.Y+r.H+2 {
+				return true
+			}
+		}
+		return false
+	}
+	for y := listTop; y < listTop+float32(len(h.frame.Items))*PanelRowHeight-scroll; y += 2 {
+		for x := h.snap().PanelRect.X; x < h.snap().PanelRect.X+h.snap().PanelRect.W; x += 2 {
+			if inside(x, y) {
+				continue
+			}
+			a := before.At(int(x), int(y))
+			b := after.At(int(x), int(y))
+			if a != b {
+				h.t.Fatalf("pixel (%d,%d) changed outside the wash: %v -> %v", int(x), int(y), a, b)
+			}
+		}
+	}
+}
+
+// TestTheWashEasesToItsTarget: four edges on the house spring in DIP. Between
+// two rows of the same indent only y moves; to a deeper row the left edge and
+// the width ease rather than step.
+func TestTheWashEasesToItsTarget(t *testing.T) {
+	h := newPanelHarness(t, 10, 1, panelWindowW, panelWindowH)
+	h.hoverTooth(1)
+	h.settle()
+	from := h.snap().Wash
+	if h.frame.Items[1].Level != h.frame.Items[4].Level {
+		t.Fatalf("the same-indent case needs equal levels, got %d and %d", h.frame.Items[1].Level, h.frame.Items[4].Level)
+	}
+	// Same indent: width and height hold, y travels.
+	h.frame.Active = 4
+	h.tt.Frame()
+	h.tt.Advance(30 * time.Millisecond)
+	h.tt.Frame()
+	mid := h.snap().Wash
+	if mid.W != from.W || mid.H != from.H {
+		t.Fatalf("the wash changed size on a same-indent move: %+v -> %+v", from, mid)
+	}
+	if mid.Y <= from.Y || mid.Y >= h.washTarget(4).Y {
+		t.Fatalf("the wash's y is %.1f after 30 ms, want it between %.1f and %.1f", mid.Y, from.Y, h.washTarget(4).Y)
+	}
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
+	if got := h.snap().Wash; got != h.washTarget(4) {
+		t.Fatalf("the wash did not settle on row 4: %+v, want %+v", got, h.washTarget(4))
+	}
+	// Deeper row: the left edge and the width move, and they are between the
+	// two ends after the first frames rather than already at the target.
+	from = h.snap().Wash
+	h.frame.Active = 5 // level 3, one step deeper than row 4
+	h.tt.Frame()
+	h.tt.Advance(30 * time.Millisecond)
+	h.tt.Frame()
+	mid = h.snap().Wash
+	target := h.washTarget(5)
+	if target.X <= from.X || target.W >= from.W {
+		t.Fatalf("the deeper row's rect %+v is not narrower than %+v", target, from)
+	}
+	if mid.X <= from.X || mid.X >= target.X || mid.W >= from.W || mid.W <= target.W {
+		t.Fatalf("the wash's x/width are %.1f/%.1f after 30 ms, want them between %.1f/%.1f and %.1f/%.1f",
+			mid.X, mid.W, from.X, from.W, target.X, target.W)
+	}
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
+	if got := h.snap().Wash; got != target {
+		t.Fatalf("the wash did not settle on the deep row: %+v, want %+v", got, target)
+	}
+	if got := h.snap().Wash.X; got != PanelIndentStep*2 {
+		t.Fatalf("the deep row's wash starts at %.1f, want its own indent %.1f", got, PanelIndentStep*2)
+	}
+}
+
+// TestThePanelFadesOnItsOwnTrack: the ink starts visible, reaches full before
+// the box finishes, and on close dims over the way back instead of cutting.
+func TestThePanelFadesOnItsOwnTrack(t *testing.T) {
+	h := newPanelHarness(t, 8, 3, panelWindowW, panelWindowH)
+	h.hoverTooth(3)
+	h.openFirstFrame()
+	s := h.snap()
+	if s.PanelVeil < PanelVeilFloor-0.01 || s.PanelVeil > 0.75 {
+		t.Fatalf("the open's first ink is %.2f, want the floor %.2f", s.PanelVeil, PanelVeilFloor)
+	}
+	h.tt.Advance(60 * time.Millisecond)
+	h.tt.Frame()
+	if got := h.snap().PanelVeil; got <= s.PanelVeil || got >= 1 {
+		t.Fatalf("the ink is %.2f 60 ms in, want it climbing toward 1", got)
+	}
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
+	if got := h.snap().PanelVeil; got != 1 {
+		t.Fatalf("the open ink is %.2f, want 1", got)
+	}
+	// Leave; after the grace the ink must still be part-way through its fade.
+	h.tt.Move(4, 4)
+	h.tt.Frame()
+	h.tt.Frame()
+	h.tt.Advance(PanelGrace + 30*time.Millisecond)
+	h.tt.Frame()
+	s = h.snap()
+	if s.PanelOn {
+		t.Fatal("the panel is still open after the grace")
+	}
+	if s.PanelVeil <= 0 || s.PanelVeil >= 1 {
+		t.Fatalf("the closing ink is %.2f, want it dimming between 0 and 1", s.PanelVeil)
+	}
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
+	if got := h.snap().PanelVeil; got != 0 {
+		t.Fatalf("the closed ink is %.2f, want 0", got)
 	}
 }
 
@@ -229,24 +404,23 @@ func TestTheActionRowShowsTheOutlineOrSaysItIsThere(t *testing.T) {
 	h := newPanelHarness(t, 8, 2, panelWindowW, panelWindowH)
 	h.hoverTooth(2)
 	h.settle()
-	snap := h.snap()
-	actionY := snap.PanelRect.Y + snap.PanelRect.H - PanelRowHeight/2
-	h.tt.Move(snap.PanelRect.X+80, actionY)
+	s := h.snap()
+	actionY := s.PanelRect.Y + s.PanelRect.H - PanelPad - PanelRowHeight/2
+	h.tt.Move(s.PanelRect.X+80, actionY)
 	h.tt.Frame()
-	h.tt.ClickAt(snap.PanelRect.X+80, actionY)
+	h.tt.ClickAt(s.PanelRect.X+80, actionY)
 	h.tt.Frame()
 	if h.opened != 1 {
 		t.Fatalf("the action row opened the outline %d times, want 1", h.opened)
 	}
-	// With the outline already in the sidebar the row is inert and says so.
 	h2 := newPanelHarness(t, 8, 2, panelWindowW, panelWindowH)
 	h2.sidebarOpen = true
 	h2.hoverTooth(2)
 	h2.settle()
-	snap2 := h2.snap()
-	h2.tt.Move(snap2.PanelRect.X+80, snap2.PanelRect.Y+snap2.PanelRect.H-PanelRowHeight/2)
+	s2 := h2.snap()
+	h2.tt.Move(s2.PanelRect.X+80, s2.PanelRect.Y+s2.PanelRect.H-PanelPad-PanelRowHeight/2)
 	h2.tt.Frame()
-	h2.tt.ClickAt(snap2.PanelRect.X+80, snap2.PanelRect.Y+snap2.PanelRect.H-PanelRowHeight/2)
+	h2.tt.ClickAt(s2.PanelRect.X+80, s2.PanelRect.Y+s2.PanelRect.H-PanelPad-PanelRowHeight/2)
 	h2.tt.Frame()
 	if h2.opened != 0 {
 		t.Fatalf("the action row acted while the outline was already in the sidebar (%d)", h2.opened)
@@ -259,12 +433,13 @@ func TestThePanelScrollsTheActiveRowIntoView(t *testing.T) {
 	h := newPanelHarness(t, 24, 18, panelWindowW, panelWindowH)
 	h.hoverTooth(18)
 	h.settle()
-	snap := h.snap()
-	if snap.PanelScroll <= 0 {
-		t.Fatalf("the list opened at %v, want the active row scrolled into view", snap.PanelScroll)
+	s := h.snap()
+	if s.PanelScroll <= 0 {
+		t.Fatalf("the list opened at %v, want the active row scrolled into view", s.PanelScroll)
 	}
-	if maxScroll := float32(24)*PanelRowHeight - (snap.PanelRect.H - 2*PanelPadY - 2*PanelSeparatorGap - 1 - PanelRowHeight); snap.PanelScroll > maxScroll+1 {
-		t.Fatalf("scroll %v is past the list's end %v", snap.PanelScroll, maxScroll)
+	maxScroll := float32(24)*PanelRowHeight - (s.PanelRect.H - 2*PanelPad - 2*PanelSeparatorGap - 1 - PanelRowHeight)
+	if s.PanelScroll > maxScroll+1 {
+		t.Fatalf("scroll %v is past the list's end %v", s.PanelScroll, maxScroll)
 	}
 }
 
@@ -279,10 +454,82 @@ func TestThePanelSitsOnTheRailColumn(t *testing.T) {
 			h := newPanelHarness(t, 10, 4, tc.width, tc.height)
 			h.hoverTooth(4)
 			h.settle()
-			snap := h.snap()
-			if got, want := snap.PanelRect.X+snap.PanelRect.W, h.strip.X+h.strip.W; math.Abs(float64(got-want)) > 0.01 {
+			s := h.snap()
+			if got, want := s.PanelRect.X+s.PanelRect.W, h.strip.X+h.strip.W; math.Abs(float64(got-want)) > 0.01 {
 				t.Fatalf("panel right edge %v, want the rail column's %v", got, want)
 			}
 		})
+	}
+}
+
+// TestTheRailAndThePanelAgreeOnTheActiveHeading: one frame, one index. The
+// tooth at Frame.Active is the only bright one while the panel is closed, and
+// the wash sits on the same heading's row once it opens.
+func TestTheRailAndThePanelAgreeOnTheActiveHeading(t *testing.T) {
+	h := newPanelHarness(t, 10, 4, panelWindowW, panelWindowH)
+	h.tt.Move(4, 4)
+	h.tt.Frame()
+	paper := appearance.Paper(true)
+	bright := -1
+	for i := range h.ys {
+		x := int(h.strip.X + h.strip.W - 4)
+		y := int(h.strip.Y + h.ys[i])
+		ink := pixelAt(h.tt.Image(), x, y)
+		if lumaDelta(ink, paper) > 60 {
+			if bright >= 0 {
+				t.Fatalf("teeth %d and %d both read as active", bright, i)
+			}
+			bright = i
+		}
+	}
+	if bright != h.frame.Active {
+		t.Fatalf("the bright tooth is %d, want Frame.Active %d", bright, h.frame.Active)
+	}
+	h.hoverTooth(4)
+	h.settle()
+	if got, want := h.snap().Wash, h.washTarget(4); got != want {
+		t.Fatalf("the wash is %+v, want the active row's %+v", got, want)
+	}
+}
+
+// TestTheTriggerIsTheTeethBandNotTheColumn: the rail's pointer surface is the
+// comb plus a small pad, not the whole page-edge column. Forty DIP above the
+// first tooth or below the last is inside the column and opens nothing; three
+// DIP from a tooth's ink opens the panel.
+func TestTheTriggerIsTheTeethBandNotTheColumn(t *testing.T) {
+	h := newPanelHarness(t, 10, 4, panelWindowW, panelWindowH)
+	x := h.toothX()
+	for _, tc := range []struct {
+		name string
+		y    float32
+	}{
+		{"above the first tooth", h.toothY(0) - 40},
+		{"below the last tooth", h.toothY(len(h.ys)-1) + 40},
+	} {
+		if tc.y < h.strip.Y || tc.y > h.strip.Y+h.strip.H {
+			t.Fatalf("%s: %.1f must still be inside the rail's column %.1f..%.1f",
+				tc.name, tc.y, h.strip.Y, h.strip.Y+h.strip.H)
+		}
+		h.tt.Move(x, tc.y)
+		h.tt.Frame()
+		if got := h.snap().Hover; got != -1 {
+			t.Fatalf("%s: hovered heading %d, want none", tc.name, got)
+		}
+		h.tt.Advance(PanelDwell + 100*time.Millisecond)
+		h.tt.Frame()
+		if h.snap().PanelOn {
+			t.Fatalf("%s opened the panel; the trigger is the teeth band", tc.name)
+		}
+	}
+	near := h.toothY(0) + TickHeight/2 + 3
+	h.tt.Move(x, near)
+	h.tt.Frame()
+	if got := h.snap().Hover; got != 0 {
+		t.Fatalf("3 DIP from the first tooth hovered %d, want 0", got)
+	}
+	h.tt.Advance(PanelDwell + 40*time.Millisecond)
+	h.tt.Frame()
+	if !h.snap().PanelOn {
+		t.Fatal("3 DIP from a tooth did not open the panel")
 	}
 }

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"muse/nativeui/workbench/features/editor/navigationrail"
@@ -135,5 +137,64 @@ func TestRailActiveKeepsTheDocumentEdges(t *testing.T) {
 	h.scrollTo(h.e.docH - h.e.viewH)
 	if got := railActive(h); got != len(h.e.railLeaves)-1 {
 		t.Fatalf("document bottom: active = %d, want the last heading (%d)", got, len(h.e.railLeaves)-1)
+	}
+}
+
+// compactRailDoc is a document whose sections are a few lines each, so several
+// headings share one viewport — the case the rail used to get wrong.
+func compactRailDoc(sections int) string {
+	var b strings.Builder
+	for i := 0; i < sections; i++ {
+		fmt.Fprintf(&b, "## Heading %d\n\nFirst line of section %d.\n\nSecond line of section %d.\n\n", i, i, i)
+	}
+	return b.String()
+}
+
+// TestRailActiveFollowsTheCaretAcrossThreeVisibleHeadings: with a heading
+// above the viewport's centre, one on it, and one below, the caret decides in
+// all three cases — including when its heading is the last of the visible ones
+// and the centre still names another.
+func TestRailActiveFollowsTheCaretAcrossThreeVisibleHeadings(t *testing.T) {
+	h := newHarness(t, compactRailDoc(10))
+	h.frame()
+	leaves := h.e.railLeaves
+	maxOff := h.e.docH - h.e.viewH
+	centre := -1
+	for i := 2; i < len(leaves)-2; i++ {
+		scroll := leaves[i].y - h.e.viewH/2
+		if scroll <= railEdge+80 || scroll >= maxOff-railEdge-80 {
+			continue
+		}
+		if leaves[i-1].y < scroll || leaves[i+1].y >= scroll+h.e.viewH {
+			continue
+		}
+		centre = i
+		break
+	}
+	if centre < 0 {
+		t.Fatal("no viewport holds three headings away from the document's edges")
+	}
+	h.scrollTo(leaves[centre].y - h.e.viewH/2)
+	t.Logf("viewport %.1f..%.1f: headings %d at %.1f, %d at %.1f, %d at %.1f",
+		h.e.scroll.Y, h.e.scroll.Y+h.e.viewH,
+		centre-1, leaves[centre-1].y, centre, leaves[centre].y, centre+1, leaves[centre+1].y)
+	// Without a caret the centre names the middle heading: that is the
+	// fallback the three caret cases must beat.
+	h.e.focused = false
+	if got := railActive(h); got != centre {
+		t.Fatalf("the viewport-centre heading is %d, want %d", got, centre)
+	}
+	h.e.focused = true
+	for _, i := range []int{centre - 1, centre, centre + 1} {
+		y := leaves[i].y
+		if y < h.e.scroll.Y || y >= h.e.scroll.Y+h.e.viewH {
+			t.Fatalf("heading %d at %.1f is not inside the viewport %.1f..%.1f",
+				i, y, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH)
+		}
+		h.caretWithoutReveal(leaves[i].start + 1)
+		if got := railActive(h); got != i {
+			t.Fatalf("caret in heading %d (viewport %.1f..%.1f, centre heading %d): active = %d, want %d",
+				i, h.e.scroll.Y, h.e.scroll.Y+h.e.viewH, centre, got, i)
+		}
 	}
 }

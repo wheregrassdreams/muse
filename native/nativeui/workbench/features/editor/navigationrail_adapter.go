@@ -118,6 +118,10 @@ func (e *Editor) railJump(i int) {
 	}
 	e.NavigateToOffset(e.railLeaves[i].start, layout.PageJumpCenter)
 	e.Focus()
+	// The page answers the jump: the heading it landed on holds a quiet wash
+	// for a moment and fades it, so a second jump retargets that one mark.
+	e.railFlash = railFlash{offset: e.railLeaves[i].start, armed: true}
+	e.invalidate()
 }
 
 // railPreviewText reads a heading and its section excerpt once per revision.

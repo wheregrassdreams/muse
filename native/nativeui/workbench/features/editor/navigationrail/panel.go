@@ -26,31 +26,43 @@ type Panel struct {
 }
 
 // panelState belongs to one rail. It holds the hover surface's clock: how long
-// the pointer has rested (dwell), how long it has been away (grace), and the
-// spring that carries the surface between closed and open.
+// the pointer has rested (dwell), how long it has been away (grace), the spring
+// that carries its box, the tween that carries its ink, and the one floating
+// rectangle that marks the active row.
 type panelState struct {
 	On         bool
 	Open       motion.Spring
+	Fade       motion.Tween
+	Veil       float32
 	HoverSince time.Time
 	LeftSince  time.Time
 	Anchor     float32
 	Rect       ui.Rect
+	Box        ui.Rect
 	Scroll     ui.ScrollState
 	Hover      bool
+	HoverRow   int
 	scrollOnce bool
+	// Wash is the active row's mark in the list's content space, so it scrolls
+	// with the rows; WashPlaced keeps the first open from sliding in from the
+	// top of the list.
+	Wash       motion.RectSpring
+	WashPlaced bool
 }
 
-// panelTravel is the spring's unit: the surface's own width in DIP. A spring
-// on a 0..1 axis would settle the moment it was within the house's 0.05 DIP of
-// its target, which is five percent of the whole animation; travelling the
-// real distance keeps "landed" a fifth of a pixel.
+// panelTravel is the box spring's unit: the surface's own width in DIP. A
+// spring on a 0..1 axis would settle the moment it was within the house's
+// 0.05 DIP of its target, which is five percent of the whole animation;
+// travelling the real distance keeps "landed" a fifth of a pixel.
 const panelTravel = PanelWidth
 
 func (p *panelState) ease() float32 { return max(0, min(1, p.Open.Value/panelTravel)) }
 
-// draws reports whether the panel owes a frame: it is open, or the spring is
-// still carrying it out of or back into the rail.
-func (p *panelState) draws() bool { return p.On || p.Open.Value > 0.001 }
+// draws reports whether the panel owes a frame: it is open, or the box or the
+// ink is still carrying it out of or back into the rail.
+func (p *panelState) draws(now time.Time) bool {
+	return p.On || p.Open.Value > panelTravel*0.01 || !p.Fade.Done(now)
+}
 
 // advance runs the surface's clock. A rest on the rail is a dwell before it
 // opens, so crossing the trail on the way to the scrollbar never flashes the
@@ -62,7 +74,7 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 	if surface {
 		p.LeftSince = time.Time{}
 		// The dwell only starts for a panel that can open; without a list
-		// source the rail is just the rail, and its card keeps the clock.
+		// source the rail is just the rail.
 		if !p.On && p.HoverSince.IsZero() && panel.Titles != nil {
 			p.HoverSince = now
 		}
@@ -70,6 +82,15 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 			p.On = true
 			p.Anchor = s.openAnchor(frame)
 			p.scrollOnce = true
+			// The dwell is spent: a later close must not find it already
+			// elapsed and reopen the surface on the next frame.
+			p.HoverSince = time.Time{}
+			// The surface is already visible when it opens, at the seed box's
+			// floor; it never starts from nothing.
+			if p.Veil < PanelVeilFloor {
+				p.Veil = PanelVeilFloor
+			}
+			p.Fade = motion.Tween{From: p.Veil, To: 1, Start: now, Duration: PanelFadeIn, Curve: ui.EaseOut}
 		}
 	} else {
 		p.HoverSince = time.Time{}
@@ -78,6 +99,9 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 				p.LeftSince = now
 			} else if now.Sub(p.LeftSince) >= PanelGrace {
 				p.On = false
+				// The ink leaves on its own track, over the box's own travel,
+				// so the last thing seen is the surface dimming.
+				p.Fade = motion.Tween{From: p.Veil, To: 0, Start: now, Duration: PanelFadeOut, Curve: ui.EaseOut}
 			}
 		}
 	}
@@ -90,6 +114,10 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 	switch {
 	case still:
 		p.Open.Value, p.Open.Velocity, p.Open.At = target, 0, now
+		p.Veil = 0
+		if p.On {
+			p.Veil = 1
+		}
 	case retarget:
 		// A surface that has been resting asks for no frames, so its spring's
 		// clock is as old as the rest. Anchoring it on the retarget is what
@@ -99,9 +127,13 @@ func (s *state) advancePanel(frame Frame, panel Panel, now time.Time, still bool
 	default:
 		p.Open.Advance(now)
 	}
-	if !p.On && p.Open.Value < panelTravel*0.01 {
+	if !still {
+		p.Veil = max(0, min(1, p.Fade.At(now)))
+	}
+	if !p.On && p.Open.Value < panelTravel*0.01 && p.Veil < 0.01 {
 		p.Open.Value, p.Open.Velocity = 0, 0
-		p.Hover, p.Rect, p.Scroll, p.scrollOnce = false, ui.Rect{}, ui.ScrollState{}, false
+		p.Hover, p.Rect, p.Box, p.Veil, p.HoverRow = false, ui.Rect{}, ui.Rect{}, 0, -1
+		p.Scroll, p.scrollOnce, p.Wash, p.WashPlaced = ui.ScrollState{}, false, motion.RectSpring{}, false
 	}
 }
 
@@ -118,11 +150,11 @@ func (s *state) openAnchor(frame Frame) float32 {
 	return s.Rect.Y + s.Ys[i]
 }
 
-// panelWait is how long until the surface's next frame: the dwell or grace
-// deadline, or the spring's cadence while it is moving.
+// panelWait is how long until the surface's next frame: the box spring's or
+// the ink tween's cadence while either is moving, or the dwell/grace deadline.
 func (s *state) panelWait(now time.Time) time.Duration {
 	p := &s.Panel
-	if !p.Open.Landed() {
+	if !p.Open.Landed() || !p.Fade.Done(now) {
 		return tickFrame
 	}
 	switch {
@@ -136,9 +168,8 @@ func (s *state) panelWait(now time.Time) time.Duration {
 
 // drawPanel paints the open list. Its right edge is the rail column's right
 // edge, the card's own anchor: the surface grows out of the trail, leftwards,
-// and vertically from the tooth that opened it, and the content fades in
-// behind the growth rather than switching on at the end.
-func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, jump func(uint64, int)) {
+// and vertically from the tooth that opened it.
+func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, jump func(uint64, int), now time.Time) {
 	p := &s.Panel
 	ease := p.ease()
 	theme := ctx.Theme()
@@ -150,9 +181,9 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	}
 	rows := len(frame.Items)
 	listH := min(float32(rows)*PanelRowHeight,
-		bounds.H-2*panelMargin-2*PanelPadY-2*PanelSeparatorGap-1-PanelRowHeight)
+		bounds.H-2*panelMargin-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
 	listH = max(listH, PanelRowHeight)
-	height := 2*PanelPadY + listH + 2*PanelSeparatorGap + 1 + PanelRowHeight
+	height := 2*PanelPad + listH + 2*PanelSeparatorGap + 1 + PanelRowHeight
 	top := min(max(p.Anchor-height/2, bounds.Y+panelMargin), bounds.Y+bounds.H-panelMargin-height)
 	left := right - width
 	p.Rect = ui.Rect{X: left, Y: top, W: width, H: height}
@@ -169,11 +200,19 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	// Width and height travel on the same spring: the box keeps its centre on
-	// the tooth that opened it, grows leftwards out of the rail, and is clipped
-	// to itself while it is smaller than its content.
-	w, h := width*ease, height*ease
+	// The surface does not unfold from nothing: its first frame is the retired
+	// card's own box, and it grows from there to the full list. Width and
+	// height travel on the same spring, the box keeps its centre on the tooth
+	// that opened it, and it is clipped to itself while it is smaller than its
+	// content.
+	seedW, seedH := min(CardWidth, width), min(CardHeight, height)
+	w := seedW + (width-seedW)*ease
+	h := seedH + (height-seedH)*ease
 	boxTop := top + (height-h)/2
+	p.Box = ui.Rect{X: right - w, Y: boxTop, W: w, H: h}
+	inner := max(w-2*PanelPad, 0)
+	p.advanceWash(frame, inner, now)
+
 	box := ui.Box(ctx).Absolute().Left(right-w).Top(boxTop).Width(w).Height(h).
 		Radius(PanelRadius).Background(appearance.Paper(dark)).
 		Border(1, appearance.PaperBorder(dark)).
@@ -184,14 +223,15 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 		// the one visible first; the growing box clips the rest. The width, by
 		// contrast, is laid out for real: a row truncates while it arrives
 		// instead of sliding under a fixed edge.
-		ui.Column(ctx).Absolute().Left(0).Top((h-height)/2).Width(w).Height(height).
-			Padding(PanelPadY, PanelPadX).GapY(0).Opacity(min(1, ease*1.25)).Children(func() {
-			drawPanelList(ctx, frame, panel, listH, &p.Scroll, func(i int) {
+		ui.Column(ctx).Absolute().Left(0).Top((h - height) / 2).Width(w).Height(height).
+			Padding(PanelPad).GapY(0).Opacity(p.Veil).Children(func() {
+			drawPanelList(ctx, frame, panel, inner, listH, p, func(i int) {
+				// Using the list must not dismiss it: the jump moves the
+				// active heading, the wash travels there, and the surface
+				// stays. Only the pointer leaving (or Escape) closes it.
 				if jump != nil {
 					jump(frame.Revision, frame.Items[i].Offset)
 				}
-				p.On, p.LeftSince, p.scrollOnce = false, ctx.Now(), false
-				ctx.Invalidate()
 			})
 			ui.Box(ctx).Height(PanelSeparatorGap).Draw(func(*ui.Painter, ui.Rect) {})
 			ui.Box(ctx).Height(1).Background(appearance.PaperBorder(dark))
@@ -200,7 +240,6 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 				if panel.OpenSidebar != nil {
 					panel.OpenSidebar()
 				}
-				p.On, p.LeftSince, p.scrollOnce = false, ctx.Now(), false
 				ctx.Invalidate()
 			})
 		})
@@ -209,42 +248,84 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	p.Hover = over
 }
 
-// drawPanelList is the headings, top to bottom in document order. A row is a
-// full row tall, indented by level, and it highlights the frame's active
-// heading with the app's one selection token: the same index the active tooth
-// reads, not a hover index.
-func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, height float32, scroll *ui.ScrollState, selectRow func(int)) {
+// advanceWash moves the one floating selection rectangle to the active row.
+// Its target is the row's own rect in the list's content space: x and width
+// change with the heading's level, so a deep row ends at that row's left edge,
+// and y is the row's place in the list, so scrolling carries the rectangle
+// with the text. The spring's unit is DIP on all four edges.
+func (p *panelState) advanceWash(frame Frame, inner float32, now time.Time) {
+	active := max(frame.Active, 0)
+	if active >= len(frame.Items) {
+		return
+	}
+	depth := float32(max(frame.Items[active].Level-1, 0)) * PanelIndentStep
+	target := ui.Rect{
+		X: depth, Y: float32(active) * PanelRowHeight,
+		W: max(inner-depth, 0), H: PanelRowHeight,
+	}
+	switch {
+	case !p.WashPlaced:
+		// The first open starts on the active row: an entrance from the top of
+		// the list would read as a second animation nobody asked for.
+		p.Wash = motion.RectSpring{Value: target, Target: target, At: now}
+		p.WashPlaced = true
+	case p.Wash.Target != target:
+		// An idle panel asks for no frames, so anchor the clock on the move.
+		p.Wash.Target, p.Wash.At = target, now
+	default:
+		p.Wash.Advance(now)
+	}
+}
+
+// drawPanelList is the headings, top to bottom in document order, over the one
+// floating rectangle that marks the active row. A row is a full row tall and
+// carries no background of its own; the pointer's wash is a second, still
+// rectangle under it, and the selection's is the one that travels.
+func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height float32, p *panelState, selectRow func(int)) {
 	theme := ctx.Theme()
 	dark := theme.Dark
 	titles := panel.titles()
-	ui.List(ctx, nil, len(frame.Items), func(i int) {
-		item := frame.Items[i]
-		depth := float32(max(item.Level-1, 0))
-		row := ui.Row(ctx).Height(PanelRowHeight).
-			Padding(0, PanelPadX, 0, PanelPadX+depth*PanelIndentStep).
-			AlignItems(ui.Center).Label(panelRowText(titles, i, item)).Cursor(ui.CursorPointer)
-		// One wash, and it is the frame's active heading: a hover tint on top
-		// of the selection would be a second "this one" the rail does not have.
-		if i == frame.Active {
-			row = row.Background(appearance.RowSelected(dark)).Radius(PanelRowRadius)
-		}
-		row.Children(func() {
-			label := ui.Text(ctx, panelRowText(titles, i, item)).SingleLine().Ellipsis("…")
-			// Every title carries weight here: the panel is a map of the page's
-			// own headings, and a map drawn in book weight reads as an index of
-			// footnotes. Depth is said by indent and ink, and the active row is
-			// one step heavier than the rest.
-			// The weight is a semantic, not a state: every row is a heading
-			// and says so with the same 500. The active row is told apart by
-			// its wash alone, so nothing about the text moves when the
-			// selection travels.
-			label.FontSize(PanelRowSize).FontWeight(500).TextColor(theme.Text)
-			if item.Level > 2 {
-				label = label.TextColor(theme.TextMuted)
+	scroller := ui.Scroll(ctx).Height(height).Width(width).TrackScroll(&p.Scroll).Scrollbars(false)
+	scroller.Children(func() {
+		ui.Column(ctx).Width(width).Children(func() {
+			wash := p.Wash.Value
+			ui.Box(ctx).Absolute().Left(wash.X).Top(wash.Y).Width(wash.W).Height(wash.H).
+				Radius(PanelRowRadius).Background(appearance.RowSelected(dark)).IgnoreInput(true)
+			if row := p.HoverRow; row >= 0 && row < len(frame.Items) && row != frame.Active {
+				depth := float32(max(frame.Items[row].Level-1, 0)) * PanelIndentStep
+				ui.Box(ctx).Absolute().Left(depth).Top(float32(row) * PanelRowHeight).
+					Width(max(width-depth, 0)).Height(PanelRowHeight).
+					Radius(PanelRowRadius).Background(appearance.RowHover(theme.SurfaceHover)).IgnoreInput(true)
+			}
+			for i := range frame.Items {
+				item := frame.Items[i]
+				depth := float32(max(item.Level-1, 0)) * PanelIndentStep
+				row := ui.Row(ctx).Height(PanelRowHeight).Padding(0, 0, 0, depth).
+					AlignItems(ui.Center).Label(panelRowText(titles, i, item)).Cursor(ui.CursorPointer)
+				row.Children(func() {
+					// The wash is the whole selection signal: the type is the
+					// same on every row, and only the heading's level decides
+					// its ink. Nothing about the text changes when the wash
+					// moves.
+					ink := theme.Text
+					if item.Level > 2 {
+						ink = theme.TextMuted
+					}
+					ui.Text(ctx, panelRowText(titles, i, item)).SingleLine().Ellipsis("…").
+						FontSize(PanelRowSize).FontWeight(PanelRowWeight).TextColor(ink)
+				})
+				row.OnClick(func() { selectRow(i) })
 			}
 		})
-		row.OnClick(func() { selectRow(i) })
-	}).Height(height).TrackScroll(scroll).Scrollbars(false)
+	})
+	_, py, over := scroller.PointerPosition()
+	if over && len(frame.Items) > 0 {
+		// The pointer's row is read from the scroller's own position: one frame
+		// behind the hand, which is invisible, and it needs no per-row state.
+		p.HoverRow = min(max(int((py+p.Scroll.Y)/PanelRowHeight), 0), len(frame.Items)-1)
+	} else {
+		p.HoverRow = -1
+	}
 }
 
 // drawPanelAction is the panel's own verb, not the rail's: show the outline
@@ -252,7 +333,7 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, height float32, sc
 // and does nothing instead of pretending a second copy exists.
 func drawPanelAction(ctx *ui.Context, panel Panel, open func()) {
 	theme := ctx.Theme()
-	row := ui.Row(ctx).Height(PanelRowHeight).Padding(0, PanelPadX, 0, PanelPadX).AlignItems(ui.Center)
+	row := ui.Row(ctx).Height(PanelRowHeight).AlignItems(ui.Center)
 	if panel.SidebarOpen || panel.OpenSidebar == nil {
 		row.Label(locales.EditorRailOutlineShown()).Disabled(true).Children(func() {
 			ui.Text(ctx, locales.EditorRailOutlineShown()).FontSize(PanelRowSize).TextColor(theme.TextMuted)

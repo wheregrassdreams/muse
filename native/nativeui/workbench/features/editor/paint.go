@@ -36,6 +36,11 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	scratch.reset()
 	e.imageHits = e.imageHits[:0]
 	e.elemRect = r
+	if e.railFlash.armed {
+		// The wash starts on the first frame that shows it, not while the jump
+		// is still on its way.
+		e.railFlash.at, e.railFlash.armed = p.Now(), false
+	}
 	// The scroll handle can still report its provisional first-frame width
 	// while MyGo has resolved the actual draw bounds. Recompute the centered
 	// column and its layout before painting, so the first visible frame has the
@@ -335,6 +340,11 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	}
 	if v.layout != nil {
 		lx, ly := contentX+v.tx, y+v.ty
+		if ink := e.railFlash.alpha(u.start, p.Now()); ink > 0 {
+			// The landing wash: the app's accent at twelve percent, on the
+			// heading's own lines, under its text like a selection.
+			e.fillRange(p, u, v, u.start, u.end, lx, ly, e.lk.accent.Alpha(ink))
+		}
 		highlights, current := e.highlights, e.current
 		if e.vimHighlightsActive {
 			highlights, current = e.vimHighlights, e.vimCurrent

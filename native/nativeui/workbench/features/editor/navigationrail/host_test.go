@@ -44,8 +44,10 @@ func TestHandleConsumesDetachedFrameAndTypedNavigationActions(t *testing.T) {
 	if got := handle.Snapshot().Hover; got != index {
 		t.Fatalf("hovered item = %d, want %d", got, index)
 	}
-	if len(host.previews) == 0 || host.previews[len(host.previews)-1] != index {
-		t.Fatalf("preview requests = %v, want hovered index %d", host.previews, index)
+	// The single-heading card is retired: hovering asks the host for no
+	// preview, because the panel already has every title it shows.
+	if len(host.previews) != 0 {
+		t.Fatalf("hovering asked for previews %v; the card is retired", host.previews)
 	}
 	tester.ClickAt(x, y)
 	tester.Frame()

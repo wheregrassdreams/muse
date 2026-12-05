@@ -26,8 +26,11 @@ const (
 	// Pitch is the distance between ticks while the rail has room. The
 	// reference's 20 px at 2× is 10 DIP, tighter than the old 14 DIP row.
 	Pitch = float32(10)
-	// CardWidth is unchanged: the hover card is still the host's preview.
-	CardWidth = float32(256)
+	// CardWidth and CardHeight are the retired hover card's box. The panel
+	// grows from that box rather than from nothing, so the first frame of the
+	// surface is already an object beside the trail.
+	CardWidth  = float32(256)
+	CardHeight = float32(66)
 
 	// ActiveTickStretch is how much longer the active tooth is than the field:
 	// only the active tooth and the one under the pointer ever move, so length
@@ -77,15 +80,18 @@ const (
 	PanelWidth     = float32(300)
 	PanelRadius    = CardRadius
 	PanelRowHeight = float32(30)
-	// PanelPadY is the inset on every side: the first row sits as far from the
-	// panel's top as it does from its side, which is what makes the wash look
-	// like a row inside a box rather than a block pressed to the edge.
-	PanelPadY      = float32(6)
-	PanelPadX      = PanelPadY
+	// PanelPad is the one inset on every side of the panel's content: the top
+	// padding's value, so the first row sits as far from the panel's top as it
+	// does from its side, and the wash reads as a row inside a box.
+	PanelPad       = float32(6)
 	PanelRowRadius = float32(6)
 	// PanelRowSize is the page's meta size: the panel is a map of the page,
-	// not a second copy of it.
-	PanelRowSize = float32(12.5)
+	// not a second copy of it. Every title carries PanelRowWeight — the weight
+	// is a semantic (these are headings), not a state: the active row is told
+	// apart by the travelling wash alone, with no weight or ink change, so the
+	// text never moves while the rectangle does.
+	PanelRowSize   = float32(12.5)
+	PanelRowWeight = 500
 	// PanelIndentStep is one level's step: a nudge, like the teeth's, not a
 	// tree's full indent.
 	PanelIndentStep = float32(10)
@@ -103,6 +109,13 @@ const (
 	// the hand travelling between the rail and the panel, or across the page's
 	// edge, is not a dismissal.
 	PanelGrace = 200 * time.Millisecond
+
+	// PanelVeilFloor is the ink the surface already has on its first frame:
+	// the seed box is visible, so nothing appears out of nothing. The fade is
+	// its own track — in fast, out over the box's own travel.
+	PanelVeilFloor = float32(0.55)
+	PanelFadeIn    = 140 * time.Millisecond
+	PanelFadeOut   = 200 * time.Millisecond
 
 	// tickFrame is the animation cadence while any tick spring is moving.
 	tickFrame = 16 * time.Millisecond
