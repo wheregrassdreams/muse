@@ -214,7 +214,7 @@ structural selection (its own subsystem, but the same family).
 - selection is **exclusive** with hover: the row switch is
   `case selected: tint; case hovered: fill`, so the two never stack. That
   exclusivity, not the alpha ordering, is what keeps a selected row quiet.
-- the tint's felt weight is the **area** it covers: the search pane's 72 DIP
+- the tint's felt weight is the **area** it covers: the search pane's 56 DIP
   result block reads heavier than a 28 DIP tree row at the same 4.1 %.
 
 **Where** — `native/theme/chrome.go:RowSelected`, `RowHover`,
@@ -247,10 +247,10 @@ blue again.
   row has no border at all. A drop target and a selection are different states,
   but both read as "the row is picked".
 - The row tint composites with different grounds: the sidebar is transparent on
-  `theme.Canvas` (`#e5e5e5` / `#1e1e1e`), while quick open, the palette, the
-  backlinks sheet and the search pane paint `t.Background` (`#ffffff` /
-  `#1f1f1f`). One alpha, two grounds — 4.1 % of the base is a 9-step drop,
-  4.1 % of white is an 11-step drop.
+  `theme.Canvas` (`#e5e5e5` / `#1e1e1e`), quick open, the palette and the
+  backlinks sheet paint `t.Background` (`#ffffff` / `#1f1f1f`), and the search
+  pane paints `theme.Paper` (`#fbfbfb` / `#202020`). One alpha, three grounds —
+  the same 4.1 % is a 9-step drop on the base and an 11-step drop on white.
 
 ## 4. 悬停 / Hover
 
@@ -377,8 +377,8 @@ cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 inside the sidebar panel, which is the window material when the shell is
 translucent);
 `native/nativeui/workbench/features/backlinks/view.go:Render` and
-`features/search/workspace/view.go:renderBody`/`renderRecent` (`Attach`,
-`SmallReach`, the sheet's own `t.Background` fill);
+`features/search/workspace/view.go:renderBody`/`renderList` (`Attach`,
+`SmallReach`, the sheet's own `theme.Paper` fill);
 
 **Divergence** —
 
@@ -930,9 +930,8 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
   tab, so a hover fill and a selected pill share a corner while the sidebar's
   hover pill does not.
 - Heights 26 / 28 / 32, and the backlinks and palette rows are 30 with radius 6
-  while quick open's is 42; the search result's "pill" is a 72 DIP block whose
-  fill has no visible corner. The family is wider than the three surfaces named
-  here.
+  while quick open's is 42; the search result's row is a 56 DIP block with a
+  10 DIP corner. The family is wider than the three surfaces named here.
 - The eyebrow contains its own pills (the plus and fold buttons at radius 5), so
   a pill-inside-a-pill is the normal case there, not an exception.
 - The brand pill's hover is `hoverFill` (0.6×) while the tab's is full
@@ -1107,8 +1106,8 @@ call site in the image block; `native/nativeui/workbench/features/linkpreview/vi
   does not cover it — but it is the one place the app answers "loading" with
   motion instead of shape.
 - **No skeleton for lists that load**: the backlinks sheet shows a hint line and
-  the search pane shows nothing while its first results arrive. Both have a known
-  row shape and could wear this rule; neither does.
+  the search pane shows only its "正在搜索…" section label while the first rows
+  arrive. Both have a known row shape and could wear this rule; neither does.
 
 ## 19. 标点与引用记号 / Punctuation and reference marks
 

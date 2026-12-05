@@ -1,7 +1,9 @@
 package workspace
 
 import (
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/ui/scrollbar"
@@ -11,8 +13,14 @@ import (
 // surface. The application supplies recent notes and matched results in View.
 type state struct {
 	open            bool
+	visible         bool
+	closing         bool
+	openStart       time.Time
+	closeStart      time.Time
 	query           string
 	mode            Mode
+	scope           string
+	sort            SortMode
 	selected        int
 	revealSelection bool
 	scroll          ui.ScrollState
@@ -28,7 +36,13 @@ func (s *state) show() {
 		return
 	}
 	s.open = true
+	s.visible = true
+	s.closing = false
+	s.openStart = time.Time{}
+	s.closeStart = time.Time{}
 	s.query = ""
+	s.scope = ""
+	s.sort = SortNatural
 	s.selected = 0
 	s.revealSelection = false
 	s.scroll = ui.ScrollState{}
@@ -36,20 +50,98 @@ func (s *state) show() {
 	s.indicator = scrollbar.Indicator{}
 }
 
+// close starts the surface's exit. It stays visible until the motion reaches
+// its far endpoint; the renderer owns that clock so an action never needs a
+// Context.
 func (s *state) close() {
-	if s != nil {
-		s.open = false
+	if s == nil || (!s.open && !s.visible) {
+		return
 	}
+	s.open = false
+	s.closing = true
+	s.visible = true
+	s.closeStart = time.Time{}
 }
+
 func (s state) isOpen() bool       { return s.open }
 func (s state) queryValue() string { return s.query }
 func (s state) modeValue() Mode    { return s.mode }
 func (s state) selection() int     { return s.selected }
+func (s state) scopeValue() string { return s.scope }
+func (s state) sortValue() SortMode {
+	return s.sort
+}
+
+// motion returns the surface's visibility, 0 at its near endpoint and 1 at
+// rest, whether it is leaving, and whether the motion is over. ReduceMotion
+// keeps the same endpoints without the travel.
+func (s *state) motion(now time.Time, reduce bool) (p float32, closing, done bool) {
+	if s == nil {
+		return 0, false, true
+	}
+	if s.closing {
+		if reduce {
+			return 0, true, true
+		}
+		if s.closeStart.IsZero() {
+			s.closeStart = now
+		}
+		elapsed := now.Sub(s.closeStart)
+		if elapsed >= surfaceCloseDuration {
+			return 0, true, true
+		}
+		return 1 - float32(elapsed)/float32(surfaceCloseDuration), true, false
+	}
+	if !s.open {
+		return 0, false, true
+	}
+	if reduce {
+		return 1, false, false
+	}
+	if s.openStart.IsZero() {
+		s.openStart = now
+	}
+	elapsed := now.Sub(s.openStart)
+	if elapsed >= surfaceOpenDuration {
+		return 1, false, false
+	}
+	return float32(elapsed) / float32(surfaceOpenDuration), false, false
+}
+
 func (s *state) setQuery(query string) {
 	if s == nil || s.query == query {
 		return
 	}
 	s.query = query
+	s.scope = ""
+	s.selected = 0
+	s.revealSelection = false
+	s.results = ui.ListState{}
+	s.scroll = ui.ScrollState{}
+	s.indicator = scrollbar.Indicator{}
+}
+
+func (s *state) setScope(scope string) {
+	if s == nil || s.scope == scope {
+		return
+	}
+	s.scope = scope
+	s.selected = 0
+	s.revealSelection = false
+	s.results = ui.ListState{}
+	s.scroll = ui.ScrollState{}
+	s.indicator = scrollbar.Indicator{}
+}
+
+func (s *state) toggleSort() {
+	if s == nil {
+		return
+	}
+	if s.sort == SortTitle {
+		s.sort = SortNatural
+	} else {
+		s.sort = SortTitle
+	}
 	s.selected = 0
 	s.revealSelection = false
 	s.results = ui.ListState{}
@@ -102,14 +194,101 @@ func (s *state) apply(action Action) {
 	}
 }
 
-func (s state) viewCount(view View) int {
-	if strings.TrimSpace(s.query) == "" {
-		return len(view.Recent)
+// items projects the view to the row order the surface is showing: the
+// active folder scope, then the chosen sort. It is the only filtering this
+// panel does; the engine's hits and their relevance order are untouched.
+func (s *state) items(view View) []int {
+	recent := strings.TrimSpace(s.query) == ""
+	paths, titles, n := viewRows(view, recent)
+	if n < 0 {
+		return nil
+	}
+	out := make([]int, 0, n)
+	for i := 0; i < n; i++ {
+		if s.scope == "" || scopeOf(paths(i)) == s.scope {
+			out = append(out, i)
+		}
+	}
+	if s.sort == SortTitle {
+		sort.SliceStable(out, func(a, b int) bool {
+			left, right := strings.ToLower(titles(out[a])), strings.ToLower(titles(out[b]))
+			if left == right {
+				return paths(out[a]) < paths(out[b])
+			}
+			return left < right
+		})
+	}
+	return out
+}
+
+// scopes lists the first-level folders the current corpus can be narrowed to,
+// most hits first, capped at four so a deep vault cannot overflow the strip.
+// The vault root is not a chip: it is what "All" already means.
+func (s *state) scopes(view View) []string {
+	recent := strings.TrimSpace(s.query) == ""
+	paths, _, n := viewRows(view, recent)
+	if n <= 0 {
+		return nil
+	}
+	type folder struct {
+		name string
+		hits int
+	}
+	folders := make([]folder, 0, 6)
+	at := make(map[string]int, 6)
+	for i := 0; i < n; i++ {
+		scope := scopeOf(paths(i))
+		if scope == "" {
+			continue
+		}
+		if i, ok := at[scope]; ok {
+			folders[i].hits++
+			continue
+		}
+		at[scope] = len(folders)
+		folders = append(folders, folder{name: scope, hits: 1})
+	}
+	sort.SliceStable(folders, func(a, b int) bool {
+		if folders[a].hits != folders[b].hits {
+			return folders[a].hits > folders[b].hits
+		}
+		return folders[a].name < folders[b].name
+	})
+	out := make([]string, 0, min(len(folders), maxScopeChips))
+	for i := 0; i < len(folders) && i < maxScopeChips; i++ {
+		out = append(out, folders[i].name)
+	}
+	return out
+}
+
+// reconcileScope drops a folder filter the new query no longer has a folder
+// for, so a query cannot leave the surface showing only an empty filter.
+func (s *state) reconcileScope(view View) {
+	if s == nil || s.scope == "" {
+		return
+	}
+	for _, scope := range s.scopes(view) {
+		if scope == s.scope {
+			return
+		}
+	}
+	s.setScope("")
+}
+
+// viewRows names the row source for the current query: the recents while the
+// field is empty, the hits otherwise. n is -1 when no source is ready.
+func viewRows(view View, recent bool) (path func(int) string, title func(int) string, n int) {
+	if recent {
+		recentPath := func(i int) string { return view.Recent[i].Path }
+		recentTitle := func(i int) string { return view.Recent[i].Title }
+		return recentPath, recentTitle, len(view.Recent)
 	}
 	if view.Availability != Ready {
-		return 0
+		return nil, nil, -1
 	}
-	return len(view.Results)
+	resultPath := func(i int) string { return view.Results[i].Path }
+	resultTitle := func(i int) string { return view.Results[i].Title }
+	return resultPath, resultTitle, len(view.Results)
 }
 
 // Handle owns one workspace-search panel state instance. The application may
@@ -132,6 +311,12 @@ func (h *Handle) Close() {
 }
 
 func (h *Handle) IsOpen() bool { return h != nil && h.state.isOpen() }
+
+// Visible reports that the surface is still on screen, which includes the
+// 170 ms it spends leaving after IsOpen has gone false. The overlay pass
+// keeps drawing while this is true; the logical open state stays false so
+// queries, focus and modal ownership end on the dismissal, not the fade.
+func (h *Handle) Visible() bool { return h != nil && h.state.visible }
 func (h *Handle) Query() string {
 	if h == nil {
 		return ""
@@ -149,6 +334,22 @@ func (h *Handle) Selection() int {
 		return 0
 	}
 	return h.state.selection()
+}
+
+// Scope and Sort expose the surface's own projection state, which the
+// application does not need for querying but tests and diagnostics read.
+func (h *Handle) Scope() string {
+	if h == nil {
+		return ""
+	}
+	return h.state.scopeValue()
+}
+
+func (h *Handle) Sort() SortMode {
+	if h == nil {
+		return SortNatural
+	}
+	return h.state.sortValue()
 }
 
 // Apply lets the composition root request panel state transitions through the

@@ -1,0 +1,158 @@
+package workspace
+
+// TestSearchShots renders the surface's acceptance states at two device
+// pixels per DIP, in both appearances, when MUSE_SEARCH_SHOT_DIR is set. The
+// scenes are the ones a reviewer compares against the reference: the empty
+// pane, recent notes, a result list, keyboard selection on a middle row, a
+// long title, and a scrolled list. The footer is in every frame by design.
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"muse/theme"
+)
+
+type shotScene struct {
+	name     string
+	query    string
+	recent   bool
+	selected int
+	results  []Result
+	recents  []RecentItem
+	reveal   bool
+}
+
+func shotResults(n int, long bool) []Result {
+	notes := []struct{ path, title, snippet string }{
+		{"Projects/Atlas/Overview.md", "Overview", "needle in the atlas"},
+		{"Projects/Atlas/Rendering Notes.md", "Rendering Notes", "needle in rendering"},
+		{"Journal/Day one.md", "Day one", "needle in the journal"},
+		{"Home.md", "Home", "needle in home"},
+		{"Projects/Atlas/Design Notes.md", "Design Notes", "needle in design"},
+		{"Journal/Day two.md", "Day two", "needle in day two"},
+		{"Projects/Atlas/Meeting notes.md", "Meeting notes", "needle in the meeting"},
+		{"ATTRIBUTION.md", "ATTRIBUTION", "needle in attribution"},
+		{"Projects/Atlas/Sources.md", "Sources", "needle in sources"},
+		{"Journal/Week two.md", "Week two", "needle in week two"},
+		{"Projects/Search plan.md", "Search plan", "needle in the plan"},
+		{"Journal/Reading list.md", "Reading list", "needle in the list"},
+		{"Projects/Atlas/Long.md", "Long", "needle in long"},
+		{"Home-again.md", "Home again", "needle again"}}
+	if long {
+		notes[2].title = "Bresenham 算法推导：从连续直线到离散像素，公式推导速览、边界条件与误差累积的完整说明，以及端点取舍、整数化处理、斜率反转与八分圆对称性的逐段推演"
+	}
+	out := make([]Result, 0, n)
+	for i := 0; i < n && i < len(notes); i++ {
+		out = append(out, Result{
+			Path: notes[i].path, Title: notes[i].title, PathLabel: notes[i].path,
+			Snippet: notes[i].snippet,
+		})
+	}
+	return out
+}
+
+func shotRecents() []RecentItem {
+	return []RecentItem{
+		{Path: "Home.md", Title: "Home", PathLabel: "Home.md"},
+		{Path: "Projects/Atlas/Overview.md", Title: "Overview", PathLabel: "Projects/Atlas/Overview.md"},
+		{Path: "Journal/Day one.md", Title: "Day one", PathLabel: "Journal/Day one.md"},
+		{Path: "Projects/Atlas/Design Notes.md", Title: "Design Notes", PathLabel: "Projects/Atlas/Design Notes.md"},
+		{Path: "ATTRIBUTION.md", Title: "ATTRIBUTION", PathLabel: "ATTRIBUTION.md"},
+	}
+}
+
+func TestSearchShots(t *testing.T) {
+	dir := os.Getenv("MUSE_SEARCH_SHOT_DIR")
+	if dir == "" {
+		t.Skip("MUSE_SEARCH_SHOT_DIR is unset; search shots are opt-in")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	scenes := []shotScene{
+		{name: "empty"},
+		{name: "recent", recent: true, recents: shotRecents()},
+		{name: "results", query: "needle", results: shotResults(6, false)},
+		{name: "selection", query: "needle", selected: 3, results: shotResults(6, false)},
+		{name: "long-title", query: "needle", selected: 2, results: shotResults(5, true)},
+		{name: "scrolled", query: "needle", selected: 11, reveal: true, results: shotResults(14, false)},
+	}
+	for _, dark := range []bool{true, false} {
+		for _, scene := range scenes {
+			dark, scene := dark, scene
+			t.Run(scene.name, func(t *testing.T) {
+				st := newState()
+				st.show()
+				if scene.query != "" {
+					st.setQuery(scene.query)
+				}
+				st.selected = scene.selected
+				st.revealSelection = scene.reveal
+				view := View{
+					Availability:  Ready,
+					CanChangeMode: true,
+					VaultName:     "Data Vault",
+					Results:       scene.results,
+					Recent:        scene.recents,
+				}
+				tt := ui.NewTesterWith(func(c *ui.Context) {
+					shotPage(c, dark)
+					render(c, &st, view, nil)
+				}, 1400, 900, ui.TesterOptions{
+					Preferences: ui.Preferences{ReduceMotion: true},
+					Dark:        dark,
+				})
+				tt.SetScale(2)
+				tt.Frame()
+				tt.Frame()
+				img := tt.Image()
+				if img == nil {
+					t.Fatal("the tester drew no image")
+				}
+				name := scene.name + "-dark.png"
+				if !dark {
+					name = scene.name + "-light.png"
+				}
+				f, err := os.Create(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := png.Encode(f, img); err != nil {
+					_ = f.Close()
+					t.Fatal(err)
+				}
+				if err := f.Close(); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}
+
+// shotPage gives the dialog something to float over, so the sheet is judged
+// against a page rather than against a flat colour.
+func shotPage(c *ui.Context, dark bool) {
+	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
+		ui.Row(c).Fill().Children(func() {
+			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
+			ui.Column(c).Grow(1).Padding(48, 64).Gap(14).Children(func() {
+				ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
+					TextColor(c.Theme().Text).SingleLine()
+				ui.Text(c, "A calm page under the search surface.").FontSize(14).
+					TextColor(c.Theme().TextMuted).SingleLine()
+				for _, line := range []string{
+					strings.Repeat("The page keeps its shape while the search surface arrives. ", 3),
+					strings.Repeat("Rows are read at a glance: a mark, a title, a kind. ", 3),
+					strings.Repeat("Nothing behind the pane is asked to move. ", 3),
+				} {
+					ui.Text(c, line).FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(760)
+				}
+			})
+		})
+	})
+}

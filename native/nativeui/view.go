@@ -257,7 +257,15 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			availability = searchui.Ready
 		}
 	}
-	view := searchui.View{Availability: availability, CanChangeMode: true, SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted}
+	vaultName := ""
+	if a.root != "" {
+		vaultName = filepath.Base(a.root)
+		if vaultName == "." || vaultName == string(filepath.Separator) {
+			vaultName = "Muse"
+		}
+	}
+	view := searchui.View{Availability: availability, CanChangeMode: true, VaultName: vaultName,
+		SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted}
 	if a.vaultSnapshot.Ready {
 		view.Error = a.vaultSnapshot.Search.Error
 	}
@@ -985,7 +993,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.commandPalette != nil {
 		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
-	if a.workspaceSearch != nil && a.workspaceSearch.IsOpen() {
+	if a.workspaceSearch != nil && (a.workspaceSearch.IsOpen() || a.workspaceSearch.Visible()) {
 		a.renderWorkspaceSearch(c)
 	}
 	if a.migrationHost != nil {

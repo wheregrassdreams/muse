@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
@@ -19,10 +20,10 @@ func TestRenderRecentClickEmitsOpenRecent(t *testing.T) {
 		render(c, &state, view, func(action Action) { actions = append(actions, action) })
 	}, 900, 700)
 	tester.Frame()
-	if !tester.HasText("Recent note") || !tester.HasText(locales.WorkspaceRecentNotes()) {
+	if !tester.HasText("Recent note") || !tester.HasText(locales.SearchSectionRecent()) {
 		t.Fatalf("recent view missing content: %q", tester.Texts())
 	}
-	if err := tester.Click("notes/recent.md"); err != nil {
+	if err := tester.Click("Recent note"); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) == 0 || actions[len(actions)-1].Kind != OpenRecent || actions[len(actions)-1].Recent.Path != "notes/recent.md" {
@@ -41,9 +42,9 @@ func TestRenderQueryModeAndResultActions(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
 		render(c, &state, view, func(action Action) { actions = append(actions, action) })
-	}, 900, 700)
+	}, 1200, 900)
 	tester.Frame()
-	if !tester.HasText("Target note") || !tester.HasText("needle in body") {
+	if !tester.HasText("Target note") || !tester.HasText("Markdown") {
 		t.Fatalf("result view missing: %q", tester.Texts())
 	}
 	if err := tester.Click(locales.WorkspaceSearchLiteral()); err != nil {
@@ -55,7 +56,7 @@ func TestRenderQueryModeAndResultActions(t *testing.T) {
 	if state.modeValue() != Literal {
 		t.Fatalf("state mode = %v, want literal", state.modeValue())
 	}
-	if err := tester.Click("notes/target.md"); err != nil {
+	if err := tester.Click("Target note"); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastAction(t, actions); got.Kind != OpenResult || got.Result.Path != "notes/target.md" || got.Result.Offset != 42 || got.Result.Revision != "r1" {
@@ -70,7 +71,7 @@ func TestRenderQueryInputAndDismissAreTypedActions(t *testing.T) {
 	view := View{Availability: VaultRequired}
 	tester := ui.NewTester(func(c *ui.Context) {
 		render(c, &state, view, func(action Action) { actions = append(actions, action) })
-	}, 900, 700)
+	}, 1200, 900)
 	tester.Frame()
 	tester.Type("draft")
 	tester.Frame()
@@ -95,12 +96,12 @@ func TestRenderAvailabilityAndModePresentation(t *testing.T) {
 	state.show()
 	state.setQuery("query")
 	view := View{Availability: IndexBuilding}
-	tester := ui.NewTester(func(c *ui.Context) { render(c, &state, view, nil) }, 900, 700)
+	tester := ui.NewTester(func(c *ui.Context) { render(c, &state, view, nil) }, 1200, 900)
 	tester.Frame()
 	if !tester.HasText(locales.VaultIndexBuilding()) {
 		t.Fatalf("index building state missing: %q", tester.Texts())
 	}
-	if !tester.HasText(locales.WorkspaceQuickKeys()) {
+	if !tester.HasText(locales.SearchKeyNavigate()) || !tester.HasText(locales.SearchKeyClose()) {
 		t.Fatalf("keyboard help missing: %q", tester.Texts())
 	}
 }
@@ -115,9 +116,7 @@ func lastAction(t *testing.T, actions []Action) Action {
 
 // TestSelectedResultIsNotAHover pins the search pane's selection as its own
 // paint: the selected result takes theme.RowSelected, a hovered one the shared
-// row hover, and the two differ from each other and from the page. The pane
-// used to draw selection with the hover fill, so there was no way to see where
-// the next Enter would go.
+// row hover, and the two differ from each other and from the page.
 func TestSelectedResultIsNotAHover(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
@@ -135,7 +134,7 @@ func TestSelectedResultIsNotAHover(t *testing.T) {
 			tester := ui.NewTesterWith(func(c *ui.Context) {
 				th = *c.Theme()
 				render(c, &state, view, func(Action) {})
-			}, 900, 700, ui.TesterOptions{Dark: dark})
+			}, 1200, 900, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 			tester.Frame()
 			img := tester.Image()
 
@@ -157,6 +156,16 @@ func TestSelectedResultIsNotAHover(t *testing.T) {
 				t.Fatalf("the selected result is the page: %+v", got)
 			}
 
+			// The unselected row's media slot is a filled 40 DIP tile, not an
+			// empty gap: its left edge sits 50 DIP left of the title's ink.
+			tile := pixel(img, int(other.X)-49, int(other.Y+other.H/2))
+			if want := over(theme.RowSelected(dark), page); !nearColor(tile, want, 3) {
+				t.Fatalf("media slot = %+v, want the row tile %+v over the pane", tile, want)
+			}
+			if tile == page {
+				t.Fatalf("the media slot is empty: %+v", tile)
+			}
+
 			tester.Move(other.X+other.W/2, other.Y+other.H/2)
 			tester.Frame()
 			img = tester.Image()
@@ -171,6 +180,239 @@ func TestSelectedResultIsNotAHover(t *testing.T) {
 				t.Fatalf("the hovered result is the page: %+v", hover)
 			}
 		})
+	}
+}
+
+// TestKeyboardMovesSelection drives the same arrow and Ctrl+N/P paths a
+// reader uses, and checks both the index and the paint of the row it lands
+// on.
+func TestKeyboardMovesSelection(t *testing.T) {
+	state := newState()
+	state.show()
+	state.setQuery("needle")
+	view := View{Availability: Ready, Results: []Result{
+		{Path: "notes/a.md", Title: "Alpha", PathLabel: "notes/a.md"},
+		{Path: "notes/b.md", Title: "Bravo", PathLabel: "notes/b.md"},
+		{Path: "notes/c.md", Title: "Charlie", PathLabel: "notes/c.md"},
+	}}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		render(c, &state, view, func(Action) {})
+	}, 1200, 900, ui.TesterOptions{Dark: true, Preferences: ui.Preferences{ReduceMotion: true}})
+	tester.Frame()
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	if state.selection() != 2 {
+		t.Fatalf("selection after two Downs = %d, want 2", state.selection())
+	}
+	if !selectedWash(t, tester, "Charlie") {
+		t.Fatal("the third row does not carry the selection wash")
+	}
+	if selectedWash(t, tester, "Alpha") {
+		t.Fatal("the first row still carries the selection wash")
+	}
+	tester.Key(ui.Ctrl, ui.KeyN)
+	tester.Frame()
+	if state.selection() != 0 {
+		t.Fatalf("selection after Ctrl+N from the last row = %d, want 0", state.selection())
+	}
+	tester.Key(0, ui.KeyUp)
+	tester.Frame()
+	if state.selection() != 2 {
+		t.Fatalf("selection after Up from the first row = %d, want 2", state.selection())
+	}
+}
+
+// selectedWash samples the pane just left of a row's title, past its glyph.
+func selectedWash(t *testing.T, tester *ui.Tester, title string) bool {
+	t.Helper()
+	r, ok := tester.Find(title)
+	if !ok {
+		t.Fatalf("row %q is missing; texts=%q", title, tester.Texts())
+	}
+	img := tester.Image()
+	got := pixel(img, int(r.X)-2, int(r.Y+r.H/2))
+	return nearColor(got, theme.RowSelected(true).Over(theme.Paper(true)), 3)
+}
+
+// TestSurfaceGeometry pins the frame's numbers to the reference's measured
+// ones, and the row count the settled pane can hold.
+func TestSurfaceGeometry(t *testing.T) {
+	want := surfaceMetrics{
+		paneW: 686, paneH: 640, paneRadius: 16,
+		fieldH: 56, stripH: 44, sectionH: 36, rowH: 56, footerH: 40,
+		rowInset: 10, rowRadius: 10, rowPad: 12, rowGap: 12,
+		slotSize: 40, slotRadius: 10, glyphSize: 20,
+		chipH: 28, chipRadius: 7, modeH: 22, modeRadius: 6, vaultH: 24, keycapH: 20,
+	}
+	if surface != want {
+		t.Fatalf("surface = %+v, want %+v", surface, want)
+	}
+	listH := surface.paneH - (surface.fieldH + surface.stripH + surface.sectionH + surface.footerH + 3)
+	if got := int(listH / surface.rowH); got != 8 {
+		t.Fatalf("settled list holds %d rows, want 8 (list height %v)", got, listH)
+	}
+	if surface.slotSize >= surface.rowH {
+		t.Fatalf("the media slot (%v) does not fit inside a row (%v)", surface.slotSize, surface.rowH)
+	}
+	if got := surface.rowInset + surface.rowPad; got != 22 {
+		t.Fatalf("the section header edge = %v, want the slot's 22", got)
+	}
+}
+
+// TestKeycapRendering draws one key and measures the box around its glyph,
+// rather than trusting the row's number alone.
+func TestKeycapRendering(t *testing.T) {
+	var th ui.Theme
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		th = *c.Theme()
+		ui.Box(c).Fill().Background(theme.Paper(true)).Children(func() {
+			ui.Row(c).Padding(20).Children(func() {
+				keycap(c, "Esc", th.Surface, th.TextMuted)
+			})
+		})
+	}, 240, 120, ui.TesterOptions{Dark: true})
+	tester.Frame()
+	r, ok := tester.Find("Esc")
+	if !ok {
+		t.Fatalf("the keycap glyph is missing; texts=%q", tester.Texts())
+	}
+	img := tester.Image()
+	fill := th.Surface
+	got := pixel(img, int(r.X-4), int(r.Y+r.H/2))
+	if !nearColor(got, fill, 3) {
+		t.Fatalf("keycap fill = %+v, want the surface token %+v", got, fill)
+	}
+	// The vertical centre of the key must run exactly the keycap height.
+	x := int(r.X) - 3
+	run := 0
+	for y := 0; y < 120; y++ {
+		if nearColor(pixel(img, x, y), fill, 3) {
+			run++
+		}
+	}
+	if run < int(surface.keycapH)-1 || run > int(surface.keycapH)+1 {
+		t.Fatalf("keycap height = %d px, want about %v", run, surface.keycapH)
+	}
+}
+
+// TestSurfaceMotionEndpoints pins both ends of the open and the close: the
+// pane never grows from zero, and the open's first frame is already visible.
+func TestSurfaceMotionEndpoints(t *testing.T) {
+	if surfaceOpenDuration != 180_000_000 || surfaceCloseDuration != 170_000_000 {
+		t.Fatalf("durations = %v/%v, want 180/170ms", surfaceOpenDuration, surfaceCloseDuration)
+	}
+	openStartScale, openStartAlpha := surfacePose(0, false)
+	openEndScale, openEndAlpha := surfacePose(1, false)
+	closeStartScale, closeStartAlpha := surfacePose(1, true)
+	closeEndScale, closeEndAlpha := surfacePose(0, true)
+
+	if openStartScale != surfaceOpenScale {
+		t.Fatalf("open starts at scale %v, want the chosen %v", openStartScale, surfaceOpenScale)
+	}
+	if openStartAlpha != surfaceOpenOpacity {
+		t.Fatalf("open starts at alpha %v, want the chosen %v", openStartAlpha, surfaceOpenOpacity)
+	}
+	if openStartScale < 0.97 || openStartScale > 0.985 || openStartAlpha <= 0 {
+		t.Fatalf("open start %v/%v is outside the 0.97..0.985 visible range", openStartScale, openStartAlpha)
+	}
+	if openEndScale != 1 || openEndAlpha != 1 {
+		t.Fatalf("open ends at %v/%v, want 1/1", openEndScale, openEndAlpha)
+	}
+	if closeStartScale != 1 || closeStartAlpha != 1 {
+		t.Fatalf("close starts at %v/%v, want 1/1", closeStartScale, closeStartAlpha)
+	}
+	if closeEndScale != surfaceOpenScale {
+		t.Fatalf("close ends at scale %v, want the chosen %v", closeEndScale, surfaceOpenScale)
+	}
+	if closeEndAlpha != 0 {
+		t.Fatalf("close ends at alpha %v, want 0", closeEndAlpha)
+	}
+}
+
+// TestHandleStaysVisibleThroughTheClose proves the overlay pass still has a
+// surface to draw after IsOpen goes false.
+func TestHandleStaysVisibleThroughTheClose(t *testing.T) {
+	h := NewHandle()
+	h.Open()
+	if !h.IsOpen() || !h.Visible() {
+		t.Fatal("a new handle is not open and visible")
+	}
+	h.Close()
+	if h.IsOpen() {
+		t.Fatal("Close left the logical pane open")
+	}
+	if !h.Visible() {
+		t.Fatal("Close hid the pane at once; there is nothing for the fade to draw")
+	}
+}
+
+// TestSurfaceCloseStaysVisibleUntilTheEnd proves the close is a motion, not
+// a cut: the pane is still visible at its near endpoint, and only disappears
+// once the clock has crossed the whole duration.
+func TestSurfaceCloseStaysVisibleUntilTheEnd(t *testing.T) {
+	st := newState()
+	st.show()
+	base := time.Unix(1000, 0)
+	if p, _, _ := st.motion(base, false); p != 0 {
+		t.Fatalf("first open frame p = %v, want 0", p)
+	}
+	st.close()
+	p, closing, done := st.motion(base, false)
+	if !closing || done || p != 1 || !st.visible {
+		t.Fatalf("close start = p %v closing %v done %v visible %v, want 1/true/false/true", p, closing, done, st.visible)
+	}
+	p, _, done = st.motion(base.Add(surfaceCloseDuration/2), false)
+	if done || p <= 0 || p >= 1 || !st.visible {
+		t.Fatalf("close middle = p %v done %v visible %v, want between 0 and 1 and visible", p, done, st.visible)
+	}
+	_, _, done = st.motion(base.Add(surfaceCloseDuration), false)
+	if !done {
+		t.Fatal("the close did not finish after its duration")
+	}
+	st.show()
+	st.close()
+	if _, _, done := st.motion(base, true); !done {
+		t.Fatal("reduce motion did not settle the close at once")
+	}
+}
+
+// TestScopeAndSortProjectTheList proves the chip strip filters and the sort
+// control reorders, without touching the engine's hit order in View.
+func TestScopeAndSortProjectTheList(t *testing.T) {
+	state := newState()
+	state.show()
+	state.setQuery("needle")
+	view := View{Availability: Ready, Results: []Result{
+		{Path: "Projects/Atlas/Overview.md", Title: "Zulu", PathLabel: "Projects/Atlas/Overview.md"},
+		{Path: "Journal/Day one.md", Title: "Alpha", PathLabel: "Journal/Day one.md"},
+		{Path: "Projects/Search.md", Title: "Bravo", PathLabel: "Projects/Search.md"},
+		{Path: "Home.md", Title: "Charlie", PathLabel: "Home.md"},
+	}}
+	if got := state.scopes(view); fmt.Sprint(got) != "[Projects Journal]" {
+		t.Fatalf("scopes = %v, want [Projects Journal]", got)
+	}
+	deep := View{Availability: Ready, Results: []Result{
+		{Path: "A/one.md"}, {Path: "A/two.md"}, {Path: "B/one.md"}, {Path: "B/two.md"},
+		{Path: "C/one.md"}, {Path: "C/two.md"}, {Path: "D/one.md"}, {Path: "E/one.md"}, {Path: "F/one.md"},
+	}}
+	if got := state.scopes(deep); fmt.Sprint(got) != "[A B C D]" {
+		t.Fatalf("deep scopes = %v, want the four with the most hits [A B C D]", got)
+	}
+	state.setScope("Projects")
+	items := state.items(view)
+	if len(items) != 2 || items[0] != 0 || items[1] != 2 {
+		t.Fatalf("scoped items = %v, want [0 2]", items)
+	}
+	state.setScope("")
+	state.toggleSort()
+	items = state.items(view)
+	want := []int{1, 2, 3, 0}
+	for i := range want {
+		if items[i] != want[i] {
+			t.Fatalf("title-sorted items = %v, want %v", items, want)
+		}
 	}
 }
 

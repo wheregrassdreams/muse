@@ -93,6 +93,9 @@ func (h *Host) ClosePanel() {
 
 func (h *Host) IsOpen() bool { return h != nil && h.view.IsOpen() }
 
+// Visible includes the close's 170 ms; see Handle.Visible.
+func (h *Host) Visible() bool { return h != nil && h.view.Visible() }
+
 func (h *Host) Query() string {
 	if h == nil {
 		return ""

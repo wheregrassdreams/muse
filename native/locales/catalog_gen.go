@@ -817,6 +817,98 @@ func SearchMatchCount(count int) string {
 	return Catalog.Format(i18n.Locale(), "searchMatchCount", map[string]any{"count": count})
 }
 
+// SearchFieldPlaceholder says "搜索"
+// in the language the app shows.
+func SearchFieldPlaceholder() string {
+	return Catalog.Format(i18n.Locale(), "searchFieldPlaceholder", nil)
+}
+
+// SearchFieldHint says "/ 筛选…"
+// in the language the app shows.
+func SearchFieldHint() string { return Catalog.Format(i18n.Locale(), "searchFieldHint", nil) }
+
+// SearchSectionResults says "{count, plural, other {# 条结果}}"
+// in the language the app shows.
+func SearchSectionResults(count int) string {
+	return Catalog.Format(i18n.Locale(), "searchSectionResults", map[string]any{"count": count})
+}
+
+// SearchSectionRecent says "最近打开"
+// in the language the app shows.
+func SearchSectionRecent() string { return Catalog.Format(i18n.Locale(), "searchSectionRecent", nil) }
+
+// SearchRecentEmptyHint says "输入关键词，搜索整个笔记库。"
+// in the language the app shows.
+func SearchRecentEmptyHint() string {
+	return Catalog.Format(i18n.Locale(), "searchRecentEmptyHint", nil)
+}
+
+// SearchSortNatural says "最近"
+// in the language the app shows.
+func SearchSortNatural() string { return Catalog.Format(i18n.Locale(), "searchSortNatural", nil) }
+
+// SearchSortRelevance says "相关度"
+// in the language the app shows.
+func SearchSortRelevance() string { return Catalog.Format(i18n.Locale(), "searchSortRelevance", nil) }
+
+// SearchSortTitle says "标题"
+// in the language the app shows.
+func SearchSortTitle() string { return Catalog.Format(i18n.Locale(), "searchSortTitle", nil) }
+
+// SearchSortTooltip says "切换排序"
+// in the language the app shows.
+func SearchSortTooltip() string { return Catalog.Format(i18n.Locale(), "searchSortTooltip", nil) }
+
+// SearchFilterAll says "全部"
+// in the language the app shows.
+func SearchFilterAll() string { return Catalog.Format(i18n.Locale(), "searchFilterAll", nil) }
+
+// SearchFilterScopeLabel says "搜索范围"
+// in the language the app shows.
+func SearchFilterScopeLabel() string {
+	return Catalog.Format(i18n.Locale(), "searchFilterScopeLabel", nil)
+}
+
+// SearchClear says "清除搜索"
+// in the language the app shows.
+func SearchClear() string { return Catalog.Format(i18n.Locale(), "searchClear", nil) }
+
+// SearchClose says "关闭搜索"
+// in the language the app shows.
+func SearchClose() string { return Catalog.Format(i18n.Locale(), "searchClose", nil) }
+
+// SearchTypeImage says "图片"
+// in the language the app shows.
+func SearchTypeImage() string { return Catalog.Format(i18n.Locale(), "searchTypeImage", nil) }
+
+// SearchTypeFile says "文件"
+// in the language the app shows.
+func SearchTypeFile() string { return Catalog.Format(i18n.Locale(), "searchTypeFile", nil) }
+
+// SearchEmptyTitle says "没有结果"
+// in the language the app shows.
+func SearchEmptyTitle() string { return Catalog.Format(i18n.Locale(), "searchEmptyTitle", nil) }
+
+// SearchEmptyHint says "换个关键词，或切换到字面量搜索。"
+// in the language the app shows.
+func SearchEmptyHint() string { return Catalog.Format(i18n.Locale(), "searchEmptyHint", nil) }
+
+// SearchKeyNavigate says "导航"
+// in the language the app shows.
+func SearchKeyNavigate() string { return Catalog.Format(i18n.Locale(), "searchKeyNavigate", nil) }
+
+// SearchKeySelect says "选择"
+// in the language the app shows.
+func SearchKeySelect() string { return Catalog.Format(i18n.Locale(), "searchKeySelect", nil) }
+
+// SearchKeyOpen says "打开"
+// in the language the app shows.
+func SearchKeyOpen() string { return Catalog.Format(i18n.Locale(), "searchKeyOpen", nil) }
+
+// SearchKeyClose says "关闭"
+// in the language the app shows.
+func SearchKeyClose() string { return Catalog.Format(i18n.Locale(), "searchKeyClose", nil) }
+
 // CollectionInbox says "收件箱"
 // in the language the app shows.
 func CollectionInbox() string { return Catalog.Format(i18n.Locale(), "collectionInbox", nil) }
