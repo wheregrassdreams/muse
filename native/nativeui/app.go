@@ -229,7 +229,8 @@ type App struct {
 	tabsDrag tabsui.DragState
 	// tabPress is the pill's squeeze while it is held, tabPressed what the
 	// strip reported this frame, and tabHover the pill the pointer rests on;
-	// tabPreview owns the card's dwell, slide and leave grace.
+	// tabPreview owns the card's dwell, slide and leave grace. Its muted field
+	// holds the pill a click just settled, so that visit raises no card.
 	tabPress   tabsui.Press
 	tabPressed tabsui.Pressed
 	tabHold    tabPressState

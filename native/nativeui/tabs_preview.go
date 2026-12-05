@@ -16,7 +16,7 @@ import (
 // same dwell the wiki-link preview uses, a leave keeps the card alive for the
 // same grace, and the card is the note's page in a mat, not a tooltip.
 const (
-	tabPreviewDwell = 450 * time.Millisecond
+	tabPreviewDwell = 700 * time.Millisecond
 	tabPreviewLeave = 220 * time.Millisecond
 	tabPreviewIn    = 120 * time.Millisecond
 	tabPreviewOut   = 110 * time.Millisecond
@@ -45,6 +45,10 @@ type tabPreviewState struct {
 	shown   bool
 	closing time.Time
 	opened  time.Time
+
+	// muted is the pill a click just settled. The visit that began with a
+	// click raises no card; the mute lifts when the pointer leaves that pill.
+	muted string
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
 	// driven by the house spring (workbench/framework/motion) so the frame
@@ -88,6 +92,17 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	now := c.Now()
 	st := &a.tabPreview
 	hover := a.tabHover
+	// A pill the pointer just clicked is not asking for a preview: the click
+	// already did what the card would describe. The mute lifts as soon as the
+	// pointer rests on another pill, or leaves this one, so the card is only
+	// suppressed for the visit that began with a click — an active pill whose
+	// title is truncated can still be previewed by coming back to it.
+	if st.muted != "" && (!hover.Valid || hover.TabID != st.muted) {
+		st.muted = ""
+	}
+	if hover.Valid && hover.TabID == st.muted {
+		hover = tabs.Hover{}
+	}
 
 	if hover.Valid {
 		if hover.TabID != st.tabID {

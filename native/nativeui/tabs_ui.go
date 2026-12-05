@@ -109,6 +109,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
+			// The click speaks for the pill: a card describing where it goes
+			// would arrive after the jump it describes.
+			a.tabPreview.muted = action.TabID
 			// A click on a pill moves that window's tab, not the shared
 			// workspace's: the source window keeps the tab it was showing.
 			if session != nil {
