@@ -83,10 +83,11 @@ type ViewModel struct {
 	// not every frame: a large vault's folder list should cost one walk per
 	// menu, not one per frame.
 	MoveFolders func() []string
-	// TypeEdit is the type row being renamed and its draft label. The host
-	// owns it so the field keeps its text between frames.
-	TypeEdit *TypeEdit
-	Labels   Labels
+	// Rename is the one row being renamed in place, with its draft. The host
+	// owns it so the field keeps its text between frames; the row it names
+	// draws its own label as the field.
+	Rename *RenameEdit
+	Labels Labels
 	// Width is the panel's own width. The brand row derives its name's room
 	// from it: the panel less the sidebar's edge padding, the badge, the
 	// chevron and the action cluster, with the gap between them reserved.
@@ -116,14 +117,6 @@ type DropState struct {
 	// seen is this frame's report: a row that claims the spring sets it, and
 	// the tree clears the spring when no row did.
 	seen bool
-}
-
-// TypeEdit is a type row's in-place rename: the collection ID, which is also
-// the frontmatter value the row filters by, and the draft label. Only the
-// shown label changes; no note is touched.
-type TypeEdit struct {
-	CollectionID string
-	Draft        string
 }
 
 // Labels carries the visible text of the sidebar. Empty fields fall back to
@@ -278,14 +271,18 @@ const (
 	// RenameTypeEverywhere opens the vault-wide type rename; CollectionID is
 	// set. Unlike RenameType it rewrites every note's frontmatter value.
 	RenameTypeEverywhere
-	// TypeRenameDraft carries the label being typed; CollectionID and Label
-	// are set.
-	TypeRenameDraft
-	// CommitTypeRename stores the typed display label, an empty one dropping
-	// the override; CollectionID and Label are set.
-	CommitTypeRename
-	// CancelTypeRename drops the draft without storing it.
-	CancelTypeRename
+	// RenameTreeRow starts editing a folder's or a note's name in place; Path
+	// is set.
+	RenameTreeRow
+	// RenameVault starts editing the vault's shown name in the brand row.
+	RenameVault
+	// RenameDraft carries the name being typed.
+	RenameDraft
+	// CommitRename stores the typed name; an empty one keeps the previous
+	// name.
+	CommitRename
+	// CancelRename drops the draft without storing it.
+	CancelRename
 )
 
 // Action is a typed sidebar intent. Only the fields the kind needs are set.
@@ -295,7 +292,8 @@ type Action struct {
 	Path         string
 	TargetPath   string
 	CommandID    string
-	// Label is the row's shown title, for the text of a copied link.
+	// Label carries the typed name of a rename, or the row's shown title for
+	// the text of a copied link.
 	Label string
 }
 
@@ -422,6 +420,12 @@ const (
 	// and stays inside the icon store's 256-byte value limit even in a script
 	// that spends four bytes per rune.
 	maxTypeNameRunes = 64
+	// maxTreeNameRunes bounds a folder's or note's typed name; the file
+	// system's 255-byte limit is the real one, and the field counts runes.
+	maxTreeNameRunes = 128
+	// maxVaultNameRunes bounds the vault's shown name, which is a display
+	// name and not a path segment.
+	maxVaultNameRunes = 128
 )
 
 // navRowOptions are the parts a navigation row shows only when its host asks:
@@ -456,7 +460,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	ui.Column(c).Fill().Background(ui.Transparent).
 		Padding(theme.WindowEdgeInset, sidebarEdgePad, theme.WindowEdgeInset, sidebarTrailingPad).Children(func() {
 		dragRow(c)
-		_ = brandRow(c, model, labels, dispatch)
+		_ = brandRow(c, model, labels, model.Rename, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections
 		// are separated by room alone, and the eyebrow above each one names
 		// it. divider(c) is where it goes if the space stops being enough.
@@ -493,7 +497,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					onToggle:  func() { emit(dispatch, Action{Kind: ToggleTypes}) },
 				})
 				if !model.TypesCollapsed {
-					typeRows(c, model.Types, model.TypeEdit, labels, dispatch)
+					typeRows(c, model.Types, model.Rename, labels, dispatch)
 				}
 			}
 			sectionGap(c)
@@ -505,7 +509,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				onToggle:  func() { emit(dispatch, Action{Kind: ToggleFolders}) },
 			})
 			if !model.FoldersCollapsed {
-				treeRows(c, model.Tree, model.TreeReflow, model.Drop, model.MoveFolders, labels, dispatch)
+				treeRows(c, model.Tree, model.Rename, model.TreeReflow, model.Drop, model.MoveFolders, labels, dispatch)
 			}
 		})
 		footer(c, labels, dispatch)
@@ -530,7 +534,7 @@ type brandRects struct {
 	nameShown         bool
 }
 
-func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Action)) brandRects {
+func brandRow(c *ui.Context, model ViewModel, labels Labels, rename *RenameEdit, dispatch func(Action)) brandRects {
 	t := c.Theme()
 	dark := t.Dark
 	var rects brandRects
@@ -558,11 +562,19 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		// menu's own first action — while the tooltip says which vault it is.
 		pill := ui.Row(c).Key("sidebar-brand").Shrink(0).Height(brandPillH).Radius(brandPillPadH).
 			Padding(0, brandPillPad).Gap(brandGap).AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).Label(labels.SwitchVault).Tooltip(brandTooltip(model))
+			Cursor(ui.CursorPointer)
+		// While the name is the field, the pill is not one named control: a
+		// named group treats its text as the group's, and a menu button prunes
+		// its subtree, so the field inside it would vanish from the
+		// accessibility tree. The row keeps its fill and its place.
+		vaultEditing := rename != nil && rename.Kind == RenameKindVault
+		if !vaultEditing {
+			pill.Label(labels.SwitchVault).Tooltip(brandTooltip(model))
+			pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
+		}
 		if pill.Hovered() {
 			pill.Background(hoverFill(t))
 		}
-		pill.Menu(func(menu *ui.Menu) { vaultMenuItems(menu, model, labels, dispatch) })
 		pill.Children(func() {
 			rects.badge = logo(c, dark)
 			if layout.Shown {
@@ -574,9 +586,13 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				// The panel's title runs at the same size as its items: the row's
 				// air and its position carry the hierarchy, and a smaller title
 				// read as one more item rather than as the column's name.
-				rects.name = ui.Text(c, label).FontSize(brandTypeSize).FontWeight(500).
-					TextColor(theme.SidebarText(dark)).SingleLine().
-					MaxWidth(layout.Width).Bounds()
+				if vaultEditing {
+					rects.name = vaultRenameField(c, rename, textWidth, layout.Width, dark, dispatch).Bounds()
+				} else {
+					rects.name = ui.Text(c, label).FontSize(brandTypeSize).FontWeight(500).
+						TextColor(theme.SidebarText(dark)).SingleLine().
+						MaxWidth(layout.Width).Bounds()
+				}
 			}
 			rects.menu = vaultChevron(c, dark)
 		})
@@ -639,6 +655,31 @@ func vaultLabel(model ViewModel) string {
 		return name
 	}
 	return appName(model.AppName)
+}
+
+// vaultRenameField draws the brand row's name as the in-place field. Its ring
+// hugs the name rather than the row: the name's room is the pill's, not the
+// panel's, so a short vault does not get a ring wide enough to look like a
+// second pill.
+func vaultRenameField(c *ui.Context, rename *RenameEdit, textWidth, maxWidth float32, dark bool, dispatch func(Action)) ui.Element {
+	// The brand row's gap between the badge and the name is the bleed the
+	// ring spends to the name's left, so the name keeps its column.
+	const bleed float32 = brandGap
+	width := min(textWidth+2*bleed, maxWidth+bleed)
+	return inlineRenameField(c, inlineRename{
+		Edit: rename, Label: locales.FilesRenameTitle(),
+		Size: brandTypeSize, Weight: 500, Ink: theme.SidebarText(dark),
+		MaxLength: maxVaultNameRunes,
+		Height:    brandPillH - 2*inlineRenameInset,
+		Bleed:     bleed, Width: width,
+		OnDraft: func(name string) {
+			emit(dispatch, Action{Kind: RenameDraft, Label: name})
+		},
+		OnCommit: func(name string) {
+			emit(dispatch, Action{Kind: CommitRename, Label: name})
+		},
+		OnCancel: func() { emit(dispatch, Action{Kind: CancelRename}) },
+	})
 }
 
 // brandRowWidth is the width the brand row is laid out in: the panel's width
@@ -732,6 +773,10 @@ func brandTooltip(model ViewModel) string {
 func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func(Action)) {
 	if model.VaultName != "" {
 		menu.Item(model.VaultName).Disabled(true)
+		menu.Separator()
+		if menu.Item(locales.FilesRenameTitle()).Chosen() {
+			emit(dispatch, Action{Kind: RenameVault})
+		}
 		menu.Separator()
 	}
 	if menu.Item(labels.OpenFolder).Chosen() {
@@ -829,12 +874,12 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 	})
 }
 
-func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
+func typeRows(c *ui.Context, types []Collection, rename *RenameEdit, labels Labels, dispatch func(Action)) {
 	ui.Column(c).FillWidth().Shrink(0).Gap(0).Children(func() {
 		for _, folder := range types {
 			folder := folder
-			if edit != nil && edit.CollectionID == folder.ID {
-				typeRenameRow(c, folder, edit, labels, dispatch)
+			if rename != nil && rename.Kind == RenameKindType && rename.ID == folder.ID {
+				typeRenameRow(c, folder, rename, labels, dispatch)
 				continue
 			}
 			navRow(c, folderIcon(folder), folder.Label, folder.Selected, func() {
@@ -859,32 +904,48 @@ func typeRows(c *ui.Context, types []Collection, edit *TypeEdit, labels Labels, 
 	})
 }
 
-// typeRenameRow draws a type row in place with its label as a field: the icon
-// and the row's metrics stay, so the row does not jump as it opens. Escape
-// cancels, and submitting an empty name reverts to the type's own label.
-func typeRenameRow(c *ui.Context, row Collection, edit *TypeEdit, labels Labels, dispatch func(Action)) {
+// typeRenameRow draws a type row with its own label as the field: the same
+// row, icon, ink and metrics, with the accent ring around the text region.
+// Enter commits, Escape cancels, clicking away commits, and an empty name
+// keeps the label the row had.
+func typeRenameRow(c *ui.Context, row Collection, rename *RenameEdit, labels Labels, dispatch func(Action)) ui.Element {
 	t := c.Theme()
+	dark := t.Dark
 	line := ui.Row(c).Key("sidebar-type-rename").FillWidth().Height(rowHeight).Shrink(0).
-		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center).
-		Background(theme.RowSelected(t.Dark))
-	line.ObserveInput(func(event ui.InputEvent) {
-		if event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
-			emit(dispatch, Action{Kind: CancelTypeRename, CollectionID: row.ID})
-		}
-	})
+		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center)
+	switch {
+	case row.Selected:
+		line.Background(theme.RowSelected(dark))
+	case line.Hovered():
+		// The row keeps the fill it had at rest; only the ring is new.
+		line.Background(hoverFill(t))
+	}
+	labelInk, labelWeight := theme.SidebarTextQuiet(dark), 450
+	if row.Selected {
+		labelInk, labelWeight = theme.SidebarText(dark), 500
+	}
 	line.Children(func() {
-		ui.Icon(c, folderIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(t.Dark))
-		draft := edit.Draft
-		ui.TextInput(c.Key("sidebar-type-rename-field"), &draft).FillWidth().MinWidth(0).
-			Height(rowHeight - 4).MaxLength(maxTypeNameRunes).Label(labels.TypeRename).AutoFocus().
-			OnSubmit(func() {
-				emit(dispatch, Action{Kind: CommitTypeRename, CollectionID: row.ID, Label: draft})
+		ui.Icon(c, folderIcon(row)).Size(14, 14).Shrink(0).TextColor(theme.SidebarIcon(dark))
+		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+			inlineRenameField(c, inlineRename{
+				Edit: rename, Label: labels.TypeRename,
+				Size: sidebarTypeSize, Weight: labelWeight, Ink: labelInk,
+				MaxLength: maxTypeNameRunes,
+				Height:    rowHeight - 2*inlineRenameInset,
+				Bleed:     8, Fill: true,
+				OnDraft: func(name string) {
+					emit(dispatch, Action{Kind: RenameDraft, CollectionID: row.ID, Label: name})
+				},
+				OnCommit: func(name string) {
+					emit(dispatch, Action{Kind: CommitRename, CollectionID: row.ID, Label: name})
+				},
+				OnCancel: func() {
+					emit(dispatch, Action{Kind: CancelRename, CollectionID: row.ID})
+				},
 			})
-		// The host keeps the draft, so the next frame shows the same text.
-		if draft != edit.Draft {
-			emit(dispatch, Action{Kind: TypeRenameDraft, CollectionID: row.ID, Label: draft})
-		}
+		})
 	})
+	return line
 }
 
 func collectionIcon(collection Collection) *ui.SVG {
@@ -922,7 +983,7 @@ func rowIcon(row TreeRow) *ui.SVG {
 }
 
 // navRow is a collection or folder row: 32 high, 8 radius, 16 icon, 14 label.
-func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions) {
+func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions) ui.Element {
 	t := c.Theme()
 	dark := t.Dark
 	row := ui.ButtonBase(c).Label(label).FillWidth().Height(rowHeight).Shrink(0).
@@ -970,6 +1031,7 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "icon", Rect: iconEl.Bounds()})
 		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "text", Rect: textEl.Bounds()})
 	}
+	return row
 }
 
 // Zen's folder morph: 300 ms on a sharp ease-out, back and front leaning
@@ -1047,7 +1109,7 @@ func drawFolderMark(c *ui.Context, k float32, tint ui.Color) {
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their
 // depth's indent, files line their icons up under the folder's.
-func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState, moveFolders func() []string, labels Labels, dispatch func(Action)) {
+func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Reflow, drop *DropState, moveFolders func() []string, labels Labels, dispatch func(Action)) {
 	if drop != nil {
 		// A row that wants the spring claims it below; no claim means the drag
 		// left the folder it was opening.
@@ -1076,6 +1138,10 @@ func treeRows(c *ui.Context, rows []TreeRow, reflow *dnd.Reflow, drop *DropState
 				dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 			}
 			ui.Box(c).Translate(0, dy).Children(func() {
+				if rename != nil && rename.Kind == RenameKindTree && rename.ID == row.Path {
+					treeRenameRow(c, row, rename, labels, dispatch)
+					return
+				}
 				treeRow(c, row, drop, moveFolders, dispatch)
 			})
 		}
@@ -1165,9 +1231,67 @@ func springOpen(c *ui.Context, drop *DropState, row TreeRow, dispatch func(Actio
 	emit(dispatch, Action{Kind: ExpandFolder, Path: row.Path})
 }
 
+// treeRenameRow is a tree line whose own title is the field: same height,
+// indent, icon and trailing count, with the accent ring around the text
+// region alone. The row keeps its place; only its label becomes editable.
+func treeRenameRow(c *ui.Context, row TreeRow, rename *RenameEdit, labels Labels, dispatch func(Action)) ui.Element {
+	t := c.Theme()
+	dark := t.Dark
+	indent := float32(max(row.Depth, 0)) * rowIndent
+	line := ui.Row(c).Key("sidebar-tree-rename").FillWidth().Height(rowHeight).Shrink(0).
+		Radius(rowRadius).Padding(0, 8, 0, 8+indent).Gap(6).AlignItems(ui.Center)
+	switch {
+	case row.Selected:
+		line.Background(theme.RowSelected(dark))
+	case line.Hovered():
+		line.Background(hoverFill(t))
+	}
+	ink, weight := theme.SidebarTextQuiet(dark), 450
+	iconInk := theme.SidebarIcon(dark)
+	if row.Selected {
+		ink, weight = theme.SidebarText(dark), 500
+		iconInk = theme.SidebarIconActive(dark)
+	}
+	line.Children(func() {
+		if row.Directory {
+			glyph := icons.Chevron()
+			if row.Expanded {
+				glyph = icons.ChevronDown()
+			}
+			ui.Box(c).Absolute().Left(indent).Top((rowHeight - 12) / 2).Width(rowSlot).Height(12).
+				Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, glyph).Size(9, 9).TextColor(theme.SidebarIconQuiet(dark))
+			})
+		}
+		drawFolderIcon(c, line, row, iconInk)
+		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
+			inlineRenameField(c, inlineRename{
+				Edit: rename, Label: locales.FilesRenameTitle(),
+				Size: sidebarTypeSize, Weight: weight, Ink: ink,
+				MaxLength: maxTreeNameRunes,
+				Height:    rowHeight - 2*inlineRenameInset,
+				Bleed:     6, Fill: true,
+				OnDraft: func(name string) {
+					emit(dispatch, Action{Kind: RenameDraft, Path: row.Path, Label: name})
+				},
+				OnCommit: func(name string) {
+					emit(dispatch, Action{Kind: CommitRename, Path: row.Path, Label: name})
+				},
+				OnCancel: func() {
+					emit(dispatch, Action{Kind: CancelRename, Path: row.Path})
+				},
+			})
+		})
+		if row.Directory && row.Count > 0 && line.Hovered() {
+			drawRowCount(c, row.Count, dark)
+		}
+	})
+	return line
+}
+
 // treeRow is one tree line: 28 high, indented by depth, a chevron for a
 // folder, the file's own icon for a note.
-func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []string, dispatch func(Action)) {
+func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []string, dispatch func(Action)) ui.Element {
 	t := c.Theme()
 	dark := t.Dark
 	title := row.Title
@@ -1257,6 +1381,12 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 				emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
 			}
 		}
+		// The name edits where it is, so the menu opens the row rather than a
+		// dialog: the row stays put and its label becomes the field.
+		m.Separator()
+		if m.Item(locales.FilesRenameTitle()).Chosen() {
+			emit(dispatch, Action{Kind: RenameTreeRow, Path: row.Path})
+		}
 		moveToMenu(m, row.Path, row.Directory, moveFolders, dispatch)
 		m.Separator()
 		// A folder is a place, not a target: it has no link to copy.
@@ -1330,6 +1460,7 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			drawRowCount(c, row.Count, dark)
 		}
 	})
+	return line
 }
 
 // rowCountSize and rowCountInk are the number a row shows at its trailing edge.

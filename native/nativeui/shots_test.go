@@ -25,6 +25,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	vaultfileapp "muse/application/vault/files"
+	"muse/platform/filesystem/vaultfiles"
 )
 
 const (
@@ -93,11 +96,24 @@ func TestShots(t *testing.T) {
 		}
 	}
 	home := filepath.Join(root, "Home.md")
+	// One typed note adds a type row without opening a tab: the inline-edit
+	// scenes need a type in the panel, and the editor scenes should not gain a
+	// fifth tab for it.
+	if err := os.WriteFile(filepath.Join(root, "Typed.md"), []byte("---\ntype: project\n---\n# Typed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
 	a := New()
 	configureVaultPorts(t, a)
+	// The inline-edit scenes rename a note, so the shot app needs the file
+	// operations a window has: a commit would otherwise fail off screen.
+	a.SetDependencies(Dependencies{
+		FileOperations: vaultfileapp.NewFileOperations(vaultfiles.New(func(path string) error {
+			return os.RemoveAll(path)
+		})),
+	})
 	withDocumentPorts(t, a)
 	a.setWorkspace(root)
 	a.requestOpen(home)
@@ -143,17 +159,22 @@ func TestShots(t *testing.T) {
 			t.Fatalf("%s: the tester drew no image", name)
 		}
 		img = shotBackground(img)
-		f, err := os.Create(filepath.Join(dir, name+".png"))
-		if err != nil {
-			t.Fatal(err)
+		writeShot(t, dir, name, img)
+	}
+	// shotPanel writes the sidebar's own column at 2x, enlarged for a review of
+	// a row's ring and type: the full window puts a 12.5 DIP label too small to
+	// judge.
+	shotPanel := func(name string) {
+		t.Helper()
+		img := tt.Image()
+		if img == nil {
+			t.Fatalf("%s: the tester drew no image", name)
 		}
-		if err := png.Encode(f, img); err != nil {
-			_ = f.Close()
-			t.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			t.Fatal(err)
-		}
+		crop := image.Rect(0, 30*shotScale, 380*shotScale, 600*shotScale)
+		crop = crop.Intersect(img.Bounds())
+		panel := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
+		draw.Draw(panel, panel.Bounds(), shotBackground(img), crop.Min, draw.Src)
+		writeShot(t, dir, name+"-panel", panel)
 	}
 	setTheme := func(dark bool) {
 		if dark {
@@ -197,4 +218,100 @@ func TestShots(t *testing.T) {
 	setTheme(true)
 	scrollTo(0)
 	shot("sidebar-tabs-dark")
+
+	// The in-place rename, both appearances and both rows: at rest, mid-edit
+	// with the ring, and after the commit. The panel crops are the frames the
+	// ring is judged in.
+	typeID := ""
+	for _, collection := range a.librarySnapshot.Types {
+		if strings.EqualFold(a.typeShownLabel(collection.ID), "Project") {
+			typeID = collection.ID
+		}
+	}
+	if typeID == "" {
+		t.Fatal("the vault has no Project type row for the inline-edit scenes")
+	}
+	// commitAndSettle commits the field and frames until the row shows the new
+	// name: a note rename goes through the vault's watcher and index, so the
+	// tree catches up a few frames after the file does.
+	commitAndSettle := func(name string) {
+		t.Helper()
+		a.commitRename(name)
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			tt.Frame()
+			if tt.HasText(name) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the row never showed %q; texts=%q", name, tt.Texts())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		tt.Frame()
+	}
+	inlineEditScenes := func(appearance string, dark bool) {
+		t.Helper()
+		setTheme(dark)
+		scrollTo(0)
+		tt.SetFocused(true)
+
+		// A type row: the display label is the field, and only how the row is
+		// shown changes.
+		a.commitTypeLabel(typeID, "")
+		tt.Frame()
+		tt.Frame()
+		shot("inline-type-rest-" + appearance)
+		shotPanel("inline-type-rest-" + appearance)
+		a.beginTypeRename(typeID)
+		tt.Frame()
+		tt.Frame()
+		tt.Frame()
+		shot("inline-type-edit-" + appearance)
+		shotPanel("inline-type-edit-" + appearance)
+		commitAndSettle("Notes")
+		shot("inline-type-commit-" + appearance)
+		shotPanel("inline-type-commit-" + appearance)
+
+		// A note in the tree: the note opened above in the trees, renamed in
+		// place. The two appearances use a different note so one run does not
+		// depend on what the other renamed.
+		// The new names keep the root order (Home, then this note, then Typed),
+		// so the scene shows the row itself rather than a reflow slide.
+		notePath, newName := "Style Notes.md", "Style Notes 2"
+		if appearance == "light" {
+			// A root note, so its row is visible without opening a folder.
+			notePath, newName = "Typed.md", "Typed notes"
+		}
+		tt.Frame()
+		shot("inline-note-rest-" + appearance)
+		shotPanel("inline-note-rest-" + appearance)
+		a.beginTreeRename(notePath)
+		tt.Frame()
+		tt.Frame()
+		shot("inline-note-edit-" + appearance)
+		shotPanel("inline-note-edit-" + appearance)
+		commitAndSettle(newName)
+		shot("inline-note-commit-" + appearance)
+		shotPanel("inline-note-commit-" + appearance)
+	}
+	inlineEditScenes("dark", true)
+	inlineEditScenes("light", false)
+}
+
+// writeShot writes one PNG the way every scene does: the given image, already
+// composed over the checkerboard.
+func writeShot(t *testing.T, dir, name string, img image.Image) {
+	t.Helper()
+	f, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -170,9 +170,10 @@ type App struct {
 	navIconPicker        *naviconpicker.Host
 	navIconAnchor        ui.Element
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
-	// type rows; typeEdit is the type row being renamed, nil when none is.
+	// type rows; rename is the one row being renamed in place, nil when none
+	// is.
 	typeDisplay *typeDisplay
-	typeEdit    *sidebar.TypeEdit
+	rename      *sidebar.RenameEdit
 	// typeRename is the vault-wide type rename dialog, and typeRenameUndo the
 	// last successful run it can reverse. typeRenameWrite is a test seam for
 	// the vault write; nil uses the platform's atomic writer.

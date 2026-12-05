@@ -268,7 +268,7 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 		var texts []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
 			ui.Column(c).Fill().Padding(0, sidebarEdgePad).Children(func() {
-				rects = brandRow(c, model, DefaultLabels(), func(Action) {})
+				rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
 			})
 		}, int(tc.width), 640, ui.TesterOptions{})
 		tt.Frame()
@@ -382,7 +382,7 @@ func TestNoteRowMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{locales.CommonOpen(), "-", locales.FilesRenameTitle(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -401,7 +401,7 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 		t.Fatalf("right click the folder: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.FilesRenameTitle(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -710,7 +710,7 @@ func TestTheBrandNamesTheVault(t *testing.T) {
 		var out []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
 			ui.Column(c).Fill().Padding(0, 10).Children(func() {
-				brandRow(c, model, Labels{}, func(Action) {})
+				brandRow(c, model, Labels{}, nil, func(Action) {})
 			})
 		}, 340, 60, ui.TesterOptions{})
 		tt.Frame()
@@ -733,7 +733,7 @@ func TestTheBrandIsOneGroup(t *testing.T) {
 	var rects brandRects
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, func(Action) {})
+			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 60, ui.TesterOptions{})
 	tt.Frame()
@@ -782,7 +782,7 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 	var rects brandRects
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, func(Action) {})
+			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 80, ui.TesterOptions{})
 	tt.Frame()
@@ -1057,7 +1057,7 @@ func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			treeRows(c, rows, nil, nil, nil, Labels{}, func(Action) {})
+			treeRows(c, rows, nil, nil, nil, nil, Labels{}, func(Action) {})
 		})
 	}, width, 200, ui.TesterOptions{})
 	tt.Frame()
@@ -1302,7 +1302,7 @@ func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
 	}
 	tester.Frame()
 	for _, item := range tester.Menu() {
-		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRename() {
+		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRenameEverywhere() {
 			t.Fatalf("tree row menu offers a type display entry: %q", tester.Menu())
 		}
 	}
@@ -1312,14 +1312,14 @@ func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
 // typed action; the renderer never stores anything itself.
 func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 	model := testModel()
-	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
 	field, ok := tester.Access(locales.SidebarTypeRename())
 	if !ok || field.Value != "Bets" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Bets; texts=%v", field, ok, tester.Texts())
 	}
 	tester.Key(0, ui.KeyEnter)
-	want := []Action{{Kind: CommitTypeRename, CollectionID: "projects", Label: "Bets"}}
+	want := []Action{{Kind: CommitRename, CollectionID: "projects", Label: "Bets"}}
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
@@ -1328,10 +1328,10 @@ func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 // TestTypeRenameFieldCancelsOnEscape: Escape drops the draft.
 func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 	model := testModel()
-	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
 	tester.Key(0, ui.KeyEscape)
-	want := []Action{{Kind: CancelTypeRename, CollectionID: "projects"}}
+	want := []Action{{Kind: CancelRename, CollectionID: "projects"}}
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}

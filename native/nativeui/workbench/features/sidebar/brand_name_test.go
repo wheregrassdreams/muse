@@ -83,7 +83,7 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 			model.Labels = testModel().Labels
 			tt := ui.NewTesterWith(func(c *ui.Context) {
 				ui.Column(c).Fill().Padding(0, sidebarEdgePad).Children(func() {
-					brandRow(c, model, model.Labels, func(Action) {})
+					brandRow(c, model, model.Labels, nil, func(Action) {})
 				})
 			}, width, 640, ui.TesterOptions{Dark: true})
 			tt.Frame()
@@ -136,7 +136,7 @@ func TestBrandRowKeepsItsContentInsideItsOwnBand(t *testing.T) {
 			var rects brandRects
 			tt := ui.NewTesterWith(func(c *ui.Context) {
 				ui.Column(c).Fill().Children(func() {
-					rects = brandRow(c, model, DefaultLabels(), func(Action) {})
+					rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
 				})
 			}, int(width), 200, ui.TesterOptions{Dark: true})
 			tt.Frame()

@@ -10,6 +10,7 @@ import (
 	mdoc "muse/markdown"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/linkpreview"
+	"muse/nativeui/workbench/features/sidebar"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
@@ -54,9 +55,9 @@ func (a *App) refreshLibrary() {
 	}
 	// A rename does not outlive the type it edits: a snapshot without it has
 	// no row to hold the field.
-	if a.typeEdit != nil {
-		if _, ok := a.librarySnapshot.Collection(a.typeEdit.CollectionID); !ok {
-			a.typeEdit = nil
+	if a.rename != nil && a.rename.Kind == sidebar.RenameKindType {
+		if _, ok := a.librarySnapshot.Collection(a.rename.ID); !ok {
+			a.rename = nil
 		}
 	}
 }

@@ -29,7 +29,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	// a name and not a path either.
 	vaultName, vaultPath := "", ""
 	if a.root != "" {
-		vaultName, vaultPath = filepath.Base(a.root), a.root
+		vaultName, vaultPath = a.vaultShownName(), a.root
 	}
 	model := sidebar.ViewModel{
 		AppName:    "Muse",
@@ -44,7 +44,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		TreeReflow:       &a.sidebarReflow,
 		Drop:             &a.sidebarDrop,
 		MoveFolders:      a.moveVaultFolders,
-		TypeEdit:         a.typeEdit,
+		Rename:           a.rename,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
@@ -166,12 +166,16 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.beginTypeRename(action.CollectionID)
 		case sidebar.RenameTypeEverywhere:
 			a.openTypeRenameEverywhere(action.CollectionID)
-		case sidebar.TypeRenameDraft:
-			a.updateTypeRenameDraft(action.CollectionID, action.Label)
-		case sidebar.CommitTypeRename:
-			a.commitTypeRename(action.CollectionID, action.Label)
-		case sidebar.CancelTypeRename:
-			a.cancelTypeRename()
+		case sidebar.RenameTreeRow:
+			a.beginTreeRename(action.Path)
+		case sidebar.RenameVault:
+			a.beginVaultRename()
+		case sidebar.RenameDraft:
+			a.updateRenameDraft(action.Label)
+		case sidebar.CommitRename:
+			a.commitRename(action.Label)
+		case sidebar.CancelRename:
+			a.cancelRename()
 		}
 	})
 }

@@ -153,7 +153,9 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	}
 	name := locales.DocumentUntitled()
 	if a.root != "" {
-		name = filepath.Base(a.root)
+		// The vault's own display name first, as the sidebar's brand row reads
+		// it; the folder's name when the vault has none.
+		name = a.vaultShownName()
 	} else if path := a.documentPath(); path != "" {
 		name = filepath.Base(filepath.Dir(path))
 	}
