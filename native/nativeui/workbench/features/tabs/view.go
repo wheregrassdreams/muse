@@ -671,8 +671,8 @@ func (j *Join) Paint(surface ui.Element, pageInset float32) {
 }
 
 // draw paints the tongue: the page's surface from the pill's bottom edge to
-// the page's first pixel, and the two feet where the tab's bottom corners are
-// cut back by the bar.
+// the page's first pixel, where the paper flares out and the bar fills the
+// two coves beside it.
 func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32) {
 	pill := j.Pill.Bounds()
 	clip := j.Clip.Bounds()
@@ -693,32 +693,51 @@ func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32) {
 	if x1 <= x0 {
 		return
 	}
-	// A tab scrolling out of the strip leaves no tongue behind it.
+	left, right := x0, x1
+	// A tab scrolling out of the strip leaves no flare behind it.
 	x0 = max(x0, clip.X, room.X)
 	x1 = min(x1, clip.X+clip.W, room.X+room.W)
 	if x1-x0 <= 0 {
 		return
 	}
-	// The join paints after the bar and after the card's own paper and
-	// outline, so the bar has to be laid back down behind the feet. This is
-	// the bar, not the tab: the paper's only silhouette is the one path below,
-	// and the ground is what its two bottom corners are cut out of.
-	p.Fill(ui.Rect{X: x0, Y: top, W: x1 - x0, H: page - top}, j.Surface, 0)
-	// One closed path is the whole tab from the pill's bottom to the page's
-	// first pixel. Its sides are the pill's sides, so its width never changes;
-	// only the last r of height curves, into the two feet. The top corners are
-	// square because the pill above them already owns the tab's rounded top:
-	// the join is painted after the pill, so a path that started at the pill's
-	// top would cover its label and its own outline.
+	const eps = 0.01
+	showLeft, showRight := x0 <= left+eps, x1 >= right-eps
 	r := min(tabGap, page-top)
+	gx0, gx1 := x0, x1
+	if showLeft {
+		gx0 -= r
+	}
+	if showRight {
+		gx1 += r
+	}
+	// The join paints after the bar and after the card's own paper and
+	// outline, so the bar has to be laid back down where the paper flares.
+	// This is the bar, not the tab: the paper's only silhouette is the one
+	// path below, and the ground is what its flared corners leave visible.
+	p.Fill(ui.Rect{X: gx0, Y: page - r, W: gx1 - gx0, H: r}, j.Surface, 0)
+	// One closed path is the whole tab from the pill's bottom to the page's
+	// first pixel. The sides are the pill's sides; at the page line the paper
+	// flares r DIP outward on each visible side, so the bar between the flare
+	// and the tab is a concave cove. The top corners are square because the
+	// pill above already owns the tab's rounded top: the join is painted after
+	// the pill, so a path that started at its top would cover its label and
+	// its own outline.
 	const k = 0.5522847498
 	var q ui.Path
 	q.MoveTo(x0, top)
 	q.LineTo(x1, top)
-	q.LineTo(x1, page-r)
-	q.CubeTo(x1, page-r+k*r, x1-r+k*r, page, x1-r, page)
-	q.LineTo(x0+r, page)
-	q.CubeTo(x0+r-k*r, page, x0, page-r+k*r, x0, page-r)
+	if showRight {
+		q.LineTo(x1, page-r)
+		q.CubeTo(x1, page-r+k*r, x1+r-k*r, page, x1+r, page)
+	} else {
+		q.LineTo(x1, page)
+	}
+	if showLeft {
+		q.LineTo(x0-r, page)
+		q.CubeTo(x0-r+k*r, page, x0, page-r+k*r, x0, page-r)
+	} else {
+		q.LineTo(x0, page)
+	}
 	q.LineTo(x0, top)
 	q.Close()
 	p.FillPath(&q, j.Paper)
