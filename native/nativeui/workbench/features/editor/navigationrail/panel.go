@@ -200,26 +200,25 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	// The surface arrives almost at its size: the box starts at PanelOpenGrow of
-	// the full rect and settles the last few DIP, so opening is a breath rather
-	// than a transformation, and the ink carries most of the change. Closing is
-	// a dissolve only — the box holds still while the ink leaves — because two
-	// stages on the way out read as a delay.
+	// Scale and fade, the way a popover anchored to its trigger arrives: the
+	// surface is laid out once at its final size and then transformed, so no
+	// row ever re-measures while it opens. The transform's origin is the
+	// element's top-left, so the left edge is placed at right-width*scale to
+	// keep the right edge on the rail, and the top by the same rule to keep it
+	// centred on the tooth.
 	grow := ease
 	if !p.On {
 		grow = 1
 	}
-	// The box grows on both axes, but the content keeps its final size and is
-	// pinned to the box's right edge: the surface is revealed out from under
-	// the rail instead of re-laying every row while it opens. That is the
-	// reveal a popover anchored to its trigger has — the text does not re-wrap,
-	// it is uncovered.
 	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
-	w := width * scale
-	h := height * scale
-	boxTop := top + (height-h)/2
-	p.Box = ui.Rect{X: right - w, Y: boxTop, W: w, H: h}
-	inner := max(w-2*PanelPad, 0)
+	boxW, boxH := width, height
+	boxLeft := right - boxW*scale
+	boxTop := top + height*(1-scale)/2
+	p.Box = ui.Rect{X: boxLeft, Y: boxTop, W: boxW * scale, H: boxH * scale}
+	// One width for every measure inside the surface: the box's rect is the
+	// animated one, and reading a width from it is what made the wash narrower
+	// than its rows.
+	inner := max(width-2*PanelPad, 0)
 	p.advanceWash(frame, inner, now)
 
 	// The frame fades with the ink: a background and a hairline held at full
@@ -227,17 +226,18 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	// last frames of a close. The shadow falls off faster than the surface —
 	// squared — because a shadow is a wide, soft thing and it outlives its box
 	// for a visible beat otherwise.
-	box := ui.Box(ctx).Absolute().Left(right-w).Top(boxTop).Width(w).Height(h).
+	box := ui.Box(ctx).Absolute().Left(boxLeft).Top(boxTop).Width(boxW).Height(boxH).
 		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
 		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
-		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil*p.Veil)).Clip()
+		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil*p.Veil)).
+		Scale(scale, scale).Clip()
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
 		// the one visible first; the growing box clips the rest. The width, by
 		// contrast, is laid out for real: a row truncates while it arrives
 		// instead of sliding under a fixed edge.
-		ui.Column(ctx).Absolute().Left(w - width).Top((h - height) / 2).Width(width).Height(height).
+		ui.Column(ctx).Absolute().Left(0).Top(0).Width(boxW).Height(boxH).
 			Padding(PanelPad).GapY(0).Opacity(p.Veil).Children(func() {
 			drawPanelList(ctx, frame, panel, inner, listH, p, func(i int) {
 				// Using the list must not dismiss it: the jump moves the
