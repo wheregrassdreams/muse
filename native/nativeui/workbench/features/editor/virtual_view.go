@@ -585,7 +585,10 @@ func (e *Editor) estimatedLines(l *leaf, width float32) int {
 // The title's own top margin is dropped for the first block, so the page has
 // one spacing, not stacked margins.
 const (
-	pageInset       = 16
+	// pageInset is the page's own air under the strip the header reserves:
+	// four grid cells were taken out of it, which leaves the first line
+	// directly under that strip.
+	pageInset       = 0
 	metadataToTitle = 12
 	titleToBody     = 16
 )
