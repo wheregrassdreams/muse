@@ -247,7 +247,10 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 	width := max(box.W-2, 0)
 	height := max(box.H-2, 0)
 	return previewcard.ViewModel{
-		Eyebrow: noteFolder(model.Path), Title: model.Title, Body: model.Document,
+		// The card opens on the note itself: no eyebrow line above the title,
+		// so the title takes the reading pad's top edge and a note with a
+		// leading H1 is not introduced by a folder label.
+		Title: model.Title, Body: model.Document,
 		// A note that is not parsed yet shows the card's text skeleton; the
 		// document replaces it without moving the chrome above it.
 		Preparing: model.Document == nil,
@@ -379,14 +382,6 @@ func segmentDistance(px, py, ax, ay, bx, by float32) float32 {
 	t = min(max(t, 0), 1)
 	cx, cy := ax+t*dx, ay+t*dy
 	return float32(math.Sqrt(float64((px-cx)*(px-cx) + (py-cy)*(py-cy))))
-}
-
-func noteFolder(path string) string {
-	path = filepath.ToSlash(path)
-	if i := strings.IndexByte(path, '/'); i > 0 {
-		return path[:i]
-	}
-	return ""
 }
 
 // Place positions the preview inside the content pane, beside its trigger and

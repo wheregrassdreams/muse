@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/platform/filesystem/imagefiles"
+	"muse/theme"
 )
 
 // fixtureImage writes a solid picture whose color a test can find in the
@@ -697,21 +698,27 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 	}
 }
 
-// TestExpandAffordanceSitsInTheTopRightGutter: the arrow shows on hover, in
-// the small padding at the card's top right, and reports the intent.
-func TestExpandAffordanceSitsInTheTopRightGutter(t *testing.T) {
+// TestExpandAffordanceSitsOnTheCardsPad: the control shows on hover, in the
+// card's own top-right pad rather than in its hairline gutter, and its field
+// is a grid-sized hit box whose right edge clears the scrollbar's lane.
+func TestExpandAffordanceSitsOnTheCardsPad(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	expanded := 0
 	model := ViewModel{
 		Title: "Note", Body: markdownui.Parse("# Note\n\nA short paragraph.\n"),
-		Width: 240, Height: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
+		// The hover popover's own shape: a bare card inside the popover's
+		// paper, with 24 DIP of side reading pad and 18 above and below.
+		Width: 420, Height: 460, CardPadding: 3,
+		ContentPaddingX: 24, ContentPaddingY: 18,
+		Density: CardDensity, Images: CardImages,
+		Scroll:   Scroll{Enabled: true, Scrollbar: true},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 		OnExpand: func() { expanded++ }, ExpandLabel: "Expand",
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
-	}, 320, 400)
+		ui.Column(c).Padding(30).Children(func() { Render(c, model) })
+	}, 500, 540)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
@@ -723,44 +730,90 @@ func TestExpandAffordanceSitsInTheTopRightGutter(t *testing.T) {
 	// The layout reports committed rects, so the glyph's box is one frame
 	// behind the frame that first drew it.
 	tester.Frame()
-	icon, ok := tester.Find("Expand")
+	field, ok := tester.Find("Expand")
 	if !ok {
 		t.Fatalf("the expand affordance did not show on hover: %q", tester.Texts())
 	}
-	// The button is a 24 DIP target, with a 14 DIP glyph inside it.
-	if icon.W != expandButton || icon.H != expandButton {
-		t.Fatalf("expand button %+.1fx%.1f, want %dx%d", icon.W, icon.H, expandButton, expandButton)
+	// The field is the sidebar's small-control square on the 4 DIP grid, and
+	// the glyph sits centred inside it.
+	if expandButton%4 != 0 {
+		t.Fatalf("expand field is %d DIP, not on the 4 DIP grid", expandButton)
+	}
+	if field.W != expandButton || field.H != expandButton {
+		t.Fatalf("expand field %+.1fx%.1f, want %dx%d", field.W, field.H, expandButton, expandButton)
+	}
+	if expandRadius != 12 {
+		t.Fatalf("expand radius %d, want the sidebar actions' 12", expandRadius)
 	}
 	if layout.Expand.W != expandIcon || layout.Expand.H != expandIcon {
 		t.Fatalf("expand glyph %+.1fx%.1f, want %dx%d", layout.Expand.W, layout.Expand.H, expandIcon, expandIcon)
 	}
-	if !icon.Contains(layout.Expand.X, layout.Expand.Y) ||
-		!icon.Contains(layout.Expand.X+layout.Expand.W, layout.Expand.Y+layout.Expand.H) {
-		t.Fatalf("expand glyph %+v is outside its button %+v", layout.Expand, icon)
+	left, right := layout.Expand.X-field.X, field.X+field.W-(layout.Expand.X+layout.Expand.W)
+	top, bottom := layout.Expand.Y-field.Y, field.Y+field.H-(layout.Expand.Y+layout.Expand.H)
+	if abs(left-right) > 0.5 || abs(top-bottom) > 0.5 {
+		t.Fatalf("expand glyph %+v is not centred in its field %+v: %.1f/%.1f, %.1f/%.1f",
+			layout.Expand, field, left, right, top, bottom)
 	}
-	cardRight := layout.Card.X + layout.Card.W
-	pad, _, _ := model.pads()
-	rightInset := cardRight - (icon.X + icon.W)
-	topInset := icon.Y - layout.Card.Y
-	if icon.X <= layout.Card.X || icon.X+icon.W > cardRight || icon.Y < layout.Card.Y || icon.Y+icon.H > layout.Card.Y+layout.Card.H {
-		t.Fatalf("expand icon %+v is outside the card %+v", icon, layout.Card)
+	card, padX, padY := model.pads()
+	rightInset := layout.Card.X + layout.Card.W - (field.X + field.W)
+	topInset := field.Y - layout.Card.Y
+	if field.X <= layout.Card.X || field.X+field.W > layout.Card.X+layout.Card.W ||
+		field.Y < layout.Card.Y || field.Y+field.H > layout.Card.Y+layout.Card.H {
+		t.Fatalf("expand field %+v is outside the card %+v", field, layout.Card)
 	}
-	if rightInset < pad || rightInset > pad+2 {
-		t.Fatalf("expand icon sits %.1f DIPs from the card's right edge, want the %.0f DIP gutter",
-			rightInset, pad)
+	if rightInset < padX || rightInset < card {
+		t.Fatalf("expand field sits %.1f DIPs from the card's right edge, want at least its %.1f DIP pad",
+			rightInset, padX)
 	}
-	if topInset < pad || topInset > pad+2 {
-		t.Fatalf("expand icon sits %.1f DIPs from the card's top edge, want the %.0f DIP gutter",
-			topInset, pad)
+	if abs(rightInset-padX) > 0.5 {
+		t.Fatalf("expand field sits %.1f DIPs from the card's right edge, want the card's %.1f DIP pad",
+			rightInset, padX)
 	}
-	if icon.X <= layout.Card.X+layout.Card.W/2 || icon.Y >= layout.Card.Y+layout.Card.H/2 {
-		t.Fatalf("expand icon %+v is not at the card's top right", icon)
+	if topInset < padY || abs(topInset-padY) > 0.5 {
+		t.Fatalf("expand field sits %.1f DIPs from the card's top edge, want the card's %.1f DIP pad",
+			topInset, padY)
+	}
+	// The field's right edge has to clear the scrollbar's whole lane: the
+	// lane is the outermost 12 DIP of the card, so the inset must be larger.
+	if rightInset <= scrollbarLane {
+		t.Fatalf("expand field sits %.1f DIPs from the card's right edge, inside the scrollbar lane (%d)",
+			rightInset, scrollbarLane)
+	}
+	if field.X+field.W >= layout.Card.X+layout.Card.W-scrollbarLane {
+		t.Fatalf("expand field ends at %.1f, at or past the scrollbar lane's left edge %.1f",
+			field.X+field.W, layout.Card.X+layout.Card.W-scrollbarLane)
+	}
+	if field.X <= layout.Card.X+layout.Card.W/2 || field.Y >= layout.Card.Y+layout.Card.H/2 {
+		t.Fatalf("expand field %+v is not at the card's top right", field)
 	}
 	if err := tester.Click("Expand"); err != nil {
 		t.Fatal(err)
 	}
 	if expanded != 1 {
 		t.Fatalf("clicking the expand affordance reported %d expansions, want 1", expanded)
+	}
+}
+
+// TestExpandInkLiftsFromTheSidebarActionInk: the glyph rests at the sidebar's
+// action ink (white 60% dark) and lifts to 85% under the pointer.
+func TestExpandInkLiftsFromTheSidebarActionInk(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		rest := expandInk(dark, 0)
+		lit := expandInk(dark, 1)
+		wantRest := theme.SidebarActionIcon(dark)
+		if rest != wantRest {
+			t.Fatalf("dark=%t resting ink = %#v, want the sidebar action ink %#v", dark, rest, wantRest)
+		}
+		if rest.A >= lit.A {
+			t.Fatalf("dark=%t resting ink alpha %d did not lift under the pointer (%d)", dark, rest.A, lit.A)
+		}
+		if want := 217; abs(float32(lit.A)-float32(want)) > 1 {
+			t.Fatalf("dark=%t hovered ink alpha %d, want about 85%% (%d)", dark, lit.A, want)
+		}
+	}
+	// The dark appearance is the one the 60% resting value names.
+	if got := expandInk(true, 0).A; abs(float32(got)-0.60*255) > 1 {
+		t.Fatalf("dark resting ink alpha %d, want 60%%", got)
 	}
 }
 

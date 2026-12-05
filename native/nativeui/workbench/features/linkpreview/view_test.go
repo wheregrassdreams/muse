@@ -62,10 +62,23 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 	if tester.HasText("Target note") {
 		t.Fatalf("Markdown preview duplicated the note title above its H1: %q", tester.Texts())
 	}
-	// The popover keeps the note's folder as its context line: the reader
-	// came from a link somewhere else, not from that folder.
-	if !tester.HasText("folder") {
-		t.Fatalf("Markdown preview lost its folder eyebrow: %q", tester.Texts())
+	// The card opens on the note itself: no folder eyebrow line, so the
+	// heading takes the reading pad's top edge rather than sitting under a
+	// meta row. The H1 is still the card's title, never repeated above it.
+	if tester.HasText("folder") {
+		t.Fatalf("Markdown preview still draws a folder eyebrow: %q", tester.Texts())
+	}
+	heading, ok := tester.Find("Preview heading")
+	if !ok {
+		t.Fatalf("Markdown preview heading missing: %q", tester.Texts())
+	}
+	card, ok := tester.Find(locales.LinkPreviewTitle())
+	if !ok {
+		t.Fatalf("popover missing: %q", tester.Texts())
+	}
+	// Popover border 1 + card padding 3 + reading padding 18.
+	if top := heading.Y - (card.Y + 1); math.Abs(float64(top-21)) > 0.6 {
+		t.Fatalf("the heading starts %.1f DIPs below the card's edge, want the 21 DIP top pad (no eyebrow row)", top)
 	}
 }
 
@@ -448,9 +461,9 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	tester.Frame()
 	tester.Frame()
 	bar := scrollbarRect(tester.Image(), card)
-	want := ui.Rect{X: 710, Y: 235, W: 6, H: 95}
+	want := ui.Rect{X: 710, Y: 235, W: 6, H: 96}
 	if bar != want {
-		t.Fatalf("scrollbar %+v, want the pre-change rect %+v", bar, want)
+		t.Fatalf("scrollbar %+v, want the card's own rect %+v", bar, want)
 	}
 	if inset := card.X + card.W - (bar.X + bar.W); math.Abs(float64(inset-3)) > 1 {
 		t.Fatalf("scrollbar sits %.1f DIPs inside the card's edge, want the 3 DIP card padding", inset)

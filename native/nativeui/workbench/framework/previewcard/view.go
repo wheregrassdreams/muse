@@ -3,6 +3,7 @@ package previewcard
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
@@ -10,10 +11,30 @@ import (
 )
 
 const (
-	// expandButton and expandIcon size the top-right affordance: a target
-	// big enough to hit and to read in the card's tight gutter.
-	expandButton = 24
-	expandIcon   = 14
+	// expandButton is the affordance's field: a 28 DIP square, the size the
+	// sidebar's small controls use, on the app's 4 DIP grid. The glyph sits
+	// centred in it, so the field is the hit box and the visual box at once.
+	expandButton = 28
+	// expandIcon is the mark inside the field. Lucide's fullscreen ink spans
+	// two thirds of its 24-unit box, so 16 DIP reads at the weight of the
+	// sidebar's 16 DIP glyphs rather than looking small inside 28.
+	expandIcon = 16
+	// expandRadius is the app's control radius: the sidebar's 32 DIP action
+	// rows use 12. The bar's 16 at 36 is rounder still, and would make a 28
+	// field read as a capsule on a card.
+	expandRadius = 12
+	// expandHoverInk is the pointer's ink for the glyph. At rest the mark is
+	// the sidebar action ink (white 60% dark / black 66% light); under the
+	// pointer it lifts to the text ink at 85%, as the panel toggle does.
+	expandHoverInk float32 = 0.85
+	// scrollbarLane is the width of the scrollbar's lane at the card's right
+	// edge. The bar is 6 DIP of thumb inside a 12 DIP track, painted flush
+	// after the card's own inset, so the field has to end before the
+	// outermost 12 DIP or it sits under the track.
+	scrollbarLane = 12
+	// expandLaneGutter is the air the field keeps past that lane when a
+	// card's own pad is narrower than the lane, so the two never touch.
+	expandLaneGutter = 4
 )
 
 // Render draws one card: its surface, a content viewport that clips (and
@@ -160,29 +181,58 @@ func (m ViewModel) surface(c *ui.Context) ui.Element {
 	return theme.DressCard(el, m.Dark).Clip()
 }
 
-// expandAffordance draws the card's open-in-a-pane arrow in the small
-// padding at the top right, above the note. It shows only while the card is
-// hovered: a preview should not keep a button on every sheet.
+// expandAffordance draws the card's open-in-a-pane control in the card's own
+// top-right pad, above the note. It shows only while the card is hovered: a
+// preview should not keep a button on every sheet. The field is the hit box
+// and the visual box; the ink lifts as the sidebar's icons do, on the chrome's
+// 120 ms fade, and the field itself is not animated.
 func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element, geom *Geometry) {
 	if m.OnExpand == nil || !card.Hovered() {
 		return
 	}
-	pad, _, _ := m.pads()
 	label := m.ExpandLabel
 	if label == "" {
 		label = locales.CommonExpand()
 	}
-	button := ui.ButtonBase(c).Absolute().Top(pad).Right(pad).
-		Width(expandButton).Height(expandButton).Radius(5).Padding(0).
+	insetX, insetY := m.expandInsets()
+	button := ui.ButtonBase(c).Absolute().Top(insetY).Right(insetX).
+		Size(expandButton, expandButton).Radius(expandRadius).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Label(label)
+	hover := float32(0)
 	if button.Hovered() {
+		hover = 1
 		button = button.Background(c.Theme().SurfaceHover)
 	}
+	ink := button.AnimateTo("expand-ink", hover, grip.InkMotion)
 	button = button.OnClick(m.OnExpand)
 	button.Children(func() {
-		ui.Icon(c, icons.Fine("arrow-up-right")).Size(expandIcon, expandIcon).
-			TextColor(theme.Eyebrow(m.Dark)).Bind(&geom.Expand)
+		ui.Icon(c, icons.Fullscreen()).Size(expandIcon, expandIcon).
+			TextColor(expandInk(m.Dark, ink)).Bind(&geom.Expand)
 	})
+}
+
+// expandInsets is the field's inset from the card's top-right edge: the card's
+// own reading pad, so the control stands on the content column instead of in
+// the window gutter. A pad narrower than the scrollbar's lane is floored past
+// it, because the field's right edge must clear the bar in every card size.
+func (m ViewModel) expandInsets() (x, y float32) {
+	card, padX, padY := m.pads()
+	if padX <= 0 {
+		padX = card
+	}
+	if padY <= 0 {
+		padY = card
+	}
+	return max(padX, scrollbarLane+expandLaneGutter), padY
+}
+
+// expandInk steps the glyph from the sidebar's action ink to the text ink at
+// 85%: the field alone leaves the mark dim, so the pointer lights the glyph
+// rather than only a patch. The caller drives hover 0..1 with grip.InkMotion,
+// the same fade the chrome's small affordances use.
+func expandInk(dark bool, hover float32) ui.Color {
+	lit := theme.SidebarText(dark).Alpha(expandHoverInk)
+	return theme.SidebarActionIcon(dark).Mix(lit, min(max(hover, 0), 1))
 }
 
 // consumeWheel keeps the wheel inside a scrolling card: it moves the card

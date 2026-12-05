@@ -56,6 +56,15 @@ type Palette struct {
 	Accent, Hover, Pressed, OnAccent, Link, LinkHover, Selection, Soft, Ink ui.Color
 }
 
+// The selection wash's alpha. A selected line is a highlight under the text,
+// not a band over the page: at 50% the dark editor's empty selected line read
+// as a solid blue block. The hue and lightness are unchanged; only the share
+// of them the page keeps.
+const (
+	selectionAlphaDark  float32 = 0.30
+	selectionAlphaLight float32 = 0.24
+)
+
 // From derives an accent palette. The dark palette is tuned for a #202020
 // surface; the light palette is tuned for white. Accent-derived text colors
 // are adjusted as needed to retain readable contrast on those surfaces.
@@ -111,7 +120,7 @@ func From(accent ui.Color, dark bool) Palette {
 		Link:      hslColor(h, linkSaturation, linkLightness),
 		LinkHover: hslColor(h, linkSaturation, linkHoverLightness),
 		Selection: ui.RGBA(selection.R, selection.G, selection.B,
-			map[bool]float32{true: 0.50, false: 0.34}[dark]),
+			map[bool]float32{true: selectionAlphaDark, false: selectionAlphaLight}[dark]),
 		Soft: ui.RGBA(soft.R, soft.G, soft.B, map[bool]float32{true: 0.28, false: 0.22}[dark]),
 		Ink:  hslColor(h, inkSaturation, inkLightness),
 	}
