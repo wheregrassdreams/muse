@@ -115,10 +115,12 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 			// and rounded by the rest of its radius.
 			e.paintBlockContainer(l, ox, oy)
 			e.containerPainted = l
-			box := blockViewport(l)
+			// The container is the block's box, or the slot its content
+			// scrolls inside: a picture's Markdown and a table's raw source
+			// do not overflow their viewport, they overflow their slot.
+			box := e.blockContainerBox(l)
 			box.X, box.Y = box.X+ox, box.Y+oy
-			clip, radius := render.ContentClip(box, blockContainerRadius(l), blockContainerBorder(l))
-			scratch.clip, scratch.clipRadius = clip, radius
+			scratch.clip, scratch.clipRadius = e.blockContainerClip(l, box)
 			drawBlock()
 			scratch.clip, scratch.clipRadius = ui.Rect{}, 0
 			e.containerPainted = nil
@@ -213,30 +215,61 @@ const (
 	tableBorder      float32 = render.TableBorder
 )
 
-// blockContainerRadius is the radius of the block's container paint: the panel
-// a code, math or HTML block stands on, or the table's own edge.
-func blockContainerRadius(l *leaf) float32 {
-	if l != nil && l.kind == kTable {
-		return tableRadius
+// blockContainerBox is the box a block's container paints and the box its
+// content scrolls inside. A code, math or HTML block's container is the
+// block's own box. A slot is not: a picture's open Markdown scrolls inside a
+// slot as tall as the picture, and a table's raw source inside a box padded
+// around its lines. Those two own the slot's box instead of the block's.
+func (e *Editor) blockContainerBox(l *leaf) ui.Rect {
+	if slot, ok := e.slotContainerBox(l); ok {
+		return slot
 	}
-	return blockPanelRadius
+	return blockViewport(l)
 }
 
-// blockContainerBorder is the width of the border the container paints inside
-// that radius. The scrolling content is clipped inside it.
-func blockContainerBorder(l *leaf) float32 {
-	if l != nil && l.kind == kTable {
-		return tableBorder
+// blockContainerClip is the box the content is clipped to inside the
+// container, and the radius of that clip: the container's box inset by its
+// border and rounded by the rest of its radius.
+func (e *Editor) blockContainerClip(l *leaf, box ui.Rect) (ui.Rect, float32) {
+	if _, ok := e.slotContainerBox(l); ok {
+		// The content clips inside the slot's outline, so a scrolled slot
+		// keeps its edge and its corners on the cut side.
+		return render.ContentClip(box, imageSlotRadius, imageSlotSelectionWidth)
 	}
-	return 0
+	if l != nil && l.kind == kTable {
+		return render.ContentClip(box, tableRadius, tableBorder)
+	}
+	return render.ContentClip(box, blockPanelRadius, 0)
+}
+
+// slotContainerBox is the slot a block paints its chrome on and scrolls its
+// content inside, when it has one.
+func (e *Editor) slotContainerBox(l *leaf) (ui.Rect, bool) {
+	if l == nil || l.view == nil {
+		return ui.Rect{}, false
+	}
+	if l.view.pictureEntered {
+		return e.pictureEnteredSlot(l)
+	}
+	if e.tableSourceOpen(l) {
+		return e.tableSourceSlot(l, l.view), true
+	}
+	return ui.Rect{}, false
 }
 
 // paintBlockContainer paints what the block owns rather than what it holds:
-// its surface and edge, at the block's box, before the scroller's clip. The
-// content then scrolls inside it, so the container keeps its background,
-// border and radius at every offset.
+// its surface and edge, at the block's box or slot, before the scroller's
+// clip. The content then scrolls inside it, so the container keeps its
+// background, border and radius at every offset.
 func (e *Editor) paintBlockContainer(l *leaf, ox, oy float32) {
 	if l == nil || l.kind == kTable {
+		return
+	}
+	if slot, ok := e.slotContainerBox(l); ok {
+		// The slot is the picture's or the raw table's container: its
+		// surface, selection tint and edge stay put while its content
+		// scrolls across it.
+		e.paintSlot(ui.Rect{X: ox + slot.X, Y: oy + slot.Y, W: slot.W, H: slot.H}, e.blockSelected(l))
 		return
 	}
 	if l.view == nil || !l.view.panel {
@@ -275,13 +308,18 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: blockPanelRadius}, false)
 	}
 	e.paintBlockRowBackground(p, u, v, ox, oy)
-	if e.tableSourceOpen(u) {
-		e.paintTableSourceSlot(u, v)
-	}
-	if v.pictureEntered {
-		// The slot is behind the Markdown line it now holds, so it is
-		// painted before the text rather than with the picture below it.
-		e.paintPictureEnteredSlot(u)
+	if u != e.containerPainted {
+		// A slot's chrome belongs to its container, which paints it outside
+		// the scroller's clip; only a slot that does not overflow paints it
+		// here, with the content it holds.
+		if e.tableSourceOpen(u) {
+			e.paintTableSourceSlot(u, v)
+		}
+		if v.pictureEntered {
+			// The slot is behind the Markdown line it now holds, so it is
+			// painted before the text rather than with the picture below it.
+			e.paintPictureEnteredSlot(u)
+		}
 	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
@@ -734,7 +772,7 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				if slot, picture, ok := e.pictureSlotFor(u, v, doc); ok {
 					slot, picture = e.painterBox(slot), e.painterBox(picture)
 					r = picture
-					e.paintPictureSlot(slot, e.blockSelected(u))
+					e.paintSlot(slot, e.blockSelected(u))
 					if host, ok := e.vimHostForLeaf(u); ok {
 						if line, t, drawn := e.vimImageAnimation(u, now); drawn {
 							host.DrawIn(p, line, t)
