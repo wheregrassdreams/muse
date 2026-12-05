@@ -339,6 +339,11 @@ const (
 	// drift apart.
 	chromeButtonSize = 28
 
+	// sidebarTypeSize is the panel's one text size: rows, sections and the
+	// brand name all set at it, and hierarchy comes from ink, weight and air
+	// rather than from three sizes a half point apart.
+	sidebarTypeSize float32 = 12.5
+
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
 	// what places search. The row's own gap is already between them, so only
@@ -524,7 +529,10 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				// rather than as a masthead. The box is the room the gap rule
 				// left it: wider text truncates with an ellipsis here, and the
 				// name never reaches the action cluster.
-				rects.name = ui.Text(c, label).FontSize(12).FontWeight(500).
+				// The panel's title runs at the same size as its items: the row's
+				// air and its position carry the hierarchy, and a smaller title
+				// read as one more item rather than as the column's name.
+				rects.name = ui.Text(c, label).FontSize(sidebarTypeSize).FontWeight(500).
 					TextColor(theme.SidebarText(dark)).SingleLine().
 					MaxWidth(layout.Width).Bounds()
 			}
