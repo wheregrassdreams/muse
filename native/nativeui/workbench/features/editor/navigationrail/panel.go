@@ -229,8 +229,13 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	box := ui.Box(ctx).Absolute().Left(boxLeft).Top(boxTop).Width(boxW).Height(boxH).
 		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
 		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
-		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil)).
 		Clip()
+	if p.On {
+		// The lift belongs to an open surface: a shadow is a wide, soft thing
+		// painted outside its box, so any alpha it keeps while the box is on its
+		// way out reads as a ghost that outlives the frame.
+		box = box.Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil))
+	}
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
