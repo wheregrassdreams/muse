@@ -33,7 +33,11 @@ const (
 	// The bar's controls wear the tabs' block: same height, same radius, so the
 	// row reads as one set rather than a small square beside a row of pills.
 	panelToggleSize  float32 = 36
-	panelToggleGlyph float32 = 16
+	// panelToggleGlyph is the seam's anchor, not a small switch: at the panel's
+	// trailing edge the icon has to hold the weight of the sidebar behind it,
+	// so it is set at the size a 13 px label's cap height asks for and inked
+	// above the row icons rather than with them.
+	panelToggleGlyph float32 = 20
 	// panelTogglePad is the box's own air around the glyph. It belongs to the
 	// hit target; no spacing may be measured from the box's edge instead.
 	panelTogglePad = (panelToggleSize - panelToggleGlyph) / 2
@@ -366,8 +370,13 @@ func panelToggleX(panelWidth, full, dock float32) float32 {
 // control. The caller drives hover 0..1 with grip.InkMotion, the 120 ms fade
 // the chrome's small affordances already use.
 func panelToggleInk(dark bool, hover float32) ui.Color {
-	const hoverInk float32 = 0.85
-	rest := appearance.SidebarIcon(dark)
+	// rest is the anchor's ink: brighter than a row icon, because this control
+	// marks the seam between the panel and the page; hover takes it to full.
+	const (
+		restInk  float32 = 0.80
+		hoverInk float32 = 1
+	)
+	rest := appearance.SidebarText(dark).Alpha(restInk)
 	lit := appearance.SidebarText(dark).Alpha(hoverInk)
 	return rest.Mix(lit, clamp(hover, 0, 1))
 }
