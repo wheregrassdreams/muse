@@ -344,6 +344,11 @@ const (
 	// rather than from three sizes a half point apart.
 	sidebarTypeSize float32 = 12.5
 
+	// brandNewMenuGap and brandNewMenu are the plus's menu: the gap to its
+	// corner and the corner itself, which the row counts with the actions.
+	brandNewMenuGap float32 = 2
+	brandNewMenu    float32 = 12
+
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
 	// what places search. The row's own gap is already between them, so only
@@ -553,6 +558,11 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		if pad := brandSearchPad(); pad > 0 {
 			ui.Box(c).Width(pad).Shrink(0)
 		}
+		// The plus carries a menu: the note it makes, or a folder beside it.
+		// Two actions became one, so the row keeps its width and the corner
+		// stops needing a third mark.
+		ui.Box(c).Width(brandNewMenuGap).Shrink(0)
+		newNoteMenu(c, dark, labels, dispatch)
 		// One plus, not a split button: the row already carries the vault's
 		// own menu mark, and a second chevron beside "new" made the corner
 		// read as three menus. The folder action lives in the vault's menu,
@@ -617,7 +627,7 @@ func brandActionWidth(showAI bool) float32 {
 	}
 	// The cluster carries the extra air between search and the pinned plus, so
 	// the name's room has to pay for it or the fold arrives a step late.
-	return actions*chromeButtonSize + brandSearchPad()
+	return actions*chromeButtonSize + brandSearchPad() + brandNewMenuGap + brandNewMenu
 }
 
 // brandNameLayout is what the brand row decides about the vault's name from
@@ -706,6 +716,29 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 	if model.ShowAI && menu.Item(labels.AI).Chosen() {
 		emit(dispatch, Action{Kind: ToggleAI})
 	}
+}
+
+// newNoteMenu is the plus's corner: the mark that says the button has more than
+// one thing to make. It opens a menu rather than acting, so the plus can stay a
+// plus.
+func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action)) {
+	button := ui.PopoverMenuButton(c, labels.New, func(m *ui.Menu) {
+		if m.Item(labels.New).Chosen() {
+			emit(dispatch, Action{Kind: NewNote})
+		}
+		if m.Item(labels.NewFolder).Chosen() {
+			emit(dispatch, Action{Kind: NewFolder})
+		}
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}).
+		Size(brandNewMenu, chromeButtonSize).Shrink(0).Radius(7).Padding(0).
+		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Tooltip(labels.New)
+	if button.Hovered() {
+		button.Background(hoverFill(c.Theme()))
+	}
+	button.Children(func() {
+		ui.Icon(c, icons.ChevronDown()).Size(10, 10).TextColor(theme.SidebarIconQuiet(dark))
+	})
 }
 
 // iconButton is the chrome button shared by the brand and footer rows: one
