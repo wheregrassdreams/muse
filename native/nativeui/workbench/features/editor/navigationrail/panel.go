@@ -234,11 +234,12 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, height float32, sc
 			// own headings, and a map drawn in book weight reads as an index of
 			// footnotes. Depth is said by indent and ink, and the active row is
 			// one step heavier than the rest.
+			// The weight is a semantic, not a state: every row is a heading
+			// and says so with the same 500. The active row is told apart by
+			// its wash alone, so nothing about the text moves when the
+			// selection travels.
 			label.FontSize(PanelRowSize).FontWeight(500).TextColor(theme.Text)
-			switch {
-			case i == frame.Active:
-				label = label.FontWeight(600)
-			case item.Level > 2:
+			if item.Level > 2 {
 				label = label.TextColor(theme.TextMuted)
 			}
 		})
