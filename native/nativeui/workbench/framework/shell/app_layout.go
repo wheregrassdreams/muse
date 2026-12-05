@@ -34,10 +34,13 @@ const (
 	// row reads as one set rather than a small square beside a row of pills.
 	panelToggleSize  float32 = 36
 	// panelToggleGlyph is the seam's anchor, not a small switch: at the panel's
-	// trailing edge the icon has to hold the weight of the sidebar behind it,
-	// so it is set at the size a 13 px label's cap height asks for and inked
-	// above the row icons rather than with them.
-	panelToggleGlyph float32 = 20
+	// trailing edge the icon has to hold the weight of the sidebar behind it.
+	// 18 is one and a half times a 12–13 px label's cap height — the size at
+	// which a line icon reads level with the text beside it — where 16 read as a
+	// small switch and 20 as a button that had been scaled up on purpose. The
+	// glyph size is not on the 4 DIP grid because it is an optical size; the box
+	// and the paddings are.
+	panelToggleGlyph float32 = 18
 	// panelTogglePad is the box's own air around the glyph. It belongs to the
 	// hit target; no spacing may be measured from the box's edge instead.
 	panelTogglePad = (panelToggleSize - panelToggleGlyph) / 2
