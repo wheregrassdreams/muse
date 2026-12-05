@@ -183,7 +183,15 @@ func (e *Editor) foldChevronRect(h *leaf) (x, y, size float32, ok bool) {
 	if len(lines) == 0 {
 		return 0, 0, 0, false
 	}
-	chevron := paragraphui.ChevronBounds(h.x, h.y+h.view.ty, lines[0].Rect.Y, lines[0].Rect.H, e.lk.size)
+	column := e.gutterColumn()
+	foldSize := paragraphui.ChevronSize(e.lk.size)
+	if column.W < foldSize {
+		// The same narrow window that leaves no handle column leaves no fold
+		// column: the control must not slide into the heading it belongs to.
+		return 0, 0, 0, false
+	}
+	anchor := h.y + h.view.ty + lines[0].Rect.Y + lines[0].Rect.H/2
+	chevron := column.slots(anchor, foldSize).Fold
 	return chevron.X, chevron.Y, chevron.W, true
 }
 

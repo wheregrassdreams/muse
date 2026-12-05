@@ -2,17 +2,10 @@ package paragraphui
 
 import "github.com/egoist/mygo/ui"
 
-// ChevronBounds returns the rectangle used for a fold control adjacent to a
-// heading's first laid out line.
-func ChevronBounds(headingX, headingY, lineY, lineHeight, fontSize float32) ui.Rect {
-	size := fontSize * 0.9
-	return ui.Rect{
-		X: headingX - fontSize*1.15,
-		Y: headingY + lineY + (lineHeight-size)/2,
-		W: size,
-		H: size,
-	}
-}
+// ChevronSize is the fold glyph's visual size, in DIP. The block layout owns
+// where the glyph goes: the paragraph block owns only how big it draws, so no
+// heading can put its fold control in a gutter of its own.
+func ChevronSize(fontSize float32) float32 { return fontSize * 0.9 }
 
 // HeadingLineHit reports whether a pointer is in one laid out line of a
 // heading. The first line extends through the fold-control corridor.
