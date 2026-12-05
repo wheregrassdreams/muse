@@ -17,6 +17,9 @@ import (
 // same grace, and the card is the note's page in a mat, not a tooltip.
 const (
 	tabPreviewDwell = 700 * time.Millisecond
+	// tabPreviewUnmuteAfter is how long the pointer must stay off the pill a
+	// click settled before that pill may preview again.
+	tabPreviewUnmuteAfter = 250 * time.Millisecond
 	tabPreviewLeave = 220 * time.Millisecond
 	tabPreviewIn    = 120 * time.Millisecond
 	tabPreviewOut   = 110 * time.Millisecond
@@ -46,9 +49,14 @@ type tabPreviewState struct {
 	closing time.Time
 	opened  time.Time
 
-	// muted is the pill a click just settled. The visit that began with a
-	// click raises no card; the mute lifts when the pointer leaves that pill.
-	muted string
+	// muted is the pill a click just settled, and mutedSeen the last frame the
+	// pointer was still on it. The visit that began with a click raises no
+	// card. The mute lifts when the pointer rests on another pill, or when it
+	// has been off this one long enough that coming back is a new visit — not
+	// on a single frame without a hover, because switching windows produces
+	// exactly one such frame and used to lift the mute immediately.
+	muted     string
+	mutedSeen time.Time
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
 	// driven by the house spring (workbench/framework/motion) so the frame
@@ -97,8 +105,15 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	// pointer rests on another pill, or leaves this one, so the card is only
 	// suppressed for the visit that began with a click — an active pill whose
 	// title is truncated can still be previewed by coming back to it.
-	if st.muted != "" && (!hover.Valid || hover.TabID != st.muted) {
-		st.muted = ""
+	if st.muted != "" {
+		switch {
+		case hover.Valid && hover.TabID != st.muted:
+			st.muted = ""
+		case hover.Valid:
+			st.mutedSeen = now
+		case now.Sub(st.mutedSeen) > tabPreviewUnmuteAfter:
+			st.muted = ""
+		}
 	}
 	if hover.Valid && hover.TabID == st.muted {
 		hover = tabs.Hover{}
