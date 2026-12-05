@@ -626,6 +626,12 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 
 	b := e.scrollHandle.Bounds(c)
+	// Everything this page's blocks contribute is clipped to the page's own
+	// viewport: a handle for a row scrolled past the top, a toolbar at the
+	// page's corner, a cut-edge fade. The box is rounded like the card, so
+	// nothing paints into the tab strip or the page's corner.
+	zlayers.OpenPage(c, b, e.opts.PageRadius)
+	defer zlayers.ClosePage()
 	e.viewport = media.Viewport{X: b.X, Y: b.Y, W: b.W, H: b.H}
 	// A first View pass can run before the scroll handle has bounds: it has no
 	// reliable column width, and the draw callback will resolve one. Estimate

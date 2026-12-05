@@ -139,6 +139,10 @@ type Options struct {
 	// page uses the height the header actually takes, which may be zero.
 	Header       func(*ui.Context)
 	HeaderHeight float32
+	// PageRadius is the page card's corner radius: the editor clips every
+	// block-owned layer to the page viewport, rounded by it, so no handle or
+	// toolbar can paint above the page's top edge. Zero clips square.
+	PageRadius float32
 	// Edge, unless nil, paints the page's scroll edge: the app passes it, so
 	// the edge treatment lives outside the editor and can change without the
 	// editor knowing which effect it is. It is handed the page's box as the

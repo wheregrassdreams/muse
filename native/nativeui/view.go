@@ -753,7 +753,11 @@ func (a *App) renderEditorHeaderOverlay(c *ui.Context, pane ui.Rect) {
 	}
 	// The header floats over the page's cut edge, so it is page chrome above
 	// that edge: both are in the window's overlay stack, and the ladder puts
-	// the header one rung above the edge it sits on.
+	// the header one rung above the edge it sits on. It gets a page box of
+	// its own, clipped to the canvas, so the clip is the same one the page
+	// gives its blocks and no block rung can paint over the header.
+	zlayers.OpenPage(c, pane, appearance.CardRadius-appearance.CardBorderWidth)
+	defer zlayers.ClosePage()
 	zlayers.Build(c, zlayers.PageChrome, func() {
 		bar := ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Width(pane.W).Height(editorHeaderH)
 		bar.Children(func() { a.renderEditorHeader(c, false) })

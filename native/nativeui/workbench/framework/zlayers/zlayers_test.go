@@ -112,3 +112,64 @@ func TestBuildOrdersTheRungs(t *testing.T) {
 		t.Fatalf("an overlay opened after the layer is not above the page edge: %v", got)
 	}
 }
+
+// TestOpenPageClipsEveryRung: a rung built into a page is cut at the page's
+// rect, rounded by its radius, while the same rung inside the page paints.
+func TestOpenPageClipsEveryRung(t *testing.T) {
+	canvas := color.RGBA{210, 214, 220, 255}
+	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(ui.RGB(canvas.R, canvas.G, canvas.B))
+		Begin(c)
+		defer End()
+		OpenPage(c, page, 11)
+		defer ClosePage()
+		Build(c, BlockDecoration, func() {
+			ui.Box(c).Absolute().Left(10).Top(10).Width(40).Height(40).Background(ui.RGB(40, 80, 220))
+		})
+		Build(c, BlockToolbar, func() {
+			ui.Box(c).Absolute().Left(60).Top(60).Width(40).Height(40).Background(ui.RGB(40, 190, 80))
+		})
+	}, 200, 200)
+	tt.SetScale(1)
+	tt.Frame()
+	img := tt.Image()
+	if got := img.RGBAAt(20, 20); got != canvas {
+		t.Fatalf("a rung painted above the page: %v", got)
+	}
+	if got := img.RGBAAt(41, 41); got != canvas {
+		t.Fatalf("the page's rounded corner did not clip: %v", got)
+	}
+	if got := img.RGBAAt(80, 80); got != (color.RGBA{40, 190, 80, 255}) {
+		t.Fatalf("a rung inside the page did not paint: %v", got)
+	}
+}
+
+// TestPageChromeIsSiblingAboveThePageEdge: the page's header is its own page
+// box above the box that holds the page edge and the block rungs, so a block
+// rung cannot paint over page chrome.
+func TestPageChromeIsSiblingAboveThePageEdge(t *testing.T) {
+	canvas := color.RGBA{210, 214, 220, 255}
+	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(ui.RGB(canvas.R, canvas.G, canvas.B))
+		Begin(c)
+		defer End()
+		OpenPage(c, page, 11)
+		Build(c, PageScrollEdge, func() {
+			ui.Box(c).Absolute().Left(50).Top(50).Width(60).Height(60).Background(ui.RGB(220, 40, 40))
+		})
+		ClosePage()
+		OpenPage(c, page, 11)
+		defer ClosePage()
+		Build(c, PageChrome, func() {
+			ui.Box(c).Absolute().Left(60).Top(60).Width(40).Height(40).Background(ui.RGB(40, 190, 80))
+		})
+	}, 200, 200)
+	tt.SetScale(1)
+	tt.Frame()
+	img := tt.Image()
+	if got := img.RGBAAt(80, 80); got != (color.RGBA{40, 190, 80, 255}) {
+		t.Fatalf("page chrome is not above the page edge: %v", got)
+	}
+}

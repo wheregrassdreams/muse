@@ -79,6 +79,7 @@ import (
 	"muse/nativeui/workbench/framework/overflowfade"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	shellui "muse/nativeui/workbench/framework/shell"
+	appearance "muse/theme"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -229,8 +230,7 @@ type App struct {
 	tabsDrag tabsui.DragState
 	// tabPress is the pill's squeeze while it is held, tabPressed what the
 	// strip reported this frame, and tabHover the pill the pointer rests on;
-	// tabPreview owns the card's dwell, slide and leave grace. Its muted field
-	// holds the pill a click just settled, so that visit raises no card.
+	// tabPreview owns the card's dwell, slide and leave grace.
 	tabPress   tabsui.Press
 	tabPressed tabsui.Pressed
 	tabHold    tabPressState
@@ -876,6 +876,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 func (a *App) editorOptions() editorui.Options {
 	options := editorui.Options{
 		MaxWidth: 696, PadX: 40,
+		PageRadius:              appearance.CardRadius - appearance.CardBorderWidth,
 		PreserveTypedLineBreaks: true,
 		Placeholder:             locales.DocumentStartWriting(),
 		Label:                   locales.DocumentDefaultLabel(),

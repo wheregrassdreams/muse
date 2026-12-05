@@ -24,6 +24,13 @@
 // ui package opens during the frame lands after it and paints above the whole
 // document. Overlay projects a rung into that child, below the ui package's
 // own overlays at the default 0.
+//
+// The page is a viewport, so the window layer is not enough: OpenPage gives
+// one page rect its own clipped box, and Build puts every rung of that page
+// inside it. The page's own scroll edge is the top rung of that box; the
+// page's floating header is built in its own page box above it. A block rung
+// therefore cannot paint over the page's top edge, into the tab strip, or
+// over the header, whatever its number.
 package zlayers
 
 import "github.com/egoist/mygo/ui"
@@ -75,11 +82,39 @@ var root ui.Element
 // the same.
 var rungs map[Layer]ui.Element
 
+// pageKey names one page viewport for the clip box its chrome lives in. The
+// rect and radius are the page's own: a second pane, or a resized page, is a
+// different viewport and gets its own box.
+type pageKey struct {
+	rect   ui.Rect
+	radius float32
+}
+
+// rungKey names one rung inside one page viewport.
+type rungKey struct {
+	page  pageKey
+	layer Layer
+}
+
+// pageBase is where a page viewport's box sits in the window layer, under the
+// page's own header box and the overlays the ui package opens. Inside the box
+// the ladder's numbers order the rungs as usual.
+var pageBase = PageScrollEdge.Overlay() - 100
+
+var (
+	pageRoot  ui.Element
+	pageKeyAt pageKey
+	pageBoxes map[pageKey]ui.Element
+	pageRungs map[rungKey]ui.Element
+)
+
 // Begin opens the window's document-chrome layer. The window calls it once,
 // before its content builds, so the layer is the first overlay child: menus
 // opened later paint above every rung of the ladder.
 func Begin(c *ui.Context) {
 	root, rungs = ui.Element{}, nil
+	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
+	pageBoxes, pageRungs = nil, nil
 	if c == nil {
 		return
 	}
@@ -90,7 +125,50 @@ func Begin(c *ui.Context) {
 
 // End closes the frame's layer. A layer left behind by a window that returned
 // early cannot collect the next window's chrome.
-func End() { root, rungs = ui.Element{}, nil }
+func End() {
+	root, rungs = ui.Element{}, nil
+	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
+	pageBoxes, pageRungs = nil, nil
+}
+
+// OpenPage gives the page viewport page its own clip box in the window layer.
+// Everything the document's blocks contribute is built inside it (Build), so
+// nothing can paint past page's rect — not a handle above the page's top
+// edge, not a toolbar in the tab strip. radius is the page card's corner
+// radius; the clip rounds every corner by it, as the card's own clip does.
+//
+// The box is full-window and clips by inset, so children keep using window
+// coordinates. A page with no rect (the first frame, before layout) opens
+// nothing: Build falls back to the window layer for that frame.
+func OpenPage(c *ui.Context, page ui.Rect, radius float32) {
+	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
+	if c == nil || root == (ui.Element{}) || page.W <= 0 || page.H <= 0 {
+		return
+	}
+	key := pageKey{rect: page, radius: radius}
+	pageKeyAt = key
+	if box, ok := pageBoxes[key]; ok {
+		pageRoot = box
+		return
+	}
+	w, h := c.Size()
+	var box ui.Element
+	root.Children(func() {
+		box = ui.Box(c).Key(key).
+			Absolute().Left(0).Top(0).Width(w).Height(h).
+			ClipInset(page.Y, w-(page.X+page.W), h-(page.Y+page.H), page.X, radius).
+			PassThrough().ZIndex(pageBase)
+	})
+	if pageBoxes == nil {
+		pageBoxes = map[pageKey]ui.Element{}
+	}
+	pageBoxes[key] = box
+	pageRoot = box
+}
+
+// ClosePage ends the page viewport opened last. The window layer stays open
+// for the page's header, which is its own clipped box above it.
+func ClosePage() { pageRoot, pageKeyAt = ui.Element{}, pageKey{} }
 
 // Build builds the elements of one rung. Inside a window it appends them to
 // that rung's pass-through box, whose z-index orders it in the document-chrome
@@ -103,6 +181,26 @@ func Build(c *ui.Context, l Layer, build func()) {
 	}
 	if root == (ui.Element{}) {
 		ui.Overlay(c, build)
+		return
+	}
+	if pageRoot != (ui.Element{}) {
+		key := rungKey{page: pageKeyAt, layer: l}
+		if box, ok := pageRungs[key]; ok {
+			box.Children(build)
+			return
+		}
+		var box ui.Element
+		pageRoot.Children(func() {
+			box = ui.Themed(c, c.Theme()).Key(l).
+				Absolute().Left(0).Top(0).Right(0).Bottom(0).
+				Background(ui.Transparent).PassThrough().
+				ZIndex(l.Overlay())
+		})
+		if pageRungs == nil {
+			pageRungs = map[rungKey]ui.Element{}
+		}
+		pageRungs[key] = box
+		box.Children(build)
 		return
 	}
 	if box, ok := rungs[l]; ok {
