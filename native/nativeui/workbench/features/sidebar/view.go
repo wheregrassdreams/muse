@@ -351,7 +351,7 @@ const (
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
-	brandCornerGlyph float32 = 10
+	brandCornerGlyph float32 = 12
 
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
@@ -738,7 +738,7 @@ func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action))
 	button.Children(func() {
 		// The corner is the second half of one control: like the reference,
 		// it is smaller and quieter than the mark it hangs from.
-		ui.Icon(c, icons.ChevronDown()).Size(brandCornerGlyph, brandCornerGlyph).
+		ui.Icon(c, icons.ChevronDownMark()).Size(brandCornerGlyph, brandCornerGlyph).
 			TextColor(theme.SidebarIconQuiet(dark))
 	})
 }

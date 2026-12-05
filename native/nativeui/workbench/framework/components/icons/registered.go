@@ -16,7 +16,11 @@ import (
 // is the framed-screen variant, so this one keeps the requested shape at
 // Lucide's 2 stroke rather than being re-drawn at the call site.
 var registered = map[string]string{
-	"fullscreen": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/></svg>`,
+	// chevron-down is Lucide's own chevron: the sets' variants are wider and
+	// thinner, and at the corner's 12 DIP their 1.5 stroke dissolves, which is
+	// what made the plus's menu mark read as a hairline.
+	"chevron-down-mark": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+	"fullscreen":        `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/></svg>`,
 }
 
 var registeredParsed sync.Map // map[string]*ui.SVG; registered assets never change.
@@ -36,6 +40,9 @@ func Registered(id string) *ui.SVG {
 	actual, _ := registeredParsed.LoadOrStore(id, icon)
 	return actual.(*ui.SVG)
 }
+
+// ChevronDownMark is Lucide's chevron for the chrome's small menu corners.
+func ChevronDownMark() *ui.SVG { return Registered("chevron-down-mark") }
 
 // Fullscreen is the open-in-a-pane mark: four corner brackets that frame the
 // content without drawing a screen around it. It is a control's glyph, so it
