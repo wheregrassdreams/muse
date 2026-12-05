@@ -1329,12 +1329,17 @@ const (
 	// rowCountInk is the fraction of the row's quiet ink: the reference's count
 	// sits at roughly a fifth of the label's contrast.
 	rowCountInk float32 = 0.36
+	// rowCountInset is the air the count keeps from the row's rounded edge: the
+	// row's own padding is not enough, because the corner curves away beneath
+	// the number and makes it look pinned to the edge.
+	rowCountInset float32 = 2
 )
 
 func drawRowCount(c *ui.Context, count int, dark bool) {
 	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(400).
 		TextColor(theme.SidebarTextQuiet(dark).Alpha(rowCountInk)).
-		FontFeatures("tnum").SingleLine().Shrink(0)
+		FontFeatures("tnum").SingleLine().Shrink(0).
+		Padding(0, rowCountInset, 0, 0)
 }
 
 // parentPath is the folder holding a vault-relative path, empty at the root.

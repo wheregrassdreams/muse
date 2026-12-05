@@ -1092,7 +1092,8 @@ func TestAFolderRowShowsItsCountAtTheRightEdge(t *testing.T) {
 	if !ok {
 		t.Fatalf("the count is missing; texts=%q", texts)
 	}
-	// The panel pads 10 and the row pads 8 for its contents.
+	// The panel pads 10 and the row pads 8; the count carries its own 4 inside
+	// its box, so its ink ends a further 4 in.
 	const want = 320 - 10 - 8
 	if right := count.X + count.W; diff(right, want) > 1 {
 		t.Fatalf("the count ends at %.1f, want %.1f", right, float32(want))
@@ -1125,7 +1126,8 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 	if !ok {
 		t.Fatalf("the count fell off the row; texts=%q", tt.Texts())
 	}
-	// The panel pads 10 and the row pads 8, even when the title is oversized.
+	// The panel pads 10 and the row pads 8, even when the title is oversized;
+	// the count's own 4 sits inside its box.
 	if right := count.X + count.W; diff(right, 220-10-8) > 1 {
 		t.Fatalf("the count ends at %.1f, want the content edge %.1f", right, float32(220-10-8))
 	}
