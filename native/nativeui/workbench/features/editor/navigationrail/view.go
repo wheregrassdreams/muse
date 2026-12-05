@@ -5,20 +5,12 @@ package navigationrail
 
 import (
 	"image/color"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/motion"
-)
-
-const (
-	Width      = float32(28)
-	Inset      = float32(12)
-	TickWidth  = float32(16)
-	TickHeight = float32(2)
-	ItemHeight = float32(14)
-	CardWidth  = float32(256)
 )
 
 type Item struct {
@@ -55,7 +47,7 @@ type state struct {
 	Rect     ui.Rect
 	Ys       []float32
 	Pitch    float32
-	Scales   []float32
+	Ticks    []tickMotion
 	// Card is the preview card's centre: the house spring, because the card
 	// follows the heading under the pointer and must keep its momentum when
 	// the pointer crosses to the next one.
@@ -73,6 +65,19 @@ func (s *state) Reset() {
 	*s = newState()
 }
 
+// ensureTicks keeps one spring bundle per heading. A row that appears with a
+// new projection opens already settled: an entrance would read as the rail
+// flashing, and the tick must never be seen coming from nothing.
+func (s *state) ensureTicks(count int, frame Frame, now time.Time) {
+	if len(s.Ticks) > count {
+		s.Ticks = s.Ticks[:count]
+	}
+	for len(s.Ticks) < count {
+		i := len(s.Ticks)
+		s.Ticks = append(s.Ticks, newTickMotion(tickStyleFor(i == s.Active, false, frame), now))
+	}
+}
+
 // Draw paints the rail and reports heading jumps through the supplied host
 // action. Preview data is requested only for the currently hovered heading.
 func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(int) Preview, jump func(uint64, int)) {
@@ -82,7 +87,7 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 	if !frame.Visible || len(frame.Items) < 2 {
 		s.Hover, s.Active = -1, -1
 		s.Rect = ui.Rect{}
-		s.Ys, s.Scales = nil, nil
+		s.Ys, s.Ticks = nil, nil
 		s.Card, s.CardOn = motion.Spring{}, false
 		return
 	}
@@ -93,31 +98,23 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 	}
 	s.Anim = false
 	s.Active = frame.Active
+	now := ctx.Now()
+	still := ctx.Preferences().ReduceMotion
 	avail := bounds.H - 2*Inset
 	s.Ys = Positions(s.Ys, len(frame.Items), avail, &s.Pitch)
-	if len(s.Scales) != len(frame.Items) {
-		s.Scales = make([]float32, len(frame.Items))
-		for i := range s.Scales {
-			s.Scales[i] = 1
+	s.ensureTicks(len(frame.Items), frame, now)
+	for i := range s.Ticks {
+		style := tickStyleFor(i == s.Active, i == s.Hover, frame)
+		if s.Ticks[i].advance(style, now, still) {
+			s.Anim = true
 		}
-	}
-	hi := s.Hover
-	if hi < 0 {
-		hi = s.Active
-	}
-	for i := range s.Scales {
-		distance := 1 << 20
-		if hi >= 0 {
-			distance = max(i-hi, hi-i)
-		}
-		Step(&s.Scales[i], Scale(distance), &s.Anim)
 	}
 	strip := ui.Rect{X: bounds.X + bounds.W - Width - Inset, Y: bounds.Y + Inset, W: Width, H: avail}
 	s.Rect = strip
 	ui.Overlay(ctx, func() {
 		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
 			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).Draw(func(p *ui.Painter, r ui.Rect) {
-			DrawTicks(p, r, s.Ys, s.Pitch, s.Scales, s.Active, s.Hover, frame)
+			drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
 		})
 		_, pointerY, over := rail.PointerPosition()
 		hover := -1
@@ -137,7 +134,6 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
 		if s.Hover >= 0 && s.Hover < len(s.Ys) {
-			now := ctx.Now()
 			center := strip.Y + s.Ys[s.Hover]
 			if !s.CardOn {
 				// The first frame is a placement, not a travel: the card opens
@@ -156,7 +152,7 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(
 		}
 	})
 	if s.Anim {
-		ctx.After(16 * time.Millisecond)
+		ctx.After(tickFrame)
 	} else if s.Hover >= 0 {
 		ctx.After(80 * time.Millisecond)
 	}
@@ -206,17 +202,173 @@ func (h *Handle) Snapshot() Snapshot {
 	}
 }
 
-func Scale(distance int) float32 {
-	switch distance {
-	case 0:
-		return 1
-	case 1:
-		return 0.68
-	case 2:
-		return 0.44
-	default:
-		return 0.25
+// tickStyle is one tooth's resting or hovered target: its geometry and the
+// resolved ink it will spring toward.
+type tickStyle struct {
+	Length, Height float32
+	Ink            ui.Color
+}
+
+// tickStyleFor maps the host's three colours through the package's ink tokens.
+// The host names the ink; this function names how little of it may show.
+func tickStyleFor(active, hovered bool, frame Frame) tickStyle {
+	style := tickStyle{
+		Length: TickLength, Height: TickHeight,
+		Ink: inkFor(frame.MarkerColor, InactiveInk),
 	}
+	if active {
+		style.Length -= ActiveTickShorter
+		style.Ink = inkFor(frame.ActiveColor, ActiveInk)
+	}
+	if hovered {
+		style.Length += TickHoverLength
+		style.Height += TickHoverHeight
+		if active {
+			style.Ink = inkFor(frame.ActiveColor, ActiveHoverInk)
+		} else {
+			style.Ink = inkFor(frame.HoverColor, HoverInk)
+		}
+	}
+	return style
+}
+
+// inkFor applies one ink token to one host colour. The host's alpha is kept
+// as the ceiling: tokens are fractions of the ink the host already made.
+func inkFor(value color.RGBA, token float32) ui.Color {
+	return toUI(value).Alpha(token)
+}
+
+func toUI(value color.RGBA) ui.Color { return ui.Color{R: value.R, G: value.G, B: value.B, A: value.A} }
+
+// tickRect places one tooth. It is right-aligned and centred on its row, so a
+// longer hovered or shorter active mark always grows toward the page, never
+// into a neighbour. The pitch caps the height when a document has more
+// headings than the column has room for: the comb tightens instead of
+// overflowing.
+func tickRect(strip ui.Rect, pitch, centerY, length, height float32) ui.Rect {
+	if pitch <= 0 || strip.W <= 0 {
+		return ui.Rect{}
+	}
+	length = min(max(length, 1), strip.W)
+	height = min(height, pitch)
+	if height <= 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{
+		X: strip.X + strip.W - length,
+		Y: centerY - height/2,
+		W: length,
+		H: height,
+	}
+}
+
+// drawTicks paints one tooth per row. Each mark has its own small springs;
+// no tick's rect depends on another tick's state, so hovering one cannot move
+// its neighbours.
+func drawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, ticks []tickMotion) {
+	if p == nil || pitch <= 0 {
+		return
+	}
+	n := min(len(ys), len(ticks))
+	for i := 0; i < n; i++ {
+		mark := tickRect(r, pitch, r.Y+ys[i], ticks[i].length.Value, ticks[i].height.Value)
+		if mark.W <= 0 || mark.H <= 0 {
+			continue
+		}
+		p.Fill(mark, ticks[i].ink.color(), mark.H/2)
+	}
+}
+
+// tickMotion is one tooth's length, height and ink. They share the house
+// spring, so the mark starts moving on the frame the pointer arrives and
+// carries its velocity if the pointer crosses to another heading.
+type tickMotion struct {
+	length, height motion.Spring
+	ink            inkMotion
+}
+
+func newTickMotion(style tickStyle, now time.Time) tickMotion {
+	return tickMotion{
+		length: motion.Spring{Value: style.Length, Target: style.Length, At: now},
+		height: motion.Spring{Value: style.Height, Target: style.Height, At: now},
+		ink:    newInkMotion(style.Ink, now),
+	}
+}
+
+// advance moves the tooth toward style and reports whether any axis is still
+// travelling. Reduced motion snaps instead, but always onto a non-zero ink:
+// the mark can be quiet, never absent.
+func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
+	t.length.Target = style.Length
+	t.height.Target = style.Height
+	if still {
+		t.length.Value, t.length.Velocity, t.length.At = style.Length, 0, now
+		t.height.Value, t.height.Velocity, t.height.At = style.Height, 0, now
+		t.ink.snap(style.Ink, now)
+		return false
+	}
+	t.length.Advance(now)
+	t.height.Advance(now)
+	t.ink.advance(style.Ink, now)
+	return !t.length.Landed() || !t.height.Landed() || !t.ink.landed()
+}
+
+// inkMotion springs the four channels of the ink, not only its opacity.
+// Hovering changes both the host colour (marker → muted, heading → heading)
+// and the token fraction, and a channel-wise spring is what keeps the first
+// hovered frame from jumping to the new grey before the fade has begun.
+type inkMotion struct {
+	r, g, b, a motion.Spring
+}
+
+func newInkMotion(c ui.Color, now time.Time) inkMotion {
+	return inkMotion{
+		r: motion.Spring{Value: float32(c.R), Target: float32(c.R), At: now},
+		g: motion.Spring{Value: float32(c.G), Target: float32(c.G), At: now},
+		b: motion.Spring{Value: float32(c.B), Target: float32(c.B), At: now},
+		a: motion.Spring{Value: float32(c.A), Target: float32(c.A), At: now},
+	}
+}
+
+func (m *inkMotion) snap(c ui.Color, now time.Time) {
+	m.r.Value, m.r.Velocity, m.r.At, m.r.Target = float32(c.R), 0, now, float32(c.R)
+	m.g.Value, m.g.Velocity, m.g.At, m.g.Target = float32(c.G), 0, now, float32(c.G)
+	m.b.Value, m.b.Velocity, m.b.At, m.b.Target = float32(c.B), 0, now, float32(c.B)
+	m.a.Value, m.a.Velocity, m.a.At, m.a.Target = float32(c.A), 0, now, float32(c.A)
+}
+
+func (m *inkMotion) advance(c ui.Color, now time.Time) {
+	m.r.Target, m.g.Target, m.b.Target, m.a.Target = float32(c.R), float32(c.G), float32(c.B), float32(c.A)
+	m.r.Advance(now)
+	m.g.Advance(now)
+	m.b.Advance(now)
+	m.a.Advance(now)
+}
+
+func (m *inkMotion) landed() bool {
+	return m.r.Landed() && m.g.Landed() && m.b.Landed() && m.a.Landed()
+}
+
+func (m *inkMotion) color() ui.Color {
+	return ui.Color{
+		R: channel(m.r.Value),
+		G: channel(m.g.Value),
+		B: channel(m.b.Value),
+		A: alphaChannel(m.a.Value),
+	}
+}
+
+func channel(v float32) uint8 {
+	return uint8(max(float32(0), min(float32(255), float32(math.Round(float64(v))))))
+}
+
+// alphaChannel keeps a travelling ink visible even if a spring undershoots
+// its byte target: the token floor is never zero, so neither is the paint.
+func alphaChannel(v float32) uint8 {
+	if a := channel(v); a > 0 {
+		return a
+	}
+	return 1
 }
 
 func Positions(dst []float32, count int, height float32, pitch *float32) []float32 {
@@ -225,7 +377,7 @@ func Positions(dst []float32, count int, height float32, pitch *float32) []float
 		*pitch = 0
 		return dst
 	}
-	*pitch = min(ItemHeight, height/float32(count))
+	*pitch = min(Pitch, height/float32(count))
 	top := (height - *pitch*float32(count)) / 2
 	for i := 0; i < count; i++ {
 		dst = append(dst, top+(float32(i)+0.5)*(*pitch))
@@ -233,6 +385,10 @@ func Positions(dst []float32, count int, height float32, pitch *float32) []float
 	return dst
 }
 
+// IndexAt gives every heading a full pitch-tall row even though the mark is
+// two DIP: the pointer may arrive anywhere on the tooth's rung, not only on
+// the ink. The small end padding lets the first and last row be caught from
+// just outside the strip.
 func IndexAt(ys []float32, pitch, y float32) int {
 	if len(ys) == 0 || pitch <= 0 {
 		return -1
@@ -242,32 +398,6 @@ func IndexAt(ys []float32, pitch, y float32) int {
 		return -1
 	}
 	return min(max(int((y-top)/pitch), 0), len(ys)-1)
-}
-
-func Step(value *float32, target float32, anim *bool) {
-	delta := target - *value
-	if delta > -0.01 && delta < 0.01 {
-		*value = target
-		return
-	}
-	*value += delta * 0.22
-	*anim = true
-}
-
-func DrawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, scales []float32, active, hover int, frame Frame) {
-	n := min(len(ys), len(scales))
-	dense := pitch < TickHeight
-	for i := 0; i < n; {
-		width, col := tickStyle(i, scales, active, hover, frame)
-		end := i + 1
-		if dense {
-			end = runEnd(ys[:n], scales[:n], i, active, hover)
-		}
-		top := r.Y + ys[i] - TickHeight/2
-		bottom := r.Y + ys[end-1] + TickHeight/2
-		p.Fill(ui.Rect{X: r.X + r.W - width, Y: top, W: width, H: bottom - top}, col, TickHeight/2)
-		i = end
-	}
 }
 
 func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview) {
@@ -298,46 +428,4 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 			}
 		})
 	})
-}
-
-func tickStyle(i int, scales []float32, active, hover int, frame Frame) (float32, ui.Color) {
-	col := toUI(frame.MarkerColor)
-	switch {
-	case i == active:
-		col = toUI(frame.ActiveColor)
-	case i == hover:
-		col = toUI(frame.HoverColor)
-	}
-	return TickWidth * scales[i], col
-}
-
-func toUI(value color.RGBA) ui.Color { return ui.Color{R: value.R, G: value.G, B: value.B, A: value.A} }
-
-func runEnd(ys, scales []float32, start, active, hover int) int {
-	if start < 0 || start >= len(ys) || start >= len(scales) {
-		return start
-	}
-	w := TickWidth * scales[start]
-	style := styleKind(start, active, hover)
-	bottom := ys[start] + TickHeight/2
-	end := start + 1
-	for end < len(ys) && end < len(scales) {
-		if TickWidth*scales[end] != w || styleKind(end, active, hover) != style || ys[end]-TickHeight/2 > bottom {
-			break
-		}
-		bottom = max(bottom, ys[end]+TickHeight/2)
-		end++
-	}
-	return end
-}
-
-func styleKind(i, active, hover int) uint8 {
-	switch {
-	case i == active:
-		return 1
-	case i == hover:
-		return 2
-	default:
-		return 0
-	}
 }

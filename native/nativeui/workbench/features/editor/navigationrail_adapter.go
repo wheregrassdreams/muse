@@ -20,7 +20,9 @@ func (e *Editor) HeadingRailSnapshot(viewport navigationrail.ViewportSize) navig
 	frame := navigationrail.Frame{
 		Active: -1, Revision: e.Session.Revision(),
 		MarkerColor: color.RGBA{R: e.lk.marker.R, G: e.lk.marker.G, B: e.lk.marker.B, A: e.lk.marker.A},
-		ActiveColor: color.RGBA{R: e.lk.text.R, G: e.lk.text.G, B: e.lk.text.B, A: e.lk.text.A},
+		// The active tooth marks a heading, so it starts from heading ink; the
+		// package's ActiveInk token decides how little of it may show.
+		ActiveColor: color.RGBA{R: e.lk.heading.R, G: e.lk.heading.G, B: e.lk.heading.B, A: e.lk.heading.A},
 		HoverColor:  color.RGBA{R: e.lk.muted.R, G: e.lk.muted.G, B: e.lk.muted.B, A: e.lk.muted.A},
 	}
 	if !navigationrail.ShouldShow(len(e.railLeaves), e.docH, e.viewH, viewport.Width, viewport.Height) {
