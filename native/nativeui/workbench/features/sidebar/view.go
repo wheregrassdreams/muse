@@ -352,7 +352,7 @@ const (
 	// chromeGlyph is a chrome action's mark; brandNewGlyphStep is how much
 	// smaller the plus draws, so it sits under the corner it owns.
 	chromeGlyph       float32 = 16
-	brandNewGlyphStep float32 = 2
+	brandNewGlyphStep float32 = 1
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
