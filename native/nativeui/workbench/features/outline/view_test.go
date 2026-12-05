@@ -3,6 +3,7 @@ package outline
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
@@ -77,5 +78,58 @@ func TestRenderEmptyOutline(t *testing.T) {
 	tester.Frame()
 	if !tester.HasText(locales.DocumentNoHeading()) {
 		t.Fatalf("empty state missing: %q", tester.Texts())
+	}
+}
+
+// TestTheWholeRowIsTheClickTarget: the mark is a 14 × 2.5 DIP tick, but the
+// hand still gets the full width of the panel and the whole readable row.
+func TestTheWholeRowIsTheClickTarget(t *testing.T) {
+	headings := []Heading{{Level: 1, Text: "Overview", Offset: 12}, {Level: 2, Text: "Details", Offset: 48}}
+	handle := NewHandle()
+	var actions []Action
+	tester := ui.NewTester(func(c *ui.Context) {
+		handle.Render(c, ViewModel{Headings: headings}, func(action Action) { actions = append(actions, action) })
+	}, 360, 180)
+	tester.Frame()
+	tester.ClickAt(320, 13) // far to the right of the tick, still inside row 0
+	if len(actions) != 1 || actions[0] != (Action{Kind: SelectHeading, Offset: 12}) {
+		t.Fatalf("a click past the tick dispatched %+v, want row 0's select-heading", actions)
+	}
+}
+
+// TestHoverGrowsOnlyTheTickUnderThePointer: a hover expands its own tick and
+// leaves the neighbours exactly where they were; when the pointer leaves, the
+// tick settles back to the inactive mark instead of disappearing.
+func TestHoverGrowsOnlyTheTickUnderThePointer(t *testing.T) {
+	headings := []Heading{
+		{Level: 1, Text: "Overview", Offset: 0},
+		{Level: 2, Text: "Details", Offset: 20},
+		{Level: 3, Text: "Deep", Offset: 40},
+	}
+	handle := NewHandle()
+	handle.SyncActiveHeading(headings, 20)
+	tester := ui.NewTester(func(c *ui.Context) { handle.Render(c, ViewModel{Headings: headings}, nil) }, 360, 180)
+	tester.Frame()
+	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
+		t.Fatalf("the active tick rests at %.2f, want %.2f", got, TickLength+TickActiveLengthDelta)
+	}
+	tester.Move(320, 13) // row 0, away from the tick itself
+	tester.Frame()
+	tester.Advance(400 * time.Millisecond)
+	if got := handle.state.ticks[0].length.Value; got <= TickLength {
+		t.Fatalf("the hovered tick is %.2f long, want longer than the resting %.2f", got, TickLength)
+	}
+	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
+		t.Fatalf("hovering the first tick moved the active neighbour to %.2f, want it stayed at %.2f", got, TickLength+TickActiveLengthDelta)
+	}
+	if got := handle.state.ticks[2].length.Value; got != TickLength {
+		t.Fatalf("hovering the first tick moved the third to %.2f, want it stayed at %.2f", got, TickLength)
+	}
+	tester.Move(320, 170) // out of the rows
+	tester.Frame()
+	tester.Advance(400 * time.Millisecond)
+	if got := handle.state.ticks[0]; got.length.Value != TickLength || got.height.Value != TickHeight || got.ink.Value != InactiveInk {
+		t.Fatalf("after the pointer left, tick 0 rests at %.2f × %.2f ink %.3f, want %.2f × %.2f ink %.3f",
+			got.length.Value, got.height.Value, got.ink.Value, TickLength, TickHeight, InactiveInk)
 	}
 }
