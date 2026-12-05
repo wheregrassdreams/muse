@@ -209,18 +209,24 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if !p.On {
 		grow = 1
 	}
+	// Only the height breathes. A width that grows re-lays every row while it
+	// does — the wash, the ellipses and the action row all re-measure — so the
+	// surface was open before it was the right shape.
 	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
-	w := width * scale
+	w := width
 	h := height * scale
 	boxTop := top + (height-h)/2
 	p.Box = ui.Rect{X: right - w, Y: boxTop, W: w, H: h}
 	inner := max(w-2*PanelPad, 0)
 	p.advanceWash(frame, inner, now)
 
+	// The frame fades with the ink: a background and a hairline held at full
+	// opacity while the content leaves would sit there as an empty box for the
+	// last frames of a close.
 	box := ui.Box(ctx).Absolute().Left(right-w).Top(boxTop).Width(w).Height(h).
-		Radius(PanelRadius).Background(appearance.Paper(dark)).
-		Border(1, appearance.PaperBorder(dark)).
-		Shadow(0, 8, 24, -2, shade).Clip()
+		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
+		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
+		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil)).Clip()
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
@@ -250,6 +256,12 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	})
 	_, _, over := box.PointerPosition()
 	p.Hover = over
+}
+
+// withVeil dims a colour by the surface's ink, so the frame and the content
+// leave together on a close.
+func withVeil(c ui.Color, veil float32) ui.Color {
+	return c.Alpha(veil)
 }
 
 // advanceWash moves the one floating selection rectangle to the active row.

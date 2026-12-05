@@ -168,10 +168,10 @@ func TestThePanelGrowsFromTheCardsOwnBox(t *testing.T) {
 	if !s.PanelOn {
 		t.Fatal("the panel did not open on the dwell frame")
 	}
-	// The seed is the full rect scaled by PanelOpenGrow: a few DIP of arrival,
-	// not a card-sized box unfolding into a list.
-	if s.PanelBox.W < PanelWidth*PanelOpenGrow-1 || s.PanelBox.W > PanelWidth-0.5 {
-		t.Fatalf("the first frame is %.1f DIP wide, want about %.0f", s.PanelBox.W, PanelWidth*PanelOpenGrow)
+	// Only the height arrives: the width is final on the first frame, so no row
+	// re-measures while the surface opens.
+	if math.Abs(float64(s.PanelBox.W-PanelWidth)) > 0.5 {
+		t.Fatalf("the first frame is %.1f DIP wide, want the full %.0f", s.PanelBox.W, PanelWidth)
 	}
 	if s.PanelBox.H >= h.snap().PanelRect.H {
 		t.Fatalf("the first frame is already at its full height %.1f; nothing would arrive", s.PanelBox.H)
