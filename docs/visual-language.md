@@ -1473,6 +1473,21 @@ the sampling table, so the change is deliberate.
    emoji 的绘制由系统决定，颜色、基线、大小都不受我们控制。
 5. 需要「临时」标记（例如试做阶段）时，用集合里的近似项，而不是画一个新的：近似项至少是同一个语汇。
 
+### 线宽与尺寸 / Stroke against size
+
+小图标不能沿用大图标的线宽。24 网格上的 1.5 描边在 11 DIP 上只剩 **0.69 DIP（2x 下 1.4 px）**，
+抗锯齿会把它磨灰；同一条线在 20 DIP 上还有 1.25 DIP，足够立住。
+
+| 展示尺寸 | 建议线宽（24 网格） | 实际描边 |
+| --- | --- | --- |
+| ≤ 12 DIP | **2.0** | 0.9–1.0 DIP |
+| 13–18 DIP | 2.0（或 1.75） | 1.1–1.5 DIP |
+| ≥ 20 DIP | 1.5–2.0 | 1.25+ DIP |
+
+因此 `plus`、`x`、`chevron-down` 这类在 tab 栏和侧栏里以 11–14 DIP 出现的小标记，
+要用 **Lucide 的 2.0 版本按 id 注册**（`plus-mark`、`x-mark`、`chevron-down-mark`），
+而不是让它们跟随 Solar 线性的 1.5。
+
 ## 如何新增一条语义 / How to add a semantic
 
 1. **Name it in both languages and say the intent in one sentence.** If the
