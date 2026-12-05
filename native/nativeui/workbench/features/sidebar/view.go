@@ -348,12 +348,10 @@ const (
 	// corner and the corner itself, which the row counts with the actions.
 	brandNewMenuGap float32 = 6
 	brandNewMenu    float32 = 14
-	// brandActionGlyph is the brand row's mark size: the same 18 the panel's
-	// anchor wears, so the row's verbs read level with the title beside them.
-	// brandCornerGlyph is the plus's menu corner: smaller and quieter than the
-	// mark it hangs from, as the reference does it.
-	brandActionGlyph float32 = 18
-	brandCornerGlyph float32 = 11
+	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
+	// was; the corner is set as a fraction of it — about six tenths — so the
+	// pair reads as one mark with a quieter tail rather than two buttons.
+	brandCornerGlyph float32 = 10
 
 	// brandSearchGap is the total air between the search action and the
 	// new-note action: the plus is pinned to the trailing edge, so this gap is
@@ -551,11 +549,11 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		})
 		ui.Spacer(c)
 		if model.ShowAI {
-			iconButton(c, icons.AI(), labels.AI, brandActionInk(dark), func() {
+			iconButton(c, icons.AI(), labels.AI, theme.SidebarActionIcon(dark), func() {
 				emit(dispatch, Action{Kind: ToggleAI})
 			})
 		}
-		iconButton(c, icons.Search(), labels.Search, brandActionInk(dark), func() {
+		iconButton(c, icons.Search(), labels.Search, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: Search})
 		})
 		// New note is pinned to the row's trailing edge and search sits one
@@ -564,7 +562,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		if pad := brandSearchPad(); pad > 0 {
 			ui.Box(c).Width(pad).Shrink(0)
 		}
-		iconButton(c, icons.New(), labels.New, brandActionInk(dark), func() {
+		iconButton(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 		// The plus's menu corner rides on its trailing side, two DIP away, so
@@ -747,13 +745,6 @@ func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action))
 
 // iconButton is the chrome button shared by the brand and footer rows: one
 // chromeButtonSize square, so the brand row can count the cluster it leaves.
-// brandActionInk is the ink of the brand row's verbs: the anchor's own weight,
-// because these three are what the panel is for, not row icons that happen to
-// sit above the list.
-func brandActionInk(dark bool) ui.Color {
-	return theme.SidebarText(dark).Alpha(0.80)
-}
-
 func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClick func()) {
 	// The chrome's buttons read at the size of the row they sit over: a 24 box
 	// with a 14 icon left the brand row looking like it was drawn at 80%.
@@ -767,7 +758,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClic
 		button.OnClick(onClick)
 	}
 	button.Children(func() {
-		ui.Icon(c, icon).Size(brandActionGlyph, brandActionGlyph).TextColor(tint)
+		ui.Icon(c, icon).Size(16, 16).TextColor(tint)
 	})
 }
 
