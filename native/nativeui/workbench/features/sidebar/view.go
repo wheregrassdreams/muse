@@ -759,7 +759,7 @@ func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action))
 		// The corner is the second half of one control: like the reference,
 		// it is smaller and quieter than the mark it hangs from.
 		ui.Icon(c, icons.ChevronDownMark()).Size(brandCornerGlyph, brandCornerGlyph).
-			TextColor(theme.SidebarIconQuiet(dark).Alpha(0.75))
+			TextColor(theme.SidebarIconQuiet(dark).Alpha(0.65))
 	})
 }
 
