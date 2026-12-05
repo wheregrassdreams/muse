@@ -1443,6 +1443,20 @@ the sampling table, so the change is deliberate.
 
 ---
 
+
+## 图标来源 / Where an icon comes from
+
+**图标不自绘，除非确实没有可用的；字体字形和 emoji 不算图标。**
+
+1. 先用现有集合：Solar 线性（`native/nativeui/workbench/framework/components/icons/solar.go`）、Lucide
+   （目录表），以及我们已经拥有的 Nucleo 语汇标记。加一个 id 到表里，而不是在调用点画路径。
+2. 一个集合里有同义项就用同义项，不要为「更像」而手画——手画的图形没有网格、没有统一的线宽与圆角，
+   在 14–16 DIP 下最先露出破绽。
+3. 确实要新画时，先写清为什么 A/B 集合都没有，再按网格/线宽/圆角规格画，并放进集合表里（不要内联在调用点）。
+4. **不要用字体字形或 emoji 顶替图标**：字形会继承字体的重量、度量与 hinting，换字体会变形；
+   emoji 的绘制由系统决定，颜色、基线、大小都不受我们控制。
+5. 需要「临时」标记（例如试做阶段）时，用集合里的近似项，而不是画一个新的：近似项至少是同一个语汇。
+
 ## 如何新增一条语义 / How to add a semantic
 
 1. **Name it in both languages and say the intent in one sentence.** If the
