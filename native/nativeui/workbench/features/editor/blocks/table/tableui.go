@@ -25,11 +25,16 @@ type Host interface {
 	EdgeAction(Action) (Result, error)
 	Focus()
 	MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool
-	// HandlePhase records a table handle's hover phase and reports when the
-	// phase it is in began. A handle grows out of its strip when the pointer
-	// arrives and shrinks back after it leaves, and the component keeps no
-	// state between frames: the host owns the clock.
-	HandlePhase(key string, active bool, now time.Time) (time.Time, bool)
+	// HandleGrowth is how far a handle is grown right now, in [0,1], without
+	// changing where it is heading. The view reads the resting shape before it
+	// chooses a transition: a handle only shrinks into a bar that its resting
+	// position still shows.
+	HandleGrowth(key string, now time.Time) float32
+	// HandlePhase points a handle at target and reports when the phase began
+	// and the growth it began from. A zero since means the target is already
+	// reached and from is its value; HandleHidden forgets the handle. The
+	// component keeps no state between frames, so the host owns the clock.
+	HandlePhase(key string, target HandleTarget, now time.Time) (time.Time, float32)
 }
 
 // Component is the feature-owned UI entry point over the host contract.

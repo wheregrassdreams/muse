@@ -342,66 +342,67 @@ func (h editorTableUIHost) EdgeAction(action tableui.Action) (result tableui.Res
 // comes back, the page stays where it was (see focusWithoutScroll).
 func (h editorTableUIHost) Focus() { h.editor.focusWithoutScroll() }
 
-// HandlePhase remembers when each table handle entered its current phase, so
-// the strip can grow into its plate across frames while the component stays
-// stateless.
-func (h editorTableUIHost) HandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
-	return h.editor.tableHandlePhase(key, active, now)
+// HandleGrowth reports how far a table handle is grown right now, so the view
+// can tell an open handle from one that never left the bar.
+func (h editorTableUIHost) HandleGrowth(key string, now time.Time) float32 {
+	return h.editor.tableHandleGrowth(key, now)
+}
+
+// HandlePhase points a table handle at its target, keeping the growth it has
+// reached as the start of the new phase.
+func (h editorTableUIHost) HandlePhase(key string, target tableui.HandleTarget, now time.Time) (time.Time, float32) {
+	return h.editor.tableHandlePhase(key, target, now)
 }
 
 // clearTableHandlePhases drops every handle's timing. A reorder moves the
 // bands under the handles, so a phase kept from before the drop can belong to
 // a band that is now somewhere else.
 func (e *Editor) clearTableHandlePhases() {
-	e.tableHandlePhases = nil
+	e.tableHandleClock.Clear()
 }
 
 // tableHandleSettleWindow is how long a drop's handles appear already grown:
 // long enough to cover the bands the reorder moved under the pointer.
 const tableHandleSettleWindow = 250 * time.Millisecond
 
-// tableHandlePhaseState is one handle's phase and when it began.
-type tableHandlePhaseState struct {
-	start  time.Time
-	active bool
+// tableHandleSettled reports whether a table handle's growth still waits for
+// the pointer to settle after a drop, clearing the window once it has.
+func (e *Editor) tableHandleSettled(now time.Time) bool {
+	if e.tableHandleSettleAt.IsZero() {
+		return false
+	}
+	if now.Sub(e.tableHandleSettleAt) < tableHandleSettleWindow {
+		return true
+	}
+	e.tableHandleSettleAt = time.Time{}
+	return false
 }
 
-// tableHandlePhase starts a new phase when the handle's hover state flips and
-// reports the current one, so the view can time its growth.
-func (e *Editor) tableHandlePhase(key string, active bool, now time.Time) (time.Time, bool) {
-	if e.tableHandlePhases == nil {
-		e.tableHandlePhases = make(map[string]tableHandlePhaseState)
+// tableHandleGrowth changes nothing: it reads the growth the handle has
+// reached, or zero while a drop's handles are still waiting to open.
+func (e *Editor) tableHandleGrowth(key string, now time.Time) float32 {
+	// Just after a drop the pointer is standing among handles the reorder
+	// moved under it. None of them should open: not the one the hand is on,
+	// which the drag itself already answered for, and not the neighbour the
+	// bands shifted into place. A strip still shows from the pointer's row or
+	// column; only the growth waits for the pointer to settle.
+	if e.tableHandleSettled(now) {
+		return 0
 	}
-	if !e.tableHandleSettleAt.IsZero() {
-		// Just after a drop the pointer is standing among handles the reorder
-		// moved under it. None of them should open: not the one the hand is on,
-		// which the drag itself already answered for, and not the neighbour the
-		// bands shifted into place. A strip still shows from the pointer's row
-		// or column; only the growth waits for the pointer to settle.
-		if now.Sub(e.tableHandleSettleAt) < tableHandleSettleWindow {
-			return time.Time{}, false
-		}
-		e.tableHandleSettleAt = time.Time{}
+	return e.tableHandleClock.Growth(key, now)
+}
+
+// tableHandlePhase moves a handle to its target, timing the way there. The
+// clock keeps a reversed transition continuous, so re-entering a handle that
+// is shrinking grows it back from where it is instead of snapping it shut.
+func (e *Editor) tableHandlePhase(key string, target tableui.HandleTarget, now time.Time) (time.Time, float32) {
+	if target == tableui.HandleHidden {
+		return e.tableHandleClock.Phase(key, target, now)
 	}
-	st, ok := e.tableHandlePhases[key]
-	if !ok {
-		// A handle that has never been hovered has no phase and no shape: it
-		// must not be mistaken for one that has just left, or every strip in
-		// the table would paint once and shrink away on the first frame.
-		if !active {
-			return time.Time{}, false
-		}
-		st = tableHandlePhaseState{start: now, active: true}
-		e.tableHandlePhases[key] = st
-	} else if st.active != active {
-		st = tableHandlePhaseState{start: now, active: active}
-		e.tableHandlePhases[key] = st
+	if e.tableHandleSettled(now) {
+		return time.Time{}, 0
 	}
-	// A handle that has finished shrinking has nothing left to time.
-	if !st.active && now.Sub(st.start) > 2*time.Second {
-		delete(e.tableHandlePhases, key)
-	}
-	return st.start, st.active
+	return e.tableHandleClock.Phase(key, target, now)
 }
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }

@@ -25,10 +25,14 @@ func (h *testHost) EdgeAction(action Action) (Result, error) {
 func (*testHost) Focus()                                              {}
 func (*testHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
 
-// HandlePhase reports every phase as long settled: the pixel tests assert what
-// a handle paints, not how long it takes to grow there.
-func (*testHost) HandlePhase(_ string, active bool, now time.Time) (time.Time, bool) {
-	return now.Add(-time.Second), active
+// HandleGrowth reports a handle that has never opened: the pixel tests assert
+// what a handle paints, not how long it takes to get there.
+func (*testHost) HandleGrowth(string, time.Time) float32 { return 0 }
+
+// HandlePhase reports every phase as already reached, at the shape its target
+// names.
+func (*testHost) HandlePhase(_ string, target HandleTarget, _ time.Time) (time.Time, float32) {
+	return time.Time{}, target.growth()
 }
 
 func TestComponentExposesFrameAndDispatchesTypedActions(t *testing.T) {

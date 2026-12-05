@@ -127,18 +127,34 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		// row or column and shows from anywhere in it, as it always did; the
 		// plate it grows into is the pointer coming close to the strip itself.
 		hoverRow, hoverCol := HoverAxes(item, pointer)
-		hot := (axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index) &&
+		resting := (axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index) &&
 			!ctx.HoverSuppressed()
 		active := over && !ctx.HoverSuppressed()
 		now := ctx.Now()
-		since, growing := c.host.HandlePhase(handlePhaseKey(frame.ScopeID, item.LineStart, axis, index), active, now)
-		grow := handleGrow(since, now, growing)
-		// The strip shows whenever the pointer is in its row or column; it
-		// only leaves once the pointer has gone and the growth has settled.
-		if !hot && !over && grow <= 0 {
+		key := handlePhaseKey(frame.ScopeID, item.LineStart, axis, index)
+		// The resting state is read before the animation is chosen: the
+		// pointer's position now says whether a bar will be left behind. Only
+		// a handle with a bar to return to makes the shrink pass; one whose
+		// resting position shows no bar has nowhere to shrink to and goes in
+		// a single step. Leaving the window or a scroll region reads the same
+		// way, because the pointer is outside the bar's trigger area there.
+		target := HandleExpanded
+		if !active {
+			switch handleExitFor(resting, c.host.HandleGrowth(key, now) > 0) {
+			case handleShrink, handleStay:
+				target = HandleRest
+			default:
+				target = HandleHidden
+			}
+		}
+		since, from := c.host.HandlePhase(key, target, now)
+		if target == HandleHidden {
 			return
 		}
-		if grow < 1 {
+		grow := handleGrow(since, from, target, now)
+		// Only a mark that is on its way somewhere asks for the next frame; a
+		// strip at rest and a settled plate draw their one frame and stop.
+		if target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0 {
 			ctx.After(handleFrame)
 		}
 		el.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -180,20 +196,6 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 func handlePhaseKey(scopeID uint64, lineStart int, axis table.Axis, index int) string {
 	return strconv.FormatUint(scopeID, 10) + ":" + strconv.Itoa(lineStart) + ":" +
 		strconv.Itoa(int(axis)) + ":" + strconv.Itoa(index)
-}
-
-// handleGrow is how far the strip has grown into its plate: it opens over
-// handleOpen when the pointer arrives and closes over handleClose after it
-// leaves, so a sweep across the table does not leave marks behind.
-func handleGrow(since, now time.Time, growing bool) float32 {
-	if since.IsZero() {
-		return 0
-	}
-	t := float32(now.Sub(since))
-	if growing {
-		return ui.EaseOut(min(max(t/float32(handleOpen), 0), 1))
-	}
-	return 1 - ui.EaseOut(min(max(t/float32(handleClose), 0), 1))
 }
 
 func lerp(a, b, t float32) float32 { return a + (b-a)*t }

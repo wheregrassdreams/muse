@@ -341,7 +341,7 @@ type Editor struct {
 	// selection leaves its table; anchor/caret alone cannot encode a rectangle.
 	tableDocumentRegion *tableSelection
 	tableVirtualEdit    *tableVirtualEditState
-	tableHandlePhases   map[string]tableHandlePhaseState
+	tableHandleClock    tableui.HandleClock
 	tableHandleSettleAt time.Time
 	tableHandleDrag     *tableHandleDrag
 	tableBridge         *tableContentBridge
