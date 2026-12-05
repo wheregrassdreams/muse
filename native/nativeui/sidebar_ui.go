@@ -70,9 +70,18 @@ func (a *App) renderSidebar(c *ui.Context) {
 			// sidebar lists types under their own heading.
 			continue
 		}
+		// Inbox and All notes carry how much they hold; the other collections
+		// stay bare, because a number on Recent or Archive says nothing a
+		// glance at the list does not.
+		count := 0
+		switch collection.Kind {
+		case library.Inbox, library.All:
+			count = len(collection.Notes)
+		}
 		model.Collections = append(model.Collections, sidebar.Collection{
 			ID: collection.ID, Label: a.collectionLabel(collection),
 			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+			Count: count,
 		})
 	}
 	for _, collection := range a.librarySnapshot.Types {

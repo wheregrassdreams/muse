@@ -31,6 +31,8 @@ type Collection struct {
 	Label    string
 	Icon     *ui.SVG
 	Selected bool
+	// Count is how many notes the collection holds; zero draws no number.
+	Count int
 	// Anchor receives the drawn row so the host can open a picker beside it,
 	// as a tree row's does.
 	Anchor func(ui.Element)
@@ -419,6 +421,8 @@ const (
 type navRowOptions struct {
 	Menu   func(*ui.Menu)
 	Anchor func(ui.Element)
+	// Count is the number at the row's trailing edge, drawn like a folder's.
+	Count int
 }
 
 // Render draws the sidebar into the area its parent gives it: the full height
@@ -808,7 +812,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 			collection := collection
 			navRow(c, collectionIcon(collection), collection.Label, collection.Selected, func() {
 				emit(dispatch, Action{Kind: SelectCollection, CollectionID: collection.ID})
-			}, navRowOptions{})
+			}, navRowOptions{Count: collection.Count})
 		}
 	})
 }
@@ -942,6 +946,9 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 			textEl = ui.Text(c, label).FontSize(12.5).FontWeight(labelWeight).
 				TextColor(labelInk).SingleLine().Ellipsis("…")
 		})
+		if opts.Count > 0 {
+			drawRowCount(c, opts.Count, dark)
+		}
 	})
 	if stylelab.Enabled() {
 		// The row audits as three boxes: the container, the icon's square and
@@ -1304,14 +1311,25 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			ui.Text(c, title).FontSize(12.5).FontWeight(weight).
 				TextColor(ink).SingleLine().Ellipsis("…")
 		})
-		if row.Directory && row.Count > 0 {
-			// What the folder holds, quiet at its edge: fixed width, so the
-			// title takes the trim and the number never moves.
-			ui.Text(c, strconv.Itoa(row.Count)).FontSize(10.5).FontWeight(500).
-				TextColor(theme.SidebarIconQuiet(dark)).
-				FontFeatures("tnum").SingleLine().Shrink(0)
+		if row.Directory && row.Count > 0 && line.Hovered() {
+			// What the folder holds, quiet at its edge and only while the row is
+			// under the pointer: fixed width, so the title takes the trim and the
+			// number never moves.
+			drawRowCount(c, row.Count, dark)
 		}
 	})
+}
+
+// rowCountSize and rowCountInk are the number a row shows at its trailing edge.
+// The reference keeps it nearly the label's size and a step dimmer, not a
+// caption: a count half the title's height reads as a footnote, and a count as
+// bright as the title competes with it.
+const rowCountSize float32 = 11.5
+
+func drawRowCount(c *ui.Context, count int, dark bool) {
+	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(450).
+		TextColor(theme.SidebarTextQuiet(dark).Alpha(0.80)).
+		FontFeatures("tnum").SingleLine().Shrink(0)
 }
 
 // parentPath is the folder holding a vault-relative path, empty at the root.

@@ -256,10 +256,10 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 		{268, false, true},
 		{216, false, true},
 		{213, false, true},
-		{182, false, true},
-		{181, false, false},
-		{210, true, true},
-		{209, true, false},
+		{199, false, true},
+		{198, false, false},
+		{227, true, true},
+		{226, true, false},
 	} {
 		model := testModel()
 		model.ShowAI = tc.ai
@@ -1064,12 +1064,25 @@ func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
 	return tt
 }
 
+// hoverTitle puts the pointer on a row so the marks it shows only on hover
+// appear, and frames once more so the row is drawn hovered.
+func hoverTitle(t *testing.T, tt *ui.Tester, title string) {
+	t.Helper()
+	box, ok := tt.Find(title)
+	if !ok {
+		t.Fatalf("row %q missing", title)
+	}
+	tt.Move(box.X+box.W/2, box.Y+box.H/2)
+	tt.Frame()
+}
+
 // A folder's count is the row's last word and keeps the content edge: what the
 // title cannot use is trimmed first, the number is not pushed out.
 func TestAFolderRowShowsItsCountAtTheRightEdge(t *testing.T) {
 	tt := treeTester(t, []TreeRow{
 		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true, Count: 3},
 	}, 320)
+	hoverTitle(t, tt, "Projects")
 
 	texts := tt.Texts()
 	if len(texts) == 0 || texts[len(texts)-1] != "3" {
@@ -1106,6 +1119,7 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 	tt := treeTester(t, []TreeRow{
 		{Path: "Long", Title: long, Directory: true, Count: 12},
 	}, 220)
+	hoverTitle(t, tt, long)
 
 	count, ok := tt.Find("12")
 	if !ok {
@@ -1151,6 +1165,11 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			}
 			// Bare band left of the panel's padding, beside the row.
 			band := quietLuminance(img.RGBAAt(2, int(row.Y+row.H/2)))
+			// The count is a hover mark now, so the row has to be under the
+			// pointer before it is drawn.
+			tt.Move(row.X+row.W/2, row.Y+row.H/2)
+			tt.Frame()
+			img = tt.Image()
 			count, ok := tt.Find("3")
 			if !ok {
 				t.Fatalf("folder count missing; texts=%q", tt.Texts())
