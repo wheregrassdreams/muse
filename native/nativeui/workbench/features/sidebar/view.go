@@ -558,18 +558,13 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		if pad := brandSearchPad(); pad > 0 {
 			ui.Box(c).Width(pad).Shrink(0)
 		}
-		// The plus carries a menu: the note it makes, or a folder beside it.
-		// Two actions became one, so the row keeps its width and the corner
-		// stops needing a third mark.
-		ui.Box(c).Width(brandNewMenuGap).Shrink(0)
-		newNoteMenu(c, dark, labels, dispatch)
-		// One plus, not a split button: the row already carries the vault's
-		// own menu mark, and a second chevron beside "new" made the corner
-		// read as three menus. The folder action lives in the vault's menu,
-		// where a vault-level action belongs.
 		iconButton(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
+		// The plus's menu corner rides on its trailing side, two DIP away, so
+		// the pair reads as one control that can make more than a note.
+		ui.Box(c).Width(brandNewMenuGap).Shrink(0)
+		newNoteMenu(c, dark, labels, dispatch)
 	})
 	return rects
 }
@@ -722,17 +717,17 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 // one thing to make. It opens a menu rather than acting, so the plus can stay a
 // plus.
 func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action)) {
-	button := ui.PopoverMenuButton(c, labels.New, func(m *ui.Menu) {
+	button := ui.ButtonBase(c).Size(brandNewMenu, chromeButtonSize).Shrink(0).Radius(7).Padding(0).
+		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Label(labels.New).Tooltip(labels.New)
+	button.Menu(func(m *ui.Menu) {
 		if m.Item(labels.New).Chosen() {
 			emit(dispatch, Action{Kind: NewNote})
 		}
 		if m.Item(labels.NewFolder).Chosen() {
 			emit(dispatch, Action{Kind: NewFolder})
 		}
-	}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}).
-		Size(brandNewMenu, chromeButtonSize).Shrink(0).Radius(7).Padding(0).
-		Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-		Tooltip(labels.New)
+	})
 	if button.Hovered() {
 		button.Background(hoverFill(c.Theme()))
 	}
