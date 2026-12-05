@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
+	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
@@ -158,12 +159,16 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 			continue
 		}
 		box := ui.Rect{X: viewport.X + table.Bounds.X, Y: top, W: table.Viewport.W, H: bottom - top}
+		fade := overflowfade.Fade{
+			Edges: overflowfade.Edges{Left: left, Right: right},
+			Reach: tableFadeReach,
+			Tint:  tabletheme.Paper(dark),
+		}
+		// The band is content: clipping it inside the table's own edge is what
+		// keeps the border and the rounded corners on the cut side.
+		fade.Clip, fade.ClipRadius = render.ContentClip(box, render.TableRadius, render.TableBorder)
 		zlayers.Build(ctx, zlayers.BlockScrollEdge, func() {
-			overflowfade.Show(ctx, box, overflowfade.Fade{
-				Edges: overflowfade.Edges{Left: left, Right: right},
-				Reach: tableFadeReach,
-				Tint:  tabletheme.Paper(dark),
-			})
+			overflowfade.Show(ctx, box, fade)
 		})
 	}
 }

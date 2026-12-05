@@ -103,19 +103,22 @@ func TestOverflowFadeMarksTheCutSide(t *testing.T) {
 		tester.Frame()
 		return tester
 	}
-	// The page paper, dark, in the cut band; white elsewhere.
+	// The page paper, dark, in the cut band; white elsewhere. The band is
+	// content: it stops one DIP inside the viewport, where the table paints
+	// its own edge, so the edge itself never takes the fade.
+	left, right := int(table.Bounds.X)+2, int(table.Bounds.X+table.Viewport.W)-2
 	img := shot(0).Image()
-	if got := img.RGBAAt(299, 160); got.R > 90 {
+	if got := img.RGBAAt(right, 160); got.R > 90 {
 		t.Fatalf("the table's right edge did not fade: %v", got)
 	}
-	if got := img.RGBAAt(101, 160); got.R < 200 {
+	if got := img.RGBAAt(left, 160); got.R < 200 {
 		t.Fatalf("the table faded on its settled left edge: %v", got)
 	}
 	img = shot(300).Image()
-	if got := img.RGBAAt(101, 160); got.R > 90 {
+	if got := img.RGBAAt(left, 160); got.R > 90 {
 		t.Fatalf("the table's left edge did not fade once scrolled: %v", got)
 	}
-	if got := img.RGBAAt(299, 160); got.R < 200 {
+	if got := img.RGBAAt(right, 160); got.R < 200 {
 		t.Fatalf("the table faded on its settled right edge: %v", got)
 	}
 	// Content that fits takes no fade at all.

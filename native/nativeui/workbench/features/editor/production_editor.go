@@ -362,10 +362,13 @@ type Editor struct {
 	frame           uint64
 	frameClock      time.Time
 	renderScratch   editorRenderScratch
-	renderer        render.Renderer
-	assetGen        atomic.Uint64
-	imageHits       []imageHit
-	imageDrag       *imageResizeDrag
+	// containerPainted is the block whose own surface and edge are painted
+	// outside the scroller's clip for the draw in progress.
+	containerPainted *leaf
+	renderer         render.Renderer
+	assetGen         atomic.Uint64
+	imageHits        []imageHit
+	imageDrag        *imageResizeDrag
 	// imageAlignments stores per-image presentation overrides by source offset.
 	// Standalone images default to centered; false is an explicit left alignment.
 	imageAlignments media.ImageAlignmentState

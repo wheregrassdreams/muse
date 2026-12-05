@@ -109,11 +109,19 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 			}
 		}
 		if blockContentWidth(l) > blockViewport(l).W {
-			clip := blockViewport(l)
-			clip.X, clip.Y = clip.X+ox, clip.Y+oy
-			scratch.clip = clip
+			// Overflow belongs to the content, never to the slot: the block's
+			// container paints its surface and edge first, and only what
+			// scrolls is clipped, inside a box inset by the container's border
+			// and rounded by the rest of its radius.
+			e.paintBlockContainer(l, ox, oy)
+			e.containerPainted = l
+			box := blockViewport(l)
+			box.X, box.Y = box.X+ox, box.Y+oy
+			clip, radius := render.ContentClip(box, blockContainerRadius(l), blockContainerBorder(l))
+			scratch.clip, scratch.clipRadius = clip, radius
 			drawBlock()
-			scratch.clip = ui.Rect{}
+			scratch.clip, scratch.clipRadius = ui.Rect{}, 0
+			e.containerPainted = nil
 		} else {
 			drawBlock()
 		}
@@ -198,6 +206,49 @@ func (e *Editor) paintCaretLayer(p *ui.Painter, ox, oy float32) {
 	}
 }
 
+// The container's own paint: a block's panel and a table's edge.
+const (
+	blockPanelRadius float32 = render.PanelRadius
+	tableRadius      float32 = render.TableRadius
+	tableBorder      float32 = render.TableBorder
+)
+
+// blockContainerRadius is the radius of the block's container paint: the panel
+// a code, math or HTML block stands on, or the table's own edge.
+func blockContainerRadius(l *leaf) float32 {
+	if l != nil && l.kind == kTable {
+		return tableRadius
+	}
+	return blockPanelRadius
+}
+
+// blockContainerBorder is the width of the border the container paints inside
+// that radius. The scrolling content is clipped inside it.
+func blockContainerBorder(l *leaf) float32 {
+	if l != nil && l.kind == kTable {
+		return tableBorder
+	}
+	return 0
+}
+
+// paintBlockContainer paints what the block owns rather than what it holds:
+// its surface and edge, at the block's box, before the scroller's clip. The
+// content then scrolls inside it, so the container keeps its background,
+// border and radius at every offset.
+func (e *Editor) paintBlockContainer(l *leaf, ox, oy float32) {
+	if l == nil || l.kind == kTable {
+		return
+	}
+	if l.view == nil || !l.view.panel {
+		return
+	}
+	e.addRenderOverlay(render.Overlay{
+		Kind:   render.FillOverlay,
+		Bounds: ui.Rect{X: ox + l.x, Y: oy + l.y, W: l.w, H: l.h},
+		Color:  e.lk.panel, Radius: blockPanelRadius,
+	}, false)
+}
+
 // paintUnit draws a leaf or a cell: its panel, what is found and selected
 // in it, its text and its objects.
 func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
@@ -220,8 +271,8 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	x, y := ox+u.x, oy+u.y
 	contentX := x - blockScrollOffset(u)
 	box := ui.Rect{X: x, Y: y, W: u.w, H: u.h}
-	if v.panel {
-		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: 6}, false)
+	if v.panel && u != e.containerPainted {
+		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: blockPanelRadius}, false)
 	}
 	e.paintBlockRowBackground(p, u, v, ox, oy)
 	if e.tableSourceOpen(u) {
@@ -899,7 +950,7 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 	x, y := ox+tableContentX(l), oy+l.y
 	h := g.rowY[len(g.rowY)-1]
 	box := ui.Rect{X: x, Y: y, W: g.w, H: h}
-	const radius = 4
+	radius := tableRadius
 	line := uiMarkdownColor(theme.MarkdownColors(e.lk.dark).TableRule)
 	overlays := make([]render.Overlay, 0, len(g.rowY)+len(g.colX)+3)
 	if s := e.tableStructureSelection(l); s != nil {
@@ -953,10 +1004,20 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 		}
 		overlays = append(overlays, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: x + cx - .5, Y: y, W: 1, H: h}, Color: line})
 	}
-	overlays = append(overlays, render.Overlay{Kind: render.StrokeOverlay, Bounds: box, Color: line, Radius: radius, Width: 1})
 	for _, overlay := range overlays {
 		e.addRenderOverlay(overlay, false)
 	}
+	// The outer edge is the table's container paint, not scrolling content:
+	// the grid carries it, but the scroller's inset rounded clip does not.
+	// The slot keeps it inside the viewport instead, so its radius survives
+	// at every offset.
+	savedClip, savedRadius := e.renderScratch.clip, e.renderScratch.clipRadius
+	if l == e.containerPainted {
+		e.renderScratch.clip = ui.Rect{X: ox + l.x, Y: oy + l.y, W: tableViewportWidth(l), H: l.h}
+		e.renderScratch.clipRadius = 0
+	}
+	e.addRenderOverlay(render.Overlay{Kind: render.StrokeOverlay, Bounds: box, Color: line, Radius: radius, Width: tableBorder}, false)
+	e.renderScratch.clip, e.renderScratch.clipRadius = savedClip, savedRadius
 }
 
 // clampPaintSelection keeps a structurally selected range inside the current

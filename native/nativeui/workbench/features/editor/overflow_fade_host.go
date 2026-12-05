@@ -2,8 +2,8 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
+	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/zlayers"
 	"muse/theme"
 )
 
@@ -44,12 +44,18 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		if l.kind == kCode {
 			tint = e.lk.panel.Over(tint)
 		}
-		zlayers.Build(c, zlayers.BlockScrollEdge, func() {
-			overflowfade.Show(c, box, overflowfade.Fade{
-				Edges: overflowfade.Edges{Left: left, Right: right},
-				Reach: blockFadeReach,
-				Tint:  tint,
-			})
+		fade := overflowfade.Fade{
+			Edges: overflowfade.Edges{Left: left, Right: right},
+			Reach: blockFadeReach,
+			Tint:  tint,
+		}
+		if l.view != nil && l.view.panel {
+			// The band belongs to the content: it stays inside the panel's
+			// own box, so the fade never paints over a corner the panel draws.
+			fade.Clip, fade.ClipRadius = render.ContentClip(box, blockPanelRadius, blockContainerBorder(l))
+		}
+		ui.Overlay(c, func() {
+			overflowfade.Show(c, box, fade)
 		})
 	}
 }
