@@ -353,6 +353,11 @@ func (a *App) pollVault(c *ui.Context) {
 			// A picture may have been replaced or a symlink retargeted; the
 			// resolver's short metadata cache must not keep the old answer.
 			images.InvalidateLocalMetadata()
+			// The tree's thumbnails are keyed by content, so the next frame
+			// re-stats them and decodes only what actually changed.
+			if a.thumbnails != nil {
+				a.thumbnails.Invalidate()
+			}
 			a.reconcileRefreshedDocuments(result)
 		}
 		if indexChanged {

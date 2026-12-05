@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	icons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/stylelab"
@@ -63,6 +64,10 @@ type Tab struct {
 	Active bool
 	Dirty  bool
 	Path   string
+	// Thumbnail is the picture's ready thumbnail, drawn in the pill's leading
+	// icon slot. Nil draws the note glyph, which is what a note, a loading
+	// picture and an undecodable file all show.
+	Thumbnail *ui.Bitmap
 }
 
 // MenuItem is one entry of the flat bar's more menu.
@@ -1272,7 +1277,10 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted || stylelab.TabStyle() == stylelab.Joined {
 				iconTint = theme.TabIconQuiet(dark)
 			}
-			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
+			thumbnail.Draw(c, thumbnail.Request{
+				Bitmap: tab.Thumbnail, Size: tabIcon, Tint: iconTint,
+				Fallback: icons.Note(), Edge: theme.PaperBorder(dark),
+			})
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.

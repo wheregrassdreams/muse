@@ -1508,6 +1508,13 @@ the sampling table, so the change is deliberate.
    emoji 的绘制由系统决定，颜色、基线、大小都不受我们控制。
 5. 需要「临时」标记（例如试做阶段）时，用集合里的近似项，而不是画一个新的：近似项至少是同一个语汇。
 
+**一张位图就是它自己的标记 / A raster picture is its own mark.** 侧栏行和标签页
+的 14 DIP 图标槽里，位图笔记画一张 cover 裁成正方形的缩略图，圆角 3 DIP
+（`size / 4.67`），边上一条 0.5 DIP 的发丝线（`PaperBorder`）；像素未就绪或解码失败时
+才退回原来的字形。SVG 与 PDF 不缩略：一张图或一页纸不是照片，而且为每一行
+栅格化正是字形替你省下的成本。实现只有一处：
+`native/nativeui/workbench/framework/components/thumbnail`，尺寸是参数。
+
 ### 线宽与尺寸 / Stroke against size
 
 小图标不能沿用大图标的线宽。24 网格上的 1.5 描边在 11 DIP 上只剩 **0.69 DIP（2x 下 1.4 px）**，

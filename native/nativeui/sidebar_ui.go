@@ -219,6 +219,10 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 		}
 		if row.Directory {
 			projected.Count = a.directChildCount(row.Path)
+		} else if doctypes.IsImagePath(relative) {
+			// The tree row's slot carries the picture itself once it is ready;
+			// the row's chosen icon stays as the fallback.
+			projected.Thumbnail = a.thumbnailFor(row.Path)
 		}
 		if pickerPath != "" && pickerPath == relative {
 			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }

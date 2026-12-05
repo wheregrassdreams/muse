@@ -69,6 +69,7 @@ import (
 	tabsui "muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/diagnostics"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/imagebitmap"
@@ -114,6 +115,7 @@ type App struct {
 	fileOperations             vaultfileapp.FileOperationPort
 	imageCacheStore            images.CacheStore
 	imageLocalFiles            images.LocalFiles
+	thumbnails                 *thumbnail.Store
 	temporaryImageStore        documentsave.TemporaryImageStore
 	openExternal               func(string) error
 	workspaceEvents            *events.Dispatcher[workspace.WorkspaceRestored]
@@ -1515,6 +1517,9 @@ func (a *App) SetDependencies(deps Dependencies) {
 	}
 	if deps.ImageLocalFiles != nil {
 		a.imageLocalFiles = deps.ImageLocalFiles
+		// Thumbnails read through the capability they were made with; a new
+		// filesystem port starts a new cache.
+		a.thumbnails = nil
 	}
 	if deps.TemporaryImages != nil {
 		a.temporaryImageStore = deps.TemporaryImages

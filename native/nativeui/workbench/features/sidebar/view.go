@@ -18,6 +18,7 @@ import (
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/stylelab"
@@ -52,6 +53,10 @@ type TreeRow struct {
 	// from the catalog it already walks, and zero shows nothing.
 	Count int
 	Icon  *ui.SVG
+	// Thumbnail is a picture's ready thumbnail, drawn in the icon slot in
+	// place of Icon. Nil keeps the icon: while the picture loads, when it is
+	// not an image, or when it cannot be decoded.
+	Thumbnail *ui.Bitmap
 	// ContextCommands is the row's context menu, in the order it shows.
 	ContextCommands []ContextCommand
 	// Anchor receives the drawn row so the host can open a picker beside it.
@@ -1442,7 +1447,17 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 		if row.Selected {
 			rowIconInk = theme.SidebarIconActive(dark)
 		}
-		drawFolderIcon(c, line, row, rowIconInk)
+		if row.Directory {
+			drawFolderIcon(c, line, row, rowIconInk)
+		} else {
+			// A note's own picture replaces its glyph in the same 14 DIP slot;
+			// until the pixels are ready the glyph is exactly what it was.
+			thumbnail.Draw(c, thumbnail.Request{
+				Bitmap: row.Thumbnail, Size: thumbnail.SlotSize,
+				Fallback: rowIcon(row), Tint: rowIconInk,
+				Edge: theme.PaperBorder(dark),
+			})
+		}
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			ink := theme.SidebarTextQuiet(dark)
 			weight := 450

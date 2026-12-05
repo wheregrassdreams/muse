@@ -3,6 +3,7 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
+	doctypes "muse/document/types"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
@@ -77,17 +78,22 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
 	for _, tab := range a.workspaceState.Tabs {
-		path := ""
+		path, absolute := "", ""
 		if panes := tab.Panes(); len(panes) > 0 {
-			if relative, ok := a.vaultRelativePath(panes[0].Document.Path); ok {
+			absolute = panes[0].Document.Path
+			if relative, ok := a.vaultRelativePath(absolute); ok {
 				path = relative
 			}
+		}
+		var thumb *ui.Bitmap
+		if path != "" && doctypes.IsImagePath(path) {
+			thumb = a.thumbnailFor(absolute)
 		}
 		model.Tabs = append(model.Tabs, tabs.Tab{
 			ID: string(tab.ID), Title: a.tabTitle(tab),
 			Active: !home && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
-			Path:   path,
+			Path:   path, Thumbnail: thumb,
 		})
 	}
 	if flat && a.tabsInside {
