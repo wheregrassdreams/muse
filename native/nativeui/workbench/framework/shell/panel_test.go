@@ -465,7 +465,7 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 	}
 }
 
-func TestPanelToggleTravelsWithTheFold(t *testing.T) {
+func TestPanelToggleTravelsBothWays(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
 	layout := NewLayout(LayoutPorts{
@@ -488,17 +488,15 @@ func TestPanelToggleTravelsWithTheFold(t *testing.T) {
 	if openToggle.X != wantOpen || openToggle.W != panelToggleSize {
 		t.Fatalf("open toggle = %+v, want x=%.0f width=%.0f", openToggle, wantOpen, panelToggleSize)
 	}
+	// Fold: the toggle has to be strictly between its two homes while the
+	// panel is moving, then settle on the dock.
 	if err := tester.Click("sidebar"); err != nil {
 		t.Fatal(err)
 	}
-	tester.Frame()
-	tester.Advance(15 * time.Millisecond)
-	tester.Frame()
-	midToggle, ok := tester.Find("sidebar")
-	if !ok || midToggle.X <= collapsedPanelToggleX || midToggle.X >= openToggle.X {
-		t.Fatalf("mid-fold toggle = %+v, want strictly between %.0f and %.0f", midToggle, collapsedPanelToggleX, openToggle.X)
+	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
+		t.Fatalf("collapse mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
 	}
-	tester.Advance(200 * time.Millisecond)
+	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
 	closedToggle, ok := tester.Find("sidebar")
 	if !ok || closedToggle.X != collapsedPanelToggleX || closedToggle.W != panelToggleSize {
@@ -507,40 +505,110 @@ func TestPanelToggleTravelsWithTheFold(t *testing.T) {
 	if open {
 		t.Fatal("toggle click did not close panel")
 	}
+	// Unfold: same path, same endpoints, the other way.
+	if err := tester.Click("sidebar"); err != nil {
+		t.Fatal(err)
+	}
+	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
+		t.Fatalf("expand mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
+	}
+	tester.Advance(300 * time.Millisecond)
+	tester.Frame()
+	reopened, ok := tester.Find("sidebar")
+	if !ok || reopened.X != wantOpen {
+		t.Fatalf("reopened toggle = %+v, want x=%.0f", reopened, wantOpen)
+	}
+	if !open {
+		t.Fatal("toggle click did not open panel")
+	}
 }
 
-func TestPanelTogglePlacementOnTheGrid(t *testing.T) {
+// foldMidX advances the fold until the toggle is clear of both endpoints and
+// returns the x it had on the way.
+func foldMidX(t *testing.T, tester *ui.Tester, lo, hi float32) float32 {
+	t.Helper()
+	for i := 0; i < 60; i++ {
+		tester.Advance(5 * time.Millisecond)
+		tester.Frame()
+		box, ok := tester.Find("sidebar")
+		if !ok {
+			t.Fatal("panel toggle vanished mid-fold")
+		}
+		if box.X > lo+1 && box.X < hi-1 {
+			return box.X
+		}
+	}
+	t.Fatalf("toggle never left the ends between %.0f and %.0f", lo, hi)
+	return 0
+}
+
+func TestPanelTogglePlacementAndFold(t *testing.T) {
 	const (
 		full         = float32(248)
 		trafficRight = float32(66)
 	)
 	dock := gridCeil(trafficRight + panelToggleGutter)
-	xs := []float32{
-		panelToggleX(0, full, dock),
-		panelToggleX(full/2, full, dock),
-		panelToggleX(full, full, dock),
+	open := full - panelToggleInset - panelToggleSize
+	if panelToggleInset != 4 {
+		t.Fatalf("panelToggleInset = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset)
 	}
-	want := []float32{76, 84, 208}
-	t.Logf("toggle x: folded %.0f, half-fold %.0f, open %.0f DIP", xs[0], xs[1], xs[2])
-	for i := range xs {
-		if xs[i] != want[i] {
-			t.Fatalf("toggle x at progress %.1f = %.0f, want %.0f (all: %v)", float32(i)/2, xs[i], want[i], xs)
+	if sidebarRowContentInset != 14 {
+		t.Fatalf("sidebarRowContentInset = %.0f, want 14", sidebarRowContentInset)
+	}
+	// The gap belongs to the ink, not the box: the glyph's trailing edge has
+	// to land on the sidebar row content's column.
+	glyphRight := open + (panelToggleSize-panelToggleGlyph)/2 + panelToggleGlyph
+	if gap := full - glyphRight; gap != sidebarRowContentInset {
+		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset)
+	}
+	// Expand and collapse are the same path read in opposite directions.
+	directions := []struct {
+		name   string
+		widths [3]float32
+	}{
+		{"expand", [3]float32{0, full / 2, full}},
+		{"collapse", [3]float32{full, full / 2, 0}},
+	}
+	for _, direction := range directions {
+		var xs [3]float32
+		for i, width := range direction.widths {
+			xs[i] = panelToggleX(width, full, dock)
 		}
-		if xs[i] != gridCeil(xs[i]) {
-			t.Fatalf("toggle x %.1f is off the 4 DIP grid", xs[i])
+		t.Logf("%s x: start %.0f, mid %.0f, end %.0f DIP", direction.name, xs[0], xs[1], xs[2])
+		if xs[1] <= min(xs[0], xs[2]) || xs[1] >= max(xs[0], xs[2]) {
+			t.Fatalf("%s mid x %.0f is not strictly between %.0f and %.0f", direction.name, xs[1], xs[0], xs[2])
+		}
+		wantStart, wantEnd := dock, open
+		if direction.name == "collapse" {
+			wantStart, wantEnd = open, dock
+		}
+		if xs[0] != wantStart || xs[2] != wantEnd {
+			t.Fatalf("%s endpoints = %.0f..%.0f, want %.0f..%.0f", direction.name, xs[0], xs[2], wantStart, wantEnd)
 		}
 	}
-	if xs[1] <= xs[0] || xs[1] >= xs[2] {
-		t.Fatalf("mid-fold x %.0f is not between %.0f and %.0f", xs[1], xs[0], xs[2])
+	if open != 208 || dock != 76 {
+		t.Fatalf("toggle homes = %.0f and %.0f, want 76 and 208", dock, open)
 	}
-	if gap := xs[0] - trafficRight; gap < panelToggleGutter {
+	if gap := dock - trafficRight; gap < panelToggleGutter {
 		t.Fatalf("folded gap to traffic lights = %.0f, want at least %.0f", gap, panelToggleGutter)
 	}
-	if gap := full - (xs[2] + panelToggleSize); gap != panelToggleInset {
-		t.Fatalf("open gap to the divider = %.0f, want %.0f", gap, panelToggleInset)
+	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 6 {
+		t.Fatalf("toggle top = %.0f, want 6", top)
 	}
-	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 12 || top != gridCeil(top) {
-		t.Fatalf("toggle top = %.0f, want 12 on the grid", top)
+}
+
+func TestPanelToggleHoverInkStepsUp(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		rest := panelToggleInk(dark, 0)
+		mid := panelToggleInk(dark, 0.5)
+		lit := panelToggleInk(dark, 1)
+		t.Logf("dark=%v ink alpha: rest %d, mid %d, hover %d", dark, rest.A, mid.A, lit.A)
+		if !(rest.A < mid.A && mid.A < lit.A) {
+			t.Fatalf("dark=%v ink alphas are not monotonic: %d, %d, %d", dark, rest.A, mid.A, lit.A)
+		}
+		if lit.A < 210 || lit.A > 220 {
+			t.Fatalf("dark=%v hover ink alpha = %d, want about 85%% (217)", dark, lit.A)
+		}
 	}
 }
 

@@ -11,23 +11,28 @@ import (
 	appearance "muse/theme"
 )
 
-// The panel toggle is a 24 DIP square, the grid's 8+16 step, centred on the
-// title band's 24 DIP axis. Its two homes are derived, not picked:
+// The panel toggle wears the tabs' 36 DIP block, centred on the title band's
+// 24 DIP axis. Its open x is a column of the sidebar's own, not a number:
+// a row's content ends sidebarRowContentInset from the sidebar's trailing
+// edge, and the glyph — not the box — has to end on that column. The box is
+// wider than its glyph, so panelToggleInset is what is left of the column
+// once the box's own centring is taken out; change either size and the
+// inset follows.
 //
-//   - open, its trailing edge stops panelToggleInset short of the sidebar's
-//     trailing edge. A sidebar row's content ends 14 DIP in (WindowEdgeInset 2
-//   - the band's pad 4 + a row's pad 8); 16 is that relationship on the 4 DIP
-//     grid, so the button stays in the sidebar's band instead of reading as
-//     the first control of the content pane.
-//   - folded, its leading edge keeps a full panelToggleGutter past the traffic
-//     lights' box; the dock is then lifted to the next 4 DIP multiple so the
-//     box itself starts on the grid.
+// Folded, the box keeps a full panelToggleGutter past the traffic lights'
+// box and is lifted to the next 4 DIP multiple so it starts on the grid.
 const (
 	// The bar's controls wear the tabs' block: same height, same radius, so the
 	// row reads as one set rather than a small square beside a row of pills.
 	panelToggleSize   float32 = 36
-	panelToggleInset  float32 = 16
+	panelToggleGlyph  float32 = 16
 	panelToggleGutter float32 = 8
+	// sidebarRowContentInset is where a sidebar row's content ends, measured
+	// from the band's trailing edge: WindowEdgeInset 2 + band pad 4 + row pad 8.
+	sidebarRowContentInset = WindowEdgeInset + 4 + 8
+	// panelToggleInset leaves room for the glyph's half of the box: the glyph's
+	// trailing edge, not the box's, lands on sidebarRowContentInset.
+	panelToggleInset = sidebarRowContentInset - (panelToggleSize-panelToggleGlyph)/2
 )
 
 // macOS draws its traffic lights inside the title band, so the folded panel
@@ -311,14 +316,24 @@ func panelProgress(panelWidth, full float32) float32 {
 	return clamp(panelWidth/positive(full, 156), 0, 1)
 }
 
-// panelToggleX places the toggle against the panel's animated trailing edge,
-// panelToggleInset behind it, until folding brings the edge past the dock.
-// A plain lerp between the two endpoints would put the button out over the
-// content pane while the edge is still left of it; clamping keeps the toggle
-// travelling with the pane itself.
+// panelToggleX interpolates the toggle between its folded dock and its open
+// column with the panel's own animated progress. Both endpoints are x
+// positions, so expanding and collapsing travel the same path; nothing here
+// reads PanelOpen to choose a state.
 func panelToggleX(panelWidth, full, dock float32) float32 {
-	edge := positive(full, 156) * panelProgress(panelWidth, full)
-	return max(dock, edge-panelToggleInset-panelToggleSize)
+	open := positive(full, 156) - panelToggleInset - panelToggleSize
+	return dock + (open-dock)*panelProgress(panelWidth, full)
+}
+
+// panelToggleInk steps the glyph from the sidebar's icon ink to the hover ink:
+// the field alone left the icon dim, so the pointer lit a patch rather than the
+// control. The caller drives hover 0..1 with grip.InkMotion, the 120 ms fade
+// the chrome's small affordances already use.
+func panelToggleInk(dark bool, hover float32) ui.Color {
+	const hoverInk float32 = 0.85
+	rest := appearance.SidebarIcon(dark)
+	lit := appearance.SidebarText(dark).Alpha(hoverInk)
+	return rest.Mix(lit, clamp(hover, 0, 1))
 }
 
 // contentPane is the rect the canvas content occupies this frame, in window
@@ -530,30 +545,35 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float3
 	if tooltip == "" {
 		tooltip = label
 	}
-	// The x is a function of the sidebar's own trailing edge, not a second
-	// animation: the panel's animated width is the progress, so the toggle
-	// travels with the fold and docks clear of the traffic lights.
+	// The x is a function of the sidebar's own trailing edge and the panel's
+	// animated width, not a second animation or a branch on PanelOpen: both
+	// directions travel the same path.
 	x := panelToggleX(panelWidth, frame.PanelWidth, collapsedPanelToggleX)
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
 	// The strip's own centre line, correction included, so the toggle shares the
-	// tabs' axis rather than the raw title bar's. The 24 DIP box puts its top on
-	// the grid at 12.
+	// tabs' axis rather than the raw title bar's: the 36 DIP block sits 6..42 in
+	// the 2..46 band, its centre still 24.
 	top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2
 	// The button is the hit box and the visual box; the icon only paints in it,
 	// so the pointer target is exactly the square the user sees.
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
 		Size(panelToggleSize, panelToggleSize).Padding(0).Radius(16).Label(label).Tooltip(tooltip)
+	hover := float32(0)
 	if button.Hovered() {
+		hover = 1
 		button.Background(c.Theme().SurfaceHover)
 	}
+	ink := button.AnimateTo("ink", hover, grip.InkMotion)
 	button.OnClick(func() {
 		if l.ports.Dispatch != nil {
 			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
 		}
 	})
-	button.Children(func() { ui.Icon(c, icon).Size(16, 16).TextColor(c.Theme().TextMuted) })
+	button.Children(func() {
+		ui.Icon(c, icon).Size(panelToggleGlyph, panelToggleGlyph).TextColor(panelToggleInk(c.Theme().Dark, ink))
+	})
 }
 
 func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
