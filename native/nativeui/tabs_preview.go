@@ -157,7 +157,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			// The pointer left before the dwell finished, so no card ever
 			// opened: there is nothing to fade, and the state must not linger
 			// as a card that shows up after the pointer is gone.
-			*st = tabPreviewState{}
+			st.resetKeepMute()
 			return
 		}
 		if st.closing.IsZero() {
@@ -168,7 +168,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 		} else if now.Sub(st.closing) < tabPreviewOut {
 			c.After(tabPreviewFrame) // the fade-out is still drawing
 		} else {
-			*st = tabPreviewState{}
+			st.resetKeepMute()
 		}
 	}
 }
@@ -177,6 +177,14 @@ func (a *App) updateTabPreview(c *ui.Context) {
 // really passed since the last advance. The primitive owns the integrator and
 // the tokens; the card hands it its state and takes it back, so a resting card
 // is exactly the target and a retarget keeps the velocity it had.
+// resetKeepMute clears the card's state but keeps the pill a click muted, so
+// the reset that ends a cancelled dwell cannot also cancel the mute and let the
+// card appear a dwell later on the same visit.
+func (st *tabPreviewState) resetKeepMute() {
+	muted, seen := st.muted, st.mutedSeen
+	*st = tabPreviewState{muted: muted, mutedSeen: seen}
+}
+
 func (st *tabPreviewState) slideTabPreview(now time.Time) {
 	spring := motion.RectSpring{Value: st.at, Velocity: st.vel, Target: st.target, At: st.stepped}
 	spring.Advance(now)
