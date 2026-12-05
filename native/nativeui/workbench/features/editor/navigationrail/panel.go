@@ -209,11 +209,13 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if !p.On {
 		grow = 1
 	}
-	// Only the height breathes. A width that grows re-lays every row while it
-	// does — the wash, the ellipses and the action row all re-measure — so the
-	// surface was open before it was the right shape.
+	// The box grows on both axes, but the content keeps its final size and is
+	// pinned to the box's right edge: the surface is revealed out from under
+	// the rail instead of re-laying every row while it opens. That is the
+	// reveal a popover anchored to its trigger has — the text does not re-wrap,
+	// it is uncovered.
 	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
-	w := width
+	w := width * scale
 	h := height * scale
 	boxTop := top + (height-h)/2
 	p.Box = ui.Rect{X: right - w, Y: boxTop, W: w, H: h}
@@ -222,18 +224,20 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 
 	// The frame fades with the ink: a background and a hairline held at full
 	// opacity while the content leaves would sit there as an empty box for the
-	// last frames of a close.
+	// last frames of a close. The shadow falls off faster than the surface —
+	// squared — because a shadow is a wide, soft thing and it outlives its box
+	// for a visible beat otherwise.
 	box := ui.Box(ctx).Absolute().Left(right-w).Top(boxTop).Width(w).Height(h).
 		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
 		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
-		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil)).Clip()
+		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil*p.Veil)).Clip()
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
 		// the one visible first; the growing box clips the rest. The width, by
 		// contrast, is laid out for real: a row truncates while it arrives
 		// instead of sliding under a fixed edge.
-		ui.Column(ctx).Absolute().Left(0).Top((h - height) / 2).Width(w).Height(height).
+		ui.Column(ctx).Absolute().Left(w - width).Top((h - height) / 2).Width(width).Height(height).
 			Padding(PanelPad).GapY(0).Opacity(p.Veil).Children(func() {
 			drawPanelList(ctx, frame, panel, inner, listH, p, func(i int) {
 				// Using the list must not dismiss it: the jump moves the
