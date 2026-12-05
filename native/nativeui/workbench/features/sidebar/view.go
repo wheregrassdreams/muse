@@ -1321,14 +1321,19 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 }
 
 // rowCountSize and rowCountInk are the number a row shows at its trailing edge.
-// The reference keeps it nearly the label's size and a step dimmer, not a
-// caption: a count half the title's height reads as a footnote, and a count as
-// bright as the title competes with it.
-const rowCountSize float32 = 11.5
+// Measured off the reference: the count's glyph is 86 on a 45 field where the
+// label is 210, i.e. about 1.9:1 against the row — it is a hint of weight, not
+// a second label. Ours was 4.5:1, which read as a value in its own right.
+const (
+	rowCountSize float32 = 11
+	// rowCountInk is the fraction of the row's quiet ink: the reference's count
+	// sits at roughly a fifth of the label's contrast.
+	rowCountInk float32 = 0.36
+)
 
 func drawRowCount(c *ui.Context, count int, dark bool) {
 	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(450).
-		TextColor(theme.SidebarTextQuiet(dark).Alpha(0.80)).
+		TextColor(theme.SidebarTextQuiet(dark).Alpha(rowCountInk)).
 		FontFeatures("tnum").SingleLine().Shrink(0)
 }
 

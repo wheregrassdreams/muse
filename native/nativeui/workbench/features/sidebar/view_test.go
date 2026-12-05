@@ -1143,6 +1143,10 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 // appearances, which chaining another Alpha onto SidebarIcon did not. The
 // footer's settings mark is the same rank, and used to be muted text with an
 // alpha on it until it landed under the floor.
+// minCountContrast is how faint a row's count may be: the reference's is about
+// 1.9:1, so the floor sits just under it rather than at the 4.5:1 a label owes.
+const minCountContrast = 1.7
+
 func TestQuietGlyphsStayReadable(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
@@ -1183,15 +1187,20 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			glyphs := []struct {
 				name string
 				rect ui.Rect
+				// floor is this mark's own contrast floor: a glyph that says
+				// what a row is has to be read, while a count is a hint of
+				// weight and the reference keeps it near 1.9:1. The floor is
+				// still a test so the number cannot drift to invisible.
+				floor float64
 			}{
-				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}},
-				{"count", count},
-				{"footer settings", settings},
+				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}, 4.5},
+				{"count", count, minCountContrast},
+				{"footer settings", settings, 4.5},
 			}
 			for _, glyph := range glyphs {
 				ink := quietInk(img, glyph.rect, dark)
-				if ratio := quietContrast(quietLuminance(ink), band); ratio < 4.5 {
-					t.Fatalf("%s: the ink furthest from the band has %.2f:1, want at least 4.5:1", glyph.name, ratio)
+				if ratio := quietContrast(quietLuminance(ink), band); ratio < glyph.floor {
+					t.Fatalf("%s: the ink furthest from the band has %.2f:1, want at least %.1f:1", glyph.name, ratio, glyph.floor)
 				}
 			}
 		})
