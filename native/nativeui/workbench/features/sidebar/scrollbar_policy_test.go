@@ -44,6 +44,139 @@ func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
 // so an empty lane never steals a row's end; an overflowing list reserves
 // exactly the track plus its two DIP of air, and the rows, their counts and
 // their hover wash all stop at the lane's inner edge.
+func TestSidebarViewportEstimateMatchesLayout(t *testing.T) {
+	const w, h = 300, 560
+	var ctx *ui.Context
+	model := overflowSidebar(&ui.ScrollState{}, &scrollbar.Indicator{})
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ctx = c
+		Render(c, model, nil)
+	}, w, h, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.Frame()
+	if ctx == nil {
+		t.Fatal("the tester never built the sidebar")
+	}
+	if got, want := model.Scroll.Bounds(ctx).H, sidebarViewportHeight(h); got != want {
+		t.Fatalf("the list's viewport is %.1f, want the estimate %.1f", got, want)
+	}
+}
+
+// TestSidebarFirstFrameAlreadyHasTheLane: the lane is decided from the model's
+// rows before layout, so the frame the window first paints and the next one
+// have the same row width — for an overflowing list and for one that fits.
+// The old code read MaxY after layout and narrowed every row on frame two.
+func TestSidebarFirstFrameAlreadyHasTheLane(t *testing.T) {
+	const w, h = 300, 560
+	full := float32(w) - sidebarEdgePad
+
+	fit := ViewModel{
+		Collections: []Collection{
+			{ID: "inbox", Label: "Inbox", Count: 2},
+			{ID: "all", Label: "All notes", Count: 6},
+		},
+		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{},
+	}
+	for _, tc := range []struct {
+		name     string
+		model    ViewModel
+		overflow bool
+	}{
+		{name: "overflowing", model: overflowSidebar(&ui.ScrollState{}, &scrollbar.Indicator{}), overflow: true},
+		{name: "fits", model: fit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var theme ui.Theme
+			builds := 0
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				theme = *c.Theme()
+				builds++
+				Render(c, tc.model, nil)
+			}, w, h, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+			if builds != 1 {
+				t.Fatalf("the view built %d times before the first frame, want 1", builds)
+			}
+			if tc.overflow != (sidebarContentHeight(tc.model) > sidebarViewportHeight(h)) {
+				t.Fatalf("estimate %v overflowing=%v, fixture says %v",
+					sidebarContentHeight(tc.model), sidebarContentHeight(tc.model) > sidebarViewportHeight(h), tc.overflow)
+			}
+			style := ui.ScrollbarStyle{}.Resolve(&theme)
+			want := full
+			if tc.overflow {
+				want = full - (style.TrackWidth + scrollLaneGap)
+			}
+			first := rowRight(t, tt, "Inbox")
+			if first != want {
+				t.Fatalf("first painted frame row ends at %.1f, want %.1f", first, want)
+			}
+			tt.Frame()
+			if second := rowRight(t, tt, "Inbox"); second != first {
+				t.Fatalf("second frame row ends at %.1f, first %.1f: the lane moved the rows", second, first)
+			}
+		})
+	}
+}
+
+// TestSidebarContentEstimateMatchesMaxY checks the pre-layout sum against
+// the layout's own answer across the shapes that change it: expanded and
+// folded types, the empty tree, and both overlong lists.
+func TestSidebarContentEstimateMatchesMaxY(t *testing.T) {
+	const w, h = 300, 560
+	collections := []Collection{
+		{ID: "inbox", Label: "Inbox", Count: 2},
+		{ID: "all", Label: "All notes", Count: 6},
+	}
+	var many []Collection
+	for i := 0; i < 20; i++ {
+		n := strconv.Itoa(i)
+		many = append(many, Collection{ID: "c" + n, Label: "Collection " + n})
+	}
+	var manyTypes []Collection
+	for i := 0; i < 20; i++ {
+		n := strconv.Itoa(i)
+		manyTypes = append(manyTypes, Collection{ID: "t" + n, Label: "Type " + n})
+	}
+	var notes []TreeRow
+	for i := 0; i < 20; i++ {
+		n := strconv.Itoa(i)
+		notes = append(notes, TreeRow{Path: "note-" + n + ".md", Title: "Note " + n})
+	}
+	cases := []struct {
+		name  string
+		model ViewModel
+	}{
+		{name: "fits", model: ViewModel{Collections: collections, Tree: notes[:2]}},
+		{name: "collections overflow", model: ViewModel{Collections: many}},
+		{name: "types overflow", model: ViewModel{Collections: collections, Types: manyTypes}},
+		{name: "types folded", model: ViewModel{Collections: collections, Types: manyTypes, TypesCollapsed: true}},
+		{name: "tree overflow", model: ViewModel{Collections: collections, Tree: notes}},
+		{name: "tree folded", model: ViewModel{Collections: collections, Tree: notes, FoldersCollapsed: true}},
+		{name: "empty tree", model: ViewModel{Collections: collections}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.model.Scroll = &ui.ScrollState{}
+			tc.model.ScrollIndicator = &scrollbar.Indicator{}
+			tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, tc.model, nil) }, w, h,
+				ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+			tt.Frame()
+			want := sidebarContentHeight(tc.model) > sidebarViewportHeight(h)
+			if got := tc.model.Scroll.MaxY > 0.5; got != want {
+				t.Fatalf("MaxY overflow=%v, estimate says %v (content %.1f, viewport %.1f)",
+					got, want, sidebarContentHeight(tc.model), sidebarViewportHeight(h))
+			}
+		})
+	}
+}
+
+func rowRight(t *testing.T, tt *ui.Tester, label string) float32 {
+	t.Helper()
+	row, ok := tt.Access(label)
+	if !ok {
+		t.Fatalf("row %q missing; texts=%q", label, tt.Texts())
+	}
+	return row.Bounds.X + row.Bounds.W
+}
+
 func TestSidebarLaneCollapsesWithoutOverflow(t *testing.T) {
 	const w, h = 300, 560
 	var th ui.Theme

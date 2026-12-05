@@ -28,18 +28,21 @@ func TestIndicatorOnlyTracksActualMovement(t *testing.T) {
 	}
 }
 
-func TestMeasureAsksOncePerContent(t *testing.T) {
+func TestLaneIsDecidedBeforeLayoutAndLatched(t *testing.T) {
 	var i Indicator
-	if !i.Measure(7) {
-		t.Fatal("the first content did not ask for its measuring frame")
+	const width = 14
+	if got := i.Lane(7, 900, 500, width); got != width {
+		t.Fatalf("overflowing content lane = %v, want %v", got, width)
 	}
-	if i.Measure(7) {
-		t.Fatal("steady content kept asking for frames")
+	// The same content still overflows even if a caller's next estimate is
+	// small: the decision belongs to the signature, not to the last number.
+	if got := i.Lane(7, 100, 500, width); got != width {
+		t.Fatalf("latched lane = %v, want %v", got, width)
 	}
-	if !i.Measure(8) {
-		t.Fatal("changed content did not ask for a new measuring frame")
+	if got := i.Lane(8, 100, 500, width); got != 0 {
+		t.Fatalf("content that fits lane = %v, want 0", got)
 	}
-	if i.Measure(8) {
-		t.Fatal("the changed content kept asking for frames")
+	if got := i.Lane(8, 900, 500, width); got != 0 {
+		t.Fatalf("fit lane stayed latched after a large estimate: %v", got)
 	}
 }

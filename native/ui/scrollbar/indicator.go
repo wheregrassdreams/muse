@@ -9,10 +9,11 @@ type Indicator struct {
 	initialized bool
 	x, y        float32
 	until       time.Time
-	// measured and measuredSet remember the content a lane was measured
-	// against, so Measure asks for the post-layout frame once.
-	measured    uint64
-	measuredSet bool
+	// laneSig, laneSet and laneOverflow hold the bar lane's decision for one
+	// content signature, so MaxY landing after layout never moves a row.
+	laneSig      uint64
+	laneSet      bool
+	laneOverflow bool
 }
 
 // Visible never reacts to hover, wheel intent at an edge, or an initial offset.
@@ -28,17 +29,23 @@ func (i *Indicator) Visible(now time.Time, x, y float32) bool {
 }
 func (i *Indicator) Remaining(now time.Time) time.Duration { return max(i.until.Sub(now), 0) }
 
-// Measure asks for the extra frame a bar's lane needs after the surface's
-// content changes. A scroll container writes ScrollState.MaxY during layout,
-// after the build that drew the frame, so a lane that depends on overflow
-// reads the previous content's answer once. Measure is true on the first
-// call for a signature, and again whenever signature changes; the caller
-// asks for a frame then and reads MaxY on the next one. Steady content asks
-// for nothing, so a short list settles after one frame rather than repainting.
-func (i *Indicator) Measure(signature uint64) bool {
-	if i.measuredSet && signature == i.measured {
-		return false
+// Lane returns the width a bar's lane reserves for the content named by
+// signature: 0 for content that fits, width for content that overflows.
+//
+// content and viewport are the caller's pre-layout estimate, because a scroll
+// container writes ScrollState.MaxY during layout, after the build that
+// painted the frame. The first build for a signature decides the lane from
+// that estimate, and a later MaxY disagreeing never moves the rows: the lane
+// stays and only the bar inside it is drawn or hidden. A width that stays one
+// frame too wide is invisible; a list narrowing by the width is not. A new
+// signature (rows, folds or the window changed) starts a new decision.
+func (i *Indicator) Lane(signature uint64, content, viewport, width float32) float32 {
+	if !i.laneSet || signature != i.laneSig {
+		i.laneSig, i.laneSet = signature, true
+		i.laneOverflow = content > viewport+0.5
 	}
-	i.measured, i.measuredSet = signature, true
-	return true
+	if i.laneOverflow {
+		return width
+	}
+	return 0
 }

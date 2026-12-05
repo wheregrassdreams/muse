@@ -493,17 +493,23 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// never moves a row. The rows fill up to the lane's inner edge: their
 		// counts, hover wash, drop line and indent lines all stop short of
 		// the bar instead of running under it.
+		//
+		// The decision is made from the rows before layout, because MaxY is
+		// written after the frame is built: waiting for it would paint the
+		// first frame at full width and narrow it on the second, a reflow of
+		// every row on the frame the window appears. The estimate is latched
+		// for the content signature, so MaxY landing later only draws or
+		// hides the bar inside the lane and never moves a row.
 		t := c.Theme()
 		width, height := c.Size()
-		if model.Scroll != nil && model.ScrollIndicator != nil && model.ScrollIndicator.Measure(laneSignature(model, width, height)) {
-			// MaxY is written by layout, after this build: ask for the frame
-			// that reads it, so the lane lands the moment the list is known
-			// to overflow rather than after whatever repaints next.
-			c.After(16 * time.Millisecond)
-		}
 		lane := float32(0)
-		if model.Scroll != nil && model.ScrollIndicator != nil && model.Scroll.MaxY > 0.5 {
-			lane = ui.ScrollbarStyle{}.Resolve(t).TrackWidth + scrollLaneGap
+		if model.Scroll != nil && model.ScrollIndicator != nil {
+			lane = model.ScrollIndicator.Lane(
+				laneSignature(model, width, height),
+				sidebarContentHeight(model),
+				sidebarViewportHeight(height),
+				ui.ScrollbarStyle{}.Resolve(t).TrackWidth+scrollLaneGap,
+			)
 		}
 		var body ui.Element
 		if model.ScrollIndicator != nil && model.Scroll != nil {
@@ -1748,6 +1754,38 @@ func hoverFill(t *ui.Theme) ui.Color {
 // rows all take a fixed height and the text never wraps, so the row counts
 // and the two folds are what decide whether the list overflows; a rename or a
 // selection changes no height and must not ask for a measuring frame.
+// sidebarViewportHeight is the list's viewport before layout: the window less
+// the sidebar's two window-edge insets and the three fixed rows around the
+// scrolling body — the drag band, the brand row and the footer. The body is
+// the only child that grows, so this is the height it will be given.
+func sidebarViewportHeight(windowHeight float32) float32 {
+	return max(windowHeight-2*theme.WindowEdgeInset-dragRowMinHeight-brandRowHeight-footerHeight, 0)
+}
+
+// sidebarContentHeight is the list's own height before layout: every row is a
+// fixed height and no label wraps, so the sum is the model's rows plus the
+// section breaks and eyebrows that separate the groups.
+func sidebarContentHeight(model ViewModel) float32 {
+	h := float32(len(model.Collections)) * rowHeight
+	if len(model.Types) > 0 {
+		h += sectionBreak + eyebrowHeight
+		if !model.TypesCollapsed {
+			h += float32(len(model.Types)) * rowHeight
+		}
+	}
+	h += sectionBreak + eyebrowHeight
+	if !model.FoldersCollapsed {
+		if len(model.Tree) == 0 {
+			// The empty-folder message: the row's 8 DIP top and bottom plus
+			// one line, which is the same measure as a row.
+			h += rowHeight
+		} else {
+			h += float32(len(model.Tree)) * rowHeight
+		}
+	}
+	return h
+}
+
 func laneSignature(model ViewModel, width, height float32) uint64 {
 	sig := uint64(len(model.Collections))<<1 | uint64(len(model.Types))<<11 | uint64(len(model.Tree))<<21
 	if model.TypesCollapsed {
