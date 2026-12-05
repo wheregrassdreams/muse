@@ -223,15 +223,13 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	inner := max(width-2*PanelPad, 0)
 	p.advanceWash(frame, inner, now)
 
-	// The frame fades with the ink: a background and a hairline held at full
-	// opacity while the content leaves would sit there as an empty box for the
-	// last frames of a close. The shadow falls off faster than the surface —
-	// squared — because a shadow is a wide, soft thing and it outlives its box
-	// for a visible beat otherwise.
+	// Paper, hairline and shadow all carry the same veil: they are one surface,
+	// so they must leave together. A shadow that faded on its own curve left a
+	// soft ghost behind the frame for a beat.
 	box := ui.Box(ctx).Absolute().Left(boxLeft).Top(boxTop).Width(boxW).Height(boxH).
 		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
 		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
-		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil*p.Veil)).
+		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil)).
 		Clip()
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
