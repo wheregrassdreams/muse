@@ -6,6 +6,7 @@ package settings
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 )
 
 type Page uint8
@@ -190,7 +191,7 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 					}
 				})
 			}
-			ui.Scroll(c).Grow(1).TrackScroll(&state.scroll).Children(content)
+			scrollui.QuietScroll(c, &state.scroll, &state.indicator).Grow(1).Children(content)
 		})
 	})
 }

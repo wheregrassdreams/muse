@@ -18,11 +18,13 @@ import (
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/stylelab"
 	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 // Collection is one clickable organisational row: a built-in collection or a
@@ -101,6 +103,10 @@ type ViewModel struct {
 	ScrollEdge bool
 	// Scroll keeps the rows' place.
 	Scroll *ui.ScrollState
+	// ScrollIndicator shows the list's bar only while a real offset change is
+	// recent. A nil indicator draws no bar; it never falls back to a hover
+	// one.
+	ScrollIndicator *scrollbar.Indicator
 	// TypesCollapsed and FoldersCollapsed fold a section's rows away behind
 	// its label; the label and its controls stay.
 	TypesCollapsed   bool
@@ -431,6 +437,12 @@ const (
 	// maxVaultNameRunes bounds the vault's shown name, which is a display
 	// name and not a path segment.
 	maxVaultNameRunes = 128
+
+	// scrollLaneGap is the air between the rows and the bar's track. The
+	// lane is the theme's track width plus this gap; the rows end at the
+	// lane's inner edge, this gap short of the track, so neither the track
+	// nor the thumb is ever painted over a row or a count.
+	scrollLaneGap float32 = 2
 )
 
 // navRowOptions are the parts a navigation row shows only when its host asks:
@@ -472,7 +484,40 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// Collections, types and the vault's tree scroll as one page, so the
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
-		body := ui.Scroll(c).FillWidth().Grow(1).MinHeight(0).TrackScroll(model.Scroll)
+		// The list's bar gets a lane of its own at the trailing edge: the
+		// theme's track width plus two DIP of air. The track stays flush with
+		// the container's edge the way it was, so the bar moved right in
+		// effect, and the two DIP are the air between the rows and the track.
+		// The lane is reserved only while the list can actually scroll, so a
+		// short list keeps its full width while a bar appearing or fading
+		// never moves a row. The rows fill up to the lane's inner edge: their
+		// counts, hover wash, drop line and indent lines all stop short of
+		// the bar instead of running under it.
+		t := c.Theme()
+		width, height := c.Size()
+		if model.Scroll != nil && model.ScrollIndicator != nil && model.ScrollIndicator.Measure(laneSignature(model, width, height)) {
+			// MaxY is written by layout, after this build: ask for the frame
+			// that reads it, so the lane lands the moment the list is known
+			// to overflow rather than after whatever repaints next.
+			c.After(16 * time.Millisecond)
+		}
+		lane := float32(0)
+		if model.Scroll != nil && model.ScrollIndicator != nil && model.Scroll.MaxY > 0.5 {
+			lane = ui.ScrollbarStyle{}.Resolve(t).TrackWidth + scrollLaneGap
+		}
+		var body ui.Element
+		if model.ScrollIndicator != nil && model.Scroll != nil {
+			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
+		} else {
+			// No indicator means no bar on this list; never the toolkit's
+			// hover one, which would show while the pointer merely crosses it.
+			body = ui.Scroll(c).Scrollbars(false)
+			if model.Scroll != nil {
+				body = body.TrackScroll(model.Scroll)
+			}
+		}
+		body = body.FillWidth().Grow(1).MinHeight(0).
+			Padding(0, lane, 0, 0)
 		if model.ScrollEdge && model.Scroll != nil {
 			// Rows dissolve into the sidebar's material where the scroll still
 			// has somewhere to go: a short reach, so the signal costs no row.
@@ -1697,6 +1742,23 @@ func sectionGap(c *ui.Context) {
 // weight, so a hovered row is the same wash in the tree and in every list.
 func hoverFill(t *ui.Theme) ui.Color {
 	return theme.RowHover(t.SurfaceHover)
+}
+
+// laneSignature names the list's content for the bar lane's measurement. The
+// rows all take a fixed height and the text never wraps, so the row counts
+// and the two folds are what decide whether the list overflows; a rename or a
+// selection changes no height and must not ask for a measuring frame.
+func laneSignature(model ViewModel, width, height float32) uint64 {
+	sig := uint64(len(model.Collections))<<1 | uint64(len(model.Types))<<11 | uint64(len(model.Tree))<<21
+	if model.TypesCollapsed {
+		sig |= 1 << 40
+	}
+	if model.FoldersCollapsed {
+		sig |= 1 << 41
+	}
+	// A resize changes the viewport, and so whether the same rows overflow,
+	// without changing the rows themselves.
+	return sig ^ uint64(uint32(width))<<48 ^ uint64(uint32(height))<<32
 }
 
 func emit(dispatch func(Action), action Action) {

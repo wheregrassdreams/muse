@@ -12,10 +12,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/dnd"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 // Mode is the presentation of a collection's notes.
@@ -78,6 +80,9 @@ type ViewModel struct {
 	// Scroll is the overview body's own scroll state. Supplying it keeps the
 	// home position from being shared with the editor's scroll state.
 	Scroll *ui.ScrollState
+	// ScrollIndicator keeps the bar's short window after a real move. A host
+	// that leaves it nil draws no bar at all, never a hover one.
+	ScrollIndicator *scrollbar.Indicator
 	// EmptyTitle and EmptyMessage fill the empty state; either may be
 	// empty.
 	EmptyTitle, EmptyMessage string
@@ -200,8 +205,14 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			headerOverlay(c, model, dark, dispatch)
 			return
 		}
-		body := ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
-			ScrollbarInsets(0, 8, 0, 0).TrackScroll(model.Scroll)
+		var body ui.Element
+		if model.ScrollIndicator != nil {
+			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
+		} else {
+			body = ui.Scroll(c).TrackScroll(model.Scroll).Scrollbars(false)
+		}
+		body = body.Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
+			ScrollbarInsets(0, 8, 0, 0)
 		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
 			// The band grows as the cards slide up: at rest it is only the
 			// bar's own height, so the first row never fades for nothing.

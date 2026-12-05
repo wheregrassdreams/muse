@@ -12,9 +12,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown"
+	"muse/nativeui/internal/scrollcheck"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
+	"muse/ui/scrollbar"
 )
 
 func TestPlaceKeepsTriggerVisible(t *testing.T) {
@@ -426,11 +428,14 @@ func absInt(v int) int {
 // padding: it is placed by the card padding, not the reading padding.
 func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	const viewW, viewH = 1280.0, 860.0
+	var indicator scrollbar.Indicator
+	scroll := &ui.ScrollState{}
+	geometry := &previewcard.Geometry{}
 	model := ViewModel{
 		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
 		Viewport: ui.Rect{W: viewW, H: viewH}, Anchor: ui.Rect{X: 300, Y: 200, W: 160, H: 22},
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
-		Scroll:          &ui.ScrollState{}, Document: popoverNote(),
+		Scroll:          scroll, Indicator: &indicator, Geometry: geometry, Document: popoverNote(),
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewW), int(viewH))
 	tester.Frame()
@@ -457,13 +462,18 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 		t.Fatalf("title column is %.1f DIP wide, want 364", title.W)
 	}
 
-	tester.Move(box.X+box.W/2, box.Y+box.H/2)
-	tester.Frame()
+	// The bar belongs to the wheel, not the pointer: rest, hover, one wheel
+	// move and the indicator's decay.
+	strip := image.Rect(int(card.X+card.W)-12, int(card.Y)+40, int(card.X+card.W)-2, int(card.Y+card.H)-40)
+	scrollcheck.Probe(t, tester, ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2}, strip, func() bool {
+		return scroll.Y > 0
+	})
+	// One more move, while the bar is in its window, for the geometry.
+	tester.Scroll(card.X+card.W/2, card.Y+card.H/2, 0, 120)
 	tester.Frame()
 	bar := scrollbarRect(tester.Image(), card)
-	want := ui.Rect{X: 710, Y: 235, W: 6, H: 96}
-	if bar != want {
-		t.Fatalf("scrollbar %+v, want the card's own rect %+v", bar, want)
+	if bar.W != 6 || bar.H < 90 {
+		t.Fatalf("scrollbar %+v, want the theme's 6 DIP thumb in the card's gutter", bar)
 	}
 	if inset := card.X + card.W - (bar.X + bar.W); math.Abs(float64(inset-3)) > 1 {
 		t.Fatalf("scrollbar sits %.1f DIPs inside the card's edge, want the 3 DIP card padding", inset)

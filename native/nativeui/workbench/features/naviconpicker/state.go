@@ -5,20 +5,22 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
+	"muse/ui/scrollbar"
 )
 
 // state owns the picker lifecycle, query, scroll, and asynchronous result
 // snapshot. The host starts icon-library searches and supplies their results.
 type state struct {
-	mu      sync.Mutex
-	open    bool
-	path    string
-	title   string
-	query   string
-	scroll  ui.ScrollState
-	results []Option
-	loading bool
-	request uint64
+	mu        sync.Mutex
+	open      bool
+	path      string
+	title     string
+	query     string
+	scroll    ui.ScrollState
+	indicator scrollbar.Indicator
+	results   []Option
+	loading   bool
+	request   uint64
 }
 
 func (s *state) Open(path, title string) uint64 {
@@ -100,6 +102,7 @@ func (s *state) Snapshot() ViewModel {
 	defer s.mu.Unlock()
 	return ViewModel{
 		Path: s.path, Title: s.title, Query: s.query, Scroll: &s.scroll,
-		Results: append([]Option(nil), s.results...), Loading: s.loading,
+		ScrollIndicator: &s.indicator,
+		Results:         append([]Option(nil), s.results...), Loading: s.loading,
 	}
 }

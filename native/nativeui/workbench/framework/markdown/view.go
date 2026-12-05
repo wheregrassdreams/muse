@@ -227,7 +227,9 @@ func (o Options) withDefaults() Options {
 }
 
 // View draws the document natively: a scrollable column of blocks, built
-// from the ui package with no webview and no frontend build.
+// from the ui package with no webview and no frontend build. It draws no bar
+// of its own: a host that lets it scroll as a page — the hover card — owns
+// the one indicator, so a preview never shows two bars over the same note.
 func View(c *ui.Context, d *Doc, opts Options) ui.Element {
 	if d == nil {
 		return ui.Column(c)
@@ -250,7 +252,7 @@ func View(c *ui.Context, d *Doc, opts Options) ui.Element {
 			return
 		}
 		renderBlock(c, document.Blocks[i], 0, bs)
-	}).Fill().Gap(s.o.BodyFontSize * s.o.ParagraphGap).Padding(s.o.Padding)
+	}).Fill().Scrollbars(false).Gap(s.o.BodyFontSize * s.o.ParagraphGap).Padding(s.o.Padding)
 	if s.o.ContentWidth > 0 {
 		list.MaxWidth(s.o.ContentWidth).Margin(0, ui.Auto)
 	}

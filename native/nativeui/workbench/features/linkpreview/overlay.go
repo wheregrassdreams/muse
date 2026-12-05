@@ -9,6 +9,7 @@ import (
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
+	"muse/ui/scrollbar"
 )
 
 const (
@@ -201,7 +202,7 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	previewDoc := markdown.Parse(PreviewSource(note.Source, note.Offset))
 	options.BaseDir = filepath.Join(note.Root, filepath.Dir(note.Path))
 	options.AssetRoot = note.Root
-	linkpreviewRenderMarkdown(c, note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.geometry, func(action Action) {
+	linkpreviewRenderMarkdown(c, note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.indicator, &s.geometry, func(action Action) {
 		switch action.Kind {
 		case HoverChanged:
 			h.setOverlayHovered(action.Hovered)
@@ -239,10 +240,10 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 	})
 }
 
-func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, geometry *previewcard.Geometry, dispatch func(Action)) {
+func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *previewcard.Geometry, dispatch func(Action)) {
 	Render(c, ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
 		Anchor: anchor, Viewport: viewport, Width: popoverWidth, Height: popoverHeight, OverlayHovered: overlayHovered,
-		Document: doc, MarkdownOptions: options, Scroll: scroll, Geometry: geometry,
+		Document: doc, MarkdownOptions: options, Scroll: scroll, Indicator: indicator, Geometry: geometry,
 	}, dispatch)
 }

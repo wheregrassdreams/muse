@@ -16,6 +16,7 @@ import (
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 type Kind uint8
@@ -40,8 +41,9 @@ type state struct {
 	imageBitmap    *ui.Bitmap
 	// scroll and geometry belong to the markdown card the popover shows,
 	// so its reading position and measured blocks survive between frames.
-	scroll   ui.ScrollState
-	geometry previewcard.Geometry
+	scroll    ui.ScrollState
+	indicator scrollbar.Indicator
+	geometry  previewcard.Geometry
 }
 
 // Hover updates the active link and preserves its dwell timer while the same
@@ -150,9 +152,11 @@ type ViewModel struct {
 	Document        *markdown.Doc
 	MarkdownOptions markdownui.Options
 	// Scroll and Geometry keep the shared card's viewport between frames;
-	// the popover owns them so a note can be read in place.
-	Scroll   *ui.ScrollState
-	Geometry *previewcard.Geometry
+	// the popover owns them so a note can be read in place. Indicator is the
+	// scroll-only bar state the card draws from, never a hover bar.
+	Scroll    *ui.ScrollState
+	Indicator *scrollbar.Indicator
+	Geometry  *previewcard.Geometry
 }
 
 type ActionKind uint8
@@ -268,7 +272,7 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 		ContentPaddingY: popoverReadPadY,
 		Scroll: previewcard.Scroll{
 			Enabled: true, Scrollbar: true, EdgeFade: 22,
-			State: model.Scroll,
+			State: model.Scroll, Indicator: model.Indicator,
 		},
 		Geometry: model.Geometry,
 		// Pictures open their own preview, as a click on a link's picture

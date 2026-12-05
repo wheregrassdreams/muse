@@ -81,6 +81,7 @@ import (
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	shellui "muse/nativeui/workbench/framework/shell"
 	appearance "muse/theme"
+	"muse/ui/scrollbar"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -226,6 +227,7 @@ type App struct {
 	homeSearch           string
 	homeMode             int
 	homeScroll           ui.ScrollState
+	homeScrollIndicator  scrollbar.Indicator
 	homeGrid             vaulthome.GridState
 	tabsScroll           ui.ScrollState
 	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
@@ -243,6 +245,11 @@ type App struct {
 	tabJoin       tabsui.Join
 	tabPreview    tabPreviewState
 	sidebarScroll ui.ScrollState
+	// sidebarScrollIndicator keeps the sidebar's bar on screen only while a
+	// real offset change is recent. The lane in the view reserves the bar's
+	// width whenever the list overflows, so a bar appearing never narrows a
+	// row and a bar fading never widens one.
+	sidebarScrollIndicator scrollbar.Indicator
 	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
 	// behind its label, as Craft's folder heading does.
 	typesCollapsed   bool

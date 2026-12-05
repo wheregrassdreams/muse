@@ -8,6 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
+	"muse/ui/scrollbar"
 )
 
 const (
@@ -25,12 +27,15 @@ type Option struct {
 type ViewModel struct {
 	// Path is the store key being edited; Title names it when the key is not
 	// a path, as a type's display entry is.
-	Path    string
-	Title   string
-	Query   string
-	Scroll  *ui.ScrollState
-	Results []Option
-	Loading bool
+	Path   string
+	Title  string
+	Query  string
+	Scroll *ui.ScrollState
+	// ScrollIndicator keeps the bar's short window after a real move. A host
+	// that leaves it nil draws no bar at all, never a hover one.
+	ScrollIndicator *scrollbar.Indicator
+	Results         []Option
+	Loading         bool
 }
 
 type ActionKind uint8
@@ -81,7 +86,16 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		firstRow := max(int(scroll.Y/rowHeight)-1, 0)
 		lastRow := min(firstRow+visibleRows+2, rows)
-		ui.Scroll(c).FillWidth().Height(312).TrackScroll(scroll).Scrollbars(scroll.MaxY > 0).Children(func() {
+		// The picker is a transient surface: its bar follows the wheel, not
+		// the pointer. Without an indicator there is no bar, never the
+		// toolkit's hover one.
+		var scroller ui.Element
+		if model.ScrollIndicator != nil {
+			scroller = scrollui.QuietScroll(c, scroll, model.ScrollIndicator)
+		} else {
+			scroller = ui.Scroll(c).TrackScroll(scroll).Scrollbars(false)
+		}
+		scroller.FillWidth().Height(312).Children(func() {
 			ui.Column(c).FillWidth().Height(float32(rows) * rowHeight).Shrink(0).Children(func() {
 				if firstRow > 0 {
 					ui.Box(c).FillWidth().Height(float32(firstRow) * rowHeight).Shrink(0)

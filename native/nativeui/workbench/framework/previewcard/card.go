@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/ui/scrollbar"
 )
 
 // Density is a card's body leading and its paragraph gap, as multiples of
@@ -138,15 +139,18 @@ type ScrollTarget struct {
 
 // Scroll is a card's viewport behaviour.
 type Scroll struct {
-	// Enabled lets the wheel scroll the content and shows the scrollbar on
-	// hover. Disabled, the card clips (or measures) instead, as the grid's
-	// picture of a note does.
+	// Enabled lets the wheel scroll the content. Disabled, the card clips (or
+	// measures) instead, as the grid's picture of a note does.
 	Enabled bool
 	// Offset is where the viewport shows its content. The card applies it
 	// and reports user moves back through Scrolled.
 	Offset float32
-	// Scrollbar shows the overlay bar while the pointer is over the card.
+	// Scrollbar lets the card draw the overlay bar in its gutter, as the
+	// link preview does. The bar is shown by Indicator, never by hover.
 	Scrollbar bool
+	// Indicator is the host's scroll-only bar state, shared across the
+	// frames the card is rebuilt in. A nil Indicator draws no bar.
+	Indicator *scrollbar.Indicator
 	// EdgeFade is the height of the paper fade drawn where content is
 	// clipped at the viewport's top or bottom. Zero draws none.
 	EdgeFade float32

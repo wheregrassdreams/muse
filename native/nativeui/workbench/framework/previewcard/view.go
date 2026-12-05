@@ -135,7 +135,17 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 				if m.Scroll.Scrollbar {
 					barInset = -m.viewportInset()
 				}
-				scroller := ui.Scroll(c).FillWidth().Scrollbars(m.Scroll.Scrollbar).
+				// The bar belongs to the wheel, not to the pointer: it shows
+				// while the viewport's offset is moving and fades one window
+				// later. Without the host's indicator the card draws none.
+				showBar := false
+				if m.Scroll.Scrollbar && m.Scroll.Indicator != nil {
+					showBar = m.Scroll.Indicator.Visible(c.Now(), 0, offset)
+					if showBar {
+						c.After(m.Scroll.Indicator.Remaining(c.Now()))
+					}
+				}
+				scroller := ui.Scroll(c).FillWidth().Scrollbars(showBar).
 					ScrollbarInsets(0, barInset, 0, 0)
 				if fixed {
 					scroller = scroller.FillHeight()

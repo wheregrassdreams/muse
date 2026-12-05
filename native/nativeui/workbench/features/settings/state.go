@@ -1,15 +1,19 @@
 package settings
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+	"muse/ui/scrollbar"
+)
 
 // state owns the settings panel's transient navigation and window state.
 // Persisted preferences are supplied as a ViewModel and remain application
 // data rather than panel state.
 type state struct {
-	open   bool
-	page   Page
-	drag   ui.Point
-	scroll ui.ScrollState
+	open      bool
+	page      Page
+	drag      ui.Point
+	scroll    ui.ScrollState
+	indicator scrollbar.Indicator
 }
 
 // controller owns settings navigation and dialog-local presentation state.

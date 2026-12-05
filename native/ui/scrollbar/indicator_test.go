@@ -27,3 +27,19 @@ func TestIndicatorOnlyTracksActualMovement(t *testing.T) {
 		t.Fatal("horizontal movement did not show indicator")
 	}
 }
+
+func TestMeasureAsksOncePerContent(t *testing.T) {
+	var i Indicator
+	if !i.Measure(7) {
+		t.Fatal("the first content did not ask for its measuring frame")
+	}
+	if i.Measure(7) {
+		t.Fatal("steady content kept asking for frames")
+	}
+	if !i.Measure(8) {
+		t.Fatal("changed content did not ask for a new measuring frame")
+	}
+	if i.Measure(8) {
+		t.Fatal("the changed content kept asking for frames")
+	}
+}

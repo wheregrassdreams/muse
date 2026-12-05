@@ -31,7 +31,8 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		// instead of measuring its own page, which is zero until the first
 		// frame has been laid out.
 		Width: max(pane.W-2*homePageMargin, 0),
-		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
+		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, ScrollIndicator: &a.homeScrollIndicator,
+		Grid:              &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,

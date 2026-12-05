@@ -14,6 +14,7 @@ import (
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/platform/filesystem/imagefiles"
 	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 // fixtureImage writes a solid picture whose color a test can find in the
@@ -278,10 +279,11 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 	var geom Geometry
 	var layout Layout
 	state := &ui.ScrollState{}
+	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
-		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
+		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 		Dispatch: func(a Action) {
 			if actions != nil {
@@ -304,11 +306,12 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 
 // TestScrollbarSitsInTheCardGutter: the bar is against the viewport's edge,
 // in the small card padding's gutter, not inset by the reading padding and
-// not over the text.
+// not over the text. It shows from the wheel, not from the pointer being
+// over the card.
 func TestScrollbarSitsInTheCardGutter(t *testing.T) {
 	offset := float32(0)
 	tester, layout := renderScrollCard(t, nil, &offset)
-	tester.Move(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2)
+	tester.Scroll(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2, 0, 120)
 	tester.Frame()
 	img := tester.Image()
 	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))
@@ -326,7 +329,7 @@ func TestScrollbarSitsInTheCardGutter(t *testing.T) {
 		}
 	}
 	if x1 < 0 {
-		t.Fatal("no scrollbar was painted while the pointer was over the card")
+		t.Fatal("no scrollbar was painted while the wheel moved the card")
 	}
 	bar := ui.Rect{X: float32(x0), Y: float32(y0), W: float32(x1 - x0 + 1), H: float32(y1 - y0 + 1)}
 	textRight := layout.Content.X + layout.Content.W - DefaultContentPadding
@@ -371,11 +374,12 @@ func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	state := &ui.ScrollState{}
+	var indicator scrollbar.Indicator
 	offset := float32(0)
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
-		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
+		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -1120,13 +1124,14 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 	var geom Geometry
 	var layout Layout
 	state := &ui.ScrollState{}
+	var indicator scrollbar.Indicator
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 300, Height: 320,
 		MaxHeight: 320, Density: CardDensity, Images: CardImages, Surface: GridSurface,
 		CardPadding:     DefaultCardPadding,
 		ContentPaddingX: 40,
 		ContentPaddingY: 10,
-		Scroll:          Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
+		Scroll:          Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry:        &geom, Measure: func(l Layout) { layout = l },
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -1135,7 +1140,7 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		tester.Frame()
 	}
-	tester.Move(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2)
+	tester.Scroll(layout.Viewport.X+layout.Viewport.W/2, layout.Viewport.Y+layout.Viewport.H/2, 0, 120)
 	tester.Frame()
 	img := tester.Image()
 	paper := img.RGBAAt(int(layout.Viewport.X+2), int(layout.Viewport.Y+layout.Viewport.H/2))
@@ -1150,7 +1155,7 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 		}
 	}
 	if x1 < 0 {
-		t.Fatal("no scrollbar was painted while the pointer was over the card")
+		t.Fatal("no scrollbar was painted while the wheel moved the card")
 	}
 	barRight := float32(x1 + 1)
 	if inset := layout.Card.X + layout.Card.W - barRight; inset < 2 || inset > 4 {
