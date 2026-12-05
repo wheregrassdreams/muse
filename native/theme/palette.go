@@ -49,8 +49,11 @@ func Color(id string) ui.Color {
 }
 
 // Palette contains semantic colors derived from one accent for a theme.
+// Link is a link's resting ink and LinkHover the same hue lifted for the
+// pointer or the caret; the pair is bracketed by contrast rather than by
+// brightness alone, so rest already reads and hover reads better.
 type Palette struct {
-	Accent, Hover, Pressed, OnAccent, Link, Selection, Soft, Ink ui.Color
+	Accent, Hover, Pressed, OnAccent, Link, LinkHover, Selection, Soft, Ink ui.Color
 }
 
 // From derives an accent palette. The dark palette is tuned for a #202020
@@ -78,29 +81,63 @@ func From(accent ui.Color, dark bool) Palette {
 		}
 	}
 
-	linkSaturation := clamp(s, 0.65, 0.78)
+	linkSaturation := clamp(s, 0.67, 0.78)
 	inkSaturation := clamp(s*0.62, 0.35, 0.52)
-	linkLightness := contrastedLightness(h, linkSaturation, 0.52, ui.Hex("#ffffff"), false)
 	inkLightness := contrastedLightness(h, inkSaturation, 0.48, ui.Hex("#ffffff"), false)
 	soft := hslColor(h, clamp(s*0.58, 0.34, 0.56), 0.91)
 	selection := hslColor(h, clamp(s*0.68, 0.40, 0.64), 0.82)
+	// On paper the resting link is the deeper end of its readable band and the
+	// hover is the lighter end; on a dark page the order flips, because there
+	// more lightness is more contrast. Either way rest is the un-lifted ink and
+	// hover is the lighter one, and both clear the text floor.
+	linkRestTarget, linkHoverTarget := 6.0, 4.6
 	if dark {
-		linkLightness = contrastedLightness(h, linkSaturation, 0.82, ui.Hex("#202020"), true)
+		linkRestTarget, linkHoverTarget = 4.6, 6.0
 		inkLightness = contrastedLightness(h, inkSaturation, 0.78, ui.Hex("#202020"), true)
 		soft = hslColor(h, clamp(s*0.54, 0.32, 0.52), 0.32)
 		selection = hslColor(h, clamp(s*0.64, 0.38, 0.62), 0.40)
 	}
+	linkLightness := linkLightnessAt(h, linkSaturation, ui.Hex("#ffffff"), linkRestTarget, false)
+	linkHoverLightness := linkLightnessAt(h, linkSaturation, ui.Hex("#ffffff"), linkHoverTarget, false)
+	if dark {
+		linkLightness = linkLightnessAt(h, linkSaturation, ui.Hex("#202020"), linkRestTarget, true)
+		linkHoverLightness = linkLightnessAt(h, linkSaturation, ui.Hex("#202020"), linkHoverTarget, true)
+	}
 	return Palette{
-		Accent:   base,
-		Hover:    hslColor(h, s, clamp(l+map[bool]float64{true: 0.055, false: -0.055}[dark], 0.30, 0.78)),
-		Pressed:  hslColor(h, s, clamp(l+map[bool]float64{true: 0.10, false: -0.10}[dark], 0.28, 0.82)),
-		OnAccent: onAccent,
-		Link:     hslColor(h, linkSaturation, linkLightness),
+		Accent:    base,
+		Hover:     hslColor(h, s, clamp(l+map[bool]float64{true: 0.055, false: -0.055}[dark], 0.30, 0.78)),
+		Pressed:   hslColor(h, s, clamp(l+map[bool]float64{true: 0.10, false: -0.10}[dark], 0.28, 0.82)),
+		OnAccent:  onAccent,
+		Link:      hslColor(h, linkSaturation, linkLightness),
+		LinkHover: hslColor(h, linkSaturation, linkHoverLightness),
 		Selection: ui.RGBA(selection.R, selection.G, selection.B,
 			map[bool]float32{true: 0.50, false: 0.34}[dark]),
 		Soft: ui.RGBA(soft.R, soft.G, soft.B, map[bool]float32{true: 0.28, false: 0.22}[dark]),
 		Ink:  hslColor(h, inkSaturation, inkLightness),
 	}
+}
+
+// linkLightnessAt returns the lightness of h/s that meets target contrast on
+// bg. On a dark ground brighter is more contrast, so it finds the dimmest
+// readable ink; on paper it finds the deepest, so a lift on hover is a
+// lightness step in the same direction in both appearances.
+func linkLightnessAt(h, s float64, bg ui.Color, target float64, dark bool) float64 {
+	step := 0.005
+	l := 0.0
+	if !dark {
+		l = 1
+		step = -step
+	}
+	for l >= 0 && l <= 1 {
+		if contrast(hslColor(h, s, l), bg) >= target {
+			return l
+		}
+		l += step
+	}
+	if dark {
+		return 1
+	}
+	return 0
 }
 
 func contrastedLightness(h, s, start float64, bg ui.Color, lighter bool) float64 {
