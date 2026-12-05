@@ -363,7 +363,7 @@ const (
 	brandTrailingShift float32 = 2
 	// brandActionDim is how far the row's verbs sit under the chrome's action
 	// ink: a small step, not a tier.
-	brandActionDim float32 = 0.94
+	brandActionDim float32 = 0.88
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
