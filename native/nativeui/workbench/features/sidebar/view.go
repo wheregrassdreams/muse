@@ -343,6 +343,9 @@ const (
 	// brand name all set at it, and hierarchy comes from ink, weight and air
 	// rather than from three sizes a half point apart.
 	sidebarTypeSize float32 = 12.5
+	// brandTypeSize is the panel's title: one step over its items, which is the
+	// whole of their difference in size — ink, weight and air do the rest.
+	brandTypeSize float32 = 13
 
 	// brandNewMenuGap and brandNewMenu are the plus's menu: the gap to its
 	// corner and the corner itself, which the row counts with the actions.
@@ -518,7 +521,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 	// in, so a short name keeps its width and a long one knows what the cut
 	// costs.
 	label := vaultLabel(model)
-	textWidth, _ := c.MeasureText(0, ui.Span{Text: label, Size: 12, Weight: 500})
+	textWidth, _ := c.MeasureText(0, ui.Span{Text: label, Size: brandTypeSize, Weight: 500})
 	layout := brandNameAt(brandRowWidth(model.Width), brandActionWidth(model.ShowAI), textWidth)
 	rects.nameShown = layout.Shown
 	// The row clips to its own box. Its height is 44 and its content 28, and
@@ -552,7 +555,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 				// The panel's title runs at the same size as its items: the row's
 				// air and its position carry the hierarchy, and a smaller title
 				// read as one more item rather than as the column's name.
-				rects.name = ui.Text(c, label).FontSize(sidebarTypeSize).FontWeight(500).
+				rects.name = ui.Text(c, label).FontSize(brandTypeSize).FontWeight(500).
 					TextColor(theme.SidebarText(dark)).SingleLine().
 					MaxWidth(layout.Width).Bounds()
 			}
