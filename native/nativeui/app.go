@@ -1371,6 +1371,9 @@ func (a *App) hideMouseCursorPreference() bool {
 	return a.settingsPanel.Runtime().Editor.HideMouseCursor
 }
 
+// editorTopTrim is how much of the reserved strip is given back to the page.
+const editorTopTrim float32 = 4
+
 // configureEditorTopInset reserves the strip the document header floats over.
 // The header is an overlay in both layouts, so the note starts below the
 // window's title bar instead of scrolling under it.
@@ -1383,6 +1386,10 @@ func (a *App) configureEditorTopInset(c *ui.Context) {
 	if height := c.TitleBar().Height; height > inset {
 		inset = height
 	}
+	// One grid step of the reserved strip is given back: the page has no air of
+	// its own left, and the header floats over a transparent bar, so the first
+	// line can start a step under it without being covered.
+	inset = max(inset-editorTopTrim, 0)
 	settings := commands.PresentationCommands().Settings()
 	if settings.TopInset == inset {
 		return
