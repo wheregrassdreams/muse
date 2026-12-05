@@ -359,7 +359,10 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height floa
 // and does nothing instead of pretending a second copy exists.
 func drawPanelAction(ctx *ui.Context, panel Panel, open func()) {
 	theme := ctx.Theme()
-	row := ui.Row(ctx).Height(PanelRowHeight).AlignItems(ui.Center)
+	// The action sits on the same text column as the titles: the row's own
+	// inset, not the panel's padding alone, or it hangs off the left edge.
+	row := ui.Row(ctx).Height(PanelRowHeight).AlignItems(ui.Center).
+		Padding(0, PanelTextInset)
 	if panel.SidebarOpen || panel.OpenSidebar == nil {
 		row.Label(locales.EditorRailOutlineShown()).Disabled(true).Children(func() {
 			ui.Text(ctx, locales.EditorRailOutlineShown()).FontSize(PanelRowSize).TextColor(theme.TextMuted)

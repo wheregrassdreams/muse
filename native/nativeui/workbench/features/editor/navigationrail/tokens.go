@@ -83,7 +83,7 @@ const (
 	// enough that the list behind it is already legible on the first frame.
 	PanelOpenGrow  = float32(0.94)
 	PanelRadius    = CardRadius
-	PanelRowHeight = float32(30)
+	PanelRowHeight = float32(32)
 	// PanelPad is the one inset on every side of the panel's content: the top
 	// padding's value, so the first row sits as far from the panel's top as it
 	// does from its side, and the wash reads as a row inside a box.
@@ -94,7 +94,7 @@ const (
 	// is a semantic (these are headings), not a state: the active row is told
 	// apart by the travelling wash alone, with no weight or ink change, so the
 	// text never moves while the rectangle does.
-	PanelRowSize   = float32(12.5)
+	PanelRowSize   = float32(13.5)
 	PanelRowWeight = 600
 	// PanelTextInset is the room between the wash's left edge and the title: a
 	// row whose text starts on the rectangle's edge reads as pressed into it.
