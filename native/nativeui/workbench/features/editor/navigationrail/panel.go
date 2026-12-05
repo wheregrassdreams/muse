@@ -23,6 +23,10 @@ type Panel struct {
 	Titles      func() []string
 	SidebarOpen bool
 	OpenSidebar func()
+	// Jump takes the heading's source offset, not an index into a revision:
+	// the panel remembers the offsets it last drew and hands one back, so a
+	// press cannot be lost to a stale revision or an unmeasured first frame.
+	Jump func(offset int)
 }
 
 // panelState belongs to one rail. It holds the hover surface's clock: how long
@@ -36,6 +40,10 @@ type panelState struct {
 	Veil       float32
 	HoverSince time.Time
 	LeftSince  time.Time
+	// Offsets are the heading offsets the panel drew, in list order: the press
+	// resolves against these rather than against the frame that happens to be
+	// in hand when the click arrives.
+	Offsets    []int
 	Anchor     float32
 	Rect       ui.Rect
 	Box        ui.Rect
@@ -294,8 +302,10 @@ func (s *state) pressPanel(frame Frame, panel Panel, jump func(uint64, int), gx,
 	bottom := p.Rect.Y + p.Rect.H - PanelPad - (2*PanelSeparatorGap + 1 + PanelRowHeight)
 	if gy >= top && gy < bottom {
 		row := int((gy - top + p.Scroll.Y) / PanelRowHeight)
-		if row >= 0 && row < len(frame.Items) {
-			if jump != nil {
+		if row >= 0 && row < len(p.Offsets) {
+			if panel.Jump != nil {
+				panel.Jump(p.Offsets[row])
+			} else if jump != nil && row < len(frame.Items) {
 				jump(frame.Revision, frame.Items[row].Offset)
 			}
 			return true
@@ -350,6 +360,12 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height floa
 	theme := ctx.Theme()
 	dark := theme.Dark
 	titles := panel.titles()
+	// The offsets are remembered as the list is drawn: a press arriving on a
+	// later frame resolves against what the person is actually looking at.
+	p.Offsets = p.Offsets[:0]
+	for i := range frame.Items {
+		p.Offsets = append(p.Offsets, frame.Items[i].Offset)
+	}
 	scroller := ui.Scroll(ctx).Height(height).Width(width).TrackScroll(&p.Scroll).Scrollbars(false)
 	scroller.Children(func() {
 		ui.Column(ctx).Width(width).Children(func() {

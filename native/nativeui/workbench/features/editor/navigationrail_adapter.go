@@ -126,6 +126,19 @@ func (e *Editor) railCaretLine() (float32, bool) {
 	return r.Y, true
 }
 
+// JumpToHeadingOffset jumps to a heading the rail drew, straight from its
+// source offset. The panel hands back an offset it painted from this document,
+// so the revision handshake adds nothing but a way for a press to be dropped
+// silently when a frame boundary changes the count.
+func (e *Editor) JumpToHeadingOffset(offset int) {
+	for i, leaf := range e.railLeaves {
+		if leaf.start == offset {
+			e.railJump(i)
+			return
+		}
+	}
+}
+
 func (e *Editor) railJump(i int) {
 	if i < 0 || i >= len(e.railLeaves) {
 		return

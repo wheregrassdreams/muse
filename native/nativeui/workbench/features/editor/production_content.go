@@ -32,6 +32,7 @@ func (e *Editor) Render(ctx *ui.Context) {
 		Titles:      e.railPanelTitles,
 		SidebarOpen: e.opts.OutlineInSidebar != nil && e.opts.OutlineInSidebar(),
 		OpenSidebar: e.opts.OpenOutlineInSidebar,
+		Jump:        e.JumpToHeadingOffset,
 	}
 	e.rail.Draw(ctx, bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
