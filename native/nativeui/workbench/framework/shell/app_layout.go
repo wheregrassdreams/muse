@@ -23,7 +23,10 @@ import (
 //     lights' box; the dock is then lifted to the next 4 DIP multiple so the
 //     box itself starts on the grid.
 const (
-	panelToggleSize   float32 = 24
+	// The title bar's blocks are one shape: the toggle takes the tab's own height
+	// and radius so the row reads as tabs and tools of one size, not a small
+	// square beside a row of pills.
+	panelToggleSize   float32 = 36
 	panelToggleInset  float32 = 16
 	panelToggleGutter float32 = 8
 )
@@ -542,7 +545,7 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float3
 	// The button is the hit box and the visual box; the icon only paints in it,
 	// so the pointer target is exactly the square the user sees.
 	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
-		Size(panelToggleSize, panelToggleSize).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
+		Size(panelToggleSize, panelToggleSize).Padding(0).Radius(16).Label(label).Tooltip(tooltip)
 	if button.Hovered() {
 		button.Background(c.Theme().SurfaceHover)
 	}
