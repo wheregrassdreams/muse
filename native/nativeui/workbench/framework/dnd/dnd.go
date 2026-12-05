@@ -127,3 +127,17 @@ func Takes(el ui.Element, z Zone) (over bool) {
 	}
 	return false
 }
+
+// Dropped reports whether el is taking a drop this frame without taking it,
+// so a zone can decide where the item lands before it asks. The value is
+// still there for Takes: reading it is a peek, not the drop.
+//
+// A surface whose preview is a promise uses this on the frame the pointer
+// lets go, to keep the place it already showed instead of reading the
+// release point a second time. The toolkit reports the drop to the build
+// after the release, which is the same frame the strip would otherwise
+// recompute the place in.
+func Dropped(el ui.Element) bool {
+	_, ok := ui.Drop[Carried](el)
+	return ok
+}

@@ -111,3 +111,39 @@ func TestZoneIgnoresKindsItDoesNotTake(t *testing.T) {
 		t.Fatalf("a zone taking notes and folders took %d tabs", dropped)
 	}
 }
+
+// Dropped is a peek, not the drop: a surface that settles its place before it
+// asks still has the value when Takes runs, and the drop happens once.
+func TestDroppedPeekingKeepsTheDropForTakes(t *testing.T) {
+	var dropped []Carried
+	var peeked []bool
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Gap(20).Padding(20).Children(func() {
+			Carries(ui.Box(c).Size(90, 40).Label("card"), Item{Kind: Note, ID: "notes/home.md"}, "overview")
+			zone := ui.Box(c).Size(200, 90).Label("strip")
+			peeked = append(peeked, Dropped(zone))
+			Takes(zone, Zone{
+				Accepts: []Kind{Note},
+				Drop:    func(carried Carried) { dropped = append(dropped, carried) },
+			})
+		})
+	}, 420, 200)
+	tester.Frame()
+
+	card, _ := tester.Find("card")
+	strip, _ := tester.Find("strip")
+	peeked = nil
+	dragWith(tester, rect{card.X + 20, card.Y + 10}, rect{strip.X + 40, strip.Y + 30})
+	tester.Frame()
+
+	if len(dropped) != 1 || dropped[0].ID != "notes/home.md" {
+		t.Fatalf("dropped %+v after a peek, want the note once", dropped)
+	}
+	sawDrop := false
+	for _, ok := range peeked {
+		sawDrop = sawDrop || ok
+	}
+	if !sawDrop {
+		t.Fatal("the peek never saw the drop it was looking for")
+	}
+}

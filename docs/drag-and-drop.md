@@ -172,9 +172,19 @@ indicator. Three rules make it stable:
 - **The gap is painted, not laid out.** An absolute box at the gap's place
   marks it without changing the strip's width, so the `+` and the overflow
   edges stay put.
-- **The pointer is judged against the pills as they show**, gap included, not
-  against a fresh re-flow: a re-flow moves the pills under the pointer, and the
-  index would chase its own result.
+- **The pointer is judged against the pills as they rest**, not against the
+  re-flow the gap opened: a boundary that moved with the gap would have to be
+  crossed twice, which made the way back a whole pill long. The trigger also
+  reads the direction of travel, so a pill is entered through its near edge
+  each way and the band between the two entries cannot flap.
+- **The gap's place is computed once per frame and it is the promise.** The
+  same value lays the gap out, is kept in `DragState.Index`, and is the index a
+  release asks for; the release does not read the pointer again and recompute.
+  The toolkit reports the drop to the build after the release, so a recompute
+  there would judge the release point rather than the place the hand was shown
+  — exactly the frame where the strip used to move a pill the gap had already
+  placed. `dnd.Dropped` peeks at the pending drop so the strip can keep its
+  shown place; the value is still delivered to `dnd.Takes`.
 - **The drop draws its own order.** The frame the pointer lets go is the frame
   that draws the new order, from the surface's own copy of the move the host is
   about to apply. Otherwise the strip animates the same move a second time: the

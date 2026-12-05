@@ -18,6 +18,12 @@ import (
 	"muse/theme"
 )
 
+// dropGapProbe names the gap the strip shows while a pill is out of the flow.
+// It is empty in the app — the gap is paint, not content, and names nothing to
+// anyone — and a test sets it to read the place the indicator is drawn at and
+// compare it with the order a release asks for.
+var dropGapProbe string
+
 // Mode selects the layout the bar serves.
 type Mode uint8
 
@@ -149,6 +155,10 @@ type DragState struct {
 	Drag dnd.Session
 	// Index is where a drop would put it, among the tabs left in the flow.
 	Index int
+	// HasIndex reports Index holds a place this strip has already drawn. The
+	// zero index is a real place, so before the first frame of a drag it is
+	// not one: the gap belongs at the dragged pill's own place then.
+	HasIndex bool
 	// Over reports whether the pointer is over the strip this frame.
 	Over bool
 	// LastX, HasLast and Forward carry the hand's direction of travel between
@@ -378,10 +388,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
-	// Where the dragged pill would land. The gap of the last frame is part of
-	// how the strip shows, but not of the frame the pointer is judged in: a
-	// boundary that moved with the gap would have to be crossed twice, which
-	// is what made the way back a whole pill long.
+	// Where the dragged pill would land, decided once for the frame. The
+	// place the gap is drawn at and the place a release asks for are the
+	// same value: the gap is the promise, so reading the pointer again on
+	// release would let it say something the strip never showed. The
+	// boundary is judged against the resting pills, not the ones the gap
+	// pushed aside: a boundary that moved with the gap would have to be
+	// crossed twice, which is what made the way back a whole pill long.
 	if dragged >= 0 {
 		// Where the pills start in the bar: after the history buttons, and
 		// after the Home pill, which takes its room whether it sits in the
@@ -390,25 +403,24 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Mode == Flat && model.ShowHistory {
 			stripLeft += 2 * barGap
 		}
-		// The last place holds even while the pointer is off the strip: a
-		// drag carried past the bar's end must keep the place it reached.
-		prev := dragged
-		if model.Drag.Index >= 0 {
-			prev = model.Drag.Index
+		// The place the gap showed last frame. It is the promise a release
+		// must keep: the pointer may have crossed a seam since that frame,
+		// but the hand has not been shown a gap there.
+		shown := dragged
+		if model.Drag.HasIndex && model.Drag.Index >= 0 {
+			shown = model.Drag.Index
 		}
-		if prev > len(model.Tabs)-1 {
-			prev = dragged
+		if shown > len(model.Tabs)-1 {
+			shown = dragged
 		}
-		xs, gapX := flowLayout(model.Tabs, widths, dragged, prev, gapWidth)
-		dragFlow = xs
-		dragGapX = gapX
-		// Off the strip the place holds where it was: a pointer carried past
-		// the bar's end must not send the pill back to the front.
-		insertAt = prev
-		if insertAt < 0 || insertAt > len(model.Tabs)-1 {
-			insertAt = 0
-		}
-		if px, _, over := bar.PointerPosition(); over {
+		insertAt = shown
+		// A drop ends the drag on this frame. It keeps the place the gap
+		// already showed instead of reading the release point, which is how
+		// the indicator stays authoritative. The one case with no shown
+		// place is a flick released before the strip drew a gap: it has no
+		// promise to keep, so the release point decides.
+		releasing := dnd.Dropped(bar)
+		if px, _, over := bar.PointerPosition(); over && (!releasing || !model.Drag.HasLast) {
 			// The strip scrolls: the pointer is in the viewport, and the pills
 			// are in the content it shows. Nothing to scroll adds nothing.
 			local := px - stripLeft
@@ -428,6 +440,14 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			model.Drag.LastX, model.Drag.HasLast, model.Drag.Forward = local, true, forward
 			insertAt = dropIndex(local, widths, restPlaces(widths), dragged, forward)
 		}
+		// Off the strip the place holds where it was: a pointer carried past
+		// the bar's end must not send the pill back to the front.
+		if insertAt < 0 || insertAt > len(model.Tabs)-1 {
+			insertAt = 0
+		}
+		xs, gapX := flowLayout(model.Tabs, widths, dragged, insertAt, gapWidth)
+		dragFlow = xs
+		dragGapX = gapX
 	}
 	// The strip takes what is dragged onto it: a note from an overview opens
 	// as a tab, a pill from the strip reorders.
@@ -457,6 +477,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	if model.Drag != nil {
 		model.Drag.Index = insertAt
+		model.Drag.HasIndex = insertAt >= 0
 		model.Drag.Over = over
 	}
 	if over && dragged < 0 {
@@ -914,9 +935,12 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 	// The gap is painted, not laid out: it marks where the pill would land
 	// without moving the strip's own width.
 	if dragged >= 0 && gapX >= 0 {
-		ui.Box(c).Absolute().Left(gapX).Top(0).
+		gap := ui.Box(c).Absolute().Left(gapX).Top(0).
 			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
 			Background(theme.SidebarSelected(dark).Alpha(0.55))
+		if dropGapProbe != "" {
+			gap.Label(dropGapProbe)
+		}
 	}
 	// The joined style hands the chosen pill to the editor's own background,
 	// which grows a tongue upward from its first pixel before its children
