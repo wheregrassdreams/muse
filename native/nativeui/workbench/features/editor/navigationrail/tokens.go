@@ -91,7 +91,10 @@ const (
 	// apart by the travelling wash alone, with no weight or ink change, so the
 	// text never moves while the rectangle does.
 	PanelRowSize   = float32(12.5)
-	PanelRowWeight = 500
+	PanelRowWeight = 600
+	// PanelTextInset is the room between the wash's left edge and the title: a
+	// row whose text starts on the rectangle's edge reads as pressed into it.
+	PanelTextInset = float32(10)
 	// PanelIndentStep is one level's step: a nudge, like the teeth's, not a
 	// tree's full indent.
 	PanelIndentStep = float32(10)
@@ -108,14 +111,14 @@ const (
 	// PanelGrace is how long a surface survives after the pointer leaves it:
 	// the hand travelling between the rail and the panel, or across the page's
 	// edge, is not a dismissal.
-	PanelGrace = 200 * time.Millisecond
+	PanelGrace = 140 * time.Millisecond
 
 	// PanelVeilFloor is the ink the surface already has on its first frame:
 	// the seed box is visible, so nothing appears out of nothing. The fade is
 	// its own track — in fast, out over the box's own travel.
 	PanelVeilFloor = float32(0.55)
 	PanelFadeIn    = 140 * time.Millisecond
-	PanelFadeOut   = 200 * time.Millisecond
+	PanelFadeOut   = 120 * time.Millisecond
 
 	// tickFrame is the animation cadence while any tick spring is moving.
 	tickFrame = 16 * time.Millisecond

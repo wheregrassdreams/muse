@@ -258,10 +258,12 @@ func (p *panelState) advanceWash(frame Frame, inner float32, now time.Time) {
 	if active >= len(frame.Items) {
 		return
 	}
-	depth := float32(max(frame.Items[active].Level-1, 0)) * PanelIndentStep
+	// One width for every row: a wash that narrowed with the indent read as a
+	// column of unequal bars, and the eye compared the bars instead of reading
+	// the list. Depth moves the text inside the wash now.
 	target := ui.Rect{
-		X: depth, Y: float32(active) * PanelRowHeight,
-		W: max(inner-depth, 0), H: PanelRowHeight,
+		X: 0, Y: float32(active) * PanelRowHeight,
+		W: inner, H: PanelRowHeight,
 	}
 	switch {
 	case !p.WashPlaced:
@@ -292,15 +294,14 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height floa
 			ui.Box(ctx).Absolute().Left(wash.X).Top(wash.Y).Width(wash.W).Height(wash.H).
 				Radius(PanelRowRadius).Background(appearance.RowSelected(dark)).IgnoreInput(true)
 			if row := p.HoverRow; row >= 0 && row < len(frame.Items) && row != frame.Active {
-				depth := float32(max(frame.Items[row].Level-1, 0)) * PanelIndentStep
-				ui.Box(ctx).Absolute().Left(depth).Top(float32(row) * PanelRowHeight).
-					Width(max(width-depth, 0)).Height(PanelRowHeight).
+				ui.Box(ctx).Absolute().Left(0).Top(float32(row) * PanelRowHeight).
+					Width(width).Height(PanelRowHeight).
 					Radius(PanelRowRadius).Background(appearance.RowHover(theme.SurfaceHover)).IgnoreInput(true)
 			}
 			for i := range frame.Items {
 				item := frame.Items[i]
 				depth := float32(max(item.Level-1, 0)) * PanelIndentStep
-				row := ui.Row(ctx).Height(PanelRowHeight).Padding(0, 0, 0, depth).
+				row := ui.Row(ctx).Height(PanelRowHeight).Padding(0, PanelPad, 0, PanelPad+PanelTextInset+depth).
 					AlignItems(ui.Center).Label(panelRowText(titles, i, item)).Cursor(ui.CursorPointer)
 				row.Children(func() {
 					// The wash is the whole selection signal: the type is the

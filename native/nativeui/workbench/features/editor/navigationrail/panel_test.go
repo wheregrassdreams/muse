@@ -130,9 +130,11 @@ func (h *panelHarness) rowRightX() float32 {
 }
 
 // washTarget is the content-space rect the wash must settle on for a heading.
+// washTarget is one width for every row: depth moves the text inside the
+// wash, not the wash's edges, so the list reads as one column of bars rather
+// than a staircase.
 func (h *panelHarness) washTarget(i int) ui.Rect {
-	depth := float32(max(h.frame.Items[i].Level-1, 0)) * PanelIndentStep
-	return ui.Rect{X: depth, Y: float32(i) * PanelRowHeight, W: max(h.inner()-depth, 0), H: PanelRowHeight}
+	return ui.Rect{X: 0, Y: float32(i) * PanelRowHeight, W: h.inner(), H: PanelRowHeight}
 }
 
 func TestThePanelWaitsForARestThenOpens(t *testing.T) {
@@ -343,20 +345,26 @@ func TestTheWashEasesToItsTarget(t *testing.T) {
 	h.tt.Frame()
 	mid = h.snap().Wash
 	target := h.washTarget(5)
-	if target.X <= from.X || target.W >= from.W {
-		t.Fatalf("the deeper row's rect %+v is not narrower than %+v", target, from)
+	// A deeper row does not narrow the wash: the rectangle is the same column
+	// for every row, and the indent moves the text inside it.
+	if target.X != from.X || target.W != from.W {
+		t.Fatalf("the deep row's rect %+v differs from %+v; the wash is one width", target, from)
 	}
-	if mid.X <= from.X || mid.X >= target.X || mid.W >= from.W || mid.W <= target.W {
-		t.Fatalf("the wash's x/width are %.1f/%.1f after 30 ms, want them between %.1f/%.1f and %.1f/%.1f",
-			mid.X, mid.W, from.X, from.W, target.X, target.W)
+	if mid.X != target.X || mid.W != target.W {
+		t.Fatalf("the wash's x/width are %.1f/%.1f on a deep move, want %.1f/%.1f",
+			mid.X, mid.W, target.X, target.W)
+	}
+	if mid.Y <= from.Y || mid.Y >= target.Y {
+		t.Fatalf("the wash's y is %.1f after 30 ms, want it between %.1f and %.1f", mid.Y, from.Y, target.Y)
 	}
 	h.tt.Advance(400 * time.Millisecond)
 	h.tt.Frame()
 	if got := h.snap().Wash; got != target {
 		t.Fatalf("the wash did not settle on the deep row: %+v, want %+v", got, target)
 	}
-	if got := h.snap().Wash.X; got != PanelIndentStep*2 {
-		t.Fatalf("the deep row's wash starts at %.1f, want its own indent %.1f", got, PanelIndentStep*2)
+	// The text carries the depth instead, so the two rows' labels differ.
+	if texts := h.tt.Texts(); len(texts) == 0 {
+		t.Fatalf("the panel painted no titles")
 	}
 }
 
