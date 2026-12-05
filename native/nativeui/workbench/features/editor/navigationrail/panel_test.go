@@ -253,11 +253,19 @@ func TestUsingARowKeepsThePanelOpen(t *testing.T) {
 	h := newPanelHarness(t, 10, 1, panelWindowW, panelWindowH)
 	h.hoverTooth(1)
 	h.settle()
-	before := h.tt.Image()
+	// The scale and the fade settle last: catch the panel at rest before the
+	// baseline image, or a sub-pixel edge still travelling counts as a change.
+	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
 	scrollBefore := h.snap().PanelScroll
 	x, y := h.snap().PanelRect.X+80, h.rowY(5)
 	h.tt.Move(x, y)
 	h.tt.Frame()
+	// The hover rectangle is derived from the scroller's pointer, so it lands a
+	// frame after the move. Take the baseline once the pointer's row is drawn,
+	// then the click's only visible change is the wash.
+	h.tt.Frame()
+	before := h.tt.Image()
 	h.tt.ClickAt(x, y)
 	h.tt.Frame()
 	if len(h.jumped) != 1 || h.jumped[0] != h.frame.Items[5].Offset {
@@ -273,6 +281,7 @@ func TestUsingARowKeepsThePanelOpen(t *testing.T) {
 	h.frame.Active = 5
 	h.tt.Frame()
 	h.tt.Advance(400 * time.Millisecond)
+	h.tt.Frame()
 	h.tt.Frame()
 	if got, want := h.snap().Wash, h.washTarget(5); got != want {
 		t.Fatalf("the wash settled at %+v, want the clicked row %+v", got, want)

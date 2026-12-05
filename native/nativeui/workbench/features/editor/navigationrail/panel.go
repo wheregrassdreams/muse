@@ -184,7 +184,11 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 		bounds.H-2*panelMargin-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
 	listH = max(listH, PanelRowHeight)
 	height := 2*PanelPad + listH + 2*PanelSeparatorGap + 1 + PanelRowHeight
-	top := min(max(p.Anchor-height/2, bounds.Y+panelMargin), bounds.Y+bounds.H-panelMargin-height)
+	// The surface is centred on the rail itself, not on the tooth that opened
+	// it: the rail is a fixed column, so a panel that moved with the pointer
+	// would sit at a different height every time for the same list.
+	mid := bounds.Y + bounds.H/2
+	top := min(max(mid-height/2, bounds.Y+panelMargin), bounds.Y+bounds.H-panelMargin-height)
 	left := right - width
 	p.Rect = ui.Rect{X: left, Y: top, W: width, H: height}
 	if p.scrollOnce {
@@ -200,21 +204,19 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	if dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	// Scale and fade, the way a popover anchored to its trigger arrives: the
-	// surface is laid out once at its final size and then transformed, so no
-	// row ever re-measures while it opens. The transform's origin is the
-	// element's top-left, so the left edge is placed at right-width*scale to
-	// keep the right edge on the rail, and the top by the same rule to keep it
-	// centred on the tooth.
+	// The surface arrives by being uncovered from the rail, with the box's
+	// right edge fixed on the column: the rect grows leftwards and outwards
+	// while the content keeps its final size and stays pinned to that edge, so
+	// no row re-measures while it opens and nothing about the text scales.
 	grow := ease
 	if !p.On {
 		grow = 1
 	}
 	scale := PanelOpenGrow + (1-PanelOpenGrow)*grow
-	boxW, boxH := width, height
-	boxLeft := right - boxW*scale
-	boxTop := top + height*(1-scale)/2
-	p.Box = ui.Rect{X: boxLeft, Y: boxTop, W: boxW * scale, H: boxH * scale}
+	boxW, boxH := width*scale, height*scale
+	boxLeft := right - boxW
+	boxTop := top + (height-boxH)/2
+	p.Box = ui.Rect{X: boxLeft, Y: boxTop, W: boxW, H: boxH}
 	// One width for every measure inside the surface: the box's rect is the
 	// animated one, and reading a width from it is what made the wash narrower
 	// than its rows.
@@ -230,14 +232,14 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 		Radius(PanelRadius).Background(withVeil(appearance.Paper(dark), p.Veil)).
 		Border(1, withVeil(appearance.PaperBorder(dark), p.Veil)).
 		Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*p.Veil*p.Veil)).
-		Scale(scale, scale).Clip()
+		Clip()
 	box.Children(func() {
 		// The rows keep the height they will have when the surface is open and
 		// are centred in the box as it grows, so the row the panel opened on is
 		// the one visible first; the growing box clips the rest. The width, by
 		// contrast, is laid out for real: a row truncates while it arrives
 		// instead of sliding under a fixed edge.
-		ui.Column(ctx).Absolute().Left(0).Top(0).Width(boxW).Height(boxH).
+		ui.Column(ctx).Absolute().Left(boxW - width).Top((boxH - height) / 2).Width(width).Height(height).
 			Padding(PanelPad).GapY(0).Opacity(p.Veil).Children(func() {
 			drawPanelList(ctx, frame, panel, inner, listH, p, func(i int) {
 				// Using the list must not dismiss it: the jump moves the
