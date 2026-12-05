@@ -92,7 +92,7 @@ func From(accent ui.Color, dark bool) Palette {
 	// hover is the lighter one, and both clear the text floor.
 	linkRestTarget, linkHoverTarget := 6.0, 4.6
 	if dark {
-		linkRestTarget, linkHoverTarget = 4.6, 6.0
+		linkRestTarget, linkHoverTarget = 4.6, 7.0
 		inkLightness = contrastedLightness(h, inkSaturation, 0.78, ui.Hex("#202020"), true)
 		soft = hslColor(h, clamp(s*0.54, 0.32, 0.52), 0.32)
 		selection = hslColor(h, clamp(s*0.64, 0.38, 0.62), 0.40)
