@@ -37,6 +37,8 @@ func TestScrollDisciplineShots(t *testing.T) {
 			name = "dark"
 		}
 		shotSidebarDiscipline(t, dir, name, dark)
+		shotSidebarMount(t, dir, name, dark, true)
+		shotSidebarMount(t, dir, name, dark, false)
 		shotAgentDiscipline(t, dir, name, dark)
 		shotSearchDiscipline(t, dir, name, dark)
 	}
@@ -53,7 +55,7 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 				sidebar.Render(c, model, nil)
 			})
 		})
-	}, 560, 760, ui.TesterOptions{Dark: dark})
+	}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 
 	shot := func(name string) {
@@ -93,6 +95,56 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 	shot("file-tree")
 }
 
+// shotSidebarMount writes the frame the window first paints, overflow and fit:
+// the lane must already be there (or not) before layout has reported MaxY, so
+// the next frame has the same row width. buildCount proves the image is the
+// first build, not a settled later one.
+func shotSidebarMount(t *testing.T, dir, appearanceName string, dark, overflow bool) {
+	t.Helper()
+	var scroll ui.ScrollState
+	var indicator scrollbar.Indicator
+	model := sidebar.ViewModel{
+		AppName: "Muse", VaultName: "Atlas", Width: 280,
+		Labels: sidebar.DefaultLabels(),
+		Collections: []sidebar.Collection{
+			{ID: "inbox", Label: "Inbox", Count: 12},
+			{ID: "all", Label: "All notes", Count: 34},
+		},
+		Scroll: &scroll, ScrollIndicator: &indicator,
+	}
+	// Notes, not folders: a folder's mark animates open on mount and would
+	// ask for a second frame, hiding the frame this shot is about.
+	notes := 2
+	if overflow {
+		notes = 30
+	}
+	for i := 0; i < notes; i++ {
+		n := strconv.Itoa(i)
+		model.Tree = append(model.Tree, sidebar.TreeRow{Path: "note-" + n + ".md", Title: "Note " + n})
+	}
+	builds := 0
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		builds++
+		ui.Box(c).Fill().Children(func() {
+			ui.Column(c).Width(280).FillHeight().Children(func() {
+				sidebar.Render(c, model, nil)
+			})
+		})
+	}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+	if builds != 1 {
+		t.Fatalf("%s mount: built %d times before the first frame", appearanceName, builds)
+	}
+	// The scale change repaints the same tree; the lane is already latched.
+	tt.SetScale(2)
+	kind := "fit"
+	if overflow {
+		kind = "overflow"
+	}
+	writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-mount-"+kind+".png"), tt.Image())
+	tt.Frame()
+	writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-mount-"+kind+"-second.png"), tt.Image())
+}
+
 func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	t.Helper()
 	var messages []agentui.Message
@@ -111,7 +163,7 @@ func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 				agentui.Render(c, handle, view, nil)
 			})
 		})
-	}, 440, 620, ui.TesterOptions{Dark: dark})
+	}, 440, 620, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Advance(40 * time.Millisecond)
 	tt.Frame()
@@ -138,7 +190,7 @@ func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	view := searchui.View{Availability: searchui.Ready, Results: results}
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		host.Render(c, view, nil)
-	}, 1000, 760, ui.TesterOptions{Dark: dark})
+	}, 1000, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Advance(40 * time.Millisecond)
 	tt.Frame()
