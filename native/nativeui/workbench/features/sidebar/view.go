@@ -349,6 +349,10 @@ const (
 	brandNewMenuGap   float32 = 2
 	brandNewMenuShift float32 = -4
 	brandNewMenu      float32 = 14
+	// chromeGlyph is a chrome action's mark; brandNewGlyphStep is how much
+	// smaller the plus draws, so it sits under the corner it owns.
+	chromeGlyph       float32 = 16
+	brandNewGlyphStep float32 = 2
 	// brandCornerGlyph is the plus's menu corner. The plus stays the size it
 	// was; the corner is set as a fraction of it — about six tenths — so the
 	// pair reads as one mark with a quieter tail rather than two buttons.
@@ -563,7 +567,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, dispatch func(Actio
 		if pad := brandSearchPad(); pad > 0 {
 			ui.Box(c).Width(pad).Shrink(0)
 		}
-		iconButton(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), func() {
+		iconButtonSized(c, icons.New(), labels.New, theme.SidebarActionIcon(dark), chromeGlyph-brandNewGlyphStep, func() {
 			emit(dispatch, Action{Kind: NewNote})
 		})
 		// The plus's menu corner rides on its trailing side, two DIP away, so
@@ -753,6 +757,13 @@ func newNoteMenu(c *ui.Context, dark bool, labels Labels, dispatch func(Action))
 // iconButton is the chrome button shared by the brand and footer rows: one
 // chromeButtonSize square, so the brand row can count the cluster it leaves.
 func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClick func()) {
+	iconButtonSized(c, icon, label, tint, chromeGlyph, onClick)
+}
+
+// iconButtonSized is iconButton with a mark of its own size: the plus draws a
+// step smaller than search so the pair reads as a mark and its tail rather than
+// two equal verbs.
+func iconButtonSized(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, size float32, onClick func()) {
 	// The chrome's buttons read at the size of the row they sit over: a 24 box
 	// with a 14 icon left the brand row looking like it was drawn at 80%.
 	button := ui.ButtonBase(c).Size(chromeButtonSize, chromeButtonSize).Shrink(0).Radius(7).Padding(0).
@@ -765,7 +776,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, tint ui.Color, onClic
 		button.OnClick(onClick)
 	}
 	button.Children(func() {
-		ui.Icon(c, icon).Size(16, 16).TextColor(tint)
+		ui.Icon(c, icon).Size(size, size).TextColor(tint)
 	})
 }
 
