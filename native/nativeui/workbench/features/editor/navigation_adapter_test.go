@@ -77,7 +77,7 @@ func TestZeroSourceLinkDecorationIsNotAWordTarget(t *testing.T) {
 	v := e.unitView(u, 0)
 	iconAt := -1
 	for _, p := range v.disp.pieces {
-		if p.kind == pDeco && strings.Contains(p.text, "↗") {
+		if p.kind == pDeco && p.obj != nil && p.obj.linkMark {
 			iconAt = p.s0 + u.lineStart
 			break
 		}

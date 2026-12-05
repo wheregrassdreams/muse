@@ -597,6 +597,14 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	e.frame++
 	e.beginScrollFrame()
 	e.frameClock = c.Now()
+	if changed, animating := e.advanceLinkGlow(e.frameClock); changed || animating {
+		// A link's lift changes only its ink, so the leaves that hold it keep
+		// their geometry and are reshaped by the glow key alone.
+		e.leavesLaid = false
+	}
+	if e.linkGlowAnimating() {
+		c.After(linkHoverFrame)
+	}
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
 	// A grip reports its drag as the content below is built; a frame none

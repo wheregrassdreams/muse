@@ -444,6 +444,12 @@ type Editor struct {
 	contextImageAt       int
 	contextDiagramSource string
 	hoverLink            Range
+	// linkGlow is the live hover lift of each link, 0 at rest and 1 at the
+	// hover ink. The caret inside a link is a target too, so entering a link
+	// by keyboard lifts it the same way. linkGlowClock is the frame time of
+	// the last step.
+	linkGlow      map[Range]float32
+	linkGlowClock time.Time
 	// diagDrag is a diagram's scroll bar being dragged, if one is; diagPan
 	// is the pointer dragging a rendered diagram itself sideways.
 	diagDrag       *diagDrag

@@ -2,6 +2,16 @@ package render
 
 import "github.com/egoist/mygo/ui"
 
+// ExternalLinkUnderlineAlpha is the resting hairline's share of the link ink:
+// visible as an edge without becoming a second colour.
+const ExternalLinkUnderlineAlpha = 0.38
+
+// LinkUnderlineOffset is where our underline sits below the baseline, as a
+// share of the type's size: 1.5 DIP at the shipped 15 DIP body.
+func LinkUnderlineOffset(size float32) float32 { return size * .1 }
+
+func clamp01(v float32) float32 { return max(0, min(v, 1)) }
+
 // ResolveInlineStyle turns detached Markdown/HTML inline semantics into the
 // concrete MyGo text span used by a visible frame. Theme resolution remains
 // with the host; style precedence and typography rules live here.
@@ -38,14 +48,32 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 		span.Underline = true
 	}
 	if st.Link {
-		span.Color = base.Link
-		span.Underline = true
-		if st.LinkInvalid {
-			span.Color = span.Color.Mix(base.Muted, .45)
-			span.DottedUnderline = true
-		}
+		glow := clamp01(st.LinkGlow)
 		if st.LinkHover {
-			span.Color = base.LinkHover
+			glow = 1
+		}
+		span.Color = base.Link.Mix(base.LinkHover, glow)
+		// A link is underlined by us, not by the face: the rest state is
+		// either quiet (internal) or a hairline (external), and hover is the
+		// full link ink. The offset and weight are fixed for the page's type.
+		span.UnderlineOffset = LinkUnderlineOffset(size)
+		span.DecorationThickness = 1
+		if st.LinkInvalid {
+			if glow < 1 {
+				span.Color = span.Color.Mix(base.Muted, .45)
+			}
+			span.DottedUnderline = true
+			span.Underline = true
+			span.DecorationColor = span.Color
+		} else {
+			decoAlpha := glow
+			if st.LinkExternal {
+				// A quiet hairline says "this leaves the app" before the
+				// pointer arrives; hover takes it to the full ink.
+				decoAlpha = ExternalLinkUnderlineAlpha + (1-ExternalLinkUnderlineAlpha)*glow
+			}
+			span.Underline = st.LinkExternal || glow > 0
+			span.DecorationColor = span.Color.Alpha(decoAlpha)
 		}
 	}
 	if st.Mark {

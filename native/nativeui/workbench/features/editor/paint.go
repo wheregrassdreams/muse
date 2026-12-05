@@ -664,6 +664,10 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				if pc.obj.spacer {
 					break
 				}
+				if pc.obj.linkMark {
+					e.paintExternalLinkMark(pc.obj, ui.Rect{X: o.Rect.X + lx, Y: o.Rect.Y + ly, W: o.Rect.W, H: o.Rect.H})
+					break
+				}
 				r := o.Rect
 				r.X += lx
 				r.Y += ly

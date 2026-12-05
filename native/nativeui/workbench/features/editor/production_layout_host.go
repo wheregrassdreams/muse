@@ -117,7 +117,7 @@ func (e *Editor) setLook(t *ui.Theme) {
 	lk.muted = uiMarkdownColor(theme.EditorColors(t.Dark).Muted)
 	lk.accent = t.Accent
 	linkPalette := theme.From(t.Accent, t.Dark)
-	lk.link, lk.linkHover = linkPalette.Link, linkPalette.Hover
+	lk.link, lk.linkHover = linkPalette.Link, linkPalette.LinkHover
 	lk.marker = uiMarkdownColor(markdownColors.Marker)
 	lk.border = t.Border
 	lk.selection = t.Selection
@@ -138,7 +138,8 @@ func (lk *look) span(st istyle, size float32) ui.Span {
 		Bold: st.bold, Italic: st.italic, Strike: st.strike, Code: st.code,
 		Mono: st.mono, Link: st.link, Tag: st.tag, Under: st.under,
 		Mark: st.mark, Sup: st.sup, Sub: st.sub, Kbd: st.kbd,
-		LinkHover: st.linkHover, LinkInvalid: st.linkInvalid,
+		LinkHover: st.linkHover, LinkExternal: st.linkExternal, LinkInvalid: st.linkInvalid,
+		LinkGlow:   st.linkLift,
 		CodeJoined: st.codeJoined, Marker: st.marker, Muted: st.muted,
 		Heading: st.heading, Color: st.color, Background: st.bg,
 	}, size)
@@ -281,6 +282,7 @@ type viewKey struct {
 	linkRev             uint64
 	linkContext         string
 	hoverLink           Range
+	linkGlow            uint64
 	align               syntax.IncrementalAlign
 	// linkDrop is the settled drop's label laid out in this leaf, if any.
 	linkDrop inlineDrop
@@ -309,6 +311,7 @@ type viewParams struct {
 	linkRev             uint64
 	linkContext         string
 	hoverLink           Range
+	linkGlow            uint64
 	align               syntax.IncrementalAlign
 	linkDrop            inlineDrop
 }
@@ -318,7 +321,8 @@ func (k *viewKey) params() viewParams {
 		typedBreaks: k.typedBreaks,
 		kind:        k.kind, level: k.level, flags: k.flags, width: k.width,
 		reveal: k.reveal, headingMarkerReveal: k.headingMarkerReveal, mathRange: k.mathRange, selection: k.selection, sourceReveal: k.sourceReveal, blockRev: k.blockRev, compose: k.compose, composeAt: k.composeAt,
-		look: k.look, assets: k.assets, linkRev: k.linkRev, linkContext: k.linkContext, hoverLink: k.hoverLink, align: k.align,
+		look: k.look, assets: k.assets, linkRev: k.linkRev, linkContext: k.linkContext, hoverLink: k.hoverLink,
+		linkGlow: k.linkGlow, align: k.align,
 		linkDrop: k.linkDrop,
 	}
 }
@@ -430,6 +434,7 @@ func (e *Editor) viewAt(l *leaf, width float32, header bool, align syntax.Increm
 		linkRev:     e.opts.LinkRevision,
 		linkContext: e.opts.LinkContext,
 		hoverLink:   hoverLink,
+		linkGlow:    e.linkGlowKey(l),
 		align:       align,
 		linkDrop:    e.dropInline().forLeaf(l),
 	}

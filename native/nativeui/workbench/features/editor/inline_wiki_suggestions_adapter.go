@@ -182,7 +182,7 @@ func (e *Editor) linkRectAt(x, y float32, link Range) (ui.Rect, bool) {
 	local := ui.Point{X: x - l.x - v.tx, Y: y - l.y - v.ty}
 	for _, p := range v.disp.pieces {
 		start, end := p.s0+l.lineStart, p.s1+l.lineStart
-		isIcon := p.kind == pDeco && start == link.End && strings.Contains(p.text, "↗")
+		isIcon := p.kind == pDeco && start == link.End && p.obj != nil && p.obj.linkMark
 		if !isIcon && (p.kind == pDeco || end <= link.Start || start >= link.End) {
 			continue
 		}
