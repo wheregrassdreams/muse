@@ -37,15 +37,21 @@ const (
 	// panelTogglePad is the box's own air around the glyph. It belongs to the
 	// hit target; no spacing may be measured from the box's edge instead.
 	panelTogglePad = (panelToggleSize - panelToggleGlyph) / 2
-	// panelToggleStripGutter is the ink gap from the toggle to the strip's
-	// first tab, smaller than the light's gutter because both belong to chrome.
-	panelToggleStripGutter float32 = 8
 	// sidebarRowContentInset is where a sidebar row's content ends, measured
 	// from the band's trailing edge: WindowEdgeInset 2 + band pad 4 + row pad 8.
 	sidebarRowContentInset = WindowEdgeInset + 4 + 8
 	// panelToggleInset leaves room for the glyph's half of the box: the glyph's
 	// trailing edge, not the box's, lands on sidebarRowContentInset.
 	panelToggleInset = sidebarRowContentInset - panelTogglePad
+
+	// The strip's first pill is not at its row's edge: the tab bar pads its own
+	// tabsBarLeadingInset before it, and the row itself starts cardContentInset
+	// inside the window (CanvasInset 4 + WindowEdgeInset 2 + the card outline
+	// 1). Putting the pill at glyphRight + tabsBarLeadingInset makes that pad
+	// cancel out of the row shift: row = glyph - cardContent. The 12 is the pad
+	// the strip already uses, not a second gap.
+	cardContentInset    float32 = CanvasInset + WindowEdgeInset + appearance.CardBorderWidth
+	tabsBarLeadingInset float32 = 12
 )
 
 // macOS draws its traffic lights inside the title band, so the folded panel
@@ -58,9 +64,9 @@ var (
 	// them. At 36/16 that is ceil4(10) = 12.
 	panelToggleInkGutter = gridCeil(panelTogglePad)
 	// The toggle's box and the strip both hang off the glyph's edge: the box
-	// leads by panelTogglePad, the strip follows by panelToggleStripGutter.
+	// leads by panelTogglePad, the strip is measured from the same edge.
 	collapsedPanelToggleX = panelWindowControlInset + panelToggleInkGutter - panelTogglePad
-	collapsedHeaderInset  = collapsedPanelToggleX + panelTogglePad + panelToggleGlyph + panelToggleStripGutter
+	collapsedHeaderInset  = collapsedPanelToggleX + panelTogglePad + panelToggleGlyph - cardContentInset
 )
 
 // gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.

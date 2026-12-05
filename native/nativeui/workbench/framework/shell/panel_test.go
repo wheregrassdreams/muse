@@ -600,14 +600,18 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 	if gap := glyphLeft - trafficRight; gap != panelToggleInkGutter {
 		t.Fatalf("folded ink gap to traffic lights = %.0f, want %.0f", gap, panelToggleInkGutter)
 	}
-	if collapsedHeaderInset != 102 {
-		t.Fatalf("collapsedHeaderInset = %.0f, want 102 (glyph right 94 + 8)", collapsedHeaderInset)
+	if cardContentInset != 7 || tabsBarLeadingInset != 12 {
+		t.Fatalf("strip chrome = card %.0f + pad %.0f, want 7 + 12", cardContentInset, tabsBarLeadingInset)
 	}
-	if gap := collapsedHeaderInset - glyphRight; gap != panelToggleStripGutter {
-		t.Fatalf("strip ink gap after the toggle = %.0f, want %.0f", gap, panelToggleStripGutter)
+	if collapsedHeaderInset != 87 {
+		t.Fatalf("collapsedHeaderInset = %.0f, want 87", collapsedHeaderInset)
 	}
-	t.Logf("folded: box %.0f..%.0f, glyph %.0f..%.0f, lights gap %.0f, strip %.0f, box/lights %+.0f",
-		dock, dock+panelToggleSize, glyphLeft, glyphRight, glyphLeft-trafficRight, collapsedHeaderInset, trafficRight-dock)
+	pillLeft := cardContentInset + collapsedHeaderInset + tabsBarLeadingInset
+	if gap := pillLeft - glyphRight; gap != tabsBarLeadingInset {
+		t.Fatalf("pill left to glyph right = %.0f, want %.0f", gap, tabsBarLeadingInset)
+	}
+	t.Logf("folded: lights right %.0f, glyph right %.0f, pill left %.0f, gap %.0f, box/lights %+.0f",
+		trafficRight, glyphRight, pillLeft, pillLeft-glyphRight, trafficRight-dock)
 	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 6 {
 		t.Fatalf("toggle top = %.0f, want 6", top)
 	}
