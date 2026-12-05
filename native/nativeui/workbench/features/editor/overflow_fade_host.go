@@ -3,6 +3,7 @@ package editor
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/zlayers"
 	"muse/theme"
 )
 
@@ -43,7 +44,7 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		if l.kind == kCode {
 			tint = e.lk.panel.Over(tint)
 		}
-		ui.Overlay(c, func() {
+		zlayers.Build(c, zlayers.BlockScrollEdge, func() {
 			overflowfade.Show(c, box, overflowfade.Fade{
 				Edges: overflowfade.Edges{Left: left, Right: right},
 				Reach: blockFadeReach,

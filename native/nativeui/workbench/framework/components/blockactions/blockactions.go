@@ -8,6 +8,7 @@ package blockactions
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 const (
@@ -68,7 +69,7 @@ func Render(c *ui.Context, m Model) bool {
 	top := m.Bounds.Y + padding
 
 	clicked := false
-	ui.Overlay(c, func() {
+	zlayers.Build(c, zlayers.BlockToolbar, func() {
 		// The buttons read their paper, ink and border from the theme. Turn
 		// the caller's theme to the block's appearance for the row, and leave
 		// the frame transparent: a Themed fills with the theme's background by

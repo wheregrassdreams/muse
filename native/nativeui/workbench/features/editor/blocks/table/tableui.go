@@ -10,6 +10,7 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
 )
 
@@ -99,7 +100,7 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				continue
 			}
 			lineStart, controlBounds, hitBounds := table.LineStart, bounds, trigger
-			ui.Overlay(ctx, func() {
+			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				el := ui.Box(ctx.Key(edgeKey{frame.ScopeID, lineStart, column})).Absolute().Left(controlBounds.X).Top(controlBounds.Y).Width(controlBounds.W).Height(controlBounds.H).
 					Label(label).Cursor(ui.CursorPointer).Tooltip(label).
 					HandleInput(func(event ui.InputEvent) bool { return c.host.MenuInput(lineStart, controlBounds, viewport, event) })
@@ -157,7 +158,7 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 			continue
 		}
 		box := ui.Rect{X: viewport.X + table.Bounds.X, Y: top, W: table.Viewport.W, H: bottom - top}
-		ui.Overlay(ctx, func() {
+		zlayers.Build(ctx, zlayers.BlockScrollEdge, func() {
 			overflowfade.Show(ctx, box, overflowfade.Fade{
 				Edges: overflowfade.Edges{Left: left, Right: right},
 				Reach: tableFadeReach,
@@ -302,7 +303,7 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				if r.Y+r.H < viewport.Y || r.Y > viewport.Y+viewport.H {
 					continue
 				}
-				ui.Overlay(ctx, func() {
+				zlayers.Build(ctx, zlayers.BlockToolbar, func() {
 					button := ui.ButtonBase(ctx.Key(cellMenuKey{frame.ScopeID, table.LineStart, row, col})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).Padding(0).Radius(5).
 						Label(locales.EditorTableCellAlignment(row+1, col+1)).Tooltip(locales.EditorTableColumnAlignment())
 					button.HandleInput(func(event ui.InputEvent) bool {

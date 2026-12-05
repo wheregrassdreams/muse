@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/grip"
+	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
 )
 
@@ -88,7 +89,7 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 }
 
 func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui.Point, frame Frame, item Table, axis table.Axis, index int, bounds ui.Rect, label string, textSize float32, accent ui.Color, dark bool) {
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		el := ui.Box(ctx.Key(tableHandleKey{frame.ScopeID, item.LineStart, axis, index})).Absolute().Left(bounds.X).Top(bounds.Y).Width(bounds.W).Height(bounds.H).
 			Label(label).Cursor(ui.CursorPointer).
 			HandleInput(func(event ui.InputEvent) bool {
@@ -211,7 +212,7 @@ func visibleHandle(r, viewport ui.Rect) bool {
 func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	x, y := viewport.X+item.Bounds.X, viewport.Y+item.Bounds.Y-scrollY
 	ctx.After(16 * time.Millisecond)
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		ui.Box(ctx.Key(tableHandleKey{scopeID, item.LineStart, drag.Axis, drag.Index})).Absolute().Left(viewport.X).Top(viewport.Y).Width(viewport.W).Height(viewport.H).
 			HandleInput(func(event ui.InputEvent) bool {
 				switch event.Kind {
@@ -257,7 +258,7 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 			gx := min(max(viewport.X+pointer.X-dx, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
 			gy := min(max(viewport.Y+pointer.Y-scrollY-dy, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
 			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
-			ui.Overlay(ctx, func() {
+			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
 					Width(gw).Height(gh).Opacity(handleGhostAlpha).IgnoreInput(true).
 					Draw(func(p *ui.Painter, box ui.Rect) {
@@ -300,7 +301,7 @@ func (c Component) paintHeldHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		axis = grip.Horizontal
 	}
 	accent := ctx.Theme().Accent
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		ui.Box(ctx.Key(tableHeldKey{scopeID, item.LineStart})).Absolute().
 			Left(plate.X).Top(plate.Y).Width(plate.W).Height(plate.H).IgnoreInput(true).
 			Draw(func(p *ui.Painter, box ui.Rect) {

@@ -139,12 +139,13 @@ type Options struct {
 	// page uses the height the header actually takes, which may be zero.
 	Header       func(*ui.Context)
 	HeaderHeight float32
-	// Edge, unless nil, decorates the page's scroll container: the app
-	// passes it, so the edge treatment lives outside the editor and can
-	// change without the editor knowing which effect it is. It is handed
-	// the container, the page's scrolling and the viewport the last frame
-	// measured, and returns what to draw.
-	Edge func(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element
+	// Edge, unless nil, paints the page's scroll edge: the app passes it, so
+	// the edge treatment lives outside the editor and can change without the
+	// editor knowing which effect it is. It is handed the page's box as the
+	// last frame measured it and the page's scrolling, and paints in the
+	// window's overlay layer at the page-edge rung of zlayers, so it stays
+	// above every block's chrome.
+	Edge func(c *ui.Context, page ui.Rect, scrollY float32)
 	// BaseDir resolves the relative paths of images.
 	BaseDir   string
 	AssetRoot string

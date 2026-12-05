@@ -128,6 +128,9 @@ type ScrollEdge struct {
 	// Cache, for Blur, holds the shader values between frames. Nil is allowed
 	// but allocates their set on every paint.
 	Cache *FadeCache
+	// Radius, for PaintBand, rounds the band's top corners by that much, as
+	// the page's own card does. Zero leaves them square.
+	Radius float32
 }
 
 // Apply returns el with e's treatment applied, or el itself for a treatment
@@ -161,6 +164,42 @@ func (e ScrollEdge) Apply(el ui.Element, viewport ui.Rect) ui.Element {
 		return blurEdge(el, e)
 	}
 	return el
+}
+
+// PaintBand paints the Blur treatment as a band over page, in the parent
+// being built: wrap the call in zlayers.Build(c, zlayers.PageScrollEdge, ...) to put it above
+// the document's blocks. Apply paints the band on the scrolling surface
+// itself, which leaves it under every overlay the document builds; a surface
+// whose edge is the outermost layer of the document paints it here instead.
+// The band keeps its own clip on page (Radius its top corners), so moving it
+// out of the scroll container does not change its box or its treatment.
+func (e ScrollEdge) PaintBand(c *ui.Context, page ui.Rect) {
+	if c == nil || e.Treatment != Blur || !e.Edges.Top || page.W <= 0 || page.H <= 0 {
+		return
+	}
+	reach := e.Reach
+	if reach <= 0 {
+		reach = FadeReach
+	}
+	keep := e.KeepOut
+	if keep <= 0 {
+		keep = BarKeepOut
+	}
+	width := max(page.W-keep, 0)
+	height := min(e.Header+reach, page.H)
+	if width <= 0 || height <= 0 {
+		return
+	}
+	band := ui.Box(c).Absolute().Left(page.X).Top(page.Y).
+		Width(width).Height(height).IgnoreInput(true)
+	if e.Radius > 0 {
+		band = band.Clip().Radius(e.Radius, e.Radius, 0, 0)
+	}
+	band.Children(func() {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+			paintBlur(p, e.Cache, r, e.Header, e.ScrollY)
+		})
+	})
 }
 
 // opaque is the mask's "show all": a mask reads only its alpha.

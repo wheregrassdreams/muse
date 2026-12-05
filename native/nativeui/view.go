@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/stylelab"
+	appearance "muse/theme"
 
 	applicationvault "muse/application/vault"
 	doctypes "muse/document/types"
@@ -28,6 +29,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
+	"muse/nativeui/workbench/framework/zlayers"
 	domainsearch "muse/search"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
@@ -456,6 +458,11 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	// later in this same frame. A window that draws no joined strip leaves it
 	// empty rather than inheriting the last frame's.
 	a.tabJoin = tabsui.Join{}
+	// The document's chrome layer opens before anything in the window builds,
+	// so every menu, popover and tooltip opened later paints above the whole
+	// zlayers ladder; its own children are ordered by that ladder.
+	zlayers.Begin(c)
+	defer zlayers.End()
 	a.workbenchFor(session).Render(c)
 	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame
@@ -657,8 +664,8 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 	if !flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, session)
-			a.renderEditorHeaderOverlay(c)
 		})
+		a.renderEditorHeaderOverlay(c, pane)
 		return
 	}
 	// Flat mode has no editor header: history, info and the document menu
@@ -674,9 +681,20 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 // header asks for. The band is the eye-tuned graded blur, not a mask, so the
 // page's scrollbar is kept by what the strip leaves out rather than by a
 // unioned keep-out mask.
-func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element {
+func (a *App) editorEdge(c *ui.Context, page ui.Rect, scrollY float32) {
+	edge, ok := a.editorScrollEdge(scrollY)
+	if !ok {
+		return
+	}
+	zlayers.Build(c, zlayers.PageScrollEdge, func() { edge.PaintBand(c, page) })
+}
+
+// editorScrollEdge is the page's cut-edge treatment, or false when the setting
+// keeps it off. It is split out so a render of the page's edge and the editor
+// use one config, not two.
+func (a *App) editorScrollEdge(scrollY float32) (overflowfade.ScrollEdge, bool) {
 	if a == nil || !a.headerFadeEnabled() {
-		return scroll
+		return overflowfade.ScrollEdge{}, false
 	}
 	return overflowfade.ScrollEdge{
 		Edges:     overflowfade.Edges{Top: true},
@@ -688,7 +706,11 @@ func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.El
 		// strip stops short of the bar's right-edge band.
 		KeepOut: overflowfade.BarKeepOut,
 		Cache:   &a.headerFadeCache,
-	}.Apply(scroll, ui.Rect{W: viewW, H: viewH})
+		// The page's edge is the outermost layer of the document, so it is
+		// painted in the overlay stack above the blocks' chrome; its clip
+		// keeps the card's rounded top corners at the page's own radius.
+		Radius: appearance.CardRadius - appearance.CardBorderWidth,
+	}, true
 }
 
 func (a *App) headerFadeEnabled() bool {
@@ -725,13 +747,17 @@ func (a *App) renderEditorHeaderFor(c *ui.Context, flat bool, session *windowSes
 // separation, and a fill or a hairline would be a second one laid over the
 // pixels the blur just softened. The header is always there, so the note's
 // location stays readable while the note scrolls under it.
-func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
+func (a *App) renderEditorHeaderOverlay(c *ui.Context, pane ui.Rect) {
 	if a == nil || c == nil {
 		return
 	}
-	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
-		Key("editor-header")
-	bar.Children(func() { a.renderEditorHeader(c, false) })
+	// The header floats over the page's cut edge, so it is page chrome above
+	// that edge: both are in the window's overlay stack, and the ladder puts
+	// the header one rung above the edge it sits on.
+	zlayers.Build(c, zlayers.PageChrome, func() {
+		bar := ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Width(pane.W).Height(editorHeaderH)
+		bar.Children(func() { a.renderEditorHeader(c, false) })
+	})
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {

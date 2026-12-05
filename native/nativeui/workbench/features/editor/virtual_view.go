@@ -25,6 +25,7 @@ import (
 	"muse/nativeui/workbench/framework/components/blockactions"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged
@@ -698,7 +699,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		page := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			sc = e.opts.Edge(page, e.scroll.Y, b.W, e.viewH)
+			e.opts.Edge(c, b, e.scroll.Y)
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element
@@ -783,7 +784,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					// rather than repeating a column the editor has only measured
 					// after a frame: the first frame's passes have no width, and
 					// a margin computed there put the row beside its column.
-					ui.Row(c).Key("document-header").ZIndex(1).FillWidth().Shrink(0).Padding(0, e.columnPadX()).Justify(ui.Center).Children(func() {
+					ui.Row(c).Key("document-header").ZIndex(zlayers.Content.Stack()).FillWidth().Shrink(0).Padding(0, e.columnPadX()).Justify(ui.Center).Children(func() {
 						ui.Column(c).Bind(&e.headerHandle).Grow(1).MaxWidth(e.columnMaxWidth()).Children(func() { e.opts.Header(c) })
 					})
 					e.headerLaid = true

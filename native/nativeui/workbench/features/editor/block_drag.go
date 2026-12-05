@@ -11,6 +11,7 @@ import (
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/zlayers"
 	"muse/theme"
 )
 
@@ -275,7 +276,7 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 	el := ui.Box(c.Key(blockGripKey{lineStart: l.lineStart})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
 		KeepFocus().Label(label).Tooltip(label).Cursor(ui.CursorGrab).
 		// The dots ride above the page a drag lays over its block.
-		ZIndex(1).
+		ZIndex(zlayers.BlockDecoration.Stack()).
 		Drag(blockGripDrag{lineStart: l.lineStart}).
 		OnClick(func() { e.selectBlock(l) })
 	_, _, over := el.PointerPosition()
@@ -487,7 +488,7 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 	x := max(min(bounds.X+px+blockGhostOffsetX, winW-w-blockGhostMargin), blockGhostMargin)
 	y := max(min(bounds.Y+py+blockGhostOffsetY, winH-h-blockGhostMargin), blockGhostMargin)
 	g.rect = ui.Rect{X: x, Y: y, W: w, H: h}
-	ui.Overlay(c, func() {
+	zlayers.Build(c, zlayers.BlockToolbar, func() {
 		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
 			// The block's own pixels, so no border, no radius and no card: at
 			// this alpha the shape of the block is what says it is lifted.
