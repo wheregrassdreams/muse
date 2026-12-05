@@ -29,6 +29,10 @@ const (
 	// CardWidth is unchanged: the hover card is still the host's preview.
 	CardWidth = float32(256)
 
+	// ActiveTickStretch is how much longer the active tooth is than the field:
+	// only the active tooth and the one under the pointer ever move, so length
+	// is what says "this one", while the ink says how loudly.
+	ActiveTickStretch = float32(2)
 	// ActiveTickShorter is what makes the brightest tooth the short one:
 	// rest 8 DIP, active 6 DIP, exactly the crop's reading. A hover adds
 	// TickHoverLength back, so an active tick still stays shorter than an

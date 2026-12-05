@@ -217,7 +217,7 @@ func tickStyleFor(active, hovered bool, frame Frame) tickStyle {
 		Ink: inkFor(frame.MarkerColor, InactiveInk),
 	}
 	if active {
-		style.Length -= ActiveTickShorter
+		style.Length += ActiveTickStretch
 		style.Ink = inkFor(frame.ActiveColor, ActiveInk)
 	}
 	if hovered {
