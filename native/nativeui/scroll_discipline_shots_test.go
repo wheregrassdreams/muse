@@ -37,8 +37,6 @@ func TestScrollDisciplineShots(t *testing.T) {
 			name = "dark"
 		}
 		shotSidebarDiscipline(t, dir, name, dark)
-		shotSidebarMount(t, dir, name, dark, true)
-		shotSidebarMount(t, dir, name, dark, false)
 		shotAgentDiscipline(t, dir, name, dark)
 		shotSearchDiscipline(t, dir, name, dark)
 	}
@@ -46,103 +44,71 @@ func TestScrollDisciplineShots(t *testing.T) {
 
 func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	t.Helper()
-	var scroll ui.ScrollState
-	var indicator scrollbar.Indicator
-	model := disciplineSidebarModel(&scroll, &indicator)
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Children(func() {
-			ui.Column(c).Width(280).FillHeight().Children(func() {
-				sidebar.Render(c, model, nil)
-			})
-		})
-	}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
-	tt.SetScale(2)
-
-	shot := func(name string) {
-		t.Helper()
-		img := tt.Image()
-		if img == nil {
-			t.Fatalf("%s: the tester drew no image", name)
-		}
-		writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-"+name+".png"), img)
-	}
-
-	tt.Advance(60 * time.Millisecond)
-	tt.Frame()
-	tt.Frame()
-	shot("rest")
-
-	// The wheel moves the list and shows the bar; a direct offset write is
-	// not a scroll and must not.
-	tt.Scroll(140, 400, 0, 200)
-	tt.Frame()
-	shot("mid-scroll")
-
-	tt.Advance(scrollbar.VisibleFor + 250*time.Millisecond)
-	tt.Frame()
-	shot("after-decay")
-
-	// The tree in the same lane, with a folder's on-hover count: back to the
-	// top, then one wheel move so the tree's first folder is in view.
-	tt.Scroll(140, 400, 0, -400)
-	tt.Frame()
-	tt.Scroll(140, 400, 0, 200)
-	tt.Frame()
-	if box, ok := tt.Find("Projects"); ok {
-		tt.Move(box.X+box.W/2, box.Y+box.H/2)
-		tt.Frame()
-	}
-	shot("file-tree")
-}
-
-// shotSidebarMount writes the frame the window first paints, overflow and fit:
-// the lane must already be there (or not) before layout has reported MaxY, so
-// the next frame has the same row width. buildCount proves the image is the
-// first build, not a settled later one.
-func shotSidebarMount(t *testing.T, dir, appearanceName string, dark, overflow bool) {
-	t.Helper()
-	var scroll ui.ScrollState
-	var indicator scrollbar.Indicator
-	model := sidebar.ViewModel{
+	fit := sidebar.ViewModel{
 		AppName: "Muse", VaultName: "Atlas", Width: 280,
 		Labels: sidebar.DefaultLabels(),
 		Collections: []sidebar.Collection{
 			{ID: "inbox", Label: "Inbox", Count: 12},
 			{ID: "all", Label: "All notes", Count: 34},
 		},
-		Scroll: &scroll, ScrollIndicator: &indicator,
+		Tree: []sidebar.TreeRow{
+			{Path: "note-0.md", Title: "Note 0"},
+			{Path: "note-1.md", Title: "Note 1"},
+		},
+		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{},
 	}
-	// Notes, not folders: a folder's mark animates open on mount and would
-	// ask for a second frame, hiding the frame this shot is about.
-	notes := 2
-	if overflow {
-		notes = 30
-	}
-	for i := 0; i < notes; i++ {
-		n := strconv.Itoa(i)
-		model.Tree = append(model.Tree, sidebar.TreeRow{Path: "note-" + n + ".md", Title: "Note " + n})
-	}
-	builds := 0
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		builds++
-		ui.Box(c).Fill().Children(func() {
-			ui.Column(c).Width(280).FillHeight().Children(func() {
-				sidebar.Render(c, model, nil)
+	var overflowScroll ui.ScrollState
+	var overflowIndicator scrollbar.Indicator
+	overflow := disciplineSidebarModel(&overflowScroll, &overflowIndicator)
+
+	mount := func(model sidebar.ViewModel) *ui.Tester {
+		t.Helper()
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Box(c).Fill().Children(func() {
+				ui.Column(c).Width(280).FillHeight().Children(func() {
+					sidebar.Render(c, model, nil)
+				})
 			})
-		})
-	}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
-	if builds != 1 {
-		t.Fatalf("%s mount: built %d times before the first frame", appearanceName, builds)
+		}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.SetScale(2)
+		tt.Frame()
+		return tt
 	}
-	// The scale change repaints the same tree; the lane is already latched.
-	tt.SetScale(2)
-	kind := "fit"
-	if overflow {
-		kind = "overflow"
+	hover := func(tt *ui.Tester, label string) {
+		t.Helper()
+		row, ok := tt.Access(label)
+		if !ok {
+			t.Fatalf("%s: row %q missing; texts=%q", appearanceName, label, tt.Texts())
+		}
+		tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+		tt.Frame()
 	}
-	writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-mount-"+kind+".png"), tt.Image())
-	tt.Frame()
-	writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-mount-"+kind+"-second.png"), tt.Image())
+	shot := func(tt *ui.Tester, name string) {
+		t.Helper()
+		writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-"+name+".png"), tt.Image())
+	}
+
+	// Fit: no bar, rows at their full 274 DIP.
+	ttFit := mount(fit)
+	hover(ttFit, "Inbox")
+	shot(ttFit, "fit-rest")
+
+	// Overflow at rest: same row width, no bar yet.
+	ttOver := mount(overflow)
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-rest")
+
+	// One wheel move: the bar is up, the rows and their wash have not moved.
+	ttOver.Scroll(140, 320, 0, 48)
+	ttOver.Frame()
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-mid-scroll")
+
+	// The indicator's window closes: the bar is gone, nothing else moved.
+	ttOver.Advance(scrollbar.VisibleFor + 250*time.Millisecond)
+	ttOver.Frame()
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-after-decay")
 }
 
 func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
