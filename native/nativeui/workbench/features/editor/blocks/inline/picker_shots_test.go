@@ -8,6 +8,8 @@ package inlineui
 // caption has nothing to add.
 
 import (
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -24,6 +26,9 @@ type pickerShot struct {
 	items    []Suggestion
 	selected int
 	height   int
+	anchorX  float32
+	anchorY  float32
+	pageW    float32
 }
 
 func pickerShotItems() []Suggestion {
@@ -37,6 +42,26 @@ func pickerShotItems() []Suggestion {
 		{Target: "ATTRIBUTION.md", Title: "ATTRIBUTION"},
 		{Target: "Projects/Atlas/Sources.md", Title: "Sources"},
 	}
+}
+
+func pickerShotPicture() *ui.Bitmap {
+	const edge = 64
+	img := image.NewRGBA(image.Rect(0, 0, edge, edge))
+	for y := 0; y < edge; y++ {
+		for x := 0; x < edge; x++ {
+			t := float32(y) / edge
+			c := color.RGBA{R: uint8(92 + 120*t), G: uint8(138 + 70*t), B: uint8(190 + 30*t), A: 255}
+			if t > 0.66 {
+				c = color.RGBA{R: uint8(58 + 30*(t-0.66)), G: uint8(84 + 24*(t-0.66)), B: uint8(48 + 12*(t-0.66)), A: 255}
+			}
+			dx, dy := float32(x)-46, float32(y)-18
+			if dx*dx+dy*dy < 40 {
+				c = color.RGBA{R: 246, G: 226, B: 158, A: 255}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	return ui.NewBitmap(img)
 }
 
 func TestPickerShots(t *testing.T) {
@@ -55,7 +80,7 @@ func TestPickerShots(t *testing.T) {
 		{name: "selection", query: "note", selected: 3, items: pickerShotItems()},
 		{name: "first", query: "note", selected: 0, items: pickerShotItems()},
 		{name: "shared-basename", query: "diagram", selected: 1, items: []Suggestion{
-			{Target: "Assets/diagram.png", Title: "diagram"},
+			{Target: "Assets/diagram.png", Title: "diagram", Thumbnail: pickerShotPicture()},
 			{Target: "Attachments/diagram.png", Title: "diagram"},
 		}},
 		{name: "long-path", query: "diagram", selected: 1, items: []Suggestion{
@@ -65,6 +90,8 @@ func TestPickerShots(t *testing.T) {
 		{name: "create", query: "Rendering Notes"},
 		{name: "home", query: "home", items: []Suggestion{{Target: "Home.md", Title: "Home"}}},
 		{name: "scrolled", query: "note", selected: 7, height: 300, items: pickerShotItems()},
+		{name: "spill", query: "note", selected: 3, anchorX: 780, items: pickerShotItems()},
+		{name: "spill-left", query: "note", selected: 3, anchorX: 260, items: pickerShotItems()},
 	}
 	for _, dark := range []bool{true, false} {
 		for _, scene := range scenes {
@@ -82,11 +109,23 @@ func TestPickerShots(t *testing.T) {
 					height = scene.height
 					viewport.H = float32(height)
 				}
-				bounds := Bounds(viewport, ui.Rect{X: 70, Y: 60, W: 2, H: 18}, 0, frame.RowCount())
+				anchorX := scene.anchorX
+				if anchorX == 0 {
+					anchorX = 306
+				}
+				anchorY := scene.anchorY
+				if anchorY == 0 {
+					anchorY = 150
+				}
+				pageW := scene.pageW
+				if pageW == 0 {
+					pageW = 600
+				}
+				bounds := Bounds(viewport, ui.Rect{X: anchorX, Y: anchorY, W: 40, H: 18}, 0, frame.RowCount())
 				popup.SetBounds(bounds)
 				frame = popup.Frame()
 				tt := ui.NewTesterWith(func(c *ui.Context) {
-					pickerShotPage(c, dark)
+					pickerShotPage(c, dark, pageW, anchorX, anchorY)
 					Render(c, frame, nil)
 				}, 900, height, ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
@@ -122,25 +161,31 @@ func TestPickerShots(t *testing.T) {
 
 // pickerShotPage puts the picker over a page with a caret line, so it is
 // judged against a document rather than a flat colour.
-func pickerShotPage(c *ui.Context, dark bool) {
+func pickerShotPage(c *ui.Context, dark bool, pageW, anchorX, anchorY float32) {
 	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
 		ui.Row(c).Fill().Children(func() {
 			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
-			ui.Column(c).Grow(1).Padding(48, 64).Gap(14).Children(func() {
-				ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
-					TextColor(c.Theme().Text).SingleLine()
-				ui.Text(c, "The page keeps its shape while the link picker arrives.").FontSize(14).
-					TextColor(c.Theme().TextMuted).SingleLine()
-				ui.Text(c, "Read [[Rendering Notes]] beside the caret.").FontSize(15).
-					TextColor(c.Theme().Text).SingleLine()
-				for _, line := range []string{
-					"Rows are read at a glance: a mark, a title, and the path only when it tells the reader something new.",
-					"A completion list of six reserves no scrollbar lane; the lane belongs to a list that overflows and is moving.",
-					"Selection is one neutral wash, the same one the search pane uses; the accent stays for focus.",
-				} {
-					ui.Text(c, line).FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(760)
-				}
+			page := ui.Box(c).Width(pageW).FillHeight().Background(theme.Paper(dark)).
+				Border(theme.CardBorderWidth, theme.PaperBorder(dark)).Clip()
+			page.Children(func() {
+				ui.Text(c, "[[Rendering Notes]]").Absolute().Left(anchorX - 220).Top(anchorY).
+					FontSize(15).TextColor(c.Theme().Text).SingleLine()
+				ui.Column(c).FillWidth().Padding(48, 48).Gap(14).Children(func() {
+					ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
+						TextColor(c.Theme().Text).SingleLine().Ellipsis("…")
+					ui.Text(c, "The page keeps its shape while the link picker arrives.").FontSize(14).
+						TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
+					ui.Box(c).Height(24)
+					for _, line := range []string{
+						"Rows are read at a glance: a mark, a title, and the path only when it tells the reader something new.",
+						"A completion list of six reserves no scrollbar lane; the lane belongs to a list that overflows and is moving.",
+						"Selection is one neutral wash, the same one the search pane uses; the accent stays for focus.",
+					} {
+						ui.Text(c, line).FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(pageW - 96)
+					}
+				})
 			})
+			ui.Spacer(c)
 		})
 	})
 }

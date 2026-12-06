@@ -12,6 +12,11 @@ import (
 
 const SuggestionLimit = 8
 
+// SuggestionIndicatorSize is the edge of the picker's leading tile, in DIP.
+// The host asks the thumbnail store for a picture at this edge, so the tile
+// does not upscale a smaller slot's bitmap.
+const SuggestionIndicatorSize float32 = 24
+
 // pickerMetrics is the small member of the picker family, in DIP. The large
 // member (the workspace search pane) is measured in surface.go; the two share
 // the card, row and selection language and differ in the numbers below.
@@ -24,24 +29,25 @@ type pickerMetrics struct {
 	padding     float32
 	border      float32
 
-	rowH       float32
-	rowRadius  float32
-	rowPadX    float32
-	rowGap     float32
-	iconSlot   float32
-	iconSize   float32
-	iconStroke float32
+	rowH            float32
+	rowRadius       float32
+	rowPadX         float32
+	indicatorSize   float32
+	iconSize        float32
+	iconStroke      float32
+	indicatorGap    float32
+	indicatorRadius float32
 
 	titleSize   float32
 	titleWeight int
 	captionSize float32
 
-	width      float32
-	caretGap   float32
-	edgeInset  float32
-	hintH      float32
-	dividerGap float32
-	dividerH   float32
+	width       float32
+	anchorGap   float32
+	windowInset float32
+	hintH       float32
+	dividerGap  float32
+	dividerH    float32
 
 	shadowDark  float32
 	shadowLight float32
@@ -52,24 +58,25 @@ var picker = pickerMetrics{
 	padding:     6,
 	border:      theme.CardBorderWidth,
 
-	rowH:       40,
-	rowRadius:  6, // theme.CardRadius - padding; TestPickerGeometryIsTheFamilyNumbers holds it equal
-	rowPadX:    9,
-	rowGap:     10,
-	iconSlot:   18,
-	iconSize:   14,
-	iconStroke: 2.0, // recorded here; the registry owns the SVG's stroke
+	rowH:            40,
+	rowRadius:       6, // theme.CardRadius - padding; TestPickerGeometryIsTheFamilyNumbers holds it equal
+	rowPadX:         8,
+	indicatorSize:   SuggestionIndicatorSize,
+	indicatorGap:    8,
+	indicatorRadius: 6,
+	iconSize:        14,
+	iconStroke:      2.0, // recorded here; the registry owns the SVG's stroke
 
 	titleSize:   13,
 	titleWeight: 500,
 	captionSize: 11,
 
-	width:      340,
-	caretGap:   6,
-	edgeInset:  8,
-	hintH:      28,
-	dividerGap: 4,
-	dividerH:   1,
+	width:       340,
+	anchorGap:   4,
+	windowInset: theme.WindowEdgeInset + 4, // WindowEdgeInset 2 + the canvas inset 4
+	hintH:       28,
+	dividerGap:  4,
+	dividerH:    1,
 
 	shadowDark:  0.40,
 	shadowLight: 0.12,
@@ -84,6 +91,10 @@ const pickerFadeIn = 120 * time.Millisecond
 type Suggestion struct {
 	Target string
 	Title  string
+	// Thumbnail is the row's picture when the host has one. A nil picture
+	// keeps the type glyph in the indicator tile, so a loading or failed
+	// thumbnail never shifts the row or empties the slot.
+	Thumbnail *ui.Bitmap
 }
 
 // pickerRuntime is the state a rendered picker owns across frames: where its
@@ -149,6 +160,9 @@ func (f Frame) Query() string           { return f.query }
 func (f Frame) SourceRange() (int, int) { return f.start, f.end }
 func (f Frame) Items() []Suggestion     { return append([]Suggestion(nil), f.items...) }
 func (f Frame) Selected() int           { return f.selected }
+
+// Bounds is the window rectangle the host placed the panel in this frame.
+func (f Frame) Bounds() ui.Rect { return f.bounds }
 
 // CreateTarget is the note the empty panel offers to create, or "" when there
 // is a candidate or the query is only whitespace. It is the query itself: the
@@ -403,24 +417,31 @@ func listHeight(panelH float32) float32 {
 
 func dividerBlock() float32 { return 2*picker.dividerGap + picker.dividerH }
 
-// Bounds computes a popup rectangle from detached viewport/caret geometry.
+// Bounds computes a popup rectangle from detached viewport/anchor geometry.
 //
-// Edge framing: when the panel would cross a window edge, it is centred on
-// that axis, so its distance to the crossed edge equals its distance to the
-// opposite one (docs/picker-family.md §Edge framing). Clamping only the
-// offending side leaves one margin anchored to the caret and the other to the
-// window, which is the mismatch the rule exists to remove.
-func Bounds(viewport, caret ui.Rect, scrollY float32, rowCount int) ui.Rect {
+// The anchor is the token being completed, not the line: the panel sits
+// outside the anchor's rectangle, 4 DIP below it, and flips above when the
+// window has no room below. That is §24i: a popover never covers what opened
+// it, because the anchor is the reader's place. The panel is centred on the
+// anchor horizontally, then clamped into the window; horizontal centring is
+// safe because the vertical gap is what keeps the rectangles apart.
+//
+// Edge framing yields to the anchor: a panel that would cross a window edge is
+// clamped to that edge rather than centred on the axis, because centring moves
+// it away from the token it describes. Only when neither side has room does
+// the panel clamp into the window and overlap, and then it moves as far as it
+// can while leaving at least half the anchor visible.
+func Bounds(viewport, anchor ui.Rect, scrollY float32, rowCount int) ui.Rect {
 	if rowCount <= 0 || viewport.W <= 0 || viewport.H <= 0 {
 		return ui.Rect{}
 	}
-	width := min(picker.width, viewport.W-2*picker.edgeInset)
+	width := min(picker.width, viewport.W-2*picker.windowInset)
 	if width <= 0 {
 		return ui.Rect{}
 	}
 	fixed := 2*picker.border + 2*picker.padding + dividerBlock() + picker.hintH
 	contentH := float32(rowCount) * picker.rowH
-	maxH := viewport.H - 2*picker.edgeInset
+	maxH := viewport.H - 2*picker.windowInset
 	if maxH <= fixed {
 		maxH = fixed + picker.rowH
 	}
@@ -429,28 +450,56 @@ func Bounds(viewport, caret ui.Rect, scrollY float32, rowCount int) ui.Rect {
 		height = maxH
 	}
 
-	left := viewport.X + picker.edgeInset
-	right := viewport.X + viewport.W - picker.edgeInset
-	x := viewport.X + caret.X
-	if x < left || x+width > right {
-		x = viewport.X + (viewport.W-width)/2
+	left := viewport.X + picker.windowInset
+	right := viewport.X + viewport.W - picker.windowInset
+	x := viewport.X + anchor.X + anchor.W/2 - width/2
+	if width >= viewport.W-2*picker.windowInset {
+		x = left
+	} else {
+		x = min(max(x, left), right-width)
 	}
 
-	top := viewport.Y + picker.edgeInset
-	bottom := viewport.Y + viewport.H - picker.edgeInset
-	y := viewport.Y + caret.Y - scrollY + caret.H + picker.caretGap
-	if y+height > bottom {
-		above := viewport.Y + caret.Y - scrollY - height - picker.caretGap
-		if above >= top {
-			y = above
+	top := viewport.Y + picker.windowInset
+	bottom := viewport.Y + viewport.H - picker.windowInset
+	anchorTop := viewport.Y + anchor.Y - scrollY
+	anchorBottom := anchorTop + anchor.H
+	below := anchorBottom + picker.anchorGap
+	above := anchorTop - picker.anchorGap - height
+	var y float32
+	switch {
+	case below+height <= bottom:
+		y = below
+	case above >= top:
+		y = above
+	default:
+		// No side has room. Clamp to the window on the side away from the
+		// anchor first, then keep at least half of the anchor visible.
+		if anchorTop+anchor.H/2 > viewport.Y+viewport.H/2 {
+			y = top
 		} else {
-			y = viewport.Y + (viewport.H-height)/2
+			y = bottom - height
 		}
-	} else if y < top {
-		y = viewport.Y + (viewport.H-height)/2
-	}
-	if height > viewport.H-2*picker.edgeInset {
-		y = viewport.Y + (viewport.H-height)/2
+		y = keepAnchorHalf(y, height, anchorTop, anchorBottom, top, bottom)
 	}
 	return ui.Rect{X: x, Y: y, W: width, H: height}
+}
+
+// keepAnchorHalf slides a clamped panel until the anchor keeps at least half
+// its height uncovered, within the window. It is the fallback of §24i rule 3:
+// overlap is allowed only when neither side fits, and the reader must still
+// see where they are.
+func keepAnchorHalf(y, height, anchorTop, anchorBottom, top, bottom float32) float32 {
+	if y+height <= anchorTop || y >= anchorBottom {
+		return y
+	}
+	half := (anchorBottom - anchorTop) / 2
+	if y <= anchorTop {
+		y = anchorTop + half - height
+	} else {
+		y = anchorTop + half
+	}
+	if bottom-height < top {
+		return top
+	}
+	return min(max(y, top), bottom-height)
 }

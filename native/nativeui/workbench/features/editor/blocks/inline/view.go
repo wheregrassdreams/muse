@@ -11,6 +11,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	keycapui "muse/nativeui/workbench/framework/components/keycap"
 	"muse/nativeui/workbench/framework/components/scroll"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/theme"
 )
 
@@ -86,7 +87,7 @@ func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func
 				return
 			}
 			textWidth := state.bounds.W - 2*picker.border - 2*picker.padding -
-				2*picker.rowPadX - picker.iconSlot - picker.rowGap
+				2*picker.rowPadX - picker.indicatorSize - picker.indicatorGap
 			// A list that fits asks for no reveal: a programmatic scroll with
 			// nowhere to go still moves the indicator's clock and would show
 			// a lane over two rows that never overflow.
@@ -109,7 +110,7 @@ func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func
 func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.Theme, textWidth float32, dispatch func(Action)) ui.Element {
 	selected := i == state.selected
 	row := ui.ButtonBase(c).Height(picker.rowH).FillWidth().Shrink(0).
-		Radius(picker.rowRadius).Padding(0, picker.rowPadX).
+		Radius(picker.rowRadius).Padding(0, picker.rowPadX).Gap(picker.indicatorGap).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
 		Label(locales.EditorLinkSuggestionLabel(item.Target))
 	// Selection is the neutral row token, the same value the search pane's
@@ -120,8 +121,22 @@ func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.The
 		row.Background(theme.RowSelected(t.Dark))
 	}
 	row.Children(func() {
-		ui.Row(c).Width(picker.iconSlot).Height(picker.rowH).Shrink(0).
+		// The indicator is a tile, not a bare glyph: the same leading slot
+		// every row in the app uses. Its 24 DIP square holds a 14 DIP mark
+		// with 5 DIP of air around it; the row's explicit gap then separates
+		// the tile from the text, rather than the glyph's centring doing it.
+		ui.Box(c).Size(picker.indicatorSize, picker.indicatorSize).
+			Radius(picker.indicatorRadius).Background(theme.Slot(t.Dark)).Shrink(0).
 			AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			if item.Thumbnail != nil {
+				// A ready picture takes the same box; a nil one (still
+				// loading, undecodable, or a vector) keeps the type glyph.
+				thumbnail.Draw(c, thumbnail.Request{
+					Bitmap: item.Thumbnail, Size: picker.indicatorSize,
+					Radius: picker.indicatorRadius, Edge: theme.PaperBorder(t.Dark),
+				})
+				return
+			}
 			// Shape carries the type. Both marks take the quiet icon ink,
 			// so an image is not made louder than a note by colour.
 			ui.Icon(c, SuggestionIcon(item.Target)).Size(picker.iconSize, picker.iconSize).
@@ -160,7 +175,7 @@ func createRow(c *ui.Context, state Frame, dispatch func(Action)) {
 	target := state.CreateTarget()
 	row := ui.ButtonBase(c).Height(picker.rowH).FillWidth().Shrink(0).
 		Radius(picker.rowRadius).Background(theme.RowSelected(c.Theme().Dark)).
-		Padding(0, picker.rowPadX, 0, picker.rowPadX+picker.iconSlot+picker.rowGap).
+		Padding(0, picker.rowPadX, 0, picker.rowPadX+picker.indicatorSize+picker.indicatorGap).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
 		Label(locales.EditorLinkSuggestionCreate(target))
 	row.Children(func() {

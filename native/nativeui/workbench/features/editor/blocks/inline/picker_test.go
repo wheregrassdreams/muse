@@ -2,6 +2,7 @@ package inlineui
 
 import (
 	"image"
+	"image/color"
 	"os"
 	"strings"
 	"testing"
@@ -31,6 +32,13 @@ func TestPickerGeometryIsTheFamilyNumbers(t *testing.T) {
 	}
 	if picker.iconSize != 14 || picker.iconStroke != 2.0 {
 		t.Fatalf("icon = %v DIP at stroke %v, want 14 at 2.0", picker.iconSize, picker.iconStroke)
+	}
+	if picker.rowPadX != 8 || picker.indicatorSize != 24 || picker.indicatorGap != 8 {
+		t.Fatalf("row anatomy = %v pad / %v indicator / %v gap, want 8 / 24 / 8",
+			picker.rowPadX, picker.indicatorSize, picker.indicatorGap)
+	}
+	if picker.indicatorRadius != 6 || picker.indicatorSize <= picker.iconSize {
+		t.Fatalf("indicator = %v DIP r%v around a %v glyph", picker.indicatorSize, picker.indicatorRadius, picker.iconSize)
 	}
 	if picker.hintH != 28 {
 		t.Fatalf("hint row = %v, want 28", picker.hintH)
@@ -239,30 +247,68 @@ func TestFadeInEndpoints(t *testing.T) {
 	}
 }
 
-// TestBoundsFrameACrossedEdgeEqually: a panel that would cross an axis is
-// centred on it, so both margins are one number; the ordinary placement still
-// follows the caret.
-func TestBoundsFrameACrossedEdgeEqually(t *testing.T) {
-	viewport := ui.Rect{W: 500, H: 400}
-	caret := ui.Rect{X: 400, Y: 100, W: 2, H: 18}
-	b := Bounds(viewport, caret, 0, 2)
-	if got, want := b.X, (float32(500)-b.W)/2; got != want {
-		t.Fatalf("crossed right edge: x = %v, want the equal-margin %v", got, want)
-	}
-	if b.X-viewport.X != viewport.W-(b.X+b.W) {
-		t.Fatalf("right-edge margins differ: left %v right %v", b.X-viewport.X, viewport.W-(b.X+b.W))
+// TestBoundsStayOutsideTheAnchor is §24i: the panel is placed outside the
+// token's rectangle, below when there is room and above when there is not, and
+// the two rectangles never intersect. The anchor is the trigger's rect, not
+// the line's.
+func TestBoundsStayOutsideTheAnchor(t *testing.T) {
+	window := ui.Rect{W: 900, H: 700}
+	for _, tc := range []struct {
+		name   string
+		anchor ui.Rect
+	}{
+		{"near the top, below", ui.Rect{X: 100, Y: 20, W: 40, H: 18}},
+		{"near the bottom, above", ui.Rect{X: 100, Y: 650, W: 40, H: 18}},
+		{"near the right, clamped", ui.Rect{X: 850, Y: 300, W: 30, H: 18}},
+		{"after one line of caret movement", ui.Rect{X: 100, Y: 140, W: 40, H: 18}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := Bounds(window, tc.anchor, 0, 2)
+			if rectsIntersect(b, tc.anchor) {
+				t.Fatalf("panel %+v intersects the anchor %+v", b, tc.anchor)
+			}
+			if tc.anchor.Y < 300 {
+				if b.Y < tc.anchor.Y+tc.anchor.H+picker.anchorGap {
+					t.Fatalf("panel %+v does not sit below the anchor %+v", b, tc.anchor)
+				}
+			}
+		})
 	}
 
-	tall := ui.Rect{W: 900, H: 260}
-	b = Bounds(tall, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, 8)
-	if b.Y-tall.Y != tall.H-(b.Y+b.H) {
-		t.Fatalf("crossed bottom edge: top margin %v bottom margin %v", b.Y-tall.Y, tall.H-(b.Y+b.H))
+	// The right-edge panel is clamped to the window rather than centred on
+	// the crossed axis: centring would move it away from the token.
+	right := ui.Rect{X: 850, Y: 300, W: 30, H: 18}
+	b := Bounds(window, right, 0, 2)
+	if got, want := b.X+b.W, window.W-picker.windowInset; got != want {
+		t.Fatalf("right-edge panel ends at %v, want the window inset %v", got, want)
 	}
 
-	b = Bounds(ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, 2)
-	if b.X != 100 || b.Y != 124 {
-		t.Fatalf("ordinary placement = %v,%v, want the caret's 100,124", b.X, b.Y)
+	// A caret one line lower moves the panel by that line, not by a re-open.
+	first := Bounds(window, ui.Rect{X: 100, Y: 100, W: 40, H: 18}, 0, 2)
+	second := Bounds(window, ui.Rect{X: 100, Y: 140, W: 40, H: 18}, 0, 2)
+	if got, want := second.Y-first.Y, float32(40); got != want {
+		t.Fatalf("panel moved %v for a one-line caret move, want %v", got, want)
 	}
+}
+
+// TestBoundsSpillPastThePage: §24j, the clamp is the window's, not the page
+// card's. A trigger within 40 DIP of the page's right edge may put the panel
+// over the canvas beside the page, as long as it still clears the anchor.
+func TestBoundsSpillPastThePage(t *testing.T) {
+	window := ui.Rect{W: 1200, H: 800}
+	page := ui.Rect{X: 220, Y: 60, W: 700, H: 700}
+	anchor := ui.Rect{X: page.X + page.W - 40, Y: 300, W: 30, H: 18}
+	b := Bounds(window, anchor, 0, 2)
+	if b.X+b.W <= page.X+page.W {
+		t.Fatalf("panel %+v stays inside the page %+v; the window has room beside it", b, page)
+	}
+	if rectsIntersect(b, anchor) {
+		t.Fatalf("spilled panel %+v covers the anchor %+v", b, anchor)
+	}
+}
+
+func rectsIntersect(a, b ui.Rect) bool {
+	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
 }
 
 func suggestions(n int) []Suggestion {
@@ -381,5 +427,54 @@ func TestHitTestFollowsTheScrolledRows(t *testing.T) {
 	}
 	if i, ok := popup.HitTest(frame.bounds.X+40, top+6*picker.rowH+picker.rowH/2); ok {
 		t.Fatalf("a press below the content hit row %d", i)
+	}
+}
+
+// TestRowAnatomySeparatesIndicatorAndText measures the row's three parts
+// rather than trusting the tokens: the 24 DIP tile starts at the row's 8 DIP
+// pad, the title starts one explicit 8 DIP gap after the tile, and the glyph
+// keeps its 5 DIP inset inside the tile. The old row's 2 DIP was the leftover
+// of centring a 14 DIP glyph in an 18 DIP slot.
+func TestRowAnatomySeparatesIndicatorAndText(t *testing.T) {
+	tt, bounds, _ := showPicker(t, true, suggestions(3), 0, "note", ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 40, H: 18})
+	title, ok := tt.Find("Note A")
+	if !ok {
+		t.Fatalf("the first title is missing: %q", tt.Texts())
+	}
+	tileX := bounds.X + picker.border + picker.padding + picker.rowPadX
+	tileRight := tileX + picker.indicatorSize
+	titleX := title.X
+	if got := titleX - tileRight; got != picker.indicatorGap {
+		t.Fatalf("tile to title = %v, want the explicit gap %v", got, picker.indicatorGap)
+	}
+	glyphInset := (picker.indicatorSize - picker.iconSize) / 2
+	glyphRight := tileX + glyphInset + picker.iconSize
+	if got := titleX - glyphRight; got != picker.indicatorGap+glyphInset {
+		t.Fatalf("glyph edge to title = %v, want gap %v + the tile's %v inset", got, picker.indicatorGap, glyphInset)
+	}
+	rowMid := bounds.Y + picker.border + picker.padding + picker.rowH/2
+	if got, want := dipPixel(tt.Image(), tileX+3, rowMid), theme.Slot(true); !nearColor(got, want, 2) {
+		t.Fatalf("indicator tile fill = %+v, want theme.Slot %+v", got, want)
+	}
+}
+
+// TestImageIndicatorPutsTheThumbnailInTheSameTile: a ready picture replaces
+// the glyph inside the 24/r6 tile, at the tile's own edge, without changing
+// the row's geometry.
+func TestImageIndicatorPutsTheThumbnailInTheSameTile(t *testing.T) {
+	const edge = 16
+	img := image.NewRGBA(image.Rect(0, 0, edge, edge))
+	for y := 0; y < edge; y++ {
+		for x := 0; x < edge; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 220, G: 40, B: 30, A: 255})
+		}
+	}
+	items := []Suggestion{{Target: "Assets/diagram.png", Title: "diagram", Thumbnail: ui.NewBitmap(img)}}
+	tt, bounds, _ := showPicker(t, true, items, 0, "diagram", ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 40, H: 18})
+	tileX := bounds.X + picker.border + picker.padding + picker.rowPadX
+	rowMid := bounds.Y + picker.border + picker.padding + picker.rowH/2
+	got := dipPixel(tt.Image(), tileX+picker.indicatorSize/2, rowMid)
+	if !nearColor(got, ui.RGB(220, 40, 30), 8) {
+		t.Fatalf("thumbnail tile centre = %+v, want the picture", got)
 	}
 }

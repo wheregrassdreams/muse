@@ -93,7 +93,11 @@ func (e *Editor) updateWikiSuggestions() {
 	items := make([]inline.Suggestion, 0, min(len(matches), inline.SuggestionLimit))
 	for i := 0; i < len(matches) && i < inline.SuggestionLimit; i++ {
 		detail := details[matches[i].Path]
-		items = append(items, inline.Suggestion{Target: matches[i].Path, Title: detail.Title})
+		var picture *ui.Bitmap
+		if e.opts.WikiLinkSuggestionThumbnail != nil {
+			picture = e.opts.WikiLinkSuggestionThumbnail(matches[i].Path, inline.SuggestionIndicatorSize)
+		}
+		items = append(items, inline.Suggestion{Target: matches[i].Path, Title: detail.Title, Thumbnail: picture})
 	}
 	e.wikiPopup.Replace(query, start, end, items)
 }
@@ -334,7 +338,44 @@ func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	if !ok {
 		return
 	}
-	e.wikiPopup.SetBounds(inline.Bounds(viewport, caret, e.scroll.Y, frame.RowCount()))
+	// The anchor is the token being completed: the two opening brackets plus
+	// the query typed after them. The editor can give a caret box at either
+	// end, so the anchor is their union; a range the layout cannot place falls
+	// back to the caret. It is recomputed every frame, so scroll, wrapping and
+	// caret movement all carry the panel with the token.
+	anchor, ok := e.wikiSuggestionAnchor(frame.SourceRange())
+	if !ok {
+		anchor = caret
+	}
+	// The panel is a window layer (§24j): clamp it against the window, not
+	// the page card, so it may spill onto the canvas or the sidebar. The
+	// anchor is still in the editor's content space; lift it by the page's
+	// origin, and Bounds subtracts the scroll.
+	width, height := c.Size()
+	window := ui.Rect{W: width, H: height}
+	anchor = ui.Rect{
+		X: viewport.X + anchor.X, Y: viewport.Y + anchor.Y,
+		W: anchor.W, H: anchor.H,
+	}
+	e.wikiPopup.SetBounds(inline.Bounds(window, anchor, e.scroll.Y, frame.RowCount()))
 	frame = e.wikiPopup.Frame()
 	inline.Render(c, frame, e.applyWikiSuggestionAction)
+}
+
+// wikiSuggestionAnchor is the box around "[[query" in content coordinates.
+// The query cannot contain a newline, but a wrapped token can occupy more
+// than one line, so the union of both ends is the honest anchor.
+func (e *Editor) wikiSuggestionAnchor(start, end int) (ui.Rect, bool) {
+	from := max(0, start-2)
+	a, ok := e.caretRect(from)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	b, ok := e.caretRect(end)
+	if !ok {
+		return ui.Rect{}, false
+	}
+	x0, y0 := min(a.X, b.X), min(a.Y, b.Y)
+	x1, y1 := max(a.X+a.W, b.X+b.W), max(a.Y+a.H, b.Y+b.H)
+	return ui.Rect{X: x0, Y: y0, W: max(x1-x0, 1), H: max(y1-y0, 1)}, true
 }

@@ -945,20 +945,21 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		Label:                   locales.DocumentDefaultLabel(),
 		ImageCacheStore:         a.imageCacheStore, ImageLocalFiles: a.imageLocalFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
-		ResolveImage:              a.resolveVaultImage,
-		WikiLinkSuggestions:       a.wikiLinkSuggestions,
-		WikiLinkSuggestionDetails: a.wikiLinkSuggestionDetails,
-		WikiLinkCreateNote:        a.createWikiLinkNote,
-		OnWikiLinkHover:           a.hoverWikiLinkAt,
-		ResolveWikiEmbed:          a.resolveWikiEmbed,
-		ResolveWikiLink:           a.resolveWikiLinkStyle,
-		OnImagePreview:            a.openImagePreview,
-		OutlineInSidebar:          func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
-		OpenOutlineInSidebar:      func() { a.selectPanel(shellui.SurfaceOutline) },
-		OnDiagramPreview:          a.openMermaidPreview,
-		OnCopied:                  a.notice,
-		SaveImage:                 a.saveEditorImage,
-		OnDropFiles:               a.openDroppedDocuments,
+		ResolveImage:                a.resolveVaultImage,
+		WikiLinkSuggestions:         a.wikiLinkSuggestions,
+		WikiLinkSuggestionDetails:   a.wikiLinkSuggestionDetails,
+		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
+		WikiLinkCreateNote:          a.createWikiLinkNote,
+		OnWikiLinkHover:             a.hoverWikiLinkAt,
+		ResolveWikiEmbed:            a.resolveWikiEmbed,
+		ResolveWikiLink:             a.resolveWikiLinkStyle,
+		OnImagePreview:              a.openImagePreview,
+		OutlineInSidebar:            func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
+		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
+		OnDiagramPreview:            a.openMermaidPreview,
+		OnCopied:                    a.notice,
+		SaveImage:                   a.saveEditorImage,
+		OnDropFiles:                 a.openDroppedDocuments,
 		OnVaultItemDragOver: func() {
 			if a.fileTreeState != nil {
 				a.fileTreeState.SetDragOperationDisplay(explorer.DragOperationDisplay{Kind: explorer.DragOperationInsertIntoEditor})
@@ -2840,6 +2841,21 @@ func (a *App) wikiLinkSuggestionDetails(_ string) []vaultlinks.Suggestion {
 		return nil
 	}
 	return a.vault.WikiSuggestions()
+}
+
+// wikiSuggestionThumbnail is the picker's row-picture gate: only an image
+// target asks the store, and it asks at the picker's own indicator edge. The
+// target is vault-relative, so it is joined to the vault root before the
+// store sees it.
+func (a *App) wikiSuggestionThumbnail(target string, size float32) *ui.Bitmap {
+	if a == nil || a.vaultSnapshot.Root == "" || !doctypes.IsImagePath(target) {
+		return nil
+	}
+	path := target
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(a.vaultSnapshot.Root, filepath.FromSlash(path))
+	}
+	return a.thumbnailForSize(path, size)
 }
 
 // createWikiLinkNote makes the note an empty link picker offers to create. A

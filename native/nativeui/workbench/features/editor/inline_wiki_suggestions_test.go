@@ -277,3 +277,59 @@ func TestWikiSuggestionPopupScreenshot(t *testing.T) {
 		t.Fatalf("popup candidates are not in the UI tree: %q", h.tt.Texts())
 	}
 }
+
+// TestWikiPickerSitsOutsideTheToken is §24i on the real editor: the panel is
+// anchored to the "[[query" token, its rectangle does not intersect the
+// token's, and the token is still shown beside it. Scrolling moves the panel
+// with the token instead of leaving it at its first placement.
+func TestWikiPickerSitsOutsideTheToken(t *testing.T) {
+	h := newHarness(t, strings.Repeat("A line of text that keeps the page scrollable.\n", 80))
+	h.e.opts.WikiLinkSuggestions = func(string) []string {
+		return []string{
+			"Projects/Atlas/Overview", "Projects/Atlas/Design Notes", "Journal/Day one",
+			"Home", "Journal/Day two", "ATTRIBUTION", "Projects/Atlas/Sources", "Other/Beacon",
+		}
+	}
+	h.e.setCaret(0, false)
+	h.frame()
+	h.typ("[")
+	h.typ("[")
+	h.typ("a")
+	h.frame()
+	frame := h.e.wikiPopup.Frame()
+	if !frame.Open() {
+		t.Fatal("the picker did not open")
+	}
+	anchor, ok := h.e.wikiSuggestionAnchor(frame.SourceRange())
+	if !ok {
+		t.Fatal("the editor could not place the token")
+	}
+	anchor = ui.Rect{X: h.e.viewport.X + anchor.X, Y: h.e.viewport.Y + anchor.Y, W: anchor.W, H: anchor.H}
+	first := frame.Bounds()
+	if rectsOverlap(first, anchor) {
+		t.Fatalf("panel %+v covers the token %+v", first, anchor)
+	}
+	if first.Y < anchor.Y+anchor.H+4 {
+		t.Fatalf("panel %+v is not below the token %+v", first, anchor)
+	}
+	if !h.shows("[[a") {
+		t.Fatalf("the token is not shown beside the panel: source %q", h.e.Source())
+	}
+
+	before := first.Y
+	h.e.wantReveal = false
+	h.e.scroll.Y = 4
+	h.frame()
+	frame = h.e.wikiPopup.Frame()
+	if got, want := frame.Bounds().Y, before-4; got != want {
+		t.Fatalf("after scrolling 4, panel y = %v, want %v", got, want)
+	}
+	anchor, ok = h.e.wikiSuggestionAnchor(frame.SourceRange())
+	if !ok {
+		t.Fatal("the editor could not place the token after scrolling")
+	}
+	anchor = ui.Rect{X: h.e.viewport.X + anchor.X, Y: h.e.viewport.Y + anchor.Y, W: anchor.W, H: anchor.H}
+	if rectsOverlap(frame.Bounds(), anchor) {
+		t.Fatalf("after scrolling, panel %+v covers the token %+v", frame.Bounds(), anchor)
+	}
+}

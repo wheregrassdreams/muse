@@ -189,6 +189,10 @@ type Options struct {
 	// WikiLinkSuggestionDetails optionally adds display titles and aliases while
 	// keeping Target as the stable text inserted into the source.
 	WikiLinkSuggestionDetails func(query string) []vaultlinks.Suggestion
+	// WikiLinkSuggestionThumbnail supplies a ready picture for an image
+	// candidate at the picker's indicator edge. A nil result keeps the type
+	// glyph, so a loading or undecodable picture never empties the tile.
+	WikiLinkSuggestionThumbnail func(target string, size float32) *ui.Bitmap
 	// WikiLinkCreateNote makes the note an empty picker's create row names.
 	// It returns the vault-relative link target to insert, which may differ
 	// from the query when the file name had to take a collision suffix. A nil
