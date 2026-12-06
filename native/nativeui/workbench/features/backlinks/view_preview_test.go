@@ -161,6 +161,51 @@ func TestWheelOverThePreviewDoesNotMoveTheList(t *testing.T) {
 	}
 }
 
+// TestWheelOverTheListScrollsTheListIsTheMirror is the other half of §24k on
+// the shell: the wheel over the list moves the list, and the preview keeps
+// its own place.
+func TestWheelOverTheListScrollsTheListIsTheMirror(t *testing.T) {
+	model := Model{Ready: true}
+	for i := 0; i < 14; i++ {
+		model.Incoming = append(model.Incoming, links.BacklinkSource{
+			Source: fmt.Sprintf("notes/n%02d.md", i),
+		})
+	}
+	model.Context = func(string, int) Quote {
+		lines := make([]string, 40)
+		for i := range lines {
+			lines[i] = fmt.Sprintf("Quote line %d.", i)
+		}
+		return Quote{Lines: lines, Focus: 0, Start: -1, End: -1}
+	}
+	var state pickerui.State
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, &state, func(Action) {})
+	}, 900, 700)
+	tester.Frame()
+	if state.List.MaxY <= 0 {
+		t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY)
+	}
+	// The preview gets a place to keep, then the wheel goes over a list row.
+	state.Preview.Y = 40
+	tester.Frame()
+	before := state.Preview.Y
+	row, ok := tester.Find("反向链接：notes/n04.md")
+	if !ok {
+		t.Fatalf("the list rows are missing: %q", tester.Texts())
+	}
+	tester.Move(row.X+row.W/2, row.Y+row.H/2)
+	tester.Wheel(row.X+row.W/2, row.Y+row.H/2, 0, 120)
+	tester.Advance(400 * time.Millisecond)
+	tester.Frame()
+	if state.List.Y == 0 {
+		t.Fatalf("the wheel over the list did not scroll it (MaxY=%v)", state.List.MaxY)
+	}
+	if state.Preview.Y != before {
+		t.Fatalf("the wheel over the list moved the preview: %v → %v", before, state.Preview.Y)
+	}
+}
+
 // TestNarrowRowKeepsTheMatchAndTheAction pins the narrow fallback: the column
 // is gone, the row's caption carries the matched line, and 打开 stays in the
 // footer.
