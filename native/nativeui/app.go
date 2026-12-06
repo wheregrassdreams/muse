@@ -115,27 +115,30 @@ type App struct {
 	newVaultIndex              applicationvault.IndexFactory
 	newVaultCatalog            applicationvault.CatalogFactory
 	fileOperations             vaultfileapp.FileOperationPort
-	imageCacheStore            images.CacheStore
-	imageLocalFiles            images.LocalFiles
-	thumbnails                 *thumbnail.Store
-	temporaryImageStore        documentsave.TemporaryImageStore
-	openExternal               func(string) error
-	workspaceEvents            *events.Dispatcher[workspace.WorkspaceRestored]
-	workspaceRestorer          *workspaceapp.Restorer
-	workspaceSubscription      *events.Subscription
-	documents                  *documentdialogs.Handle
-	migrationHost              *documentdialogs.MigrationHost
-	exportMenu                 *dialogsui.ExportController
-	exportHost                 *dialogsui.ExportHost
-	vault                      *applicationvault.Session
-	vaultSnapshot              applicationvault.Snapshot
-	pendingLinks               bool
-	pendingWiki                string
-	workspaceSearch            *searchui.Host
-	indexedPath                string
-	indexedOffset              int
-	indexedRevision            string
-	win                        *mygo.Window
+	// noteProps caches the reconcile backend; it depends only on the
+	// fileOperations port and the session registry, both app-lifetime.
+	noteProps             *vaultfileapp.NoteProperties
+	imageCacheStore       images.CacheStore
+	imageLocalFiles       images.LocalFiles
+	thumbnails            *thumbnail.Store
+	temporaryImageStore   documentsave.TemporaryImageStore
+	openExternal          func(string) error
+	workspaceEvents       *events.Dispatcher[workspace.WorkspaceRestored]
+	workspaceRestorer     *workspaceapp.Restorer
+	workspaceSubscription *events.Subscription
+	documents             *documentdialogs.Handle
+	migrationHost         *documentdialogs.MigrationHost
+	exportMenu            *dialogsui.ExportController
+	exportHost            *dialogsui.ExportHost
+	vault                 *applicationvault.Session
+	vaultSnapshot         applicationvault.Snapshot
+	pendingLinks          bool
+	pendingWiki           string
+	workspaceSearch       *searchui.Host
+	indexedPath           string
+	indexedOffset         int
+	indexedRevision       string
+	win                   *mygo.Window
 	// sessions are the extra windows, each a view of the shared workspace.
 	// viewing is the session whose frame is being built; nil for the first
 	// window, which follows the workspace's active tab.
@@ -944,7 +947,7 @@ func (a *App) editorOptions() editorui.Options {
 func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
 		MaxWidth: appearance.PageColumn, PadX: appearance.PageGutter,
-		PageRadius:              appearance.CardRadius - appearance.CardBorderWidth,
+		PageRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 		PreserveTypedLineBreaks: true,
 		Placeholder:             locales.DocumentStartWriting(),
 		Label:                   locales.DocumentDefaultLabel(),
@@ -1734,6 +1737,22 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 	}
 	switch request.Kind {
 	case propertypanel.SetValue, propertypanel.AddValue, propertypanel.DeleteValue, propertypanel.ReplaceSource:
+		// The reconcile route: the panel edits the document it sits beside,
+		// so the mutation pins to that document's own editing session and
+		// rides its undo stack. Untitled documents have no path to resolve;
+		// they keep the focused-editor route below, which reaches the same
+		// session's editor directly.
+		if session, ok := a.activeSessionMetadataSource(); ok {
+			properties := a.noteProperties()
+			switch request.Kind {
+			case propertypanel.SetValue:
+				return properties.SetPropertyIn(session, request.FieldKey, request.Value)
+			case propertypanel.AddValue:
+				return properties.AddPropertyIn(session, request.Add.Key, request.Add.Value, appPropertyValueKind(request.Add.Kind))
+			case propertypanel.DeleteValue:
+				return properties.DeletePropertyIn(session, request.FieldKey)
+			}
+		}
 		if a.noteEditor() == nil {
 			return propertypanel.ErrUnavailable
 		}
@@ -1746,6 +1765,8 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 		case propertypanel.DeleteValue:
 			return metadata.DeleteProperty(request.FieldKey)
 		default:
+			// ReplaceYAML stays on the focused editor: a whole-source
+			// replacement has no meaning for a note nobody has open.
 			return metadata.ReplaceYAML(request.Value)
 		}
 	case propertypanel.NavigateBacklink:

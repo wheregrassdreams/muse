@@ -362,7 +362,10 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 // through that session's own source and an unopened note through the vault
 // store. No caller decides between the two.
 func (a *App) noteProperties() *vaultfileapp.NoteProperties {
-	return vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
+	if a.noteProps == nil && a.fileOperations != nil {
+		a.noteProps = vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
+	}
+	return a.noteProps
 }
 
 type notePropertiesSessions func(string) []documentsave.MetadataSource
