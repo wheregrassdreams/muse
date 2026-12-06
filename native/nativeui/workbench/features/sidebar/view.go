@@ -1519,13 +1519,21 @@ const (
 	// row's own padding is not enough, because the corner curves away beneath
 	// the number and makes it look pinned to the edge.
 	rowCountInset float32 = 2
+	// rowCountWashAir restores the gap the number had before the wash learned
+	// to stop short of the row: the air is read against the wash's edge, and
+	// the wash moved six DIP left of where the number was tuned.
+	rowCountWashAir float32 = 2
 )
 
 func drawRowCount(c *ui.Context, count int, dark bool) {
 	ui.Text(c, strconv.Itoa(count)).FontSize(rowCountSize).FontWeight(400).
 		TextColor(theme.SidebarTextQuiet(dark).Alpha(rowCountInk)).
+		// The wash stops short of the row by rowWashInset so a scrolling
+		// thumb never sits on a lit row. The count keeps its air from the
+		// wash's edge, not the row's, or that inset would eat into the gap the
+		// number was tuned to.
 		FontFeatures("tnum").SingleLine().Shrink(0).
-		Padding(0, rowCountInset, 0, 0)
+		Padding(0, rowCountInset+rowWashInset(c.Theme())+rowCountWashAir, 0, 0)
 }
 
 // parentPath is the folder holding a vault-relative path, empty at the root.

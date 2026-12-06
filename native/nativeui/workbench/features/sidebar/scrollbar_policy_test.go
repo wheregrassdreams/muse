@@ -120,6 +120,12 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 	if want := 268 * 2; countRight >= want {
 		t.Fatalf("count ink ends at pixel %d, not clear of the track at %d", countRight, want)
 	}
+	// The air the number keeps is measured from the wash's edge, not the row's:
+	// the wash stops six DIP short so a thumb never sits on a lit row, and the
+	// gap the row was tuned to has to survive that inset.
+	if gap := washRight - countRight; gap < 26 || gap > 32 {
+		t.Fatalf("the count keeps %d px (%.1f DIP) from the wash's edge, want 14 DIP", gap, float32(gap)/2)
+	}
 
 	// Scrolling: the only ink past the wash is the thumb, 271..277 DIP.
 	tt.Scroll(acceptanceW/2, 200, 0, 48)
