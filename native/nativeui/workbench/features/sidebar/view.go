@@ -18,6 +18,7 @@ import (
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
@@ -1698,11 +1699,8 @@ func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
 // hidden, so the label never shifts as the controls fade in. Its accessible
 // name carries the section, so the two sections' controls stay distinct.
 func eyebrowButton(c *ui.Context, section string, glyph *ui.SVG, name string, shown bool, onClick func()) {
-	b := ui.ButtonBase(c).Size(eyebrowButtonSize, eyebrowButtonSize).Shrink(0).Padding(0).
-		Radius(5).Label(section + ": " + name).Tooltip(name)
-	if !shown {
-		b.Opacity(0).IgnoreInput(true)
-	}
+	b := reveal.Control(ui.ButtonBase(c).Size(eyebrowButtonSize, eyebrowButtonSize).Shrink(0).Padding(0).
+		Radius(5).Label(section+": "+name).Tooltip(name), shown)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
