@@ -1629,6 +1629,18 @@ the sampling table, so the change is deliberate.
 2. 空间不足时才水平夹紧到窗口；
 3. **永远不要盖住正在输入的那一行**——宁可把列表改矮（自己的滚动），也不要把锚点让出去。§24i 的"两半可见"是最后手段，不是第一选择。
 
+## 24m. 光标：动则实，静才眨 / The caret is solid while it moves
+
+**意图 / Intent** — 一个正在移动的光标是**实心**的；闪烁是**静止**的状态。正在打字、按键、拖选、滚动，或正被平滑光标 / Vim 滑行 / 输入法带着走时，看到一条稳定的线；它停下之后，闪烁才开始。
+
+**When** — 光标被键入、按键、拖选、滚动、Vim 块滑行、平滑光标插值或输入法 composition 携带。**不用于**结构性表格边界光标和行选择光标：它们另画自己的实心线，不闪。
+
+**Form** — 从静止的那一刻起 **530 ms**（`feedback.CaretBlinkPeriod`）内 alpha 恒为 **1**，不跑相位；到点后进入原有闪烁（亮 530 / 暗 530），`CursorFade` 仍在两个眨边上做 **120 ms** 的 `CaretFadeOpacity`。只有一个静止时钟 `caretStillSince`；下列任一输入把它拨到 now：**offset 变、绘制矩形变（文档坐标）、视口 scroll 变、有 caret travel（平滑光标 / Vim slide / composition）、编辑 commit / 表格事务、非重复的 selection 变更、pointer press**。点击落在光标原 offset（同一位置再选一次）也算一次新落点，实心一个周期；offset 变而矩形不变、或矩形变而 offset 不变，都算动。失焦不画，回焦为实心一个周期。
+
+**Where** — `native/nativeui/workbench/features/editor/caret_still.go`：`restartCaretStill` / `caretRest` / `observeCaret` / `forgetCaretFrame`；`feedback.CaretOpacity` / `feedback.CaretNextRedraw`；`paint.go:paintCaret`；复位在 `history_host.go:commit`、`table_host.go:Apply`、`editor_api.go:updateSessionSelection`、`input_production.go:press`。测试：`caret_still_test.go`、`feedback/caret_fade_test.go`。
+
+**Divergence** — 表格边界光标与行选择光标不经过这条时钟；`virtual_view.go` 还有一处 `c.After` 用同一时钟排帧，与 painter 的 `p.After` 重复（最多多一帧）。
+
 ## 图标来源 / Where an icon comes from
 
 **图标不自绘，除非确实没有可用的；字体字形和 emoji 不算图标。**

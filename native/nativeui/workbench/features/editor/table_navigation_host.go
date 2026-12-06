@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"time"
-
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 )
@@ -108,7 +106,6 @@ func (e *Editor) tableHorizontalTransition(dir int) bool {
 	}
 	e.hasGoal = false
 	e.wantReveal = true
-	e.blinkStart = time.Now()
 	e.invalidate()
 	return true
 }

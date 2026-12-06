@@ -137,6 +137,9 @@ func (e *Editor) commit(anchor, caret int) {
 	e.wantReveal = true
 	e.hasGoal = false
 	e.clearComposition()
+	// An edit is an interaction with the caret even when its selection ends
+	// where it began, so the caret settles into a fresh rest.
+	e.restartCaretStill(e.vimClock())
 	if e.editBatch != nil {
 		batch := e.editBatch
 		e.editBatch = nil

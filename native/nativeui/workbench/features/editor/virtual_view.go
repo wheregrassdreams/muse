@@ -867,10 +867,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			c.After(16 * time.Millisecond)
 		}
 		if e.focused && !e.smoothCursorOverlayEnabled() {
-			phase := c.Now().Sub(e.blinkStart)
-			if phase < 30*time.Second {
-				c.After(feedback.CaretBlinkPeriod - phase%feedback.CaretBlinkPeriod)
-			}
+			// The caret asks for its next opacity change; its rest clock says
+			// whether that is the end of a solid period or a blink edge.
+			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade))
 		}
 		if e.elemW <= 0 {
 			// The first frame has no size yet: lay out again at the next.

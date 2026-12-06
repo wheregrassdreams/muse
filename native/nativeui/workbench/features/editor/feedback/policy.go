@@ -39,6 +39,40 @@ func CaretFadeOpacity(phase time.Duration) (float32, bool) {
 	return 1, false
 }
 
+// CaretOpacity returns the caret's opacity when it has been at rest for d,
+// and whether it is drawn at all. The first blink period is solid: a caret
+// that just moved is never seen blinking. After that the ordinary blink runs,
+// with its short fade at each edge when fade is set.
+func CaretOpacity(rest time.Duration, fade bool) (float32, bool) {
+	rest = max(rest, 0)
+	if rest < CaretBlinkPeriod {
+		return 1, true
+	}
+	if fade {
+		alpha, _ := CaretFadeOpacity(rest)
+		return alpha, alpha > 0
+	}
+	if rest%(2*CaretBlinkPeriod) >= CaretBlinkPeriod {
+		return 0, false
+	}
+	return 1, true
+}
+
+// CaretNextRedraw is how long the caret's present opacity lasts: the rest of
+// the solid period, the next edge of the blink, or the next step of its fade.
+func CaretNextRedraw(rest time.Duration, fade bool) time.Duration {
+	rest = max(rest, 0)
+	if rest < CaretBlinkPeriod {
+		return CaretBlinkPeriod - rest
+	}
+	if fade {
+		if _, fading := CaretFadeOpacity(rest); fading {
+			return 16 * time.Millisecond
+		}
+	}
+	return CaretBlinkPeriod - rest%CaretBlinkPeriod
+}
+
 // Rect is a value-only rectangle used by cursor interpolation.
 type Rect struct{ X, Y, W, H float32 }
 

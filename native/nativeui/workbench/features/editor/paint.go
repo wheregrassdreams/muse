@@ -1056,11 +1056,13 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 		}
 	}
 	if !e.focused {
+		e.forgetCaretFrame()
 		return
 	}
 	if _, virtualRow := e.vimImageRowScrollRect(e.leafAt(e.Caret())); virtualRow {
 		// Below the Markdown line a picture has no text: its rows are marked
 		// in the gutter, and no caret is drawn on them.
+		e.forgetCaretFrame()
 		return
 	}
 	var nextRedraw time.Duration
@@ -1087,41 +1089,28 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 			}
 		}
 	}
+	now := p.Now()
+	off := e.Caret()
+	travelling := e.compositionText() != ""
 	if e.vimSlideActive(e.vimClock()) {
 		// The slide is the caret's own clock; keep frames coming while it
-		// travels, independently of the smooth-cursor preference.
+		// travels, independently of the smooth-cursor preference, and let the
+		// travel keep the caret solid.
 		p.AnimationFrameRate(feedback.SmoothCursorFrameRate)
+		travelling = true
 	}
-	phase := p.Now().Sub(e.blinkStart)
-	if phase < 30*time.Second {
-		untilTransition := feedback.CaretBlinkPeriod - phase%feedback.CaretBlinkPeriod
-		if e.opts.CursorFade {
-			if _, fading := feedback.CaretFadeOpacity(phase); fading {
-				// Painter callbacks are the editor's animation clock. Keep the
-				// caret repainting during the short opacity ramp, not just at
-				// the on/off boundary.
-				scheduleRedraw(16 * time.Millisecond)
-			} else {
-				scheduleRedraw(untilTransition)
-			}
-		} else {
-			scheduleRedraw(untilTransition)
-		}
-	}
-	caretAlpha := float32(1)
-	if e.opts.CursorFade && e.compositionText() == "" {
-		caretAlpha, _ = feedback.CaretFadeOpacity(phase)
-	} else if e.compositionText() == "" && phase%(2*feedback.CaretBlinkPeriod) >= feedback.CaretBlinkPeriod {
-		return
-	}
-	if e.Session.Selection().Anchor != e.Caret() && e.compositionText() == "" && !e.blockCaret() {
+	if e.Session.Selection().Anchor != off && e.compositionText() == "" && !e.blockCaret() {
+		// No caret stands while a range is selected. When the range collapses,
+		// the first frame is a fresh rest rather than a continued blink.
+		e.forgetCaretFrame()
 		return
 	}
 	r, ok := e.composeCaretRect()
 	if !ok {
-		r, ok = e.caretRect(e.Caret())
+		r, ok = e.caretRect(off)
 	}
 	if !ok {
+		e.forgetCaretFrame()
 		return
 	}
 	transition := e.feedbackState.CursorState()
@@ -1137,9 +1126,10 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 				feedback.Rect{X: from.X, Y: from.Y, W: from.W, H: from.H},
 				feedback.Rect{X: target.X, Y: target.Y, W: target.W, H: target.H},
 			)
-			if visual, active := e.feedbackState.CursorRects(p.Now()); active {
+			if visual, active := e.feedbackState.CursorRects(now); active {
 				r = ui.Rect{X: visual.X, Y: visual.Y, W: visual.W, H: visual.H}
 				p.AnimationFrameRate(feedback.SmoothCursorFrameRate)
+				travelling = true
 			}
 		} else {
 			e.feedbackState.CancelCursor()
@@ -1147,6 +1137,16 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 	}
 	if e.blockCaret() && e.compositionText() == "" {
 		r = e.blockCaretRect(r)
+	}
+	// The caret is solid while it travels and for a blink period after it
+	// settles; only then does the blink begin.
+	rest := e.observeCaret(now, off, r, travelling)
+	scheduleRedraw(feedback.CaretNextRedraw(rest, e.opts.CursorFade))
+	caretAlpha, drawn := feedback.CaretOpacity(rest, e.opts.CursorFade)
+	if !drawn {
+		return
+	}
+	if e.blockCaret() && e.compositionText() == "" {
 		box := ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}
 		e.paintCaretOverlay(p, clip, render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.caret.Alpha(caretAlpha)})
 		// Repaint the shaped text through the caret box so the glyph itself

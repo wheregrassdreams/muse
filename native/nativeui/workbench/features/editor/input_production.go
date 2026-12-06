@@ -4,7 +4,6 @@ import (
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 	mygoinputadapter "muse/nativeui/workbench/features/editor/inputadapter"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -377,7 +376,9 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		e.dragUnit, e.dragFrom = 0, [2]int{e.Session.Selection().Anchor, e.Session.Selection().Anchor}
 	}
 	e.frozen, e.frozenAt = true, e.Caret()
-	e.blinkStart = time.Now()
+	// A press is a fresh placement even when it lands on the caret's own
+	// offset, which the frame comparison alone cannot see.
+	e.restartCaretStill(e.vimClock())
 	return true
 }
 

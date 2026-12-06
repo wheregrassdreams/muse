@@ -194,9 +194,12 @@ func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
 	e.selectedBlockSet = false
 	// A picture's Markdown line belongs to its block: a selection that moves
 	// out of the block closes it, as clicking away from it does. A call that
-	// only repeats the range (a modifier of a press, say) moves nothing.
+	// only repeats the range (a modifier of a press, say) moves nothing — and
+	// is not a caret move either, so a real change is what restarts the rest
+	// clock. This is the one place selection moves funnel through.
 	if old := e.Session.Selection(); old.Anchor != selection.Anchor || old.Head != selection.Head {
 		e.dismissPictureEnteredOutside(selection.Head)
+		e.restartCaretStill(e.vimClock())
 	}
 	if e.editBatch != nil {
 		_ = e.Session.UpdateTransactionSelection(e.editBatch, selection)

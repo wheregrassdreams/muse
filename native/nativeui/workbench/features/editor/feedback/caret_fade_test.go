@@ -6,6 +6,44 @@ import (
 	"time"
 )
 
+func TestCaretOpacityIsSolidForTheFirstPeriod(t *testing.T) {
+	for _, fade := range []bool{false, true} {
+		for _, rest := range []time.Duration{0, CaretBlinkPeriod / 2, CaretBlinkPeriod - time.Nanosecond} {
+			alpha, drawn := CaretOpacity(rest, fade)
+			if !drawn || alpha != 1 {
+				t.Fatalf("CaretOpacity(%s, fade=%v) = (%v, %v), want solid", rest, fade, alpha, drawn)
+			}
+		}
+		alpha, drawn := CaretOpacity(CaretBlinkPeriod+CaretFadeDuration+50*time.Millisecond, fade)
+		if drawn || alpha != 0 {
+			t.Fatalf("CaretOpacity(steady hidden, fade=%v) = (%v, %v), want hidden", fade, alpha, drawn)
+		}
+	}
+}
+
+func TestCaretNextRedrawFollowsTheRestClock(t *testing.T) {
+	tests := []struct {
+		name string
+		rest time.Duration
+		fade bool
+		want time.Duration
+	}{
+		{name: "solid phase", rest: 200 * time.Millisecond, want: CaretBlinkPeriod - 200*time.Millisecond},
+		{name: "solid phase with fade", rest: 200 * time.Millisecond, fade: true, want: CaretBlinkPeriod - 200*time.Millisecond},
+		{name: "fade out without fade", rest: CaretBlinkPeriod, want: CaretBlinkPeriod},
+		{name: "fade out step", rest: CaretBlinkPeriod, fade: true, want: 16 * time.Millisecond},
+		{name: "steady hidden", rest: CaretBlinkPeriod + CaretFadeDuration + 50*time.Millisecond, want: CaretBlinkPeriod - CaretFadeDuration - 50*time.Millisecond},
+		{name: "fade in step", rest: 2 * CaretBlinkPeriod, fade: true, want: 16 * time.Millisecond},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := CaretNextRedraw(tt.rest, tt.fade); got != tt.want {
+				t.Fatalf("CaretNextRedraw(%s, fade=%v) = %s, want %s", tt.rest, tt.fade, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCaretFadeOpacity(t *testing.T) {
 	tests := []struct {
 		name  string

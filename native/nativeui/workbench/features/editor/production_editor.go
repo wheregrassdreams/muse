@@ -436,7 +436,17 @@ type Editor struct {
 	// Focus since v0.10.0, which would scroll the page back to the caret.
 	focusQuiet bool
 	focused    bool
-	blinkStart time.Time
+	// caretStillSince is when the caret came to rest, the one clock its blink
+	// measures from. It moves whenever the caret's offset, painted box or
+	// scroll changes, while a caret animation travels, and when an input places
+	// the caret again. A caret at rest for less than a blink period is solid.
+	caretStillSince time.Time
+	// caretPainted says the caret was drawn in the last frame, and where, so
+	// the next frame can tell whether it moved.
+	caretPainted       bool
+	caretPaintedOffset int
+	caretPaintedRect   ui.Rect
+	caretPaintedScroll ui.Point
 	// wantReveal scrolls the caret into view at the next frame.
 	wantReveal bool
 	// revealFirstLine, armed by an upward keyboard move that reaches the
@@ -1486,7 +1496,6 @@ func (e *Editor) setCaret(off int, extend bool) {
 	}
 	e.wantReveal = true
 	e.clearComposition()
-	e.blinkStart = time.Now()
 	if extend && e.tableBridge == nil {
 		e.structuralSelectionForRange()
 	}
@@ -1518,7 +1527,6 @@ func (e *Editor) setPhantom(p *phantom) {
 	e.setSessionSelection(p.at, p.at)
 	e.wantReveal = true
 	e.clearComposition()
-	e.blinkStart = time.Now()
 }
 
 // Select selects a range of the source, as a search's match, and scrolls

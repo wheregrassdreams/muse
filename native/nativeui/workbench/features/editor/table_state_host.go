@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"time"
-
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
@@ -197,7 +195,6 @@ func (e *Editor) restoreTableNavigation(s tablemodel.Snapshot) {
 	e.tableVirtualEdit = tableVirtualFromSnapshot(s.VirtualEdit)
 	e.hasGoal = false
 	e.wantReveal = true
-	e.blinkStart = time.Now()
 	e.invalidate()
 }
 

@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"time"
-
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
 )
@@ -87,7 +85,6 @@ func (e *Editor) applyTableAxis(t *leaf, axis tableAxis, first, last int, extend
 	e.clearComposition()
 	e.hasGoal = false
 	e.wantReveal = true
-	e.blinkStart = time.Now()
 	e.invalidate()
 }
 
@@ -231,7 +228,6 @@ func (e *Editor) moveTableCellRegion(rowDelta, colDelta int) bool {
 	e.tableDocumentRegion = nil
 	e.hasGoal = false
 	e.wantReveal = true
-	e.blinkStart = time.Now()
 	e.invalidate()
 	e.recordTableNavigation(before, rowDelta, colDelta)
 	return true

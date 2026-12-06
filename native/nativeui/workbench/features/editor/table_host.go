@@ -36,6 +36,11 @@ func (h editorTableHost) Apply(transaction editormodel.Transaction) error {
 		Group:          editormodel.HistoryGroupExplicit,
 		BeforeMetadata: h.editor.Session.CaptureHistory(),
 	})
+	// A table's structural edit is an edit like any other: the caret is
+	// solid from here even when the transaction leaves its offset alone.
+	if err == nil {
+		h.editor.restartCaretStill(h.editor.vimClock())
+	}
 	return err
 }
 
