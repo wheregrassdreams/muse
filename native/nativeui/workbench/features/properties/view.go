@@ -148,10 +148,6 @@ const (
 	// for every field, so an English label and a four-character CJK one do
 	// not push the value to two different columns.
 	labelColumnWidth float32 = 72
-	// actionHintOpacity is how much of a row's controls is painted at rest:
-	// enough that the reserved trailing band reads as the controls' own space,
-	// not as an empty gap, and the hover/focus state lifts it to full (§24c).
-	actionHintOpacity float32 = 0.45
 	// eyebrowTextSize and eyebrowWeight are §11's eyebrow, not a local
 	// heading: 10.5 DIP at 650 in theme.Eyebrow.
 	eyebrowTextSize float32 = 10.5
@@ -487,9 +483,9 @@ func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), shown
 	t := c.Theme()
 	actions := ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center)
 	if !shown {
-		// The band is the controls'; a faint copy at rest says so, and the
-		// row's hover/focus lifts it to full.
-		actions.Opacity(actionHintOpacity).IgnoreInput(true)
+		// Nothing is painted at rest; the reserved width is the only trace.
+		// The row's hover or focus reveals the cluster at full opacity (§24c).
+		actions.Opacity(0).IgnoreInput(true)
 	}
 	actions.Children(func() {
 		if field.CanPin {

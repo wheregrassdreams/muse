@@ -208,7 +208,7 @@ Numbers:
 | `⋯` 26 / r6 / 16 | 28×28 r7 icon button, 16 glyph, tooltip + accessible name |
 | field card 64 / r20 / 18,22 | section eyebrow 28 (10.5/650 `Eyebrow`) + 32-DIP rows, gap 0; 12 between sections |
 | label 14 muted, value 14 primary | label 12.5/450 `SidebarTextQuiet`; value 12.5/500 `t.Text`; empty value 12.5/400 `TextMuted` |
-| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, a 0.45 hint at rest and full on row hover, space kept, tooltip and accessible name |
+| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, invisible at rest and full on row hover/focus, space kept, tooltip and accessible name |
 | tag token 14/r16 | 22-DIP r6 chips, 11/500, `t.Surface` (the mode-chip rank, quieter than a filter chip) |
 | linked-notes label + 15 text | eyebrow `Linked Notes` + count 11/400; 32-DIP rows: 14 icon, 12.5 name, 11 path, 11 count, `RowHover` |
 | empty card 72/r18 | 20 glyph + 13/600 line + 11 eyebrow hint |
@@ -289,11 +289,12 @@ window inset (6), the pane's top line (46) and the closed page's inset (6).
   a **72 DIP label column** (values start on one line for every field),
   12.5/450 quiet label, 12.5/500 value, 11/400 empty value; hover is
   `theme.RowHover`, never `SurfaceHover`;
-- the trailing controls are 24×24 / r6 / 14 glyph icon buttons, painted at
-  **0.45 at rest** so the reserved band reads as the controls' own space, and
-  at full opacity on row hover **or focus within**; their space is kept so the
-  value never moves; `Pin`, `Hide`, `Move Up`, `Move Down` and `Delete` keep
-  their accessible names and tooltips (§24c);
+- the trailing controls are 24×24 / r6 / 14 glyph icon buttons, **invisible at
+  rest** (opacity 0, input ignored) and at full opacity on row hover **or focus
+  within**; their width is kept so the value never moves; `Pin`, `Hide`,
+  `Move Up`, `Move Down` and `Delete` keep their accessible names and tooltips
+  (§24c). The reserved band is the only trace at rest; there is no dimmed
+  cluster and no second mark;
 - tags are 22/r6 chips (`t.Surface`, 11/500), the mode-chip rank, not 16-radius
   pills;
 - `Linked Notes` is the same 32-DIP row: leading glyph, 12.5 name, 11 folder,
@@ -359,7 +360,7 @@ from; "no token" means the language had no value and this pass chose one.
 | 12.5 / 500 | row value | nearest row label rank | yes |
 | 11 / 400 | empty value | §10 quiet ink | |
 | 72 DIP | label column | 4-grid | yes |
-| 0.45 | action hint opacity | nearest quiet rank | yes |
+| 0 / 1 | action opacity at rest / revealed | §24c hidden until the row is current | yes |
 | 28 DIP / 7 | `Edit Type` | chip/row control family | yes (control height) |
 | 8 / 4 DIP | `Edit Type` pad / icon gap | 4-grid | yes |
 | 24 DIP / 6 | row action | nearest icon-button family (20/24) | yes |
@@ -448,8 +449,11 @@ What looking at every frame changed:
   `settingsui.AccentChanged` action with `purple` and asserts the theme the
   shell derived from it, so every frame shows the accent the app uses;
 - the values sat at different x positions after short and long labels. They
-  now share a 72 DIP label column, and the reserved action band carries a
-  0.45 hint at rest instead of being an empty stretch;
+  now share a 72 DIP label column. A 0.45 dimmed cluster was tried and
+  removed after review: five rows of faint Pin/eye icons read as clutter and
+  as disabled controls. The band is now empty at rest and paints only the
+  hovered/focused row's cluster; the render shows no icon at rest and exactly
+  one row's five controls on hover;
 - the card measures **340 DIP** in the render (bordered box x=2108..2788 at
   2×, 680 device px; 338 interior + 1 DIP each side). The crop is 370 DIP
   because it includes 24 DIP of page; the shell column is 350 DIP with the
@@ -470,8 +474,10 @@ Tests that pin the geometry and the ranks:
   rows sit on a 32 pitch, and a short and a long label put their values on one
   column;
 - `properties:TestPanelWearsTheCardAndRowTokens` — 340 pane, 44 header
-  (`ChromeBand`), 12 `CardRadius`, 32/7/8 row, 72 label column, 0.45 action
-  hint, 22/6 chip, 24/6 action;
+  (`ChromeBand`), 12 `CardRadius`, 32/7/8 row, 72 label column, 22/6 chip,
+  24/6 action;
+- `properties:TestRowActionsPaintOnlyWhenTheRowIsRevealed` — zero action pixels
+  at rest on both appearances, ink on the row's hover;
 - `properties:TestSectionLabelsUseTheEyebrow` — 10.5/650 in a 28 row and the
   `Eyebrow` ink follows the appearance;
 - `backlinks:TestCardRowsAndPaperAreTheFamilyNumbers` — 760×480, 44 header, 12
@@ -540,14 +546,16 @@ The visual comes first here, and the compromises are real.
    count, and a second group cannot be added without inventing a noun.
    **Need:** a localized "Details"/"Fields" string, or a written rule that the
    pane title owns the unnamed first group.
-2. **The action band is now hinted, not empty, but it still reserves its
-   width.** The cluster is painted at 0.45 at rest, which fills the right side
-   and stops it reading as a mistake; the value sits on a 72 DIP label column.
-   But the band is still 52 DIP for Pin/Hide and 116 DIP for a reorderable
-   custom field, and at 0.45 a reader can mistake the faint icons for disabled
-   controls. **Need:** an overlay cluster (value runs full width; controls
-   paint over it on hover) or a single 24 DIP overflow control that opens the
-   actions; both are behaviour decisions, not paint.
+2. **The action band is empty at rest again, and still reserves its width.**
+   That is the right reading now that values start on the 122 DIP column: the
+   empty band is the row's trailing margin, and the hovered row shows its
+   cluster. But the band is still 52 DIP for Pin/Hide and 116 DIP for a
+   reorderable custom field, so a row never uses its full width. A single
+   quiet `⋯` at the trailing edge (the reviewer's alternative) would name the
+   affordance without dimming the cluster; I did not add it because it is a new
+   mark with no existing menu target in the row. **Need:** a decision between
+   the reserved margin, a 24 DIP `⋯` that opens the cluster, and an overlay
+   cluster.
 3. **Tags cannot overflow.** A 32-DIP row is one line, so a note with eight tags
    clips them. Today's cards wrapped. There is no "+N" chip and no chip
    overflow component in the app. **Need:** a chip-overflow component, or
@@ -560,13 +568,13 @@ The visual comes first here, and the compromises are real.
    `inlineRenameField`: same row, same glyph, ring only, no buttons. That
    helper is not exported and the sidebar is out of scope here. **Need:** a
    shared inline-field component, then the two icon buttons can go.
-5. **A pinned field only half looks pinned at rest.** The hint paints the pin
-   accent at 0.45 when the field is pinned, but that is a whisper; a reader
-   cannot tell a pinned field from a hoverable one at a glance. §24c's "icon
-   with a tooltip" assumes the icon is fully visible; an active toggle needs an
-   always-on mark. `actionbutton.Selected` exists but is dead state (§16).
-   **Need:** an "active row control" ink rule (full accent at rest?) and a test
-   for it.
+5. **A pinned field looks unpinned at rest.** With the cluster hidden at rest,
+   the accent pin exists only on hover/focus, so a pinned field and an unpinned
+   one are identical in the reading state. §24c's "icon with a tooltip" assumes
+   a visible icon; an active toggle needs an always-on mark somewhere in the
+   row. `actionbutton.Selected` exists but is dead state (§16). **Need:** an
+   "active row control" mark (a pin glyph beside the label? full accent at
+   rest?) and a test for it.
 6. **The pane has no title token.** The 44 band's 13/500 is borrowed from the
    sidebar's identity row; the section eyebrow is 10.5. There is no "pane
    identity" rank, so the outline/assistant panes would each choose again.
@@ -630,6 +638,8 @@ The visual comes first here, and the compromises are real.
     "创建时间" and "Created" and keeps values on one line, but a system row
     reads "Word count" or "Last opened" with an ellipsis when the Hidden
     section is opened. A wider column would push the values away again.
-    **Need:** an adaptive label column measured once from the visible labels,
-    or a two-line label/value row for the system section only.
+    **One-line fix:** measure the longest visible label once in `renderContent`
+    with `c.MeasureText(0, ui.Span{Text: label, Size: rowTextSize, Weight: 450})`,
+    clamp the max to `[48, 96]`, and pass it to `renderField`; a system section
+    that still overflows can take a two-line label/value row.
 

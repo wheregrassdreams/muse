@@ -1,6 +1,7 @@
 package properties
 
 import (
+	"image"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -287,9 +288,6 @@ func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
 	if labelColumnWidth != 72 {
 		t.Fatalf("label column = %v, want 72", labelColumnWidth)
 	}
-	if actionHintOpacity != 0.45 {
-		t.Fatalf("action hint = %v, want 0.45", actionHintOpacity)
-	}
 	if chipHeight != 22 || chipRadius != 6 {
 		t.Fatalf("chip = %v/%v, want the 22/6 mode-chip rank", chipHeight, chipRadius)
 	}
@@ -310,4 +308,72 @@ func TestSectionLabelsUseTheEyebrow(t *testing.T) {
 	if appearance.Eyebrow(false) == appearance.Eyebrow(true) {
 		t.Fatal("the eyebrow token does not follow the appearance")
 	}
+}
+
+// TestRowActionsPaintOnlyWhenTheRowIsRevealed pins the interaction the renders
+// show: the trailing cluster is invisible at rest and paints on the row's
+// hover. The band still reserves its width, but no disabled-looking icons sit
+// there.
+func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
+			state := &state{}
+			model := ViewModel{Fields: []Field{{
+				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
+				Editable: true, Kind: Text, CanPin: true, CanHide: true,
+			}}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				renderPanel(c, state, model, nil)
+			}, 360, 300, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			pin, ok := tester.Find(locales.PropertyPin())
+			if !ok {
+				t.Fatalf("the pin control is missing: %q", tester.Texts())
+			}
+			if got := inkPixels(tester.Image(), pin, th.Background, 2); got != 0 {
+				t.Fatalf("%d action pixels paint at rest, want none", got)
+			}
+			value, ok := tester.Find("Type Note")
+			if !ok {
+				t.Fatalf("the value is missing: %q", tester.Texts())
+			}
+			tester.Move(value.X+value.W/2, value.Y+value.H/2)
+			tester.Frame()
+			wash := blend(appearance.RowHover(th.SurfaceHover), th.Background)
+			if got := inkPixels(tester.Image(), pin, wash, 2); got == 0 {
+				t.Fatal("the pin control does not paint on the row's hover")
+			}
+		})
+	}
+}
+
+// inkPixels counts the pixels of rect that differ from the expected ground.
+func inkPixels(img *image.RGBA, rect ui.Rect, ground ui.Color, tolerance int) int {
+	count := 0
+	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
+		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
+			c := img.RGBAAt(x, y)
+			d := func(a, b uint8) int {
+				v := int(a) - int(b)
+				if v < 0 {
+					return -v
+				}
+				return v
+			}
+			if d(c.R, ground.R) > tolerance || d(c.G, ground.G) > tolerance || d(c.B, ground.B) > tolerance {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func blend(fg, bg ui.Color) ui.Color {
+	a := float32(fg.A) / 255
+	channel := func(f, b uint8) uint8 {
+		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
+	}
+	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
