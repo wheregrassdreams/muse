@@ -3916,3 +3916,19 @@ func PropertyDateFieldLabel() string {
 func PropertyDefaultNoteType() string {
 	return Catalog.Format(i18n.Locale(), "propertyDefaultNoteType", nil)
 }
+
+// ImageOpenPreview says "打开预览"
+// in the language the app shows.
+func ImageOpenPreview() string { return Catalog.Format(i18n.Locale(), "imageOpenPreview", nil) }
+
+// MediaDocumentType says "媒体"
+// in the language the app shows.
+func MediaDocumentType() string { return Catalog.Format(i18n.Locale(), "mediaDocumentType", nil) }
+
+// PropertyDimensions says "尺寸"
+// in the language the app shows.
+func PropertyDimensions() string { return Catalog.Format(i18n.Locale(), "propertyDimensions", nil) }
+
+// PropertyFormat says "格式"
+// in the language the app shows.
+func PropertyFormat() string { return Catalog.Format(i18n.Locale(), "propertyFormat", nil) }

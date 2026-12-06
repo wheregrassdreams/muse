@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-06 · 媒体页（`2c83526a` 计划 → `7842b1ce` / `f52e8e60` / `3b622de4`）
+
+- **发现**：图片页仍是一套自建的“查看器页面”：缩放/平移/适应/全屏在页面上、属性面板选中图片就关闭、图片不是注册类型（`openWorkspacePane` 按路径猜测）；页面的元数据行在后台分栏里会借用当前焦点笔记的投影（截图里笔记页显示“媒体”）。图片页背景用 `t.Background` 而不是 `Paper`，元数据行到内容之间没有笔记的 12 DIP 间距。
+- **改**：注册 `Media` 类型（`Surface/Icon/Previewable/Embeddable`；`IsMediaPath`/`TypeOfPath`；图片扩展从 binary 拒绝改为媒体面）。新增 `framework/pageshell`：`Frame`（页顶、在流头部、元数据高度）、`MetadataRow`、`Render`（Paper、chrome、内容、页顶固定的元数据行）。笔记页把元数据行挂到同一 `MetadataRow`，图片页整页挂 `Render`；页面不再有缩放/适应/全屏，图片点击走已有的 `openImagePreview`，右键复制保留。属性面板新增按类型的 `ProjectMediaViewModel`（文件、尺寸、格式、大小、创建、路径 + backlinks；无 tags/aliases/status、无编辑/新增/YAML），头部写“媒体”，选中图片不再关闭面板。overlay 的控制改为 28/r7、16 DIP 注册图标、2 DIP 间距、40 DIP 等宽读数、安静白色墨阶与缩放极限禁用；overlay 图片改为在窗口内居中（原先用 pane 宽度会在分栏/侧栏下偏移）。tab 模型带 `Type`，无缩略图时用 `wiki-image` 媒体标记。新增 2× 双外观渲染：并排、两侧属性、overlay。
+- **留下**：overlay 的 0.88 半透明背景仍会透出下面页面自己的图片（第二份、不同缩放位置），读起来像两张图；overlay 还没有 over-media 材质 token。媒体文档没有标题/alt/caption 的模型（页面只有类型+图）。`Media` 的 `Name` 仍是英文，页面用 locale 的“媒体”，两处还没有同一个本地化来源。媒体类型目前只收图片，视频/音频未注册。属性行只读，不能给媒体加自定义字段。
+- **下一轮**：给 overlay 背景定一个 token（不透明或模糊），让“仔细看”只有一张图；给媒体文档加 title/alt/caption 的模型与呈现；把类型显示名收进 registry/本地化；视频/音频作为 `Media` 的新扩展与 surface 变体。
+
+---
+
 ## 2026-12-06 · 属性面板 + backlinks（已合 `1ed97c21` → `31f6e8fe`）
 
 - **发现**：属性面板挂在窗口框外、卡中卡、`Pin/Hide` 是文字按钮、`Linked Notes` 居中、自造 pill；backlinks 是另一套弹窗。七项里五项与全站不同。

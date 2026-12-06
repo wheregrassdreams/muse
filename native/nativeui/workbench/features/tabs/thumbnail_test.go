@@ -65,10 +65,13 @@ func TestAnImageTabDrawsItsThumbnailAsTheLeadingIcon(t *testing.T) {
 // the image marker, not the note marker, so a picture never reads as a note
 // before its pixels arrive.
 func TestATabWithoutAThumbnailKeepsItsOwnGlyph(t *testing.T) {
-	if got := tabLeadingIcon(Tab{Image: true}); got != icons.Image() {
-		t.Fatal("an image tab without a thumbnail does not fall back to the image glyph")
+	if got := tabLeadingIcon(Tab{Image: true, Type: "media"}); got != icons.WikiImage() {
+		t.Fatal("a media tab without a thumbnail does not fall back to the registered media mark")
 	}
-	if got := tabLeadingIcon(Tab{}); got != icons.Note() {
+	if got := tabLeadingIcon(Tab{Type: "markdown"}); got != icons.Note() {
 		t.Fatal("a note tab without a thumbnail does not fall back to the note glyph")
+	}
+	if icons.WikiImage() == icons.Note() {
+		t.Fatal("the media mark and the note mark are the same shape")
 	}
 }

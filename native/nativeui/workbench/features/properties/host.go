@@ -22,11 +22,13 @@ type PreferenceStore interface {
 }
 
 // Projection is a host-provided snapshot prepared from document/frontmatter
-// and application/document APIs. The properties feature only presents it.
+// and application/document APIs. The properties feature only presents it. Kind
+// is which projector produced the model; the view never re-derives it.
 type Projection struct {
 	Model            ViewModel
 	YAMLSource       string
 	Markdown         bool
+	Kind             DocumentKind
 	FrontmatterValid bool
 }
 
@@ -118,7 +120,11 @@ func (h *Host) Preferences() map[string]FieldPreference {
 }
 
 func (h *Host) Enabled() bool {
-	return h != nil && h.projection().Markdown
+	if h == nil {
+		return false
+	}
+	projection := h.projection()
+	return projection.Kind != NoDocument || projection.Markdown
 }
 
 func (h *Host) FrontmatterValid() bool {
@@ -131,6 +137,7 @@ func (h *Host) FrontmatterValid() bool {
 // three, so asking costs one parse of the document.
 type PageFacts struct {
 	Markdown         bool
+	Media            bool
 	SummaryRow       bool
 	FrontmatterValid bool
 }
@@ -145,9 +152,11 @@ func (h *Host) PageFacts() PageFacts {
 	}
 	projection := h.projection()
 	model := h.state.project(projection.Model)
+	projected := projection.Kind != NoDocument || projection.Markdown
 	return PageFacts{
 		Markdown:         projection.Markdown,
-		SummaryRow:       projection.Markdown && (model.DocumentType != "" || model.BacklinkCount > 0 || len(model.Summary) > 0),
+		Media:            projection.Kind == MediaDocument,
+		SummaryRow:       projected && (model.DocumentType != "" || model.BacklinkCount > 0 || len(model.Summary) > 0),
 		FrontmatterValid: projection.FrontmatterValid,
 	}
 }

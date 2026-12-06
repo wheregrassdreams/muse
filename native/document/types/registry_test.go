@@ -32,9 +32,10 @@ func TestLookupKnownAndFallback(t *testing.T) {
 	if tp, ok := r.Lookup(".rs"); !ok || tp.ID != "text" {
 		t.Errorf(".rs -> %v %v, want the text fallback", tp, ok)
 	}
-	// A binary extension is refused.
-	if tp, ok := r.Lookup(".png"); ok {
-		t.Errorf(".png -> %v, want not openable", tp)
+	// A registered binary format resolves to its own type, not the text
+	// fallback and not a refusal.
+	if tp, ok := r.Lookup(".png"); !ok || tp.ID != "media" || tp.Surface != MediaSurface {
+		t.Errorf(".png -> %v %v, want the media type", tp, ok)
 	}
 }
 
@@ -52,10 +53,44 @@ func TestResolveSelectsParserWithoutParsing(t *testing.T) {
 	}
 }
 
-func TestResolveRefusesBinary(t *testing.T) {
+func TestResolveSelectsMediaWithoutAParser(t *testing.T) {
 	r := NewRegistry()
-	if _, err := r.Resolve("logo.png"); err == nil {
-		t.Error("opening logo.png succeeded, want an error")
+	tp, err := r.Resolve("logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tp.ID != "media" || tp.Editable || tp.Parser != "" || tp.Surface != MediaSurface {
+		t.Errorf("type = %+v, want a read-only media type with no parser", tp)
+	}
+	if tp.Icon != "wiki-image" || !tp.Previewable {
+		t.Errorf("media type = %+v, want the image mark and a preview overlay", tp)
+	}
+}
+
+func TestMediaOwnsTheEngineImageSet(t *testing.T) {
+	r := NewRegistry()
+	for _, ext := range ImageExtensions() {
+		tp, ok := r.Lookup(ext)
+		if !ok || tp.ID != "media" || tp.Surface != MediaSurface {
+			t.Errorf("%s -> %+v %v, want the media type", ext, tp, ok)
+		}
+		if !IsMediaPath("picture" + ext) {
+			t.Errorf("IsMediaPath(picture%s) = false", ext)
+		}
+	}
+	if IsMediaPath("note.md") || IsMediaPath("archive.zip") {
+		t.Fatal("a note or an unclaimed binary was classified as media")
+	}
+}
+
+// The note surface is what makes a tab a note; the type registry is the only
+// place that answer lives.
+func TestNoteTypesDeclareTheNoteSurface(t *testing.T) {
+	for _, path := range []string{"note.md", "readme.txt", "main.go"} {
+		tp := TypeOfPath(path)
+		if tp == nil || tp.Surface != NoteSurface {
+			t.Errorf("%s -> %+v, want the note surface", path, tp)
+		}
 	}
 }
 
@@ -65,6 +100,8 @@ func TestRegisterOverrides(t *testing.T) {
 	r.Register(&Type{ID: "diary", Name: "Diary", Extensions: []string{".diary"}})
 	if tp, ok := r.Lookup(".diary"); !ok || tp.ID != "diary" {
 		t.Errorf(".diary -> %v %v, want diary", tp, ok)
+	} else if tp.Surface != NoteSurface {
+		t.Errorf("a plugin type with no surface = %q, want the note surface", tp.Surface)
 	}
 }
 

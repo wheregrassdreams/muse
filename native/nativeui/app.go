@@ -174,8 +174,12 @@ type App struct {
 	// imageDocument is the focused-pane viewer an external caller can still
 	// ask for (the assistant's "open this image" effect). An image note opened
 	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
-	imageDocument        *imagedocumentui.Controller
-	imagePanes           map[workspace.PaneID]*paneImage
+	imageDocument *imagedocumentui.Controller
+	imagePanes    map[workspace.PaneID]*paneImage
+	// mediaSizes caches a media document's intrinsic size by path. The
+	// properties sheet asks once per frame while it is open; a header read per
+	// frame would be a file read per frame.
+	mediaSizes           sync.Map
 	documentSave         *noteeditor.SaveActions
 	quickOpen            *quickopenui.Controller
 	mermaidPreviewHandle hostingui.Handle
@@ -668,11 +672,18 @@ func NewWithDependencies(deps Dependencies) *App {
 	}
 	a.propertiesPanel = propertypanel.NewNativeHost(propertypanel.NativePorts{
 		Configuration: deps.Configuration,
-		CurrentPath:   a.documentPath,
+		CurrentPath:   a.activeDocumentPath,
 		Document: func() (string, string) {
+			// The projection describes the document the window shows, note or
+			// media. A media document has no source to parse; its facts come
+			// from the filesystem.
+			if a.imageDocumentOpen() {
+				return a.imageDocumentPath(), ""
+			}
 			return a.documentPath(), a.documentSource()
 		},
-		Metadata: a.metadataReader,
+		Metadata:        a.metadataReader,
+		MediaDimensions: a.mediaDimensions,
 		Backlinks: func(string) []propertypanel.BacklinkSource {
 			sources := a.currentBacklinkSources()
 			result := make([]propertypanel.BacklinkSource, len(sources))
@@ -841,10 +852,13 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	if a == nil || a.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
-	// An image pane is a document of its own: the image viewer renders the tab
-	// body, and the note editor never sees the picture's bytes.
-	if request.Path != "" && doctypes.IsImagePath(request.Path) {
-		return a.openImagePane(request)
+	// A media document is a document of its own: the composition root asks the
+	// registry which surface the type opens in, and the media surface renders
+	// the tab body. The note editor never sees the file's bytes.
+	if request.Path != "" {
+		if tp := doctypes.TypeOfPath(request.Path); tp != nil && tp.Surface == doctypes.MediaSurface {
+			return a.openImagePane(request)
+		}
 	}
 	note := document.NewNote("", "", document.RevisionOf(""))
 	if request.Path != "" {
@@ -1743,14 +1757,18 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 }
 
 func (a *App) currentBacklinkSources() []vaultlinks.BacklinkSource {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready {
-		return nil
-	}
 	path := a.documentPath()
 	if a.imageDocumentOpen() && a.imageDocumentPath() != "" {
 		path = a.imageDocumentPath()
 	}
-	if path == "" {
+	return a.backlinkSourcesFor(path)
+}
+
+// backlinkSourcesFor answers for one path, not for whichever document happens
+// to be focused: a background picture pane draws its own metadata line while
+// a note is active, and it must not borrow the note's links.
+func (a *App) backlinkSourcesFor(path string) []vaultlinks.BacklinkSource {
+	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || path == "" {
 		return nil
 	}
 	return a.vault.BacklinkSourcesForDocument(path)

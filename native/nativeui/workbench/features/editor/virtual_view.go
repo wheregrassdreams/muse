@@ -25,6 +25,7 @@ import (
 	"muse/nativeui/workbench/framework/components/blockactions"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
+	"muse/nativeui/workbench/framework/pageshell"
 	"muse/nativeui/workbench/framework/zlayers"
 )
 
@@ -589,7 +590,7 @@ const (
 	// four grid cells were taken out of it, which leaves the first line
 	// directly under that strip.
 	pageInset       = 0
-	metadataToTitle = 12
+	metadataToTitle = pageshell.MetadataGap
 	titleToBody     = 16
 )
 
@@ -792,13 +793,15 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					// the chrome. It keeps its own drawn height, so a header
 					// with nothing to show leaves no gap above the title.
 					ui.Box(c).Height(max(e.opts.TopInset, 0) + pageInset).Shrink(0)
-					// The slot centers the row as the drawn text is centered,
-					// rather than repeating a column the editor has only measured
-					// after a frame: the first frame's passes have no width, and
-					// a margin computed there put the row beside its column.
-					ui.Row(c).Key("document-header").ZIndex(zlayers.Content.Stack()).FillWidth().Shrink(0).Padding(0, e.columnPadX()).Justify(ui.Center).Children(func() {
-						ui.Column(c).Bind(&e.headerHandle).Grow(1).MaxWidth(e.columnMaxWidth()).Children(func() { e.opts.Header(c) })
+					// The row is the page shell's, so the note and the media
+					// page put their metadata on one column and one line. The
+					// editor still owns the measured column and the header
+					// handle: the first frame's passes have no width, and a
+					// margin computed there would put the row beside its text.
+					row := pageshell.MetadataRow(c, e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
+						column.Bind(&e.headerHandle).Children(func() { e.opts.Header(c) })
 					})
+					row.Key("document-header").ZIndex(zlayers.Content.Stack())
 					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is

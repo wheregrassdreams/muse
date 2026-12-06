@@ -2,6 +2,7 @@ package properties
 
 import (
 	"testing"
+	"time"
 
 	"muse/document/frontmatter"
 )
@@ -65,5 +66,60 @@ func TestProjectViewModelStopsAtProjectionError(t *testing.T) {
 	model := ProjectViewModel(ProjectionInput{Title: "Properties", Error: "invalid frontmatter"})
 	if model.Error != "invalid frontmatter" || len(model.Fields) != 0 || len(model.Backlinks) != 0 {
 		t.Fatalf("error projection = %+v", model)
+	}
+}
+
+// TestProjectMediaViewModelOwnsTheMediaRows: the media projection is its own
+// per-type model. It carries the file facts, no frontmatter fields and no
+// editable rows, and marks itself so the header does not offer note commands.
+func TestProjectMediaViewModelOwnsTheMediaRows(t *testing.T) {
+	created := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
+	model := ProjectMediaViewModel(MediaProjectionInput{
+		Title:        "Media",
+		DocumentType: "Media",
+		Facts: MediaFacts{
+			Path: "/vault/Attachments/landscape.webp", Width: 1600, Height: 900,
+			Format: "webp", Size: 2 * 1024 * 1024, CreatedAt: created,
+		},
+		Backlinks: []BacklinkSource{{Path: "Home.md", Offset: 4, Count: 1}},
+	})
+	if !model.Media || model.Title != "Media" || model.DocumentType != "Media" {
+		t.Fatalf("media model = %+v", model)
+	}
+	keys := make(map[string]Field, len(model.Fields))
+	for _, field := range model.Fields {
+		keys[field.Key] = field
+		if field.Editable || field.CanPin || field.CanHide || field.CanReorder {
+			t.Errorf("row %q is editable; a media document has no frontmatter", field.Key)
+		}
+		if field.Icon == "" {
+			t.Errorf("row %q has no registered mark", field.Key)
+		}
+	}
+	for _, key := range []string{"media-name", "media-dimensions", "media-format", "media-size", "media-created", "media-path"} {
+		if _, ok := keys[key]; !ok {
+			t.Errorf("media projection is missing %q: %+v", key, model.Fields)
+		}
+	}
+	for _, noteKey := range []string{"type", "tags", "aliases", "status"} {
+		if _, ok := keys[noteKey]; ok {
+			t.Errorf("media projection leaked note field %q", noteKey)
+		}
+	}
+	if got := keys["media-dimensions"].DisplayValue; got != "1600 × 900" {
+		t.Errorf("dimensions = %q, want 1600 × 900", got)
+	}
+	if got := keys["media-format"].DisplayValue; got != "WEBP" {
+		t.Errorf("format = %q, want WEBP", got)
+	}
+	if got := keys["media-size"].DisplayValue; got != "2.0 MB" {
+		t.Errorf("size = %q, want 2.0 MB", got)
+	}
+	if model.BacklinkCount != 1 || model.Backlinks[0].Label != "Home" {
+		t.Errorf("media backlinks = %+v count=%d", model.Backlinks, model.BacklinkCount)
+	}
+	if len(model.HiddenFields) != 0 || len(model.SystemFields) != 0 || len(model.Summary) != 0 {
+		t.Errorf("media projection gained note groups: hidden=%v system=%v summary=%v",
+			model.HiddenFields, model.SystemFields, model.Summary)
 	}
 }

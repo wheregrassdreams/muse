@@ -10,12 +10,12 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"muse/locales"
 	"muse/nativeui/workbench/features/imagedocument"
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	"muse/platform/filesystem/imagefiles"
@@ -355,15 +355,15 @@ func TestAnImageTabRendersInATornOutWindow(t *testing.T) {
 	if view.HasText("无法解码此图片格式") {
 		t.Fatal("the torn-out window rendered the image as undecodable")
 	}
-	zoomed := false
-	for _, text := range view.Texts() {
-		if strings.Contains(text, "%") {
-			zoomed = true
-			break
-		}
+	// The torn-out media page is a document, not a viewer: its picture opens
+	// the overlay, and the zoom/fit controls are not on the page.
+	if !view.HasText(locales.ImageOpenPreview()) {
+		t.Fatalf("the torn-out window has no media picture: %q", view.Texts())
 	}
-	if !zoomed {
-		t.Fatalf("the torn-out window has no image viewer controls: %q", view.Texts())
+	for _, label := range []string{locales.ImageZoomOut(), locales.ImageZoomIn(), locales.ImageFitWindow()} {
+		if view.HasText(label) {
+			t.Fatalf("the torn-out media page still shows the %q control", label)
+		}
 	}
 }
 

@@ -1,11 +1,24 @@
 package properties
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"muse/document/frontmatter"
 	"muse/locales"
+)
+
+// DocumentKind is what a projection describes. The panel renders the model it
+// receives; the host picks the projector from the registered document type, so
+// the view never branches on a path or an extension.
+type DocumentKind uint8
+
+const (
+	NoDocument DocumentKind = iota
+	NoteDocument
+	MediaDocument
 )
 
 // FieldPreference is the presentation-relevant subset of persisted property
@@ -106,6 +119,71 @@ func ProjectViewModel(input ProjectionInput) ViewModel {
 			DisplayValue: input.LastOpened, Kind: Date, System: true,
 		})
 	}
+	for _, source := range input.Backlinks {
+		model.Backlinks = append(model.Backlinks, Backlink{
+			Path: source.Path, Label: backlinkLabel(source.Path), Offset: source.Offset, Count: source.Count,
+		})
+	}
+	model.BacklinkCount = len(model.Backlinks)
+	return model
+}
+
+// MediaFacts are the file facts a media document shows instead of frontmatter.
+// Collection stays with the host; the projector owns labels, value formatting
+// and row order.
+type MediaFacts struct {
+	Path          string
+	Width, Height int
+	Format        string
+	Size          int64
+	CreatedAt     time.Time
+	ModifiedAt    time.Time
+}
+
+// MediaProjectionInput is a complete media projection: the document facts and
+// its backlinks. A picture has no authored properties, so there is no
+// Projection, no YAML source and no hidden field set.
+type MediaProjectionInput struct {
+	Title        string
+	DocumentType string
+	Facts        MediaFacts
+	Backlinks    []BacklinkSource
+}
+
+// ProjectMediaViewModel builds the panel's media model. Every row is
+// read-only: there is no frontmatter to reorder, pin or hide. The rows are the
+// same 32 DIP row language as a note's, with the registered mark carried per
+// field so the view never picks an icon from the document kind.
+func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
+	model := ViewModel{
+		Title:        input.Title,
+		DocumentType: input.DocumentType,
+		Media:        true,
+	}
+	add := func(key, label, value, icon string, kind FieldKind) {
+		if strings.TrimSpace(value) == "" {
+			return
+		}
+		model.Fields = append(model.Fields, Field{
+			Key: key, Label: label, Value: value, DisplayValue: value,
+			Kind: kind, Icon: icon, System: true,
+		})
+	}
+	facts := input.Facts
+	add("media-name", locales.PropertyFileName(), filepath.Base(facts.Path), "file-text", Text)
+	if facts.Width > 0 && facts.Height > 0 {
+		add("media-dimensions", locales.PropertyDimensions(),
+			fmt.Sprintf("%d × %d", facts.Width, facts.Height), "image", Text)
+	}
+	add("media-format", locales.PropertyFormat(), strings.ToUpper(facts.Format), "file", Text)
+	if facts.Size > 0 {
+		add("media-size", locales.PropertyFileSize(), formatSize(facts.Size), "file", Text)
+	}
+	if !facts.CreatedAt.IsZero() {
+		add("media-created", locales.PropertyCreationDate(),
+			locales.PropertyDateTime(facts.CreatedAt.Local()), "calendar", Date)
+	}
+	add("media-path", locales.PropertyPath(), facts.Path, "folder", Text)
 	for _, source := range input.Backlinks {
 		model.Backlinks = append(model.Backlinks, Backlink{
 			Path: source.Path, Label: backlinkLabel(source.Path), Offset: source.Offset, Count: source.Count,

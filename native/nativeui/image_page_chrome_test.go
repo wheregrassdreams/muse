@@ -49,27 +49,43 @@ func TestImagePageChromeMatchesANotePage(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
+	mediaType, ok := tt.Find(locales.MediaDocumentType())
+	if !ok {
+		t.Fatalf("the media page shows no type label; texts=%v", tt.Texts())
+	}
 	imageBox, ok := tt.Find(backlinks)
 	if !ok {
-		t.Fatalf("the image page shows no %q; texts=%v", backlinks, tt.Texts())
+		t.Fatalf("the media page shows no %q; texts=%v", backlinks, tt.Texts())
 	}
-	// A picture has no frontmatter type, so its line starts with the count;
-	// the note's line starts with the type. Both start on the page column, and
-	// the counts share a baseline.
-	if math.Abs(float64(imageBox.X-lineStart.X)) > 0.5 || math.Abs(float64(imageBox.Y-noteBox.Y)) > 0.5 {
-		t.Fatalf("the image line starts at %.1f,%.1f; the note line at %.1f,%.1f",
-			imageBox.X, imageBox.Y, lineStart.X, noteBox.Y)
+	// Both pages start their line with their type on the page column, and
+	// both counts keep the same row, type size and ink. The counts do not
+	// share x once the media line has a type of its own; the type labels do.
+	if math.Abs(float64(mediaType.X-lineStart.X)) > 0.5 || math.Abs(float64(mediaType.Y-lineStart.Y)) > 0.5 {
+		t.Fatalf("the media line starts at %.1f,%.1f; the note line at %.1f,%.1f",
+			mediaType.X, mediaType.Y, lineStart.X, lineStart.Y)
 	}
 	if imageBox.W != noteBox.W || imageBox.H != noteBox.H {
-		t.Fatalf("the count is %.1f×%.1f on the image page and %.1f×%.1f on the note page",
+		t.Fatalf("the count is %.1f×%.1f on the media page and %.1f×%.1f on the note page",
 			imageBox.W, imageBox.H, noteBox.W, noteBox.H)
 	}
-
-	fullscreen, ok := tt.Find(locales.ImagePreviewTitle())
-	if !ok {
-		t.Fatalf("the image page shows no fullscreen control; texts=%v", tt.Texts())
+	if imageBox.Y != noteBox.Y {
+		t.Fatalf("the media count sits at y=%.1f, the note count at y=%.1f", imageBox.Y, noteBox.Y)
 	}
-	if got := fullscreen.X + fullscreen.W; got != headerRight {
-		t.Fatalf("the controls end at %.1f, the note header's controls at %.1f", got, headerRight)
+
+	// The page is a document, not a viewer: the view controls belong to the
+	// overlay. The document header's own info control still ends on the same
+	// column as the note's.
+	if _, ok := tt.Find(locales.ImageZoomIn()); ok {
+		t.Fatal("the media page still shows a zoom-in control")
+	}
+	if _, ok := tt.Find(locales.ImagePreviewTitle()); ok {
+		t.Fatal("the media page still shows a fullscreen control")
+	}
+	mediaMore, ok := tt.Find(locales.DocumentMore())
+	if !ok {
+		t.Fatalf("the media header shows no %q", locales.DocumentMore())
+	}
+	if got := mediaMore.X + mediaMore.W; got != headerRight {
+		t.Fatalf("the media header's controls end at %.1f, the note header's at %.1f", got, headerRight)
 	}
 }

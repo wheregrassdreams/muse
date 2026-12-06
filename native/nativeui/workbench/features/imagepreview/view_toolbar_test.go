@@ -1,25 +1,23 @@
 package imagepreview
 
 import (
-	"image"
 	"math"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/theme"
 )
 
 const (
 	testWindowW = 900
 	testWindowH = 600
 	testInset   = 16
-	testGap     = 8
-	testButton  = 30
-	testZoomW   = 46
+	testGap     = 2
+	testButton  = 28
+	testZoomW   = 40
 )
 
 func previewModel() ViewModel {
@@ -127,7 +125,7 @@ func TestToolbarFallsBackToTheSourceBaseName(t *testing.T) {
 }
 
 func TestToolbarDropsTheFolderLineWhenTheTitleHasNoRoom(t *testing.T) {
-	// 300 DIPs leave the title 62 beside the 198 DIP command row, under the
+	// 300 DIPs leave the title 42 beside the 160 DIP command row, under the
 	// 120 it needs for a second line.
 	tt, _ := renderPreviewAt(t, previewModel(), 300, 400)
 	if tt.HasText("/vault/Attachments") {
@@ -138,6 +136,9 @@ func TestToolbarDropsTheFolderLineWhenTheTitleHasNoRoom(t *testing.T) {
 	}
 }
 
+// TestToolbarControlsSitInOneRowAtTheTopRight pins the family C rank: four
+// 28 DIP squares and the 40 DIP readout, a 2 DIP gap, the top inset and the
+// right inset.
 func TestToolbarControlsSitInOneRowAtTheTopRight(t *testing.T) {
 	tt, _ := renderPreview(t, previewModel())
 	controls := []struct {
@@ -169,6 +170,9 @@ func TestToolbarControlsSitInOneRowAtTheTopRight(t *testing.T) {
 	if right := testWindowW - (previous.X + previous.W); !nearly(right, testInset) {
 		t.Fatalf("controls end %v DIPs from the right edge, want %d", right, testInset)
 	}
+	if got, want := controlsWidth(), float32(160); !nearly(got, want) {
+		t.Fatalf("controlsWidth = %v, want %v", got, want)
+	}
 }
 
 func TestToolbarButtonsEmitTheirTypedActions(t *testing.T) {
@@ -194,6 +198,66 @@ func TestToolbarButtonsEmitTheirTypedActions(t *testing.T) {
 		}
 		if got[0].Kind != tc.want.Kind || !nearly(got[0].Scale, tc.want.Scale) {
 			t.Fatalf("click %q emitted %+v, want %+v", tc.label, got[0], tc.want)
+		}
+	}
+}
+
+// TestSpentZoomControlTakesNoPress: the limit is the transform's own, and a
+// spent control keeps its shape with faded ink but dispatches nothing.
+func TestSpentZoomControlTakesNoPress(t *testing.T) {
+	vm := previewModel()
+	vm.Zoom = viewport.MaxZoom
+	tt, actions := renderPreview(t, vm)
+	*actions = (*actions)[:0]
+	_ = tt.Click(locales.ImageZoomIn())
+	tt.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("the spent zoom-in dispatched %+v", *actions)
+	}
+	if err := tt.Click(locales.ImageZoomOut()); err != nil {
+		t.Fatalf("the live zoom-out is unpressable: %v", err)
+	}
+	tt.Frame()
+	if got := *actions; len(got) != 1 || got[0].Kind != ZoomBy || !nearly(got[0].Scale, 1/zoomStep) {
+		t.Fatalf("live zoom-out emitted %+v", got)
+	}
+
+	vm.Zoom = viewport.MinZoom
+	tt, actions = renderPreview(t, vm)
+	*actions = (*actions)[:0]
+	_ = tt.Click(locales.ImageZoomOut())
+	tt.Frame()
+	if len(*actions) != 0 {
+		t.Fatalf("the spent zoom-out dispatched %+v", *actions)
+	}
+}
+
+// TestControlInkIsTheOverlayLadder checks the three steps the toolbar paints:
+// quiet white at rest, brighter under the pointer, faded when spent.
+func TestControlInkIsTheOverlayLadder(t *testing.T) {
+	rest, hover, spent := controlInk(false, true), controlInk(true, true), controlInk(false, false)
+	if rest.A >= hover.A {
+		t.Fatalf("rest ink %+v is not quieter than hover %+v", rest, hover)
+	}
+	if spent.A > rest.A {
+		t.Fatalf("spent ink %+v is louder than rest %+v", spent, rest)
+	}
+	if controlSize != 28 || controlRadius != 7 || controlGlyph != 16 {
+		t.Fatalf("control rank = %v/%v/%v, want 28/7/16", controlSize, controlRadius, controlGlyph)
+	}
+}
+
+// TestToolbarControlsUseRegisteredMarks: the four commands are the icon
+// registry's marks, not font characters.
+func TestToolbarControlsUseRegisteredMarks(t *testing.T) {
+	for name, icon := range map[string]*ui.SVG{
+		"minus":     icons.Minus(),
+		"plus-mark": icons.PlusMark(),
+		"fit":       icons.FitWindow(),
+		"close":     icons.CloseMark(),
+	} {
+		if icon == nil {
+			t.Fatalf("%s does not resolve", name)
 		}
 	}
 }
@@ -266,57 +330,5 @@ func TestPreviewKeepsEscapeAndDragGestures(t *testing.T) {
 	}
 	if !nearly(got[1].DX, 20) || !nearly(got[1].DY, 20) {
 		t.Fatalf("pan = (%v, %v), want the 20 DIP drag", got[1].DX, got[1].DY)
-	}
-}
-
-func pixelColor(img *image.RGBA, x, y int) ui.Color {
-	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
-}
-
-// frostedFill draws one shared action button over backdrop and returns its
-// centre pixel, so a test can compare a toolbar button with the token's own
-// glass on the same colour.
-func frostedFill(t *testing.T, backdrop ui.Color, frost actionbutton.Frost) ui.Color {
-	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, ui.LightTheme()).Fill().Background(backdrop).Children(func() {
-			actionbutton.Render(c, actionbutton.Model{
-				Key: "fill", Label: "Fill", Shape: actionbutton.Squircle, Frost: frost,
-			}).Absolute().Left(20).Top(20)
-		})
-	}, 80, 80)
-	tt.SetScale(1)
-	return pixelColor(tt.Image(), 35, 35)
-}
-
-func TestToolbarControlsPaintTheActionButtonFill(t *testing.T) {
-	// The preview's backdrop is dark in both appearances, so the buttons keep
-	// the light paper either way; clear glass lets a photo behind them read.
-	for _, dark := range []bool{false, true} {
-		tt, _ := renderPreviewMode(t, previewModel(), testWindowW, testWindowH, dark)
-		button := findControl(t, tt, locales.ImageZoomIn())
-		img := tt.Image()
-
-		backdrop := pixelColor(img, 4, 4)
-		fill := pixelColor(img, int(button.X+button.W/2), int(button.Y+4))
-		plain := theme.Paper(false).Alpha(actionbutton.FillOpacity).Over(backdrop)
-		if fill == plain {
-			t.Fatalf("dark=%v button fill = %+v, the plain paper blend: the toolbar is not frosted", dark, fill)
-		}
-		want := frostedFill(t, backdrop, actionbutton.FrostClear)
-		for _, channel := range [][2]uint8{{fill.R, want.R}, {fill.G, want.G}, {fill.B, want.B}} {
-			if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {
-				t.Fatalf("dark=%v button fill = %+v, want the token's clear glass over the backdrop (%+v)",
-					dark, fill, want)
-			}
-		}
-		if fill.R < backdrop.R+100 {
-			t.Fatalf("dark=%v button fill = %+v, barely above the backdrop %+v; want a light square, not bare text", dark, fill, backdrop)
-		}
-		outside := pixelColor(img, int(button.X)-4, int(button.Y+button.H/2))
-		if outside.R > backdrop.R+1 {
-			t.Fatalf("dark=%v pixel left of the button = %+v, want the backdrop %+v", dark, outside, backdrop)
-		}
 	}
 }

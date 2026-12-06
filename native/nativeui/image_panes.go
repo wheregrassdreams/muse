@@ -2,11 +2,14 @@ package nativeui
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
 
+	doctypes "muse/document/types"
 	"muse/locales"
+	"muse/markdown/images"
 	imagedocumentui "muse/nativeui/workbench/features/imagedocument"
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -84,15 +87,15 @@ func (a *App) imagePanePath(pane workspace.PaneID) string {
 	return open.path
 }
 
-// selectImageDocument makes the image the app's selected document. Choosing a
-// picture closes the property editor, as the focused-pane viewer did: an image
-// has no frontmatter to edit.
+// selectImageDocument makes the media document the app's selected document.
+// The properties sheet is not closed: a media document has its own projection,
+// and switching to it re-projects the open sheet from a note's facts to the
+// picture's. The panel stays where the reader left it.
 func (a *App) selectImageDocument(path string) {
 	if a == nil {
 		return
 	}
 	if a.propertiesPanel != nil {
-		a.propertiesPanel.Close()
 		a.propertiesPanel.CancelEdit()
 	}
 	if path != "" {
@@ -100,18 +103,22 @@ func (a *App) selectImageDocument(path string) {
 	}
 }
 
-// imageSurfaceOptions is the surface the image viewer draws in either home: the
-// focused-pane viewer and an image tab share the header, backlinks, fullscreen
-// and copy actions, so only the placement differs.
+// imageSurfaceOptions is the surface the media document draws in either home:
+// the focused-pane viewer and a media tab share the header, metadata line,
+// backlinks, preview and copy actions, so only the placement differs.
 func (a *App) imageSurfaceOptions() imagedocumentui.SurfaceOptions {
 	return imagedocumentui.SurfaceOptions{
-		Header:        func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
-		HeaderHeight:  func(c *ui.Context) float32 { return a.headerH(c) },
-		HeaderFloats:  func() bool { return a.flat },
-		PageTopInset:  func(c *ui.Context) float32 { return a.pageTopInset(c) },
-		BacklinkCount: func() int { return len(a.currentBacklinkSources()) },
+		Header:       func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
+		HeaderHeight: func(c *ui.Context) float32 { return a.headerH(c) },
+		HeaderFloats: func() bool { return a.flat },
+		PageTopInset: func(c *ui.Context) float32 { return a.pageTopInset(c) },
+		// The line above the page is the note's component. It is projected from
+		// this pane's own path, not from the active document: a background
+		// picture pane must not wear the focused note's type or links.
+		DocumentType:  func() string { return locales.MediaDocumentType() },
+		BacklinkCount: func(path string) int { return len(a.backlinkSourcesFor(path)) },
 		OnBacklinks:   a.openLinks,
-		OnFullscreen:  a.openImagePreview,
+		OnOpenPreview: a.openImagePreview,
 		OnCopy:        a.copyImageObject,
 	}
 }
@@ -159,4 +166,47 @@ func (a *App) activeDocumentPath() string {
 		return path
 	}
 	return a.imagePanePath(a.activeViewPane())
+}
+
+// documentType is the registered type of the document the window shows. The
+// header, the tab and the properties projection read this answer rather than
+// re-deriving a kind from a path or a file extension.
+func (a *App) documentType() *doctypes.Type {
+	if a == nil {
+		return nil
+	}
+	return doctypes.TypeOfPath(a.activeDocumentPath())
+}
+
+func (a *App) documentTypeID() string {
+	if tp := a.documentType(); tp != nil {
+		return tp.ID
+	}
+	return ""
+}
+
+// mediaDimensions reads a picture's intrinsic size from its header, once per
+// path. It is the properties sheet's dimensions row; the page itself already
+// holds the decoded bitmap and does not call this.
+func (a *App) mediaDimensions(path string) (int, int, bool) {
+	if a == nil || path == "" {
+		return 0, 0, false
+	}
+	if cached, ok := a.mediaSizes.Load(path); ok {
+		size := cached.(mediaSize)
+		return size.width, size.height, size.ok
+	}
+	size := mediaSize{}
+	if data, err := os.ReadFile(path); err == nil {
+		if point, ok := images.IntrinsicSize(data); ok {
+			size.width, size.height, size.ok = point.X, point.Y, true
+		}
+	}
+	a.mediaSizes.Store(path, size)
+	return size.width, size.height, size.ok
+}
+
+type mediaSize struct {
+	width, height int
+	ok            bool
 }

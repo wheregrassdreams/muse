@@ -2,7 +2,9 @@ package properties
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	applicationconfig "muse/application/config"
@@ -21,9 +23,13 @@ type NativePorts struct {
 	CurrentPath   func() string
 	Document      func() (path, source string)
 	Metadata      documentapp.MetadataReader
-	Backlinks     func(path string) []BacklinkSource
-	Route         ActionPort
-	Invalidate    func()
+	// MediaDimensions reads a media file's intrinsic size from its header. A
+	// picture's dimensions are a document fact, not a decode: the host may
+	// cache the answer.
+	MediaDimensions func(path string) (width, height int, ok bool)
+	Backlinks       func(path string) []BacklinkSource
+	Route           ActionPort
+	Invalidate      func()
 }
 
 type NativeAdapter struct{ ports NativePorts }
@@ -44,15 +50,22 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 		return Projection{}
 	}
 	path, source := a.ports.Document()
-	// The projection describes the note, never a surface stacked over it: an
-	// image document has no properties, and its presence must not turn the
-	// note behind it into "not Markdown".
-	markdown := path != "" && types.IsMarkdownPath(path)
+	if path == "" {
+		return Projection{}
+	}
+	// The registered type decides the projector. A picture is not “a note that
+	// failed the Markdown test”; it is the media surface, and its facts are
+	// filesystem facts rather than frontmatter.
+	if tp := types.TypeOfPath(path); tp != nil && tp.Surface == types.MediaSurface {
+		return a.projectMedia(path)
+	}
+	markdown := types.IsMarkdownPath(path)
 	projection := Projection{Markdown: markdown, FrontmatterValid: true}
 	if !markdown {
 		projection.Model = ProjectViewModel(ProjectionInput{Title: locales.PropertyTitle()})
 		return projection
 	}
+	projection.Kind = NoteDocument
 
 	snapshot := documentapp.InspectDocumentProperties(source, path, a.ports.Metadata)
 	parsed := snapshot.Frontmatter
@@ -80,6 +93,45 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	}
 	projection.Model = ProjectViewModel(input)
 	return projection
+}
+
+func (a *NativeAdapter) projectMedia(path string) Projection {
+	facts := MediaFacts{
+		Path:   path,
+		Format: strings.TrimPrefix(strings.ToUpper(filepath.Ext(path)), "."),
+	}
+	if a.ports.Metadata != nil {
+		if metadata, err := a.ports.Metadata.ReadMetadata(path); err == nil {
+			facts.Size = metadata.Size
+			facts.CreatedAt = metadata.CreatedAt
+			facts.ModifiedAt = metadata.ModifiedAt
+		}
+	} else if info, err := os.Stat(path); err == nil {
+		// A fixture, or a host that wired its metadata reader after this port
+		// was built, still gets the two facts a stat can answer. The modified
+		// time stands in for creation rather than showing an empty row.
+		facts.Size = info.Size()
+		facts.CreatedAt = info.ModTime()
+		facts.ModifiedAt = info.ModTime()
+	}
+	if a.ports.MediaDimensions != nil {
+		if width, height, ok := a.ports.MediaDimensions(path); ok {
+			facts.Width, facts.Height = width, height
+		}
+	}
+	input := MediaProjectionInput{
+		Title:        locales.MediaDocumentType(),
+		DocumentType: locales.MediaDocumentType(),
+		Facts:        facts,
+	}
+	if a.ports.Backlinks != nil {
+		input.Backlinks = a.ports.Backlinks(path)
+	}
+	return Projection{
+		Kind:             MediaDocument,
+		FrontmatterValid: true,
+		Model:            ProjectMediaViewModel(input),
+	}
 }
 
 func metadataHeaderFields(fields []frontmatter.Field, preferences map[string]frontmatter.FieldPreference) []frontmatter.Field {
@@ -138,8 +190,14 @@ func systemProperties(path string, snapshot documentapp.InspectorSnapshot) []Sys
 }
 
 func formatSize(size int64) string {
-	if size < 1024 {
+	switch {
+	case size < 1024:
 		return fmt.Sprintf("%d B", size)
+	case size < 1024*1024:
+		return fmt.Sprintf("%.1f KB", float64(size)/1024)
+	case size < 1024*1024*1024:
+		return fmt.Sprintf("%.1f MB", float64(size)/(1024*1024))
+	default:
+		return fmt.Sprintf("%.1f GB", float64(size)/(1024*1024*1024))
 	}
-	return fmt.Sprintf("%.1f KB", float64(size)/1024)
 }

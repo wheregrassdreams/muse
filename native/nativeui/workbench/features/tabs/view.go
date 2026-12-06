@@ -64,8 +64,12 @@ type Tab struct {
 	Active bool
 	Dirty  bool
 	Path   string
-	// Image marks a picture tab: its leading slot falls back to the image
-	// glyph rather than the note glyph while the thumbnail is not ready.
+	// Type is the registered document type's ID ("media", "markdown", "text").
+	// It is the model's answer to "what is this document"; Image stays the
+	// engine answer to "does this tab have pixels for a thumbnail".
+	Type string
+	// Image marks a media tab: its leading slot falls back to the media mark
+	// rather than the note glyph while the thumbnail is not ready.
 	Image bool
 	// Thumbnail is the picture's ready thumbnail, drawn in the pill's leading
 	// icon slot. Nil draws the tab's own fallback glyph, which is what a note,
@@ -1086,10 +1090,10 @@ func liftedPaper(dark bool) ui.Color {
 }
 
 // tabLeadingIcon is the glyph a tab wears until its thumbnail is ready: a
-// picture keeps the image marker the file tree gives it, a note keeps the note.
+// media tab keeps the registered media mark, a note keeps the note mark.
 func tabLeadingIcon(tab Tab) *ui.SVG {
 	if tab.Image {
-		return icons.Image()
+		return icons.WikiImage()
 	}
 	return icons.Note()
 }

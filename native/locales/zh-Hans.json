@@ -797,5 +797,9 @@
   "propertyStatusFieldLabel": "状态",
   "propertyAliasesFieldLabel": "别名",
   "propertyDateFieldLabel": "日期",
-  "propertyDefaultNoteType": "Note"
+  "propertyDefaultNoteType": "Note",
+  "imageOpenPreview": "打开预览",
+  "mediaDocumentType": "媒体",
+  "propertyDimensions": "尺寸",
+  "propertyFormat": "格式"
 }

@@ -86,7 +86,14 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			}
 		}
 		var thumb *ui.Bitmap
+		typeID := ""
 		isImage := path != "" && doctypes.IsImagePath(path)
+		if absolute != "" {
+			if tp := doctypes.TypeOfPath(absolute); tp != nil {
+				typeID = tp.ID
+				isImage = tp.Surface == doctypes.MediaSurface
+			}
+		}
 		if isImage {
 			thumb = a.thumbnailFor(absolute)
 		}
@@ -94,7 +101,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			ID: string(tab.ID), Title: a.tabTitle(tab),
 			Active: !home && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
-			Path:   path, Image: isImage, Thumbnail: thumb,
+			Path:   path, Type: typeID, Image: isImage, Thumbnail: thumb,
 		})
 	}
 	if flat && a.tabsInside {

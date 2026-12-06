@@ -797,5 +797,9 @@
   "propertyStatusFieldLabel": "Status",
   "propertyAliasesFieldLabel": "Aliases",
   "propertyDateFieldLabel": "Date",
-  "propertyDefaultNoteType": "Note"
+  "propertyDefaultNoteType": "Note",
+  "imageOpenPreview": "Open Preview",
+  "mediaDocumentType": "Media",
+  "propertyDimensions": "Dimensions",
+  "propertyFormat": "Format"
 }

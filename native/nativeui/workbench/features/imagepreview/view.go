@@ -12,26 +12,37 @@ import (
 
 	"muse/locales"
 	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/components/actionbutton"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
 )
 
+// The overlay's control row is the chrome family's rank: a 28 DIP square, a
+// 7 DIP corner, a 16 DIP registered mark, a 2 DIP gap and the same 40 DIP
+// tabular readout the page used before the controls moved here. The page no
+// longer draws a control; the overlay owns the whole close-look vocabulary.
 const (
 	// toolbarInset keeps the title and the controls off the window's edges.
 	toolbarInset float32 = 16
 	// toolbarGap separates two controls, and the title from the controls.
-	toolbarGap float32 = 8
+	toolbarGap float32 = 2
 	// zoomSlot is the percentage's fixed width: the number changes on every
 	// zoom, and the row must not jump with it.
-	zoomSlot float32 = 46
+	zoomSlot float32 = 40
 	// folderRoom is the least room a title needs before the muted folder line
 	// under it earns its place.
 	folderRoom float32 = 120
 	// zoomStep is what one press of the zoom buttons changes the scale by.
 	zoomStep float32 = 1.25
+	// controlSize, controlGlyph and controlRadius are the chrome's control
+	// rank, shared with the document header and the sidebar's action cluster.
+	controlSize   float32 = 28
+	controlGlyph  float32 = 16
+	controlRadius float32 = 7
+	// controlDisabledFade is how much ink a spent control keeps. Disabled ink
+	// is exempt from the contrast floor; the shape stays readable, it fades.
+	controlDisabledFade float32 = 0.35
 )
 
 type ActionKind uint8
@@ -233,8 +244,11 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 			}
 		})
 		root.Children(func() {
-			canvas := ui.Box(c).Key("image-preview-canvas").Absolute().Top(0).Left(0).Right(0).Bottom(0)
-			vw, vh := canvas.Bounds().W, canvas.Bounds().H
+			ui.Box(c).Key("image-preview-canvas").Absolute().Top(0).Left(0).Right(0).Bottom(0)
+			// The overlay is the window, not the pane it was opened from: a
+			// pane-relative width would centre the picture off the window in
+			// any split or with the sidebar open.
+			vw, vh := c.Size()
 			if vw <= 0 || vh <= 0 {
 				vw, vh = 1200, 800
 			}
@@ -289,49 +303,68 @@ func previewToolbar(c *ui.Context, vm ViewModel, width float32, emit func(Action
 		}
 	})
 
-	// The backdrop is near-black in every appearance, so the commands keep the
-	// light paper: the dark appearance's paper would sink into it.
-	controls := *c.Theme()
-	controls.Dark = false
-	ui.Themed(c, &controls).Background(ui.Transparent).Absolute().
-		Top(toolbarInset).Right(toolbarInset).Width(controlsWidth()).Height(actionbutton.DefaultSize).
-		Children(func() {
-			ui.Row(c).Key("image-preview-controls").Width(controlsWidth()).
-				Height(actionbutton.DefaultSize).AlignItems(ui.Center).Gap(toolbarGap).Children(func() {
-				toolbarButton(c, "image-preview-zoom-out", icons.Fine("zoom-out"), locales.ImageZoomOut(),
-					actionbutton.Squircle, func() { emit(Action{Kind: ZoomBy, Scale: 1 / zoomStep}) })
-				zoomReadout(c, vm, emit)
-				toolbarButton(c, "image-preview-zoom-in", icons.Fine("zoom-in"), locales.ImageZoomIn(),
-					actionbutton.Squircle, func() { emit(Action{Kind: ZoomBy, Scale: zoomStep}) })
-				toolbarButton(c, "image-preview-fit", icons.Fine("maximize-2"), locales.ImageFitWindow(),
-					actionbutton.Squircle, func() { emit(Action{Kind: ResetView}) })
-				toolbarButton(c, "image-preview-close", icons.Fine("x"), locales.ImageClosePreview(),
-					actionbutton.Circle, func() { emit(Action{Kind: Close}) })
-			})
-		})
-}
-
-// controlsWidth is the room the command row needs: four 30 DIP buttons, the
-// zoom readout, and the gaps between the five.
-func controlsWidth() float32 {
-	return 4*actionbutton.DefaultSize + zoomSlot + 4*toolbarGap
-}
-
-// toolbarButton is one command: the shared icon button, whose label is both
-// its accessible name and its tooltip. The toolbar floats over the dark
-// backdrop and often a photo, so its buttons wear clear glass.
-func toolbarButton(c *ui.Context, key string, icon *ui.SVG, label string, shape actionbutton.Shape, click func()) {
-	actionbutton.Render(c, actionbutton.Model{
-		Key: key, Icon: icon, Label: label, Shape: shape,
-		Frost: actionbutton.FrostClear, OnClick: click,
+	ui.Row(c).Key("image-preview-controls").Absolute().
+		Top(toolbarInset).Right(toolbarInset).Width(controlsWidth()).Height(controlSize).
+		AlignItems(ui.Center).Gap(toolbarGap).Children(func() {
+		toolbarButton(c, "image-preview-zoom-out", icons.Minus(), locales.ImageZoomOut(),
+			vm.Zoom > viewport.MinZoom, func() { emit(Action{Kind: ZoomBy, Scale: 1 / zoomStep}) })
+		zoomReadout(c, vm, emit)
+		toolbarButton(c, "image-preview-zoom-in", icons.PlusMark(), locales.ImageZoomIn(),
+			vm.Zoom < viewport.MaxZoom, func() { emit(Action{Kind: ZoomBy, Scale: zoomStep}) })
+		toolbarButton(c, "image-preview-fit", icons.FitWindow(), locales.ImageFitWindow(),
+			true, func() { emit(Action{Kind: ResetView}) })
+		toolbarButton(c, "image-preview-close", icons.CloseMark(), locales.ImageClosePreview(),
+			true, func() { emit(Action{Kind: Close}) })
 	})
+}
+
+// controlsWidth is the room the command row needs: four 28 DIP buttons, the
+// 40 DIP readout, and the four 2 DIP gaps between the five.
+func controlsWidth() float32 {
+	return 4*controlSize + zoomSlot + 4*toolbarGap
+}
+
+// toolbarButton is one command: the chrome family's borderless 28 DIP square
+// with its registered mark. Its label is its accessible name and its tooltip.
+// The overlay floats over a near-black backdrop, so the ink ladder steps up
+// from a quiet white rather than the page's dark glyph tokens.
+func toolbarButton(c *ui.Context, key string, icon *ui.SVG, label string, enabled bool, click func()) {
+	b := ui.ButtonBase(c).Key(key).Size(controlSize, controlSize).Shrink(0).Padding(0).
+		Radius(controlRadius).Justify(ui.Center).AlignItems(ui.Center).
+		Label(label).Tooltip(label)
+	hovered := false
+	if enabled {
+		hovered = b.Hovered()
+		if hovered {
+			b.Background(ui.RGBA(255, 255, 255, 0.10))
+		}
+		b.OnClick(click)
+	} else {
+		b.Disabled(true)
+	}
+	b.Children(func() {
+		ui.Icon(c, icon).Size(controlGlyph, controlGlyph).TextColor(controlInk(hovered, enabled))
+	})
+}
+
+// controlInk is the overlay's quiet ladder: quiet at rest, a step brighter
+// under the pointer, faded when the zoom limit has spent the action.
+func controlInk(hovered, enabled bool) ui.Color {
+	switch {
+	case !enabled:
+		return ui.RGBA(255, 255, 255, 0.62*controlDisabledFade)
+	case hovered:
+		return ui.RGBA(255, 255, 255, 0.92)
+	default:
+		return ui.RGBA(255, 255, 255, 0.62)
+	}
 }
 
 // zoomReadout shows the effective zoom and takes a click back to 100%. Its
 // slot is fixed, so the row keeps its shape as the number changes.
 func zoomReadout(c *ui.Context, vm ViewModel, emit func(Action)) {
 	label := locales.ImageResetZoom()
-	slot := ui.Row(c).Key("image-preview-zoom").Width(zoomSlot).Height(actionbutton.DefaultSize).
+	slot := ui.Row(c).Key("image-preview-zoom").Width(zoomSlot).Height(controlSize).
 		Justify(ui.End).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 		Label(label).Tooltip(label).OnClick(func() { emit(Action{Kind: ZoomBy, Scale: resetScale(vm)}) })
 	slot.Children(func() {

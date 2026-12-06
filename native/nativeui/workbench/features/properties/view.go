@@ -35,16 +35,20 @@ type Field struct {
 	Key, Label, Value, DisplayValue string
 	Tags                            []string
 	Kind                            FieldKind
-	Editable                        bool
-	Removable                       bool
-	System                          bool
-	Pinned                          bool
-	Hidden                          bool
-	CanPin                          bool
-	CanHide                         bool
-	CanReorder                      bool
-	CanMoveUp                       bool
-	CanMoveDown                     bool
+	// Icon is the registered icon id the row wears. A caller that knows the
+	// document kind supplies the mark; an empty Icon keeps the field-key
+	// fallback, so a note projection is unchanged.
+	Icon        string
+	Editable    bool
+	Removable   bool
+	System      bool
+	Pinned      bool
+	Hidden      bool
+	CanPin      bool
+	CanHide     bool
+	CanReorder  bool
+	CanMoveUp   bool
+	CanMoveDown bool
 }
 
 type Backlink struct {
@@ -67,8 +71,12 @@ type ScrollPort struct {
 // SystemFields are already selected by the caller; the panel only lays them
 // out and reports user intent.
 type ViewModel struct {
-	Title, Error, EmptyMessage         string
-	DocumentType                       string
+	Title, Error, EmptyMessage string
+	DocumentType               string
+	// Media marks a media projection: the pane is named by its type, there is
+	// no frontmatter type to edit, and the overflow menu keeps only the
+	// actions a read-only document can honour.
+	Media                              bool
 	Fields, HiddenFields               []Field
 	SystemFields                       []Field
 	Summary                            []Field
@@ -292,7 +300,7 @@ func renderHeader(c *ui.Context, model ViewModel, title string, dispatch func(Ac
 			propertyButton(c, locales.PropertyBackToProperties(), func() {
 				dispatchAction(dispatch, Action{Kind: ReturnToProperties})
 			})
-		} else {
+		} else if !model.Media {
 			typeButton := ui.ButtonBase(c).Height(28).Padding(0, 8).Gap(4).Radius(7).
 				Background(t.Surface).Label(locales.PropertyEditType())
 			if typeButton.Hovered() {
@@ -310,16 +318,20 @@ func renderHeader(c *ui.Context, model ViewModel, title string, dispatch func(Ac
 			menu.Background(t.SurfaceHover)
 		}
 		menu.Menu(func(m *ui.Menu) {
-			if m.Item(locales.PropertyAdd()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenAddForm})
+			// A media document has no frontmatter to add to, migrate or edit as
+			// YAML. The projection says so; the header does not inspect a path.
+			if !model.Media {
+				if m.Item(locales.PropertyAdd()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenAddForm})
+				}
+				if m.Item(locales.PropertyMigrationPreviewMenu()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenMigrationPreview})
+				}
+				if m.Item(locales.PropertyYAMLSource()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenSource})
+				}
+				m.Separator()
 			}
-			if m.Item(locales.PropertyMigrationPreviewMenu()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenMigrationPreview})
-			}
-			if m.Item(locales.PropertyYAMLSource()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenSource})
-			}
-			m.Separator()
 			if m.Item(locales.PropertyCloseSidebar()).Chosen() {
 				dispatchAction(dispatch, Action{Kind: ClosePanel})
 			}
@@ -870,6 +882,11 @@ func renderSourceEditor(c *ui.Context, model ViewModel, dispatch func(Action)) {
 // fieldGlyph is the row's leading mark: the kind of value a reader is looking
 // at, from the app's one icon set and at the row ladder's size.
 func fieldGlyph(field Field) *ui.SVG {
+	if field.Icon != "" {
+		if icon, ok := componenticons.Lookup(field.Icon); ok {
+			return icon
+		}
+	}
 	switch {
 	case field.Key == "type":
 		return componenticons.Type()
