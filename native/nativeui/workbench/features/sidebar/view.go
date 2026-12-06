@@ -22,7 +22,6 @@ import (
 	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/motion"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/stylelab"
 	"muse/theme"
@@ -147,16 +146,6 @@ type DropState struct {
 	// band — a folder row's top and bottom slivers mean "beside it", and a
 	// scope must not light for a drop that would not land in it.
 	OverInside bool
-	// The scope's transfer spring. The lit container records its dashed box
-	// as ScopeTarget at paint time; the tree advances ScopeSpring — the
-	// position axes only — and paints the box over the whole tree, with the
-	// target's own size. A box that changed size while it flew read as a bag
-	// blown off its line; a box that keeps its frame and slides reads as the
-	// highlight it is.
-	ScopeTarget  ui.Rect
-	ScopeSpring  motion.Vec2Spring
-	ScopeLit     bool
-	ScopeStarted bool
 	// seen is this frame's report: a row that claims the spring sets it, and
 	// the tree clears the spring when no row did.
 	seen bool
@@ -1235,24 +1224,10 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 	if drop != nil {
 		// A row that wants the spring claims it below; no claim means the drag
 		// left the folder it was opening. The over-path is the same kind of
-		// per-frame report: this frame's hovered row sets it below. The
-		// scope's lit flag is the same: last frame's containers set it at
-		// paint, this frame reads it to keep or retire the transfer.
-		lit := drop.ScopeLit
+		// per-frame report: this frame's hovered row sets it below, and the
+		// expanded folder's container reads it after its children have built.
 		drop.seen = false
 		drop.OverPath, drop.OverInside = "", false
-		drop.ScopeLit = false
-		if !lit {
-			// The drag left the tree: the next lit folder snaps rather than
-			// flying in from where the old scope died.
-			drop.ScopeStarted = false
-		}
-		if drop.ScopeSpring.Value != (motion.Vec2{}) {
-			drop.ScopeSpring.Advance(now)
-			if !drop.ScopeSpring.Landed() || lit {
-				c.After(16 * time.Millisecond)
-			}
-		}
 		defer func() {
 			if !drop.seen {
 				drop.SpringPath, drop.SpringAt = "", time.Time{}
@@ -1266,49 +1241,8 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 		})
 		return
 	}
-	if drop != nil {
-		if c.Preferences().ReduceMotion {
-			if drop.ScopeLit {
-				drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
-			}
-		} else {
-			drop.ScopeSpring.Advance(now)
-		}
-		if drop.ScopeLit && !drop.ScopeStarted {
-			// First light snaps: a scope is where the drop lands, not a
-			// traveller arriving from nowhere.
-			drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
-		}
-	}
-	ui.Box(c).FillWidth().DrawOver(func(p *ui.Painter, rect ui.Rect) {
-		if drop == nil || !drop.ScopeLit {
-			return
-		}
-		if !drop.ScopeStarted {
-			// First light snaps: a scope is where the drop lands, not a
-			// traveller arriving from nowhere. Snapping at paint keeps the
-			// very first lit frame on the box.
-			drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
-		}
-		if !drop.ScopeStarted {
-			return
-		}
-		// The spring runs in tree coordinates — the column's top-left as
-		// origin, Y down the row pitch — while the DrawOver painter is in
-		// surface coordinates, so the tree box's own origin moves the box
-		// to where the tree is. The box keeps the target's own height as it
-		// slides: the size lands with the drop, and only the place travels.
-		at := ui.Rect{
-			X: rect.X + drop.ScopeSpring.Value.X,
-			Y: rect.Y + drop.ScopeSpring.Value.Y,
-			W: max(rect.W-rowWashInset(c.Theme()), 0),
-			H: drop.ScopeTarget.H,
-		}
-		dnd.DropOverlay(p, at, rowRadius, c.Theme().Dark)
-	}).Children(func() {
-		ui.Column(c).FillWidth().Gap(0).Children(func() {
-			renderTreeRuns(c, rows, 0, 0, now, rename, reflow, drop, moveFolders, labels, dispatch)
-		})
+	ui.Column(c).FillWidth().Gap(0).Children(func() {
+		renderTreeRuns(c, rows, 0, 0, now, rename, reflow, drop, moveFolders, labels, dispatch)
 	})
 	if reflow != nil && reflow.Moving() {
 		c.After(16 * time.Millisecond)
@@ -1344,13 +1278,14 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 		// expanded folder's container wins the pointer over its ancestor's.
 		if row.Directory && row.Expanded && i+1 < len(rows) && rows[i+1].Depth > row.Depth {
 			folder := row
-			folderIdx := i
 			place := treeDropPlace{target: folder.Path, inside: true}
 			box := ui.Box(c).Translate(0, dy).FillWidth()
-			// The zone stays registered so the container keeps answering for
-			// its subtree (a future gap between rows, a touch hit); today's
-			// pointer is always over a row, and the row's zone wins.
-			dnd.Takes(box, dnd.Zone{
+			// The container takes the drop for its whole visible body: a
+			// file row holds nothing, so a drop resting on a child note is
+			// the folder's to answer — the file rows themselves take no
+			// zone, and the toolkit's innermost-zone rule hands the drag to
+			// this container across everything it shows.
+			dropping := dnd.Takes(box, dnd.Zone{
 				Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
 				// The folder row's own zone sits inside and wins the pointer
 				// wherever the row's band precision matters; this container
@@ -1373,42 +1308,27 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 						treeRenameRow(c, folder, rename, labels, dispatch)
 						return
 					}
-					treeRow(c, folder, folderIdx, drop, moveFolders, dispatch)
+					treeRow(c, folder, i, drop, moveFolders, dispatch)
 				})
 				i = renderTreeRuns(c, rows, i+1, folder.Depth+1, now, rename, reflow, drop, moveFolders, labels, dispatch)
 			})
-			// The innermost zone wins the pointer, so this container is
-			// never "dropping" while a row is under the hand; the frame's
-			// over-path tells it where the hand is. The scope lights when
-			// the pointer is on a DIRECT child row, or on this folder's own
-			// inside band — a drop that would land here. Over the row's
-			// beside bands the drop would land in the folder around it, so
-			// the scope stays dark. Deepest container wins: over a deeper
-			// expanded folder's rows this ancestor stays dark. The judgment
-			// runs after the children have built, because the over-path is
-			// their output this frame.
-			var lit bool
-			if drop != nil {
-				onRow := drop.OverPath == folder.Path && drop.OverInside
-				inSubtree := !drop.OverInside &&
-					strings.HasPrefix(drop.OverPath, folder.Path+"/") &&
-					path.Dir(drop.OverPath) == folder.Path
-				lit = onRow || inSubtree
-			}
-			if lit {
-				// The scope's target in tree coordinates: the folder's own
-				// indent for the left edge, the row pitch from the column's
-				// top for the top edge, and one pitch per subtree row for
-				// the height. Coordinates the whole tree shares, so the
-				// spring's boxes mean the same thing wherever they were
-				// aimed.
-				drop.ScopeTarget = motion.Rect{
-					X: 0, Y: float32(folderIdx) * (rowHeight + 1),
-					// The folder's own row plus its descendants: the box the
-					// tree shows is the body the folder visibly occupies.
-					H: float32(countSubtreeRows(rows, folderIdx+1, folder.Depth)+1) * (rowHeight + 1),
-				}
-				drop.ScopeLit = true
+			// The container lights for three equivalent "it lands here"
+			// reports: its own zone is the innermost (the pointer rests on
+			// a child note — notes take no zone), its own row is held by
+			// its inside band, or a direct child folder's beside band was —
+			// a drop that would land in this folder. A deeper expanded
+			// folder's own box wins the pointer over this one: deepest box
+			// on the deepest folder.
+			onRow := drop != nil && drop.OverPath == folder.Path && drop.OverInside
+			onChildBeside := drop != nil && !drop.OverInside &&
+				path.Dir(drop.OverPath) == folder.Path
+			if dropping || onRow || onChildBeside {
+				// The dashed box is the container's own body — the folder's
+				// row and its descendants — painted in this element's own
+				// space, where the rect and the painter cannot disagree.
+				box.DrawOver(func(p *ui.Painter, body ui.Rect) {
+					dnd.DropOverlay(p, body, rowRadius, c.Theme().Dark)
+				})
 			}
 			continue
 		}
@@ -1599,79 +1519,86 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 		kind = dnd.Note
 	}
 	line = dnd.Carries(line, dnd.Item{Kind: kind, ID: row.Path, Label: title}, "tree")
-	// Every row is a place things land, and the pointer's part of the row says
-	// where: inside a folder, or beside the row in the folder that holds it.
+	// A folder row is a place things land: its middle band means "into this
+	// folder", its top and bottom slivers mean "beside it, in the folder
+	// around it". A file row is not a place at all — the file holds nothing,
+	// and a drop that rests on it belongs to the folder around it, which is
+	// the expanded folder's container's job — so file rows take no zone and
+	// can never steal the judgment from the folder that owns the subtree.
 	place := treeDropPlace{}
 	judged, accepted := false, false
-	decide := func(carried dnd.Carried) bool {
-		// A zone is asked before its kinds are: a tab names no path to move.
-		if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
-			return true
-		}
-		if !judged {
-			judged = true
-			_, y, over := line.PointerPosition()
-			if !over {
+	var dropping bool
+	// A file row deeper than the root takes no zone: it holds nothing, and
+	// a drop resting on it belongs to the expanded folder whose subtree it
+	// sits in — that folder's container is the innermost zone there, and
+	// its box lights across the whole body. A root-level file row keeps a
+	// zone: the root itself has no container, and the row is where a drop
+	// still lands.
+	if row.Directory || row.Depth == 0 {
+		decide := func(carried dnd.Carried) bool {
+			// A zone is asked before its kinds are: a tab names no path to move.
+			if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
 				return true
 			}
-			place = placeOf(row, y, rowHeight)
-			// The band edge forgives: a collapsed folder row's inside and
-			// beside answers light different indicators, so while the hand
-			// rests on the same row it held last frame, a judgment within a
-			// few pixels of the edge keeps the judgment it had.
-			if drop != nil && drop.OverPath == row.Path && place.inside != drop.OverInside {
-				edge := float32(rowHeight) * rowInsideBand
-				if y >= edge-rowBandStay && y <= edge+rowBandStay ||
-					y >= rowHeight-edge-rowBandStay && y <= rowHeight-edge+rowBandStay {
-					place.inside, place.target = drop.OverInside, func() string {
-						if drop.OverInside {
-							return row.Path
-						}
-						if dir := path.Dir(row.Path); dir != "." && dir != "/" {
-							return dir
-						}
-						return ""
-					}()
+			if !judged {
+				judged = true
+				_, y, over := line.PointerPosition()
+				if !over {
+					return true
+				}
+				place = placeOf(row, y, rowHeight)
+				// The band edge forgives: the inside and beside answers light
+				// different indicators, so while the hand rests on the same
+				// row it held last frame, a judgment within a few pixels of
+				// the edge keeps the judgment it had.
+				if drop != nil && drop.OverPath == row.Path && place.inside != drop.OverInside {
+					edge := float32(rowHeight) * rowInsideBand
+					if y >= edge-rowBandStay && y <= edge+rowBandStay ||
+						y >= rowHeight-edge-rowBandStay && y <= rowHeight-edge+rowBandStay {
+						place.inside, place.target = drop.OverInside, func() string {
+							if drop.OverInside {
+								return row.Path
+							}
+							if dir := path.Dir(row.Path); dir != "." && dir != "/" {
+								return dir
+							}
+							return ""
+						}()
+					}
+				}
+				accepted = !place.refuses(carried.ID)
+				if accepted {
+					if drop != nil {
+						drop.OverPath, drop.OverInside = row.Path, place.inside
+					}
+					if place.inside {
+						springOpen(c, drop, row, dispatch)
+					}
 				}
 			}
-			accepted = !place.refuses(carried.ID)
-			if accepted {
-				// The row tells its ancestor containers where the pointer is
-				// and which band it is on; a drop the row refuses lights
-				// nothing (§24n's no welcome).
-				if drop != nil {
-					drop.OverPath, drop.OverInside = row.Path, place.inside
-				}
-				if place.inside {
-					springOpen(c, drop, row, dispatch)
-				}
-			}
+			return !accepted
 		}
-		return !accepted
+		dropping = dnd.Takes(line, dnd.Zone{
+			Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
+			Refuse:  decide,
+			Drop: func(carried dnd.Carried) {
+				emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
+			},
+		})
 	}
-	dropping := dnd.Takes(line, dnd.Zone{
-		Accepts: []dnd.Kind{dnd.Note, dnd.File, dnd.Folder},
-		Refuse:  decide,
-		Drop: func(carried dnd.Carried) {
-			emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
-		},
-	})
 	switch {
 	case dropping && place.inside && !row.Expanded:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-		// The collapsed folder's target is the scope's own body at row
-		// size: the row reports its box to the same spring the expanded
-		// folders use, so a scope that moves between an expanded folder's
-		// body and a collapsed folder's row glides there and shrinks onto
-		// the row — one body changing place, not one box vanishing while
-		// another appears.
-		if drop != nil {
-			drop.ScopeTarget = motion.Rect{
-				X: 0, Y: float32(rowIdx) * (rowHeight + 1),
-				H: rowHeight + 1,
-			}
-			drop.ScopeLit = true
-		}
+		// A collapsed folder's dashed target: the only "into this folder"
+		// indicator a closed folder has. An expanded folder's container
+		// paints its whole body over the row, so painting this too would
+		// stack two boxes on one meaning.
+		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			dnd.DropOverlay(p, ui.Rect{
+				X: box.X, Y: box.Y,
+				W: max(box.W-rowWashInset(t), 0), H: box.H,
+			}, rowRadius, dark)
+		})
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 	case line.Hovered():
@@ -2142,15 +2069,4 @@ func emit(dispatch func(Action), action Action) {
 	if dispatch != nil {
 		dispatch(action)
 	}
-}
-
-// countSubtreeRows is how many visible rows belong to an expanded folder's
-// scope: the run of rows deeper than the folder, from its first child until
-// the tree climbs back to the folder's own depth.
-func countSubtreeRows(rows []TreeRow, from, folderDepth int) int {
-	n := 0
-	for i := from; i < len(rows) && rows[i].Depth > folderDepth; i++ {
-		n++
-	}
-	return n
 }
