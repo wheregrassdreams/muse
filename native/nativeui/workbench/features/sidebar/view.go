@@ -267,6 +267,13 @@ const (
 	// MoveInto moves the item at Path into the folder at TargetPath, as a
 	// drop on that folder row.
 	MoveInto
+	// ArchiveNote archives the note at Path, as a drop on the archive row:
+	// the archive is a view of the note's own `archived` field, so the drop
+	// writes that field and the view follows.
+	ArchiveNote
+	// AssignType sets the note at Path's `type` to the type row's own type
+	// (CollectionID), as a drop on that type row.
+	AssignType
 	// CopyPath puts the row's vault-relative path on the clipboard.
 	CopyPath
 	// CopyLink puts a link to the row's file on the clipboard.
@@ -451,6 +458,10 @@ type navRowOptions struct {
 	Anchor func(ui.Element)
 	// Count is the number at the row's trailing edge, drawn like a folder's.
 	Count int
+	// Drop, when set, makes the row a zone for carried notes: the carried
+	// path becomes the action's path, and the dashed overlay names the row
+	// as the place a drop would land. Rows without it take nothing.
+	Drop func(path string) Action
 }
 
 // sidebarEdgePad is the room the sidebar keeps on either side of its rows: the
@@ -911,7 +922,7 @@ func collectionRows(c *ui.Context, collections []Collection, dispatch func(Actio
 			collection := collection
 			navRow(c, collectionIcon(collection), collection.Label, collection.Selected, func() {
 				emit(dispatch, Action{Kind: SelectCollection, CollectionID: collection.ID})
-			}, navRowOptions{Count: collection.Count})
+			}, collectionDropOptions(collection), dispatch)
 		}
 	})
 }
@@ -928,6 +939,12 @@ func typeRows(c *ui.Context, types []Collection, rename *RenameEdit, labels Labe
 				emit(dispatch, Action{Kind: SelectCollection, CollectionID: folder.ID})
 			}, navRowOptions{
 				Anchor: folder.Anchor,
+				// A type row takes a carried note: the drop assigns the row's
+				// own type (its ID is the frontmatter value the collection
+				// filters by). One action, like a folder row's MoveInto.
+				Drop: func(path string) Action {
+					return Action{Kind: AssignType, Path: path, CollectionID: folder.ID, Label: folder.Label}
+				},
 				Menu: func(m *ui.Menu) {
 					// A type's icon and label are display choices: the row keeps
 					// its collection ID, which is the frontmatter value it filters.
@@ -941,10 +958,27 @@ func typeRows(c *ui.Context, types []Collection, rename *RenameEdit, labels Labe
 						emit(dispatch, Action{Kind: RenameTypeEverywhere, CollectionID: folder.ID})
 					}
 				},
-			})
+			}, dispatch)
 		}
 	})
 }
+
+// collectionDropOptions is the archive row's zone: a carried note dropped on
+// it archives — the row is a view of the notes' own `archived` field, so the
+// drop writes that field and the count follows. Inbox and All notes take no
+// drop yet: their behaviour on a carried note is not decided.
+func collectionDropOptions(collection Collection) navRowOptions {
+	if collection.ID != "archive" {
+		return navRowOptions{Count: collection.Count}
+	}
+	return navRowOptions{
+		Count: collection.Count,
+		Drop: func(path string) Action {
+			return Action{Kind: ArchiveNote, Path: path}
+		},
+	}
+}
+
 
 // typeRenameRow draws a type row with its own label as the field: the same
 // row, icon, ink and metrics, with the accent ring around the text region.
@@ -1025,7 +1059,7 @@ func rowIcon(row TreeRow) *ui.SVG {
 }
 
 // navRow is a collection or folder row: 32 high, 8 radius, 16 icon, 14 label.
-func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions) ui.Element {
+func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick func(), opts navRowOptions, dispatch func(Action)) ui.Element {
 	t := c.Theme()
 	dark := t.Dark
 	row := ui.ButtonBase(c).Label(label).FillWidth().Height(rowHeight).Shrink(0).
@@ -1042,6 +1076,23 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 	}
 	if opts.Anchor != nil {
 		opts.Anchor(row)
+	}
+	// The business-action rows take a carried note the same way a folder row
+	// takes a file: the zone accepts, the dashed overlay names the row while
+	// the pointer is over it, and the drop becomes one action the host
+	// dispatches. The row itself stays a plain click target.
+	dropping := false
+	if opts.Drop != nil {
+		dropping = dnd.Takes(row, dnd.Zone{
+			Accepts: []dnd.Kind{dnd.Note},
+			// The strip's rows also carry dnd.Carried; a zone that refuses
+			// non-note carries keeps the drop unambiguous when two zones
+			// could match (see dnd.Takes's nesting note).
+			Refuse: func(carried dnd.Carried) bool { return carried.Kind != dnd.Note },
+			Drop: func(carried dnd.Carried) {
+				emit(dispatch, opts.Drop(carried.ID))
+			},
+		})
 	}
 	row.OnClick(onClick)
 	// A row that is not the current one sits a step below it, so the list has
@@ -1065,6 +1116,14 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 			drawRowCount(c, opts.Count, dark)
 		}
 	})
+	if dropping {
+		// The same dashed overlay a folder row shows: the row names itself as
+		// the place a drop would land. Its box is the row's own; the row's
+		// padding is the band's inner air.
+		row.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			dnd.DropOverlay(p, box, rowRadius, dark)
+		})
+	}
 	if stylelab.Enabled() {
 		// The row audits as three boxes: the container, the icon's square and
 		// the label's run. The bounds are the previous frame's, which is what a
@@ -1387,7 +1446,17 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 	switch {
 	case dropping && place.inside:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
+		// The experiment's drop overlay carries the boundary this state used
+		// to draw as a solid 1-DIP border: the dashed outline and its low
+		// fill say the same thing — the folder takes the drop — and two
+		// borders on one row would only stack. The shape is the wash's own:
+		// the row's box up to the bar's inner edge, rounded as the row is.
+		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			dnd.DropOverlay(p, ui.Rect{
+				X: box.X, Y: box.Y,
+				W: max(box.W-rowWashInset(t), 0), H: box.H,
+			}, rowRadius, dark)
+		})
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 	case line.Hovered():

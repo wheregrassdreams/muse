@@ -8,8 +8,8 @@ import (
 )
 
 // dragModel names the tree's folder apart from the type rows, so a label finds
-// one row: a note in Journal, a folder for it to land in, and a selected note
-// whose fill the drop's own fill matches.
+// one row: a note in Journal, a folder for it to land in, and a chosen note
+// beside them.
 func dragModel() ViewModel {
 	model := testModel()
 	model.Tree = []TreeRow{
@@ -52,7 +52,6 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 		return tester.Image().RGBAAt(300, int(rect.Y+rect.H-4))
 	}
 	collection, folder, source := find("All notes"), find("Library"), find("Day one")
-	selected := find("Roadmap")
 	rest := fill(collection)
 
 	// The pointer over a row is a hover, and shows its own fill.
@@ -77,12 +76,13 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 		t.Fatalf("the row a drag carries paints %v, want its resting %v", got, rest)
 	}
 
-	// The folder the note would land in paints the drop: the fill a chosen row
-	// takes, which is not the hover a drag must not show.
+	// The folder the note would land in paints the drop: since the dashed
+	// overlay took the border's place, its low fill sits over the wash, so
+	// the target reads as neither its resting row nor a hover.
 	tester.Move(folder.X+40, folder.Y+14)
 	tester.Frame()
-	if got, want := fill(folder), fill(selected); got != want {
-		t.Fatalf("the drop target paints %v, want the drop's own %v", got, want)
+	if got := fill(folder); got == rest {
+		t.Fatalf("the drop target paints its resting fill %v", rest)
 	}
 	if got := fill(source); got != rest {
 		t.Fatalf("the row a drag carries paints %v, want its resting %v", got, rest)

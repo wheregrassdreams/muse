@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	documentsave "muse/application/document"
 	vaultfileapp "muse/application/vault/files"
 	doctypes "muse/document/types"
 	"muse/locales"
@@ -135,6 +136,18 @@ func (a *App) renderSidebar(c *ui.Context) {
 			}
 		case sidebar.MoveInto:
 			a.moveVaultItem(action.Path, action.TargetPath)
+		case sidebar.ArchiveNote:
+			// The archive row is a view of the notes' own `archived` field,
+			// so the drop writes the field and the row follows.
+			a.assignNoteProperty([]string{action.Path}, "archived", "true")
+		case sidebar.AssignType:
+			// The type row's label is how its type displays; writing it joins
+			// the note to the group without renaming the others.
+			value := action.Label
+			if strings.TrimSpace(value) == "" {
+				value = action.CollectionID
+			}
+			a.assignNoteProperty([]string{action.Path}, "type", value)
 		case sidebar.Trash:
 			a.trashVaultItem(action.Path)
 		case sidebar.ToggleTypes:
@@ -342,4 +355,74 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 		return "", false
 	}
 	return filepath.Join(a.root, filepath.FromSlash(relative)), true
+}
+
+// noteProperties is the one backend a note-property mutation goes through:
+// the reconcile use case, which routes a note an editing session holds
+// through that session's own source and an unopened note through the vault
+// store. No caller decides between the two.
+func (a *App) noteProperties() *vaultfileapp.NoteProperties {
+	return vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorFor))
+}
+
+type notePropertiesSessions func(string) (documentsave.MetadataSource, bool)
+
+func (f notePropertiesSessions) MetadataEditor(absPath string) (documentsave.MetadataSource, bool) {
+	return f(absPath)
+}
+
+// assignNoteProperty applies one frontmatter property to vault-relative
+// paths and lets the views follow: the watcher re-indexes the written files,
+// and the archive and type counts are views of these fields.
+func (a *App) assignNoteProperty(paths []string, key, value string) {
+	if a == nil || a.root == "" {
+		return
+	}
+	properties := a.noteProperties()
+	changed := false
+	for _, rel := range paths {
+		absolute, ok := a.absoluteVaultPath(rel)
+		if !ok {
+			continue
+		}
+		if err := properties.SetProperty(a.root, absolute, key, value); err != nil {
+			a.notice(locales.NotePropertyFailed(err.Error()))
+			continue
+		}
+		changed = true
+	}
+	if changed {
+		a.invalidate()
+	}
+}
+
+// metadataEditorFor is the reconcile port's session half: the live editor of
+// a window whose pane shows the note, if one does. Panes name documents by
+// their vault-relative path, so the carried path resolves the same way the
+// workspace already addresses them.
+func (a *App) metadataEditorFor(absPath string) (documentsave.MetadataSource, bool) {
+	if a == nil {
+		return nil, false
+	}
+	sessions := append([]*windowSession{a.viewing, a.focusedSession}, a.sessions...)
+	for _, session := range sessions {
+		if session == nil {
+			continue
+		}
+		tab, ok := a.sessionTab(session)
+		if !ok {
+			continue
+		}
+		for _, pane := range tab.Panes() {
+			if pane.Document.Path == "" {
+				continue
+			}
+			if panePath, ok := a.absoluteVaultPath(pane.Document.Path); ok && panePath == absPath {
+				if commands := a.noteEditorFor(session); commands != nil {
+					return commands, true
+				}
+			}
+		}
+	}
+	return nil, false
 }

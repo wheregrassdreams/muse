@@ -25,7 +25,7 @@ func TestTypeRenameKeepsTheRowGeometry(t *testing.T) {
 					rowRect = typeRenameRow(ctx, Collection{ID: "projects", Label: "Projects", Selected: true},
 						&RenameEdit{Kind: RenameKindType, ID: "projects", Draft: draft}, labels, func(Action) {}).Bounds()
 				} else {
-					rowRect = navRow(ctx, folderIcon(Collection{}), "Projects", true, nil, navRowOptions{}).Bounds()
+					rowRect = navRow(ctx, folderIcon(Collection{}), "Projects", true, nil, navRowOptions{}, nil).Bounds()
 				}
 			})
 		}, 320, 120, ui.TesterOptions{Dark: true})

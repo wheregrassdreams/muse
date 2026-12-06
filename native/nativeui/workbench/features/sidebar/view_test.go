@@ -1567,3 +1567,62 @@ func pixelDistance(a, b color.RGBA) int {
 	}
 	return diff(int(a.R)-int(b.R)) + diff(int(a.G)-int(b.G)) + diff(int(a.B)-int(b.B))
 }
+
+// TestADropOnArchiveOrTypeRowAsksForTheBusinessAction: the archive and type
+// rows take a carried note, and the drop becomes one action each — archive
+// writes the note's own field, the type row assigns its own type. Inbox and
+// All notes take nothing yet.
+func TestADropOnArchiveOrTypeRowAsksForTheBusinessAction(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q missing; texts=%v", label, tester.Texts())
+		}
+		return rect
+	}
+	source := find("Day one")
+	archive := find("Archive")
+	project := find("Projects")
+	inbox := find("Inbox")
+
+	dragOver(tester, source.X+40, source.Y+source.H-2, archive.X+40, archive.Y+14)
+	tester.Frame()
+	tester.Release(archive.X+40, archive.Y+14)
+	tester.Frame()
+
+	dragOver(tester, source.X+40, source.Y+source.H-2, project.X+40, project.Y+14)
+	tester.Frame()
+	tester.Release(project.X+40, project.Y+14)
+	tester.Frame()
+
+	var got []Action
+	for _, action := range *actions {
+		if action.Kind == ArchiveNote || action.Kind == AssignType {
+			got = append(got, action)
+		}
+	}
+	want := []Action{
+		{Kind: ArchiveNote, Path: "Journal/Day one.md"},
+		{Kind: AssignType, Path: "Journal/Day one.md", CollectionID: "projects", Label: "Projects"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the drops asked for %+v, want %+v", got, want)
+	}
+
+	// Inbox takes no drop: dragging there asks for nothing new.
+	dragOver(tester, source.X+40, source.Y+source.H-2, inbox.X+40, inbox.Y+14)
+	tester.Frame()
+	tester.Release(inbox.X+40, inbox.Y+14)
+	tester.Frame()
+	got = got[:0]
+	for _, action := range *actions {
+		if action.Kind == ArchiveNote || action.Kind == AssignType {
+			got = append(got, action)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the inbox drop asked for %v, want only the first two drops", got)
+	}
+}
