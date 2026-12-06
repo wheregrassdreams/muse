@@ -55,7 +55,7 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 			{Path: "note-0.md", Title: "Note 0"},
 			{Path: "note-1.md", Title: "Note 1"},
 		},
-		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{},
+		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{}, ScrollBar: &sidebar.BarDrag{},
 	}
 	var overflowScroll ui.ScrollState
 	var overflowIndicator scrollbar.Indicator
@@ -181,7 +181,7 @@ func disciplineSidebarModel(scroll *ui.ScrollState, indicator *scrollbar.Indicat
 			{ID: "concept", Label: "Concept"}, {ID: "journal", Label: "Journal"},
 			{ID: "reference", Label: "Reference"},
 		},
-		Scroll: scroll, ScrollIndicator: indicator,
+		Scroll: scroll, ScrollIndicator: indicator, ScrollBar: &sidebar.BarDrag{},
 	}
 	model.Tree = append(model.Tree, sidebar.TreeRow{
 		Path: "Projects", Title: "Projects", Directory: true, Expanded: true, Count: 24,
