@@ -317,7 +317,28 @@ needs.
 - **Do not push**, and do not wire a preference/setting for the placement; the
   constant is the whole comparison mechanism.
 
-## State at stop (2026-12-06)
+## State at stop (2026-12-06, second pass)
+
+The loose ends that could be closed without a design decision are closed:
+
+- `native/nativeui/right_toggle_shots_test.go` (`TestRightToggleShots`,
+  opt-in via `MUSE_SHOT_DIR`) renders both placements' four states in both
+  appearances at 2×; the band crops live in `docs/images/right-toggle/`
+  (16 images). A and B both verified on film: hover ink steps up, B sits
+  beside `ⓘ` in the header cluster.
+- `native/nativeui/right_toggle_placement_test.go`
+  (`TestInspectorTogglePlacementFlip`) proves the app-level constant moves
+  the control: B draws the toggle in the document header, A puts it back at
+  title-band top 6. **Trap learned: the fixture's locale is zh-Hans — find
+  the control by `locales.PropertyPanelLabel()`, never by the English
+  string.**
+
+Still open (each is a permanent-member decision, not a loose end): the
+style-lab left-mark mirror, the left toggle's stale 1/10 DIP inset, the
+strip trailing-control token, inspector open/close animation, keyboard
+shortcut and persisted state — §4's list, unchanged.
+
+## Older state (2026-12-06)
 
 **The branch is now rebased onto the integration tip `cc9813d9`** and the two
 commits apply cleanly; no conflict remains. The rebase had one conflict, in
