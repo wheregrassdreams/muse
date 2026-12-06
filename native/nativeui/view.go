@@ -87,6 +87,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		},
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
+		InspectorOpen:      func() bool { return a.propertiesPanel != nil && a.propertiesPanel.IsOpen() },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
 		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{

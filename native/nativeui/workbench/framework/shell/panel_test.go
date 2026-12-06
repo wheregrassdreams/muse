@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	appearance "muse/theme"
 )
 
 func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
@@ -810,5 +811,65 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 					editor.X, editor.Y, overview.X, overview.Y)
 			}
 		})
+	}
+}
+
+// TestInspectorKeepsThePaneSeam pins how the optional right pane joins the
+// window: the canvas gives up half of PaneSeam, the inspector gives the other
+// half, and the window's own inset stays outside the inspector. The card
+// starts on the page's first line instead of over the chrome band.
+func TestInspectorKeepsThePaneSeam(t *testing.T) {
+	open := true
+	layout := NewLayout(LayoutPorts{
+		Frame: func() Frame {
+			return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: true}
+		},
+		InspectorOpen: func() bool { return open },
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+			// The card's content ends here; an absolute edge marker is the
+			// one box whose x is the content's trailing edge whatever width
+			// the children measured.
+			ui.Box(c).Label("canvas-edge").Absolute().Right(0).Top(0).Width(1).Height(1)
+		},
+		RenderInspector: func(c *ui.Context) {
+			if !open {
+				return
+			}
+			ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+		},
+	})
+	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester.Frame()
+	canvas, ok := tester.Find("canvas-edge")
+	if !ok {
+		t.Fatal("the canvas did not draw")
+	}
+	inspector, ok := tester.Find("inspector-card")
+	if !ok {
+		t.Fatal("the inspector did not draw")
+	}
+	// The marker is the card's content edge; the visible sheet ends one
+	// hairline later, on the border the card is drawn with.
+	if seam := inspector.X - (canvas.X + canvas.W + appearance.CardBorderWidth); seam != PaneSeam {
+		t.Fatalf("seam = %v, want PaneSeam %v (canvas %+v, inspector %+v)", seam, PaneSeam, canvas, inspector)
+	}
+	if inset := 1000 - (inspector.X + inspector.W); inset != CanvasInset+WindowEdgeInset {
+		t.Fatalf("window inset = %v, want %v", inset, CanvasInset+WindowEdgeInset)
+	}
+	if want := titleBandHeight() + WindowEdgeInset; inspector.Y != want {
+		t.Fatalf("inspector top = %v, want the page's first line %v", inspector.Y, want)
+	}
+
+	// Without the inspector the canvas keeps the window's full inset, so the
+	// page does not move when the pane is closed.
+	open = false
+	tester.Frame()
+	tester.Frame()
+	closed, ok := tester.Find("canvas-edge")
+	if !ok {
+		t.Fatal("the canvas did not draw after the inspector closed")
+	}
+	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != CanvasInset+WindowEdgeInset {
+		t.Fatalf("closed canvas inset = %v, want %v", inset, CanvasInset+WindowEdgeInset)
 	}
 }

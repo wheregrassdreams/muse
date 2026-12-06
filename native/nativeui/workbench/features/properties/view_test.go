@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	appearance "muse/theme"
 )
 
 func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
@@ -55,6 +56,14 @@ func TestDeleteFieldEmitsTypedAction(t *testing.T) {
 	state := &state{}
 	model := ViewModel{Fields: []Field{{Key: "custom", Label: "Custom", Value: "value", Removable: true}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
+	tester.Frame()
+	// The row's controls reveal on hover and keep their space; a pointer has
+	// to be on the row before the delete control is a target (§24c).
+	value, ok := tester.Find("Custom")
+	if !ok {
+		t.Fatalf("the custom row is missing; texts=%q", tester.Texts())
+	}
+	tester.Move(value.X+value.W/2, value.Y+value.H/2)
 	tester.Frame()
 	if err := tester.Click(locales.PropertyDelete()); err != nil {
 		t.Fatal(err)
@@ -162,7 +171,7 @@ func TestReadOnlySystemFieldDoesNotOfferDeleteAction(t *testing.T) {
 	model := ViewModel{SystemFields: []Field{{Key: "path", Label: "Path", Value: "/vault/Plan.md", System: true, Removable: true}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
-	if tester.HasText(locales.PropertyDelete()) {
+	if _, ok := tester.Find(locales.PropertyDelete()); ok {
 		t.Fatalf("system field rendered a delete action: %q", tester.Texts())
 	}
 	if len(actions) != 0 {
@@ -218,5 +227,73 @@ func TestSummaryPropertyDispatchesEditAction(t *testing.T) {
 	}
 	if len(actions) != 1 || actions[0].Kind != BeginEdit || actions[0].FieldKey != "status" {
 		t.Fatalf("summary action = %+v", actions)
+	}
+}
+
+// TestPropertyRowsAreThirtyTwo pins the row language: a property row is 32
+// DIP high and consecutive rows sit on that pitch, so a later pass cannot grow
+// the row back into a card.
+func TestPropertyRowsAreThirtyTwo(t *testing.T) {
+	state := &state{}
+	model := ViewModel{
+		DocumentType: "Note",
+		Fields: []Field{
+			{Key: "type", Label: "Type", Value: "note", DisplayValue: "Note", Editable: true, Kind: Text},
+			{Key: "status", Label: "Status", Value: "draft", DisplayValue: "Draft", Editable: true, Kind: Text},
+		},
+	}
+	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 400)
+	tester.Frame()
+	first, ok := tester.Find("Type Note")
+	if !ok {
+		t.Fatalf("the first row is missing: %q", tester.Texts())
+	}
+	second, ok := tester.Find("Status Draft")
+	if !ok {
+		t.Fatalf("the second row is missing: %q", tester.Texts())
+	}
+	if first.H != 32 || second.H != 32 {
+		t.Fatalf("row heights = %.1f, %.1f; want 32", first.H, second.H)
+	}
+	if got := second.Y - first.Y; got != 32 {
+		t.Fatalf("row pitch = %.1f; want 32", got)
+	}
+}
+
+// TestPanelWearsTheCardAndRowTokens pins the surface numbers: the pane is the
+// card family's 12 DIP paper, its first row is the window's 44 DIP band, and
+// the chips are the mode-chip rank rather than the reference's 16 DIP pills.
+func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
+	if panelWidth != 340 {
+		t.Fatalf("panel width = %v, want 340", panelWidth)
+	}
+	if panelHeaderHeight != appearance.ChromeBand {
+		t.Fatalf("header = %v, want the 44 DIP chrome band", panelHeaderHeight)
+	}
+	if appearance.CardRadius != 12 {
+		t.Fatalf("card radius = %v, want 12", appearance.CardRadius)
+	}
+	if rowHeight != 32 || rowRadius != 7 || rowPad != 8 {
+		t.Fatalf("row = %v/%v/%v, want 32/7/8", rowHeight, rowRadius, rowPad)
+	}
+	if chipHeight != 22 || chipRadius != 6 {
+		t.Fatalf("chip = %v/%v, want the 22/6 mode-chip rank", chipHeight, chipRadius)
+	}
+	if actionSize != 24 || actionRadius != 6 {
+		t.Fatalf("row action = %v/%v, want 24/6", actionSize, actionRadius)
+	}
+}
+
+// TestSectionLabelsUseTheEyebrow pins the section rank: 10.5 DIP at 650 in
+// theme.Eyebrow, not the 14 DIP muted body text the old cards used.
+func TestSectionLabelsUseTheEyebrow(t *testing.T) {
+	if eyebrowTextSize != 10.5 || eyebrowWeight != 650 {
+		t.Fatalf("eyebrow = %v/%v, want 10.5/650", eyebrowTextSize, eyebrowWeight)
+	}
+	if eyebrowRowHeight != 28 {
+		t.Fatalf("eyebrow row = %v, want 28", eyebrowRowHeight)
+	}
+	if appearance.Eyebrow(false) == appearance.Eyebrow(true) {
+		t.Fatal("the eyebrow token does not follow the appearance")
 	}
 }

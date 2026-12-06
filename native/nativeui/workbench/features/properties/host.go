@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo/ui"
+	appearance "muse/theme"
 )
 
 // MetadataRowHeight is the compact metadata row above the document: 13 DIP
@@ -184,8 +185,13 @@ func (h *Host) RenderSidebar(ctx *ui.Context) {
 		return
 	}
 	t := ctx.Theme()
-	ui.Column(ctx).Key("properties-sidebar").Width(340).Shrink(0).FillHeight().
-		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Background(t.Background).Children(func() {
+	// The shell places this pane beside the page and owns the seam and the
+	// window's insets. The card is the feature's own: the same paper, hairline,
+	// radius and two shadows as the editor's sheet (§1), so the inspector reads
+	// as a second sheet rather than a wall against the window's edge.
+	card := appearance.DressCard(ui.Column(ctx).Key("properties-card").
+		Width(panelWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
+	card.Clip().Children(func() {
 		renderPanel(ctx, h.state, h.ViewModel(), h.Dispatch)
 	})
 }

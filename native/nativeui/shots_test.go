@@ -27,6 +27,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	vaultfileapp "muse/application/vault/files"
+	"muse/locales"
 	"muse/platform/filesystem/vaultfiles"
 )
 
@@ -71,10 +72,30 @@ var shotNotes = []struct {
 	path, body string
 }{
 	{"Home.md", shotDoc},
-	{"Style Notes.md", "# Style Notes\n\nA note kept open beside the others.\n"},
+	{"Style Notes.md", "# Style Notes\n\nA note kept open beside the others. It points at [[Atlas Overview]].\n"},
 	{"Projects/Atlas.md", "# Atlas\n\nA nested note.\n"},
 	{"Journal/Day one.md", "# Day one\n\nA note in a folder.\n"},
 }
+
+// shotAtlasDoc is the inspector fixture: type, tags, aliases, a created date,
+// an empty status (the empty-value row), and links in both directions so the
+// backlinks popup has two lists and a preview.
+var shotAtlasDoc = "---\n" +
+	"type: note\n" +
+	"tags:\n" +
+	"  - design\n" +
+	"  - atlas\n" +
+	"aliases:\n" +
+	"  - Atlas\n" +
+	"created_at: 2026-12-01\n" +
+	"status:\n" +
+	"---\n\n" +
+	"# Atlas Overview\n\n" +
+	"This note points at [[Home]] and [[Style Notes]].\n"
+
+// shotEmptyDoc has the inspector's empty shapes: one frontmatter field with
+// no value and no links, so the linked-notes section is empty too.
+var shotEmptyDoc = "---\ntype: note\ncreated_at: 2026-12-01\nstatus:\n---\n\n# Empty Props\n\nA note with nothing to link.\n"
 
 func TestShots(t *testing.T) {
 	dir := os.Getenv("MUSE_SHOT_DIR")
@@ -91,9 +112,23 @@ func TestShots(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(note.body), 0o644); err != nil {
+		body := note.body
+		if note.path == "Home.md" {
+			// One link into the inspector fixture, so Linked Notes has an
+			// incoming row beside the outgoing ones.
+			body += "\n\nThis line points at [[Atlas Overview]] so the preview has a sentence.\n"
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	atlasPath := filepath.Join(root, "Atlas Overview.md")
+	if err := os.WriteFile(atlasPath, []byte(shotAtlasDoc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	emptyPath := filepath.Join(root, "Empty Props.md")
+	if err := os.WriteFile(emptyPath, []byte(shotEmptyDoc), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	home := filepath.Join(root, "Home.md")
 	// One typed note adds a type row without opening a tab: the inline-edit
@@ -176,6 +211,22 @@ func TestShots(t *testing.T) {
 		draw.Draw(panel, panel.Bounds(), shotBackground(img), crop.Min, draw.Src)
 		writeShot(t, dir, name+"-panel", panel)
 	}
+	// shotCrop writes one region of the frame, so a 340 DIP inspector's type
+	// and hairlines can be judged without the page around them.
+	shotCrop := func(name string, rect image.Rectangle) {
+		t.Helper()
+		img := tt.Image()
+		if img == nil {
+			t.Fatalf("%s: the tester drew no image", name)
+		}
+		crop := rect.Intersect(img.Bounds())
+		if crop.Empty() {
+			t.Fatalf("%s: crop %v is outside %v", name, rect, img.Bounds())
+		}
+		region := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
+		draw.Draw(region, region.Bounds(), shotBackground(img), crop.Min, draw.Src)
+		writeShot(t, dir, name, region)
+	}
 	setTheme := func(dark bool) {
 		if dark {
 			a.setThemeMode(themeDark)
@@ -218,6 +269,111 @@ func TestShots(t *testing.T) {
 	setTheme(true)
 	scrollTo(0)
 	shot("sidebar-tabs-dark")
+
+	// The inspector surfaces: the properties pane with values and with an
+	// empty value, and the backlinks card with two lists and with an empty
+	// one, in both appearances. The fixture note links both ways, so the
+	// preview has a line to wash and the lists both have rows.
+	openNote := func(path string) {
+		t.Helper()
+		a.requestOpen(path)
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			tt.Frame()
+			if a.documentPath() == path {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the note %q never opened; showing %q", path, a.documentPath())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		tt.Frame()
+		tt.Frame()
+	}
+	waitLinks := func() {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			tt.Frame()
+			if a.vaultSnapshot.Ready && !a.vaultSnapshot.LinksBusy {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the backlinks index did not settle: %+v", a.vaultSnapshot)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	inspectorScenes := func(appearance string, dark bool) {
+		t.Helper()
+		setTheme(dark)
+		scrollTo(0)
+
+		openNote(atlasPath)
+		a.propertiesPanel.Open()
+		a.invalidate()
+		tt.Frame()
+		tt.Frame()
+		tt.Frame()
+		shot("properties-" + appearance)
+		shotCrop("properties-"+appearance+"-pane",
+			image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 900*shotScale))
+
+		// The row's controls while the pointer is on it: Pin and Hide are
+		// icons with their words in tooltips, and the value does not move.
+		if value, ok := tt.Find(locales.PropertyNoValue()); ok {
+			tt.Move(value.X+value.W/2, value.Y+value.H/2)
+			tt.Frame()
+			shot("properties-hover-" + appearance)
+			shotCrop("properties-hover-"+appearance+"-pane",
+				image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 520*shotScale))
+			tt.Move(0, 0)
+			tt.Frame()
+		}
+
+		openNote(emptyPath)
+		// Reopening clears a preference-load error the headless fixture can
+		// report while the panel stays open across a note switch.
+		a.propertiesPanel.Open()
+		a.invalidate()
+		tt.Frame()
+		tt.Frame()
+		shot("properties-empty-" + appearance)
+		shotCrop("properties-empty-"+appearance+"-pane",
+			image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 900*shotScale))
+
+		// The popup is its own surface: the pane behind it would only compete
+		// for the frame, so the inspector is closed before the card opens.
+		a.propertiesPanel.Close()
+		a.invalidate()
+		tt.Frame()
+
+		// The empty list: this note has no incoming links and no outgoing
+		// ones, so both columns show their empty state.
+		a.openLinks()
+		waitLinks()
+		tt.Frame()
+		tt.Frame()
+		shot("backlinks-empty-" + appearance)
+		shotCrop("backlinks-empty-"+appearance+"-card",
+			image.Rect(300*shotScale, 150*shotScale, 1100*shotScale, 750*shotScale))
+		a.closeLinks()
+		tt.Frame()
+
+		openNote(atlasPath)
+		a.openLinks()
+		waitLinks()
+		tt.Frame()
+		tt.Frame()
+		shot("backlinks-" + appearance)
+		shotCrop("backlinks-"+appearance+"-card",
+			image.Rect(300*shotScale, 150*shotScale, 1100*shotScale, 750*shotScale))
+		a.closeLinks()
+		tt.Frame()
+	}
+	inspectorScenes("dark", true)
+	inspectorScenes("light", false)
 
 	// The in-place rename, both appearances and both rows: at rest, mid-edit
 	// with the ring, and after the commit. The panel crops are the frames the

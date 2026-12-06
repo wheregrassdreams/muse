@@ -208,10 +208,14 @@ type LayoutPorts struct {
 	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
-	RenderOverlays     func(*ui.Context, ui.Rect)
-	PanelWidth         func(float32)
-	ObserveInput       func(ui.InputEvent)
-	Dispatch           func(Action)
+	// InspectorOpen reports whether the optional right-hand pane is showing.
+	// The canvas gives up the seam's half only while it is, so the page keeps
+	// its full inset when there is no inspector to sit beside.
+	InspectorOpen  func() bool
+	RenderOverlays func(*ui.Context, ui.Rect)
+	PanelWidth     func(float32)
+	ObserveInput   func(ui.InputEvent)
+	Dispatch       func(Action)
 }
 
 type Layout struct {
@@ -278,10 +282,15 @@ func (l *Layout) Render(c *ui.Context) {
 	// The toggle rides the panel's animated width, so the width the panel
 	// reports this frame has to outlive the row that draws it.
 	var panelWidth float32
+	inspector := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
 	row.Children(func() {
 		panelWidth = l.renderPanel(c, frame)
-		l.renderCanvas(c, frame, panelWidth, pane)
-		if l.ports.RenderInspector != nil {
+		l.renderCanvas(c, frame, panelWidth, pane, inspector)
+		if inspector {
+			l.renderInspector(c, frame)
+		} else if l.ports.RenderInspector != nil {
+			// The feature owns the open state; a closed inspector is a no-op,
+			// but it still composes in its place in the surface order.
 			l.ports.RenderInspector(c)
 		}
 	})
@@ -426,11 +435,19 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 	return ui.Rect{X: left, W: max(width-left, 0), H: height}
 }
 
-func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect) {
+func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect, inspector bool) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
 	theme := c.Theme()
+	// The page's trailing inset is the window's while it is the last surface,
+	// and the seam's half while the inspector sits beside it: the inspector
+	// gives the other half, so the air between the two sheets is PaneSeam and
+	// the window edge still gets its own correction outside the inspector.
+	rightInset := CanvasInset + WindowEdgeInset
+	if inspector {
+		rightInset = PaneSeam / 2
+	}
 	// When the panel is folded away the canvas must leave room for the native
 	// traffic lights; once it is open the sidebar itself owns that space.
 	// Follow the panel's animated width instead of its target boolean so the
@@ -486,7 +503,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			height = top + TabsHeight
 			horizontal = trafficInset + top
 		}
-		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
+		home := ui.Column(c).Grow(1).FillHeight().MinWidth(0)
+		if inspector {
+			home.Padding(0, rightInset, 0, 0)
+		}
+		home.Children(func() {
 			tabsRow(ui.Color{}, height, top, horizontal)
 			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.homeCanvas).Children(func() {
 				l.ports.RenderCanvas(c, pane, false)
@@ -499,17 +520,22 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// Tabs on the editor paper: the whole canvas is one continuous
 			// sheet. The tab row must live *inside* the paper column, not
 			// above it, or the window background shows as a grey band.
-			ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).
-				Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4).Children(func() {
-					if l.ports.RenderTabs != nil {
-						l.ports.RenderTabs(c)
-						ui.Spacer(c)
-					}
-				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, true)
-					l.resizeHandle(c, frame, 0)
+			outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+			if inspector {
+				outer.Padding(0, rightInset, 0, 0)
+			}
+			outer.Children(func() {
+				ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4).Children(func() {
+						if l.ports.RenderTabs != nil {
+							l.ports.RenderTabs(c)
+							ui.Spacer(c)
+						}
+					})
+					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+						l.ports.RenderCanvas(c, pane, true)
+						l.resizeHandle(c, frame, 0)
+					})
 				})
 			})
 			return
@@ -517,7 +543,11 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// Browser-like chrome strip above a flush editor. The active tab is
 		// paper and sits on the strip's bottom edge, so it joins the editor;
 		// history and document actions move into the editor's own header.
-		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
+		outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+		if inspector {
+			outer.Padding(0, rightInset, 0, 0)
+		}
+		outer.Children(func() {
 			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
 			paper := ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark))
 			if l.ports.DrawEditorJoin != nil {
@@ -563,7 +593,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// sum of two unrelated insets: each side gives half of PaneSeam, so the
 		// seam stays what it was defined as when either side's padding changes
 		// for another reason.
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, PaneSeam/2).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, rightInset, CanvasInset+WindowEdgeInset, PaneSeam/2).Children(func() {
 			// The card itself does not clip: the join paints on its
 			// background, under the content, and a card that clipped would
 			// paint its own outline over that join at the end. The content
@@ -595,6 +625,41 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			})
 		})
 	})
+}
+
+// renderInspector places the optional right-hand pane beside the page. It is
+// a sheet of the same family as the editor card, not a wall against the
+// window's edge: the canvas gives up half the seam, the inspector gives the
+// other half, and the window's own inset stays outside both. The pane starts
+// on the line the page starts on, never over the chrome band.
+func (l *Layout) renderInspector(c *ui.Context, frame Frame) {
+	if l.ports.RenderInspector == nil {
+		return
+	}
+	ui.Column(c).Key("shell-inspector").Shrink(0).FillHeight().
+		Padding(inspectorTopInset(frame), CanvasInset+WindowEdgeInset, CanvasInset+WindowEdgeInset, PaneSeam/2).
+		Children(func() {
+			l.ports.RenderInspector(c)
+		})
+}
+
+// inspectorTopInset is the line the canvas content starts on in each chrome
+// mode: the band's height, plus the card's edge correction when the strip is
+// outside the card, or the card's own canvas inset when the tabs live on it.
+func inspectorTopInset(frame Frame) float32 {
+	switch {
+	case frame.HomeCanvas:
+		if frame.FlatCanvas || frame.TabsOutside {
+			return titleBandHeight()
+		}
+		return CanvasInset + 1 + TabsHeight
+	case frame.FlatCanvas:
+		return titleBandHeight()
+	case frame.TabsOutside:
+		return titleBandHeight() + WindowEdgeInset
+	default:
+		return CanvasInset
+	}
 }
 
 func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float32) {

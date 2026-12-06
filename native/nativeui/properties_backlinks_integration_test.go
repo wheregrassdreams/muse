@@ -19,7 +19,9 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	if got := sources[0]; got.Source != "Source.md" || got.Count != 2 || got.Start <= 0 {
 		t.Fatalf("unexpected grouped source: %+v", got)
 	}
-	if !tt.HasText("Source（2 处）") {
+	// The count is its own quiet number in the row (§10), not a suffix baked
+	// into the name, so both strings are on the card.
+	if !tt.HasText("Source") || !tt.HasText("（2 处）") {
 		t.Fatalf("property backlinks card did not display grouped count: %q", tt.Texts())
 	}
 	targetPath := a.documentPath()
@@ -54,7 +56,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	if got := a.currentBacklinkSources(); len(got) != 1 || got[0].Count != 1 {
 		t.Fatalf("property projection did not reflect changed link count: %+v", got)
 	}
-	if tt.HasText("Source（2 处）") {
+	if tt.HasText("（2 处）") {
 		t.Fatalf("property card retained stale grouped count after index update: %q", tt.Texts())
 	}
 }

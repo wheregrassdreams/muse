@@ -26,6 +26,7 @@ type Composition struct {
 	RenderCanvas       func(*ui.Context, ui.Rect, bool)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
+	InspectorOpen      func() bool
 	RenderOverlays     func(*ui.Context, ui.Rect)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
@@ -51,6 +52,7 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		RenderCanvas:       composition.RenderCanvas,
 		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
+		InspectorOpen:      composition.InspectorOpen,
 		RenderOverlays:     composition.RenderOverlays,
 		PanelWidth:         composition.PanelWidth,
 		ObserveInput:       composition.ObserveInput,

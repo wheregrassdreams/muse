@@ -115,6 +115,13 @@ func FilePlus() *ui.SVG       { return must("file-plus") }
 func FolderPlus() *ui.SVG     { return must("folder-plus") }
 func Edit() *ui.SVG           { return must("pencil") }
 func Eye() *ui.SVG            { return must("eye") }
+func EyeOff() *ui.SVG         { return must("eye-off") }
+func Pin() *ui.SVG            { return must("pin") }
+func PinOff() *ui.SVG         { return must("pin-off") }
+func Tag() *ui.SVG            { return must("tag") }
+func Link() *ui.SVG           { return must("link") }
+func Type() *ui.SVG           { return must("type") }
+func Check() *ui.SVG          { return must("check") }
 func Save() *ui.SVG           { return must("save") }
 func Close() *ui.SVG          { return must("x") }
 func WindowMinimize() *ui.SVG { return must("minimize") }
@@ -143,6 +150,7 @@ func sidebarMark() *ui.SVG {
 }
 
 func ArrowUp() *ui.SVG   { return must("arrow-up") }
+func ArrowDown() *ui.SVG { return must("arrow-down") }
 func Stop() *ui.SVG      { return must("square") }
 func Trash() *ui.SVG     { return must("trash") }
 func TrashOpen() *ui.SVG { return must("trash-2") }
