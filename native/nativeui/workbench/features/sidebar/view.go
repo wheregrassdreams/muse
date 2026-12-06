@@ -1293,15 +1293,14 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 			return
 		}
 		// The spring runs in tree coordinates — the column's top-left as
-		// origin, X the folder's indent — while the painter is in surface
-		// coordinates, so the tree box's own origin moves the box to where
-		// the tree is, and the width is the column's less that indent and
-		// the box's right air.
-		localX := drop.ScopeSpring.Value.X
+		// origin — while the painter is in surface coordinates, so the tree
+		// box's own origin moves the box to where the tree is, and the
+		// width is the column's less the right air every folder target
+		// keeps.
 		at := drop.ScopeSpring.Value
 		at.X += rect.X
 		at.Y += rect.Y
-		at.W = max(rect.W-localX-6, 0)
+		at.W = max(rect.W-rowWashInset(c.Theme()), 0)
 		dnd.DropOverlay(p, at, rowRadius, c.Theme().Dark)
 	}).Children(func() {
 		ui.Column(c).FillWidth().Gap(0).Children(func() {
@@ -1396,9 +1395,8 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 				// the height. Coordinates the whole tree shares, so the
 				// spring's boxes mean the same thing wherever they were
 				// aimed.
-				left := 8 + float32(max(folder.Depth, 0))*rowIndent
 				drop.ScopeTarget = motion.Rect{
-					X: left, Y: float32(folderIdx) * (rowHeight + 1),
+					X: 0, Y: float32(folderIdx) * (rowHeight + 1),
 					// The folder's own row plus its descendants: the box the
 					// tree shows is the body the folder visibly occupies.
 					H: float32(countSubtreeRows(rows, folderIdx+1, folder.Depth)+1) * (rowHeight + 1),
@@ -1625,15 +1623,14 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 		// indicator a closed folder has. An expanded folder's scope box
 		// covers its own row, so painting this too would stack two boxes on
 		// one meaning.
+		// to draw as a solid 1-DIP border: the dashed outline and its low
+		// fill say the same thing — the folder takes the drop — and two
+		// borders on one row would only stack. The shape is the wash's own:
+		// the row's box up to the bar's inner edge, rounded as the row is.
 		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
-			// The collapsed folder's target shares the scope box's horizontal
-			// frame — the same left edge at the folder's indent, the same
-			// right air — so expanding it grows the box in height alone and
-			// the frame does not jump sideways.
-			left := 8 + float32(max(row.Depth, 0))*rowIndent
 			dnd.DropOverlay(p, ui.Rect{
-				X: box.X + left, Y: box.Y,
-				W: max(box.W-left-6, 0), H: box.H,
+				X: box.X, Y: box.Y,
+				W: max(box.W-rowWashInset(t), 0), H: box.H,
 			}, rowRadius, dark)
 		})
 	case row.Selected:
