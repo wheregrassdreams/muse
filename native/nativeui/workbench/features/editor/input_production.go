@@ -773,7 +773,7 @@ func (e *Editor) SelectAll() {
 	e.clearTableSelectionSession()
 	e.tableHandleDrag = nil
 	e.dropPhantom()
-	e.setSessionSelection(0, len(e.Source()))
+	e.setSessionSelection(e.clampToBody(0), len(e.Source()))
 	e.setSessionInclusive(false)
 	e.setSessionLinewise(false)
 	e.wantReveal = false

@@ -27,16 +27,17 @@ type Action struct {
 
 // state belongs to the panel and is scoped to the active document view.
 type state struct {
-	query       string
-	replacement string
-	matches     []editfind.Match
-	matchSource string
-	matchQuery  string
-	valid       bool
-	selected    int
-	list        ui.ListState
-	scroll      ui.ScrollState
-	indicator   scrollbar.Indicator
+	query          string
+	replacement    string
+	matches        []editfind.Match
+	matchSource    string
+	matchQuery     string
+	matchBodyStart int
+	valid          bool
+	selected       int
+	list           ui.ListState
+	scroll         ui.ScrollState
+	indicator      scrollbar.Indicator
 }
 
 // Snapshot is a detached read-only view of the current match projection.
@@ -75,9 +76,9 @@ func (h *Handle) Snapshot() Snapshot {
 	}
 }
 
-func (h *Handle) Sync(source string) bool {
+func (h *Handle) Sync(source string, bodyStart int) bool {
 	s := h.ensureState()
-	return s != nil && s.sync(source)
+	return s != nil && s.sync(source, bodyStart)
 }
 
 func (h *Handle) Apply(action Action) {
@@ -94,12 +95,23 @@ func (h *Handle) Invalidate() {
 
 // Sync refreshes the cached match projection when the query or document
 // source changes. The caller should synchronize editor highlights when true.
-func (s *state) sync(source string) bool {
-	if s == nil || (s.valid && s.matchQuery == s.query && s.matchSource == source) {
+func (s *state) sync(source string, bodyStart int) bool {
+	if s == nil || (s.valid && s.matchQuery == s.query && s.matchSource == source && s.matchBodyStart == bodyStart) {
 		return false
 	}
-	s.matchQuery, s.matchSource = s.query, source
+	s.matchQuery, s.matchSource, s.matchBodyStart = s.query, source, bodyStart
 	s.matches = editfind.Find(source, s.query)
+	// A match inside the hidden frontmatter cannot be shown, opened or
+	// replaced: drop it here, where every consumer of the list reads it.
+	if bodyStart > 0 {
+		visible := s.matches[:0]
+		for _, match := range s.matches {
+			if match.Start >= bodyStart {
+				visible = append(visible, match)
+			}
+		}
+		s.matches = visible
+	}
 	s.valid = true
 	if s.selected >= len(s.matches) {
 		s.selected = -1
@@ -130,6 +142,7 @@ func (s *state) invalidate() {
 	}
 	s.valid = false
 	s.matchSource = ""
+	s.matchBodyStart = -1
 }
 
 func (s *state) setReplacement(text string) {

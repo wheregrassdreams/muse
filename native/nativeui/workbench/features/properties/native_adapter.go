@@ -20,7 +20,6 @@ type NativePorts struct {
 	Configuration applicationconfig.Repository
 	CurrentPath   func() string
 	Document      func() (path, source string)
-	ImageDocument func() bool
 	Metadata      documentapp.MetadataReader
 	Backlinks     func(path string) []BacklinkSource
 	Route         ActionPort
@@ -45,7 +44,10 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 		return Projection{}
 	}
 	path, source := a.ports.Document()
-	markdown := path != "" && types.IsMarkdownPath(path) && (a.ports.ImageDocument == nil || !a.ports.ImageDocument())
+	// The projection describes the note, never a surface stacked over it: an
+	// image document has no properties, and its presence must not turn the
+	// note behind it into "not Markdown".
+	markdown := path != "" && types.IsMarkdownPath(path)
 	projection := Projection{Markdown: markdown, FrontmatterValid: true}
 	if !markdown {
 		projection.Model = ProjectViewModel(ProjectionInput{Title: locales.PropertyTitle()})

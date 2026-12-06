@@ -150,18 +150,21 @@ func (e *Editor) WindowPoint(off int) (x, y float32, ok bool) {
 // table/visual structure state in their own subsystem and pass only the
 // document range here.
 func (e *Editor) setSessionSelection(anchor, head int) {
+	anchor, head = e.clampRange(anchor, head)
 	selection := e.Session.Selection()
 	selection.Anchor, selection.Head = anchor, head
 	e.updateSessionSelection(selection)
 }
 
 func (e *Editor) setSessionAnchor(anchor int) {
+	anchor = e.clampToBody(anchor)
 	selection := e.Session.Selection()
 	selection.Anchor = anchor
 	e.updateSessionSelection(selection)
 }
 
 func (e *Editor) setSessionHead(head int) {
+	head = e.clampToBody(head)
 	selection := e.Session.Selection()
 	selection.Head = head
 	e.updateSessionSelection(selection)

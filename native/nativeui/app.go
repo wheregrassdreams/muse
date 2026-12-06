@@ -661,8 +661,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Document: func() (string, string) {
 			return a.documentPath(), a.documentSource()
 		},
-		ImageDocument: a.imageDocumentOpen,
-		Metadata:      a.metadataReader,
+		Metadata: a.metadataReader,
 		Backlinks: func(string) []propertypanel.BacklinkSource {
 			sources := a.currentBacklinkSources()
 			result := make([]propertypanel.BacklinkSource, len(sources))
@@ -852,7 +851,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		noteeditor.Dependencies{
 			Documents: a.documentRepository, Recovery: a.documentRecovery,
 			History: a.documentHistory, Events: a.documentEvents,
-		}, noteeditor.NativeEditorOptions{Editor: a.editorOptions()}, func(action noteeditor.Action) {
+		}, noteeditor.NativeEditorOptions{Editor: a.editorOptionsFor(note.Path, note.Source)}, func(action noteeditor.Action) {
 			switch action.Kind {
 			case noteeditor.DocumentChanged:
 				if a.activeLinkIndex != nil {
@@ -897,7 +896,22 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	return handle, nil
 }
 
+// editorOptions is the presentation of the document the focused pane holds.
+// A surface stacked over that pane — an image document — is not this
+// document's presentation and cannot change it.
 func (a *App) editorOptions() editorui.Options {
+	path, source := "", ""
+	if commands := a.noteEditor(); commands != nil {
+		snapshot := commands.Snapshot()
+		path, source = snapshot.Path, snapshot.Source
+	}
+	return a.editorOptionsFor(path, source)
+}
+
+// editorOptionsFor is editorOptions for a named document. Opening a pane uses
+// it with the note that pane will hold, so a background tab is not configured
+// from the document that happened to be focused.
+func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
 		MaxWidth: 696, PadX: 40,
 		PageRadius:              appearance.CardRadius - appearance.CardBorderWidth,
@@ -953,10 +967,11 @@ func (a *App) editorOptions() editorui.Options {
 	options.Wikilinks = runtime.Editor.Wikilinks
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
-	options.BaseDir, options.AssetRoot = a.docDir(), a.root
-	if path := a.documentPath(); path != "" {
+	options.BaseDir, options.AssetRoot = a.docDirFor(path), a.root
+	markdown := path != "" && doctypes.IsMarkdownPath(path)
+	if path != "" {
 		options.CurrentPath = path
-		if !doctypes.IsMarkdownPath(path) {
+		if !markdown {
 			options.Code = strings.TrimPrefix(filepath.Ext(path), ".")
 		}
 	}
@@ -964,22 +979,27 @@ func (a *App) editorOptions() editorui.Options {
 	// of the vault index must invalidate them, and a relative wiki target
 	// resolves against the note that renders it.
 	options.LinkRevision = a.editorLinkRevision()
-	options.LinkContext = a.editorLinkContext()
+	options.LinkContext = a.editorLinkContextFor(path)
 	// The edge reads the setting every frame, not only when the pane is
 	// made: toggling the header fade changes the open note at once, and
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
-	if a.propertiesPanel != nil {
+	if markdown && a.propertiesPanel != nil {
+		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
 		// The editor reserves the metadata row's height before the row has
 		// drawn once, so it is only claimed when there is a row to claim it:
 		// an empty row that gives its height back lifts the page a frame late.
-		if facts := a.propertiesPanel.PageFacts(); facts.Markdown {
-			options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
-			if facts.SummaryRow {
+		// The panel's projection is about the focused document, so it answers
+		// only for that one; another pane's summary row arrives when it is
+		// configured on activation.
+		if a.documentPath() == path {
+			if facts := a.propertiesPanel.PageFacts(); facts.Markdown && facts.SummaryRow {
 				options.HeaderHeight = propertypanel.MetadataRowHeight
 			}
-			options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && facts.FrontmatterValid
 		}
+		// Visibility belongs to this document: its own frontmatter and the
+		// source-mode preference. Nothing about another surface can clear it.
+		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && frontmatter.Parse(source).Err == nil
 	}
 	return options
 }
@@ -1044,8 +1064,10 @@ func (a *App) documentPath() string   { return a.documentSnapshot().Path }
 func (a *App) documentSource() string { return a.documentSnapshot().Source }
 func (a *App) diskSource() string     { return a.documentSnapshot().DiskSource }
 
-func (a *App) docDir() string {
-	if path := a.documentPath(); path != "" {
+func (a *App) docDir() string { return a.docDirFor(a.documentPath()) }
+
+func (a *App) docDirFor(path string) string {
+	if path != "" {
 		return filepath.Dir(path)
 	}
 	return a.root
@@ -1361,7 +1383,8 @@ func (a *App) configureActiveNote(_ int) {
 	if commands == nil {
 		return
 	}
-	settings := a.editorOptions()
+	snapshot := commands.Snapshot()
+	settings := a.editorOptionsFor(snapshot.Path, snapshot.Source)
 	current := commands.PresentationCommands().Settings()
 	if modal := commands.ModalCommands(); modal != nil {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
@@ -1392,7 +1415,9 @@ func (a *App) editorLinkRevision() uint64 {
 // editorLinkContext identifies the note that relative wiki targets resolve
 // from, so switching documents re-resolves them even when the index did not
 // move.
-func (a *App) editorLinkContext() string {
+func (a *App) editorLinkContext() string { return a.editorLinkContextFor(a.documentPath()) }
+
+func (a *App) editorLinkContextFor(path string) string {
 	if a == nil {
 		return ""
 	}
@@ -1400,7 +1425,7 @@ func (a *App) editorLinkContext() string {
 	if root == "" {
 		root = a.vaultSnapshot.Root
 	}
-	return filepath.Clean(root) + "\x00" + filepath.Clean(a.documentPath())
+	return filepath.Clean(root) + "\x00" + filepath.Clean(path)
 }
 
 // hideMouseCursorPreference reports whether the user asked for the pointer to

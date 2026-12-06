@@ -35,16 +35,15 @@ func parseDocument(path, source string) *Document {
 			}
 		}
 	}
+	span := frontmatter.SpanOf(source)
 	body := source
-	if strings.HasPrefix(body, "---\n") || strings.HasPrefix(body, "---\r\n") {
-		if end := frontmatterEnd(body); end >= 0 {
-			_, d.Aliases, d.Tags = parseFrontmatter(body[:end])
-			body = body[end:]
-		}
+	if span.Has {
+		_, d.Aliases, d.Tags = parseFrontmatter(source[span.Start:span.BodyStart])
+		body = source[span.BodyStart:]
 	}
 	visible := maskNonContent(body)
 	d.Title = frontmatter.Title(source, d.Path)
-	baseOffset := len(source) - len(body)
+	baseOffset := span.BodyStart
 	lines := strings.SplitAfter(visible, "\n")
 	offset := 0
 	for _, line := range lines {
@@ -73,7 +72,10 @@ func parseDocument(path, source string) *Document {
 		offset += len(line)
 	}
 	d.Links = parseLinks(d.Path, body, visible, baseOffset)
-	d.SearchText = source
+	// Full-text search reads the body, not the YAML: the span masks its own
+	// bytes, so a hit's offset is still the offset of the real source.
+	d.SearchText = span.Mask(source)
+	d.BodyStart = span.BodyStart
 	return d
 }
 
@@ -264,32 +266,6 @@ func parseLinks(path, source, visible string, base int) []links.Link {
 	return out
 }
 
-func frontmatterEnd(s string) int {
-	p := strings.Index(s, "\n")
-	if p < 0 {
-		return -1
-	}
-	for at := p + 1; at < len(s); {
-		end := strings.IndexByte(s[at:], '\n')
-		if end < 0 {
-			end = len(s)
-		} else {
-			end += at
-		}
-		line := strings.TrimSpace(strings.TrimSuffix(s[at:end], "\r"))
-		if line == "---" || line == "..." {
-			if end < len(s) {
-				return end + 1
-			}
-			return end
-		}
-		if end == len(s) {
-			break
-		}
-		at = end + 1
-	}
-	return -1
-}
 func parseFrontmatter(s string) (title string, aliases, tags []string) {
 	lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
 	key := ""

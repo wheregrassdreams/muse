@@ -10,11 +10,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	documentapp "muse/application/document"
 	"muse/document"
+	"muse/document/frontmatter"
 	"muse/events"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	"muse/workspace"
@@ -124,6 +124,9 @@ type ModalCommands interface {
 
 type NavigationCommands interface {
 	Caret() int
+	// BodyStart is the first addressable offset when the frontmatter is
+	// hidden, 0 otherwise; find/replace must not match before it.
+	BodyStart() int
 	SelectionRange() TextRange
 	Select(start, end int)
 	ScrollY() float32
@@ -736,11 +739,11 @@ func initialVisibleOffset(source string, requested int, surface hosting.Content)
 	if !ok || !presentation.Settings().HideFrontmatter {
 		return requested
 	}
-	frontmatterEnd := editorsource.FrontmatterEnd(source)
-	if frontmatterEnd == 0 {
+	span := frontmatter.SpanOf(source)
+	if !span.Has {
 		return requested
 	}
-	for offset := frontmatterEnd; offset < len(source); {
+	for offset := span.BodyStart; offset < len(source); {
 		for offset < len(source) && (source[offset] == '\r' || source[offset] == '\n') {
 			offset++
 		}

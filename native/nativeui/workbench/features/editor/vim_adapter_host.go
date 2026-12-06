@@ -281,7 +281,9 @@ func (e *Editor) DispatchVimCommand(command helix.Command) {
 	visual := e.vimController().Mode() == helix.ModeVisual || e.vimController().Mode() == helix.ModeSelect || e.vimController().Mode() == helix.ModeBlockVisual
 	switch command.Kind {
 	case helix.CommandFirstLine:
-		off := 0
+		// The first line the reader can see is the body's first line; gg must
+		// not put the caret inside a frontmatter the page has hidden.
+		off := e.firstStop()
 		for line := 1; line < max(1, command.Count); line++ {
 			_, end := e.modalLine(off)
 			if end >= len(e.Source()) {
@@ -760,7 +762,9 @@ func (e *Editor) modalSearchRanges(query string) []Range {
 }
 
 func (e *Editor) modalTextSearch() navigation.TextSearch {
-	return navigation.NewTextSearchWithBoundaries(e.Source(), e.graphemeEdges())
+	// A hidden frontmatter is masked, not filtered: a match after it keeps its
+	// real offset, and nothing can match inside it.
+	return navigation.NewTextSearchWithBoundaries(e.searchSource(), e.graphemeEdges())
 }
 
 func (e *Editor) modalApplySearchHighlights(query string, at int, found bool) {

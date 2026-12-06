@@ -30,6 +30,13 @@ func (a editorAdapter) Source() string {
 	return ""
 }
 
+func (a editorAdapter) BodyStart() int {
+	if commands := a.commands(); commands != nil && commands.NavigationCommands() != nil {
+		return commands.NavigationCommands().BodyStart()
+	}
+	return 0
+}
+
 func (a editorAdapter) SetHighlights(matches []editfind.Match, selected int) {
 	commands := a.commands()
 	if commands == nil || commands.SearchCommands() == nil {

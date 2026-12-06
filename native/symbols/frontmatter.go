@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
+
+	"muse/document/frontmatter"
 )
 
 var (
@@ -54,47 +56,21 @@ type fmBounds struct {
 	start, end, body int
 }
 
-// frontmatterBounds finds the YAML block, not including the `---` lines. A BOM
-// is tolerated; an opening delimiter without a closing one is not frontmatter
-// this engine can safely touch.
+// frontmatterBounds finds the YAML block, not including the `---` lines. The
+// delimiters, the BOM and the empty pair are decided by
+// document/frontmatter.SpanOf; this function only returns the content range it
+// needs for byte-exact splicing.
 func frontmatterBounds(src []byte) (fmBounds, error) {
-	base := 0
-	if bytes.HasPrefix(src, []byte{0xef, 0xbb, 0xbf}) {
-		base = 3
-	}
-	nl := bytes.IndexByte(src[base:], '\n')
-	lineEnd := len(src)
-	if nl >= 0 {
-		lineEnd = base + nl
-	}
-	if string(bytes.TrimRight(trimCR(src[base:lineEnd]), " \t")) != "---" {
+	text := string(src)
+	span := frontmatter.SpanOf(text)
+	if !span.Has {
+		if frontmatter.Opens(text) {
+			return fmBounds{}, fmt.Errorf("%w: opening delimiter has no closing delimiter", errUnparseable)
+		}
 		return fmBounds{}, errNoFrontmatter
 	}
-	contentStart := len(src)
-	if nl >= 0 {
-		contentStart = lineEnd + 1
-	}
-	for off := contentStart; off <= len(src); {
-		end := len(src)
-		if n := bytes.IndexByte(src[off:], '\n'); n >= 0 {
-			end = off + n
-		}
-		// Markers are only markers at column 0; an indented `---` can be the
-		// content of a block scalar, and closing there would truncate the YAML.
-		line := string(bytes.TrimRight(trimCR(src[off:end]), " \t"))
-		if line == "---" || line == "..." {
-			body := len(src)
-			if end < len(src) {
-				body = end + 1
-			}
-			return fmBounds{start: contentStart, end: off, body: body}, nil
-		}
-		if end >= len(src) {
-			break
-		}
-		off = end + 1
-	}
-	return fmBounds{}, fmt.Errorf("%w: opening delimiter has no closing delimiter", errUnparseable)
+	start, end := span.YAMLRange(text)
+	return fmBounds{start: start, end: end, body: span.BodyStart}, nil
 }
 
 // parseFrontmatter validates the whole block with yaml.v3, then locates each

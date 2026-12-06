@@ -221,9 +221,8 @@ func DeleteProperty(source, key string) (string, error) {
 // YAMLSource returns only the authored frontmatter block, or an empty block
 // that can be edited when the document currently has no frontmatter.
 func YAMLSource(source string) string {
-	doc := Parse(source)
-	if doc.End > 0 {
-		return source[:doc.End]
+	if span := SpanOf(source); span.Has {
+		return source[:span.BodyStart]
 	}
 	return "---\n---\n"
 }
@@ -231,8 +230,8 @@ func YAMLSource(source string) string {
 // ReplaceYAMLSource validates a frontmatter-only draft and merges it back into
 // the original body. Body text in the draft is always rejected.
 func ReplaceYAMLSource(source, draft string) (string, error) {
-	end := Parse(source).End
-	if strings.HasPrefix(source, "---") && end == 0 {
+	span := SpanOf(source)
+	if Opens(source) && !span.Has {
 		return source, fmt.Errorf("%s", locales.PropertyYAMLEndDelimiterMissing())
 	}
 	doc := Parse(draft)
@@ -246,8 +245,13 @@ func ReplaceYAMLSource(source, draft string) (string, error) {
 	if !strings.HasSuffix(prefix, "\n") {
 		prefix += "\n"
 	}
-	if end == 0 && !strings.HasSuffix(prefix, "\n\n") {
-		prefix = strings.TrimRight(prefix, "\r\n") + "\n\n"
+	if !span.Has {
+		bom, rest := splitBOM(source)
+		prefix = strings.TrimPrefix(prefix, "\ufeff")
+		if !strings.HasSuffix(prefix, "\n\n") {
+			prefix = strings.TrimRight(prefix, "\r\n") + "\n\n"
+		}
+		return bom + prefix + rest, nil
 	}
-	return prefix + source[end:], nil
+	return prefix + source[span.BodyStart:], nil
 }

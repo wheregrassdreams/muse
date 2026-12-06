@@ -1369,15 +1369,10 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			// Enter on the first line must show the line it adds.
 			start := 0
 			if e.opts.HideFrontmatter {
-				start = hideFrontMatterEnd(e.Source())
-				// The closing delimiter's own line ending is not a blank
-				// line before the body. Preserve only subsequent empty lines.
-				if start > 0 && start < len(e.Source()) && e.Source()[start] == '\r' {
-					start++
-				}
-				if start > 0 && start < len(e.Source()) && e.Source()[start] == '\n' {
-					start++
-				}
+				// BodyStart is already after the closing delimiter's own line
+				// break, so only the user's empty lines above the first block
+				// count.
+				start = e.frontmatter.BodyStart
 			}
 			top = float32(e.newlinesBetween(start, l.start)) * e.lk.size * e.lk.lh
 		} else if tight {

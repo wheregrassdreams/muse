@@ -24,6 +24,7 @@ import (
 	layoutindex "github.com/wheregrassdreams/muse-editor/text/layout"
 	textnav "github.com/wheregrassdreams/muse-editor/text/navigation"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"muse/document/frontmatter"
 	"muse/markdown/images"
 	texmath "muse/markdown/math"
 	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
@@ -296,6 +297,10 @@ type Editor struct {
 	// that mask hides, where the front matter ends. Only p.set and p.edit
 	// write it (see parsed.go); everything else reads it.
 	p *source.Document
+	// frontmatter is the note's canonical span. The parser's mask, the paint
+	// filter, the body caret and every clamp derive from it; sync refreshes
+	// it with the source, so there is no second scan in the editor.
+	frontmatter frontmatter.Span
 	// largeDataImageCache keeps a source-backed synthetic inline projection for
 	// one parsed block. The source module owns its revision lifetime.
 	largeDataImageCache source.ImageInlineCache
@@ -738,7 +743,7 @@ func (e *Editor) SetOptions(opts Options) {
 	}
 	hideFMEnd := 0
 	if opts.HideFrontmatter {
-		hideFMEnd = hideFrontMatterEnd(e.Source())
+		hideFMEnd = e.frontmatter.BodyStart
 	}
 	if frontmatterChanged && hideFMEnd > 0 && e.Caret() < hideFMEnd {
 		e.setSessionHead(e.firstStop())
@@ -864,6 +869,7 @@ func (e *Editor) ResetForDocumentOpen() {
 // sync parses the source again when it changed, and makes the leaves.
 func (e *Editor) sync() {
 	e.drainSessionChanges()
+	e.frontmatter = frontmatter.SpanOf(e.Source())
 	e.dataImageAssets.ResetForRevision(e.Session.Revision())
 	e.largeDataImageCache.ResetForRevision(e.Session.Revision())
 	if e.parsed == e.Session.Revision() && e.leaves != nil {
@@ -893,7 +899,7 @@ func (e *Editor) sync() {
 	// follow, or the whole source again. The choice is the same for every
 	// field of it, so a fast path cannot leave one of them behind.
 	if e.p.Source() != e.Source() {
-		fm := source.FrontmatterEnd(e.Source())
+		fm := e.frontmatter.End
 		if e.pending == nil || e.pendingMulti || fm != e.p.FrontmatterEnd() || !e.p.Edit(e.Source(), e.pending.from, e.pending.to, e.pending.text) {
 			var imageInlines []syntax.IncrementalInline
 			if fm == 0 {
@@ -907,18 +913,18 @@ func (e *Editor) sync() {
 	e.arenaCur ^= 1
 	e.leaves = buildLeaves(e.Source(), e.p.Parser(), e.p.FrontmatterEnd(), &e.arena[e.arenaCur], &e.documentProjection)
 	if e.opts.HideFrontmatter {
-		hideFMEnd := hideFrontMatterEnd(e.Source())
-		if hideFMEnd > 0 {
+		bodyStart := e.frontmatter.BodyStart
+		if bodyStart > 0 {
 			kept := e.leaves[:0]
 			for _, l := range e.leaves {
-				if l.lineStart >= hideFMEnd {
+				if l.lineStart >= bodyStart {
 					kept = append(kept, l)
 				}
 			}
 			e.leaves = kept
 			// A frontmatter-only document still has an editable body position.
 			if len(e.leaves) == 0 {
-				e.leaves = insertPhantom(e.leaves, &phantom{at: hideFMEnd})
+				e.leaves = insertPhantom(e.leaves, &phantom{at: bodyStart})
 			}
 		}
 	}
@@ -1434,6 +1440,8 @@ func (e *Editor) setCaret(off int, extend bool) {
 		e.inlineMath.Clear()
 	}
 	off = max(0, min(off, len(e.Source())))
+	// No caret enters the hidden frontmatter, whatever path proposed it.
+	off = e.clampToBody(off)
 	if off != e.Caret() {
 		// A virtual destination belongs to the current structural focus. Once
 		// navigation moves the source caret, later puts resolve from that caret.
@@ -1508,8 +1516,8 @@ func (e *Editor) Select(start, end int) {
 	e.cancelPageJump()
 	e.clearTableSelectionSession()
 	e.dropPhantom()
-	start = max(0, min(start, len(e.Source())))
-	end = max(start, min(end, len(e.Source())))
+	start = e.clampToBody(max(0, min(start, len(e.Source()))))
+	end = max(start, e.clampToBody(min(end, len(e.Source()))))
 	e.expandFoldsForRange(start, end)
 	e.setSessionSelection(start, end)
 	e.block, e.blockInput = nil, nil

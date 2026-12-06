@@ -5,28 +5,38 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	"muse/document/frontmatter"
 )
 
-func TestHiddenFrontmatterDoesNotAddAClosingDelimiterBlankLine(t *testing.T) {
+// TestHiddenFrontmatterRendersLikeTheBodyAlone: hiding the metadata must leave
+// the page the body alone would have, line for line. Measured before this test
+// was written: one leading blank line puts the H1 at 38.4 px (the blank line
+// plus its heading margin) both with hidden metadata and with no metadata at
+// all. The earlier expectation of one line per blank (24 px) encoded a margin
+// rule that never held for a body, and the hidden prefix did not cause it.
+func TestHiddenFrontmatterRendersLikeTheBodyAlone(t *testing.T) {
 	for _, blanks := range []int{0, 1, 2} {
-		src := "---\ntitle: preserved\n---\n" + strings.Repeat("\n", blanks) + "# Body\n"
+		body := strings.Repeat("\n", blanks) + "# Body\n"
+		src := "---\ntitle: preserved\n---\n" + body
 		h := newHarness(t, src)
 		opts := h.e.Options()
 		opts.HideFrontmatter = true
 		h.e.SetOptions(opts)
 		h.frame()
-		var heading *leaf
-		for _, l := range h.e.leaves {
-			if l.kind == kHeading {
-				heading = l
-				break
-			}
+		plain := newHarness(t, body)
+		plain.frame()
+		if h.e.Source() != src {
+			t.Fatalf("%d body blanks: hiding changed the source to %q", blanks, h.e.Source())
 		}
-		want := h.e.padTop + float32(blanks)*h.e.lk.size*h.e.lk.lh
-		if heading == nil || math.Abs(float64(heading.y-want)) > .1 || h.e.Source() != src {
-			t.Fatalf("%d body blanks: hidden metadata changed body start/source; heading=%+v wantY=%v", blanks, heading, want)
+		if len(h.e.leaves) != len(plain.e.leaves) {
+			t.Fatalf("%d body blanks: hidden page has %d leaves, the body alone has %d", blanks, len(h.e.leaves), len(plain.e.leaves))
+		}
+		for i := range h.e.leaves {
+			a, b := h.e.leaves[i], plain.e.leaves[i]
+			if a.kind != b.kind || a.level != b.level ||
+				math.Abs(float64(a.y-b.y)) > .1 || math.Abs(float64(a.h-b.h)) > .1 {
+				t.Fatalf("%d body blanks, leaf %d: hidden = %+v, body alone = %+v", blanks, i, a, b)
+			}
 		}
 	}
 }
@@ -107,11 +117,14 @@ func TestHideFrontmatterLeavesCaretAtEmptyBody(t *testing.T) {
 	}
 }
 
-func TestHideEmptyFrontmatterKeepsDefaultTwoRulesAndMapsBodyCaret(t *testing.T) {
+// TestEmptyFrontmatterIsCanonicalAndMapsBodyCaret: the empty pair is
+// frontmatter (SpanOf), so the page never paints it as two thematic breaks and
+// the parser masks it. Hiding it then leaves the body where it was.
+func TestEmptyFrontmatterIsCanonicalAndMapsBodyCaret(t *testing.T) {
 	src := "---\n---\n# Body\n"
 	plain := New(src, Options{})
-	if source.FrontmatterEnd(src) != 0 || countRuleLeaves(plain.leaves) != 2 {
-		t.Fatalf("default empty frontmatter changed: fm end = %d, rules = %d", source.FrontmatterEnd(src), countRuleLeaves(plain.leaves))
+	if !hasFrontmatterLeaf(plain.leaves) || countRuleLeaves(plain.leaves) != 0 {
+		t.Fatalf("empty frontmatter is not canonical: leaves=%+v rules=%d", plain.leaves, countRuleLeaves(plain.leaves))
 	}
 
 	e := New(src, Options{})
