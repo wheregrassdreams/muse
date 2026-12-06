@@ -1,3 +1,18 @@
+## 2026-12-06 · 拖拽落区 overlay:虚线框 named the zone,盒 = zone 整盒(`lab/inset-scale`,dnd + tabs + sidebar)
+
+- **发现(实验轮,用户过目后转正)**:note 拖拽时落区只有局部提示(strip 的空隙、树行的插入线),读者看不到"整个可落的区域";文件夹行旧有的实线 1px 内落边框与任何新反馈都会叠成双框。
+- **改**:新 `dnd.DropOverlay`(唯一 body):7% 单色填充 + 40% 虚线描边(1.5,`Painter.StrokeDashed`),明暗自适应、不占 accent。规则入设计文档(`docs/drag-and-drop.md` "The zone paints its own shape"):**overlay 盒 = zone 整盒含 padding**——zone 的 padding 是 overlay 的内气,描边落在留白,永不压内容(初版画在内容盒边缘、描边压着第一颗药丸的边,被用户指出"吃 tab 栏的内边距"后定为这条)。应用:tab 栏(bar 整盒、r16;重排序拖拽不受影响)、侧栏文件夹行(行 wash 形状、r12,**替换**实线边框;行缘 2px 插入线保留)。数字升为 token:`theme.DropZoneFillAlpha/LineAlpha/LineWidth`。
+- **证据**:`go build ./...` + stylelab + vet 干净;用户实测两处效果后拍板保留(按新规则未跑测试)。
+- **留下**:strip 处 overlay 的 7% 填充被 50% hover 洗色基本吃掉,虚线是主体——若定稿嫌重复,洗色应让位(待用户判断);文件夹行 overlay 出现在一切 inside 落点上(folder-into-folder 同款),未区分 kind。
+- **下一轮**:trash 等新落区直接套 `DropOverlay`;若洗色让位,归入同一轮调参。
+
+## 2026-12-06 · 收藏首页头部:删掉重复的「+」,标题归入文档 H1,卡片圆角归队(`lab/inset-scale`,vaulthome + previewcard)
+
+- **发现(用户圈点,对照全家族取证)**:① 标题旁的「+」是全 app 页面 chrome 里唯一 accent 填充的常驻按钮——accent 填充的合法角色只有模态决策 CTA(agent 批准钮)与语义选中态(任务勾选框);且 brand 行**已经**钉着一个加号(`sidebar/view.go`,行尾、带菜单角、发同一个 `NewNote`),同一个动词在同一个视口出现两次。② 标题 `30/650` 手打:数值≈文档 H1(16×1.85=29.6)但权重低一档,与卡片里真正的 H1 构成两套标题系统——而本 app 的教义是"笔记从自己的 H1 开始"。③ 卡片 = `previewcard.GridSurface` r14(手调),比家族的 `theme.CardRadius` 12 大一号;ghost 网格还私有一份 `cardRadius=14`。
+- **改(用户三项拍板)**:头部「+」**删除**,新建入口收敛到 brand 行加号 + 空态链接;标题改为 `markdownui.HeadingSize(1,16)/HeadingWeight(1)/HeadingLineHeight(1)`——页面成为"又一份文档",与卡片 H1 同源;`GridSurface.Radius → theme.CardRadius`,ghost 用同一 token,私有 `cardRadius` 退场。
+- **留下**:gridGap 16 / 页边 24 / 列表行 Gap 8 仍未具名(Tier 3);previewcard 内图 r6 与内容裁剪尚未对 `ConcentricRadius` 做同心核对(Tier 3);模式切换的选中底色仍是 `SidebarSelected`(家族选中语言,正确),其 hover 场是 `SurfaceHover`。
+- **下一轮**:Tier 3 审计把间距/页边距具名;previewcard 卡内图圆角做同心核对;`TestGridCardAndLinkPreviewShareTheirCard` 的 parity 红与本次无关(HEAD 同红)。
+
 ## 2026-12-06 · 补全面板第三轮：不遮输入行、左沿对齐、指针与键盘归属（`lab/picker-anchor`，基于 `c5d6b690`）
 
 - **发现（用户实测）**：① 截图里底栏压在正在输入的 `[[` 那一行上——上一轮"两侧都放不下就滑到锚点上、只保一半"把例外用在了最常见的场景；② §24l 要求左沿对齐 token，面板却仍以 token 居中；③ 指针停在某行时，键盘 ↑↓ 之后的下一帧会被这一行的悬停抢回选中。
@@ -7,7 +22,6 @@
 - **下一轮**：把"面板最小高度 / 提示行取舍"提成家族 token；line 用排版行框（`TextLine.Rect`）替换 caret 并集；把输入归属接进大搜索面板与菜单。
 - **补记（`lab/picker-rows`，接在本条之后）**：封顶高度改为整行吸附（`snappedHeight`：`n = floor((space − fixed) / rowH)`，`height = fixed + n·rowH`），末行不再被切半、余量留给页面；`short-page` 现止于 `Design Notes` 的行边界（`TestCappedHeightEndsOnARowBoundary` / `TestCappedPanelRendersWholeRows` / `TestCappedPanelAboveKeepsTheNearestEdge`），连一行都放不下的退化情形保持原样。
 
-||||||| c5d6b690
 
 ## 2026-12-06 · 光标：动则实，静才眨（`lab/caret-still`）
 
@@ -15,7 +29,6 @@
 - **改**：一个 `caretStillSince` 时钟（`editor/caret_still.go`）。每帧 `observeCaret` 比较 **offset、文档坐标里的绘制矩形、视口滚动**；三者任一变化，或平滑光标 / Vim 退出滑行 / 输入法正在走，就把时钟拨到 `now`。静默不足 `CaretBlinkPeriod`（530ms）时 alpha 恒为 **1**，不做相位算术，下一帧排到"可能开始眨"的那一点；之后才进入原有 `CaretFadeOpacity`，`CursorFade` 仍只在两个眨边上渐隐。`blinkStart` 字段与全部写入删除；Vim 的两个局部重置随之消失；输入法由 `travelling` 走同一条路；编辑（`commit` 与表格事务）与真实 selection 变更各自复位。点击落在光标原 offset（同一个位置再选一次）**算一次新落点**，实心一个整周期；offset 变而矩形不变、矩形变而 offset 不变，都算动。新增测试按 16ms 采样：连续打字三个周期不透明、按键移动后整周期实心再眨、原地点击、Vim 滑行、平滑光标、滚动、减动效、失焦/回焦。减动效不取消静止时的闪。
 - **留下**：表格边界光标与结构性行选择仍画自己的实心线，不经过这条时钟；`virtual_view` 的 `c.After` 与 painter 的 `p.After` 仍各排一次（同一条政策，最多多一帧）。这两个都不影响"动则实"的可见结果，但不是同一个入口。
 - **下一轮**：把表格边界/行选择光标也接进 `caretStillSince`（若它们也要眨），或把 `CaretFadeOpacity` 的旧相位接口收成 `CaretOpacity` 之后退掉；再把两处排帧合成一个来源。
-||||||| c5d6b690
 
 ## 2026-12-06 · 滚轮属于最上层：一个 `wheelscope`，一个例外
 
@@ -32,6 +45,17 @@
 - **下一轮**：把"指示物 rank（24/r6/14@2.0）"提升为全站 token，让块动作与 picker 行共用同一个常量。
 
 # 视觉一致性日志 / The optimisation log
+
+## 2026-12-06 · home 网格对称化 + tab 落点带退役旧提亮（用户反馈）
+
+- **发现（用户实测）**：① home 卡片的列规则只优化了上桥——新列在卡片 ≥184 才加入（晚加入让现有带拉伸），但下桥还停在 150：从多列压回少列时，卡片要被压到 150 的瘦宽度才肯放掉一列，拉伸的美感只做了一半；② tab 条带对外来拖拽的"落点带"实验之外，还残留旧的**整条底色提亮**（`SurfaceHover` 半透明），两个指示叠在一个落点上；③ 拖动一个 tab 时落点带**亮一帧就取消**：守卫用的是本地的重排索引（`dragged`），而它依赖会话里已 Track 的搬运值——拖起第一帧 zone 先于 pill 构建，`over` 已真、`dragged` 仍为 -1。
+- **改**：① 列规则对称化——列退出也用 join floor（184），只有 1↔2 的整幅边界仍用 150（两个方向同宽）；`gridColsFor` 的方向滞回随之失去存在理由（拖拽中的两次重排本来就由 200 ms 沉降挡住），退化为纯规则；新增 `TestGridWalkKeepsCardsInTheFloorBand` 把整条走查钉住。② 底色提亮退役，落点带是唯一指示。③ 守卫改为读**搬运值的来源**（`Carried.From != "tabs"`，新助手 `dnd.Over`），回家无指示；跨窗口的同族表面仍是搬家、照常欢迎。新纪律 **§24n「回家的拖拽不设欢迎」**。
+- **留下**：vaulthome 两个既有失败（`TestCardSheetSizesArePinned` 438.85 vs 446.41、`TestGridCardAndLinkPreviewShareTheirCard` 丢 folder eyebrow）属于本轮在飞的卡片改动自己，未动；tab 包 6 个失败为合并前基线（在 `a7218725` 干净树上同样失败），与两轮改动无关。
+- **下一轮**：在飞工作的卡片高度钉值与 eyebrow 回归收尾；§24n 有了实例，可以顺手把交接文档提过的 §24o（跨帧偏移必须带版本）也写掉。
+
+---
+
+
 
 追加式记录：每次对某个表面做视觉对齐，就在**上面（最新在上）**追加一条。
 格式固定四段：**发现了什么 / 改了什么 / 留下了什么 / 下一轮**。
@@ -68,7 +92,6 @@
 
 ---
 
-||||||| 5db0a9cd
 ## 2026-12-06 · 属性面板 + backlinks（已合 `1ed97c21` → `31f6e8fe`）
 
 - **发现**：属性面板挂在窗口框外、卡中卡、`Pin/Hide` 是文字按钮、`Linked Notes` 居中、自造 pill；backlinks 是另一套弹窗。七项里五项与全站不同。
