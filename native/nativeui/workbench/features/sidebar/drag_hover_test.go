@@ -83,6 +83,7 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 	// the target reads as neither its resting row nor a hover.
 	tester.Move(folder.X+40, folder.Y+14)
 	tester.Frame()
+	tester.Frame()
 	if got := fill(folder); got == rest {
 		t.Fatalf("the drop target paints its resting fill %v", rest)
 	}

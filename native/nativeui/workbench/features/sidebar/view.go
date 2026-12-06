@@ -148,12 +148,13 @@ type DropState struct {
 	// scope must not light for a drop that would not land in it.
 	OverInside bool
 	// The scope's transfer spring. The lit container records its dashed box
-	// as ScopeTarget at paint time; the tree advances ScopeSpring and paints
-	// its Value over the whole tree, so a scope that moves between folders
-	// glides and morphs — slides on X/Y, stretches on W/H, one body —
-	// instead of blinking off here and on there.
+	// as ScopeTarget at paint time; the tree advances ScopeSpring — the
+	// position axes only — and paints the box over the whole tree, with the
+	// target's own size. A box that changed size while it flew read as a bag
+	// blown off its line; a box that keeps its frame and slides reads as the
+	// highlight it is.
 	ScopeTarget  ui.Rect
-	ScopeSpring  motion.RectSpring
+	ScopeSpring  motion.Vec2Spring
 	ScopeLit     bool
 	ScopeStarted bool
 	// seen is this frame's report: a row that claims the spring sets it, and
@@ -1246,7 +1247,7 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 			// flying in from where the old scope died.
 			drop.ScopeStarted = false
 		}
-		if drop.ScopeSpring.Value != (motion.Rect{}) {
+		if drop.ScopeSpring.Value != (motion.Vec2{}) {
 			drop.ScopeSpring.Advance(now)
 			if !drop.ScopeSpring.Landed() || lit {
 				c.After(16 * time.Millisecond)
@@ -1268,7 +1269,7 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 	if drop != nil {
 		if c.Preferences().ReduceMotion {
 			if drop.ScopeLit {
-				drop.ScopeSpring.Value, drop.ScopeStarted = drop.ScopeTarget, true
+				drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
 			}
 		} else {
 			drop.ScopeSpring.Advance(now)
@@ -1276,7 +1277,7 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 		if drop.ScopeLit && !drop.ScopeStarted {
 			// First light snaps: a scope is where the drop lands, not a
 			// traveller arriving from nowhere.
-			drop.ScopeSpring.Value, drop.ScopeStarted = drop.ScopeTarget, true
+			drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
 		}
 	}
 	ui.Box(c).FillWidth().DrawOver(func(p *ui.Painter, rect ui.Rect) {
@@ -1287,20 +1288,22 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 			// First light snaps: a scope is where the drop lands, not a
 			// traveller arriving from nowhere. Snapping at paint keeps the
 			// very first lit frame on the box.
-			drop.ScopeSpring.Value, drop.ScopeStarted = drop.ScopeTarget, true
+			drop.ScopeSpring.Value, drop.ScopeStarted = motion.Vec2{X: drop.ScopeTarget.X, Y: drop.ScopeTarget.Y}, true
 		}
-		if drop.ScopeSpring.Value == (motion.Rect{}) {
+		if !drop.ScopeStarted {
 			return
 		}
 		// The spring runs in tree coordinates — the column's top-left as
-		// origin — while the painter is in surface coordinates, so the tree
-		// box's own origin moves the box to where the tree is, and the
-		// width is the column's less the right air every folder target
-		// keeps.
-		at := drop.ScopeSpring.Value
-		at.X += rect.X
-		at.Y += rect.Y
-		at.W = max(rect.W-rowWashInset(c.Theme()), 0)
+		// origin, Y down the row pitch — while the DrawOver painter is in
+		// surface coordinates, so the tree box's own origin moves the box
+		// to where the tree is. The box keeps the target's own height as it
+		// slides: the size lands with the drop, and only the place travels.
+		at := ui.Rect{
+			X: rect.X + drop.ScopeSpring.Value.X,
+			Y: rect.Y + drop.ScopeSpring.Value.Y,
+			W: max(rect.W-rowWashInset(c.Theme()), 0),
+			H: drop.ScopeTarget.H,
+		}
 		dnd.DropOverlay(p, at, rowRadius, c.Theme().Dark)
 	}).Children(func() {
 		ui.Column(c).FillWidth().Gap(0).Children(func() {
@@ -1324,6 +1327,10 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 		row := rows[i]
 		// A row the tree pushed aside — a folder opened, a note moved in
 		// or out — starts where it showed and slides to its new place.
+		// Not while a drag is in flight: a sliding row's hit box sweeps
+		// across the pointer, and the drag-over judgment fires on rows the
+		// hand is not on — the scope lights a folder the drop would never
+		// land in. During the drag the rows take their places at once.
 		dy := float32(0)
 		if reflow != nil {
 			dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
