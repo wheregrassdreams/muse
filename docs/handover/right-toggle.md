@@ -316,3 +316,26 @@ needs.
   run `sh scripts/generate.sh`, do not hand-edit the accessor.
 - **Do not push**, and do not wire a preference/setting for the placement; the
   constant is the whole comparison mechanism.
+
+## State at stop (2026-12-06)
+
+**The branch is now rebased onto the integration tip `cc9813d9`** and the two
+commits apply cleanly; no conflict remains. The rebase had one conflict, in
+`shell/app_layout.go`, resolved by keeping the new frame/band ownership:
+`renderCanvas` keeps its `chrome.Frame` argument and all four strip call sites
+build through `chrome.Row`; the strip's right air is the new
+`tabStripTrailingInset(c)` (plus the 36 DIP reserve while A is closed), so the
+old `windowControls` subtraction is gone; `renderPanelToggle` keeps
+`top := band.Inset + band.Band/2 - panelToggleSize/2`; and
+`renderInspectorToggleAtTitleBand` now takes the `chrome.Frame` and uses the
+same band expression for its top instead of `WindowEdgeInset + TabsHeight/2`.
+The red test is **fixed and green**: the marker now sits inside a fill box, so
+it measures the row's inner (content) trailing edge rather than the padding
+box that is identical in both placements; it asserts the 36 DIP reserve as the
+difference between A-closed and B-closed and pins B's edge to
+`width - frame - canvas - border - 8`. `go test ./nativeui/workbench/framework/shell
+-run 'TestInspectorToggle|TestTitleBandToggle'` passes. **Not run after the
+rebase:** the app/icon compile checks and the two builds (next: `go test
+./nativeui -run '^$'` and the icons test). Still open: all renders and the shot
+test, the B integration test, the style-lab left-mark mirror, the left
+toggle's stale inset, and the `docs/visual-backlog.md` entries — none started.

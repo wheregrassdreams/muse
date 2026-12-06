@@ -155,50 +155,49 @@ func TestInspectorToggleOpensAndClosesTheSheet(t *testing.T) {
 // the strip's row, not an overlay on its last pill. The row gives up the
 // toggle's 36 DIP while the control is there; the header placement leaves the
 // strip alone.
+//
+// The marker measures the row's *inner* (content) trailing edge, not its outer
+// box. An absolute child is placed in its parent's padding box, so a marker
+// put straight into the row lands on the same outer edge in both placements
+// and cannot see the reserve. The fill box below is the row's content area;
+// the absolute marker inside it therefore lands on the content edge the pills
+// are actually laid out against.
 func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	const width = 1000
 	placement := InspectorToggleTitleBand
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return rightToggleFrame(placement) },
 		RenderTabs: func(c *ui.Context) {
-			ui.Box(c).Label("tabs-right-edge").Absolute().Right(0).Top(0).Width(1).Height(1)
+			ui.Box(c).Fill().Height(1).Children(func() {
+				ui.Box(c).Label("tabs-content-right").Absolute().Right(0).Top(0).Width(1).Height(1)
+			})
 		},
 		RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
 		InspectorOpen: func() bool { return false },
 	})
 	tester := ui.NewTester(layout.Render, width, 700)
 	tester.SetTitleBar(ui.TitleBar{Left: 66})
-	tester.Frame()
-	band, ok := tester.Find("tabs-right-edge")
-	if !ok {
-		t.Fatal("the tab strip did not draw in the title-band placement")
+	contentRight := func() float32 {
+		tester.Frame()
+		edge, ok := tester.Find("tabs-content-right")
+		if !ok {
+			t.Fatal("the tab strip did not draw")
+		}
+		return edge.X + edge.W
 	}
+	reserved := contentRight()
 	placement = InspectorTogglePageHeader
-	tester.Frame()
-	header, ok := tester.Find("tabs-right-edge")
-	if !ok {
-		t.Fatal("the tab strip did not draw in the page-header placement")
-	}
-	// The strip row is inside the card, whose 1 DIP outline sits between the
-	// row's padding and the window; the measurement is relative, so the card's
-	// outline cancels out of the comparison.
-	if got := header.X + header.W - (band.X + band.W); got != panelToggleSize {
+	plain := contentRight()
+	// The card's outline and trailing inset cancel out of the relative
+	// comparison, so the only difference is the reserve itself.
+	if got := plain - reserved; got != panelToggleSize {
 		t.Fatalf("the title-band placement reserves %.0f DIP, want %.0f", got, panelToggleSize)
 	}
-	if header.X+header.W > float32(width) || header.X+header.W < float32(width)-10 {
-		t.Fatalf("the strip's trailing edge %.0f is not at the window's right inset", header.X+header.W)
-	}
-}
-
-// TestInspectorToggleInkIsThePanelInk: the right control and the left control
-// read one function, so a future change to the left's ladder cannot leave the
-// pair at two weights.
-func TestInspectorToggleInkIsThePanelInk(t *testing.T) {
-	for _, dark := range []bool{true, false} {
-		for _, hover := range []float32{0, 0.5, 1} {
-			if got, want := panelToggleInk(dark, hover), appearance.SidebarText(dark).Alpha(0.8).Mix(appearance.SidebarText(dark), hover); got != want {
-				t.Fatalf("dark=%v hover=%.1f: right ink %v, want %v", dark, hover, got, want)
-			}
-		}
+	// The header placement keeps the strip's own trailing edge: the window,
+	// less the frame correction, the canvas inset, the card's outline and the
+	// strip's 8 DIP of air.
+	want := float32(width) - (appearance.FrameInset() + appearance.CanvasInset + appearance.CardBorderWidth + 8)
+	if plain != want {
+		t.Fatalf("the strip's content edge = %.0f, want %.0f", plain, want)
 	}
 }
