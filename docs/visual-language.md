@@ -1670,6 +1670,20 @@ the sampling table, so the change is deliberate.
 
 **Divergence** — 目前界面接入的物动作落点(archive、type 行、文件夹 move)全部规则 1;规则 2 的第一个消费者是尚未实现的回收 zone。
 
+## 24p. 文件夹作用域框的几何 / The folder scope's frame
+
+**意图 / Intent** — 拖拽作用域框(悬停文件夹时亮起的虚线框)的三条边各有唯一、有名字的定义。它的几何曾经三轮从文字描述重推,每轮差 8~16px——宽度没有"大概对",只有钉死的锚点。
+
+**Form** —
+
+- **左沿** = 列左缘 `+ depth×rowIndent`(chevron 列:顶层文件夹=树的左缘,每深一层缩进一步)。没有基础内距——不是图标列(`+8+depth×rowIndent`),那个 8 曾让顶层框凭空缩进一截。
+- **右沿** = 列右缘 `− rowWashInset`(与行的选区洗底共用的右侧留白)。
+- **高** = 文件夹的可见身体:展开=自己的行+子树行,收起=单行。展开/收起只变高度,框不横跳。
+
+**Where** — `features/sidebar/view.go`:展开文件夹容器的 `DrawOver`(画自己的身体框)与收起文件夹行的 `DrawOver`(行靶);两处共用同一对左右沿定义。
+
+**Divergence** — 作用域在文件夹行之间转移的过渡动画悬置(backlog §八,mygo 投递空窗);悬停子文件行时由容器代答(子文件行不设 zone)。
+
 ## 图标来源 / Where an icon comes from
 
 **图标不自绘，除非确实没有可用的；字体字形和 emoji 不算图标。**
