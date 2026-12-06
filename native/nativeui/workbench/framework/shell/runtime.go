@@ -99,10 +99,10 @@ type RuntimeOptions struct {
 	// TrafficLightCentreY centres the window controls on a line instead of
 	// taking Y as their top edge; it wins when both are set.
 	TrafficLightCentreY float64
-	HideWindowButtons    bool
-	View                 func(*ui.Context)
-	InstallMenu          func(*mygo.Window)
-	OnReady              func()
+	HideWindowButtons   bool
+	View                func(*ui.Context)
+	InstallMenu         func(*mygo.Window)
+	OnReady             func()
 	// OnStarted runs after the first window is up, for tools that open a
 	// window of their own and should land above it rather than under it.
 	OnStarted         func()

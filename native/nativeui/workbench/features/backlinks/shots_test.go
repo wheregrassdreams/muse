@@ -17,8 +17,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
 	"muse/nativeui/workbench/features/search/workspace"
+	pickerui "muse/nativeui/workbench/framework/components/picker"
 	"muse/theme"
 	"muse/vault/links"
 )

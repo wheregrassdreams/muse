@@ -2,7 +2,6 @@ package shell
 
 import (
 	"testing"
-
 )
 
 func TestDispatchRoutesShellActionsToFeatureComposition(t *testing.T) {

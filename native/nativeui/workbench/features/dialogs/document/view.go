@@ -281,7 +281,7 @@ func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
 			if len(state.drafts) == 0 {
 				ui.Text(c, locales.DocumentRecoveryEmpty())
 			}
-				scrollui.QuietScroll(c, &state.recoveryScroll, &state.recoveryIndicator).Height(300).FillWidth().Children(func() {
+			scrollui.QuietScroll(c, &state.recoveryScroll, &state.recoveryIndicator).Height(300).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					for _, draft := range state.drafts {
 						key := draft.Key
@@ -313,7 +313,7 @@ func renderHistory(c *ui.Context, state *state, dispatch func(Action)) {
 			if len(state.history) == 0 {
 				ui.Text(c, locales.DocumentHistoryEmpty())
 			}
-				scrollui.QuietScroll(c, &state.historyScroll, &state.historyIndicator).Height(300).FillWidth().Children(func() {
+			scrollui.QuietScroll(c, &state.historyScroll, &state.historyIndicator).Height(300).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					for _, entry := range state.history {
 						id := entry.ID
