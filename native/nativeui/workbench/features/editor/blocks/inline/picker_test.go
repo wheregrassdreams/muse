@@ -197,7 +197,7 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 	if !handled || action.Kind != ActionCreate {
 		t.Fatalf("Enter in the create state = %+v, %v; want ActionCreate", action, handled)
 	}
-	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, frame.RowCount()))
+	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 	frame = popup.Frame()
 	frame.opened = time.Now().Add(-time.Hour)
 	var actions []Action
@@ -247,47 +247,149 @@ func TestFadeInEndpoints(t *testing.T) {
 	}
 }
 
-// TestBoundsStayOutsideTheAnchor is §24i: the panel is placed outside the
-// token's rectangle, below when there is room and above when there is not, and
-// the two rectangles never intersect. The anchor is the trigger's rect, not
-// the line's.
-func TestBoundsStayOutsideTheAnchor(t *testing.T) {
+// triggerAnchor builds the two boxes a trigger gives the placement: the token
+// itself and the full line band it sits on. The line is taller than the token
+// in both directions, as a real line's leading is around a caret box.
+func triggerAnchor(x, y float32) Anchor {
+	token := ui.Rect{X: x, Y: y, W: 40, H: 18}
+	return Anchor{
+		Token: token,
+		Line:  ui.Rect{X: x - 20, Y: y - 6, W: 400, H: 30},
+	}
+}
+
+// TestBoundsStayOutsideTheLine is §24i/§24l: the panel is placed outside the
+// line the trigger is on, below when there is room and above when there is
+// not, and the two rectangles never intersect — for a trigger at the top, the
+// bottom, mid-page, and after one line of caret movement.
+func TestBoundsStayOutsideTheLine(t *testing.T) {
 	window := ui.Rect{W: 900, H: 700}
 	for _, tc := range []struct {
-		name   string
-		anchor ui.Rect
+		name      string
+		y         float32
+		wantBelow bool
 	}{
-		{"near the top, below", ui.Rect{X: 100, Y: 20, W: 40, H: 18}},
-		{"near the bottom, above", ui.Rect{X: 100, Y: 650, W: 40, H: 18}},
-		{"near the right, clamped", ui.Rect{X: 850, Y: 300, W: 30, H: 18}},
-		{"after one line of caret movement", ui.Rect{X: 100, Y: 140, W: 40, H: 18}},
+		{"near the top, below", 20, true},
+		{"near the bottom, above", 650, false},
+		// Eight rows do not fit below the middle of the page, so the panel
+		// flips — and is still capped, because neither side holds all of it.
+		{"mid-page, flipped and capped", 350, false},
+		{"after one line of caret movement", 140, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := Bounds(window, tc.anchor, 0, 2)
-			if rectsIntersect(b, tc.anchor) {
-				t.Fatalf("panel %+v intersects the anchor %+v", b, tc.anchor)
+			anchor := triggerAnchor(100, tc.y)
+			b := Bounds(window, anchor, 0, 8)
+			if rectsIntersect(b, anchor.Token) {
+				t.Fatalf("panel %+v intersects the token %+v", b, anchor.Token)
 			}
-			if tc.anchor.Y < 300 {
-				if b.Y < tc.anchor.Y+tc.anchor.H+picker.anchorGap {
-					t.Fatalf("panel %+v does not sit below the anchor %+v", b, tc.anchor)
+			if rectsIntersect(b, anchor.Line) {
+				t.Fatalf("panel %+v intersects the trigger line %+v", b, anchor.Line)
+			}
+			if tc.wantBelow {
+				if b.Y < anchor.Line.Y+anchor.Line.H+picker.anchorGap {
+					t.Fatalf("panel %+v does not sit below the line %+v", b, anchor.Line)
 				}
+			} else if b.Y+b.H > anchor.Line.Y-picker.anchorGap {
+				t.Fatalf("panel %+v does not sit above the line %+v", b, anchor.Line)
 			}
 		})
 	}
 
-	// The right-edge panel is clamped to the window rather than centred on
-	// the crossed axis: centring would move it away from the token.
-	right := ui.Rect{X: 850, Y: 300, W: 30, H: 18}
-	b := Bounds(window, right, 0, 2)
+	// A caret one line lower moves the panel by that line, not by a re-open.
+	first := Bounds(window, triggerAnchor(100, 100), 0, 2)
+	second := Bounds(window, triggerAnchor(100, 140), 0, 2)
+	if got, want := second.Y-first.Y, float32(40); got != want {
+		t.Fatalf("panel moved %v for a one-line caret move, want %v", got, want)
+	}
+}
+
+// TestBoundsAlignTheLeadingEdgeWithTheToken is §24l rule 1: the panel starts
+// where the token starts, not at its centre, so the reader's eye does not move.
+// Near the window's right edge the leading edge is clamped, not flipped: the
+// panel keeps tracking the caret until the window stops it.
+func TestBoundsAlignTheLeadingEdgeWithTheToken(t *testing.T) {
+	window := ui.Rect{W: 900, H: 700}
+	anchor := triggerAnchor(300, 300)
+	b := Bounds(window, anchor, 0, 2)
+	if diff := absF(b.X - anchor.Token.X); diff > 1 {
+		t.Fatalf("panel leading edge = %v, token's = %v (%.1f DIP apart)", b.X, anchor.Token.X, diff)
+	}
+
+	// Wide panel, near the right edge: the overflow clamps at the window's
+	// inset, so the left edge is still derived from the token rather than
+	// moved to a different alignment.
+	right := triggerAnchor(850, 300)
+	b = Bounds(window, right, 0, 2)
 	if got, want := b.X+b.W, window.W-picker.windowInset; got != want {
 		t.Fatalf("right-edge panel ends at %v, want the window inset %v", got, want)
 	}
+	if b.X >= right.Token.X {
+		t.Fatalf("right-edge panel starts at %v, past the token's %v", b.X, right.Token.X)
+	}
+}
 
-	// A caret one line lower moves the panel by that line, not by a re-open.
-	first := Bounds(window, ui.Rect{X: 100, Y: 100, W: 40, H: 18}, 0, 2)
-	second := Bounds(window, ui.Rect{X: 100, Y: 140, W: 40, H: 18}, 0, 2)
-	if got, want := second.Y-first.Y, float32(40); got != want {
-		t.Fatalf("panel moved %v for a one-line caret move, want %v", got, want)
+// TestShortSpaceShrinksThePanelAndTheListScrolls is the core of §24l rule 3:
+// the panel is capped to the room below the line and its rows scroll; the line
+// stays visible instead of being covered. The capped panel also drops the
+// hint footer, because the DIPs go to rows.
+func TestShortSpaceShrinksThePanelAndTheListScrolls(t *testing.T) {
+	window := ui.Rect{W: 900, H: 260}
+	anchor := triggerAnchor(100, 100)
+	const rows = 8
+	b := Bounds(window, anchor, 0, rows)
+	natural := fixedHeightWithHint() + float32(rows)*picker.rowH
+	if b.H >= natural {
+		t.Fatalf("panel height %v was not capped below its natural %v", b.H, natural)
+	}
+	if b.Y < anchor.Line.Y+anchor.Line.H+picker.anchorGap {
+		t.Fatalf("capped panel %+v moved over the line %+v", b, anchor.Line)
+	}
+	if got := listHeight(b.H, rows); got >= float32(rows)*picker.rowH {
+		t.Fatalf("the capped list has %v DIP for %v rows; it cannot scroll", got, rows)
+	}
+	if hintVisible(b.H, rows) {
+		t.Fatal("a capped panel kept its hint footer")
+	}
+
+	// The capped panel really is a scroller, and the trigger line is still
+	// page, not panel: the pixel where the line sits is the canvas.
+	var popup Popup
+	popup.Replace("note", 0, 4, suggestions(rows))
+	popup.SetBounds(b)
+	frame := popup.Frame()
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(theme.Canvas(true))
+		Render(c, frame, nil)
+	}, 900, 260, ui.TesterOptions{Dark: true})
+	tt.SetScale(2)
+	for i := 0; i < 4; i++ {
+		tt.Frame()
+	}
+	if rt := frame.runtime; rt.scroll.MaxY <= 0 {
+		t.Fatalf("the capped list does not scroll: MaxY %v", rt.scroll.MaxY)
+	}
+	mid := ui.Point{X: anchor.Line.X + anchor.Line.W/2, Y: anchor.Line.Y + anchor.Line.H/2}
+	if got, want := dipPixel(tt.Image(), mid.X, mid.Y), theme.Canvas(true); !nearColor(got, want, 2) {
+		t.Fatalf("the trigger line is covered: pixel %+v, want page canvas %+v", got, want)
+	}
+}
+
+// TestNeitherSideFitsKeepsTheLineVisible: when the window cannot hold even one
+// row clear of the line, the panel leaves the window on its far edge instead of
+// sliding over the line. Covering the line being typed is the one thing the
+// fallback may not do.
+func TestNeitherSideFitsKeepsTheLineVisible(t *testing.T) {
+	window := ui.Rect{W: 900, H: 80}
+	anchor := triggerAnchor(100, 30)
+	b := Bounds(window, anchor, 0, 2)
+	if rectsIntersect(b, anchor.Line) || rectsIntersect(b, anchor.Token) {
+		t.Fatalf("degenerate panel %+v covers the line %+v", b, anchor.Line)
+	}
+	if b.H != minPanelHeight() {
+		t.Fatalf("degenerate panel height = %v, want the minimum %v", b.H, minPanelHeight())
+	}
+	if b.Y < anchor.Line.Y+anchor.Line.H+picker.anchorGap {
+		t.Fatalf("degenerate panel %+v does not clear the line %+v", b, anchor.Line)
 	}
 }
 
@@ -297,18 +399,28 @@ func TestBoundsStayOutsideTheAnchor(t *testing.T) {
 func TestBoundsSpillPastThePage(t *testing.T) {
 	window := ui.Rect{W: 1200, H: 800}
 	page := ui.Rect{X: 220, Y: 60, W: 700, H: 700}
-	anchor := ui.Rect{X: page.X + page.W - 40, Y: 300, W: 30, H: 18}
+	anchor := Anchor{
+		Token: ui.Rect{X: page.X + page.W - 40, Y: 300, W: 30, H: 18},
+		Line:  ui.Rect{X: page.X, Y: 294, W: page.W, H: 30},
+	}
 	b := Bounds(window, anchor, 0, 2)
 	if b.X+b.W <= page.X+page.W {
 		t.Fatalf("panel %+v stays inside the page %+v; the window has room beside it", b, page)
 	}
-	if rectsIntersect(b, anchor) {
-		t.Fatalf("spilled panel %+v covers the anchor %+v", b, anchor)
+	if rectsIntersect(b, anchor.Token) {
+		t.Fatalf("spilled panel %+v covers the anchor %+v", b, anchor.Token)
 	}
 }
 
 func rectsIntersect(a, b ui.Rect) bool {
 	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
+}
+
+func absF(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func suggestions(n int) []Suggestion {
@@ -330,7 +442,7 @@ func showPicker(t *testing.T, dark bool, items []Suggestion, selected int, query
 		popup.ApplyAction(Action{Kind: ActionSelectionChanged, Index: selected})
 	}
 	frame := popup.Frame()
-	bounds := Bounds(viewport, caret, 0, frame.RowCount())
+	bounds := Bounds(viewport, Anchor{Token: caret}, 0, frame.RowCount())
 	popup.SetBounds(bounds)
 	frame = popup.Frame()
 	// A settled frame: the fade has already landed, so measurement is not
@@ -381,7 +493,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 		var popup Popup
 		popup.Replace("note", 0, 4, suggestions(6))
 		frame := popup.Frame()
-		popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, frame.RowCount()))
+		popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 		frame = popup.Frame()
 		tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, frame, nil) }, 900, 700, ui.TesterOptions{})
 		for i := 0; i < 3; i++ {
@@ -397,7 +509,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 	popup.Replace("note", 0, 4, suggestions(8))
 	popup.ApplyAction(Action{Kind: ActionSelectionChanged, Index: 7})
 	frame := popup.Frame()
-	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, frame.RowCount()))
+	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 	frame = popup.Frame()
 	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, frame, nil) }, 900, 260, ui.TesterOptions{})
 	for i := 0; i < 4; i++ {
@@ -417,7 +529,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 func TestHitTestFollowsTheScrolledRows(t *testing.T) {
 	var popup Popup
 	popup.Replace("note", 0, 4, suggestions(8))
-	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, 8))
+	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, 8))
 	frame := popup.Frame()
 	frame.runtime.scroll.Y = 2 * picker.rowH
 	top := frame.bounds.Y + picker.padding
@@ -476,5 +588,74 @@ func TestImageIndicatorPutsTheThumbnailInTheSameTile(t *testing.T) {
 	got := dipPixel(tt.Image(), tileX+picker.indicatorSize/2, rowMid)
 	if !nearColor(got, ui.RGB(220, 40, 30), 8) {
 		t.Fatalf("thumbnail tile centre = %+v, want the picture", got)
+	}
+}
+
+// livePicker renders a popup whose dispatch loops back into it, the way the
+// editor host's does, so hover, pointer moves and keys act on one state
+// machine rather than on a frozen snapshot.
+func livePicker(t *testing.T, items []Suggestion) (*ui.Tester, *Popup) {
+	t.Helper()
+	viewport := ui.Rect{W: 900, H: 700}
+	popup := &Popup{}
+	popup.Replace("note", 0, 4, items)
+	popup.state.opened = time.Now().Add(-time.Hour)
+	popup.SetBounds(Bounds(viewport, triggerAnchor(100, 100), 0, popup.Frame().RowCount()))
+	apply := func(a Action) { popup.ApplyAction(a) }
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(theme.Canvas(true))
+		Render(c, popup.Frame(), apply)
+	}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: true})
+	tt.SetScale(2)
+	frames(tt)
+	return tt, popup
+}
+
+func frames(tt *ui.Tester) {
+	for i := 0; i < 3; i++ {
+		tt.Frame()
+	}
+}
+
+// TestKeyboardSelectionSurvivesAStillPointer is the input-ownership rule: the
+// selection is one value, and the pointer only moves it when the pointer
+// actually moves. A key press parks the pointer's claim; a hover left where it
+// was cannot steal the row back on the next frame.
+func TestKeyboardSelectionSurvivesAStillPointer(t *testing.T) {
+	tt, popup := livePicker(t, suggestions(5))
+	b := popup.Frame().Bounds()
+	rowY := func(i int) float32 {
+		return b.Y + picker.border + picker.padding + float32(i)*picker.rowH + picker.rowH/2
+	}
+
+	// A pointer move is the pointer's own navigation.
+	tt.Move(b.X+40, rowY(2))
+	frames(tt)
+	if got := popup.Frame().Selected(); got != 2 {
+		t.Fatalf("the pointer's move selected row %d, want 2", got)
+	}
+
+	// Two keys move the selection while the pointer stands still. The still
+	// hover must not pull it back.
+	popup.HandleKey(input.KeyEvent{Key: input.KeyDown})
+	popup.HandleKey(input.KeyEvent{Key: input.KeyDown})
+	frames(tt)
+	if got := popup.Frame().Selected(); got != 4 {
+		t.Fatalf("a still hover stole the keyboard's row: selected %d, want 4", got)
+	}
+	if popup.Frame().PointerClaims() {
+		t.Fatal("a key press left the pointer's claim open")
+	}
+
+	// A real move claims again; the next key continues from the pointer's row.
+	tt.Move(b.X+40, rowY(1))
+	frames(tt)
+	if got := popup.Frame().Selected(); got != 1 {
+		t.Fatalf("the pointer's second move selected row %d, want 1", got)
+	}
+	popup.HandleKey(input.KeyEvent{Key: input.KeyDown})
+	frames(tt)
+	if got := popup.Frame().Selected(); got != 2 {
+		t.Fatalf("after the pointer's row, the key went to %d, want 2", got)
 	}
 }

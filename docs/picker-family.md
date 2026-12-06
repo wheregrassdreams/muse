@@ -18,7 +18,7 @@
 2. **行**：一条候选占一行，**指示物（icon）+ 主标签 + 可选次标签**；主次两级的字号与墨色固定（见下表）。
 3. **选中**：中性 `RowSelected` 洗底 + 行圆角；**不用 accent 洗底**，accent 只用于焦点环。
 4. **指示物语言**：类型由**图标形状**表达，**不由颜色**表达；墨色走安静图标阶梯。指示物坐在一个 tile 上（见"指示物"节），不是裸字形。
-5. **键盘**：↑↓ 移动、↵ 接受、Esc 关闭；指针悬停与键盘选中是**同一个状态**（不是两套高亮）。
+5. **键盘与指针**：↑↓ 移动、↵ 接受、Esc 关闭；选中只有**一个值**，指针（移动时）与键盘写的是同一个值，不画第二套高亮。指针静止时的悬停是**惰性**的——键盘刚移动过选中，它不能把选中抢回去；只有指针真的移动了，才轮到指针导航（见"输入归属"）。
 6. **滚动的纪律**：只在滚动时出现（§24a），候选放得下时不占宽。
 7. **截断**：主标签尾部省略；**路径/次级信息中段省略**（尾部信息量更大）。
 8. **边界留白**：列表的首/末行与容器内沿的距离 = 容器的 padding；**任何一行的洗底不得贴到容器边缘**。
@@ -56,7 +56,9 @@
 | 选中洗底 | `theme.RowSelected(dark)`（中性） | 有 |
 | 悬停 | 移动选中，同一洗底 | 无第二套 token |
 | 底部提示行 | 28（keycap 20） | `components/keycap.Height` 20；行高无 token |
-| 锚点间距 | 4（下方/上方） | `picker.anchorGap`，无共享 token |
+| 锚点间距 | 4（行框下方/上方） | `picker.anchorGap`，无共享 token |
+| 面板最小高度 | 54 = 边线 1×2 + 内距 6×2 + 一行 40（提示行可省） | `picker.minPanelHeight`，无共享 token |
+| 提示行丢弃 | 面板高度被压到 `固定 + 行数×40` 以下时 | `hintVisible`，无 token |
 | 窗口夹紧 | 6（`WindowEdgeInset` 2 + 画布内距 4） | `theme.WindowEdgeInset + 4`；`CanvasInset` 在 shell 包，未共享 |
 | 面板影 | `(0,10,28,-5)`，0.40 / 0.12 | 无 token（阶梯仍未代码化） |
 | 动效 | 120 ms，0→1，纯淡入 | 无 token |
@@ -90,13 +92,38 @@
 
 当前成立的：页面卡到底/左/右（侧栏收起时）都是 6；窗口外缘的 `WindowEdgeInset` 2 与画布内距 4。
 
-**§24i 之后，锚点规则优先于等距夹紧。** 补全面板不再"越界轴居中"：它以 `[[query` 这个 token 的矩形为锚点，垂直方向放在锚点外侧 4 DIP，下面放不下就翻到上面；水平方向先以锚点居中，再夹到窗口内。锚点与面板的矩形不得相交（`TestBoundsStayOutsideTheAnchor`、`TestWikiPickerSitsOutsideTheToken`）。当夹紧与"到越过边等距"冲突时，面板取夹紧，因为居中会把面板从它描述的 token 旁边移开。
+**§24i/§24l 之后，锚点规则优先于等距夹紧，而且"变矮"优先于"遮挡"。** 补全面板不再"越界轴居中"，也不把 token 之外的那一行当作可牺牲的余量。锚点是两个矩形：
+
+- **token**：`[[` 加已输入的 query（可换行时是两端的并集）。面板的**左沿对齐 token 的左沿**，不是水平居中；夹到窗口内是唯一允许的水平修正（§24l）。
+- **line**：token 所在那一行的可见文字带（`lineEdges` 两端的 caret 盒并集，再并入 token）。垂直方向放在 **line** 的外侧 4 DIP，所以即使 caret 盒比行矮，面板也不会压到这一行。
+
+实现（`inline.Bounds`）：
+
+```
+below = lineBottom + 4        belowSpace = windowBottom − below
+above = lineTop − 4           aboveSpace = above − windowTop
+natural = 2·border + 2·padding + dividerBlock + hintH + rows·rowH
+bare    = 2·border + 2·padding + rows·rowH            （丢弃提示行）
+
+x = clamp(token.X, windowLeft, windowRight − width)
+下方优先：belowSpace ≥ natural 或 belowSpace ≥ aboveSpace → 下方，否则上方
+height = min(natural, 该侧空间)
+if height < natural: height = min(height, bare)
+```
+
+**右侧放不宽时不移到左边、也不居中**：`x` 先取 token 的左沿，只有当 `token.X + width` 越过窗口右内沿时才被夹到 `windowRight − width`。所以左沿一直跟着 caret 走，到窗口边缘为止，中间没有"翻到另一侧"的跳变；面板也不会为了凑齐 340 DIP 去缩窄。
+
+**放不下就先变矮。** `height` 取该侧空间，行在面板里滚动（`QuietScroll`）；不为"放几行"去挪动面板、更不翻到锚点上。面板被压到自然高度以下时**丢弃底部键位提示行**（`hintVisible`：只有 `panelH ≥ 固定高度 + 全部行×40` 才保留），因为封顶后的每一 DIP 都属于候选行；此时面板也缩到 `内距 + 全部行`（不留提示行留下的空档），列表重新放得下时提示行就回来。
+
+**唯一的重叠例外是"连最小面板都放不下"**：`minPanelHeight = 2·border + 2·padding + rowH`（内距 + 一行，不含提示行）。两侧空间都小于它时，面板仍把靠近行的边留在行外（下方或上方），只让窗口裁掉远边——**正在输入的那一行始终完整可见**。只有行本身比窗口还高时，这条保证才没有可保护的余量，面板退回窗口内夹紧。
+
+当夹紧与"到越过边等距"冲突时，面板取夹紧，因为居中会把面板从它描述的 token 旁边移开。左沿对齐的实测：`TestBoundsAlignTheLeadingEdgeWithTheToken`；不遮挡行框：`TestBoundsStayOutsideTheLine`；变矮与滚动：`TestShortSpaceShrinksThePanelAndTheListScrolls`；最小面板例外：`TestNeitherSideFitsKeepsTheLineVisible`。渲染场景（2×，双外观）：`short-page` 与 `tall-page`（触发行可见、面板开）、`bottom-edge`（页面底沿的翻转 + 变矮）、`aligned-right`（左沿对齐且越出页面卡）、`spill`（到窗口右内沿才夹紧）。
 
 **§24j 之后，夹紧的边界是窗口，不是页面卡。** `inline.Bounds` 收的是窗口矩形（`c.Size()`），不是编辑器 viewport；锚点从内容坐标抬到窗口坐标后传入。靠近页面右沿时面板可以越过页面卡的边、落在画布或侧栏上（`TestBoundsSpillPastThePage`，shot `spill-dark/light`）。面板自己的发丝边和阴影负责在跨缝处保持边界。
 
 **z 顺序的实际情况**：面板走 `ui.Overlay`，是窗口的 overlay root；shell 的侧栏、页面卡、右栏都是窗口内容，overlay 在内容之后绘制，所以面板在它们之上。若侧栏自己再开一个更晚注册的 overlay（例如它的菜单），那个 overlay 会在这个面板之上；本轮没有把侧栏菜单和补全同时打开的场景纳入测试。
 
-**跟随**：`wikiSuggestionsView` 每帧重算锚点并重设 bounds；滚动、换行、光标移动都会带着面板走，而不是只在打开时算一次。锚点是 `caretRect(start-2)` 与 `caretRect(end)` 的并集（token 可换行）；布局给不出时退回 caret。
+**跟随**：`wikiSuggestionsView` 每帧重算锚点并重设 bounds；滚动、换行、光标移动都会带着面板走，而不是只在打开时算一次。token 是 `caretRect(start-2)` 与 `caretRect(end)` 的并集（token 可换行），line 是 `lineEdges(caret)` 两端 caret 盒的并集；布局给不出时退回 caret（此时 token 与 line 相同）。
 
 ## 动效菜单 / The motion menu
 
@@ -115,6 +142,21 @@
 
 小尺寸用 `scroll.QuietScroll`，列表放得下时它既不画条也不预留通道；只有滚动过（或程序滚动过）的 700 ms 窗口内，条才出现。实现时发现 `Scrollbars(true)` 只是"允许显示"，条的显示仍由悬停决定；因此 `QuietScroll` 改为在 indicator 窗口内同时 `KeepScrollbars(true)`，大尺寸的搜索列表也补了同样的调用。否则"只在滚动时出现"实际上变成了"滚动且悬停时出现"。
 
+## 输入归属 / Input ownership
+
+**选中只有一个值；指针与键盘轮流写它，最后动的那一个赢。**
+
+小 picker 的 `Popup` 带一个 `pointerClaims bool`：
+
+1. 面板打开时 `pointerClaims = true`：指针一移动就能取得选中。
+2. **指针真的移动**（`ActionPointerMoved`，由行与面板的 `InputPointerMove` 发出）→ `pointerClaims = true`；随后这一帧里被悬停的行把选中改成自己。移动是鼠标自己的导航，所以"悬停即选中"仍然成立——但它是**移动**的结果，不是悬停本身。
+3. **键盘 ↑↓**（含 ⌃N/⌃P）→ 选中移动，同时 `pointerClaims = false`。指针停在原处的那一次悬停从此**惰性**：它既不改选中，也不画第二个高亮（家族只有一个洗底）。
+4. 下一次指针移动把 `pointerClaims` 打开，选中回到指针所在行；此后键盘再按，又是键盘赢。
+
+`Replace`（继续打字）会保留旧的 `pointerClaims`：面板没关，打字不该把停着的指针重新变成一次选择。实现见 `view.go` 的 `suggestionRow`（悬停判断）与 `HandleKey`（停权）；测试 `TestKeyboardSelectionSurvivesAStillPointer` 同时钉住"键盘后指针不动"和"指针移动后键盘接手"。
+
+这把共同解剖第 5 条从"悬停与选中是同一个状态"细化为"**同一个选中值，但悬停要先移动才有投票权**"。大尺寸搜索面板仍是 `RowHover` + `RowSelected` 两套，尚未接入本规则。
+
 ## 阴影阶梯 / The lift ladder
 
 | 层 | 阴影 |
@@ -126,14 +168,14 @@
 
 ## 这轮实现纠正的规则 / Rules this round corrected
 
-- **悬停与选中**：共同解剖第 5 条说两者是同一状态。小补全照此实现：悬停移动选中，只画一条 `RowSelected`。但搜索面板实际是两套（`RowHover` 悬停 + `RowSelected` 选中），并在注释里说这样读者能看出下一次 Enter 去哪。两种读法都成立，但必须选一个：若第 5 条是家族规则，搜索面板就是例外，应当写明；若大面板的两套是对的，第 5 条应限定为"小尺寸"。本轮没有改大面板的行为。
+- **悬停与选中**：共同解剖第 5 条说两者是同一状态。小补全照此实现：**移动**过的悬停移动选中，只画一条 `RowSelected`；键盘移动后，没动过的悬停是惰性的（`pointerClaims`，见"输入归属"）。但搜索面板实际是两套（`RowHover` 悬停 + `RowSelected` 选中），并在注释里说这样读者能看出下一次 Enter 去哪。两种读法都成立，但必须选一个：若第 5 条是家族规则，搜索面板就是例外，应当写明；若大面板的两套是对的，第 5 条应限定为"小尺寸"。本轮没有改大面板的行为。
 - **字的重量**：小补全的标题 13/500 是 brief 指定的；搜索是 14/600，rail 是 13.5/600。500 让候选行比两个邻居轻一档，是有意的"候选"语气，但它也是家族里唯一的 500 —— 如果家族一致性优先，这一项应改成 600，而不是把另外两处降到 500。
 - **键位提示的动词**：搜索底栏用"导航 / 打开 / 关闭"，小补全用"Move / Insert / Close"。同一组键在两个尺寸里说不同的动词，读起来像两个功能；`Insert` 是补全的真实动作（`↵` 插入链接），搜索的 `Open` 也是真实动作，所以两个都对，但它们应该被记录成"尺寸动词"而不是"同一句提示"。
 
 ## 仍然是隐式的 token（本次记录，未来补为代码 token）
 
 1. **同心圆角**：补全的行圆角已与 `panelRadius − padding` 对齐（测试断言）；搜索、属性面板仍各自写数；
-2. **边缘夹紧**：本次把补全的规则写成"越界轴居中"，但仍是 `inline.Bounds` 里的局部实现，其他悬浮面板没有接进来；
+2. **边缘夹紧与放置策略**：左沿对齐、先变矮、最小面板例外都写在 `inline.Bounds` 里，仍是局部实现；其他悬浮面板没有接进来，`minPanelHeight`、提示行丢弃也还只是 picker 的数；
 3. **阴影阶梯**：两档值仍写在各面板里，没有 `theme.Lift` / `theme.Shadow`；
 4. **picker 行高**（大 56 / 小 40 / 单行 32）：大尺寸在 `search/workspace/surface.go`，小尺寸在 `blocks/inline/suggestions.go`，仍是两份数；
 5. ~~键位提示与 keycap 没有组件~~：`components/keycap` 已建立（20 高、r4、10.5/600），搜索面板底栏也改用它；但底栏行高（搜索 40 / 补全 28）仍各自写；
@@ -147,5 +189,5 @@
 2. **空状态**：picker 没有候选时**不消失**。消失会让人以为快捷键坏了。小 picker 给一行 `Create "query"`（§24c：这是动作，用文字），大 picker 给一段说明 + 计数为 0。
 3. **计数与分组**：大 picker 有 `6 条结果`；小 picker 省略表头，但**末尾应有"还有更多"的暗示**（例如滚动才出现的截断、或末行淡出），不能什么都不说。
 4. **首行/末行的端点**：列表首行与容器内沿的距离 = padding；滚动时**首行不得被切半**（要么渐隐，要么吸附）。
-5. **锚点关系**：picker 已按 §24i/§24j 落地（token 锚点、4 DIP 外侧、翻转、窗口夹紧、不遮挡）；link preview、菜单仍各自手写。
+5. **锚点关系**：picker 已按 §24i/§24j/§24l 落地（token 左沿、行框外侧 4 DIP、翻转、先变矮再滚动、窗口夹紧、最小面板才越出窗口）；link preview、菜单仍各自手写。
 6. **同族互斥**：两个 picker 不应同时可见（`[[` 补全时打开搜索）。需要"谁占这一层"的规则。

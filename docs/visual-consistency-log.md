@@ -1,3 +1,11 @@
+## 2026-12-06 · 补全面板第三轮：不遮输入行、左沿对齐、指针与键盘归属（`lab/picker-anchor`，基于 `c5d6b690`）
+
+- **发现（用户实测）**：① 截图里底栏压在正在输入的 `[[` 那一行上——上一轮"两侧都放不下就滑到锚点上、只保一半"把例外用在了最常见的场景；② §24l 要求左沿对齐 token，面板却仍以 token 居中；③ 指针停在某行时，键盘 ↑↓ 之后的下一帧会被这一行的悬停抢回选中。
+- **改**：放置改成"**先变矮再遮挡**"：`height = min(full, 该侧空间)`，若已低于自然高度再取 `min(height, bare)`，行在面板里滚动；封顶时**丢弃底部提示行**（`hintVisible`，自然高度才保留），面板也缩到只包住行（`bare`），不留提示行的空位。水平 `x = clamp(token.X, 窗口左, 窗口右 − 宽)`：不再居中，靠右时被夹住而不是跳到另一侧。锚点从 token 扩成 **token + line**（line = `lineEdges` 两端 caret 盒的并集），面板永远不会与正在输入的那一行相交；只有连"内距 + 一行"（`minPanelHeight` 54）都放不下时，面板才越过窗口远边、由窗口裁掉。输入侧新增 `pointerClaims`：键按停权、指针移动恢复、静止悬停惰性；`Replace` 保留该状态，`ActionPointerMoved` 由行/面板的 `InputPointerMove` 发出。
+- **证据**：`TestBoundsStayOutsideTheLine`（顶/底/页中/下移一行都不与 line 相交）、`TestBoundsAlignTheLeadingEdgeWithTheToken`（左沿 ≤1 DIP，右沿夹到窗口）、`TestShortSpaceShrinksThePanelAndTheListScrolls`（高度被压、列表 MaxY>0、行像素仍是页面）、`TestNeitherSideFitsKeepsTheLineVisible`、`TestKeyboardSelectionSurvivesAStillPointer`。2× 双外观渲染：`short-page`/`tall-page`（触发行可见）、`bottom-edge`（底沿翻转并变矮）、`aligned-right`（左沿对齐且越出页面卡）、`spill`（到窗口右内沿才夹紧）。
+- **留下**：line 取的是 caret 盒的并集（文字带），不是排版行框的 leading，所以"整行可见"严格说是"整行文字可见"；最小面板例外会让面板被窗口裁掉一截，可见部分可能只够内距（物理上限，按 §24l 选了保行）；`minPanelHeight`、提示行丢弃仍是 picker 自己的数，未成共享 token；大搜索面板仍未接入输入归属。
+- **下一轮**：把"面板最小高度 / 提示行取舍"提成家族 token；line 用排版行框（`TextLine.Rect`）替换 caret 并集；把输入归属接进大搜索面板与菜单。
+
 ## 2026-12-06 · 补全面板第二轮：行解剖、锚点、窗口边界（已合 `be9b56c6`）
 
 - **发现（用户实测）**：① 行内三样东西挤在一起——`rowPadX 9`（不在 4 格上）、图标槽 18 装 14 字形、**没有 Gap**，于是"间距"只是槽居中的 2 DIP 余数；② 图标是裸字形，而全站行的前导标记都坐在**槽**上；③ 面板**盖住了正在输入的 `[[`**（与 link preview card 同一个病）；④ 面板被夹在页面矩形里，而右侧整块侧栏是空的。

@@ -304,13 +304,16 @@ func TestWikiPickerSitsOutsideTheToken(t *testing.T) {
 	if !ok {
 		t.Fatal("the editor could not place the token")
 	}
-	anchor = ui.Rect{X: h.e.viewport.X + anchor.X, Y: h.e.viewport.Y + anchor.Y, W: anchor.W, H: anchor.H}
-	first := frame.Bounds()
-	if rectsOverlap(first, anchor) {
-		t.Fatalf("panel %+v covers the token %+v", first, anchor)
+	lift := func(r ui.Rect) ui.Rect {
+		return ui.Rect{X: h.e.viewport.X + r.X, Y: h.e.viewport.Y + r.Y, W: r.W, H: r.H}
 	}
-	if first.Y < anchor.Y+anchor.H+4 {
-		t.Fatalf("panel %+v is not below the token %+v", first, anchor)
+	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
+	first := frame.Bounds()
+	if rectsOverlap(first, anchor.Token) || rectsOverlap(first, anchor.Line) {
+		t.Fatalf("panel %+v covers the token %+v or its line %+v", first, anchor.Token, anchor.Line)
+	}
+	if first.Y < anchor.Line.Y+anchor.Line.H+4 {
+		t.Fatalf("panel %+v is not below the line %+v", first, anchor.Line)
 	}
 	if !h.shows("[[a") {
 		t.Fatalf("the token is not shown beside the panel: source %q", h.e.Source())
@@ -328,8 +331,8 @@ func TestWikiPickerSitsOutsideTheToken(t *testing.T) {
 	if !ok {
 		t.Fatal("the editor could not place the token after scrolling")
 	}
-	anchor = ui.Rect{X: h.e.viewport.X + anchor.X, Y: h.e.viewport.Y + anchor.Y, W: anchor.W, H: anchor.H}
-	if rectsOverlap(frame.Bounds(), anchor) {
-		t.Fatalf("after scrolling, panel %+v covers the token %+v", frame.Bounds(), anchor)
+	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
+	if rectsOverlap(frame.Bounds(), anchor.Token) || rectsOverlap(frame.Bounds(), anchor.Line) {
+		t.Fatalf("after scrolling, panel %+v covers the token %+v or its line %+v", frame.Bounds(), anchor.Token, anchor.Line)
 	}
 }

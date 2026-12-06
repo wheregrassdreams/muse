@@ -121,6 +121,9 @@ type Frame struct {
 	dismissKey string
 	opened     time.Time
 	runtime    *pickerRuntime
+	// pointerClaims is copied from the popup so a frame can decide whether a
+	// hovered row may move the selection. It never changes the rows.
+	pointerClaims bool
 }
 
 type popupState struct {
@@ -135,6 +138,10 @@ type popupState struct {
 	dismissKey string
 	opened     time.Time
 	runtime    *pickerRuntime
+	// pointerClaims says the pointer may take the selection on the next frame.
+	// A key press parks it; the pointer's next move unparks it. See view.go's
+	// suggestionRow for the whole rule.
+	pointerClaims bool
 }
 
 // Popup owns suggestion state and emits typed actions. Callers can only read a
@@ -151,7 +158,7 @@ func (p *Popup) Frame() Frame {
 		open: p.state.open, query: p.state.query, start: p.state.start, end: p.state.end,
 		items: append([]Suggestion(nil), p.state.items...), selected: p.state.selected,
 		bounds: p.state.bounds, dismissed: p.state.dismissed, dismissKey: p.state.dismissKey,
-		opened: p.state.opened, runtime: p.state.runtime,
+		opened: p.state.opened, runtime: p.state.runtime, pointerClaims: p.state.pointerClaims,
 	}
 }
 
@@ -160,6 +167,10 @@ func (f Frame) Query() string           { return f.query }
 func (f Frame) SourceRange() (int, int) { return f.start, f.end }
 func (f Frame) Items() []Suggestion     { return append([]Suggestion(nil), f.items...) }
 func (f Frame) Selected() int           { return f.selected }
+
+// PointerClaims reports whether a hovered row may move the selection this
+// frame. It is false from the keyboard's move until the pointer moves again.
+func (f Frame) PointerClaims() bool { return f.pointerClaims }
 
 // Bounds is the window rectangle the host placed the panel in this frame.
 func (f Frame) Bounds() ui.Rect { return f.bounds }
@@ -209,6 +220,10 @@ type ActionKind uint8
 const (
 	ActionNone ActionKind = iota
 	ActionSelectionChanged
+	// ActionPointerMoved reports that the pointer actually moved. It is not
+	// navigation by itself: it lets the pointer claim the selection again
+	// after a key press parked it.
+	ActionPointerMoved
 	ActionAccept
 	// ActionCreate accepts the empty panel's create row: the host makes the
 	// note the query names, then inserts the link.
@@ -250,14 +265,19 @@ func (p *Popup) Replace(query string, start, end int, items []Suggestion) {
 	}
 	runtime := old.runtime
 	opened := old.opened
+	// A replacement is another frame of the same open panel, not a new one:
+	// typing while the pointer rests on a row must not let that row steal the
+	// keyboard's selection.
+	claims := old.pointerClaims
 	if !old.open || runtime == nil {
 		runtime = &pickerRuntime{}
 		opened = time.Now()
+		claims = true
 	}
 	*s = popupState{
 		open: true, query: query, start: start, end: end,
 		items: append([]Suggestion(nil), items...), selected: selected,
-		opened: opened, runtime: runtime,
+		opened: opened, runtime: runtime, pointerClaims: claims,
 	}
 	if old.dismissed && old.dismissKey == query {
 		s.dismissed, s.dismissKey = true, query
@@ -312,7 +332,7 @@ func (p *Popup) HitTest(x, y float32) (int, bool) {
 		return 0, false
 	}
 	top := s.bounds.Y + picker.border + picker.padding
-	height := listHeight(s.bounds.H)
+	height := listHeight(s.bounds.H, rows)
 	if height <= 0 || y < top || y >= top+height {
 		return 0, false
 	}
@@ -365,9 +385,13 @@ func (p *Popup) HandleKey(event input.KeyEvent) (Action, bool) {
 	switch key {
 	case input.KeyUp:
 		s.selected = (s.selected + len(s.items) - 1) % len(s.items)
+		// The keyboard owns the selection until the pointer moves again: a
+		// stationary pointer is where it was before this key, not a request.
+		s.pointerClaims = false
 		return Action{Kind: ActionSelectionChanged, Index: s.selected}, true
 	case input.KeyDown:
 		s.selected = (s.selected + 1) % len(s.items)
+		s.pointerClaims = false
 		return Action{Kind: ActionSelectionChanged, Index: s.selected}, true
 	case input.KeyEnter, input.KeyTab:
 		return Action{Kind: ActionAccept, Index: s.selected}, true
@@ -402,104 +426,147 @@ func (p *Popup) ApplyAction(action Action) {
 		if p.state.runtime != nil {
 			p.state.runtime.reveal = true
 		}
+	case ActionPointerMoved:
+		p.state.pointerClaims = true
 	}
 }
 
-// listHeight is the room the rows have inside a panel of the given height:
-// the panel's padding, the hint footer and the hairline between them are
-// fixed, and the list takes the rest, up to its content.
-func listHeight(panelH float32) float32 {
-	// The panel's hairline sits inside its box, so a 289 DIP panel gives
-	// 2 less of content than its height alone says. Counting it here keeps a
+// fixedHeightWithHint is what the panel spends before its rows: the hairline
+// inset on both sides, the padding, the divider block and the key hint.
+func fixedHeightWithHint() float32 {
+	// The panel's hairline sits inside its box, so counting it here keeps a
 	// list that exactly fills the panel from scrolling by the border's width.
-	return panelH - 2*picker.border - 2*picker.padding - picker.hintH - dividerBlock()
+	return 2*picker.border + 2*picker.padding + dividerBlock() + picker.hintH
 }
+
+// fixedHeightBare is the same panel without its footer: the padding and the
+// hairline. It is the minimum a panel can spend and still draw a row.
+func fixedHeightBare() float32 { return 2*picker.border + 2*picker.padding }
+
+// minPanelHeight is the smallest panel that is still a picker: padding, the
+// hairline and one full row. The footer is optional at that size.
+func minPanelHeight() float32 { return fixedHeightBare() + picker.rowH }
 
 func dividerBlock() float32 { return 2*picker.dividerGap + picker.dividerH }
 
+// hintVisible reports whether the panel draws its key hint. The footer belongs
+// to a panel at its natural height; a capped panel spends its DIPs on rows
+// instead, so the footer is dropped rather than the anchor being covered. It
+// comes back as soon as the whole list fits.
+func hintVisible(panelH float32, rows int) bool {
+	return panelH >= fixedHeightWithHint()+float32(rows)*picker.rowH
+}
+
+// listHeight is the room the rows have inside a panel of the given height:
+// the padding and the hairline are fixed; the footer and its divider are
+// counted only when the panel is tall enough to keep them.
+func listHeight(panelH float32, rows int) float32 {
+	if hintVisible(panelH, rows) {
+		return panelH - fixedHeightWithHint()
+	}
+	return max(panelH-fixedHeightBare(), 0)
+}
+
+// Anchor is what a floating surface needs from the text it belongs to.
+//
+// Token is the run that opened the surface — here "[[query" — and the panel
+// aligns its leading edge to the token's leading edge (§24l). Line is the line
+// box the token sits on: the panel is placed outside the line, not merely
+// outside the token, so the line being typed stays visible even when a caret
+// box is shorter than its line.
+//
+// A zero Line means the token is the whole anchor, which is all a caret-only
+// caller has.
+type Anchor struct {
+	Token ui.Rect
+	Line  ui.Rect
+}
+
 // Bounds computes a popup rectangle from detached viewport/anchor geometry.
 //
-// The anchor is the token being completed, not the line: the panel sits
-// outside the anchor's rectangle, 4 DIP below it, and flips above when the
-// window has no room below. That is §24i: a popover never covers what opened
-// it, because the anchor is the reader's place. The panel is centred on the
-// anchor horizontally, then clamped into the window; horizontal centring is
-// safe because the vertical gap is what keeps the rectangles apart.
+// Horizontal (§24l): the panel's leading edge is the token's leading edge, not
+// the token's centre. That is where the reader's eye already is. A panel that
+// would cross the window's right edge is clamped there; it never jumps to the
+// other side, so the edge keeps tracking the caret.
 //
-// Edge framing yields to the anchor: a panel that would cross a window edge is
-// clamped to that edge rather than centred on the axis, because centring moves
-// it away from the token it describes. Only when neither side has room does
-// the panel clamp into the window and overlap, and then it moves as far as it
-// can while leaving at least half the anchor visible.
-func Bounds(viewport, anchor ui.Rect, scrollY float32, rowCount int) ui.Rect {
+// Vertical (§24i, §24l): the panel sits outside the anchor's line box, 4 DIP
+// from it, below by preference and above when below cannot hold it. The list
+// shrinks before the line is ever covered: the height is capped to the space
+// on the chosen side and the rows scroll inside the capped panel. A cap also
+// drops the key-hint footer — see hintVisible.
+//
+// Only when neither side can hold a minimum panel (padding + hairline + one
+// row) does the panel leave the window on its far edge; the line stays fully
+// visible and the window clips the overflow. When the line itself is taller
+// than the window there is no space to protect, and the panel clamps.
+func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.Rect {
 	if rowCount <= 0 || viewport.W <= 0 || viewport.H <= 0 {
 		return ui.Rect{}
+	}
+	token, line := anchor.Token, anchor.Line
+	if line.W <= 0 || line.H <= 0 {
+		line = token
 	}
 	width := min(picker.width, viewport.W-2*picker.windowInset)
 	if width <= 0 {
 		return ui.Rect{}
 	}
-	fixed := 2*picker.border + 2*picker.padding + dividerBlock() + picker.hintH
+
+	innerLeft := viewport.X + picker.windowInset
+	innerRight := viewport.X + viewport.W - picker.windowInset
+	x := min(max(viewport.X+token.X, innerLeft), innerRight-width)
+
+	innerTop := viewport.Y + picker.windowInset
+	innerBottom := viewport.Y + viewport.H - picker.windowInset
+	if innerBottom <= innerTop {
+		return ui.Rect{}
+	}
+	lineTop := viewport.Y + min(token.Y, line.Y) - scrollY
+	lineBottom := viewport.Y + max(token.Y+token.H, line.Y+line.H) - scrollY
+	below := lineBottom + picker.anchorGap
+	above := lineTop - picker.anchorGap
+
 	contentH := float32(rowCount) * picker.rowH
-	maxH := viewport.H - 2*picker.windowInset
-	if maxH <= fixed {
-		maxH = fixed + picker.rowH
+	full := fixedHeightWithHint() + contentH
+	// A panel that cannot keep its footer needs only the rows: the note is
+	// dropped, so the height falls back to padding + list rather than leaving
+	// blank space where the footer was.
+	bare := fixedHeightBare() + contentH
+	height := min(full, innerBottom-innerTop)
+	belowSpace := innerBottom - below
+	aboveSpace := above - innerTop
+	// Below is the preferred side. When the full panel does not fit below it
+	// flips only if above holds more; a flip that buys nothing is a jump the
+	// reader did not ask for.
+	useBelow := belowSpace >= full || belowSpace >= aboveSpace
+	room := aboveSpace
+	if useBelow {
+		room = belowSpace
 	}
-	height := fixed + min(contentH, maxH-fixed)
-	if height > maxH {
-		height = maxH
+	height = min(height, room)
+	if height < full {
+		height = min(height, bare)
 	}
-
-	left := viewport.X + picker.windowInset
-	right := viewport.X + viewport.W - picker.windowInset
-	x := viewport.X + anchor.X + anchor.W/2 - width/2
-	if width >= viewport.W-2*picker.windowInset {
-		x = left
-	} else {
-		x = min(max(x, left), right-width)
+	y := below
+	if !useBelow {
+		y = above - height
 	}
-
-	top := viewport.Y + picker.windowInset
-	bottom := viewport.Y + viewport.H - picker.windowInset
-	anchorTop := viewport.Y + anchor.Y - scrollY
-	anchorBottom := anchorTop + anchor.H
-	below := anchorBottom + picker.anchorGap
-	above := anchorTop - picker.anchorGap - height
-	var y float32
-	switch {
-	case below+height <= bottom:
+	if height < minPanelHeight() {
+		// Neither side can hold even one row clear of the line. Keep the near
+		// edge outside the line and let the window clip the far one: covering
+		// the line being typed is the one outcome §24l forbids. (A line taller
+		// than the window leaves nothing to protect; the panel then clamps.)
+		height = max(height, min(full, minPanelHeight()))
 		y = below
-	case above >= top:
-		y = above
-	default:
-		// No side has room. Clamp to the window on the side away from the
-		// anchor first, then keep at least half of the anchor visible.
-		if anchorTop+anchor.H/2 > viewport.Y+viewport.H/2 {
-			y = top
-		} else {
-			y = bottom - height
+		if !useBelow {
+			y = above - height
 		}
-		y = keepAnchorHalf(y, height, anchorTop, anchorBottom, top, bottom)
+		if room <= 0 {
+			// The line already fills the window's height, so there is no clear
+			// band left to protect; keep the panel on-screen rather than off
+			// it. This is the one case where the guarantee is vacuous.
+			y = min(max(y, innerTop), max(innerBottom-height, innerTop))
+		}
 	}
 	return ui.Rect{X: x, Y: y, W: width, H: height}
-}
-
-// keepAnchorHalf slides a clamped panel until the anchor keeps at least half
-// its height uncovered, within the window. It is the fallback of §24i rule 3:
-// overlap is allowed only when neither side fits, and the reader must still
-// see where they are.
-func keepAnchorHalf(y, height, anchorTop, anchorBottom, top, bottom float32) float32 {
-	if y+height <= anchorTop || y >= anchorBottom {
-		return y
-	}
-	half := (anchorBottom - anchorTop) / 2
-	if y <= anchorTop {
-		y = anchorTop + half - height
-	} else {
-		y = anchorTop + half
-	}
-	if bottom-height < top {
-		return top
-	}
-	return min(max(y, top), bottom-height)
 }

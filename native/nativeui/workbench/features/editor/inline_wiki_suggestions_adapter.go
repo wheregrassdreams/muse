@@ -345,7 +345,7 @@ func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	// caret movement all carry the panel with the token.
 	anchor, ok := e.wikiSuggestionAnchor(frame.SourceRange())
 	if !ok {
-		anchor = caret
+		anchor = inline.Anchor{Token: caret, Line: caret}
 	}
 	// The panel is a window layer (§24j): clamp it against the window, not
 	// the page card, so it may spill onto the canvas or the sidebar. The
@@ -353,29 +353,49 @@ func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	// origin, and Bounds subtracts the scroll.
 	width, height := c.Size()
 	window := ui.Rect{W: width, H: height}
-	anchor = ui.Rect{
-		X: viewport.X + anchor.X, Y: viewport.Y + anchor.Y,
-		W: anchor.W, H: anchor.H,
+	lift := func(r ui.Rect) ui.Rect {
+		return ui.Rect{X: viewport.X + r.X, Y: viewport.Y + r.Y, W: r.W, H: r.H}
 	}
+	anchor = inline.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
 	e.wikiPopup.SetBounds(inline.Bounds(window, anchor, e.scroll.Y, frame.RowCount()))
 	frame = e.wikiPopup.Frame()
 	inline.Render(c, frame, e.applyWikiSuggestionAction)
 }
 
-// wikiSuggestionAnchor is the box around "[[query" in content coordinates.
-// The query cannot contain a newline, but a wrapped token can occupy more
-// than one line, so the union of both ends is the honest anchor.
-func (e *Editor) wikiSuggestionAnchor(start, end int) (ui.Rect, bool) {
+// wikiSuggestionAnchor is the pair of boxes the picker is placed against, in
+// content coordinates: the token around "[[query", which the panel aligns its
+// leading edge to, and the line box the token sits on, which the panel must
+// keep visible. The query cannot contain a newline, but a wrapped token can
+// occupy more than one line, so the union of both ends is the honest token.
+func (e *Editor) wikiSuggestionAnchor(start, end int) (inline.Anchor, bool) {
 	from := max(0, start-2)
 	a, ok := e.caretRect(from)
 	if !ok {
-		return ui.Rect{}, false
+		return inline.Anchor{}, false
 	}
 	b, ok := e.caretRect(end)
 	if !ok {
-		return ui.Rect{}, false
+		return inline.Anchor{}, false
 	}
 	x0, y0 := min(a.X, b.X), min(a.Y, b.Y)
 	x1, y1 := max(a.X+a.W, b.X+b.W), max(a.Y+a.H, b.Y+b.H)
-	return ui.Rect{X: x0, Y: y0, W: max(x1-x0, 1), H: max(y1-y0, 1)}, true
+	token := ui.Rect{X: x0, Y: y0, W: max(x1-x0, 1), H: max(y1-y0, 1)}
+	return inline.Anchor{Token: token, Line: e.wikiSuggestionLine(token)}, true
+}
+
+// wikiSuggestionLine is the visible band of the line the token is on. A caret
+// box is as tall as the text, not the line's leading, so the union of the two
+// ends of the line is what a panel would hide when it lands too close. The
+// token is unioned in as well: a caret the layout cannot place must not shrink
+// the band the panel promises to clear.
+func (e *Editor) wikiSuggestionLine(token ui.Rect) ui.Rect {
+	start, end := e.lineEdges(e.Caret())
+	line := token
+	if a, ok := e.caretRect(start); ok {
+		line = unionRect(line, a)
+	}
+	if b, ok := e.caretRect(end); ok {
+		line = unionRect(line, b)
+	}
+	return line
 }

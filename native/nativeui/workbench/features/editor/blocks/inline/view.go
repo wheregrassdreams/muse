@@ -57,21 +57,34 @@ func Render(c *ui.Context, state Frame, dispatch func(Action)) {
 		// the document's beneath it. It is deliberately not an accept: empty
 		// space means nothing, and Enter still takes the selection. Rows are
 		// deeper handlers, so their own presses still win.
+		//
+		// A move here also releases the pointer's claim: anything the pointer
+		// does after the keyboard parked it starts with a move, even if that
+		// move lands on the padding rather than a row.
 		panel.HandleInput(func(ev ui.InputEvent) bool {
-			return ev.Kind == ui.InputPointerDown || ev.Kind == ui.InputPointerUp
+			switch ev.Kind {
+			case ui.InputPointerDown, ui.InputPointerUp:
+				return true
+			case ui.InputPointerMove:
+				dispatch(Action{Kind: ActionPointerMoved})
+				return true
+			}
+			return false
 		})
 		panel.Children(func() {
 			renderRows(c, state, rows, t, dispatch)
-			ui.Box(c).Height(picker.dividerGap)
-			ui.Box(c).Height(picker.dividerH).FillWidth().Background(theme.Divider(t.Dark))
-			ui.Box(c).Height(picker.dividerGap)
-			renderHints(c, t)
+			if hintVisible(state.bounds.H, rows) {
+				ui.Box(c).Height(picker.dividerGap)
+				ui.Box(c).Height(picker.dividerH).FillWidth().Background(theme.Divider(t.Dark))
+				ui.Box(c).Height(picker.dividerGap)
+				renderHints(c, t)
+			}
 		})
 	})
 }
 
 func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func(Action)) {
-	height := listHeight(state.bounds.H)
+	height := listHeight(state.bounds.H, rows)
 	if height <= 0 {
 		return
 	}
@@ -157,15 +170,25 @@ func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.The
 		})
 	})
 	row.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
+		switch {
+		case ev.Kind == ui.InputPointerDown && ev.Button == 0:
 			dispatch(Action{Kind: ActionAccept, Index: i})
+			return true
+		case ev.Kind == ui.InputPointerMove:
+			// The pointer's own navigation starts here, not with a hover that
+			// is merely where the last move left it.
+			dispatch(Action{Kind: ActionPointerMoved})
 			return true
 		}
 		return false
 	})
-	if row.Hovered() && !selected {
-		// The pointer's row and the keyboard's row are one state: hovering
-		// moves the selection instead of painting a second highlight.
+	if row.Hovered() && !selected && state.pointerClaims {
+		// One selection, one wash. A move over this row is the pointer's own
+		// navigation and takes the selection; a hover the pointer did not move
+		// to is inert, so a key press just before it keeps the keyboard's row
+		// instead of jumping to wherever the pointer happens to rest.
+		// Rule: the last action wins. A key press sets the selection and parks
+		// the pointer's claim; the next pointer move sets it back.
 		dispatch(Action{Kind: ActionSelectionChanged, Index: i})
 	}
 	return row

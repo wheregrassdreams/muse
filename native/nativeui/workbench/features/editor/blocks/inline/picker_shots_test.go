@@ -29,6 +29,7 @@ type pickerShot struct {
 	anchorX  float32
 	anchorY  float32
 	pageW    float32
+	token    string
 }
 
 func pickerShotItems() []Suggestion {
@@ -90,7 +91,22 @@ func TestPickerShots(t *testing.T) {
 		{name: "create", query: "Rendering Notes"},
 		{name: "home", query: "home", items: []Suggestion{{Target: "Home.md", Title: "Home"}}},
 		{name: "scrolled", query: "note", selected: 7, height: 300, items: pickerShotItems()},
-		{name: "spill", query: "note", selected: 3, anchorX: 780, items: pickerShotItems()},
+		// The trigger line stays visible on a page too short for the whole
+		// list (the panel is capped above it and the rows scroll), and on a
+		// tall page where the panel fits below it.
+		{name: "short-page", query: "note", selected: 3, height: 420, anchorY: 150, items: pickerShotItems()},
+		{name: "tall-page", query: "note", selected: 3, height: 1000, anchorY: 150, items: pickerShotItems()},
+		// A trigger near the page's bottom edge: above is the only side with
+		// room, so the panel flips and is still capped below its natural
+		// height.
+		{name: "bottom-edge", query: "note", selected: 3, height: 460, anchorY: 380, items: pickerShotItems()},
+		// A trigger near the window's right edge: the leading edge is still
+		// the token's, so the panel starts exactly where the token does and
+		// spills past the page card before the window ever clamps it.
+		{name: "aligned-right", query: "note", selected: 3, anchorX: 540, items: pickerShotItems()},
+		// One step further right: the panel would cross the window's inner
+		// edge, so only now is the leading edge clamped.
+		{name: "spill", query: "note", selected: 3, anchorX: 720, token: "[[Home]]", items: pickerShotItems()},
 		{name: "spill-left", query: "note", selected: 3, anchorX: 260, items: pickerShotItems()},
 	}
 	for _, dark := range []bool{true, false} {
@@ -121,11 +137,15 @@ func TestPickerShots(t *testing.T) {
 				if pageW == 0 {
 					pageW = 600
 				}
-				bounds := Bounds(viewport, ui.Rect{X: anchorX, Y: anchorY, W: 40, H: 18}, 0, frame.RowCount())
+				bounds := Bounds(viewport, shotAnchor(anchorX, anchorY), 0, frame.RowCount())
+				token := scene.token
+				if token == "" {
+					token = "[[Rendering Notes]]"
+				}
 				popup.SetBounds(bounds)
 				frame = popup.Frame()
 				tt := ui.NewTesterWith(func(c *ui.Context) {
-					pickerShotPage(c, dark, pageW, anchorX, anchorY)
+					pickerShotPage(c, dark, pageW, anchorX, anchorY, token)
 					Render(c, frame, nil)
 				}, 900, height, ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
@@ -159,23 +179,35 @@ func TestPickerShots(t *testing.T) {
 	}
 }
 
+// shotAnchor is the token and line band a rendered scene anchors on. The line
+// is taller than the token on both sides, as real line leading is.
+func shotAnchor(x, y float32) Anchor {
+	return Anchor{
+		Token: ui.Rect{X: x, Y: y, W: 40, H: 18},
+		Line:  ui.Rect{X: x - 20, Y: y - 6, W: 420, H: 30},
+	}
+}
+
 // pickerShotPage puts the picker over a page with a caret line, so it is
 // judged against a document rather than a flat colour.
-func pickerShotPage(c *ui.Context, dark bool, pageW, anchorX, anchorY float32) {
+func pickerShotPage(c *ui.Context, dark bool, pageW, anchorX, anchorY float32, token string) {
 	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
 		ui.Row(c).Fill().Children(func() {
 			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
 			page := ui.Box(c).Width(pageW).FillHeight().Background(theme.Paper(dark)).
 				Border(theme.CardBorderWidth, theme.PaperBorder(dark)).Clip()
 			page.Children(func() {
-				ui.Text(c, "[[Rendering Notes]]").Absolute().Left(anchorX - 220).Top(anchorY).
+				ui.Text(c, token).Absolute().Left(anchorX - 220).Top(anchorY).
 					FontSize(15).TextColor(c.Theme().Text).SingleLine()
 				ui.Column(c).FillWidth().Padding(48, 48).Gap(14).Children(func() {
 					ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
 						TextColor(c.Theme().Text).SingleLine().Ellipsis("…")
 					ui.Text(c, "The page keeps its shape while the link picker arrives.").FontSize(14).
 						TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
-					ui.Box(c).Height(24)
+					// Room for the trigger line: the scene draws "[[Rendering
+					// Notes]]" at the anchor's y, so the body starts below it
+					// rather than under it.
+					ui.Box(c).Height(96)
 					for _, line := range []string{
 						"Rows are read at a glance: a mark, a title, and the path only when it tells the reader something new.",
 						"A completion list of six reserves no scrollbar lane; the lane belongs to a list that overflows and is moving.",

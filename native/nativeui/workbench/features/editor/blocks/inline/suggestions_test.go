@@ -56,7 +56,7 @@ func TestPopupDismissalTracksQueryAndAnchor(t *testing.T) {
 func TestBoundsAndHitTestUseDetachedGeometry(t *testing.T) {
 	viewport := ui.Rect{X: 10, Y: 20, W: 500, H: 400}
 	caret := ui.Rect{X: 100, Y: 60, W: 2, H: 18}
-	bounds := Bounds(viewport, caret, 0, 2)
+	bounds := Bounds(viewport, Anchor{Token: caret}, 0, 2)
 	if bounds.W <= 0 || bounds.H <= 0 || bounds.X < viewport.X || bounds.X+bounds.W > viewport.X+viewport.W {
 		t.Fatalf("popup bounds escaped viewport: %+v", bounds)
 	}
