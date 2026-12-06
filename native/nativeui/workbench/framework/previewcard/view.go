@@ -95,7 +95,25 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			label = m.Title
 		}
 		cardEl = cardEl.Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer).OnClick(m.OnClick)
-		if m.Surface.Paper && cardEl.Pressed() {
+		// The pose is the card's press language. Hover raises it a step and
+		// into the floating stack (see surface); a held press squeezes it
+		// into the page by the tab pill's own depth — a wash of selected
+		// tint would say "chosen", and a card under the pointer is not one.
+		// AnimatePose runs the raise on the compositor and steps aside for
+		// ReduceMotion, as every pose in the app does.
+		if m.Surface.Lift {
+			pose := ui.Pose{}
+			if cardEl.Pressed() {
+				pose = ui.Pose{Scale: 1 - theme.PressDepth}
+			} else if cardEl.Hovered() {
+				pose = ui.Pose{Y: -theme.LiftRise, Scale: theme.LiftScale}
+			}
+			motion := grip.LiftMotion
+			if cardEl.Pressed() {
+				motion = grip.PressMotion
+			}
+			cardEl = cardEl.TransformOrigin(0.5, 0.5).AnimatePose(pose, motion)
+		} else if m.Surface.Paper && cardEl.Pressed() {
 			cardEl = cardEl.Background(theme.SidebarSelected(m.Dark).Over(theme.Paper(m.Dark)))
 		}
 	}
@@ -194,7 +212,16 @@ func (m ViewModel) surface(c *ui.Context) ui.Element {
 	if !m.Surface.Paper {
 		return el
 	}
-	return theme.DressCard(el, m.Dark).Clip()
+	// A liftable card rests on the page step of the ladder and wears the
+	// floating stack only while the pointer holds it — through a press too:
+	// the press squeezes the card 3 % toward its centre, so a pointer near
+	// the edge leaves and re-enters the shrunken box, and a hover-tested
+	// shadow here would flicker between the two stacks while it is held.
+	// Everything else keeps the floating card's dress.
+	if m.Surface.Lift && (el.Hovered() || el.Pressed()) {
+		return theme.DressCard(el, m.Dark).Clip()
+	}
+	return theme.DressPageCard(el, m.Dark).Clip()
 }
 
 // expandAffordance draws the card's open-in-a-pane control in the card's own

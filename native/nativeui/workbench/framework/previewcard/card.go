@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/theme"
 	"muse/ui/scrollbar"
 )
 
@@ -114,10 +115,19 @@ var (
 type Surface struct {
 	Paper  bool
 	Radius float32
+	// Lift gives the card the page card's pose: it rests on the page step of
+	// the shadow ladder (theme.DressPageCard), and when the pointer is over
+	// it the card rises (LiftScale, LiftRise) into the floating stack
+	// (theme.DressCard) the window cards wear; a held press squeezes it by
+	// PressDepth instead of washing the paper. A card without OnClick has
+	// nothing to press, so it never lifts.
+	Lift bool
 }
 
-// GridSurface is the collection card's paper.
-var GridSurface = Surface{Paper: true, Radius: 14}
+// GridSurface is the collection card's paper. Its corner is the app's card
+// radius, the same value the window card and the picker panel carry — a card
+// here is one more card of the family, not a rounder sheet.
+var GridSurface = Surface{Paper: true, Radius: theme.CardRadius, Lift: true}
 
 // Align is where a scroll target lands in the viewport.
 type Align uint8
