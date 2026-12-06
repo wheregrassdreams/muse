@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 同心圆角 | 每个面各自写数；应由 `cardRadius − padding` 求出 | 用户提出，`docs/picker-family.md` |
 | 边缘等距 | 贴窗口边时各处的 `clamp` 写法不一 | 同上 |
-| 阴影阶梯 | 两档（卡片 / 悬浮）隐式存在，面板各写各的 | 图片查看器与补全两轮各自发现 |
+| ✅ **阴影阶梯** | 两档已具名：静息 = `theme.DressPageCard`（接触发丝线），抬起 = `theme.DressCard`（接触 + 悬浮，窗口卡的成色）；配套姿态 token `LiftScale`/`LiftRise`/`PressDepth`（`theme/chrome.go`）。首个应用点：收藏首页卡（hover 抬起、press 挤压）。其余面板各写各的照旧，待 Tier 3 逐个收编 | 图片查看器与补全两轮各自发现 |
 | picker 行高 | 大 56 / 小 40 / 单行 32 分散三处 | 同上 |
 | picker 内距与行圆角 | backlinks 外壳已具名（`picker/metrics.go` 6/6），仍非 `theme` token | `lab/picker-small` |
 | 面板淡入 | `120ms` 无 token | 同上 |
@@ -20,8 +20,6 @@
 | scrim（弹窗遮罩） | backlinks 已是 `metrics.go` 的具名常量 0.32，仍非 `theme` token | 同上 |
 | **over-media 语义** | 浮在不可预测图像上的控件材质（黑 62% + 白 92% 墨，最差 5.56:1） | 块动作审计 §2 |
 | **overlay 背景** | 0.88 黑，半透明会透出下面页面自己的图片（第二份、不同缩放位置） | 媒体页 2026-12-06 |
-||||||| 5db0a9cd
-| **over-media 语义** | 浮在不可预测图像上的控件材质（黑 62% + 白 92% 墨，最差 5.56:1） | 块动作审计 §2 |
 | 类型图标（media/collection/bookmark…） | 参考里有，我们只有 file-text / files / image | 搜索面板审计 |
 
 ## 二、家族不一致（P1）
@@ -79,15 +77,6 @@
 - **table 行**：可直接去玻璃（§16 本就规定 `FrostNone`，全 app 无人使用）；
 - **image 行**：玻璃在做**功能性**工作（压住任意图像），但深色下仍不过地板 → 需要 **over-media 语义**（黑 62% / 白 92% 墨，最差 5.56:1）；
 - **灯箱 / mermaid 预览**：自绘 0.88 幕上玻璃纯装饰，直接去掉。
-||||||| db8178cb
-| 项 | 现状 |
-| --- | --- |
-| **四套控件家族** | table/image 一套（30/r10/1.5 描边/玻璃）、code/math/mermaid 各自一套、图片页/文档头/tab/侧栏一套（28/r7/2.0）、灯箱一套（30/r10/1.5/无禁用） |
-| **代码块 / mermaid 的标签** | 绘制文字，**无无障碍名、无 Tab、无 tooltip**；对比度 3.29:1 / 3.93:1；代码块连 hover 都没有 |
-| **mermaid 隐形热区** | 图表右上角可点开全屏预览，**无标记、无标签、无 tooltip、不可聚焦** |
-| **math 无块控件** | `CapSourceView` 是不可达死代码 |
-| **table 自己的 chrome** | 12×24 kebab、24 加行/列、六点抓手，全部手绘、仅 hover |
-| **液态玻璃** | 只有一处构造、从不设 `Native`、无 macOS 版本依赖；table 可去、image 需要 over-media 语义、灯箱纯装饰 |
 
 ## 四、结构性问题（比视觉更深）
 
@@ -125,3 +114,32 @@
 - 媒体文档还没有 title/alt/caption，页面只表达“类型 + 图 + 事实”；
 - 类型显示名在 registry 与 locale 各写一次；
 - 视频/音频还没有进入 `Media` 的扩展与 surface。
+
+### 5.2 收藏首页卡的 canvas 快照化（2026-12-06 提出）——**备用优化，触发才做**
+
+现状：卡的抬起/按压姿态已走 150/90 ms 短 ease（`grip.LiftMotion/PressMotion`），用户实测够用。pose 帧是 paint-only（不重建视图、文字按 9% 一档 bucket 栅格化），每帧的成本是**整卡场景重绘**：几百个字形 blit + 两层 shadow blur + 放大后扩大的 damage 区，长度随笔记增长。
+
+**方案**（照 tab-preview 模式，`tabs_preview_page.go`）：卡内容画进 `ui.NewCanvas`，缓存键 = revision / 宽度 / 明暗 / 显示 scale——**首页卡不内滚，没有 scroll 维度，比 tab 的键还干净**；卡片进入可视 band 时**预 capture**（避免首次 hover 的 20–36 ms 尖峰，tab 实测值）；LRU 4（2× 单卡 ~1.6 MB，≈6.5 MB）。阴影与姿态变换留在 canvas 外（阴影随 lift 两档变化，纹理只装纸 + 内容）。
+
+**收益**：pose 帧从整卡场景重绘坍缩为一次纹理 blit（tab 实测命中帧 3–8 µs）。笔记越长收益越大。
+
+**触发条件**：真机上长笔记卡 hover/按压仍掉帧时才做；不提前支付 capture 尖峰与缓存管理的复杂度。
+
+## 六、拖入动作提示(用户提案,2026-12-06,待 UI 设计)
+
+拖入落点应当**预告将发生的动作**:编辑区已有先例(拖块进入有光标/虚拟文本样式的插入提示);type、archive 这些业务动作行也需要同等的提示——悬停时预告"改变类型""归档"等动词,而不是只有虚线框"可放下"。**UI 样式未定,等设计;编辑区的提示可作为家族的第一个成员。** 与 §24o 的两类动作相关:预告的动词即动作分类。
+
+## 七、排期审计清单(2026-12-06,来自 reconcile 与引用模型两轮的 agent 报告,只记录)
+
+| 项 | 来源 | 状态 |
+| --- | --- | --- |
+| noteProperties 实例按 App 缓存 | reconcile 轮想法 1 | ✅ 已做 |
+| 所有权歧义的错误提示改为用户引导(“已在另一窗口打开”,跳转或关闭副本) | reconcile 轮想法 2 | 待排期 |
+| kind→YAML 名称映射是字符串协议,下沉 frontmatter 常量 | reconcile 轮想法 3 | 待排期 |
+| 批量 assign(归档 N 篇)逐篇报错,可聚合为一次汇总通知 | reconcile 轮想法 4 | 待排期 |
+| metadataEditorsFor 遍历全部窗口 pane,窗口多时可按 path 索引 | reconcile 轮想法 5 | 待排期 |
+| SourceFamilies 表达不了"次引用只做非破坏"——将来 zone 可声明破坏/非破坏,框架按主/次判定 | dnd 轮想法 1 | 待排期 |
+| FromSearch 暂无人使用(规则 3 预留) | dnd 轮想法 2 | 有意保留 |
+| 关闭 zone 长期可挪到承接它的 surface(tabs)旁,helper 仅 5 行 | dnd 轮想法 3 | 待排期 |
+| Carried.Tab 命名与 Kind: Tab 同名易误读,改名伤 tabs 代码 | dnd 轮想法 4 | 待排期 |
+| 源忘传 From 会被带 SourceFamilies 的 zone 静默拒绝——调试先查这里 | dnd 轮想法 5 | 文档已提示 |
