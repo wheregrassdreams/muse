@@ -256,3 +256,138 @@ func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
 		t.Fatal("Atlas's box lit while the drop rested on Projects")
 	}
 }
+
+// zoneTreeGutter is a nested tree with a closed subfolder: Projects holds the
+// expanded Atlas and, below it, the closed Basel — a folder row one level in,
+// with a gutter at its left.
+func zoneTreeGutter() ViewModel {
+	model := testModel()
+	model.Drop = &DropState{}
+	model.Tree = []TreeRow{
+		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true},
+		{Path: "Projects/Atlas", Title: "Atlas", Directory: true, Depth: 1, Expanded: true},
+		{Path: "Projects/Atlas/Overview.md", Title: "Overview", Depth: 2},
+		{Path: "Projects/Basel", Title: "Basel", Directory: true, Depth: 1},
+		{Path: "Home.md", Title: "Home"},
+	}
+	return model
+}
+
+// TestTheGutterLeftOfAScopeIsTheFolderAroundIt pins the hit edge: a pointer
+// inside the tree but left of a folder's indent column judges at the level
+// the eye reads there. The folder around it lights over its own body — its
+// scope paints from the tree's edge, so its gutter strip itself lights — and
+// the drop lands in it, never in the folder whose gutter the hand rests in.
+func TestTheGutterLeftOfAScopeIsTheFolderAroundIt(t *testing.T) {
+	tester, actions := render(t, zoneTree(), true)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q missing; texts=%v", label, tester.Texts())
+		}
+		return rect
+	}
+	day := find("Day one")
+	overview := find("Overview")
+	atlas := find("Atlas")
+
+	// Two DIPs right of the column's edge, at the row heights: inside
+	// Projects' body, left of Atlas's box edge.
+	gutterX := int(atlas.X + 2)
+	gutterY := func(y float32) int { return int(y) }
+	rest := tester.Image().RGBAAt(gutterX, gutterY(atlas.Y+atlas.H/2))
+
+	dragOver(tester, day.X+40, day.Y+day.H-2, overview.X+60, overview.Y+overview.H/2)
+	tester.Frame()
+	tester.Frame()
+	// Over the subtree body the box lights from its own edge; the gutter
+	// keeps its resting ink — that strip is not Atlas's.
+	if tester.Image().RGBAAt(gutterX, gutterY(atlas.Y+atlas.H/2)) != rest {
+		t.Fatal("the subtree scope painted into the gutter left of its own edge")
+	}
+	// Into the gutter the level changes: the folder around it answers, and
+	// its scope paints from the tree's edge, so the gutter lights.
+	tester.Move(float32(gutterX), overview.Y+overview.H/2)
+	tester.Frame()
+	tester.Frame()
+	if tester.Image().RGBAAt(gutterX, gutterY(atlas.Y+atlas.H/2)) == rest {
+		t.Fatal("the folder around it did not light over the gutter")
+	}
+	// And the release lands there, not in the folder whose gutter it is.
+	tester.Release(float32(gutterX), overview.Y+overview.H/2)
+	tester.Frame()
+	for _, action := range *actions {
+		if action.Kind == MoveInto && action.TargetPath == "Projects/Atlas" {
+			t.Fatalf("a gutter drop landed in the folder it sits left of: %+v", action)
+		}
+	}
+	found := false
+	for _, action := range *actions {
+		if action.Kind == MoveInto && action.Path == "Journal/Day one.md" && action.TargetPath == "Projects" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the gutter drop did not land in the folder around it: %+v", *actions)
+	}
+}
+
+// TestAGutterPointerBesideAFolderRowIsTheFolderAroundIt: a closed folder's
+// row judges by bands up and down, and by indent across. Left of its own
+// indent column the row is not the target at all — the folder around it is;
+// right of the edge the row keeps its bands and its dashed target.
+func TestAGutterPointerBesideAFolderRowIsTheFolderAroundIt(t *testing.T) {
+	tester, actions := render(t, zoneTreeGutter(), false)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q missing; texts=%v", label, tester.Texts())
+		}
+		return rect
+	}
+	home := find("Home")
+	basel := find("Basel")
+
+	// Left of Basel's column, on its inside band: Projects answers, and the
+	// drop lands in it — not in the row's own folder.
+	gutterX := basel.X + 2
+	dragOver(tester, home.X+40, home.Y+home.H-2, gutterX, basel.Y+basel.H/2)
+	tester.Frame()
+	tester.Frame()
+	tester.Release(gutterX, basel.Y+basel.H/2)
+	tester.Frame()
+	for _, action := range *actions {
+		if action.Kind == MoveInto && action.Path == "Home.md" &&
+			(action.TargetPath == "Projects/Basel" || action.TargetPath == "Projects/Atlas") {
+			t.Fatalf("a gutter drop landed in the row it sits left of: %+v", action)
+		}
+	}
+	found := false
+	for _, action := range *actions {
+		if action.Kind == MoveInto && action.Path == "Home.md" && action.TargetPath == "Projects" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the gutter drop beside the row did not land in the folder around it: %+v", *actions)
+	}
+
+	// Right of the edge the row is itself again: the inside band means the
+	// folder, and the drop lands in it.
+	dragOver(tester, home.X+40, home.Y+home.H-2, basel.X+40, basel.Y+basel.H/2)
+	tester.Frame()
+	tester.Frame()
+	tester.Release(basel.X+40, basel.Y+basel.H/2)
+	tester.Frame()
+	found = false
+	for _, action := range *actions {
+		if action.Kind == MoveInto && action.Path == "Home.md" && action.TargetPath == "Projects/Basel" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the drop right of the edge did not land in the row's folder: %+v", *actions)
+	}
+}

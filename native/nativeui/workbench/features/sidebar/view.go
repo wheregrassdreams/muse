@@ -1280,6 +1280,12 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 			folder := row
 			place := treeDropPlace{target: folder.Path, inside: true}
 			box := ui.Box(c).Translate(0, dy).FillWidth()
+			// The box lays out the rows full-width, but its scope paints from
+			// the folder's own indent column (§24p). The clip makes the hit
+			// region that same shape: a pointer in the gutter left of the box
+			// is the folder around it's to answer, at the level the eye
+			// already reads — depth by indent, not by height alone.
+			box.DropClip(func(x, _ float32) bool { return x >= folderScopeLeft(folder.Depth) })
 			// The container takes the drop for its whole visible body: a
 			// file row holds nothing, so a drop resting on a child note is
 			// the folder's to answer — the file rows themselves take no
@@ -1297,9 +1303,17 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 					return place.refuses(carried.ID)
 				},
 				Drop: func(carried dnd.Carried) {
-					emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
+						emit(dispatch, Action{Kind: MoveInto, Path: carried.ID, TargetPath: place.target})
 				},
 			})
+			// The body's own answer is a judgment too, and it says so: while
+			// this container is the zone under the hand, the drop would land
+			// in this folder. Children build after and write over it wherever
+			// one of their rows holds the pointer, so the innermost answer —
+			// a row's band or a nested folder's box — is the one that stays.
+			if dropping && drop != nil {
+				drop.OverPath, drop.OverInside = folder.Path, true
+			}
 			box.Children(func() {
 				// The folder row itself is inside the scope, the way the box
 				// reads: the row first, then the run of descendants.
@@ -1551,6 +1565,13 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 	// zone: the root itself has no container, and the row is where a drop
 	// still lands.
 	if row.Directory || row.Depth == 0 {
+		// The row's zone judges by bands up and down, and by indent across:
+		// left of the folder's own indent column is the folder around it's
+		// gutter, the level the eye reads there — the same edge the row's
+		// dashed target and its scope's box paint from (§24p).
+		if row.Directory && row.Depth > 0 {
+			line.DropClip(func(x, _ float32) bool { return x >= folderScopeLeft(row.Depth) })
+		}
 		decide := func(carried dnd.Carried) bool {
 			// A zone is asked before its kinds are: a tab names no path to move.
 			if carried.Kind != dnd.Note && carried.Kind != dnd.File && carried.Kind != dnd.Folder {
