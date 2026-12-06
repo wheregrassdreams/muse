@@ -3,7 +3,34 @@
 Branch `lab/picker-shell`, worktree
 `/Users/zane/Workspace/code/worktrees/muse-picker-shell-20261206`.
 
-## 1. State
+## 0. State at stop (2026-12-06, evening)
+
+The round's code is **committed and the tree is clean**: `6b4d8dba` the shell
+package, `cb291895` backlinks rebuilt on it, `8e2c45da` its tests (the
+divider formula in `view_geometry_test.go` is the shipped one — the list
+column's 437 includes its 6 DIP padding, so the seam is
+`row.X − PanelPadding + (Width − 2·PanelBorder − Hairline − PreviewWidth)`
+= 508 at 900 wide, and that test passes). Verified on this tree:
+`go test ./nativeui/workbench/framework/components/picker/
+./nativeui/workbench/features/backlinks/` passes, and both builds pass —
+`sh scripts/go.sh -C native build ./nativeui/...` and the same with
+`MUSE_TAGS=stylelab`. **Not done:** the wheel-containment work is untouched
+(`framework/wheelscope` is not on this branch — it lives on `f7e264a5`/the
+integration line — so nothing was vendored and no handler was added); the
+existing wheel test proves only that a wheel over the preview column moves
+the preview and leaves the list alone, **not** that a wheel over the list
+scrolls it nor that the page behind does not move, which needs a page
+rendered under the popup; no renders exist; `docs/picker-preview-design.md`,
+the consistency log and the backlog are **not** updated; and the launched
+shot test that was in flight when this round stopped is parked at
+`docs/handover/backlink-shots_test.go.txt` (it referenced helpers it never
+got, `pickerState` / `newSearchHandle` / `newSearchAction` / `newSearchView`
+— finish it against the real API or replace it, but do not restore it as a
+`_test.go` until it compiles). Everything below §1 is the pre-stop snapshot
+and its "tree is dirty" lines are now stale; read it for the analysis, not
+for the state.
+
+## 1. State (as handed over at 18:41; commits since are listed in §0)
 
 - **Last commit: `a0d5ef4b`** ("docs(picker): the preview column, and why
   backlinks is a large picker"). That is the branch point, not work from this
