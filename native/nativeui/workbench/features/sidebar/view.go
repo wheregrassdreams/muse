@@ -437,12 +437,6 @@ const (
 	// maxVaultNameRunes bounds the vault's shown name, which is a display
 	// name and not a path segment.
 	maxVaultNameRunes = 128
-
-	// scrollLaneGap is the air between the rows and the bar's track. The
-	// lane is the theme's track width plus this gap; the rows end at the
-	// lane's inner edge, this gap short of the track, so neither the track
-	// nor the thumb is ever painted over a row or a count.
-	scrollLaneGap float32 = 2
 )
 
 // navRowOptions are the parts a navigation row shows only when its host asks:
@@ -484,33 +478,14 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// Collections, types and the vault's tree scroll as one page, so the
 		// sections keep their place together. The brand row above and the
 		// settings at the foot stay put.
-		// The list's bar gets a lane of its own at the trailing edge: the
-		// theme's track width plus two DIP of air. The track stays flush with
-		// the container's edge the way it was, so the bar moved right in
-		// effect, and the two DIP are the air between the rows and the track.
-		// The lane is reserved only while the list can actually scroll, so a
-		// short list keeps its full width while a bar appearing or fading
-		// never moves a row. The rows fill up to the lane's inner edge: their
-		// counts, hover wash, drop line and indent lines all stop short of
-		// the bar instead of running under it.
-		//
-		// The decision is made from the rows before layout, because MaxY is
-		// written after the frame is built: waiting for it would paint the
-		// first frame at full width and narrow it on the second, a reflow of
-		// every row on the frame the window appears. The estimate is latched
-		// for the content signature, so MaxY landing later only draws or
-		// hides the bar inside the lane and never moves a row.
-		t := c.Theme()
-		width, height := c.Size()
-		lane := float32(0)
-		if model.Scroll != nil && model.ScrollIndicator != nil {
-			lane = model.ScrollIndicator.Lane(
-				laneSignature(model, width, height),
-				sidebarContentHeight(c, model),
-				sidebarViewportHeight(height),
-				ui.ScrollbarStyle{}.Resolve(t).TrackWidth+scrollLaneGap,
-			)
-		}
+		// The list keeps its full width in every state. The bar lives in the
+		// rows' own 8 DIP trailing padding and, where the theme's 12 DIP track
+		// needs more, the panel's trailing margin: the scroll's bars paint
+		// after its clip, so a negative right inset puts the track on the
+		// panel edge without narrowing a row or clipping the thumb. The rows'
+		// washes stop at the track's inner edge so a thumb never sits on a lit
+		// row; that is a paint inset, not a layout width, so text and ellipsis
+		// are unchanged by the bar.
 		var body ui.Element
 		if model.ScrollIndicator != nil && model.Scroll != nil {
 			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
@@ -523,7 +498,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		}
 		body = body.FillWidth().Grow(1).MinHeight(0).
-			Padding(0, lane, 0, 0)
+			ScrollbarInsets(0, -sidebarEdgePad, 0, 0)
 		if model.ScrollEdge && model.Scroll != nil {
 			// Rows dissolve into the sidebar's material where the scroll still
 			// has somewhere to go: a short reach, so the signal costs no row.
@@ -971,10 +946,10 @@ func typeRenameRow(c *ui.Context, row Collection, rename *RenameEdit, labels Lab
 		Radius(rowRadius).Padding(0, 8).Gap(8).AlignItems(ui.Center)
 	switch {
 	case row.Selected:
-		line.Background(theme.RowSelected(dark))
+		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 	case line.Hovered():
 		// The row keeps the fill it had at rest; only the ring is new.
-		line.Background(hoverFill(t))
+		rowWash(line, hoverFill(t), rowRadius, t)
 	}
 	labelInk, labelWeight := theme.SidebarTextQuiet(dark), 450
 	if row.Selected {
@@ -1047,9 +1022,9 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		Cursor(ui.CursorPointer)
 	switch {
 	case selected:
-		row.Background(theme.RowSelected(dark))
+		rowWash(row, theme.RowSelected(dark), rowRadius, t)
 	case row.Hovered():
-		row.Background(hoverFill(t))
+		rowWash(row, hoverFill(t), rowRadius, t)
 	}
 	if opts.Menu != nil {
 		row.ContextMenu(opts.Menu)
@@ -1400,12 +1375,12 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 	})
 	switch {
 	case dropping && place.inside:
-		line.Background(theme.RowSelected(dark))
+		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 		line.Border(1, theme.SidebarText(dark).Alpha(0.28))
 	case row.Selected:
-		line.Background(theme.RowSelected(dark))
+		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 	case line.Hovered():
-		line.Background(hoverFill(t))
+		rowWash(line, hoverFill(t), rowRadius, t)
 	}
 	if row.Directory {
 		line.OnClick(func() {
@@ -1691,7 +1666,7 @@ func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
 	// and a hover is not the drop the drag is showing.
 	shown := row.Hovered()
 	if shown {
-		row.Background(hoverFill(t))
+		rowWash(row, hoverFill(t), eyebrowRadius, t)
 	}
 	row.Children(func() {
 		ui.Text(c, label).FontSize(10.5).FontWeight(650).
@@ -1750,71 +1725,27 @@ func hoverFill(t *ui.Theme) ui.Color {
 	return theme.RowHover(t.SurfaceHover)
 }
 
+// rowWashInset is how far a row's fill stops before its trailing edge: the
+// bar's track starts there. With the default 12 DIP track and the sidebar's
+// 6 DIP trailing margin that is 6 DIP inside the row, leaving the thumb in
+// space no text owns. A theme with a narrower track moves the wash outward.
+func rowWashInset(t *ui.Theme) float32 {
+	return max(ui.ScrollbarStyle{}.Resolve(t).TrackWidth-sidebarEdgePad, 0)
+}
+
+// rowWash paints a row's hover or selection fill up to the bar's inner edge.
+// The fill is a paint inset, not a layout width: the row's box, padding,
+// label and ellipsis stay at their full width whether the bar is up or not.
+func rowWash(row ui.Element, fill ui.Color, radius float32, t *ui.Theme) {
+	row.Draw(func(p *ui.Painter, box ui.Rect) {
+		p.Fill(ui.Rect{X: box.X, Y: box.Y, W: max(box.W-rowWashInset(t), 0), H: box.H}, fill, radius)
+	})
+}
+
 // laneSignature names the list's content for the bar lane's measurement. The
 // rows all take a fixed height and the text never wraps, so the row counts
 // and the two folds are what decide whether the list overflows; a rename or a
 // selection changes no height and must not ask for a measuring frame.
-// sidebarViewportHeight is the list's viewport before layout: the window less
-// the sidebar's two window-edge insets and the three fixed rows around the
-// scrolling body — the drag band, the brand row and the footer. The body is
-// the only child that grows, so this is the height it will be given.
-func sidebarViewportHeight(windowHeight float32) float32 {
-	return max(windowHeight-2*theme.WindowEdgeInset-dragRowMinHeight-brandRowHeight-footerHeight, 0)
-}
-
-// sidebarContentHeight is the list's own height before layout: every row is a
-// fixed height and no label wraps, so the sum is the model's rows plus the
-// section breaks and eyebrows that separate the groups.
-func sidebarContentHeight(c *ui.Context, model ViewModel) float32 {
-	h := float32(len(model.Collections)) * rowHeight
-	if len(model.Types) > 0 {
-		h += sectionBreak + eyebrowHeight
-		if !model.TypesCollapsed {
-			h += float32(len(model.Types)) * rowHeight
-		}
-	}
-	h += sectionBreak + eyebrowHeight
-	if !model.FoldersCollapsed {
-		if len(model.Tree) == 0 {
-			h += emptyTreeHeight(c, model)
-		} else {
-			h += float32(len(model.Tree)) * rowHeight
-		}
-	}
-	return h
-}
-
-// emptyTreeHeight is the empty-folder message: its row's 8 DIP top and bottom
-// plus the wrapped label. The label is the one text in the scrolling list that
-// wraps, so it is measured at the panel's width rather than counted as a row.
-func emptyTreeHeight(c *ui.Context, model ViewModel) float32 {
-	width := model.Width
-	if width <= 0 {
-		width, _ = c.Size()
-	}
-	width = max(width-sidebarEdgePad-sidebarTrailingPad-2*8, 1)
-	label := model.Labels.EmptyTree
-	if label == "" {
-		return 2 * 8
-	}
-	tw, th := c.MeasureText(0, ui.Span{Text: label, Size: 12})
-	th = max(th, 1)
-	lines := max(int((tw+width-0.5)/width), 1)
-	return 2*8 + float32(lines)*th
-}
-
-func laneSignature(model ViewModel, width, height float32) uint64 {
-	sig := uint64(len(model.Collections))<<1 | uint64(len(model.Types))<<11 | uint64(len(model.Tree))<<21
-	if model.TypesCollapsed {
-		sig |= 1 << 40
-	}
-	if model.FoldersCollapsed {
-		sig |= 1 << 41
-	}
-	// A resize changes the viewport, and so whether the same rows overflow,
-	// without changing the rows themselves.
-	return sig ^ uint64(uint32(width))<<48 ^ uint64(uint32(height))<<32
-}
 
 func emit(dispatch func(Action), action Action) {
 	if dispatch != nil {

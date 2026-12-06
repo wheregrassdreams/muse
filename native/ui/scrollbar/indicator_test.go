@@ -27,22 +27,3 @@ func TestIndicatorOnlyTracksActualMovement(t *testing.T) {
 		t.Fatal("horizontal movement did not show indicator")
 	}
 }
-
-func TestLaneIsDecidedBeforeLayoutAndLatched(t *testing.T) {
-	var i Indicator
-	const width = 14
-	if got := i.Lane(7, 900, 500, width); got != width {
-		t.Fatalf("overflowing content lane = %v, want %v", got, width)
-	}
-	// The same content still overflows even if a caller's next estimate is
-	// small: the decision belongs to the signature, not to the last number.
-	if got := i.Lane(7, 100, 500, width); got != width {
-		t.Fatalf("latched lane = %v, want %v", got, width)
-	}
-	if got := i.Lane(8, 100, 500, width); got != 0 {
-		t.Fatalf("content that fits lane = %v, want 0", got)
-	}
-	if got := i.Lane(8, 900, 500, width); got != 0 {
-		t.Fatalf("fit lane stayed latched after a large estimate: %v", got)
-	}
-}

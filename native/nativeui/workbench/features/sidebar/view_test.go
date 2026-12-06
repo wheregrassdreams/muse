@@ -993,7 +993,9 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 			t.Fatalf("row %q is missing", label)
 		}
 		y := int(rect.Y + rect.H/2)
-		page := img.RGBAAt(int(rect.X)+int(rect.W)-4, y)
+		// The row's fill now stops short of its trailing edge for the bar;
+		// sample the page in the row's own leading padding instead.
+		page := img.RGBAAt(int(rect.X)+4, y)
 		for x := int(rect.X) + 8; x < int(rect.X)+int(rect.W)-4; x++ {
 			c := img.RGBAAt(x, y)
 			if page.R-c.R > 20 || c.R-page.R > 20 || page.G-c.G > 20 || c.G-page.G > 20 {
