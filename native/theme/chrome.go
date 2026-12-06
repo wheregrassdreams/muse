@@ -16,6 +16,25 @@ const WindowEdgeInset float32 = 2
 // columns. That seam is deliberate; this number is what holds it.
 const ChromeBand float32 = 44
 
+// ChromeInset is the chrome grid's horizontal inset: the room a chrome row
+// keeps from the pane's edge. The document header and the window's title band
+// read it, and the tab strip keeps the same value as its barPadding, so their
+// first and last controls stand on one vertical line. A page's own chrome (the
+// image page's zoom row) reads it for the controls it puts on that grid; the
+// metadata line it shares with a note reads PageGutter instead.
+const ChromeInset float32 = 12
+
+// PageColumn is the widest a page's text column grows, and PageGutter is the
+// least room the page keeps beside it. A note's metadata line, its title and
+// its body share the column; any other page drawn in the same pane (the image
+// document) centres its metadata line on the same column, so the two pages
+// keep one left edge under the chrome. The editor takes both from here rather
+// than repeating them in its options.
+const (
+	PageColumn float32 = 696
+	PageGutter float32 = 40
+)
+
 // Chrome surfaces for the redesigned shell. Feature packages use these
 // semantic colors instead of hard-coded hex values so light and dark mode
 // stay in step. The neutral greys deliberately avoid the warm/beige cast the

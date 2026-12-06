@@ -192,12 +192,38 @@ const metadataTextSize = 13
 // renderMetadataHeader draws the compact document metadata row above the
 // editor. It is the page's own line, not the inspector pane; it keeps the
 // page's type size and only reports navigation and editing intent.
+
+// MetadataTextSize is metadataTextSize for a page that shares the line without
+// mounting the summary fields: the image page's backlink count and the quiet
+// readouts beside it.
+const MetadataTextSize float32 = metadataTextSize
+
 func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) {
 	if handle != nil {
 		model = handle.project(model)
 	}
+	RenderMetadataLine(c, model, dispatch)
+}
+
+// MetadataInk is the quiet ink of the page's metadata line: the type, its
+// separators and the backlink count, and the readouts beside them (the image
+// page's zoom percentage). It is a text token, not a glyph one.
+func MetadataInk(dark bool) ui.Color {
+	return editorMutedColor(dark)
+}
+
+// RenderMetadataLine draws the compact document metadata row above a page:
+// the type, the separator and the backlink count, then the summary fields. It
+// emits navigation and editing intent without looking up document state.
+//
+// It is the one component that line has. A note page mounts it through
+// Host.RenderSummary; a page that is not a note (the image document) mounts it
+// directly with only BacklinkCount set. The count therefore keeps the note's
+// type size, ink and order instead of a second, hand-drawn line drifting from
+// them.
+func RenderMetadataLine(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
-	quiet := editorMutedColor(t.Dark)
+	quiet := MetadataInk(t.Dark)
 	ui.Row(c).Height(MetadataRowHeight).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center).ObserveInput(func(event ui.InputEvent) {
 		if model.EditingLocation == "summary" && event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
 			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: model.EditingKey})

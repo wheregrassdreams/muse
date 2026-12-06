@@ -3,6 +3,13 @@ package viewport
 
 import "math"
 
+// The zoom range both the gesture and the page's controls share. A control
+// reads these to know when its action is spent, so the limit has one owner.
+const (
+	MinZoom float32 = 0.1
+	MaxZoom float32 = 8
+)
+
 type Transform struct {
 	Zoom, X, Y, DragX, DragY float32
 	Dragging                 bool
@@ -30,4 +37,4 @@ func (t *Transform) DragTo(x, y float32) (dx, dy float32, ok bool) {
 }
 
 func ScrollZoom(delta float32) float32 { return float32(math.Pow(1.12, float64(-delta/60))) }
-func ClampZoom(zoom float32) float32   { return min(float32(8), max(float32(0.1), zoom)) }
+func ClampZoom(zoom float32) float32   { return min(MaxZoom, max(MinZoom, zoom)) }

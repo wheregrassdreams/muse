@@ -924,7 +924,7 @@ func (a *App) editorOptions() editorui.Options {
 // from the document that happened to be focused.
 func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
-		MaxWidth: 696, PadX: 40,
+		MaxWidth: appearance.PageColumn, PadX: appearance.PageGutter,
 		PageRadius:              appearance.CardRadius - appearance.CardBorderWidth,
 		PreserveTypedLineBreaks: true,
 		Placeholder:             locales.DocumentStartWriting(),
@@ -1475,20 +1475,28 @@ func (a *App) configureEditorTopInset(c *ui.Context) {
 	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
 	}
-	inset := float32(editorHeaderH)
-	if height := c.TitleBar().Height; height > inset {
-		inset = height
-	}
-	// One grid step of the reserved strip is given back: the page has no air of
-	// its own left, and the header floats over a transparent bar, so the first
-	// line can start a step under it without being covered.
-	inset = max(inset-editorTopTrim, 0)
+	inset := a.pageTopInset(c)
 	settings := commands.PresentationCommands().Settings()
 	if settings.TopInset == inset {
 		return
 	}
 	settings.TopInset = inset
 	commands.PresentationCommands().Configure(settings)
+}
+
+// pageTopInset is where a page's first line starts under the chrome: the
+// header band, or a taller native title bar, one grid step trimmed so the
+// first line can sit a step under a header that floats over a transparent bar.
+// The note editor and the image page both read it here, so their first lines
+// stand on one line.
+func (a *App) pageTopInset(c *ui.Context) float32 {
+	inset := float32(editorHeaderH)
+	if c != nil {
+		if height := c.TitleBar().Height; height > inset {
+			inset = height
+		}
+	}
+	return max(inset-editorTopTrim, 0)
 }
 
 func (a *App) saveEditorImage(data []byte, ext string) (string, error) {

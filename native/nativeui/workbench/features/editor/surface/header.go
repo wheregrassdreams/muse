@@ -7,11 +7,14 @@ import (
 	"muse/locales"
 	icons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/zlayers"
+	"muse/theme"
 )
 
 // chromeInset is the chrome grid's horizontal inset: the tab strip's
-// barPadding. The header is the same row family, so it takes the same number.
-const chromeInset float32 = 12
+// barPadding. The header is the same row family, so it takes the same number,
+// and a page's own control row (the image page's zoom row) reads the token
+// directly so its last control stands on the same line.
+const chromeInset float32 = theme.ChromeInset
 
 type HeaderActionKind uint8
 

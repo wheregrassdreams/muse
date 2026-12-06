@@ -90,18 +90,19 @@ func Grid() *ui.SVG    { return must("layout-grid") }
 // "all the notes"; the four-square grid it replaces read as a view switch, the
 // same mark the library's grid button uses, so the two said different things
 // with one symbol.
-func AllNotes() *ui.SVG       { return must("files") }
-func List() *ui.SVG           { return must("list") }
-func Coffee() *ui.SVG         { return must("coffee") }
-func Calendar() *ui.SVG       { return must("calendar") }
-func Checklist() *ui.SVG      { return must("list-checks") }
-func Plus() *ui.SVG           { return must("plus") }
-func Note() *ui.SVG           { return must("file-text") }
-func OpenFile() *ui.SVG       { return must("file-up") }
-func FolderOpen() *ui.SVG     { return must("folder-open") }
-func Files() *ui.SVG          { return must("files") }
+func AllNotes() *ui.SVG   { return must("files") }
+func List() *ui.SVG       { return must("list") }
+func Coffee() *ui.SVG     { return must("coffee") }
+func Calendar() *ui.SVG   { return must("calendar") }
+func Checklist() *ui.SVG  { return must("list-checks") }
+func Plus() *ui.SVG       { return must("plus") }
+func Note() *ui.SVG       { return must("file-text") }
+func OpenFile() *ui.SVG   { return must("file-up") }
+func FolderOpen() *ui.SVG { return must("folder-open") }
+func Files() *ui.SVG      { return must("files") }
+
 // Library is the vault's own mark: a shelf of notes, which is what a vault is.
-func Library() *ui.SVG { return must("library") }
+func Library() *ui.SVG        { return must("library") }
 func Outline() *ui.SVG        { return must("list") }
 func Search() *ui.SVG         { return must("search") }
 func AI() *ui.SVG             { return must("sparkles") }
@@ -132,6 +133,16 @@ func ChevronLeft() *ui.SVG    { return must("chevron-left") }
 func Info() *ui.SVG           { return must("info") }
 func More() *ui.SVG           { return must("ellipsis") }
 func ChevronDown() *ui.SVG    { return must("chevron-down") }
+
+// Minus is the zoom-out bar. Lucide's asset is the shape the control means at
+// any size, and its own 2 stroke holds a 16 DIP row beside PlusMark and the
+// fullscreen brackets; a font's minus carries the font's weight instead.
+func Minus() *ui.SVG { return must("minus") }
+
+// FitWindow is "fit the picture to the window": Lucide's maximize-2, the same
+// mark the picture preview's fit control uses, so the two surfaces name one
+// action with one glyph.
+func FitWindow() *ui.SVG { return must("maximize-2") }
 
 // The sidebar toggle uses Lucide's stock panel-left glyph. The three-line
 // window variant in the reference is not part of Lucide (or the other

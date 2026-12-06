@@ -107,6 +107,8 @@ func (a *App) imageSurfaceOptions() imagedocumentui.SurfaceOptions {
 	return imagedocumentui.SurfaceOptions{
 		Header:        func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
 		HeaderHeight:  func(c *ui.Context) float32 { return a.headerH(c) },
+		HeaderFloats:  func() bool { return a.flat },
+		PageTopInset:  func(c *ui.Context) float32 { return a.pageTopInset(c) },
 		BacklinkCount: func() int { return len(a.currentBacklinkSources()) },
 		OnBacklinks:   a.openLinks,
 		OnFullscreen:  a.openImagePreview,

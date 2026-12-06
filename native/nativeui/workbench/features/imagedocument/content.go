@@ -10,6 +10,8 @@ type SurfaceOptions struct {
 	LocalFiles    images.LocalFiles
 	Header        func(*ui.Context)
 	HeaderHeight  func(*ui.Context) float32
+	HeaderFloats  func() bool
+	PageTopInset  func(*ui.Context) float32
 	BacklinkCount func() int
 	OnBacklinks   func()
 	OnFullscreen  func(string)
@@ -59,6 +61,11 @@ func (s *Content) Render(c *ui.Context) {
 	if s.options.HeaderHeight != nil {
 		headerHeight = s.options.HeaderHeight(c)
 	}
+	headerFloats := s.options.HeaderFloats != nil && s.options.HeaderFloats()
+	pageTop := float32(0)
+	if s.options.PageTopInset != nil {
+		pageTop = s.options.PageTopInset(c)
+	}
 	Render(c, s.state.ViewModel(count), Options{
 		Header: func() {
 			if s.options.Header != nil {
@@ -66,6 +73,8 @@ func (s *Content) Render(c *ui.Context) {
 			}
 		},
 		HeaderHeight: headerHeight,
+		HeaderFloats: headerFloats,
+		PageTopInset: pageTop,
 		OnBacklinks:  s.options.OnBacklinks,
 		OnFullscreen: func() {
 			if s.options.OnFullscreen != nil {
