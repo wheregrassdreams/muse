@@ -14,7 +14,7 @@ import (
 func buildLayout(t *testing.T, cards []Card, width float32, limit int) *gridLayoutState {
 	t.Helper()
 	var l gridLayoutState
-	l.reset(1, width, cards)
+	l.reset(1, width, gridCols(width), cards)
 	for slices := 0; !l.advance(cards, limit); slices++ {
 		if slices > 1_000_000 {
 			t.Fatal("the layout never finished")
@@ -159,5 +159,25 @@ func TestGridWindowReusesItsSlots(t *testing.T) {
 	}
 	if cap(l.band) > 2*(gridCheckpointEvery+gridCullOverscan) {
 		t.Fatalf("the band buffer holds %d slots", cap(l.band))
+	}
+}
+
+// TestGridWalkKeepsCardsInTheFloorBand walks a width down and back up and
+// pins the column count at each band: the count rule is direction-symmetric
+// — a column joins at the floor and a column leaves at the floor — so the
+// shrink keeps the stretch the join bought. No band's cards are squeezed
+// under the floor; no band's cards greet a new column skinny.
+func TestGridWalkKeepsCardsInTheFloorBand(t *testing.T) {
+	cardW := func(n int, width float32) float32 {
+		return (width - float32(n-1)*gridGap) / float32(n)
+	}
+	for width := 900.0; width >= 390.0; width -= 30 {
+		n := gridCols(float32(width))
+		if n > 1 && cardW(n, float32(width)) < gridCardJoinWidth && n > 2 {
+			t.Fatalf("width %.0f: %d columns put a card at %.1f, under the floor", width, n, cardW(n, float32(width)))
+		}
+		if n < gridColsMax && cardW(n+1, float32(width)) >= joinFloorFor(n) {
+			t.Fatalf("width %.0f: %d columns refuse a column whose cards reach %.1f", width, n, cardW(n+1, float32(width)))
+		}
 	}
 }
