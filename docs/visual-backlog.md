@@ -39,6 +39,7 @@
 | 属性面板标签裁剪 | 标签不换行、会裁 | 同上 §8 |
 | 属性面板无开合动画 / 无 resize | — | 同上 |
 | 补全面板无边缘 overflow fade | ≤8 行时只在刻意压短的窗口出现半行 | `lab/picker-small` |
+| **补全被压高度时切半行** | 面板按可用空间压到 `min(full, space)`，最后一个可见行被切一半——违反家族"滚动时不得切半行" | `lab/picker-anchor` 渲染可见 |
 | 工具条表面覆盖范围不一 | agent / settings / 收藏首页的条压在自己的内边距上，没有 lane | 滚动纪律 |
 
 ## 三、块动作（审计完成，`docs/block-actions-audit.md`，847 行）
