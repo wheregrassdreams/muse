@@ -17,6 +17,7 @@ import (
 
 	doctypes "muse/document/types"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/chrome"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/components/thumbnail"
@@ -322,20 +323,14 @@ const (
 	dragRowMinHeight = 44
 	brandRowHeight   = theme.ChromeBand
 	rowHeight        = 32
-	// sidebarEdgePad is the room the sidebar keeps between the window's edge
-	// and its rows: four DIP of its own plus the window's optical correction,
-	// so a row's fill stands off the frame by the same ring the card does.
-	// The brand row is laid out inside it, and the name's arithmetic starts
-	// from the width it leaves.
-	// sidebarEdgePad is the room the sidebar keeps between the window's edge
-	// and its content: the window's own edge on the outer side, and half the
-	// pane seam on the side that faces the page, since the page gives the
-	// other half.
-	sidebarEdgePad = 4 + theme.WindowEdgeInset
-	// sidebarTrailingPad is the panel's half of the pane seam: the page adds
-	// the other half, so the gap between the two never inherits a change made
-	// to either side's own padding.
-	sidebarTrailingPad = 4
+	// sidebarEdgePad is the room the sidebar keeps on either side of its rows:
+	// the panel's own four DIP plus the window's optical correction, so a row's
+	// fill stands off the frame by the same ring the card does. It is a
+	// function, not a constant, because the correction has one owner in theme;
+	// a copy here is exactly how the sidebar's outer edge once missed its two
+	// DIP while the card kept them. The brand row is laid out inside it, and
+	// the name's arithmetic starts from the width it leaves.
+
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps
 	// the folder's icon in the collections' column instead of one slot to the
@@ -458,6 +453,10 @@ type navRowOptions struct {
 	Count int
 }
 
+// sidebarEdgePad is the room the sidebar keeps on either side of its rows: the
+// panel's own four DIP plus the frame's correction.
+func sidebarEdgePad() float32 { return 4 + theme.FrameInset() }
+
 // Render draws the sidebar into the area its parent gives it: the full height
 // of the panel, transparent so the shell's canvas or material shows through.
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
@@ -478,8 +477,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// the outer side, and half the seam on the side that faces the page, which
 	// gives the other half. The rows' eight DIP then sits inside those, not on
 	// top of them.
+	// The frame's correction is given once to the panel by the shell's root
+	// inset and once to the band that starts on its rim (see chrome.Band). The
+	// column below keeps its own four DIP on either side plus the correction on
+	// the outside; its bottom takes the frame's rim, the one edge no band
+	// carries.
 	ui.Column(c).Fill().Background(ui.Transparent).
-		Padding(theme.WindowEdgeInset, sidebarEdgePad, theme.WindowEdgeInset, sidebarTrailingPad).Children(func() {
+		Padding(0, sidebarEdgePad(), theme.FrameInset(), sidebarEdgePad()).Children(func() {
 		dragRow(c)
 		_ = brandRow(c, model, labels, model.Rename, dispatch)
 		// The rule is kept as a component but not drawn for now: the sections
@@ -555,9 +559,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 // stays dragRowMinHeight: the lights are placed inside this band, so moving
 // them down must not push the brand row with them.
 func dragRow(c *ui.Context) {
+	// The window's title band: the one band the sidebar owns, and the reason
+	// the identity row starts on the frame's floor rather than on its rim.
 	bar := c.TitleBar()
-	ui.Row(c).Height(dragRowMinHeight).Shrink(0).
-		Padding(0, bar.Right, 0, bar.Left).DragWindow()
+	band := chrome.Window()
+	band.Row(c, chrome.Spec{
+		Top: band.Rim(), Leading: bar.Left, Trailing: bar.Right, Drag: true,
+	})
 }
 
 // brandRects is where the brand row put its three parts, for the test that
@@ -585,7 +593,7 @@ func brandRow(c *ui.Context, model ViewModel, labels Labels, rename *RenameEdit,
 	// no future change to either may paint over the rows below; the
 	// arithmetic above keeps the name inside the row, and the clip is the
 	// guarantee that the row never lends its ink to a neighbour.
-	ui.Row(c).Height(brandRowHeight).Shrink(0).AlignItems(ui.Center).
+	chrome.Window().Row(c, chrome.Spec{Center: true}).
 		Margin(0, -brandTrailingShift, 0, 0).
 		Padding(0, 0, 0, brandInset).Clip().Children(func() {
 		// The badge, the name and the menu are one control, as a vault switcher
@@ -727,7 +735,7 @@ func brandSearchPad() float32 {
 }
 
 func brandRowWidth(panelWidth float32) float32 {
-	return panelWidth - 2*sidebarEdgePad
+	return panelWidth - 2*sidebarEdgePad()
 }
 
 // brandActionWidth is the right-hand cluster's width: one chrome button per
@@ -1829,7 +1837,7 @@ func hoverFill(t *ui.Theme) ui.Color {
 // 6 DIP trailing margin that is 6 DIP inside the row, leaving the thumb in
 // space no text owns. A theme with a narrower track moves the wash outward.
 func rowWashInset(t *ui.Theme) float32 {
-	return max(ui.ScrollbarStyle{}.Resolve(t).TrackWidth-sidebarEdgePad, 0)
+	return max(ui.ScrollbarStyle{}.Resolve(t).TrackWidth-sidebarEdgePad(), 0)
 }
 
 // rowWash paints a row's hover or selection fill up to the bar's inner edge.

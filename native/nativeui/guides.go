@@ -65,10 +65,11 @@ func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
 	if dark {
 		minor, major = ui.RGBA(255, 255, 255, 0.05), ui.RGBA(255, 255, 255, 0.11)
 	}
-	// The window's edge correction moves every surface two DIP in, so the mesh
-	// is drawn from the same origin: a line now falls on the edge it is meant
-	// to judge instead of half a cell away from it.
-	origin := theme.WindowEdgeInset
+	// The window's edge correction moves every surface in, so the mesh is drawn
+	// from the same origin: a line now falls on the edge it is meant to judge
+	// instead of half a cell away from it. The value is the frame's, read from
+	// the same owner the layout reads, so the reference lines cannot drift.
+	origin := theme.FrameInset()
 	for x := origin; x <= w; x += guideStep {
 		line := minor
 		if math.Mod(float64(x-origin), float64(guideMajor)) == 0 {
@@ -92,8 +93,9 @@ func renderFineGrid(c *ui.Context, w, h float32, dark bool) {
 // and the pane the last frame laid out.
 func (a *App) registerStructure(w, h float32) {
 	// The band starts at the window-edge correction and keeps its own height, so
-	// its two edges are the correction and the correction plus the band.
-	bandTop := theme.WindowEdgeInset
+	// its two edges are the correction and the correction plus the band. Both
+	// numbers are the layout's, not the lab's.
+	bandTop := theme.FrameInset()
 	band := bandTop + shell.TabsHeight
 	// Chrome: the band's top and bottom edges and the window's own sides.
 	stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupChrome, Name: "band top", Rect: ui.Rect{X: 0, Y: bandTop, W: w, H: 1}})

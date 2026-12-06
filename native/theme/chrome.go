@@ -2,11 +2,31 @@ package theme
 
 import "github.com/egoist/mygo/ui"
 
-// WindowEdgeInset is the optical correction for the window's own edge: a
-// surface that stops near a rounded, shadowed frame reads closer than it is,
-// so the card and the sidebar keep two DIP of correction before their own
-// margin. The ring the eye measures is the two together.
-const WindowEdgeInset float32 = 2
+// frameInset is the optical correction for the window's own edge: a surface
+// that stops near a rounded, shadowed frame reads closer than it is, so every
+// surface the frame holds keeps it before its own margin. The ring the eye
+// measures is the two together.
+//
+// It has exactly one owner: this file. The shell's root reads FrameInset once
+// per frame and every band, inset and diagnostic takes its distance from that
+// value; no child composes "+ 2" by hand. That is the whole point: a site that
+// forgot the correction used to look two DIP off and fail no test.
+var frameInset float32 = 2
+
+// FrameInset returns the window's optical correction. Read it through this
+// function, never by writing the number: the value is the frame's, not the
+// surface's, and there is one of it.
+func FrameInset() float32 { return frameInset }
+
+// SetFrameInset moves the correction. The style lab and tests use it to prove
+// that every surface follows one value; a window never calls it while running.
+func SetFrameInset(v float32) { frameInset = v }
+
+// CanvasInset is the margin a surface set into the window keeps inside the
+// frame, on top of FrameInset. The editor card is the surface it was named for;
+// the completion picker clamps to the window with the same two numbers, so it
+// lives here rather than in the shell.
+const CanvasInset float32 = 4
 
 // ChromeBand is the height of a panel's first row. The sidebar's identity
 // row, the document header, the tab strip and the window's title band are all

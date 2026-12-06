@@ -57,24 +57,24 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 			if builds != 1 {
 				t.Fatalf("the first frame took %d builds", builds)
 			}
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad {
-				t.Fatalf("first frame row ends at %.1f, want %.1f", got, float32(acceptanceW-sidebarEdgePad))
+			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad() {
+				t.Fatalf("first frame row ends at %.1f, want %.1f", got, float32(acceptanceW-sidebarEdgePad()))
 			}
 			// Hover is not a scroll: no bar, and no width change.
 			hoverRow(t, tt, "Inbox")
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad {
+			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad() {
 				t.Fatalf("hovered row ends at %.1f", got)
 			}
 			// One wheel move: the bar is up, the row is the same width.
 			tt.Scroll(acceptanceW/2, 200, 0, 48)
 			tt.Frame()
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad {
+			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad() {
 				t.Fatalf("row ends at %.1f while the bar is up", got)
 			}
 			// The indicator's window closes: the row does not move.
 			tt.Advance(scrollbar.VisibleFor + 200*time.Millisecond)
 			tt.Frame()
-			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad {
+			if got := rowRight(t, tt, "Inbox"); got != acceptanceW-sidebarEdgePad() {
 				t.Fatalf("row ends at %.1f after decay", got)
 			}
 			if tc.overflow != (scroll.MaxY > 0.5) {
@@ -99,7 +99,7 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 	// little, unlike Inbox at the very top.
 	const counted = "Collection 5"
 	hoverRow(t, tt, counted)
-	if got := rowRight(t, tt, counted); got != acceptanceW-sidebarEdgePad {
+	if got := rowRight(t, tt, counted); got != acceptanceW-sidebarEdgePad() {
 		t.Fatalf("row ends at %.1f, want 274", got)
 	}
 
@@ -107,13 +107,13 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 	// stops at the track's inner edge (268 DIP = 536 px).
 	img := tt.Image()
 	washRight := lastWashPixel(t, img, rowCenterY(t, tt, counted))
-	if want := int((acceptanceW - sidebarEdgePad - 6) * 2); washRight != want-1 {
+	if want := int((acceptanceW - sidebarEdgePad() - 6) * 2); washRight != want-1 {
 		t.Fatalf("wash ends at pixel %d (%.1f DIP), want %d (%.1f DIP)",
 			washRight, float32(washRight+1)/2, want-1, float32(want)/2)
 	}
 	// The wash ends at 268; the row's box is six DIP further right, which
 	// is the same 274 the element tree reports in every other state.
-	if got := float32(washRight+1+6*2) / 2; got != acceptanceW-sidebarEdgePad {
+	if got := float32(washRight+1+6*2) / 2; got != acceptanceW-sidebarEdgePad() {
 		t.Fatalf("wash plus the paint inset puts the row at %.1f, want 274", got)
 	}
 	countRight := countInkRight(t, img, rowCenterY(t, tt, counted))

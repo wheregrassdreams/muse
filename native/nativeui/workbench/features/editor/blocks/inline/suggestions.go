@@ -42,8 +42,11 @@ type pickerMetrics struct {
 	titleWeight int
 	captionSize float32
 
-	width       float32
-	anchorGap   float32
+	width     float32
+	anchorGap float32
+	// windowInset is the air the popup keeps to the window's own edge, read
+	// from the frame's one owner rather than written here: the correction has
+	// a single value and every surface inherits it.
 	windowInset float32
 	hintH       float32
 	dividerGap  float32
@@ -73,7 +76,7 @@ var picker = pickerMetrics{
 
 	width:       340,
 	anchorGap:   4,
-	windowInset: theme.WindowEdgeInset + 4, // WindowEdgeInset 2 + the canvas inset 4
+	windowInset: theme.FrameInset() + theme.CanvasInset, // the frame's correction + the canvas inset
 	hintH:       28,
 	dividerGap:  4,
 	dividerH:    1,

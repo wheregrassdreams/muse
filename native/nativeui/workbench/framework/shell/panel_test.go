@@ -74,7 +74,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	if !cardOK || closedCard.X != 9 {
 		t.Fatalf("closed card x = %+v, want 9px (8px canvas inset + border)", closedCard)
 	}
-	wantTabs := float32(9 + collapsedHeaderInset)
+	wantTabs := float32(9 + collapsedHeaderInset())
 	if !tabsOK || closedTabs.X != wantTabs {
 		t.Fatalf("closed tabs x = %+v, want %.0fpx (card inset + collapsed header inset)", closedTabs, wantTabs)
 	}
@@ -485,7 +485,7 @@ func TestPanelToggleTravelsBothWays(t *testing.T) {
 	if !ok {
 		t.Fatal("panel toggle is missing")
 	}
-	wantOpen := float32(248) - panelToggleInset - panelToggleSize
+	wantOpen := float32(248) - panelToggleInset() - panelToggleSize
 	if openToggle.X != wantOpen || openToggle.W != panelToggleSize {
 		t.Fatalf("open toggle = %+v, want x=%.0f width=%.0f", openToggle, wantOpen, panelToggleSize)
 	}
@@ -549,18 +549,18 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 		trafficRight = float32(66)
 	)
 	dock := trafficRight + panelToggleInkGutter - panelTogglePad
-	open := full - panelToggleInset - panelToggleSize
-	if panelToggleInset != 4 {
-		t.Fatalf("panelToggleInset = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset)
+	open := full - panelToggleInset() - panelToggleSize
+	if panelToggleInset() != 4 {
+		t.Fatalf("panelToggleInset() = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset())
 	}
-	if sidebarRowContentInset != 14 {
-		t.Fatalf("sidebarRowContentInset = %.0f, want 14", sidebarRowContentInset)
+	if sidebarRowContentInset() != 14 {
+		t.Fatalf("sidebarRowContentInset() = %.0f, want 14", sidebarRowContentInset())
 	}
 	// The gap belongs to the ink, not the box: the glyph's trailing edge has
 	// to land on the sidebar row content's column.
 	glyphRight := open + panelTogglePad + panelToggleGlyph
-	if gap := full - glyphRight; gap != sidebarRowContentInset {
-		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset)
+	if gap := full - glyphRight; gap != sidebarRowContentInset() {
+		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset())
 	}
 	// Expand and collapse are the same path read in opposite directions.
 	directions := []struct {
@@ -601,19 +601,19 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 	if gap := glyphLeft - trafficRight; gap != panelToggleInkGutter {
 		t.Fatalf("folded ink gap to traffic lights = %.0f, want %.0f", gap, panelToggleInkGutter)
 	}
-	if cardContentInset != 7 || tabsBarLeadingInset != 12 {
-		t.Fatalf("strip chrome = card %.0f + pad %.0f, want 7 + 12", cardContentInset, tabsBarLeadingInset)
+	if cardContentInset() != 7 || tabsBarLeadingInset != 12 {
+		t.Fatalf("strip chrome = card %.0f + pad %.0f, want 7 + 12", cardContentInset(), tabsBarLeadingInset)
 	}
-	if collapsedHeaderInset != 87 {
-		t.Fatalf("collapsedHeaderInset = %.0f, want 87", collapsedHeaderInset)
+	if collapsedHeaderInset() != 87 {
+		t.Fatalf("collapsedHeaderInset() = %.0f, want 87", collapsedHeaderInset())
 	}
-	pillLeft := cardContentInset + collapsedHeaderInset + tabsBarLeadingInset
+	pillLeft := cardContentInset() + collapsedHeaderInset() + tabsBarLeadingInset
 	if gap := pillLeft - glyphRight; gap != tabsBarLeadingInset {
 		t.Fatalf("pill left to glyph right = %.0f, want %.0f", gap, tabsBarLeadingInset)
 	}
 	t.Logf("folded: lights right %.0f, glyph right %.0f, pill left %.0f, gap %.0f, box/lights %+.0f",
 		trafficRight, glyphRight, pillLeft, pillLeft-glyphRight, trafficRight-dock)
-	if top := WindowEdgeInset + TabsHeight/2 - panelToggleSize/2; top != 6 {
+	if top := appearance.FrameInset() + TabsHeight/2 - panelToggleSize/2; top != 6 {
 		t.Fatalf("toggle top = %.0f, want 6", top)
 	}
 }
@@ -863,10 +863,10 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	if seam := inspector.X - (canvas.X + canvas.W + appearance.CardBorderWidth); seam != PaneSeam {
 		t.Fatalf("seam = %v, want PaneSeam %v (canvas %+v, inspector %+v)", seam, PaneSeam, canvas, inspector)
 	}
-	if inset := 1000 - (inspector.X + inspector.W); inset != CanvasInset+WindowEdgeInset {
-		t.Fatalf("window inset = %v, want %v", inset, CanvasInset+WindowEdgeInset)
+	if inset := 1000 - (inspector.X + inspector.W); inset != CanvasInset+appearance.FrameInset() {
+		t.Fatalf("window inset = %v, want %v", inset, CanvasInset+appearance.FrameInset())
 	}
-	if want := titleBandHeight() + WindowEdgeInset; inspector.Y != want {
+	if want := titleBandHeight() + appearance.FrameInset(); inspector.Y != want {
 		t.Fatalf("inspector top = %v, want the page's first line %v", inspector.Y, want)
 	}
 
@@ -879,7 +879,7 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	if !ok {
 		t.Fatal("the canvas did not draw after the inspector closed")
 	}
-	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != CanvasInset+WindowEdgeInset {
-		t.Fatalf("closed canvas inset = %v, want %v", inset, CanvasInset+WindowEdgeInset)
+	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != CanvasInset+appearance.FrameInset() {
+		t.Fatalf("closed canvas inset = %v, want %v", inset, CanvasInset+appearance.FrameInset())
 	}
 }
