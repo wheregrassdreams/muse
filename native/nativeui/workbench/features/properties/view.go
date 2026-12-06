@@ -144,6 +144,14 @@ const (
 	rowTextSize       float32 = 12.5
 	captionSize       float32 = 11
 	rowIconSize       float32 = 14
+	// labelColumnWidth is the row's label column. Values start on this line
+	// for every field, so an English label and a four-character CJK one do
+	// not push the value to two different columns.
+	labelColumnWidth float32 = 72
+	// actionHintOpacity is how much of a row's controls is painted at rest:
+	// enough that the reserved trailing band reads as the controls' own space,
+	// not as an empty gap, and the hover/focus state lifts it to full (§24c).
+	actionHintOpacity float32 = 0.45
 	// eyebrowTextSize and eyebrowWeight are §11's eyebrow, not a local
 	// heading: 10.5 DIP at 650 in theme.Eyebrow.
 	eyebrowTextSize float32 = 10.5
@@ -330,14 +338,11 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				renderEmpty(c, t, message)
 			}
 			if len(model.Fields) > 0 {
-				// The pane's title already says "Properties"; the group is the
-				// note's fields, so the eyebrow names the note's own type. With
-				// no type the pane's name is the only honest fallback.
-				label := model.DocumentType
-				if label == "" {
-					label = locales.PropertyTitle()
-				}
-				sectionHeader(c, t, label, len(model.Fields))
+				// The pane's 44 DIP band already names this group. A second
+				// eyebrow here would either repeat "Properties" or read as
+				// another property ("Note 5"), so the rows begin under the
+				// divider; the named sections below are the ones that need a
+				// label of their own.
 				ui.Column(c).FillWidth().Gap(0).Children(func() {
 					for _, field := range model.Fields {
 						renderField(c, field, model, dispatch)
@@ -390,7 +395,7 @@ func renderField(c *ui.Context, field Field, model ViewModel, dispatch func(Acti
 			TextColor(appearance.SidebarIconQuiet(t.Dark))
 		ui.Text(c, field.Label).FontSize(rowTextSize).FontWeight(450).
 			TextColor(appearance.SidebarTextQuiet(t.Dark)).SingleLine().Ellipsis("…").
-			Shrink(0).MaxWidth(140)
+			Width(labelColumnWidth).Shrink(0)
 		if editing {
 			renderEditor(c, field, model.Draft, dispatch)
 			return
@@ -482,7 +487,9 @@ func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), shown
 	t := c.Theme()
 	actions := ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center)
 	if !shown {
-		actions.Opacity(0).IgnoreInput(true)
+		// The band is the controls'; a faint copy at rest says so, and the
+		// row's hover/focus lifts it to full.
+		actions.Opacity(actionHintOpacity).IgnoreInput(true)
 	}
 	actions.Children(func() {
 		if field.CanPin {

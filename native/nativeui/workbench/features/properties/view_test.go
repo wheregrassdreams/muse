@@ -239,7 +239,7 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 		DocumentType: "Note",
 		Fields: []Field{
 			{Key: "type", Label: "Type", Value: "note", DisplayValue: "Note", Editable: true, Kind: Text},
-			{Key: "status", Label: "Status", Value: "draft", DisplayValue: "Draft", Editable: true, Kind: Text},
+			{Key: "created_at", Label: "Created", Value: "2026-12-01", DisplayValue: "2026-12-01", Editable: true, Kind: Date},
 		},
 	}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 400)
@@ -248,7 +248,7 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 	if !ok {
 		t.Fatalf("the first row is missing: %q", tester.Texts())
 	}
-	second, ok := tester.Find("Status Draft")
+	second, ok := tester.Find("Created 2026-12-01")
 	if !ok {
 		t.Fatalf("the second row is missing: %q", tester.Texts())
 	}
@@ -257,6 +257,14 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 	}
 	if got := second.Y - first.Y; got != 32 {
 		t.Fatalf("row pitch = %.1f; want 32", got)
+	}
+	// Two labels of different widths still put their values on one column:
+	// content pad 12 + row pad 8 + icon 14 + gap 8 + label column 72 + gap 8.
+	if first.X != second.X {
+		t.Fatalf("value column = %.1f and %.1f; want one column", first.X, second.X)
+	}
+	if first.X != 122 {
+		t.Fatalf("value column starts at %.1f, want 122", first.X)
 	}
 }
 
@@ -275,6 +283,12 @@ func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
 	}
 	if rowHeight != 32 || rowRadius != 7 || rowPad != 8 {
 		t.Fatalf("row = %v/%v/%v, want 32/7/8", rowHeight, rowRadius, rowPad)
+	}
+	if labelColumnWidth != 72 {
+		t.Fatalf("label column = %v, want 72", labelColumnWidth)
+	}
+	if actionHintOpacity != 0.45 {
+		t.Fatalf("action hint = %v, want 0.45", actionHintOpacity)
 	}
 	if chipHeight != 22 || chipRadius != 6 {
 		t.Fatalf("chip = %v/%v, want the 22/6 mode-chip rank", chipHeight, chipRadius)

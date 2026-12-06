@@ -28,7 +28,9 @@ import (
 
 	vaultfileapp "muse/application/vault/files"
 	"muse/locales"
+	settingsui "muse/nativeui/workbench/features/settings"
 	"muse/platform/filesystem/vaultfiles"
+	appearance "muse/theme"
 )
 
 const (
@@ -141,6 +143,13 @@ func TestShots(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
 	a := New()
+	// The shots must show the app's configured accent, not the toolkit theme
+	// the tester starts from: drive the same settings action the accent picker
+	// drives, then let the shell's applyTheme derive the palette.
+	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AccentChanged, AccentID: "purple"})
+	if got := a.workbenchFrame(nil).AccentID; got != "purple" {
+		t.Fatalf("shot accent = %q, want the app palette's purple", got)
+	}
 	configureVaultPorts(t, a)
 	// The inline-edit scenes rename a note, so the shot app needs the file
 	// operations a window has: a commit would otherwise fail off screen.
@@ -158,7 +167,11 @@ func TestShots(t *testing.T) {
 		}
 	})
 
-	tt := ui.NewTesterWith(a.View, shotWidth, shotHeight, ui.TesterOptions{
+	var shotTheme ui.Theme
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		a.View(c)
+		shotTheme = *c.Theme()
+	}, shotWidth, shotHeight, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
 	})
 	tt.SetScale(shotScale)
@@ -236,6 +249,9 @@ func TestShots(t *testing.T) {
 		tt.SetDark(dark)
 		tt.Frame()
 		tt.Frame()
+		if want := appearance.From(appearance.Color("purple"), dark).Accent; shotTheme.Accent != want {
+			t.Fatalf("shot theme accent = %v, want the app palette %v", shotTheme.Accent, want)
+		}
 	}
 	scrollTo := func(y float32) {
 		t.Helper()

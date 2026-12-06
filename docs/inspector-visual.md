@@ -208,7 +208,7 @@ Numbers:
 | `⋯` 26 / r6 / 16 | 28×28 r7 icon button, 16 glyph, tooltip + accessible name |
 | field card 64 / r20 / 18,22 | section eyebrow 28 (10.5/650 `Eyebrow`) + 32-DIP rows, gap 0; 12 between sections |
 | label 14 muted, value 14 primary | label 12.5/450 `SidebarTextQuiet`; value 12.5/500 `t.Text`; empty value 12.5/400 `TextMuted` |
-| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, revealed on row hover, space kept, tooltip and accessible name |
+| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, a 0.45 hint at rest and full on row hover, space kept, tooltip and accessible name |
 | tag token 14/r16 | 22-DIP r6 chips, 11/500, `t.Surface` (the mode-chip rank, quieter than a filter chip) |
 | linked-notes label + 15 text | eyebrow `Linked Notes` + count 11/400; 32-DIP rows: 14 icon, 12.5 name, 11 path, 11 count, `RowHover` |
 | empty card 72/r18 | 20 glyph + 13/600 line + 11 eyebrow hint |
@@ -282,16 +282,18 @@ window inset (6), the pane's top line (46) and the closed page's inset (6).
 - a 1 DIP `theme.Divider` inset 12 under the band;
 - a `QuietScroll` with `Padding(8, 12, 16, 12)`, section gap 12;
 - sections are eyebrow rows (28 high, 10.5/650 `theme.Eyebrow`) with the count
-  in 11/400 `TextMuted`; the field group's label is the note's own `DocumentType`
-  (the pane title already says Properties), then `Linked Notes`, then the
-  `Hidden` toggle;
+  in 11/400 `TextMuted`; the fields are the pane's own group and have no
+  eyebrow (the 44 band's title names them), then `Linked Notes` and the
+  `Hidden` toggle have theirs;
 - a property row is 32 high, radius 7, `Padding(0, 8)`, gap 8, 14 icon,
+  a **72 DIP label column** (values start on one line for every field),
   12.5/450 quiet label, 12.5/500 value, 11/400 empty value; hover is
   `theme.RowHover`, never `SurfaceHover`;
-- the trailing controls are 24×24 / r6 / 14 glyph icon buttons, revealed on
-  row hover **or focus within**, with their space kept so the value never moves;
-  `Pin`, `Hide`, `Move Up`, `Move Down` and `Delete` keep their accessible names
-  and tooltips (§24c);
+- the trailing controls are 24×24 / r6 / 14 glyph icon buttons, painted at
+  **0.45 at rest** so the reserved band reads as the controls' own space, and
+  at full opacity on row hover **or focus within**; their space is kept so the
+  value never moves; `Pin`, `Hide`, `Move Up`, `Move Down` and `Delete` keep
+  their accessible names and tooltips (§24c);
 - tags are 22/r6 chips (`t.Surface`, 11/500), the mode-chip rank, not 16-radius
   pills;
 - `Linked Notes` is the same 32-DIP row: leading glyph, 12.5 name, 11 folder,
@@ -356,6 +358,8 @@ from; "no token" means the language had no value and this pass chose one.
 | 12.5 / 450 | row label | task's row language; sidebar's 12.5 | yes |
 | 12.5 / 500 | row value | nearest row label rank | yes |
 | 11 / 400 | empty value | §10 quiet ink | |
+| 72 DIP | label column | 4-grid | yes |
+| 0.45 | action hint opacity | nearest quiet rank | yes |
 | 28 DIP / 7 | `Edit Type` | chip/row control family | yes (control height) |
 | 8 / 4 DIP | `Edit Type` pad / icon gap | 4-grid | yes |
 | 24 DIP / 6 | row action | nearest icon-button family (20/24) | yes |
@@ -368,7 +372,6 @@ from; "no token" means the language had no value and this pass chose one.
 | 11 | empty hint | §10 | |
 | 6 DIP | empty gap | `search/workspace:renderNotice` (documented exception) | |
 | 160 DIP | empty min height | 4-grid | yes |
-| 140 DIP | label max width | 4-grid | yes |
 
 ### Backlinks
 
@@ -399,12 +402,19 @@ from; "no token" means the language had no value and this pass chose one.
 | 28 / 7 / 8 | `Open` control | chip family | yes |
 | 12.5 / 500 | `Open` text | row value rank | yes |
 | 0.32 black | scrim | the surface's existing value | yes (no scrim token) |
+| purple `#8960c8` | accent, links, wash, `Open` | `theme.Presets` via the settings action | |
 | 435 DIP | body (480 − 44 − 1) | remainder | documented exception |
 
 ## 6. Acceptance
 
 Renders: `native/nativeui/shots_test.go` writes every scene at 2× in both
-appearances from one fixed vault and window (1400×900). The committed frames
+appearances from one fixed vault and window (1400×900). The fixture selects the
+accent through the app's own settings action — `a.settingsPanel.Dispatch(
+settingsui.Action{Kind: settingsui.AccentChanged, AccentID: "purple"})` — and
+then asserts that the theme the shell's `applyTheme` produced has
+`Accent == appearance.From(appearance.Color("purple"), dark).Accent` in each
+appearance. It never calls `theme.Default()`, so the frames show the app's
+palette (purple links, wash and `Open`), not the toolkit's stock red. The committed frames
 are under [`docs/images/inspector-visual/`](images/inspector-visual/):
 
 | Scene | Files |
@@ -421,7 +431,8 @@ What looking at every frame changed:
   were a plain sentence; the fixture now uses a block sequence and the chips
   render at 22/r6;
 - the first pass labelled the field group "Properties" under a "Properties"
-  title; the group now takes the note's own type (`Note`);
+  title; the second used the note's type (`Note 5`), which read as a property.
+  The group now has no eyebrow at all and the 44 band names it;
 - the empty-note frame showed a preference-load error from the headless
   fixture; reopening the pane after the note switch clears it (a product build
   has a configuration store, so this is fixture-only);
@@ -431,14 +442,36 @@ What looking at every frame changed:
   surface's existing 32 % was restored (and is called out as a missing token
   below);
 - moving to a row to judge the hover controls left the pointer there in the
-  next frame; the pointer is now parked after the hover shot.
+  next frame; the pointer is now parked after the hover shot;
+- the first render set the toolkit's default accent (red) because the shot
+  fixture never chose one. The scene now drives the app's own
+  `settingsui.AccentChanged` action with `purple` and asserts the theme the
+  shell derived from it, so every frame shows the accent the app uses;
+- the values sat at different x positions after short and long labels. They
+  now share a 72 DIP label column, and the reserved action band carries a
+  0.45 hint at rest instead of being an empty stretch;
+- the card measures **340 DIP** in the render (bordered box x=2108..2788 at
+  2×, 680 device px; 338 interior + 1 DIP each side). The crop is 370 DIP
+  because it includes 24 DIP of page; the shell column is 350 DIP with the
+  4 DIP seam. The width is deliberate: it is 72 DIP wider than the sidebar
+  (268) and 40 wider than the rail (300), because two 22 DIP tag chips plus a
+  date have to fit; the reference's ~330 is 10 narrower. If the sheet read as
+  ~510, that is the 2× PNG divided by the reference's 1.33 scale, not DIP;
+- values now begin **122 DIP** from the card's left edge on every row
+  (12 content + 8 row + 14 icon + 8 gap + 72 label column + 8 gap). The action
+  band begins at the trailing edge: 24 DIP per control, 4 DIP apart — 52 DIP
+  for Pin/Hide and 116 for a row that also offers Move Up, Move Down and
+  Delete. Both are pinned by
+  `TestPropertyRowsAreThirtyTwo` and `TestPanelWearsTheCardAndRowTokens`.
 
 Tests that pin the geometry and the ranks:
 
-- `properties:TestPropertyRowsAreThirtyTwo` — the value row is 32 high and two
-  rows sit on a 32 pitch;
+- `properties:TestPropertyRowsAreThirtyTwo` — the value row is 32 high, two
+  rows sit on a 32 pitch, and a short and a long label put their values on one
+  column;
 - `properties:TestPanelWearsTheCardAndRowTokens` — 340 pane, 44 header
-  (`ChromeBand`), 12 `CardRadius`, 32/7/8 row, 22/6 chip, 24/6 action;
+  (`ChromeBand`), 12 `CardRadius`, 32/7/8 row, 72 label column, 0.45 action
+  hint, 22/6 chip, 24/6 action;
 - `properties:TestSectionLabelsUseTheEyebrow` — 10.5/650 in a 28 row and the
   `Eyebrow` ink follows the appearance;
 - `backlinks:TestCardRowsAndPaperAreTheFamilyNumbers` — 760×480, 44 header, 12
@@ -462,8 +495,11 @@ Both builds pass:
   1 on failures that this worktree already had at the base commit, not on a
   compile failure.
 
-The full suite was run twice: on this branch (`903d1ce8`) and on a detached
-worktree of the base (`20c0e749`). The failing **packages** are identical:
+The full suite was run twice: on this branch before the merge (`903d1ce8` at
+the time) and on a detached worktree of the base (`20c0e749`). The fix commit
+is rebased onto the merged `1ed97c21` as `58c1fea8`; the full set was not
+re-run after a merge that touches no inspector file, but the targeted suites
+and the build were. The failing **packages** were identical:
 
 ```
 muse/application/vault/files
@@ -497,21 +533,21 @@ ok  nativeui -run 'TestProperties|TestProperty|TestNotePage|TestBacklink|TestLin
 
 The visual comes first here, and the compromises are real.
 
-1. **The field group has no name.** "Note 5" uses the document type as the
-   eyebrow because the catalogue has no noun for "the group of a note's
-   properties", and the pane title already says Properties. A locale string
-   ("Details") would be new copy, not new visual vocabulary, but it is a copy
-   decision I did not want to take alone. Until then the count can read as
-   "five notes". **Need:** a localized section noun, or a decision that a type
-   is the section name.
-2. **The value column has a reserved dead band.** Values start beside their
-   labels, and the trailing action cluster keeps its full width (52 DIP for
-   Pin/Hide, up to 116 for a reorderable custom field) whether or not it is
-   shown. That is what stops the value moving on hover, but at rest a row with
-   five actions has a large empty right side. Right-aligning the value would
-   make the emptiness intentional, but then it would sit a control-cluster away
-   from the edge. **Need:** a decision between a value column with an overlay
-   action cluster and a managed reflow.
+1. **The first group has no eyebrow, and that is a choice.** The options were
+   a second "Properties" (a duplicate) or "Note 5" (the type plus a count,
+   which read as a property). I chose to let the 44 band name the group: the
+   rows start under the divider. It reads cleanly, but the group loses its
+   count, and a second group cannot be added without inventing a noun.
+   **Need:** a localized "Details"/"Fields" string, or a written rule that the
+   pane title owns the unnamed first group.
+2. **The action band is now hinted, not empty, but it still reserves its
+   width.** The cluster is painted at 0.45 at rest, which fills the right side
+   and stops it reading as a mistake; the value sits on a 72 DIP label column.
+   But the band is still 52 DIP for Pin/Hide and 116 DIP for a reorderable
+   custom field, and at 0.45 a reader can mistake the faint icons for disabled
+   controls. **Need:** an overlay cluster (value runs full width; controls
+   paint over it on hover) or a single 24 DIP overflow control that opens the
+   actions; both are behaviour decisions, not paint.
 3. **Tags cannot overflow.** A 32-DIP row is one line, so a note with eight tags
    clips them. Today's cards wrapped. There is no "+N" chip and no chip
    overflow component in the app. **Need:** a chip-overflow component, or
@@ -524,11 +560,13 @@ The visual comes first here, and the compromises are real.
    `inlineRenameField`: same row, same glyph, ring only, no buttons. That
    helper is not exported and the sidebar is out of scope here. **Need:** a
    shared inline-field component, then the two icon buttons can go.
-5. **A pinned field looks unpinned at rest.** Pin is accent only while the row
-   is hovered/focused. §24c's "icon with a tooltip" assumes the icon is always
-   visible; an active toggle needs an always-on mark. `actionbutton.Selected`
-   exists but is dead state (§16). **Need:** an "active row control" ink rule
-   (accent icon at rest?) and a test for it.
+5. **A pinned field only half looks pinned at rest.** The hint paints the pin
+   accent at 0.45 when the field is pinned, but that is a whisper; a reader
+   cannot tell a pinned field from a hoverable one at a glance. §24c's "icon
+   with a tooltip" assumes the icon is fully visible; an active toggle needs an
+   always-on mark. `actionbutton.Selected` exists but is dead state (§16).
+   **Need:** an "active row control" ink rule (full accent at rest?) and a test
+   for it.
 6. **The pane has no title token.** The 44 band's 13/500 is borrowed from the
    sidebar's identity row; the section eyebrow is 10.5. There is no "pane
    identity" rank, so the outline/assistant panes would each choose again.
@@ -588,4 +626,10 @@ The visual comes first here, and the compromises are real.
     the compact edit path, but anyone who opened the inspector for the chip
     strip now edits in the rows instead. This is a deliberate subtraction, not
     a visual one; it needs a product decision if the strip was a habit.
+18. **The 72 DIP label column truncates long hidden labels.** It fits
+    "创建时间" and "Created" and keeps values on one line, but a system row
+    reads "Word count" or "Last opened" with an ellipsis when the Hidden
+    section is opened. A wider column would push the values away again.
+    **Need:** an adaptive label column measured once from the visible labels,
+    or a two-line label/value row for the system section only.
 
