@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	pickerui "muse/nativeui/workbench/framework/components/picker"
 	"muse/theme"
-	"muse/ui/scrollbar"
 	"muse/vault/links"
 )
 
-// TestSelectedBacklinkWearsTheRowToken pins the backlinks list to the app's one
-// row selection: the selected source takes theme.RowSelected over the sheet,
-// not a blue of its own, and the hover is the shared row hover.
+// TestSelectedBacklinkWearsTheRowToken pins the list to the app's one row
+// selection: the selected source takes theme.RowSelected over the sheet, not
+// a blue of its own, and the accent is not painted anywhere on the row.
 func TestSelectedBacklinkWearsTheRowToken(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
@@ -24,12 +24,11 @@ func TestSelectedBacklinkWearsTheRowToken(t *testing.T) {
 					{Source: "beta/two.md"},
 				},
 			}
-			var scroll ui.ScrollState
-			var indicator scrollbar.Indicator
+			var state pickerui.State
 			var th ui.Theme
 			tester := ui.NewTesterWith(func(c *ui.Context) {
 				th = *c.Theme()
-				Render(c, model, &scroll, &indicator, func(Action) {})
+				Render(c, model, &state, func(Action) {})
 			}, 900, 700, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			img := tester.Image()
@@ -42,26 +41,54 @@ func TestSelectedBacklinkWearsTheRowToken(t *testing.T) {
 			if !ok {
 				t.Fatalf("the unselected source is missing; texts=%q", tester.Texts())
 			}
-			page := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
-			got := pixel(img, int(selected.X)-2, int(selected.Y+selected.H/2))
+			page := pixel(img, int(other.X)-4, int(other.Y+other.H/2))
+			got := pixel(img, int(selected.X)-4, int(selected.Y+selected.H/2))
 			if want := over(theme.RowSelected(dark), page); !nearColor(got, want, 2) {
 				t.Fatalf("selected source = %+v, want the row token over the sheet %+v", got, want)
 			}
 			if got == page {
 				t.Fatalf("the selected source is the sheet: %+v", got)
 			}
-
-			tester.Move(other.X+other.W/2, other.Y+other.H/2)
-			tester.Frame()
-			img = tester.Image()
-			hover := pixel(img, int(other.X)-2, int(other.Y+other.H/2))
-			if want := over(theme.RowHover(th.SurfaceHover), page); !nearColor(hover, want, 2) {
-				t.Fatalf("hovered source = %+v, want the row hover over the sheet %+v", hover, want)
-			}
-			if hover == got {
-				t.Fatalf("hover and selection are one paint: %+v", hover)
+			// The accent is reserved for focus rings: the selection is not a
+			// blue wash, and the old preview's accent band is gone with it.
+			if accent := over(th.Accent.Alpha(0.12), page); nearColor(got, accent, 6) {
+				t.Fatalf("selected source reads as the accent: %+v", got)
 			}
 		})
+	}
+}
+
+// TestHoverMovesTheOneSelection is the family's rule (§picker family 5): the
+// pointer's row and the keyboard's row are the same state, so hovering asks
+// the surface for that index rather than painting a second highlight.
+func TestHoverMovesTheOneSelection(t *testing.T) {
+	model := Model{
+		Ready: true,
+		Incoming: []links.BacklinkSource{
+			{Source: "alpha/one.md"},
+			{Source: "beta/two.md"},
+		},
+	}
+	var state pickerui.State
+	var actions []Action
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, &state, func(action Action) { actions = append(actions, action) })
+	}, 900, 700)
+	tester.Frame()
+	other, ok := tester.Find("two.md")
+	if !ok {
+		t.Fatalf("the second row is missing: %q", tester.Texts())
+	}
+	tester.Move(other.X+other.W/2, other.Y+other.H/2)
+	tester.Frame()
+	found := false
+	for _, action := range actions {
+		if action.Kind == Select && action.Index == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("hovering the second row did not ask for index 1: %+v", actions)
 	}
 }
 

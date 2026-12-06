@@ -1,0 +1,198 @@
+package backlinks
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	pickerui "muse/nativeui/workbench/framework/components/picker"
+	"muse/theme"
+	"muse/vault/links"
+)
+
+func previewModel(sources ...string) Model {
+	model := Model{Ready: true}
+	for _, source := range sources {
+		model.Incoming = append(model.Incoming, links.BacklinkSource{Source: source, Start: 0})
+	}
+	model.Context = func(path string, _ int) Quote {
+		return Quote{Lines: []string{"A line from " + path + "."}, Focus: 0, Start: -1, End: -1}
+	}
+	return model
+}
+
+// TestFirstFrameShowsTheFirstRowsPreview is the design's "不从空滑入": the
+// column lands on the selected row at once instead of starting empty.
+func TestFirstFrameShowsTheFirstRowsPreview(t *testing.T) {
+	model := previewModel("alpha/one.md", "beta/two.md")
+	var state pickerui.State
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, &state, func(Action) {})
+	}, 900, 700)
+	tester.Frame()
+	if !tester.HasText("Markdown · alpha/one.md") {
+		t.Fatalf("the first frame has no preview; texts=%q", tester.Texts())
+	}
+}
+
+// TestArrowMovesThePreviewOnlyAfterTheDebounce pins the 60 ms settle: the
+// selection moves on the key frame, the preview stays where it was until the
+// fake clock reaches the debounce, then follows.
+func TestArrowMovesThePreviewOnlyAfterTheDebounce(t *testing.T) {
+	model := previewModel("alpha/one.md", "beta/two.md")
+	var state pickerui.State
+	dispatch := func(action Action) {
+		if action.Kind == Select {
+			model.Selected = action.Index
+		}
+	}
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, &state, dispatch)
+	}, 900, 700)
+	tester.Frame()
+	if !tester.HasText("Markdown · alpha/one.md") {
+		t.Fatalf("the popup opened without the first preview: %q", tester.Texts())
+	}
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	if model.Selected != 1 {
+		t.Fatalf("arrow did not move the shared selection: %d", model.Selected)
+	}
+	if !tester.HasText("Markdown · alpha/one.md") || tester.HasText("Markdown · beta/two.md") {
+		t.Fatalf("the preview followed before the debounce; texts=%q", tester.Texts())
+	}
+	tester.Advance(pickerui.Debounce + 5*time.Millisecond)
+	tester.Frame()
+	if !tester.HasText("Markdown · beta/two.md") || tester.HasText("Markdown · alpha/one.md") {
+		t.Fatalf("the preview did not follow after the debounce; texts=%q", tester.Texts())
+	}
+}
+
+// TestTheQuoteWashIsTheRowTokenAndNotTheAccent pins the design's colour rule
+// on the span itself: the matched words take theme.RowSelected, never the
+// accent the old preview band used.
+func TestTheQuoteWashIsTheRowTokenAndNotTheAccent(t *testing.T) {
+	source := "This note links to [[Atlas|the atlas]]."
+	offset := strings.Index(source, "[[Atlas")
+	quote := SnippetQuote(source, offset)
+	if len(quote.Lines) != 1 || quote.Focus != 0 {
+		t.Fatalf("quote = %+v", quote)
+	}
+	if quote.Lines[0] != "This note links to the atlas." {
+		t.Fatalf("quote reads %q", quote.Lines[0])
+	}
+	if quote.Start != len("This note links to ") || quote.End != len("This note links to the atlas") {
+		t.Fatalf("matched range = %d..%d, want the readable words", quote.Start, quote.End)
+	}
+	for _, dark := range []bool{false, true} {
+		spans := quoteSpans(quote, dark, ui.RGB(30, 30, 30))
+		if len(spans) != 3 || spans[1].Text != "the atlas" {
+			t.Fatalf("dark=%v spans = %+v", dark, spans)
+		}
+		want := theme.RowSelected(dark)
+		if spans[1].Background != want {
+			t.Fatalf("wash = %+v, want theme.RowSelected %+v", spans[1].Background, want)
+		}
+		// The old preview painted the matched line with the accent at 11 %,
+		// which is alpha 28; the shell's wash must not be that value.
+		if spans[1].Background.A == 28 {
+			t.Fatalf("wash is the accent band: %+v", spans[1].Background)
+		}
+	}
+}
+
+// TestWheelOverThePreviewDoesNotMoveTheList is §24k on the shell's two
+// siblings: the preview scrolls on its own, and a wheel it cannot use stops
+// there instead of reaching the list or the page.
+func TestWheelOverThePreviewDoesNotMoveTheList(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		quoteLen int
+		moves    bool
+	}{
+		{"preview overflows", 40, true},
+		{"preview fits", 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model := Model{Ready: true}
+			for i := 0; i < 14; i++ {
+				model.Incoming = append(model.Incoming, links.BacklinkSource{
+					Source: fmt.Sprintf("notes/n%02d.md", i),
+				})
+			}
+			model.Context = func(string, int) Quote {
+				lines := make([]string, tc.quoteLen)
+				for i := range lines {
+					lines[i] = fmt.Sprintf("Quote line %d.", i)
+				}
+				return Quote{Lines: lines, Focus: 0, Start: -1, End: -1}
+			}
+			var state pickerui.State
+			tester := ui.NewTester(func(c *ui.Context) {
+				Render(c, model, &state, func(Action) {})
+			}, 900, 700)
+			tester.Frame()
+			if state.List.MaxY <= 0 {
+				t.Fatalf("the list does not overflow (MaxY=%v)", state.List.MaxY)
+			}
+			// Give the list a place to keep, then wheel over the preview.
+			state.List.Y = 80
+			tester.Frame()
+			before := state.List.Y
+			title, ok := tester.Find("Markdown · notes/n00.md")
+			if !ok {
+				t.Fatalf("the preview column is missing: %q", tester.Texts())
+			}
+			tester.Move(title.X+title.W/2, title.Y+title.H/2)
+			// Down, from the top: a wheel up at offset zero has nowhere to
+			// go in either column and would prove nothing.
+			tester.Wheel(title.X+title.W/2, title.Y+title.H/2, 0, 120)
+			tester.Advance(400 * time.Millisecond)
+			tester.Frame()
+			if state.List.Y != before {
+				t.Fatalf("the wheel over the preview moved the list: %v → %v", before, state.List.Y)
+			}
+			if tc.moves && state.Preview.Y == 0 {
+				t.Fatalf("the wheel did not scroll the overflowing preview (MaxY=%v)", state.Preview.MaxY)
+			}
+		})
+	}
+}
+
+// TestNarrowRowKeepsTheMatchAndTheAction pins the narrow fallback: the column
+// is gone, the row's caption carries the matched line, and 打开 stays in the
+// footer.
+func TestNarrowRowKeepsTheMatchAndTheAction(t *testing.T) {
+	var opened string
+	model := previewModel("alpha/source.md")
+	model.Context = func(string, int) Quote {
+		return Quote{Lines: []string{"The line with source in it."}, Focus: 0, Start: -1, End: -1}
+	}
+	var state pickerui.State
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, model, &state, func(action Action) {
+			if action.Kind == OpenSource {
+				opened = action.Path
+			}
+		})
+	}, 700, 700)
+	tester.Frame()
+	if tester.HasText("Markdown · alpha/source.md") {
+		t.Fatal("the preview column survived a 700 DIP window")
+	}
+	if !tester.HasText("The line with source in it.") {
+		t.Fatalf("the narrow row lost the matched context: %q", tester.Texts())
+	}
+	// 打开 is the footer's trailing action in narrow mode. Its word is also
+	// the footer's ↵ verb, so the press is aimed at the footer's right end
+	// rather than at the first label that says "Open".
+	// A 700 window centres the 686-wide card at x=7; the 480-high card at
+	// y=110, and its 32 DIP footer centres at y=573.
+	tester.ClickAt(7+660, 110+463)
+	tester.Frame()
+	if opened != "alpha/source.md" {
+		t.Fatalf("narrow 打开 opened %q", opened)
+	}
+}

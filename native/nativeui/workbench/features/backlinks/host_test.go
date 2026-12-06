@@ -4,8 +4,16 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 	"muse/vault/links"
 )
+
+// testControls stands in for the window manager: the surface only asks it to
+// close itself.
+type testControls struct{ closes int }
+
+func (c *testControls) CloseSelf() { c.closes++ }
+func (c *testControls) FocusSelf() {}
 
 func TestHostOwnsCloseLifecycleAndDoesNotReadPortsAfterClose(t *testing.T) {
 	dataCalls, closeCalls := 0, 0
@@ -67,5 +75,71 @@ func TestHostRoutesBacklinkSelectionThroughTypedPorts(t *testing.T) {
 	}
 	if openedTarget != "guide/target" {
 		t.Fatalf("OpenTarget = %q", openedTarget)
+	}
+}
+
+func TestEscapeDismissesThePopup(t *testing.T) {
+	controls := &testControls{}
+	host := NewHost(Ports{Data: func() Model { return Model{Ready: true} }})
+	host.Bind(controls)
+	// The surface is content of a modal overlay in the app; the tester shows
+	// that layer explicitly so the overlay's Escape is the surface's.
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Overlay(c, func() { host.Render(c) })
+	}, 800, 600)
+	tester.Frame()
+	if controls.closes != 0 {
+		t.Fatal("the popup closed before Escape")
+	}
+	tester.Key(0, ui.KeyEscape)
+	tester.Frame()
+	if controls.closes != 1 {
+		t.Fatalf("Escape closed the popup %d times, want once", controls.closes)
+	}
+}
+
+func TestAPressOnTheScrimDismissesButAPressOnTheCardDoesNot(t *testing.T) {
+	controls := &testControls{}
+	host := NewHost(Ports{
+		Data: func() Model {
+			return Model{Ready: true, Incoming: []links.BacklinkSource{{Source: "projects/source.md"}}}
+		},
+	})
+	host.Bind(controls)
+	tester := ui.NewTester(host.Render, 800, 600)
+	tester.Frame()
+	// The card is 760 wide in an 800 window: (2, 2) is scrim, (400, 80) is
+	// the card's header band (the card starts at y=60).
+	tester.ClickAt(400, 80)
+	tester.Frame()
+	if controls.closes != 0 {
+		t.Fatal("a press on the card's paper dismissed the popup")
+	}
+	tester.ClickAt(2, 2)
+	tester.Frame()
+	if controls.closes != 1 {
+		t.Fatalf("a press on the scrim closed the popup %d times, want once", controls.closes)
+	}
+}
+
+func TestThePreviewActionOpensTheSelectedNote(t *testing.T) {
+	var openedPath string
+	var openedOffset int
+	host := NewHost(Ports{
+		Data: func() Model {
+			return Model{
+				Ready:    true,
+				Incoming: []links.BacklinkSource{{Source: "projects/source.md", Start: 27}},
+			}
+		},
+		OpenSource: func(path string, offset int) { openedPath, openedOffset = path, offset },
+	})
+	tester := ui.NewTester(host.Render, 900, 700)
+	tester.Frame()
+	if err := tester.Click(locales.CommonOpen()); err != nil {
+		t.Fatalf("click the preview's 打开: %v\ntexts=%q", err, tester.Texts())
+	}
+	if openedPath != "projects/source.md" || openedOffset != 27 {
+		t.Fatalf("打开 opened %q at %d", openedPath, openedOffset)
 	}
 }
