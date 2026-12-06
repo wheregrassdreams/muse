@@ -141,3 +141,11 @@ func Dropped(el ui.Element) bool {
 	_, ok := ui.Drop[Carried](el)
 	return ok
 }
+
+// Over peeks at the item a drag is carrying over el this frame, whether or
+// not z would take it, so a surface can tell where the carry came from
+// before it decides to announce itself. Reading it draws nothing; it is the
+// same value Takes would hand to Drop.
+func Over(el ui.Element) (Carried, bool) {
+	return ui.DragOver[Carried](el)
+}

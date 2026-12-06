@@ -492,8 +492,25 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		model.Drag.HasIndex = insertAt >= 0
 		model.Drag.Over = over
 	}
-	if over && dragged < 0 {
-		bar.Background(c.Theme().SurfaceHover.Alpha(0.5))
+	// The band is for a carry from outside the strip only. A pill going home
+	// is a no-op landing — its own gap already names the place it would keep
+	// (§24n) — and reading the carried value instead of the strip's reorder
+	// index is what kills the first-frame flash: on the frame a pill drag
+	// starts, the session has not tracked the pill yet, so dragged is still
+	// -1 while over is already true, and the old guard lit the band for one
+	// frame before cancelling it.
+	if carried, home := dnd.Over(bar); over && home && carried.From != "tabs" {
+		// The experiment's drop overlay: with a note over the strip, the
+		// dashed band names the whole strip as the place the drop would land.
+		// Its box is the bar's own, padding included — the strip's pads are
+		// the band's inner air, not something it may eat. A band at the
+		// content edge would run its stroke along the first pill's edge and
+		// the plus's, which is the pills' own breathing room; from the bar's
+		// box the pills stand 12 and 4 inside it instead, and the stroke
+		// lands in the pads.
+		bar.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			dnd.DropOverlay(p, box, tabRadius, dark)
+		})
 	}
 	bar.Children(func() {
 		if model.Mode == Flat && model.ShowHistory {
