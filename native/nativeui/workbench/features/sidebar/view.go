@@ -1422,6 +1422,12 @@ const (
 	// this folder". The bands above and below it mean "beside it", in the
 	// folder that holds the row.
 	rowInsideBand = 0.36
+	// rowBandStay is how far a collapsed folder's band edge forgives: a
+	// pointer resting on the edge between "into this folder" and "beside it"
+	// jitters by a pixel or two, and the two answers light different
+	// indicators — one a dashed box, the other a line — so the last judgment
+	// holds until the pointer has moved this far past the edge.
+	rowBandStay = float32(3)
 	// springDelay is how long a drag rests on a closed folder before it opens.
 	// Long enough not to open folders a drag only passes over, short enough to
 	// reach a note two levels down without waiting on purpose.
@@ -1602,6 +1608,25 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 				return true
 			}
 			place = placeOf(row, y, rowHeight)
+			// The band edge forgives: a collapsed folder row's inside and
+			// beside answers light different indicators, so while the hand
+			// rests on the same row it held last frame, a judgment within a
+			// few pixels of the edge keeps the judgment it had.
+			if drop != nil && drop.OverPath == row.Path && place.inside != drop.OverInside {
+				edge := float32(rowHeight) * rowInsideBand
+				if y >= edge-rowBandStay && y <= edge+rowBandStay ||
+					y >= rowHeight-edge-rowBandStay && y <= rowHeight-edge+rowBandStay {
+					place.inside, place.target = drop.OverInside, func() string {
+						if drop.OverInside {
+							return row.Path
+						}
+						if dir := path.Dir(row.Path); dir != "." && dir != "/" {
+							return dir
+						}
+						return ""
+					}()
+				}
+			}
 			accepted = !place.refuses(carried.ID)
 			if accepted {
 				// The row tells its ancestor containers where the pointer is
