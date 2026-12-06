@@ -1603,9 +1603,9 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 		// stack two boxes on one meaning.
 		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
 			// The same left edge the expanded scope uses — the folder's own
-			// content edge — so toggling a folder changes the box's height
+			// indent column — so toggling a folder changes the box's height
 			// alone and the frame never jumps sideways.
-			left := 8 + float32(max(row.Depth, 0))*rowIndent
+			left := float32(max(row.Depth, 0)) * rowIndent
 			dnd.DropOverlay(p, ui.Rect{
 				X: box.X + left, Y: box.Y,
 				W: max(box.W-left-rowWashInset(t), 0), H: box.H,
