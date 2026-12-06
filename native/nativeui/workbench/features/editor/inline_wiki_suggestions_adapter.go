@@ -204,6 +204,8 @@ func (e *Editor) applyWikiSuggestionAction(action inline.Action) {
 		e.invalidate()
 	case inline.ActionAccept:
 		e.acceptWikiSuggestion(action.Index)
+	case inline.ActionCreate:
+		e.createWikiSuggestion()
 	case inline.ActionDismiss:
 		e.invalidate()
 	}
@@ -221,6 +223,38 @@ func (e *Editor) acceptWikiSuggestion(index int) {
 		return
 	}
 	target := items[index].Target
+	insert := target
+	if !strings.HasPrefix(e.Source()[end:], "]]") {
+		insert += "]]"
+	}
+	e.begin(stepEdit)
+	e.replace(start, end, insert)
+	caret := start + len(target)
+	e.commit(caret, caret)
+	e.breakCoalescing()
+	e.wikiPopup.Reset()
+	e.invalidate()
+}
+
+// createWikiSuggestion accepts the empty picker's create row. The host makes
+// the note first and hands back the link target it actually created, which may
+// carry a collision suffix; only then is the link inserted. With no callback
+// the row stays inert, as it was before this was wired.
+func (e *Editor) createWikiSuggestion() {
+	frame := e.wikiPopup.Frame()
+	target := frame.CreateTarget()
+	start, end := frame.SourceRange()
+	if !frame.Open() || target == "" || e.opts.WikiLinkCreateNote == nil ||
+		start > end || end > len(e.Source()) {
+		return
+	}
+	link, err := e.opts.WikiLinkCreateNote(target)
+	if err != nil {
+		return
+	}
+	if strings.TrimSpace(link) != "" {
+		target = link
+	}
 	insert := target
 	if !strings.HasPrefix(e.Source()[end:], "]]") {
 		insert += "]]"
@@ -293,15 +327,14 @@ func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, Range) {
 
 func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	frame := e.wikiPopup.Frame()
-	items := frame.Items()
-	if !frame.Open() || len(items) == 0 || !e.focused {
+	if !frame.Open() || frame.RowCount() == 0 || !e.focused {
 		return
 	}
 	caret, ok := e.caretRect(e.Caret())
 	if !ok {
 		return
 	}
-	e.wikiPopup.SetBounds(inline.Bounds(viewport, caret, e.scroll.Y, len(items)))
+	e.wikiPopup.SetBounds(inline.Bounds(viewport, caret, e.scroll.Y, frame.RowCount()))
 	frame = e.wikiPopup.Frame()
 	inline.Render(c, frame, e.applyWikiSuggestionAction)
 }

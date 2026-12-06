@@ -189,6 +189,12 @@ type Options struct {
 	// WikiLinkSuggestionDetails optionally adds display titles and aliases while
 	// keeping Target as the stable text inserted into the source.
 	WikiLinkSuggestionDetails func(query string) []vaultlinks.Suggestion
+	// WikiLinkCreateNote makes the note an empty picker's create row names.
+	// It returns the vault-relative link target to insert, which may differ
+	// from the query when the file name had to take a collision suffix. A nil
+	// callback leaves the create row inert; an error leaves the source
+	// untouched and is the host's to report.
+	WikiLinkCreateNote func(target string) (linkTarget string, err error)
 	// OnWikiLinkHover reports a wiki target and the link's source range. The
 	// range, not a screen rect, is what a host anchors its preview to: a
 	// preview resolved from this range follows the page when it scrolls. An

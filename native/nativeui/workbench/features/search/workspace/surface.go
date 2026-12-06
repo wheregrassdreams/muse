@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	keycapui "muse/nativeui/workbench/framework/components/keycap"
 	"muse/theme"
 )
 
@@ -74,7 +75,7 @@ var surface = surfaceMetrics{
 	modeH:      22,
 	modeRadius: 6,
 	vaultH:     24,
-	keycapH:    20,
+	keycapH:    keycapui.Height,
 }
 
 const (
@@ -127,15 +128,10 @@ func paneFill(dark bool) ui.Color { return theme.Paper(dark) }
 
 func paneBorder(dark bool) ui.Color { return theme.PaperBorder(dark) }
 
-// keycap draws one key: a small rounded rectangle with the glyph inside. The
-// fill is the control surface token, not a new shade; the label uses the
-// quiet ink the rest of the footer uses.
+// keycap draws one key through the shared component, so the picker family's
+// small member can use the same mark without copying these numbers again.
 func keycap(c *ui.Context, label string, fill, ink ui.Color) {
-	ui.Row(c).Height(surface.keycapH).MinWidth(surface.keycapH).Radius(4).
-		Background(fill).Padding(0, 6).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).
-		Children(func() {
-			ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(ink).SingleLine()
-		})
+	keycapui.Draw(c, label, fill, ink)
 }
 
 // footerKeys draws the app's real shortcuts, as keycaps followed by their

@@ -2,6 +2,7 @@ package icons
 
 import (
 	"image/color"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +42,26 @@ func TestFullscreenDrawsFourCornersAndNoFrame(t *testing.T) {
 	}
 	if a := catalog.Image(96, 96, color.Black).RGBAAt(48, 32).A; a == 0 {
 		t.Fatal("the catalog's fullscreen no longer draws its inner frame; the registered mark may now be redundant")
+	}
+}
+
+// TestWikiMarksKeepLucideStroke: the picker draws both marks at 14 DIP, where
+// the hand-parsed 1.8 stroke was the tell. They are Lucide's own paths at its
+// 2 stroke, registered by id so no call site carries a path.
+func TestWikiMarksKeepLucideStroke(t *testing.T) {
+	for _, id := range []string{"wiki-note", "wiki-image"} {
+		source, ok := registered[id]
+		if !ok {
+			t.Fatalf("%s is not registered", id)
+		}
+		if !strings.Contains(source, `stroke-width="2"`) {
+			t.Fatalf("%s is not at Lucide's 2 stroke: %s", id, source)
+		}
+		if strings.Contains(source, `stroke-width="1.8"`) {
+			t.Fatalf("%s kept the old hand-parsed 1.8 stroke", id)
+		}
+		if Registered(id) == nil {
+			t.Fatalf("%s does not resolve", id)
+		}
 	}
 }

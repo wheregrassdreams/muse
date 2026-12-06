@@ -528,7 +528,7 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 			}
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Gap(0).Padding(0, surface.rowInset).
-		TrackScroll(&state.scroll).Scrollbars(showScrollbar)
+		TrackScroll(&state.scroll).Scrollbars(showScrollbar).KeepScrollbars(showScrollbar)
 	list = overflowfade.Attach(list, &state.scroll, paneFill(t.Dark), overflowfade.SmallReach)
 }
 

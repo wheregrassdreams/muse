@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
 	vaultlinks "muse/vault/links"
 )
@@ -110,6 +111,32 @@ func TestWikiSuggestionMouseSelection(t *testing.T) {
 	}
 }
 
+func TestWikiSuggestionCreateStateMakesTheNoteAndInsertsItsLink(t *testing.T) {
+	h := newHarness(t, "")
+	h.e.opts.WikiLinkSuggestions = func(string) []string { return []string{"Existing"} }
+	made := ""
+	h.e.opts.WikiLinkCreateNote = func(target string) (string, error) {
+		made = target
+		return "Rendering Notes 2", nil
+	}
+	h.typ("[")
+	h.typ("[")
+	h.typ("render")
+	frame := h.e.wikiPopup.Frame()
+	if !frame.Open() || frame.CreateTarget() != "render" || frame.RowCount() != 1 {
+		t.Fatalf("no-match frame = open %v target %q rows %d", frame.Open(), frame.CreateTarget(), frame.RowCount())
+	}
+	h.frame()
+	if !h.tt.HasText(locales.EditorLinkSuggestionCreate("render")) {
+		t.Fatalf("create row is missing: %q", h.tt.Texts())
+	}
+	h.key(0, ui.KeyEnter)
+	if made != "render" {
+		t.Fatalf("create callback target = %q, want render", made)
+	}
+	h.want("[[Rendering Notes 2]]")
+}
+
 func TestWikiSuggestionsEmacsNavigationAndTypeIcons(t *testing.T) {
 	h := newHarness(t, "")
 	h.e.opts.WikiLinkSuggestions = func(string) []string {
@@ -125,13 +152,10 @@ func TestWikiSuggestionsEmacsNavigationAndTypeIcons(t *testing.T) {
 	if h.e.wikiPopup.Frame().Selected() != 0 || h.e.Source() != "[[]]" {
 		t.Fatalf("Ctrl+P failed to select previous without inserting text: source=%q popup=%+v", h.e.Source(), h.e.wikiPopup)
 	}
-	note, noteColor := inlineui.SuggestionIcon("Projects/Target.md", ui.Hex("#8848dd"), ui.Hex("#777777"))
-	image, imageColor := inlineui.SuggestionIcon("Attachments/diagram.webp", ui.Hex("#8848dd"), ui.Hex("#777777"))
+	note := inlineui.SuggestionIcon("Projects/Target.md")
+	image := inlineui.SuggestionIcon("Attachments/diagram.webp")
 	if note == nil || image == nil || note == image {
 		t.Fatalf("note and image suggestions must have distinct SVG icons: note=%p image=%p", note, image)
-	}
-	if noteColor == imageColor {
-		t.Fatalf("note and image suggestions share an icon color: note=%v image=%v", noteColor, imageColor)
 	}
 	h.key(0, ui.KeyDown)
 	h.key(0, ui.KeyEnter)

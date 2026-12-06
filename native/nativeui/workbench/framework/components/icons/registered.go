@@ -25,6 +25,13 @@ var registered = map[string]string{
 	"plus-mark":  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
 	"x-mark":     `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
 	"fullscreen": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/></svg>`,
+	// wiki-note and wiki-image are Lucide's file-text and image, the pair the
+	// inline-link picker draws at 14 DIP. They are registered names because the
+	// picker's candidates are vault targets, not catalog lookups: the surface
+	// asks for a wiki mark and gets Lucide's own path at its 2 stroke, never a
+	// path parsed at the call site.
+	"wiki-note":  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`,
+	"wiki-image": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
 }
 
 var registeredParsed sync.Map // map[string]*ui.SVG; registered assets never change.
@@ -57,3 +64,9 @@ func ChevronDownMark() *ui.SVG { return Registered("chevron-down-mark") }
 // content without drawing a screen around it. It is a control's glyph, so it
 // carries Lucide's 2 stroke rather than Fine's lighter 1.5.
 func Fullscreen() *ui.SVG { return Registered("fullscreen") }
+
+// WikiNote and WikiImage are the inline-link picker's two type marks: Lucide's
+// file-text and image at its own 2 stroke. The picker draws them at 14 DIP and
+// gives both one quiet ink, so shape carries the type and colour does not.
+func WikiNote() *ui.SVG  { return Registered("wiki-note") }
+func WikiImage() *ui.SVG { return Registered("wiki-image") }

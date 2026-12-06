@@ -67,6 +67,9 @@ func TestBoundsAndHitTestUseDetachedGeometry(t *testing.T) {
 	if !ok || index != 0 {
 		t.Fatalf("first row hit = %d, %v", index, ok)
 	}
+	if _, ok := popup.HitTest(bounds.X+10, bounds.Y+2); ok {
+		t.Fatal("pointer in the panel's hairline/padding hit a row")
+	}
 	if _, ok := popup.HitTest(bounds.X+10, bounds.Y+bounds.H+1); ok {
 		t.Fatal("pointer outside popup hit a row")
 	}

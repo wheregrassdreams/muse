@@ -934,6 +934,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveImage:              a.resolveVaultImage,
 		WikiLinkSuggestions:       a.wikiLinkSuggestions,
 		WikiLinkSuggestionDetails: a.wikiLinkSuggestionDetails,
+		WikiLinkCreateNote:        a.createWikiLinkNote,
 		OnWikiLinkHover:           a.hoverWikiLinkAt,
 		ResolveWikiEmbed:          a.resolveWikiEmbed,
 		ResolveWikiLink:           a.resolveWikiLinkStyle,
@@ -2821,6 +2822,45 @@ func (a *App) wikiLinkSuggestionDetails(_ string) []vaultlinks.Suggestion {
 		return nil
 	}
 	return a.vault.WikiSuggestions()
+}
+
+// createWikiLinkNote makes the note an empty link picker offers to create. A
+// query with folders creates them under the vault root; the returned target is
+// the file's actual vault-relative stem, so a collision suffix still links.
+func (a *App) createWikiLinkNote(target string) (string, error) {
+	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || a.vaultSnapshot.Root == "" {
+		return "", errors.New("vault is not ready")
+	}
+	target = strings.TrimSpace(target)
+	name := strings.TrimSuffix(target, ".md")
+	directory := ""
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		directory, name = name[:i], name[i+1:]
+	}
+	if name == "" || name == "." || name == ".." {
+		return "", errors.New("note name is empty")
+	}
+	source, err := documentsave.NewNoteSource(time.Now())
+	if err != nil {
+		return "", err
+	}
+	dir := a.vaultSnapshot.Root
+	if directory != "" {
+		dir = filepath.Join(dir, filepath.FromSlash(directory))
+	}
+	path, err := a.vaultFileUseCases().CreateAttachment(vaultfileapp.CreateAttachmentCommand{
+		Directory: dir, Name: name, Extension: ".md", Content: []byte(source),
+	})
+	if err != nil {
+		a.notice(locales.CommonCreateFailed(err.Error()))
+		return "", err
+	}
+	rel, err := filepath.Rel(a.vaultSnapshot.Root, path)
+	if err != nil {
+		return "", err
+	}
+	a.invalidate()
+	return strings.TrimSuffix(filepath.ToSlash(rel), ".md"), nil
 }
 
 func (a *App) clearWikiSuggestionCache() {

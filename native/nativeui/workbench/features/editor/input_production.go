@@ -90,7 +90,13 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		}
 		if ev.Button == 0 {
 			if i, ok := e.wikiSuggestionIndexAt(ev.X, ev.Y); ok {
-				e.acceptWikiSuggestion(i)
+				// The create state's one row has no candidate at index 0:
+				// the frame's query names the note to make instead.
+				if frame := e.wikiPopup.Frame(); frame.CreateTarget() != "" {
+					e.createWikiSuggestion()
+				} else {
+					e.acceptWikiSuggestion(i)
+				}
 				return true
 			}
 			e.layoutIfNeeded()

@@ -3013,6 +3013,30 @@ func EditorMathRenderError() string {
 	return Catalog.Format(i18n.Locale(), "editorMathRenderError", nil)
 }
 
+// EditorLinkSuggestionCreate says "新建“{title}”"
+// in the language the app shows.
+func EditorLinkSuggestionCreate(title string) string {
+	return Catalog.Format(i18n.Locale(), "editorLinkSuggestionCreate", map[string]any{"title": title})
+}
+
+// EditorLinkSuggestionMove says "移动"
+// in the language the app shows.
+func EditorLinkSuggestionMove() string {
+	return Catalog.Format(i18n.Locale(), "editorLinkSuggestionMove", nil)
+}
+
+// EditorLinkSuggestionInsert says "插入"
+// in the language the app shows.
+func EditorLinkSuggestionInsert() string {
+	return Catalog.Format(i18n.Locale(), "editorLinkSuggestionInsert", nil)
+}
+
+// EditorLinkSuggestionClose says "关闭"
+// in the language the app shows.
+func EditorLinkSuggestionClose() string {
+	return Catalog.Format(i18n.Locale(), "editorLinkSuggestionClose", nil)
+}
+
 // EditorLinkSuggestionLabel says "链接建议：{item}"
 // in the language the app shows.
 func EditorLinkSuggestionLabel(item string) string {

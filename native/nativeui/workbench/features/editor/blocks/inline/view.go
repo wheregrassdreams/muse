@@ -2,10 +2,16 @@ package inlineui
 
 import (
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	doctypes "muse/document/types"
 	"muse/locales"
+	componenticons "muse/nativeui/workbench/framework/components/icons"
+	keycapui "muse/nativeui/workbench/framework/components/keycap"
+	"muse/nativeui/workbench/framework/components/scroll"
+	"muse/theme"
 )
 
 // LinkTargetState reports whether a wiki target resolves in the current vault
@@ -20,73 +26,298 @@ const (
 
 // Render paints the popup from immutable view values. Selection and acceptance
 // are reported as typed actions to the owning editor host.
+//
+// The panel is the small member of the picker family: the workspace search
+// pane is the large one. It shares the card dress, the row language and the
+// neutral selection; it drops the search field, the filter strip and the
+// action rows, and keeps a shorter key hint.
 func Render(c *ui.Context, state Frame, dispatch func(Action)) {
-	if !state.open || len(state.items) == 0 || state.bounds.W <= 0 || state.bounds.H <= 0 {
+	rows := state.RowCount()
+	if !state.open || rows == 0 || state.bounds.W <= 0 || state.bounds.H <= 0 {
 		return
 	}
-	x, y, width := state.bounds.X, state.bounds.Y, state.bounds.W
-	const rowH = float32(30)
 	t := c.Theme()
+	now := c.Now()
+	reduce := c.Preferences().ReduceMotion
+	alpha := pickerOpacity(now.Sub(state.opened), reduce)
+	if !reduce && alpha < 1 {
+		// A fade needs frames until it lands. Once at 1 it asks for none.
+		c.After(16 * time.Millisecond)
+	}
+
 	ui.Overlay(c, func() {
-		panel := ui.Column(c).Absolute().Left(x).Top(y).Width(width).Gap(2).
-			Padding(5).Radius(8).Background(t.Background).Border(1, t.Border).
-			Shadow(0, 10, 28, -5, ui.RGBA(0, 0, 0, 0.24)).Label(locales.EditorWikiLinkSuggestions())
-		panel.Children(func() {
-			for i, item := range state.items {
-				i, item := i, item
-				row := ui.ButtonBase(c).Height(rowH).Radius(5).Padding(0, 9).AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).Label(locales.EditorLinkSuggestionLabel(item.Target))
-				if i == state.selected {
-					row.Background(t.Accent.Alpha(0.16))
-				} else if row.Hovered() {
-					row.Background(t.SurfaceHover)
-				}
-				row.Children(func() {
-					icon, color := SuggestionIcon(item.Target, t.Accent, t.TextMuted)
-					ui.Row(c).Width(18).Height(rowH).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, icon).Size(14, 14).TextColor(color)
-					})
-					label := item.Title
-					if label == "" {
-						label = filepath.Base(item.Target)
-					}
-					ui.Column(c).FillWidth().Gap(1).Children(func() {
-						ui.Text(c, label).FontSize(13).TextColor(t.Text).SingleLine().Ellipsis("…")
-						if item.Title != "" {
-							ui.Text(c, item.Target).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-						}
-					})
-				})
-				row.HandleInput(func(ev ui.InputEvent) bool {
-					if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
-						dispatch(Action{Kind: ActionAccept, Index: i})
-						return true
-					}
-					return false
-				})
-				if row.Hovered() && state.selected != i {
-					dispatch(Action{Kind: ActionSelectionChanged, Index: i})
-				}
-			}
+		panel := ui.Column(c).Absolute().Left(state.bounds.X).Top(state.bounds.Y).
+			Width(state.bounds.W).Height(state.bounds.H).
+			Padding(picker.padding).Gap(0).Radius(picker.panelRadius).
+			Background(theme.Paper(t.Dark)).Border(picker.border, theme.PaperBorder(t.Dark)).
+			Shadow(0, 10, 28, -5, ui.RGBA(0, 0, 0, shadowAlpha(t.Dark))).
+			Opacity(alpha).Clip().Label(locales.EditorWikiLinkSuggestions())
+		// A press in the panel's padding or between rows is the panel's, not
+		// the document's beneath it. It is deliberately not an accept: empty
+		// space means nothing, and Enter still takes the selection. Rows are
+		// deeper handlers, so their own presses still win.
+		panel.HandleInput(func(ev ui.InputEvent) bool {
+			return ev.Kind == ui.InputPointerDown || ev.Kind == ui.InputPointerUp
 		})
-		if panel.Clicked() {
-			dispatch(Action{Kind: ActionAccept, Index: state.selected})
-		}
+		panel.Children(func() {
+			renderRows(c, state, rows, t, dispatch)
+			ui.Box(c).Height(picker.dividerGap)
+			ui.Box(c).Height(picker.dividerH).FillWidth().Background(theme.Divider(t.Dark))
+			ui.Box(c).Height(picker.dividerGap)
+			renderHints(c, t)
+		})
 	})
 }
 
-func wikiLucideIcon(shapes string) *ui.SVG {
-	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + shapes + `</svg>`))
+func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func(Action)) {
+	height := listHeight(state.bounds.H)
+	if height <= 0 {
+		return
+	}
+	runtime := state.runtime
+	if runtime == nil {
+		return
+	}
+	scroller := scroll.QuietScroll(c, &runtime.scroll, &runtime.indicator)
+	scroller.Height(height).FillWidth().Children(func() {
+		ui.Column(c).FillWidth().Gap(0).Children(func() {
+			if state.CreateTarget() != "" {
+				createRow(c, state, dispatch)
+				return
+			}
+			textWidth := state.bounds.W - 2*picker.border - 2*picker.padding -
+				2*picker.rowPadX - picker.iconSlot - picker.rowGap
+			// A list that fits asks for no reveal: a programmatic scroll with
+			// nowhere to go still moves the indicator's clock and would show
+			// a lane over two rows that never overflow.
+			fits := float32(rows)*picker.rowH <= height+0.5
+			for i, item := range state.items {
+				i, item := i, item
+				row := suggestionRow(c, state, i, item, t, textWidth, dispatch)
+				if runtime.reveal && !fits && i == state.selected {
+					// The moved-to row is the only one that asks to be shown;
+					// a list that fits never scrolls, so a six-row picker
+					// reserves no lane and moves nothing.
+					row.ScrollIntoView()
+					runtime.reveal = false
+				}
+			}
+		})
+	})
 }
 
-var (
-	wikiNoteIcon  = wikiLucideIcon(`<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/>`)
-	wikiImageIcon = wikiLucideIcon(`<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>`)
-)
-
-// SuggestionIcon selects a file-type glyph and its accent.
-func SuggestionIcon(target string, accent, muted ui.Color) (*ui.SVG, ui.Color) {
-	if doctypes.IsImagePath(target) {
-		return wikiImageIcon, accent
+func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.Theme, textWidth float32, dispatch func(Action)) ui.Element {
+	selected := i == state.selected
+	row := ui.ButtonBase(c).Height(picker.rowH).FillWidth().Shrink(0).
+		Radius(picker.rowRadius).Padding(0, picker.rowPadX).
+		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
+		Label(locales.EditorLinkSuggestionLabel(item.Target))
+	// Selection is the neutral row token, the same value the search pane's
+	// selected result uses. Hover moves the selection, so there is one
+	// highlight rather than a wash and a hover stacked on it. Accent stays
+	// reserved for focus rings.
+	if selected {
+		row.Background(theme.RowSelected(t.Dark))
 	}
-	return wikiNoteIcon, muted
+	row.Children(func() {
+		ui.Row(c).Width(picker.iconSlot).Height(picker.rowH).Shrink(0).
+			AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			// Shape carries the type. Both marks take the quiet icon ink,
+			// so an image is not made louder than a note by colour.
+			ui.Icon(c, SuggestionIcon(item.Target)).Size(picker.iconSize, picker.iconSize).
+				TextColor(theme.SidebarIconQuiet(t.Dark))
+		})
+		label := suggestionLabel(item)
+		ui.Column(c).FillWidth().MinWidth(0).Gap(1).AlignItems(ui.Start).Children(func() {
+			ui.Text(c, label).FontSize(picker.titleSize).FontWeight(picker.titleWeight).
+				TextColor(t.Text).SingleLine().Ellipsis("…")
+			if caption := captionFor(state.items, i); caption != "" {
+				shorter := middleEllipsis(caption, textWidth, func(s string) float32 {
+					w, _ := c.MeasureText(0, ui.Span{Text: s, Size: picker.captionSize, Weight: 400})
+					return w
+				})
+				ui.Text(c, shorter).FontSize(picker.captionSize).TextColor(t.TextMuted).
+					SingleLine().Ellipsis("…").TruncateMiddle()
+			}
+		})
+	})
+	row.HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
+			dispatch(Action{Kind: ActionAccept, Index: i})
+			return true
+		}
+		return false
+	})
+	if row.Hovered() && !selected {
+		// The pointer's row and the keyboard's row are one state: hovering
+		// moves the selection instead of painting a second highlight.
+		dispatch(Action{Kind: ActionSelectionChanged, Index: i})
+	}
+	return row
+}
+
+func createRow(c *ui.Context, state Frame, dispatch func(Action)) {
+	target := state.CreateTarget()
+	row := ui.ButtonBase(c).Height(picker.rowH).FillWidth().Shrink(0).
+		Radius(picker.rowRadius).Background(theme.RowSelected(c.Theme().Dark)).
+		Padding(0, picker.rowPadX, 0, picker.rowPadX+picker.iconSlot+picker.rowGap).
+		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
+		Label(locales.EditorLinkSuggestionCreate(target))
+	row.Children(func() {
+		// An action with no conventional icon is text, and the text says
+		// exactly what the press does (§24c).
+		ui.Text(c, locales.EditorLinkSuggestionCreate(target)).
+			FontSize(picker.titleSize).FontWeight(picker.titleWeight).TextColor(c.Theme().Text).
+			SingleLine().Ellipsis("…")
+	})
+	row.HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
+			dispatch(Action{Kind: ActionCreate})
+			return true
+		}
+		return false
+	})
+}
+
+func renderHints(c *ui.Context, t *ui.Theme) {
+	label := func(text string) {
+		ui.Text(c, text).FontSize(10.5).TextColor(t.TextMuted).SingleLine()
+	}
+	group := func(keys func(), text string) {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(3).AlignItems(ui.Center).Children(keys)
+			label(text)
+		})
+	}
+	ui.Row(c).Height(picker.hintH).FillWidth().Padding(0, picker.rowPadX).
+		AlignItems(ui.Center).Gap(12).Children(func() {
+		group(func() {
+			keycapui.Draw(c, "↑", t.Surface, t.TextMuted)
+			keycapui.Draw(c, "↓", t.Surface, t.TextMuted)
+		}, locales.EditorLinkSuggestionMove())
+		group(func() {
+			keycapui.Draw(c, "↵", t.Surface, t.TextMuted)
+		}, locales.EditorLinkSuggestionInsert())
+		group(func() {
+			keycapui.Draw(c, "Esc", t.Surface, t.TextMuted)
+		}, locales.EditorLinkSuggestionClose())
+	})
+}
+
+// SuggestionIcon selects a file-type glyph. The colour is the surface's, not
+// the type's: both marks take the quiet icon ink where they are drawn.
+func SuggestionIcon(target string) *ui.SVG {
+	if doctypes.IsImagePath(target) {
+		return componenticons.WikiImage()
+	}
+	return componenticons.WikiNote()
+}
+
+// suggestionLabel is the row's title, or the target's basename when the vault
+// supplied no title.
+func suggestionLabel(item Suggestion) string {
+	if item.Title != "" {
+		return item.Title
+	}
+	return stem(filepath.Base(item.Target))
+}
+
+// captionFor returns the path only where it disambiguates: the candidates
+// share a basename, or the title differs from the basename. "Home" over
+// Home.md says nothing new and loses its caption.
+func captionFor(items []Suggestion, i int) string {
+	if i < 0 || i >= len(items) {
+		return ""
+	}
+	item := items[i]
+	if item.Target == "" {
+		return ""
+	}
+	base := filepath.Base(item.Target)
+	same := 0
+	for _, other := range items {
+		if filepath.Base(other.Target) == base {
+			same++
+		}
+	}
+	if same > 1 {
+		return item.Target
+	}
+	if item.Title == "" {
+		return ""
+	}
+	if item.Title != base && item.Title != stem(base) {
+		return item.Target
+	}
+	return ""
+}
+
+func stem(base string) string {
+	return strings.TrimSuffix(base, filepath.Ext(base))
+}
+
+// middleEllipsis cuts a path in its middle, keeping its start and more of its
+// end: the tail carries the file name. The toolkit's TruncateMiddle does the
+// final layout cut; this pre-cut keeps the ellipsis in the middle even when a
+// path would otherwise lose everything after its first folders.
+func middleEllipsis(text string, max float32, measure func(string) float32) string {
+	if max <= 0 {
+		return "…"
+	}
+	if measure(text) <= max {
+		return text
+	}
+	runes := []rune(text)
+	if len(runes) < 3 {
+		return "…"
+	}
+	cut := func(keep int) string {
+		head := keep * 2 / 5
+		if head < 1 {
+			head = 1
+		}
+		tail := keep - head
+		if tail < 1 {
+			tail = 1
+		}
+		if head+tail >= len(runes) {
+			return text
+		}
+		return string(runes[:head]) + "…" + string(runes[len(runes)-tail:])
+	}
+	low, high, best := 1, len(runes)-1, ""
+	for low <= high {
+		mid := (low + high) / 2
+		candidate := cut(mid)
+		if measure(candidate) <= max {
+			best = candidate
+			low = mid + 1
+		} else {
+			high = mid - 1
+		}
+	}
+	if best == "" {
+		return "…"
+	}
+	return best
+}
+
+func shadowAlpha(dark bool) float32 {
+	if dark {
+		return picker.shadowDark
+	}
+	return picker.shadowLight
+}
+
+// pickerOpacity is the fade's curve: zero at the opening frame, one after
+// 120 ms, and linear in between. There is no transform in it by design; the
+// panel appears where the caret already is, so it must not grow.
+func pickerOpacity(elapsed time.Duration, reduce bool) float32 {
+	if reduce || elapsed >= pickerFadeIn {
+		return 1
+	}
+	if elapsed <= 0 {
+		return 0
+	}
+	return float32(elapsed) / float32(pickerFadeIn)
 }
