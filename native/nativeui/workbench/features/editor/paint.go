@@ -32,9 +32,19 @@ func missingImageMessage(src string) string {
 func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	e.paintMu.Lock()
 	defer e.paintMu.Unlock()
-	scratch := &e.renderScratch
-	scratch.reset()
-	e.imageHits = e.imageHits[:0]
+	e.preparePaint(p, r)
+	vis := p.Visible()
+	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
+	frame, resources := e.buildPageFrame(p, r, top, bottom, r, false)
+	render.Paint(p, frame, resources)
+	if e.scrollbarShown {
+		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y, W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
+	}
+}
+
+// preparePaint resets the frame's scratch and makes the width and the layout
+// exact before either the live page or a preview reads the leaves.
+func (e *Editor) preparePaint(p *ui.Painter, r ui.Rect) {
 	e.elemRect = r
 	if e.railFlash.armed {
 		// The wash starts on the first frame that shows it, not while the jump
@@ -57,9 +67,21 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	// built this element. Pair the current source/parser and geometry before
 	// reading leaves retained by this draw.
 	e.layoutIfNeeded()
+}
+
+// buildPageFrame builds one detached frame of the page's visible blocks. It is
+// the page's own render path: the live page paints the frame it returns, and a
+// preview paints the same frame into a canvas. preview leaves out what is the
+// editor's chrome rather than the page: caret, selection, search and vim marks,
+// fold affordances, block grips and scrollbars.
+func (e *Editor) buildPageFrame(p *ui.Painter, r ui.Rect, top, bottom float32, viewport ui.Rect, preview bool) (render.Frame, render.Resources) {
+	scratch := &e.renderScratch
+	scratch.reset()
+	e.imageHits = e.imageHits[:0]
+	e.elemRect = r
+	e.previewFrame = preview
+	defer func() { e.previewFrame = false }()
 	t := p.Theme()
-	vis := p.Visible()
-	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
 	visible := e.paintVisibleSpan(top, bottom)
 	ox, oy := r.X, r.Y
 	e.paintCallouts(p, ox, oy)
@@ -108,7 +130,7 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 				}
 			default:
 				e.paintUnit(p, l, ox, oy)
-				if l.kind == kHeading {
+				if !preview && l.kind == kHeading {
 					e.paintFoldChevron(p, l, ox, oy)
 				}
 			}
@@ -132,7 +154,13 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 		} else {
 			drawBlock()
 		}
-		e.paintBlockHorizontalBar(p, l, ox, oy)
+		if !preview {
+			e.paintBlockHorizontalBar(p, l, ox, oy)
+		}
+	}
+	if preview {
+		snapshot := scratch.snapshot(e, viewport, e.renderStyle())
+		return e.renderer.Build(snapshot, scratch.resources.ports()), scratch.resources.ports()
 	}
 	// What the block a drag carries paints is what its ghost shows: it is
 	// taken here, before the caret and the image chrome, so neither rides with
@@ -162,12 +190,8 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	if !e.smoothCursorOverlayEnabled() {
 		e.paintCaretLayer(p, ox, oy)
 	}
-	snapshot := scratch.snapshot(e, r, e.renderStyle())
-	frame := e.renderer.Build(snapshot, scratch.resources.ports())
-	render.Paint(p, frame, scratch.resources.ports())
-	if e.scrollbarShown {
-		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y, W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
-	}
+	snapshot := scratch.snapshot(e, viewport, e.renderStyle())
+	return e.renderer.Build(snapshot, scratch.resources.ports()), scratch.resources.ports()
 }
 
 // paintVisibleSpan finds the laid out leaves that intersect the painter's
@@ -292,9 +316,16 @@ func (e *Editor) paintBlockContainer(l *leaf, ox, oy float32) {
 func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	a, z := e.textSelectionForUnit(u)
 	yankOpacity, yankActive := e.vimYankFlashOpacity(p.Now())
+	if e.previewFrame {
+		// A preview is the page, not this editing session: no selection,
+		// search/vim marks or yank washes.
+		a, z, yankOpacity, yankActive = 0, 0, 0, false
+	}
 	v := u.view
 	if v == nil {
-		e.paintBlockRowBackground(p, u, nil, ox, oy)
+		if !e.previewFrame {
+			e.paintBlockRowBackground(p, u, nil, ox, oy)
+		}
 		if yankActive && e.yankFlashTouches(u) {
 			box := ui.Rect{X: ox + u.x, Y: oy + u.y, W: u.w, H: u.h}
 			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.accent.Alpha(.32 * yankOpacity), Radius: 3}, false)
@@ -312,7 +343,9 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	if v.panel && u != e.containerPainted {
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: blockPanelRadius}, false)
 	}
-	e.paintBlockRowBackground(p, u, v, ox, oy)
+	if !e.previewFrame {
+		e.paintBlockRowBackground(p, u, v, ox, oy)
+	}
 	if u != e.containerPainted {
 		// A slot's chrome belongs to its container, which paints it outside
 		// the scroller's clip; only a slot that does not overflow paints it
@@ -328,7 +361,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
-		if e.block != nil {
+		if !e.previewFrame && e.block != nil {
 			ranges = e.SelectionRanges()
 		} else if a != z {
 			ranges = []Range{{Start: a, End: z}}
@@ -340,12 +373,15 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	}
 	if v.layout != nil {
 		lx, ly := contentX+v.tx, y+v.ty
-		if ink := e.railFlash.alpha(u.start, p.Now()); ink > 0 {
+		if ink := e.railFlash.alpha(u.start, p.Now()); ink > 0 && !e.previewFrame {
 			// The landing wash: the app's accent at twelve percent, on the
 			// heading's own lines, under its text like a selection.
 			e.fillRange(p, u, v, u.start, u.end, lx, ly, e.lk.accent.Alpha(ink))
 		}
 		highlights, current := e.highlights, e.current
+		if e.previewFrame {
+			highlights, current = nil, -1
+		}
 		if e.vimHighlightsActive {
 			highlights, current = e.vimHighlights, e.vimCurrent
 		}
@@ -359,7 +395,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			}
 			e.fillRange(p, u, v, h.Start, h.End, lx, ly, col)
 		}
-		structural := e.tableSelection != nil && u.table != nil && e.tableSelection.lineStart == u.table.lineStart
+		structural := !e.previewFrame && e.tableSelection != nil && u.table != nil && e.tableSelection.lineStart == u.table.lineStart
 		if a != z && !structural && e.block == nil {
 			sel := e.lk.selection
 			if !e.focused {
@@ -387,7 +423,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	if yankActive {
 		e.paintVimYankFlash(p, u, v, contentX+v.tx, y+v.ty, box, yankOpacity)
 	}
-	if state, ok := e.vimImageRowState(); ok && state.LineStart == u.lineStart && a < z {
+	if state, ok := e.vimImageRowState(); ok && !e.previewFrame && state.LineStart == u.lineStart && a < z {
 		lineStart, lineEnd := e.sourceLineRange(u.lineStart)
 		if a <= lineEnd && z > lineStart {
 			if image, _, ok := e.vimImageGeometry(u); ok {
@@ -395,7 +431,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			}
 		}
 	}
-	if e.focused {
+	if e.focused && !e.previewFrame {
 		if r, ok := e.vimImageRowMarkerRect(u); ok {
 			// A walked picture's row is marked in the gutter, quiet and short,
 			// so it never reads as a caret on the picture's edge. Like the
@@ -966,7 +1002,7 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 	radius := tableRadius
 	line := uiMarkdownColor(theme.MarkdownColors(e.lk.dark).TableRule)
 	overlays := make([]render.Overlay, 0, len(g.rowY)+len(g.colX)+3)
-	if s := e.tableStructureSelection(l); s != nil {
+	if s := e.tableStructureSelection(l); s != nil && !e.previewFrame {
 		selection := e.lk.selection.Alpha(0.4)
 		if !e.focused {
 			selection = selection.Alpha(0.6)

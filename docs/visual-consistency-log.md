@@ -39,6 +39,15 @@
 
 ---
 
+## 2026-12-06 · tab 悬停预览改成页面的真快照（`42c629d4` 计划 → 本分支 `lab/tab-preview-snapshot`）
+
+- **发现**：预览卡一直是**第二份页面**：自己 parse Markdown（`tabPreviewPageOf`）、自己按 700 DIP 列排版、自己定缩放下限（`tabPreviewScale`）、自己算图片目标宽度（`tabPreviewImageTargetWidth`），于是每种块都要为“缩小版”再实现一次，表格边框、图片框、行高、断行只要页面一改就漂移。真正的问题不是比例调不准，而是**卡里根本没有页面**。工具链侧：抓“页面已经画好的层”没有应用层 API（`ui.Cache` 只缓存层不给位图，`internal/gpu` 不可导入），但 `ui.Canvas`（渲染到纹理）+ `Painter.Transform`/`ui/rasterscale.go`（按显示尺寸栅格化文字）是现成的，编辑器自己的块拖拽 ghost 已经在用。
+- **改**：走 A′+B——编辑器把 `paint` 里建帧的那段抽成 `buildPageFrame(..., preview)`（隐藏 caret、选区、搜索/vim 标记、折叠箭头、块把手、拖拽条），新增 `Editor.DrawPreview` / `PreviewWidth`，经 `surface.PreviewCommands` 端口暴露给 app；卡片在 `ui.Canvas` 里按 `k = canvasPixels / pageColumn` 把**页面自己的 `render.Frame`** 画一次，然后只画这张位图。快照键 =（tab、路径、revision、scroll、卡内尺寸、显示 scale、明暗、字体、页列宽），命中一张图、未命中重画；缓存上限 4 张（`tabPreviewSnapshots`，LRU），换 tab 再回来是命中；没有 pane 的 tab 用一份同一 editor 的 detached 页面，文件按 stat 变化才重读。删除旧迷你逻辑：`tabs_preview_page.go` 的 140 行（parse + `renderTabPreviewMiniature` + `tabPreviewScale` + `tabPreviewImageTargetWidth` + 固定列常量）、`stripFrontMatter` 及其 `strings` 导入 17 行、`tabs_preview_image_test.go` 22 行。卡的材质/发丝线/取景/弹入弹回/锚点全部不动。
+- **留下**：快照是页面的**阅读列**，不是 pane 的外边距——卡宽固定、字号要可读，这是有意取舍。从未建过 pane 的 tab 用标准列的一份 detached 页面，pane 自己的窄宽未知。caret/选区/搜索高亮/滚动条/元数据行不在快照里（它们是编辑器外壳，不是页面内容）；资源还在加载时快照里是编辑器的占位。headless 软件渲染器上，首次快照那一帧 20–36 ms（其中 `DrawPreview` 1.6–6.3 ms，其余是新缩放下字形/纹理的首次栅格化），命中帧约 3–8 µs；真实 Metal 路径没在 CI 里量。`ui.Canvas` 的 `Draw` 在 headless 上是把整帧命令延后栅格化，所以“帧成本”与“capture 调用成本”不是一回事。
+- **下一轮**：在真机 Metal 上量首次快照的掉帧；把图片 tab 的卡也收进同一套（现在仍是查看器的独立内容）；若 2× 快照的首帧仍超一帧，考虑开卡当帧先画占位、下一帧再 capture。
+
+---
+
 ## 2026-12-06 · 媒体页（`2c83526a` 计划 → `7842b1ce` / `f52e8e60` / `3b622de4`）
 
 - **发现**：图片页仍是一套自建的“查看器页面”：缩放/平移/适应/全屏在页面上、属性面板选中图片就关闭、图片不是注册类型（`openWorkspacePane` 按路径猜测）；页面的元数据行在后台分栏里会借用当前焦点笔记的投影（截图里笔记页显示“媒体”）。图片页背景用 `t.Background` 而不是 `Paper`，元数据行到内容之间没有笔记的 12 DIP 间距。

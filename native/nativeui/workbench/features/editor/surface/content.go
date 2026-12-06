@@ -254,6 +254,17 @@ type Content struct {
 	mutating  bool
 }
 
+// PreviewCommands is the page's read-only preview capability: the tab card
+// asks a tab's pane for the page's own frame at its scroll and paints it into a
+// canvas. It exposes no document state, no caret and no editor type.
+type PreviewCommands interface {
+	// PreviewWidth is the page column the preview draws, in DIPs.
+	PreviewWidth() float32
+	// DrawPreview paints the page's visible frame at scroll into canvas,
+	// scaled to the canvas's pixels; width zero keeps the live column.
+	DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, width float32, canvas *ui.Canvas) bool
+}
+
 // Commands is the feature-owned capability App may use while the pane handle
 // is live. It deliberately omits Render and Close, which belong to hosting.Manager.
 type Commands interface {
@@ -265,6 +276,7 @@ type Commands interface {
 	ClipboardCommands() ClipboardCommands
 	FormattingCommands() FormattingCommands
 	PresentationCommands() PresentationCommands
+	PreviewCommands() PreviewCommands
 	WantsUnmodifiedShortcuts() bool
 	Configure(PresentationSettings) bool
 	Source() string
@@ -378,6 +390,14 @@ func (c *Content) PresentationCommands() PresentationCommands {
 		return nil
 	}
 	commands, _ := c.surface.(PresentationCommands)
+	return commands
+}
+
+func (c *Content) PreviewCommands() PreviewCommands {
+	if c == nil {
+		return nil
+	}
+	commands, _ := c.surface.(PreviewCommands)
 	return commands
 }
 

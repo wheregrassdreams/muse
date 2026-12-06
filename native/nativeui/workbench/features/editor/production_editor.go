@@ -535,6 +535,10 @@ type Editor struct {
 	// width yet: the pass estimates geometry but shapes nothing, and the draw
 	// callback lays the document out exactly at the width it actually paints.
 	measureOnly bool
+	// previewFrame marks the pass that builds a read-only frame for the tab
+	// preview (DrawPreview): the page's blocks, never the caret, the selection,
+	// search/vim marks, fold affordances, grips or scrollbars.
+	previewFrame bool
 	// layoutPlan is the cached exact-or-virtual decision of virtualLayout.
 	layoutPlan layoutPlan
 	// unitList is the leaves and table cells the caret moves through,

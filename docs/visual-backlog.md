@@ -102,13 +102,17 @@
 
 ## 五、用户提出的新提案（待规划）
 
-### 5.1 tab preview 用页面的真 snapshot（2026-12-06 提出）
+### 5.1 tab preview 用页面的真 snapshot（2026-12-06 提出）——**已回答，已实现**（`lab/tab-preview-snapshot`）
 
 现在的 tab 悬停预览是**重新组一份迷你看板**（自己的块渲染、自己的排版、自己的比例），于是每一类块都要为它再实现一次"缩小版"，并不断修比例与位置。
 
 提案：**让预览直接是页面的快照画布**——把真实页面按比例缩小呈现，不再重排内容。这样"预览像不像页面"不再是一个需要维护的问题，因为它**就是**页面。
 
-待回答：快照怎么拿（抓页面已渲染的层做纹理 / 用缩放变换把同一份页面视图渲染到离屏表面）、代价（一次快照多少毫秒、缓存与失效规则、内存上限）、以及它与"预览卡上的控制按钮"（全屏等）如何共存。
+**结论（`docs/tab-preview-snapshot-plan.md`）**：抓"已经画好的层"没有应用层 API（`ui.Cache` 不给位图，`internal/gpu` 不可导入）。可行且已用的是 A′+B：编辑器把 `paint` 的建帧段抽成 `buildPageFrame(..., preview)`，`Editor.DrawPreview` 把**页面自己的 `render.Frame`** 经 `ui.Canvas` + `Scaling(k)` 画一次（文字按显示尺寸栅格化），卡片只画这张位图。`surface.PreviewCommands` 是 app 拿到它的窄端口；编辑器自己的块拖拽 ghost 早就在用同一机制。
+
+**代价（headless `ui.Tester`，80 段长笔记，267×212 卡，2×）**：首次快照当帧 20–36 ms（`DrawPreview` 本身 1.6–6.3 ms，其余是新缩放下字形/纹理的首次栅格化）；同一张卡再滚动的 miss `DrawPreview` 0.3–0.6 ms；命中帧 3–8 µs。画布 267×212×4 = 221 KB（1×），2× 884 KB；缓存上限 4 张 ≈ 3.4 MB（2×）。缓存键 = revision/scroll/卡尺寸/显示 scale/明暗/字体/列宽；文档 revision 变、滚动变、外观变、换屏都重画，换 tab 再回来命中。真实 Metal 路径未在 CI 里量。
+
+**保留的近似**：快照是页面的阅读列（不是 pane 外边距）；从未建过 pane 的 tab 用标准列的一份 detached 页面；caret/选区/搜索高亮/滚动条/元数据行不在快照里；加载中的资源显示编辑器占位。**删除**了 `renderTabPreviewMiniature`、`tabPreviewScale`、`tabPreviewImageTargetWidth`、`tabPreviewPageOf`、`stripFrontMatter` 等约 180 行"缩小版"逻辑，不再有第二套块渲染需要跟随页面。
 
 
 **图片与笔记共用同一套 page 内容框架**——相当于"只有图片的笔记"：**已实现**（计划 `docs/media-page-plan.md`；代码 `7842b1ce`，overlay `f52e8e60`，tab `3b622de4`）。

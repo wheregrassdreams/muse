@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -72,7 +71,7 @@ type tabPreviewState struct {
 
 	tabID, path string
 	dark        bool
-	page        tabPreviewPage
+	snapshot    tabPreviewSnapshot
 	// picture is an image tab's card content. An image never reaches the page
 	// above: its bytes are not Markdown, and parsing them would cost a large
 	// file's whole decode for a card that cannot show text anyway.
@@ -128,7 +127,10 @@ func (a *App) updateTabPreview(c *ui.Context) {
 		if hover.TabID != st.tabID {
 			wasShown := st.shown
 			st.tabID, st.path = hover.TabID, hover.Path
-			st.page = tabPreviewPage{}
+			// A tab the pointer visited before brings its page canvas back:
+			// the card is drawn from it at once, and refresh below only asks
+			// for a new capture if the page, its place or the card changed.
+			st.snapshot = a.tabPreviewSnapshots.get(workspace.TabID(hover.TabID))
 			st.picture = tabPreviewPicture{}
 			if !wasShown {
 				st.opened = now
@@ -141,15 +143,16 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			// A picture tab's card is the picture, not its bytes read as a
 			// page: the viewer's own loader decodes it at the card's width,
 			// and the caption below carries the facts a reader wants.
-			st.page = tabPreviewPage{}
+			st.snapshot = tabPreviewSnapshot{}
 			st.scroll = 0
 			st.picture = a.refreshTabPreviewPicture(st.picture, hover.Path, tabPreviewCardWidth(windowW))
 		} else {
 			// The pane is read every frame: its buffer covers unsaved edits and
-			// its scroll is the place switching to the tab would land on. Only
-			// a changed text costs a parse; the scroll alone is free.
+			// its scroll is the place switching to the tab would land on. The
+			// page itself is painted only when its revision, place or card
+			// changed; the rest of the time the card is one image.
 			st.picture = tabPreviewPicture{}
-			st.page, st.scroll = a.refreshTabPreviewPage(st.page, workspace.TabID(hover.TabID), hover.Path, c.Theme().Font)
+			a.refreshTabPreviewSnapshot(c, st, workspace.TabID(hover.TabID), hover.Path)
 		}
 		st.target = ui.Rect{
 			X: hover.Rect.X,
@@ -245,22 +248,6 @@ func (st *tabPreviewState) tabPreviewAlpha(now time.Time) float32 {
 	return 1
 }
 
-// stripFrontMatter drops a leading YAML block: the card shows the note, and a
-// note that opens with front matter would otherwise stop reading as one that
-// opens with its own title.
-func stripFrontMatter(source string) string {
-	lines := strings.Split(source, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return source
-	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			return strings.Join(lines[i+1:], "\n")
-		}
-	}
-	return source
-}
-
 // tabPreviewCardWidth keeps the card inside a narrow window: the type never
 // shrinks for it — the scale floor and the mat's crop absorb the loss.
 func tabPreviewCardWidth(windowW float32) float32 {
@@ -324,7 +311,9 @@ func (a *App) renderTabPreview(c *ui.Context) {
 		renderTabPreviewPictureCard(c, st.picture, st.dark, alpha, at)
 		return
 	}
-	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, at)
+	renderTabPreviewCard(c, st, st.dark, alpha, at, func(p *ui.Painter) {
+		a.captureTabPreview(p, st)
+	})
 }
 
 // A pill's press is a squeeze along the strip: it compresses while the pointer

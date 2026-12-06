@@ -61,7 +61,7 @@ func TestAnImageTabsHoverCardIsAPictureWithItsFacts(t *testing.T) {
 	a.openNoteInTab(path)
 
 	tt := tabPreviewWindow(a, 640, 420)
-	parsesBefore := tabPreviewPageBuilds
+	capturesBefore := tabPreviewSnapshotBuilds
 	pill := hoverTab(t, a, tt, tabByPath(t, a, "photo.png"))
 	tt.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
 	tt.Frame()
@@ -71,15 +71,15 @@ func TestAnImageTabsHoverCardIsAPictureWithItsFacts(t *testing.T) {
 		t.Fatal("the image tab's card did not open")
 	}
 	if got := a.tabPreview.picture.path; got == "" {
-		t.Fatalf("the card holds no picture; page=%+v", a.tabPreview.page)
+		t.Fatalf("the card holds no picture; snapshot=%+v", a.tabPreview.snapshot)
 	}
-	// The card must not have read the image bytes as Markdown: no page may
-	// exist for this tab, and the parse counter must not have moved.
-	if page := a.tabPreview.page; page.ready || page.doc != nil || page.source != "" || page.path != "" {
-		t.Fatalf("the image tab built a Markdown page: %+v", page)
+	// The card must not have read the image bytes as a page: no snapshot may
+	// exist for this tab, and the page-frame counter must not have moved.
+	if canvas := a.tabPreview.snapshot.canvas; canvas != nil {
+		t.Fatal("the image tab built a page snapshot")
 	}
-	if got := tabPreviewPageBuilds; got != parsesBefore {
-		t.Fatalf("the image tab parsed its bytes as Markdown: %d builds, want %d", got, parsesBefore)
+	if got := tabPreviewSnapshotBuilds; got != capturesBefore {
+		t.Fatalf("the image tab painted a page frame: %d builds, want %d", got, capturesBefore)
 	}
 
 	waitTabPreviewPicture(t, tt, a)
