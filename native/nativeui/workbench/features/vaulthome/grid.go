@@ -86,11 +86,18 @@ const (
 	// gridCardJoinWidth is the least width a NEW column's cards may have: a
 	// column joins only above it. It sits above the target on purpose —
 	// joining late lets the narrower band's cards stretch a little past the
-	// target (a three-column band tops out near 250) instead of greeting the
-	// new column with skinny ones, which is what the old cap did: every band
-	// began at (n−1)/n of the 230 cap, and the step into four columns landed
-	// at 173. One constant to retune if 184 still reads small.
+	// target instead of greeting the new column with skinny ones, which is
+	// what the old cap did: every band began at (n−1)/n of the cap, and the
+	// step into four columns landed at 173. One constant to retune if 184
+	// still reads small.
 	gridCardJoinWidth = float32(184)
+	// gridCardStretchCap is the widest a card may stretch before the band's
+	// spare width stops going into the cards and goes to the page's side
+	// padding instead: the join floor's late bands once topped out near 250,
+	// and a sheet that wide reads as a poster, not a card. A band whose cards
+	// sit at the cap keeps its count until the next column's cards would
+	// reach the join floor; the width between is the padding's.
+	gridCardStretchCap = float32(212)
 	// gridCardMaxWidth is the width a card may not exceed while its band
 	// still has a wider neighbour to hand over to — the pure rule's cap, kept
 	// for the reference layout. The live grid's hysteresis can stretch a band
@@ -165,13 +172,33 @@ func (s *GridState) gridColsFor(width float32) int {
 	return gridCols(width)
 }
 
-// gridCardWidthFor is the width of one card in a grid of cols columns.
+// gridCardWidthFor is the width of one card in a grid of cols columns,
+// clamped to the stretch cap: a band wider than cols·cap + its gaps has
+// reached its cards' ceiling, and the spare goes to the side padding (see
+// gridSidePad) rather than into poster-wide cards.
 func gridCardWidthFor(width float32, cols int) float32 {
 	w := (width - float32(cols-1)*gridGap) / float32(cols)
+	if w > gridCardStretchCap {
+		w = gridCardStretchCap
+	}
 	if w < 1 {
 		w = 1
 	}
 	return w
+}
+
+// gridSidePad is the air each side of the grid keeps when the band's cards
+// sit at the stretch cap and the width still has spare: the leftover is
+// split evenly, minus one gap for the spacer's own seam with the first
+// column. Below a gap of spare there is nothing worth splitting, and the
+// row simply holds the slack on its right.
+func gridSidePad(width, cardW float32, cols int) float32 {
+	total := float32(cols)*cardW + float32(cols-1)*gridGap
+	pad := (width - total) / 2
+	if pad < gridGap {
+		return 0
+	}
+	return pad - gridGap
 }
 
 // gridSlot is where a card goes: its column's place and its own height.

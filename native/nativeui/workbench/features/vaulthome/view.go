@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/dnd"
@@ -144,8 +145,6 @@ const (
 	titleMinWidth    = 150
 	searchWidth      = 160
 	searchMinWidth   = 150
-	cardMinHeight    = 320
-	cardRadius       = 14
 	cardFade         = 34
 	excerptRuneLimit = 240
 	gridGap          = 16
@@ -172,7 +171,6 @@ const (
 	gridAccessibleLabel = "Grid view"
 	listAccessibleLabel = "List view"
 	searchAccessible    = "Search"
-	newNoteAccessible   = "New note"
 )
 
 // cardPadding is the whole inset from a card's edge to its text: the small
@@ -259,15 +257,20 @@ func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Acti
 	})
 }
 
-// header draws the collection's title and count beside the new-note control,
-// the mode toggle and the local search field. It stays put while the overview
-// scrolls.
+// header draws the collection's title and count beside the mode toggle and
+// the local search field. It stays put while the overview scrolls. There is
+// no new-note button here: the sidebar's brand row owns that verb, and a
+// second plus beside it read as two controls for one action.
 func header(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
 	ui.Row(c).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(headerGap).Children(func() {
-		newNoteButton(c, dark, dispatch)
+		// The title is the collection's H1: the same step and weight a note
+		// starts with, so the page and the cards below it share one type
+		// system instead of a hand-typed display size competing with them.
 		ui.Column(c).Grow(1).MinWidth(titleMinWidth).Gap(2).Children(func() {
 			if model.Title != "" {
-				ui.Text(c, model.Title).FontSize(30).FontWeight(650).LineHeight(1.15).
+				ui.Text(c, model.Title).FontSize(markdownui.HeadingSize(1, 16)).
+					FontWeight(markdownui.HeadingWeight(1)).
+					LineHeight(markdownui.HeadingLineHeight(1)).
 					TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 			}
 			if model.CountLabel != "" {
@@ -283,41 +286,27 @@ func header(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
 	})
 }
 
-// newNoteButton is Craft's circular add affordance beside the collection
-// title. It is intentionally the only accent-filled control on the page.
-func newNoteButton(c *ui.Context, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(28, 28).Radius(14).Shrink(0).
-		Role(ui.RoleButton).Label(newNoteAccessible).Cursor(ui.CursorPointer).
-		Background(theme.SidebarSelected(dark))
-	if b.Hovered() {
-		b.Background(c.Theme().Accent)
-	}
-	b.OnClick(func() { emit(dispatch, Action{Kind: NewNote}) })
-	b.Children(func() {
-		color := theme.SidebarText(dark)
-		if b.Hovered() {
-			color = c.Theme().AccentText
-		}
-		ui.Icon(c, componenticons.Plus()).Size(14, 14).TextColor(color)
-	})
-}
-
-// modeButton is a 28 DIP icon button; the active mode carries the selected
-// sidebar tint.
+// modeButton is a small chrome-control icon button (theme.ControlSize). The
+// active mode carries the selected sidebar tint — the same "selected" the
+// lists use — and its icon at full ink; an inactive mode sits at the chrome's
+// ControlInk rest ink and lifts to full on hover over the surface's hover
+// field, so hover never reads as selected.
 func modeButton(c *ui.Context, icon *ui.SVG, label string, active bool, kind ActionKind, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(28, 28).Radius(7).Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
+	b := ui.ButtonBase(c).Size(theme.ControlSize, theme.ControlSize).Radius(theme.ControlRadius).
+		Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
 	if active {
 		b.Background(theme.SidebarSelected(dark))
 	} else if b.Hovered() {
-		b.Background(theme.SidebarSelected(dark))
+		b.Background(c.Theme().SurfaceHover)
 	}
+	lit := float32(0)
+	if active || b.Hovered() {
+		lit = 1
+	}
+	ink := b.AnimateTo("ink", lit, grip.InkMotion)
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
-		color := theme.SidebarIcon(dark)
-		if active {
-			color = theme.SidebarText(dark)
-		}
-		ui.Icon(c, icon).Size(15, 15).TextColor(color)
+		ui.Icon(c, icon).Size(theme.ControlGlyph, theme.ControlGlyph).TextColor(theme.ControlInk(dark, ink))
 	})
 }
 
@@ -401,7 +390,14 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 	now := c.Now()
 	moving := false
 	box.Children(func() {
+		// A band whose cards sit at the stretch cap hands its spare width to
+		// the two sides, split evenly: the cards stop at the cap and the page
+		// breathes instead of carrying poster-wide sheets.
+		pad := gridSidePad(width, layout.cardW, layout.cols)
 		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+			if pad > 0 {
+				ui.Box(c).Width(pad).Shrink(0)
+			}
 			for col := 0; col < layout.cols; col++ {
 				col := col
 				ui.Column(c).Width(layout.cardW).Shrink(0).Gap(gridGap).Children(func() {
@@ -464,6 +460,9 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 					}
 				})
 			}
+			if pad > 0 {
+				ui.Box(c).Width(pad).Shrink(0)
+			}
 		})
 	})
 	if moving {
@@ -476,36 +475,30 @@ func gridSheet(c *ui.Context, height float32) {
 	ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
 }
 
-// masonryGrid lays the cards in two flexible columns, without the reflow
-// animation, for a frame whose page width is not measured yet: the columns
-// give the cards their width, so nothing can be laid out wider than the page.
-// It culls like the measured grid does — a card out of the window keeps its
-// estimated height as an empty sheet — because a live resize asks for this
-// frame again at every new width. Only the first screenful is distributed, so
-// a collection of thousands never builds a sheet per note for one frame.
+// masonryGrid lays the cards in one flexible column for the frame whose page
+// width is not measured yet — a bare embedding's first frame. One column
+// cannot draw a card small: the old two-column fallback split an unmeasured
+// pane in half and greeted the collection with ~90 DIP sheets. It culls like
+// the measured grid does — a card out of the window keeps its estimated
+// height as an empty sheet — because a live resize asks for this frame again
+// at every new width. Only the first screenful is distributed, so a
+// collection of thousands never builds a sheet per note for one frame.
 func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
 	if len(cards) > gridUnmeasuredCards {
 		cards = cards[:gridUnmeasuredCards]
 	}
-	left, right := masonryColumns(cards)
 	_, windowH := c.Size()
-	column := func(items []Card) {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
-			y := float32(0)
-			for _, card := range items {
-				height := float32(estimateCardHeight(card))
-				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
-					gridSheet(c, height)
-				} else {
-					noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
-				}
-				y += height + gridGap
+	ui.Column(c).FillWidth().Gap(gridGap).Children(func() {
+		y := float32(0)
+		for _, card := range cards {
+			height := float32(estimateCardHeight(card))
+			if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
+				gridSheet(c, height)
+			} else {
+				noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
 			}
-		})
-	}
-	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
-		column(left)
-		column(right)
+			y += height + gridGap
+		}
 	})
 }
 
@@ -522,25 +515,6 @@ func cardInView(slot gridSlot, dy float32, scroll *ui.ScrollState, windowH float
 	bottom += gridCullOverscan
 	y := homeBodyTop + slot.y + dy
 	return y+slot.h >= top && y <= bottom
-}
-
-// masonryColumns greedily assigns each card to the currently shorter column.
-// The estimate is only for distribution; card heights remain content-driven.
-func masonryColumns(cards []Card) ([]Card, []Card) {
-	left := make([]Card, 0, len(cards)/2+1)
-	right := make([]Card, 0, len(cards)/2+1)
-	leftHeight, rightHeight := 0, 0
-	for _, card := range cards {
-		height := estimateCardHeight(card)
-		if leftHeight <= rightHeight {
-			left = append(left, card)
-			leftHeight += height
-		} else {
-			right = append(right, card)
-			rightHeight += height
-		}
-	}
-	return left, right
 }
 
 func estimateCardHeight(card Card) int {
@@ -791,7 +765,7 @@ func emptyState(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)
 // decorative; the fade below dissolves it into the canvas.
 func ghostGrid(c *ui.Context, dark bool) {
 	ghost := func(height float32) {
-		ui.Box(c).FillWidth().Height(height).Radius(cardRadius).
+		ui.Box(c).FillWidth().Height(height).Radius(theme.CardRadius).
 			Background(theme.Paper(dark).Alpha(0.38)).
 			Border(1, theme.PaperBorder(dark).Alpha(0.45)).
 			IgnoreInput(true)

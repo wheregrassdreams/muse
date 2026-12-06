@@ -181,3 +181,30 @@ func TestGridWalkKeepsCardsInTheFloorBand(t *testing.T) {
 		}
 	}
 }
+
+// TestGridCardsStopAtTheCapAndPadTakesTheRest pins the stretch ceiling: a
+// band whose natural card width passes the cap keeps its cards at the cap,
+// and the spare width is what the page's side padding splits — never a
+// poster-wide sheet.
+func TestGridCardsStopAtTheCapAndPadTakesTheRest(t *testing.T) {
+	cardW := func(n int, width float32) float32 {
+		return (width - float32(n-1)*gridGap) / float32(n)
+	}
+	for width := 400.0; width <= 1600.0; width += 20 {
+		w := float32(width)
+		n := gridCols(w)
+		card := gridCardWidthFor(w, n)
+		if card > gridCardStretchCap {
+			t.Fatalf("width %.0f: a card stretches to %.1f, past the cap %.0f", w, card, gridCardStretchCap)
+		}
+		// The natural width past the cap is exactly what the padding splits:
+		// the two spacers plus the row's gaps reassemble the page width.
+		if pad := gridSidePad(w, card, n); pad > 0 {
+			got := 2*pad + float32(n)*card + float32(n+1)*gridGap
+			if got < w-0.5 || got > w {
+				t.Fatalf("width %.0f: spacers and columns reassemble to %.1f, want %.0f", w, got, w)
+			}
+		}
+		_ = cardW
+	}
+}
