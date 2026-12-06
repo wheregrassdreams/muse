@@ -12,6 +12,7 @@ import (
 // beside them.
 func dragModel() ViewModel {
 	model := testModel()
+	model.Drop = &DropState{}
 	model.Tree = []TreeRow{
 		{Path: "Library", Title: "Library", Directory: true, Expanded: true},
 		{Path: "Library/Roadmap.md", Title: "Roadmap", Depth: 1, Selected: true},

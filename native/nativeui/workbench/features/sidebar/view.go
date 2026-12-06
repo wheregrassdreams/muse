@@ -142,6 +142,10 @@ type DropState struct {
 	// descendants: the innermost zone wins the pointer, so the container is
 	// never asked — its descendants tell it.
 	OverPath string
+	// OverInside is whether that row judges the pointer to be on its inside
+	// band — a folder row's top and bottom slivers mean "beside it", and a
+	// scope must not light for a drop that would not land in it.
+	OverInside bool
 	// seen is this frame's report: a row that claims the spring sets it, and
 	// the tree clears the spring when no row did.
 	seen bool
@@ -1221,7 +1225,7 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 		// left the folder it was opening. The over-path is the same kind of
 		// per-frame report: this frame's hovered row sets it below.
 		drop.seen = false
-		drop.OverPath = ""
+		drop.OverPath, drop.OverInside = "", false
 		defer func() {
 			if !drop.seen {
 				drop.SpringPath, drop.SpringAt = "", time.Time{}
@@ -1260,22 +1264,17 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 		if reflow != nil {
 			dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 		}
-		ui.Box(c).Translate(0, dy).Children(func() {
-			if rename != nil && rename.Kind == RenameKindTree && rename.ID == row.Path {
-				treeRenameRow(c, row, rename, labels, dispatch)
-				return
-			}
-			treeRow(c, row, drop, moveFolders, dispatch)
-		})
-		i++
-		// An expanded folder's descendants live in its scope container: one
-		// element carrying the folder as a drop target across its whole
-		// subtree, so dragging anywhere among the children reads as "into
-		// this folder" — not only on the folder's own 32 DIP row.
-		if row.Directory && row.Expanded && i < len(rows) && rows[i].Depth > row.Depth {
+		// An expanded folder's whole visible body — its row and its
+		// descendants — lives in its scope container: one element carrying
+		// the folder as a drop target across everything it shows, so the
+		// dashed scope includes the parent row itself, the way the tree
+		// already reads. The scope is structural: it grows and shrinks with
+		// the expansion, follows the hierarchy's indent, and a nested
+		// expanded folder's container wins the pointer over its ancestor's.
+		if row.Directory && row.Expanded && i+1 < len(rows) && rows[i+1].Depth > row.Depth {
 			folder := row
 			place := treeDropPlace{target: folder.Path, inside: true}
-			box := ui.Box(c).FillWidth()
+			box := ui.Box(c).Translate(0, dy).FillWidth()
 			// The zone stays registered so the container keeps answering for
 			// its subtree (a future gap between rows, a touch hit); today's
 			// pointer is always over a row, and the row's zone wins.
@@ -1295,36 +1294,63 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 				},
 			})
 			// The innermost zone wins the pointer, so this container is
-			// never "dropping" while a descendant row is under the hand; it
-			// paints its scope when the frame's over-path is a DIRECT child,
-			// which makes the deepest container the one that lights — a drag
-			// over the folder row itself lights only the ancestors' scopes,
-			// never the folder's own dashed row target. The judgment runs at
-			// paint time: the over-path is this frame's build output, and the
-			// container builds before its children do.
+			// never "dropping" while a row is under the hand; the frame's
+			// over-path tells it where the hand is. The scope lights when
+			// the pointer is on a DIRECT child row, or on this folder's own
+			// inside band — a drop that would land here. Over the row's
+			// beside bands the drop would land in the folder around it, so
+			// the scope stays dark. Deepest container wins: over a deeper
+			// expanded folder's rows this ancestor stays dark. The judgment
+			// runs at paint time: the over-path is this frame's build
+			// output, and the container builds before its children do.
 			box.DrawOver(func(p *ui.Painter, rect ui.Rect) {
-				if drop == nil || drop.OverPath == "" ||
-					path.Dir(drop.OverPath) != folder.Path {
+				if drop == nil || drop.OverPath == "" {
+					return
+				}
+				// Deepest container only: the folder itself when its inside
+				// band is held, or a DIRECT child row that is not a folder's
+				// inside band — a deeper folder's own box lights for that,
+				// and an ancestor's would only nest a second box on one
+				// meaning.
+				onRow := drop.OverPath == folder.Path && drop.OverInside
+				inSubtree := !drop.OverInside &&
+					strings.HasPrefix(drop.OverPath, folder.Path+"/") &&
+					path.Dir(drop.OverPath) == folder.Path
+				if !onRow && !inSubtree {
 					return
 				}
 				// The scope is the row target's own dashed material, grown
-				// to the whole subtree: one family, one body, the folder's
-				// indent deciding where the box begins. The row's dashed
-				// band stays the precision answer on the folder row itself;
-				// over the descendants this is the shape that lights.
-				{
-					left := 8 + float32(max(folder.Depth, 0))*rowIndent
-					scope := ui.Rect{
-						X: rect.X + left, Y: rect.Y,
-						W: max(rect.W-left-6, 0), H: rect.H,
-					}
-					dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
+				// to the folder's whole visible body: one family, one body,
+				// the folder's indent deciding where the box begins.
+				left := 8 + float32(max(folder.Depth, 0))*rowIndent
+				scope := ui.Rect{
+					X: rect.X + left, Y: rect.Y,
+					W: max(rect.W-left-6, 0), H: rect.H,
 				}
+				dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
 			})
 			box.Children(func() {
-				i = renderTreeRuns(c, rows, i, folder.Depth+1, now, rename, reflow, drop, moveFolders, labels, dispatch)
+				// The folder row itself is inside the scope, the way the box
+				// reads: the row first, then the run of descendants.
+				ui.Box(c).Children(func() {
+					if rename != nil && rename.Kind == RenameKindTree && rename.ID == folder.Path {
+						treeRenameRow(c, folder, rename, labels, dispatch)
+						return
+					}
+					treeRow(c, folder, drop, moveFolders, dispatch)
+				})
+				i = renderTreeRuns(c, rows, i+1, folder.Depth+1, now, rename, reflow, drop, moveFolders, labels, dispatch)
 			})
+			continue
 		}
+		ui.Box(c).Translate(0, dy).Children(func() {
+			if rename != nil && rename.Kind == RenameKindTree && rename.ID == row.Path {
+				treeRenameRow(c, row, rename, labels, dispatch)
+				return
+			}
+			treeRow(c, row, drop, moveFolders, dispatch)
+		})
+		i++
 	}
 	return i
 }
@@ -1508,10 +1534,11 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 			place = placeOf(row, y, rowHeight)
 			accepted = !place.refuses(carried.ID)
 			if accepted {
-				// The row tells its ancestor containers where the pointer is;
-				// a drop the row refuses lights nothing (§24n's no welcome).
+				// The row tells its ancestor containers where the pointer is
+				// and which band it is on; a drop the row refuses lights
+				// nothing (§24n's no welcome).
 				if drop != nil {
-					drop.OverPath = row.Path
+					drop.OverPath, drop.OverInside = row.Path, place.inside
 				}
 				if place.inside {
 					springOpen(c, drop, row, dispatch)
@@ -1528,9 +1555,12 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 		},
 	})
 	switch {
-	case dropping && place.inside:
+	case dropping && place.inside && !row.Expanded:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-		// The experiment's drop overlay carries the boundary this state used
+		// The collapsed folder's dashed target: the only "into this folder"
+		// indicator a closed folder has. An expanded folder's scope box
+		// covers its own row, so painting this too would stack two boxes on
+		// one meaning.
 		// to draw as a solid 1-DIP border: the dashed outline and its low
 		// fill say the same thing — the folder takes the drop — and two
 		// borders on one row would only stack. The shape is the wash's own:
