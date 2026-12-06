@@ -1323,11 +1323,19 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 			onChildBeside := drop != nil && !drop.OverInside &&
 				path.Dir(drop.OverPath) == folder.Path
 			if dropping || onRow || onChildBeside {
-				// The dashed box is the container's own body — the folder's
+				// The dashed box is the folder's whole visible body — its
 				// row and its descendants — painted in this element's own
 				// space, where the rect and the painter cannot disagree.
+				// Its left edge is the folder row's own content edge, so the
+				// box follows the hierarchy's indent and a nested folder's
+				// box sits inside its ancestor's.
 				box.DrawOver(func(p *ui.Painter, body ui.Rect) {
-					dnd.DropOverlay(p, body, rowRadius, c.Theme().Dark)
+					left := 8 + float32(max(folder.Depth, 0))*rowIndent
+					scope := ui.Rect{
+						X: body.X + left, Y: body.Y,
+						W: max(body.W-left-rowWashInset(c.Theme()), 0), H: body.H,
+					}
+					dnd.DropOverlay(p, scope, rowRadius, c.Theme().Dark)
 				})
 			}
 			continue
@@ -1594,9 +1602,13 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 		// paints its whole body over the row, so painting this too would
 		// stack two boxes on one meaning.
 		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			// The same left edge the expanded scope uses — the folder's own
+			// content edge — so toggling a folder changes the box's height
+			// alone and the frame never jumps sideways.
+			left := 8 + float32(max(row.Depth, 0))*rowIndent
 			dnd.DropOverlay(p, ui.Rect{
-				X: box.X, Y: box.Y,
-				W: max(box.W-rowWashInset(t), 0), H: box.H,
+				X: box.X + left, Y: box.Y,
+				W: max(box.W-left-rowWashInset(t), 0), H: box.H,
 			}, rowRadius, dark)
 		})
 	case row.Selected:
