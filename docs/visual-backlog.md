@@ -143,3 +143,16 @@
 | 关闭 zone 长期可挪到承接它的 surface(tabs)旁,helper 仅 5 行 | dnd 轮想法 3 | 待排期 |
 | Carried.Tab 命名与 Kind: Tab 同名易误读,改名伤 tabs 代码 | dnd 轮想法 4 | 待排期 |
 | 源忘传 From 会被带 SourceFamilies 的 zone 静默拒绝——调试先查这里 | dnd 轮想法 5 | 文档已提示 |
+
+## 八、悬置的 bug:文件夹行之间的拖拽投递空窗(2026-12-07,待深挖 mygo)
+
+**现象(app 级复现测试 `scope_judgment_test.go`,`MUSE_SCOPE_APP_DEBUG=1` 开启)**:指针从子文件行(如 Atlas/Overview)上移到父文件夹行(Projects)的瞬间,toolkit 的拖拽投递出现空窗——`d.over` 为空,没有任何行被判定,作用域冻结在上一个文件夹(框消失或停在原地),直到下一个 move 事件才恢复。
+
+**已排除**:reflow 滑动(拖拽中已禁用,`cbcfaa86`);hit 矩形与可见布局的错位(逐帧 Bounds 对照一致);zone 注册(所有行/容器每帧都注册 accepts)。
+
+**怀疑点(mygo 运行时)**:`d.over` 的更新时机只有两处——move 事件的 `dragMove`(每次 move 重算一次,用上一帧构建的元素 id)与帧末的 `retarget`(重算并用新 id)。元素 id 每帧重建,move 与 build 的交替可能让 `d.over` 指向已死 id 而在两次重算之间落空;`retarget` 的 `!rt.pointerIn` 早退也可能吞更新。
+
+**修复方向**:在 mygo 侧把 `d.over` 的重算从 move 事件改为每帧 build 后恒定执行(或让拖拽中的 zone 注册携带稳定 Key 使 id 跨帧稳定)。工作区 checkout:`worktrees/mygo-muse`。
+
+**影响面**:树作用域在文件夹行之间的过渡瞬间框会消失/冻结一帧到数帧;其余路径(悬停展开子树、收起行、根级文件行)已验证正确。
+
