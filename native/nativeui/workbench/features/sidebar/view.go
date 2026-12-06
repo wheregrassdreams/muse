@@ -1366,7 +1366,7 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 						treeRenameRow(c, folder, rename, labels, dispatch)
 						return
 					}
-					treeRow(c, folder, drop, moveFolders, dispatch)
+					treeRow(c, folder, folderIdx, drop, moveFolders, dispatch)
 				})
 				i = renderTreeRuns(c, rows, i+1, folder.Depth+1, now, rename, reflow, drop, moveFolders, labels, dispatch)
 			})
@@ -1410,7 +1410,7 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 				treeRenameRow(c, row, rename, labels, dispatch)
 				return
 			}
-			treeRow(c, row, drop, moveFolders, dispatch)
+			treeRow(c, row, i, drop, moveFolders, dispatch)
 		})
 		i++
 	}
@@ -1571,7 +1571,7 @@ func treeRenameRow(c *ui.Context, row TreeRow, rename *RenameEdit, labels Labels
 
 // treeRow is one tree line: 28 high, indented by depth, a chevron for a
 // folder, the file's own icon for a note.
-func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []string, dispatch func(Action)) ui.Element {
+func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolders func() []string, dispatch func(Action)) ui.Element {
 	t := c.Theme()
 	dark := t.Dark
 	title := row.Title
@@ -1652,20 +1652,19 @@ func treeRow(c *ui.Context, row TreeRow, drop *DropState, moveFolders func() []s
 	switch {
 	case dropping && place.inside && !row.Expanded:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
-		// The collapsed folder's dashed target: the only "into this folder"
-		// indicator a closed folder has. An expanded folder's scope box
-		// covers its own row, so painting this too would stack two boxes on
-		// one meaning.
-		// to draw as a solid 1-DIP border: the dashed outline and its low
-		// fill say the same thing — the folder takes the drop — and two
-		// borders on one row would only stack. The shape is the wash's own:
-		// the row's box up to the bar's inner edge, rounded as the row is.
-		line.DrawOver(func(p *ui.Painter, box ui.Rect) {
-			dnd.DropOverlay(p, ui.Rect{
-				X: box.X, Y: box.Y,
-				W: max(box.W-rowWashInset(t), 0), H: box.H,
-			}, rowRadius, dark)
-		})
+		// The collapsed folder's target is the scope's own body at row
+		// size: the row reports its box to the same spring the expanded
+		// folders use, so a scope that moves between an expanded folder's
+		// body and a collapsed folder's row glides there and shrinks onto
+		// the row — one body changing place, not one box vanishing while
+		// another appears.
+		if drop != nil {
+			drop.ScopeTarget = motion.Rect{
+				X: 0, Y: float32(rowIdx) * (rowHeight + 1),
+				H: rowHeight + 1,
+			}
+			drop.ScopeLit = true
+		}
 	case row.Selected:
 		rowWash(line, theme.RowSelected(dark), rowRadius, t)
 	case line.Hovered():

@@ -87,7 +87,7 @@ func TestTreeRenameKeepsTheRowGeometry(t *testing.T) {
 								Kind: RenameKindTree, ID: row.Path, Draft: row.Title,
 							}, labels, func(Action) {}).Bounds()
 						} else {
-							rowRect = treeRow(ctx, row, nil, nil, func(Action) {}).Bounds()
+							rowRect = treeRow(ctx, row, 0, nil, nil, func(Action) {}).Bounds()
 						}
 					})
 				}, 320, 120, ui.TesterOptions{Dark: true})
