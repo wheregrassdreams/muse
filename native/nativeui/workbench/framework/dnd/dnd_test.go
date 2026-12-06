@@ -47,6 +47,44 @@ func TestRefuseKeepsAnItemOut(t *testing.T) {
 	}
 }
 
+// SourceFamilies is rule 2's mechanism: a destructive drop point names the
+// reference forms it trusts, and a secondary reference — a tab, a search hit
+// — is refused, not reinterpreted.
+func TestZoneTakesOnlyTheFamiliesItNames(t *testing.T) {
+	trash := Zone{
+		Accepts:        []Kind{Note, File, Folder},
+		SourceFamilies: []string{FromTree, FromOverview},
+		Drop:           func(Carried) {},
+	}
+	cases := []struct {
+		name string
+		from string
+		want bool
+	}{
+		{"a file row is a primary reference", FromTree, true},
+		{"an overview card is a primary reference", FromOverview, true},
+		{"a tab is a secondary reference and is refused", FromTabs, false},
+		{"a search hit is a secondary reference and is refused", FromSearch, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Carried{Item: Item{Kind: Note, ID: "notes/home.md"}, From: tc.from}
+			if got := trash.Takes(c); got != tc.want {
+				t.Fatalf("Takes(from %q) = %v, want %v", tc.from, got, tc.want)
+			}
+		})
+	}
+	all := Zone{Accepts: []Kind{Note}, Drop: func(Carried) {}}
+	for _, from := range []string{FromTree, FromOverview, FromTabs, FromSearch} {
+		if !all.Takes(Carried{Item: Item{Kind: Note}, From: from}) {
+			t.Fatalf("a zone naming no family refused from %q", from)
+		}
+	}
+	if trash.Takes(Carried{Item: Item{Kind: Note}}) {
+		t.Fatal("a carry without a family was taken by a zone that names families")
+	}
+}
+
 // dragWith presses on from, moves to to, and releases there.
 func dragWith(tester *ui.Tester, from, to rect) {
 	tester.Press(from.x, from.y)

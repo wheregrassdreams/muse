@@ -41,6 +41,16 @@ func (k Kind) String() string {
 // Item is one thing a drag carries between surfaces. ID is whatever the
 // surface that owns it calls it: a vault-relative path for notes, files and
 // folders, a tab id for tabs.
+//
+// Every item is a reference. ID is the thing it points at (the referent —
+// for a note, the file in the vault); the rest of the item is the reference's
+// own form: a file row, an overview card, a tab, a search hit are all the
+// same note carried in different shapes. Actions split along that line into
+// referent actions (trash, archive, retype, move, rename — defined once on
+// the path, whatever form launched them) and reference actions (close a tab,
+// unpin — they act on the form only). The full model, its test for what
+// counts as a reference and the rules that follow from it live in
+// docs/drag-and-drop.md ("References and referents").
 type Item struct {
 	Kind  Kind
 	ID    string
@@ -54,11 +64,27 @@ type Item struct {
 	Count int
 }
 
+// Source families name the family of surface a drag left. A family is one
+// reference form a note or file can appear in; the strings below are what
+// sources pass to Carries and zones list in Zone.SourceFamilies.
+const (
+	// FromTree is the sidebar's tree: a folder row, the place things land.
+	FromTree = "tree"
+	// FromOverview is a card on the vault's overview.
+	FromOverview = "overview"
+	// FromTabs is the tab strip: a tab is the reference's own form.
+	FromTabs = "tabs"
+	// FromSearch is a hit in a search's results, a projection of its query.
+	FromSearch = "search"
+)
+
 // Carried is the value a drag hands to a zone: the item, and the surface it
 // left. Origin lets a surface refuse its own rows (a folder cannot move into
-// itself, the tab strip cannot re-open the tab it is showing).
+// itself, the tab strip cannot re-open the tab it is showing); SourceFamilies
+// reads it to judge which reference form a drop point accepts.
 type Carried struct {
 	Item
+	// From is the source surface family, one of the From* constants.
 	From string
 }
 
@@ -68,6 +94,15 @@ type Carried struct {
 type Zone struct {
 	// Accepts lists the kinds that land here; empty takes every kind.
 	Accepts []Kind
+	// SourceFamilies lists the reference forms a zone takes, by the family
+	// the drag left ("tree", "overview", "tabs", "search"); empty takes
+	// every form. This is the mechanism behind the reference model's rule 2:
+	// a destructive referent action (trash) declares the families it trusts —
+	// its primary references, whose whole purpose is showing the referent
+	// itself — and a secondary reference (a tab, a search hit) dragged onto
+	// it is refused rather than reinterpreted. See docs/drag-and-drop.md,
+	// "References and referents".
+	SourceFamilies []string
 	// Refuse rejects an item the zone would otherwise take, as a folder that
 	// may not move into its own subtree.
 	Refuse func(Carried) bool
@@ -83,11 +118,28 @@ func (z Zone) Takes(c Carried) bool {
 	if z.Refuse != nil && z.Refuse(c) {
 		return false
 	}
+	if !takesFamily(z.SourceFamilies, c.From) {
+		return false
+	}
 	if len(z.Accepts) == 0 {
 		return true
 	}
 	for _, k := range z.Accepts {
 		if k == c.Kind {
+			return true
+		}
+	}
+	return false
+}
+
+// takesFamily reports whether from is one of the families a zone names; no
+// families named means every family.
+func takesFamily(families []string, from string) bool {
+	if len(families) == 0 {
+		return true
+	}
+	for _, f := range families {
+		if f == from {
 			return true
 		}
 	}
