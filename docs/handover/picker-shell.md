@@ -3,6 +3,26 @@
 Branch `lab/picker-shell`, worktree
 `/Users/zane/Workspace/code/worktrees/muse-picker-shell-20261206`.
 
+## −1. Second pass (2026-12-06, later): the loose ends are closed
+
+- **Wheel**: both directions proven. `TestWheelOverTheListScrollsTheListIsTheMirror`
+  wheels over a list row: the list scrolls, the preview keeps its place; the
+  existing preview test covers the other side. No `wheelscope` needed — the
+  modal scrim already stops the page behind from ever being hit.
+- **The parked shot test was finished, not rewritten**: `shots_test.go`
+  compiles as parked and renders 8 frames (two sections / narrow / empty /
+  beside the search pane, both appearances) into `docs/images/backlinks-picker/`.
+  All were looked at: the wash, the narrow captions, the empty states and the
+  family resemblance to the search pane all read correctly.
+- **Docs updated**: `picker-preview-design.md`'s token section is now the
+  settled table (with the 437 list column), the consistency log has the
+  round's entry, the backlog ticks what backlinks closed.
+- **Integration**: the five backlinks app tests pass, including
+  `TestBacklinkListDisplaysAndNavigatesToNestedSource`; both builds pass.
+- Still open (deliberate, not loose ends): the search-pane migration, the
+  token audit, `Row.Context`'s per-frame reads in narrow mode, and §3.8's
+  narrow-mode `打开` label duplication.
+
 ## 0. State at stop (2026-12-06, evening)
 
 The round's code is **committed and the tree is clean**: `6b4d8dba` the shell

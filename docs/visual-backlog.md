@@ -11,13 +11,13 @@
 | 边缘等距 | 贴窗口边时各处的 `clamp` 写法不一 | 同上 |
 | 阴影阶梯 | 两档（卡片 / 悬浮）隐式存在，面板各写各的 | 图片查看器与补全两轮各自发现 |
 | picker 行高 | 大 56 / 小 40 / 单行 32 分散三处 | 同上 |
-| picker 内距与行圆角 | `Padding 6`、`行 r6` 无 token | `lab/picker-small` |
+| picker 内距与行圆角 | backlinks 外壳已具名（`picker/metrics.go` 6/6），仍非 `theme` token | `lab/picker-small` |
 | 面板淡入 | `120ms` 无 token | 同上 |
 | 键位提示（keycap） | 已抽成 `components/keycap`，但尺寸/墨色无 token | 同上 |
-| 动作行高度 | 44 DIP + 分隔线，属性/搜索/backlinks 三处各写 | `docs/inspector-visual.md` §8 |
+| 动作行高度 | 44 DIP + 分隔线；backlinks 外壳已具名，属性/搜索仍各写 | `docs/inspector-visual.md` §8 |
 | 标签 chip | 22/r6 无 token | 同上 |
 | 计数（行尾数字） | 11/400 无 token | 同上 |
-| scrim（弹窗遮罩） | 0.32 写死在 backlinks | 同上 |
+| scrim（弹窗遮罩） | backlinks 已是 `metrics.go` 的具名常量 0.32，仍非 `theme` token | 同上 |
 | **over-media 语义** | 浮在不可预测图像上的控件材质（黑 62% + 白 92% 墨，最差 5.56:1） | 块动作审计 §2 |
 | **overlay 背景** | 0.88 黑，半透明会透出下面页面自己的图片（第二份、不同缩放位置） | 媒体页 2026-12-06 |
 ||||||| 5db0a9cd
