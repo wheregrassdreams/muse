@@ -63,6 +63,11 @@
 - math 补同款行；mermaid 的 source 切换用已死的 `Selected` 态；隐形热区变 `fullscreen` chip；
 - 灯箱是**察看器表面**（整窗 0.88 幕 + 44 带 + ChromeInset），复用图片页的 `controlButton` 常量（28-7-16-2-35%-40），只在尾部动作（全屏 vs 关闭）与读数（40@13 vs 46@12）不同。
 
+### 决定（2026-12-06，用户）
+
+- **图片行改用 over-media 板**（黑 62% 底 + 白 92% 墨，最差 5.56:1）；玻璃从全站退场，不再作为材质存在。
+- **块动作统一 24 / r6 / 14@2.0**（属性面板已在用这一档；14 DIP 强制 2.0 描边，`icons.Fine` 分叉随之消失）。
+
 ### 玻璃材质的结论
 
 `plugins/glass` 是工具包背景着色器，材质取自 macOS 27 的 `NSGlassEffectView`；Muse 只有一处构造、**从不设 `Native`**、**无 macOS 版本依赖**，且已尊重 Reduce Transparency / High Contrast。
