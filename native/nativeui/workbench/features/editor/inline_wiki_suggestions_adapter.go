@@ -14,6 +14,36 @@ import (
 	vaultlinks "muse/vault/links"
 )
 
+// wikiTokenAt returns the "[[query" token under the caret: the range the
+// popup completes, in the document's own source offsets, and the query it
+// holds. It is the one definition of the token, so the popup's report, the
+// accept and the assertion that they agree all read the same space.
+//
+// The token never spans a line, never stands inside code, math or raw HTML,
+// never follows an escaping backslash and never closes itself with "]]".
+func (e *Editor) wikiTokenAt(caret int) (start, end int, query string, ok bool) {
+	src := e.Source()
+	caret = max(0, min(caret, len(src)))
+	e.layoutIfNeeded()
+	if u := e.unitAt(caret); u != nil && (u.kind == kCode || u.kind == kMath || u.kind == kHTML || u.kind == kRaw) {
+		return 0, 0, "", false
+	}
+	lineStart := lineStartAt(src, caret)
+	prefix := src[lineStart:caret]
+	open := strings.LastIndex(prefix, "[[")
+	if open < 0 || open > 0 && prefix[open-1] == '\\' || strings.Contains(prefix[open+2:], "]]") {
+		return 0, 0, "", false
+	}
+	if oddBacktickRun(prefix[:open]) {
+		return 0, 0, "", false
+	}
+	query = prefix[open+2:]
+	if strings.ContainsAny(query, "\r\n") {
+		return 0, 0, "", false
+	}
+	return lineStart + open + 2, caret, query, true
+}
+
 // updateWikiSuggestions adapts editor source/caret state and vault-provided
 // candidates to the detached inline suggestion view model.
 func (e *Editor) updateWikiSuggestions() {
@@ -23,29 +53,11 @@ func (e *Editor) updateWikiSuggestions() {
 		close()
 		return
 	}
-	e.layoutIfNeeded()
-	u := e.unitAt(e.Caret())
-	if u != nil && (u.kind == kCode || u.kind == kMath || u.kind == kHTML || u.kind == kRaw) {
+	start, end, query, ok := e.wikiTokenAt(e.Caret())
+	if !ok {
 		close()
 		return
 	}
-	lineStart := lineStartAt(e.Source(), e.Caret())
-	prefix := e.Source()[lineStart:e.Caret()]
-	open := strings.LastIndex(prefix, "[[")
-	if open < 0 || open > 0 && prefix[open-1] == '\\' || strings.Contains(prefix[open+2:], "]]") {
-		close()
-		return
-	}
-	if oddBacktickRun(prefix[:open]) {
-		close()
-		return
-	}
-	query := prefix[open+2:]
-	if strings.ContainsAny(query, "\r\n") {
-		close()
-		return
-	}
-	start, end := lineStart+open+2, e.Caret()
 	if e.wikiPopup.DismissedFor(query, start) {
 		e.wikiPopup.RefreshDismissedAnchor(query, start, end)
 		return
@@ -91,15 +103,24 @@ func (e *Editor) updateWikiSuggestions() {
 		return order[matches[i].Path] < order[matches[j].Path]
 	})
 	items := make([]inline.Suggestion, 0, min(len(matches), inline.SuggestionLimit))
+	catalogue := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		catalogue = append(catalogue, candidate.Path)
+	}
+	linkTexts := vaultlinks.LinkTexts(catalogue)
 	for i := 0; i < len(matches) && i < inline.SuggestionLimit; i++ {
 		detail := details[matches[i].Path]
 		var picture *ui.Bitmap
 		if e.opts.WikiLinkSuggestionThumbnail != nil {
 			picture = e.opts.WikiLinkSuggestionThumbnail(matches[i].Path, inline.SuggestionIndicatorSize)
 		}
-		items = append(items, inline.Suggestion{Target: matches[i].Path, Title: detail.Title, Thumbnail: picture})
+		items = append(items, inline.Suggestion{
+			Target: matches[i].Path, Insert: linkTexts[matches[i].Path],
+			Title: detail.Title, Thumbnail: picture,
+		})
 	}
 	e.wikiPopup.Replace(query, start, end, items)
+	e.wikiRevision = e.Session.Revision()
 }
 
 func oddBacktickRun(s string) bool {
@@ -219,21 +240,89 @@ func (e *Editor) wikiSuggestionIndexAt(x, y float32) (int, bool) {
 	return e.wikiPopup.HitTest(x, y)
 }
 
+// wikiInsertionRange resolves the range one accepted row writes, and the text
+// it writes. The popup reports a token range, but that range is a fact about
+// the document at the revision the popup last saw. Any edit above the token
+// moves it without the popup hearing — the managed frontmatter a save inserts
+// is the usual one — and the stale range then names different text (or, once
+// it falls before the body, the caret's clamp turns it into "the top of the
+// page"). So the range is re-read from the caret the edit carried, and the
+// token must still hold the query the reader chose the row from. When the
+// revision has not moved, this returns exactly the range the popup reported.
+func (e *Editor) wikiInsertionRange(frame inline.Frame) (start, end int, ok bool) {
+	reportedStart, reportedEnd := frame.SourceRange()
+	if reportedStart < 0 || reportedStart > reportedEnd || reportedEnd > len(e.Source()) {
+		return 0, 0, false
+	}
+	liveStart, liveEnd, liveQuery, live := e.wikiTokenAt(e.Caret())
+	if !live || liveQuery != frame.Query() {
+		// The caret left the token, or the text under it became another
+		// token: the rows no longer describe what Enter would write.
+		return 0, 0, false
+	}
+	if e.Session.Revision() != e.wikiRevision {
+		// The document moved under the popup. The live token is the same
+		// query at its new offsets, so that is what the row writes.
+		return liveStart, liveEnd, true
+	}
+	// Same revision: the popup's report and the live token must be the same
+	// range. Anything else means the caret moved without the document (a
+	// click inside the same revision), and the rows are for the old token.
+	if liveStart != reportedStart || liveEnd != reportedEnd {
+		return 0, 0, false
+	}
+	return reportedStart, reportedEnd, true
+}
+
+// wikiCatalogue returns the host's whole target catalogue. The picker ranks
+// and shows a window of it, but the text a link writes is decided against the
+// names the vault actually holds, so the create row asks for the same list the
+// rows were ranked from. A host that filters for a query returns the catalogue
+// for an empty one, as both callbacks document.
+func (e *Editor) wikiCatalogue() []string {
+	var targets []string
+	if e.opts.WikiLinkSuggestionDetails != nil {
+		for _, suggestion := range e.opts.WikiLinkSuggestionDetails("") {
+			if target := strings.TrimSpace(suggestion.Target); target != "" {
+				targets = append(targets, target)
+			}
+		}
+		return targets
+	}
+	if e.opts.WikiLinkSuggestions != nil {
+		for _, target := range e.opts.WikiLinkSuggestions("") {
+			if target = strings.TrimSpace(target); target != "" {
+				targets = append(targets, target)
+			}
+		}
+	}
+	return targets
+}
+
 func (e *Editor) acceptWikiSuggestion(index int) {
 	frame := e.wikiPopup.Frame()
 	items := frame.Items()
-	start, end := frame.SourceRange()
-	if !frame.Open() || index < 0 || index >= len(items) || start > end || end > len(e.Source()) {
+	if !frame.Open() || index < 0 || index >= len(items) {
 		return
 	}
-	target := items[index].Target
-	insert := target
+	start, end, ok := e.wikiInsertionRange(frame)
+	if !ok {
+		e.updateWikiSuggestions()
+		return
+	}
+	insert := items[index].Insert
+	if insert == "" {
+		insert = items[index].Target
+	}
+	typed := len(insert)
 	if !strings.HasPrefix(e.Source()[end:], "]]") {
 		insert += "]]"
 	}
 	e.begin(stepEdit)
 	e.replace(start, end, insert)
-	caret := start + len(target)
+	// The caret rests after the link's text and before its closer, whether the
+	// closer was already in the source or is the one just written.
+	caret := start + typed
 	e.commit(caret, caret)
 	e.breakCoalescing()
 	e.wikiPopup.Reset()
@@ -247,9 +336,12 @@ func (e *Editor) acceptWikiSuggestion(index int) {
 func (e *Editor) createWikiSuggestion() {
 	frame := e.wikiPopup.Frame()
 	target := frame.CreateTarget()
-	start, end := frame.SourceRange()
-	if !frame.Open() || target == "" || e.opts.WikiLinkCreateNote == nil ||
-		start > end || end > len(e.Source()) {
+	if !frame.Open() || target == "" || e.opts.WikiLinkCreateNote == nil {
+		return
+	}
+	start, end, ok := e.wikiInsertionRange(frame)
+	if !ok {
+		e.updateWikiSuggestions()
 		return
 	}
 	link, err := e.opts.WikiLinkCreateNote(target)
@@ -259,6 +351,12 @@ func (e *Editor) createWikiSuggestion() {
 	if strings.TrimSpace(link) != "" {
 		target = link
 	}
+	// The created note is not in the catalogue yet, so the same rule is asked
+	// of the vault's current targets plus the note just made: a stem that no
+	// existing note answers to is the reading form, and a collision keeps the
+	// path the host returned.
+	catalogue := append(e.wikiCatalogue(), target)
+	target = vaultlinks.LinkText(target, catalogue)
 	insert := target
 	if !strings.HasPrefix(e.Source()[end:], "]]") {
 		insert += "]]"
@@ -331,6 +429,17 @@ func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, Range) {
 
 func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	frame := e.wikiPopup.Frame()
+	if frame.Open() {
+		// The rows were built from the token at the revision the popup last
+		// saw. A system edit above it — the managed frontmatter a save writes —
+		// shifts it without the popup hearing, leaving the panel beside a range
+		// that no longer holds its query. Rebuild here, before the anchor is
+		// read, so the panel and the accept both follow the document.
+		if _, _, query, ok := e.wikiTokenAt(e.Caret()); !ok || query != frame.Query() {
+			e.updateWikiSuggestions()
+			frame = e.wikiPopup.Frame()
+		}
+	}
 	if !frame.Open() || frame.RowCount() == 0 || !e.focused {
 		return
 	}

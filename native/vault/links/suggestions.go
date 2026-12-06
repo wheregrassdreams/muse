@@ -105,6 +105,56 @@ func WikiSuggestions(documents []Document, imagePaths []string) []Suggestion {
 	return out
 }
 
+// LinkText is the text a wiki link writes for target: the file name when it
+// alone names the file in the vault, the vault-relative target otherwise. A
+// Markdown note writes its stem ("2026-11-12"), an attachment keeps its
+// extension ("animation.gif"), because that is the form the resolver takes and
+// the form a reader reads. Paths are only written when they disambiguate,
+// which is what the picker's caption already shows.
+//
+// targets is the vault's suggestion catalogue. A target the catalogue does not
+// hold (a note just created) has no competitor, so its stem is the reading
+// form.
+func LinkText(target string, targets []string) string {
+	stems := make(map[string]int, len(targets))
+	for _, other := range targets {
+		stems[stemOf(other)]++
+	}
+	if stems[stemOf(target)] > 1 {
+		return target
+	}
+	return stemOf(target)
+}
+
+// LinkTexts folds LinkText over a whole catalogue: the stems are counted once,
+// so a picker frame resolves its rows in one pass over the vault rather than
+// one pass per row.
+func LinkTexts(targets []string) map[string]string {
+	stems := make(map[string]int, len(targets))
+	for _, target := range targets {
+		stems[stemOf(target)]++
+	}
+	texts := make(map[string]string, len(targets))
+	for _, target := range targets {
+		texts[target] = target
+		if stems[stemOf(target)] == 1 {
+			texts[target] = stemOf(target)
+		}
+	}
+	return texts
+}
+
+// stemOf is the part LinkText keeps: a Markdown note's name without ".md", an
+// attachment's file name with its extension. Targets are vault-relative and
+// slash separated by construction (see Suggestion).
+func stemOf(target string) string {
+	base := filepath.Base(filepath.FromSlash(target))
+	if ext := filepath.Ext(base); strings.EqualFold(ext, ".md") {
+		return base[:len(base)-len(ext)]
+	}
+	return base
+}
+
 func cloneSuggestions(items []Suggestion) []Suggestion {
 	if items == nil {
 		return nil

@@ -89,7 +89,15 @@ const pickerFadeIn = 120 * time.Millisecond
 
 // Suggestion is a detached row presented by the inline-link popup.
 type Suggestion struct {
+	// Target is the row's stable identity: the vault-relative path the vault
+	// resolves, with a note's extension omitted.
 	Target string
+	// Insert is the text the accepted link writes. The host chooses it in the
+	// document's own terms — the vault writes the shortest target that still
+	// names the file — so the popup never has to know the vault. An empty
+	// Insert writes Target, which keeps a host that supplies only targets
+	// working.
+	Insert string
 	Title  string
 	// Thumbnail is the row's picture when the host has one. A nil picture
 	// keeps the type glyph in the indicator tile, so a loading or failed

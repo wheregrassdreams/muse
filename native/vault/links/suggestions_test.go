@@ -103,3 +103,41 @@ func TestResolveImageTargetRejectsTraversalAndOutsideAbsolutePaths(t *testing.T)
 		t.Fatalf("inside file URL = %q, %v", got, ok)
 	}
 }
+
+// TestLinkTextPrefersTheShortestUnambiguousName is the form a completion
+// writes. A note's stem is what reads ("[[2026-11-12]]"), and it is also what
+// the resolver takes, because a bare name resolves through the vault's name
+// index. The path is written only when two targets answer to the same stem,
+// which is exactly the case the picker's caption exists to disambiguate.
+// Attachments keep their extension: "[[animation.gif]]" is the form that
+// resolves an attachment.
+func TestLinkTextPrefersTheShortestUnambiguousName(t *testing.T) {
+	vault := []string{
+		"Journal/2026-11-12",
+		"Projects/Atlas/Overview",
+		"Attachments/animation.gif",
+		"A/Notes",
+		"B/Notes",
+		"A/photo.png",
+		"B/photo.png",
+		"Home",
+	}
+	for _, tc := range []struct{ target, want string }{
+		{"Journal/2026-11-12", "2026-11-12"},
+		{"Projects/Atlas/Overview", "Overview"},
+		{"Attachments/animation.gif", "animation.gif"},
+		{"A/Notes", "A/Notes"},
+		{"B/Notes", "B/Notes"},
+		{"A/photo.png", "A/photo.png"},
+		{"Home", "Home"},
+	} {
+		if got := LinkText(tc.target, vault); got != tc.want {
+			t.Errorf("LinkText(%q) = %q, want %q", tc.target, got, tc.want)
+		}
+	}
+	// A target outside the catalogue is a new note: nothing answers to its
+	// stem yet, so the stem is the reading form.
+	if got := LinkText("Journal/2026-12-01", vault); got != "2026-12-01" {
+		t.Errorf("LinkText for a new note = %q", got)
+	}
+}

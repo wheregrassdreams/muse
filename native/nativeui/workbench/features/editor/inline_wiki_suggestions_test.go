@@ -35,8 +35,12 @@ func TestWikiSuggestionsFilterAndAcceptWithKeyboard(t *testing.T) {
 	}
 	h.key(0, ui.KeyDown)
 	h.key(0, ui.KeyEnter)
-	h.want("[[Projects/Atlas/Design Notes]]")
-	if h.e.Caret() != len("[[Projects/Atlas/Design Notes") {
+	// The accepted link writes the stem, not the vault path: the picker's row
+	// already carries the path as its caption, and "Design Notes" reads as a
+	// name. The path is written only when two notes answer to one stem, which
+	// TestWikiSuggestionTargetFormIsTheStemUnlessItCollides pins.
+	h.want("[[Design Notes]]")
+	if h.e.Caret() != len("[[Design Notes") {
 		t.Fatalf("accepted caret = %d, want just before closing brackets", h.e.Caret())
 	}
 	h.e.Undo()
@@ -59,7 +63,7 @@ func TestWikiSuggestionsMatchAliasesAndKeepCanonicalTarget(t *testing.T) {
 		t.Fatalf("alias query did not resolve canonical target: %+v", h.e.wikiPopup)
 	}
 	h.key(0, ui.KeyEnter)
-	h.want("[[Projects/Atlas/Overview]]")
+	h.want("[[Overview]]")
 }
 
 func TestWikiSuggestionPopupShowsTitleAndVaultPath(t *testing.T) {
@@ -159,7 +163,7 @@ func TestWikiSuggestionsEmacsNavigationAndTypeIcons(t *testing.T) {
 	}
 	h.key(0, ui.KeyDown)
 	h.key(0, ui.KeyEnter)
-	h.want("[[Attachments/diagram.webp]]")
+	h.want("[[diagram.webp]]")
 }
 
 func TestSquareBracketPairInsertSkipAndBackspace(t *testing.T) {

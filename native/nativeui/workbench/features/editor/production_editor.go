@@ -586,8 +586,13 @@ type Editor struct {
 	hoverBlock int
 	// foldHover is the source offset of the heading under the pointer, or -1.
 	// Its control is shown only while this heading owns the pointer.
-	foldHover      int
-	wikiPopup      inlineui.Popup
+	foldHover int
+	wikiPopup inlineui.Popup
+	// wikiRevision is the document revision the popup's rows and token range
+	// were built from. A system edit (the managed frontmatter a save writes)
+	// bumps it while the popup keeps its old offsets; the accept compares it
+	// to the live revision before trusting the range it was handed.
+	wikiRevision   uint64
 	wikiHover      string
 	wikiHoverRange Range
 	wikiHoverX     float32
