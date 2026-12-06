@@ -23,12 +23,26 @@ type Content struct {
 	options  SurfaceOptions
 	controls hosting.Controls
 	closed   bool
+	cache    images.CacheStore
+	files    images.LocalFiles
 }
 
 func NewContent(path string, cache images.CacheStore, options SurfaceOptions) (*Content, bool) {
-	content := &Content{options: options}
+	content := &Content{options: options, cache: cache, files: options.LocalFiles}
 	content.state.Open(path, cache, options.LocalFiles)
 	return content, content.state.HasImage()
+}
+
+// Relocate reopens the picture at a moved path and keeps the viewer's own
+// state. A rename or a folder move changes where the file lives, not what the
+// reader was looking at, so the zoom and pan survive the reload.
+func (s *Content) Relocate(path string) {
+	if s == nil || s.closed || path == "" || s.state.Path() == path {
+		return
+	}
+	transform := s.state.transform
+	s.state.Open(path, s.cache, s.files)
+	s.state.transform = transform
 }
 
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }

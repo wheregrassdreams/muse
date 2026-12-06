@@ -86,9 +86,16 @@ func (a *App) refreshTabPreviewPage(page tabPreviewPage, tabID workspace.TabID, 
 	return a.tabPreviewPageOf(path, font, source, !live), scroll
 }
 
+// tabPreviewPageBuilds counts the notes the hover card parsed. An image tab
+// must never add to it: its bytes are not Markdown, and reading a large
+// picture as a page is the cost the picture card exists to remove. It is empty
+// in production; a test reads it as the one observable of the parse path.
+var tabPreviewPageBuilds int
+
 // tabPreviewPageOf parses the text at the page's own size and with its own
 // Markdown environment, so the miniature's line breaks are the page's.
 func (a *App) tabPreviewPageOf(path, font, source string, fromDisk bool) tabPreviewPage {
+	tabPreviewPageBuilds++
 	options := markdownui.Options{
 		BodyFontSize: a.editorBodySize(), Font: font,
 		// The page's 10 DIP side margin is drawn by the miniature's own

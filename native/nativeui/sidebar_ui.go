@@ -55,12 +55,9 @@ func (a *App) renderSidebar(c *ui.Context) {
 	model.Labels.Folders = locales.SidebarFolders()
 	model.Labels.EmptyTree = locales.SidebarEmptyFolders()
 
-	selectedNote := ""
-	if !a.homeVisible {
-		if relative, ok := a.vaultRelativePath(a.documentPath()); ok {
-			selectedNote = relative
-			a.revealSidebarNote(relative)
-		}
+	selectedNote := a.selectedTreeNote()
+	if selectedNote != "" {
+		a.revealSidebarNote(selectedNote)
 	}
 	pickerPath := ""
 	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
@@ -180,6 +177,21 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.cancelRename()
 		}
 	})
+}
+
+// selectedTreeNote is the vault-relative document the tree marks as open. It
+// is the shown document whether the pane renders a note or a picture: an image
+// tab keeps its row selected exactly as a note tab does, instead of dropping
+// the selection because an editor path does not exist.
+func (a *App) selectedTreeNote() string {
+	if a == nil || a.homeVisible {
+		return ""
+	}
+	relative, ok := a.vaultRelativePath(a.activeDocumentPath())
+	if !ok {
+		return ""
+	}
+	return relative
 }
 
 // sidebarTreeRows projects the vault's file tree onto the sidebar's rows. The

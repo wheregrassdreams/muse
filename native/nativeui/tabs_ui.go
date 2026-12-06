@@ -98,16 +98,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		})
 	}
 	if flat && a.tabsInside {
-		model.MoreItems = []tabs.MenuItem{
-			{ID: "save", Label: locales.MenuSave(), Enabled: true},
-			{ID: "export-md", Label: locales.DocumentExportMarkdown(), Enabled: true},
-			{ID: "export-html", Label: locales.DocumentExportHTML(), Enabled: true},
-			{ID: "export-pdf", Label: locales.DocumentExportPDF(), Enabled: true},
-			{ID: "copy-path", Label: locales.DocumentCopyPathMenu(), Enabled: true},
-			{ID: "properties", Label: locales.DocumentInfo(), Enabled: true},
-			{ID: "home", Label: locales.CollectionHome(), Enabled: true},
-			{ID: "close", Label: locales.CommonClose(), Enabled: activeID != ""},
-		}
+		model.MoreItems = a.tabMoreItems(activeID)
 	}
 	// The strip fills Hover and Pressed while it draws; clear them whole, so a
 	// pill that stopped hovering or a press that ended cannot survive as a
@@ -184,9 +175,46 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	ui.Overlay(c, func() { a.renderTabPreview(c) })
 }
 
+// tabMoreItems is the strip's document menu. Save and export belong to a note
+// the editor can write; an image tab has no editor, so those items are absent
+// rather than disabled: a greyed Save would still say the picture could be
+// saved. The document actions a picture does have — its path, its properties,
+// the collection home and close — stay.
+func (a *App) tabMoreItems(activeTab workspace.TabID) []tabs.MenuItem {
+	items := make([]tabs.MenuItem, 0, 8)
+	if !a.imageDocumentOpen() {
+		items = append(items,
+			tabs.MenuItem{ID: "save", Label: locales.MenuSave(), Enabled: true},
+			tabs.MenuItem{ID: "export-md", Label: locales.DocumentExportMarkdown(), Enabled: true},
+			tabs.MenuItem{ID: "export-html", Label: locales.DocumentExportHTML(), Enabled: true},
+			tabs.MenuItem{ID: "export-pdf", Label: locales.DocumentExportPDF(), Enabled: true},
+		)
+	}
+	return append(items,
+		tabs.MenuItem{ID: "copy-path", Label: locales.DocumentCopyPathMenu(), Enabled: true},
+		tabs.MenuItem{ID: "properties", Label: locales.DocumentInfo(), Enabled: true},
+		tabs.MenuItem{ID: "home", Label: locales.CollectionHome(), Enabled: true},
+		tabs.MenuItem{ID: "close", Label: locales.CommonClose(), Enabled: activeTab != ""},
+	)
+}
+
+// noteOnlyTabMenuItem reports the strip menu items that describe writing a
+// note. The image filter above should already have kept them out; this guard
+// keeps a stale menu or a direct caller from reaching one anyway.
+func noteOnlyTabMenuItem(item string) bool {
+	switch item {
+	case "save", "export-md", "export-html", "export-pdf":
+		return true
+	}
+	return false
+}
+
 // dispatchTabMore runs one item of the strip's document menu for the window
 // that drew it: withSession has already pointed the app at that window's pane.
 func (a *App) dispatchTabMore(item string, activeTab workspace.TabID) {
+	if a.imageDocumentOpen() && noteOnlyTabMenuItem(item) {
+		return
+	}
 	switch item {
 	case "save":
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderSave})

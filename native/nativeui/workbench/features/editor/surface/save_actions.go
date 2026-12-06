@@ -47,6 +47,14 @@ func (a *SaveActions) Save() {
 		return
 	}
 	err := a.SaveCurrent()
+	if errors.Is(err, documentapp.ErrWorkflowUnavailable) {
+		// A surface with no editing workflow — today an image tab — has nothing
+		// to save. The document menus do not offer the command there; a route
+		// that reaches it anyway must not turn that absence into a failure the
+		// reader cannot act on. SaveCurrent still reports the error for the
+		// close gate, which asks a different question.
+		return
+	}
 	if errors.Is(err, documentapp.ErrSaveAsRequired) {
 		a.RequestSaveAs()
 		return

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -140,6 +141,12 @@ type App struct {
 	// window, which follows the workspace's active tab.
 	sessions []*windowSession
 	viewing  *windowSession
+	// noteOnlyMenuItems are the native File menu's commands a picture tab must
+	// not offer: Save and Save As. They are kept as state holders so the menu
+	// can hide and restore them as the shown document changes.
+	noteOnlyMenuItems []*mygo.MenuItem
+	noteMenuSynced    bool
+	noteMenuAvailable bool
 	// focusedSession is the session whose window has the keyboard; app-wide
 	// commands (menus, shortcuts) act on its document. nil is the first window,
 	// which the workspace's own focus already names.
@@ -1125,8 +1132,8 @@ func (a *App) openWorkspaceSearch() {
 	if a.commandPalette != nil {
 		a.commandPalette.Close()
 	}
-	if a.root == "" && a.documentPath() != "" {
-		a.root = filepath.Dir(a.documentPath())
+	if a.root == "" && a.activeDocumentPath() != "" {
+		a.root = filepath.Dir(a.activeDocumentPath())
 	}
 	a.workspaceSearch.Reset()
 	a.workspaceSearch.Open()
@@ -1205,16 +1212,32 @@ func (a *App) documentWorkflows() documentsave.SessionWorkflows {
 }
 
 func (a *App) save() {
-	if a != nil && a.documentSave != nil {
-		a.documentSave.Save()
+	if a == nil || a.documentSave == nil {
+		return
 	}
+	// Save belongs to a note the editor holds. A picture tab has no editor, so
+	// the command is absent from the document menus; a keyboard route that
+	// still reaches it does nothing instead of reporting a workflow failure.
+	if a.noteEditor() == nil {
+		return
+	}
+	a.documentSave.Save()
 }
 
 func (a *App) newDoc() {
-	if a == nil || a.noteEditor() == nil {
+	if a == nil {
 		return
 	}
 	commands := a.noteEditor()
+	if commands == nil {
+		// A picture tab has no editor to reuse, but New is a document command,
+		// not a note-tab command: a note opens in a tab of its own. A vault
+		// gives it a file, which is where the strip's plus would put one.
+		if a.root != "" {
+			a.newFileIn(a.activeDirectory())
+		}
+		return
+	}
 	if commands.Snapshot().Dirty {
 		if _, err := commands.PreserveDraft(); err != nil {
 			a.notice(err.Error())
@@ -1729,9 +1752,16 @@ func (a *App) openCommandPalette() {
 }
 
 // paletteCatalog is the static catalog plus the commands whose availability
-// depends on app state.
+// depends on app state. Save and Save As write a note the editor holds, so an
+// image tab removes them from the list rather than showing a command that
+// cannot run.
 func (a *App) paletteCatalog() []commandpalette.Command {
 	commands := commandpalette.Catalog(a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled)
+	if a.imageDocumentOpen() {
+		commands = slices.DeleteFunc(commands, func(command commandpalette.Command) bool {
+			return command.ID == commandpalette.DocumentSave || command.ID == commandpalette.DocumentSaveAs
+		})
+	}
 	if a.typeRenameUndo != nil {
 		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: locales.TypeRenameUndo()})
 	}
@@ -1763,6 +1793,9 @@ func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
 }
 
 func (a *App) runPaletteCommand(id commandpalette.CommandID) {
+	if a.imageDocumentOpen() && (id == commandpalette.DocumentSave || id == commandpalette.DocumentSaveAs) {
+		return
+	}
 	switch id {
 	case commandpalette.DocumentNew:
 		a.newDoc()
@@ -2096,41 +2129,17 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 		}
 		switch mutation.Kind {
 		case applicationagent.WorkspaceDocumentMoved:
-			for _, move := range mutation.Moves {
-				if a.fileTreeState != nil {
-					a.fileTreeState.RemapIDs(func(path string) string {
-						if path == move.Source || strings.HasPrefix(path, move.Source+string(filepath.Separator)) {
-							return move.Target + strings.TrimPrefix(path, move.Source)
-						}
-						return path
-					})
-				}
-				if a.recentItems != nil {
-					_ = a.recentItems.Add(move.Target, false)
-				}
-				if filepath.Clean(a.documentPath()) == filepath.Clean(move.Source) && a.documentRepository != nil {
-					if note, err := a.documentRepository.Read(move.Target); err == nil {
-						if editor := a.noteEditor(); editor != nil {
-							_ = editor.Relocate(note)
-						}
-						if a.workspaceSession != nil {
-							if plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: move.Target, PaneID: a.focusedPane()}); err == nil {
-								a.workspaceState = plan.State
-								_ = a.workspaceRestorer.Persist(plan.State)
-							}
-						}
-					}
-				}
-				if a.vault != nil {
-					_ = a.vault.Refresh(move.Source, move.Target)
-				}
-			}
+			// One remap serves both producers of a move: the agent and the
+			// tree. It carries every tab whose document moved, picture or note.
+			a.applyTreeMoves(mutation.Moves)
 		case applicationagent.WorkspaceDocumentsTrashed:
+			// A deleted document has nothing to show, so its tab closes rather
+			// than keeping a path that no longer exists — the same outcome the
+			// tree's own trash already produces before it moves the file.
 			for _, path := range mutation.Trashed {
-				if filepath.Clean(path) == filepath.Clean(a.documentPath()) {
-					if editor := a.noteEditor(); editor != nil {
-						_ = editor.Open(document.NewNote("", "", document.RevisionOf("")), 0)
-					}
+				a.closeTabsUnder(path)
+				if pathAtOrInside(path, a.selectedPath) {
+					a.selectedPath = ""
 				}
 			}
 			if a.vault != nil {
@@ -2415,25 +2424,22 @@ func (a *App) applyTreeMoves(moves []vaultfileapp.FileMove) {
 		if a.fileTreeState != nil {
 			a.fileTreeState.RemapIDs(remap)
 		}
-		a.selectedPath = remap(a.selectedPath)
-		if a.recentItems != nil {
-			_ = a.recentItems.Add(move.Target, false)
-		}
-		if filepath.Clean(a.documentPath()) == filepath.Clean(move.Source) && a.documentRepository != nil {
-			if note, err := a.documentRepository.Read(move.Target); err == nil {
-				if editor := a.noteEditor(); editor != nil {
-					_ = editor.Relocate(note)
-				}
-				if a.workspaceSession != nil {
-					if plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: move.Target, PaneID: a.focusedPane()}); err == nil {
-						a.workspaceState = plan.State
-						if a.workspaceRestorer != nil {
-							_ = a.workspaceRestorer.Persist(plan.State)
-						}
-					}
-				}
+		selected := remap(a.selectedPath)
+		// A document that left the vault's own tree — outside it, or in its
+		// trash — cannot be a selection or a tab any more. Everything else
+		// follows its file, whatever kind of document the pane shows.
+		if a.tabTargetLeavesDocuments(move.Target) {
+			if pathAtOrInside(move.Target, selected) {
+				selected = ""
 			}
+			a.closeTabsUnder(move.Source)
+		} else {
+			if a.recentItems != nil {
+				_ = a.recentItems.Add(move.Target, false)
+			}
+			a.relocateTabDocuments(move)
 		}
+		a.selectedPath = selected
 		if a.vault != nil {
 			_ = a.vault.Refresh(move.Source, move.Target)
 		}

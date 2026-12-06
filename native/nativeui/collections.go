@@ -62,6 +62,10 @@ func (a *App) refreshLibrary() {
 	}
 }
 
+// libraryRecentPaths is the overview's Recent collection: notes only, because
+// that collection is by definition a list of notes ("Inbox", "All notes",
+// "Recent"). Pictures are recent documents too, but they are shown by the
+// search pane's recent list rather than projected as note cards here.
 func (a *App) libraryRecentPaths() []string {
 	if a == nil || a.recentItems == nil {
 		return nil

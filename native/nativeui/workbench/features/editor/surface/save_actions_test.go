@@ -103,3 +103,23 @@ func TestSaveActionsCommitSaveAsThroughApplicationWorkflow(t *testing.T) {
 		t.Fatalf("save-as effects: notifications=%d invalidations=%d", notificationCount, invalidations)
 	}
 }
+
+// TestSaveActionsSaveIsSilentWithoutAWorkflow: the user-facing Save command is
+// not offered on a surface without an editor, but a keyboard route can still
+// reach it. That route must do nothing rather than report a workflow failure;
+// SaveCurrent keeps returning the error for the close gate, which asks whether
+// the document could be saved at all.
+func TestSaveActionsSaveIsSilentWithoutAWorkflow(t *testing.T) {
+	var reported error
+	actions := NewSaveActions(SaveActionPorts{
+		Workflows:   func() documentapp.SessionWorkflows { return documentapp.SessionWorkflows{} },
+		NotifyError: func(err error) { reported = err },
+	})
+	actions.Save()
+	if reported != nil {
+		t.Fatalf("Save reported %v on a surface with no editor", reported)
+	}
+	if err := actions.SaveCurrent(); !errors.Is(err, documentapp.ErrWorkflowUnavailable) {
+		t.Fatalf("SaveCurrent = %v, want %v", err, documentapp.ErrWorkflowUnavailable)
+	}
+}

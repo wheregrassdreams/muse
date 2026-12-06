@@ -508,7 +508,10 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 				return
 			}
 			item := view.Recent[original]
-			result = Result{Path: item.Path, Title: item.Title, PathLabel: item.PathLabel}
+			// The row draws the item's picture when the host supplied one;
+			// dropping it here made a recent image ask for a thumbnail and
+			// then show only its type glyph.
+			result = Result{Path: item.Path, Title: item.Title, PathLabel: item.PathLabel, Thumbnail: item.Thumbnail}
 		} else {
 			if original < 0 || original >= len(view.Results) {
 				return

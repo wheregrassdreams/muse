@@ -105,30 +105,36 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		}
 		more := headerButton(c, icons.More(), locales.DocumentMore(), true, actionInk(dark), nil)
 		more.Menu(func(menu *ui.Menu) {
-			if model.CanExport {
-				menu.Submenu(locales.DocumentExport(), func(export *ui.Menu) {
-					if export.Item(locales.DocumentExportMarkdown()).Chosen() {
-						dispatchHeader(dispatch, HeaderExportMarkdown)
-					}
-					if export.Item(locales.DocumentExportHTML()).Chosen() {
-						dispatchHeader(dispatch, HeaderExportHTML)
-					}
-					if export.Item(locales.DocumentExportPDF()).Chosen() {
-						dispatchHeader(dispatch, HeaderExportPDF)
-					}
-				})
-				menu.Separator()
-			}
-			if menu.Item(locales.DocumentHistoryMenu()).Chosen() {
-				dispatchHeader(dispatch, HeaderOpenHistory)
-			}
-			if menu.Item(locales.DocumentRecoveryMenu()).Chosen() {
-				dispatchHeader(dispatch, HeaderOpenRecovery)
+			// An image document has no editor to write or export and no saved
+			// versions or drafts. Its menu keeps only the actions that do
+			// work for a picture, rather than offering note commands that can
+			// only fail.
+			if !model.ImageDocument {
+				if model.CanExport {
+					menu.Submenu(locales.DocumentExport(), func(export *ui.Menu) {
+						if export.Item(locales.DocumentExportMarkdown()).Chosen() {
+							dispatchHeader(dispatch, HeaderExportMarkdown)
+						}
+						if export.Item(locales.DocumentExportHTML()).Chosen() {
+							dispatchHeader(dispatch, HeaderExportHTML)
+						}
+						if export.Item(locales.DocumentExportPDF()).Chosen() {
+							dispatchHeader(dispatch, HeaderExportPDF)
+						}
+					})
+					menu.Separator()
+				}
+				if menu.Item(locales.DocumentHistoryMenu()).Chosen() {
+					dispatchHeader(dispatch, HeaderOpenHistory)
+				}
+				if menu.Item(locales.DocumentRecoveryMenu()).Chosen() {
+					dispatchHeader(dispatch, HeaderOpenRecovery)
+				}
 			}
 			if menu.Item(locales.DocumentLinksMenu()).Chosen() {
 				dispatchHeader(dispatch, HeaderOpenBacklinks)
 			}
-			if menu.Item(locales.MenuSave()).Chosen() {
+			if !model.ImageDocument && menu.Item(locales.MenuSave()).Chosen() {
 				dispatchHeader(dispatch, HeaderSave)
 			}
 			if menu.Item(locales.DocumentCopyPathMenu()).Chosen() && model.HasFile {

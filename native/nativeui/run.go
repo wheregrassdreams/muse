@@ -285,6 +285,16 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 	}
 	viewItems = append(viewItems, mygo.Separator(),
 		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
+	// Save and Save As write the note the editor holds. They are kept as state
+	// holders so the menu can hide them — and their key equivalents with them —
+	// while the shown document is a picture.
+	saveItem := &mygo.MenuItem{Label: locales.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)}
+	saveAsItem := &mygo.MenuItem{Label: locales.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
+		if a.documentSave != nil {
+			a.documentSave.RequestSaveAs()
+		}
+	})}
+	a.noteOnlyMenuItems = []*mygo.MenuItem{saveItem, saveAsItem}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
@@ -294,12 +304,8 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 			{Label: locales.MenuOpen(), Click: click(a.openFileDialog)},
 			{Label: locales.MenuOpenFolder(), Accelerator: "Shift+CmdOrCtrl+O", Click: click(a.openFolderDialog)},
 			mygo.Separator(),
-			{Label: locales.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)},
-			{Label: locales.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
-				if a.documentSave != nil {
-					a.documentSave.RequestSaveAs()
-				}
-			})},
+			saveItem,
+			saveAsItem,
 			{Label: locales.TypeRenameUndo(), Click: click(a.undoTypeRename)},
 			mygo.Separator(), {Role: mygo.RoleClose},
 		}},
@@ -309,4 +315,41 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		{Label: locales.MenuView(), Submenu: viewItems},
 		{Role: mygo.RoleWindowMenu},
 	}))
+}
+
+// syncNativeNoteCommands hides the File menu's note-only commands while the
+// document the keyboard acts on is a picture. An image has no editor and
+// nothing to save, so Save and Save As are absent rather than greyed out: a
+// disabled Save would still say the picture could be saved, and their key
+// equivalents would still be reachable. The check is window-independent (the
+// focused window's pane, else the workspace's), so two windows never fight
+// over the one menu bar.
+func (a *App) syncNativeNoteCommands() {
+	if a == nil || len(a.noteOnlyMenuItems) == 0 {
+		return
+	}
+	available := !a.shownDocumentIsImage()
+	if a.noteMenuSynced && a.noteMenuAvailable == available {
+		return
+	}
+	a.noteMenuSynced, a.noteMenuAvailable = true, available
+	for _, item := range a.noteOnlyMenuItems {
+		item.SetVisible(available)
+	}
+}
+
+// shownDocumentIsImage reports whether the document app-wide commands act on
+// is a picture: the focused window's pane when a window has the keyboard, else
+// the workspace's shown pane.
+func (a *App) shownDocumentIsImage() bool {
+	if a == nil {
+		return false
+	}
+	if a.focusedSession != nil && a.focusedSession.pane != "" {
+		return a.imagePanePath(a.focusedSession.pane) != ""
+	}
+	if a.imagePanePath(a.focusedPane()) != "" {
+		return true
+	}
+	return a.focusedPaneImageOpen()
 }

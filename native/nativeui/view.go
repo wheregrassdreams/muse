@@ -156,7 +156,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		// The vault's own display name first, as the sidebar's brand row reads
 		// it; the folder's name when the vault has none.
 		name = a.vaultShownName()
-	} else if path := a.documentPath(); path != "" {
+	} else if path := a.activeDocumentPath(); path != "" {
 		name = filepath.Base(filepath.Dir(path))
 	}
 	ui.Column(c).Width(a.panelWidth).FillHeight().Children(func() {
@@ -269,18 +269,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	if a.vaultSnapshot.Ready {
 		view.Error = a.vaultSnapshot.Search.Error
 	}
-	if a.recentItems != nil {
-		for _, entry := range a.recentItems.LiveNotes(a.root, 8) {
-			// renderWorkspaceSearch runs only while the pane is open or still
-			// leaving, so the store is asked for row pictures only while the
-			// pane is visible. A recent note is not an image; the helper is
-			// the one gate for both sources.
-			view.Recent = append(view.Recent, searchui.RecentItem{
-				Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
-				PathLabel: a.workspaceSearchPathLabel(entry.Path), Thumbnail: a.searchThumbnail(entry.Path),
-			})
-		}
-	}
+	view.Recent = a.workspaceSearchRecentItems()
 	if availability == searchui.Ready && strings.TrimSpace(a.workspaceSearch.Query()) != "" {
 		for _, hit := range a.vaultSnapshot.Search.Hits {
 			fullPath, err := searchui.NewVaultSearchPort(a.vault).ResolveHitPath(hit.Path)
@@ -328,6 +317,31 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 		}
 		a.invalidate()
 	})
+}
+
+// workspaceSearchRecentItems projects the recently opened documents — notes
+// and pictures — as the search pane's rows. A picture is a recent document
+// like a note: opening one records it, so hiding it here would leave a list
+// that shows nothing while the store remembers something. The row's title is
+// the file name without its extension and its caption is the document type
+// ("Image" for a picture), the same pair a search result carries; the picture
+// itself fills the row's media slot once the shared store has it.
+//
+// renderWorkspaceSearch runs only while the pane is open or still leaving, so
+// the store is asked for row pictures only while the pane is visible.
+func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
+	if a == nil || a.recentItems == nil {
+		return nil
+	}
+	entries := a.recentItems.LiveDocuments(a.root, 8)
+	items := make([]searchui.RecentItem, 0, len(entries))
+	for _, entry := range entries {
+		items = append(items, searchui.RecentItem{
+			Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
+			PathLabel: a.workspaceSearchPathLabel(entry.Path), Thumbnail: a.searchThumbnail(entry.Path),
+		})
+	}
+	return items
 }
 
 func searchHit(result searchui.Result) domainsearch.Hit {
@@ -406,6 +420,9 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	previous := a.viewing
 	a.viewing = session
 	defer func() { a.viewing = previous }()
+	// The menu bar belongs to the app, so it follows the document the keyboard
+	// acts on rather than the window whose frame happens to be building.
+	a.syncNativeNoteCommands()
 	if !a.windowHasContent(session) {
 		return
 	}
@@ -804,9 +821,13 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		mode = commands.ModalCommands().ModeLabel()
 	}
 	items := []string{locales.DocumentPathValue(label)}
-	chars := utf8.RuneCountInString(snapshot.Source)
-	lines := strings.Count(snapshot.Source, "\n") + 1
-	items = append(items, locales.DocumentCharacterLineCount(chars, lines))
+	// A picture has no characters or lines to count; only its path and its
+	// file's modification time are true of it.
+	if !a.imageDocumentOpen() {
+		chars := utf8.RuneCountInString(snapshot.Source)
+		lines := strings.Count(snapshot.Source, "\n") + 1
+		items = append(items, locales.DocumentCharacterLineCount(chars, lines))
+	}
 	if info, err := os.Stat(path); err == nil {
 		items = append(items, locales.DocumentModifiedAt(info.ModTime()))
 	}
@@ -840,7 +861,7 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 			a.invalidate()
 		}
 	case noteeditor.HeaderRevealFile:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			mygo.Shell.ShowItemInFolder(path)
 		}
 	case noteeditor.HeaderExportMarkdown:
@@ -870,11 +891,11 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderOpenBacklinks:
 		a.openLinks()
 	case noteeditor.HeaderSetWorkspace:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			a.setWorkspace(filepath.Dir(path))
 		}
 	case noteeditor.HeaderCopyPath:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			mygo.Clipboard.WriteText(path)
 			a.notice(locales.DocumentCopiedPath())
 		}
@@ -953,7 +974,7 @@ func (a *App) renderFilesSurface(c *ui.Context) {
 		}
 	}
 	explorer.RenderSurface(c, explorer.SurfacePorts{CatalogPanelPorts: explorer.CatalogPanelPorts{
-		Root: a.root, ActivePath: a.documentPath(), Controller: a.fileTreeState,
+		Root: a.root, ActivePath: a.activeDocumentPath(), Controller: a.fileTreeState,
 		Loading:     a.vault == nil || !a.vaultSnapshot.Ready,
 		LoadError:   a.vaultSnapshot.CatalogError,
 		Revision:    a.vaultSnapshot.FilesRevision,

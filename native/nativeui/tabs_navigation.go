@@ -50,8 +50,10 @@ func (a *App) openNoteInTab(path string) {
 		return
 	}
 	// The initial blank pane (and an untitled note) is a scratch surface; the
-	// first real open promotes it instead of leaving an empty tab behind.
-	if a.documentPath() == "" && a.documentSource() == "" {
+	// first real open promotes it instead of leaving an empty tab behind. An
+	// image pane is not blank even though it has no note editor: it owns a
+	// picture, and the note opens in a tab of its own.
+	if a.activePaneIsBlank() {
 		a.requestOpen(path)
 		return
 	}

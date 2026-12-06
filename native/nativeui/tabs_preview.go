@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	doctypes "muse/document/types"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/framework/motion"
@@ -20,10 +21,10 @@ const (
 	// tabPreviewUnmuteAfter is how long the pointer must stay off the pill a
 	// click settled before that pill may preview again.
 	tabPreviewUnmuteAfter = 250 * time.Millisecond
-	tabPreviewLeave = 220 * time.Millisecond
-	tabPreviewIn    = 120 * time.Millisecond
-	tabPreviewOut   = 110 * time.Millisecond
-	tabPreviewFrame = 16 * time.Millisecond
+	tabPreviewLeave       = 220 * time.Millisecond
+	tabPreviewIn          = 120 * time.Millisecond
+	tabPreviewOut         = 110 * time.Millisecond
+	tabPreviewFrame       = 16 * time.Millisecond
 
 	// tabPreviewInScale is where the entrance starts: the card arrives at 96 %
 	// of its box, so its appearance is a short scale and fade and the position
@@ -72,6 +73,10 @@ type tabPreviewState struct {
 	tabID, path string
 	dark        bool
 	page        tabPreviewPage
+	// picture is an image tab's card content. An image never reaches the page
+	// above: its bytes are not Markdown, and parsing them would cost a large
+	// file's whole decode for a card that cannot show text anyway.
+	picture tabPreviewPicture
 	// scroll is the hovered tab's own pane offset, in page DIPs: the card
 	// shows what switching to that tab would show, not the top of the file.
 	scroll float32
@@ -124,17 +129,28 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			wasShown := st.shown
 			st.tabID, st.path = hover.TabID, hover.Path
 			st.page = tabPreviewPage{}
+			st.picture = tabPreviewPicture{}
 			if !wasShown {
 				st.opened = now
 			}
 			st.closing = time.Time{}
 		}
 		st.dark = c.Theme().Dark
-		// The pane is read every frame: its buffer covers unsaved edits and
-		// its scroll is the place switching to the tab would land on. Only a
-		// changed text costs a parse; the scroll alone is free.
-		st.page, st.scroll = a.refreshTabPreviewPage(st.page, workspace.TabID(hover.TabID), hover.Path, c.Theme().Font)
 		windowW, _ := c.Size()
+		if doctypes.IsImagePath(hover.Path) {
+			// A picture tab's card is the picture, not its bytes read as a
+			// page: the viewer's own loader decodes it at the card's width,
+			// and the caption below carries the facts a reader wants.
+			st.page = tabPreviewPage{}
+			st.scroll = 0
+			st.picture = a.refreshTabPreviewPicture(st.picture, hover.Path, tabPreviewCardWidth(windowW))
+		} else {
+			// The pane is read every frame: its buffer covers unsaved edits and
+			// its scroll is the place switching to the tab would land on. Only
+			// a changed text costs a parse; the scroll alone is free.
+			st.picture = tabPreviewPicture{}
+			st.page, st.scroll = a.refreshTabPreviewPage(st.page, workspace.TabID(hover.TabID), hover.Path, c.Theme().Font)
+		}
 		st.target = ui.Rect{
 			X: hover.Rect.X,
 			Y: hover.Rect.Y + hover.Rect.H + tabPreviewGap,
@@ -303,7 +319,12 @@ func (a *App) renderTabPreview(c *ui.Context) {
 	windowW, _ := c.Size()
 	x := tabPreviewCardX(st.at.X, st.at.W, windowW)
 	card := ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H}
-	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, tabPreviewEntranceRect(card, st.tabPreviewScale(now)))
+	at := tabPreviewEntranceRect(card, st.tabPreviewScale(now))
+	if st.picture.path != "" {
+		renderTabPreviewPictureCard(c, st.picture, st.dark, alpha, at)
+		return
+	}
+	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, at)
 }
 
 // A pill's press is a squeeze along the strip: it compresses while the pointer
