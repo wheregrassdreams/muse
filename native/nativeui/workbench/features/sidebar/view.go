@@ -1330,7 +1330,7 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 				// box follows the hierarchy's indent and a nested folder's
 				// box sits inside its ancestor's.
 				box.DrawOver(func(p *ui.Painter, body ui.Rect) {
-					left := 8 + float32(max(folder.Depth, 0))*rowIndent
+					left := float32(max(folder.Depth, 0)) * rowIndent
 					scope := ui.Rect{
 						X: body.X + left, Y: body.Y,
 						W: max(body.W-left-rowWashInset(c.Theme()), 0), H: body.H,
