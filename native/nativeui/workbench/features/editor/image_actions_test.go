@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,8 +16,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/blockactions"
 	"muse/nativeui/workbench/framework/components/icons"
-	"muse/theme"
 )
 
 // flatPicture writes a 160×80 flat-colour PNG into a fresh folder and returns
@@ -99,10 +100,11 @@ func TestImageActionsSitInOneRightAlignedRow(t *testing.T) {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}
 	box := pictureWindowBox(h, hit)
-	// Two 30 DIP squares, 8 DIPs in from the picture's top-right corner and 6
+	// Two 24 DIP squares, 8 DIPs in from the picture's top-right corner and 4
 	// DIPs apart, right to left in the order the row is given.
-	wantPreview := ui.Rect{X: box.X + box.W - 8 - 30, Y: box.Y + 8, W: 30, H: 30}
-	wantSource := ui.Rect{X: wantPreview.X - 30 - 6, Y: wantPreview.Y, W: 30, H: 30}
+	size := actionbutton.DefaultSize
+	wantPreview := ui.Rect{X: box.X + box.W - 8 - size, Y: box.Y + 8, W: size, H: size}
+	wantSource := ui.Rect{X: wantPreview.X - size - blockactions.Gap, Y: wantPreview.Y, W: size, H: size}
 	if !rectNear(preview, wantPreview) {
 		t.Fatalf("preview action = %+v, want %+v (picture %+v)", preview, wantPreview, box)
 	}
@@ -112,7 +114,7 @@ func TestImageActionsSitInOneRightAlignedRow(t *testing.T) {
 }
 
 // rectNear compares boxes the tester reports, which carry the zoom's float
-// multiplication: 30 DIP can come back as 29.999996.
+// multiplication: 24 DIP can come back as 23.999996.
 func rectNear(a, b ui.Rect) bool {
 	const epsilon = .01
 	near := func(x, y float32) bool { return math.Abs(float64(x-y)) < epsilon }
@@ -133,30 +135,23 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	}
 	img := h.tt.Image()
 
-	// The row sits on the picture, so its fill is clear glass, not the paper
-	// blend a row on the page would paint.
-	paper := theme.Paper(false)
-	blend := func(fg, bg uint8) uint8 {
-		return uint8(float32(fg)*actionbutton.FillOpacity + float32(bg)*(1-actionbutton.FillOpacity) + .5)
-	}
-	plain := ui.RGB(blend(paper.R, picture.R), blend(paper.G, picture.G), blend(paper.B, picture.B))
-	want := frostedFill(t, ui.RGB(picture.R, picture.G, picture.B), false, actionbutton.FrostClear)
+	// The row sits on the picture, so its plate is the over-media plate: the
+	// fixed black 62 % fill and white 92 % ink, not the paper blend a row on
+	// the page would paint.
+	want := ui.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(ui.RGB(picture.R, picture.G, picture.B))
 	for _, tc := range []struct {
 		name string
 		rect ui.Rect
 	}{{"preview", preview}, {"source", source}} {
-		got := rgbaAt(img, int(tc.rect.X)+5, int(tc.rect.Y+tc.rect.H/2))
-		if got == plain {
-			t.Fatalf("%s fill = %+v, the plain paper blend: the row is not frosted", tc.name, got)
-		}
+		got := rgbaAt(img, int(tc.rect.X)+4, int(tc.rect.Y+tc.rect.H/2))
 		if got != want {
-			t.Fatalf("%s fill = %+v, want the token's clear glass %+v", tc.name, got, want)
+			t.Fatalf("%s fill = %+v, want the media plate %+v over the picture", tc.name, got, want)
 		}
-		// Two DIPs in and two down, the token's radius-10 squircle is still
-		// the picture; the old 5-radius chip had filled that corner.
-		corner := rgbaAt(img, int(math.Round(float64(tc.rect.X)))+2, int(math.Round(float64(tc.rect.Y)))+2)
+		// Two DIPs in and two down, the rank's radius-6 squircle is still the
+		// picture; a square would have filled that corner.
+		corner := rgbaAt(img, int(math.Round(float64(tc.rect.X)))+1, int(math.Round(float64(tc.rect.Y)))+1)
 		if corner.R >= 185 {
-			t.Fatalf("%s corner = %+v, want the picture or its edge: the button is not the token's round shape", tc.name, corner)
+			t.Fatalf("%s corner = %+v, want the picture or its edge: the button is not the rank's round shape", tc.name, corner)
 		}
 	}
 
@@ -164,50 +159,114 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	// own coverage is where the ink is.
 	for _, tc := range []struct {
 		name string
-		id   string
+		icon *ui.SVG
 		rect ui.Rect
 	}{
-		{"preview", "zoom-in", preview},
-		{"source", "code-xml", source},
+		{"preview", icons.Fullscreen(), preview},
+		{"source", icons.SourceMark(), source},
 	} {
-		matched, solid := iconInkMatch(img, tc.rect, tc.id)
-		if solid == 0 {
-			t.Fatalf("%s: the catalog icon %q has no coverage", tc.name, tc.id)
+		extreme, inked, coverage := markInk(img, tc.rect, tc.icon, want)
+		wantInk := ui.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(want)
+		if abs8(extreme.R, wantInk.R) > 12 || abs8(extreme.G, wantInk.G) > 12 || abs8(extreme.B, wantInk.B) > 12 {
+			t.Fatalf("%s: fullest glyph pixel = %+v, want the media ink %+v", tc.name, extreme, wantInk)
 		}
-		if matched*10 < solid*9 {
-			t.Fatalf("%s: %d of %d solid icon pixels are inked, want at least 90%%", tc.name, matched, solid)
+		if inked < coverage/2 {
+			t.Fatalf("%s: %d inked pixels, want at least half the asset's %d", tc.name, inked, coverage)
 		}
 	}
 }
 
-// iconInkMatch counts the solid pixels of icon id, drawn at the 16 DIP size the
-// token uses, whose place inside rect is inked darker than the fill. A one-pixel
-// shift either way is allowed, as the picture's fractional position can move the
-// button's own origin.
-func iconInkMatch(img *image.RGBA, rect ui.Rect, id string) (matched, solid int) {
-	asset := icons.Fine(id).Image(16, 16, color.Black)
-	left := int(math.Round(float64(rect.X))) + (30-16)/2
-	top := int(math.Round(float64(rect.Y))) + (30-16)/2
-	for dy := -1; dy <= 1; dy++ {
-		for dx := -1; dx <= 1; dx++ {
-			m, s := 0, 0
-			for y := 0; y < 16; y++ {
-				for x := 0; x < 16; x++ {
-					if asset.RGBAAt(x, y).A < 200 {
-						continue
-					}
-					s++
-					if rgbaAt(img, left+x+dx, top+y+dy).R < 170 {
-						m++
-					}
-				}
-			}
-			if m > matched {
-				matched, solid = m, s
+// markInk reads a mark's painted ink: the pixel furthest from the plate, how
+// many pixels the mark inked, and how many the asset's own alpha covers. The
+// furthest pixel is the full-coverage stroke, so comparing it with the token's
+// ink proves the colour; the coverage count proves a glyph of the asset's size
+// was drawn.
+func markInk(img *image.RGBA, rect ui.Rect, asset *ui.SVG, fill ui.Color) (extreme ui.Color, inked, coverage int) {
+	const glyph = actionbutton.IconSize
+	icon := asset.Image(int(glyph), int(glyph), color.Black)
+	for y := 0; y < int(glyph); y++ {
+		for x := 0; x < int(glyph); x++ {
+			if icon.RGBAAt(x, y).A >= 64 {
+				coverage++
 			}
 		}
 	}
-	return matched, solid
+	best := -1
+	for dy := -1; dy <= int(rect.H)-int(glyph)+1; dy++ {
+		for dx := -1; dx <= int(rect.W)-int(glyph)+1; dx++ {
+			got := rgbaAt(img, int(rect.X)+dx, int(rect.Y)+dy)
+			if d := abs8(got.R, fill.R) + abs8(got.G, fill.G) + abs8(got.B, fill.B); d > best {
+				best, extreme = d, got
+			}
+		}
+	}
+	// Count the mark's own pixels: the ones far enough from the plate that a
+	// rounded corner's antialiasing cannot account for them.
+	for dy := -1; dy < int(rect.H)+1; dy++ {
+		for dx := -1; dx < int(rect.W)+1; dx++ {
+			got := rgbaAt(img, int(rect.X)+dx, int(rect.Y)+dy)
+			if abs8(got.R, fill.R)+abs8(got.G, fill.G)+abs8(got.B, fill.B) > 90 {
+				inked++
+			}
+		}
+	}
+	return extreme, inked, coverage
+}
+
+// TestImageActionPlateClearsTheInkFloorOverAWhitePicture is the audit's
+// measured case: the old clear-glass chip over a bright photo left the glyph at
+// fill 104 / ink 187 = 2.90:1 in dark. The over-media plate's fixed pair is
+// sampled from the real render over a white picture and must clear 4.5:1 in
+// both appearances — the white photographer's sky is the worst backdrop.
+func TestImageActionPlateClearsTheInkFloorOverAWhitePicture(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
+			h, hit := pictureHarness(t, "![white](flat.png)", flatPicture(t, color.RGBA{R: 255, G: 255, B: 255, A: 255}))
+			h.tt.SetDark(dark)
+			h.frame()
+			hoverPicture(h, hit)
+			action, ok := h.tt.Find(locales.ImagePreviewTitle())
+			if !ok {
+				t.Fatalf("the image action is missing; labels=%v", h.tt.Texts())
+			}
+			img := h.tt.Image()
+			fill := rgbaAt(img, int(action.X)+4, int(action.Y+action.H/2))
+			// The plate is black 62 % over the white picture: 97. The audited
+			// pair was fill 104 / ink 187 (2.90:1) on the old glass.
+			if fill.R < 94 || fill.R > 100 || fill.G != fill.R || fill.B != fill.R {
+				t.Fatalf("plate fill over white = %+v, want the fixed black 62%% (97)", fill)
+			}
+			ink := ui.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(fill)
+			ratio := contrastPair(ink, fill)
+			if ratio < 4.5 {
+				t.Fatalf("glyph contrast = %.2f:1 (fill %d, ink %d), want at least 4.5:1", ratio, fill.R, ink.R)
+			}
+			// The measured pair: 97 / 242 is 5.56:1.
+			if ink.R < 238 || ink.R > 246 {
+				t.Fatalf("composited ink = %d, want the plate's white 92%% over 97 (242)", ink.R)
+			}
+		})
+	}
+}
+
+// contrastPair is the WCAG relative-luminance ratio of two opaque colours.
+func contrastPair(a, b ui.Color) float64 {
+	la, lb := relLuminance(a), relLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+func relLuminance(c ui.Color) float64 {
+	channel := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*channel(c.R) + 0.7152*channel(c.G) + 0.0722*channel(c.B)
 }
 
 func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
@@ -224,7 +283,7 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	}
 	// The row is exactly two actions: the slot a third would take, one gap and
 	// one button left of the source, is still the picture.
-	third := rgbaAt(h.tt.Image(), int(source.X)-30-6+15, int(source.Y)+15)
+	third := rgbaAt(h.tt.Image(), int(source.X-actionbutton.DefaultSize-blockactions.Gap+12), int(source.Y)+12)
 	if third != ui.RGB(picture.R, picture.G, picture.B) {
 		t.Fatalf("a third action is drawn left of the source action: %+v, want the picture", third)
 	}
@@ -234,11 +293,15 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	box := pictureWindowBox(h, hit)
 	button := max(h.e.lk.size*1.4, 22)
 	oldAlign := ui.Rect{X: box.X + box.W - button*2 - 4, Y: box.Y + 4, W: button, H: button}
+	// The source action now owns the old chip's upper left; click the corner
+	// of the old box that no control of the family reaches, so the check is
+	// about the align gesture and not about a legitimate neighbour.
+	click := ui.Point{X: oldAlign.X + oldAlign.W - 2, Y: oldAlign.Y + oldAlign.H - 2}
 	before, ok := standaloneImageX(hit.leaf)
 	if !ok {
 		t.Fatal("the picture has no layout rectangle")
 	}
-	h.tt.ClickAt(oldAlign.X+oldAlign.W/2, oldAlign.Y+oldAlign.H/2)
+	h.tt.ClickAt(click.X, click.Y)
 	h.frame()
 	h.frame()
 	hit = h.e.imageHits[0]
@@ -353,4 +416,11 @@ func TestInsertedAndOpenedImageIsCentred(t *testing.T) {
 			}
 		})
 	}
+}
+
+func abs8(a, b uint8) int {
+	if a > b {
+		return int(a - b)
+	}
+	return int(b - a)
 }

@@ -403,16 +403,6 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}, Color: theme.SidebarIconQuiet(e.lk.dark), Radius: 1}, false)
 		}
 	}
-	if v.label != "" && !v.reveal && v.panel {
-		size := e.lk.size
-		sp := ui.Span{Text: v.label, Size: size * 0.7, Color: e.lk.muted.Alpha(0.75)}
-		w, _ := p.MeasureText(0, sp)
-		lx := x + u.w - w - size*0.6
-		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: lx, Y: y + size*.35}, Text: sp}, true)
-		if isMermaid(u) {
-			e.paintDiagramToggle(p, u, lx, y)
-		}
-	}
 }
 
 // paintLayout adapts the cached, already-shaped visible layout into the
@@ -575,31 +565,6 @@ func (e *Editor) paintInlineCodeBoxes(p *ui.Painter, u *leaf, v *leafView, x, y 
 		for _, overlay := range overlays {
 			e.addRenderOverlay(overlay, false)
 		}
-	}
-}
-
-// paintDiagramToggle draws the control at a Mermaid block's corner that
-// shows its source, or brings its diagram back, a faint pill under it
-// while the pointer is there.
-func (e *Editor) paintDiagramToggle(p *ui.Painter, l *leaf, labelX, top float32) {
-	action := locales.EditorSourceAction()
-	if l.view != nil && l.view.diagramModel == nil {
-		action = locales.EditorChartAction()
-	}
-	size := e.lk.size * 0.7
-	sp := ui.Span{Text: action, Size: size, Color: e.lk.accent}
-	w, h := p.MeasureText(0, sp)
-	x := labelX - w - e.lk.size*0.8
-	y := top + e.lk.size*0.35
-	hot := e.pointerY >= l.y && e.pointerY <= l.y+e.lk.size*1.4 &&
-		e.pointerX >= l.x && e.pointerX <= l.x+l.w
-	overlays := make([]render.Overlay, 0, 2)
-	if hot {
-		overlays = append(overlays, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: x - 4, Y: y - 2, W: w + 8, H: h + 4}, Color: e.lk.accent.Alpha(0.12), Radius: 4})
-	}
-	overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: x, Y: y}, Text: sp})
-	for _, overlay := range overlays {
-		e.addRenderOverlay(overlay, true)
 	}
 }
 

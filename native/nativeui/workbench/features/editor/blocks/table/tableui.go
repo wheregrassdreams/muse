@@ -10,6 +10,8 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	render "muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
@@ -109,18 +111,26 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				near := hitBounds.Contains(viewport.X+pointer.X, viewport.Y+pointer.Y-frame.ScrollY)
 				// A drag's pointer still fills a box, but it is not a hover:
 				// the plate stays dark while something is dragged past it.
-				if (over || near) && !ctx.HoverSuppressed() {
+				shown := (over || near) && !ctx.HoverSuppressed()
+				background, _ := tableControlColors(dark)
+				// The plus is a control mark, so it takes the family's quiet
+				// glyph ink rather than the table furniture's lighter tone
+				// (which measures under the 3:1 non-text floor on the plate).
+				ink := tabletheme.SidebarIconQuiet(dark)
+				if shown {
 					ctx.After(40 * time.Millisecond)
 					el.Draw(func(p *ui.Painter, r ui.Rect) {
-						colors := tabletheme.MarkdownColors(dark)
-						bg := ui.RGBA(colors.TableControlBackground.R, colors.TableControlBackground.G, colors.TableControlBackground.B, float32(colors.TableControlBackground.A)/255)
-						ink := ui.RGBA(colors.TableControlInk.R, colors.TableControlInk.G, colors.TableControlInk.B, float32(colors.TableControlInk.A)/255)
-						p.Fill(r, bg, min(r.W, r.H)/2)
-						cx, cy := r.X+r.W/2, r.Y+r.H/2
-						p.Fill(ui.Rect{X: cx - 4, Y: cy - 1, W: 8, H: 2}, ink, 1)
-						p.Fill(ui.Rect{X: cx - 1, Y: cy - 4, W: 2, H: 8}, ink, 1)
+						p.Fill(r, background, min(r.W, r.H)/2)
 					})
 				}
+				// The plus is the family's registered mark at 2.0, not two
+				// hand-drawn rects: 12 DIP is Lucide's own weight on the grid.
+				el.Children(func() {
+					ui.Row(ctx).Fill().Justify(ui.Center).AlignItems(ui.Center).IgnoreInput(true).Children(func() {
+						icon := ui.Icon(ctx, icons.PlusMark()).Size(12, 12).TextColor(ink)
+						reveal.Control(icon, shown)
+					})
+				})
 				if el.Clicked() {
 					kind := AddRow
 					if column {

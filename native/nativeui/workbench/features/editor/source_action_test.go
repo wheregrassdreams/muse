@@ -10,13 +10,15 @@ import (
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/actionbutton"
 	"muse/nativeui/workbench/framework/components/blockactions"
+	"muse/nativeui/workbench/framework/components/icons"
 	"muse/theme"
 )
 
 // TestTableSourceActionIsTheSharedButton: a table's source control is the
-// shared 30 DIP block action, not a glyph: the code-xml icon in the token's
-// translucent paper, inside the table's own top-right corner — inset from its
-// top and right edges, clear of the column handles and the add-column button.
+// shared 24 DIP block action, not a glyph: the registered code-xml mark in the
+// family's paper plate, inside the table's own top-right corner — inset from
+// its top and right edges, clear of the column handles and the add-column
+// button.
 func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	const src = "| 甲 | 乙 |\n| --- | --- |\n| a | b |"
 	h := newHarness(t, src)
@@ -45,7 +47,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	tableWidth := tableViewportWidth(tbl)
 	tableRight := tableLeft + tableWidth
 	tableBox := ui.Rect{X: tableLeft, Y: tableTop, W: tableWidth, H: tbl.h}
-	want := ui.Rect{X: tableRight - inset - actionbutton.DefaultSize, Y: tableTop + inset, W: 30, H: 30}
+	want := ui.Rect{X: tableRight - inset - actionbutton.DefaultSize, Y: tableTop + inset, W: actionbutton.DefaultSize, H: actionbutton.DefaultSize}
 	if !rectNear(action, want) {
 		t.Fatalf("source action = %+v, want %+v (table box %+v)", action, want, tableBox)
 	}
@@ -74,19 +76,20 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 
 	img := h.tt.Image()
 	page := rgbaAt(img, 900, 600)
-	// On the light page the regular glass rounds within a pixel of the old
-	// paper blend; the dark test below is where the material itself shows.
-	wantFill := frostedFill(t, page, false, actionbutton.FrostRegular)
-	fill := rgbaAt(img, int(math.Round(float64(action.X)))+5, int(math.Round(float64(action.Y+action.H/2))))
+	// The table is on paper, so the plate is the page's paper at 72 %: a flat
+	// chip whose fill is the page it sits on.
+	wantFill := theme.Paper(false).Alpha(actionbutton.FillOpacity).Over(page)
+	fill := rgbaAt(img, int(math.Round(float64(action.X)))+4, int(math.Round(float64(action.Y+action.H/2))))
 	if fill != wantFill {
-		t.Fatalf("source action fill = %+v, want the token's regular glass %+v over the page", fill, wantFill)
+		t.Fatalf("source action fill = %+v, want the paper plate %+v over the page", fill, wantFill)
 	}
-	matched, solid := iconInkMatch(img, action, "code-xml")
-	if solid == 0 {
-		t.Fatal("the code-xml icon has no coverage")
+	extreme, inked, coverage := markInk(img, action, icons.SourceMark(), wantFill)
+	wantInk := theme.SidebarIcon(false).Over(wantFill)
+	if abs8(extreme.R, wantInk.R) > 12 || abs8(extreme.G, wantInk.G) > 12 || abs8(extreme.B, wantInk.B) > 12 {
+		t.Fatalf("fullest glyph pixel = %+v, want the icon ink %+v", extreme, wantInk)
 	}
-	if matched*10 < solid*9 {
-		t.Fatalf("%d of %d solid code-xml pixels are inked, want at least 90%%", matched, solid)
+	if inked < coverage/2 {
+		t.Fatalf("%d inked pixels, want at least half the code-xml asset's %d", inked, coverage)
 	}
 
 	// The click shows the table as its Markdown, keeps the caret, and the same
@@ -183,31 +186,10 @@ func rectsOverlap(a, b ui.Rect) bool {
 	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
 }
 
-// frostedFill draws one shared action button over backdrop and returns its
-// centre, so a caller's row can be compared with the glass of its own colour:
-// a row still on paper paints the plain paper blend instead.
-func frostedFill(t *testing.T, backdrop ui.Color, dark bool, frost actionbutton.Frost) ui.Color {
-	t.Helper()
-	appearance := ui.LightTheme()
-	if dark {
-		appearance = ui.DarkTheme()
-	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, appearance).Fill().Background(backdrop).Children(func() {
-			actionbutton.Render(c, actionbutton.Model{
-				Key: "frost", Label: "Frost", Shape: actionbutton.Squircle, Frost: frost,
-			}).Absolute().Left(20).Top(20)
-		})
-	}, 100, 100)
-	tt.SetScale(1)
-	return rgbaAt(tt.Image(), 35, 35)
-}
-
-// TestTableSourceActionIsFrosted: the source row sits over the page, so it
-// wears regular glass, not the plain paper fill. On the light page the two
-// tones round within a pixel of each other; on the dark one the glass lifts
-// the fill away from the paper, which is where the test looks.
-func TestTableSourceActionIsFrosted(t *testing.T) {
+// TestTableSourceActionIsOnThePaperPlate: the table's row sits on the page,
+// so its plate is paper, not a material that samples the backdrop. In dark
+// the plate is the raised dark paper the family uses on every block.
+func TestTableSourceActionIsOnThePaperPlate(t *testing.T) {
 	const src = "| 甲 | 乙 |\n| --- | --- |\n| a | b |"
 	h := newHarness(t, src)
 	h.tt.SetDark(true)
@@ -231,17 +213,12 @@ func TestTableSourceActionIsFrosted(t *testing.T) {
 	x := int(math.Round(float64(action.X)))
 	y := int(math.Round(float64(action.Y + action.H/2)))
 	backdrop := rgbaAt(img, x-4, y)
-	got := rgbaAt(img, x+5, y)
-	want := frostedFill(t, backdrop, true, actionbutton.FrostRegular)
-	// The paper fill a non-frosted row would paint, to prove this is not it.
+	got := rgbaAt(img, x+4, y)
 	paper := theme.Paper(true).Mix(ui.RGB(255, 255, 255), actionbutton.DarkPaperLift)
-	plain := paper.Alpha(actionbutton.FillOpacity).Over(backdrop)
-	if got == plain {
-		t.Fatalf("source action fill = %+v, the plain paper blend: the row is not frosted", got)
-	}
+	want := paper.Alpha(actionbutton.FillOpacity).Over(backdrop)
 	for _, channel := range [][2]uint8{{got.R, want.R}, {got.G, want.G}, {got.B, want.B}} {
 		if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {
-			t.Fatalf("source action fill = %+v, want the token's regular glass %+v over %+v", got, want, backdrop)
+			t.Fatalf("source action fill = %+v, want the raised dark paper at 72%% %+v", got, want)
 		}
 	}
 }

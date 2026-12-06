@@ -9,6 +9,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/blockactions"
 )
 
 // wideDiagram is a Mermaid graph wider than the editor's column: pele lays a
@@ -71,6 +73,72 @@ func TestDiagramPreviewExportsNeutralSnapshotWithoutEditingDocument(t *testing.T
 	}
 	if h.e.Source() != beforeSource || h.e.Session.Selection() != beforeSelection {
 		t.Fatalf("preview changed document state: source equal=%v selection=%+v want %+v", h.e.Source() == beforeSource, h.e.Session.Selection(), beforeSelection)
+	}
+}
+
+// TestDiagramPreviewIsAVisibleBlockAction: the corner that used to be a live,
+// invisible hit rect is the family's fullscreen mark at the block's own
+// top-right, inset 8 — with a name, a tooltip and a Tab stop — and a press
+// outside that mark no longer opens the preview.
+func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
+	h, l := diagramHarness(t)
+	var gotSource string
+	opts := h.e.Options()
+	opts.OnDiagramPreview = func(source string, result diagrams.Result) { gotSource = source }
+	h.e.SetOptions(opts)
+	h.frame()
+	h.frame()
+	action, ok := h.tt.Find(locales.EditorDiagramPreviewAction())
+	if !ok {
+		t.Fatalf("the preview action is missing; labels=%v", h.tt.Texts())
+	}
+	// The mark is the row's second action: the mode chip owns the corner, the
+	// fullscreen mark sits one step to its left, and the row itself ends on the
+	// family anchor — the block's own top-right, inset 8.
+	mode, ok := h.tt.Find("mermaid · " + locales.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
+	}
+	anchorRight := h.e.elemRect.X + l.x + l.w - blockactions.DefaultPadding
+	if !rectNear(ui.Rect{X: anchorRight - mode.W, Y: mode.Y, W: mode.W, H: mode.H}, mode) {
+		t.Fatalf("the mode chip = %+v, want the row's right edge on the anchor %v", mode, anchorRight)
+	}
+	if !rectNear(action, ui.Rect{X: mode.X - blockactions.Gap - actionbutton.DefaultSize, Y: mode.Y, W: actionbutton.DefaultSize, H: actionbutton.DefaultSize}) {
+		t.Fatalf("preview action = %+v, want the slot left of the mode chip %+v", action, mode)
+	}
+	if action.Y != h.e.elemRect.Y-h.e.scroll.Y+l.y+blockactions.DefaultPadding {
+		t.Fatalf("the row's top = %v, want the block's inset 8", action.Y)
+	}
+	info, ok := h.tt.Access(locales.EditorDiagramPreviewAction())
+	if !ok {
+		t.Fatal("the preview mark has no accessible name")
+	}
+	if !info.Focusable {
+		t.Fatal("the preview mark is not a Tab stop")
+	}
+	if info.Description != locales.EditorDiagramPreviewAction() {
+		t.Fatalf("preview tooltip = %q, want its name", info.Description)
+	}
+	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.frame()
+	if want := strings.TrimSuffix(strings.TrimPrefix(wideDiagram, "```mermaid\n"), "\n```"); gotSource != want {
+		t.Fatalf("preview source = %q, want %q", gotSource, want)
+	}
+
+	// The old invisible rect reached above the mark; on a fresh block a press
+	// there must not open the preview any more (it may still be the painted
+	// source toggle's area, which is a control of its own).
+	h2, _ := diagramHarness(t)
+	var got2 string
+	opts2 := h2.e.Options()
+	opts2.OnDiagramPreview = func(source string, result diagrams.Result) { got2 = source }
+	h2.e.SetOptions(opts2)
+	h2.frame()
+	h2.frame()
+	h2.tt.ClickAt(action.X+action.W/2, action.Y-4)
+	h2.frame()
+	if got2 != "" {
+		t.Fatalf("a press above the mark opened the preview: %q", got2)
 	}
 }
 
@@ -203,49 +271,51 @@ func TestDiagramPans(t *testing.T) {
 	}
 }
 
-// TestDiagramToggleSource checks that the control in a diagram's corner
-// shows its Mermaid source, and brings the diagram back.
+// TestDiagramToggleSource checks the mode chip in the diagram's action row:
+// it shows the source, says the state with the family's Selected fill, and is
+// the same control that brings the chart back.
 func TestDiagramToggleSource(t *testing.T) {
-	h, l := diagramHarness(t)
-	size := h.e.lk.size
-	x := l.x + l.w - size*0.6 - 1
-	y := l.y + size*0.7
-	if got := h.e.diagramToggleAt(x, y); got != l {
-		t.Fatal("the source control is not in the diagram's corner")
-	}
-	h.tt.Move(x, y)
-	if h.e.cursor != ui.CursorPointer {
-		t.Fatalf("the pointer over the source control is %v, want a hand", h.e.cursor)
-	}
-
+	h, _ := diagramHarness(t)
 	caret := h.e.Caret()
-	h.tt.ClickAt(x, y)
+	sourceName := "mermaid · " + locales.EditorSourceAction()
+	source, ok := h.tt.Find(sourceName)
+	if !ok {
+		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
+	}
+	if source.H != actionbutton.DefaultSize {
+		t.Fatalf("mode chip height = %v, want the row's %v", source.H, actionbutton.DefaultSize)
+	}
+	info, ok := h.tt.Access(sourceName)
+	if !ok || !info.Focusable {
+		t.Fatalf("the mode chip is not a named Tab stop: %+v", info)
+	}
+	h.tt.ClickAt(source.X+source.W/2, source.Y+source.H/2)
 	h.frame()
 	if h.e.Caret() != caret {
-		t.Fatalf("the control moved the caret from %d to %d", caret, h.e.Caret())
+		t.Fatalf("the chip moved the caret from %d to %d", caret, h.e.Caret())
 	}
-	// The leaves are built again when the block changes what it shows.
-	l = blockOfKind(h, kCode)
+	l := blockOfKind(h, kCode)
 	if l == nil || l.view == nil || l.view.diagramModel != nil {
 		t.Fatal("the block still draws its diagram after showing the source")
 	}
 	if !strings.Contains(l.view.disp.text, "```") {
 		t.Fatalf("the source shows %q, without its fence", l.view.disp.text)
 	}
-
-	// With the source showing, the same control brings the diagram back,
-	// and the caret is still where it was.
-	x = l.x + l.w - size*0.6 - 1
-	y = l.y + size*0.7
-	if got := h.e.diagramToggleAt(x, y); got != l {
-		t.Fatal("the diagram control is not in the source block's corner")
+	chartName := "mermaid · " + locales.EditorChartAction()
+	chart, ok := h.tt.Find(chartName)
+	if !ok {
+		t.Fatalf("the chart chip is missing; labels=%v", h.tt.Texts())
 	}
-	h.tt.ClickAt(x, y)
+	state, ok := h.tt.Access(chartName)
+	if !ok || !state.Checked {
+		t.Fatalf("the chart chip does not show the selected state: %+v", state)
+	}
+	h.tt.ClickAt(chart.X+chart.W/2, chart.Y+chart.H/2)
 	for i := 0; i < 2; i++ {
 		h.frame()
 	}
 	if h.e.Caret() != caret {
-		t.Fatalf("the control moved the caret from %d to %d", caret, h.e.Caret())
+		t.Fatalf("the chip moved the caret from %d to %d", caret, h.e.Caret())
 	}
 	l = blockOfKind(h, kCode)
 	if l == nil || l.view == nil || l.view.diagramModel == nil {

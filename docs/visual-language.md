@@ -64,7 +64,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | a 3 DIP band between a card's edge and its scrollbar | the card padding | 13 |
 | `#1e1e1e` showing under `#202020`, or `#141414` as the flat tab strip | the window's surfaces | 14 |
 | one rounded fill behind a badge + name + chevron | a hover pill | 15 |
-| a 30 DIP translucent icon button at a block's corner | the action row | 16 |
+| a 24 DIP plated mark, or its language chip, at a block's corner | the action row | 16 |
 | 180 / 170 / 150 / 120 ms | motion | 17 |
 | three rounded bars holding a paragraph's shape | the skeleton | 18 |
 | a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
@@ -939,65 +939,88 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 
 ## 16. 动作行 / Action row
 
-**意图 / Intent** — a block's actions float in its top-right corner as small,
-translucent, hairline-bordered buttons; on paper they are a light chip, over a
-picture they are clear glass, over the page they are regular glass — never a
-solid toolbar.
+**意图 / Intent** — a block's own actions are **one rank and one anchor**: the
+row-action step the inspector already uses, at the block's own top-right, inset
+8, over its face. A **plate**, not a material, separates the control from what
+is under it: the page's paper where the backdrop is ours, the over-media plate
+where the backdrop is a picture. There is no glass in this family;
+`plugins/glass` has no call site.
 
-**When** — while an image block is hovered or selected (preview + source), while
-a table is hovered (source), and the image preview's toolbar. **Not** on a block
-too small to hold the row (an image narrower than 82 DIP, a table shorter than
-30 + 2 × 8), **not** when the corner has scrolled out of the viewport (the row is
-an overlay and is not clipped by the document), and **no frost on flat paper** —
-there the button is the paper chip, and glass over paper has nothing to blur.
+**When** — while a picture, a table or a math block is hovered, holds the caret
+or shows its source; **always** while a fenced block shows its language or its
+mode, because that is a state as well as an action (§24g rule 4). Not on a block
+too small to hold the row, and never as a solid toolbar.
 
 **Form** —
 
-- button side **30 DIP** (`actionbutton.DefaultSize`; a caller may pass 24/28 but
-  none does today), icon **16 DIP** (`icons.Fine`, a thin 24-unit asset), squircle
-  radius **10** (`size / 3`); a circle (the one solo button, a close) is
-  `size / 2`.
-- flat paper: fill `Paper` × **0.72** opacity, border 1 `PaperBorder`, a
-  `(x 0, y 1, blur 2)` shadow at black 12 % light / 35 % dark; hover **0.88**,
-  pressed **0.96**.
-- selected: accent fill **0.12**, accent border **0.30**, icon on the accent;
-  hover/press deepen to 0.18 / 0.24. Danger mixes red at 0.14 / 0.22 with a
-  0.35 border and owns the ink.
-- frost: `FrostClear` over a photograph or the dark image backdrop (the image
-  row, the image preview toolbar); `FrostRegular` over the page (the table's
-  source row); `FrostNone` on flat paper. Frost keeps the same paper tint as its
-  alpha, and *lifts* it (+0.04 hover, +0.08 press) instead of turning the fill
-  more solid; the pane grows on `Interactive`.
-- row: gap **6**, inset **8** from the block's top/right, buttons listed
-  right-to-left so the first action is nearest the corner.
+- **rank**: side **24** (`actionbutton.DefaultSize`), corner **6**
+  (`size / 4`), glyph **14** (`IconSize`) from the registered or catalog set at
+  its own **2.0** stroke. 24 is also WCAG 2.2 SC 2.5.8's pointer target. At 14
+  DIP a 1.5 stroke would be 0.875 DIP, so the old `icons.Fine` weight is gone
+  from every control.
+- **row**: gap **4**, inset **8** from the block's box; the first action listed
+  is nearest the corner, drawn right to left.
+- **paper plate**: `Paper` × **0.72**, 1 DIP `PaperBorder`, `(0,1,2)` shadow;
+  hover **0.88**, press **0.96**. This is the old `FrostNone`, and it is now the
+  default on the page, in a panel and over a table.
+- **over-media plate**: fill black **62 %**, ink white **92 %**, 1 DIP white
+  **12 %** hairline, no blur; hover ink white **100 %**, press fill **68 %**. The
+  fixed pair measures **5.56:1** over a white photograph (fill 97 / ink 242),
+  **11.8:1** over mid grey and **17.9:1** over black, in both appearances — the
+  glyph clears 4.5:1 *by construction*, not by the pixels behind it.
+- **text chip**: the same height, corner, plate and states, with a word instead
+  of a glyph — 12 DIP / 500 in `TextMuted` (5.57:1 on paper). A selected chip
+  keeps **text ink** (accent ink on paper is 3.93:1, under the words floor) and
+  says the state with the accent fill 0.12 and border 0.30.
+- **selected mark**: accent fill 0.12, border 0.30, ink accent; danger keeps its
+  red ink and mixes its tint into the paper.
 
-**Where** — `native/nativeui/workbench/framework/components/actionbutton/actionbutton.go`:
-`DefaultSize`, `IconSize`, `RadiusDivisor`, `FillOpacity`, `Frost*`,
-`Selected*`, `Danger*`, `Render`;
-`native/nativeui/workbench/framework/components/blockactions/blockactions.go`:
-`DefaultPadding`, `Gap`, `Render`;
-`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`
-(`FrostClear`), `tableSourceActionsView` (`FrostRegular`);
-`native/nativeui/workbench/features/imagepreview/view.go:toolbarButton`.
+**Where** —
+
+- `native/nativeui/workbench/framework/components/actionbutton`:
+  `DefaultSize` 24, `IconSize` 14, `RadiusDivisor` 4, `FillOpacity`,
+  `MediaFillOpacity` / `MediaInkOpacity` / `MediaBorderOpacity`, `Selected*`,
+  `Danger*`, `Render`, `RenderChip`, `ChipWidth`;
+  tests `TestTheRankIsTwentyFourAtSix`,
+  `TestTheMarkIsTheRegisteredGlyphAtFourteen`,
+  `TestTheMediaPlateKeepsTheGlyphAboveTheFloor`.
+- `components/blockactions`: `DefaultPadding` 8, `Gap` 4, `Width`, `Render`;
+  test `TestActionsSitInOneRightAlignedRow`, `TestATextChipSitsInTheSameRow`.
+- call sites: `features/editor/virtual_view.go` — `imageActionsView` (media
+  plate), `tableSourceActionsView` (paper), `fencedActionsView` (the language
+  chip and Mermaid's mode + fullscreen), `mathActionsView` (the source mark).
+- the viewer row is a *different* rank, §14's chrome: `components/controlrow`
+  at 28 / r7 / 16 at 2.0 / gap 2 / readout 40 at 13, worn by the image page, the
+  image preview and the diagram preview.
+- editor tests: `TestEveryBlockActionIsOneRank`,
+  `TestImageActionPlateClearsTheInkFloorOverAWhitePicture`,
+  `TestCodeFenceLanguageIsANamedChip`, `TestMathHasItsSourceRow`,
+  `TestDiagramPreviewIsAVisibleBlockAction`, `TestDiagramToggleSource`.
 
 **Divergence** —
 
-- **The buttons are 30 DIP, not 24/28.** The circulating "16 DIP icons in 24/28
-  DIP buttons" does not match: both the block row and the image-preview toolbar
-  use `DefaultSize` 30 with a 16 DIP icon. 24/28 exist nowhere in the action
-  chrome (the tab bar's controls are 24/26, a different family).
-- **Two row implementations**: `blockactions` composes the row (inset, gap,
-  reverse order, overlay, theme flip) and `imagepreview` reuses only the button,
-  with its own `toolbarGap` 8 and a fixed 4 × 30 + readout width. A change to the
-  row's gap or inset will not reach the preview toolbar.
-- **`Selected` is dead state**: `actionbutton.Model.Selected` is implemented
-  (accent 0.12 / border 0.30) and no current caller sets it. The first caller to
-  use it will be inventing the semantic, not reusing one.
-- The image row is placed on the picture's box, the table's on `tableViewportWidth`
-  (the *visible* box, not the table's full width), so a table with horizontally
-  hidden columns puts its button at the visible right edge. That is deliberate
-  (the button must not leave the viewport) but it means "top-right of the block"
-  has two definitions.
+- **Two reveal rules, one family.** A language or a mode is a state, so the code
+  and Mermaid chips are always visible; the table, image and math rows appear
+  on hover or while the block holds the caret. The rank, plate and anchor are
+  the same; the difference is §24g rule 4, not a second family.
+- **The code chip overlaps the panel's first line.** A 24 DIP plate at inset 8
+  starts at 8 and ends at 32, inside the panel's 12.25 DIP top padding and over
+  the first line's tail. No reserved right inset was added to the code layout,
+  so a long first line runs under the chip.
+- **Math's face is the whole column.** The formula is centred inside the block
+  box, so its mark stands at the column's right edge, roughly the page gutter
+  from the formula. The block, not the formula, is the anchor; the row is still
+  the one documented gesture.
+- **The table's anchor hugs `min(column, table width)`.** For a table wider than
+  the column the chip stays at the column's right edge while the drawn table
+  continues (the button must stay visible); this is scroll-independent, but it
+  means the chip can sit inside the last header cell. The audit's reserved
+  header inset (P1-5) is **not** done.
+- **The table's other chrome is still painted furniture.** The 12×24 kebab, the
+  24 DIP edge plates and the six-dot grips keep `TableControlBackground/Ink`
+  (P2-5); the edge plus is now `icons.PlusMark()` at 12 DIP.
+- **The lightbox's readout ink** is `SidebarIconQuiet(true)` on the scrim, the
+  same rung as the page's row, rather than the old white 70 %.
 
 ## 17. 动效语言 / Motion
 

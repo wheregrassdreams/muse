@@ -956,6 +956,10 @@ func (e *Editor) sync() {
 		case e.leaves[i].kind == kCode:
 			// A block of code shows its source in place, fence and all: its
 			// view asks sourceOpen (see codeView).
+		case e.leaves[i].kind == kMath:
+			// Math shows its TeX in place too: the source action is the
+			// CapSourceView its block always declared, and mathView asks
+			// sourceOpen (see mathView).
 		case !e.pictureBlock(e.leaves[i]):
 			e.sourceOK = false
 			e.sourceTable = false

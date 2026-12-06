@@ -1139,9 +1139,6 @@ func (e *Editor) hitTest(x, y float32) int {
 		return e.hitUnit(best, e.unitView(best, e.Caret()), x, y)
 	}
 	v := e.unitView(l, e.Caret())
-	if l.kind == kCode && v.label != "" {
-		// The label of the language: to the info string.
-	}
 	return e.hitUnit(l, v, x, y)
 }
 

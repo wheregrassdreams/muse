@@ -222,7 +222,6 @@ type leafView struct {
 	block  *object
 	bx, by float32
 	// label is a code block's language, drawn in its corner.
-	label string
 	// reveal tells a block showing its source because the caret is in
 	// it: a rule, a formula, a fence's info string.
 	reveal bool
@@ -810,10 +809,7 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		inner = max(width, 40)
 		b.width = inner
 	}
-	v := &leafView{panel: !l.whole, tx: padX, ty: padY, label: l.language()}
-	if l.whole {
-		v.label = ""
-	}
+	v := &leafView{panel: !l.whole, tx: padX, ty: padY}
 	plain := ui.Span{Color: e.lk.text}
 	// The block's source shows: its control was used on it, or the caret is
 	// on its fence's info string. Then the fence closes the block on screen
@@ -985,7 +981,9 @@ func (e *Editor) codeText(l *leaf) string {
 // typeset formula while the caret is in it.
 func (e *Editor) mathView(l *leaf, width float32, at int, withCompose bool) *leafView {
 	caretIn := at >= 0
-	sourceTargeted := sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false)
+	// The block's own source action opens the TeX, as a code fence's opens its
+	// fence: CapSourceView is the fact, sourceOpen is the state.
+	sourceTargeted := e.sourceOpen(l) || sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false)
 	tex := e.codeText(l)
 	obj := e.mathBlockObject(tex, 0)
 	if sourceTargeted && !caretIn {

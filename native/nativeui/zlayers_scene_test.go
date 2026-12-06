@@ -108,12 +108,12 @@ func TestZLayerOverlapOrder(t *testing.T) {
 	handleAlone := image.Pt(465, 70)       // below the band, clear of the button
 	handleInBand := image.Pt(465, 46)      // the same handle, inside the page's band
 	handleBelowBand := image.Pt(465, 74)   // its foot, below the band
-	toolbarOverHandle := image.Pt(488, 70) // the button, on the handle
-	edgeOverToolbar := image.Pt(505, 76)   // the cut edge, on the button
+	toolbarOverHandle := image.Pt(492, 60) // the button, on the handle
+	edgeOverToolbar := image.Pt(505, 60)   // the cut edge, on the button
 	edgeOverHandle := image.Pt(492, 46)    // the cut edge, on the handle
 	edgeInBand := image.Pt(500, 40)        // the cut edge, inside the band
 	edgeBelow := image.Pt(500, 120)        // the cut edge, below the band
-	toolbarInBand := image.Pt(497, 63)     // the button's glyph, inside the band
+	toolbarInBand := image.Pt(495, 61)     // the button's glyph, inside the band
 
 	blue := func(c color.RGBA) int { return int(c.B) - int(c.R) }
 

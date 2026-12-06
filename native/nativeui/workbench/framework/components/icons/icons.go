@@ -48,6 +48,14 @@ func Lookup(id string) (*ui.SVG, bool) {
 // Fine is Lookup with a finer stroke: lucide draws at 2, and a 16 DIP icon in a
 // button reads heavy at that weight.
 //
+// It is no longer a control's weight. The block action moved to the
+// row-action rank (14 DIP at 2.0), the sidebar's 12 and 16 DIP controls take
+// their named accessors, and the one remaining caller is the grip: a drag
+// handle scaled past 15 DIP, furniture rather than a button, where lucide's
+// own 1.5 is the weight the table's hand-drawn dots grow into (see
+// components/grip.GripScaled). A new control should ask for a registered or
+// catalog mark at 2.0, not for this.
+//
 // Every catalog asset sets stroke-width on its root, which its shapes inherit;
 // Fine rewrites that one attribute and parses the result once, keeping it
 // beside Lookup's, so a frame neither parses nor re-strokes anything. It
@@ -134,6 +142,11 @@ func Info() *ui.SVG           { return must("info") }
 func More() *ui.SVG           { return must("ellipsis") }
 func ChevronDown() *ui.SVG    { return must("chevron-down") }
 
+// ChevronsUpDown is the vault switcher's mark: two chevrons facing away, at
+// Lucide's own 2.0 because the control is 12 DIP. It replaced
+// icons.Fine("chevrons-up-down"), whose 1.5 stroke is 0.75 DIP there.
+func ChevronsUpDown() *ui.SVG { return must("chevrons-up-down") }
+
 // Minus is the zoom-out bar. Lucide's asset is the shape the control means at
 // any size, and its own 2 stroke holds a 16 DIP row beside PlusMark and the
 // fullscreen brackets; a font's minus carries the font's weight instead.
@@ -143,6 +156,12 @@ func Minus() *ui.SVG { return must("minus") }
 // mark the picture preview's fit control uses, so the two surfaces name one
 // action with one glyph.
 func FitWindow() *ui.SVG { return must("maximize-2") }
+
+// SourceMark is the block action that shows a block as its Markdown source:
+// Lucide's code-xml at its own 2 stroke, the weight a 14 DIP control mark
+// needs. It replaced icons.Fine("code-xml") when the block action moved to the
+// row-action rank.
+func SourceMark() *ui.SVG { return must("code-xml") }
 
 // The sidebar toggle uses Lucide's stock panel-left glyph. The three-line
 // window variant in the reference is not part of Lucide (or the other

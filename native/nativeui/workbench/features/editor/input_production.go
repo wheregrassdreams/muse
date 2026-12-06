@@ -271,20 +271,6 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		e.toggleTaskAt(it)
 		return true
 	}
-	if l := e.diagramPreviewAt(x, y); l != nil {
-		if e.opts.OnDiagramPreview != nil && l.view != nil && l.view.diagramModel != nil {
-			e.previewDiagram(e.codeText(l))
-		}
-		return true
-	}
-	if l := e.diagramToggleAt(x, y); l != nil {
-		e.toggleDiagramSource(l)
-		return true
-	}
-	if l := e.codeLabelAt(x, y); l != nil {
-		e.toggleSource(l)
-		return true
-	}
 	if l, v, ok := e.diagramBodyAt(x, y); ok {
 		e.diagPan = &diagPan{leaf: l, start: x, from: v.diagX}
 		e.cursor = ui.CursorGrabbing
@@ -575,7 +561,7 @@ func (e *Editor) hover(x, y float32) {
 	cursor := ui.CursorText
 	if _, _, _, _, ok := e.diagramBarAt(x, y); ok {
 		cursor = ui.CursorDefault
-	} else if _, ok := e.taskBoxAt(x, y); ok || e.diagramToggleAt(x, y) != nil || e.diagramPreviewAt(x, y) != nil || e.codeLabelAt(x, y) != nil {
+	} else if _, ok := e.taskBoxAt(x, y); ok {
 		cursor = ui.CursorPointer
 	} else if _, _, ok := e.diagramBodyAt(x, y); ok {
 		cursor = ui.CursorGrab
@@ -600,10 +586,6 @@ func (e *Editor) diagramBodyAt(x, y float32) (*leaf, *leafView, bool) {
 	return nil, nil, false
 }
 
-func diagramPreviewControlRect(l *leaf, size float32) ui.Rect {
-	return ui.Rect{X: l.x + l.w - size*2.35, Y: l.y + size*0.18, W: size * 1.65, H: size * 1.25}
-}
-
 func (e *Editor) toggleDiagramSource(l *leaf) { e.toggleSource(l) }
 
 func (e *Editor) diagramBarAt(x, y float32) (*leaf, *leafView, ui.Rect, float32, bool) {
@@ -620,33 +602,6 @@ func (e *Editor) diagramBarAt(x, y float32) (*leaf, *leafView, ui.Rect, float32,
 		}
 	}
 	return nil, nil, ui.Rect{}, 0, false
-}
-
-func (e *Editor) diagramToggleAt(x, y float32) *leaf {
-	for _, l := range e.leaves {
-		if !isMermaid(l) || l.view == nil || l.view.reveal {
-			continue
-		}
-		if e.opts.OnDiagramPreview != nil && l.view.diagramModel != nil && diagramPreviewControlRect(l, e.lk.size).Contains(x, y) {
-			continue
-		}
-		if y >= l.y && y <= l.y+e.lk.size*1.4 && x >= l.x+l.w-e.lk.size*6 && x <= l.x+l.w {
-			return l
-		}
-	}
-	return nil
-}
-
-func (e *Editor) diagramPreviewAt(x, y float32) *leaf {
-	if e.opts.OnDiagramPreview == nil {
-		return nil
-	}
-	for _, l := range e.leaves {
-		if isMermaid(l) && l.view != nil && l.view.diagramModel != nil && !l.view.reveal && diagramPreviewControlRect(l, e.lk.size).Contains(x, y) {
-			return l
-		}
-	}
-	return nil
 }
 
 func (e *Editor) taskBoxAt(x, y float32) (cont, bool) {
@@ -666,20 +621,6 @@ func (e *Editor) taskBoxAt(x, y float32) (cont, bool) {
 		}
 	}
 	return cont{}, false
-}
-
-func (e *Editor) codeLabelAt(x, y float32) *leaf {
-	for _, l := range e.leaves {
-		if l.kind != kCode || !l.fenced || l.view == nil || l.view.reveal {
-			continue
-		}
-		if y >= l.y && y <= l.y+e.lk.size*1.4 && x >= l.x+l.w-e.lk.size*6 && x <= l.x+l.w {
-			if l.language() != "" || e.leafAt(e.Caret()) == l {
-				return l
-			}
-		}
-	}
-	return nil
 }
 
 func (e *Editor) pressDiagramBar(l *leaf, v *leafView, box ui.Rect, contentW float32, x, y float32) {

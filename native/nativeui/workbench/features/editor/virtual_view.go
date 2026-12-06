@@ -839,6 +839,8 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// menu the table opens still sits above it.
 		e.imageActionsView(c, b)
 		e.tableSourceActionsView(c, b)
+		e.fencedActionsView(c, b)
+		e.mathActionsView(c, b)
 		// The rail floats over the document's right edge, and follows the pointer
 		// there as an overlay does.
 		tableUI := e.tableUI()
@@ -932,16 +934,17 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	blockactions.Render(c, blockactions.Model{
 		Bounds: bounds,
 		Dark:   e.lk.dark,
-		// The row sits on the picture: clear glass keeps its colours.
-		Frost: actionbutton.FrostClear,
+		// The row sits on the picture: the over-media plate keeps its ink
+		// fixed over whatever the photograph is.
+		Plate: actionbutton.PlateMedia,
 		Actions: []blockactions.Action{
-			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
+			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
 				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
-			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
@@ -985,10 +988,10 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		blockactions.Render(c, blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
-			// The row sits over the page: regular glass frosts it.
-			Frost: actionbutton.FrostRegular,
+			// The row sits over the page: the paper plate is the separator.
+			Plate: actionbutton.PlatePaper,
 			Actions: []blockactions.Action{
-				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 					e.focusWithoutScroll()
 					e.toggleSource(l)
 				}},
@@ -996,6 +999,132 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 			Visible: true,
 		})
 	}
+}
+
+// fencedActionsView floats a fenced block's actions at the same anchor as
+// every other block action: the block's own top-right, inset 8, over its face.
+// A code fence shows the language as a text chip — a language is a noun, not an
+// icon — and that chip is the source control. A Mermaid fence adds the mode
+// chip (Source / Chart, selected while the source shows) and the fullscreen
+// mark, whose slot stays reserved while the source is open.
+func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
+	for _, l := range e.leaves {
+		if l.kind != kCode || !l.fenced || l.view == nil || !l.view.panel || l.view.reveal {
+			continue
+		}
+		lang := l.language()
+		if lang == "" {
+			continue
+		}
+		box := ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h}
+		if box.W < actionbutton.DefaultSize+2*blockactions.DefaultPadding ||
+			box.H < actionbutton.DefaultSize+2*blockactions.DefaultPadding {
+			continue
+		}
+		bounds := ui.Rect{
+			X: viewport.X + box.X,
+			Y: viewport.Y + box.Y - e.scroll.Y,
+			W: box.W,
+			H: box.H,
+		}
+		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
+			continue
+		}
+		leaf := l
+		open := e.sourceOpen(l)
+		var actions []blockactions.Action
+		if isMermaid(l) {
+			mode := locales.EditorSourceAction()
+			if open {
+				mode = locales.EditorChartAction()
+			}
+			actions = append(actions, blockactions.Action{
+				ID: "mermaid-source", Label: lang + " · " + mode, Text: mode, Selected: open,
+				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
+			})
+			actions = append(actions, blockactions.Action{
+				ID: "mermaid-preview", Label: locales.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
+				Hidden: l.view.diagramModel == nil || e.opts.OnDiagramPreview == nil,
+				Run: func() {
+					e.focusWithoutScroll()
+					e.previewDiagram(e.codeText(leaf))
+				},
+			})
+		} else {
+			actions = append(actions, blockactions.Action{
+				ID: "code-source", Label: lang + " · " + locales.EditorSourceAction(), Text: lang,
+				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
+			})
+		}
+		blockactions.Render(c, blockactions.Model{
+			Bounds: bounds,
+			Dark:   e.lk.dark,
+			// The block is a panel on the page: the paper plate separates it.
+			Plate:   actionbutton.PlatePaper,
+			Actions: actions,
+			Visible: true,
+		})
+	}
+}
+
+// mathActionsView gives math the row it never had. Its action is the one the
+// block's CapSourceView declares and no control reached: the TeX in place of
+// the typeset formula. The row shows while the block is hovered, while the
+// caret is in it, or while its source is open, so a keyboard reader who puts
+// the caret in the formula gets the Tab stop too.
+func (e *Editor) mathActionsView(c *ui.Context, viewport ui.Rect) {
+	for _, l := range e.leaves {
+		if l.kind != kMath || l.view == nil {
+			continue
+		}
+		if _, ok := e.blockCaps(l).SourceView(); !ok {
+			continue
+		}
+		if !e.mathActionsShown(l) {
+			continue
+		}
+		box := ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h}
+		if box.W < actionbutton.DefaultSize+2*blockactions.DefaultPadding ||
+			box.H < actionbutton.DefaultSize+blockactions.DefaultPadding {
+			continue
+		}
+		bounds := ui.Rect{
+			X: viewport.X + box.X,
+			Y: viewport.Y + box.Y - e.scroll.Y,
+			W: box.W,
+			H: box.H,
+		}
+		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
+			continue
+		}
+		leaf := l
+		blockactions.Render(c, blockactions.Model{
+			Bounds: bounds,
+			Dark:   e.lk.dark,
+			// The formula is drawn on the page: the paper plate separates it.
+			Plate: actionbutton.PlatePaper,
+			Actions: []blockactions.Action{
+				{ID: "math-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+					e.focusWithoutScroll()
+					e.toggleSource(leaf)
+				}},
+			},
+			Visible: true,
+		})
+	}
+}
+
+// mathActionsShown is the row's reveal rule: the block under the pointer, the
+// caret inside it, or its source open.
+func (e *Editor) mathActionsShown(l *leaf) bool {
+	if e.sourceOpen(l) {
+		return true
+	}
+	if caret := e.Caret(); caret >= l.start && caret <= l.end {
+		return true
+	}
+	return e.pointerX >= l.x && e.pointerX <= l.x+l.w &&
+		e.pointerY >= l.y && e.pointerY <= l.y+l.h
 }
 
 // tableSourceBounds returns the box whose top-right corner holds a table's

@@ -784,7 +784,7 @@ func vaultChevron(c *ui.Context, dark bool) ui.Rect {
 	icon := ui.Box(c).Size(brandChevron, brandChevron).Shrink(0).Justify(ui.Center).AlignItems(ui.Center)
 	rect := icon.Bounds()
 	icon.Children(func() {
-		ui.Icon(c, icons.Fine("chevrons-up-down")).Size(12, 12).TextColor(theme.SidebarIconQuiet(dark))
+		ui.Icon(c, icons.ChevronsUpDown()).Size(12, 12).TextColor(theme.SidebarIconQuiet(dark))
 	})
 	return rect
 }
@@ -1645,7 +1645,7 @@ func trashTarget(c *ui.Context, labels Labels, dispatch func(Action)) {
 		button = button.Size(28, 28).Padding(0)
 	}
 	button.Children(func() {
-		ui.Icon(c, icons.Fine("trash-2")).Size(16, 16).TextColor(tint)
+		ui.Icon(c, icons.TrashOpen()).Size(16, 16).TextColor(tint)
 		if label != "" {
 			ui.Text(c, label).FontSize(11).FontWeight(500).
 				TextColor(tint).SingleLine().Ellipsis("…")
