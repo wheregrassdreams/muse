@@ -1352,6 +1352,14 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 	return i
 }
 
+// folderScopeLeft is the scope box's left edge for a folder at depth: the
+	// tree's own edge for a top-level folder, one indent step per level. The
+	// expanded container's box and the collapsed folder's row target share
+	// it — two paints, one number (§24d).
+func folderScopeLeft(depth int) float32 {
+	return float32(max(depth, 0)) * rowIndent
+}
+
 const (
 	// rowInsideBand is the share of a folder row's height that means "inside
 	// this folder". The bands above and below it mean "beside it", in the
@@ -1605,7 +1613,7 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 			// The same left edge the expanded scope uses — the folder's own
 			// indent column — so toggling a folder changes the box's height
 			// alone and the frame never jumps sideways.
-			left := float32(max(row.Depth, 0)) * rowIndent
+			left := folderScopeLeft(row.Depth)
 			dnd.DropOverlay(p, ui.Rect{
 				X: box.X + left, Y: box.Y,
 				W: max(box.W-left-rowWashInset(t), 0), H: box.H,
