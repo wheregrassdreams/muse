@@ -156,3 +156,39 @@
 
 **影响面**:树作用域在文件夹行之间的过渡瞬间框会消失/冻结一帧到数帧;其余路径(悬停展开子树、收起行、根级文件行)已验证正确。
 
+
+## 九、悬置的框架性能问题:静止的非零 pose 让子树逐帧全量重画(2026-12-07,待排期修 mygo)
+
+**现象**:overview 卡的 hover 抬起(`AnimatePose{Y:-2, Scale:1.02}`)使**每一帧都全量重画整卡的文字**——即使 pose 已在终点、画面没有任何变化。基准(`BenchmarkHomeScrollHover`,30 张卡 900×680,单核):
+
+(下表为 **perf 滚动 harness 修复后** 的数字;此前 harness 的步号反了,页面被钳在顶部,所有"滚动"基准量的一直是静止页——见 §十。)
+
+| 场景(cpu p50,单核软件渲染) | 数字 |
+| --- | --- |
+| 真实滚动、指针在页头(地板) | 72.6ms |
+| 真实滚动、指针悬在卡上 + **gate** | 63.1ms(与地板同档,gate 生效) |
+| 静止悬停、抬起动画进行中(150ms 窗口) | 34.7ms |
+| 静止悬停、抬起结束 | 1.1ms |
+
+滚动卡顿的机制:页面滚动时卡从静止指针下滑过,hover 进出不断把抬起重启(每次 150ms 全量重画帧),近乎连续。** Muse 侧已修**:滚动中及滑行尾 200ms 内卡保持 rest pose(`GridState.Scrolling` gate,`hover_lift_test.go`),静止后抬起恢复;修好 harness 后量得"滚动+悬停"与"滚动"地板同档——hover 带来的超额已消失。
+
+**最小复现(mygo)**:`worktrees/mygo-muse/ui/pose_probe_test.go` 的 `BenchmarkPoseTextProbe`——一个 24 段文字的静态列,rest 0.67ms/帧 vs `AnimatePose{Y:-2}` 静止后 5.6ms/帧(8.4×),无 invalidation、无运动。profile:textForeground 60%(每字形走 `glyphSpace.inlineTransform` + `Affine.Inverse/Mul`),即字形渲染的批量快路径(`sys.JoinsGlyphs() && !moves` 的 glyphRun)没有走。
+
+**已排除**:
+- Scale 非必要——`{Y:-2}` 单独也触发(app 场景甚至更差,~122ms,markdown 自身逐帧重排版);identity pose `{Scale:1}` 不触发;
+- hover churn 非必要——动画结束、指针停着不动,每帧仍付 ~5ms;
+- `Cache()` 边界无效——加在卡上无改善(CPU 渲染下 cache 仍全量重画"to tell")。
+
+**怀疑点(mygo)**:pose 静止后 `poseM` 是常量,场景应逐帧一致、differ 应跳过;实际被逐帧重画。`showPose` 只在 `moving` 时置 `repaintFull`,静止时是谁标记 damage 未定位;differ 对 moved-only transform 的字形 op(`internal/scene/transform.go` 的 `MovedClip`/`Reshaped` 已有"只移动的变换走快路径"的意图)为何不复用,待读 `damage.go` 的 `sameGlyphs`。
+
+**修复方向**:让 settled pose 不把子树打回逐帧重画——differ 复用 moved-only transform 的字形 op,或 glyph 批量路径接受平移变换。修好后 Muse 侧的 `Scrolling` gate 可以撤掉(或留作滚动期的额外安静)。工作区 checkout:`worktrees/mygo-muse`(probe 文件已就位)。
+
+**影响面**:一切**常驻非 identity pose 的文字重表面**——卡 hover 抬起、press 挤压、任何浮层上的姿态动画;文字越多越痛(markdown 预览卡最重)。目前 Muse 用 gate 挡住滚动场景;静止悬停的 ~5ms 只在"有帧在渲染"时付出,暂不挡。
+
+## 十、滚动基准 harness 的步号反了,页面从未滚过(2026-12-07,已修,顺带量出真实地板)
+
+**现象**:`perf_bench_test.go` 的 `scrollFrames` 从 `step=-26` 起步,且在顶部把 step 重设回 `-26`——`scrollBy` 把 Y 钳在 0,**页面从未滚动过一帧**。`BenchmarkHomeScroll`/`Many`/`Resize` 与本轮全部"滚动"场景量的都是静止页(静止页 differ 跳过重画,~1ms,故从无人起疑)。已修:向下起步,到界折返。
+
+**量出的真实地板**(30 卡 900×680,单核软件渲染):真实滚动 ~47-72ms/帧。profile 几乎全是光栅(`clipCoverage` 37%、`imagePixels` 34%、`blurImage` 14%),**没有字形成本**——differ 在滚动帧复用了字形,重的是整窗重栅 + 首页的 blur/graded 带。这是 mygo 渲染器的账(GPU 下这层不在主线程),Muse 侧的 cull/窗口走查没有出现在 profile 里,按设计工作。
+
+**与 §九的关系**:用户体感"hover 时滚动卡"= 地板(始终在)+ pose 动画帧的超额(悬停进出不断重启,§九)叠加;§九的 gate 摘掉了叠加项,地板本身是下一笔账——同样记在 mygo 名下,修 GPU/栅格层,不在这轮展开。

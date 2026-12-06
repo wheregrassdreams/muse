@@ -504,6 +504,12 @@ is only the look.
   visuals, one of which is this entry; the other two are not recorded anywhere
   but their code.
 
+**Overview 卡 / Overview card** — 卡片从 overview 拖出时,跟手的副本是 toolkit 的
+拖拽影像本身(0.75 淡化);副本拖到**文件夹落点**上时等比缩到 **1/4**
+(`vaulthome.dragFolderScale`),以按住点为锚——它是整页宽,全尺寸会盖住正在判定它的
+树;手离开树的应答,副本长回原大。留在槽位里的**源卡**淡化到 **0.4**
+(`cardDraggedFade`),与编辑器块的"源位蒙纸 0.55"同一语义:留下的是被拿住,不是被丢弃。
+
 ## 8. 把手 / Grip
 
 **意图 / Intent** — six dots in the gutter are the one handle for moving a block
@@ -1679,10 +1685,21 @@ the sampling table, so the change is deliberate.
 - **左沿** = 列左缘 `+ depth×rowIndent`(chevron 列:顶层文件夹=树的左缘,每深一层缩进一步)。没有基础内距——不是图标列(`+8+depth×rowIndent`),那个 8 曾让顶层框凭空缩进一截。
 - **右沿** = 列右缘 `− rowWashInset`(与行的选区洗底共用的右侧留白)。
 - **高** = 文件夹的可见身体:展开=自己的行+子树行,收起=单行。展开/收起只变高度,框不横跳。
+- **左沿同时是命中沿**:zone 的命中区经 `DropClip` 收窄到框自己画的范围——指针落在框左侧的槽沟里,判定归**包着它的那一层**(按 indent 横向定层,不是只按高度)。行的带状判定同样:收起文件夹行在自身 indent 列以左不接 drop。
 
 **Where** — `features/sidebar/view.go`:展开文件夹容器的 `DrawOver`(画自己的身体框)与收起文件夹行的 `DrawOver`(行靶);两处共用同一对左右沿定义。
 
 **Divergence** — 作用域在文件夹行之间转移的过渡动画悬置(backlog §八,mygo 投递空窗);悬停子文件行时由容器代答(子文件行不设 zone)。
+
+## 24q. 滚动的页面不给表面姿态 / A scrolling page grants no poses
+
+**意图 / Intent** — 页面滚动时,滑过静止指针的表面保持**静息形态**:hover 抬起这类 transform 姿态不启动。一个姿态在动画的每一帧都会全量重画它附着的整个子树的文字(mygo 悬置:backlog §九,静止的非零 pose 也逐帧付 ~5ms),而滚动恰恰让 hover 进出最频繁——卡从指针下滑过,每次进出重启一次 150ms 的抬起,帧帧 ~25ms,滚动于是发抖。抬起的语义是"指针在这里"的一次**陈述**,滚动中的掠过不是陈述,是噪声——不抬反而更安静。
+
+**Form** — 判断依据是页面的**运动状态**,不是指针:`GridState.Scrolling` 记录 scroll.Y 的最近一次移动,移动后 200ms 滑行尾内视为"滚动中"(与滚动条显隐同一族:条属于滚轮,不属于指针)。滚动中卡不 pose(`Surface.Lift` 置 false,连 shadow 换装一起收);静止后恢复,指针的下次进入照常抬起。首帧不算滚动(没有运动就没有尾)。
+
+**Where** — `features/vaulthome/grid.go`(`GridState.Scrolling`、`gridScrollQuiet`);`view.go` 的 `gridView`(算 `still`)经 `noteCard` 传入 `previewcard`。基准与契约测试:`hover_lift_test.go`(`BenchmarkHomeScrollHover` 四场景 + `TestTheCardsKeepTheirRestPoseWhileThePageScrolls`)。
+
+**Divergence** — 静止悬停(动画中/后)的重画代价仍在,等 mygo 修复(backlog §九)后 gate 可撤;sidebar 拖拽中的滑动抑制是另一条(`HoverSuppressed`,§24p 前身),那条管拖拽,这条管滚轮。
 
 ## 图标来源 / Where an icon comes from
 

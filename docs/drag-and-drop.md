@@ -416,6 +416,27 @@ Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEn
 drag sprung open.
 The editor writes its own drop, as it writes every other edit it owns.
 
+## A zone's hit region is the pixels it paints
+
+A zone whose element lays out wider than the drop area it shows — the tree's
+scope containers are full-width boxes whose dashed frame starts at the
+folder's own indent column — narrows its hit region to the painted frame with
+`DropClip`. A pointer the clip refuses is not the zone's at all: the toolkit
+passes it to the element around it, exactly as a point outside the element
+would. That is what makes the tree's levels judge by indent across as well as
+by height: the gutter left of a folder's box is the folder around it's to
+answer, and the judgment and the pixels stay one shape.
+
+The tree publishes the same judgment for the frame's other readers: while one
+of its zones would take the drop, `DropState.OverPath` names the folder it
+would land in. The overview reads it to scale its card's drag copy to a
+quarter over a folder target — the sheet is wider than the sidebar column,
+and at full size it hides the very rows that judge it. The toolkit's
+`DragScale` scales that copy about the hand, painting it from the ghost
+snapshot, so the live tree keeps its own transforms to itself; the source
+card fades in its slot while its picture is out (the look is pinned in
+visual-language §7, "Overview 卡").
+
 ## Adding a surface (the trash, for instance)
 
 1. Pick the kinds it takes.
