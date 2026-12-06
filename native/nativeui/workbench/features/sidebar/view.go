@@ -1453,6 +1453,14 @@ func placeOf(row TreeRow, y, height float32) treeDropPlace {
 		// whether the item would come before or after it.
 		return treeDropPlace{target: parent, below: y > height/2}
 	}
+	if row.Expanded {
+		// An expanded folder's row is its scope's header: the whole row means
+		// "into this folder", so the scope box and the row never disagree at
+		// a band edge. A hand resting on the row's top sliver cannot flip the
+		// tree between this folder's box and its parent's frame by frame —
+		// the flicker that read as a bag blown off its line.
+		return treeDropPlace{target: row.Path, inside: true}
+	}
 	if y >= height*rowInsideBand && y <= height*(1-rowInsideBand) {
 		return treeDropPlace{target: row.Path, inside: true}
 	}
