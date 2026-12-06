@@ -3,11 +3,32 @@ package backlinks
 
 import (
 	"github.com/egoist/mygo/ui"
+	pickerui "muse/nativeui/workbench/framework/components/picker"
 	hosting "muse/nativeui/workbench/framework/hosting"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/ui/scrollbar"
 	"muse/vault/links"
 )
+
+// ActionKind is one typed request from the surface to the host.
+type ActionKind uint8
+
+const (
+	Dismiss ActionKind = iota + 1
+	OpenSource
+	OpenTarget
+	Select
+)
+
+// Action is a typed request. The preview's 打开 and a row's click both ask
+// for OpenSource, because they are the same act on the same note; Select is
+// the shared keyboard/pointer selection.
+type Action struct {
+	Kind   ActionKind
+	Path   string
+	Offset int
+	Target string
+	// Index is the incoming row a Select moves the preview to.
+	Index int
+}
 
 // Model is the immutable data needed to render one backlinks frame.
 type Model struct {
@@ -15,21 +36,19 @@ type Model struct {
 	Busy     bool
 	Incoming []links.BacklinkSource
 	Outgoing []links.Link
-	// Selected is the incoming row whose context the preview shows.
+	// Selected is the incoming row whose preview the shell shows.
 	Selected int
-	// Context reads the note at path around offset: the lines it shows and
-	// which of them holds the link. Nil, or no lines, leaves the preview
-	// empty rather than guessing at the note's text.
-	Context func(path string, offset int) (lines []string, focus int)
-	// Preview is the Markdown environment the excerpt renders in: the same
-	// images and links a card or a hover preview uses.
-	Preview markdownui.Options
+	// Context reads the note at path around offset: the lines it shows, which
+	// of them holds the link, and the matched range inside that line. A zero
+	// Quote leaves the preview's quote empty rather than guessing at the
+	// note's text.
+	Context func(path string, offset int) Quote
 }
 
 // Ports are the narrow application capabilities used by the surface.
 type Ports struct {
 	Data       func() Model
-	Context    func(path string, offset int) (lines []string, focus int)
+	Context    func(path string, offset int) Quote
 	OpenSource func(path string, offset int)
 	OpenTarget func(target string)
 	OnClose    func()
@@ -37,15 +56,16 @@ type Ports struct {
 
 // state belongs to the surface and survives frames while the overlay is open.
 type state struct {
-	Scroll    ui.ScrollState
-	Indicator scrollbar.Indicator
+	// Picker is the shell's own state: the two scroll positions and the
+	// settle that keeps the preview from flickering under a held arrow.
+	Picker pickerui.State
 	// selection is the incoming row the preview follows. The list owns it;
 	// the host keeps it so it survives the frames the overlay is open.
 	selection int
 }
 
-// Host owns the overlay's scroll presentation and delegates domain actions
-// through the small Ports contract.
+// Host owns the overlay's presentation and delegates domain actions through
+// the small Ports contract.
 type Host struct {
 	ports    Ports
 	controls hosting.Controls
@@ -73,7 +93,7 @@ func (s *Host) Render(c *ui.Context) {
 	}
 	model.Context = s.ports.Context
 	model.Selected = clampIndex(s.state.selection, len(model.Incoming))
-	Render(c, model, &s.state.Scroll, &s.state.Indicator, func(action Action) {
+	Render(c, model, &s.state.Picker, func(action Action) {
 		switch action.Kind {
 		case Select:
 			s.state.selection = clampIndex(action.Index, len(model.Incoming))

@@ -41,3 +41,46 @@ func Snippet(source string, offset int) (lines []string, focus int) {
 	}
 	return lines, line - from
 }
+
+// Quote is the excerpt the preview column shows for one link: the note's
+// lines around it, the line the link sits in, and the byte range of the
+// readable words that match. Start == End means the link's own token could
+// not be found, so there is nothing to wash.
+type Quote struct {
+	Lines []string
+	Focus int
+	Start int
+	End   int
+}
+
+// SnippetQuote is Snippet plus the matched range. Wiki syntax is read as the
+// words it stands for ("[[Atlas|the atlas]]" reads "the atlas"), so the
+// range marks the words the reader sees rather than the brackets; that is
+// the fragment the design's quote washes.
+func SnippetQuote(source string, offset int) Quote {
+	lines, focus := Snippet(source, offset)
+	if len(lines) == 0 {
+		return Quote{}
+	}
+	quote := Quote{Lines: make([]string, len(lines)), Focus: focus, Start: -1, End: -1}
+	for i, line := range lines {
+		quote.Lines[i] = readable(line)
+	}
+	raw := lines[focus]
+	lineStart := strings.LastIndex(source[:min(max(offset, 0), len(source))], "\n") + 1
+	column := offset - lineStart
+	if column < 0 || column > len(raw) {
+		return quote
+	}
+	closeAt := strings.Index(raw[column:], "]]")
+	if closeAt < 0 {
+		return quote
+	}
+	tokenEnd := column + closeAt + 2
+	// readable() of the prefix and of the token are independent, because a
+	// token never nests: the prefix maps to the same bytes the whole line
+	// maps to before the token.
+	quote.Start = len(readable(raw[:column]))
+	quote.End = quote.Start + len(readable(raw[column:tokenEnd]))
+	return quote
+}

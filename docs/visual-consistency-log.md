@@ -48,6 +48,17 @@
 
 ---
 
+
+
+## 2026-12-06 · backlinks 重建在 picker 外壳上（`lab/picker-shell`，`6b4d8dba`…`27072839`）
+
+- **发现**：backlinks 是独立弹窗——自己的宽高、自己的两栏、accent 填充的 `打开` 药丸、32 DIP 行、Markdown 渲染的摘录；旧 `PressedOutside` 在全窗 scrim 上永远不触发；弹层是"第三种弹窗"，与搜索/补全不是一个家族。
+- **改**：抽出 `framework/components/picker`（header 44 / sections / 40 DIP 行 + 24/r6 槽 / keycap footer / 可选 320 预览列），backlinks 整个重建在它上面；一个选中值（键盘与悬停同一个）、60 ms 去抖、首帧即落选区；scrim 改为可点击（卡片 no-op），Escape 走 `OverlayShortcut`；窄窗 <720 丢预览列、行的说明带命中行、`打开` 移到 footer 右端。滚轮两个方向都证了：列表上的滚轮滚列表、预览上的滚轮滚预览，互不传导（§24k）。渲染 8 帧（双外观 × 双区/窄窗/空态/与搜索面板同框）在 `docs/images/backlinks-picker/`。
+- **留下**：footer 32、引文字号/行高、预览内距、预览标题字号、动作 28/r6、分区间距、阴影透明度、scrim 0.32 还是局部常量不是 token；搜索面板仍在自己的 `surface.go` 数字上；失去 Markdown 渲染摘录（换成了纯文本引文）与 accent 色；`Row.Context` 窄窗下每帧每行读一次文档，未缓存。
+- **下一轮**：搜索面板迁到同一外壳（家族才算成立）；token 统一审计一次定案。
+
+---
+
 ## 2026-12-06 · 媒体页（`2c83526a` 计划 → `7842b1ce` / `f52e8e60` / `3b622de4`）
 
 - **发现**：图片页仍是一套自建的“查看器页面”：缩放/平移/适应/全屏在页面上、属性面板选中图片就关闭、图片不是注册类型（`openWorkspacePane` 按路径猜测）；页面的元数据行在后台分栏里会借用当前焦点笔记的投影（截图里笔记页显示“媒体”）。图片页背景用 `t.Background` 而不是 `Paper`，元数据行到内容之间没有笔记的 12 DIP 间距。
