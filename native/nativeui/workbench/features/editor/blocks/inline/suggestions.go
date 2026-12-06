@@ -467,6 +467,31 @@ func listHeight(panelH float32, rows int) float32 {
 	return max(panelH-fixedHeightBare(), 0)
 }
 
+// snappedHeight rounds a capped panel height down to a whole number of rows.
+// The cap is free space, not a row multiple, so taking it literally slices the
+// last visible row with the panel's own edge — the family rule for a scrolled
+// list is whole rows (or a deliberate fade), never half a row
+// (docs/picker-family.md, "首行/末行的端点").
+//
+//	rows   = floor((space − fixed) / rowH)      fixed = 2·border + 2·padding
+//	height = fixed + rows·rowH                  rows ≥ 1, rows ≤ the list's own
+//
+// The remainder (space − height) is left to the page: growing the panel to
+// fill it would only move the half row to the far edge. A space that cannot
+// hold one whole row returns 0; Bounds then keeps its documented degenerate
+// behaviour rather than inventing a shape that fits nothing.
+func snappedHeight(space float32, rows int) float32 {
+	fixed := fixedHeightBare()
+	whole := int((space - fixed) / picker.rowH)
+	if whole < 1 {
+		return 0
+	}
+	if whole > rows {
+		whole = rows
+	}
+	return fixed + float32(whole)*picker.rowH
+}
+
 // Anchor is what a floating surface needs from the text it belongs to.
 //
 // Token is the run that opened the surface — here "[[query" — and the panel
@@ -492,8 +517,10 @@ type Anchor struct {
 // Vertical (§24i, §24l): the panel sits outside the anchor's line box, 4 DIP
 // from it, below by preference and above when below cannot hold it. The list
 // shrinks before the line is ever covered: the height is capped to the space
-// on the chosen side and the rows scroll inside the capped panel. A cap also
-// drops the key-hint footer — see hintVisible.
+// on the chosen side and the rows scroll inside the capped panel. The cap is
+// then snapped down to a whole number of rows (see snappedHeight), so the far
+// edge lands on a row boundary instead of slicing the last visible row. A cap
+// also drops the key-hint footer — see hintVisible.
 //
 // Only when neither side can hold a minimum panel (padding + hairline + one
 // row) does the panel leave the window on its far edge; the line stays fully
@@ -545,7 +572,20 @@ func Bounds(viewport ui.Rect, anchor Anchor, scrollY float32, rowCount int) ui.R
 	}
 	height = min(height, room)
 	if height < full {
-		height = min(height, bare)
+		// The cap is this side's free space, which is not a row multiple.
+		// Land the far edge on a row boundary so the last visible row stays
+		// whole. The near edge does not move (below: the panel's top; above:
+		// its bottom), so snapping pulls the far edge inward — the row at the
+		// trigger side is whole in both directions. The footer is not kept:
+		// snappedHeight measures from the bare panel, so every DIP of the cap
+		// goes to a row (hintVisible stays false). A cap that cannot hold one
+		// whole row keeps the old partial cap and falls into the degenerate
+		// branch below.
+		if snapped := snappedHeight(min(room, innerBottom-innerTop), rowCount); snapped > 0 {
+			height = snapped
+		} else {
+			height = min(height, bare)
+		}
 	}
 	y := below
 	if !useBelow {

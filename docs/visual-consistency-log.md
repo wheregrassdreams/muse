@@ -5,6 +5,7 @@
 - **证据**：`TestBoundsStayOutsideTheLine`（顶/底/页中/下移一行都不与 line 相交）、`TestBoundsAlignTheLeadingEdgeWithTheToken`（左沿 ≤1 DIP，右沿夹到窗口）、`TestShortSpaceShrinksThePanelAndTheListScrolls`（高度被压、列表 MaxY>0、行像素仍是页面）、`TestNeitherSideFitsKeepsTheLineVisible`、`TestKeyboardSelectionSurvivesAStillPointer`。2× 双外观渲染：`short-page`/`tall-page`（触发行可见）、`bottom-edge`（底沿翻转并变矮）、`aligned-right`（左沿对齐且越出页面卡）、`spill`（到窗口右内沿才夹紧）。
 - **留下**：line 取的是 caret 盒的并集（文字带），不是排版行框的 leading，所以"整行可见"严格说是"整行文字可见"；最小面板例外会让面板被窗口裁掉一截，可见部分可能只够内距（物理上限，按 §24l 选了保行）；`minPanelHeight`、提示行丢弃仍是 picker 自己的数，未成共享 token；大搜索面板仍未接入输入归属。
 - **下一轮**：把"面板最小高度 / 提示行取舍"提成家族 token；line 用排版行框（`TextLine.Rect`）替换 caret 并集；把输入归属接进大搜索面板与菜单。
+- **补记（`lab/picker-rows`，接在本条之后）**：封顶高度改为整行吸附（`snappedHeight`：`n = floor((space − fixed) / rowH)`，`height = fixed + n·rowH`），末行不再被切半、余量留给页面；`short-page` 现止于 `Design Notes` 的行边界（`TestCappedHeightEndsOnARowBoundary` / `TestCappedPanelRendersWholeRows` / `TestCappedPanelAboveKeepsTheNearestEdge`），连一行都放不下的退化情形保持原样。
 
 ||||||| c5d6b690
 

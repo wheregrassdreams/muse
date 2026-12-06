@@ -374,6 +374,172 @@ func TestShortSpaceShrinksThePanelAndTheListScrolls(t *testing.T) {
 	}
 }
 
+// TestCappedHeightEndsOnARowBoundary is the family's scrolled-list rule
+// (docs/picker-family.md, "首行/末行的端点"): a scrolled list shows whole rows.
+// The cap is this side's free space, which is not a row multiple, so it is
+// rounded down to the row boundary below it. With 1.2, 1.9 and 2.5 rows of
+// room the panel keeps 1, 1 and 2 whole rows; the leftover stays with the page
+// instead of stretching the panel back over the line it just cleared.
+func TestCappedHeightEndsOnARowBoundary(t *testing.T) {
+	const rows = 8
+	anchor := triggerAnchor(100, 70)
+	below := anchor.Line.Y + anchor.Line.H + picker.anchorGap
+	fixed := fixedHeightBare()
+	for _, tc := range []struct {
+		name string
+		free float32 // room for the list, counted in rows
+		want int     // whole rows the capped panel keeps
+	}{
+		{"1.2 rows of room", 1.2, 1},
+		{"1.9 rows of room", 1.9, 1},
+		{"2.5 rows of room", 2.5, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The free band below the line is `free` rows plus the panel's
+			// fixed cost; above the line there is less, so the panel stays
+			// below and this is the cap it has to snap.
+			space := fixed + tc.free*picker.rowH
+			viewport := ui.Rect{W: 900, H: below + space + picker.windowInset}
+			if above := anchor.Line.Y - picker.anchorGap - picker.windowInset; above >= space {
+				t.Fatalf("the scene holds %v above the line, not less than the %v below", above, space)
+			}
+			b := Bounds(viewport, anchor, 0, rows)
+
+			if want := fixed + float32(tc.want)*picker.rowH; b.H != want {
+				t.Fatalf("capped height = %v, want fixed %v + %d rows = %v", b.H, fixed, tc.want, want)
+			}
+			if got := (b.H - fixed) / picker.rowH; got != float32(tc.want) {
+				t.Fatalf("capped panel holds %v rows, want %d", got, tc.want)
+			}
+			// The list's bottom edge is the panel's, so the last visible row
+			// ends on the bottom hairline rather than under it.
+			if got, want := listHeight(b.H, rows), float32(tc.want)*picker.rowH; got != want {
+				t.Fatalf("list height = %v, want %d whole rows = %v", got, tc.want, want)
+			}
+			if hintVisible(b.H, rows) {
+				t.Fatal("a capped panel kept its footer instead of spending the cap on rows")
+			}
+			if b.Y != below {
+				t.Fatalf("panel top = %v, want the line's edge %v", b.Y, below)
+			}
+			if rectsIntersect(b, anchor.Line) || rectsIntersect(b, anchor.Token) {
+				t.Fatalf("panel %+v covers the trigger %+v", b, anchor.Line)
+			}
+			// §24l: the remainder belongs to the page. The panel may not be
+			// padded up to the window's inner edge to hide the snapped-off
+			// space.
+			innerBottom := viewport.H - picker.windowInset
+			if b.Y+b.H >= innerBottom {
+				t.Fatalf("panel ends at %v, the window's inner edge %v; the remainder is the page's", b.Y+b.H, innerBottom)
+			}
+			if got, want := innerBottom-(b.Y+b.H), space-b.H; absF(got-want) > 0.01 {
+				t.Fatalf("remainder = %v, want space %v − height %v = %v", got, space, b.H, want)
+			}
+		})
+	}
+}
+
+// TestCappedPanelRendersWholeRows: the geometry above, seen at 2×. The last
+// whole row's wash reaches the list's own bottom edge, the padding under it is
+// paper (not a sliced row), the leftover band and the trigger line are page,
+// and the panel's bottom really is a row boundary in both appearances.
+func TestCappedPanelRendersWholeRows(t *testing.T) {
+	const rows = 8
+	const whole = 2
+	anchor := triggerAnchor(100, 70)
+	below := anchor.Line.Y + anchor.Line.H + picker.anchorGap
+	space := fixedHeightBare() + 2.5*picker.rowH
+	viewport := ui.Rect{W: 900, H: below + space + picker.windowInset}
+
+	var popup Popup
+	popup.Replace("note", 0, 4, suggestions(rows))
+	// The last whole row is selected: its wash is the fill that must not be
+	// clipped, and it is the one row whose bottom edge is the list's.
+	popup.ApplyAction(Action{Kind: ActionSelectionChanged, Index: whole - 1})
+	frame := popup.Frame()
+	b := Bounds(viewport, anchor, 0, frame.RowCount())
+	popup.SetBounds(b)
+	frame = popup.Frame()
+	b = frame.Bounds()
+	// A settled frame: the wash is measured after the 120 ms fade lands.
+	frame.opened = time.Now().Add(-time.Hour)
+
+	fixed := fixedHeightBare()
+	if want := fixed + whole*picker.rowH; b.H != want {
+		t.Fatalf("capped height = %v, want %v", b.H, want)
+	}
+	listBottom := b.Y + picker.border + picker.padding + whole*picker.rowH
+	if got, want := listBottom, b.Y+b.H-picker.border-picker.padding; got != want {
+		t.Fatalf("list bottom = %v, panel's inner bottom = %v; they must be the same row boundary", got, want)
+	}
+	innerBottom := viewport.H - picker.windowInset
+
+	for _, dark := range []bool{true, false} {
+		dark := dark
+		t.Run(map[bool]string{true: "dark", false: "light"}[dark], func(t *testing.T) {
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				ui.Box(c).Fill().Background(theme.Canvas(dark))
+				Render(c, frame, nil)
+			}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: dark})
+			tt.SetScale(2)
+			for i := 0; i < 4; i++ {
+				tt.Frame()
+			}
+			img := tt.Image()
+			x := b.X + b.W/2
+			wash := over(theme.RowSelected(dark), theme.Paper(dark))
+			// The last whole row, at its centre and one DIP above the row
+			// boundary the panel ends on.
+			for _, y := range []float32{listBottom - picker.rowH/2, listBottom - 1} {
+				if got := dipPixel(img, x, y); !nearColor(got, wash, 2) {
+					t.Fatalf("last row at %v = %+v, want its wash %+v; the row is cut", y, got, wash)
+				}
+			}
+			// The padding between that row and the bottom hairline is the
+			// panel's, not a half row's.
+			if got := dipPixel(img, x, listBottom+picker.padding/2); !nearColor(got, theme.Paper(dark), 2) {
+				t.Fatalf("padding under the last row = %+v, want paper %+v", got, theme.Paper(dark))
+			}
+			// The trigger line is still page, and so is the snapped-off band.
+			lineMid := ui.Point{X: anchor.Line.X + anchor.Line.W/2, Y: anchor.Line.Y + anchor.Line.H/2}
+			if got := dipPixel(img, lineMid.X, lineMid.Y); !nearColor(got, theme.Canvas(dark), 2) {
+				t.Fatalf("the trigger line is covered: %+v, want page %+v", got, theme.Canvas(dark))
+			}
+			if got := dipPixel(img, x, (b.Y+b.H+innerBottom)/2); nearColor(got, theme.Paper(dark), 2) {
+				t.Fatalf("the snapped-off band is panel paper %+v; it belongs to the page", got)
+			}
+		})
+	}
+}
+
+// TestCappedPanelAboveKeepsTheNearestEdge: flipped above the line, the panel's
+// bottom is the nearest edge and the window would clip the far one, so the
+// snap keeps the bottom edge where the flip put it (4 DIP outside the line) and
+// shortens the panel from the top. The row at the trigger side ends on that
+// bottom edge, whole.
+func TestCappedPanelAboveKeepsTheNearestEdge(t *testing.T) {
+	window := ui.Rect{W: 900, H: 300}
+	anchor := triggerAnchor(100, 250)
+	b := Bounds(window, anchor, 0, 8)
+	if b.Y+b.H > anchor.Line.Y-picker.anchorGap {
+		t.Fatalf("panel %+v does not sit above the line %+v", b, anchor.Line)
+	}
+	if got, want := b.Y+b.H, anchor.Line.Y-picker.anchorGap; got != want {
+		t.Fatalf("panel's nearest edge = %v, want the line's edge %v", got, want)
+	}
+	fixed := fixedHeightBare()
+	whole := int((b.H - fixed) / picker.rowH)
+	if whole < 1 || b.H != fixed+float32(whole)*picker.rowH {
+		t.Fatalf("flipped height %v is not fixed %v + whole rows (%.2f rows)", b.H, fixed, (b.H-fixed)/picker.rowH)
+	}
+	if got, want := listHeight(b.H, 8), float32(whole)*picker.rowH; got != want {
+		t.Fatalf("flipped list height = %v, want %d whole rows = %v", got, whole, want)
+	}
+	if b.Y < window.Y+picker.windowInset {
+		t.Fatalf("flipped panel %+v leaves the window at its far edge", b)
+	}
+}
+
 // TestNeitherSideFitsKeepsTheLineVisible: when the window cannot hold even one
 // row clear of the line, the panel leaves the window on its far edge instead of
 // sliding over the line. Covering the line being typed is the one thing the

@@ -59,6 +59,7 @@
 | 锚点间距 | 4（行框下方/上方） | `picker.anchorGap`，无共享 token |
 | 面板最小高度 | 54 = 边线 1×2 + 内距 6×2 + 一行 40（提示行可省） | `picker.minPanelHeight`，无共享 token |
 | 提示行丢弃 | 面板高度被压到 `固定 + 行数×40` 以下时 | `hintVisible`，无 token |
+| 封顶高度 | 吸附到整行：`fixed + n·rowH`，`n = floor((space − fixed) / 40)`，`n ≥ 1`；余量归页面 | `inline.snappedHeight`，无 token |
 | 窗口夹紧 | 6（`WindowEdgeInset` 2 + 画布内距 4） | `theme.WindowEdgeInset + 4`；`CanvasInset` 在 shell 包，未共享 |
 | 面板影 | `(0,10,28,-5)`，0.40 / 0.12 | 无 token（阶梯仍未代码化） |
 | 动效 | 120 ms，0→1，纯淡入 | 无 token |
@@ -104,20 +105,27 @@ below = lineBottom + 4        belowSpace = windowBottom − below
 above = lineTop − 4           aboveSpace = above − windowTop
 natural = 2·border + 2·padding + dividerBlock + hintH + rows·rowH
 bare    = 2·border + 2·padding + rows·rowH            （丢弃提示行）
+fixed   = 2·border + 2·padding
 
 x = clamp(token.X, windowLeft, windowRight − width)
 下方优先：belowSpace ≥ natural 或 belowSpace ≥ aboveSpace → 下方，否则上方
-height = min(natural, 该侧空间)
-if height < natural: height = min(height, bare)
+space  = min(该侧空间, windowBottom − windowTop)
+height = min(natural, space)
+if height < natural:
+    n = floor((space − fixed) / rowH)                  （封顶吸附到整行）
+    if n ≥ 1: height = fixed + n·rowH
+    else:      height = min(height, bare)              （退化：见下）
 ```
 
 **右侧放不宽时不移到左边、也不居中**：`x` 先取 token 的左沿，只有当 `token.X + width` 越过窗口右内沿时才被夹到 `windowRight − width`。所以左沿一直跟着 caret 走，到窗口边缘为止，中间没有"翻到另一侧"的跳变；面板也不会为了凑齐 340 DIP 去缩窄。
 
 **放不下就先变矮。** `height` 取该侧空间，行在面板里滚动（`QuietScroll`）；不为"放几行"去挪动面板、更不翻到锚点上。面板被压到自然高度以下时**丢弃底部键位提示行**（`hintVisible`：只有 `panelH ≥ 固定高度 + 全部行×40` 才保留），因为封顶后的每一 DIP 都属于候选行；此时面板也缩到 `内距 + 全部行`（不留提示行留下的空档），列表重新放得下时提示行就回来。
 
+**封顶高度必须落在行边界上**（`inline.snappedHeight`，`lab/picker-rows` 修正）。该侧空间不是行高的整数倍，按它照抄会让**最后一个可见行被面板自己的边切一半**——违反家族"滚动时不得切半行"。所以取 `n = floor((space − fixed) / rowH)`、`height = fixed + n·rowH`（`n ≥ 1`，且不超过列表自己的行数），把余量留给页面：**不把面板撑满到窗口内沿**，否则半行只是被挪到远边。近边不动——下方时是面板顶边、上方时是面板底边——所以吸附只把**远边**往里收：翻到上方时，离触发行最近的那条边仍是行边界，窗口只可能裁掉远边，触发行一侧的行是完整的。`n = 0`（连一行都放不下）是下面的退化情形，不吸附。
+
 **唯一的重叠例外是"连最小面板都放不下"**：`minPanelHeight = 2·border + 2·padding + rowH`（内距 + 一行，不含提示行）。两侧空间都小于它时，面板仍把靠近行的边留在行外（下方或上方），只让窗口裁掉远边——**正在输入的那一行始终完整可见**。只有行本身比窗口还高时，这条保证才没有可保护的余量，面板退回窗口内夹紧。
 
-当夹紧与"到越过边等距"冲突时，面板取夹紧，因为居中会把面板从它描述的 token 旁边移开。左沿对齐的实测：`TestBoundsAlignTheLeadingEdgeWithTheToken`；不遮挡行框：`TestBoundsStayOutsideTheLine`；变矮与滚动：`TestShortSpaceShrinksThePanelAndTheListScrolls`；最小面板例外：`TestNeitherSideFitsKeepsTheLineVisible`。渲染场景（2×，双外观）：`short-page` 与 `tall-page`（触发行可见、面板开）、`bottom-edge`（页面底沿的翻转 + 变矮）、`aligned-right`（左沿对齐且越出页面卡）、`spill`（到窗口右内沿才夹紧）。
+当夹紧与"到越过边等距"冲突时，面板取夹紧，因为居中会把面板从它描述的 token 旁边移开。左沿对齐的实测：`TestBoundsAlignTheLeadingEdgeWithTheToken`；不遮挡行框：`TestBoundsStayOutsideTheLine`；变矮与滚动：`TestShortSpaceShrinksThePanelAndTheListScrolls`；整行吸附（1.2 / 1.9 / 2.5 行空间）：`TestCappedHeightEndsOnARowBoundary`，渲染上的末行完整：`TestCappedPanelRendersWholeRows`，上方翻转的近边：`TestCappedPanelAboveKeepsTheNearestEdge`；最小面板例外：`TestNeitherSideFitsKeepsTheLineVisible`。渲染场景（2×，双外观）：`short-page` 与 `tall-page`（触发行可见、面板开）、`bottom-edge`（页面底沿的翻转 + 变矮）、`aligned-right`（左沿对齐且越出页面卡）、`spill`（到窗口右内沿才夹紧）。
 
 **§24j 之后，夹紧的边界是窗口，不是页面卡。** `inline.Bounds` 收的是窗口矩形（`c.Size()`），不是编辑器 viewport；锚点从内容坐标抬到窗口坐标后传入。靠近页面右沿时面板可以越过页面卡的边、落在画布或侧栏上（`TestBoundsSpillPastThePage`，shot `spill-dark/light`）。面板自己的发丝边和阴影负责在跨缝处保持边界。
 
