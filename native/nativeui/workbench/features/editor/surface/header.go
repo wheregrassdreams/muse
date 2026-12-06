@@ -33,6 +33,7 @@ const (
 	HeaderOpenBacklinks
 	HeaderCopyPath
 	HeaderSetWorkspace
+	HeaderToggleInspector
 )
 
 type HeaderAction struct {
@@ -54,6 +55,11 @@ type HeaderModel struct {
 	CanExport     bool
 	InfoItems     []string
 	HasFile       bool
+	// InspectorToggle is the right-hand pane's control when the app chooses
+	// the page-header placement. It is a chrome slot, not a header feature: the
+	// shell owns the 36 DIP geometry, ink and action, and this row only gives
+	// it the rank of the right cluster. Nil keeps the placement out.
+	InspectorToggle func(*ui.Context)
 }
 
 // RenderHeader is the editor feature's document header. It emits typed user
@@ -92,6 +98,12 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 		// everything the document header is for. The mode, the word count and
 		// the dirty mark are the page's own information, not chrome.
 		ui.Box(c).Width(6).Shrink(0)
+		// The inspector toggle keeps its 36 DIP mirrored box beside the 28 DIP
+		// rank; the row centres both on the same 22 DIP axis, so it joins the
+		// cluster without being scaled down to it.
+		if model.InspectorToggle != nil {
+			model.InspectorToggle(c)
+		}
 		if model.Properties {
 			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
 		} else {

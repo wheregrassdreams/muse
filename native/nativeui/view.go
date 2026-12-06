@@ -108,7 +108,8 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				}
 				a.invalidate()
 			},
-			OpenSettings: a.openSettings,
+			OpenSettings:    a.openSettings,
+			ToggleInspector: a.toggleInspector,
 		},
 	})
 }
@@ -608,6 +609,48 @@ func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
 	return page
 }
 
+// inspectorTogglePlacement is the one switch between the two candidates this
+// exploration compares. Changing it moves the control between the window's
+// title band and the document header's right cluster; neither placement needs
+// a different layout calculation, because both read this value.
+const inspectorTogglePlacement = shellui.InspectorToggleTitleBand
+
+// inspectorTogglePlacementOverride lets the opt-in shot test render both
+// candidates in one run. Production never writes it; a shipped frame reads the
+// constant above.
+var inspectorTogglePlacementOverride *shellui.InspectorTogglePlacement
+
+func activeInspectorTogglePlacement() shellui.InspectorTogglePlacement {
+	if inspectorTogglePlacementOverride != nil {
+		return *inspectorTogglePlacementOverride
+	}
+	return inspectorTogglePlacement
+}
+
+// inspectorToggleHint is the tooltip that carries the sheet's state: the same
+// pattern as the left toggle's "Show/Hide Sidebar", not a second open marker.
+func (a *App) inspectorToggleHint() string {
+	if a.propertiesPanel != nil && a.propertiesPanel.IsOpen() {
+		return locales.PropertyHide()
+	}
+	return locales.PropertyShowPanel()
+}
+
+// toggleInspector is the one action both placements dispatch. The properties
+// host owns the open state; opening also re-projects the active document, and
+// closing leaves the feature's drafts untouched, as its own Close does.
+func (a *App) toggleInspector() {
+	if a == nil || a.propertiesPanel == nil {
+		return
+	}
+	if a.propertiesPanel.IsOpen() {
+		a.propertiesPanel.Close()
+	} else {
+		a.propertiesPanel.Open()
+	}
+	a.invalidate()
+}
+
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
 // the app's (the panel, the theme, the tab style); the window and the page
 // surface are the session's, because a second window shows a note rather than
@@ -645,7 +688,11 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
-		ThemeMode: mode, AccentID: accent,
+		InspectorTogglePlacement: activeInspectorTogglePlacement(),
+		InspectorToggleLabel:     locales.PropertyPanelLabel(),
+		InspectorToggleHint:      a.inspectorToggleHint(),
+		InspectorToggleIcon:      componenticons.PanelRightMark(),
+		ThemeMode:                mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 		Font: chromeFont(),
 	}
@@ -854,7 +901,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	if info, err := os.Stat(path); err == nil {
 		items = append(items, locales.DocumentModifiedAt(info.ModTime()))
 	}
-	return noteeditor.HeaderModel{
+	model := noteeditor.HeaderModel{
 		Flat:       flat,
 		PanelWidth: a.panelW, HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
@@ -864,6 +911,17 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
 		InfoItems: items, HasFile: path != "",
 	}
+	if activeInspectorTogglePlacement() == shellui.InspectorTogglePageHeader {
+		model.InspectorToggle = func(c *ui.Context) {
+			shellui.RenderInspectorToggle(c, shellui.InspectorToggleOptions{
+				Label:   locales.PropertyPanelLabel(),
+				Hint:    a.inspectorToggleHint(),
+				Icon:    componenticons.PanelRightMark(),
+				OnClick: a.toggleInspector,
+			})
+		}
+	}
+	return model
 }
 
 func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
@@ -883,6 +941,8 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 			a.propertiesPanel.Open()
 			a.invalidate()
 		}
+	case noteeditor.HeaderToggleInspector:
+		a.toggleInspector()
 	case noteeditor.HeaderRevealFile:
 		if path := a.activeDocumentPath(); path != "" {
 			mygo.Shell.ShowItemInFolder(path)

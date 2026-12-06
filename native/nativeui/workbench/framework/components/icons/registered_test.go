@@ -65,3 +65,38 @@ func TestWikiMarksKeepLucideStroke(t *testing.T) {
 		}
 	}
 }
+
+// TestPanelRightMarkIsTheLeftMarkMirrored: the inspector toggle must be the
+// left toggle's mark in the other hand, not the catalog's own panel-right.
+// The frame is symmetric, so a pixel-for-pixel horizontal reflection of the
+// left mark has to equal the registered right mark; the divider moving from
+// x=9 to x=15 is the only visible difference.
+func TestPanelRightMarkIsTheLeftMarkMirrored(t *testing.T) {
+	source, ok := registered["panel-right-mark"]
+	if !ok {
+		t.Fatal("panel-right-mark is not registered")
+	}
+	if !strings.Contains(source, `stroke-width="2"`) {
+		t.Fatalf("panel-right-mark is not at Lucide's 2 stroke: %s", source)
+	}
+	if strings.Contains(source, "M9 3v18") || !strings.Contains(source, "M15 3v18") {
+		t.Fatalf("panel-right-mark does not carry the reflected divider: %s", source)
+	}
+	left := PanelLeftClose()
+	right := PanelRightMark()
+	if right != PanelRightMark() {
+		t.Fatal("panel-right-mark was parsed more than once")
+	}
+	const size = 96
+	l := left.Image(size, size, color.Black)
+	r := right.Image(size, size, color.Black)
+	for y := range size {
+		for x := range size {
+			want := l.RGBAAt(size-1-x, y)
+			got := r.RGBAAt(x, y)
+			if want != got {
+				t.Fatalf("right mark differs from the reflected left mark at (%d,%d): %v vs %v", x, y, got, want)
+			}
+		}
+	}
+}

@@ -327,6 +327,8 @@
   "propertyNoValue": "No value",
   "propertyHide": "Hide Properties",
   "propertyHidden": "Hidden",
+  "propertyPanelLabel": "Properties panel",
+  "propertyShowPanel": "Show Properties",
   "propertyViewBacklinks": "View Backlinks",
   "propertyBacklinkCount": "{count, plural, one {# backlink} other {# backlinks}}",
   "propertyListPlaceholder": "Separate list items with commas",
