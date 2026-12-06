@@ -33,7 +33,8 @@ import (
 const (
 	// The bar's controls wear the tabs' block: same height, same radius, so the
 	// row reads as one set rather than a small square beside a row of pills.
-	panelToggleSize float32 = 36
+	panelToggleSize   float32 = 36
+	panelToggleRadius float32 = 16
 	// panelToggleGlyph is the seam's anchor, not a small switch: at the panel's
 	// trailing edge the icon has to hold the weight of the sidebar behind it.
 	// 18 is one and a half times a 12–13 px label's cap height — the size at
@@ -234,12 +235,35 @@ type Frame struct {
 	PanelToggleLabel string
 	PanelToggleHint  string
 	PanelToggleIcon  *ui.SVG
-	ThemeMode        uint8
-	AccentID         string
+	// InspectorTogglePlacement switches the right-hand control between the
+	// window's title band and the page header. The shell draws only the title
+	// band one; the header placement is handed to the editor header through
+	// HeaderModel.InspectorToggle. The app owns the one switch, so neither
+	// placement changes any layout maths below this line.
+	InspectorTogglePlacement InspectorTogglePlacement
+	InspectorToggleLabel     string
+	InspectorToggleHint      string
+	InspectorToggleIcon      *ui.SVG
+	ThemeMode                uint8
+	AccentID                 string
 	// Font overrides the theme's widget family for this frame. The font lab
 	// sets it; empty keeps the theme's own, so a normal launch is unchanged.
 	Font string
 }
+
+// InspectorTogglePlacement is where the right-hand inspector toggle lives.
+// The two values are the two candidates the exploration compares; the app
+// holds the one constant that chooses between them.
+type InspectorTogglePlacement uint8
+
+const (
+	// InspectorToggleTitleBand puts the control at the title band's right end,
+	// on the tab strip's own band and trailing inset, opposite the left toggle.
+	InspectorToggleTitleBand InspectorTogglePlacement = iota + 1
+	// InspectorTogglePageHeader puts it in the document header's right
+	// cluster, immediately left of the info and overflow controls.
+	InspectorTogglePageHeader
+)
 
 type ActionKind uint8
 
@@ -248,6 +272,7 @@ const (
 	SelectSurface
 	TogglePanel
 	OpenSettings
+	ToggleInspector
 )
 
 type Action struct {
@@ -271,11 +296,12 @@ type LayoutPorts struct {
 	// InspectorOpen reports whether the optional right-hand pane is showing.
 	// The canvas gives up the seam's half only while it is, so the page keeps
 	// its full inset when there is no inspector to sit beside.
-	InspectorOpen  func() bool
-	RenderOverlays func(*ui.Context, ui.Rect)
-	PanelWidth     func(float32)
-	ObserveInput   func(ui.InputEvent)
-	Dispatch       func(Action)
+	InspectorOpen   func() bool
+	ToggleInspector func()
+	RenderOverlays  func(*ui.Context, ui.Rect)
+	PanelWidth      func(float32)
+	ObserveInput    func(ui.InputEvent)
+	Dispatch        func(Action)
 }
 
 type Layout struct {
@@ -359,6 +385,7 @@ func (l *Layout) Render(c *ui.Context) {
 		}
 	})
 	l.renderPanelToggle(c, frame, panelWidth, band)
+	l.renderInspectorToggleAtTitleBand(c, frame, band)
 	if l.ports.RenderOverlays != nil {
 		l.ports.RenderOverlays(c, pane)
 	}
@@ -499,6 +526,20 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 	return ui.Rect{X: left, W: max(width-left, 0), H: height}
 }
 
+// tabStripTrailingInset is the window's right edge to the tab strip row's
+// trailing edge. macOS has no right-hand window buttons, so the strip keeps
+// its own 8 DIP of breathing room; Windows and Linux report their caption
+// buttons through TitleBar, and the row tucks under their transparent 6 DIP
+// cell margin. The title-band inspector toggle and the strip row read this one
+// value, so "the same right inset as the strip's trailing edge" is not two
+// numbers that can drift.
+func tabStripTrailingInset(c *ui.Context) float32 {
+	if controls := c.TitleBar().Right; controls > 0 {
+		return controls - 6
+	}
+	return 8
+}
+
 func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect, inspector bool, band chrome.Frame) {
 	if l.ports.RenderCanvas == nil {
 		return
@@ -520,23 +561,22 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// The window controls sit over the strip's right end. macOS reports them on
 	// the left (traffic lights, handled by HeaderInset); Windows and Linux draw
 	// their own buttons at the right, which MyGo reports through TitleBar.
-	windowControls := c.TitleBar().Right
-	// The buttons already stand between the strip and the window edge, so the
-	// strip needs only a hair of breathing room next to them. Their glyphs sit
-	// centred in a 46 DIP cell, which leaves a transparent margin on each side:
-	// the strip tucks under that margin so the tabs read as running up to the
-	// controls instead of stopping a button-width short.
-	stripRight := float32(8)
-	if windowControls > 0 {
-		stripRight = 0
-		windowControls -= 6
+	// The strip's trailing edge is the row's right inset. The title-band
+	// inspector toggle stands on that same inset, so the row gives up the
+	// toggle's width while it is there: the bar's own trailing pad then keeps
+	// the last pill a full 12 DIP off the toggle's field instead of flush
+	// against it. With the inspector open the strip lives inside the canvas and
+	// its seam already clears the toggle, so no room is taken.
+	stripRight := tabStripTrailingInset(c)
+	if frame.InspectorTogglePlacement == InspectorToggleTitleBand && !inspector {
+		stripRight += panelToggleSize
 	}
 	// tabsRow draws the strip in the frame's chrome band. Its top offset is
 	// the frame's rim when the strip is the first surface at the window's edge,
 	// and 0 when another band or the card above already supplied the distance.
 	tabsRow := func(background ui.Color, top, horizontal float32) {
 		row := band.Row(c, chrome.Spec{
-			Top: top, Leading: horizontal, Trailing: stripRight + windowControls,
+			Top: top, Leading: horizontal, Trailing: stripRight,
 			Background: background, Drag: true, Center: true,
 		}).FillWidth()
 		row.Children(func() {
@@ -594,7 +634,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			}
 			outer.Children(func() {
 				ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-					band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight + windowControls}).Children(func() {
+					band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
 						if l.ports.RenderTabs != nil {
 							l.ports.RenderTabs(c)
 							ui.Spacer(c)
@@ -681,7 +721,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 				content := ui.Column(c).Fill().Clip().Radius(appearance.CardRadius - appearance.CardBorderWidth)
 				content.Children(func() {
 					if !frame.TabsOutside {
-						band.Row(c, chrome.Spec{Leading: trafficInset, Trailing: stripRight + windowControls, Drag: true}).Children(func() {
+						band.Row(c, chrome.Spec{Leading: trafficInset, Trailing: stripRight, Drag: true}).Children(func() {
 							if l.ports.RenderTabs != nil {
 								l.ports.RenderTabs(c)
 								ui.Spacer(c)
@@ -757,24 +797,105 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float3
 	// tabs' axis rather than the raw title bar's: the 36 DIP block sits 6..42 in
 	// the 2..46 band, its centre still 24.
 	top := band.Inset + band.Band/2 - panelToggleSize/2
-	// The button is the hit box and the visual box; the icon only paints in it,
-	// so the pointer target is exactly the square the user sees.
-	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
-		Size(panelToggleSize, panelToggleSize).Padding(0).Radius(16).Label(label).Tooltip(tooltip)
+	panelToggleButton(c, "shell-panel-toggle", label, tooltip, icon, func() {
+		if l.ports.Dispatch != nil {
+			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
+		}
+	}, func(button ui.Element) {
+		// The button is the hit box and the visual box; the icon only paints in
+		// it, so the pointer target is exactly the square the user sees.
+		button.Absolute().Left(x).Top(top)
+	})
+}
+
+// InspectorToggleOptions is what the right-hand toggle needs from the app:
+// its accessible name, the state-dependent tooltip, the mirrored mark, and the
+// one action it performs. The control itself is the left toggle mirrored, so
+// both placements draw through the same button.
+type InspectorToggleOptions struct {
+	Label   string
+	Hint    string
+	Icon    *ui.SVG
+	OnClick func()
+}
+
+// RenderInspectorToggle draws the inspector toggle in the current row: the
+// page header's right cluster calls it through its chrome slot. The title-band
+// placement is positioned by the shell itself; both go through the same
+// geometry and ink below.
+func RenderInspectorToggle(c *ui.Context, o InspectorToggleOptions) ui.Element {
+	return renderInspectorToggle(c, o, nil)
+}
+
+// renderInspectorToggle is the shared body. place, when set, runs before the
+// children so an absolute placement sees the same button the row would.
+func renderInspectorToggle(c *ui.Context, o InspectorToggleOptions, place func(ui.Element)) ui.Element {
+	if o.Label == "" || o.Icon == nil {
+		return ui.Element{}
+	}
+	tooltip := o.Hint
+	if tooltip == "" {
+		tooltip = o.Label
+	}
+	return panelToggleButton(c, "shell-inspector-toggle", o.Label, tooltip, o.Icon, o.OnClick, place)
+}
+
+// renderInspectorToggleAtTitleBand is placement A: the band's right end, on
+// the tab strip's trailing inset. The glyph is not moved to a column of its
+// own; the box's trailing edge is the strip row's edge, so the control is the
+// same 36 DIP block at the same 24 DIP axis as the left toggle, only on the
+// other side of the window.
+func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, band chrome.Frame) {
+	if frame.InspectorTogglePlacement != InspectorToggleTitleBand {
+		return
+	}
+	if frame.InspectorToggleLabel == "" || frame.InspectorToggleIcon == nil {
+		return
+	}
+	// The title band's centre line, exactly the left toggle's: the 36 DIP block
+	// sits in the 44 DIP band on the frame's rim, so its top is the band's inset
+	// plus half the band minus half the block. The right edge is the strip
+	// row's own trailing inset, which is 8 DIP on macOS and the caption
+	// buttons' margin on Windows and Linux.
+	top := band.Inset + band.Band/2 - panelToggleSize/2
+	right := tabStripTrailingInset(c)
+	renderInspectorToggle(c, InspectorToggleOptions{
+		Label: frame.InspectorToggleLabel,
+		Hint:  frame.InspectorToggleHint,
+		Icon:  frame.InspectorToggleIcon,
+		OnClick: func() {
+			if l.ports.Dispatch != nil {
+				l.ports.Dispatch(Action{Kind: ToggleInspector})
+			}
+		},
+	}, func(button ui.Element) {
+		button.Absolute().Right(right).Top(top)
+	})
+}
+
+// panelToggleButton is the one control the two toggles share: 36 DIP hit and
+// visual box, r16, an 18 DIP glyph, and the 80→100 % hover ink ladder. The
+// left toggle adds its travelling x; the right one is placed by its band or
+// row. Sharing the body is what makes "mirrored" a fact rather than a claim.
+func panelToggleButton(c *ui.Context, key, label, tooltip string, icon *ui.SVG, onClick func(), place func(ui.Element)) ui.Element {
+	button := ui.ButtonBase(c).Key(key).Size(panelToggleSize, panelToggleSize).
+		Padding(0).Radius(panelToggleRadius).Label(label).Tooltip(tooltip)
+	if place != nil {
+		place(button)
+	}
 	hover := float32(0)
 	if button.Hovered() {
 		hover = 1
 		button.Background(c.Theme().SurfaceHover)
 	}
 	ink := button.AnimateTo("ink", hover, grip.InkMotion)
-	button.OnClick(func() {
-		if l.ports.Dispatch != nil {
-			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
-		}
-	})
+	if onClick != nil {
+		button.OnClick(onClick)
+	}
 	button.Children(func() {
 		ui.Icon(c, icon).Size(panelToggleGlyph, panelToggleGlyph).TextColor(panelToggleInk(c.Theme().Dark, ink))
 	})
+	return button
 }
 
 func (l *Layout) applyTheme(c *ui.Context, frame Frame) {

@@ -327,6 +327,8 @@
   "propertyNoValue": "无数值",
   "propertyHide": "隐藏属性",
   "propertyHidden": "隐藏",
+  "propertyPanelLabel": "属性面板",
+  "propertyShowPanel": "显示属性",
   "propertyViewBacklinks": "查看反向链接",
   "propertyBacklinkCount": "{count, plural, other {# 反向链接}}",
   "propertyListPlaceholder": "list 可逗号分隔",

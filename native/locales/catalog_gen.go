@@ -1557,6 +1557,14 @@ func PropertyHide() string { return Catalog.Format(i18n.Locale(), "propertyHide"
 // in the language the app shows.
 func PropertyHidden() string { return Catalog.Format(i18n.Locale(), "propertyHidden", nil) }
 
+// PropertyPanelLabel says "属性面板"
+// in the language the app shows.
+func PropertyPanelLabel() string { return Catalog.Format(i18n.Locale(), "propertyPanelLabel", nil) }
+
+// PropertyShowPanel says "显示属性"
+// in the language the app shows.
+func PropertyShowPanel() string { return Catalog.Format(i18n.Locale(), "propertyShowPanel", nil) }
+
 // PropertyViewBacklinks says "查看反向链接"
 // in the language the app shows.
 func PropertyViewBacklinks() string {

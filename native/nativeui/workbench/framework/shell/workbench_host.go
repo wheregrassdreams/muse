@@ -8,10 +8,11 @@ import (
 type SurfaceRenderer func(*ui.Context)
 
 type ActionPorts struct {
-	SelectSurface func(Surface)
-	TogglePanel   func(open bool, width float32, surface Surface)
-	Geometry      func(open bool, width float32, surface Surface)
-	OpenSettings  func()
+	SelectSurface   func(Surface)
+	TogglePanel     func(open bool, width float32, surface Surface)
+	Geometry        func(open bool, width float32, surface Surface)
+	OpenSettings    func()
+	ToggleInspector func()
 }
 
 // Composition is the full view boundary between workbench and application.
@@ -53,6 +54,7 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
 		InspectorOpen:      composition.InspectorOpen,
+		ToggleInspector:    composition.Actions.ToggleInspector,
 		RenderOverlays:     composition.RenderOverlays,
 		PanelWidth:         composition.PanelWidth,
 		ObserveInput:       composition.ObserveInput,
@@ -87,6 +89,10 @@ func (h *WorkbenchHost) dispatch(action Action) {
 	case OpenSettings:
 		if h.composition.Actions.OpenSettings != nil {
 			h.composition.Actions.OpenSettings()
+		}
+	case ToggleInspector:
+		if h.composition.Actions.ToggleInspector != nil {
+			h.composition.Actions.ToggleInspector()
 		}
 	}
 }
