@@ -438,3 +438,121 @@ func nearColor(a, b ui.Color, tolerance int) bool {
 	}
 	return near(a.R, b.R) && near(a.G, b.G) && near(a.B, b.B)
 }
+
+// TestTheFieldTakesTheCaretOnTheFirstFrame is the pane's opening contract: the
+// field holds the keyboard from the first painted frame, the hint is gone as
+// if the field were being typed into, the first character lands in the query,
+// and the animated frames do not hand the focus to anything else.
+func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
+			st := newState()
+			st.show()
+			var ctx *ui.Context
+			view := View{
+				Availability: Ready, CanChangeMode: true, VaultName: "Data Vault",
+				Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}},
+			}
+			tt := ui.NewTesterWith(func(c *ui.Context) {
+				ctx = c
+				render(c, &st, view, func(Action) {})
+			}, 1200, 800, ui.TesterOptions{Dark: dark})
+			tt.Frame()
+
+			if !st.inputFocus.Focused(ctx) {
+				t.Fatal("the query field does not hold the focus on the pane's first frame")
+			}
+			if _, hint := tt.Find(locales.SearchFieldPlaceholder()); hint {
+				t.Fatalf("the hint is still painted over the focused field: %q", tt.Texts())
+			}
+			// The caret sits on the field's leading edge, above the empty
+			// input and the pane, not under the hint's word.
+			r := st.inputFocus.Bounds(ctx)
+			img := tt.Image()
+			caret := 0
+			for x := int(r.X); x <= int(r.X)+8; x++ {
+				run := 0
+				for y := int(r.Y); y < int(r.Y+r.H); y++ {
+					c := pixel(img, x, y)
+					if c.B > c.R+60 && c.B > c.G+40 {
+						run++
+					}
+				}
+				caret = max(caret, run)
+			}
+			if caret < int(r.H)/2 {
+				t.Fatalf("no caret at the field's leading edge %+v", r)
+			}
+
+			tt.Type("n")
+			tt.Frame()
+			if st.queryValue() != "n" {
+				t.Fatalf("the first character did not reach the query: %q", st.queryValue())
+			}
+
+			// Mid-animation, the same element must still own the keyboard.
+			tt.Advance(40 * time.Millisecond)
+			tt.Frame()
+			if !st.inputFocus.Focused(ctx) {
+				t.Fatal("the open animation moved the focus away from the field")
+			}
+			if _, hint := tt.Find(locales.SearchFieldPlaceholder()); hint {
+				t.Fatalf("the hint came back while the field had the focus: %q", tt.Texts())
+			}
+		})
+	}
+}
+
+// TestReopeningThePaneKeepsTheField rules out the close's new frame: the pane
+// is still mounted for 170 ms after IsOpen goes false, so a reopen can land on
+// the same element identities. Even then the field must keep the keyboard, and
+// a reopen after the close has finished must ask for it again.
+func TestReopeningThePaneKeepsTheField(t *testing.T) {
+	st := newState()
+	st.show()
+	var ctx *ui.Context
+	view := View{Availability: Ready, VaultName: "Data Vault",
+		Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}}}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ctx = c
+		render(c, &st, view, func(Action) {})
+	}, 1200, 800)
+	tt.Frame()
+	if !st.inputFocus.Focused(ctx) {
+		t.Fatal("the first open left the field unfocused")
+	}
+
+	// Reopen while the close is still drawing the previous elements.
+	st.close()
+	tt.Frame()
+	st.show()
+	tt.Frame()
+	if !st.inputFocus.Focused(ctx) {
+		t.Fatal("a reopen during the close lost the field")
+	}
+	tt.Type("a")
+	tt.Frame()
+	if st.queryValue() != "a" {
+		t.Fatalf("typing after a mid-close reopen landed %q", st.queryValue())
+	}
+
+	// And once more after the close has fully left the screen.
+	st.close()
+	for i := 0; i < 20 && st.visible; i++ {
+		tt.Advance(surfaceCloseDuration / 10)
+		tt.Frame()
+	}
+	if st.visible {
+		t.Fatalf("the close never finished after %v", surfaceCloseDuration)
+	}
+	st.show()
+	tt.Frame()
+	if !st.inputFocus.Focused(ctx) {
+		t.Fatal("a reopen after the close left the field unfocused")
+	}
+	tt.Type("b")
+	tt.Frame()
+	if got := st.queryValue(); got != "b" {
+		t.Fatalf("typing after a fresh reopen landed %q", got)
+	}
+}

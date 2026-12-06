@@ -271,9 +271,13 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	}
 	if a.recentItems != nil {
 		for _, entry := range a.recentItems.LiveNotes(a.root, 8) {
+			// renderWorkspaceSearch runs only while the pane is open or still
+			// leaving, so the store is asked for row pictures only while the
+			// pane is visible. A recent note is not an image; the helper is
+			// the one gate for both sources.
 			view.Recent = append(view.Recent, searchui.RecentItem{
 				Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
-				PathLabel: a.workspaceSearchPathLabel(entry.Path),
+				PathLabel: a.workspaceSearchPathLabel(entry.Path), Thumbnail: a.searchThumbnail(entry.Path),
 			})
 		}
 	}
@@ -285,7 +289,8 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			}
 			view.Results = append(view.Results, searchui.Result{Path: hit.Path,
 				Title:     strings.TrimSuffix(filepath.Base(hit.Path), filepath.Ext(hit.Path)),
-				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision})
+				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision,
+				Thumbnail: a.searchThumbnail(fullPath)})
 		}
 		view.Busy = a.vaultSnapshot.Search.Busy
 	}

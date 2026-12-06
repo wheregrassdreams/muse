@@ -7,6 +7,8 @@ package workspace
 // long title, and a scrolled list. The footer is in every frame by design.
 
 import (
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -56,6 +58,58 @@ func shotResults(n int, long bool) []Result {
 	return out
 }
 
+// shotPicture is a small landscape: sky, sun and a green bank. At 40 DIP it is
+// asked to read as a photograph rather than as a coloured square, so the
+// thumbnails are judged on whether the slot says "picture".
+func shotPicture() *ui.Bitmap {
+	const edge = 80
+	img := image.NewRGBA(image.Rect(0, 0, edge, edge))
+	for y := 0; y < edge; y++ {
+		t := float32(y) / edge
+		for x := 0; x < edge; x++ {
+			var c color.RGBA
+			switch {
+			case t < 0.62:
+				blend := t / 0.62
+				c = color.RGBA{
+					R: uint8(88 + 120*blend),
+					G: uint8(132 + 90*blend),
+					B: uint8(186 + 40*blend),
+					A: 255,
+				}
+			case t < 0.70:
+				c = color.RGBA{R: 96, G: 116, B: 74, A: 255}
+			default:
+				depth := (t - 0.70) / 0.30
+				c = color.RGBA{
+					R: uint8(58 + 40*depth),
+					G: uint8(82 + 30*depth),
+					B: uint8(46 + 16*depth),
+					A: 255,
+				}
+			}
+			dx, dy := float32(x)-60, float32(y)-22
+			if dx*dx+dy*dy < 64 {
+				c = color.RGBA{R: 246, G: 224, B: 152, A: 255}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	return ui.NewBitmap(img)
+}
+
+func shotThumbnailResults() []Result {
+	return []Result{
+		{Path: "Assets/Painting.png", Title: "Painting", PathLabel: "Assets/Painting.png",
+			Snippet: "an image row whose picture is ready", Thumbnail: shotPicture()},
+		{Path: "Assets/Still loading.png", Title: "Still loading", PathLabel: "Assets/Still loading.png",
+			Snippet: "an image row whose picture is not ready"},
+		{Path: "Projects/Atlas/Overview.md", Title: "Overview", PathLabel: "Projects/Atlas/Overview.md",
+			Snippet: "a Markdown row keeps its Note glyph"},
+		{Path: "Home.md", Title: "Home", PathLabel: "Home.md", Snippet: "another Markdown row"},
+	}
+}
+
 func shotRecents() []RecentItem {
 	return []RecentItem{
 		{Path: "Home.md", Title: "Home", PathLabel: "Home.md"},
@@ -81,6 +135,7 @@ func TestSearchShots(t *testing.T) {
 		{name: "selection", query: "needle", selected: 3, results: shotResults(6, false)},
 		{name: "long-title", query: "needle", selected: 2, results: shotResults(5, true)},
 		{name: "scrolled", query: "needle", selected: 11, reveal: true, results: shotResults(14, false)},
+		{name: "thumbs", query: "needle", results: shotThumbnailResults()},
 	}
 	for _, dark := range []bool{true, false} {
 		for _, scene := range scenes {

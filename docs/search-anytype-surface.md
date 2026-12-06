@@ -222,10 +222,14 @@ appearances and read beside the reference.
 6. **The vault chip uses a library glyph, not a vault image.** There is no
    per-vault image in the model; the slot and the mark are the nearest
    material.
-7. **The field's hint is painted under the input**, so the caret sits at the
-   leading edge of `搜索` when the field is empty and focused. A native
-   placeholder has one ink; the reference has two. The two-ink hint is a paint
-   layer that ignores input, and the input remains the click target.
+7. **The field's hint is painted only while the field is empty and
+   unfocused.** A native placeholder has one ink; the reference has two. The
+   two-ink hint is a paint layer that ignores input, and the input remains the
+   click target. While the field has focus it is not drawn at all: the layer is
+   a later sibling of the input, so painting it there would cover the caret and
+   an input method's composition, and the field would read as unfocused on its
+   first frame. A focused empty field is only its blinking caret, as one being
+   typed into.
 8. **The section label is 10.5 DIP**, not the reference's ~11.5. That is the
    app's eyebrow token, reused rather than invented (§11).
 9. **The footer labels are quiet ink** (`TextMuted`), as the brief asks, while
@@ -233,10 +237,18 @@ appearances and read beside the reference.
 10. **The reference's date groups, trailing row button, and three extra
     shortcut groups are absent.** Each has no data or action here; they are
     listed above instead of being drawn as decoration.
+11. **An image row's slot carries its own picture.** The 40 DIP tile is the
+    icon slot, so the picture is cover-cropped square to the whole slot (the
+    same `thumbnail` component the sidebar and tabs use), with the sidebar's
+    0.5 DIP `PaperBorder` hairline and the slot's 10 DIP corner. A loading or
+    failed picture keeps the Image glyph on the tile, so nothing flickers; a
+    Markdown row keeps the Note glyph and never asks the store. The pane asks
+    only while it is on screen, and asking never decodes on the paint path.
 
 The frame's numbers and the motion's endpoints are pinned by tests in the
 package: `TestSurfaceGeometry`, `TestKeycapRendering`,
-`TestKeyboardMovesSelection`, `TestSurfaceMotionEndpoints` and
-`TestSurfaceCloseStaysVisibleUntilTheEnd`. The renders come from
-`TestSearchShots` (set `MUSE_SEARCH_SHOT_DIR`); the twelve acceptance frames
+`TestKeyboardMovesSelection`, `TestSurfaceMotionEndpoints`,
+`TestSurfaceCloseStaysVisibleUntilTheEnd` and
+`TestTheFieldTakesTheCaretOnTheFirstFrame`. The renders come from
+`TestSearchShots` (set `MUSE_SEARCH_SHOT_DIR`); the fourteen acceptance frames
 are under `out/search-anytype/` after a run.

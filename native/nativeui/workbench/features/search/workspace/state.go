@@ -360,6 +360,16 @@ func (h *Handle) Apply(action Action) {
 	}
 }
 
+// InputFocused reports whether the query field has the keyboard focus in the
+// frame just committed. The pane opens with it set: the field is the dialog's
+// first stop, and its caret is the first frame's sign that typing will land.
+func (h *Handle) InputFocused(c *ui.Context) bool {
+	if h == nil {
+		return false
+	}
+	return h.state.inputFocus.Focused(c)
+}
+
 func (h *Handle) FocusInput(c *ui.Context) {
 	if h != nil {
 		h.state.focusInput(c)

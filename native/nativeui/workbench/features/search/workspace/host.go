@@ -123,6 +123,15 @@ func (h *Host) Apply(action Action) {
 	}
 }
 
+// InputFocused reports whether the query field holds the keyboard focus; see
+// Handle.InputFocused.
+func (h *Host) InputFocused(c *ui.Context) bool {
+	if h == nil {
+		return false
+	}
+	return h.view.InputFocused(c)
+}
+
 func (h *Host) FocusInput(c *ui.Context) {
 	if h != nil {
 		h.view.FocusInput(c)

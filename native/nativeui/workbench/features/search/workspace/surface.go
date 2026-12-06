@@ -41,6 +41,11 @@ type surfaceMetrics struct {
 	keycapH    float32
 }
 
+// SlotSize is a result row's media slot, in DIP. The host decodes a row's
+// picture for this edge: the slot is the row's icon slot, not a card, so the
+// thumbnail is cropped square to it rather than given a frame of its own.
+const SlotSize float32 = 40
+
 // maxScopeChips is how many folder scopes the strip shows. The reference's
 // fixed seven fit; our labels are folder names, so the four with the most
 // hits keep the strip inside the pane.
@@ -60,7 +65,7 @@ var surface = surfaceMetrics{
 	rowPad:    12,
 	rowGap:    12,
 
-	slotSize:   40,
+	slotSize:   SlotSize,
 	slotRadius: 10,
 	glyphSize:  20,
 
@@ -167,7 +172,7 @@ func footerKeys(c *ui.Context, t *ui.Theme) {
 // a wider corpus arrives.
 func typeGlyph(path string) *ui.SVG {
 	switch {
-	case isImagePath(path):
+	case IsImagePath(path):
 		return componenticons.Image()
 	case isMarkdownPath(path):
 		return componenticons.Note()
@@ -178,7 +183,7 @@ func typeGlyph(path string) *ui.SVG {
 
 func typeCaption(path string) string {
 	switch {
-	case isImagePath(path):
+	case IsImagePath(path):
 		return locales.SearchTypeImage()
 	case isMarkdownPath(path):
 		return "Markdown"
@@ -195,7 +200,10 @@ func isMarkdownPath(path string) bool {
 	return false
 }
 
-func isImagePath(path string) bool {
+// IsImagePath reports whether a path is a picture the row may show in its
+// media slot. The host uses it to decide whether to ask the thumbnail store;
+// a picture without a ready thumbnail keeps the Image glyph.
+func IsImagePath(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".heic", ".avif", ".tif", ".tiff":
 		return true

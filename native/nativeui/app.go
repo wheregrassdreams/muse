@@ -1106,6 +1106,14 @@ func (a *App) openWorkspaceSearch() {
 	}
 	a.workspaceSearch.Reset()
 	a.workspaceSearch.Open()
+	// The pane is drawn in this app's first window, but a shortcut can arrive
+	// while another Muse window is key (the style lab is one). The field's
+	// focus requests would then land in a background window: it would take
+	// element focus, but no caret would blink and keys would go to the key
+	// window. Make the pane's own window key before it asks for the field.
+	if a.win != nil && !a.win.IsDestroyed() {
+		a.win.Focus()
+	}
 	a.invalidate()
 }
 

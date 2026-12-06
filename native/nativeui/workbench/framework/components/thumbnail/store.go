@@ -114,6 +114,7 @@ type Store struct {
 	decodes  int64
 	resolves int64
 	hits     int64
+	requests int64
 }
 
 type key struct {
@@ -219,6 +220,10 @@ type Stats struct {
 	Resolves int64
 	// Hits counts requests answered with a cached bitmap.
 	Hits int64
+	// Requests counts every Thumbnail call, including one for a path the
+	// store cannot thumbnail: a caller that must not ask (a Markdown row)
+	// is visible here even though it starts no work and leaves no entry.
+	Requests int64
 }
 
 // Stats returns a snapshot of the store's counters.
@@ -236,7 +241,7 @@ func (s *Store) Stats() Stats {
 	}
 	return Stats{
 		Entries: len(s.entries), Pixels: s.pixels, Ready: ready,
-		Decodes: s.decodes, Resolves: s.resolves, Hits: s.hits,
+		Decodes: s.decodes, Resolves: s.resolves, Hits: s.hits, Requests: s.requests,
 	}
 }
 
@@ -244,7 +249,13 @@ func (s *Store) Stats() Stats {
 // while there is none. It starts at most one stat/decode per content key; the
 // next frame after OnReady draws the picture.
 func (s *Store) Thumbnail(src Source, size float32) *ui.Bitmap {
-	if s == nil || strings.TrimSpace(src.Path) == "" || !thumbnailable(src.Path) {
+	if s == nil || strings.TrimSpace(src.Path) == "" {
+		return nil
+	}
+	s.mu.Lock()
+	s.requests++
+	s.mu.Unlock()
+	if !thumbnailable(src.Path) {
 		return nil
 	}
 	edge := edgeFor(size)

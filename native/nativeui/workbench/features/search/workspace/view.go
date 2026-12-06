@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
 )
@@ -40,12 +41,20 @@ const (
 
 type RecentItem struct {
 	Path, Title, PathLabel string
+	// Thumbnail is the row's picture when the host has one. A nil picture
+	// draws the row's type glyph, so a loading or failed thumbnail does not
+	// flicker the slot.
+	Thumbnail *ui.Bitmap
 }
 
 type Result struct {
 	Path, Title, PathLabel, Snippet string
 	Offset                          int
 	Revision                        string
+	// Thumbnail is the row's picture when the host has one; nil keeps the
+	// type glyph. The host fills it only for image paths and only while the
+	// pane is visible.
+	Thumbnail *ui.Bitmap
 }
 
 // View is a current, immutable snapshot supplied by the application. Results
@@ -244,11 +253,20 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 					return true
 				})
 			input.Ref(&state.inputFocus)
-			if state.query == "" {
+			if state.query == "" && !input.Focused() {
 				// The reference's field has two inks: the word Search and the
 				// quieter "/ to filter" affordance. A text input has one
-				// placeholder colour, so the hint is a paint under the input,
-				// ignoring the pointer, and the input stays the click target.
+				// placeholder colour, so the hint is a paint layer, ignoring
+				// the pointer, and the input stays the click target.
+				//
+				// It is drawn only while the field is empty and unfocused.
+				// Focused() is already true in this build on the pane's
+				// first frame: AutoFocus asks for the field as it is made.
+				// The layer is a later sibling of the input, so it paints
+				// over it: while the field has focus, its caret and an input
+				// method's composition would be hidden beneath the hint and
+				// the field would read as unfocused. A focused empty field
+				// shows its caret alone, as one being typed into.
 				ui.Row(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).
 					AlignItems(ui.Center).Gap(0).IgnoreInput(true).Children(func() {
 					ui.Text(c, locales.SearchFieldPlaceholder()).FontSize(15).TextColor(t.Text).SingleLine()
@@ -541,6 +559,20 @@ func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {
 				slot.Background(theme.RowSelected(t.Dark))
 			}
 			slot.Children(func() {
+				// An image row shows its own picture in the slot once the
+				// shared store has it. The picture covers the same 40 DIP
+				// rounded square as the glyph's tile, cropped square by the
+				// store, and takes the sidebar's half-pixel edge so a dark
+				// photograph still has a boundary against the pane. Until it
+				// is ready, the type glyph is exactly what the row drew
+				// before; a Markdown or other file row never has a bitmap.
+				if result.Thumbnail != nil {
+					thumbnail.Draw(c, thumbnail.Request{
+						Bitmap: result.Thumbnail, Size: surface.slotSize,
+						Radius: surface.slotRadius, Edge: theme.PaperBorder(t.Dark),
+					})
+					return
+				}
 				ui.Icon(c, typeGlyph(result.Path)).Size(surface.glyphSize, surface.glyphSize).
 					TextColor(theme.SidebarIconQuiet(t.Dark))
 			})
