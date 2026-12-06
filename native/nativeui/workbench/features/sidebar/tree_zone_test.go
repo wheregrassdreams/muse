@@ -48,6 +48,7 @@ func TestADropAnywhereInAnExpandedFoldersSubtreeLandsInTheFolder(t *testing.T) {
 	// whose subtree the row lives in.
 	dragOver(tester, source.X+40, source.Y+source.H-2, deep.X+40, deep.Y+deep.H/2)
 	tester.Frame()
+	tester.Frame()
 	tester.Release(deep.X+40, deep.Y+deep.H/2)
 	tester.Frame()
 
@@ -108,6 +109,7 @@ func TestTheSubtreeScopePaintsWhileTheDragIsOverIt(t *testing.T) {
 
 	rest := tester.Image().RGBAAt(int(deep.X+60), int(deep.Y+deep.H/2))
 	dragOver(tester, source.X+40, source.Y+source.H-2, deep.X+40, deep.Y+deep.H/2)
+	tester.Frame()
 	tester.Frame()
 	over := tester.Image().RGBAAt(int(deep.X+60), int(deep.Y+deep.H/2))
 	if over == rest {
@@ -223,6 +225,7 @@ func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
 	// Over the subfolder's row: Atlas lights, Projects stays dark.
 	dragOver(tester, source.X+40, source.Y+source.H-2, atlas.X+60, atlas.Y+atlas.H/2)
 	tester.Frame()
+	tester.Frame()
 	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) == restAtlas {
 		t.Fatal("the subfolder's own scope did not light")
 	}
@@ -232,6 +235,7 @@ func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
 
 	// Over the child note: the same single box stays.
 	dragOver(tester, source.X+40, source.Y+source.H-2, overview.X+60, overview.Y+overview.H/2)
+	tester.Frame()
 	tester.Frame()
 	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) == restAtlas {
 		t.Fatal("the scope went dark over the child note")
@@ -243,6 +247,7 @@ func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
 	// Over the outer folder's row: Projects lights alone — Atlas is not on
 	// the drop's path any more.
 	dragOver(tester, source.X+40, source.Y+source.H-2, projects.X+60, projects.Y+projects.H/2)
+	tester.Frame()
 	tester.Frame()
 	if tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2)) == restProjects {
 		t.Fatal("the outer folder's scope did not light")

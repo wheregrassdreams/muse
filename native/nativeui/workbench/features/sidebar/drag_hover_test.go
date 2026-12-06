@@ -70,6 +70,7 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 
 	dragOver(tester, source.X+40, source.Y+source.H-2, collection.X+40, collection.Y+14)
 	tester.Frame()
+	tester.Frame()
 	if got := fill(collection); got != rest {
 		t.Fatalf("the row a drag crosses paints %v, want its resting %v", got, rest)
 	}
