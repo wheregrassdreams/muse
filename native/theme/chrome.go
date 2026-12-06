@@ -44,6 +44,76 @@ const ChromeBand float32 = 44
 // metadata line it shares with a note reads PageGutter instead.
 const ChromeInset float32 = 12
 
+// Chrome controls come in two ranks. The small control is the chrome's icon
+// button: the document header's info and overflow buttons, the overview's
+// grid/list mode buttons. The window toggle is the pair that stands alone on
+// the title band — the left panel toggle and the right inspector toggle — and
+// it is deliberately a rank up: a toggle beside nothing has to carry its own
+// weight, while a control in a header row reads as one of a set. Both ranks
+// centre their glyph in the box, so a glyph size is an optical size, not a
+// second layout number.
+const (
+	// ControlSize is the small chrome-control square, ControlRadius its
+	// corner and ControlGlyph the line icon centred in it. The square keeps
+	// air around the mark: the glyph does not fill the box, the box is the
+	// hit target and the glyph is the picture inside it.
+	ControlSize float32 = 28
+	// ControlRadius is the small chrome-control's corner.
+	ControlRadius float32 = 7
+	// ControlGlyph is the edge of the line icon inside a ControlSize square.
+	ControlGlyph float32 = 15
+	// ToggleSize is the window toggle's block and ToggleRadius its corner:
+	// the tab pill's own 36 DIP rank, so a toggle on the title band reads as
+	// one set with the strip's pills rather than as a small square beside a
+	// row of them.
+	ToggleSize float32 = 36
+	// ToggleRadius is the window toggle's corner.
+	ToggleRadius float32 = 16
+	// ToggleGlyph is the seam's anchor, not a small switch: at the panel's
+	// trailing edge the icon has to hold the weight of the sidebar behind it.
+	// 18 is one and a half times a 12–13 px label's cap height — the size at
+	// which a line icon reads level with the text beside it — where 16 read
+	// as a small switch and 20 as a button that had been scaled up on
+	// purpose. The glyph size is not on the 4 DIP grid because it is an
+	// optical size; the box and the paddings are.
+	ToggleGlyph float32 = 18
+)
+
+// ControlInk is a chrome control's icon ladder: the glyph's ink from rest
+// (80% of the text ink) to lit (full). Rest is brighter than a row icon's —
+// a chrome control marks the chrome, not an item — and lit takes the glyph to
+// the text's own weight, because the hover field alone left the mark dim: the
+// pointer lit a patch rather than the control. lit is 0..1; callers may pass
+// an animated fraction, and values outside the range clamp.
+func ControlInk(dark bool, lit float32) ui.Color {
+	base := SidebarText(dark)
+	return base.Alpha(0.80).Mix(base, lit)
+}
+
+// ConcentricRadius is the concentric-corner rule: a rounded surface inset
+// inside a rounded surface keeps inner = outer − inset. Corners that share a
+// centre read as one surface cut twice — the card's content clip inside the
+// card's outline, the picker's selected row inside the card's padding — while
+// two independent radii read as two unrelated boxes. The rule has one owner:
+// this function, so a site states what it is nested in instead of carrying a
+// second radius that can drift.
+func ConcentricRadius(outer, inset float32) float32 { return outer - inset }
+
+// StripTrailingInset is the window's right edge to the tab strip row's
+// trailing edge. macOS has no right-hand window buttons, so the strip keeps
+// its own 8 DIP of breathing room; Windows and Linux report their caption
+// buttons through the title bar, and the row tucks under their transparent
+// 6 DIP cell margin. titleBarRight is that report, 0 where there are none.
+//
+// Clamped: a degenerate report at or under the 6 DIP margin must not pull
+// the strip past the window's edge into negative air.
+func StripTrailingInset(titleBarRight float32) float32 {
+	if titleBarRight > 0 {
+		return max(titleBarRight-6, 0)
+	}
+	return 8
+}
+
 // PageColumn is the widest a page's text column grows, and PageGutter is the
 // least room the page keeps beside it. A note's metadata line, its title and
 // its body share the column; any other page drawn in the same pane (the image
@@ -133,11 +203,32 @@ func Slot(dark bool) ui.Color {
 	return ui.Hex("#f1f1ef")
 }
 
+// The drop-zone overlay's material: what a drag target wears while a drag is
+// over it (dnd.DropOverlay paints it from these). Monochrome on purpose — the
+// ink is the theme's own white or black, so the overlay sits on any surface
+// without spending the accent, which selection and the drag indicator own.
+const (
+	// DropZoneFillAlpha is the fill's strength: quiet enough that a row's own
+	// label reads through it, strong enough that the zone lifts off the
+	// surface behind it.
+	DropZoneFillAlpha float32 = 0.07
+	// DropZoneLineAlpha is the dashed border's strength. It reads over the
+	// tab strip's hover wash and over plain sidebar rows alike, so it leans
+	// much stronger than the fill while staying the same monochrome ink.
+	DropZoneLineAlpha float32 = 0.40
+	// DropZoneLineWidth is the border's width: between a hairline and the
+	// tree's 2-DIP insertion line, so it reads as a zone's boundary rather
+	// than as one more row mark.
+	DropZoneLineWidth float32 = 1.5
+)
+
 // DressCard dresses an element as one of the app's floating cards: the paper
 // the editor's page sits on, the quiet outline, and the two shadows that lift
 // it off the window's base. The overview's small cards are the same card at a
 // smaller size, so they wear the same dress — a reader can tell the small one
-// is the big one's indicator only if both are cut from the same paper.
+// is the big one's indicator only if both are cut from the same paper. It is
+// also the LIFT step of the page card's shadow ladder: the depth a page card
+// earns when the pointer raises it (DressPageCard, LiftScale).
 func DressCard(el ui.Element, dark bool) ui.Element {
 	el = el.Background(Paper(dark)).Border(CardBorderWidth, CardBorder(dark))
 	if dark {
@@ -147,6 +238,34 @@ func DressCard(el ui.Element, dark bool) ui.Element {
 	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
 		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
 }
+
+// DressPageCard is the resting step of the page card's shadow ladder: the
+// paper, the outline and the contact hairline only. A grid of cards each
+// wearing the full floating stack reads as a board of heavy sheets; a page
+// card wears this at rest and earns DressCard's stack when the pointer lifts
+// it, so the depth it gains on hover is a step up, not one it already had.
+func DressPageCard(el ui.Element, dark bool) ui.Element {
+	el = el.Background(Paper(dark)).Border(CardBorderWidth, CardBorder(dark))
+	if dark {
+		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24))
+	}
+	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05))
+}
+
+// The card pose tokens: what lift and press mean, so a raised card reads the
+// same in every surface that lifts one.
+const (
+	// LiftScale is how much a lifted card grows. Two percent: enough that the
+	// sheet comes forward, little enough that a grid of them never wobbles.
+	LiftScale float32 = 1.02
+	// LiftRise is how far a lifted card travels up, in DIP. Lift is a raise,
+	// not a departure; the shadow step carries most of the depth.
+	LiftRise float32 = 2
+	// PressDepth is how far a held press squeezes a card into the page, as a
+	// fraction of its size — the tab pill's own depth, shared so a press
+	// squeezes by the same measure everywhere.
+	PressDepth float32 = 0.03
+)
 
 // CardRadius is the floating card's own corner. The join clips its page-level
 // flare to this shape, so a first tab cannot overhang the card's rounded page.
