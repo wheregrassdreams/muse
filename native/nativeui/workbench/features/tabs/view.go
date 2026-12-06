@@ -910,7 +910,9 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 		case item.index < 0:
 			// The ghost of a closed tab: it narrows from where it stood, so
 			// the tabs after it slide left instead of jumping, and it takes
-			// neither the pointer nor a tooltip on its way out.
+			// neither the pointer nor a tooltip on its way out. Its content
+			// leaves before its width does — the entrance reversed — and it is
+			// never the chosen pill, so it cannot read as a tab still open.
 			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
 				IgnoreInput(true)
 			ghost.Children(func() {
