@@ -32,15 +32,19 @@ var registered = map[string]string{
 	// path parsed at the call site.
 	"wiki-note":  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>`,
 	"wiki-image": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
-	// panel-right-mark is the left toggle's mark, reflected about the viewBox's
-	// vertical axis (x' = 24 - x): the same asset the left control ships, not a
-	// second family. The frame is symmetric, so only the divider moves, from
-	// x=9 to x=15; the 2 stroke, round caps and joins are Lucide's own. It is
-	// registered as a reflection so the pair is provably one mark in two hands.
-	// The Style Lab's SVG Repo sidebar-left alternative (MIT) is lab-only; a
-	// shipped build reflects the catalog mark, and the lab is not a shipped
-	// chrome state.
-	"panel-right-mark": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>`,
+	// panel-left-mark and panel-right-mark are the two sidebar toggles' marks:
+	// SVG Repo's "sidebar-left" and "sidebar-right", the pair the Style Lab
+	// tried and the shell shipped. They are a filled family on a 56-unit grid,
+	// deliberately not the catalog's panel line marks: one window's two ends
+	// carry one family, so the pair was promoted together out of the lab.
+	// Registered here so no call site carries a path; the parse is cached
+	// beside the catalog's, as Fine's is.
+	//
+	// Licence: MIT, via https://www.svgrepo.com/svg/437223/sidebar-left and
+	// https://www.svgrepo.com/svg/437224/sidebar-right (the files carry no
+	// notice). Attribution kept here because the artwork is not ours.
+	"panel-left-mark":  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="currentColor"><path d="M 7.7148 49.5742 L 48.2852 49.5742 C 53.1836 49.5742 55.6446 47.1367 55.6446 42.3086 L 55.6446 13.6914 C 55.6446 8.8633 53.1836 6.4258 48.2852 6.4258 L 7.7148 6.4258 C 2.8398 6.4258 .3554 8.8398 .3554 13.6914 L .3554 42.3086 C .3554 47.1602 2.8398 49.5742 7.7148 49.5742 Z M 7.7851 45.8008 C 5.4413 45.8008 4.1288 44.5586 4.1288 42.1211 L 4.1288 13.8789 C 4.1288 11.4414 5.4413 10.1992 7.7851 10.1992 L 18.2148 10.1992 L 18.2148 45.8008 Z M 48.2147 10.1992 C 50.5350 10.1992 51.8708 11.4414 51.8708 13.8789 L 51.8708 42.1211 C 51.8708 44.5586 50.5350 45.8008 48.2147 45.8008 L 21.8944 45.8008 L 21.8944 10.1992 Z M 13.7148 18.8945 C 14.4179 18.8945 15.0507 18.2617 15.0507 17.5820 C 15.0507 16.8789 14.4179 16.2696 13.7148 16.2696 L 8.6757 16.2696 C 7.9726 16.2696 7.3632 16.8789 7.3632 17.5820 C 7.3632 18.2617 7.9726 18.8945 8.6757 18.8945 Z M 13.7148 24.9649 C 14.4179 24.9649 15.0507 24.3320 15.0507 23.6289 C 15.0507 22.9258 14.4179 22.3398 13.7148 22.3398 L 8.6757 22.3398 C 7.9726 22.3398 7.3632 22.9258 7.3632 23.6289 C 7.3632 24.3320 7.9726 24.9649 8.6757 24.9649 Z M 13.7148 31.0118 C 14.4179 31.0118 15.0507 30.4258 15.0507 29.7227 C 15.0507 29.0196 14.4179 28.4102 13.7148 28.4102 L 8.6757 28.4102 C 7.9726 28.4102 7.3632 29.0196 7.3632 29.7227 C 7.3632 30.4258 7.9726 31.0118 8.6757 31.0118 Z"/></svg>`,
+	"panel-right-mark": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="currentColor"><path d="M 7.7148 49.5742 L 48.2852 49.5742 C 53.1836 49.5742 55.6446 47.1367 55.6446 42.3086 L 55.6446 13.6914 C 55.6446 8.8633 53.1836 6.4258 48.2852 6.4258 L 7.7148 6.4258 C 2.8398 6.4258 .3554 8.8398 .3554 13.6914 L .3554 42.3086 C .3554 47.1602 2.8398 49.5742 7.7148 49.5742 Z M 7.7851 45.8008 C 5.4413 45.8008 4.1288 44.5586 4.1288 42.1211 L 4.1288 13.8789 C 4.1288 11.4414 5.4413 10.1992 7.7851 10.1992 L 34.1523 10.1992 L 34.1523 45.8008 Z M 48.2147 10.1992 C 50.5350 10.1992 51.8708 11.4414 51.8708 13.8789 L 51.8708 42.1211 C 51.8708 44.5586 50.5350 45.8008 48.2147 45.8008 L 37.8319 45.8008 L 37.8319 10.1992 Z M 42.3319 18.8945 L 47.3478 18.8945 C 48.0740 18.8945 48.6836 18.2617 48.6836 17.5820 C 48.6836 16.8789 48.0740 16.2696 47.3478 16.2696 L 42.3319 16.2696 C 41.6288 16.2696 40.9960 16.8789 40.9960 17.5820 C 40.9960 18.2617 41.6288 18.8945 42.3319 18.8945 Z M 42.3319 24.9649 L 47.3478 24.9649 C 48.0740 24.9649 48.6836 24.3320 48.6836 23.6289 C 48.6836 22.9258 48.0740 22.3398 47.3478 22.3398 L 42.3319 22.3398 C 41.6288 22.3398 40.9960 22.9258 40.9960 23.6289 C 40.9960 24.3320 41.6288 24.9649 42.3319 24.9649 Z M 42.3319 31.0118 L 47.3478 31.0118 C 48.0740 31.0118 48.6836 30.4258 48.6836 29.7227 C 48.6836 29.0196 48.0740 28.4102 47.3478 28.4102 L 42.3319 28.4102 C 41.6288 28.4102 40.9960 29.0196 40.9960 29.7227 C 40.9960 30.4258 41.6288 31.0118 42.3319 31.0118 Z"/></svg>`,
 }
 
 var registeredParsed sync.Map // map[string]*ui.SVG; registered assets never change.
@@ -80,8 +84,8 @@ func Fullscreen() *ui.SVG { return Registered("fullscreen") }
 func WikiNote() *ui.SVG  { return Registered("wiki-note") }
 func WikiImage() *ui.SVG { return Registered("wiki-image") }
 
-// PanelRightMark is the inspector toggle's mark: the left toggle's glyph,
-// reflected about its vertical axis. Registering the reflection keeps the two
-// controls one asset in two hands; asking the catalog for its own panel-right
-// would put two unrelated drawings at the window's ends.
+// PanelRightMark is the inspector toggle's mark: SVG Repo's sidebar-right, the
+// shipped sidebar-left's other hand from the same family. Registering the pair
+// keeps the window's two ends one family; mixing the filled left mark with the
+// catalog's line panel-right would put two cousins at one window.
 func PanelRightMark() *ui.SVG { return Registered("panel-right-mark") }

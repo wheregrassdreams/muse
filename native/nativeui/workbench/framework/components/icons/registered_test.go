@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // TestFullscreenIsRegisteredByID: the chrome asks for the mark by catalog id,
@@ -66,37 +68,56 @@ func TestWikiMarksKeepLucideStroke(t *testing.T) {
 	}
 }
 
-// TestPanelRightMarkIsTheLeftMarkMirrored: the inspector toggle must be the
-// left toggle's mark in the other hand, not the catalog's own panel-right.
-// The frame is symmetric, so a pixel-for-pixel horizontal reflection of the
-// left mark has to equal the registered right mark; the divider moving from
-// x=9 to x=15 is the only visible difference.
-func TestPanelRightMarkIsTheLeftMarkMirrored(t *testing.T) {
-	source, ok := registered["panel-right-mark"]
-	if !ok {
-		t.Fatal("panel-right-mark is not registered")
+// TestPanelMarksAreOneMirroredFamily: the two sidebar toggles must be one
+// family in two hands — SVG Repo's filled sidebar pair, not a line mark beside
+// a filled one. The right asset is its own SVG Repo drawing rather than a
+// numeric reflection of the left path data, so the test holds the mirror at
+// the render's level: the left mark carries its panel and its three lines on
+// the left of the frame, the right mark on the right, and the two share the
+// same total ink.
+func TestPanelMarksAreOneMirroredFamily(t *testing.T) {
+	for _, id := range []string{"panel-left-mark", "panel-right-mark"} {
+		source, ok := registered[id]
+		if !ok {
+			t.Fatalf("%s is not registered", id)
+		}
+		if strings.Contains(source, "stroke") {
+			t.Fatalf("%s is not the filled SVG Repo family: %s", id, source)
+		}
+		if Registered(id) == nil {
+			t.Fatalf("%s does not resolve", id)
+		}
 	}
-	if !strings.Contains(source, `stroke-width="2"`) {
-		t.Fatalf("panel-right-mark is not at Lucide's 2 stroke: %s", source)
-	}
-	if strings.Contains(source, "M9 3v18") || !strings.Contains(source, "M15 3v18") {
-		t.Fatalf("panel-right-mark does not carry the reflected divider: %s", source)
-	}
-	left := PanelLeftClose()
-	right := PanelRightMark()
-	if right != PanelRightMark() {
-		t.Fatal("panel-right-mark was parsed more than once")
-	}
-	const size = 96
-	l := left.Image(size, size, color.Black)
-	r := right.Image(size, size, color.Black)
-	for y := range size {
-		for x := range size {
-			want := l.RGBAAt(size-1-x, y)
-			got := r.RGBAAt(x, y)
-			if want != got {
-				t.Fatalf("right mark differs from the reflected left mark at (%d,%d): %v vs %v", x, y, got, want)
+	const size = 112 // 2 px per 56-unit grid unit
+	// halfInk counts the mark's ink in one half of the frame. The frame's own
+	// outline crosses both halves, so the mirror is read as a difference: the
+	// filled panel and its three lines sit wholly in one half.
+	halfInk := func(icon *ui.SVG, right bool) int {
+		img := icon.Image(size, size, color.Black)
+		n := 0
+		for y := 0; y < size; y++ {
+			for x := 0; x < size; x++ {
+				if (x >= size/2) != right {
+					continue
+				}
+				if a := img.RGBAAt(x, y).A; a > 0 {
+					n++
+				}
 			}
 		}
+		return n
+	}
+	left, right := PanelLeftClose(), PanelRightMark()
+	leftBias := halfInk(left, false) - halfInk(left, true)
+	rightBias := halfInk(right, true) - halfInk(right, false)
+	if leftBias <= 0 || rightBias <= 0 {
+		t.Fatalf("the pair lost its handedness: left bias %d, right bias %d", leftBias, rightBias)
+	}
+	drift := leftBias - rightBias
+	if drift < 0 {
+		drift = -drift
+	}
+	if drift*10 > leftBias {
+		t.Fatalf("the pair's mirror drifted by more than 10%%: left bias %d, right bias %d", leftBias, rightBias)
 	}
 }

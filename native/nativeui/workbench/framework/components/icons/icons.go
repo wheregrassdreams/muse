@@ -163,21 +163,13 @@ func FitWindow() *ui.SVG { return must("maximize-2") }
 // row-action rank.
 func SourceMark() *ui.SVG { return must("code-xml") }
 
-// The sidebar toggle uses Lucide's stock panel-left glyph. The three-line
-// window variant in the reference is not part of Lucide (or the other
-// open-source sets we checked), so we prefer the upstream asset over a
-// hand-drawn approximation.
-func PanelLeftClose() *ui.SVG { return sidebarMark() }
-func PanelLeftOpen() *ui.SVG  { return sidebarMark() }
-
-// sidebarMark is the toggle's glyph: Lucide's panel-left unless the lab is
-// trying the alternative mark.
-func sidebarMark() *ui.SVG {
-	if alt := SidebarLeftLab(); alt != nil {
-		return alt
-	}
-	return must("panel-left")
-}
+// The sidebar toggles use SVG Repo's filled sidebar marks, the pair the Style
+// Lab tried and the shell shipped (see registered.go for the licence). The
+// three-line window variant in the reference is not part of Lucide (or the
+// other open-source sets we checked), and the filled family pairs with the
+// inspector toggle's mark, so the lab's alternative became the shipped glyph.
+func PanelLeftClose() *ui.SVG { return Registered("panel-left-mark") }
+func PanelLeftOpen() *ui.SVG  { return Registered("panel-left-mark") }
 
 func ArrowUp() *ui.SVG   { return must("arrow-up") }
 func ArrowDown() *ui.SVG { return must("arrow-down") }
