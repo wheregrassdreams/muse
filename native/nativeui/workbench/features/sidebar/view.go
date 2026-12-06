@@ -1332,7 +1332,7 @@ func renderTreeRuns(c *ui.Context, rows []TreeRow, from, childDepth int, now tim
 		// hand is not on — the scope lights a folder the drop would never
 		// land in. During the drag the rows take their places at once.
 		dy := float32(0)
-		if reflow != nil {
+		if reflow != nil && !c.HoverSuppressed() {
 			dy = reflow.Slide(now, row.Path, float32(i)*(rowHeight+1))
 		}
 		// An expanded folder's whole visible body — its row and its
