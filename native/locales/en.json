@@ -172,6 +172,7 @@
   "filesCut": "Cut",
   "filesMoveToTrash": "Move to Trash",
   "filesReadDropFailed": "Could not read the dropped item",
+  "notePropertyFailed": "Could not change the note: {error}",
   "documentNoHeading": "This document has no heading yet",
   "workspaceSearchPlaceholder": "Search Workspace…",
   "workspaceRecentEmpty": "No recently opened notes",

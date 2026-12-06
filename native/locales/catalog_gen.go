@@ -793,6 +793,12 @@ func FilesMoveToTrash() string { return Catalog.Format(i18n.Locale(), "filesMove
 // in the language the app shows.
 func FilesReadDropFailed() string { return Catalog.Format(i18n.Locale(), "filesReadDropFailed", nil) }
 
+// NotePropertyFailed says "无法修改这篇笔记：{error}"
+// in the language the app shows.
+func NotePropertyFailed(error string) string {
+	return Catalog.Format(i18n.Locale(), "notePropertyFailed", map[string]any{"error": error})
+}
+
 // DocumentNoHeading says "这篇文档还没有标题"
 // in the language the app shows.
 func DocumentNoHeading() string { return Catalog.Format(i18n.Locale(), "documentNoHeading", nil) }

@@ -172,6 +172,7 @@
   "filesCut": "剪切",
   "filesMoveToTrash": "移到废纸篓",
   "filesReadDropFailed": "无法读取拖入项目",
+  "notePropertyFailed": "无法修改这篇笔记：{error}",
   "documentNoHeading": "这篇文档还没有标题",
   "workspaceSearchPlaceholder": "搜索笔记库…",
   "workspaceRecentEmpty": "最近没有打开的笔记",
