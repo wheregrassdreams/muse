@@ -5,6 +5,7 @@ package stylelab
 import (
 	"github.com/egoist/mygo/ui"
 
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 )
 
@@ -105,15 +106,17 @@ func renderCard(c *ui.Context, changed func(), onClose func()) {
 	card := ui.Column(c).Fill().Padding(cardPadding).Gap(groupGap).
 		Background(theme.Paper(dark)).Radius(10).
 		Border(1, theme.PaperBorder(dark))
+	var scroller ui.Element
 	card.Children(func() {
 		renderHeader(c, dark, onClose)
 		// The groups scroll: a lab build can carry more harnesses than the
 		// window is tall, and the panel is a tool, not a tuned layout.
-		ui.Scroll(c).Grow(1).TrackScroll(scrollState(c)).Children(func() {
+		scroller = ui.Scroll(c).Grow(1).TrackScroll(scrollState(c)).Children(func() {
 			body := ui.Column(c).FillWidth().Gap(groupGap)
 			body.Children(func() { renderGroups(c, dark, changed) })
 		})
 	})
+	wheelscope.Claim(card, scroller, scrollState(c))
 }
 
 var scrolls = map[*ui.Context]*ui.ScrollState{}

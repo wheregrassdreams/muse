@@ -159,6 +159,13 @@ type Scroll struct {
 	// State is the host's scroll state, which keeps the offset between
 	// frames. A scrollable card needs one to report its moves.
 	State *ui.ScrollState
+	// Floating says the card sits over the page, as a hover preview's does,
+	// rather than in the page's flow. A floating card owns the wheel
+	// wherever the pointer is on it, padding included, and even when it has
+	// nothing to scroll: the page behind it never moves. A card in the flow
+	// owns the wheel only when it has content to scroll; with nothing to
+	// scroll, a wheel over it is the page's (§24k).
+	Floating bool
 }
 
 // MarkKind is what a mark means, which picks its default tone.

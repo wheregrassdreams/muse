@@ -13,6 +13,7 @@ import (
 	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	mdoc "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 	"muse/ui/scrollbar"
 )
@@ -97,6 +98,7 @@ func Render(c *ui.Context, model Model, scroll *ui.ScrollState, indicator *scrol
 	}
 	backdrop := ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().Modal().
 		Background(ui.RGBA(0, 0, 0, backdropAlpha))
+	var list ui.Element
 	backdrop.Children(func() {
 		card := theme.DressCard(ui.Column(c).Width(panelWidth).Height(panelHeight).
 			MaxHeightPercent(90).Radius(theme.CardRadius), dark)
@@ -108,12 +110,17 @@ func Render(c *ui.Context, model Model, scroll *ui.ScrollState, indicator *scrol
 				return
 			}
 			ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-				listColumn(c, dark, model, scroll, indicator, dispatch)
+				list = listColumn(c, dark, model, scroll, indicator, dispatch)
 				ui.Box(c).Width(1).FillHeight().Shrink(0).Background(theme.Divider(dark))
 				context(c, dark, model, dispatch)
 			})
 		})
+		// The card owns the wheel: its list scrolls, and a wheel it cannot
+		// take is swallowed there rather than scrolling the page behind it.
+		wheelscope.Claim(card, list, scroll)
 	})
+	// The dim is part of the sheet too.
+	wheelscope.Claim(backdrop, ui.Element{}, nil)
 	if backdrop.OverlayShortcut(0, ui.KeyEscape) || backdrop.PressedOutside() {
 		dispatch(Action{Kind: Dismiss})
 	}
@@ -142,8 +149,9 @@ func header(c *ui.Context, dark bool, dispatch func(Action)) {
 
 // listColumn is the left column: its own scroll, one pad for both lists, and
 // the leading marks and counts that make the rows read as the app's rows.
-func listColumn(c *ui.Context, dark bool, model Model, scroll *ui.ScrollState, indicator *scrollbar.Indicator, dispatch func(Action)) {
+func listColumn(c *ui.Context, dark bool, model Model, scroll *ui.ScrollState, indicator *scrollbar.Indicator, dispatch func(Action)) ui.Element {
 	t := c.Theme()
+	var body ui.Element
 	ui.Column(c).Width(listWidth).FillHeight().MinWidth(0).Children(func() {
 		list := scrollui.QuietScroll(c, scroll, indicator).Fill().Children(func() {
 			ui.Column(c).FillWidth().Padding(listPad).Children(func() {
@@ -189,8 +197,9 @@ func listColumn(c *ui.Context, dark bool, model Model, scroll *ui.ScrollState, i
 				}
 			})
 		})
-		list = overflowfade.Attach(list, scroll, theme.Paper(t.Dark), overflowfade.SmallReach)
+		body = overflowfade.Attach(list, scroll, theme.Paper(t.Dark), overflowfade.SmallReach)
 	})
+	return body
 }
 
 // context is the preview beside the list: the source note's own lines around

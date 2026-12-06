@@ -273,6 +273,10 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 		Scroll: previewcard.Scroll{
 			Enabled: true, Scrollbar: true, EdgeFade: 22,
 			State: model.Scroll, Indicator: model.Indicator,
+			// The popover floats over the page: a wheel anywhere on it is
+			// the card's, and a card at either end swallows it rather than
+			// scrolling the page behind.
+			Floating: true,
 		},
 		Geometry: model.Geometry,
 		// Pictures open their own preview, as a click on a link's picture

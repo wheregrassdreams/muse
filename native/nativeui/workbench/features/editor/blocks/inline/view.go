@@ -12,6 +12,7 @@ import (
 	keycapui "muse/nativeui/workbench/framework/components/keycap"
 	"muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/components/thumbnail"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 )
 
@@ -46,33 +47,20 @@ func Render(c *ui.Context, state Frame, dispatch func(Action)) {
 		c.After(16 * time.Millisecond)
 	}
 
+	var scroll *ui.ScrollState
+	if state.runtime != nil {
+		scroll = &state.runtime.scroll
+	}
 	ui.Overlay(c, func() {
+		var inner ui.Rect
 		panel := ui.Column(c).Absolute().Left(state.bounds.X).Top(state.bounds.Y).
 			Width(state.bounds.W).Height(state.bounds.H).
 			Padding(picker.padding).Gap(0).Radius(picker.panelRadius).
 			Background(theme.Paper(t.Dark)).Border(picker.border, theme.PaperBorder(t.Dark)).
 			Shadow(0, 10, 28, -5, ui.RGBA(0, 0, 0, shadowAlpha(t.Dark))).
 			Opacity(alpha).Clip().Label(locales.EditorWikiLinkSuggestions())
-		// A press in the panel's padding or between rows is the panel's, not
-		// the document's beneath it. It is deliberately not an accept: empty
-		// space means nothing, and Enter still takes the selection. Rows are
-		// deeper handlers, so their own presses still win.
-		//
-		// A move here also releases the pointer's claim: anything the pointer
-		// does after the keyboard parked it starts with a move, even if that
-		// move lands on the padding rather than a row.
-		panel.HandleInput(func(ev ui.InputEvent) bool {
-			switch ev.Kind {
-			case ui.InputPointerDown, ui.InputPointerUp:
-				return true
-			case ui.InputPointerMove:
-				dispatch(Action{Kind: ActionPointerMoved})
-				return true
-			}
-			return false
-		})
 		panel.Children(func() {
-			renderRows(c, state, rows, t, dispatch)
+			inner = renderRows(c, state, rows, t, dispatch).Bounds()
 			if hintVisible(state.bounds.H, rows) {
 				ui.Box(c).Height(picker.dividerGap)
 				ui.Box(c).Height(picker.dividerH).FillWidth().Background(theme.Divider(t.Dark))
@@ -80,17 +68,37 @@ func Render(c *ui.Context, state Frame, dispatch func(Action)) {
 				renderHints(c, t)
 			}
 		})
+		// A press in the panel's padding or between rows is the panel's, not
+		// the document's beneath it. It is deliberately not an accept: empty
+		// space means nothing, and Enter still takes the selection. Rows are
+		// deeper handlers, so their own presses still win. The wheel is the
+		// picker's too: it scrolls the rows, and at either end it is
+		// swallowed rather than scrolling the page behind the panel.
+		panel.HandleInput(func(ev ui.InputEvent) bool {
+			switch ev.Kind {
+			case ui.InputPointerDown, ui.InputPointerUp:
+				return true
+			case ui.InputPointerMove:
+				// A move here releases the pointer's claim: anything the
+				// pointer does after the keyboard parked it starts with a
+				// move, even when that move lands on the padding rather than
+				// on a row.
+				dispatch(Action{Kind: ActionPointerMoved})
+				return true
+			}
+			return wheelscope.Take(ev, state.bounds, inner, scroll)
+		})
 	})
 }
 
-func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func(Action)) {
+func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func(Action)) ui.Element {
 	height := listHeight(state.bounds.H, rows)
 	if height <= 0 {
-		return
+		return ui.Element{}
 	}
 	runtime := state.runtime
 	if runtime == nil {
-		return
+		return ui.Element{}
 	}
 	scroller := scroll.QuietScroll(c, &runtime.scroll, &runtime.indicator)
 	scroller.Height(height).FillWidth().Children(func() {
@@ -118,6 +126,7 @@ func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func
 			}
 		})
 	})
+	return scroller
 }
 
 func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.Theme, textWidth float32, dispatch func(Action)) ui.Element {

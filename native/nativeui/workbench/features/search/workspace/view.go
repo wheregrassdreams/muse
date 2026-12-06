@@ -11,6 +11,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 )
 
@@ -132,6 +133,7 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 	}
 
 	visible := state.visible
+	var body ui.Element
 	dialog := ui.DialogBase(c, &visible, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.RGBA(0, 0, 0, backdropAlpha(t.Dark)*p))
 		panel.Width(surface.paneW).Height(surface.paneH).
@@ -147,10 +149,14 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 			divider(c, t)
 			renderFilterStrip(c, state, view, t)
 			divider(c, t)
-			renderBody(c, state, view, items, dispatch, t)
+			body = renderBody(c, state, view, items, dispatch, t)
 			divider(c, t)
 			renderFooter(c, t)
 		})
+		// The pane owns the wheel, dim included: the list scrolls, and at
+		// its end the wheel stops instead of moving the page behind the
+		// dialog.
+		wheelscope.Claim(backdrop, body, &state.scroll)
 	})
 	if dialog.Dismissed() {
 		state.close()
@@ -388,8 +394,9 @@ func filterChip(c *ui.Context, state *state, t *ui.Theme, scope, label string) {
 	})
 }
 
-func renderBody(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme) {
+func renderBody(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme) ui.Element {
 	body := ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(0)
+	var list ui.Element
 	body.Children(func() {
 		querying := strings.TrimSpace(state.query) != ""
 		if !querying {
@@ -398,7 +405,7 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 				renderNotice(c, t, locales.WorkspaceRecentEmpty(), locales.SearchRecentEmptyHint())
 				return
 			}
-			renderList(c, state, view, items, dispatch, t, true)
+			list = renderList(c, state, view, items, dispatch, t, true)
 			return
 		}
 		switch view.Availability {
@@ -427,9 +434,10 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 		case len(items) == 0:
 			renderNotice(c, t, locales.SearchEmptyTitle(), locales.SearchEmptyHint())
 		default:
-			renderList(c, state, view, items, dispatch, t, false)
+			list = renderList(c, state, view, items, dispatch, t, false)
 		}
 	})
+	return list
 }
 
 func renderSectionHeader(c *ui.Context, state *state, view View, count int, recent bool, t *ui.Theme) {
@@ -470,7 +478,7 @@ func renderSort(c *ui.Context, state *state, recent bool, t *ui.Theme) {
 	})
 }
 
-func renderList(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme, recent bool) {
+func renderList(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme, recent bool) ui.Element {
 	listState := &state.results
 	// The list may still hold a row the previous frame showed while the new
 	// source has none (a query typed between frames). Those rows leave
@@ -529,7 +537,7 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Gap(0).Padding(0, surface.rowInset).
 		TrackScroll(&state.scroll).Scrollbars(showScrollbar).KeepScrollbars(showScrollbar)
-	list = overflowfade.Attach(list, &state.scroll, paneFill(t.Dark), overflowfade.SmallReach)
+	return overflowfade.Attach(list, &state.scroll, paneFill(t.Dark), overflowfade.SmallReach)
 }
 
 func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {

@@ -381,6 +381,12 @@ func drawPanelList(ctx *ui.Context, frame Frame, panel Panel, width, height floa
 	for i := range frame.Items {
 		p.Offsets = append(p.Offsets, frame.Items[i].Offset)
 	}
+	// §24k's one stated exception: this pane claims no wheel. It sits on the
+	// page's right edge and draws the page's own outline, so a wheel it cannot
+	// scroll is left to the page, which is what a reader expects there. Every
+	// other floating surface goes through wheelscope.Claim and swallows what
+	// it cannot scroll; this one deliberately does not, so a claim missing
+	// here is a choice, not an omission.
 	scroller := ui.Scroll(ctx).Height(height).Width(width).TrackScroll(&p.Scroll).Scrollbars(false)
 	scroller.Children(func() {
 		ui.Column(ctx).Width(width).Children(func() {

@@ -14,6 +14,15 @@
 - **改**：一个 `caretStillSince` 时钟（`editor/caret_still.go`）。每帧 `observeCaret` 比较 **offset、文档坐标里的绘制矩形、视口滚动**；三者任一变化，或平滑光标 / Vim 退出滑行 / 输入法正在走，就把时钟拨到 `now`。静默不足 `CaretBlinkPeriod`（530ms）时 alpha 恒为 **1**，不做相位算术，下一帧排到"可能开始眨"的那一点；之后才进入原有 `CaretFadeOpacity`，`CursorFade` 仍只在两个眨边上渐隐。`blinkStart` 字段与全部写入删除；Vim 的两个局部重置随之消失；输入法由 `travelling` 走同一条路；编辑（`commit` 与表格事务）与真实 selection 变更各自复位。点击落在光标原 offset（同一个位置再选一次）**算一次新落点**，实心一个整周期；offset 变而矩形不变、矩形变而 offset 不变，都算动。新增测试按 16ms 采样：连续打字三个周期不透明、按键移动后整周期实心再眨、原地点击、Vim 滑行、平滑光标、滚动、减动效、失焦/回焦。减动效不取消静止时的闪。
 - **留下**：表格边界光标与结构性行选择仍画自己的实心线，不经过这条时钟；`virtual_view` 的 `c.After` 与 painter 的 `p.After` 仍各排一次（同一条政策，最多多一帧）。这两个都不影响"动则实"的可见结果，但不是同一个入口。
 - **下一轮**：把表格边界/行选择光标也接进 `caretStillSince`（若它们也要眨），或把 `CaretFadeOpacity` 的旧相位接口收成 `CaretOpacity` 之后退掉；再把两处排帧合成一个来源。
+||||||| c5d6b690
+
+## 2026-12-06 · 滚轮属于最上层：一个 `wheelscope`，一个例外
+
+- **发现**：§24k 的规则写下了，实现却散在各处——`previewcard` 自带 `consumeWheel`，只盖 viewport，滚动卡的 padding 与不滚动的浮动卡都会漏；picker 只盖自己的行；属性、搜索、backlinks 各自一份 handler；菜单靠在窗口上铺一层 backdrop 才碰巧吞掉；tooltip 根本收不到滚轮。根因在 toolkit 的滚轮路由：`ui/input.go:906` 的 `engine.scroll` 把滚轮交给指针下最上层的元素链，一条链取不到就继续交给它下面的 hit（`ui/input.go:928`）。
+- **改**：新增 `framework/wheelscope`（`Claim` / `Take`）作为唯一策略：指针在表面内就由表面移动自己的 offset，到头即吞掉，绝不下传。`previewcard` 删掉 `consumeWheel` 与 viewport 上的 handler，改为在整张卡上 Claim（`Scroll.Floating` 管浮在页面上的卡，`Scroll.Enabled` 管自身可滚的卡）；inline picker 与既有 pointer handler 组合 `Take`；属性 sheet、搜索 pane、backlinks 弹窗、设置对话框、图标 picker popover、style-lab 面板全部 Claim；rail 的展开 pane 明确不 Claim，并在 `drawPanelList` 就地写下 §24k 的唯一例外（它展示页面自己的大纲，滚轮应继续到页面）。
+- **测试**：卡片（内有可滚内容 → 卡片动、页面不动；无内容 → 两者都不动）、inline picker、图标 picker、搜索、backlinks、设置、rail（页面动，例外）。把 `Claim` 临时改成恒等后，卡片的 padding / 无内容两组与图标 picker 分别失败（页面被滚到 300 / 1494），策略是可证伪的。
+- **留下**：菜单、popover、dialog 的边界在 toolkit 里（`ui.WheelScope`，fork 的 `83e5ab59`），而 `go.mod` 仍钉在 `v0.10.0-muse.4`：发布版里菜单仍会把滚轮透给页面，app 侧无接口可接管。tooltip 由 toolkit 用 `IgnoreInput(true)` 构建（`ui/tooltip.go:86`），指针穿过它，也不可 Claim。linkpreview 的 1 DIP 外框在卡片之外，未 Claim。
+- **下一轮**：把 fork 的 `muse/v0.10.0` 发成 `muse.5` 并提升 `go.mod`，app 的 `Claim` 即可退化为 `WheelScope(true)`；在 toolkit 里给 tooltip 一个只吞滚轮的边界（指针仍穿过）。
 ## 2026-12-06 · 补全面板第二轮：行解剖、锚点、窗口边界（已合 `be9b56c6`）
 
 - **发现（用户实测）**：① 行内三样东西挤在一起——`rowPadX 9`（不在 4 格上）、图标槽 18 装 14 字形、**没有 Gap**，于是"间距"只是槽居中的 2 DIP 余数；② 图标是裸字形，而全站行的前导标记都坐在**槽**上；③ 面板**盖住了正在输入的 `[[`**（与 link preview card 同一个病）；④ 面板被夹在页面矩形里，而右侧整块侧栏是空的。

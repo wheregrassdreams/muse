@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/wheelscope"
 	appearance "muse/theme"
 )
 
@@ -200,9 +201,14 @@ func (h *Host) RenderSidebar(ctx *ui.Context) {
 	// as a second sheet rather than a wall against the window's edge.
 	card := appearance.DressCard(ui.Column(ctx).Key("properties-card").
 		Width(panelWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
+	model := h.ViewModel()
+	var body ui.Element
 	card.Clip().Children(func() {
-		renderPanel(ctx, h.state, h.ViewModel(), h.Dispatch)
+		body = renderPanel(ctx, h.state, model, h.Dispatch)
 	})
+	// The sheet is a surface of its own: its fields scroll, and a wheel it
+	// cannot take stops at its edge rather than moving the page beside it.
+	wheelscope.Claim(card, body, model.Scroll.state)
 }
 
 func (h *Host) RenderSummary(ctx *ui.Context) {

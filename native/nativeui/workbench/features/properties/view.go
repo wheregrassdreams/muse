@@ -163,9 +163,9 @@ const (
 	eyebrowWeight   int     = 650
 )
 
-func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) {
+func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) ui.Element {
 	if handle == nil {
-		return
+		return ui.Element{}
 	}
 	model = handle.project(model)
 	t := c.Theme()
@@ -173,6 +173,7 @@ func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Ac
 	if title == "" {
 		title = locales.PropertyTitle()
 	}
+	var body ui.Element
 	ui.Column(c).Key("properties-panel").Fill().Children(func() {
 		renderHeader(c, model, title, dispatch)
 		panelDivider(c, t.Dark)
@@ -184,8 +185,9 @@ func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Ac
 			renderSourceEditor(c, model, dispatch)
 			return
 		}
-		renderContent(c, model, dispatch)
+		body = renderContent(c, model, dispatch)
 	})
+	return body
 }
 
 // metadataHitHeight is the clickable height of the row's controls. The row
@@ -348,7 +350,7 @@ func panelDivider(c *ui.Context, dark bool) {
 	})
 }
 
-func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Element {
 	t := c.Theme()
 	var fallback ui.ScrollState
 	scroll := model.Scroll.state
@@ -393,7 +395,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	})
-	panel = overflowfade.Attach(panel, scroll, appearance.Paper(t.Dark), overflowfade.SmallReach)
+	return overflowfade.Attach(panel, scroll, appearance.Paper(t.Dark), overflowfade.SmallReach)
 }
 
 // sectionHeader is the eyebrow row that names a group: 10.5/650 quiet ink in

@@ -7,6 +7,7 @@ import (
 	"muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 )
 
@@ -105,6 +106,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 		overflow = m.scrolledOverflow(c, geom, offset, viewportMax)
 	}
 
+	var body ui.Element
 	cardEl.Children(func() {
 		viewport := ui.Box(c).FillWidth().MinHeight(0)
 		if fixed {
@@ -118,11 +120,6 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			if !fixed {
 				viewport = viewport.Clip()
 			}
-			// The wheel belongs to the card while the pointer is over it:
-			// at either end it is swallowed, never handed to the page.
-			viewport = viewport.HandleInput(func(ev ui.InputEvent) bool {
-				return m.consumeWheel(c, geom, ev)
-			})
 		} else {
 			viewport = viewport.Clip().IgnoreInput(true)
 		}
@@ -147,6 +144,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 				}
 				scroller := ui.Scroll(c).FillWidth().Scrollbars(showBar).
 					ScrollbarInsets(0, barInset, 0, 0)
+				body = scroller
 				if fixed {
 					scroller = scroller.FillHeight()
 				}
@@ -166,6 +164,14 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 
 	if m.Measure != nil {
 		m.report(c, geom, offset, maxOffset, progress)
+	}
+	if m.Scroll.Enabled || m.Scroll.Floating {
+		// A card with content to scroll owns the wheel, and so does one
+		// floating over the page even when it has nothing to scroll: the
+		// whole card is the surface, its padding included. What the wheel
+		// cannot move stops at the card's edge. A card in the page's flow
+		// with nothing to scroll leaves the wheel to the page.
+		cardEl = wheelscope.Claim(cardEl, body, m.Scroll.State)
 	}
 	return cardEl
 }
@@ -243,29 +249,6 @@ func (m ViewModel) expandInsets() (x, y float32) {
 func expandInk(dark bool, hover float32) ui.Color {
 	lit := theme.SidebarText(dark).Alpha(expandHoverInk)
 	return theme.SidebarActionIcon(dark).Mix(lit, min(max(hover, 0), 1))
-}
-
-// consumeWheel keeps the wheel inside a scrolling card: it moves the card
-// while the card can move, and swallows the notch at either end instead of
-// handing it to the document behind the card.
-func (m ViewModel) consumeWheel(c *ui.Context, geom *Geometry, ev ui.InputEvent) bool {
-	if ev.Kind != ui.InputScroll || ev.DY == 0 {
-		return false
-	}
-	if ev.Mods&ui.Shift != 0 && ev.DX == 0 {
-		// Shift turns the wheel sideways; the card does not scroll there.
-		return false
-	}
-	state := m.Scroll.State
-	if state == nil {
-		return true
-	}
-	maxY := state.MaxY
-	if maxY <= 0 {
-		maxY = max(geom.Content.Bounds(c).H-geom.Viewport.Bounds(c).H, 0)
-	}
-	state.Y = min(max(state.Y+ev.DY, 0), maxY)
-	return true
 }
 
 // contentElement builds the reading column inside the viewport.

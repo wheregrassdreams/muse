@@ -2,6 +2,7 @@ package settings
 
 import (
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/ui/scrollbar"
 )
 
@@ -77,12 +78,17 @@ func (h *controller) renderDialog(c *ui.Context, model ViewModel, dispatch func(
 	maxX := (w-panelW)/2 - 12
 	maxY := (height-panelH)/2 - 12
 	bounds := ui.Rect{X: -maxX, Y: -maxY, W: 2 * maxX, H: 2 * maxY}
+	var body ui.Element
 	ui.DialogBase(c, &h.state.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.Transparent)
 		panel.Width(panelW).Height(panelH).Radius(14).Clip().
 			Background(c.Theme().Surface).Border(1, c.Theme().Border).
 			Shadow(0, 18, 50, 0, ui.RGBA(0, 0, 0, 0.28)).
 			Draggable(&h.state.drag, ui.DraggableOptions{Bounds: &bounds, Rigid: true}).
-			Children(func() { render(c, h, model, dispatch) })
+			Children(func() { body = render(c, h, model, dispatch) })
+		// The dialog is a surface of its own, dim included: its pages scroll,
+		// and a wheel it cannot take stops at its edge rather than moving the
+		// page behind it.
+		wheelscope.Claim(backdrop, body, &h.state.scroll)
 	})
 }
