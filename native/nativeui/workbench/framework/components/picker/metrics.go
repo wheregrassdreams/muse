@@ -25,9 +25,6 @@ const (
 	// NarrowWindow is where the preview column stops fitting: a window
 	// narrower than 720 drops it and the rows carry the context instead.
 	NarrowWindow float32 = 720
-	// WindowInset is the room a floating surface keeps from the window's
-	// edge: the window's own optical correction plus the canvas inset.
-	WindowInset = theme.WindowEdgeInset + 4
 
 	// DefaultHeight is the card's height when Frame.Height is zero. It is
 	// the backlinks popup's own 480, kept so the rebuilt surface does not
@@ -157,6 +154,10 @@ type Layout struct {
 	PreviewWidth float32
 }
 
+// windowInset is the room a floating surface keeps from the window's edge:
+// the window's own optical correction plus the canvas inset.
+func windowInset() float32 { return theme.FrameInset() + 4 }
+
 // Geometry resolves the card for a window of windowWidth DIPs. A surface
 // that has a preview asks for one; the shell drops it below NarrowWindow, and
 // clamps the card to the window's inset when the window is narrower still.
@@ -168,7 +169,7 @@ func Geometry(windowWidth float32, wantsPreview bool) Layout {
 		layout = Layout{Width: WidthWithPreview, Preview: true, PreviewWidth: PreviewWidth}
 	}
 	if windowWidth > 0 {
-		if limit := windowWidth - 2*WindowInset; limit > 0 && layout.Width > limit {
+		if limit := windowWidth - 2*windowInset(); limit > 0 && layout.Width > limit {
 			layout.Width = limit
 		}
 	}
