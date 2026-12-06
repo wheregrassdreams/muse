@@ -28,7 +28,9 @@ import (
 
 	vaultfileapp "muse/application/vault/files"
 	"muse/locales"
+	propertypanel "muse/nativeui/workbench/features/properties"
 	settingsui "muse/nativeui/workbench/features/settings"
+	"muse/platform/filesystem/configstore"
 	"muse/platform/filesystem/vaultfiles"
 	appearance "muse/theme"
 )
@@ -142,7 +144,7 @@ func TestShots(t *testing.T) {
 
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
-	a := New()
+	a := NewWithDependencies(Dependencies{Configuration: configstore.New()})
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
@@ -331,7 +333,16 @@ func TestShots(t *testing.T) {
 		a.invalidate()
 		tt.Frame()
 		tt.Frame()
-		tt.Frame()
+		// One pinned field beside the unpinned ones: the quiet pin is state,
+		// so it stays at rest while the rest of the row's controls wait.
+		if appearance == "dark" {
+			a.propertiesPanel.Dispatch(propertypanel.Action{
+				Kind: propertypanel.TogglePinned, FieldKey: "aliases",
+			})
+			a.invalidate()
+			tt.Frame()
+			tt.Frame()
+		}
 		shot("properties-" + appearance)
 		shotCrop("properties-"+appearance+"-pane",
 			image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 900*shotScale))

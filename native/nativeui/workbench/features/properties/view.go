@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/reveal"
 	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/overflowfade"
 	appearance "muse/theme"
@@ -379,10 +380,6 @@ func renderField(c *ui.Context, field Field, model ViewModel, dispatch func(Acti
 	row := ui.Row(c).Key("property-row-"+field.Key).FillWidth().Height(rowHeight).Shrink(0).
 		Radius(rowRadius).Padding(0, rowPad).Gap(rowGap).AlignItems(ui.Center)
 	hovered := row.Hovered()
-	// A focused control inside the row reveals its siblings too: the cluster
-	// keeps its space, but a keyboard reader must be able to see what they are
-	// tabbing through.
-	shown := hovered || editing || row.FocusWithin()
 	if hovered {
 		row.Background(appearance.RowHover(t.SurfaceHover))
 	}
@@ -406,7 +403,7 @@ func renderField(c *ui.Context, field Field, model ViewModel, dispatch func(Acti
 			ui.Row(c).Grow(1).MinWidth(0).Height(rowHeight).AlignItems(ui.Center).Clip().
 				Children(func() { renderPanelValue(c, field) })
 		}
-		renderFieldActions(c, field, dispatch, shown)
+		renderFieldActions(c, field, dispatch, hovered, row.FocusWithin())
 	})
 }
 
@@ -476,54 +473,122 @@ func renderEditor(c *ui.Context, field Field, value string, dispatch func(Action
 // renderFieldActions is the row's trailing cluster. It always occupies its
 // width; it only paints and takes input when the row is hovered (or the field
 // is being edited), so a value never shifts as the pointer crosses it.
-func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), shown bool) {
-	if !field.CanPin && !field.CanHide && !(field.CanReorder && (field.CanMoveUp || field.CanMoveDown)) && !field.Removable {
+func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), pointerInside, focusInside bool) {
+	count := fieldActionCount(field)
+	if count == 0 {
 		return
 	}
 	t := c.Theme()
-	actions := ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center)
-	if !shown {
-		// Nothing is painted at rest; the reserved width is the only trace.
-		// The row's hover or focus reveals the cluster at full opacity (§24c).
-		actions.Opacity(0).IgnoreInput(true)
-	}
-	actions.Children(func() {
-		if field.CanPin {
-			label := locales.PropertyPin()
-			if field.Pinned {
-				label = locales.PropertyUnpin()
+	bandWidth := float32(count)*actionSize + float32(count-1)*4
+	band := ui.Row(c).Shrink(0).Width(bandWidth).Height(actionSize).Gap(4).
+		AlignItems(ui.Center).Justify(ui.End)
+	shown := reveal.Shown(pointerInside, focusInside)
+	permanentPin := field.Pinned && field.CanPin
+	band.Children(func() {
+		if permanentPin {
+			// The pin is state, not an affordance: it keeps one quiet mark at
+			// the trailing edge whether or not the row is shown. The rest of
+			// the cluster still waits for the pointer or focus.
+			if rest := fieldActionCount(field) - 1; rest > 0 {
+				restBand := ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center)
+				restBand.Children(func() {
+					fieldActionButtons(c, t, field, dispatch, false)
+				})
+				reveal.Control(restBand, shown)
 			}
-			rowAction(c, t, componenticons.Pin(), label, field.Pinned, func() {
-				dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
-			})
+			pinnedControl(c, t, field, dispatch)
+			return
 		}
-		if field.CanHide {
-			label := locales.PropertyHideFromSummary()
-			glyph := componenticons.EyeOff()
-			if field.Hidden {
-				label = locales.PropertyShow()
-				glyph = componenticons.Eye()
-			}
-			rowAction(c, t, glyph, label, false, func() {
-				dispatchAction(dispatch, Action{Kind: ToggleHidden, FieldKey: field.Key})
-			})
-		}
-		if field.CanReorder && field.CanMoveUp {
-			rowAction(c, t, componenticons.ArrowUp(), locales.PropertyMoveUp(), false, func() {
-				dispatchAction(dispatch, Action{Kind: MoveFieldUp, FieldKey: field.Key})
-			})
-		}
-		if field.CanReorder && field.CanMoveDown {
-			rowAction(c, t, componenticons.ArrowDown(), locales.PropertyMoveDown(), false, func() {
-				dispatchAction(dispatch, Action{Kind: MoveFieldDown, FieldKey: field.Key})
-			})
-		}
-		if field.Removable {
-			rowAction(c, t, componenticons.Trash(), locales.PropertyDelete(), false, func() {
-				dispatchAction(dispatch, Action{Kind: DeleteField, FieldKey: field.Key})
-			})
-		}
+		fieldActionButtons(c, t, field, dispatch, true)
 	})
+	if !permanentPin {
+		reveal.Control(band, shown)
+	}
+}
+
+// fieldActionButtons adds the row's action buttons in reading order. Pin is
+// omitted for a pinned field, whose permanent quiet mark is its own control.
+func fieldActionButtons(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action), includePin bool) {
+	if includePin && field.CanPin {
+		label := locales.PropertyPin()
+		rowAction(c, t, componenticons.Pin(), label, false, func() {
+			dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
+		})
+	}
+	if field.CanHide {
+		label := locales.PropertyHideFromSummary()
+		glyph := componenticons.EyeOff()
+		if field.Hidden {
+			label = locales.PropertyShow()
+			glyph = componenticons.Eye()
+		}
+		rowAction(c, t, glyph, label, false, func() {
+			dispatchAction(dispatch, Action{Kind: ToggleHidden, FieldKey: field.Key})
+		})
+	}
+	if field.CanReorder && field.CanMoveUp {
+		rowAction(c, t, componenticons.ArrowUp(), locales.PropertyMoveUp(), false, func() {
+			dispatchAction(dispatch, Action{Kind: MoveFieldUp, FieldKey: field.Key})
+		})
+	}
+	if field.CanReorder && field.CanMoveDown {
+		rowAction(c, t, componenticons.ArrowDown(), locales.PropertyMoveDown(), false, func() {
+			dispatchAction(dispatch, Action{Kind: MoveFieldDown, FieldKey: field.Key})
+		})
+	}
+	if field.Removable {
+		rowAction(c, t, componenticons.Trash(), locales.PropertyDelete(), false, func() {
+			dispatchAction(dispatch, Action{Kind: DeleteField, FieldKey: field.Key})
+		})
+	}
+}
+
+// pinnedControl is the permanent pin mark: one quiet glyph at the row's
+// trailing edge, clickable to unpin, never a badge and never the accent.
+func pinnedControl(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action)) {
+	pin := ui.ButtonBase(c).Size(actionSize, actionSize).Shrink(0).Padding(0).
+		Radius(actionRadius).Label(locales.PropertyUnpin()).Tooltip(locales.PropertyUnpin()).
+		Cursor(ui.CursorPointer)
+	if pin.Hovered() {
+		pin.Background(t.SurfaceHover)
+	}
+	pin.OnClick(func() {
+		dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
+	})
+	pin.Children(func() {
+		ui.Icon(c, componenticons.Pin()).Size(rowIconSize, rowIconSize).
+			TextColor(pinnedMarkInk(t.Dark))
+	})
+}
+
+// fieldActionCount is how many 24 DIP controls the row's band reserves. The
+// width is the count, not the contents, so the pinned mark and the revealed
+// cluster occupy exactly the same box.
+func fieldActionCount(field Field) int {
+	count := 0
+	if field.CanPin {
+		count++
+	}
+	if field.CanHide {
+		count++
+	}
+	if field.CanReorder && field.CanMoveUp {
+		count++
+	}
+	if field.CanReorder && field.CanMoveDown {
+		count++
+	}
+	if field.Removable {
+		count++
+	}
+	return count
+}
+
+// pinnedMarkInk is state ink, not action ink: the quiet glyph rank a folder's
+// count and a row's secondary caption use. A pinned field stays legible at
+// rest without borrowing the accent or a badge.
+func pinnedMarkInk(dark bool) ui.Color {
+	return appearance.SidebarIconQuiet(dark)
 }
 
 // rowAction is one 24 DIP icon control inside a row: a 14 DIP glyph at the

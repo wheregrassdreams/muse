@@ -377,3 +377,76 @@ func blend(fg, bg ui.Color) ui.Color {
 	}
 	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
+
+// TestPinnedMarkIsQuietAtRest pins the state mark: a pinned row keeps one pin
+// glyph in the trailing band whether or not the row is hovered, it is painted
+// in the quiet glyph ink rather than the row's text ink, and it is still the
+// control that unpins.
+func TestPinnedMarkIsQuietAtRest(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
+			var actions []Action
+			state := &state{}
+			model := ViewModel{Fields: []Field{{
+				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
+				Editable: true, Kind: Text, CanPin: true, CanHide: true, Pinned: true,
+			}}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				renderPanel(c, state, model, func(a Action) { actions = append(actions, a) })
+			}, 360, 300, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			mark, ok := tester.Find(locales.PropertyUnpin())
+			if !ok {
+				t.Fatalf("the pinned mark is missing: %q", tester.Texts())
+			}
+			if mark.H != actionSize {
+				t.Fatalf("pinned mark height = %v, want %v", mark.H, actionSize)
+			}
+			img := tester.Image()
+			if got := inkPixels(img, mark, th.Background, 2); got == 0 {
+				t.Fatal("the pinned mark does not paint at rest")
+			}
+			ink := farthestPixel(img, mark, th.Background)
+			quiet := blend(appearance.SidebarIconQuiet(dark), th.Background)
+			text := blend(appearance.SidebarText(dark), th.Background)
+			if colorDistance(ink, quiet) >= colorDistance(ink, text) {
+				t.Fatalf("pinned mark ink = %+v; want quiet %+v, not text %+v", ink, quiet, text)
+			}
+			if err := tester.Click(locales.PropertyUnpin()); err != nil {
+				t.Fatalf("the pinned mark is not a target: %v", err)
+			}
+			if len(actions) != 1 || actions[0].Kind != TogglePinned || actions[0].FieldKey != "type" {
+				t.Fatalf("unpin actions = %+v", actions)
+			}
+		})
+	}
+}
+
+// farthestPixel returns the pixel of rect that differs most from ground, which
+// is the closest the antialiased glyph gets to its declared ink.
+func farthestPixel(img *image.RGBA, rect ui.Rect, ground ui.Color) ui.Color {
+	best, bestDistance := ground, -1
+	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
+		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
+			c := img.RGBAAt(x, y)
+			got := ui.RGB(c.R, c.G, c.B)
+			if d := colorDistance(got, ground); d > bestDistance {
+				best, bestDistance = got, d
+			}
+		}
+	}
+	return best
+}
+
+func colorDistance(a, b ui.Color) int {
+	d := func(x, y uint8) int {
+		v := int(x) - int(y)
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	return d(a.R, b.R) + d(a.G, b.G) + d(a.B, b.B)
+}

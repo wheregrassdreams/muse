@@ -208,7 +208,7 @@ Numbers:
 | `⋯` 26 / r6 / 16 | 28×28 r7 icon button, 16 glyph, tooltip + accessible name |
 | field card 64 / r20 / 18,22 | section eyebrow 28 (10.5/650 `Eyebrow`) + 32-DIP rows, gap 0; 12 between sections |
 | label 14 muted, value 14 primary | label 12.5/450 `SidebarTextQuiet`; value 12.5/500 `t.Text`; empty value 12.5/400 `TextMuted` |
-| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, invisible at rest and full on row hover/focus, space kept, tooltip and accessible name |
+| Pin/Hide/↑/↓/Delete text 25/10 | 24×24 icon buttons, 14 glyph, r6, invisible at rest and full on row hover/focus; a pinned row keeps one quiet permanent pin; space kept |
 | tag token 14/r16 | 22-DIP r6 chips, 11/500, `t.Surface` (the mode-chip rank, quieter than a filter chip) |
 | linked-notes label + 15 text | eyebrow `Linked Notes` + count 11/400; 32-DIP rows: 14 icon, 12.5 name, 11 path, 11 count, `RowHover` |
 | empty card 72/r18 | 20 glyph + 13/600 line + 11 eyebrow hint |
@@ -290,11 +290,16 @@ window inset (6), the pane's top line (46) and the closed page's inset (6).
   12.5/450 quiet label, 12.5/500 value, 11/400 empty value; hover is
   `theme.RowHover`, never `SurfaceHover`;
 - the trailing controls are 24×24 / r6 / 14 glyph icon buttons, **invisible at
-  rest** (opacity 0, input ignored) and at full opacity on row hover **or focus
-  within**; their width is kept so the value never moves; `Pin`, `Hide`,
-  `Move Up`, `Move Down` and `Delete` keep their accessible names and tooltips
-  (§24c). The reserved band is the only trace at rest; there is no dimmed
-  cluster and no second mark;
+  rest** and at full opacity on row hover **or focus within**, through
+  `reveal.Control(band, reveal.Shown(pointerInside, focusInside))` — the same
+  component the sidebar's eyebrow uses. Their width is kept so the value never
+  moves; `Pin`, `Hide`, `Move Up`, `Move Down` and `Delete` keep their
+  accessible names and tooltips (§24c). There is no dimmed cluster;
+- a **pinned row** keeps one permanent 14 DIP pin at the trailing edge in
+  `theme.SidebarIconQuiet`, the quiet glyph rank a folder's count uses. It is
+  state, not an affordance, so it never hides; it is also the control that
+  unpins. The rest of the cluster stays reveal-only. This is the rule from
+  `docs/visual-language.md` (reveal hides affordances, never state);
 - tags are 22/r6 chips (`t.Surface`, 11/500), the mode-chip rank, not 16-radius
   pills;
 - `Linked Notes` is the same 32-DIP row: leading glyph, 12.5 name, 11 folder,
@@ -360,7 +365,9 @@ from; "no token" means the language had no value and this pass chose one.
 | 12.5 / 500 | row value | nearest row label rank | yes |
 | 11 / 400 | empty value | §10 quiet ink | |
 | 72 DIP | label column | 4-grid | yes |
-| 0 / 1 | action opacity at rest / revealed | §24c hidden until the row is current | yes |
+| 0 / 1 | action cluster opacity at rest / revealed | §24c + the reveal rule | yes |
+| 24 DIP / 14 glyph | pinned state mark | state, not an action control | yes |
+| `SidebarIconQuiet` | pinned mark ink | quiet glyph rank (§10) | |
 | 28 DIP / 7 | `Edit Type` | chip/row control family | yes (control height) |
 | 8 / 4 DIP | `Edit Type` pad / icon gap | 4-grid | yes |
 | 24 DIP / 6 | row action | nearest icon-button family (20/24) | yes |
@@ -420,7 +427,7 @@ are under [`docs/images/inspector-visual/`](images/inspector-visual/):
 
 | Scene | Files |
 | --- | --- |
-| properties with type / tags / aliases / created / empty status / 2 linked notes | `properties-dark.png`, `properties-light.png` (+ `-pane` crops) |
+| properties with type / tags / **pinned aliases** / created / empty status / 2 linked notes | `properties-dark.png`, `properties-light.png` (+ `-pane` crops) |
 | properties with empty values and an empty linked list | `properties-empty-dark.png`, `properties-empty-light.png` (+ crops) |
 | properties with the pointer on a row (Pin/Hide/Move/Delete shown) | `properties-hover-dark.png`, `properties-hover-light.png` (+ crops) |
 | backlinks: two lists, selection, washed preview, Open | `backlinks-dark.png`, `backlinks-light.png` (+ `-card` crops) |
@@ -451,9 +458,11 @@ What looking at every frame changed:
 - the values sat at different x positions after short and long labels. They
   now share a 72 DIP label column. A 0.45 dimmed cluster was tried and
   removed after review: five rows of faint Pin/eye icons read as clutter and
-  as disabled controls. The band is now empty at rest and paints only the
-  hovered/focused row's cluster; the render shows no icon at rest and exactly
-  one row's five controls on hover;
+  as disabled controls. The band is now empty at rest except a pinned row's
+  single quiet pin; it paints only the hovered/focused row's cluster. The
+  render shows three unpinned rows with nothing in the band, the pinned
+  aliases row with one quiet pin, and exactly one row's five controls on
+  hover;
 - the card measures **340 DIP** in the render (bordered box x=2108..2788 at
   2×, 680 device px; 338 interior + 1 DIP each side). The crop is 370 DIP
   because it includes 24 DIP of page; the shell column is 350 DIP with the
@@ -477,7 +486,11 @@ Tests that pin the geometry and the ranks:
   (`ChromeBand`), 12 `CardRadius`, 32/7/8 row, 72 label column, 22/6 chip,
   24/6 action;
 - `properties:TestRowActionsPaintOnlyWhenTheRowIsRevealed` — zero action pixels
-  at rest on both appearances, ink on the row's hover;
+  at rest on both appearances, ink on the row's hover (unchanged after the
+  switch to `reveal.Control`);
+- `properties:TestPinnedMarkIsQuietAtRest` — the pinned mark paints at rest,
+  its farthest pixel is closer to `SidebarIconQuiet` than to `SidebarText`,
+  and clicking it dispatches `TogglePinned`;
 - `properties:TestSectionLabelsUseTheEyebrow` — 10.5/650 in a 28 row and the
   `Eyebrow` ink follows the appearance;
 - `backlinks:TestCardRowsAndPaperAreTheFamilyNumbers` — 760×480, 44 header, 12
@@ -537,7 +550,10 @@ ok  nativeui -run 'TestProperties|TestProperty|TestNotePage|TestBacklink|TestLin
 
 ## 8. What I still do not like
 
-The visual comes first here, and the compromises are real.
+The visual comes first here, and the compromises are real. One item left this
+list in the latest pass: the pinned field now keeps a quiet permanent pin at
+rest (see §4), so “a pinned field looks unpinned” is no longer true and that
+item is gone.
 
 1. **The first group has no eyebrow, and that is a choice.** The options were
    a second "Properties" (a duplicate) or "Note 5" (the type plus a count,
@@ -546,16 +562,16 @@ The visual comes first here, and the compromises are real.
    count, and a second group cannot be added without inventing a noun.
    **Need:** a localized "Details"/"Fields" string, or a written rule that the
    pane title owns the unnamed first group.
-2. **The action band is empty at rest again, and still reserves its width.**
-   That is the right reading now that values start on the 122 DIP column: the
-   empty band is the row's trailing margin, and the hovered row shows its
-   cluster. But the band is still 52 DIP for Pin/Hide and 116 DIP for a
-   reorderable custom field, so a row never uses its full width. A single
-   quiet `⋯` at the trailing edge (the reviewer's alternative) would name the
-   affordance without dimming the cluster; I did not add it because it is a new
-   mark with no existing menu target in the row. **Need:** a decision between
-   the reserved margin, a 24 DIP `⋯` that opens the cluster, and an overlay
-   cluster.
+2. **The action band still reserves its width.** At rest it is empty except
+   for a pinned row's single quiet pin; the hovered/focused row shows its
+   cluster. That is the right reading now that values start on the 122 DIP
+   column: the rest of the band is trailing margin. But the band is still
+   52 DIP for Pin/Hide and 116 DIP for a reorderable custom field, so a row
+   never uses its full width. A single quiet `⋯` at the trailing edge (the
+   reviewer's alternative) would name the affordance without the reserved
+   blank; I did not add it because it is a new mark with no existing menu
+   target in the row. **Need:** a decision between the reserved margin, a
+   24 DIP `⋯` that opens the cluster, and an overlay cluster.
 3. **Tags cannot overflow.** A 32-DIP row is one line, so a note with eight tags
    clips them. Today's cards wrapped. There is no "+N" chip and no chip
    overflow component in the app. **Need:** a chip-overflow component, or
@@ -568,73 +584,66 @@ The visual comes first here, and the compromises are real.
    `inlineRenameField`: same row, same glyph, ring only, no buttons. That
    helper is not exported and the sidebar is out of scope here. **Need:** a
    shared inline-field component, then the two icon buttons can go.
-5. **A pinned field looks unpinned at rest.** With the cluster hidden at rest,
-   the accent pin exists only on hover/focus, so a pinned field and an unpinned
-   one are identical in the reading state. §24c's "icon with a tooltip" assumes
-   a visible icon; an active toggle needs an always-on mark somewhere in the
-   row. `actionbutton.Selected` exists but is dead state (§16). **Need:** an
-   "active row control" mark (a pin glyph beside the label? full accent at
-   rest?) and a test for it.
-6. **The pane has no title token.** The 44 band's 13/500 is borrowed from the
+5. **The pane has no title token.** The 44 band's 13/500 is borrowed from the
    sidebar's identity row; the section eyebrow is 10.5. There is no "pane
    identity" rank, so the outline/assistant panes would each choose again.
    **Need:** one rule for a pane's own name (and whether it is an eyebrow).
-7. **The pane's top line is re-derived.** `inspectorTopInset` repeats the band
+6. **The pane's top line is re-derived.** `inspectorTopInset` repeats the band
    arithmetic of `renderCanvas` (46 / 44 / 49 / 4) because the shell never
    publishes "where the page starts". It is correct for the four modes today;
    a new chrome mode will silently put the pane a few DIP off. **Need:** the
    layout to hand the content top to its siblings instead of each branch
    recomputing it.
-8. **No open/close motion, and a 2 DIP jump.** The pane appears instantly, and
+7. **No open/close motion, and a 2 DIP jump.** The pane appears instantly, and
    in the same frame the page's trailing inset drops from 6 to 4 (the seam's
    half), so the page's content box changes by 2 DIP with no tween. The sidebar
    and the search pane both animate at 180 ms. **Need:** a width/opacity spring
    or tween with the shell's existing motion tokens; it is behaviour,
    deliberately not invented here.
-9. **The light paper cannot distinguish the two sheets.** The inspector is the
+8. **The light paper cannot distinguish the two sheets.** The inspector is the
    same `Paper` as the page; only the 8 DIP seam, the hairline and the shadow
    separate them. On a translucent window the seam shows the canvas/checker,
    which in the shots looks like a hole. A distinct "side pane" surface would be
    new vocabulary; our card family says the small sheet is the same paper. This
    is a language limit, not a bug, but it means the pane's edge is doing all the
    work.
-10. **The backlinks title is arguably too quiet.** The brief asked for an
+9. **The backlinks title is arguably too quiet.** The brief asked for an
     eyebrow title and the code now uses 10.5/650; on a 760-wide sheet the
     reference's 14–16 DIP name reads more like a destination. §12 has a sheet
     title rank (14 over 12.5 rows); I followed the brief's explicit "eyebrow
     title". **Need:** a decision whether a sheet title or an eyebrow owns a
     modal card.
-11. **The preview has no note title.** The model carries only a path, so the
+10. **The preview has no note title.** The model carries only a path, so the
     preview's header is a path eyebrow; the reference shows the note's title
     above the excerpt. Adding it means a new model field and a host lookup,
     which is behaviour and data, not paint. **Need:** `Title` in the backlinks
     model.
-12. **The scrim has no token.** 0.32 is the popup's old value, kept; the search
+11. **The scrim has no token.** 0.32 is the popup's old value, kept; the search
     pane uses 0.14 dark / 0.06 light. Two modal surfaces, two scrims. **Need:** a
     scrim token (and a rule for a modal versus a command pane).
-13. **Empty backlinks says the same sentence twice.** The left column and the
+12. **Empty backlinks says the same sentence twice.** The left column and the
     preview both render `VaultNoBacklinks()`; there is no "select a link" copy
     and no separate preview empty state. **Need:** a second locale, or a
     preview-specific empty design.
-14. **Tags and counts have no tokens.** A tag is `t.Surface` at 22/r6 because
+13. **Tags and counts have no tokens.** A tag is `t.Surface` at 22/r6 because
     the mode chip is the nearest thing; a count is 11/400 spelled in three
     surfaces. Both work, neither is a semantic. **Need:** a tag chip token and a
     number rank in `theme` (or a written entry in the language).
-15. **Long values are lost.** The row ellipsizes at roughly 150 DIP once the
+14. **Long values are lost.** The row ellipsizes at roughly 150 DIP once the
     label and the action band are taken; today's card stacked a long value
     below its label. Editing still shows the whole value, so data is not lost,
     but the reading state is. **Need:** row expansion or a wider pane.
-16. **The pane cannot be resized.** The sidebar is draggable between 152 and
+15. **The pane cannot be resized.** The sidebar is draggable between 152 and
     440; the inspector is a fixed 340, so a reader with long values cannot widen
     it. A splitter is the sidebar's gesture copied into a second place, which is
     behaviour and shell state. **Need:** a decision to share the resize gesture.
-17. **The panel's summary strip is gone.** The old panel repeated the page's
+16. **The panel's summary strip is gone.** The old panel repeated the page's
     metadata chips above the field cards; I removed that duplicate so the panel
     has one representation of each value. The page's metadata row still carries
     the compact edit path, but anyone who opened the inspector for the chip
     strip now edits in the rows instead. This is a deliberate subtraction, not
     a visual one; it needs a product decision if the strip was a habit.
-18. **The 72 DIP label column truncates long hidden labels.** It fits
+17. **The 72 DIP label column truncates long hidden labels.** It fits
     "创建时间" and "Created" and keeps values on one line, but a system row
     reads "Word count" or "Last opened" with an ellipsis when the Hidden
     section is opened. A wider column would push the values away again.
