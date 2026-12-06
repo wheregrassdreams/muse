@@ -22,7 +22,7 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 			}
 			order = append(order, "panel")
 		},
-		RenderCanvas:    func(*ui.Context, ui.Rect, bool) { order = append(order, "canvas") },
+		RenderCanvas:    func(*ui.Context, ui.Rect, PageSurface) { order = append(order, "canvas") },
 		RenderInspector: func(*ui.Context) { order = append(order, "inspector") },
 		RenderOverlays:  func(*ui.Context, ui.Rect) { order = append(order, "overlays") },
 	})
@@ -36,7 +36,7 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return Frame{PanelOpen: true, PanelWidth: 248} },
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
 			ui.Box(c).Key("canvas-marker").Label("canvas-marker").Size(1, 1)
 		},
 	})
@@ -55,7 +55,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 		RenderTabs: func(c *ui.Context) {
 			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
 		},
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
 			ui.Box(c).Key("canvas-marker").Label("canvas-marker").Size(1, 1)
 		},
 	})
@@ -83,7 +83,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 func TestCollapsedCardPanelDoesNotLeaveAResizeHandleOnCanvas(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame:        func() Frame { return Frame{PanelOpen: false, PanelWidth: 248} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -98,7 +98,7 @@ func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 			return Frame{PanelOpen: true, PanelWidth: 248, Surface: SurfaceFiles}
 		},
 		RenderPanel:  func(*ui.Context, Surface) {},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 800, 600)
 	tester.Frame()
@@ -230,8 +230,8 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -260,9 +260,9 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 220, PanelMaxWidth: 560}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 220, PanelMaxWidth: 560}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -291,9 +291,9 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 224, PanelFoldAt: 200}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -328,9 +328,9 @@ func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -663,8 +663,8 @@ func TestPanelResizeClampsWidthToFrameLimits(t *testing.T) {
 func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 	open, width := false, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -692,8 +692,10 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
 	open, width := false, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelOpenAt: 36} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame: func() Frame {
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelOpenAt: 36}
+		},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -740,12 +742,16 @@ func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 	home := false
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: true, PanelWidth: 248, HomeCanvas: home, TabsOutside: true}
+			page := PageSurface{}
+			if home {
+				page.Kind = PageHome
+			}
+			return Frame{PanelOpen: true, PanelWidth: 248, Page: page, TabsOutside: true}
 		},
 		RenderTabs: func(c *ui.Context) {
 			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -784,15 +790,19 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 			home := false
 			layout := NewLayout(LayoutPorts{
 				Frame: func() Frame {
+					page := PageSurface{Flat: tc.flat}
+					if home {
+						page.Kind = PageHome
+					}
 					return Frame{
-						PanelOpen: true, PanelWidth: 248, HomeCanvas: home,
-						FlatCanvas: tc.flat, TabsOutside: tc.outside,
+						PanelOpen: true, PanelWidth: 248, Page: page,
+						TabsOutside: tc.outside,
 					}
 				},
 				RenderTabs: func(c *ui.Context) {
 					ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(2, 2)
 				},
-				RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+				RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 			})
 			tester := ui.NewTester(layout.Render, 1000, 700)
 			tester.Frame()
@@ -825,7 +835,7 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 			return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: true}
 		},
 		InspectorOpen: func() bool { return open },
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
 			// The card's content ends here; an absolute edge marker is the
 			// one box whose x is the content's trailing edge whatever width
 			// the children measured.

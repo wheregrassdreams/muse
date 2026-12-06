@@ -306,6 +306,10 @@ type App struct {
 	// paneRect is the content pane the last first-window frame laid its canvas
 	// out in. The shell measures it; nothing derives a canvas from the window.
 	paneRect ui.Rect
+	// drawnPage is the page surface the canvas actually drew in the last
+	// frame: the value the shell handed down, not a second decision. Layout
+	// tests read it to prove the chrome and the content saw one value.
+	drawnPage shellui.PageSurface
 	// overlayPane is the same pane as the overlay pass saw it. A floating
 	// preview anchored to a note that has just been replaced by the overview
 	// is placed against it, not against the editor's old insets.

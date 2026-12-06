@@ -134,6 +134,18 @@ const (
 	// reads larger than the same gap on the window's rim, and halving the two
 	// sides keeps the page's left edge from drifting as the panel changes.
 	PaneSeam float32 = 8
+	// cardSeat is the card row's half of the seam: the air between the panel
+	// and the card's outline.
+	cardSeat = PaneSeam / 2
+	// CardPageInset is where an editor's page starts inside the canvas column:
+	// the seat plus the card's own 1 DIP outline. The overview's page starts at
+	// the column itself, so the two page columns differ by exactly this. That
+	// is not a fudge to hide: the card is paper set into the canvas, and the
+	// overview is the canvas. Both add the same 12 DIP chrome inset to their
+	// page column, which is why the tab strip and the document header still
+	// stand on one line; TestThePageColumnKeepsTheChromeOnOneLine pins both
+	// facts.
+	CardPageInset = cardSeat + appearance.CardBorderWidth
 )
 
 // Surface identifies the workbench surface currently hosted in the context
@@ -147,6 +159,39 @@ const (
 	SurfaceAgent
 )
 
+// PageKind is what the page area is this frame: an editor's page or the
+// collection overview. It is decided once, by the application, from the same
+// state that decides the content, and handed to the shell; the shell only
+// dresses it. There is deliberately no second predicate for the chrome to
+// drift away from: the shell reads Page for the layout, and passes that same
+// value to the canvas renderer, which switches on it instead of re-reading
+// homeVisible, root or the image document.
+type PageKind uint8
+
+const (
+	// PageEditor is a page of content a reader can type in or look at: a note,
+	// the untitled blank note a window opens on when no vault exists, and an
+	// image tab. The editor always owns paper; Flat chooses whether that paper
+	// is the floating card or the flat sheet.
+	PageEditor PageKind = iota
+	// PageHome is the collection overview drawn on the window material. It is
+	// the only cardless kind, and it is chosen only when the overview is the
+	// content: a vault is open, no image document is showing, and the window is
+	// on home.
+	PageHome
+)
+
+// PageSurface is the whole page decision for one frame: its kind, and whether
+// the flat style dresses it. One value is built by the application and read by
+// both the chrome and the content, so they cannot disagree.
+type PageSurface struct {
+	Kind PageKind
+	// Flat is a dressing, not a second kind: the page is still an editor's page
+	// (or the overview) and keeps its content; only the paper becomes the
+	// full-bleed flat sheet instead of the floating card.
+	Flat bool
+}
+
 type Frame struct {
 	PanelOpen      bool
 	PanelWidth     float32
@@ -155,14 +200,12 @@ type Frame struct {
 	PanelFoldAt    float32
 	PanelOpenAt    float32
 	PanelResizeTop float32
-	FlatCanvas     bool
+	// Page is the one value the chrome and the content share. See PageSurface:
+	// the shell must not derive a canvas kind of its own.
+	Page PageSurface
 	// TabsOutside draws the tab strip as separate chrome above the editor
 	// instead of keeping it on the editor surface/card.
-	TabsOutside bool
-	// HomeCanvas places the canvas content directly on the canvas instead of
-	// the floating editor card. The collection home uses it; editors leave it
-	// false (the zero value) so the card stays the default.
-	HomeCanvas       bool
+	TabsOutside      bool
 	WindowBlur       bool
 	WindowOpacity    float32
 	Surface          Surface
@@ -205,7 +248,7 @@ type LayoutPorts struct {
 	RenderPanel        func(*ui.Context, Surface)
 	RenderTabs         func(*ui.Context)
 	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color, float32)
-	RenderCanvas       func(*ui.Context, ui.Rect, bool)
+	RenderCanvas       func(*ui.Context, ui.Rect, PageSurface)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
 	// InspectorOpen reports whether the optional right-hand pane is showing.
@@ -355,7 +398,7 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 			// A flat editor fills the canvas, so the grip would sit on its paper;
 			// the overview is flush too but keeps the card layout's grip at the
 			// sidebar's edge, where it is the only resize affordance.
-			if !frame.FlatCanvas || frame.HomeCanvas {
+			if !frame.Page.Flat || frame.Page.Kind == PageHome {
 				l.resizeHandle(c, frame, width-12)
 			}
 		})
@@ -415,7 +458,7 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 		}
 	}
 	canvas := &l.canvas
-	if frame.HomeCanvas {
+	if frame.Page.Kind == PageHome {
 		canvas = &l.homeCanvas
 	}
 	pane := canvas.Bounds(c)
@@ -484,7 +527,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			}
 		})
 	}
-	if frame.HomeCanvas {
+	if frame.Page.Kind == PageHome {
 		// The overview draws the editor's own strip line, so a click that swaps
 		// an overview for a note never moves the tabs: in the flat style the bar
 		// sits at the canvas top, a strip outside the card is the centred canvas
@@ -493,7 +536,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// every pill 5 DIP up and left on each such click.
 		top, height, horizontal := float32(0), titleBandHeight(), trafficInset+4
 		switch {
-		case frame.FlatCanvas:
+		case frame.Page.Flat:
 			height = TabsHeight
 			if frame.TabsOutside {
 				horizontal = trafficInset
@@ -510,12 +553,12 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		home.Children(func() {
 			tabsRow(ui.Color{}, height, top, horizontal)
 			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.homeCanvas).Children(func() {
-				l.ports.RenderCanvas(c, pane, false)
+				l.ports.RenderCanvas(c, pane, frame.Page)
 			})
 		})
 		return
 	}
-	if frame.FlatCanvas {
+	if frame.Page.Flat {
 		if !frame.TabsOutside {
 			// Tabs on the editor paper: the whole canvas is one continuous
 			// sheet. The tab row must live *inside* the paper column, not
@@ -533,7 +576,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 						}
 					})
 					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-						l.ports.RenderCanvas(c, pane, true)
+						l.ports.RenderCanvas(c, pane, frame.Page)
 						l.resizeHandle(c, frame, 0)
 					})
 				})
@@ -560,7 +603,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 					}
 				})
 				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, true)
+					l.ports.RenderCanvas(c, pane, frame.Page)
 					l.resizeHandle(c, frame, 0)
 				})
 			})
@@ -593,7 +636,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// sum of two unrelated insets: each side gives half of PaneSeam, so the
 		// seam stays what it was defined as when either side's padding changes
 		// for another reason.
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, rightInset, CanvasInset+WindowEdgeInset, PaneSeam/2).Children(func() {
+		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, rightInset, CanvasInset+WindowEdgeInset, cardSeat).Children(func() {
 			// The card itself does not clip: the join paints on its
 			// background, under the content, and a card that clipped would
 			// paint its own outline over that join at the end. The content
@@ -619,7 +662,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 						})
 					}
 					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-						l.ports.RenderCanvas(c, pane, false)
+						l.ports.RenderCanvas(c, pane, frame.Page)
 					})
 				})
 			})
@@ -648,12 +691,12 @@ func (l *Layout) renderInspector(c *ui.Context, frame Frame) {
 // outside the card, or the card's own canvas inset when the tabs live on it.
 func inspectorTopInset(frame Frame) float32 {
 	switch {
-	case frame.HomeCanvas:
-		if frame.FlatCanvas || frame.TabsOutside {
+	case frame.Page.Kind == PageHome:
+		if frame.Page.Flat || frame.TabsOutside {
 			return titleBandHeight()
 		}
 		return CanvasInset + 1 + TabsHeight
-	case frame.FlatCanvas:
+	case frame.Page.Flat:
 		return titleBandHeight()
 	case frame.TabsOutside:
 		return titleBandHeight() + WindowEdgeInset

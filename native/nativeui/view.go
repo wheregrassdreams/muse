@@ -75,11 +75,11 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		// The canvas is laid out against the content pane the shell hands it,
 		// never against the window: a zero or stale pane would otherwise let
 		// feature content size itself to the whole window.
-		RenderCanvas: func(c *ui.Context, pane ui.Rect, flat bool) {
+		RenderCanvas: func(c *ui.Context, pane ui.Rect, page shellui.PageSurface) {
 			if session == nil {
 				a.paneRect = pane
 			}
-			a.renderEditorCanvas(c, pane, flat, session)
+			a.renderEditorCanvas(c, pane, page, session)
 		},
 		RenderTabs: func(c *ui.Context) { a.renderTabsBarFor(c, session) },
 		DrawEditorJoin: func(_ *ui.Context, surface ui.Element, pageInset float32, page ui.Color, radius float32) {
@@ -589,15 +589,34 @@ func (a *App) ensureVaultSession() {
 	}
 }
 
+// pageSurface decides the page area once per frame. The shell reads it to
+// dress the page and hands the same value to the canvas, which switches on it;
+// no other code may choose a card from homeVisible, root or the image
+// document. The overview is the only cardless kind, and it needs a vault to
+// land on. An image document is content, not an overview: while one is showing
+// the page stays an editor page even when a collection click has just set
+// homeVisible, which is the state that used to leave the viewer full-bleed on
+// the home canvas.
+func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
+	if a == nil {
+		return shellui.PageSurface{}
+	}
+	page := shellui.PageSurface{Flat: a.flat}
+	if session == nil && a.root != "" && a.homeVisible && !a.imageDocumentOpen() {
+		page.Kind = shellui.PageHome
+	}
+	return page
+}
+
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
-// the app's (the panel, the theme, the tab style); the window and the home
-// canvas are the session's, because a second window shows a note rather than the
-// shared overview and its controls belong to itself.
+// the app's (the panel, the theme, the tab style); the window and the page
+// surface are the session's, because a second window shows a note rather than
+// the shared overview and its controls belong to itself.
 func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a == nil {
 		return shellui.Frame{}
 	}
-	home := a.homeVisible && session == nil
+	page := a.pageSurface(session)
 	panelWidth := a.panelWidth
 	if panelWidth <= 0 {
 		panelWidth = panelWidthCeiling
@@ -617,13 +636,13 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
-		// The overview has no card either way, but it draws the strip on the
-		// editor's line: it needs to know the style it returns to, or the tabs
-		// step down by the canvas inset when a note opens.
-		FlatCanvas:  a.flat,
+		// One value, dressed by the shell and switched on by the canvas: the
+		// overview is the only cardless kind, and it still draws the strip on
+		// the editor's line because the flat dressing travels with it.
+		Page:        page,
 		TabsOutside: !a.tabsInside,
-		HomeCanvas:  home, Surface: a.shellSurface(),
-		Window: a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
+		Surface:     a.shellSurface(),
+		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		ThemeMode: mode, AccentID: accent,
@@ -685,7 +704,16 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 // renderEditorCanvas draws the canvas content of the window being drawn. pane is
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
-func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session *windowSession) {
+func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, page shellui.PageSurface, session *windowSession) {
+	a.drawnPage = page
+	// The page value is the only answer to "overview or editor?" on this
+	// frame. The overview is drawn when that value says home; it is not
+	// re-decided here from homeVisible and root, which is how the chrome and
+	// the content drifted apart before.
+	if page.Kind == shellui.PageHome {
+		a.renderCollectionHome(c, pane)
+		return
+	}
 	// An image tab draws the viewer itself, header included, in whichever
 	// window shows it. The focused-pane viewer belongs to the first window
 	// only, which imageDocumentOpen already accounts for.
@@ -693,14 +721,8 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 		a.renderWorkspace(c, session)
 		return
 	}
-	// The collection overview belongs to a vault; without one the window opens
-	// on its untitled note, which is the surface the user can type into.
-	if session == nil && a.homeVisible && a.root != "" {
-		a.renderCollectionHome(c, pane)
-		return
-	}
 	a.configureEditorTopInset(c)
-	if !flat {
+	if !page.Flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, session)
 		})
