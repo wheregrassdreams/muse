@@ -40,6 +40,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
 		ScrollIndicator:  &a.sidebarScrollIndicator,
+		ScrollBar:        &a.sidebarBarDrag,
 		TypesCollapsed:   a.typesCollapsed,
 		FoldersCollapsed: a.foldersCollapsed,
 		TreeReflow:       &a.sidebarReflow,

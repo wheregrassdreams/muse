@@ -254,6 +254,8 @@ type App struct {
 	// width whenever the list overflows, so a bar appearing never narrows a
 	// row and a bar fading never widens one.
 	sidebarScrollIndicator scrollbar.Indicator
+	// sidebarBarDrag is the list bar's press in flight.
+	sidebarBarDrag sidebar.BarDrag
 	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
 	// behind its label, as Craft's folder heading does.
 	typesCollapsed   bool

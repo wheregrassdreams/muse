@@ -18,7 +18,6 @@ import (
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/icons"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
@@ -107,6 +106,9 @@ type ViewModel struct {
 	// recent. A nil indicator draws no bar; it never falls back to a hover
 	// one.
 	ScrollIndicator *scrollbar.Indicator
+	// ScrollBar is the bar's press in flight, owned by the host so a thumb
+	// dragged between frames keeps its grab. A nil one paints but cannot drag.
+	ScrollBar *BarDrag
 	// TypesCollapsed and FoldersCollapsed fold a section's rows away behind
 	// its label; the label and its controls stay.
 	TypesCollapsed   bool
@@ -117,6 +119,13 @@ type ViewModel struct {
 	// Drop is the drag presentation that outlives a frame: which closed folder
 	// a drag is springing open. The host owns it, like the reflow.
 	Drop *DropState
+}
+
+// BarDrag is the list's scroll bar press in flight: whether the thumb is held
+// and where the pointer took it.
+type BarDrag struct {
+	Dragging bool
+	Grab     float32
 }
 
 // DropState is what a drag over the tree has to remember between frames: the
@@ -486,19 +495,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// washes stop at the track's inner edge so a thumb never sits on a lit
 		// row; that is a paint inset, not a layout width, so text and ellipsis
 		// are unchanged by the bar.
-		var body ui.Element
-		if model.ScrollIndicator != nil && model.Scroll != nil {
-			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
-		} else {
-			// No indicator means no bar on this list; never the toolkit's
-			// hover one, which would show while the pointer merely crosses it.
-			body = ui.Scroll(c).Scrollbars(false)
-			if model.Scroll != nil {
-				body = body.TrackScroll(model.Scroll)
-			}
+		body := ui.Scroll(c).Scrollbars(false)
+		if model.Scroll != nil {
+			body = body.TrackScroll(model.Scroll)
 		}
-		body = body.FillWidth().Grow(1).MinHeight(0).
-			ScrollbarInsets(0, -sidebarEdgePad, 0, 0)
+		body = body.FillWidth().Grow(1).MinHeight(0)
 		if model.ScrollEdge && model.Scroll != nil {
 			// Rows dissolve into the sidebar's material where the scroll still
 			// has somewhere to go: a short reach, so the signal costs no row.
@@ -544,6 +545,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		})
 		footer(c, labels, dispatch)
+		listBar(c, model)
 	})
 }
 
@@ -1717,6 +1719,97 @@ func divider(c *ui.Context) {
 // it, so the gap is sized like a break rather than like a row.
 func sectionGap(c *ui.Context) {
 	ui.Box(c).Height(sectionBreak).Shrink(0)
+}
+
+// listBar paints the list's scroll bar as an absolute overlay on the panel's
+// trailing edge. The rows keep their full width; the bar's 12 DIP track spends
+// the rows' 8 DIP trailing padding and the panel's margin, and the thumb sits
+// where no text or count does. The overlay is inside the panel, so all of it
+// takes a press, and it paints after the rows because it is added after them.
+func listBar(c *ui.Context, model ViewModel) {
+	state, ind := model.Scroll, model.ScrollIndicator
+	if state == nil || ind == nil {
+		return
+	}
+	show := ind.Visible(c.Now(), state.X, state.Y)
+	if show {
+		c.After(ind.Remaining(c.Now()))
+	}
+	drag := model.ScrollBar
+	if drag != nil && drag.Dragging {
+		show = true
+	}
+	if !show {
+		return
+	}
+	viewport := state.Bounds(c)
+	if viewport.H <= 0 {
+		return
+	}
+	style := ui.ScrollbarStyle{}.Resolve(c.Theme())
+	bar := ui.Scrollbar{
+		Box:  ui.Rect{W: style.TrackWidth, H: viewport.H},
+		View: viewport.H, Content: viewport.H + state.MaxY, Offset: state.Y, Style: style,
+	}
+	el := ui.Box(c).Absolute().Background(ui.Transparent).
+		Right(0).
+		Top(viewport.Y).
+		Width(style.TrackWidth).Height(viewport.H)
+	if drag != nil {
+		el.HandleInput(func(ev ui.InputEvent) bool {
+			return listBarInput(c, ev, state, ind, drag, bar)
+		})
+	}
+	el.Draw(func(p *ui.Painter, r ui.Rect) {
+		paint := bar
+		paint.Box = r
+		p.Scrollbar(paint, ui.ScrollbarState{Dragging: drag != nil && drag.Dragging})
+	})
+}
+
+// listBarInput handles the overlay's presses, drags and wheel. The event
+// coordinates are local to the bar, whose box spans the track's width and the
+// list's viewport.
+func listBarInput(c *ui.Context, ev ui.InputEvent, state *ui.ScrollState, ind *scrollbar.Indicator, drag *BarDrag, bar ui.Scrollbar) bool {
+	redraw := func() { c.After(time.Millisecond) }
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		if ev.Button != 0 {
+			return false
+		}
+		start, length := bar.Thumb()
+		if ev.Y >= start && ev.Y <= start+length {
+			drag.Grab = ev.Y - start
+		} else {
+			state.Y = bar.OffsetAt(ev.Y)
+			drag.Grab = length / 2
+		}
+		drag.Dragging = true
+		ind.Hold(c.Now())
+		redraw()
+		return true
+	case ui.InputPointerMove:
+		if !drag.Dragging {
+			return false
+		}
+		state.Y = bar.OffsetAt(ev.Y - drag.Grab)
+		ind.Hold(c.Now())
+		redraw()
+		return true
+	case ui.InputPointerUp:
+		if !drag.Dragging {
+			return false
+		}
+		drag.Dragging = false
+		ind.Hold(c.Now())
+		redraw()
+		return true
+	case ui.InputScroll:
+		state.Y = min(max(state.Y+ev.DY, 0), state.MaxY)
+		redraw()
+		return true
+	}
+	return false
 }
 
 // hoverFill is the row hover the whole app shares (theme.RowHover): one

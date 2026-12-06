@@ -23,3 +23,7 @@ func (i *Indicator) Visible(now time.Time, x, y float32) bool {
 	return now.Before(i.until)
 }
 func (i *Indicator) Remaining(now time.Time) time.Duration { return max(i.until.Sub(now), 0) }
+
+// Hold extends the bar's window without an offset change, as a press on the
+// bar shows it and a drag keeps it up until it settles.
+func (i *Indicator) Hold(now time.Time) { i.until = now.Add(VisibleFor) }

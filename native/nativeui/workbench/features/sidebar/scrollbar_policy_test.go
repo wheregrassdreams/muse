@@ -33,7 +33,7 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 				{Path: "note-0.md", Title: "Note 0"},
 				{Path: "note-1.md", Title: "Note 1"},
 			},
-			Scroll: scroll, ScrollIndicator: indicator,
+			Scroll: scroll, ScrollIndicator: indicator, ScrollBar: &BarDrag{},
 		}
 	}
 	for _, tc := range []struct {
@@ -195,6 +195,36 @@ func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
 	})
 }
 
+// TestSidebarBarTakesAPressInTheMargin: the thumb sits outside the scroll
+// container's box, in the panel margin, and still drags the list.
+func TestSidebarBarTakesAPressInTheMargin(t *testing.T) {
+	const w, h = acceptanceW, acceptanceH
+	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
+	model := overflowSidebar(scroll, indicator)
+	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, model, nil) }, w, h,
+		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.Frame()
+	tt.Scroll(w/2, 200, 0, 200)
+	tt.Frame()
+	if scroll.Y <= 0 {
+		t.Fatal("the wheel did not scroll the list")
+	}
+	view := float32(h - 2*2 - 44 - 44 - 32)
+	content := view + scroll.MaxY
+	thumb := max(min((view-4)*view/content, view-4), 24)
+	travel := (view - 4) - thumb
+	start := float32(2+44+44) + 2 + travel*scroll.Y/(content-view)
+	y := start + thumb/2
+	before := scroll.Y
+	tt.Press(275, y)
+	tt.Move(275, y+40)
+	tt.Release(275, y+40)
+	tt.Frame()
+	if scroll.Y <= before {
+		t.Fatalf("dragging the thumb in the margin left the offset at %v (was %v)", scroll.Y, before)
+	}
+}
+
 func hoverRow(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	row, ok := tt.Access(label)
@@ -284,5 +314,5 @@ func overflowSidebar(scroll *ui.ScrollState, indicator *scrollbar.Indicator) Vie
 		}
 		collections = append(collections, Collection{ID: "c" + n, Label: "Collection " + n, Count: count})
 	}
-	return ViewModel{Collections: collections, Scroll: scroll, ScrollIndicator: indicator}
+	return ViewModel{Collections: collections, Scroll: scroll, ScrollIndicator: indicator, ScrollBar: &BarDrag{}}
 }
