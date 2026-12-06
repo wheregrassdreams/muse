@@ -2,6 +2,7 @@ package shell
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	appearance "muse/theme"
@@ -34,8 +35,8 @@ func TestInspectorToggleIsTheLeftToggleMirrored(t *testing.T) {
 		t.Fatalf("panelTogglePad = %.0f, want 9", panelTogglePad)
 	}
 	for _, dark := range []bool{true, false} {
-		rest := panelToggleInk(dark, 0)
-		lit := panelToggleInk(dark, 1)
+		rest := appearance.ControlInk(dark, 0)
+		lit := appearance.ControlInk(dark, 1)
 		if rest.A < 202 || rest.A > 206 {
 			t.Fatalf("dark=%v rest ink alpha = %d, want 80%% (204)", dark, rest.A)
 		}
@@ -199,5 +200,90 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	want := float32(width) - (appearance.FrameInset() + appearance.CanvasInset + appearance.CardBorderWidth + 8)
 	if plain != want {
 		t.Fatalf("the strip's content edge = %.0f, want %.0f", plain, want)
+	}
+}
+
+// TestInspectorSheetTravelsAndCarriesTheReserve pins the sheet's open/close
+// motion and the one fact the reserve exists for: the strip's trailing edge
+// slides with the sheet's own animated width, never snapping when the state
+// flips. The card travels strictly between its homes mid-flight and lands on
+// its open column exactly; closing takes the column away again.
+func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
+	const width = 1000
+	open := false
+	layout := NewLayout(LayoutPorts{
+		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
+		InspectorOpen: func() bool { return open },
+		RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
+		RenderTabs: func(c *ui.Context) {
+			ui.Box(c).Fill().Height(1).Children(func() {
+				ui.Box(c).Label("tabs-content-right").Absolute().Right(0).Top(0).Width(1).Height(1)
+			})
+		},
+		RenderInspector: func(c *ui.Context) {
+			if !open {
+				return
+			}
+			ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+		},
+	})
+	tester := ui.NewTester(layout.Render, width, 700)
+	tester.SetTitleBar(ui.TitleBar{Left: 66})
+	stripEdge := func() (float32, bool) {
+		edge, ok := tester.Find("tabs-content-right")
+		return edge.X + edge.W, ok
+	}
+	tester.Frame()
+	closedEdge, ok := stripEdge()
+	if !ok {
+		t.Fatal("the closed strip did not draw")
+	}
+	if _, ok := tester.Find("inspector-card"); ok {
+		t.Fatal("the closed sheet left a card behind")
+	}
+
+	// Open: one frame turns the state, the clock then moves, and mid-flight
+	// both the card and the strip's edge are strictly between their homes.
+	open = true
+	tester.Frame()
+	tester.Advance(60 * time.Millisecond)
+	card, ok := tester.Find("inspector-card")
+	if !ok {
+		t.Fatal("the opening sheet drew no card")
+	}
+	midEdge, ok := stripEdge()
+	if !ok {
+		t.Fatal("the opening strip did not draw")
+	}
+	tester.Advance(220 * time.Millisecond)
+	card, ok = tester.Find("inspector-card")
+	if !ok {
+		t.Fatal("the opened sheet lost its card")
+	}
+	openEdge, _ := stripEdge()
+	// The card rests on the sheet's open column: the window's own inset is
+	// outside it, exactly the seam test's settled geometry.
+	want := float32(width) - (appearance.CanvasInset + appearance.FrameInset())
+	if card.X+card.W != want {
+		t.Fatalf("the opened card rests at %.1f..%.1f, want its right edge on %.1f", card.X, card.X+card.W, want)
+	}
+	if openEdge >= closedEdge {
+		t.Fatalf("the open strip edge %.1f does not sit left of the closed one %.1f", openEdge, closedEdge)
+	}
+	if midEdge <= openEdge || midEdge >= closedEdge {
+		t.Fatalf("mid-flight strip edge %.1f is not strictly between %.1f and %.1f", midEdge, openEdge, closedEdge)
+	}
+
+	// Close: the same path the other way, then the sheet is gone and the
+	// reserve is the closed one's again.
+	open = false
+	tester.Frame()
+	tester.Advance(220 * time.Millisecond)
+	if _, ok := tester.Find("inspector-card"); ok {
+		t.Fatal("the closed sheet left its card behind")
+	}
+	edge, ok := stripEdge()
+	if !ok || edge != closedEdge {
+		t.Fatalf("the closed strip edge = %.1f (ok %v), want the closed %.1f", edge, ok, closedEdge)
 	}
 }

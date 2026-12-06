@@ -273,8 +273,8 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 // card family's 12 DIP paper, its first row is the window's 44 DIP band, and
 // the chips are the mode-chip rank rather than the reference's 16 DIP pills.
 func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
-	if panelWidth != 340 {
-		t.Fatalf("panel width = %v, want 340", panelWidth)
+	if SheetWidth != 340 {
+		t.Fatalf("sheet width = %v, want 340", SheetWidth)
 	}
 	if panelHeaderHeight != appearance.ChromeBand {
 		t.Fatalf("header = %v, want the 44 DIP chrome band", panelHeaderHeight)

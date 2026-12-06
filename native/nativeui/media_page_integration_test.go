@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"muse/locales"
 )
@@ -135,7 +136,10 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 	picture := writeImageTabPicture(t, root, "pic.png")
 	a, tt, _ := runtimeFixtureAt(t, root, notePath)
 	a.propertiesPanel.Open()
+	// The sheet slides in the panel's own way, so the clock moves past the
+	// motion before the tree is read.
 	tt.Frame()
+	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
 	if !tt.HasText(locales.PropertyTagsFieldLabel()) {
 		t.Fatalf("the note sheet lost its tags field; texts=%v", tt.Texts())

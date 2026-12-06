@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/document/frontmatter"
@@ -156,7 +157,10 @@ func TestDocumentUsesBodyH1AndPreservesLegacyTitle(t *testing.T) {
 		t.Fatalf("body H1 was changed: %+v", got)
 	}
 	a.propertiesPanel.Open()
+	// The sheet slides in the panel's own way, so the clock moves past the
+	// motion before the tree is read.
 	tt.Frame()
+	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
 	if tt.HasText("Legacy metadata title") || !tt.HasText(locales.PropertyTypeFieldLabel()) || !tt.HasText(locales.PropertyDefaultNoteType()) {
 		t.Fatalf("inspector has a legacy title or lacks the localized default Type: %q", tt.Texts())

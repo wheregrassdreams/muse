@@ -89,7 +89,10 @@ func TestReferenceInspectorTypeEditPreservesBodyAndUndo(t *testing.T) {
 	a.loadDoc(src)
 	a.propertiesPanel.Open()
 	tt := ui.NewTester(a.View, 1200, 800)
+	// The sheet slides in the panel's own way, so the clock moves past the
+	// motion before the header is clicked in.
 	tt.Frame()
+	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
 	if err := tt.Click("编辑类型"); err != nil {
 		t.Fatal(err)

@@ -200,7 +200,7 @@ func (h *Host) RenderSidebar(ctx *ui.Context) {
 	// radius and two shadows as the editor's sheet (§1), so the inspector reads
 	// as a second sheet rather than a wall against the window's edge.
 	card := appearance.DressCard(ui.Column(ctx).Key("properties-card").
-		Width(panelWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
+		Width(SheetWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
 	model := h.ViewModel()
 	var body ui.Element
 	card.Clip().Children(func() {

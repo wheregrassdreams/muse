@@ -36,11 +36,8 @@ const (
 	// PanelBorder is the card's hairline (theme.CardBorderWidth).
 	PanelBorder float32 = theme.CardBorderWidth
 	// PanelPadding is the list's inner padding. The row's radius is
-	// PanelRadius - PanelPadding, so the two corners stay concentric.
+	// concentric with the card's over it (see RowRadius below).
 	PanelPadding float32 = 6
-	// RowRadius is the selected row's corner. It is written as the
-	// concentric result, not as a second independent number.
-	RowRadius float32 = PanelRadius - PanelPadding
 
 	// HeaderHeight is the eyebrow band: the window's own 44, so the picker's
 	// first row reads as the same band as the surfaces behind it.
@@ -139,12 +136,17 @@ const (
 	// ShadowOffsetY, ShadowBlur and ShadowSpread are the floating panel's
 	// lift (the picker family's shadow ladder). The alpha differs by
 	// appearance because the same black is weaker on paper.
-	ShadowOffsetY  float32 = 10
-	ShadowBlur     float32 = 28
-	ShadowSpread   float32 = -5
+	ShadowOffsetY    float32 = 10
+	ShadowBlur       float32 = 28
+	ShadowSpread     float32 = -5
 	ShadowAlphaDark  float32 = 0.40
 	ShadowAlphaLight float32 = 0.12
 )
+
+// RowRadius is the selected row's corner, concentric with the card's corner
+// over the panel's padding: theme.ConcentricRadius, not a second independent
+// number.
+var RowRadius = theme.ConcentricRadius(PanelRadius, PanelPadding)
 
 // Layout is the card's width and whether the preview column fits.
 type Layout struct {

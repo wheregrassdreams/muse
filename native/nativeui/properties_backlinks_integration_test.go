@@ -3,6 +3,7 @@ package nativeui
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
@@ -10,6 +11,10 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 		"Source.md": "first [[note]] and later [[note]]",
 	})
 	a.propertiesPanel.Open()
+	// The sheet slides in the panel's own way, so the clock moves past the
+	// motion before the tree is read or clicked in.
+	tt.Frame()
+	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
 
 	sources := a.currentBacklinkSources()

@@ -134,7 +134,11 @@ type Action struct {
 // are optical or shape, not spacing). The row, chip and eyebrow ranks are the
 // ones docs/inspector-visual.md measures.
 const (
-	panelWidth        float32 = 340
+	// SheetWidth is the inspector sheet's card width. It is exported because
+	// it is not only the card's own: the shell animates the sheet's span from
+	// it (Frame.InspectorWidth), so the value has this one owner and the frame
+	// carries it rather than a second 340.
+	SheetWidth        float32 = 340
 	panelHeaderHeight float32 = appearance.ChromeBand
 	panelDividerInset float32 = 12
 	panelPad          float32 = 12

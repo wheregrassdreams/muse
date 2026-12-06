@@ -620,9 +620,9 @@ func TestPanelTogglePlacementAndFold(t *testing.T) {
 
 func TestPanelToggleHoverInkStepsUp(t *testing.T) {
 	for _, dark := range []bool{true, false} {
-		rest := panelToggleInk(dark, 0)
-		mid := panelToggleInk(dark, 0.5)
-		lit := panelToggleInk(dark, 1)
+		rest := appearance.ControlInk(dark, 0)
+		mid := appearance.ControlInk(dark, 0.5)
+		lit := appearance.ControlInk(dark, 1)
 		t.Logf("dark=%v ink alpha: rest %d, mid %d, hover %d", dark, rest.A, mid.A, lit.A)
 		if !(rest.A < mid.A && mid.A < lit.A) {
 			t.Fatalf("dark=%v ink alphas are not monotonic: %d, %d, %d", dark, rest.A, mid.A, lit.A)
@@ -871,10 +871,12 @@ func TestInspectorKeepsThePaneSeam(t *testing.T) {
 	}
 
 	// Without the inspector the canvas keeps the window's full inset, so the
-	// page does not move when the pane is closed.
+	// page does not move when the pane is closed. The close is animated, the
+	// panel's fold's own way: one frame turns the state, the clock then moves
+	// past the motion before the reading.
 	open = false
 	tester.Frame()
-	tester.Frame()
+	tester.Advance(220 * time.Millisecond)
 	closed, ok := tester.Find("canvas-edge")
 	if !ok {
 		t.Fatal("the canvas did not draw after the inspector closed")

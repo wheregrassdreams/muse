@@ -23,6 +23,7 @@ import (
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/explorer"
+	propertypanel "muse/nativeui/workbench/features/properties"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/sidebar"
 	tabsui "muse/nativeui/workbench/features/tabs"
@@ -692,6 +693,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		InspectorToggleLabel:     locales.PropertyPanelLabel(),
 		InspectorToggleHint:      a.inspectorToggleHint(),
 		InspectorToggleIcon:      componenticons.PanelRightMark(),
+		InspectorWidth:           propertypanel.SheetWidth,
 		ThemeMode:                mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 		Font: chromeFont(),
@@ -817,7 +819,7 @@ func (a *App) editorScrollEdge(scrollY float32) (overflowfade.ScrollEdge, bool) 
 		// The page's edge is the outermost layer of the document, so it is
 		// painted in the overlay stack above the blocks' chrome; its clip
 		// keeps the card's rounded top corners at the page's own radius.
-		Radius: appearance.CardRadius - appearance.CardBorderWidth,
+		Radius: appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 	}, true
 }
 
@@ -864,7 +866,7 @@ func (a *App) renderEditorHeaderOverlay(c *ui.Context, pane ui.Rect) {
 	// the header one rung above the edge it sits on. It gets a page box of
 	// its own, clipped to the canvas, so the clip is the same one the page
 	// gives its blocks and no block rung can paint over the header.
-	zlayers.OpenPage(c, pane, appearance.CardRadius-appearance.CardBorderWidth)
+	zlayers.OpenPage(c, pane, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
 	defer zlayers.ClosePage()
 	zlayers.Build(c, zlayers.PageChrome, func() {
 		bar := ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Width(pane.W).Height(editorHeaderH)

@@ -9,6 +9,7 @@ import (
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/framework/motion"
+	"muse/theme"
 	"muse/workspace"
 )
 
@@ -321,9 +322,12 @@ func (a *App) renderTabPreview(c *ui.Context) {
 // press reads as a physical touch rather than a click animation that plays
 // after the fact.
 const (
-	tabPressDown  = 90 * time.Millisecond
-	tabPressUp    = 200 * time.Millisecond
-	tabPressDepth = 0.03
+	tabPressDown = 90 * time.Millisecond
+	tabPressUp   = 200 * time.Millisecond
+	// tabPressDepth is the strip's share of the shared press depth: the same
+	// squeeze a lifted card takes (theme.PressDepth), so a held press reads
+	// as one gesture everywhere.
+	tabPressDepth = theme.PressDepth
 )
 
 type tabPressState struct {
