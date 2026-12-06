@@ -41,7 +41,7 @@ func TestCapturePreviewMetrics(t *testing.T) {
 				height := cardHeight(card, width)
 				tester := ui.NewTester(func(c *ui.Context) {
 					ui.Column(c).Padding(40).Children(func() {
-						noteCard(c, card, dark, width, height, nil, nil)
+						noteCard(c, card, dark, width, height, nil, false, true, nil)
 					})
 				}, int(width)+80, int(height)+80)
 				if dark {

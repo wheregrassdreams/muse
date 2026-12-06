@@ -180,16 +180,18 @@ func reportFrameStats(b *testing.B, runs []sample) {
 }
 
 // scrollFrames scrolls the page for n frames, down to the foot and back to the
-// top, so every card enters and leaves the window within the run.
+// top, so every card enters and leaves the window within the run. The step
+// heads down first; at a bound it turns — the old signs had the page clamped
+// at the top forever, and every "scroll" bench measured a still page.
 func (p *perfPage) scrollFrames(n int) []sample {
 	runs := make([]sample, 0, n)
-	step := float32(-26)
+	step := float32(26)
 	for i := 0; i < n; i++ {
 		if p.scroll.Y >= p.scroll.MaxY-0.5 {
-			step = 26
+			step = -26
 		}
 		if p.scroll.Y <= 0.5 {
-			step = -26
+			step = 26
 		}
 		p.scrollBy(step)
 		runs = append(runs, p.frame())

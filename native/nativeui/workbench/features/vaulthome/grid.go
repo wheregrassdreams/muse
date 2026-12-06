@@ -23,6 +23,13 @@ type GridState struct {
 	// lays out at width: a resize only moves the columns once it settles.
 	pending      float32
 	pendingSince time.Time
+	// scrollAt is where the page's scroll stood when it was last seen, when,
+	// and whether any movement started the quiet tail: while the tail runs,
+	// the cards give up their hover lift (see Scrolling).
+	scrollY    float32
+	scrollSeen bool
+	scrollAt   time.Time
+	scrolling  bool
 	// layout is the masonry of the collection, kept across frames and keyed
 	// by the view's revision and the settled width.
 	layout gridLayoutState
@@ -66,6 +73,43 @@ func absDiff(a, b float32) float32 {
 		return a - b
 	}
 	return b - a
+}
+
+// gridScrollQuiet is how long the page has to stand still before its cards
+// may lift under the pointer again.
+const gridScrollQuiet = 200 * time.Millisecond
+
+// Scrolling reports whether the page's scroll moved recently: within the
+// last frame or inside the quiet tail a wheel glide leaves. While it did,
+// the cards keep their rest pose — a card that lifts as it slides under a
+// still pointer starts its raise animation over nearly every frame, and
+// every animated frame of a posed card re-paints the card's whole text
+// (the lift pose is on the card, so nothing under it is cache-stable),
+// which is what made a scroll over the grid judder. A card that does not
+// lift while the page moves loses nothing a reader would see: the raise
+// asks for a pointer at rest, and scroll is exactly when the pointer's
+// hover is not a statement of intent. When the page stands still the lift
+// comes back and the pointer's next entry raises the card as ever.
+func (s *GridState) Scrolling(scroll *ui.ScrollState, now time.Time) bool {
+	if s == nil {
+		return false
+	}
+	y := float32(0)
+	if scroll != nil {
+		y = scroll.Y
+	}
+	if !s.scrollSeen {
+		s.scrollY, s.scrollSeen = y, true
+		return false
+	}
+	if absDiff(y, s.scrollY) >= 0.5 {
+		s.scrollY, s.scrollAt, s.scrolling = y, now, true
+		return true
+	}
+	if s.scrolling && now.Sub(s.scrollAt) > gridScrollQuiet {
+		s.scrolling = false
+	}
+	return s.scrolling
 }
 
 // gridPoint is where a card's column puts it, in the grid's space.

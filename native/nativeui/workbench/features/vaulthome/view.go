@@ -98,6 +98,13 @@ type ViewModel struct {
 	// order the tree shows them. It is called when a card's Move To menu
 	// opens, so a large vault is not walked every frame.
 	MoveFolders func() []string
+	// FolderDrop is the vault-relative path of the folder the tree's own
+	// drop judgment answers to this frame, empty when nothing that takes a
+	// drop is under the hand. A card shrinks the copy that follows the
+	// pointer while a folder is where it would land: the sheet is wider
+	// than the sidebar column, and at full size it hides the very rows
+	// that are judging it.
+	FolderDrop string
 }
 
 // ActionKind is what a collection home asks the application to do.
@@ -171,6 +178,15 @@ const (
 	gridAccessibleLabel = "Grid view"
 	listAccessibleLabel = "List view"
 	searchAccessible    = "Search"
+
+	// dragFolderScale is how big a card's drag copy shows while the hand is
+	// over the folder the drop would land in: a quarter of the sheet, kept
+	// in its own proportions — small enough that the tree it would land in
+	// stays readable, large enough to still know what it carries.
+	dragFolderScale = 0.25
+	// cardDraggedFade is how much a card dims in its slot while it is the
+	// one being carried.
+	cardDraggedFade = 0.4
 )
 
 // cardPadding is the whole inset from a card's edge to its text: the small
@@ -234,7 +250,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				case List:
 					listView(c, model.Cards, dark, model.MoveFolders, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, model.FolderDrop != "", dispatch)
 				}
 			})
 		})
@@ -338,11 +354,11 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // of cards the window can show is walked and built each frame: the rest of a
 // column is one empty sheet of its exact height, so a collection of ten
 // thousand notes costs what the ten on screen cost.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, shrinkDrag bool, dispatch func(Action)) {
 	if state == nil {
 		// A bare embedding without a host width: the flexible columns are the
 		// only layout that needs no measurement.
-		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
+		masonryGrid(c, cards, dark, scroll, moveFolders, shrinkDrag, true, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
@@ -368,6 +384,9 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		width = w
 		c.After(gridResizeSettle)
 	}
+	// The cards lift for the pointer only while the page stands still; the
+	// quiet tail is the wheel glide's (see GridState.Scrolling).
+	still := !state.Scrolling(scroll, c.Now())
 	layout := state.layoutFor(revision, width, cards)
 	state.cardW = layout.cardW
 	if !layout.advance(cards, gridLayoutChunk) {
@@ -450,7 +469,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
-							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, dispatch)
+							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, shrinkDrag, still, dispatch)
 						})
 					}
 					// And the cards below it keep theirs as one sheet, so the
@@ -483,7 +502,7 @@ func gridSheet(c *ui.Context, height float32) {
 // height as an empty sheet — because a live resize asks for this frame again
 // at every new width. Only the first screenful is distributed, so a
 // collection of thousands never builds a sheet per note for one frame.
-func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
+func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, shrinkDrag bool, still bool, dispatch func(Action)) {
 	if len(cards) > gridUnmeasuredCards {
 		cards = cards[:gridUnmeasuredCards]
 	}
@@ -495,7 +514,7 @@ func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState,
 			if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
 				gridSheet(c, height)
 			} else {
-				noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
+				noteCard(c, card, dark, 0, 0, moveFolders, shrinkDrag, still, dispatch)
 			}
 			y += height + gridGap
 		}
@@ -556,8 +575,12 @@ func cardPreview(card Card, width float32) previewcard.ViewModel {
 // that heading is the card title, so the card never repeats a separate title
 // above it. Notes without a leading H1 fall back to the vault title at the
 // same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, shrinkDrag bool, still bool, dispatch func(Action)) {
 	opts := cardPreview(card, width)
+	// While the page scrolls the card keeps its rest pose: the hover lift's
+	// animated frames re-paint the card's whole text, and a scroll slides
+	// cards under a still pointer nearly every frame (see GridState.Scrolling).
+	opts.Surface.Lift = opts.Surface.Lift && still
 	opts.Markdown = card.Preview
 	opts.Dark = dark
 	opts.Height = height
@@ -582,6 +605,20 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	// The card is the note: it can be dragged onto the tab strip, into a
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
+	// Over a folder the drop would land in, the copy steps down to a quarter
+	// of the sheet, about the hand, so it stops covering the rows that judge
+	// it and grows back the moment the hand leaves the tree's answer.
+	scale := float32(1)
+	if shrinkDrag {
+		scale = dragFolderScale
+	}
+	b = b.DragScale(scale)
+	// And the card left behind fades while its picture is out with the hand:
+	// what stays in the slot reads as held, not abandoned (the copy carries
+	// the toolkit's own drag fade; this one is the source's).
+	if b.Dragging() {
+		b = b.Opacity(cardDraggedFade)
+	}
 	cardMenu(b, card, moveFolders, dispatch)
 }
 
