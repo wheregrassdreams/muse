@@ -43,11 +43,11 @@ func NewMetadataEditor(source MetadataSource) *MetadataEditor {
 
 func (e *MetadataEditor) AddProperty(key, value string, kind PropertyValueKind) error {
 	key = strings.TrimSpace(key)
-	kindName, err := propertyKindName(kind)
-	if err != nil {
-		return err
-	}
 	return e.apply(func(source string) (string, error) {
+		kindName, err := PropertyKindName(kind)
+		if err != nil {
+			return "", err
+		}
 		return frontmatter.SetProperty(source, key, value, kindName)
 	})
 }
@@ -85,7 +85,10 @@ func (e *MetadataEditor) apply(mutate func(string) (string, error)) error {
 	return e.source.ReplaceUser(next)
 }
 
-func propertyKindName(kind PropertyValueKind) (string, error) {
+// PropertyKindName names the authored YAML representation a kind selects.
+// Store-level mutators that do not go through MetadataEditor reuse it so both
+// routes write the same shapes.
+func PropertyKindName(kind PropertyValueKind) (string, error) {
 	switch kind {
 	case PropertyText:
 		return "text", nil

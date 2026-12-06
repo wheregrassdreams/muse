@@ -362,12 +362,12 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 // through that session's own source and an unopened note through the vault
 // store. No caller decides between the two.
 func (a *App) noteProperties() *vaultfileapp.NoteProperties {
-	return vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorFor))
+	return vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
 }
 
-type notePropertiesSessions func(string) (documentsave.MetadataSource, bool)
+type notePropertiesSessions func(string) []documentsave.MetadataSource
 
-func (f notePropertiesSessions) MetadataEditor(absPath string) (documentsave.MetadataSource, bool) {
+func (f notePropertiesSessions) MetadataEditors(absPath string) []documentsave.MetadataSource {
 	return f(absPath)
 }
 
@@ -396,19 +396,26 @@ func (a *App) assignNoteProperty(paths []string, key, value string) {
 	}
 }
 
-// metadataEditorFor is the reconcile port's session half: the live editor of
-// a window whose pane shows the note, if one does. Panes name documents by
-// their vault-relative path, so the carried path resolves the same way the
-// workspace already addresses them.
-func (a *App) metadataEditorFor(absPath string) (documentsave.MetadataSource, bool) {
-	if a == nil {
-		return nil, false
+// metadataEditorsFor is the reconcile port's session half: the live editors
+// of every window whose pane shows the note. Panes name documents by their
+// vault-relative path, but a document opened by absolute path carries an
+// absolute one, so both shapes are resolved before they are compared — a
+// miss must mean "no session holds it", never "the path looked different".
+// More than one owner is reported as such, so the reconcile can refuse an
+// ambiguous note instead of silently writing behind a session's back.
+func (a *App) metadataEditorsFor(absPath string) []documentsave.MetadataSource {
+	if a == nil || a.root == "" || strings.TrimSpace(absPath) == "" {
+		return nil
 	}
+	target := filepath.Clean(absPath)
+	seen := map[*windowSession]bool{}
+	var owners []documentsave.MetadataSource
 	sessions := append([]*windowSession{a.viewing, a.focusedSession}, a.sessions...)
 	for _, session := range sessions {
-		if session == nil {
+		if session == nil || seen[session] {
 			continue
 		}
+		seen[session] = true
 		tab, ok := a.sessionTab(session)
 		if !ok {
 			continue
@@ -417,12 +424,41 @@ func (a *App) metadataEditorFor(absPath string) (documentsave.MetadataSource, bo
 			if pane.Document.Path == "" {
 				continue
 			}
-			if panePath, ok := a.absoluteVaultPath(pane.Document.Path); ok && panePath == absPath {
+			panePath := pane.Document.Path
+			if !filepath.IsAbs(panePath) {
+				panePath = filepath.Join(a.root, filepath.FromSlash(panePath))
+			}
+			if filepath.Clean(panePath) == target {
 				if commands := a.noteEditorFor(session); commands != nil {
-					return commands, true
+					owners = append(owners, commands)
+					break
 				}
 			}
 		}
+	}
+	return owners
+}
+
+// activeSessionMetadataSource pins the property workflow to the session that
+// shows the active document — the session the properties panel sits beside is
+// that document's live editor. Untitled documents have no path to resolve and
+// report false; their caller keeps its own editor route.
+func (a *App) activeSessionMetadataSource() (documentsave.MetadataSource, bool) {
+	docPath := a.documentPath()
+	if docPath == "" {
+		return nil, false
+	}
+	abs := docPath
+	if !filepath.IsAbs(abs) {
+		resolved, ok := a.absoluteVaultPath(abs)
+		if !ok {
+			return nil, false
+		}
+		abs = resolved
+	}
+	owners := a.metadataEditorsFor(abs)
+	if len(owners) == 1 {
+		return owners[0], true
 	}
 	return nil, false
 }
