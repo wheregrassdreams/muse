@@ -180,3 +180,74 @@ func TestSubtreeScopeShots(t *testing.T) {
 		}
 	}
 }
+
+// zoneTreeNested is two expanded levels: Projects holds the expanded Atlas,
+// Atlas holds a note. Every position a drag can rest on must light exactly
+// one scope — the deepest folder's — and never an ancestor's box on top of it.
+func zoneTreeNested() ViewModel {
+	model := testModel()
+	model.Drop = &DropState{}
+	model.Tree = []TreeRow{
+		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true},
+		{Path: "Projects/Atlas", Title: "Atlas", Directory: true, Depth: 1, Expanded: true},
+		{Path: "Projects/Atlas/Overview.md", Title: "Overview", Depth: 2},
+		{Path: "Home.md", Title: "Home"},
+	}
+	return model
+}
+
+// TestTheNestedScopeLightsExactlyOneBox walks the three resting places a drag
+// has over the nested tree — the subfolder's own row, its child note, the
+// outer folder's row — and samples the two folders' rows in each frame: the
+// lit folder's row and its children carry the scope's wash, and every other
+// folder's row keeps its resting ink.
+func TestTheNestedScopeLightsExactlyOneBox(t *testing.T) {
+	tester, _ := render(t, zoneTreeNested(), true)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q missing; texts=%v", label, tester.Texts())
+		}
+		return rect
+	}
+	source := find("Home")
+	atlas := find("Atlas")
+	overview := find("Overview")
+	projects := find("Projects")
+
+	// The wash's signature: the scope's fill over the row's resting ink.
+	restAtlas := tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2))
+	restProjects := tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2))
+
+	// Over the subfolder's row: Atlas lights, Projects stays dark.
+	dragOver(tester, source.X+40, source.Y+source.H-2, atlas.X+60, atlas.Y+atlas.H/2)
+	tester.Frame()
+	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) == restAtlas {
+		t.Fatal("the subfolder's own scope did not light")
+	}
+	if tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2)) != restProjects {
+		t.Fatal("the ancestor's box lit with the subfolder's — two boxes on one drop")
+	}
+
+	// Over the child note: the same single box stays.
+	dragOver(tester, source.X+40, source.Y+source.H-2, overview.X+60, overview.Y+overview.H/2)
+	tester.Frame()
+	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) == restAtlas {
+		t.Fatal("the scope went dark over the child note")
+	}
+	if tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2)) != restProjects {
+		t.Fatal("the ancestor's box lit over the child note")
+	}
+
+	// Over the outer folder's row: Projects lights alone — Atlas is not on
+	// the drop's path any more.
+	dragOver(tester, source.X+40, source.Y+source.H-2, projects.X+60, projects.Y+projects.H/2)
+	tester.Frame()
+	if tester.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2)) == restProjects {
+		t.Fatal("the outer folder's scope did not light")
+	}
+	if tester.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2)) != restAtlas {
+		t.Fatal("Atlas's box lit while the drop rested on Projects")
+	}
+}
