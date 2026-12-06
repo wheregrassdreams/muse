@@ -85,11 +85,15 @@ func TestFileTreeImageClickOpensImageDocumentAndKeepsDirtyNote(t *testing.T) {
 	if err := os.WriteFile(path, []byte{0, 1, 2, 3}, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	existing := filepath.Join(dir, "existing.md")
+	if err := os.WriteFile(existing, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	a := newFileTreeTestApp(t, dir)
 	a.setWorkspace(dir)
-	setDocumentPathForTest(a, "existing.md")
-	a.loadDoc("preserve me")
-	a.noteEditor().MarkDirty()
+	a.openNoteInTab(existing)
+	a.noteEditor().ReplaceUser("preserve me")
+	noteTabID := a.workspaceState.ActiveTab
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("photo.png") {
@@ -103,15 +107,27 @@ func TestFileTreeImageClickOpensImageDocumentAndKeepsDirtyNote(t *testing.T) {
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("image document open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
 	}
+	imageTabID, _, ok := a.tabForPath(path)
+	if !ok || imageTabID == noteTabID {
+		t.Fatalf("image opened in the note's tab: image=%q note=%q", imageTabID, noteTabID)
+	}
 	if a.imagePreviewOpen() {
 		t.Fatal("opening image from file tree opened global preview")
-	}
-	if a.documentPath() != "existing.md" || a.noteEditor().Source() != "preserve me" || !a.documentDirty() {
-		t.Fatalf("opening image changed dirty editor document: path=%q source=%q dirty=%v", a.documentPath(), a.noteEditor().Source(), a.documentDirty())
 	}
 	if a.displayName() != "photo.png" || a.docPath() != "photo.png" {
 		t.Fatalf("image title path=%q display=%q", a.docPath(), a.displayName())
 	}
+	// The dirty note keeps its own tab and its buffer: the image did not take
+	// the text surface away.
+	if _, ok := a.tabByID(noteTabID); !ok {
+		t.Fatal("opening the image closed the note's tab")
+	}
+	a.activateTab(noteTabID)
+	if a.documentPath() != existing || a.noteEditor().Source() != "preserve me" || !a.documentDirty() {
+		t.Fatalf("opening image changed dirty editor document: path=%q source=%q dirty=%v", a.documentPath(), a.noteEditor().Source(), a.documentDirty())
+	}
+	a.activateTab(imageTabID)
+	tt.Frame()
 	if !tt.HasText("无法解码此图片格式") {
 		t.Fatal("invalid image bytes were not handled by the image document")
 	}

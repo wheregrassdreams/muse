@@ -162,9 +162,13 @@ type App struct {
 	// paneDocuments is the persistence workflow of every live pane surface.
 	// A pane's content creates it and that content's close releases it, so a
 	// workflow never outlives the pane it saves.
-	paneDocuments        map[workspace.PaneID]*paneDocument
-	imagePreview         imagepreviewui.Host
+	paneDocuments map[workspace.PaneID]*paneDocument
+	imagePreview  imagepreviewui.Host
+	// imageDocument is the focused-pane viewer an external caller can still
+	// ask for (the assistant's "open this image" effect). An image note opened
+	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
 	imageDocument        *imagedocumentui.Controller
+	imagePanes           map[workspace.PaneID]*paneImage
 	documentSave         *noteeditor.SaveActions
 	quickOpen            *quickopenui.Controller
 	mermaidPreviewHandle hostingui.Handle
@@ -453,6 +457,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		activeLinkIndex:           &vaultlinkapp.ActiveLinkIndex{},
 		documents:                 documentdialogs.NewHandle(),
 		paneDocuments:             make(map[workspace.PaneID]*paneDocument),
+		imagePanes:                make(map[workspace.PaneID]*paneImage),
 	}
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
@@ -774,7 +779,9 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		a.activePane = workspace.PaneID(workspaceapp.DefaultPaneID)
 	}
 	a.workspaceState = session.Snapshot()
-	if a.documentPath() != "" || a.documentSource() != "" {
+	// A restored image tab is a document the window shows too: staying on the
+	// landing grid would hide the picture the session asked to restore.
+	if a.documentPath() != "" || a.documentSource() != "" || a.imageDocumentOpen() {
 		a.homeVisible = false
 	}
 	a.configureActiveNote(0)
@@ -821,6 +828,11 @@ func dedupeRestoredTabs(state workspace.State) workspace.State {
 func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
 	if a == nil || a.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
+	}
+	// An image pane is a document of its own: the image viewer renders the tab
+	// body, and the note editor never sees the picture's bytes.
+	if request.Path != "" && doctypes.IsImagePath(request.Path) {
+		return a.openImagePane(request)
 	}
 	note := document.NewNote("", "", document.RevisionOf(""))
 	if request.Path != "" {
@@ -1272,17 +1284,17 @@ func (a *App) validateTextSource(path string) error {
 	return nil
 }
 
-// requestOpen routes a selected text document through application/workspace
-// state and asks the workspace host to replace the focused pane surface. It is
-// a navigation: the window that shows the document records it in its history.
+// requestOpen routes a selected document through application/workspace state
+// and asks the workspace host to replace the focused pane surface. It is a
+// navigation: the window that shows the document records it in its history.
 func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
+	// A picture reached from history or a link follows the same tab rules as
+	// one reached from the tree: its own tab, never the note editor.
 	if doctypes.IsImagePath(path) {
-		a.homeVisible = false
-		a.markRecent(path)
-		a.openImageDocument(path, true)
+		a.openImageInTab(path)
 		return
 	}
 	if err := a.validateTextSource(path); err != nil {
@@ -1294,7 +1306,14 @@ func (a *App) requestOpen(path string) {
 	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
-	if a.workspaceSession == nil || a.workspaceHost == nil {
+	a.openInFocusedPane(path)
+}
+
+// openInFocusedPane installs a document in the focused pane through the
+// durable workspace session. The caller has already announced the selection:
+// this only performs the workspace transition and its bookkeeping.
+func (a *App) openInFocusedPane(path string) {
+	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
 		return
 	}
 	pane := a.focusedPane()
@@ -2124,26 +2143,11 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 		Placement: func() hostingui.Placement {
 			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
 		},
-		Cache: func() images.CacheStore { return a.imageCacheStore },
-		Files: func() images.LocalFiles { return a.imageLocalFiles },
-		Surface: imagedocumentui.SurfaceOptions{
-			Header:        func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
-			HeaderHeight:  func(c *ui.Context) float32 { return a.headerH(c) },
-			BacklinkCount: func() int { return len(a.currentBacklinkSources()) },
-			OnBacklinks:   a.openLinks,
-			OnFullscreen:  a.openImagePreview,
-			OnCopy: func(path string) {
-				if a.noteEditor() != nil {
-					a.noteEditor().ClipboardCommands().CopyImageObject(path)
-				}
-			},
-		},
+		Cache:   func() images.CacheStore { return a.imageCacheStore },
+		Files:   func() images.LocalFiles { return a.imageLocalFiles },
+		Surface: a.imageSurfaceOptions(),
 		OnSelectedPath: func(path string) {
-			if a.propertiesPanel != nil {
-				a.propertiesPanel.Close()
-				a.propertiesPanel.CancelEdit()
-			}
-			a.selectedPath = path
+			a.selectImageDocument(path)
 		},
 		OnRecordHistory: a.recordNavigation,
 		OnNotice: func(err error) {
@@ -2176,12 +2180,33 @@ func (a *App) closeImageDocument() {
 	}
 }
 
+// imageDocumentOpen reports whether the window being drawn shows a picture.
+// An image tab is the normal case; the focused-pane controller remains for the
+// assistant's explicit "open this image" effect.
 func (a *App) imageDocumentOpen() bool {
-	return a.imageDocument != nil && a.imageDocument.IsOpen()
+	if a == nil {
+		return false
+	}
+	if a.imagePanePath(a.activeViewPane()) != "" {
+		return true
+	}
+	return a.focusedPaneImageOpen()
+}
+
+func (a *App) focusedPaneImageOpen() bool {
+	// The focused-pane viewer belongs to the first window: a torn-out window
+	// shows its own tab's pane.
+	return a.viewing == nil && a.imageDocument != nil && a.imageDocument.IsOpen()
 }
 
 func (a *App) imageDocumentPath() string {
-	if !a.imageDocumentOpen() {
+	if a == nil {
+		return ""
+	}
+	if path := a.imagePanePath(a.activeViewPane()); path != "" {
+		return path
+	}
+	if !a.focusedPaneImageOpen() {
 		return ""
 	}
 	if path, ok := a.activeHistory().Current(); ok && doctypes.IsImagePath(path) {

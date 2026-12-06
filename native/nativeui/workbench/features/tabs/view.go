@@ -64,9 +64,12 @@ type Tab struct {
 	Active bool
 	Dirty  bool
 	Path   string
+	// Image marks a picture tab: its leading slot falls back to the image
+	// glyph rather than the note glyph while the thumbnail is not ready.
+	Image bool
 	// Thumbnail is the picture's ready thumbnail, drawn in the pill's leading
-	// icon slot. Nil draws the note glyph, which is what a note, a loading
-	// picture and an undecodable file all show.
+	// icon slot. Nil draws the tab's own fallback glyph, which is what a note,
+	// a loading picture and an undecodable file all show.
 	Thumbnail *ui.Bitmap
 }
 
@@ -1080,6 +1083,15 @@ func liftedPaper(dark bool) ui.Color {
 	return theme.Paper(false)
 }
 
+// tabLeadingIcon is the glyph a tab wears until its thumbnail is ready: a
+// picture keeps the image marker the file tree gives it, a note keeps the note.
+func tabLeadingIcon(tab Tab) *ui.SVG {
+	if tab.Image {
+		return icons.Image()
+	}
+	return icons.Note()
+}
+
 // ink is how visible the pill's content is: 1 at rest, and on the way in only
 // part of it, so the label and the close button arrive behind the width.
 // lifted marks the pill the hand is carrying out of the strip: it keeps a
@@ -1279,7 +1291,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			}
 			thumbnail.Draw(c, thumbnail.Request{
 				Bitmap: tab.Thumbnail, Size: tabIcon, Tint: iconTint,
-				Fallback: icons.Note(), Edge: theme.PaperBorder(dark),
+				Fallback: tabLeadingIcon(tab), Edge: theme.PaperBorder(dark),
 			})
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one

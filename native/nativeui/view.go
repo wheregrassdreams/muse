@@ -663,10 +663,11 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
 func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session *windowSession) {
-	// The image document and the collection overview belong to the first
-	// window: a session shows the note it was torn out with.
-	if session == nil && a.imageDocumentOpen() {
-		a.renderWorkspace(c, nil)
+	// An image tab draws the viewer itself, header included, in whichever
+	// window shows it. The focused-pane viewer belongs to the first window
+	// only, which imageDocumentOpen already accounts for.
+	if a.imageDocumentOpen() {
+		a.renderWorkspace(c, session)
 		return
 	}
 	// The collection overview belongs to a vault; without one the window opens

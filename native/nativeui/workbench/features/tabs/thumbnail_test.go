@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	icons "muse/nativeui/workbench/framework/components/icons"
 )
 
 func redBitmap(t *testing.T) *ui.Bitmap {
@@ -56,5 +58,17 @@ func TestAnImageTabDrawsItsThumbnailAsTheLeadingIcon(t *testing.T) {
 	fallback.Frame()
 	if got := redPixels(t, fallback); got != 0 {
 		t.Fatalf("a tab without a thumbnail painted %d red pixels", got)
+	}
+}
+
+// TestATabWithoutAThumbnailKeepsItsOwnGlyph: the image tab's loading slot is
+// the image marker, not the note marker, so a picture never reads as a note
+// before its pixels arrive.
+func TestATabWithoutAThumbnailKeepsItsOwnGlyph(t *testing.T) {
+	if got := tabLeadingIcon(Tab{Image: true}); got != icons.Image() {
+		t.Fatal("an image tab without a thumbnail does not fall back to the image glyph")
+	}
+	if got := tabLeadingIcon(Tab{}); got != icons.Note() {
+		t.Fatal("a note tab without a thumbnail does not fall back to the note glyph")
 	}
 }

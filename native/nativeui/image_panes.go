@@ -1,0 +1,160 @@
+package nativeui
+
+import (
+	"errors"
+	"path/filepath"
+
+	"github.com/egoist/mygo/ui"
+
+	"muse/locales"
+	imagedocumentui "muse/nativeui/workbench/features/imagedocument"
+	hostingui "muse/nativeui/workbench/framework/hosting"
+	workspaceui "muse/nativeui/workbench/framework/workspace"
+	"muse/workspace"
+)
+
+// paneImage is one workspace pane showing an image document. The image is a
+// normal pane surface now, so a picture tab owns its own viewer instead of
+// borrowing the focused note pane. The content identity is kept so a replaced
+// surface cannot release the one that replaced it.
+type paneImage struct {
+	path    string
+	content *imagedocumentui.Content
+}
+
+// openImagePane creates the image document surface for one workspace pane.
+// It is the image sibling of openWorkspacePane's note editor: the tab host
+// only names a path, and the same viewer the focused-pane image used renders
+// the pane body, zoom and pan included.
+func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
+	if a == nil || a.windows == nil {
+		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
+	}
+	surface := a.imageSurfaceOptions()
+	surface.LocalFiles = a.imageLocalFiles
+	var content *imagedocumentui.Content
+	surface.OnClose = func() { a.releasePaneImage(request.PaneID, content) }
+	content, hasImage := imagedocumentui.NewContent(request.Path, a.imageCacheStore, surface)
+	handle, err := a.windows.Open(content, hostingui.Placement{
+		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
+	})
+	if err != nil {
+		content.Close()
+		return hostingui.Handle{}, err
+	}
+	if a.imagePanes == nil {
+		a.imagePanes = make(map[workspace.PaneID]*paneImage)
+	}
+	a.imagePanes[request.PaneID] = &paneImage{path: request.Path, content: content}
+	if request.Focused {
+		a.activePane = request.PaneID
+		a.selectImageDocument(request.Path)
+	}
+	if !hasImage {
+		a.notice(locales.ImageDecodeError(filepath.Base(request.Path)))
+	}
+	a.invalidate()
+	return handle, nil
+}
+
+// releasePaneImage forgets one pane's image surface when it closes. The
+// identity check keeps a replaced surface from releasing its successor, which
+// the window host opens before it closes the old content.
+func (a *App) releasePaneImage(pane workspace.PaneID, content *imagedocumentui.Content) {
+	if a == nil || a.imagePanes == nil {
+		return
+	}
+	open := a.imagePanes[pane]
+	if open == nil || (content != nil && open.content != content) {
+		return
+	}
+	delete(a.imagePanes, pane)
+	a.invalidate()
+}
+
+// imagePanePath is the image one live pane shows, or "" for a note pane.
+func (a *App) imagePanePath(pane workspace.PaneID) string {
+	if a == nil || a.imagePanes == nil {
+		return ""
+	}
+	open := a.imagePanes[pane]
+	if open == nil || open.content == nil || open.content.IsClosed() {
+		return ""
+	}
+	return open.path
+}
+
+// selectImageDocument makes the image the app's selected document. Choosing a
+// picture closes the property editor, as the focused-pane viewer did: an image
+// has no frontmatter to edit.
+func (a *App) selectImageDocument(path string) {
+	if a == nil {
+		return
+	}
+	if a.propertiesPanel != nil {
+		a.propertiesPanel.Close()
+		a.propertiesPanel.CancelEdit()
+	}
+	if path != "" {
+		a.selectedPath = path
+	}
+}
+
+// imageSurfaceOptions is the surface the image viewer draws in either home: the
+// focused-pane viewer and an image tab share the header, backlinks, fullscreen
+// and copy actions, so only the placement differs.
+func (a *App) imageSurfaceOptions() imagedocumentui.SurfaceOptions {
+	return imagedocumentui.SurfaceOptions{
+		Header:        func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
+		HeaderHeight:  func(c *ui.Context) float32 { return a.headerH(c) },
+		BacklinkCount: func() int { return len(a.currentBacklinkSources()) },
+		OnBacklinks:   a.openLinks,
+		OnFullscreen:  a.openImagePreview,
+		OnCopy:        a.copyImageObject,
+	}
+}
+
+// copyImageObject copies an image as an internal embed. The focused pane owns
+// the editor command when it is a note; an image tab has no editor of its own,
+// so any live note pane still supplies the same clipboard command.
+func (a *App) copyImageObject(path string) {
+	if a == nil {
+		return
+	}
+	if commands := a.noteEditor(); commands != nil {
+		commands.ClipboardCommands().CopyImageObject(path)
+		return
+	}
+	for _, document := range a.paneDocuments {
+		if document == nil || document.content == nil {
+			continue
+		}
+		document.content.ClipboardCommands().CopyImageObject(path)
+		return
+	}
+}
+
+// activeViewPane is the pane the window being drawn shows: a torn-out window's
+// own pane, or the shared workspace's focused pane.
+func (a *App) activeViewPane() workspace.PaneID {
+	if a == nil {
+		return ""
+	}
+	if a.viewing != nil && a.viewing.pane != "" {
+		return a.viewing.pane
+	}
+	return a.focusedPane()
+}
+
+// activeDocumentPath is the file the shown pane presents, whether the pane is
+// the note editor or the image document. Selection belongs to the shown
+// document, so an image tab keeps its sidebar row highlighted like a note.
+func (a *App) activeDocumentPath() string {
+	if a == nil {
+		return ""
+	}
+	if path := a.documentPath(); path != "" {
+		return path
+	}
+	return a.imagePanePath(a.activeViewPane())
+}

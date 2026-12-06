@@ -86,14 +86,15 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			}
 		}
 		var thumb *ui.Bitmap
-		if path != "" && doctypes.IsImagePath(path) {
+		isImage := path != "" && doctypes.IsImagePath(path)
+		if isImage {
 			thumb = a.thumbnailFor(absolute)
 		}
 		model.Tabs = append(model.Tabs, tabs.Tab{
 			ID: string(tab.ID), Title: a.tabTitle(tab),
 			Active: !home && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
-			Path:   path, Thumbnail: thumb,
+			Path:   path, Image: isImage, Thumbnail: thumb,
 		})
 	}
 	if flat && a.tabsInside {

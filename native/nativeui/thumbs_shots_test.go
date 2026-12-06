@@ -19,7 +19,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/workspace"
 )
 
 func thumbnailShotImage(t *testing.T, path string, img image.Image) {
@@ -175,12 +174,17 @@ func TestThumbnailShots(t *testing.T) {
 	}
 	notesPath := filepath.Join(root, "Notes.md")
 	a.openNoteInTab(notesPath)
-	// Image documents currently open into the focused pane rather than as
-	// workspace tabs. The strip's thumbnail is still the same code path, so
-	// the scene adds image tabs directly to exercise it.
+	// Pictures now open the way notes do: each one is a real tab whose pane
+	// body is the image document, so the strip's thumbnail comes from the same
+	// user path the sidebar rows use.
+	imagePaths := make([]string, 0, 3)
 	for _, name := range []string{"Sunset.png", "Portrait.png", "Target.png"} {
-		addImageTab(t, a, filepath.Join(root, name))
+		path := filepath.Join(root, name)
+		imagePaths = append(imagePaths, path)
+		a.openNoteInTab(path)
 	}
+	notesTab, _, _ := a.tabForPath(notesPath)
+	targetTab, _, _ := a.tabForPath(imagePaths[2])
 	tt.SetFocused(false)
 
 	// hold replaces the store with one whose decoder always fails, so the
@@ -266,6 +270,37 @@ func TestThumbnailShots(t *testing.T) {
 	shot("thumbs-sidebar-light")
 	thumbsLight := shot("thumbs-tabs-light")
 
+	// The three states of an image pill: active, inactive, and still waiting
+	// for its thumbnail. Each appearance is rendered at the shot's 2x, so the
+	// leading icon and the pill's own treatment can be read side by side.
+	var activeDark, inactiveDark, loadingDark, activeLight, inactiveLight, loadingLight *image.RGBA
+	imageTabStates := func(dark bool, appearance string) {
+		setTheme(dark)
+		a.activateTab(notesTab)
+		tt.Frame()
+		tt.Frame()
+		inactive := shot("image-tabs-inactive-" + appearance)
+		a.activateTab(targetTab)
+		tt.Frame()
+		tt.Frame()
+		active := shot("image-tabs-active-" + appearance)
+		hold()
+		tt.Frame()
+		tt.Frame()
+		loading := shot("image-tabs-loading-" + appearance)
+		a.thumbnails = nil
+		waitThumbs()
+		tt.Frame()
+		switch appearance {
+		case "dark":
+			activeDark, inactiveDark, loadingDark = active, inactive, loading
+		default:
+			activeLight, inactiveLight, loadingLight = active, inactive, loading
+		}
+	}
+	imageTabStates(true, "dark")
+	imageTabStates(false, "light")
+
 	// Crops at the shot's own 2x pixels: the sidebar rows and the tab pills,
 	// where the question "does 14 DIP read as a picture?" is actually answered.
 	cropShot(t, dir, "thumbs-crop-sidebar-dark", thumbsDark, 0, 560, 640, 520)
@@ -273,24 +308,18 @@ func TestThumbnailShots(t *testing.T) {
 	cropShot(t, dir, "thumbs-crop-tabs-dark", thumbsDark, 360, 40, 1500, 120)
 	cropShot(t, dir, "thumbs-crop-tabs-light", thumbsLight, 360, 40, 1500, 120)
 	cropShot(t, dir, "thumbs-crop-sidebar-dark-fallback", fallbackDark, 0, 560, 640, 520)
-}
-
-// addImageTab puts a picture tab in the strip without opening its pane: this
-// revision shows pictures in the focused pane, not as tabs, so a shot of the
-// strip's leading icon has to name the tab directly.
-func addImageTab(t *testing.T, a *App, path string) {
-	t.Helper()
-	if a.workspaceSession == nil {
-		t.Fatal("no workspace session")
+	imageTabCrops := []struct {
+		name string
+		img  *image.RGBA
+	}{
+		{"image-tabs-crop-active-dark", activeDark},
+		{"image-tabs-crop-inactive-dark", inactiveDark},
+		{"image-tabs-crop-loading-dark", loadingDark},
+		{"image-tabs-crop-active-light", activeLight},
+		{"image-tabs-crop-inactive-light", inactiveLight},
+		{"image-tabs-crop-loading-light", loadingLight},
 	}
-	tabID := a.nextTabID()
-	paneID := a.nextPaneID()
-	tab := workspace.Tab{
-		ID: tabID, ActivePaneID: paneID,
-		Layout: workspace.Leaf(workspace.Pane{ID: paneID, Document: workspace.Document{Path: path}}),
+	for _, crop := range imageTabCrops {
+		cropShot(t, dir, crop.name, crop.img, 300, 20, 2500, 120)
 	}
-	if err := a.workspaceSession.CreateTab(tab, false); err != nil {
-		t.Fatalf("add image tab: %v", err)
-	}
-	a.workspaceState = a.workspaceSession.Snapshot()
 }
