@@ -68,17 +68,14 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 		}
 	}
 	// The body keeps its offset from the title on both surfaces, so the note
-	// below the title has one rhythm; the popover's eyebrow sits above the
-	// title without moving it.
+	// below the title has one rhythm.
 	if dy, pdy := gridRects[1].Y-gridRects[0].Y, popRects[1].Y-popRects[0].Y; abs32(dy-pdy) > 0.5 {
 		t.Fatalf("body sits %.1f below the title on the grid, %.1f in the popover", dy, pdy)
 	}
-	eyebrow, ok := popover.Find("folder")
-	if !ok {
-		t.Fatalf("the popover lost its folder eyebrow: %q", popover.Texts())
-	}
-	if eyebrow.Y >= popRects[0].Y {
-		t.Fatalf("the popover eyebrow %+v is not above the title %+v", eyebrow, popRects[0])
+	// The popover opens on the note itself: no folder eyebrow above its
+	// title (a4180149), so the title takes the reading pad's top edge.
+	if popover.HasText("folder") {
+		t.Fatalf("the popover drew a folder eyebrow: %q", popover.Texts())
 	}
 
 	// The chrome that differs: the popover is placed beside its trigger and

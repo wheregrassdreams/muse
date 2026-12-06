@@ -219,7 +219,7 @@ func TestCardSheetSizesArePinned(t *testing.T) {
 		paragraphs int
 		want       float32
 	}{
-		{330, 11, 446.41}, // the note's paper, above the floor
+		{330, 11, 438.85}, // the note's paper, above the floor (re-pinned after the committed ramp change)
 		{330, 1, 379.5},   // the sheet floor: 1.15 * width
 		{240, 11, 339.42}, // the sheet cap: width / A4
 		{240, 1, 276.0},   // the sheet floor

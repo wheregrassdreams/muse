@@ -16,7 +16,7 @@ func TestWheelOverThePickerStaysInThePicker(t *testing.T) {
 	popup.Replace("note", 0, 4, items)
 	frame := popup.Frame()
 	viewport := ui.Rect{W: 900, H: 320}
-	bounds := Bounds(viewport, ui.Rect{X: 100, Y: 100, W: 2, H: 18}, 0, frame.RowCount())
+	bounds := Bounds(viewport, triggerAnchor(100, 100), 0, frame.RowCount())
 	popup.SetBounds(bounds)
 	frame = popup.Frame()
 	frame.opened = time.Now().Add(-time.Hour)

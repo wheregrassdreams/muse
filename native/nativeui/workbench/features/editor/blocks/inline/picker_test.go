@@ -295,7 +295,6 @@ func TestBoundsStayOutsideTheLine(t *testing.T) {
 		})
 	}
 
-<<<<<<< HEAD
 	// A caret one line lower moves the panel by that line, not by a re-open.
 	first := Bounds(window, triggerAnchor(100, 100), 0, 2)
 	second := Bounds(window, triggerAnchor(100, 140), 0, 2)
@@ -322,19 +321,6 @@ func TestBoundsAlignTheLeadingEdgeWithTheToken(t *testing.T) {
 	right := triggerAnchor(850, 300)
 	b = Bounds(window, right, 0, 2)
 	if got, want := b.X+b.W, window.W-picker.windowInset; got != want {
-||||||| 1f62d0b4
-	// The right-edge panel is clamped to the window rather than centred on
-	// the crossed axis: centring would move it away from the token.
-	right := ui.Rect{X: 850, Y: 300, W: 30, H: 18}
-	b := Bounds(window, right, 0, 2)
-	if got, want := b.X+b.W, window.W-picker.windowInset; got != want {
-=======
-	// The right-edge panel is clamped to the window rather than centred on
-	// the crossed axis: centring would move it away from the token.
-	right := ui.Rect{X: 850, Y: 300, W: 30, H: 18}
-	b := Bounds(window, right, 0, 2)
-	if got, want := b.X+b.W, window.W-picker.windowInset(); got != want {
->>>>>>> lab/frame-inset
 		t.Fatalf("right-edge panel ends at %v, want the window inset %v", got, want)
 	}
 	if b.X >= right.Token.X {
@@ -770,7 +756,6 @@ func TestImageIndicatorPutsTheThumbnailInTheSameTile(t *testing.T) {
 		t.Fatalf("thumbnail tile centre = %+v, want the picture", got)
 	}
 }
-<<<<<<< HEAD
 
 // livePicker renders a popup whose dispatch loops back into it, the way the
 // editor host's does, so hover, pointer moves and keys act on one state
@@ -840,22 +825,3 @@ func TestKeyboardSelectionSurvivesAStillPointer(t *testing.T) {
 		t.Fatalf("after the pointer's row, the key went to %d, want 2", got)
 	}
 }
-||||||| 1f62d0b4
-=======
-
-// TestWindowClampReadsTheFrameTokens: the popup's window clamp is the frame's
-// optical correction plus the canvas inset, both read from theme. It is the
-// same pair the shell's root and the editor card use, so moving the correction
-// moves the clamp too instead of leaving a popup two DIP off the frame.
-func TestWindowClampReadsTheFrameTokens(t *testing.T) {
-	defer theme.SetFrameInset(2)
-	theme.SetFrameInset(2)
-	if got, want := picker.windowInset(), theme.FrameInset()+theme.CanvasInset; got != want {
-		t.Fatalf("window clamp = %.0f, want frame %.0f + canvas %.0f", got, theme.FrameInset(), theme.CanvasInset)
-	}
-	theme.SetFrameInset(3)
-	if got, want := picker.windowInset(), theme.FrameInset()+theme.CanvasInset; got != want {
-		t.Fatalf("window clamp after the correction moved = %.0f, want %.0f", got, want)
-	}
-}
->>>>>>> lab/frame-inset
