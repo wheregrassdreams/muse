@@ -492,20 +492,28 @@ is only the look.
   (`blockDragFadeAlpha`), clipped to the viewport, so the page reads pale where
   the block was.
 
-**Where** — `native/nativeui/workbench/features/editor/block_drag.go`:
-`blockGhostAlpha`, `blockGhostOffsetX/Y`, `blockGhostMargin`, `blockGhostShareW/H`,
+**Where** — the placement and raster rules are the shared
+`native/nativeui/workbench/framework/dragghost` package (`ToWin`, `Carried.Place`,
+`Snap`, `PolicyFor`; invariants in
+[`ghost-invariants.md`](ghost-invariants.md)). The look lives in
+`native/nativeui/workbench/features/editor/block_drag.go`: `blockGhostAlpha`,
+`blockGhostOffsetX/Y`, `blockGhostMargin`, `blockGhostShareW/H`,
 `blockGhostFadeH/Steps`, `blockGhostRasterCap`, `blockGhostSize`,
 `blockGhostRaster`, `blockGhostView`, `blockGhostSnapshot`, `paintBlockGhost`;
-`blockDragFadeView` (`blockDragFadeAlpha`).
+`blockDragFadeView` (`blockDragFadeAlpha`). The table band ghost
+(`table_ghost.go`, `blocks/table/selection_ui.go`) rides the same framework.
 
 **Divergence** —
 
 - **Two alphas a reader can confuse**: the carried copy is 0.6, the pale source is
   0.55. They are adjacent in meaning and 9 % apart in value; nothing in the
   screen says which is which except that one moves.
-- The offset and the margin are private to this file. The dnd framework has no
-  shared "lift" (offset, margin, opacity), so a second drag source that wants a
-  ghost would either copy these or invent its own.
+- The offset and the margin are still this drag's own presentation values, but the
+  placement, the window share, the clamp and the raster are the shared `dragghost`
+  policy now (see [`ghost-invariants.md`](ghost-invariants.md)); a second ghost draws
+  from that table instead of copying these numbers. The dnd framework still has no
+  shared "lift" (offset, margin, opacity), so a drag source outside the editor would
+  either reuse `dragghost` or invent its own.
 - The tab strip lifts the real pill instead of ghosting it
   (`tabs/view.go:stripPills`), and the tree uses dnd's projection. Three drag
   visuals, one of which is this entry; the other two are not recorded anywhere

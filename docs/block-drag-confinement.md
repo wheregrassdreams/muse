@@ -2,6 +2,8 @@
 
 调查时间：2026-12-08。分支 `ui/redesign-20261128`。调查开始时工作树除 `.archify/` 外干净；写作期间另一位 agent 在 `blocks/table/axis_toolbar.go`、`axis_toolbar_test.go` 与 `selection_test.go` 留下了未提交改动（与本文无关，见 §8）。本文记录的是块拖拽（gutter grip 拖起整块）的幽灵；表格行/列把手拖拽的 band ghost（`table_ghost.go`）是另一条路径，只作对照，未改动。行号是本次快照，若与最新工作树有偏移，以函数名为准。
 
+> **2026-12-08 框架化后记**：本文描述的规则已经收进 `native/nativeui/workbench/framework/dragghost`。整块幽灵与 band 幽灵共用同一套空间换算（`ToWin`）、放置（`Carried.Place`）、栅格工厂（`Snap`）和策略表（`PolicyFor`）；`unclipBlockGhost` 已删除，clip 由 `Snap` 统一清掉。四条不变量与 24 条矩阵测试见 [`ghost-invariants.md`](ghost-invariants.md)。下文的行号/函数名是框架化之前的快照，表格例外的行为本身未变。
+
 ## 0. 结论
 
 - 「幽灵被限制在窗口/页面内」不是一条独立特性，而是两件事叠在一起：**尺寸按窗口份额缩小**（`blockGhostSize`，0.9·W / 0.85·H）和**位置夹在窗口边缘 8 DIP 内**（`blockGhostView` 里的 `max(min(...))`）。位置夹边成形于 2026-11-29 的卡片提交（`3353091`），尺寸缩放在 11-30 的 `fc0e50a1a` / `0871f1d` 里成形。
@@ -143,7 +145,7 @@ $ git blame <改动前的 blockGhostView>   # 只摘录两行 clamp 的结果
 
 - **不缩放**：幽灵 `w/h` 直接取 `blockGhostBox` 的表格自身结构尺寸，`scale=1`；
 - **整个网格**：box 的 `W = l.geom.w`、`H = l.h`、`X = tableContentX(l)`；横向滚动时用 `l.horizontal.Offset` 还原内容原点，不跟着视口走，滚动到左边的列也回到幽灵里；
-- **快照不带槽位 clip**：`blockGhostSnapshot` 复制当前帧后，表格分支调用 `unclipBlockGhost` 清掉 block/overlay 上由滚动槽留下的裁切，右侧列和顶部行都能进入位图；
+- **快照不带槽位 clip**：`blockGhostSnapshot` 复制当前帧后，表格分支调用 `unclipBlockGhost` 清掉 block/overlay 上由滚动槽留下的裁切，右侧列和顶部行都能进入位图（框架化后该补丁删除，改由 `dragghost.Snap` 在工厂内部清 clip；行为见 [`ghost-invariants.md`](ghost-invariants.md)）；
 - **不裁切**：不设 `cutH`，不再用窗口高度截断后淡出；
 - **不夹边界**：`x = bounds.X + px + 12`、`y = bounds.Y + py + 8`，只保留指针偏移手感；允许幽灵溢出 page column 与窗口边缘（指针本身仍须在窗口内，拖拽才成立）；
 - **位图上限保留**：`blockGhostRasterCap=1600` 仍是内存护栏，超大表格的位图按比例缩到 1600 px 长边，再由 `paintBlockGhost` 拉伸到显示盒子——**显示的是整张表，不是裁切**；
