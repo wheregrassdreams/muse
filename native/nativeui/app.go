@@ -317,6 +317,10 @@ type App struct {
 	// imeComposing is observed from the root input observer so a bare key
 	// binding cannot fire while an input method is composing.
 	imeComposing bool
+	// textFieldFocused is the toolkit's FocusTakesText from the last frame.
+	// Bare panel bindings consult it: an Escape inside an inline rename or
+	// search field belongs to that field, not to the panel behind it.
+	textFieldFocused bool
 
 	// context panel
 	panel      shellui.Surface

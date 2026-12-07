@@ -149,7 +149,7 @@ func (a *App) keyboardBindings() []keys.Binding {
 			ID: "panel.escape", Label: func() string { return "Close Panel" },
 			Chords: []keys.Chord{keys.MustParse("Escape")},
 			Scope:  keys.ScopePanel, Owner: keys.OwnerExecutor, Group: "panel", Order: 10,
-			AllowBare: true, Run: a.closePanelToEditor,
+			AllowBare: true, Enabled: a.panelEscapeEnabled, Run: a.closePanelToEditor,
 			PrecedenceNote: "Escape is consumed by the innermost focused scope: a focused panel closes and returns to the editor",
 		},
 		keys.Binding{
@@ -416,6 +416,13 @@ func (a *App) cycleTab(delta int) {
 	a.activateTab(tabID)
 }
 
+// panelEscapeEnabled keeps Escape with a focused text field or an input
+// method: inline rename, search and the find query cancel or compose first.
+// The panel closes only when the key would otherwise fall through.
+func (a *App) panelEscapeEnabled() bool {
+	return a != nil && !a.textFieldFocused && !a.imeComposing
+}
+
 func (a *App) closePanelToEditor() {
 	if a == nil {
 		return
@@ -444,11 +451,13 @@ func (a *App) keyboardFocusSnapshot(c *ui.Context) keys.FocusSnapshot {
 	if a == nil || c == nil {
 		return keys.FocusSnapshot{}
 	}
+	textFocused := c.FocusTakesText()
+	a.textFieldFocused = textFocused
 	return keys.FocusSnapshot{
 		OverlayOpen: a.hasModalKeyboardOwner() ||
 			(a.commandPalette != nil && a.commandPalette.IsOpen()) ||
 			a.quickOpenOpen(),
-		TextFocused:  c.FocusTakesText(),
+		TextFocused:  textFocused,
 		IMEComposing: a.imeComposing,
 	}
 }
