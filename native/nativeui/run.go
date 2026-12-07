@@ -223,6 +223,16 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 // application command click comes from the binding registry: the menu cannot
 // promise a key the router does not run, and cannot run a handler the keyboard
 // and the palette do not share.
+// bindingLabel is the menu label of a migrated item: the binding owns its
+// name as well as its key, so a relabel happens in one place.
+func bindingLabel(id keys.ID) string {
+	binding, ok := keys.Current().Binding(id)
+	if !ok || binding.Label == nil {
+		return ""
+	}
+	return binding.Label()
+}
+
 func (a *App) nativeMenu() *mygo.Menu {
 	if a == nil {
 		return nil
@@ -283,10 +293,10 @@ func (a *App) nativeMenu() *mygo.Menu {
 		{Label: locales.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
 	}
 	viewItems := []*mygo.MenuItem{
-		{Label: locales.MenuFiles(), Accelerator: accelerator("panel.files.toggle"), Click: bindingClick("panel.files.toggle")},
+		{Label: bindingLabel("panel.files.toggle"), Accelerator: accelerator("panel.files.toggle"), Click: bindingClick("panel.files.toggle")},
 		{Label: locales.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
-		{Label: locales.MenuFindDocument(), Accelerator: accelerator("find.document"), Click: bindingClick("find.document")},
-		{Label: locales.MenuSearchWorkspace(), Accelerator: accelerator("find.workspace"), Click: bindingClick("find.workspace")},
+		{Label: bindingLabel("find.document"), Accelerator: accelerator("find.document"), Click: bindingClick("find.document")},
+		{Label: bindingLabel("find.workspace"), Accelerator: accelerator("find.workspace"), Click: bindingClick("find.workspace")},
 		{Label: locales.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
 		{Label: locales.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
@@ -298,24 +308,24 @@ func (a *App) nativeMenu() *mygo.Menu {
 		// only place the entry exists. The font rows register into the same
 		// panel, so this is the one window a lab build opens.
 		viewItems = append(viewItems, mygo.Separator(),
-			&mygo.MenuItem{Label: "Style Lab", Accelerator: accelerator("dev.style-lab"), Click: bindingClick("dev.style-lab")})
+			&mygo.MenuItem{Label: bindingLabel("dev.style-lab"), Accelerator: accelerator("dev.style-lab"), Click: bindingClick("dev.style-lab")})
 	}
 	viewItems = append(viewItems, mygo.Separator(),
-		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: accelerator("app.settings"), Click: bindingClick("app.settings")})
+		&mygo.MenuItem{Label: bindingLabel("app.settings"), Accelerator: accelerator("app.settings"), Click: bindingClick("app.settings")})
 	// Save and Save As write the note the editor holds. They are kept as state
 	// holders so the menu can hide them — and their key equivalents with them —
 	// while the shown document is a picture.
-	saveItem := &mygo.MenuItem{Label: locales.MenuSave(), Accelerator: accelerator("file.save"), Click: bindingClick("file.save")}
-	saveAsItem := &mygo.MenuItem{Label: locales.MenuSaveAs(), Accelerator: accelerator("file.save-as"), Click: bindingClick("file.save-as")}
+	saveItem := &mygo.MenuItem{Label: bindingLabel("file.save"), Accelerator: accelerator("file.save"), Click: bindingClick("file.save")}
+	saveAsItem := &mygo.MenuItem{Label: bindingLabel("file.save-as"), Accelerator: accelerator("file.save-as"), Click: bindingClick("file.save-as")}
 	a.noteOnlyMenuItems = []*mygo.MenuItem{saveItem, saveAsItem}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
-			{Label: locales.MenuNew(), Accelerator: accelerator("file.new"), Click: bindingClick("file.new")},
-			{Label: locales.MenuCommandPalette(), Accelerator: accelerator("palette.open"), Click: bindingClick("palette.open")},
-			{Label: locales.MenuWorkspaceSearch(), Accelerator: accelerator("workspace.search"), Click: bindingClick("workspace.search")},
+			{Label: bindingLabel("file.new"), Accelerator: accelerator("file.new"), Click: bindingClick("file.new")},
+			{Label: bindingLabel("palette.open"), Accelerator: accelerator("palette.open"), Click: bindingClick("palette.open")},
+			{Label: bindingLabel("workspace.search"), Accelerator: accelerator("workspace.search"), Click: bindingClick("workspace.search")},
 			{Label: locales.MenuOpen(), Click: click(a.openFileDialog)},
-			{Label: locales.MenuOpenFolder(), Accelerator: accelerator("file.open-folder"), Click: bindingClick("file.open-folder")},
+			{Label: bindingLabel("file.open-folder"), Accelerator: accelerator("file.open-folder"), Click: bindingClick("file.open-folder")},
 			mygo.Separator(),
 			saveItem,
 			saveAsItem,
@@ -323,7 +333,7 @@ func (a *App) nativeMenu() *mygo.Menu {
 			mygo.Separator(),
 			// The application owns Close now: it closes the active tab first,
 			// and the last tab closes its window, as browsers and editors do.
-			{Label: locales.CommonClose(), Accelerator: accelerator("tabs.close"), Click: bindingClick("tabs.close")},
+			{Label: bindingLabel("tabs.close"), Accelerator: accelerator("tabs.close"), Click: bindingClick("tabs.close")},
 		}},
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.MenuParagraph(), Submenu: paragraph},
