@@ -1602,9 +1602,15 @@ func (e *Editor) menu(m *ui.Menu) {
 		return
 	}
 	a, z := e.selection()
+	// The menu describes the right-click target: its link, table cell and
+	// block come from the click point, not from a caret elsewhere.
+	menuOffset := e.Caret()
+	if e.contextOffset >= 0 {
+		menuOffset = e.contextOffset
+	}
 	// The block's copy group repeats the narrowed copy words for the block's
 	// scope, so the selection's pair steps aside: one word is one action.
-	menuBlock := e.leafAt(e.Caret())
+	menuBlock := e.leafAt(menuOffset)
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
 	if m.Item(locales.CommonCutAction()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == z).Chosen() {
 		e.Cut()
@@ -1629,7 +1635,7 @@ func (e *Editor) menu(m *ui.Menu) {
 	// copies its own representations, a table or picture toggles its source.
 	// The generic Cut/Copy/Paste above stay about the text selection.
 	blockItemsShown := false
-	if url := e.linkAt(e.Caret()); url != "" {
+	if url := e.linkAt(menuOffset); url != "" {
 		e.blockMenuChoices(m, menuBlock)
 		blockItemsShown = true
 		if m.Item(locales.CommonCopyLinkAddress()).Chosen() {
@@ -1644,7 +1650,7 @@ func (e *Editor) menu(m *ui.Menu) {
 	if !blockItemsShown {
 		e.blockMenuChoices(m, menuBlock)
 	}
-	if t, _, _ := e.cellPos(e.Caret()); t != nil {
+	if t, _, _ := e.cellPos(menuOffset); t != nil {
 		m.Submenu(locales.EditorTableMenu(), func(m *ui.Menu) {
 			for _, it := range []struct{ label, cmd string }{
 				{locales.EditorInsertRowAbove(), "rowAbove"}, {locales.EditorInsertRowBelow(), "rowBelow"}, {locales.EditorDeleteRow(), "deleteRow"}, {"", ""},

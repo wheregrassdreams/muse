@@ -483,7 +483,11 @@ type Editor struct {
 	contextImagePath     string
 	contextImageAt       int
 	contextDiagramSource string
-	hoverLink            Range
+	// contextOffset is the source offset the last right-click landed on. The
+	// context menu reads its link, table cell and block from the click, not
+	// from a caret somewhere else in the selection. -1 means no right-click.
+	contextOffset int
+	hoverLink     Range
 	// linkGlow is the live hover lift of each link, 0 at rest and 1 at the
 	// hover ink. The caret inside a link is a target too, so entering a link
 	// by keyboard lifts it the same way. linkGlowClock is the frame time of

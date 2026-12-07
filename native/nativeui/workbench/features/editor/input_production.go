@@ -73,6 +73,18 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		e.pointerX, e.pointerY = ev.X, ev.Y
 		if ev.Button == 1 {
 			e.layoutIfNeeded()
+			e.contextOffset = e.hitTest(ev.X, ev.Y)
+			// macOS and VS Code move the caret to a right-click outside the
+			// selection and keep the selection for one inside it. That one
+			// rule also makes the link and table submenus describe what the
+			// pointer is actually over.
+			start, end := e.selection()
+			if start > end {
+				start, end = end, start
+			}
+			if e.contextOffset < start || e.contextOffset > end {
+				e.setCaretAtPoint(e.contextOffset, ev.Y, false)
+			}
 			e.contextDiagramSource = ""
 			e.contextImageAt = -1
 			if hit, ok := e.imageAt(ev.X, ev.Y); ok && hit.obj != nil {
@@ -88,6 +100,7 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 			}
 		}
 		if ev.Button == 0 {
+			e.contextOffset = -1
 			if i, ok := e.wikiSuggestionIndexAt(ev.X, ev.Y); ok {
 				// The create state's one row has no candidate at index 0:
 				// the frame's query names the note to make instead.
