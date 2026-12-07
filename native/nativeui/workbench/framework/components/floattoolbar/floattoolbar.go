@@ -18,20 +18,29 @@ import (
 )
 
 const (
-	// ButtonGap is the room between two buttons' boxes: the row-action
-	// rank's own 4 DIP step on the 4 DIP grid (blockactions.Gap's value).
+	// ButtonGap is the bar's only distance: the inset at both ends, the air
+	// above and below a chip, and the room between two chips. One number on
+	// the app's 4 DIP step, so the bar is evenly spaced by construction; the
+	// spacing test reads the drawn pixels back to hold it.
 	ButtonGap float32 = 4
-	// Pad is the inset from the pill's ends to the first and last button:
-	// the same grid, so the pill reads as one surface with air, not as a
-	// frame drawn to fit.
-	Pad float32 = 4
-	// Gap is the air between the bar and the selection it serves: enough to
-	// clear the selection's own stroke, small enough to name what it
-	// belongs to.
+	// Gap is the air between the bar and the selection it serves.
 	Gap float32 = 8
 	// Rise is how far below its place the bar is seeded on its first frame,
 	// so opening reads as a small rise rather than an appearance.
 	Rise float32 = 4
+
+	// ChipSize is one step above the block action's rank: the action's own
+	// square plus the bar's air on each side, so a chip is the target and the
+	// hover wash is exactly its box.
+	ChipSize = actionbutton.DefaultSize + 2*ButtonGap
+	// IconSize is the registered glyph the block action already uses, at the
+	// chip's own scale rather than a second icon rank.
+	IconSize = actionbutton.IconSize
+	// ChipRadius is the action's own corner rule at this size, and BarRadius
+	// is the page card's corner: the bar is a floating card, so it takes the
+	// card's radius rather than its own.
+	ChipRadius = ChipSize / actionbutton.RadiusDivisor
+	BarRadius  = theme.CardRadius
 )
 
 // Button is one icon control on the bar.
@@ -39,6 +48,7 @@ type Button struct {
 	ID     string // stable across frames, unique in the row
 	Icon   *ui.SVG
 	Label  string // accessible name and tooltip
+	Active bool   // the state the selection holds now, drawn as a lifted chip
 	Danger bool
 	Run    func()
 }
@@ -58,14 +68,14 @@ type Model struct {
 	Buttons []Button
 }
 
-// BarSize is the pill that a row of n buttons needs: the buttons' rank, the
-// gap between their boxes, and the pad at both ends.
+// BarSize is the pill that a row of n buttons needs: the chips' own squares
+// and one ButtonGap between every pair of neighbours and at both ends.
 func BarSize(buttons int) (float32, float32) {
 	if buttons <= 0 {
 		return 0, 0
 	}
-	w := 2*Pad + float32(buttons)*actionbutton.DefaultSize + float32(buttons-1)*ButtonGap
-	h := actionbutton.DefaultSize + 2*Pad
+	w := float32(buttons+1)*ButtonGap + float32(buttons)*ChipSize
+	h := ChipSize + 2*ButtonGap
 	return w, h
 }
 
@@ -103,30 +113,33 @@ func Render(ctx *ui.Context, m Model) {
 	zlayers.Build(ctx, zlayers.BlockToolbar, func() {
 		box := ui.Box(ctx.Key(m.Key)).Absolute().
 			Left(m.Rect.X).Top(m.Rect.Y).Width(m.Rect.W).Height(m.Rect.H).
-			Radius(m.Rect.H / 2).
+			Radius(BarRadius).
+			// The bar is dark in both appearances, so it reads the dark
+			// appearance's own surfaces: Slot is the raised non-text surface
+			// the dark theme gives a block, and CardBorder is the hairline a
+			// floating card wears. It borrows them rather than owning a third
+			// dark material; the over-media plate is translucent, which we
+			// ruled out.
+			Background(theme.Slot(true)).
+			Border(1, theme.CardBorder(true)).
 			Opacity(m.Veil).
 			IgnoreInput(!m.Open)
 		if m.Open {
 			box = box.Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*m.Veil))
 		}
-		// The buttons read their paper, ink and border from the theme; the
-		// caller's dark wins over the surrounding theme's, as a block's
-		// action row does. The frame stays transparent: a Themed fills with
-		// its background by default, which would paint over the pill.
+		// The buttons are flat on the bar: the surface is their ground, and
+		// only the pointer or the selection lifts one into a chip. The frame
+		// stays transparent: a Themed fills with its background by default,
+		// which would paint over the pill.
 		box.Children(func() {
 			ui.Themed(ctx, &t).Fill().Background(ui.Transparent).Children(func() {
-				ui.Row(ctx).Fill().Height(m.Rect.H).Justify(ui.Center).AlignItems(ui.Center).Gap(ButtonGap).Children(func() {
+				// Fill, not an explicit height: the hairline is laid out inside the
+				// box, so the content area is the bar less two DIP. A row
+				// written to the outer height would overflow it by the same
+				// two and clip the bottom, leaving the chip high in the bar.
+				ui.Row(ctx).Fill().Justify(ui.Center).AlignItems(ui.Center).Gap(ButtonGap).Children(func() {
 					for _, b := range m.Buttons {
-						b := b
-						actionbutton.Render(ctx, actionbutton.Model{
-							Key:     b.ID,
-							Icon:    b.Icon,
-							Label:   b.Label,
-							Shape:   actionbutton.Squircle,
-							Plate:   actionbutton.PlatePaper,
-							Danger:  b.Danger,
-							OnClick: b.Run,
-						})
+						barButton(ctx, b)
 					}
 				})
 			})

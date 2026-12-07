@@ -10,20 +10,16 @@ import (
 // buttons' rank, the gap between their boxes, and the pad at both ends.
 func TestBarSizeIsTheButtonsAndTheirAir(t *testing.T) {
 	w, h := BarSize(5)
-	if want := 2*Pad + 5*actionbuttonSize + 4*ButtonGap; w != want {
+	if want := 5*ChipSize + 6*ButtonGap; w != want {
 		t.Fatalf("five buttons = %v wide, want %v", w, want)
 	}
-	if want := actionbuttonSize + 2*Pad; h != want {
+	if want := ChipSize + 2*ButtonGap; h != want {
 		t.Fatalf("bar = %v tall, want %v", h, want)
 	}
 	if w, h := BarSize(0); w != 0 || h != 0 {
 		t.Fatalf("no buttons = %vx%v, want nothing", w, h)
 	}
 }
-
-// actionbuttonSize restates the rank the family draws at, so the arithmetic
-// in the test reads without the import.
-const actionbuttonSize float32 = 24
 
 // TestPlaceStandsAboveAndFlipsBelow checks the bar's place: a gap above the
 // anchor, below it when the page has no room there, and the shared float
