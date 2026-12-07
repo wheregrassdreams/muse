@@ -22,15 +22,16 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 		{ID: "two", Icon: icons.AlignCenter(), Label: "Two", Active: true},
 		{ID: "three", Icon: icons.AlignRight(), Label: "Three", Active: true},
 	}
-	w, h := BarSize(len(buttons))
-	rect := ui.Rect{X: x, Y: y, W: w, H: h}
+	var rect ui.Rect
 	appearance := ui.LightTheme()
 
 	tt := ui.NewTester(func(c *ui.Context) {
+		w, h := BarSize(c, buttons)
+		rect = ui.Rect{X: x, Y: y, W: w, H: h}
 		ui.Themed(c, appearance).Fill().Background(ui.Hex("#fbfbfb")).Children(func() {
 			Render(c, Model{Rect: rect, Veil: 1, Open: true, Buttons: buttons})
 		})
-	}, int(w)+4*x, int(h)+4*y)
+	}, 240, 100)
 	tt.SetScale(1)
 	tt.Frame()
 	img := tt.Image()
@@ -38,7 +39,7 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 	// The selected chip's fill is the bar's surface under the selected
 	// surface tint the app already owns; the bar's surface is read off its own
 	// pixels, so the pair is derived rather than copied from the painter.
-	bar := at(img, x+int(w)/2, y+2)
+	bar := at(img, x+int(rect.W)/2, y+2)
 	sel := theme.SidebarSelected(true)
 	lifted := ui.RGB(bar.r, bar.g, bar.b).Mix(ui.RGB(255, 255, 255), float32(sel.A)/255)
 	chip := rgb{lifted.R, lifted.G, lifted.B}
@@ -82,7 +83,7 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 			t.Fatalf("chips %d and %d stand %d DIP apart, want ButtonGap %v", i-1, i, got, ButtonGap)
 		}
 	}
-	if got := x + int(w) - 1 - runs[len(runs)-1][1]; got != int(ButtonGap) {
+	if got := x + int(rect.W) - 1 - runs[len(runs)-1][1]; got != int(ButtonGap) {
 		t.Fatalf("last chip ends %d DIP before the bar's right edge, want ButtonGap %v", got, ButtonGap)
 	}
 
@@ -107,7 +108,7 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 	if got := first - y; got != int(ButtonGap) {
 		t.Fatalf("chip starts %d DIP below the bar's top edge, want ButtonGap %v", got, ButtonGap)
 	}
-	if got := y + int(h) - 1 - last; got != int(ButtonGap) {
+	if got := y + int(rect.H) - 1 - last; got != int(ButtonGap) {
 		t.Fatalf("chip ends %d DIP above the bar's bottom edge, want ButtonGap %v", got, ButtonGap)
 	}
 }

@@ -40,7 +40,7 @@ func (c Component) AxisToolbar(ctx *ui.Context, viewport ui.Rect, frame Frame, d
 				anchor.X += viewport.X
 				anchor.Y += viewport.Y - frame.ScrollY
 				buttons := axisToolbarButtons(c, item, *frame.Sel)
-				w, h := floattoolbar.BarSize(len(buttons))
+				w, h := floattoolbar.BarSize(ctx, buttons)
 				key = toolbarPhaseKey(frame.ScopeID, frame.Sel.LineStart)
 				target = floattoolbar.Place(anchor, w, h, viewport)
 				bar.Key, bar.Buttons = toolbarElementKey{frame.ScopeID}, buttons

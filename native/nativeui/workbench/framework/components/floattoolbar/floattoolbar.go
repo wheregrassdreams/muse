@@ -1,8 +1,15 @@
 // Package floattoolbar draws the floating toolbar family: one long pill of
-// icon buttons that stands over a selection, springs to its place and fades
-// away when the selection ends. The table's axis toolbar is the family's
+// marks and text chips that stands over a selection, springs to its place and
+// fades away when the selection ends. The table's axis toolbar is the family's
 // first member; a later one styles markdown selections, on the same pill and
 // the same motion.
+//
+// A control is either a mark or a text chip, as in actionbutton: a word is
+// what a noun action needs (a code fence's language, a named mode), and its
+// width comes from the font rather than from a fixed square. The bar's states
+// are shared by both shapes — rest, hover, selected, press and danger — and
+// the words keep the bar's text ink, because 12 DIP words need the 4.5:1
+// floor that a glyph does not.
 //
 // The family is drawing and motion math only. It keeps no state between
 // frames — the host owns a Clock (see clock.go) and passes the animated
@@ -43,12 +50,17 @@ const (
 	BarRadius  = theme.CardRadius
 )
 
-// Button is one icon control on the bar.
+// Button is one control on the bar: a mark or a text chip.
 type Button struct {
-	ID     string // stable across frames, unique in the row
-	Icon   *ui.SVG
-	Label  string // accessible name and tooltip
-	Active bool   // the state the selection holds now, drawn as a lifted chip
+	ID string // stable across frames, unique in the row
+	// Text is the word a text chip shows. A non-empty Text makes the button
+	// a chip and takes precedence over Icon, the one-or-the-other rule
+	// actionbutton.Model and actionbutton.Chip already follow: a noun action
+	// has a word, a verb action has a glyph.
+	Text   string
+	Icon   *ui.SVG // the mark, when Text is empty
+	Label  string  // accessible name and tooltip; a text chip falls back to Text
+	Active bool    // the state the selection holds now, drawn as a lifted chip
 	Danger bool
 	Run    func()
 }
@@ -68,15 +80,45 @@ type Model struct {
 	Buttons []Button
 }
 
-// BarSize is the pill that a row of n buttons needs: the chips' own squares
-// and one ButtonGap between every pair of neighbours and at both ends.
-func BarSize(buttons int) (float32, float32) {
-	if buttons <= 0 {
+// ChipWidth is the room a text chip needs: its word at the chip's text rank,
+// plus the side padding actionbutton already gives a word chip. The rank and
+// padding are borrowed rather than restated, so the toolbar's word and a
+// block action's word cannot drift.
+func ChipWidth(c *ui.Context, text string) float32 {
+	w, _ := c.MeasureText(0, chipSpan(text))
+	return w + 2*actionbutton.ChipPaddingX
+}
+
+// ButtonWidth is the room one button takes in the row: a mark's square, or a
+// text chip's measured word. It is the unit BarSize sums.
+func ButtonWidth(c *ui.Context, b Button) float32 {
+	if b.Text != "" {
+		return ChipWidth(c, b.Text)
+	}
+	return ChipSize
+}
+
+// chipSpan is the text style every text chip measures and draws with, so the
+// width the bar reserves and the word it paints cannot drift.
+func chipSpan(text string) ui.Span {
+	return ui.Span{Text: text, Size: actionbutton.ChipTextSize, Weight: actionbutton.ChipTextWeight}
+}
+
+// BarSize is the pill a row of buttons needs: each button's own width and one
+// ButtonGap between every pair of neighbours and at both ends. It takes the
+// context because a text chip's width is its word measured by the font — a
+// count alone cannot know it, and asking every caller to measure first would
+// spread that rule across call sites. c may be nil only for a row of marks,
+// which have a fixed square.
+func BarSize(c *ui.Context, buttons []Button) (float32, float32) {
+	if len(buttons) == 0 {
 		return 0, 0
 	}
-	w := float32(buttons+1)*ButtonGap + float32(buttons)*ChipSize
-	h := ChipSize + 2*ButtonGap
-	return w, h
+	w := float32(len(buttons)+1) * ButtonGap
+	for _, b := range buttons {
+		w += ButtonWidth(c, b)
+	}
+	return w, ChipSize + 2*ButtonGap
 }
 
 // Place is where the bar stands for an anchor: a gap above the anchor's top

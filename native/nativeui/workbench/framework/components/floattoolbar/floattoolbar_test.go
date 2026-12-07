@@ -9,16 +9,29 @@ import (
 // TestBarSizeIsTheButtonsAndTheirAir checks the pill the family draws: the
 // buttons' rank, the gap between their boxes, and the pad at both ends.
 func TestBarSizeIsTheButtonsAndTheirAir(t *testing.T) {
-	w, h := BarSize(5)
+	w, h := measure(t, make([]Button, 5))
 	if want := 5*ChipSize + 6*ButtonGap; w != want {
-		t.Fatalf("five buttons = %v wide, want %v", w, want)
+		t.Fatalf("five marks = %v wide, want %v", w, want)
 	}
 	if want := ChipSize + 2*ButtonGap; h != want {
 		t.Fatalf("bar = %v tall, want %v", h, want)
 	}
-	if w, h := BarSize(0); w != 0 || h != 0 {
+	if w, h := measure(t, nil); w != 0 || h != 0 {
 		t.Fatalf("no buttons = %vx%v, want nothing", w, h)
 	}
+}
+
+// measure runs BarSize inside a live frame. A text chip's width comes from
+// the font, so the bar cannot be sized from the number of buttons alone; the
+// old count-only signature is exactly the design flaw this API removes.
+func measure(t *testing.T, buttons []Button) (float32, float32) {
+	t.Helper()
+	var w, h float32
+	tt := ui.NewTester(func(c *ui.Context) {
+		w, h = BarSize(c, buttons)
+	}, 10, 10)
+	tt.Frame()
+	return w, h
 }
 
 // TestPlaceStandsAboveAndFlipsBelow checks the bar's place: a gap above the
@@ -27,7 +40,7 @@ func TestBarSizeIsTheButtonsAndTheirAir(t *testing.T) {
 func TestPlaceStandsAboveAndFlipsBelow(t *testing.T) {
 	bounds := ui.Rect{X: 0, Y: 0, W: 600, H: 400}
 	anchor := ui.Rect{X: 200, Y: 100, W: 100, H: 40}
-	barW, barH := BarSize(5)
+	barW, barH := measure(t, make([]Button, 5))
 
 	// Room above: the bar stands a gap over the anchor, left-aligned to it.
 	got := Place(anchor, barW, barH, bounds)
