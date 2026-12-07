@@ -1,21 +1,12 @@
 package editor
 
 import (
-	"math"
-
 	"github.com/egoist/mygo/ui"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/nativeui/workbench/features/editor/render"
+	render "muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/dragghost"
 )
-
-// tableGhost is the rows or columns a handle drag carries: the band's own
-// pixels, taken once, so what follows the pointer is the band and not a second
-// drawing of it. It is the block drag's ghost at a table's scale.
-type tableGhost struct {
-	canvas *ui.Canvas
-	w, h   float32
-}
 
 // tableBandArea is the rows or columns a drag carries, in document
 // coordinates: the band's own box, from the table's first column to its last
@@ -48,29 +39,31 @@ func (e *Editor) tableBandArea(drag *tableHandleDrag) (ui.Rect, bool) {
 // the frame this paint pass built holds exactly what the band paints, so the
 // ghost is a copy of it rather than a second drawing of its source. The drag's
 // own chrome and the landing bar are not in it, because the pass adds them
-// after this point.
+// after this point. The band rides the same raster factory as a block's ghost,
+// so the bitmap never inherits the table slot's clip.
 func (e *Editor) tableGhostSnapshot(p *ui.Painter, ox, oy float32) {
 	drag := e.tableHandleDrag
 	if drag == nil || drag.ghost != nil {
 		return
 	}
-	area, ok := e.tableBandArea(drag)
-	if !ok || area.W <= 0 || area.H <= 0 {
+	band, ok := e.tableBandArea(drag)
+	if !ok || band.W <= 0 || band.H <= 0 {
 		return
 	}
-	area.X, area.Y = ox+area.X, oy+area.Y
+	// The frame is in the painter's coordinates; the band is in the
+	// document's, so the page's origin moves with it.
+	area := band
+	area.X, area.Y = ox+band.X, oy+band.Y
 	s := &e.renderScratch
 	frame := render.Frame{
 		Revision: e.Session.Revision(),
-		Viewport: ui.Rect{W: area.W, H: area.H},
 		Style:    e.renderStyle(),
-		Behind:   blockGhostOverlays(s.behind, area),
-		Blocks:   blockGhostBlocks(s.blocks, area),
-		InFront:  blockGhostOverlays(s.inFront, area),
+		Behind:   s.behind,
+		Blocks:   s.blocks,
+		InFront:  s.inFront,
 	}
-	cv := ui.NewCanvas(int(math.Ceil(float64(area.W))), int(math.Ceil(float64(area.H))))
-	cv.Draw(p, func(cp *ui.Painter) {
-		render.Paint(cp, frame, s.resources.ports())
-	})
-	drag.ghost = &tableGhost{canvas: cv, w: area.W, h: area.H}
+	drag.ghost = &dragghost.Carried{
+		Box:    band,
+		Raster: dragghost.Snap(p, frame, s.resources.ports(), area, band.W, band.H),
+	}
 }

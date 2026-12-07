@@ -6,6 +6,7 @@ import (
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	"muse/nativeui/workbench/framework/dragghost"
 )
 
 // Handle dragging owns reordering only. Text dragging and keyboard structure
@@ -15,7 +16,7 @@ type tableHandleDrag struct {
 	axis                               tableAxis
 	startX, startY, position           float32
 	moving                             bool
-	ghost                              *tableGhost
+	ghost                              *dragghost.Carried
 	revision                           uint64
 }
 

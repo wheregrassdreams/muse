@@ -155,7 +155,7 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 			StartX: drag.startX, StartY: drag.startY,
 		}
 		if drag.ghost != nil {
-			frame.Drag.Ghost, frame.Drag.GhostW, frame.Drag.GhostH = drag.ghost.canvas, drag.ghost.w, drag.ghost.h
+			frame.Drag.Ghost, frame.Drag.GhostW, frame.Drag.GhostH = drag.ghost.Raster, drag.ghost.Box.W, drag.ghost.Box.H
 		}
 	}
 	for _, leaf := range e.paintVisibleSpan(e.scroll.Y-32, e.scroll.Y+e.viewH+32) {

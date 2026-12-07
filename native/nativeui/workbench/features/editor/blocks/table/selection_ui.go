@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/grip"
+	"muse/nativeui/workbench/framework/dragghost"
 	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
 )
@@ -263,15 +264,21 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 			})
 		})
 		// The band itself follows the hand, ghosted, exactly as a carried block
-		// does: the pixels are the host's, the place is the pointer's.
+		// does: the pixels are the host's, the place is the framework's. The
+		// pointer arrives in document space, so it passes through ToWin — the
+		// scroll comes off there and nowhere else — and Place owns the grab.
 		if drag.Ghost != nil && drag.GhostW > 0 && drag.GhostH > 0 {
-			// The pointer arrives in document space (it is what the cell hit
-			// test reads), so the page's scroll comes off once, in the
-			// origin, where the overlay is placed in window space.
-			gx, gy := draggedGhostOrigin(viewport, pointer, item, drag, scrollY)
-			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
+			grabX, grabY := handleGhostOffsetX, handleGhostOffsetY
+			if dx, dy, ok := dragGrabOffset(item, drag); ok {
+				grabX, grabY = dx, dy
+			}
+			p := dragghost.ToWin(dragghost.DocPoint{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y}, scrollY)
+			carried := dragghost.Carried{Box: ui.Rect{W: drag.GhostW, H: drag.GhostH}, Raster: drag.Ghost}
+			box := carried.Place(p, dragghost.Point{X: -grabX, Y: -grabY}, viewport,
+				dragghost.PolicyFor(dragghost.TableBand))
+			ghost, gw, gh := drag.Ghost, box.W, box.H
 			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
-				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
+				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(box.X).Top(box.Y).
 					Width(gw).Height(gh).Opacity(handleGhostAlpha).IgnoreInput(true).
 					Draw(func(p *ui.Painter, box ui.Rect) {
 						p.ImageRegion(ghost.Bitmap(), ui.Rect{W: gw, H: gh}, box, ui.ImageOptions{})
@@ -301,15 +308,17 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 func (c Component) paintHeldHandle(ctx *ui.Context, viewport ui.Rect, pointer ui.Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	// The plate stays on the edge it grew from: it slides along the table's
 	// own border with the hand instead of drifting to wherever inside the
-	// strip the press happened to land.
+	// strip the press happened to land. The pointer is in document space and
+	// goes through ToWin, as the ghost's does.
+	win := dragghost.ToWin(dragghost.DocPoint{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y}, scrollY)
 	var plate ui.Rect
 	axis := grip.Vertical
 	if drag.Axis == table.Rows {
 		x := viewport.X + item.Bounds.X
-		plate = ui.Rect{X: x - 5, Y: viewport.Y + pointer.Y - scrollY - 12, W: 10, H: 24}
+		plate = ui.Rect{X: x - 5, Y: win.Y - 12, W: 10, H: 24}
 	} else {
-		y := viewport.Y + item.Bounds.Y - scrollY
-		plate = ui.Rect{X: viewport.X + pointer.X - 12, Y: y - 5, W: 24, H: 10}
+		y := viewport.Y + dragghost.ToWin(dragghost.DocPoint{Y: item.Bounds.Y}, scrollY).Y
+		plate = ui.Rect{X: win.X - 12, Y: y - 5, W: 24, H: 10}
 		axis = grip.Horizontal
 	}
 	accent := ctx.Theme().Accent
@@ -336,26 +345,6 @@ func dragGrabOffset(item Table, drag DragPreview) (dx, dy float32, ok bool) {
 		return 0, 0, false
 	}
 	return drag.StartX - (item.Bounds.X + item.Columns[drag.First] - item.HorizontalOffset), drag.StartY - item.Bounds.Y, true
-}
-
-// draggedGhostOrigin is where the carried band's ghost stands, in window
-// space: the pointer's place less the grab offset, at any band size and any
-// scroll. The ghost is the band under the hand, so it is never clamped into
-// the viewport — a whole column can be taller than the room the pointer has
-// below it, and pinning the ghost to an edge to keep it inside would leave it
-// up to hundreds of DIP away from the hand, reading as if it had come loose.
-// A table's block ghost already overflows the page; its bands follow the same
-// rule.
-func draggedGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32) (gx, gy float32) {
-	dx, dy := handleGhostOffsetX, handleGhostOffsetY
-	if grabX, grabY, ok := dragGrabOffset(item, drag); ok {
-		dx, dy = grabX, grabY
-	}
-	// The pointer arrives in document space, so the page's scroll comes off
-	// once, here, where the ghost is placed in window space.
-	gx = viewport.X + pointer.X - dx
-	gy = viewport.Y + pointer.Y - scrollY - dy
-	return gx, gy
 }
 
 // tableHeldKey keys the plate a drag keeps in its hand.

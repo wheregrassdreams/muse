@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	"muse/nativeui/workbench/framework/dragghost"
 )
 
 // previewFrame is one table at a fixed origin: four cells across, three rows
@@ -192,6 +193,20 @@ func TestHandleDragGapDrawsTheTwoDIPInsertionBar(t *testing.T) {
 	}
 }
 
+// bandGhostOrigin places one band's ghost exactly as the component does: the
+// document pointer through ToWin, the press's grab negated, and the framework's
+// placement. It is a test seam for the rule, not a second implementation.
+func bandGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32) (gx, gy float32) {
+	grabX, grabY := handleGhostOffsetX, handleGhostOffsetY
+	if dx, dy, ok := dragGrabOffset(item, drag); ok {
+		grabX, grabY = dx, dy
+	}
+	p := dragghost.ToWin(dragghost.DocPoint{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y}, scrollY)
+	box := dragghost.Carried{Box: ui.Rect{W: drag.GhostW, H: drag.GhostH}}.
+		Place(p, dragghost.Point{X: -grabX, Y: -grabY}, viewport, dragghost.PolicyFor(dragghost.TableBand))
+	return box.X, box.Y
+}
+
 // accentCountY counts the accent pixels across y at x, which is the bar's
 // thickness when a horizontal bar crosses the line.
 func accentCountY(img *image.RGBA, x, y0, y1 int) int {
@@ -269,7 +284,8 @@ func sameRGBA(pixel color.RGBA, c ui.Color) bool {
 // tall column to viewport.H-ghostH-8 — up to 339 DIP from the pointer — and
 // read as the ghost coming off the hand. The table's block ghost already lets
 // a table overflow, and a band follows the same rule; the fits-clamp assertion
-// is therefore revoked, not relaxed.
+// is therefore revoked, not relaxed. The origin itself is now decided by
+// dragghost.Carried.Place, the same placement a block's ghost uses.
 func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	item := boundaryFrame()
 	// The editor's page height, in window space: 700 DIP, as in the report.
@@ -293,7 +309,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 			// The pointer arrives in document space: the window point plus
 			// the scroll, less the page's own top.
 			pointer := Point{X: 300, Y: tc.pointerY + tc.scrollY - viewport.Y}
-			gx, gy := draggedGhostOrigin(viewport, pointer, item, tall, tc.scrollY)
+			gx, gy := bandGhostOrigin(viewport, pointer, item, tall, tc.scrollY)
 			// grabY is 0: the press was at the band's top edge.
 			if math.Abs(float64(gy-tc.pointerY)) > 0.5 {
 				t.Fatalf("tall column ghost gy = %v, want the pointer's window y %v (scroll %v); the old clamp said %v",
@@ -315,7 +331,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
 		GhostW: 100, GhostH: 102.72, StartX: 140, StartY: 40, Moving: true,
 	}
-	gx, gy := draggedGhostOrigin(viewport, Point{X: 300, Y: 600}, item, small, 0)
+	gx, gy := bandGhostOrigin(viewport, Point{X: 300, Y: 600}, item, small, 0)
 	if math.Abs(float64(gy-600)) > 0.5 || gx != 300 {
 		t.Fatalf("small column ghost origin = (%v,%v), want (300,600): the pointer's own place", gx, gy)
 	}
@@ -326,7 +342,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 		LineStart: 3, Axis: tablemodel.Rows, First: 0, Last: 0,
 		GhostW: 900, GhostH: 40, StartX: 40, StartY: 80, Moving: true,
 	}
-	gx, gy = draggedGhostOrigin(viewport, Point{X: 700, Y: 250}, item, row, 0)
+	gx, gy = bandGhostOrigin(viewport, Point{X: 700, Y: 250}, item, row, 0)
 	if gx != 800 {
 		t.Fatalf("wide row ghost gx = %v, want the pointer's own x 800 (grab 0)", gx)
 	}
