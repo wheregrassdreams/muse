@@ -474,13 +474,20 @@ is only the look.
 
 - opacity **0.6** on the block's bitmap; **no** background, border or radius.
 - offset **+12 / +8 DIP** from the pointer (down and right, so the hand does not
-  cover the text), kept **8 DIP** inside the window.
+  cover the text), kept **8 DIP** inside the window — except for a table (see
+  below).
 - size is the block's own, scaled by `min(1, 0.9·W/w, 0.85·H/h)`: capped
   proportionally to the window, and **never upscaled** (a small block drags at
   1:1). A block still too tall after the cap is cut, and its last **24 DIP** fade
   in **8** steps.
+- **A table is the one exception**: its ghost keeps the whole grid — every
+  column and row, from the table's content origin — is never scaled or cut, and
+  follows the pointer past the page column and the window's edge. This is not
+  the rule for other blocks; see
+  [`block-drag-confinement.md`](block-drag-confinement.md).
 - the bitmap's larger axis is capped at **1600 px**; the ghost is a thumbnail of
-  the whole block, never a crop.
+  the whole block, never a crop (a table's bitmap is likewise capped for memory,
+  but its display size is the table's own).
 - the source block is covered with `theme.Paper` at **0.55**
   (`blockDragFadeAlpha`), clipped to the viewport, so the page reads pale where
   the block was.

@@ -892,8 +892,9 @@ func TestTheGhostOfAPictureIsThePicture(t *testing.T) {
 	}
 }
 
-// A table's ghost is its grid: the rules across it and the text in its cells,
-// shrunk whole to the window's share like any column-wide block.
+// A table's ghost is its grid at the table's own size: the rules across it and
+// the text in its cells, never shrunk to the window's share. A table is the
+// one block whose ghost may leave the window (docs/block-drag-confinement.md).
 func TestTheGhostOfATableIsTheGrid(t *testing.T) {
 	h := newDropHarness(t, tableDoc+"\npara text\n", Options{FontSize: 16})
 	l := h.e.leafAt(0)
@@ -905,14 +906,18 @@ func TestTheGhostOfATableIsTheGrid(t *testing.T) {
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
 	}
-	if maxW, maxH := blockGhostShareW*900, blockGhostShareH*600; g.rect.W > maxW+.5 || g.rect.H > maxH+.5 {
-		t.Fatalf("the ghost is %vx%v, over the %vx%v cap", g.rect.W, g.rect.H, maxW, maxH)
+	box, ok := h.e.blockGhostBox()
+	if !ok {
+		t.Fatal("the table has no ghost box")
+	}
+	if math.Abs(float64(g.rect.W-box.W)) > .5 || math.Abs(float64(g.rect.H-box.H)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the table's own %vx%v", g.rect.W, g.rect.H, box.W, box.H)
+	}
+	if g.scale != 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: want its own size, whole", g.scale, g.cutH)
 	}
 	if want, got := tableViewportWidth(l)/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
 		t.Fatalf("the ghost is %vx%v, not the table's %vx%v shape", g.rect.W, g.rect.H, tableViewportWidth(l), l.h)
-	}
-	if g.scale >= 1 || g.cutH {
-		t.Fatalf("the table's ghost shows at scale %v, cut %v: want it shrunk whole", g.scale, g.cutH)
 	}
 	img := h.tt.Image()
 	// The grid's rules cross the whole table, faint at 60% but plainly there:
@@ -1018,44 +1023,319 @@ func TestATallBlocksGhostShrinksToTheCap(t *testing.T) {
 	}
 }
 
-// A table taller than the window shrinks to the window's share, keeping its
-// shape: the whole grid follows the hand, and its end is not cut off.
-func TestATallTablesGhostShrinksToTheWindow(t *testing.T) {
+// A table taller than the window keeps its own size: the whole grid follows
+// the hand, unscaled, and is allowed to run past the window's edge. This is the
+// table exception, not the rule that bounds every other block's ghost
+// (docs/block-drag-confinement.md).
+func TestATallTablesGhostKeepsItsOwnSizeAndLeavesTheWindow(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("| Name | Value |\n| --- | --- |\n")
 	for i := 0; i < 36; i++ {
 		fmt.Fprintf(&src, "| row %d | value %d |\n", i, i)
 	}
-	h := newSizedDropHarness(t, src.String(), 900, 700)
+	h := newSizedDropHarness(t, src.String(), 900, 1400)
 	l := h.e.leafAt(0)
 	if l == nil || l.kind != kTable {
 		t.Fatal("the fixture lost its table")
 	}
-	// The table is the column's width and taller than the window's share.
-	maxW, maxH := blockGhostShareW*900, blockGhostShareH*700
+	// The table is over the window's share in both axes, so the old rule would
+	// have shrunk it: the fixture has to keep that shape. The window is tall
+	// enough for the whole ghost, so its last rows can be read below.
+	maxW, maxH := blockGhostShareW*900, blockGhostShareH*1400
 	if l.w <= maxW || l.h <= maxH {
 		t.Fatalf("the table is %vx%v, not over the window's %vx%v cap: the fixture no longer proves anything", l.w, l.h, maxW, maxH)
 	}
-	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+200)
+	px, py := h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+100
+	dragBlockTo(h, l.lineStart, px, py)
 	g := h.e.blockDrag.ghost
 	if g.canvas == nil {
 		t.Fatal("the drag shows no ghost")
 	}
-	if g.cutH {
-		t.Fatal("a table scaled to the window's share was cut")
+	box, ok := h.e.blockGhostBox()
+	if !ok {
+		t.Fatal("the table has no ghost box")
 	}
-	if math.Abs(float64(g.rect.H-maxH)) > .5 {
-		t.Fatalf("the ghost is %v tall, want the window's %v cap: the height is what bounds it", g.rect.H, maxH)
+	// Its own size, in both axes: no window share, no cut.
+	if math.Abs(float64(g.rect.W-box.W)) > .5 || math.Abs(float64(g.rect.H-box.H)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the table's own %vx%v", g.rect.W, g.rect.H, box.W, box.H)
 	}
-	if g.rect.W > maxW+.5 {
-		t.Fatalf("the ghost is %v wide, over the window's %v cap", g.rect.W, maxW)
+	if g.scale != 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: want its own size, whole", g.scale, g.cutH)
 	}
-	// The block's shape, not the window's: the width shrank with the height.
-	if want, got := l.w/l.h, g.rect.W/g.rect.H; math.Abs(float64(got-want)) > .01*float64(want) {
-		t.Fatalf("the ghost is %vx%v, not the table's %vx%v shape", g.rect.W, g.rect.H, l.w, l.h)
+	// It follows the pointer's offset and is not clamped: the table's own size
+	// takes it past the window's right and bottom edges.
+	if math.Abs(float64(g.rect.X-(px+blockGhostOffsetX))) > .5 || math.Abs(float64(g.rect.Y-(py+blockGhostOffsetY))) > .5 {
+		t.Fatalf("the ghost sits at %+v, want pointer %v,%v plus %v,%v", g.rect, px, py, blockGhostOffsetX, blockGhostOffsetY)
 	}
-	if g.scale <= 0 || g.scale >= 1 {
-		t.Fatalf("the table's ghost shows at scale %v, want it shrunk", g.scale)
+	if g.rect.X+g.rect.W <= 900 && g.rect.Y+g.rect.H <= 1400 {
+		t.Fatalf("the table's ghost %+v stays inside the window: the table is the one block that may overflow", g.rect)
+	}
+	// The ghost carries the whole table, not a window-tall crop: its last rows,
+	// below the window's share, still show the grid and its text.
+	img := h.tt.Image()
+	if ink := darkPixels(img, ui.Rect{X: g.rect.X, Y: g.rect.Y + g.rect.H - 80, W: g.rect.W, H: 60}, ghostInkLimit); ink == 0 {
+		t.Fatalf("the ghost is blank in its last rows: only the window-tall part was carried")
+	}
+}
+
+// ghostTableDoc returns a table of cols columns: enough of them to stand wider
+// than the page column, so a ghost that copies the grid has columns its slot
+// never showed.
+func ghostTableDoc(cols int) string {
+	var b strings.Builder
+	b.WriteString("|")
+	for c := 0; c < cols; c++ {
+		fmt.Fprintf(&b, " c%d |", c)
+	}
+	b.WriteString("\n|")
+	for c := 0; c < cols; c++ {
+		b.WriteString(" --- |")
+	}
+	b.WriteString("\n|")
+	for c := 0; c < cols; c++ {
+		fmt.Fprintf(&b, " v%d |", c)
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// ghostTableDocLast is ghostTableDoc with a marker in its last column, so a
+// test can read a column the slot has scrolled out of sight.
+func ghostTableDocLast(cols int, last string) string {
+	var b strings.Builder
+	b.WriteString("|")
+	for c := 0; c < cols-1; c++ {
+		fmt.Fprintf(&b, " c%d |", c)
+	}
+	fmt.Fprintf(&b, " %s |\n|", last)
+	for c := 0; c < cols; c++ {
+		b.WriteString(" --- |")
+	}
+	b.WriteString("\n|")
+	for c := 0; c < cols-1; c++ {
+		fmt.Fprintf(&b, " v%d |", c)
+	}
+	fmt.Fprintf(&b, " %s |\n", last)
+	return b.String()
+}
+
+// A table wider than its column drags as the whole grid: the ghost is l.geom.w
+// wide, not the width of the slot the table scrolls inside, and it may leave
+// the window (docs/block-drag-confinement.md).
+func TestAWideTablesGhostIsTheWholeGrid(t *testing.T) {
+	const cols = 12
+	h := newSizedDropHarness(t, ghostTableDoc(cols), 900, 700)
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable || l.geom == nil {
+		t.Fatal("the fixture lost its table")
+	}
+	if l.geom.w <= tableViewportWidth(l) || l.geom.w <= 900 {
+		t.Fatalf("the table is %v wide in a %v slot: the fixture no longer proves the grid is wider than the viewport", l.geom.w, tableViewportWidth(l))
+	}
+	px, py := h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+300
+	dragBlockTo(h, l.lineStart, px, py)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	box, ok := h.e.blockGhostBox()
+	if !ok {
+		t.Fatal("the table has no ghost box")
+	}
+	if math.Abs(float64(box.X-tableContentX(l))) > .5 || math.Abs(float64(box.W-l.geom.w)) > .5 || math.Abs(float64(box.H-l.h)) > .5 {
+		t.Fatalf("the ghost box is %+v, want the grid at its content origin %v: %vx%v", box, tableContentX(l), l.geom.w, l.h)
+	}
+	if math.Abs(float64(g.rect.W-l.geom.w)) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the whole table %vx%v", g.rect.W, g.rect.H, l.geom.w, l.h)
+	}
+	if g.scale != 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: want the whole grid", g.scale, g.cutH)
+	}
+	if math.Abs(float64(g.rect.X-(px+blockGhostOffsetX))) > .5 {
+		t.Fatalf("the ghost sits at x=%v, want pointer %v plus %v", g.rect.X, px, blockGhostOffsetX)
+	}
+	if g.rect.X+g.rect.W <= 900 {
+		t.Fatalf("the table's ghost ends at %v, inside the 900-wide window: a wide table may overflow it", g.rect.X+g.rect.W)
+	}
+	// The bitmap covers the whole grid, not the slot's slice of it.
+	cw, ch := g.canvas.Size()
+	if cw != int(math.Ceil(float64(l.geom.w))) || ch != int(math.Ceil(float64(l.h))) {
+		t.Fatalf("the ghost bitmap is %dx%d, want the whole table %vx%v", cw, ch, l.geom.w, l.h)
+	}
+}
+
+// The ghost copies the columns its slot hid: the frame a wide table painted
+// carries them, and the snapshot must not keep the slot's clip. A nine-column
+// table is just wider than the 820-DIP column and fits the window when the
+// ghost starts near its left edge, so its far edge can be read.
+func TestAWideTablesGhostCarriesTheColumnsItsSlotHides(t *testing.T) {
+	const cols = 9
+	h := newSizedDropHarness(t, ghostTableDocLast(cols, "endmarker"), 900, 700)
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable || l.geom == nil {
+		t.Fatal("the fixture lost its table")
+	}
+	if l.geom.w <= tableViewportWidth(l) {
+		t.Fatalf("the table is %v wide in a %v slot: the fixture no longer proves the slot cuts it", l.geom.w, tableViewportWidth(l))
+	}
+	// Near the window's left, so the whole ghost is on screen.
+	px, py := h.e.elemRect.X+20, h.e.elemRect.Y+300
+	dragBlockTo(h, l.lineStart, px, py)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	if g.rect.X+g.rect.W > 900 {
+		t.Fatalf("the ghost %+v does not fit the window: the fixture can no longer read its far edge", g.rect)
+	}
+	// The marker lives in the last column, past the slot's 820-DIP edge. Its
+	// ink in the ghost's far strip is what a slot-cut ghost would not have.
+	img := h.tt.Image()
+	strip := ui.Rect{X: g.rect.X + g.rect.W - 40, Y: g.rect.Y + 34, W: 34, H: g.rect.H - 44}
+	if ink := darkPixels(img, strip, ghostInkLimit); ink == 0 {
+		t.Fatalf("the ghost is blank in its last 40 DIP (%+v): the columns the slot hid were cut away", strip)
+	}
+}
+
+// A scrolled table's ghost still starts at the table's content origin and keeps
+// the whole grid: the origin is restored from the horizontal offset, not taken
+// from the viewport the scroll moved.
+func TestATablesGhostStartsAtItsContentOrigin(t *testing.T) {
+	h := newSizedDropHarness(t, ghostTableDoc(12), 900, 700)
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable || l.geom == nil {
+		t.Fatal("the fixture lost its table")
+	}
+	if !h.e.setBlockHorizontal(l, 160) {
+		t.Fatal("the table did not take a horizontal offset")
+	}
+	h.tt.Frame()
+	if math.Abs(float64(l.horizontal.Offset-160)) > .5 {
+		t.Fatalf("the table scrolled to %v, want 160", l.horizontal.Offset)
+	}
+	// Start from a part of the table that is still visible: the block's first
+	// line has scrolled off to the left with the content.
+	fromX, fromY := h.e.elemRect.X+h.e.colX+300, h.e.elemRect.Y+30
+	h.tt.Move(fromX, fromY)
+	h.tt.Frame()
+	px, py := h.e.elemRect.X+h.e.colX+300, h.e.elemRect.Y+300
+	pressGrip(h, theGrip(t, h.e, l.lineStart), px, py)
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	box, ok := h.e.blockGhostBox()
+	if !ok {
+		t.Fatal("the table has no ghost box")
+	}
+	if math.Abs(float64(box.X-tableContentX(l))) > .5 {
+		t.Fatalf("the ghost box starts at %v, want the content origin %v (viewport x %v)", box.X, tableContentX(l), blockViewport(l).X)
+	}
+	if math.Abs(float64(g.rect.W-l.geom.w)) > .5 {
+		t.Fatalf("the ghost is %v wide, want the whole table %v: the scroll must not cut it", g.rect.W, l.geom.w)
+	}
+	if g.scale != 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: want the whole grid", g.scale, g.cutH)
+	}
+}
+
+// A table whose top has scrolled out of the viewport is still carried whole:
+// its box starts at the table's top, not at the first row still on screen, and
+// the snapshot keeps the rows above the viewport.
+func TestATablesGhostStaysWholeWhenItsTopIsScrolledOut(t *testing.T) {
+	h := newDropHarness(t, tableDoc+"\npara text\n", Options{FontSize: 16})
+	l := h.e.leafAt(0)
+	if l == nil || l.kind != kTable {
+		t.Fatal("the fixture lost its table")
+	}
+	dragBlockTo(h, l.lineStart, h.e.elemRect.X+h.e.colX+60, h.e.elemRect.Y+300)
+	if h.e.blockDrag.ghost.canvas == nil {
+		t.Fatal("the drag shows no ghost")
+	}
+	// Scroll the table's top out, keeping its last rows in view; the drag is
+	// already in flight, as it has to be to reach the block's grip.
+	h.e.scroll.Y = 40
+	h.e.blockDrag.ghost.canvas = nil
+	h.e.invalidate()
+	h.tt.Frame()
+	g := h.e.blockDrag.ghost
+	if g.canvas == nil {
+		t.Fatal("the drag shows no ghost after the scroll")
+	}
+	box, ok := h.e.blockGhostBox()
+	if !ok {
+		t.Fatal("the table has no ghost box")
+	}
+	if math.Abs(float64(box.Y-l.y)) > .5 || math.Abs(float64(box.H-l.h)) > .5 || math.Abs(float64(box.W-l.geom.w)) > .5 {
+		t.Fatalf("the ghost box is %+v, want the table from %v, %v tall: the scroll must not crop its top", box, l.y, l.h)
+	}
+	if math.Abs(float64(g.rect.W-l.geom.w)) > .5 || math.Abs(float64(g.rect.H-l.h)) > .5 {
+		t.Fatalf("the ghost is %vx%v, want the whole table %vx%v", g.rect.W, g.rect.H, l.geom.w, l.h)
+	}
+	if g.scale != 1 || g.cutH {
+		t.Fatalf("the table's ghost shows at scale %v, cut %v: the scroll must not shrink or crop it", g.scale, g.cutH)
+	}
+	if cw, ch := g.canvas.Size(); cw != int(math.Ceil(float64(l.geom.w))) || ch != int(math.Ceil(float64(l.h))) {
+		t.Fatalf("the ghost bitmap is %dx%d, want the whole table %vx%v", cw, ch, l.geom.w, l.h)
+	}
+	// The top of the bitmap is the table's top, above the viewport: the header
+	// row's text there proves the snapshot kept what the scroll hid.
+	img := h.tt.Image()
+	if ink := darkPixels(img, ui.Rect{X: g.rect.X, Y: g.rect.Y, W: g.rect.W, H: 18}, ghostInkLimit); ink == 0 {
+		t.Fatal("the ghost's top band is blank: only the rows left in the viewport were carried")
+	}
+}
+
+// Every block but a table still keeps to the window: its ghost is the size
+// blockGhostSize gives it and it is clamped inside the window's margin, however
+// far toward the edge the pointer goes. The table's overflow is the exception,
+// not a change to how a paragraph or a picture travels.
+func TestANonTableGhostStillKeepsToTheWindow(t *testing.T) {
+	const winW, winH = 900, 600
+	cases := []struct {
+		name    string
+		src     string
+		picture bool
+	}{
+		{name: "paragraph", src: ghostParagraph},
+		{name: "picture", src: "![flat](flat.png)\n\nafter\n", picture: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var h *dropHarness
+			var line int
+			if tc.picture {
+				var hit imageHit
+				h, hit = pictureDropHarness(t, tc.src)
+				line = hit.leaf.lineStart
+			} else {
+				h = newDropHarness(t, tc.src, Options{FontSize: 16})
+				line = h.e.leafAt(0).lineStart
+			}
+			// Near the window's bottom-right corner: unclamped, the ghost would
+			// run past both edges by the block's own size.
+			px, py := h.e.elemRect.X+h.e.elemRect.W-20, h.e.elemRect.Y+h.e.elemRect.H-20
+			dragBlockTo(h, line, px, py)
+			g := h.e.blockDrag.ghost
+			if g.canvas == nil {
+				t.Fatal("the drag shows no ghost")
+			}
+			box, ok := h.e.blockGhostBox()
+			if !ok {
+				t.Fatal("the block has no ghost box")
+			}
+			wantW, wantH, wantScale, wantCut := blockGhostSize(box.W, box.H, winW, winH)
+			if math.Abs(float64(g.rect.W-wantW)) > .5 || math.Abs(float64(g.rect.H-wantH)) > .5 {
+				t.Fatalf("the ghost is %vx%v, want the window's %vx%v", g.rect.W, g.rect.H, wantW, wantH)
+			}
+			if g.scale != wantScale || g.cutH != wantCut {
+				t.Fatalf("the ghost shows at scale %v, cut %v, want %v, %v", g.scale, g.cutH, wantScale, wantCut)
+			}
+			if g.rect.X < blockGhostMargin-.5 || g.rect.X+g.rect.W > winW-blockGhostMargin+.5 ||
+				g.rect.Y < blockGhostMargin-.5 || g.rect.Y+g.rect.H > winH-blockGhostMargin+.5 {
+				t.Fatalf("the ghost %+v leaves the %vx%v window or its margins", g.rect, winW, winH)
+			}
+		})
 	}
 }
 

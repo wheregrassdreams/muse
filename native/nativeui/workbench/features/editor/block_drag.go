@@ -60,7 +60,8 @@ const (
 	blockGhostFadeSteps int     = 8
 	// A ghost is capped by what the window can show, not by a fixed size: a
 	// paragraph is as wide as the column and must drag at its own size, while
-	// a table taller than the window has to shrink to stay legible as a whole.
+	// a code block taller than the window has to shrink to stay legible as a
+	// whole. A table is the exception and never shrinks (blockGhostOverflows).
 	blockGhostShareW float32 = 0.9  // of the window's width
 	blockGhostShareH float32 = 0.85 // of the window's height
 	// blockGhostRasterCap is the most a bitmap's larger axis may be, in
@@ -107,14 +108,16 @@ type blockDragState struct {
 //
 // w and h are the size the ghost shows: the block's own, or smaller when the
 // block is over the window's share, so that a block too large to carry is a
-// thumbnail of itself. scale is what the block's box was multiplied by to get
-// there, 1 for a block under the share. rasterW and rasterH are the bitmap's
-// size, never smaller than what shows so that the thumbnail is not drawn from
-// a crop.
+// thumbnail of itself. A table is never shrunk, so its w and h are always its
+// own. scale is what the block's box was multiplied by to get there, 1 for a
+// block under the share and 1 for a table. rasterW and rasterH are the
+// bitmap's size, never smaller than what shows so that the thumbnail is not
+// drawn from a crop.
 //
 // cutH says the window itself is smaller than the capped ghost, which is then
-// cut as it always was and its end fades out. rect is where the last frame put
-// it in the window.
+// cut as it always was and its end fades out; a table is never cut either, and
+// is simply allowed to run past the window. rect is where the last frame put
+// it in the window, which for a table may be outside the window.
 type blockGhost struct {
 	lineStart int
 	canvas    *ui.Canvas
@@ -462,16 +465,28 @@ func (e *Editor) blockDragBarView(c *ui.Context) {
 //
 // The size starts at the block's own, so a ghost is the block and not a card
 // about it. A block over the cap is scaled down to it, keeping its shape: a
-// table too big to carry follows the hand as a thumbnail. Only a window too
-// small for even the capped ghost cuts it, and its end then fades out (see
+// code block too tall to carry follows the hand as a thumbnail. Only a window
+// too small for even the capped ghost cuts it, and its end then fades out (see
 // paintBlockGhost).
+//
+// A table is the one block that keeps its own size whatever the window: rows
+// and columns are its meaning, so a thumbnail of it would say less about where
+// the block lands than the grid does. Its ghost is neither scaled to the
+// window's share nor kept inside the window: it follows the pointer past the
+// page column and the window's edge, which is where a wide table is read
+// anyway. This is an exception, not the rule; see
+// docs/block-drag-confinement.md.
 func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
 	box, ok := e.blockGhostBox()
 	if !ok {
 		return
 	}
 	winW, winH := c.Size()
-	w, h, scale, cutH := blockGhostSize(box.W, box.H, winW, winH)
+	free := e.blockGhostOverflows()
+	w, h, scale, cutH := box.W, box.H, float32(1), false
+	if !free {
+		w, h, scale, cutH = blockGhostSize(box.W, box.H, winW, winH)
+	}
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -482,11 +497,15 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 		// new one before the overlay draws it.
 		*g = blockGhost{lineStart: e.blockDrag.from, w: w, h: h, scale: scale, cutH: cutH}
 	}
-	// The ghost follows the pointer, down and to the right, and is kept inside
-	// the window.
+	// The ghost follows the pointer, down and to the right. Every block but a
+	// table is kept inside the window.
 	bounds := page.Bounds()
-	x := max(min(bounds.X+px+blockGhostOffsetX, winW-w-blockGhostMargin), blockGhostMargin)
-	y := max(min(bounds.Y+py+blockGhostOffsetY, winH-h-blockGhostMargin), blockGhostMargin)
+	x := bounds.X + px + blockGhostOffsetX
+	y := bounds.Y + py + blockGhostOffsetY
+	if !free {
+		x = max(min(x, winW-w-blockGhostMargin), blockGhostMargin)
+		y = max(min(y, winH-h-blockGhostMargin), blockGhostMargin)
+	}
 	g.rect = ui.Rect{X: x, Y: y, W: w, H: h}
 	zlayers.Build(c, zlayers.BlockToolbar, func() {
 		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
@@ -495,6 +514,28 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 			Opacity(blockGhostAlpha).IgnoreInput(true).
 			Draw(func(p *ui.Painter, box ui.Rect) { e.paintBlockGhost(p, box) })
 	})
+}
+
+// blockGhostOverflows reports whether the dragged block's ghost may keep its
+// own size and leave the window: true for a table, and only for a table. A
+// table is a structure, and where its rows and columns fall is what a reader
+// judges the drop by; a scaled-down grid would lose exactly that. Every other
+// block is still capped by the window's share and kept inside its margin (see
+// blockGhostView and docs/block-drag-confinement.md).
+func (e *Editor) blockGhostOverflows() bool {
+	return e.blockGhostTable() != nil
+}
+
+// blockGhostTable returns the table the drag carries, or nil. A table's ghost
+// is the table and not the slice its slot shows: its box is the whole grid, so
+// a table wider than its column keeps every column, and one taller than the
+// window keeps every row.
+func (e *Editor) blockGhostTable() *leaf {
+	l := e.blockLeafAt(e.blockDrag.from)
+	if l == nil || l.kind != kTable || l.geom == nil {
+		return nil
+	}
+	return l
 }
 
 // blockGhostSize returns the size a block of w×h shows at as a drag's ghost,
@@ -534,9 +575,22 @@ func blockGhostRaster(w, h float32) (float32, float32) {
 // coordinates: its leaves' own boxes and the quotation bars of the containers
 // around them, which are part of what the block paints. Its width is the
 // block's, not the column's, so a narrow table or a picture keeps its size.
+//
+// A table is the one case where the box is not taken from a viewport at all:
+// it is the whole grid, from the table's content origin, at l.geom.w by l.h.
+// A table wider than its column has more columns than the slot shows, and a
+// table taller than the window has more rows than it shows; both are part of
+// the thing the drag carries, and both must be in the ghost
+// (docs/block-drag-confinement.md).
 func (e *Editor) blockGhostBox() (ui.Rect, bool) {
 	if e.blockDrag.from < 0 {
 		return ui.Rect{}, false
+	}
+	if t := e.blockGhostTable(); t != nil {
+		// tableContentX is the origin the grid is laid out from: l.x minus the
+		// table's horizontal scroll. The viewport's X would move the ghost
+		// with the scroll and cut the columns scrolled off to the left.
+		return ui.Rect{X: tableContentX(t), Y: t.y, W: t.geom.w, H: t.h}, true
 	}
 	for _, b := range e.visibleBlocks() {
 		if e.blockDrag.from < b.start || e.blockDrag.from > b.end {
@@ -609,6 +663,13 @@ func (e *Editor) blockGhostSnapshot(p *ui.Painter, ox, oy float32) {
 		Blocks:   blockGhostBlocks(s.blocks, area),
 		InFront:  blockGhostOverlays(s.inFront, area),
 	}
+	if e.blockGhostOverflows() {
+		// A table's grid paints inside the slot that scrolls it, and every
+		// block and rule carries that slot's clip. The ghost is the whole
+		// grid, so the clip must not travel with it into the bitmap: what the
+		// slot cut away is exactly what the table's ghost has to show.
+		unclipBlockGhost(frame.Blocks, frame.Behind, frame.InFront)
+	}
 	cv := ui.NewCanvas(int(math.Ceil(float64(rw))), int(math.Ceil(float64(rh))))
 	cv.Draw(p, func(cp *ui.Painter) {
 		if paintScale == 1 {
@@ -677,6 +738,22 @@ func blockGhostOverlays(overlays []render.Overlay, area ui.Rect) []render.Overla
 		out = append(out, o)
 	}
 	return out
+}
+
+// unclipBlockGhost drops the clips a painted frame imposed on what a ghost
+// copies. A table's grid and its cells are painted inside the slot that scrolls
+// it, so every one of them carries the slot's clip; the ghost is the whole grid
+// and must not inherit the crop that the slot exists to make. The ghost's own
+// element still clips it to the window while it shows.
+func unclipBlockGhost(blocks []render.Block, overlays ...[]render.Overlay) {
+	for i := range blocks {
+		blocks[i].Clip, blocks[i].ClipRadius = ui.Rect{}, 0
+	}
+	for _, group := range overlays {
+		for i := range group {
+			group[i].Clip, group[i].ClipRadius = ui.Rect{}, 0
+		}
+	}
 }
 
 // overlapsArea reports whether a painted box lies at all in area. A box with
