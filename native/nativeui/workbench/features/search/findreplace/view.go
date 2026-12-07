@@ -22,6 +22,15 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 				if index := state.nextMatch(1); index >= 0 {
 					dispatch(Action{Kind: OpenMatch, Index: index})
 				}
+			}).
+			OnTextKey(func(k ui.TextKey) bool {
+				// The field owns its caret, so Escape reaches it before the
+				// panel's scope binding; it asks the panel to close instead.
+				if k.Key == ui.KeyEscape && k.Mods == 0 {
+					dispatch(Action{Kind: DismissPanel})
+					return true
+				}
+				return false
 			})
 		if query != state.query {
 			action := Action{Kind: QueryChanged, Query: query}

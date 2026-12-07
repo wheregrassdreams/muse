@@ -16,6 +16,9 @@ const (
 	OpenMatch
 	ReplaceOne
 	ReplaceAll
+	// DismissPanel is Escape in the find field: the panel closes and the
+	// keyboard returns to the editor, matching the panel-scope binding.
+	DismissPanel
 )
 
 type Action struct {

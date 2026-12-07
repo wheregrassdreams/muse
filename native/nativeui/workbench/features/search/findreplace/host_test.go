@@ -140,3 +140,18 @@ func TestNextAndPreviousWrap(t *testing.T) {
 		t.Fatal("navigation never reached the editor port")
 	}
 }
+
+// TestEscapeActionClosesThePanelThroughItsPort: the field owns Escape, and the
+// host delegates the shell consequence to the composition root.
+func TestEscapeActionClosesThePanelThroughItsPort(t *testing.T) {
+	editor := &fakeEditor{source: "alpha"}
+	closed := 0
+	host := NewHost(Options{Ports: Ports{
+		Editor:     editor,
+		ClosePanel: func() { closed++ },
+	}})
+	host.Apply(Action{Kind: DismissPanel})
+	if closed != 1 {
+		t.Fatalf("ClosePanel calls = %d, want 1", closed)
+	}
+}

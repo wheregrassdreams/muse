@@ -508,6 +508,7 @@ func NewWithDependencies(deps Dependencies) *App {
 				func(err error) { a.notice(err.Error()) },
 			),
 			Invalidate: a.invalidate,
+			ClosePanel: a.closePanelToEditor,
 		},
 	})
 	a.fileDialogs = filedialogs.NewHost(filedialogs.Ports{

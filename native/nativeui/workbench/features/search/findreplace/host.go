@@ -25,6 +25,9 @@ type Ports struct {
 	Editor     EditorPort
 	Invalidate func()
 	Replaced   func(count int)
+	// ClosePanel returns the keyboard to the editor. The composition root
+	// supplies it; the panel does not own shell state.
+	ClosePanel func()
 }
 
 // Host coordinates the find/replace panel with the current editor. It owns
@@ -107,6 +110,10 @@ func (h *Host) dispatch(action Action) {
 		h.replaceOne()
 	case ReplaceAll:
 		h.replaceAll()
+	case DismissPanel:
+		if h.ports.ClosePanel != nil {
+			h.ports.ClosePanel()
+		}
 	}
 }
 
