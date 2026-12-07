@@ -8,6 +8,7 @@ import (
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	keys "muse/nativeui/workbench/framework/keys"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/theme"
@@ -118,6 +119,7 @@ func (s *Content) Render(c *ui.Context) {
 			ui.Themed(c, &controls).Background(ui.Transparent).Children(func() {
 				controlrow.Button(c, controlrow.ButtonModel{
 					Key: "mermaid-preview-close", Icon: icons.CloseMark(), Label: locales.CommonClose(), Enabled: true,
+					Tooltip: keys.Tooltip(locales.CommonClose(), "preview.close"),
 					Run: func() {
 						if s.controls != nil {
 							s.controls.CloseSelf()

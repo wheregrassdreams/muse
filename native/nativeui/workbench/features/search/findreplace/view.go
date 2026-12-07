@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/findreplace"
 	"muse/locales"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/nativeui/workbench/framework/overflowfade"
 )
 
@@ -15,7 +16,13 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 	t := c.Theme()
 	ui.Column(c).Fill().Padding(10).Gap(8).Children(func() {
 		query := state.query
-		ui.TextInput(c, &query).Placeholder(locales.DocumentFindPlaceholder()).Label(locales.DocumentFind())
+		ui.TextInput(c, &query).Placeholder(locales.DocumentFindPlaceholder()).Label(locales.DocumentFind()).
+			Tooltip(keys.Tooltip(locales.DocumentFind(), "find.next")).
+			OnSubmit(func() {
+				if index := state.nextMatch(1); index >= 0 {
+					dispatch(Action{Kind: OpenMatch, Index: index})
+				}
+			})
 		if query != state.query {
 			action := Action{Kind: QueryChanged, Query: query}
 			state.apply(action)

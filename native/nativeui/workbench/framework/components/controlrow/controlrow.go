@@ -50,6 +50,9 @@ type Trailing struct {
 	Label string
 	Icon  *ui.SVG
 	Run   func()
+	// Tooltip overrides the label as the hover text when a surface knows the
+	// key that runs the action; the label stays the accessible name.
+	Tooltip string
 }
 
 // Model is one control row. Zoom is the surface's raw zoom factor and Base the
@@ -106,6 +109,7 @@ func Render(c *ui.Context, m Model) ui.Element {
 		if t := m.Trailing; t != nil {
 			Button(c, ButtonModel{
 				Key: t.Key, Icon: t.Icon, Label: t.Label, Enabled: true, Run: t.Run,
+				Tooltip: t.Tooltip,
 			})
 		}
 	})
@@ -119,14 +123,20 @@ type ButtonModel struct {
 	Label   string
 	Enabled bool
 	Run     func()
+	// Tooltip overrides the label as the hover text.
+	Tooltip string
 }
 
 // Button draws one chrome mark: no resting fill, the quiet ink ladder, and a
 // spent state at the limits. Its label is the accessible name and the tooltip.
 func Button(c *ui.Context, m ButtonModel) ui.Element {
+	tooltip := m.Tooltip
+	if tooltip == "" {
+		tooltip = m.Label
+	}
 	b := ui.ButtonBase(c).Key(m.Key).Size(Size, Size).Shrink(0).Padding(0).
 		Radius(Radius).Justify(ui.Center).AlignItems(ui.Center).
-		Label(m.Label).Tooltip(m.Label)
+		Label(m.Label).Tooltip(tooltip)
 	hovered := false
 	if m.Enabled {
 		hovered = b.Hovered()

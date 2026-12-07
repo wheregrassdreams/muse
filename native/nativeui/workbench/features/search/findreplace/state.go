@@ -93,6 +93,21 @@ func (h *Handle) Invalidate() {
 	}
 }
 
+// nextMatch returns the match index one step from the current selection,
+// wrapping. It is the index Enter and the ⌘G/⇧⌘G bindings open.
+func (s *state) nextMatch(delta int) int {
+	if s == nil || len(s.matches) == 0 {
+		return -1
+	}
+	if s.selected < 0 {
+		if delta < 0 {
+			return len(s.matches) - 1
+		}
+		return 0
+	}
+	return (s.selected + delta%len(s.matches) + len(s.matches)) % len(s.matches)
+}
+
 // Sync refreshes the cached match projection when the query or document
 // source changes. The caller should synchronize editor highlights when true.
 func (s *state) sync(source string, bodyStart int) bool {

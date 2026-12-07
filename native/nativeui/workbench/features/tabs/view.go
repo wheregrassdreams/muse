@@ -14,6 +14,7 @@ import (
 	icons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/nativeui/workbench/framework/overflowfade"
 	"muse/stylelab"
 	"muse/theme"
@@ -1393,7 +1394,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
-		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+		Label(closeLabel(tab.Title)).Tooltip(closeTooltip())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
 	}
@@ -1432,7 +1433,7 @@ func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatc
 	inset := (height - tabClose) / 2
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
 		Absolute().Right(inset).Top(inset).
-		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+		Label(closeLabel(tab.Title)).Tooltip(closeTooltip())
 	b.ZIndex(2)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
@@ -1461,6 +1462,10 @@ func dirtyMark(c *ui.Context, dark bool, height float32) {
 }
 
 // closeLabel keeps each close button addressable by its tab's title.
+// closeTooltip shows the tab-close binding: the same chord the menu and the
+// registry use, platform-correct.
+func closeTooltip() string { return keys.Tooltip(locales.CommonClose(), "tabs.close") }
+
 func closeLabel(title string) string {
 	if title == "" {
 		return locales.CommonClose()

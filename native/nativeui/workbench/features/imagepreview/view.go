@@ -13,6 +13,7 @@ import (
 	"muse/nativeui/workbench/framework/components/controlrow"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
+	keys "muse/nativeui/workbench/framework/keys"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
 )
@@ -297,7 +298,8 @@ func previewToolbar(c *ui.Context, vm ViewModel, width float32, emit func(Action
 				Base: vm.BaseZoom,
 				Trailing: &controlrow.Trailing{
 					Key: "image-preview-close", Label: locales.ImageClosePreview(), Icon: icons.CloseMark(),
-					Run: func() { emit(Action{Kind: Close}) },
+					Tooltip: keys.Tooltip(locales.ImageClosePreview(), "preview.close"),
+					Run:     func() { emit(Action{Kind: Close}) },
 				},
 				OnZoom:  func(scale float32) { emit(Action{Kind: ZoomBy, Scale: scale}) },
 				OnReset: func() { emit(Action{Kind: ResetView}) },
