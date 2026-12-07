@@ -1,12 +1,13 @@
 package images
 
 import (
-	"container/list"
 	"io/fs"
 	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"muse/internal/cache"
 )
 
 // A vault on another filesystem, such as Windows reading a WSL path over the
@@ -31,21 +32,21 @@ type ioCacheKey struct {
 }
 
 type ioCacheEntry struct {
-	key      ioCacheKey
 	resolved string
 	info     fs.FileInfo
 	at       time.Time
-	elem     *list.Element
 }
 
+// ioCache is the shared LRU plus this cache's own policy: the mutex that makes
+// it safe across the layout's goroutines and the TTL it checks on every hit.
+// The order and the bound are the generic map's.
 type ioCache struct {
 	mu      sync.Mutex
-	entries map[ioCacheKey]*ioCacheEntry
-	lru     list.List
+	entries *cache.LRU[ioCacheKey, ioCacheEntry]
 }
 
-var symlinkCache = ioCache{entries: make(map[ioCacheKey]*ioCacheEntry)}
-var statCache = ioCache{entries: make(map[ioCacheKey]*ioCacheEntry)}
+var symlinkCache = ioCache{entries: cache.New[ioCacheKey, ioCacheEntry](ioCacheLimit)}
+var statCache = ioCache{entries: cache.New[ioCacheKey, ioCacheEntry](ioCacheLimit)}
 
 // cacheIdentity is the LocalFiles pointer whose answers the cache may keep.
 // A value implementation returns 0: it is not safe to identify it, and test
@@ -61,43 +62,21 @@ func cacheIdentity(files LocalFiles) uintptr {
 func (c *ioCache) lookup(key ioCacheKey, now time.Time, ttl time.Duration) (*ioCacheEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e := c.entries[key]
-	if e == nil {
+	e, ok := c.entries.Get(key)
+	if !ok {
 		return nil, false
 	}
 	if now.Sub(e.at) > ttl {
-		c.removeLocked(e)
+		c.entries.Delete(key)
 		return nil, false
 	}
-	c.lru.MoveToFront(e.elem)
-	return e, true
+	return &e, true
 }
 
-func (c *ioCache) store(key ioCacheKey, e *ioCacheEntry) {
+func (c *ioCache) store(key ioCacheKey, e ioCacheEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if old := c.entries[key]; old != nil {
-		c.lru.Remove(old.elem)
-	}
-	e.key = key
-	e.elem = c.lru.PushFront(key)
-	c.entries[key] = e
-	for c.lru.Len() > ioCacheLimit {
-		back := c.lru.Back()
-		if back == nil {
-			break
-		}
-		k := back.Value.(ioCacheKey)
-		if old := c.entries[k]; old != nil {
-			c.lru.Remove(old.elem)
-			delete(c.entries, k)
-		}
-	}
-}
-
-func (c *ioCache) removeLocked(e *ioCacheEntry) {
-	c.lru.Remove(e.elem)
-	delete(c.entries, e.key)
+	c.entries.Put(key, e)
 }
 
 // localIO counts the calls that actually reached the filesystem and the time
@@ -115,8 +94,7 @@ var localIO struct {
 func InvalidateLocalMetadata() {
 	for _, c := range []*ioCache{&symlinkCache, &statCache} {
 		c.mu.Lock()
-		clear(c.entries)
-		c.lru.Init()
+		c.entries.Clear()
 		c.mu.Unlock()
 	}
 }
@@ -164,7 +142,7 @@ func statLocal(files LocalFiles, path string) (fs.FileInfo, error) {
 		return nil, err
 	}
 	if key.files != 0 {
-		statCache.store(key, &ioCacheEntry{info: info, at: time.Now()})
+		statCache.store(key, ioCacheEntry{info: info, at: time.Now()})
 	}
 	return info, nil
 }
@@ -191,7 +169,7 @@ func evalSymlinksLocal(files LocalFiles, path string) (string, error) {
 		return "", err
 	}
 	if key.files != 0 {
-		symlinkCache.store(key, &ioCacheEntry{resolved: resolved, at: time.Now()})
+		symlinkCache.store(key, ioCacheEntry{resolved: resolved, at: time.Now()})
 	}
 	return resolved, nil
 }
