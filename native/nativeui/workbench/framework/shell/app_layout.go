@@ -560,13 +560,18 @@ func tabStripTrailingInset(c *ui.Context) float32 {
 // mode body states where the strip and the sheet go instead of recomposing the
 // band spec, the fill and the sheet's placement at each call site.
 type canvasScaffold struct {
-	l          *Layout
-	c          *ui.Context
-	frame      Frame
-	band       chrome.Frame
-	stripRight float32
-	sheetWidth float32
-	sheetSpan  float32
+	l            *Layout
+	c            *ui.Context
+	frame        Frame
+	band         chrome.Frame
+	pane         ui.Rect
+	dark         bool
+	rightInset   float32
+	outerSeam    float32
+	trafficInset float32
+	stripRight   float32
+	sheetWidth   float32
+	sheetSpan    float32
 }
 
 // stripSpec is the strip's band whichever constructor places it.
@@ -621,7 +626,6 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	if l.ports.RenderCanvas == nil {
 		return
 	}
-	theme := c.Theme()
 	// The page's trailing inset is the window's while the page is the last
 	// surface, and the seam's half while the inspector sits beside it: the
 	// inspector gives the other half, so the air between the two sheets is
@@ -653,103 +657,144 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// The strip and the row the sheet sits on are the same in every mode, so
 	// they live on the scaffold; a mode body says where they go, not how.
 	scaffold := canvasScaffold{
-		l: l, c: c, frame: frame, band: band,
+		l: l, c: c, frame: frame, band: band, pane: pane,
+		dark:       c.Theme().Dark,
+		rightInset: rightInset, outerSeam: outerSeam, trafficInset: trafficInset,
 		stripRight: stripRight, sheetWidth: sheetWidth, sheetSpan: sheetSpan,
 	}
-	tabsRow, tabsRowOnRim, underBand := scaffold.stripRow, scaffold.stripOnRim, scaffold.underBand
-	if frame.Page.Kind == PageHome {
-		// The overview draws the editor's own strip line, so a click that swaps
-		// an overview for a note never moves the tabs: in the flat style the bar
-		// sits at the canvas top, a strip outside the card is the centred canvas
-		// band, and a strip on the card starts below the 8 DIP inset and the
-		// card's 1 DIP border. Centring a shorter band here instead stepped
-		// every pill 5 DIP up and left on each such click.
-		top, horizontal := float32(0), trafficInset+CanvasInset
-		onRim := false
-		switch {
-		case frame.Page.Flat:
-			// The flat sheet is the window's own material and reaches its
-			// edge; its band starts at 0 like the rest of that page.
-			if frame.TabsOutside {
-				horizontal = trafficInset
-			}
-		case !frame.TabsOutside:
-			top = CanvasInset + appearance.CardBorderWidth
-			horizontal = trafficInset + top
-		default:
-			// The overview draws the editor's strip line, and on a framed
-			// overview that line starts at the window's rim exactly as the
-			// editor's does.
-			onRim = true
+	switch {
+	case frame.Page.Kind == PageHome:
+		l.renderHomeCanvas(scaffold)
+	case frame.Page.Flat:
+		l.renderFlatCanvas(scaffold)
+	default:
+		l.renderCardCanvas(scaffold)
+	}
+}
+
+// renderHomeCanvas builds one canvas mode's body on the frame's band. The mode decides
+// where its strip and its own surface go; the scaffold owns the strip row and
+// the sheet's row, so the three bodies never recompose them.
+func (l *Layout) renderHomeCanvas(s canvasScaffold) {
+	c, frame := s.c, s.frame
+	pane := s.pane
+	outerSeam, trafficInset := s.outerSeam, s.trafficInset
+	tabsRow, tabsRowOnRim, underBand := s.stripRow, s.stripOnRim, s.underBand
+	// The overview draws the editor's own strip line, so a click that swaps
+	// an overview for a note never moves the tabs: in the flat style the bar
+	// sits at the canvas top, a strip outside the card is the centred canvas
+	// band, and a strip on the card starts below the 8 DIP inset and the
+	// card's 1 DIP border. Centring a shorter band here instead stepped
+	// every pill 5 DIP up and left on each such click.
+	top, horizontal := float32(0), trafficInset+CanvasInset
+	onRim := false
+	switch {
+	case frame.Page.Flat:
+		// The flat sheet is the window's own material and reaches its
+		// edge; its band starts at 0 like the rest of that page.
+		if frame.TabsOutside {
+			horizontal = trafficInset
 		}
-		home := ui.Column(c).Grow(1).FillHeight().MinWidth(0)
-		home.Children(func() {
-			if onRim {
-				tabsRowOnRim(ui.Color{}, horizontal)
-			} else {
-				tabsRow(ui.Color{}, top, horizontal)
-			}
-			underBand(0, func() {
-				ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).
-					Bind(&l.homeCanvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, frame.Page)
-				})
+	case !frame.TabsOutside:
+		top = CanvasInset + appearance.CardBorderWidth
+		horizontal = trafficInset + top
+	default:
+		// The overview draws the editor's strip line, and on a framed
+		// overview that line starts at the window's rim exactly as the
+		// editor's does.
+		onRim = true
+	}
+	home := ui.Column(c).Grow(1).FillHeight().MinWidth(0)
+	home.Children(func() {
+		if onRim {
+			tabsRowOnRim(ui.Color{}, horizontal)
+		} else {
+			tabsRow(ui.Color{}, top, horizontal)
+		}
+		underBand(0, func() {
+			ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).
+				Bind(&l.homeCanvas).Children(func() {
+				l.ports.RenderCanvas(c, pane, frame.Page)
 			})
 		})
-		return
-	}
-	if frame.Page.Flat {
-		if !frame.TabsOutside {
-			// Tabs on the editor paper: the whole canvas is one continuous
-			// sheet. The tab row must live *inside* the paper column, not
-			// above it, or the window background shows as a grey band.
-			outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
-			outer.Children(func() {
-				underBand(0, func() {
-					ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Children(func() {
-						ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-							band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
-								if l.ports.RenderTabs != nil {
-									l.ports.RenderTabs(c)
-									ui.Spacer(c)
-								}
-							})
-							ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-								l.ports.RenderCanvas(c, pane, frame.Page)
-								l.resizeHandle(c, frame, 0)
-							})
+	})
+	return
+}
+
+// renderFlatCanvas builds one canvas mode's body on the frame's band. The mode decides
+// where its strip and its own surface go; the scaffold owns the strip row and
+// the sheet's row, so the three bodies never recompose them.
+func (l *Layout) renderFlatCanvas(s canvasScaffold) {
+	c, frame := s.c, s.frame
+	pane := s.pane
+	theme := s.c.Theme()
+	band := s.band
+	stripRight := s.stripRight
+	outerSeam, trafficInset := s.outerSeam, s.trafficInset
+	tabsRow, underBand := s.stripRow, s.underBand
+	if !frame.TabsOutside {
+		// Tabs on the editor paper: the whole canvas is one continuous
+		// sheet. The tab row must live *inside* the paper column, not
+		// above it, or the window background shows as a grey band.
+		outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+		outer.Children(func() {
+			underBand(0, func() {
+				ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Children(func() {
+					ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+						band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
+							if l.ports.RenderTabs != nil {
+								l.ports.RenderTabs(c)
+								ui.Spacer(c)
+							}
+						})
+						ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+							l.ports.RenderCanvas(c, pane, frame.Page)
+							l.resizeHandle(c, frame, 0)
 						})
 					})
 				})
 			})
-			return
-		}
-		// Browser-like chrome strip above a flush editor. The active tab is
-		// paper and sits on the strip's bottom edge, so it joins the editor;
-		// history and document actions move into the editor's own header.
-		outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
-		outer.Children(func() {
-			tabsRow(appearance.Chrome(theme.Dark), 0, trafficInset)
-			underBand(0, func() {
-				paper := ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Clip().Background(appearance.Paper(theme.Dark))
-				if l.ports.DrawEditorJoin != nil {
-					l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark), 0)
-				}
-				paper.Children(func() {
-					band.Row(c, chrome.Spec{}).FillWidth().Children(func() {
-						if l.ports.RenderEditorHeader != nil {
-							l.ports.RenderEditorHeader(c)
-						}
-					})
-					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-						l.ports.RenderCanvas(c, pane, frame.Page)
-						l.resizeHandle(c, frame, 0)
-					})
-				})
-			})
 		})
 		return
 	}
+	// Browser-like chrome strip above a flush editor. The active tab is
+	// paper and sits on the strip's bottom edge, so it joins the editor;
+	// history and document actions move into the editor's own header.
+	outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+	outer.Children(func() {
+		tabsRow(appearance.Chrome(theme.Dark), 0, trafficInset)
+		underBand(0, func() {
+			paper := ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Clip().Background(appearance.Paper(theme.Dark))
+			if l.ports.DrawEditorJoin != nil {
+				l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark), 0)
+			}
+			paper.Children(func() {
+				band.Row(c, chrome.Spec{}).FillWidth().Children(func() {
+					if l.ports.RenderEditorHeader != nil {
+						l.ports.RenderEditorHeader(c)
+					}
+				})
+				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+					l.ports.RenderCanvas(c, pane, frame.Page)
+					l.resizeHandle(c, frame, 0)
+				})
+			})
+		})
+	})
+	return
+}
+
+// renderCardCanvas builds one canvas mode's body on the frame's band. The mode decides
+// where its strip and its own surface go; the scaffold owns the strip row and
+// the sheet's row, so the three bodies never recompose them.
+func (l *Layout) renderCardCanvas(s canvasScaffold) {
+	c, frame := s.c, s.frame
+	pane := s.pane
+	theme := s.c.Theme()
+	band := s.band
+	stripRight := s.stripRight
+	rightInset, trafficInset := s.rightInset, s.trafficInset
+	tabsRowOnRim, underBand := s.stripOnRim, s.underBand
 	// Card chrome. Tabs can sit inside the card or on the canvas above it.
 	ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
 		cardTopInset := CanvasInset
