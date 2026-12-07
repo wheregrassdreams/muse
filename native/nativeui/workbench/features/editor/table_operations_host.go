@@ -134,6 +134,24 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return true
 	}
 	if s.axis == tableColumns {
+		if op == "d" && s.first == 0 && s.last >= t.tab.cols()-1 {
+			// A selection covering every column is the table: a table
+			// cannot have zero columns, so the delete removes the table
+			// structure rather than asking the column controller for a
+			// zero-column table. This is also the lone column's delete.
+			result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteTable, LineStart: s.lineStart})
+			if err != nil || !result.Changed {
+				return false
+			}
+			e.clearTableVirtualEdit()
+			e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+			e.resetTableNavigation()
+			e.vimController().SetLinewise(false)
+			e.setSessionInclusive(false)
+			e.setSessionLinewise(false)
+			e.Session.UpdateLastHistoryAfter()
+			return true
+		}
 		virtualLineStart := t.lineStart
 		virtualRow := max(0, min(s.activeRow, len(t.tab.rows)-1))
 		virtualCol := s.first

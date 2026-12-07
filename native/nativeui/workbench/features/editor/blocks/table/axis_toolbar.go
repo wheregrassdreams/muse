@@ -111,11 +111,17 @@ func axisToolbarAnchor(item Table, sel tablemodel.Selection) (anchor ui.Rect, bu
 	return ui.Rect{}, 0, false
 }
 
+// axisColumnCount is how many columns the frame describes: the boundary
+// array runs one past the last column.
+func axisColumnCount(item Table) int {
+	return max(len(item.Columns)-1, 0)
+}
+
 // axisToolbarButtonCount is how many buttons the selection's bar carries:
-// a column adds the alignment trio; a delete that would take the table's
-// last column is left out, because the table's shape is not the toolbar's
-// to remove. Rows are always deletable — the header's own delete is the
-// transfer that promotes the first data row.
+// a column adds the alignment trio; a delete that would take every column
+// of a table that has more than one is left out, because that table would
+// have no cells left. The lone column keeps its delete: there is no column
+// to preserve, so the button removes the table instead.
 func axisToolbarButtonCount(item Table, sel tablemodel.Selection) int {
 	n := 2 // clear, delete
 	if sel.Axis == tablemodel.Columns {
@@ -127,11 +133,18 @@ func axisToolbarButtonCount(item Table, sel tablemodel.Selection) int {
 	return n
 }
 
-// axisDeleteGuarded reports whether the selection deletes everything a
-// table needs: a column selection covering every column would leave a
-// table with no cells.
+// axisDeleteGuarded reports whether the selection would clear every column
+// of a table that has more than one: a zero-column table has no cells. The
+// lone column is the exception — a table without it has no shape at all,
+// so its delete removes the table (see axisToolbarButtons).
 func axisDeleteGuarded(item Table, sel tablemodel.Selection) bool {
-	return sel.Axis == tablemodel.Columns && sel.First == 0 && sel.Last >= len(item.Columns)-2
+	if sel.Axis != tablemodel.Columns || sel.First != 0 {
+		return false
+	}
+	if axisColumnCount(item) <= 1 {
+		return false
+	}
+	return sel.Last >= axisColumnCount(item)-1
 }
 
 // axisToolbarButtons is the selection's toolbar, in row order.
@@ -150,10 +163,19 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		label, kind := locales.EditorDeleteColumn(), DeleteColumns
 		if sel.Axis == tablemodel.Rows {
 			label, kind = locales.EditorDeleteRow(), DeleteRows
+		} else if axisColumnCount(item) <= 1 {
+			label, kind = locales.EditorDeleteTable(), DeleteTable
 		}
 		buttons = append(buttons, floattoolbar.Button{
 			ID: "delete", Icon: icons.Trash(), Label: label, Danger: true,
 			Run: func() {
+				// The lone column is the table: a zero-column table has no
+				// shape, so its delete takes the table's structure out.
+				if sel.Axis == tablemodel.Columns && axisColumnCount(item) <= 1 {
+					_, _ = c.Dispatch(Action{Kind: DeleteTable, LineStart: item.LineStart})
+					c.host.Focus()
+					return
+				}
 				// Rows are equal, the header included: a header-only
 				// selection deletes row zero, the first data row promoting
 				// into its place. A selection that reaches into the body
@@ -164,7 +186,16 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 					c.host.Focus()
 					return
 				}
-				_, _ = c.Dispatch(Action{Kind: kind, LineStart: item.LineStart, First: max(sel.First, 1), Last: sel.Last})
+				// Rows have a header to keep, so a row selection clamps to
+				// row one. Columns are all equal: column zero is an ordinary
+				// column, and deleting it shifts the rest left. The guard
+				// above is what keeps a whole-width selection from emptying
+				// the table.
+				first := sel.First
+				if sel.Axis == tablemodel.Rows {
+					first = max(sel.First, 1)
+				}
+				_, _ = c.Dispatch(Action{Kind: kind, LineStart: item.LineStart, First: first, Last: sel.Last})
 				c.host.Focus()
 			},
 		})
@@ -184,11 +215,17 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		{"align-center", icons.AlignCenter(), locales.EditorAlignCenter(), tablemodel.AlignmentCenter},
 		{"align-right", icons.AlignRight(), locales.EditorAlignRight(), tablemodel.AlignmentRight},
 	}
+	// The state the selection holds now: the trio is a segmented control, so
+	// the chip matching it lifts and the other two stay flat. Columns that
+	// disagree name no state — the bar lights nothing until a press makes
+	// them one.
+	state, shared := sharedAlignment(item.Alignments, sel)
 	trio := make([]floattoolbar.Button, 0, len(alignment))
 	for _, a := range alignment {
 		a := a
 		trio = append(trio, floattoolbar.Button{
 			ID: a.id, Icon: a.icon, Label: a.label,
+			Active: shared && a.value == state,
 			Run: func() {
 				for col := sel.First; col <= sel.Last; col++ {
 					_, _ = c.Dispatch(Action{Kind: AlignColumn, LineStart: item.LineStart, Focus: tablemodel.Cell{Row: 0, Col: col}, Alignment: a.value})
@@ -198,6 +235,26 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		})
 	}
 	return append(trio, buttons...)
+}
+
+// sharedAlignment is the alignment every selected column holds, in the
+// parser's terms: a column with no marker reads as left, which is the same
+// default the table's own context menu checks. The second answer is false
+// when the columns disagree, and that selection names no state.
+func sharedAlignment(alignments []tablemodel.Alignment, sel tablemodel.Selection) (tablemodel.Alignment, bool) {
+	at := func(col int) tablemodel.Alignment {
+		if col < 0 || col >= len(alignments) || alignments[col] == tablemodel.AlignmentNone {
+			return tablemodel.AlignmentLeft
+		}
+		return alignments[col]
+	}
+	state := at(sel.First)
+	for col := sel.First + 1; col <= sel.Last; col++ {
+		if at(col) != state {
+			return tablemodel.AlignmentNone, false
+		}
+	}
+	return state, true
 }
 
 // toolbarPhaseKey names one toolbar across frames for the host's clock: one

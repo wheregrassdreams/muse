@@ -130,6 +130,33 @@ func TestAxisToolbarButtonsDispatch(t *testing.T) {
 		t.Fatalf("delete = %+v, want DeleteColumns over 1..2", host.actions)
 	}
 
+	// Delete on a column selection that starts at the first column keeps
+	// column zero: columns are all equal, unlike rows, where row zero is
+	// the header the Markdown line cannot spare.
+	host.actions = nil
+	for _, b := range axisToolbarButtons(component, item, toolbarSelection(tablemodel.Columns, 0, 0)) {
+		if b.ID == "delete" {
+			b.Run()
+		}
+	}
+	if len(host.actions) != 1 || host.actions[0].Kind != DeleteColumns ||
+		host.actions[0].First != 0 || host.actions[0].Last != 0 {
+		t.Fatalf("first-column delete = %+v, want DeleteColumns over 0..0", host.actions)
+	}
+
+	// The same holds for a multi-column selection whose first column is
+	// column zero.
+	host.actions = nil
+	for _, b := range axisToolbarButtons(component, item, toolbarSelection(tablemodel.Columns, 0, 1)) {
+		if b.ID == "delete" {
+			b.Run()
+		}
+	}
+	if len(host.actions) != 1 || host.actions[0].Kind != DeleteColumns ||
+		host.actions[0].First != 0 || host.actions[0].Last != 1 {
+		t.Fatalf("leading column delete = %+v, want DeleteColumns over 0..1", host.actions)
+	}
+
 	// Delete on a row selection that reaches the header clamps to the body:
 	// row zero is the Markdown header.
 	host.actions = nil
@@ -154,5 +181,94 @@ func TestAxisToolbarButtonsDispatch(t *testing.T) {
 	if len(host.actions) != 1 || host.actions[0].Kind != DeleteRows ||
 		host.actions[0].First != 0 || host.actions[0].Last != 0 {
 		t.Fatalf("header-only delete = %+v, want the row-zero transfer", host.actions)
+	}
+}
+
+// TestAxisToolbarMarksTheSharedAlignment: the alignment trio is a segmented
+// control. The chip that matches every selected column lifts, columns that
+// disagree light nothing until a press makes them one, and a column with no
+// marker reads as left — the same default the table's context menu checks.
+func TestAxisToolbarMarksTheSharedAlignment(t *testing.T) {
+	host := &testHost{}
+	component := New(host)
+	item := boundaryFrame()
+	item.Alignments = []tablemodel.Alignment{
+		tablemodel.AlignmentNone, tablemodel.AlignmentCenter,
+		tablemodel.AlignmentCenter, tablemodel.AlignmentRight,
+	}
+
+	activeOf := func(sel tablemodel.Selection) (string, bool) {
+		var id string
+		found := false
+		for _, b := range axisToolbarButtons(component, item, sel) {
+			if !b.Active {
+				continue
+			}
+			if found {
+				t.Fatalf("selection %+v lit more than one chip", sel)
+			}
+			id, found = b.ID, true
+		}
+		return id, found
+	}
+
+	if id, ok := activeOf(toolbarSelection(tablemodel.Columns, 0, 0)); !ok || id != "align-left" {
+		t.Fatalf("an unmarked column lit %q (ok=%v), want the left default", id, ok)
+	}
+	if id, ok := activeOf(toolbarSelection(tablemodel.Columns, 1, 2)); !ok || id != "align-center" {
+		t.Fatalf("center columns lit %q (ok=%v), want align-center", id, ok)
+	}
+	if id, ok := activeOf(toolbarSelection(tablemodel.Columns, 1, 3)); ok {
+		t.Fatalf("disagreeing columns lit %q, want nothing", id)
+	}
+}
+
+// loneColumnFrame is boundaryFrame's table reduced to a single column: its
+// only column selection is column zero.
+func loneColumnFrame() Table {
+	item := boundaryFrame()
+	item.Columns = []float32{0, 400}
+	item.CellCounts = []int{1, 1, 1}
+	return item
+}
+
+// TestAxisToolbarLoneColumnIsDeletable pins the exception to the whole-width
+// guard: a one-column table cannot lose its column and stay a table, so the
+// lone column's delete takes the table instead of being hidden.
+func TestAxisToolbarLoneColumnIsDeletable(t *testing.T) {
+	item := loneColumnFrame()
+	_, buttons, ok := axisToolbarAnchor(item, toolbarSelection(tablemodel.Columns, 0, 0))
+	if !ok || buttons != 5 {
+		t.Fatalf("lone-column bar = %d buttons (ok=%v), want the trio, clear and delete", buttons, ok)
+	}
+	if axisDeleteGuarded(item, toolbarSelection(tablemodel.Columns, 0, 0)) {
+		t.Fatal("lone column's delete is guarded, want the table-taking delete")
+	}
+
+	host := &testHost{}
+	component := New(host)
+	found := false
+	for _, b := range axisToolbarButtons(component, item, toolbarSelection(tablemodel.Columns, 0, 0)) {
+		if b.ID != "delete" {
+			continue
+		}
+		found = true
+		b.Run()
+	}
+	if !found {
+		t.Fatal("lone-column bar has no delete button")
+	}
+	if len(host.actions) != 1 || host.actions[0].Kind != DeleteTable || host.actions[0].LineStart != item.LineStart {
+		t.Fatalf("lone-column delete = %+v, want DeleteTable on the table", host.actions)
+	}
+
+	// A table with more than one column still refuses to clear itself, even
+	// when every column is selected.
+	multi := boundaryFrame()
+	if !axisDeleteGuarded(multi, toolbarSelection(tablemodel.Columns, 0, 3)) {
+		t.Fatal("whole-width multi-column selection lost its guard")
+	}
+	if axisDeleteGuarded(multi, toolbarSelection(tablemodel.Columns, 0, 2)) {
+		t.Fatal("a partial multi-column selection was guarded")
 	}
 }

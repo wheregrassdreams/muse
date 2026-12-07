@@ -58,6 +58,82 @@ func TestTableStructuralColumnDelete(t *testing.T) {
 	}
 }
 
+// TestTableStructuralFirstColumnDeleteShiftsHeaderAndCells pins the column
+// half of the axis rule: column zero is an ordinary column, so deleting it
+// shifts every remaining column left — header, separator and cells alike —
+// instead of being clamped away the way a row delete clamps past the header.
+func TestTableStructuralFirstColumnDeleteShiftsHeaderAndCells(t *testing.T) {
+	const src = "| A | B | C |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |"
+	h := newHarness(t, src)
+	h.e.layoutIfNeeded()
+	var table *leaf
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			table = l
+			break
+		}
+	}
+	if table == nil {
+		t.Fatal("table did not parse")
+	}
+	h.e.selectTableAxis(table, tableColumns, 0, 0, false)
+	if !h.e.applyTableSelection("d") {
+		t.Fatal("first-column delete was not applied")
+	}
+	const want = "| B | C |\n| :-: | --: |\n| 2 | 3 |\n| 5 | 6 |"
+	if got := h.e.Source(); got != want {
+		t.Fatalf("source after deleting column zero = %q, want %q", got, want)
+	}
+}
+
+// TestTableStructuralLoneColumnDeleteRemovesTheTable pins the last-column
+// rule: a table cannot have zero columns, so deleting the only column takes
+// the table's structure out — the same end state as deleting the table.
+func TestTableStructuralLoneColumnDeleteRemovesTheTable(t *testing.T) {
+	const src = "before\n\n| only |\n| --- |\n| 1 |\n| 2 |\n\nafter"
+	h := newHarness(t, src)
+	h.e.layoutIfNeeded()
+	table := documentTestTable(t, h.e)
+	h.e.selectTableAxis(table, tableColumns, 0, 0, false)
+	if !h.e.applyTableSelection("d") {
+		t.Fatal("lone-column delete was not applied")
+	}
+	const want = "before\n\n\nafter"
+	if got := h.e.Source(); got != want {
+		t.Fatalf("source after deleting the lone column = %q, want %q", got, want)
+	}
+	h.e.layoutIfNeeded()
+	for _, l := range h.e.leaves {
+		if l.kind == kTable {
+			t.Fatalf("deleting the lone column left a table leaf at %d", l.lineStart)
+		}
+	}
+	if !h.e.Undo() || h.e.Source() != src {
+		t.Fatalf("undo did not restore the lone-column table: %q", h.e.Source())
+	}
+	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.first != 0 || s.last != 0 {
+		t.Fatalf("undo did not restore the column selection: %+v", s)
+	}
+}
+
+// TestTableCommandDeleteColOnLoneColumnRemovesTheTable keeps the context
+// menu's delete-column command in step with the toolbar: on a one-column
+// table both remove the table rather than leaving a column-less fragment.
+func TestTableCommandDeleteColOnLoneColumnRemovesTheTable(t *testing.T) {
+	const src = "| only |\n| --- |\n| 1 |"
+	h := newHarness(t, src)
+	h.e.layoutIfNeeded()
+	table := documentTestTable(t, h.e)
+	h.caretAt(table.tab.rows[1][0].start)
+	h.e.TableCommand("deleteCol")
+	if got := h.e.Source(); got != "" {
+		t.Fatalf("delete-column on the lone column left %q, want the table removed", got)
+	}
+	if !h.e.Undo() || h.e.Source() != src {
+		t.Fatalf("undo did not restore the lone-column table: %q", h.e.Source())
+	}
+}
+
 func TestOrphanTableHeaderRepair(t *testing.T) {
 	h := newHarness(t, "\n| --- | --- |\n| 1 | 2 |")
 	h.caretAt(0)

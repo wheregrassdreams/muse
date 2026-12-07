@@ -516,7 +516,10 @@ func (e *Editor) TableCommand(cmd string) {
 		action.Kind, action.First = tableui.InsertColumnBefore, col+1
 	case "deleteCol":
 		if t.tab.cols() <= 1 {
-			return
+			// The lone column is the table: a zero-column table has no
+			// shape, so deleting the last column deletes the table.
+			action.Kind = tableui.DeleteTable
+			break
 		}
 		action.Kind, action.First, action.Last = tableui.DeleteColumns, col, col
 	case "alignLeft", "alignCenter", "alignRight":
