@@ -340,14 +340,6 @@ const (
 	dragRowMinHeight = 44
 	brandRowHeight   = theme.ChromeBand
 	rowHeight        = 32
-	// sidebarEdgePad is the room the sidebar keeps on either side of its rows:
-	// the panel's own four DIP plus the window's optical correction, so a row's
-	// fill stands off the frame by the same ring the card does. It is a
-	// function, not a constant, because the correction has one owner in theme;
-	// a copy here is exactly how the sidebar's outer edge once missed its two
-	// DIP while the card kept them. The brand row is laid out inside it, and
-	// the name's arithmetic starts from the width it leaves.
-
 	// A folder's chevron rides in the row's own left padding: eight DIP is all
 	// the room a disclosure mark needs, and spending it outside the flow keeps
 	// the folder's icon in the collections' column instead of one slot to the

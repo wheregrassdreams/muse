@@ -241,7 +241,7 @@ func TestSidebarScrollsAsOnePage(t *testing.T) {
 // can give it brandNameMinReadable between the pill and the action cluster.
 // The boundary is the gap arithmetic, not a panel width:
 //
-//	2*sidebarEdgePad() + brandPillFixed + actions + brandActionsGap + min
+//	sidebarLeadingPad() + sidebarTrailingPad() + brandPillFixed + actions + brandActionsGap + min
 //	12 + 58 + 56 + 8 + 48 = 182  (no assistant)
 //	12 + 58 + 84 + 8 + 48 = 210  (with the assistant button)
 //
@@ -267,7 +267,7 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 		var rects brandRects
 		var texts []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(0, sidebarEdgePad()).Children(func() {
+			ui.Column(c).Fill().Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad()).Children(func() {
 				rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
 			})
 		}, int(tc.width), 640, ui.TesterOptions{})

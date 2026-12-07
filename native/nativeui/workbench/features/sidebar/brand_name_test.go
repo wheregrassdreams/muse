@@ -82,7 +82,7 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 			model.VaultName = "muse-lab-brand-fold-20261205"
 			model.Labels = testModel().Labels
 			tt := ui.NewTesterWith(func(c *ui.Context) {
-				ui.Column(c).Fill().Padding(0, sidebarEdgePad()).Children(func() {
+				ui.Column(c).Fill().Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad()).Children(func() {
 					brandRow(c, model, model.Labels, nil, func(Action) {})
 				})
 			}, width, 640, ui.TesterOptions{Dark: true})
@@ -101,8 +101,8 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 					t.Fatalf("width %d ai=%v: the assistant control is missing", width, ai)
 				}
 			}
-			if right := last.X + last.W; right > float32(width)-sidebarEdgePad()+0.5 {
-				t.Fatalf("width %d ai=%v: the cluster ends at %.1f, past the row's %.1f", width, ai, right, float32(width)-sidebarEdgePad())
+			if right := last.X + last.W; right > float32(width)-sidebarTrailingPad()+0.5 {
+				t.Fatalf("width %d ai=%v: the cluster ends at %.1f, past the row's %.1f", width, ai, right, float32(width)-sidebarTrailingPad())
 			}
 			if first.X < 0 {
 				t.Fatalf("width %d ai=%v: the cluster starts before the row", width, ai)
