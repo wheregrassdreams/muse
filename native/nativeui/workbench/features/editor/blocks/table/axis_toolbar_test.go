@@ -272,3 +272,34 @@ func TestAxisToolbarLoneColumnIsDeletable(t *testing.T) {
 		t.Fatal("a partial multi-column selection was guarded")
 	}
 }
+
+// TestAxisToolbarHeaderOnlyTableDeleteRemovesTheTable mirrors the lone-column
+// rule on the row axis: a table with only its header row has no data row the
+// delete could promote, so the row delete is the table delete.
+func TestAxisToolbarHeaderOnlyTableDeleteRemovesTheTable(t *testing.T) {
+	item := boundaryFrame()
+	item.Rows = []float32{0, 120}
+	item.CellCounts = []int{4}
+
+	_, buttons, ok := axisToolbarAnchor(item, toolbarSelection(tablemodel.Rows, 0, 0))
+	if !ok || buttons != 2 {
+		t.Fatalf("header-only row bar = %d buttons (ok=%v), want clear and delete", buttons, ok)
+	}
+
+	host := &testHost{}
+	component := New(host)
+	found := false
+	for _, b := range axisToolbarButtons(component, item, toolbarSelection(tablemodel.Rows, 0, 0)) {
+		if b.ID != "delete" {
+			continue
+		}
+		found = true
+		b.Run()
+	}
+	if !found {
+		t.Fatal("header-only row bar has no delete button")
+	}
+	if len(host.actions) != 1 || host.actions[0].Kind != DeleteTable || host.actions[0].LineStart != item.LineStart {
+		t.Fatalf("header-only row delete = %+v, want DeleteTable on the table", host.actions)
+	}
+}

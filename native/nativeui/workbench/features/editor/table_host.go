@@ -325,11 +325,22 @@ func (h editorTableUIHost) Dispatch(action tableui.Action) (tableui.Result, erro
 	case tableui.DeleteTable:
 		t := e.tableByLineStart(action.LineStart)
 		changed, insertion, err := e.tableController.DeleteTable(editorTableHost{editor: e}, action.LineStart)
-		if changed && (e.leafAt(insertion) == nil || e.leafAt(insertion).lineStart != insertion) {
-			e.tidyEmpty()
-			if e.phantom == nil && t != nil {
-				e.setPhantom(&phantom{at: insertion, post: "\n", before: true, conts: t.conts})
+		if changed {
+			if e.tableSelection != nil && e.tableSelection.lineStart == action.LineStart {
+				// The table the structural selection pointed at is gone, so
+				// the selection and any pending navigation have nothing left
+				// to describe. History already captured the pre-delete state
+				// in this transaction, so Undo restores it.
+				e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+				e.resetTableNavigation()
 			}
+			if e.leafAt(insertion) == nil || e.leafAt(insertion).lineStart != insertion {
+				e.tidyEmpty()
+				if e.phantom == nil && t != nil {
+					e.setPhantom(&phantom{at: insertion, post: "\n", before: true, conts: t.conts})
+				}
+			}
+			e.Session.UpdateLastHistoryAfter()
 		}
 		return tableui.Result{Changed: changed, Insertion: insertion}, err
 	default:
@@ -506,9 +517,14 @@ func (e *Editor) TableCommand(cmd string) {
 	case "rowBelow":
 		action.Kind, action.First = tableui.InsertRowBefore, row+1
 	case "deleteRow":
-		if row == 0 || len(t.tab.rows) <= 1 {
-			return
+		if len(t.tab.rows) <= 1 {
+			// The header is the only row: a table cannot have zero rows, so
+			// deleting that row deletes the table, mirroring the lone column.
+			action.Kind = tableui.DeleteTable
+			break
 		}
+		// Rows are equal, the header included: row zero's delete transfers
+		// the header to the first data row instead of silently doing nothing.
 		action.Kind, action.First, action.Last = tableui.DeleteRows, row, row
 	case "colLeft":
 		action.Kind, action.First = tableui.InsertColumnBefore, col

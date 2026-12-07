@@ -19,6 +19,26 @@ func (e *Editor) tableRegisterForSelection(t *leaf, s *tableSelection) *tablemod
 	return tableui.RegisterForSelection(documentViewForTable(e, t), *selection)
 }
 
+// deleteTableStructure removes a table after a structural delete asked for
+// its last remaining axis — the last column or the last row. The table the
+// selection described is gone, so the structural selection, the bridge and
+// any pending navigation go with it; the host's DeleteTable dispatch does the
+// same for the toolbar and context-menu entries.
+func (e *Editor) deleteTableStructure(lineStart int) bool {
+	result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteTable, LineStart: lineStart})
+	if err != nil || !result.Changed {
+		return false
+	}
+	e.clearTableVirtualEdit()
+	e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+	e.resetTableNavigation()
+	e.vimController().SetLinewise(false)
+	e.setSessionInclusive(false)
+	e.setSessionLinewise(false)
+	e.Session.UpdateLastHistoryAfter()
+	return true
+}
+
 // applyTableSelection performs a row or column edit in one undo step. The
 // parser remains the authority for whether the result is still a GFM table.
 func (e *Editor) applyTableSelection(op string) bool {
@@ -82,6 +102,13 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return false
 	}
 	if s.axis == tableRows || s.axis == tableWhole {
+		if s.axis == tableRows && op == "d" && s.first == 0 && s.last >= len(t.tab.rows)-1 {
+			// A selection covering every row is the table: it has no row
+			// left to serve as the header, so the delete removes the table
+			// structure. This also covers a header-only table, whose only
+			// row is row zero.
+			return e.deleteTableStructure(s.lineStart)
+		}
 		lineIndex := func(row int) int {
 			if row == 0 {
 				return 0
@@ -139,18 +166,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 			// cannot have zero columns, so the delete removes the table
 			// structure rather than asking the column controller for a
 			// zero-column table. This is also the lone column's delete.
-			result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteTable, LineStart: s.lineStart})
-			if err != nil || !result.Changed {
-				return false
-			}
-			e.clearTableVirtualEdit()
-			e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
-			e.resetTableNavigation()
-			e.vimController().SetLinewise(false)
-			e.setSessionInclusive(false)
-			e.setSessionLinewise(false)
-			e.Session.UpdateLastHistoryAfter()
-			return true
+			return e.deleteTableStructure(s.lineStart)
 		}
 		virtualLineStart := t.lineStart
 		virtualRow := max(0, min(s.activeRow, len(t.tab.rows)-1))

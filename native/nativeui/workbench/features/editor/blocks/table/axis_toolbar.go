@@ -117,11 +117,18 @@ func axisColumnCount(item Table) int {
 	return max(len(item.Columns)-1, 0)
 }
 
+// axisRowCount is how many rows the frame describes, the header included:
+// the boundary array runs one past the last row.
+func axisRowCount(item Table) int {
+	return max(len(item.Rows)-1, 0)
+}
+
 // axisToolbarButtonCount is how many buttons the selection's bar carries:
 // a column adds the alignment trio; a delete that would take every column
 // of a table that has more than one is left out, because that table would
-// have no cells left. The lone column keeps its delete: there is no column
-// to preserve, so the button removes the table instead.
+// have no cells left. The lone column, and a table with only its header row,
+// keep their delete: there is no column or data row to preserve, so the
+// button removes the table instead.
 func axisToolbarButtonCount(item Table, sel tablemodel.Selection) int {
 	n := 2 // clear, delete
 	if sel.Axis == tablemodel.Columns {
@@ -161,9 +168,12 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 	}
 	if !axisDeleteGuarded(item, sel) {
 		label, kind := locales.EditorDeleteColumn(), DeleteColumns
-		if sel.Axis == tablemodel.Rows {
+		switch {
+		case sel.Axis == tablemodel.Rows && axisRowCount(item) <= 1:
+			label, kind = locales.EditorDeleteTable(), DeleteTable
+		case sel.Axis == tablemodel.Rows:
 			label, kind = locales.EditorDeleteRow(), DeleteRows
-		} else if axisColumnCount(item) <= 1 {
+		case axisColumnCount(item) <= 1:
 			label, kind = locales.EditorDeleteTable(), DeleteTable
 		}
 		buttons = append(buttons, floattoolbar.Button{
@@ -172,6 +182,13 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 				// The lone column is the table: a zero-column table has no
 				// shape, so its delete takes the table's structure out.
 				if sel.Axis == tablemodel.Columns && axisColumnCount(item) <= 1 {
+					_, _ = c.Dispatch(Action{Kind: DeleteTable, LineStart: item.LineStart})
+					c.host.Focus()
+					return
+				}
+				// The header is the only row: a zero-row table has no shape
+				// either, so its row delete is the table delete too.
+				if sel.Axis == tablemodel.Rows && axisRowCount(item) <= 1 {
 					_, _ = c.Dispatch(Action{Kind: DeleteTable, LineStart: item.LineStart})
 					c.host.Focus()
 					return

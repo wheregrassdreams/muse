@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	tableui "muse/nativeui/workbench/features/editor/blocks/table"
 )
 
 func TestTableStructuralRowDelete(t *testing.T) {
@@ -132,6 +133,116 @@ func TestTableCommandDeleteColOnLoneColumnRemovesTheTable(t *testing.T) {
 	if !h.e.Undo() || h.e.Source() != src {
 		t.Fatalf("undo did not restore the lone-column table: %q", h.e.Source())
 	}
+}
+
+// TestTableCommandDeleteRowTransfersTheHeader pins the row side of the axis
+// alignment: row zero is no longer refused, its delete promotes the first
+// data row into the header, and a header-only table's delete removes the
+// table because a table cannot have zero rows.
+func TestTableCommandDeleteRowTransfersTheHeader(t *testing.T) {
+	const src = "| A |\n| --- |\n| 1 |\n| 2 |\n"
+	h := newHarness(t, src)
+	h.e.layoutIfNeeded()
+	table := documentTestTable(t, h.e)
+	h.caretAt(table.tab.rows[0][0].start)
+	h.e.TableCommand("deleteRow")
+	const want = "| 1 |\n| --- |\n| 2 |\n"
+	if got := h.e.Source(); got != want {
+		t.Fatalf("header-row delete = %q, want the first data row promoted: %q", got, want)
+	}
+	if !h.e.Undo() || h.e.Source() != src {
+		t.Fatalf("undo did not restore the transferred header: %q", h.e.Source())
+	}
+}
+
+func TestTableCommandDeleteRowOnHeaderOnlyRemovesTheTable(t *testing.T) {
+	const src = "| only |\n| --- |\n"
+	h := newHarness(t, src)
+	h.e.layoutIfNeeded()
+	table := documentTestTable(t, h.e)
+	h.caretAt(table.tab.rows[0][0].start)
+	h.e.TableCommand("deleteRow")
+	if got := h.e.Source(); got != "" {
+		t.Fatalf("row delete on a header-only table left %q, want the table removed", got)
+	}
+	if !h.e.Undo() || h.e.Source() != src {
+		t.Fatalf("undo did not restore the header-only table: %q", h.e.Source())
+	}
+}
+
+// TestTableStructuralAllRowsDeleteRemovesTheTable keeps the Vim structural
+// path in step with the row command: deleting every row leaves the table no
+// header to keep, so the selection takes the table itself — including the
+// header-only table, whose only row is row zero.
+func TestTableStructuralAllRowsDeleteRemovesTheTable(t *testing.T) {
+	for name, src := range map[string]string{
+		"header-only": "| only |\n| --- |\n",
+		"all-rows":    "| A |\n| --- |\n| 1 |\n| 2 |\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, src)
+			h.e.layoutIfNeeded()
+			table := documentTestTable(t, h.e)
+			h.e.selectTableAxis(table, tableRows, 0, len(table.tab.rows)-1, false)
+			if !h.e.applyTableSelection("d") {
+				t.Fatal("all-row delete was rejected")
+			}
+			if got := h.e.Source(); got != "" {
+				t.Fatalf("all-row delete left %q, want the table removed", got)
+			}
+			if !h.e.Undo() || h.e.Source() != src {
+				t.Fatalf("undo did not restore the all-row table: %q", h.e.Source())
+			}
+		})
+	}
+}
+
+// TestDeleteTableClearsStructuralSelection covers both entries into a table
+// delete — the axis toolbar's typed action and the context menu's command.
+// Neither may leave a selection pointing at the removed table.
+func TestDeleteTableClearsStructuralSelection(t *testing.T) {
+	const src = "| A |\n| --- |\n| 1 |\n"
+	assertCleared := func(t *testing.T, h *harness) {
+		t.Helper()
+		if h.e.tableSelection != nil || h.e.tableBridge != nil || h.e.tableDocumentRegion != nil {
+			t.Fatalf("delete left stale structure: selection=%+v bridge=%+v region=%+v",
+				h.e.tableSelection, h.e.tableBridge, h.e.tableDocumentRegion)
+		}
+		if n := h.e.tableController.NavigationLen(); n != 0 {
+			t.Fatalf("delete left %d pending table navigations", n)
+		}
+	}
+
+	t.Run("toolbar dispatch", func(t *testing.T) {
+		h := newHarness(t, src)
+		h.e.layoutIfNeeded()
+		table := documentTestTable(t, h.e)
+		h.e.selectTableAxis(table, tableColumns, 0, 0, false)
+		result, err := h.e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteTable, LineStart: table.lineStart})
+		if err != nil || !result.Changed || h.e.Source() != "" {
+			t.Fatalf("delete-table dispatch = %+v, %v; source=%q", result, err, h.e.Source())
+		}
+		assertCleared(t, h)
+		if !h.e.Undo() || h.e.Source() != src {
+			t.Fatalf("undo did not restore the table: %q", h.e.Source())
+		}
+	})
+
+	t.Run("context menu", func(t *testing.T) {
+		h := newHarness(t, src)
+		h.e.layoutIfNeeded()
+		table := documentTestTable(t, h.e)
+		h.e.selectTableAxis(table, tableRows, 1, 1, false)
+		h.caretAt(table.tab.rows[1][0].start)
+		h.e.TableCommand("deleteTable")
+		if got := h.e.Source(); got != "" {
+			t.Fatalf("delete-table command left %q, want the table removed", got)
+		}
+		assertCleared(t, h)
+		if !h.e.Undo() || h.e.Source() != src {
+			t.Fatalf("undo did not restore the table: %q", h.e.Source())
+		}
+	})
 }
 
 func TestOrphanTableHeaderRepair(t *testing.T) {
