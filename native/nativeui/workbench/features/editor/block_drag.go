@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"math"
-
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
@@ -11,6 +9,7 @@ import (
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/dragghost"
 	"muse/nativeui/workbench/framework/zlayers"
 	"muse/theme"
 )
@@ -47,27 +46,28 @@ const (
 	blockGhostAlpha float32 = 0.6
 	// blockGhostOffsetX and blockGhostOffsetY put the ghost just clear of the
 	// pointer, down and to the right, so the hand does not cover its text.
+	// They are the grab dragghost.Carried.Place adds.
 	blockGhostOffsetX float32 = 12
 	blockGhostOffsetY float32 = 8
 	// blockGhostMargin is the least room the ghost keeps from the window's
-	// edge when it is clamped.
-	blockGhostMargin float32 = 8
+	// edge when it is clamped. The value belongs to the framework's policy
+	// table (dragghost.ClampInset); this name stays for the ghost's readers.
+	blockGhostMargin float32 = dragghost.ClampInset
 	// blockGhostFadeH is the band where a block taller than the window fades
 	// out, and blockGhostFadeSteps how many steps the band is done in: the
 	// painter has no alpha ramp, so the last rows of the bitmap are drawn in
 	// slices that thin out.
 	blockGhostFadeH     float32 = 24
 	blockGhostFadeSteps int     = 8
-	// A ghost is capped by what the window can show, not by a fixed size: a
-	// paragraph is as wide as the column and must drag at its own size, while
-	// a code block taller than the window has to shrink to stay legible as a
-	// whole. A table is the exception and never shrinks (blockGhostOverflows).
-	blockGhostShareW float32 = 0.9  // of the window's width
-	blockGhostShareH float32 = 0.85 // of the window's height
+	// A ghost is capped by what the window can show, not by a fixed size.
+	// Which kinds are capped is dragghost.PolicyFor's decision now; these
+	// names keep the numbers the tests and the visual language read.
+	blockGhostShareW float32 = dragghost.ShareW // of the window's width
+	blockGhostShareH float32 = dragghost.ShareH // of the window's height
 	// blockGhostRasterCap is the most a bitmap's larger axis may be, in
 	// pixels: a thumbnail loses nothing below that, and a huge table would
 	// otherwise cost a texture of tens of megabytes.
-	blockGhostRasterCap float32 = 1600
+	blockGhostRasterCap float32 = dragghost.RasterCap
 )
 
 // blockGripDrag is the value a grip drags: the block's first line. A block
@@ -474,19 +474,19 @@ func (e *Editor) blockDragBarView(c *ui.Context) {
 // the block lands than the grid does. Its ghost is neither scaled to the
 // window's share nor kept inside the window: it follows the pointer past the
 // page column and the window's edge, which is where a wide table is read
-// anyway. This is an exception, not the rule; see
-// docs/block-drag-confinement.md.
+// anyway. The kind is asked of dragghost.PolicyFor once, and the framework
+// places the ghost: this function no longer branches on the block type.
 func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
 	box, ok := e.blockGhostBox()
 	if !ok {
 		return
 	}
 	winW, winH := c.Size()
-	free := e.blockGhostOverflows()
-	w, h, scale, cutH := box.W, box.H, float32(1), false
-	if !free {
-		w, h, scale, cutH = blockGhostSize(box.W, box.H, winW, winH)
-	}
+	window := ui.Rect{W: winW, H: winH}
+	pol := dragghost.PolicyFor(e.blockGhostKind())
+	carried := dragghost.Carried{Box: box}
+	size := carried.Fit(window, pol)
+	w, h, scale, cutH := size.W, size.H, size.Scale, size.Cut
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -497,18 +497,17 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 		// new one before the overlay draws it.
 		*g = blockGhost{lineStart: e.blockDrag.from, w: w, h: h, scale: scale, cutH: cutH}
 	}
-	// The ghost follows the pointer, down and to the right. Every block but a
-	// table is kept inside the window.
+	// The ghost follows the pointer, down and to the right; the policy says
+	// whether the window keeps it inside its margin.
 	bounds := page.Bounds()
-	x := bounds.X + px + blockGhostOffsetX
-	y := bounds.Y + py + blockGhostOffsetY
-	if !free {
-		x = max(min(x, winW-w-blockGhostMargin), blockGhostMargin)
-		y = max(min(y, winH-h-blockGhostMargin), blockGhostMargin)
-	}
-	g.rect = ui.Rect{X: x, Y: y, W: w, H: h}
+	rect := carried.Place(
+		dragghost.WinPoint{X: bounds.X + px, Y: bounds.Y + py},
+		dragghost.Point{X: blockGhostOffsetX, Y: blockGhostOffsetY},
+		window, pol,
+	)
+	g.rect = rect
 	zlayers.Build(c, zlayers.BlockToolbar, func() {
-		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
+		ui.Box(c.Key(blockGhostKey)).Absolute().Left(rect.X).Top(rect.Y).Width(rect.W).Height(rect.H).
 			// The block's own pixels, so no border, no radius and no card: at
 			// this alpha the shape of the block is what says it is lifted.
 			Opacity(blockGhostAlpha).IgnoreInput(true).
@@ -516,14 +515,23 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 	})
 }
 
-// blockGhostOverflows reports whether the dragged block's ghost may keep its
-// own size and leave the window: true for a table, and only for a table. A
-// table is a structure, and where its rows and columns fall is what a reader
-// judges the drop by; a scaled-down grid would lose exactly that. Every other
-// block is still capped by the window's share and kept inside its margin (see
-// blockGhostView and docs/block-drag-confinement.md).
-func (e *Editor) blockGhostOverflows() bool {
-	return e.blockGhostTable() != nil
+// blockGhostKind names the block a drag carries for the policy table: the one
+// decision about the ghost's behaviour that is still made from the block's
+// type. A picture is a paragraph block with an image piece in this editor, so
+// it takes the paragraph policy; dragghost.PolicyFor gives it the same one as
+// ImageBlock.
+func (e *Editor) blockGhostKind() dragghost.BlockKind {
+	l := e.blockLeafAt(e.blockDrag.from)
+	if l == nil {
+		return dragghost.ParagraphBlock
+	}
+	switch l.kind {
+	case kTable:
+		return dragghost.TableBlock
+	case kCode:
+		return dragghost.CodeBlock
+	}
+	return dragghost.ParagraphBlock
 }
 
 // blockGhostTable returns the table the drag carries, or nil. A table's ghost
@@ -539,28 +547,16 @@ func (e *Editor) blockGhostTable() *leaf {
 }
 
 // blockGhostSize returns the size a block of w×h shows at as a drag's ghost,
-// the scale its box is shrunk by, and whether the window still cuts it. The
-// cap is the window's share, so a column-wide block keeps its own size in a
-// normal window and only a block too large for the window shrinks; the scale is
-// never more than 1, so a small block is never blown up.
+// the scale its box is shrunk by, and whether the window still cuts it. It is
+// the capped policy's measure (dragghost.PolicyFor for a paragraph, picture or
+// code block); a table is measured by the policy itself, since it is not
+// scaled. The cap is the window's share, so a column-wide block keeps its own
+// size in a normal window and only a block too large for the window shrinks;
+// the scale is never more than 1, so a small block is never blown up.
 func blockGhostSize(w, h, winW, winH float32) (gw, gh, scale float32, cutH bool) {
-	if w <= 0 || h <= 0 {
-		return 0, 0, 0, false
-	}
-	maxW, maxH := blockGhostShareW*winW, blockGhostShareH*winH
-	if maxW <= 0 || maxH <= 0 {
-		return 0, 0, 0, false
-	}
-	scale = min(1, min(maxW/w, maxH/h))
-	gw, gh = w*scale, h*scale
-	// The cap leaves the window's margin on its own; only a window too small
-	// for the cap itself has to cut what it shows.
-	fitW, fitH := winW-2*blockGhostMargin, winH-2*blockGhostMargin
-	if gw > fitW || gh > fitH {
-		gw, gh = min(gw, fitW), min(gh, fitH)
-		cutH = true
-	}
-	return gw, gh, scale, cutH
+	pol := dragghost.PolicyFor(dragghost.ParagraphBlock)
+	size := dragghost.Carried{Box: ui.Rect{W: w, H: h}}.Fit(ui.Rect{W: winW, H: winH}, pol)
+	return size.W, size.H, size.Scale, size.Cut
 }
 
 // blockGhostRaster returns the size a block's bitmap is taken at: the block's
@@ -649,40 +645,23 @@ func (e *Editor) blockGhostSnapshot(p *ui.Painter, ox, oy float32) {
 	// block's own size capped for memory, and painted at that scale, so what
 	// shrinks is the bitmap and not what it holds.
 	area := ui.Rect{X: ox + box.X, Y: oy + box.Y, W: g.w, H: g.h}
-	rw, rh, paintScale := g.w, g.h, float32(1)
+	rw, rh := g.w, g.h
 	if !g.cutH {
 		area.W, area.H = box.W, box.H
 		rw, rh = blockGhostRaster(box.W, box.H)
-		paintScale = rw / box.W
 	}
+	// The factory copies what the box covers, moves it to the bitmap's corner
+	// and clears every clip the frame carried: a table's grid paints inside
+	// the slot that scrolls it, and what the slot cut away is exactly what the
+	// ghost has to show.
 	frame := render.Frame{
 		Revision: e.Session.Revision(),
-		Viewport: ui.Rect{W: area.W, H: area.H},
 		Style:    e.renderStyle(),
-		Behind:   blockGhostOverlays(s.behind, area),
-		Blocks:   blockGhostBlocks(s.blocks, area),
-		InFront:  blockGhostOverlays(s.inFront, area),
+		Behind:   s.behind,
+		Blocks:   s.blocks,
+		InFront:  s.inFront,
 	}
-	if e.blockGhostOverflows() {
-		// A table's grid paints inside the slot that scrolls it, and every
-		// block and rule carries that slot's clip. The ghost is the whole
-		// grid, so the clip must not travel with it into the bitmap: what the
-		// slot cut away is exactly what the table's ghost has to show.
-		unclipBlockGhost(frame.Blocks, frame.Behind, frame.InFront)
-	}
-	cv := ui.NewCanvas(int(math.Ceil(float64(rw))), int(math.Ceil(float64(rh))))
-	cv.Draw(p, func(cp *ui.Painter) {
-		if paintScale == 1 {
-			render.Paint(cp, frame, s.resources.ports())
-			return
-		}
-		// The block is laid out at its own size, so a bitmap capped for
-		// memory is painted through a scale that fits the whole of it.
-		cp.Transform(ui.Scaling(paintScale, paintScale), 0, 0, func() {
-			render.Paint(cp, frame, s.resources.ports())
-		})
-	})
-	g.canvas = cv
+	g.canvas = dragghost.Snap(p, frame, s.resources.ports(), area, rw, rh)
 	g.rasterW, g.rasterH = rw, rh
 }
 
