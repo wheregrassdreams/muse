@@ -74,6 +74,32 @@ func (s *Content) Render(c *ui.Context) {
 	})
 }
 
+// MoveSelection moves the highlight by delta rows, clamped to the list. The
+// arrow keys and the Ctrl+N/P aliases route here through the keys registry, so
+// one action has one implementation.
+func (s *Content) MoveSelection(delta int) {
+	if s == nil || s.closed || delta == 0 || s.rows == nil || s.rows.Len() == 0 {
+		return
+	}
+	s.state.Selected = max(0, min(s.state.Selected+delta, s.rows.Len()-1))
+}
+
+// Selection returns the highlighted row.
+func (s *Content) Selection() int {
+	if s == nil {
+		return 0
+	}
+	return s.state.Selected
+}
+
+// Rows returns the row count the last render projected.
+func (s *Content) Rows() int {
+	if s == nil || s.rows == nil {
+		return 0
+	}
+	return s.rows.Len()
+}
+
 func (s *Content) Close() {
 	if s == nil || s.closed {
 		return

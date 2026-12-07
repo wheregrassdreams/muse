@@ -14,6 +14,7 @@ import (
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/settings"
+	keys "muse/nativeui/workbench/framework/keys"
 	shellui "muse/nativeui/workbench/framework/shell"
 	"muse/stylelab"
 )
@@ -215,12 +216,28 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 	if a == nil || window == nil {
 		return
 	}
+	mygo.App.SetMenu(a.nativeMenu())
+}
+
+// nativeMenu builds the application menu. Every accelerator and every
+// application command click comes from the binding registry: the menu cannot
+// promise a key the router does not run, and cannot run a handler the keyboard
+// and the palette do not share.
+func (a *App) nativeMenu() *mygo.Menu {
+	if a == nil {
+		return nil
+	}
 	click := func(fn func()) func(*mygo.MenuItem, *mygo.Window) {
 		return func(*mygo.MenuItem, *mygo.Window) {
 			fn()
 			a.invalidate()
 		}
 	}
+	// bindingClick runs the exact handler the keyboard and the palette use.
+	bindingClick := func(id keys.ID) func(*mygo.MenuItem, *mygo.Window) {
+		return click(func() { a.invokeBinding(id) })
+	}
+	accelerator := keys.MenuAccelerator
 	edit := func(fn func(noteeditor.FormattingCommands)) func() {
 		return func() {
 			commands := a.noteEditor()
@@ -266,10 +283,10 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		{Label: locales.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
 	}
 	viewItems := []*mygo.MenuItem{
-		{Label: locales.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
+		{Label: locales.MenuFiles(), Accelerator: accelerator("panel.files.toggle"), Click: bindingClick("panel.files.toggle")},
 		{Label: locales.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
-		{Label: locales.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
-		{Label: locales.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
+		{Label: locales.MenuFindDocument(), Accelerator: accelerator("find.document"), Click: bindingClick("find.document")},
+		{Label: locales.MenuSearchWorkspace(), Accelerator: accelerator("find.workspace"), Click: bindingClick("find.workspace")},
 		{Label: locales.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
 		{Label: locales.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
@@ -281,40 +298,39 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		// only place the entry exists. The font rows register into the same
 		// panel, so this is the one window a lab build opens.
 		viewItems = append(viewItems, mygo.Separator(),
-			&mygo.MenuItem{Label: "Style Lab", Accelerator: "CmdOrCtrl+Alt+S", Click: click(a.toggleStyleLabWindow)})
+			&mygo.MenuItem{Label: "Style Lab", Accelerator: accelerator("dev.style-lab"), Click: bindingClick("dev.style-lab")})
 	}
 	viewItems = append(viewItems, mygo.Separator(),
-		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
+		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: accelerator("app.settings"), Click: bindingClick("app.settings")})
 	// Save and Save As write the note the editor holds. They are kept as state
 	// holders so the menu can hide them — and their key equivalents with them —
 	// while the shown document is a picture.
-	saveItem := &mygo.MenuItem{Label: locales.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)}
-	saveAsItem := &mygo.MenuItem{Label: locales.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
-		if a.documentSave != nil {
-			a.documentSave.RequestSaveAs()
-		}
-	})}
+	saveItem := &mygo.MenuItem{Label: locales.MenuSave(), Accelerator: accelerator("file.save"), Click: bindingClick("file.save")}
+	saveAsItem := &mygo.MenuItem{Label: locales.MenuSaveAs(), Accelerator: accelerator("file.save-as"), Click: bindingClick("file.save-as")}
 	a.noteOnlyMenuItems = []*mygo.MenuItem{saveItem, saveAsItem}
-	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+	return mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
-			{Label: locales.MenuNew(), Accelerator: "CmdOrCtrl+N", Click: click(a.newDoc)},
-			{Label: locales.MenuCommandPalette(), Accelerator: "CmdOrCtrl+P", Click: click(a.openCommandPalette)},
-			{Label: locales.MenuWorkspaceSearch(), Accelerator: "CmdOrCtrl+O", Click: click(a.openWorkspaceSearch)},
+			{Label: locales.MenuNew(), Accelerator: accelerator("file.new"), Click: bindingClick("file.new")},
+			{Label: locales.MenuCommandPalette(), Accelerator: accelerator("palette.open"), Click: bindingClick("palette.open")},
+			{Label: locales.MenuWorkspaceSearch(), Accelerator: accelerator("workspace.search"), Click: bindingClick("workspace.search")},
 			{Label: locales.MenuOpen(), Click: click(a.openFileDialog)},
-			{Label: locales.MenuOpenFolder(), Accelerator: "Shift+CmdOrCtrl+O", Click: click(a.openFolderDialog)},
+			{Label: locales.MenuOpenFolder(), Accelerator: accelerator("file.open-folder"), Click: bindingClick("file.open-folder")},
 			mygo.Separator(),
 			saveItem,
 			saveAsItem,
 			{Label: locales.TypeRenameUndo(), Click: click(a.undoTypeRename)},
-			mygo.Separator(), {Role: mygo.RoleClose},
+			mygo.Separator(),
+			// The application owns Close now: it closes the active tab first,
+			// and the last tab closes its window, as browsers and editors do.
+			{Label: locales.CommonClose(), Accelerator: accelerator("tabs.close"), Click: bindingClick("tabs.close")},
 		}},
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.MenuParagraph(), Submenu: paragraph},
 		{Label: locales.MenuFormat(), Submenu: format},
 		{Label: locales.MenuView(), Submenu: viewItems},
 		{Role: mygo.RoleWindowMenu},
-	}))
+	})
 }
 
 // syncNativeNoteCommands hides the File menu's note-only commands while the

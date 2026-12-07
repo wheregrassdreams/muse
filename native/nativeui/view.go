@@ -28,6 +28,7 @@ import (
 	"muse/nativeui/workbench/features/sidebar"
 	tabsui "muse/nativeui/workbench/features/tabs"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
 	"muse/nativeui/workbench/framework/zlayers"
@@ -429,6 +430,8 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if !a.windowHasContent(session) {
 		return
 	}
+	a.applyUIZoom(c)
+	a.routeWindowShortcuts(c)
 	if a.windows != nil && a.windows.HasModal() && c.Shortcut(0, ui.KeyEscape) {
 		if a.windows.HandleEscape() {
 			a.invalidate()
@@ -449,14 +452,19 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 			a.invalidate()
 		}
 	}
-	if !a.hasModalKeyboardOwner() && c.Shortcut(ui.Cmd, ui.KeyO) {
-		a.openWorkspaceSearch()
-	}
 	if a.tickWindow(session) {
 		a.tickSharedState(c)
 	}
 	root := c.Root()
 	root.ObserveInput(func(ev ui.InputEvent) {
+		// Composition state guards bare key bindings; observe it before the
+		// pointer-hiding early return below.
+		switch ev.Kind {
+		case ui.InputCompose:
+			a.imeComposing = true
+		case ui.InputText, ui.InputKeyDown:
+			a.imeComposing = false
+		}
 		// The tree derives its drag from the frame (the rows report the press
 		// and a session settles it), so a release the tree never hears — over
 		// the editor, outside the window, taken by another surface — needs no
@@ -688,7 +696,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
-		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
+		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: keys.Tooltip(toggleTooltip, "panel.files.toggle"), PanelToggleIcon: toggleIcon,
 		InspectorTogglePlacement: activeInspectorTogglePlacement(),
 		InspectorToggleLabel:     locales.PropertyPanelLabel(),
 		InspectorToggleHint:      a.inspectorToggleHint(),

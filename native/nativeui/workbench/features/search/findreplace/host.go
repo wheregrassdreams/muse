@@ -110,6 +110,30 @@ func (h *Host) dispatch(action Action) {
 	}
 }
 
+// Next moves to the next match, wrapping around. It is the same action a
+// result row click performs, so the keyboard and the pointer share one path.
+func (h *Host) Next() { h.step(1) }
+
+// Previous moves to the previous match, wrapping around.
+func (h *Host) Previous() { h.step(-1) }
+
+func (h *Host) step(delta int) {
+	if h == nil || h.ports.Editor == nil || delta == 0 {
+		return
+	}
+	snapshot := h.handle.Snapshot()
+	if len(snapshot.Matches) == 0 {
+		return
+	}
+	index := snapshot.Selected
+	if index < 0 {
+		index = 0
+	} else {
+		index = (index + delta%len(snapshot.Matches) + len(snapshot.Matches)) % len(snapshot.Matches)
+	}
+	h.openMatch(index)
+}
+
 func (h *Host) openMatch(index int) {
 	if h.ports.Editor == nil {
 		return

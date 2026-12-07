@@ -103,6 +103,31 @@ func (c *Controller) Close() error {
 	return nil
 }
 
+// MoveSelection steps the highlighted candidate. It is the action the arrow
+// keys and their Ctrl+N/P aliases bind to.
+func (c *Controller) MoveSelection(delta int) {
+	if c == nil || c.content == nil {
+		return
+	}
+	c.content.MoveSelection(delta)
+}
+
+// Selection reports the highlighted row; tests read it, production never does.
+func (c *Controller) Selection() int {
+	if c == nil || c.content == nil {
+		return 0
+	}
+	return c.content.Selection()
+}
+
+// CandidateCount reports how many rows the open palette is showing.
+func (c *Controller) CandidateCount() int {
+	if c == nil || c.content == nil {
+		return 0
+	}
+	return c.content.Rows()
+}
+
 func (c *Controller) IsOpen() bool {
 	return c != nil && c.options.Windows != nil && !c.handle.IsZero() && c.options.Windows.Contains(c.handle)
 }

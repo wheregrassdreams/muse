@@ -77,6 +77,7 @@ import (
 	commands "muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
+	keys "muse/nativeui/workbench/framework/keys"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
 	overlayui "muse/nativeui/workbench/framework/overlay"
@@ -307,6 +308,16 @@ type App struct {
 	headerFadeCache overflowfade.FadeCache
 	themeApplied    int
 
+	// uiZoom is the window content zoom the view menu and the zoom bindings
+	// change. It is a view preference, not a document property.
+	uiZoom float32
+	// keyboardRouter declares the registry's window-level bindings each
+	// frame; the registry itself is process-wide (keys.Current).
+	keyboardRouter *keys.Router
+	// imeComposing is observed from the root input observer so a bare key
+	// binding cannot fire while an input method is composing.
+	imeComposing bool
+
 	// context panel
 	panel      shellui.Surface
 	panelOpen  bool
@@ -460,6 +471,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		workspaceRestorer:         workspaceapp.NewRestorer(deps.Workspace, deps.WorkspaceEvents),
 		recentItems:               deps.RecentItems,
 		newAgentWorkspace:         deps.NewAgentWorkspace,
+		uiZoom:                    1,
 		panel:                     shellui.SurfaceFiles,
 		focusedPanel:              commands.PanelIDEditor,
 		panelOpen:                 true,
@@ -742,6 +754,9 @@ func NewWithDependencies(deps Dependencies) *App {
 		Invalidate:  a.invalidate,
 	})
 	a.initializeWorkbench()
+	// The one registration site: every menu accelerator, palette hint and
+	// tooltip resolves through the registry installed here.
+	a.installKeyboardRegistry()
 	return a
 }
 
@@ -1850,8 +1865,26 @@ func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
 	}
 }
 
+// paletteBindingIDs maps a palette command onto the binding that owns its
+// action. A palette row, the menu item and the key all land on the same Run.
+var paletteBindingIDs = map[commandpalette.CommandID]keys.ID{
+	commandpalette.DocumentNew:         "file.new",
+	commandpalette.DocumentSave:        "file.save",
+	commandpalette.DocumentSaveAs:      "file.save-as",
+	commandpalette.WorkspaceSearch:     "workspace.search",
+	commandpalette.WorkspaceOpenFolder: "file.open-folder",
+	commandpalette.PanelFiles:          "panel.files.toggle",
+	commandpalette.WorkspaceSearchAll:  "find.workspace",
+	commandpalette.AppSettings:         "app.settings",
+}
+
 func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	if a.imageDocumentOpen() && (id == commandpalette.DocumentSave || id == commandpalette.DocumentSaveAs) {
+		return
+	}
+	if bindingID, ok := paletteBindingIDs[id]; ok {
+		a.invokeBinding(bindingID)
+		a.invalidate()
 		return
 	}
 	switch id {
