@@ -1,6 +1,7 @@
 package inputadapter
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -33,5 +34,38 @@ func TestShortcutRespectsPlatformCommandKey(t *testing.T) {
 	}
 	if got := Shortcut(text.KeyEvent{Key: "Z", Modifiers: text.ModControl}, true); got != ShortcutNone {
 		t.Fatalf("control-z on mac = %v", got)
+	}
+}
+
+// TestEditorTableAndDispatchAgree pins that the table is the dispatch: every
+// row, synthesized as a key event for its platform, resolves to its command.
+func TestEditorTableAndDispatchAgree(t *testing.T) {
+	for _, isMac := range []bool{true, false} {
+		for _, spec := range Shortcuts() {
+			if spec.MacOnly && !isMac || spec.OtherOS && isMac {
+				continue
+			}
+			var mods text.Modifiers
+			if spec.AltFirst {
+				mods |= text.ModAlt
+			}
+			switch {
+			case strings.Contains(spec.Chord, "CmdOrCtrl"):
+				if isMac {
+					mods |= text.ModMeta
+				} else {
+					mods |= text.ModControl
+				}
+			case strings.Contains(spec.Chord, "Ctrl+"):
+				mods |= text.ModControl
+			}
+			if strings.Contains(spec.Chord, "Shift") {
+				mods |= text.ModShift
+			}
+			event := text.KeyEvent{Key: chordKey(spec.Chord), Modifiers: mods}
+			if got := Shortcut(event, isMac); got != spec.Command {
+				t.Fatalf("Shortcut(%q, isMac=%v) = %v, want %v", spec.Chord, isMac, got, spec.Command)
+			}
+		}
 	}
 }
