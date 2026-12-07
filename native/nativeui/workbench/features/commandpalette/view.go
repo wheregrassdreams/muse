@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/search/quickopen"
 	"muse/theme"
 )
@@ -17,7 +18,10 @@ type CommandID string
 type Command struct {
 	ID   CommandID
 	Name string
-	Hint string
+	// HintID names the binding whose display chord the row shows. The row
+	// never stores a chord string: the platform-correct text comes from the
+	// registry, and an empty ID means the command has no shortcut.
+	HintID keys.ID
 }
 
 // filter ranks registered commands for the panel query.
@@ -62,6 +66,15 @@ type Action struct {
 	Query string
 	Index int
 	ID    CommandID
+}
+
+// commandHint resolves a row's binding hint. An empty ID means the command
+// has no shortcut: it is a fact, not a missing registration.
+func commandHint(id keys.ID) string {
+	if id == "" {
+		return ""
+	}
+	return keys.Hint(id)
 }
 
 // state owns the command palette's transient presentation state. The root
@@ -170,9 +183,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				}
 				row.Children(func() {
 					ui.Text(c, command.Name).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…")
-					if command.Hint != "" {
+					if hint := commandHint(command.HintID); hint != "" {
 						ui.Spacer(c)
-						ui.Text(c, command.Hint).FontSize(10.5).TextColor(t.TextMuted)
+						ui.Text(c, hint).FontSize(10.5).TextColor(t.TextMuted)
 					}
 				})
 				row.OnClick(func() { dispatchAction(dispatch, Action{Kind: Execute, ID: command.ID}) })

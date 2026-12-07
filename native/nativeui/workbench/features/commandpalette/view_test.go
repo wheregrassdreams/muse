@@ -13,7 +13,7 @@ import (
 func TestQueryNavigationExecutionAndDismissAreTypedActions(t *testing.T) {
 	model := ViewModel{Commands: []Command{
 		{ID: "open", Name: "Open File"},
-		{ID: "save", Name: "Save Note", Hint: "⌘S"},
+		{ID: "save", Name: "Save Note", HintID: "file.save"},
 	}}
 	var actions []Action
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -63,7 +63,7 @@ func TestEmptyCommandListShowsNoMatchAndSubmitDismisses(t *testing.T) {
 
 func TestFilterRanksCommandsByQueryAndPreservesRegistrationForEmptyQuery(t *testing.T) {
 	commands := []Command{
-		{ID: "create", Name: "Create Document", Hint: "⌘N"},
+		{ID: "create", Name: "Create Document", HintID: "file.new"},
 		{ID: "settings", Name: "Open Settings"},
 		{ID: "search", Name: "Search Workspace"},
 	}

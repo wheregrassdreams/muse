@@ -28,19 +28,19 @@ const (
 // the caller only supplies cross-feature capability facts.
 func Catalog(assistantEnabled bool) []Command {
 	commands := []Command{
-		{ID: DocumentNew, Name: locales.DocumentNew(), Hint: "⌘N"},
-		{ID: DocumentSave, Name: locales.MenuSave(), Hint: "⌘S"},
-		{ID: DocumentSaveAs, Name: locales.CommonSaveAs(), Hint: "⇧⌘S"},
-		{ID: WorkspaceSearch, Name: locales.MenuWorkspaceSearch(), Hint: "⌘O"},
+		{ID: DocumentNew, Name: locales.DocumentNew(), HintID: "file.new"},
+		{ID: DocumentSave, Name: locales.MenuSave(), HintID: "file.save"},
+		{ID: DocumentSaveAs, Name: locales.CommonSaveAs(), HintID: "file.save-as"},
+		{ID: WorkspaceSearch, Name: locales.MenuWorkspaceSearch(), HintID: "workspace.search"},
 		{ID: WorkspaceQuickOpen, Name: locales.WorkspaceQuickOpenPath()},
 		{ID: DocumentOpenFile, Name: locales.CommonOpenFile()},
-		{ID: WorkspaceOpenFolder, Name: locales.CommonOpenFolder(), Hint: "⇧⌘O"},
+		{ID: WorkspaceOpenFolder, Name: locales.CommonOpenFolder(), HintID: "file.open-folder"},
 		{ID: WorkspaceNewFile, Name: locales.PaletteNewFile()},
 		{ID: WorkspaceNewFolder, Name: locales.PaletteNewFolder()},
-		{ID: PanelFiles, Name: locales.WorkspaceFilePanel()},
+		{ID: PanelFiles, Name: locales.WorkspaceFilePanel(), HintID: "panel.files.toggle"},
 		{ID: PanelOutline, Name: locales.WorkspaceOutlinePanel()},
-		{ID: WorkspaceSearchAll, Name: locales.MenuSearchWorkspace(), Hint: "⇧⌘F"},
-		{ID: AppSettings, Name: locales.MenuSettings()},
+		{ID: WorkspaceSearchAll, Name: locales.MenuSearchWorkspace(), HintID: "find.workspace"},
+		{ID: AppSettings, Name: locales.MenuSettings(), HintID: "app.settings"},
 	}
 	if assistantEnabled {
 		commands = append(commands, Command{ID: PanelAssistant, Name: locales.AiAssistantPanel()})
