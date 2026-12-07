@@ -90,7 +90,12 @@ func gripClusters(img *image.RGBA, r image.Rectangle) []image.Rectangle {
 }
 
 // lightClusters groups the bright pixels inside r: the handle's plate is the
-// accent colour now, so its dots are the light marks on it.
+// accent colour now, so its dots are the light marks on it. The dots are
+// white but only 2 DIP across and round, so antialiasing leaves no pixel at
+// full ink: over the accent plate (37,99,235) the lightest dot pixel measures
+// about (193,210,249). The cutoff sits under that and far over the plate, so
+// each dot still counts as one 2×2 mark — a >200 cutoff can never match and
+// counted zero dots.
 func lightClusters(img *image.RGBA, r image.Rectangle) []image.Rectangle {
 	var out []image.Rectangle
 	seen := map[image.Point]bool{}
@@ -99,7 +104,7 @@ func lightClusters(img *image.RGBA, r image.Rectangle) []image.Rectangle {
 			return false
 		}
 		c := img.RGBAAt(p.X, p.Y)
-		return c.R > 200 && c.G > 200 && c.B > 200
+		return c.R > 190 && c.G > 190 && c.B > 190
 	}
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
@@ -256,31 +261,63 @@ func sameRGBA(pixel color.RGBA, c ui.Color) bool {
 	return pixel.R == c.R && pixel.G == c.G && pixel.B == c.B && pixel.A == c.A
 }
 
-// TestDraggedGhostOriginKeepsBandsLargerThanTheViewportFollowingThePointer
-// pins the overflow rule for axis ghosts: a whole column is as tall as its
-// table and a whole row as wide, so a ghost that does not fit must still ride
-// under the pointer instead of collapsing onto the viewport's edge. The old
-// clamped placement put such a column at gy=-408 (above the page) and a wide
-// row at gx=-208 (left of the page).
-func TestDraggedGhostOriginKeepsBandsLargerThanTheViewportFollowingThePointer(t *testing.T) {
+// TestDraggedGhostOriginFollowsThePointerAtEveryBandSize pins the band
+// ghost's rule: it is the table's structure under the hand, so its origin is
+// the pointer's window position plus the grab offset, at any scroll and any
+// band size, and it may overflow the viewport and the page. An earlier version
+// kept the old inset clamp whenever the band fit the viewport, which pinned a
+// tall column to viewport.H-ghostH-8 — up to 339 DIP from the pointer — and
+// read as the ghost coming off the hand. The table's block ghost already lets
+// a table overflow, and a band follows the same rule; the fits-clamp assertion
+// is therefore revoked, not relaxed.
+func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	item := boundaryFrame()
+	// The editor's page height, in window space: 700 DIP, as in the report.
+	viewport := ui.Rect{X: 100, Y: 0, W: 600, H: 700}
 
-	// A column band taller than the viewport: grabbed at its own first column
-	// boundary and top edge, so the ghost's top follows the pointer exactly
-	// and its bottom is allowed past the viewport.
-	column := DragPreview{
+	// A whole column of a 13-row table: 445.12 DIP tall, so it fits the
+	// viewport but not under a pointer at 586 or 386 — exactly the shape the
+	// fits-clamp used to pin at 246.88.
+	tall := DragPreview{
 		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
-		GhostW: 100, GhostH: 900, StartX: 140, StartY: 40, Moving: true,
+		GhostW: 273.33, GhostH: 445.12, StartX: 140, StartY: 40, Moving: true,
 	}
-	gx, gy := draggedGhostOrigin(previewViewport, Point{X: 300, Y: 220}, item, column, 0)
-	if gy != 320 {
-		t.Fatalf("tall column ghost gy = %v, want the pointer's own y 320 (not the viewport top %v)", gy, previewViewport.Y+8)
+	for _, tc := range []struct {
+		name              string
+		scrollY, pointerY float32
+	}{
+		{"tall band, scroll 0", 0, 586},
+		{"tall band, scroll 200", 200, 386},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The pointer arrives in document space: the window point plus
+			// the scroll, less the page's own top.
+			pointer := Point{X: 300, Y: tc.pointerY + tc.scrollY - viewport.Y}
+			gx, gy := draggedGhostOrigin(viewport, pointer, item, tall, tc.scrollY)
+			// grabY is 0: the press was at the band's top edge.
+			if math.Abs(float64(gy-tc.pointerY)) > 0.5 {
+				t.Fatalf("tall column ghost gy = %v, want the pointer's window y %v (scroll %v); the old clamp said %v",
+					gy, tc.pointerY, tc.scrollY, viewport.Y+viewport.H-tall.GhostH-8)
+			}
+			if gx != 300 {
+				t.Fatalf("tall column ghost gx = %v, want 300", gx)
+			}
+			if gy+tall.GhostH <= viewport.Y+viewport.H {
+				t.Fatalf("tall column ghost bottom = %v, want it allowed past the viewport bottom %v",
+					gy+tall.GhostH, viewport.Y+viewport.H)
+			}
+		})
 	}
-	if gy+column.GhostH <= previewViewport.Y+previewViewport.H {
-		t.Fatalf("tall column ghost bottom = %v, want it allowed past the viewport bottom %v", gy+column.GhostH, previewViewport.Y+previewViewport.H)
+
+	// A small band near the page's bottom edge follows too: the old clamp
+	// pulled it up to 589.28 so its bottom stayed in the viewport.
+	small := DragPreview{
+		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
+		GhostW: 100, GhostH: 102.72, StartX: 140, StartY: 40, Moving: true,
 	}
-	if gx != 300 {
-		t.Fatalf("tall column ghost gx = %v, want 300", gx)
+	gx, gy := draggedGhostOrigin(viewport, Point{X: 300, Y: 600}, item, small, 0)
+	if math.Abs(float64(gy-600)) > 0.5 || gx != 300 {
+		t.Fatalf("small column ghost origin = (%v,%v), want (300,600): the pointer's own place", gx, gy)
 	}
 
 	// The row mirror: a band wider than the viewport keeps following the
@@ -289,25 +326,15 @@ func TestDraggedGhostOriginKeepsBandsLargerThanTheViewportFollowingThePointer(t 
 		LineStart: 3, Axis: tablemodel.Rows, First: 0, Last: 0,
 		GhostW: 900, GhostH: 40, StartX: 40, StartY: 80, Moving: true,
 	}
-	gx, gy = draggedGhostOrigin(previewViewport, Point{X: 700, Y: 250}, item, row, 0)
+	gx, gy = draggedGhostOrigin(viewport, Point{X: 700, Y: 250}, item, row, 0)
 	if gx != 800 {
-		t.Fatalf("wide row ghost gx = %v, want the pointer's own x 800 (not the viewport left %v)", gx, previewViewport.X+8)
+		t.Fatalf("wide row ghost gx = %v, want the pointer's own x 800 (grab 0)", gx)
 	}
-	if gx+row.GhostW <= previewViewport.X+previewViewport.W {
-		t.Fatalf("wide row ghost right = %v, want it allowed past the viewport right %v", gx+row.GhostW, previewViewport.X+previewViewport.W)
+	if math.Abs(float64(gy-210)) > 0.5 {
+		t.Fatalf("wide row ghost gy = %v, want the pointer's 250 less its grab y 40", gy)
 	}
-	if gy != 310 {
-		t.Fatalf("wide row ghost gy = %v, want 310", gy)
-	}
-
-	// A band that does fit keeps the old inset clamp on both axes, so the
-	// pointer cannot drag it off the page it fits on.
-	fit := DragPreview{
-		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
-		GhostW: 100, GhostH: 40, StartX: 140, StartY: 40, Moving: true,
-	}
-	gx, gy = draggedGhostOrigin(previewViewport, Point{X: 2000, Y: 2000}, item, fit, 0)
-	if gx != previewViewport.X+previewViewport.W-fit.GhostW-8 || gy != previewViewport.Y+previewViewport.H-fit.GhostH-8 {
-		t.Fatalf("fitting ghost origin = (%v,%v), want the inset-clamped corner", gx, gy)
+	if gx+row.GhostW <= viewport.X+viewport.W {
+		t.Fatalf("wide row ghost right = %v, want it allowed past the viewport right %v",
+			gx+row.GhostW, viewport.X+viewport.W)
 	}
 }

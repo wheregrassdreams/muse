@@ -339,12 +339,13 @@ func dragGrabOffset(item Table, drag DragPreview) (dx, dy float32, ok bool) {
 }
 
 // draggedGhostOrigin is where the carried band's ghost stands, in window
-// space. The ghost keeps the press's place under the pointer, as a block
-// drag's does. A band can be larger than the viewport it is carried over — a
-// whole column is as tall as its table — and clamping such a ghost into the
-// viewport would collapse its position onto an edge, so an axis that does not
-// fit is left unclamped and allowed to overflow the page, following the same
-// overflow rule the table itself follows.
+// space: the pointer's place less the grab offset, at any band size and any
+// scroll. The ghost is the band under the hand, so it is never clamped into
+// the viewport — a whole column can be taller than the room the pointer has
+// below it, and pinning the ghost to an edge to keep it inside would leave it
+// up to hundreds of DIP away from the hand, reading as if it had come loose.
+// A table's block ghost already overflows the page; its bands follow the same
+// rule.
 func draggedGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32) (gx, gy float32) {
 	dx, dy := handleGhostOffsetX, handleGhostOffsetY
 	if grabX, grabY, ok := dragGrabOffset(item, drag); ok {
@@ -354,12 +355,6 @@ func draggedGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPr
 	// once, here, where the ghost is placed in window space.
 	gx = viewport.X + pointer.X - dx
 	gy = viewport.Y + pointer.Y - scrollY - dy
-	if drag.GhostW <= viewport.W-2*handleGhostInset {
-		gx = min(max(gx, viewport.X+handleGhostInset), viewport.X+viewport.W-drag.GhostW-handleGhostInset)
-	}
-	if drag.GhostH <= viewport.H-2*handleGhostInset {
-		gy = min(max(gy, viewport.Y+handleGhostInset), viewport.Y+viewport.H-drag.GhostH-handleGhostInset)
-	}
 	return gx, gy
 }
 
@@ -375,10 +370,6 @@ const (
 	handleGhostOffsetX float32 = 18
 	handleGhostOffsetY float32 = 16
 	handleGhostAlpha   float32 = 0.6
-	// handleGhostInset is the margin a ghost that fits keeps inside the
-	// viewport; one that does not fit is not clamped at all (see
-	// draggedGhostOrigin).
-	handleGhostInset float32 = 8
 )
 
 // tableGhostKey keys a drag's floating copy of the band it carries.
