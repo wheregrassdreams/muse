@@ -265,19 +265,10 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 		// The band itself follows the hand, ghosted, exactly as a carried block
 		// does: the pixels are the host's, the place is the pointer's.
 		if drag.Ghost != nil && drag.GhostW > 0 && drag.GhostH > 0 {
-			// The band is carried by the point it was grabbed at: the ghost
-			// keeps the press's place inside itself under the pointer, so it
-			// reads as the same band under the same hand, not as a copy that
-			// jumped away from the cursor.
-			dx, dy := handleGhostOffsetX, handleGhostOffsetY
-			if grabX, grabY, ok := dragGrabOffset(item, drag); ok {
-				dx, dy = grabX, grabY
-			}
 			// The pointer arrives in document space (it is what the cell hit
-			// test reads), so the page's scroll comes off once, here, where
-			// the overlay is placed in window space.
-			gx := min(max(viewport.X+pointer.X-dx, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
-			gy := min(max(viewport.Y+pointer.Y-scrollY-dy, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
+			// test reads), so the page's scroll comes off once, in the
+			// origin, where the overlay is placed in window space.
+			gx, gy := draggedGhostOrigin(viewport, pointer, item, drag, scrollY)
 			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
 			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
@@ -347,6 +338,31 @@ func dragGrabOffset(item Table, drag DragPreview) (dx, dy float32, ok bool) {
 	return drag.StartX - (item.Bounds.X + item.Columns[drag.First] - item.HorizontalOffset), drag.StartY - item.Bounds.Y, true
 }
 
+// draggedGhostOrigin is where the carried band's ghost stands, in window
+// space. The ghost keeps the press's place under the pointer, as a block
+// drag's does. A band can be larger than the viewport it is carried over — a
+// whole column is as tall as its table — and clamping such a ghost into the
+// viewport would collapse its position onto an edge, so an axis that does not
+// fit is left unclamped and allowed to overflow the page, following the same
+// overflow rule the table itself follows.
+func draggedGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32) (gx, gy float32) {
+	dx, dy := handleGhostOffsetX, handleGhostOffsetY
+	if grabX, grabY, ok := dragGrabOffset(item, drag); ok {
+		dx, dy = grabX, grabY
+	}
+	// The pointer arrives in document space, so the page's scroll comes off
+	// once, here, where the ghost is placed in window space.
+	gx = viewport.X + pointer.X - dx
+	gy = viewport.Y + pointer.Y - scrollY - dy
+	if drag.GhostW <= viewport.W-2*handleGhostInset {
+		gx = min(max(gx, viewport.X+handleGhostInset), viewport.X+viewport.W-drag.GhostW-handleGhostInset)
+	}
+	if drag.GhostH <= viewport.H-2*handleGhostInset {
+		gy = min(max(gy, viewport.Y+handleGhostInset), viewport.Y+viewport.H-drag.GhostH-handleGhostInset)
+	}
+	return gx, gy
+}
+
 // tableHeldKey keys the plate a drag keeps in its hand.
 type tableHeldKey struct {
 	scopeID   uint64
@@ -359,6 +375,10 @@ const (
 	handleGhostOffsetX float32 = 18
 	handleGhostOffsetY float32 = 16
 	handleGhostAlpha   float32 = 0.6
+	// handleGhostInset is the margin a ghost that fits keeps inside the
+	// viewport; one that does not fit is not clamped at all (see
+	// draggedGhostOrigin).
+	handleGhostInset float32 = 8
 )
 
 // tableGhostKey keys a drag's floating copy of the band it carries.
