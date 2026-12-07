@@ -3,8 +3,14 @@ package thumbnail
 import (
 	"bytes"
 	"container/list"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"image"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"math"
 	"path/filepath"
 	"strings"
@@ -54,6 +60,26 @@ const (
 	maxDecodeWidth = 512
 	minEdge        = 16
 	maxEdge        = 128
+
+	// encodedThumbnailVersion is part of every persistent key. Bump it when
+	// the encoded bytes or their meaning change (a new quality, colour policy,
+	// or crop rule), so an older launch's blobs are misses rather than being
+	// decoded as if they followed the current rule.
+	encodedThumbnailVersion = "muse-thumbnail-v1"
+	// jpegQuality is the persistent JPEG quality. At 28 px a photograph is
+	// ~0.9 KB at q85; a lower quality is visibly blocky even at icon size and
+	// a higher one spends bytes the slot cannot show.
+	jpegQuality = 85
+	// pngColorLimit decides when an opaque thumbnail is encoded as PNG: a
+	// picture with at most this many colours at icon size is graphic/text,
+	// where JPEG ringing is visible, and PNG is also smaller (a screenshot is
+	// ~0.2 KB against ~1.3 KB JPEG at 64 px). Above it, an opaque picture is a
+	// photo and JPEG q85 wins by several times.
+	pngColorLimit = 256
+	// maxEncodedThumbnailBytes bounds one blob read from the cache. Even a
+	// 128 px RGBA PNG is far below this; a larger file is corrupt or legacy
+	// and must fall back to the source instead of being loaded into memory.
+	maxEncodedThumbnailBytes = 512 << 10
 )
 
 // Source names one version of a picture. Path is what is read; ModTime and
@@ -71,6 +97,16 @@ type Source struct {
 	Size    int64
 }
 
+// CacheStore persists encoded thumbnails between launches and memory-LRU
+// evictions. Keys are 64 hexadecimal characters and contain no source path;
+// implementations own the directory, permissions, atomic write, and quota.
+// A nil Cache disables persistence, leaving the in-memory store unchanged.
+type CacheStore interface {
+	Read(key string) ([]byte, error)
+	Write(key string, data []byte) error
+	Delete(key string) error
+}
+
 // Options configure a Store.
 type Options struct {
 	// Files is the consumer-owned local filesystem capability. Required when a
@@ -79,6 +115,10 @@ type Options struct {
 	// Decode makes a square picture of edge pixels from path. It runs on a
 	// worker. Nil uses DecodeSquare with Files.
 	Decode func(path string, edge int) (image.Image, error)
+	// Cache persists the encoded thumbnail for a content key. It is read and
+	// written on the decode worker, never on the frame path. Nil keeps the
+	// store in memory only.
+	Cache CacheStore
 	// OnReady is called after a thumbnail becomes drawable, so the host can
 	// request the frame that shows it. It may run on a worker goroutine.
 	OnReady func()
@@ -99,22 +139,27 @@ type Options struct {
 type Store struct {
 	files       images.LocalFiles
 	decode      func(path string, edge int) (image.Image, error)
+	cache       CacheStore
 	onReady     func()
 	maxEntries  int
 	maxPixels   int64
 	maxInflight int
 	revalidate  time.Duration
 
-	mu       sync.Mutex
-	paths    map[string]*pathState
-	entries  map[key]*entry
-	lru      list.List
-	pixels   int64
-	inflight int
-	decodes  int64
-	resolves int64
-	hits     int64
-	requests int64
+	mu         sync.Mutex
+	paths      map[string]*pathState
+	entries    map[key]*entry
+	lru        list.List
+	pixels     int64
+	inflight   int
+	decodes    int64
+	resolves   int64
+	hits       int64
+	requests   int64
+	diskHits   int64
+	diskMisses int64
+	diskWrites int64
+	diskBytes  int64
 }
 
 type key struct {
@@ -148,6 +193,7 @@ func NewStore(opts Options) *Store {
 	s := &Store{
 		files:       opts.Files,
 		decode:      opts.Decode,
+		cache:       opts.Cache,
 		onReady:     opts.OnReady,
 		maxEntries:  opts.MaxEntries,
 		maxPixels:   opts.MaxPixels,
@@ -212,9 +258,9 @@ type Stats struct {
 	Entries int
 	Pixels  int64
 	Ready   int
-	// Decodes counts loader calls, one per content key that had to be decoded.
-	// Thumbnail calls that hit the cache do not add to it, which is what makes
-	// "asked once per path+modtime" observable.
+	// Decodes counts cold source decodes, one per content key that had to be
+	// read and decoded. A memory hit and a persistent-blob hit do not add to
+	// it, which is what makes "asked once per path+modtime" observable.
 	Decodes int64
 	// Resolves counts stat rounds started by a Source without a ModTime.
 	Resolves int64
@@ -224,6 +270,14 @@ type Stats struct {
 	// store cannot thumbnail: a caller that must not ask (a Markdown row)
 	// is visible here even though it starts no work and leaves no entry.
 	Requests int64
+	// DiskHits and DiskMisses count persistent-cache lookups made on workers.
+	// A miss need not start a full decode: another path may already share the
+	// content key in memory. DiskWrites counts encoded blobs stored, and
+	// DiskBytes is the encoded size of those writes, not the retained pixels.
+	DiskHits   int64
+	DiskMisses int64
+	DiskWrites int64
+	DiskBytes  int64
 }
 
 // Stats returns a snapshot of the store's counters.
@@ -242,6 +296,8 @@ func (s *Store) Stats() Stats {
 	return Stats{
 		Entries: len(s.entries), Pixels: s.pixels, Ready: ready,
 		Decodes: s.decodes, Resolves: s.resolves, Hits: s.hits, Requests: s.requests,
+		DiskHits: s.diskHits, DiskMisses: s.diskMisses,
+		DiskWrites: s.diskWrites, DiskBytes: s.diskBytes,
 	}
 }
 
@@ -388,10 +444,7 @@ func (s *Store) startDecode(path string, e *entry) {
 			s.mu.Unlock()
 			s.wake()
 		}()
-		s.mu.Lock()
-		s.decodes++
-		s.mu.Unlock()
-		img, err := s.decode(path, e.key.edge)
+		img, err := s.load(path, e.key)
 		s.mu.Lock()
 		current := s.entries[e.key]
 		if current != e {
@@ -478,6 +531,250 @@ func (s *Store) decodeFile(path string, edge int) (image.Image, error) {
 	return DecodeSquare(data, edge)
 }
 
+// load resolves one content key from the persistent cache or the source. It
+// always runs on a decode worker, so neither the disk read nor the cold
+// full-plane decode touches the frame path. On a cold miss the encoded blob
+// is written before the entry is published; the write is part of this worker
+// turn rather than a second goroutine whose lifetime the store would have to
+// own. At 28 px the whole encode+write is well under a millisecond against a
+// 70-100 ms source decode.
+func (s *Store) load(path string, k key) (image.Image, error) {
+	cacheKey := ""
+	if s.cache != nil {
+		cacheKey = s.cacheKey(path, k)
+	}
+	if cacheKey != "" {
+		if data, err := s.cache.Read(cacheKey); err == nil {
+			if img := decodeCachedThumbnail(data, k.edge); img != nil {
+				s.mu.Lock()
+				s.diskHits++
+				s.mu.Unlock()
+				return img, nil
+			}
+			// A truncated, corrupt, or older-policy blob must never be drawn
+			// or keep shadowing the source; replace it with a fresh encode.
+			_ = s.cache.Delete(cacheKey)
+		}
+		s.mu.Lock()
+		s.diskMisses++
+		s.mu.Unlock()
+	}
+	s.mu.Lock()
+	s.decodes++
+	s.mu.Unlock()
+	img, err := s.decode(path, k.edge)
+	if err != nil || img == nil {
+		return img, err
+	}
+	if cacheKey != "" {
+		// The key names an edge×edge square. A custom decoder is expected to
+		// return one already; normalise rather than store a blob whose box
+		// would be rejected as legacy on the next launch.
+		stored := img
+		if b := img.Bounds(); b.Dx() != k.edge || b.Dy() != k.edge {
+			stored = Square(img, k.edge)
+		}
+		if blob, err := encodeThumbnail(stored); err == nil && len(blob) <= maxEncodedThumbnailBytes {
+			if err := s.cache.Write(cacheKey, blob); err == nil {
+				s.mu.Lock()
+				s.diskWrites++
+				s.diskBytes += int64(len(blob))
+				s.mu.Unlock()
+			}
+		}
+	}
+	return img, nil
+}
+
+// cacheKey hashes the source identity, its modification stamp, the requested
+// pixel box, and the encoding policy. It is deliberately not a hash of the
+// file bytes: hashing a 4000x3000 JPEG per request would cost more than the
+// decode the cache exists to avoid, and mtime+size already change when a file
+// is replaced. The resolved path keeps two files with identical stamps apart
+// (on a filesystem that only records whole seconds, for example), while
+// EvalSymlinks keeps a symlink and its target on one key. A data URL is
+// skipped rather than copied into a key; remote URLs are hashed as their own
+// identity, even though this store's decoder is local-only.
+func (s *Store) cacheKey(path string, k key) string {
+	identity := strings.TrimSpace(path)
+	if identity == "" {
+		return ""
+	}
+	lower := strings.ToLower(identity)
+	if strings.HasPrefix(lower, "data:") {
+		return ""
+	}
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		if abs, err := filepath.Abs(identity); err == nil {
+			identity = abs
+		}
+		identity = filepath.Clean(identity)
+		if s.files != nil {
+			if resolved, err := s.files.EvalSymlinks(identity); err == nil && resolved != "" {
+				identity = filepath.Clean(resolved)
+			}
+		}
+	}
+	h := sha256.New()
+	h.Write([]byte(encodedThumbnailVersion))
+	var word [8]byte
+	writeUint64 := func(v uint64) {
+		binary.BigEndian.PutUint64(word[:], v)
+		h.Write(word[:])
+	}
+	writeUint64(uint64(len(identity)))
+	h.Write([]byte(identity))
+	writeUint64(uint64(k.mod))
+	writeUint64(uint64(k.size))
+	writeUint64(uint64(k.edge))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// decodeCachedThumbnail decodes one small square blob. image.Decode returns
+// the first frame of an animated GIF, matching the still-only source rule. A
+// blob whose box differs from the requested edge is legacy or stale, not a
+// thumbnail under this key, so the caller deletes it and re-decodes the source.
+func decodeCachedThumbnail(data []byte, edge int) image.Image {
+	if len(data) == 0 || len(data) > maxEncodedThumbnailBytes {
+		return nil
+	}
+	// Validate the header before decoding: a corrupt file must not turn into a
+	// decompression bomb just because it is in the cache directory.
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width <= 0 || config.Height <= 0 ||
+		config.Width > maxDecodeWidth || config.Height > maxDecodeWidth {
+		return nil
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil || img == nil {
+		return nil
+	}
+	b := img.Bounds()
+	if b.Dx() != edge || b.Dy() != edge {
+		return nil
+	}
+	// The blob is already the requested square. Avoid the resampler's scratch
+	// buffers; only the RGBA upload copy remains.
+	if rgba, ok := img.(*image.RGBA); ok {
+		return rgba
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, edge, edge))
+	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Src)
+	return dst
+}
+
+// encodeThumbnail chooses the smallest lossless-or-near-lossless encoding for
+// one square:
+//
+//   - any translucent pixel -> PNG, because JPEG has no alpha;
+//   - an opaque picture with at most pngColorLimit colours -> PNG, which is
+//     both smaller and free of ringing around text and UI edges;
+//   - anything else -> JPEG q85, where a photo costs ~0.9 KB at 28 px and
+//     ~1.6 KB at 64 px.
+//
+// The rule depends on the decoded pixels, not the file extension, so a
+// screenshot saved as JPEG still gets PNG and an opaque PNG photo gets JPEG.
+// Counting colours stays well under a millisecond once per cold miss, against
+// the tens of milliseconds the source decode already spent.
+//
+// Measured at 28/48/56/64/80 px with synthetic content: smooth photo JPEG
+// 0.9/1.2/1.5/1.6/2.0 KB (a high-frequency test photo is 1.2/1.9/2.7/3.0 KB
+// at 28/48/56/64); screenshot PNG 0.14/0.18/0.19/0.22/0.24 KB; alpha gradient
+// PNG 1.8/4.4/5.9/7.3/10.4 KB, a flat alpha logo 0.4/0.6/0.7/0.8 KB. A 64 px
+// alpha gradient is the one case above the 6 KB target; PNG is still the only
+// lossless alpha option in the stdlib and remains well below the 16 KB raw
+// RGBA square.
+func encodeThumbnail(img image.Image) ([]byte, error) {
+	if img == nil {
+		return nil, errors.New("thumbnail: no picture to encode")
+	}
+	var buf bytes.Buffer
+	if usePNG(img) {
+		encoder := png.Encoder{CompressionLevel: png.BestCompression}
+		if err := encoder.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+	} else if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func usePNG(img image.Image) bool {
+	if imageHasAlpha(img) {
+		return true
+	}
+	return distinctColors(img, pngColorLimit) <= pngColorLimit
+}
+
+// imageHasAlpha scans the decoded square. At most 128*128 pixels, so the scan
+// is a few microseconds and far cheaper than carrying alpha state through the
+// decode pipeline.
+func imageHasAlpha(img image.Image) bool {
+	if img == nil {
+		return false
+	}
+	b := img.Bounds()
+	if rgba, ok := img.(*image.RGBA); ok {
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			row := rgba.Pix[(y-b.Min.Y)*rgba.Stride:]
+			for x := 0; x < b.Dx(); x++ {
+				if row[x*4+3] != 0xff {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a != 0xffff {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// distinctColors stops counting once limit+1 colours are known. It only runs
+// for opaque non-JPEG sources, where the count decides PNG versus JPEG.
+func distinctColors(img image.Image, limit int) int {
+	if img == nil || limit < 0 {
+		return 0
+	}
+	seen := make(map[uint32]struct{}, min(limit+1, 512))
+	b := img.Bounds()
+	if rgba, ok := img.(*image.RGBA); ok {
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			row := rgba.Pix[(y-b.Min.Y)*rgba.Stride:]
+			for x := 0; x < b.Dx(); x++ {
+				i := x * 4
+				c := uint32(row[i])<<24 | uint32(row[i+1])<<16 | uint32(row[i+2])<<8 | uint32(row[i+3])
+				if _, ok := seen[c]; !ok {
+					seen[c] = struct{}{}
+					if len(seen) > limit {
+						return len(seen)
+					}
+				}
+			}
+		}
+		return len(seen)
+	}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			r, g, bl, a := img.At(x, y).RGBA()
+			c := uint32(r>>8)<<24 | uint32(g>>8)<<16 | uint32(bl>>8)<<8 | uint32(a>>8)
+			if _, ok := seen[c]; !ok {
+				seen[c] = struct{}{}
+				if len(seen) > limit {
+					return len(seen)
+				}
+			}
+		}
+	}
+	return len(seen)
+}
+
 // DecodeSquare decodes data into a square edge×edge cover crop of the
 // picture's centre. It is exported for tests and for a host that already holds
 // the bytes; the Store's own loader calls it.
@@ -485,7 +782,9 @@ func (s *Store) decodeFile(path string, edge int) (image.Image, error) {
 // The decode width follows the source's aspect: a wide picture is decoded
 // wider so its shorter axis still supplies edge pixels, and a tall one is
 // decoded only edge pixels wide. maxDecodeWidth bounds the wide case. The
-// retained picture is the square, never the source's plane.
+// retained picture is the square, never the source's plane. Only the first
+// frame is decoded: a thumbnail is a still, and decoding a GIF's whole
+// animation would cost transient megabytes the store never advances.
 func DecodeSquare(data []byte, edge int) (image.Image, error) {
 	if len(data) == 0 {
 		return nil, errors.New("thumbnail: empty image")
@@ -506,7 +805,9 @@ func DecodeSquare(data []byte, edge int) (image.Image, error) {
 		width = edge * 4
 	}
 	width = min(max(width, edge), maxDecodeWidth)
-	decoded, err := images.DecodeAt(data, width, nil)
+	// A thumbnail is one still square: decoding only a GIF's first frame keeps
+	// the store from paying to compose an animation it can never draw.
+	decoded, err := images.DecodeStillAt(data, width, nil)
 	if err != nil {
 		return nil, err
 	}

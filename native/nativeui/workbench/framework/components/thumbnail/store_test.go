@@ -348,6 +348,36 @@ func TestVectorAndNoteKeepTheirIcon(t *testing.T) {
 	}
 }
 
+// TestAnExplicitInvalidationDecodesAReplacedPicture: a watcher event on a file
+// whose content changed starts the new decode even when the periodic
+// revalidation interval has not elapsed.
+func TestAnExplicitInvalidationDecodesAReplacedPicture(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "picture.png")
+	if err := os.WriteFile(path, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	decoder := &countDecode{pic: solid(40, 40, color.RGBA{R: 220, G: 30, B: 30, A: 255})}
+	s := NewStore(Options{Files: localFiles{}, Decode: decoder.decode, Revalidate: time.Hour})
+	src := Source{Path: path}
+	waitThumbnail(t, s, src, SlotSize)
+
+	if err := os.WriteFile(path, []byte("second version"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	changed := time.Now().Add(time.Second)
+	if err := os.Chtimes(path, changed, changed); err != nil {
+		t.Fatal(err)
+	}
+	s.Invalidate()
+	// The watcher's event only marks the path stale; the next frame's lookup
+	// starts the re-stat that finds the replacement.
+	if bmp := s.Thumbnail(src, SlotSize); bmp == nil {
+		t.Fatal("the old picture disappeared while the replacement was stat'ed")
+	}
+	waitCalls(t, decoder, 2)
+}
+
 func TestAnExplicitInvalidationRechecksWithoutDroppingThePicture(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "picture.png")

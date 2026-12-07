@@ -37,6 +37,7 @@ import (
 	"muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/features/editor/textlayout"
 	"muse/nativeui/workbench/framework/blockcaps"
+	"muse/nativeui/workbench/framework/components/floattoolbar"
 	"muse/ui/scrollbar"
 	vaultlinks "muse/vault/links"
 )
@@ -227,6 +228,10 @@ type Options struct {
 	// OnDiagramPreview opens the selected Mermaid block in an app-owned
 	// surface. Result is a detached backend-neutral diagram snapshot.
 	OnDiagramPreview func(source string, result diagrams.Result)
+	// OnTablePreview opens a whole table in an app-owned full-window preview.
+	// The snapshot is detached from the editor: it holds the cells, their
+	// alignments and the header row count, never a parser leaf or the caret.
+	OnTablePreview func(snapshot TableSnapshot)
 	// Code makes the document code rather than Markdown, as a .json or a
 	// .go file is: its lines show as they are, highlighted as the language
 	// of that name, or plain when the name is "text".
@@ -370,7 +375,15 @@ type Editor struct {
 	tableHandleClock    tableui.HandleClock
 	tableHandleSettleAt time.Time
 	tableHandleDrag     *tableHandleDrag
-	tableBridge         *tableContentBridge
+	// tableToolbarClock and tableToolbarBar are the axis toolbar's host-side
+	// state: the clock books its motion, and the bar is what a dismissed
+	// toolbar fades out as, its selection already gone by then.
+	tableToolbarClock floattoolbar.Clock
+	tableToolbarBar   floattoolbar.Model
+	// tableInsertMark is the boundary insert pair a strip's click left
+	// standing, on one table's one boundary hover.
+	tableInsertMark *tableInsertMark
+	tableBridge     *tableContentBridge
 	// phantom is the empty paragraph the caret is in, if it is in one.
 	phantom *phantom
 	// goalX is the x a run of Up and Down keeps the caret at.

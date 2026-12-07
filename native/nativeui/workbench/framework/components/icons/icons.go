@@ -176,3 +176,17 @@ func ArrowDown() *ui.SVG { return must("arrow-down") }
 func Stop() *ui.SVG      { return must("square") }
 func Trash() *ui.SVG     { return must("trash") }
 func TrashOpen() *ui.SVG { return must("trash-2") }
+
+func AlignLeft() *ui.SVG   { return must("align-left") }
+func AlignCenter() *ui.SVG { return must("align-center") }
+func AlignRight() *ui.SVG  { return must("align-right") }
+func Eraser() *ui.SVG      { return must("eraser") }
+
+// BetweenVerticalStart is a vertical insert: Lucide's arrow dropping into the
+// gap between two vertical rules. The table's column-boundary dot expands
+// into it, naming the insert column the dot performs.
+func BetweenVerticalStart() *ui.SVG { return must("between-vertical-start") }
+
+// BetweenHorizontalStart is the row-side twin: the arrow entering between two
+// horizontal rules, the horizontal insert a row-boundary dot performs.
+func BetweenHorizontalStart() *ui.SVG { return must("between-horizontal-start") }

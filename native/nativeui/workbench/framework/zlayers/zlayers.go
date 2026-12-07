@@ -8,6 +8,7 @@
 //	BlockToolbar      a block's floating chrome: its action row, a cell's menu button, an inline math card
 //	BlockScrollEdge   the fade that says a block's content continues sideways
 //	PageScrollEdge    the page's own top edge, the last document layer: it softens everything under it
+//	PageRail          the page's heading rail: above the page's own edge, below its floating header
 //	PageChrome        the page's floating header, above the edge it floats over
 //	Overlays          menus, popovers, tooltips and the window's own overlays
 //
@@ -27,10 +28,12 @@
 //
 // The page is a viewport, so the window layer is not enough: OpenPage gives
 // one page rect its own clipped box, and Build puts every rung of that page
-// inside it. The page's own scroll edge is the top rung of that box; the
-// page's floating header is built in its own page box above it. A block rung
+// inside it. The page's own scroll edge is the top rung of the document's
+// content; the page's heading rail is the rung above it, and the page's
+// floating header is built in its own page box above both. A block rung
 // therefore cannot paint over the page's top edge, into the tab strip, or
-// over the header, whatever its number.
+// over the header, whatever its number, and the rail cannot either: it is
+// clipped by the page card and hides under the header's band.
 package zlayers
 
 import "github.com/egoist/mygo/ui"
@@ -52,6 +55,12 @@ const (
 	// PageScrollEdge is the page's own scroll edge: the outermost layer of
 	// the document's content, above every block's chrome.
 	PageScrollEdge
+	// PageRail is the page's heading-navigation rail. It belongs to the page,
+	// not to the window: it sits above the page's own scroll edge, which it
+	// is drawn beside, and below the page's floating header, so the header's
+	// band hides the column where they cross. Since it is built in the page's
+	// clip box, the rail and its panel shadow are cut at the page card.
+	PageRail
 	// PageChrome is the page's floating header, which sits over the scroll
 	// edge it floats above.
 	PageChrome

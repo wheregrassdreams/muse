@@ -17,6 +17,9 @@ func DispatchDocumentAction(controller *tablemodel.Controller, source tablemodel
 	case AddRow:
 		changed, err := controller.AddRowBelow(source, action.LineStart)
 		return Result{Changed: changed}, true, err
+	case InsertRowBefore:
+		changed, insertion, err := controller.InsertRowBefore(source, action.LineStart, action.First, action.Focus.Col)
+		return Result{Changed: changed, Insertion: insertion}, true, err
 	case AddColumn:
 		changed, err := controller.AddColumnRight(source, action.LineStart)
 		return Result{Changed: changed}, true, err

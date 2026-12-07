@@ -191,6 +191,10 @@ func paintImage(p *ui.Painter, style Style, block Block, images ImageResources) 
 	if images != nil {
 		if bitmap, ok := images.Image(block.Resource); ok && bitmap != nil {
 			p.Clip(block.Bounds, imageCornerRadius, func() {
+				if block.Fade {
+					paintFadingImage(p, bitmap, block.Bounds, block.Opacity)
+					return
+				}
 				p.Image(bitmap, block.Bounds, ui.Contain)
 			})
 			return
@@ -204,6 +208,26 @@ func paintImage(p *ui.Painter, style Style, block Block, images ImageResources) 
 	p.Clip(block.Bounds, 6, func() {
 		p.RichText(block.Bounds.X+style.FontSize*.8, block.Bounds.Y+style.FontSize*.8, max(block.Bounds.W-style.FontSize*1.6, 1), ui.Span{Text: label, Color: style.Muted, Size: style.FontSize * .8})
 	})
+}
+
+// paintFadingImage draws a bitmap as Image's Contain fit at opacity, over the
+// pixels the host drew beneath it. A white tint multiplies the bitmap's own
+// colors and its alpha, which is the painter's only per-draw alpha: the image
+// itself is not an element here, so there is no Element.Opacity to use. The
+// box is computed the way ui.Contain places it, because ImageRegion stretches
+// into the rectangle it is given.
+func paintFadingImage(p *ui.Painter, bitmap *ui.Bitmap, box ui.Rect, opacity float32) {
+	bw, bh := bitmap.Size()
+	if bw <= 0 || bh <= 0 || box.W <= 0 || box.H <= 0 {
+		return
+	}
+	scale := min(box.W/float32(bw), box.H/float32(bh))
+	if scale <= 0 {
+		return
+	}
+	w, h := float32(bw)*scale, float32(bh)*scale
+	dst := ui.Rect{X: box.X + (box.W-w)/2, Y: box.Y + (box.H-h)/2, W: w, H: h}
+	p.ImageRegion(bitmap, ui.Rect{}, dst, ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, opacity)})
 }
 
 func paintMath(p *ui.Painter, style Style, block Block, resources MathResources) {

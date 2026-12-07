@@ -162,6 +162,9 @@ func TestLoaderReusesEncodedBytesAcrossDisplayWidths(t *testing.T) {
 	}
 	files := &countingLocalFiles{}
 	l := NewLoader(8 << 20)
+	// The debounce would serve the first width during a resize; this test
+	// pins encoded-byte reuse across immediate distinct widths, so opt out.
+	l.setSettleWindow(0)
 	options := LoadOptions{Source: SourceOptions{LocalFiles: files}}
 	loaded := make(chan struct{}, 2)
 	page := l.Load(path, LoadOptions{Source: options.Source, TargetWidth: 240}, nil, func() { loaded <- struct{}{} })

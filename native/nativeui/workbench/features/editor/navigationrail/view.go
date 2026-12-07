@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/motion"
+	"muse/nativeui/workbench/framework/zlayers"
 	appearance "muse/theme"
 )
 
@@ -107,7 +108,12 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	}
 	strip := ui.Rect{X: bounds.X + bounds.W - Width - Inset, Y: bounds.Y + Inset, W: Width, H: avail}
 	s.Rect = strip
-	ui.Overlay(ctx, func() {
+	// The rail belongs to the page, not to the window: it is built in the
+	// page's own clip box at the rail rung, above the page's scroll edge and
+	// under the page's floating header. Drawing it in the window's overlay
+	// (as it did before) put the whole column above every page surface,
+	// including the header and the card's clip its shadow must respect.
+	zlayers.Build(ctx, zlayers.PageRail, func() {
 		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
 			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
 			Draw(func(p *ui.Painter, r ui.Rect) {

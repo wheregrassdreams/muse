@@ -13,22 +13,31 @@ import (
 // remain with the editor host.
 type ImageHost interface {
 	ResolveImage(destination string) string
+	// DecodeWidth is the page's display width in device pixels, not this
+	// frame's column: a column that narrows with the window must reuse the
+	// same decoded pixels instead of asking for a new bucket on every step.
+	// Zero lets a host with no page-wide width fall back to the picture's box.
+	DecodeWidth() int
 	LoadImage(resolved string, dataURL bool, targetWidth int) *images.Asset
 }
 
-// editorImageMaxDIP is the widest a picture is drawn on the page, the cap
-// drawImage applies to a picture's natural width. A display-width decode above
-// it would only upload pixels the page never shows.
-const editorImageMaxDIP float32 = 720
-
 // ImageTargetWidth is the device-pixel width a picture drawn in a width-DIP
-// column needs: two pixels per DIP, bounded by the width the page can show.
-// Zero leaves the source resolution for a caller with no measured box.
+// box needs: the box's own device pixels, never the source's plane. A page
+// that knows its own maximum column asks for that instead (see ImageHost's
+// DecodeWidth), which is the policy that keeps a resize from throwing the
+// decoded pixels away. Zero leaves the source resolution for a caller with no
+// measured box.
+//
+// It used to cap the box at 720 DIP, which was narrower than the 820-DIP
+// column some pages use: an 820-DIP picture decodes 1640 device pixels at 2x,
+// while the cap drew 1440 of them stretched, about 11% soft. The cap was a
+// page policy in the wrong place; the page's maximum width is now the only
+// cap, and it lives with the page.
 func ImageTargetWidth(width float32) int {
 	if width <= 0 {
 		return 0
 	}
-	return imagebitmap.TargetWidth(min(width, editorImageMaxDIP))
+	return imagebitmap.TargetWidth(width)
 }
 
 // ImageSyntax identifies the source representation used by an image control.
@@ -82,7 +91,11 @@ func NewImageObject(host ImageHost, destination, alt string, width, fontSize flo
 		return nil
 	}
 	path := host.ResolveImage(destination)
-	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"), ImageTargetWidth(width))
+	targetWidth := host.DecodeWidth()
+	if targetWidth <= 0 {
+		targetWidth = ImageTargetWidth(width)
+	}
+	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"), targetWidth)
 	obj := &ImageObject{Path: path, Destination: destination, Alt: alt, Block: alone}
 	if asset == nil {
 		obj.Width = max(width, 80)

@@ -9,6 +9,7 @@ import (
 
 	"muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/blockcaps"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	"muse/theme"
 )
 
@@ -377,14 +378,110 @@ func (e *Editor) paintSlot(slot ui.Rect, selected bool) {
 func (e *Editor) paintPictureInSlot(p *ui.Painter, o *object, picture, slot ui.Rect) {
 	o.refreshAssetBitmap()
 	if o.bmp == nil {
+		// The picture may be decoding again at a new width or scale, while the
+		// box already shows where it will be: draw its last pixels stretched
+		// into that box instead of dropping to the skeleton. Only a picture
+		// that has never painted has no fallback, and keeps the skeleton.
+		if last := imageFallback(o); last != nil {
+			e.addPictureBlock(o, last, picture, slot, imageSlotRadius, 1, false)
+			return
+		}
 		// A picture still loading, or a file that is not there, draws its
 		// placeholder in the slot; the slot is already its surface.
 		e.paintObjectWithPanel(p, o, picture, false)
 		return
 	}
+	under, opacity := e.imageFade(p, o)
+	if under != nil {
+		e.addPictureBlock(o, under, picture, slot, imageSlotRadius, 1, false)
+	}
+	e.addPictureBlock(o, o.bmp, picture, slot, imageSlotRadius, opacity, under != nil)
+}
+
+// imageFadeDuration is how long a replacement takes to dissolve over the
+// pixels it replaces. Craft changes a picture this way; 140 ms is long enough
+// to read as a dissolve and short enough that a slow resize never looks like
+// it is lagging behind the pointer.
+const imageFadeDuration = 140 * time.Millisecond
+
+// imageFade returns the pixels under o's current bitmap and the share of the
+// current bitmap this frame draws, 1 meaning "no fade". It records the bitmap
+// it shows as the path's last good pixels, which is what a later frame with a
+// pending asset paints. Both returned bitmaps are borrowed for the draw only.
+//
+// The object remembers what it painted, so an in-place refresh (a new decode
+// landing on the same block) fades too; a block rebuilt by a layout has no
+// memory of its own, and starts from the path fallback instead.
+func (e *Editor) imageFade(p *ui.Painter, o *object) (under *ui.Bitmap, opacity float32) {
+	if o == nil || o.bmp == nil || !fallbackPath(o.imagePath) {
+		return nil, 1
+	}
+	// A preview paints one detached snapshot, not a running page: a ramp
+	// there would only freeze at an arbitrary point and ask the live window
+	// for frames it does not need.
+	if e.previewFrame {
+		return nil, 1
+	}
+	now := p.Now()
+	if o.fadeShown != o.bmp {
+		previous := o.fadeShown
+		if previous == nil {
+			previous = imagebitmap.Fallback(o.imagePath)
+		}
+		o.fadeShown = o.bmp
+		if previous != nil && previous != o.bmp {
+			o.fadeFrom, o.fadeStart = previous, now
+		} else {
+			o.fadeFrom = nil
+		}
+		imagebitmap.RememberFallback(o.imagePath, o.bmp)
+	}
+	if o.fadeFrom == nil {
+		return nil, 1
+	}
+	elapsed := now.Sub(o.fadeStart)
+	if elapsed >= imageFadeDuration {
+		o.fadeFrom = nil
+		return nil, 1
+	}
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	// The ramp is a drawing in motion: ask for the frames it needs instead of
+	// waiting for input. At its end the picture is already recorded, so the
+	// next frame draws it once and stops asking.
+	p.AnimationFrameRate(60)
+	return o.fadeFrom, float32(elapsed) / float32(imageFadeDuration)
+}
+
+// imageFallback returns the last pixels painted for a picture block, if any.
+func imageFallback(o *object) *ui.Bitmap {
+	if o == nil || !fallbackPath(o.imagePath) {
+		return nil
+	}
+	return imagebitmap.Fallback(o.imagePath)
+}
+
+// fallbackPath reports whether path is a key worth remembering. A file's path
+// is short and stable; a data URL can be a megabyte, and hashing it on every
+// frame of a pending replacement would cost more than the picture. Those
+// decode from memory and keep their first-load skeleton instead.
+func fallbackPath(path string) bool {
+	return path != "" && !strings.HasPrefix(path, "data:")
+}
+
+// addPictureBlock adds one picture draw to the frame. The clip is the slot a
+// picture block wears; a picture outside one passes an empty clip and the
+// frame's own clip applies.
+func (e *Editor) addPictureBlock(o *object, bitmap *ui.Bitmap, box, clip ui.Rect, clipRadius, opacity float32, fade bool) {
+	alt := ""
+	if o != nil {
+		alt = o.alt
+	}
 	e.renderScratch.addBlock(render.Block{
-		Kind: render.ImageBlock, Bounds: picture, Clip: slot, ClipRadius: imageSlotRadius,
-		Resource: e.renderScratch.resources.addImage(o.bmp), Alt: o.alt,
+		Kind: render.ImageBlock, Bounds: box, Clip: clip, ClipRadius: clipRadius,
+		Resource: e.renderScratch.resources.addImage(bitmap), Alt: alt,
+		Fade: fade, Opacity: opacity,
 	})
 }
 

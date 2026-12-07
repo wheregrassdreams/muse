@@ -71,6 +71,7 @@ type Runtime struct {
 	Places                    workspaceapp.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
+	ThumbnailCache            *imagecache.ThumbnailStore
 	TemporaryImages           documentapp.TemporaryImageStore
 	NewWatcher                func(root string) (applicationvault.WatcherPort, error)
 	vaultSearchWorker         *vaultsearchindexer.Reconciler
@@ -102,6 +103,10 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Thumbnails get their own namespace and quota beside the remote image
+	// cache. The store never fails construction: an unwritable cache directory
+	// only disables persistence, and thumbnails keep decoding into memory.
+	thumbnailCache := imagecache.NewThumbnailStore(cacheRoot, 0)
 	imageLocalFiles := imagefiles.New()
 	temporaryImageStore := temporaryimages.New()
 	configuration := configstore.New()
@@ -145,6 +150,7 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 		Places:            places,
 		ImageCacheStore:   images,
 		ImageLocalFiles:   imageLocalFiles,
+		ThumbnailCache:    thumbnailCache,
 		TemporaryImages:   temporaryImageStore,
 		NewWatcher:        newVaultWatcher,
 		vaultSearchWorker: searchWorker,

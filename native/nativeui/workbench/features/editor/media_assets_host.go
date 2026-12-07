@@ -38,6 +38,15 @@ func (h editorMediaHost) LoadImage(path string, dataURL bool, targetWidth int) *
 	}, e.assetMeasured, e.assetLoaded)
 }
 
+// DecodeWidth is the page's widest picture box, not the current column. The
+// column shrinks with the pane while the page's maximum stays put, so keying
+// the decode to the column threw the picture away every 32 DIP of a resize
+// and showed its skeleton until the replacement decoded. One width per page
+// also keeps a data URL's registry to one entry instead of one per column.
+func (h editorMediaHost) DecodeWidth() int {
+	return media.ImageTargetWidth(h.editor.columnMaxWidth())
+}
+
 func (e *Editor) imageObject(destination, alt string, width float32, alone bool) *object {
 	image := media.NewImageObject(editorMediaHost{editor: e}, destination, alt, width, e.lk.size, alone)
 	return objectFromMediaImage(image, media.ImageSize{}, width)

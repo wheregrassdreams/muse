@@ -15,6 +15,7 @@ var ladder = []Layer{
 	BlockToolbar,
 	BlockScrollEdge,
 	PageScrollEdge,
+	PageRail,
 	PageChrome,
 	Overlays,
 }

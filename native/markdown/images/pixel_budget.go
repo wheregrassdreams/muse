@@ -46,6 +46,36 @@ func downscaleToWidth(img image.Image, width int) image.Image {
 	return dst
 }
 
+// downscaleForOrientation reduces a JPEG to the display target before its EXIF
+// orientation is applied. A quarter-turn orientation (5-8) maps the source's
+// height onto the displayed width, so scaling that axis is what keeps the final
+// picture no wider than width. It returns the source unchanged for width 0, a
+// non-quarter orientation narrower than width, and every source it cannot
+// shrink, so it never upscales.
+func downscaleForOrientation(img image.Image, width, orientation int) image.Image {
+	if img == nil || width <= 0 {
+		return img
+	}
+	b := img.Bounds()
+	srcW, srcH := b.Dx(), b.Dy()
+	if srcW <= 0 || srcH <= 0 {
+		return img
+	}
+	axis := srcW
+	if orientation >= 5 && orientation <= 8 {
+		axis = srcH
+	}
+	if axis <= width {
+		return img
+	}
+	scale := float64(width) / float64(axis)
+	dw := max(int(math.Round(float64(srcW)*scale)), 1)
+	dh := max(int(math.Round(float64(srcH)*scale)), 1)
+	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
+	return dst
+}
+
 func limitInlineImagePixels(img image.Image) image.Image {
 	if img == nil {
 		return nil

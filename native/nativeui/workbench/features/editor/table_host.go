@@ -9,6 +9,7 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	"muse/nativeui/workbench/framework/components/floattoolbar"
 )
 
 // editorTableHost adapts the editor's private parser/history state to the
@@ -171,6 +172,18 @@ func (h editorTableUIHost) Frame() tableui.Frame {
 			HorizontalOffset: leaf.horizontal.Offset,
 			Alignments:       tableAlignmentsFromParser(leaf.tab.align),
 		})
+		// The toolbar reads the selection with the same pass that lays the
+		// tables out: one snapshot, canonical cell endpoints included, and
+		// only for a row or column selection — a cell rectangle is not a
+		// row or a column, and the toolbar is not its affordance. With no
+		// table region alive the projection has nothing to say, and a
+		// typing frame pays nothing for asking.
+		if frame.Sel == nil && (e.tableSelection != nil || e.tableDocumentRegion != nil) {
+			if sel := e.tableStructureSelection(leaf); sel != nil && !sel.cellRegion &&
+				(sel.axis == tableRows || sel.axis == tableColumns) {
+				frame.Sel = tableSelectionSnapshot(sel)
+			}
+		}
 	}
 	return frame
 }
@@ -233,14 +246,28 @@ func (h editorTableUIHost) Dispatch(action tableui.Action) (tableui.Result, erro
 		if t == nil {
 			return tableui.Result{}, nil
 		}
+		// A new grip takes the hand: the insert pair a previous click left
+		// standing comes down.
+		e.tableInsertMark = nil
 		e.beginTableHandleDrag(t, tableAxis(action.Axis), action.HandleIndex, action.Extend, action.Pointer.X, action.Pointer.Y)
 		return tableui.Result{Changed: e.tableHandleDrag != nil}, nil
 	case tableui.MoveHandleDrag:
 		e.updateTableHandleDrag(action.Pointer.X, action.Pointer.Y)
 		return tableui.Result{Changed: e.tableHandleDrag != nil}, nil
 	case tableui.FinishHandleDrag:
+		// A press that never became a drag is a click: it raises (or takes
+		// down) the boundary insert pair on the strip it pressed.
+		var click *tableInsertMark
+		if !action.Canceled && e.tableHandleDrag != nil && !e.tableHandleDrag.moving {
+			click = &tableInsertMark{
+				lineStart: e.tableHandleDrag.lineStart, axis: e.tableHandleDrag.axis, index: e.tableHandleDrag.index,
+			}
+		}
 		dragging := e.tableHandleDrag != nil
 		e.finishTableHandleDrag(action.Canceled)
+		if click != nil {
+			e.toggleTableInsertMark(click.lineStart, click.axis, click.index)
+		}
 		return tableui.Result{Changed: dragging}, nil
 	case tableui.SelectCell:
 		t := e.tableByLineStart(action.LineStart)
@@ -359,6 +386,58 @@ func (h editorTableUIHost) HandlePhase(key string, target tableui.HandleTarget, 
 	return h.editor.tableHandlePhase(key, target, now)
 }
 
+// ToolbarPhase points the axis toolbar at shown/not and runs the host's
+// clock. A shown phase also leaves the bar behind: a dismissed toolbar fades
+// out as what it was, and its selection is already gone by then.
+func (h editorTableUIHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool) {
+	return h.editor.tableToolbarPhase(key, target, shown, bar, now, still)
+}
+
+// ToolbarBar is the bar the toolbar was last shown with.
+func (h editorTableUIHost) ToolbarBar() floattoolbar.Model { return h.editor.tableToolbarBar }
+
+// tableToolbarPhase moves the toolbar toward shown/not, timing the way with
+// the house spring and fade.
+func (e *Editor) tableToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool) {
+	rect, veil, moving := e.tableToolbarClock.Phase(key, target, shown, now, still)
+	if shown {
+		e.tableToolbarBar = bar
+	}
+	return rect, veil, moving
+}
+
+// tableInsertMark is the boundary insert pair a strip's click left standing:
+// one table, one axis hover, until the next click or a drag takes it down.
+type tableInsertMark struct {
+	lineStart int
+	axis      tableAxis
+	index     int
+}
+
+// toggleTableInsertMark raises the pair on one boundary hover, or takes down
+// the pair already standing there.
+func (e *Editor) toggleTableInsertMark(lineStart int, axis tableAxis, index int) {
+	if m := e.tableInsertMark; m != nil && m.lineStart == lineStart && m.axis == axis && m.index == index {
+		e.tableInsertMark = nil
+	} else {
+		e.tableInsertMark = &tableInsertMark{lineStart: lineStart, axis: axis, index: index}
+	}
+	e.invalidate()
+}
+
+// InsertMark is the pair standing on one table, as the axis and boundary
+// hover it was raised on.
+func (h editorTableUIHost) InsertMark(lineStart int) (axis tablemodel.Axis, index int, ok bool) {
+	m := h.editor.tableInsertMark
+	if m == nil || m.lineStart != lineStart {
+		return 0, 0, false
+	}
+	return tablemodel.Axis(m.axis), m.index, true
+}
+
+// ClearInsertMark spends the pair: an insert or a new drag takes it down.
+func (h editorTableUIHost) ClearInsertMark() { h.editor.tableInsertMark = nil }
+
 // clearTableHandlePhases drops every handle's timing. A reorder moves the
 // bands under the handles, so a phase kept from before the drop can belong to
 // a band that is now somewhere else.
@@ -423,9 +502,9 @@ func (e *Editor) TableCommand(cmd string) {
 	action := tableui.Action{LineStart: t.lineStart, Focus: tablemodel.Cell{Row: row, Col: col}}
 	switch cmd {
 	case "rowAbove":
-		action.Kind, action.First = tableui.InsertRowAfter, max(row-1, 0)
+		action.Kind, action.First = tableui.InsertRowBefore, row
 	case "rowBelow":
-		action.Kind, action.First = tableui.InsertRowAfter, row
+		action.Kind, action.First = tableui.InsertRowBefore, row+1
 	case "deleteRow":
 		if row == 0 || len(t.tab.rows) <= 1 {
 			return

@@ -67,6 +67,7 @@ import (
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	settingsui "muse/nativeui/workbench/features/settings"
 	"muse/nativeui/workbench/features/sidebar"
+	tablepreviewui "muse/nativeui/workbench/features/tablepreview"
 	tabsui "muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
@@ -120,6 +121,7 @@ type App struct {
 	noteProps             *vaultfileapp.NoteProperties
 	imageCacheStore       images.CacheStore
 	imageLocalFiles       images.LocalFiles
+	thumbnailCache        thumbnail.CacheStore
 	thumbnails            *thumbnail.Store
 	temporaryImageStore   documentsave.TemporaryImageStore
 	openExternal          func(string) error
@@ -174,6 +176,7 @@ type App struct {
 	// workflow never outlives the pane it saves.
 	paneDocuments map[workspace.PaneID]*paneDocument
 	imagePreview  imagepreviewui.Host
+	tablePreview  tablepreviewui.Host
 	// imageDocument is the focused-pane viewer an external caller can still
 	// ask for (the assistant's "open this image" effect). An image note opened
 	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
@@ -423,6 +426,7 @@ type Dependencies struct {
 	Places                    workspaceapp.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
+	ThumbnailCache            thumbnail.CacheStore
 	TemporaryImages           documentsave.TemporaryImageStore
 	NewWatcher                func(root string) (applicationvault.WatcherPort, error)
 	NewAgentWorkspace         func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
@@ -454,6 +458,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		placeRepository:           deps.Places,
 		imageCacheStore:           deps.ImageCacheStore,
 		imageLocalFiles:           deps.ImageLocalFiles,
+		thumbnailCache:            deps.ThumbnailCache,
 		temporaryImageStore:       deps.TemporaryImages,
 		openExternal:              deps.OpenExternal,
 		workspaceEvents:           deps.WorkspaceEvents,
@@ -646,6 +651,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		OnMain: a.onMain, Invalidate: a.invalidate,
 		OnError: func(err error) { a.notice(err.Error()) },
+	})
+	a.tablePreview = tablepreviewui.NewNativeHost(tablepreviewui.NativePorts{
+		Windows:    a.windows,
+		Font:       a.tablePreviewFont,
+		Invalidate: a.invalidate,
+		OnError:    func(err error) { a.notice(err.Error()) },
 	})
 	a.imageDocument = newImageDocumentController(a)
 	a.settingsPanel = settingsui.NewNativeHost(settingsui.NativePorts{
@@ -965,6 +976,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		OutlineInSidebar:            func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
+		OnTablePreview:              a.openTablePreview,
 		OnCopied:                    a.notice,
 		SaveImage:                   a.saveEditorImage,
 		OnDropFiles:                 a.openDroppedDocuments,
@@ -1049,6 +1061,18 @@ func (a *App) editorBodySize() float32 {
 		return size
 	}
 	return 15
+}
+
+// editorBodyLineHeight is the body's line height, the editor's lk.lh, so a
+// surface that continues the page's type keeps its leading.
+func (a *App) editorBodyLineHeight() float32 {
+	if a == nil || a.settingsPanel == nil {
+		return 1.5
+	}
+	if line := float32(a.settingsPanel.Runtime().Appearance.LineHeight); line > 0 {
+		return line
+	}
+	return 1.5
 }
 
 // noteEditor resolves the focused pane's feature-owned command port for use
@@ -1641,6 +1665,12 @@ func (a *App) SetDependencies(deps Dependencies) {
 		// filesystem port starts a new cache.
 		a.thumbnails = nil
 	}
+	if deps.ThumbnailCache != nil {
+		// The cache is part of the store's configuration, so a new namespace
+		// must rebuild the store rather than keep writing to the old one.
+		a.thumbnailCache = deps.ThumbnailCache
+		a.thumbnails = nil
+	}
 	if deps.TemporaryImages != nil {
 		a.temporaryImageStore = deps.TemporaryImages
 	}
@@ -2104,7 +2134,8 @@ func assistantMarkdownOptions(app *App, width float32) markdownui.Options {
 	}
 	return markdownui.Options{
 		BodyFontSize: 12.5, SoftBreaksAsSpaces: true, ContentWidth: width,
-		BaseDir: app.docDir(), AssetRoot: app.root, LocalFiles: app.imageLocalFiles,
+		ImageTargetWidth: imagebitmap.TargetWidth(width),
+		BaseDir:          app.docDir(), AssetRoot: app.root, LocalFiles: app.imageLocalFiles,
 		ImageCacheStore: app.imageCacheStore, OnImagePreview: app.openImagePreview,
 		Padding: 0, IndentStep: 14,
 	}
@@ -2261,6 +2292,7 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 		OnChanged: func() {
 			a.invalidate()
 		},
+		OnMain: a.onMain,
 	})
 }
 
@@ -2759,7 +2791,7 @@ func (a *App) linkNavigation() *vaultlinkapp.LinkNavigation {
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
 	return linkpreview.Ports{
-		Suppressed: func() bool { return a.imagePreviewOpen() || a.workspaceSearch.IsOpen() },
+		Suppressed: func() bool { return a.imagePreviewOpen() || a.tablePreviewOpen() || a.workspaceSearch.IsOpen() },
 		ResolveImage: func(target string) (string, bool) {
 			return a.linkNavigation().ResolveWikiImage(a.vault, a.documentPath(), target)
 		},
@@ -2789,9 +2821,13 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 			}
 		},
 		MarkdownOptions: func(note linkpreview.NoteTarget) markdownui.Options {
+			const contentWidth float32 = 346
 			return markdownui.Options{
-				BodyFontSize: a.editorBodySize(), Padding: 0, ContentWidth: 346,
-				ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+				BodyFontSize: a.editorBodySize(), Padding: 0, ContentWidth: contentWidth,
+				// The card draws its body in contentWidth DIPs; decode for that
+				// box instead of the source's full plane.
+				ImageTargetWidth: imagebitmap.TargetWidth(contentWidth),
+				ImageCacheStore:  a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 				ResolveImage: func(src, base, root string) string {
 					return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
 				},
@@ -3114,4 +3150,42 @@ func (a *App) closeImagePreview() {
 
 func (a *App) imagePreviewOpen() bool {
 	return a != nil && a.imagePreview != nil && a.imagePreview.IsOpen()
+}
+
+// openTablePreview opens the whole-table preview from the editor's detached
+// snapshot. Table alignment types cross the seam unchanged; the preview copies
+// the cells again, so later edits cannot reach it.
+func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
+	if a == nil || a.tablePreview == nil {
+		return
+	}
+	if a.linkPreview != nil {
+		a.linkPreview.Clear()
+	}
+	err := a.tablePreview.Open(tablepreviewui.Snapshot{
+		Cells: snapshot.Cells, Alignments: snapshot.Alignments, HeaderRows: snapshot.HeaderRows,
+	})
+	if err != nil {
+		a.notice(err.Error())
+	}
+}
+
+// tablePreviewFont is the document's body type when the preview opens. The
+// preview continues the page's type instead of shrinking to a card's.
+func (a *App) tablePreviewFont() tablepreviewui.Font {
+	family := ""
+	if fontlab.Enabled() {
+		family = editorFontFamily()
+	}
+	return tablepreviewui.Font{Family: family, Size: a.editorBodySize(), LineHeight: a.editorBodyLineHeight()}
+}
+
+func (a *App) closeTablePreview() {
+	if a != nil && a.tablePreview != nil {
+		a.tablePreview.Close()
+	}
+}
+
+func (a *App) tablePreviewOpen() bool {
+	return a != nil && a.tablePreview != nil && a.tablePreview.IsOpen()
 }

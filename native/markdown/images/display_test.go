@@ -14,7 +14,7 @@ import (
 
 // gradientJPEG is a smooth 900x600 picture, so a downscale's error is a
 // filter's own and not a JPEG ringing artifact.
-func gradientJPEG(t *testing.T, w, h int) []byte {
+func gradientJPEG(t testing.TB, w, h int) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -32,6 +32,99 @@ func gradientJPEG(t *testing.T, w, h int) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// orientedJPEG is gradientJPEG with the EXIF orientation tag a camera writes,
+// leaving the stored pixels in source orientation.
+func orientedJPEG(t testing.TB, w, h, orientation int) []byte {
+	t.Helper()
+	return withEXIFOrientation(gradientJPEG(t, w, h), orientation)
+}
+
+// withEXIFOrientation inserts the minimal APP1 Exif segment a camera uses to
+// say how the stored pixels must be turned for display.
+func withEXIFOrientation(data []byte, orientation int) []byte {
+	if len(data) < 2 || data[0] != 0xff || data[1] != 0xd8 {
+		return data
+	}
+	// Big-endian TIFF header with one IFD entry: tag 0x0112 Orientation,
+	// type SHORT, count 1, no next IFD.
+	tiff := []byte{
+		'M', 'M', 0, 0x2a, 0, 0, 0, 8, // byte order, magic, first IFD at 8
+		0, 1, // one entry
+		0x01, 0x12, 0, 3, 0, 0, 0, 1, // Orientation, SHORT, count 1
+		0, byte(orientation), 0, 0, // value, padded to four bytes
+		0, 0, 0, 0, // no next IFD
+	}
+	payload := append([]byte("Exif\x00\x00"), tiff...)
+	size := len(payload) + 2
+	out := make([]byte, 0, len(data)+4+len(tiff)+6)
+	out = append(out, data[:2]...)
+	out = append(out, 0xff, 0xe1, byte(size>>8), byte(size))
+	out = append(out, payload...)
+	out = append(out, data[2:]...)
+	return out
+}
+
+// TestDecodeAtEXIFQuarterTurnStaysWithinTheTarget: a 90-degree EXIF rotation
+// maps the source's height onto the displayed width, so the target bounds that
+// axis. The result is taller than wide and no wider than W, the stored pixels
+// are turned for display, and the header still reports the oriented size
+// before pixels.
+func TestDecodeAtEXIFQuarterTurnStaysWithinTheTarget(t *testing.T) {
+	data := orientedJPEG(t, 1600, 1000, 6)
+	var hinted image.Point
+	decoded, err := DecodeAt(data, 400, func(p image.Point) { hinted = p })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hinted != image.Pt(1000, 1600) {
+		t.Fatalf("header reported %v, want the oriented 1000x1600 before pixels", hinted)
+	}
+	b := decoded.Frames[0].Bounds()
+	if b.Dx() > 400 {
+		t.Fatalf("decoded width %d exceeds the target 400", b.Dx())
+	}
+	if b.Dy() <= b.Dx() {
+		t.Fatalf("decoded %dx%d is not taller than wide", b.Dx(), b.Dy())
+	}
+	if absInt(b.Dx()-400) > 1 || absInt(b.Dy()-640) > 1 {
+		t.Fatalf("decoded %dx%d, want 400x640", b.Dx(), b.Dy())
+	}
+	// Orientation 6 turns the stored top-right pixel to the top-left of the
+	// display; the gradient is green there and dark where the unrotated
+	// source's top-left would be. This pins the visual orientation, not just
+	// the bounds.
+	r, g, _, _ := decoded.Frames[0].At(0, 0).RGBA()
+	if g>>8 < 150 || r>>8 > 80 {
+		t.Fatalf("top-left pixel is (%d,%d), not the rotated source's green corner", r>>8, g>>8)
+	}
+
+	// width 0 keeps the source plane, oriented, as the document path needs.
+	full, err := DecodeAt(data, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := full.Frames[0].Bounds(); b.Dx() != 1000 || b.Dy() != 1600 {
+		t.Fatalf("source-plane decode is %dx%d, want the oriented 1000x1600", b.Dx(), b.Dy())
+	}
+}
+
+// BenchmarkDecodeAtEXIFOrientedJPEG records the display-width win: the
+// orientation pass now runs on the ~400-wide display plane instead of the
+// 4000x3000 source. Measured here: 74 ms and 20.7 MB after the reorder versus
+// 440 ms and 163 MB before it (3x, -142 MB); the orientation pass itself goes
+// from 379 ms / +137 MiB to about 10 ms / +7 MiB.
+func BenchmarkDecodeAtEXIFOrientedJPEG(b *testing.B) {
+	data := orientedJPEG(b, 4000, 3000, 6)
+	b.SetBytes(int64(len(data)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := DecodeAt(data, 400, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
 }
 
 // TestDecodeAtDisplayWidth: a preview's picture is decoded at the width it is

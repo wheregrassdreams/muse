@@ -3,6 +3,8 @@ package markdown
 import (
 	"bytes"
 	"image"
+	"image/color"
+	"image/gif"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -89,5 +91,53 @@ func TestACollectedAdapterReusesTheSharedBitmap(t *testing.T) {
 	again.Advance(time.Now())
 	if got := again.Bitmap(); got != bitmap {
 		t.Fatal("a collected adapter built a second bitmap for the same picture")
+	}
+}
+
+// TestDisplayAssetDecodesOnlyOneGIFrame: a card or hover card draws one frame,
+// so its loader request must not retain the animation. The same picture loaded
+// for a player keeps both frames.
+func TestDisplayAssetDecodesOnlyOneGIFrame(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "animation.gif")
+	palette := color.Palette{color.RGBA{A: 255}, color.RGBA{R: 255, A: 255}}
+	animation := &gif.GIF{}
+	for i := 0; i < 2; i++ {
+		frame := image.NewPaletted(image.Rect(0, 0, 40, 30), palette)
+		for x := range frame.Pix {
+			frame.Pix[x] = uint8(i)
+		}
+		animation.Image = append(animation.Image, frame)
+		animation.Delay = append(animation.Delay, 10)
+	}
+	var encoded bytes.Buffer
+	if err := gif.EncodeAll(&encoded, animation); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, encoded.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := imagefiles.New()
+
+	stillLoaded := make(chan struct{}, 1)
+	still := LoadImageAssetForDisplay(path, "", 80, files, nil, nil, func() { stillLoaded <- struct{}{} })
+	select {
+	case <-stillLoaded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("still display asset did not finish loading")
+	}
+	if got := still.frameCount(); got != 1 {
+		t.Fatalf("still display frame count = %d, want 1", got)
+	}
+
+	animatedLoaded := make(chan struct{}, 1)
+	animated := LoadImageAssetWithLocalFiles(path, "", files, nil, nil, func() { animatedLoaded <- struct{}{} })
+	select {
+	case <-animatedLoaded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("animated asset did not finish loading")
+	}
+	if got := animated.frameCount(); got != 2 {
+		t.Fatalf("animated frame count = %d, want 2", got)
 	}
 }

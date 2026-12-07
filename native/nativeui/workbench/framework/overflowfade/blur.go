@@ -45,6 +45,14 @@ var blurLayers = []struct{ blur, hold, end float32 }{
 
 // blurShader keeps the backdrop's colour and blurs it, so the page under the
 // header loses its focus and not its pixels.
+//
+// Guard is how far inside the strip's own rect the backdrop sample is kept,
+// in DIPs: the strip may only sample within its own rect, and the backdrop's
+// blur kernel reaches 3σ, so a 2σ inset keeps the page card's stroke and the
+// material outside it out of the average. The top and the sides are clamped;
+// the bottom is not, so the band's foot keeps reading the sharp content below
+// it and no seam appears there. The clamp keeps at most a quarter of the
+// rect, so a degenerate strip cannot collapse its own sample.
 var blurShader = shader.MustCompile(`package main
 
 var Band float
@@ -53,12 +61,16 @@ var Hold float
 var End float
 var Cover float
 var Decay float
+var Guard float
 
 func Fragment(dst vec4, pos vec2) vec4 {
 	t := clamp((pos.y-Solid)/max(Band-Solid, 1.0), 0.0, 1.0)
 	x := clamp((t-Hold)/max(End-Hold, 0.001), 0.0, 1.0)
 	k := (exp(-Decay*x) - exp(-Decay)) / (1.0 - exp(-Decay)) * Cover
-	c := backdropSample(pos)
+	r := rectSize()
+	g := min(Guard, min(r.x, r.y)/4.0)
+	q := vec2(clamp(pos.x, g, max(r.x-g, g)), max(pos.y, g))
+	c := backdropSample(q)
 	return vec4(c.rgb*k, c.a*k)
 }
 `)
@@ -89,6 +101,7 @@ var (
 	blurEndU   = blurShader.Uniform("End")
 	blurCoverU = blurShader.Uniform("Cover")
 	blurDecayU = blurShader.Uniform("Decay")
+	blurGuardU = blurShader.Uniform("Guard")
 	veilBandU  = blurVeilShader.Uniform("Band")
 	veilSolidU = blurVeilShader.Uniform("Solid")
 	veilTintU  = blurVeilShader.Uniform("Tint")
@@ -147,7 +160,11 @@ func paintBlur(p *ui.Painter, cache *FadeCache, r ui.Rect, header, scrollY float
 			Float(blurHoldU, layer.hold).
 			Float(blurEndU, layer.end).
 			Float(blurCoverU, cover).
-			Float(blurDecayU, blurDecay)
+			Float(blurDecayU, blurDecay).
+			// The kernel reaches 3σ: keep the sample 2σ inside the strip's
+			// own rect so the page card's stroke, just outside it, stays out
+			// of the average.
+			Float(blurGuardU, layer.blur*2)
 		blurShader.Draw(p, r, shader.Options{Values: cache.blurValues, BackdropBlur: layer.blur})
 	}
 	if blurVeil <= 0 {

@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"muse/locales"
 	"muse/markdown/images"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	"muse/nativeui/workbench/framework/overflowfade"
 )
 
@@ -824,10 +825,16 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 	}
 	var asset *ImageAsset
 	if path != "" {
-		if s.o.ImageTargetWidth > 0 {
-			asset = LoadImageAssetForDisplay(path, "", s.o.ImageTargetWidth, s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
-		} else {
+		switch {
+		case s.o.AnimateImages && s.o.ImageTargetWidth > 0:
+			asset = LoadImageAssetForDisplayAnimated(path, "", s.o.ImageTargetWidth, s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
+		case s.o.AnimateImages:
 			asset = LoadImageAssetWithLocalFiles(path, "", s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
+		default:
+			// A preview surface shows one frame. Width 0 is the source plane
+			// for a renderer with no measured box; StillOnly still keeps an
+			// animation's frames out of the cache.
+			asset = LoadImageAssetForDisplay(path, "", s.o.ImageTargetWidth, s.o.LocalFiles, s.o.ImageCacheStore, nil, s.o.OnAsync)
 		}
 	}
 	if asset == nil {
@@ -847,6 +854,19 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 		bmp = asset.BitmapStill()
 	}
 	if bmp == nil {
+		// A source the decode budget refused is not a missing file.
+		if asset.TooLarge() {
+			imageTooLargePlaceholder(c, b.Src, path, t, s.o.OnImagePreview)
+			return
+		}
+		// A preview that is re-decoding at a new width or density keeps drawing
+		// the last pixels it showed, stretched into the new box, instead of
+		// flashing its skeleton. Only a picture that has never painted has no
+		// fallback.
+		if last := imagebitmap.Fallback(path); last != nil {
+			drawImage(c, last, s, b.Src, b.ImgWidth, b.ImgHeight)
+			return
+		}
 		// The pixels are still decoding. A preview reserves the picture's box
 		// and draws a skeleton in it: the old fallback read as a missing file
 		// and collapsed the box until the bitmap landed.
@@ -859,6 +879,9 @@ func renderImage(c *ui.Context, b mdrender.Block, s rstyle) {
 		imagePlaceholder(c, b.Src, path, t, s.o.OnImagePreview)
 		return
 	}
+	// Record the pixels a later pending frame can draw. Recording the same
+	// bitmap again is one map lookup and a list move.
+	imagebitmap.RememberFallback(path, bmp)
 	drawImage(c, bmp, s, b.Src, b.ImgWidth, b.ImgHeight)
 }
 
@@ -1044,6 +1067,16 @@ func imageElement(c *ui.Context, bmp *ui.Bitmap, s rstyle, src string, w, h floa
 }
 
 func imagePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPreview func(string)) {
+	imageMessagePlaceholder(c, MissingImageMessage(source), source, resolved, t, onPreview)
+}
+
+// imageTooLargePlaceholder is the missing-image row's sibling for a source the
+// decode budget refused: the file is there and is an image, it is just too big.
+func imageTooLargePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPreview func(string)) {
+	imageMessagePlaceholder(c, locales.ImageTooLarge(), source, resolved, t, onPreview)
+}
+
+func imageMessagePlaceholder(c *ui.Context, message, source, resolved string, t *ui.Theme, onPreview func(string)) {
 	row := ui.Row(c).FillWidth().Padding(12).Radius(4).Background(t.Surface)
 	if onPreview != nil {
 		if resolved == "" {
@@ -1052,7 +1085,7 @@ func imagePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPre
 		row.OnClick(func() { onPreview(resolved) }).Cursor(ui.CursorPointer)
 	}
 	row.Children(func() {
-		ui.Text(c, MissingImageMessage(source)).FontSize(13).TextColor(t.TextMuted)
+		ui.Text(c, message).FontSize(13).TextColor(t.TextMuted)
 	})
 }
 

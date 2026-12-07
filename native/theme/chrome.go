@@ -55,6 +55,12 @@ func (i Insets) EdgeInset() float32 { return max(i.Top, i.Right, i.Bottom, i.Lef
 // lives here rather than in the shell.
 const CanvasInset float32 = 4
 
+// FloatPanelInset is the margin a floating panel keeps from the edge it is
+// clamped to. The trail's list panel and the editor's floating toolbars stand
+// the same distance off the window's edge, so the number lives here rather
+// than in one feature.
+const FloatPanelInset float32 = 4
+
 // ChromeBand is the height of a panel's first row. The sidebar's identity
 // row, the document header, the tab strip and the window's title band are all
 // one band tall, and when the tab strip sits outside the card the sidebar and

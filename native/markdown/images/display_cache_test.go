@@ -49,6 +49,9 @@ func TestDisplayWidthCacheReusesAndInvalidates(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := NewLoader(32 << 20)
+	// This test pins the width-keyed cache itself, so opt out of the lazy
+	// resize debounce; loader_settle_test covers that behaviour.
+	l.setSettleWindow(0)
 
 	first := loadDisplay(t, l, path, 400)
 	// The cache decodes at the bucket's width so every request inside the

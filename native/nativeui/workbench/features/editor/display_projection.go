@@ -2,6 +2,7 @@ package editor
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
@@ -76,6 +77,13 @@ type object struct {
 	mediaImage  *media.ImageObject
 	footnote    bool
 	spacer      bool
+	// fadeShown is the bitmap this object painted last; fadeFrom and fadeStart
+	// are the pixels beneath the current one while a replacement dissolves
+	// over them. They live on the object so the ramp survives the frames the
+	// paint asks for, and a rebuilt object starts from the path fallback.
+	fadeShown *ui.Bitmap
+	fadeFrom  *ui.Bitmap
+	fadeStart time.Time
 	// linkMark is the external-link mark after a label, and linkRange is the
 	// link it belongs to so painting can follow the link's hover lift.
 	linkMark  bool

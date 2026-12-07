@@ -10,22 +10,10 @@ import (
 
 	"muse/locales"
 	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/components/controlrow"
-	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/theme"
-)
-
-const (
-	// toolbarTitleGap separates the title from the command row; the row itself
-	// keeps the chrome's 2 DIP gap between controls.
-	toolbarTitleGap float32 = 8
-	// controlTop centres the chrome row on the viewer's 44 DIP band.
-	controlTop float32 = (theme.ChromeBand - controlrow.Size) / 2
-	// folderRoom is the least room a title needs before the muted folder line
-	// under it earns its place.
-	folderRoom float32 = 120
+	"muse/nativeui/workbench/framework/preview"
 )
 
 type ActionKind uint8
@@ -49,60 +37,148 @@ type Action struct {
 	Scale              float32
 	DX, DY             float32
 	PointerX, PointerY float32
+	// OnImage marks a BeginDrag press that started on the image rather than
+	// on the dimmed backdrop. A press elsewhere may dismiss the preview.
+	OnImage bool
 }
 
 type ViewModel struct {
-	Open         bool
-	Source       string
-	Label        string
-	Bitmap       *ui.Bitmap
-	Loading      bool
-	Zoom         float32
-	BaseZoom     float32
-	X, Y         float32
-	Dragging     bool
-	DragX, DragY float32
+	Open           bool
+	Source         string
+	Label          string
+	Bitmap         *ui.Bitmap
+	Loading        bool
+	TooLarge       bool
+	Zoom           float32
+	BaseZoom       float32
+	X, Y           float32
+	Dragging       bool
+	DragX, DragY   float32
+	PressX, PressY float32
+	PressOnImage   bool
 }
 
 type state struct {
-	source    string
-	label     string
-	asset     *markdownui.ImageAsset
-	bmp       *ui.Bitmap
-	loading   bool
-	transform viewport.Transform
-	baseZoom  float32
-	open      bool
+	source         string
+	label          string
+	asset          *markdownui.ImageAsset
+	bmp            *ui.Bitmap
+	loading        bool
+	transform      viewport.Transform
+	baseZoom       float32
+	open           bool
+	pressX, pressY float32
+	pressOnImage   bool
+
+	cache      images.CacheStore
+	files      images.LocalFiles
+	onMain     func(func())
+	invalidate func()
+	// requested says a target width was asked for; targetWidth is its display
+	// bucket in device pixels. Both only move up, so a zoom-in can request a
+	// sharper decode and a zoom-out reuses the pixels already held.
+	requested   bool
+	targetWidth int
 }
 
-func (s *state) Open(source, label string, cache images.CacheStore, files images.LocalFiles, onMain func(func()), invalidate func()) {
+func (s *state) Open(source, label string, cache images.CacheStore, files images.LocalFiles, onMain func(func()), invalidate func(), width int) {
 	if s == nil || source == "" {
 		return
 	}
-	*s = state{source: source, label: label, open: true, loading: true, transform: viewport.NewTransform()}
-	s.asset = markdownui.LoadImageAssetWithLocalFiles(source, "", files, cache, nil, func() {
-		complete := func() {
-			if !s.open || s.source != source {
-				return
-			}
-			s.Advance(time.Now())
-			s.loading = false
-			if invalidate != nil {
-				invalidate()
-			}
-		}
-		if onMain == nil {
-			complete()
-		} else {
-			onMain(complete)
-		}
-	})
+	*s = state{
+		source: source, label: label, open: true, loading: true,
+		transform: viewport.NewTransform(),
+		cache:     cache, files: files, onMain: onMain, invalidate: invalidate,
+	}
+	s.requestWidth(width)
 	s.Advance(time.Now())
 	if s.bmp != nil {
 		s.loading = false
 	} else if s.asset == nil || s.asset.Failed() {
 		s.loading = false
 	}
+}
+
+// requestWidth asks the loader for width device pixels. It is a no-op for a
+// bucket the preview already has, and on an upgrade it keeps the current
+// pixels on screen until the settled decode lands: the loader's 140 ms width
+// settle coalesces a whole zoom gesture into one decode.
+func (s *state) requestWidth(width int) {
+	if s == nil || s.source == "" {
+		return
+	}
+	bucket := images.DisplayWidthBucket(width)
+	if s.requested && bucket <= s.targetWidth {
+		return
+	}
+	s.requested, s.targetWidth = true, bucket
+	source := s.source
+	var settled *markdownui.ImageAsset
+	asset := markdownui.LoadImageAssetForDisplayAnimated(source, "", width, s.files, s.cache, nil, func() {
+		// The callback runs on a worker. Asking again for the width that just
+		// settled is a loader cache hit that hands back the asset the surface
+		// should draw, which is not the same asset the settle path reused.
+		settled = markdownui.LoadImageAssetForDisplayAnimated(source, "", width, s.files, s.cache, nil, nil)
+		finish := func() {
+			if !s.open || s.source != source || images.DisplayWidthBucket(width) != s.targetWidth {
+				return
+			}
+			if settled != nil && !settled.Failed() {
+				s.asset = settled
+				s.Advance(time.Now())
+			}
+			s.loading = false
+			if s.invalidate != nil {
+				s.invalidate()
+			}
+		}
+		if s.onMain != nil {
+			s.onMain(finish)
+			return
+		}
+		finish()
+	})
+	// On the first load the pending asset is the one to follow. On an upgrade
+	// the old asset stays the drawn one until the settled decode lands, so the
+	// overlay never blanks between the two widths.
+	if s.asset == nil && asset != nil {
+		s.asset = asset
+	}
+}
+
+// ensureZoomWidth asks for more pixels once the picture is drawn past one
+// device pixel per decoded pixel (100 % on the window's scale). Fit-to-window
+// keeps the width it was loaded at.
+func (s *state) ensureZoomWidth(winW, winH float32) {
+	if s == nil || s.asset == nil || s.bmp == nil {
+		return
+	}
+	bw, bh := ui.ImageSize(s.bmp)
+	intrinsicW := 0
+	if size, ok := s.asset.IntrinsicSize(); ok {
+		intrinsicW = size.X
+	}
+	if want := zoomTargetWidth(bw, bh, winW, winH, s.transform.Zoom, intrinsicW); want > 0 {
+		s.requestWidth(want)
+	}
+}
+
+// zoomTargetWidth is the device-pixel width a zoomed picture needs, or zero
+// while its current pixels still cover the drawn box at one device pixel each.
+// The intrinsic width caps the request because the decoder never upscales.
+func zoomTargetWidth(bw, bh, winW, winH, zoom float32, intrinsicW int) int {
+	if bw <= 0 || bh <= 0 || winW <= 0 || winH <= 0 {
+		return 0
+	}
+	base := preview.FitScale(bw, bh, winW, winH)
+	if base <= 0 || base*zoom*imagebitmap.DeviceScale() <= 1 {
+		return 0
+	}
+	want := imagebitmap.TargetWidth(bw * base * zoom)
+	if intrinsicW > 0 && want > intrinsicW {
+		want = intrinsicW
+	}
+	return want
 }
 
 func (s *state) Close() {
@@ -113,6 +189,7 @@ func (s *state) Close() {
 	s.asset = nil
 	s.bmp = nil
 	s.loading = false
+	s.requested, s.targetWidth = false, 0
 	s.transform.EndDrag()
 }
 
@@ -128,8 +205,10 @@ func (s *state) Advance(now time.Time) time.Duration {
 func (s state) ViewModel() ViewModel {
 	return ViewModel{
 		Open: s.open, Source: s.source, Label: s.label, Bitmap: s.bmp,
-		Loading: s.loading, Zoom: s.transform.Zoom, BaseZoom: s.baseZoom,
+		Loading: s.loading, TooLarge: s.asset != nil && s.asset.TooLarge(),
+		Zoom: s.transform.Zoom, BaseZoom: s.baseZoom,
 		X: s.transform.X, Y: s.transform.Y, Dragging: s.transform.Dragging, DragX: s.transform.DragX, DragY: s.transform.DragY,
+		PressX: s.pressX, PressY: s.pressY, PressOnImage: s.pressOnImage,
 	}
 }
 
@@ -149,6 +228,11 @@ func (s *state) Apply(action Action) {
 	case PanBy:
 		s.transform.PanBy(action.DX, action.DY)
 	case BeginDrag:
+		// A press starts a gesture; the BeginDrag a pan sends while dragging
+		// only moves its origin and leaves the press alone.
+		if !s.transform.Dragging {
+			s.pressX, s.pressY, s.pressOnImage = action.PointerX, action.PointerY, action.OnImage
+		}
 		s.transform.BeginDrag(action.PointerX, action.PointerY)
 	case EndDrag:
 		s.transform.EndDrag()
@@ -159,150 +243,103 @@ func (s *state) Apply(action Action) {
 	}
 }
 
-// Render draws a full-window preview and emits typed actions for gestures and
-// toolbar commands. The caller schedules animation frames via State.Advance.
+// Render draws the image preview through the shared full-window viewer. The
+// image adapter owns the title, the loading and missing status, and the copy
+// fallback; the shared component owns the overlay, gestures and chrome.
 func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
-	if !vm.Open {
-		return
+	model := preview.Model{
+		Open: vm.Open, Key: "image-preview",
+		Title: titleName(vm), Subtitle: parentFolder(vm.Source), TitleTooltip: vm.Source,
+		Source:   vm.Source,
+		Content:  bitmapContent(vm.Bitmap),
+		Zoom:     vm.Zoom,
+		BaseZoom: vm.BaseZoom,
+		X:        vm.X, Y: vm.Y,
+		Dragging: vm.Dragging, DragX: vm.DragX, DragY: vm.DragY,
+		PressX: vm.PressX, PressY: vm.PressY, PressOnContent: vm.PressOnImage,
 	}
-	emit := func(action Action) {
-		if dispatch != nil {
-			dispatch(action)
+	if vm.Bitmap == nil {
+		model.Loading = vm.Loading
+		switch {
+		case vm.TooLarge:
+			model.Status = locales.ImageTooLarge()
+		case vm.Loading:
+			model.Status = locales.ImageLoading()
+		default:
+			model.Status = markdownui.MissingImageMessage(vm.Label)
 		}
 	}
-	gesture := viewport.Transform{Dragging: vm.Dragging, DragX: vm.DragX, DragY: vm.DragY}
-	ui.Overlay(c, func() {
-		root := ui.Box(c).Key("image-preview").Absolute().Top(0).Left(0).Right(0).Bottom(0).
-			Background(ui.RGBA(0, 0, 0, 0.88)).Focusable().Focus().
-			ContextMenu(func(m *ui.Menu) {
-				if m.Item(locales.CommonCopyAction()).Chosen() {
-					emit(Action{Kind: Copy, Source: vm.Source})
-				}
-			}).HandleInput(func(ev ui.InputEvent) bool {
-			switch ev.Kind {
-			case ui.InputKeyDown:
-				if ev.Key == ui.KeyEscape {
-					emit(Action{Kind: Close})
-				}
-				return true
-			case ui.InputKeyUp, ui.InputText, ui.InputCompose, ui.InputCommand:
-				return true
-			case ui.InputScroll:
-				if ev.Precise {
-					emit(Action{Kind: PanBy, DX: -ev.DX, DY: -ev.DY})
-				} else if ev.DY != 0 {
-					emit(Action{Kind: ZoomBy, Scale: viewport.ScrollZoom(ev.DY)})
-				}
-				return true
-			case ui.InputZoom:
-				if ev.Scale > 0 {
-					emit(Action{Kind: ZoomBy, Scale: ev.Scale})
-				}
-				return true
-			case ui.InputPointerDown:
-				if ev.Button == 0 && ev.Y > 60 {
-					emit(Action{Kind: BeginDrag, PointerX: ev.X, PointerY: ev.Y})
-					gesture.BeginDrag(ev.X, ev.Y)
-					return true
-				}
-				return false
-			case ui.InputPointerMove:
-				if ev.Button == 0 {
-					if dx, dy, ok := gesture.DragTo(ev.X, ev.Y); ok {
-						emit(Action{Kind: PanBy, DX: dx, DY: dy})
-						emit(Action{Kind: BeginDrag, PointerX: ev.X, PointerY: ev.Y})
-						return true
-					}
-				}
-				return false
-			case ui.InputPointerUp:
-				if gesture.Dragging {
-					emit(Action{Kind: EndDrag})
-					gesture.EndDrag()
-					return true
-				}
-				return false
-			default:
-				return false
-			}
-		})
-		root.Children(func() {
-			canvas := ui.Box(c).Key("image-preview-canvas").Absolute().Top(0).Left(0).Right(0).Bottom(0)
-			vw, vh := canvas.Bounds().W, canvas.Bounds().H
-			if vw <= 0 || vh <= 0 {
-				vw, vh = 1200, 800
-			}
-			if vm.Bitmap != nil {
-				bw, bh := ui.ImageSize(vm.Bitmap)
-				if bw > 0 && bh > 0 {
-					base := imageInitialScale(bw, bh, vw-80, vh-100)
-					w, h := bw*base*vm.Zoom, bh*base*vm.Zoom
-					ui.Image(c, vm.Bitmap).Key("image-preview-image").Size(w, h).Absolute().
-						Left((vw-w)/2 + vm.X).Top((vh-h)/2 + vm.Y)
-					if vm.BaseZoom != base {
-						emit(Action{Kind: SetBaseZoom, Scale: base})
-					}
-				}
-			} else {
-				status := locales.ImageLoading()
-				if !vm.Loading {
-					status = markdownui.MissingImageMessage(vm.Label)
-				}
-				ui.Text(c, status).Key("image-preview-status").Absolute().Left(0).Right(0).Top(vh/2 - 12).
-					TextColor(ui.RGB(255, 255, 255)).TextAlign(ui.Center)
-			}
-			previewToolbar(c, vm, vw, emit)
-		})
+	preview.Render(c, model, func(action preview.Action) {
+		if dispatch == nil {
+			return
+		}
+		if converted, ok := imageAction(action); ok {
+			dispatch(converted)
+		}
 	})
+}
+
+func bitmapContent(bmp *ui.Bitmap) preview.Content {
+	if bmp == nil {
+		return nil
+	}
+	return preview.NewBitmapContent(bmp)
+}
+
+// imageAction maps the shared viewer's typed actions onto the image preview's
+// retained API. Selection actions have no image meaning and are dropped.
+func imageAction(action preview.Action) (Action, bool) {
+	var kind ActionKind
+	switch action.Kind {
+	case preview.Close:
+		kind = Close
+	case preview.Copy:
+		kind = Copy
+	case preview.ZoomBy:
+		kind = ZoomBy
+	case preview.PanBy:
+		kind = PanBy
+	case preview.BeginDrag:
+		kind = BeginDrag
+	case preview.EndDrag:
+		kind = EndDrag
+	case preview.ResetView:
+		kind = ResetView
+	case preview.SetBaseZoom:
+		kind = SetBaseZoom
+	default:
+		return Action{}, false
+	}
+	return Action{
+		Kind: kind, Source: action.Source, Scale: action.Scale, DX: action.DX, DY: action.DY,
+		PointerX: action.PointerX, PointerY: action.PointerY, OnImage: action.OnContent,
+	}, true
+}
+
+// imageRect is the image's box on the full-window canvas: its natural size at
+// the frame's fit scale and the user's zoom, centred and moved by the pan.
+func imageRect(vm ViewModel, vw, vh float32) ui.Rect {
+	if vm.Bitmap == nil {
+		return ui.Rect{}
+	}
+	bw, bh := ui.ImageSize(vm.Bitmap)
+	return preview.FittedRect(bw, bh, vm.Zoom, imageBaseZoom(vm, vw, vh), vm.X, vm.Y, ui.Rect{W: vw, H: vh})
+}
+
+// imageBaseZoom is the scale that fits the bitmap in the viewer at 100 %.
+func imageBaseZoom(vm ViewModel, vw, vh float32) float32 {
+	if vm.Bitmap == nil {
+		return 0
+	}
+	bw, bh := ui.ImageSize(vm.Bitmap)
+	if bw <= 0 || bh <= 0 {
+		return 0
+	}
+	return preview.FitScale(bw, bh, vw, vh)
 }
 
 func imageInitialScale(bw, bh, vw, vh float32) float32 {
-	if bw <= 0 || bh <= 0 || vw <= 0 || vh <= 0 {
-		return 1
-	}
-	return min(float32(1), min(vw/bw, vh/bh))
-}
-
-// previewToolbar draws the title at the top-left and the commands at the
-// top-right, on the viewer's chrome band. width is the window's, so the title
-// can stop short of the controls instead of running under them.
-func previewToolbar(c *ui.Context, vm ViewModel, width float32, emit func(Action)) {
-	name := titleName(vm)
-	folder := parentFolder(vm.Source)
-	titleWidth := max(0, width-2*theme.ChromeInset-controlrow.Width(true)-toolbarTitleGap)
-
-	ui.Column(c).Key("image-preview-title").Absolute().Top(theme.ChromeInset).Left(theme.ChromeInset).
-		Width(titleWidth).Gap(1).Children(func() {
-		ui.Text(c, name).SingleLine().Ellipsis("…").FontSize(13.5).FontWeight(500).
-			TextColor(ui.RGB(255, 255, 255)).Label(name).Tooltip(vm.Source)
-		// Under the name, where the file lives. A narrow window keeps the
-		// title alone rather than a clipped second line.
-		if folder != "" && titleWidth >= folderRoom {
-			ui.Text(c, folder).Key("image-preview-folder").SingleLine().Ellipsis("…").
-				FontSize(11).TextColor(theme.Eyebrow(true))
-		}
-	})
-
-	// The backdrop is near-black in every appearance, so the row is built under
-	// the dark theme even when the window is light: that is the rung of the ink
-	// ladder and of SurfaceHover the scrim actually sits on.
-	controls := *c.Theme()
-	controls.Dark = true
-	ui.Themed(c, &controls).Background(ui.Transparent).Absolute().
-		Top(controlTop).Right(theme.ChromeInset).Width(controlrow.Width(true)).Height(controlrow.Size).
-		Children(func() {
-			controlrow.Render(c, controlrow.Model{
-				Key:  "image-preview-controls",
-				Zoom: vm.Zoom,
-				Base: vm.BaseZoom,
-				Trailing: &controlrow.Trailing{
-					Key: "image-preview-close", Label: locales.ImageClosePreview(), Icon: icons.CloseMark(),
-					Run: func() { emit(Action{Kind: Close}) },
-				},
-				OnZoom:  func(scale float32) { emit(Action{Kind: ZoomBy, Scale: scale}) },
-				OnReset: func() { emit(Action{Kind: ResetView}) },
-			})
-		})
+	return preview.InitialScale(bw, bh, vw, vh)
 }
 
 // titleName is the file's name for the title line. The shell's label is often

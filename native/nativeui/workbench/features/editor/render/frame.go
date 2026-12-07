@@ -71,6 +71,13 @@ type Block struct {
 	Panel            bool
 	Label            string
 	HorizontalOffset float32
+	// Fade marks an image block that is replacing pixels already on screen:
+	// Opacity is the new picture's share of the pixel, from 0 (the old
+	// picture alone) to 1 (the new one alone), and the host draws the old
+	// picture underneath it. A block without Fade is drawn opaque and
+	// Opacity is ignored, so the zero Block keeps its old meaning.
+	Fade    bool
+	Opacity float32
 }
 
 // CalloutLine is the immutable geometry and presentation metadata for one

@@ -882,8 +882,18 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		return
 	}
 	if o.bmp != nil {
-		block := render.Block{Kind: render.ImageBlock, Bounds: r, Resource: e.renderScratch.resources.addImage(o.bmp), Alt: o.alt}
-		e.renderScratch.addBlock(block)
+		under, opacity := e.imageFade(p, o)
+		if under != nil {
+			e.addPictureBlock(o, under, r, ui.Rect{}, 0, 1, false)
+		}
+		e.addPictureBlock(o, o.bmp, r, ui.Rect{}, 0, opacity, under != nil)
+		return
+	}
+	// A block whose asset is being re-decoded at a new width or scale keeps
+	// its last pixels, stretched to the box it already has. The skeleton is
+	// reserved for a picture that has never painted anything.
+	if last := imageFallback(o); last != nil {
+		e.addPictureBlock(o, last, r, ui.Rect{}, 0, 1, false)
 		return
 	}
 	if panel {
@@ -905,11 +915,20 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + pad, Y: r.Y + (r.H-h)/2}, Clip: r, ClipRadius: 6, MaxW: textW, Text: sp}, true)
 		return
 	}
-	source := o.imageDest
-	if source == "" {
-		source = o.imagePath
+	// A source the decode budget refused is not a missing file: say it is too
+	// large, which is the truth the reader can act on (the thumbnail and the
+	// preview may still open it).
+	message := ""
+	if o.asset != nil && o.asset.TooLarge() {
+		message = locales.ImageTooLarge()
+	} else {
+		source := o.imageDest
+		if source == "" {
+			source = o.imagePath
+		}
+		message = missingImageMessage(source)
 	}
-	sp := ui.Span{Text: missingImageMessage(source), Size: e.lk.size * 0.8, Color: e.lk.muted}
+	sp := ui.Span{Text: message, Size: e.lk.size * 0.8, Color: e.lk.muted}
 	pad := e.lk.size * 0.8
 	textW := max(r.W-2*pad, 0)
 	_, h := p.MeasureText(textW, sp)

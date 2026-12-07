@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/components/chrome"
 	"muse/nativeui/workbench/framework/components/grip"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	appearance "muse/theme"
 )
 
@@ -342,6 +343,16 @@ func (l *Layout) Render(c *ui.Context) {
 	frame := l.ports.Frame()
 	l.applyTheme(c, frame)
 	row := ui.Row(c).Fill()
+	// The window's real scale is a property of its painter, so this is the
+	// once-per-frame place that can hand it to the shared decode policy. A
+	// change asks for one more frame: the next build asks for pictures at the
+	// new density, and the page keeps drawing the last bitmaps meanwhile. An
+	// unchanged scale costs one comparison and no frame.
+	row.DrawOver(func(p *ui.Painter, _ ui.Rect) {
+		if imagebitmap.SetDeviceScale(p.Scale()) {
+			p.AnimationFrame()
+		}
+	})
 	if frame.Vibrant || frame.WindowBlur || c.Vibrancy() {
 		c.Root().Background(ui.Transparent)
 	}

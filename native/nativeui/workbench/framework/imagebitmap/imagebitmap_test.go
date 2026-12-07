@@ -76,6 +76,11 @@ func TestBitmapIsStableForOneAsset(t *testing.T) {
 func TestWidthsDoNotShareABitmap(t *testing.T) {
 	path := pngFixture(t, "widths.png", 200, 100)
 	small := loadAsset(t, path, 64)
+	// The loader's lazy-resize window serves the decoded width it has while a
+	// display is still resizing; this test is about what happens once a width
+	// has settled, so the second request waits the window out. (The window is
+	// unexported, so this is a little longer than its 140 ms default.)
+	time.Sleep(250 * time.Millisecond)
 	large := loadAsset(t, path, 256)
 	if small == large {
 		t.Fatal("two display widths decoded to one asset")

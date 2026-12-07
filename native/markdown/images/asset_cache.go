@@ -19,19 +19,22 @@ const (
 // AssetKey identifies a local, remote, or embedded image source. Width is the
 // display-width bucket the pixels were decoded for, zero for source size, so
 // a card's picture and the same picture on a document page are separate
-// entries instead of evicting each other.
+// entries instead of evicting each other. StillOnly separates a card's
+// one-frame decode of an animated GIF from the editor's full animation.
 type AssetKey struct {
-	Kind  AssetKeyKind
-	Value string
-	Width int
+	Kind      AssetKeyKind
+	Value     string
+	Width     int
+	StillOnly bool
 }
 
 // SourceIdentity coalesces concurrent data URL requests without cloning large
 // Markdown substrings into cache keys.
 type SourceIdentity struct {
-	Data   *byte
-	Length int
-	Width  int
+	Data      *byte
+	Length    int
+	Width     int
+	StillOnly bool
 }
 
 // AssetCacheEntry is an opaque decoded asset retained by the feature cache.
