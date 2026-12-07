@@ -555,6 +555,68 @@ func tabStripTrailingInset(c *ui.Context) float32 {
 	return appearance.StripTrailingInset(c.TitleBar().Right)
 }
 
+// canvasScaffold is the chrome one canvas frame shares: the strip row, and the
+// row the inspector sheet sits on beside the mode's own body. It exists so a
+// mode body states where the strip and the sheet go instead of recomposing the
+// band spec, the fill and the sheet's placement at each call site.
+type canvasScaffold struct {
+	l          *Layout
+	c          *ui.Context
+	frame      Frame
+	band       chrome.Frame
+	stripRight float32
+	sheetWidth float32
+	sheetSpan  float32
+}
+
+// stripSpec is the strip's band whichever constructor places it.
+func (s canvasScaffold) stripSpec(background ui.Color, horizontal float32) chrome.Spec {
+	return chrome.Spec{
+		Leading: horizontal, Trailing: s.stripRight,
+		Background: background, Drag: true, Center: true,
+	}
+}
+
+// fillStrip fills a band with the strip's rows.
+func (s canvasScaffold) fillStrip(row ui.Element) {
+	row.FillWidth().Children(func() {
+		if s.l.ports.RenderTabs != nil {
+			s.l.ports.RenderTabs(s.c)
+			ui.Spacer(s.c)
+		}
+	})
+}
+
+// stripRow draws the strip at an explicit top: 0 when another band or the card
+// above supplied the distance, or the mode's own line.
+func (s canvasScaffold) stripRow(background ui.Color, top, horizontal float32) {
+	spec := s.stripSpec(background, horizontal)
+	spec.Top = top
+	s.fillStrip(s.band.Row(s.c, spec))
+}
+
+// stripOnRim draws the strip as the first surface on the window's top edge.
+func (s canvasScaffold) stripOnRim(background ui.Color, horizontal float32) {
+	s.fillStrip(s.band.Rim(s.c, s.stripSpec(background, horizontal)))
+}
+
+// underBand places the mode's own content and the inspector sheet on one row
+// under the band: the band is the window's chrome, so the sheet starts on its
+// floor and the top-right of the window stays chrome — draggable, with the
+// toggle's own place — instead of the sheet declaring the band as its content.
+// A pane that wants the top space asks the band for it, as the sidebar's
+// identity row does.
+//
+// top is the content line the mode starts on — the card's own canvas inset
+// while the tabs sit on it, zero once the band is the window's — and the sheet
+// takes the same line, so the pane and the page stand level.
+func (s canvasScaffold) underBand(top float32, buildBody func()) {
+	ui.Row(s.c).Grow(1).FillWidth().MinHeight(0).Padding(top, 0, 0, 0).Children(func() {
+		buildBody()
+		s.l.renderInspector(s.c, s.frame, s.band, s.sheetWidth, s.sheetSpan)
+	})
+}
+
 func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32) {
 	if l.ports.RenderCanvas == nil {
 		return
@@ -577,67 +639,24 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// Follow the panel's animated width instead of its target boolean so the
 	// tab strip slides with the sidebar rather than jumping when it closes.
 	trafficInset := HeaderInset(panelWidth, frame.PanelWidth)
-	// The window controls sit over the strip's right end. macOS reports them on
-	// the left (traffic lights, handled by HeaderInset); Windows and Linux draw
-	// their own buttons at the right, which MyGo reports through TitleBar.
-	// The strip's trailing edge is the row's right inset. The title-band
-	// inspector toggle stands on that same inset, so the row gives up the
-	// toggle's width while it is there: the bar's own trailing pad then keeps
-	// the last pill a full 12 DIP off the toggle's field instead of flush
-	// against it. The reserve follows the sheet's animated width rather than
-	// the open boolean, so the strip slides with the sheet instead of snapping
-	// when it opens or closes. With the sheet open the strip lives inside the
-	// canvas and its seam already clears the toggle, so no room is taken.
-	// The strip's trailing air belongs to the window's right edge. Once the
-	// sheet opens, that edge is no longer the strip's: the row ends on the
-	// sheet's own left edge, so the air rides the sheet's animated width and
-	// closes with it. Leaving it fixed is the site that opened an 8 DIP gap
-	// between the strip's last pill and the inspector's edge; the title-band
-	// toggle keeps the raw inset, because the toggle stands on the window's
-	// edge whether the sheet is there or not.
+	// The strip's trailing air is the window's right edge: the caption
+	// buttons' margin that MyGo reports through TitleBar (macOS has none; its
+	// lights are on the left, handled by HeaderInset), plus the title-band
+	// inspector toggle's own width while the toggle stands in the strip, so
+	// the last pill keeps its 12 DIP off the toggle's field. The sheet no
+	// longer narrows the strip: it sits under the band, so the strip keeps the
+	// window's whole width above it.
 	stripRight := tabStripTrailingInset(c)
 	if frame.InspectorTogglePlacement == InspectorToggleTitleBand {
 		stripRight += panelToggleSize
 	}
-	// tabsRow draws the strip in the frame's chrome band. Its top offset is
-	// the frame's rim when the strip is the first surface at the window's edge,
-	// and 0 when another band or the card above already supplied the distance.
-	// stripSpec and fillStrip are the strip's band whichever constructor places
-	// it: on the rim, or at an explicit top the mode chose.
-	stripSpec := func(background ui.Color, horizontal float32) chrome.Spec {
-		return chrome.Spec{
-			Leading: horizontal, Trailing: stripRight,
-			Background: background, Drag: true, Center: true,
-		}
+	// The strip and the row the sheet sits on are the same in every mode, so
+	// they live on the scaffold; a mode body says where they go, not how.
+	scaffold := canvasScaffold{
+		l: l, c: c, frame: frame, band: band,
+		stripRight: stripRight, sheetWidth: sheetWidth, sheetSpan: sheetSpan,
 	}
-	fillStrip := func(row ui.Element) {
-		row.FillWidth().Children(func() {
-			if l.ports.RenderTabs != nil {
-				l.ports.RenderTabs(c)
-				ui.Spacer(c)
-			}
-		})
-	}
-	tabsRow := func(background ui.Color, top, horizontal float32) {
-		spec := stripSpec(background, horizontal)
-		spec.Top = top
-		fillStrip(band.Row(c, spec))
-	}
-	tabsRowOnRim := func(background ui.Color, horizontal float32) {
-		fillStrip(band.Rim(c, stripSpec(background, horizontal)))
-	}
-	// underBand places the mode's own content and the inspector sheet on one
-	// row under the band: the band is the window's chrome, so the sheet starts
-	// on its floor and the top-right of the window stays chrome — draggable,
-	// with the toggle's own place — instead of the sheet declaring the band as
-	// its content. A pane that wants the top space asks the band for it, as the
-	// sidebar's identity row does.
-	underBand := func(top float32, buildBody func()) {
-		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Padding(top, 0, 0, 0).Children(func() {
-			buildBody()
-			l.renderInspector(c, frame, band, sheetWidth, sheetSpan)
-		})
-	}
+	tabsRow, tabsRowOnRim, underBand := scaffold.stripRow, scaffold.stripOnRim, scaffold.underBand
 	if frame.Page.Kind == PageHome {
 		// The overview draws the editor's own strip line, so a click that swaps
 		// an overview for a note never moves the tabs: in the flat style the bar
