@@ -227,6 +227,10 @@ type Options struct {
 	// OnDiagramPreview opens the selected Mermaid block in an app-owned
 	// surface. Result is a detached backend-neutral diagram snapshot.
 	OnDiagramPreview func(source string, result diagrams.Result)
+	// OnTablePreview opens a whole table in an app-owned full-window preview.
+	// The snapshot is detached from the editor: it holds the cells, their
+	// alignments and the header row count, never a parser leaf or the caret.
+	OnTablePreview func(snapshot TableSnapshot)
 	// Code makes the document code rather than Markdown, as a .json or a
 	// .go file is: its lines show as they are, highlighted as the language
 	// of that name, or plain when the name is "text".

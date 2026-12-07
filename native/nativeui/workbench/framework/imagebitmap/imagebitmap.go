@@ -11,13 +11,15 @@
 // after every GC. This cache keeps the bitmap across frames, bounded by the
 // pixels it keeps reachable, so a rebuild reuses the texture.
 //
-// Bitmap and Advance must be called on the UI thread, as drawing is.
+// Bitmap, Advance and the path fallbacks must be called on the UI thread, as
+// drawing is.
 package imagebitmap
 
 import (
 	"container/list"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -30,19 +32,66 @@ import (
 // evict the texture that is still on screen.
 const budgetBytes = 64 << 20
 
-// DevicePixelsPerDIP is the density a picture is decoded for. It is the one
-// place the app states the assumption; a surface that actually knows the
-// window's scale should pass its own width instead of reading this.
-const DevicePixelsPerDIP = 2
+// DefaultDeviceScale is the density a picture is decoded for before the
+// window's first measured frame, and in headless surfaces that never report
+// one. Two keeps the common Retina display at its native resolution; the
+// shell replaces it with the window's own scale as soon as a frame draws.
+const DefaultDeviceScale float32 = 2
 
-// TargetWidth returns the device-pixel width a picture drawn in a dipWidth-DIP
-// box needs. It is the single display-width policy for page pictures, cards
-// and thumbnails: decode what can be shown, never the source's plane.
+// The scale is clamped to the displays the app runs on: below 1 the decoder
+// would discard pixels a 1x display still shows, and above 4 no shipped
+// display draws more.
+const (
+	minDeviceScale float32 = 1
+	maxDeviceScale float32 = 4
+)
+
+// deviceScale holds the device pixels one DIP is decoded for, as float32
+// bits. It is atomic because a draw frame writes it while preview workers may
+// read it; the UI thread is still the only reader in practice.
+var deviceScale atomic.Uint32
+
+func init() { deviceScale.Store(math.Float32bits(DefaultDeviceScale)) }
+
+// DeviceScale returns the device pixels one DIP is decoded for.
+func DeviceScale() float32 { return math.Float32frombits(deviceScale.Load()) }
+
+// SetDeviceScale tells the cache how many device pixels a DIP covers on the
+// window that is drawing, clamped to the range displays use. It returns
+// whether the value changed: a caller that redraws on a change must ignore the
+// unchanged answer, or a window that draws at 2x would repaint every frame.
+// Changes smaller than 0.01 are ignored so a scale reported with float noise
+// cannot start a decode.
+func SetDeviceScale(scale float32) bool {
+	if !(scale > 0) {
+		return false
+	}
+	scale = min(max(scale, minDeviceScale), maxDeviceScale)
+	previous := DeviceScale()
+	if math.Abs(float64(scale-previous)) < 0.01 {
+		return false
+	}
+	deviceScale.Store(math.Float32bits(scale))
+	return true
+}
+
+// TargetWidth returns the device-pixel decode width for a picture drawn in a
+// dipWidth-DIP box. It is the single display-width policy for page pictures,
+// cards and previews: decode what can be shown, never the source's plane. The
+// density is the window's scale, so a 1x display decodes a quarter of the
+// pixels a hardcoded 2x did, and a 3x display stops being soft.
+//
+// The answer is one canonical ladder bucket (images.DisplayWidthBucket), not
+// the box's exact pixels: two surfaces at nearly the same width — a hover card
+// and a tab preview, the editor page and an image document — then decode once
+// and share the loader's cache entry. The bucket is never narrower than the
+// box, so drawing never upscales. Zero stays zero, the source size, which only
+// "view original" asks for.
 func TargetWidth(dipWidth float32) int {
 	if dipWidth <= 0 {
 		return 0
 	}
-	return int(math.Ceil(float64(dipWidth) * DevicePixelsPerDIP))
+	return images.DisplayWidthBucket(int(math.Ceil(float64(dipWidth) * float64(DeviceScale()))))
 }
 
 // levelShare accounts for the halved levels ui.Bitmap makes when it draws a
@@ -63,12 +112,37 @@ type entry struct {
 	elem    *list.Element
 }
 
+// fallbackBudgetBytes bounds the last-good pictures kept per path. A fallback
+// pins the same renderer texture the asset cache may already hold, not a copy,
+// so this budget is about how long a picture may outlive its asset, not about
+// extra pixels. It is a variable so tests can exercise the eviction with small
+// pictures instead of allocating the production working set.
+var fallbackBudgetBytes int64 = 32 << 20
+
+type fallbackEntry struct {
+	path   string
+	bitmap *ui.Bitmap
+	bytes  int64
+	elem   *list.Element
+}
+
 var shared = struct {
 	sync.Mutex
 	entries map[*images.Asset]*entry
 	lru     list.List
 	bytes   int64
-}{entries: make(map[*images.Asset]*entry)}
+	// fallbacks remembers the last pixels painted for a resolved picture path.
+	// The asset cache is keyed by asset, and a width or scale change makes a
+	// new one, so it cannot answer "what did this file look like a moment
+	// ago?"; a page keeping its last good picture until the replacement
+	// arrives is exactly that question.
+	fallbacks     map[string]*fallbackEntry
+	fallbackLRU   list.List
+	fallbackBytes int64
+}{
+	entries:   make(map[*images.Asset]*entry),
+	fallbacks: make(map[string]*fallbackEntry),
+}
 
 // Bitmap returns the bitmap showing asset's current frame. current, when the
 // caller already holds a bitmap for this asset, is adopted instead of building
@@ -141,6 +215,57 @@ func forget(asset *images.Asset) {
 	}
 }
 
+// RememberFallback records bitmap as the last pixels painted for path. A
+// surface calls it when it shows a bitmap, so a later frame whose asset is
+// pending at a new decode width can keep drawing the old picture instead of
+// its skeleton. The path is the resolved source, so a fallback can only ever
+// be drawn for the picture that produced it. Recording the same bitmap again
+// is one map lookup and a list move; it is not an upload or an allocation.
+func RememberFallback(path string, bitmap *ui.Bitmap) {
+	if path == "" || bitmap == nil {
+		return
+	}
+	weight := bitmapBytes(bitmap)
+	if weight == 0 || weight > maxEntryBytes {
+		return
+	}
+	shared.Lock()
+	defer shared.Unlock()
+	if e := shared.fallbacks[path]; e != nil {
+		if e.bitmap == bitmap {
+			shared.fallbackLRU.MoveToFront(e.elem)
+			return
+		}
+		shared.fallbackBytes += weight - e.bytes
+		e.bitmap, e.bytes = bitmap, weight
+		shared.fallbackLRU.MoveToFront(e.elem)
+	} else {
+		e := &fallbackEntry{path: path, bitmap: bitmap, bytes: weight}
+		e.elem = shared.fallbackLRU.PushFront(e)
+		shared.fallbacks[path] = e
+		shared.fallbackBytes += weight
+	}
+	evictFallbackLocked()
+}
+
+// Fallback returns the last bitmap shown for path, or nil when the picture has
+// not been painted yet. The bitmap is borrowed: the caller draws it and does
+// not own or modify it. Reading it keeps the entry warm, so a page that is
+// resizing pins the pictures it is drawing.
+func Fallback(path string) *ui.Bitmap {
+	if path == "" {
+		return nil
+	}
+	shared.Lock()
+	defer shared.Unlock()
+	e := shared.fallbacks[path]
+	if e == nil {
+		return nil
+	}
+	shared.fallbackLRU.MoveToFront(e.elem)
+	return e.bitmap
+}
+
 // Advance publishes the first frame of a still picture, or moves an animation
 // to the frame due at now, and returns its bitmap.
 func Advance(asset *images.Asset, current *ui.Bitmap, currentVersion uint64, now time.Time) (*ui.Bitmap, uint64, time.Duration) {
@@ -190,5 +315,18 @@ func evictLocked() {
 		shared.lru.Remove(back)
 		delete(shared.entries, e.asset)
 		shared.bytes -= e.bytes
+	}
+}
+
+// evictFallbackLocked bounds the last-good pictures. It keeps at least one,
+// like the asset cache does: the picture being replaced is the one the page is
+// drawing right now.
+func evictFallbackLocked() {
+	for shared.fallbackBytes > fallbackBudgetBytes && shared.fallbackLRU.Len() > 1 {
+		back := shared.fallbackLRU.Back()
+		e := back.Value.(*fallbackEntry)
+		shared.fallbackLRU.Remove(back)
+		delete(shared.fallbacks, e.path)
+		shared.fallbackBytes -= e.bytes
 	}
 }

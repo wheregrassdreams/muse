@@ -8,6 +8,7 @@ import (
 	"muse/nativeui/workbench/features/editor/navigationrail"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 const diagramPainterCacheLimit = 8
@@ -34,9 +35,19 @@ func (e *Editor) Render(ctx *ui.Context) {
 		OpenSidebar: e.opts.OpenOutlineInSidebar,
 		Jump:        e.JumpToHeadingOffset,
 	}
+	// The rail is page chrome, so it is drawn in the page's own clip box, not
+	// in the window's overlay. View has just closed that box (it defers its
+	// ClosePage), so reopen it for the rail with the same rect and radius:
+	// OpenPage keys its boxes by rect+radius and hands back the box View
+	// built, so the rail's rung lands under this page's header and is cut by
+	// the card. The rail draws nothing outside the window layer's frame (a
+	// component's own test), where OpenPage finds no root and Build falls
+	// back to the single ui.Overlay it replaced.
+	zlayers.OpenPage(ctx, bounds, e.opts.PageRadius)
 	e.rail.Draw(ctx, bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
 	})
+	zlayers.ClosePage()
 	if frame, ok := e.InlineMathPreview(); ok {
 		media.DrawInlineMathPreview(ctx, frame)
 	}

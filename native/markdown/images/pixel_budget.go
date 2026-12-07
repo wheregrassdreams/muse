@@ -13,20 +13,9 @@ import (
 // the editor's byte-limited cache.
 const maxInlineImagePixels = int64(2 << 20)
 
-// displayWidthBucket is the step a display width is quantized to: a card's
-// content width moves with the window, and caching every intermediate width
-// would keep a decode of the same picture alive for each pixel of a resize.
-const displayWidthBucket = 64
-
-// DisplayWidthBucket rounds a requested display width up to the bucket a
-// decoded asset is cached under. It rounds up so the cached pixels are never
-// narrower than the box drawing them; zero stays zero, the source size.
-func DisplayWidthBucket(width int) int {
-	if width <= 0 {
-		return 0
-	}
-	return (width + displayWidthBucket - 1) / displayWidthBucket * displayWidthBucket
-}
+// Display widths live in display_width.go: one canonical ladder shared by the
+// loader's cache key and every surface's decode request (see
+// DisplayWidthBucket).
 
 // downscaleToWidth returns img at width pixels wide, or img itself when it is
 // no wider: a display never upscales a source. ApproxBiLinear is the same
@@ -42,6 +31,36 @@ func downscaleToWidth(img image.Image, width int) image.Image {
 	}
 	height := max(int(math.Round(float64(b.Dy())*float64(width)/float64(b.Dx()))), 1)
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
+	return dst
+}
+
+// downscaleForOrientation reduces a JPEG to the display target before its EXIF
+// orientation is applied. A quarter-turn orientation (5-8) maps the source's
+// height onto the displayed width, so scaling that axis is what keeps the final
+// picture no wider than width. It returns the source unchanged for width 0, a
+// non-quarter orientation narrower than width, and every source it cannot
+// shrink, so it never upscales.
+func downscaleForOrientation(img image.Image, width, orientation int) image.Image {
+	if img == nil || width <= 0 {
+		return img
+	}
+	b := img.Bounds()
+	srcW, srcH := b.Dx(), b.Dy()
+	if srcW <= 0 || srcH <= 0 {
+		return img
+	}
+	axis := srcW
+	if orientation >= 5 && orientation <= 8 {
+		axis = srcH
+	}
+	if axis <= width {
+		return img
+	}
+	scale := float64(width) / float64(axis)
+	dw := max(int(math.Round(float64(srcW)*scale)), 1)
+	dh := max(int(math.Round(float64(srcH)*scale)), 1)
+	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
 	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
 	return dst
 }

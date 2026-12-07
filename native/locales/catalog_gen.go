@@ -671,6 +671,12 @@ func EditorDiagramPreviewAction() string {
 	return Catalog.Format(i18n.Locale(), "editorDiagramPreviewAction", nil)
 }
 
+// EditorTablePreviewAction says "预览表格"
+// in the language the app shows.
+func EditorTablePreviewAction() string {
+	return Catalog.Format(i18n.Locale(), "editorTablePreviewAction", nil)
+}
+
 // DocumentInserted says "已插入文档"
 // in the language the app shows.
 func DocumentInserted() string { return Catalog.Format(i18n.Locale(), "documentInserted", nil) }
@@ -1473,6 +1479,10 @@ func ImagePreviewUnavailable() string {
 	return Catalog.Format(i18n.Locale(), "imagePreviewUnavailable", nil)
 }
 
+// ImageTooLarge says "图片过大，无法显示"
+// in the language the app shows.
+func ImageTooLarge() string { return Catalog.Format(i18n.Locale(), "imageTooLarge", nil) }
+
 // LinkPreviewTitle says "链接预览"
 // in the language the app shows.
 func LinkPreviewTitle() string { return Catalog.Format(i18n.Locale(), "linkPreviewTitle", nil) }
@@ -1654,6 +1664,10 @@ func FilesDragImageThumbnail() string {
 // ImagePreviewTitle says "图片预览"
 // in the language the app shows.
 func ImagePreviewTitle() string { return Catalog.Format(i18n.Locale(), "imagePreviewTitle", nil) }
+
+// TablePreviewTitle says "表格预览"
+// in the language the app shows.
+func TablePreviewTitle() string { return Catalog.Format(i18n.Locale(), "tablePreviewTitle", nil) }
 
 // VaultCurrentFileDeleted says "当前文件已在外部删除，编辑内容仍保留"
 // in the language the app shows.

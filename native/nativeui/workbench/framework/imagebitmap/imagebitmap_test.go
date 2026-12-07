@@ -76,6 +76,11 @@ func TestBitmapIsStableForOneAsset(t *testing.T) {
 func TestWidthsDoNotShareABitmap(t *testing.T) {
 	path := pngFixture(t, "widths.png", 200, 100)
 	small := loadAsset(t, path, 64)
+	// The loader's lazy-resize window serves the decoded width it has while a
+	// display is still resizing; this test is about what happens once a width
+	// has settled, so the second request waits the window out. (The window is
+	// unexported, so this is a little longer than its 140 ms default.)
+	time.Sleep(250 * time.Millisecond)
 	large := loadAsset(t, path, 256)
 	if small == large {
 		t.Fatal("two display widths decoded to one asset")
@@ -123,14 +128,17 @@ func TestStillShowsOneFrameWithoutAdvancingAnAnimation(t *testing.T) {
 	}
 }
 
+// TestTargetWidthIsTheOneDisplayDensity pins the policy's two halves: the
+// window's density converts DIPs to device pixels, and the canonical ladder
+// (images.DisplayWidthBucket) names the decode width those pixels round up to.
 func TestTargetWidthIsTheOneDisplayDensity(t *testing.T) {
 	cases := []struct {
 		dip  float32
 		want int
 	}{
 		{0, 0},
-		{100, 200},
-		{700, 1400},
+		{100, 224}, // 200 device pixels -> the 224 bucket
+		{700, 1440},
 		{720, 1440},
 	}
 	for _, tc := range cases {

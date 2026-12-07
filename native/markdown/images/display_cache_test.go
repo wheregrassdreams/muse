@@ -49,6 +49,9 @@ func TestDisplayWidthCacheReusesAndInvalidates(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := NewLoader(32 << 20)
+	// This test pins the width-keyed cache itself, so opt out of the lazy
+	// resize debounce; loader_settle_test covers that behaviour.
+	l.setSettleWindow(0)
 
 	first := loadDisplay(t, l, path, 400)
 	// The cache decodes at the bucket's width so every request inside the
@@ -98,8 +101,8 @@ func TestDisplayWidthBucketSharesNearbyWidths(t *testing.T) {
 	if got := DisplayWidthBucket(0); got != 0 {
 		t.Fatalf("bucket(0)=%d, want 0 (source size)", got)
 	}
-	if got := DisplayWidthBucket(400); got != 448 {
-		t.Fatalf("bucket(400)=%d, want 448", got)
+	if got := DisplayWidthBucket(400); got != 480 {
+		t.Fatalf("bucket(400)=%d, want 480", got)
 	}
 	if DisplayWidthBucket(400) != DisplayWidthBucket(430) {
 		t.Fatal("widths inside one bucket are separate decodes")

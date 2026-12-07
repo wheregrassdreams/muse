@@ -318,6 +318,15 @@ type ViewModel struct {
 	// Width is the card's outer width. The content width is what is left
 	// after both paddings.
 	Width float32
+	// DecodeWidth, when set, is the device-pixel width this card's pictures
+	// decode for, whatever its live Width is. A card family whose Width
+	// changes with a reflow (the overview's cards between 186 and 209 DIP)
+	// pins it to the widest content box the family can draw, so the block a
+	// column reflow produces never changes the decoder's key. Zero keeps the
+	// live content width, the right answer for a card that is alone on a
+	// page. It is a canonical width (imagebitmap.TargetWidth), never narrower
+	// than any box the card draws, so drawing never upscales.
+	DecodeWidth int
 	// Height pins the card's outer height; AspectRatio sizes it when Height
 	// is zero; neither sizes it to its content.
 	Height      float32
@@ -451,10 +460,14 @@ func (m ViewModel) preparing() bool {
 
 // imageTargetWidth is the device-pixel width a preview's pictures are decoded
 // for: the content box at the display's scale, never upscaled by the decoder.
-// Zero leaves the source resolution (the card does not fit pictures).
+// A card family that pins DecodeWidth keeps one key across its reflows. Zero
+// leaves the source resolution (the card does not fit pictures).
 func (m ViewModel) imageTargetWidth() int {
 	if m.Images.Mode == ImageNatural {
 		return 0
+	}
+	if m.DecodeWidth > 0 {
+		return m.DecodeWidth
 	}
 	if w := m.contentWidth(); w > 0 {
 		return imagebitmap.TargetWidth(w)
@@ -469,7 +482,27 @@ func (m ViewModel) contentWidth() float32 {
 		return 0
 	}
 	_, padX, _ := m.pads()
-	return max(m.Width-2*(m.viewportInset()+padX), 1)
+	return contentWidthFor(m.Width, m.viewportInset(), padX)
+}
+
+// ContentWidthAt is the content width a card of outerWidth draws with surface,
+// on the card's own padding rule. A host that decodes one picture size for a
+// whole card family asks for the family's widest card, so the width a reflow
+// lands on never asks the decoder for different pixels.
+func ContentWidthAt(outerWidth float32, surface Surface) float32 {
+	if outerWidth <= 0 {
+		return 0
+	}
+	m := ViewModel{Width: outerWidth, Surface: surface}
+	_, padX, _ := m.pads()
+	return contentWidthFor(outerWidth, m.viewportInset(), padX)
+}
+
+// contentWidthFor is the content box inside a card: its outer width less the
+// viewport inset and the reading padding on both sides, at least one pixel so
+// a hairline of room still lays text out.
+func contentWidthFor(width, inset, padX float32) float32 {
+	return max(width-2*(inset+padX), 1)
 }
 
 // imageCap is the tallest an image's box may be.

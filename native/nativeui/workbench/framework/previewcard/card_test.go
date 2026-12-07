@@ -5,12 +5,14 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/platform/filesystem/imagefiles"
 	"muse/theme"
@@ -1207,5 +1209,43 @@ func TestGridCardKeepsItsPixelsAfterThePaddingSplit(t *testing.T) {
 	}
 	if got := ContentPaddingFor(185); abs(got-12.95) > 0.001 {
 		t.Fatalf("185 DIP card's reading padding is %.2f, want 12.95", got)
+	}
+}
+
+// TestCardPinnedDecodeWidthKeepsOneKey: a card family pins one decode width so
+// a reflow of its live Width cannot change the pixel request. The pinned width
+// is the family's widest content box (ContentWidthAt), and it is never narrower
+// than the box each card draws: the 186-DIP card that the overview's six-column
+// band draws and the 209-DIP one its four-column band draws both ask for 192
+// device pixels at 1x and 384 at 2x, where deriving from the live width asks
+// for two different buckets.
+func TestCardPinnedDecodeWidthKeepsOneKey(t *testing.T) {
+	defer imagebitmap.SetDeviceScale(imagebitmap.DefaultDeviceScale)
+	for _, scale := range []float32{1, 2} {
+		imagebitmap.SetDeviceScale(scale)
+		pinned := imagebitmap.TargetWidth(ContentWidthAt(212, GridSurface))
+		want := map[float32]int{186: 160, 209: 192}
+		if scale == 2 {
+			want = map[float32]int{186: 320, 209: 384}
+		}
+		if wantPin := map[float32]int{1: 192, 2: 384}[scale]; pinned != wantPin {
+			t.Fatalf("the family width at %vx is %d, want %d", scale, pinned, wantPin)
+		}
+		for width := 186.0; width <= 209; width += 23 {
+			card := ViewModel{Width: float32(width), Surface: GridSurface, Images: CardImages}
+			if got := card.imageTargetWidth(); got != want[float32(width)] {
+				t.Fatalf("unpinned %.0f DIP card at %vx decodes %d, want the live box's %d",
+					width, scale, got, want[float32(width)])
+			}
+			card.DecodeWidth = pinned
+			if got := card.imageTargetWidth(); got != pinned {
+				t.Fatalf("pinned %.0f DIP card at %vx decodes %d, want the family's %d",
+					width, scale, got, pinned)
+			}
+			if drawn := int(math.Ceil(float64(card.contentWidth()) * float64(scale))); pinned < drawn {
+				t.Fatalf("%.0f DIP card at %vx draws %d px but decodes %d: drawing would upscale",
+					width, scale, drawn, pinned)
+			}
+		}
 	}
 }

@@ -32,6 +32,10 @@ type Ports struct {
 	OnNotice        func(error)
 	OnDecodeError   func(path string)
 	OnChanged       func()
+	// OnMain runs a callback that touches UI-owned state on the owner thread.
+	// The image load completes on a worker, so its failure notice and repaint
+	// request go through it.
+	OnMain func(func())
 }
 
 // Controller owns the image document's generic host handle and active path.
@@ -67,6 +71,27 @@ func (c *Controller) Open(path string, record bool) error {
 	surface.LocalFiles = files
 	var content *Content
 	surface.OnClose = func() { c.closed(content) }
+	surface.OnImageLoad = func() {
+		complete := func() {
+			if c.content != content {
+				// The document was replaced or closed while its decode ran.
+				return
+			}
+			// A refused source is not a decode failure the toast should report:
+			// the page itself names it as too large.
+			if !content.state.TooLarge() && !content.state.HasImage() && c.ports.OnDecodeError != nil {
+				c.ports.OnDecodeError(path)
+			}
+			if c.ports.OnChanged != nil {
+				c.ports.OnChanged()
+			}
+		}
+		if c.ports.OnMain != nil {
+			c.ports.OnMain(complete)
+			return
+		}
+		complete()
+	}
 	content, hasImage := NewContent(path, cache, surface)
 	handle, err := c.ports.Host.Open(content, c.ports.Placement())
 	if err != nil {

@@ -92,23 +92,34 @@ func LoadImageAssetWithSizeAndCacheStore(src, baseDir string, store images.Cache
 
 // LoadImageAssetWithLocalFiles loads through the supplied consumer-owned local
 // file capability while keeping remote byte caching and decode in markdown/images.
+// It keeps animation: the editor page and the full-window overlay are players.
 func LoadImageAssetWithLocalFiles(src, baseDir string, files images.LocalFiles, store images.CacheStore, onSize, onLoad func()) *ImageAsset {
-	return loadImageAsset(src, baseDir, files, store, 0, onSize, onLoad)
+	return loadImageAsset(src, baseDir, files, store, 0, false, onSize, onLoad)
 }
 
-// LoadImageAssetForDisplay is LoadImageAssetWithLocalFiles for a picture a
-// preview draws at width device pixels: the decoded plane is reduced to that
+// LoadImageAssetForDisplay is LoadImageAssetWithLocalFiles for a still picture
+// a preview draws at width device pixels: the decoded plane is reduced to that
 // width on the way out, and the shared cache keys it by that width, so a card
-// and the same picture at page size do not evict each other.
+// and the same picture at page size do not evict each other. The surface only
+// ever asks for one frame, so an animated GIF's remaining frames are not
+// decoded or retained (13.4 MB -> 18.8 KB for one eight-frame 800x600 GIF).
 func LoadImageAssetForDisplay(src, baseDir string, width int, files images.LocalFiles, store images.CacheStore, onSize, onLoad func()) *ImageAsset {
-	return loadImageAsset(src, baseDir, files, store, width, onSize, onLoad)
+	return loadImageAsset(src, baseDir, files, store, width, true, onSize, onLoad)
 }
 
-func loadImageAsset(src, baseDir string, files images.LocalFiles, store images.CacheStore, width int, onSize, onLoad func()) *ImageAsset {
+// LoadImageAssetForDisplayAnimated is LoadImageAssetForDisplay for a surface
+// that plays an animation, such as the full-window image preview. The decoded
+// plane is still reduced to width.
+func LoadImageAssetForDisplayAnimated(src, baseDir string, width int, files images.LocalFiles, store images.CacheStore, onSize, onLoad func()) *ImageAsset {
+	return loadImageAsset(src, baseDir, files, store, width, false, onSize, onLoad)
+}
+
+func loadImageAsset(src, baseDir string, files images.LocalFiles, store images.CacheStore, width int, stillOnly bool, onSize, onLoad func()) *ImageAsset {
 	asset := images.Load(src, images.LoadOptions{
 		Source:      images.SourceOptions{BaseDir: baseDir, LocalFiles: files},
 		Store:       store,
 		TargetWidth: width,
+		StillOnly:   stillOnly,
 	}, onSize, onLoad)
 	return wrapImageAsset(asset)
 }
@@ -140,6 +151,11 @@ func (a *ImageAsset) Loaded() bool { return a != nil && a.core != nil && a.core.
 
 // Failed reports whether source loading or decoding completed with an error.
 func (a *ImageAsset) Failed() bool { return a == nil || a.core == nil || a.core.Failed() }
+
+// TooLarge reports whether the failure was the decode budget refusing the
+// source, so a surface can say the picture is too large instead of naming it
+// missing. A nil asset (a path that did not resolve) is not too large.
+func (a *ImageAsset) TooLarge() bool { return a != nil && a.core != nil && a.core.TooLarge() }
 
 // IntrinsicSize reports source dimensions once header inspection completes.
 func (a *ImageAsset) IntrinsicSize() (image.Point, bool) {

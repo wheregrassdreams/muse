@@ -15,6 +15,7 @@ import (
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
@@ -566,8 +567,27 @@ func cardPreview(card Card, width float32) previewcard.ViewModel {
 		// MaxHeight is the viewport, so the paper's inset comes off the
 		// sheet before the note is measured.
 		m.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+		// Pictures decode for the widest card the family can draw, not for
+		// this card's live column: a settled resize reflows the columns (186
+		// DIP at a 6-column band, 209 at 4), and a decode keyed to the live
+		// width threw the pixels away and showed a re-sharpen for a change
+		// no picture actually needed. The widest box covers every column the
+		// reflow can produce, so the resize reuses the pixels it has.
+		m.DecodeWidth = cardImageDecodeWidth()
 	}
 	return m
+}
+
+// cardImageDecodeWidth is the device-pixel width every overview card's
+// pictures decode for: the content box of a card at the grid's stretch cap —
+// the widest the family can draw — at the window's display scale, rounded up
+// the shared decode ladder. The cap covers the measured 186–209 DIP band, so
+// a column reflow never changes the loader's (source, width) key. It is a
+// policy of the card family, not of the window: a card drawn at 186 DIP keeps
+// its 192-pixel decode when the band grows to 209, and a 2x window asks for
+// the same size at 384.
+func cardImageDecodeWidth() int {
+	return imagebitmap.TargetWidth(previewcard.ContentWidthAt(gridCardStretchCap, previewcard.GridSurface))
 }
 
 // noteCard is one whole-note button rendered as a miniature of the note: the

@@ -19,6 +19,9 @@ type SurfaceOptions struct {
 	OnOpenPreview func(string)
 	OnCopy        func(string)
 	OnClose       func()
+	// OnImageLoad requests a frame after the asynchronous load finishes or
+	// fails, so the page can leave its loading state.
+	OnImageLoad func()
 }
 
 // Content owns the active media document's picture state and rendering.
@@ -33,7 +36,7 @@ type Content struct {
 
 func NewContent(path string, cache images.CacheStore, options SurfaceOptions) (*Content, bool) {
 	content := &Content{options: options, cache: cache, files: options.LocalFiles}
-	content.state.Open(path, cache, options.LocalFiles)
+	content.state.Open(path, cache, options.LocalFiles, options.OnImageLoad)
 	return content, content.state.HasImage()
 }
 
@@ -44,7 +47,7 @@ func (s *Content) Relocate(path string) {
 	if s == nil || s.closed || path == "" || s.state.Path() == path {
 		return
 	}
-	s.state.Open(path, s.cache, s.files)
+	s.state.Open(path, s.cache, s.files, s.options.OnImageLoad)
 }
 
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }

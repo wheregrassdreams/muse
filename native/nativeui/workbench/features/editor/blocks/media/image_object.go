@@ -13,22 +13,33 @@ import (
 // remain with the editor host.
 type ImageHost interface {
 	ResolveImage(destination string) string
+	// DecodeWidth is the page's display width in device pixels, not this
+	// frame's column: a column that narrows with the window must reuse the
+	// same decoded pixels instead of asking for a new bucket on every step.
+	// Zero lets a host with no page-wide width fall back to the picture's box.
+	DecodeWidth() int
 	LoadImage(resolved string, dataURL bool, targetWidth int) *images.Asset
 }
 
-// editorImageMaxDIP is the widest a picture is drawn on the page, the cap
-// drawImage applies to a picture's natural width. A display-width decode above
-// it would only upload pixels the page never shows.
-const editorImageMaxDIP float32 = 720
-
-// ImageTargetWidth is the device-pixel width a picture drawn in a width-DIP
-// column needs: two pixels per DIP, bounded by the width the page can show.
-// Zero leaves the source resolution for a caller with no measured box.
+// ImageTargetWidth is the device-pixel decode width for a picture drawn in a
+// width-DIP box: the box's own device pixels rounded UP to the canonical
+// ladder bucket (imagebitmap.TargetWidth), never the source's plane and never
+// narrower than the box. A page that knows its own maximum column asks for
+// that instead (see ImageHost's DecodeWidth), which is the policy that keeps a
+// resize from throwing the decoded pixels away. Zero leaves the source
+// resolution for a caller with no measured box.
+//
+// It used to cap the box at 720 DIP, which was narrower than the 820-DIP
+// column some pages use, so an 820-DIP picture drew stretched pixels. The cap
+// was a page policy in the wrong place; the page's maximum width is now the
+// only cap, and it lives with the page. Rounding up to the ladder is not a
+// cap: an 820-DIP box at 2x asks for 1728, which is 1640 drawn pixels and one
+// cache entry instead of two.
 func ImageTargetWidth(width float32) int {
 	if width <= 0 {
 		return 0
 	}
-	return imagebitmap.TargetWidth(min(width, editorImageMaxDIP))
+	return imagebitmap.TargetWidth(width)
 }
 
 // ImageSyntax identifies the source representation used by an image control.
@@ -82,7 +93,11 @@ func NewImageObject(host ImageHost, destination, alt string, width, fontSize flo
 		return nil
 	}
 	path := host.ResolveImage(destination)
-	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"), ImageTargetWidth(width))
+	targetWidth := host.DecodeWidth()
+	if targetWidth <= 0 {
+		targetWidth = ImageTargetWidth(width)
+	}
+	asset := host.LoadImage(path, strings.HasPrefix(path, "data:"), targetWidth)
 	obj := &ImageObject{Path: path, Destination: destination, Alt: alt, Block: alone}
 	if asset == nil {
 		obj.Width = max(width, 80)

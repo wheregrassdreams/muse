@@ -24,6 +24,7 @@ import (
 	"muse/nativeui/workbench/framework/components/actionbutton"
 	"muse/nativeui/workbench/framework/components/blockactions"
 	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	"muse/nativeui/workbench/framework/pageshell"
 	"muse/nativeui/workbench/framework/zlayers"
@@ -105,9 +106,13 @@ type laid struct {
 	colX, colW          float32
 	look                lookKey
 	assets              uint64
-	blockRev            uint64
-	phantom             *phantom
-	focused             bool
+	// deviceScale is part of a layout because a picture's decode width
+	// follows it: a window that moves to a 1x display asks for fewer pixels
+	// once, and keeps drawing the last bitmap until they arrive.
+	deviceScale float32
+	blockRev    uint64
+	phantom     *phantom
+	focused     bool
 	// linkDrop is the settled inline drop's label, when one is in the layout:
 	// it takes room in a line, so the document is laid out again for it.
 	linkDrop inlineDrop
@@ -169,6 +174,7 @@ func (e *Editor) layoutIfNeeded() {
 		colW:                e.colW,
 		look:                e.lk.key(),
 		assets:              e.assetGen.Load(),
+		deviceScale:         imagebitmap.DeviceScale(),
 		blockRev:            blockRev,
 		phantom:             e.phantom,
 		focused:             e.focused,
@@ -984,17 +990,31 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
 			continue
 		}
+		// The source control stays nearest the corner, where it has always
+		// been; the preview joins it on its left as the row's secondary action.
+		actions := []blockactions.Action{
+			{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+				e.focusWithoutScroll()
+				e.toggleSource(l)
+			}},
+			{ID: "table-preview", Label: locales.EditorTablePreviewAction(), Icon: icons.Fullscreen(),
+				Hidden: e.opts.OnTablePreview == nil, Run: func() {
+					e.focusWithoutScroll()
+					e.previewTable(l.lineStart)
+				}},
+		}
+		// A table narrower than its whole row would let the controls spill
+		// over the page beside it: keep the source control, which every table
+		// has, and drop the preview affordance rather than overhang the box.
+		if blockactions.Width(c, actions, 0) > box.W-2*blockactions.DefaultPadding {
+			actions = actions[:1]
+		}
 		blockactions.Render(c, blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
 			// The row sits over the page: the paper plate is the separator.
-			Plate: actionbutton.PlatePaper,
-			Actions: []blockactions.Action{
-				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
-					e.focusWithoutScroll()
-					e.toggleSource(l)
-				}},
-			},
+			Plate:   actionbutton.PlatePaper,
+			Actions: actions,
 			Visible: true,
 		})
 	}

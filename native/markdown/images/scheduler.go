@@ -25,6 +25,54 @@ func SubmitRemote(job func()) {
 var decodes = NewDecodeQueue(maxConcurrentDecodes)
 var remoteSlots = make(chan struct{}, maxConcurrentRemote)
 
+// displayDecodeGate serializes decodes whose estimated transient pixel planes
+// do not fit the pool's allowance together. The queue already bounds concurrency
+// to two workers; this gate adds a byte weight so one 48 MP JPEG source plane
+// cannot be live while another is decoding, while two ordinary stills still run
+// in parallel. A decode larger than the whole limit runs alone: the per-decode
+// budget refuses those before they reach the gate.
+var displayDecodeGate = newByteGate(maxDisplayDecodeTransientBytes)
+
+// byteGate is a weighted counting semaphore. It is used from DecodeQueue
+// workers, which never wait on work submitted through the same queue, so
+// blocking inside a job cannot deadlock the pool.
+type byteGate struct {
+	mu    sync.Mutex
+	cond  *sync.Cond
+	limit int64
+	used  int64
+}
+
+func newByteGate(limit int64) *byteGate {
+	g := &byteGate{limit: max(limit, 1)}
+	g.cond = sync.NewCond(&g.mu)
+	return g
+}
+
+// acquire reserves n bytes and returns a release function. A single request
+// larger than the limit is admitted alone rather than refused here; the decode
+// budget is the place that refuses it.
+func (g *byteGate) acquire(n int64) func() {
+	if g == nil || n <= 0 {
+		return func() {}
+	}
+	n = min(n, g.limit)
+	g.mu.Lock()
+	for g.used+n > g.limit {
+		g.cond.Wait()
+	}
+	g.used += n
+	g.mu.Unlock()
+	return func() {
+		g.mu.Lock()
+		g.used -= n
+		// Broadcast while holding the lock: a waiter that has not yet entered
+		// Wait would otherwise miss the wakeup and sleep until another release.
+		g.cond.Broadcast()
+		g.mu.Unlock()
+	}
+}
+
 // DecodeQueue is a fixed worker pool with a compacting FIFO for image decode
 // and animation preparation jobs.
 type DecodeQueue struct {

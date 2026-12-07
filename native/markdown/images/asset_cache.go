@@ -19,19 +19,22 @@ const (
 // AssetKey identifies a local, remote, or embedded image source. Width is the
 // display-width bucket the pixels were decoded for, zero for source size, so
 // a card's picture and the same picture on a document page are separate
-// entries instead of evicting each other.
+// entries instead of evicting each other. StillOnly separates a card's
+// one-frame decode of an animated GIF from the editor's full animation.
 type AssetKey struct {
-	Kind  AssetKeyKind
-	Value string
-	Width int
+	Kind      AssetKeyKind
+	Value     string
+	Width     int
+	StillOnly bool
 }
 
 // SourceIdentity coalesces concurrent data URL requests without cloning large
 // Markdown substrings into cache keys.
 type SourceIdentity struct {
-	Data   *byte
-	Length int
-	Width  int
+	Data      *byte
+	Length    int
+	Width     int
+	StillOnly bool
 }
 
 // AssetCacheEntry is an opaque decoded asset retained by the feature cache.
@@ -46,6 +49,16 @@ type AssetCacheEntry struct {
 	Cacheable bool
 	Source    SourceIdentity
 }
+
+// maxRetainedAssetBytes is the largest single asset the shared decoded LRU
+// keeps. The LRU's budget is a working set (a page column, a few cards), not
+// one picture: a 2x page image is ~6 MiB of RGBA, a 3x page image ~13 MiB, but
+// a full-window preview can be 18-25 MiB and would evict every page entry to
+// stay resident. A preview that is larger than this is still returned to the
+// caller that decoded it; only the shared cache declines to own it, so it
+// re-decodes when reopened instead of pushing several page images out. The
+// matching renderer-texture policy lives in imagebitmap (maxEntryBytes).
+const maxRetainedAssetBytes = 16 << 20
 
 // AssetCache is a bounded LRU shared by image renderers. In-flight entries may
 // be pinned; completion updates their estimated retained pixel weight.
@@ -118,6 +131,13 @@ func (c *AssetCache) Replace(entry *AssetCacheEntry) {
 	c.weight += entry.Weight
 	c.evictLocked()
 }
+
+// Finish settles a pinned in-flight entry with its decoded weight. It reports
+// whether the entry stayed in the shared LRU. A false result means the caller
+// still owns asset (it is loaded and usable) but the cache is not retaining it:
+// the source was not cacheable, the entry was superseded, or one asset's weight
+// exceeded maxRetainedAssetBytes. The oversized check runs before the weight is
+// applied so declining the entry cannot evict the entries already retained.
 func (c *AssetCache) Finish(key AssetKey, asset *Asset, weight int64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -133,7 +153,7 @@ func (c *AssetCache) Finish(key AssetKey, asset *Asset, weight int64) bool {
 		delete(c.sources, entry.Source)
 		entry.Source = SourceIdentity{}
 	}
-	if !entry.Cacheable {
+	if !entry.Cacheable || weight > maxRetainedAssetBytes {
 		c.removeLocked(e)
 		return false
 	}
@@ -181,9 +201,15 @@ func (c *AssetCache) removeLocked(e *list.Element) {
 	c.lru.Remove(e)
 }
 
-// EstimateRetainedBytes estimates a decoded source's retained pixel weight.
-// It accounts for renderer bitmap copies and the indexed frames plus four
-// compositing canvases used by the lazy GIF animator.
+// EstimateRetainedBytes estimates a decoded source's retained weight for the
+// decoded-asset LRU. It counts only memory the decoded Asset owns: still frames
+// are canonicalRGBA pixel buffers at 4 bytes per pixel, and an animated GIF
+// keeps its indexed source frames plus the compositor's canvases (20 bytes per
+// logical-screen pixel, five RGBA canvas-equivalents). Renderer textures are a
+// separate budget: imagebitmap accounts the GPU bitmap's 4/3 bytes per pixel
+// and must not be added here, or one decoded picture is charged twice.
+// bitmapSize is an explicit extra allocation for a caller that models one; the
+// loader passes the zero point, so the decoded cache charges Go pixels only.
 func EstimateRetainedBytes(encodedKeyBytes int, frames []image.Image, bitmapSize image.Point, animation *gif.GIF) int64 {
 	weight := int64(encodedKeyBytes)
 	if bitmapSize.X > 0 && bitmapSize.Y > 0 {
@@ -202,7 +228,7 @@ func EstimateRetainedBytes(encodedKeyBytes int, frames []image.Image, bitmapSize
 	for _, f := range frames {
 		if f != nil {
 			b := f.Bounds()
-			weight += int64(b.Dx()) * int64(b.Dy()) * 8
+			weight += int64(b.Dx()) * int64(b.Dy()) * 4
 		}
 	}
 	return weight

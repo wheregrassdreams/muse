@@ -41,6 +41,8 @@ func (a *App) refreshTabPreviewPicture(picture tabPreviewPicture, path string, w
 		Source:      images.SourceOptions{LocalFiles: a.imageLocalFiles},
 		Store:       a.imageCacheStore,
 		TargetWidth: imagebitmap.TargetWidth(width),
+		// The card draws one still frame, so it must not retain an animation.
+		StillOnly: true,
 	}, nil, a.invalidate)
 	if asset == nil {
 		return tabPreviewPicture{path: path}

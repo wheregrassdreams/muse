@@ -10,7 +10,9 @@ import (
 // thumbnailStore is the sidebar's and the tabs' one thumbnail cache. It is
 // built on first use, after the image filesystem capability exists, and its
 // decode budget is stated by the component: 256 entries and 2^21 pixels,
-// evicting the least recently used entry first.
+// evicting the least recently used entry first. When the composition root
+// supplies a persistent cache, encoded blobs survive launches and evictions;
+// without one the store remains memory-only exactly as before.
 func (a *App) thumbnailStore() *thumbnail.Store {
 	if a == nil || a.imageLocalFiles == nil {
 		return nil
@@ -18,6 +20,7 @@ func (a *App) thumbnailStore() *thumbnail.Store {
 	if a.thumbnails == nil {
 		a.thumbnails = thumbnail.NewStore(thumbnail.Options{
 			Files:   a.imageLocalFiles,
+			Cache:   a.thumbnailCache,
 			OnReady: a.invalidate,
 		})
 	}

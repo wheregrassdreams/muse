@@ -1,13 +1,22 @@
 package imagedocument
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"muse/nativeui/workbench/framework/imagebitmap"
+	"muse/theme"
 
 	"muse/markdown/images"
 	hosting "muse/nativeui/workbench/framework/hosting"
@@ -182,30 +191,158 @@ func TestControllerIgnoresEmptyPath(t *testing.T) {
 
 // TestControllerKeepsAnUndecodableImageOpen pins the failure state a .heic
 // shows: it is classified as an image, so the document opens and reports the
-// decode error the view paints instead of refusing or blanking the pane.
+// decode error the view paints instead of refusing or blanking the pane. The
+// read and decode are asynchronous now, so the assertion waits for the load
+// to finish and for the controller to report it.
 func TestControllerKeepsAnUndecodableImageOpen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "scan.heic")
 	if err := os.WriteFile(path, []byte("not a heic"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	host := newFakeHost()
-	var decodeErrors []string
+	decodeErrors := make(chan string, 1)
 	controller := NewController(Ports{
 		Host: host,
 		Placement: func() hosting.Placement {
 			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
 		},
 		Files:         func() images.LocalFiles { return imagefiles.New() },
-		OnDecodeError: func(path string) { decodeErrors = append(decodeErrors, path) },
+		OnDecodeError: func(path string) { decodeErrors <- path },
 	})
 	if err := controller.Open(path, true); err != nil {
 		t.Fatal(err)
 	}
 	content, ok := host.content.(*Content)
-	if !ok || content.IsClosed() || content.state.HasImage() {
-		t.Fatalf("hosted content = %T; closed=%v image=%v", host.content, ok && content.IsClosed(), ok && content.state.HasImage())
+	if !ok || content.IsClosed() {
+		t.Fatalf("hosted content = %T; closed=%v", host.content, ok && content.IsClosed())
 	}
-	if len(decodeErrors) != 1 || decodeErrors[0] != path {
-		t.Fatalf("decode errors = %v, want %q", decodeErrors, path)
+	select {
+	case got := <-decodeErrors:
+		if got != path {
+			t.Fatalf("decode error path = %q, want %q", got, path)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("an undecodable image never reported its failure")
+	}
+	if content.state.HasImage() {
+		t.Fatal("the failed image still reports a picture")
+	}
+}
+
+// greyPNG is a large, highly compressible still: its dimensions are what the
+// display-width policy reads, and Gray keeps the test's own pixel buffer small.
+func greyPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// jpegHeader is a JPEG with a valid SOF and no scan data: DecodeConfig reads
+// the dimensions, and the decode budget refuses it before the pixel decoder.
+func jpegHeader(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	buf.Write([]byte{0xff, 0xd8})
+	sof := make([]byte, 2+2+1+2+2+1+9)
+	sof[0], sof[1] = 0xff, 0xc0
+	binary.BigEndian.PutUint16(sof[2:], uint16(len(sof)-2))
+	sof[4] = 8
+	binary.BigEndian.PutUint16(sof[5:], uint16(h))
+	binary.BigEndian.PutUint16(sof[7:], uint16(w))
+	sof[9] = 3
+	sof[10], sof[11], sof[12] = 1, 0x22, 0
+	sof[13], sof[14], sof[15] = 2, 0x11, 1
+	sof[16], sof[17], sof[18] = 3, 0x11, 1
+	buf.Write(sof)
+	buf.Write([]byte{0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0})
+	buf.Write([]byte{0xff, 0xd9})
+	return buf.Bytes()
+}
+
+func waitImageLoaded(t *testing.T, content *Content) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for !content.state.Loaded() {
+		if time.Now().After(deadline) {
+			t.Fatal("the image document never finished loading")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// TestControllerOpensAnImageAboveTheDocumentPixelLimit: a 16.8 MP source used
+// to be refused by the synchronous document decoder. The page now loads it
+// asynchronously at the column's device width, so it opens and keeps only the
+// display plane instead of the source plane.
+func TestControllerOpensAnImageAboveTheDocumentPixelLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "panorama.png")
+	if err := os.WriteFile(path, greyPNG(t, 4200, 4000), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host := newFakeHost()
+	controller := NewController(Ports{
+		Host: host,
+		Placement: func() hosting.Placement {
+			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
+		},
+		Files: func() images.LocalFiles { return imagefiles.New() },
+	})
+	if err := controller.Open(path, true); err != nil {
+		t.Fatal(err)
+	}
+	content, ok := host.content.(*Content)
+	if !ok {
+		t.Fatalf("hosted content = %T", host.content)
+	}
+	waitImageLoaded(t, content)
+	if content.state.TooLarge() || !content.state.HasImage() {
+		t.Fatalf("16.8 MP image failed: tooLarge=%v hasImage=%v", content.state.TooLarge(), content.state.HasImage())
+	}
+	bmp := content.state.Bitmap()
+	if bmp == nil {
+		t.Fatal("16.8 MP image decoded to no bitmap")
+	}
+	limit := images.DisplayWidthBucket(imagebitmap.TargetWidth(theme.PageColumn))
+	if w, _ := ui.ImageSize(bmp); w <= 0 || int(w) > limit {
+		t.Fatalf("decoded width = %.0f, want at most the page column's %d device pixels", w, limit)
+	}
+}
+
+// TestControllerReportsATooLargeImage: a source above the display-width
+// transient budget is a distinct state, not a missing file. The document
+// stays open, the load finishes, and TooLarge is what the page paints.
+func TestControllerReportsATooLargeImage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "huge.jpg")
+	if err := os.WriteFile(path, jpegHeader(t, 12000, 9000), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host := newFakeHost()
+	decodeErrors := make(chan string, 1)
+	controller := NewController(Ports{
+		Host: host,
+		Placement: func() hosting.Placement {
+			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
+		},
+		Files:         func() images.LocalFiles { return imagefiles.New() },
+		OnDecodeError: func(path string) { decodeErrors <- path },
+	})
+	if err := controller.Open(path, true); err != nil {
+		t.Fatal(err)
+	}
+	content, ok := host.content.(*Content)
+	if !ok {
+		t.Fatalf("hosted content = %T", host.content)
+	}
+	waitImageLoaded(t, content)
+	if !content.state.TooLarge() || content.state.HasImage() {
+		t.Fatalf("too-large state: tooLarge=%v hasImage=%v", content.state.TooLarge(), content.state.HasImage())
+	}
+	select {
+	case got := <-decodeErrors:
+		t.Fatalf("a too-large image was reported as a decode error: %q", got)
+	default:
 	}
 }

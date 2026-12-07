@@ -52,6 +52,7 @@ func main() {
 		Places:                    runtime.Places,
 		ImageCacheStore:           runtime.ImageCacheStore,
 		ImageLocalFiles:           runtime.ImageLocalFiles,
+		ThumbnailCache:            runtime.ThumbnailCache,
 		TemporaryImages:           runtime.TemporaryImages,
 		NewWatcher:                runtime.NewWatcher,
 	}); err != nil {

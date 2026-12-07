@@ -10,6 +10,7 @@ import (
 	"muse/locales"
 	"muse/markdown/images"
 	propertypanel "muse/nativeui/workbench/features/properties"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/pageshell"
 	"muse/theme"
@@ -31,21 +32,31 @@ type Action struct {
 type ViewModel struct {
 	Path          string
 	Bitmap        *ui.Bitmap
+	Loading       bool
+	TooLarge      bool
 	DocumentType  string
 	BacklinkCount int
 }
 
 type state struct {
-	path string
-	bmp  *ui.Bitmap
-	open bool
+	path  string
+	asset *markdownui.ImageAsset
+	open  bool
 }
 
-func (s *state) Open(path string, cache images.CacheStore, files images.LocalFiles) {
+// Open starts the picture's load. The document page draws it inside the page
+// column less its air, and decodes for the column itself: the column is the
+// page tier every page surface shares, so a picture shown here and in the
+// editor decodes once, and a 24/48 MP photo is decoded for the box it can show
+// rather than for its source plane. The load is asynchronous and the page
+// reports its progress until the pixels land.
+func (s *state) Open(path string, cache images.CacheStore, files images.LocalFiles, onLoad func()) {
 	if s == nil || path == "" {
 		return
 	}
-	*s = state{path: path, bmp: markdownui.LoadImageWithLocalFiles(path, "", files, cache, nil), open: true}
+	width := imagebitmap.TargetWidth(theme.PageColumn)
+	asset := markdownui.LoadImageAssetForDisplay(path, "", width, files, cache, nil, onLoad)
+	*s = state{path: path, asset: asset, open: true}
 }
 
 func (s *state) Close() {
@@ -59,10 +70,28 @@ func (s state) IsOpen() bool { return s.open }
 
 func (s state) Path() string { return s.path }
 
-func (s state) HasImage() bool { return s.bmp != nil }
+// HasImage reports whether the document has a picture to show or to wait for.
+// A source that could not even be stat'ed is not one: the page shows its
+// failure label instead.
+func (s state) HasImage() bool { return s.asset != nil && !s.asset.Failed() }
+
+// Bitmap is the still frame the page can draw now, nil until it lands.
+func (s state) Bitmap() *ui.Bitmap {
+	if s.asset == nil {
+		return nil
+	}
+	return s.asset.BitmapStill()
+}
+
+func (s state) Loaded() bool { return s.asset != nil && s.asset.Loaded() }
+
+func (s state) TooLarge() bool { return s.asset != nil && s.asset.TooLarge() }
 
 func (s state) ViewModel(documentType string, backlinkCount int) ViewModel {
-	return ViewModel{Path: s.path, Bitmap: s.bmp, DocumentType: documentType, BacklinkCount: backlinkCount}
+	return ViewModel{
+		Path: s.path, Bitmap: s.Bitmap(), DocumentType: documentType,
+		BacklinkCount: backlinkCount, Loading: s.asset != nil && !s.Loaded(), TooLarge: s.TooLarge(),
+	}
 }
 
 type Options struct {
@@ -149,7 +178,14 @@ func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action))
 		vw, vh := column.Bounds().W, column.Bounds().H
 		column.Children(func() {
 			if vm.Bitmap == nil {
-				ui.Text(c, locales.ImageDecodeFailed()).Key("image-document-error").
+				message := locales.ImageDecodeFailed()
+				switch {
+				case vm.TooLarge:
+					message = locales.ImageTooLarge()
+				case vm.Loading:
+					message = locales.ImageLoading()
+				}
+				ui.Text(c, message).Key("image-document-error").
 					TextColor(t.TextMuted).TextAlign(ui.Center)
 				return
 			}

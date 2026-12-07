@@ -1,6 +1,7 @@
 package images
 
 import (
+	"errors"
 	"image"
 	"image/draw"
 	"sync"
@@ -56,6 +57,13 @@ func (a *Asset) Failure() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.err
+}
+
+// TooLarge reports whether the decode failed because the source exceeded the
+// package's pixel or transient-byte budget. A surface can use it to say the
+// picture is too large instead of showing the missing-image placeholder.
+func (a *Asset) TooLarge() bool {
+	return a != nil && errors.Is(a.Failure(), ErrImageTooLarge)
 }
 
 // IntrinsicSize returns dimensions published before pixel decode when known.
@@ -198,14 +206,19 @@ func (a *Asset) ApproxPixelBytes() int64 {
 	return n
 }
 
-func (a *Asset) addWaiters(onSize, onLoad func()) {
-	if a == nil || onSize == nil && onLoad == nil {
-		return
+// addWaiters registers callbacks on an unfinished asset. It reports whether the
+// asset had already loaded -- a loaded asset takes no waiters, so the caller
+// must deliver the callbacks itself when it owes them -- and whether the
+// intrinsic size was known under the same lock, so a settle timer's deferred
+// request can publish the header it missed without racing the decode.
+func (a *Asset) addWaiters(onSize, onLoad func()) (loaded, measured bool) {
+	if a == nil {
+		return true, false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.loaded {
-		return
+		return true, a.intrinsicSet
 	}
 	if onLoad != nil {
 		a.loadWaiters = append(a.loadWaiters, onLoad)
@@ -213,6 +226,7 @@ func (a *Asset) addWaiters(onSize, onLoad func()) {
 	if !a.intrinsicSet && onSize != nil {
 		a.sizeWaiters = append(a.sizeWaiters, onSize)
 	}
+	return false, a.intrinsicSet
 }
 
 func (a *Asset) publishIntrinsicSize(size image.Point) {

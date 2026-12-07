@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/markdown"
+	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	"muse/nativeui/workbench/framework/previewcard"
@@ -91,13 +92,21 @@ func (s *state) EnsureImage(path string, load func(string) *markdownui.ImageAsse
 }
 
 // StillImage shows one frame of the image resource, without scheduling an
-// animation: the hover card is a photograph of the picture, not a player.
+// animation: the hover card is a photograph of the picture, not a player. A
+// picture re-decoding at a new width keeps the hover card's last pixels
+// stretched instead of showing its unavailable label for a frame.
 func (s *state) StillImage() *ui.Bitmap {
 	if s.imageAsset == nil {
 		s.imageBitmap = nil
 		return nil
 	}
-	s.imageBitmap = s.imageAsset.BitmapStill()
+	bmp := s.imageAsset.BitmapStill()
+	if bmp != nil {
+		imagebitmap.RememberFallback(s.imagePath, bmp)
+	} else {
+		bmp = imagebitmap.Fallback(s.imagePath)
+	}
+	s.imageBitmap = bmp
 	return s.imageBitmap
 }
 

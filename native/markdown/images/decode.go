@@ -35,7 +35,13 @@ type Decoded struct {
 // Decode validates compressed input and pixel budgets before allocating large
 // raster planes. It publishes intrinsic dimensions before pixel decoding.
 func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
-	return DecodeAt(data, 0, onSize)
+	return decodeAt(data, 0, onSize, false)
+}
+
+// DecodeStill is Decode for a surface that shows one frame: an animated GIF
+// publishes only its first frame at source size and retains no animation.
+func DecodeStill(data []byte, onSize func(image.Point)) (Decoded, error) {
+	return decodeAt(data, 0, onSize, true)
 }
 
 // DecodeAt decodes a still image for a target display width in pixels, so a
@@ -43,20 +49,35 @@ func Decode(data []byte, onSize func(image.Point)) (Decoded, error) {
 // a source narrower than the target is kept at its own size. width 0 keeps
 // the source resolution, which is what the document and editor surfaces need.
 // Intrinsic dimensions are still reported from the header, before the pixels.
+//
+// A width above the 16 MP full-plane limit is allowed when the display-width
+// decode's estimated transient memory fits maxDisplayDecodeTransientBytes;
+// otherwise the result is an ImageTooLargeError. Animations keep their frames.
 func DecodeAt(data []byte, width int, onSize func(image.Point)) (Decoded, error) {
+	return decodeAt(data, width, onSize, false)
+}
+
+// DecodeStillAt is DecodeAt for a still surface: a card, thumbnail or tab
+// preview decodes an animated GIF's first frame at width and never retains the
+// remaining frames or a GIFAnimator. A normal load still animates.
+func DecodeStillAt(data []byte, width int, onSize func(image.Point)) (Decoded, error) {
+	return decodeAt(data, width, onSize, true)
+}
+
+func decodeAt(data []byte, width int, onSize func(image.Point), stillOnly bool) (Decoded, error) {
 	if len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a") {
 		budget, err := inspectGIFFrameBudget(data)
 		if err != nil {
 			return Decoded{}, fmt.Errorf("inspect GIF: %w", err)
 		}
 		if budget.firstPixels > maxSingleImageDecodePixels {
-			return Decoded{}, fmt.Errorf("GIF first frame exceeds the %d-pixel decode limit", maxSingleImageDecodePixels)
+			return Decoded{}, tooManyPixelsError(budget.config.Width, budget.config.Height, budget.firstPixels, maxSingleImageDecodePixels)
 		}
 		if onSize != nil {
 			onSize(image.Pt(budget.config.Width, budget.config.Height))
 		}
 		canvasPixels := int64(budget.config.Width) * int64(budget.config.Height)
-		keepAnimation := budget.frames > 1 && budget.totalPixels <= maxAnimatedGIFFramePixels && canvasPixels <= maxInlineImagePixels
+		keepAnimation := !stillOnly && budget.frames > 1 && budget.totalPixels <= maxAnimatedGIFFramePixels && canvasPixels <= maxInlineImagePixels
 		if !keepAnimation {
 			frame, err := gif.Decode(bytes.NewReader(data))
 			if err != nil {
@@ -94,11 +115,35 @@ func DecodeAt(data []byte, width int, onSize func(image.Point)) (Decoded, error)
 			onSize(size)
 		}
 	}
-	if err := checkRasterDecodePixelBudget(data); err != nil {
-		return Decoded{}, err
+	if width <= 0 {
+		if err := checkRasterDecodePixelBudget(data); err != nil {
+			return Decoded{}, err
+		}
+		if img, ok := decodeLargePNGAtDisplaySize(data, 0); ok {
+			return Decoded{Frames: []image.Image{img}}, nil
+		}
+	} else {
+		if err := checkDisplayRasterDecodeBudget(data, width); err != nil {
+			return Decoded{}, err
+		}
+		// A PNG above the document bound is only ever decoded by the streaming
+		// scaled path; never fall back to the full plane for it.
+		if largeNonInterlacedPNG(data) {
+			img, ok := decodeLargePNGAtDisplaySize(data, width)
+			if !ok {
+				return Decoded{}, fmt.Errorf("decode image: scaled PNG decode failed")
+			}
+			return Decoded{Frames: []image.Image{img}}, nil
+		}
+		if img, ok := decodeLargePNGAtDisplaySize(data, width); ok {
+			return Decoded{Frames: []image.Image{img}}, nil
+		}
 	}
-	if img, ok := decodeLargePNGAtDisplaySize(data, width); ok {
-		return Decoded{Frames: []image.Image{img}}, nil
+	// Very large decodes are serialized by the byte-weighted gate so two 48 MP
+	// source planes cannot be live at once; small decodes share it freely.
+	if transient := displayDecodeBytes(data, width); transient > 0 {
+		release := displayDecodeGate.acquire(transient)
+		defer release()
 	}
 	img, format, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
@@ -108,11 +153,20 @@ func DecodeAt(data []byte, width int, onSize func(image.Point)) (Decoded, error)
 		return Decoded{}, fmt.Errorf("decode image: %w", err)
 	}
 	if format == "jpeg" {
-		img = orientJPEG(img, jpegOrientation(data))
+		// Orient the display plane, not the source plane: the rotation is
+		// O(pixels), so a 4000x3000 EXIF-rotated JPEG cost 379 ms and
+		// +137 MiB when it ran before the downscale and costs about 10 ms and
+		// +7 MiB when it runs after one. downscaleForOrientation bounds the
+		// axis that becomes the displayed width, so the final picture is still
+		// no wider than width and is never upscaled.
+		orientation := jpegOrientation(data)
+		img = downscaleForOrientation(img, width, orientation)
+		img = orientJPEG(img, orientation)
+	} else {
+		// Downsample before the RGBA copy, so a card never allocates the source
+		// plane it would throw away a frame later.
+		img = downscaleToWidth(img, width)
 	}
-	// Downsample before the RGBA copy, so a card never allocates the source
-	// plane it would throw away a frame later.
-	img = downscaleToWidth(img, width)
 	return Decoded{Frames: []image.Image{canonicalRGBA(limitInlineImagePixels(img))}}, nil
 }
 
@@ -126,7 +180,7 @@ func DecodeDocument(data []byte, onSize func(image.Point)) (Decoded, error) {
 			return Decoded{}, fmt.Errorf("inspect GIF: %w", err)
 		}
 		if budget.firstPixels > maxSingleImageDecodePixels {
-			return Decoded{}, fmt.Errorf("GIF first frame exceeds the %d-pixel decode limit", maxSingleImageDecodePixels)
+			return Decoded{}, tooManyPixelsError(budget.config.Width, budget.config.Height, budget.firstPixels, maxSingleImageDecodePixels)
 		}
 		if onSize != nil {
 			onSize(image.Pt(budget.config.Width, budget.config.Height))
@@ -163,7 +217,8 @@ func DecodeDocument(data []byte, onSize func(image.Point)) (Decoded, error) {
 func IntrinsicSize(data []byte) (image.Point, bool) {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err == nil {
-		if config.Width <= 0 || config.Height <= 0 || int64(config.Width) > maxSingleImageDecodePixels/int64(config.Height) {
+		pixels := int64(config.Width) * int64(config.Height)
+		if config.Width <= 0 || config.Height <= 0 || pixels > maxIntrinsicSizePixels {
 			return image.Point{}, false
 		}
 		w, h := config.Width, config.Height
@@ -333,12 +388,25 @@ func checkRasterDecodePixelBudget(data []byte) error {
 		return nil
 	}
 	if config.Width <= 0 || config.Height <= 0 {
-		return fmt.Errorf("image has empty dimensions")
+		return errEmptyImageDimensions
 	}
-	if int64(config.Width) > maxSingleImageDecodePixels/int64(config.Height) {
-		return fmt.Errorf("image dimensions exceed the %d-pixel decode limit", maxSingleImageDecodePixels)
+	pixels := int64(config.Width) * int64(config.Height)
+	if pixels > maxSingleImageDecodePixels {
+		return tooManyPixelsError(config.Width, config.Height, pixels, maxSingleImageDecodePixels)
 	}
 	return nil
+}
+
+// largeNonInterlacedPNG reports whether data is a non-interlaced PNG above the
+// full-plane document limit, the inputs that must go through the streaming
+// scaled decoder when a display width is requested.
+func largeNonInterlacedPNG(data []byte) bool {
+	if !nonInterlacedPNG(data) {
+		return false
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	return err == nil && format == "png" &&
+		int64(config.Width)*int64(config.Height) > maxSingleImageDecodePixels
 }
 
 func svgPrefix(data []byte) bool {

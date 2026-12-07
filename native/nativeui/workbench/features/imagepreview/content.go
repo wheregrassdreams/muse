@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/markdown/images"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	"muse/nativeui/workbench/framework/imagebitmap"
 )
 
 // Content owns the full-screen image preview's private view state and joins it
@@ -39,12 +40,24 @@ func (s *Content) Render(c *ui.Context) {
 	if s == nil || s.closed {
 		return
 	}
+	winW, winH := c.Size()
+	if winW <= 0 || winH <= 0 {
+		winW, winH = 1200, 800
+	}
 	if s.state.asset == nil && !s.state.open {
-		s.state.Open(s.source, s.label, s.cache, s.localFiles, s.onMain, s.invalidate)
+		// The overlay is a full-window viewer: decode for the width the fitted
+		// picture can occupy, never for the source plane. The viewport's 80 DIP
+		// breathing room matches preview.FitScale's own fit.
+		width := imagebitmap.TargetWidth(max(winW-80, 1))
+		s.state.Open(s.source, s.label, s.cache, s.localFiles, s.onMain, s.invalidate, width)
 	}
 	if next := s.state.Advance(c.Now()); next > 0 {
 		c.After(next)
 	}
+	// Past 100 %, ask for the pixels the zoom is actually showing. The loader
+	// settles the widening, so a gesture costs one decode rather than one per
+	// frame.
+	s.state.ensureZoomWidth(winW, winH)
 	Render(c, s.state.ViewModel(), func(action Action) {
 		switch action.Kind {
 		case Close:
