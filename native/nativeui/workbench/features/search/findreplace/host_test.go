@@ -109,3 +109,34 @@ func TestHostReplaceAllLeavesTheHiddenFrontmatterAlone(t *testing.T) {
 		t.Fatalf("the body was not replaced: %q", editor.source)
 	}
 }
+
+// TestNextAndPreviousWrap: find navigation steps through the match list and
+// wraps, so ⌘G / ⇧⌘G and Enter always act on the same selection model.
+func TestNextAndPreviousWrap(t *testing.T) {
+	editor := &fakeEditor{source: "alpha beta alpha gamma alpha\n"}
+	host := NewHost(Options{Ports: Ports{Editor: editor}})
+	host.Apply(Action{Kind: QueryChanged, Query: "alpha"})
+	snapshot := host.Snapshot()
+	if len(snapshot.Matches) != 3 {
+		t.Fatalf("matches = %d, want 3", len(snapshot.Matches))
+	}
+	host.Next()
+	if got := host.Snapshot().Selected; got != 0 {
+		t.Fatalf("first next selected %d, want 0", got)
+	}
+	host.Next()
+	if got := host.Snapshot().Selected; got != 1 {
+		t.Fatalf("second next selected %d, want 1", got)
+	}
+	host.Previous()
+	if got := host.Snapshot().Selected; got != 0 {
+		t.Fatalf("previous selected %d, want 0", got)
+	}
+	host.Previous()
+	if got := host.Snapshot().Selected; got != 2 {
+		t.Fatalf("previous from the first match selected %d, want the last (2)", got)
+	}
+	if editor.focused == 0 {
+		t.Fatal("navigation never reached the editor port")
+	}
+}
