@@ -6,11 +6,17 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	"muse/nativeui/workbench/framework/components/floattoolbar"
 )
 
 type testHost struct {
 	frame   Frame
 	actions []Action
+	// mark is the strip-click pair standing, as the boundary buttons read
+	// it: axis and boundary hover, or nothing.
+	mark      bool
+	markAxis  tablemodel.Axis
+	markIndex int
 }
 
 func (h *testHost) Frame() Frame { return h.frame }
@@ -25,6 +31,17 @@ func (h *testHost) EdgeAction(action Action) (Result, error) {
 func (*testHost) Focus()                                              {}
 func (*testHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
 
+// InsertMark is the pair standing, if the test raised one.
+func (h *testHost) InsertMark(int) (tablemodel.Axis, int, bool) {
+	if !h.mark {
+		return 0, 0, false
+	}
+	return h.markAxis, h.markIndex, true
+}
+
+// ClearInsertMark spends the pair.
+func (h *testHost) ClearInsertMark() { h.mark = false }
+
 // HandleGrowth reports a handle that has never opened: the pixel tests assert
 // what a handle paints, not how long it takes to get there.
 func (*testHost) HandleGrowth(string, time.Time) float32 { return 0 }
@@ -34,6 +51,18 @@ func (*testHost) HandleGrowth(string, time.Time) float32 { return 0 }
 func (*testHost) HandlePhase(_ string, target HandleTarget, _ time.Time) (time.Time, float32) {
 	return time.Time{}, target.growth()
 }
+
+// ToolbarPhase reports the toolbar already where it is going, fully veiled
+// when shown: the pixel tests assert what a bar paints, not how it travels.
+func (*testHost) ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, _ time.Time, _ bool) (ui.Rect, float32, bool) {
+	if shown {
+		return target, 1, false
+	}
+	return ui.Rect{}, 0, false
+}
+
+// ToolbarBar is the bar the toolbar was last shown with.
+func (*testHost) ToolbarBar() floattoolbar.Model { return floattoolbar.Model{} }
 
 func TestComponentExposesFrameAndDispatchesTypedActions(t *testing.T) {
 	host := &testHost{frame: Frame{Tables: []Table{{LineStart: 17}}}}

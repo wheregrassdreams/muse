@@ -10,6 +10,7 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	render "muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/components/floattoolbar"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/overflowfade"
@@ -39,6 +40,21 @@ type Host interface {
 	// reached and from is its value; HandleHidden forgets the handle. The
 	// component keeps no state between frames, so the host owns the clock.
 	HandlePhase(key string, target HandleTarget, now time.Time) (time.Time, float32)
+	// ToolbarPhase points the axis toolbar at shown/not. The view passes the
+	// bar it would draw; the host's clock answers with the place to draw at,
+	// the veil to draw it with, and whether the motion asks for another
+	// frame. A dismissed toolbar fades out as the bar it was last shown
+	// with — its selection is already gone by then — so the host keeps that
+	// bar and hands it back through ToolbarBar.
+	ToolbarPhase(key string, target ui.Rect, shown bool, bar floattoolbar.Model, now time.Time, still bool) (ui.Rect, float32, bool)
+	// ToolbarBar is the bar the toolbar was last shown with.
+	ToolbarBar() floattoolbar.Model
+	// InsertMark is the boundary insert pair a strip's click left standing
+	// on one table, as the axis and boundary hover it was raised on. A
+	// strip's press raises it; an insert or a new drag spends it.
+	InsertMark(lineStart int) (axis tablemodel.Axis, index int, ok bool)
+	// ClearInsertMark spends the pair.
+	ClearInsertMark()
 }
 
 // Component is the feature-owned UI entry point over the host contract.
@@ -201,6 +217,11 @@ type Frame struct {
 	ScrollY float32
 	ScopeID uint64
 	Drag    *DragPreview
+	// Sel is the editor's active table selection, canonical cell endpoints
+	// included, as the axis toolbar reads it. Nil when no table selection
+	// stands; a cell rectangle never promotes here — the toolbar is a row
+	// and column affordance.
+	Sel *tablemodel.Selection
 }
 
 // DragPreview is the value-only presentation of an active handle drag. The
@@ -415,6 +436,7 @@ const (
 	ResetNavigation
 	ReplayNavigation
 	RecordNavigation
+	InsertRowBefore
 )
 
 // Action is a typed request for one table operation. Fields irrelevant to

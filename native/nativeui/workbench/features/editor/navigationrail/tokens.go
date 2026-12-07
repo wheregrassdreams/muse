@@ -105,8 +105,6 @@ const (
 	// PanelSeparatorGap is the air on each side of the 1 DIP hairline that
 	// holds the action row apart from the list.
 	PanelSeparatorGap = float32(6)
-	// panelMargin keeps the surface off the window's edge.
-	panelMargin = float32(6)
 
 	// PanelDwell is how long the pointer must rest on the rail before the list
 	// opens: short enough to feel immediate when the reader stops, long enough

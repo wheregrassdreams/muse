@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+	"muse/nativeui/workbench/framework/components/floattoolbar"
 )
 
 // TestHandleExitForDecidesFromTheRestingState is the rule in one table: the
@@ -101,9 +102,26 @@ func (h *clockHost) HandlePhase(key string, target HandleTarget, now time.Time) 
 	return h.clock.Phase(key, target, now)
 }
 
+// ToolbarPhase reports the toolbar already where it is going: the clock tests
+// below are about the handles.
+func (*clockHost) ToolbarPhase(string, ui.Rect, bool, floattoolbar.Model, time.Time, bool) (ui.Rect, float32, bool) {
+	return ui.Rect{}, 0, false
+}
+
+// ToolbarBar is nothing here either.
+func (*clockHost) ToolbarBar() floattoolbar.Model { return floattoolbar.Model{} }
+
+// InsertMark stands no pair here, and ClearInsertMark spends none: the
+// clock tests are about the handles.
+func (*clockHost) InsertMark(int) (tablemodel.Axis, int, bool) { return 0, 0, false }
+func (*clockHost) ClearInsertMark()                            {}
+
 // handleFrameStrip is the area a row handle lives in, in window DIPs: the
-// plate (135,148)-(145,172) with enough page around it to read the change.
-var handleFrameStrip = image.Rect(116, 136, 164, 184)
+// plate (135,148)-(145,172) with page around it to read the change. The
+// boundary dots now stand on the same edge, at the row's top and bottom
+// boundaries (y≈140 and y≈180), so the strip keeps to the band between them
+// and measures only the handle's own mark.
+var handleFrameStrip = image.Rect(116, 145, 164, 175)
 
 // TestLeavingToTheBarShrinksAndLeavingToNoBarVanishes is the two frame strips
 // side by side in assertions: the same handle, the same first frame expanded,
@@ -177,7 +195,7 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	}
 
 	frames := []*image.RGBA{cropFrame(tt.Image(), scaledRect(handleFrameStrip, 2))}
-	spans := []int{blueSpan(tt.Image(), 140, 130, 190)}
+	spans := []int{blueSpan(tt.Image(), 140, 146, 174)}
 	log := fmt.Sprintf("%-9s target=%s grow=%.2f mark=%d DIP", "expanded", targetName(host.target), host.grow, spans[0])
 
 	// Leave: the frame that chooses the transition, then five samples.
@@ -187,7 +205,7 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	record := func(label string) {
 		img := tt.Image()
 		frames = append(frames, cropFrame(img, scaledRect(handleFrameStrip, 2)))
-		span := blueSpan(img, 140, 130, 190)
+		span := blueSpan(img, 140, 146, 174)
 		spans = append(spans, span)
 		log += "\n" + fmt.Sprintf("%-9s target=%s grow=%.2f mark=%d DIP", label, targetName(host.target), host.grow, span)
 	}

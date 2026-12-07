@@ -3035,6 +3035,24 @@ func EditorAddRowBelow() string { return Catalog.Format(i18n.Locale(), "editorAd
 // in the language the app shows.
 func EditorAddColumnRight() string { return Catalog.Format(i18n.Locale(), "editorAddColumnRight", nil) }
 
+// EditorTableInsertVertical says "垂直插入"
+// in the language the app shows.
+func EditorTableInsertVertical() string {
+	return Catalog.Format(i18n.Locale(), "editorTableInsertVertical", nil)
+}
+
+// EditorTableInsertHorizontal says "水平插入"
+// in the language the app shows.
+func EditorTableInsertHorizontal() string {
+	return Catalog.Format(i18n.Locale(), "editorTableInsertHorizontal", nil)
+}
+
+// EditorTableClearCells says "清除内容"
+// in the language the app shows.
+func EditorTableClearCells() string {
+	return Catalog.Format(i18n.Locale(), "editorTableClearCells", nil)
+}
+
 // EditorMathRenderError says "公式尚未完成或无法渲染"
 // in the language the app shows.
 func EditorMathRenderError() string {

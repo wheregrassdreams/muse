@@ -859,10 +859,12 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// While a block is in the hand the page takes the release, a few DIP
 		// under a table too: the add-row strip and the cell menus are overlays
 		// that would otherwise take the pointer-up before the block's own drop
-		// zone. They come back on the frame after the drag.
+		// zone. They come back on the frame after the drag, the selection
+		// toolbar with them.
 		if !e.blockDragLive() {
 			tableUI.EdgesView(c, b, tablePointer, tableFrame, e.lk.dark)
 			tableUI.CellMenus(c, b, tablePointer, tableFrame, e.lk.dark)
+			tableUI.AxisToolbar(c, b, tableFrame, e.lk.dark)
 		}
 		tableUI.SelectionHandles(c, b, tablePointer, tableFrame, e.lk.size, e.lk.accent, e.lk.dark)
 		e.wikiSuggestionsView(c, b)

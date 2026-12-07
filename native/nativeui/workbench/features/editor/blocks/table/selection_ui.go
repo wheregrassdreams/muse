@@ -85,6 +85,27 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Columns, col, r, locales.EditorSelectColumn(col+1), textSize, accent, dark)
 			}
 		}
+		// The boundary marks ride the same pass as the strips they
+		// accompany: a column hover raises the vertical insert's pair on
+		// the top edge, a row hover the horizontal pair on the left edge.
+		// In the corner cell the two pairs would meet, so the corner holds
+		// one mark — the pill of two inserts — and both pairs' trailing
+		// marks stand away from it. Past the trigger cells, a mark the
+		// pointer still stands on keeps standing on its own.
+		if hoverRow, hoverCol := HoverAxes(item, pointer); hoverRow >= 0 || hoverCol >= 0 {
+			if hoverCol == 0 && hoverRow == 0 {
+				c.boundaryCornerButton(ctx, viewport, frame, item, accent)
+				c.boundaryTrailing(ctx, viewport, frame, item, table.Columns, 0, accent)
+				c.boundaryTrailing(ctx, viewport, frame, item, table.Rows, 0, accent)
+			} else if hoverCol >= 0 {
+				c.boundaryButtons(ctx, viewport, pointer, frame, item, table.Columns, hoverCol, accent)
+			} else {
+				c.boundaryButtons(ctx, viewport, pointer, frame, item, table.Rows, hoverRow, accent)
+			}
+		} else if c.boundaryHeld(ctx, viewport, pointer, frame, item, accent) {
+			// The mark the pointer stands on was drawn; nothing else to
+			// raise.
+		}
 	}
 }
 

@@ -196,14 +196,14 @@ func (s *state) drawPanel(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Pa
 	}
 	rows := len(frame.Items)
 	listH := min(float32(rows)*PanelRowHeight,
-		bounds.H-2*panelMargin-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
+		bounds.H-2*appearance.FloatPanelInset-2*PanelPad-2*PanelSeparatorGap-1-PanelRowHeight)
 	listH = max(listH, PanelRowHeight)
 	height := 2*PanelPad + listH + 2*PanelSeparatorGap + 1 + PanelRowHeight
 	// The surface is centred on the rail itself, not on the tooth that opened
 	// it: the rail is a fixed column, so a panel that moved with the pointer
 	// would sit at a different height every time for the same list.
 	mid := bounds.Y + bounds.H/2
-	top := min(max(mid-height/2, bounds.Y+panelMargin), bounds.Y+bounds.H-panelMargin-height)
+	top := min(max(mid-height/2, bounds.Y+appearance.FloatPanelInset), bounds.Y+bounds.H-appearance.FloatPanelInset-height)
 	left := right - width
 	p.Rect = ui.Rect{X: left, Y: top, W: width, H: height}
 	p.Rows = rows
