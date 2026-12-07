@@ -3,6 +3,7 @@ package nativeui
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -225,6 +226,15 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 // and the palette do not share.
 // bindingLabel is the menu label of a migrated item: the binding owns its
 // name as well as its key, so a relabel happens in one place.
+// windowRoleSubmenu is the Window menu's system items without Close.
+func windowRoleSubmenu() []*mygo.MenuItem {
+	items := []*mygo.MenuItem{{Role: mygo.RoleMinimize}}
+	if runtime.GOOS == "darwin" {
+		items = append(items, &mygo.MenuItem{Role: mygo.RoleZoom}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleFront})
+	}
+	return items
+}
+
 func bindingLabel(id keys.ID) string {
 	binding, ok := keys.Current().Binding(id)
 	if !ok || binding.Label == nil {
@@ -339,7 +349,10 @@ func (a *App) nativeMenu() *mygo.Menu {
 		{Label: locales.MenuParagraph(), Submenu: paragraph},
 		{Label: locales.MenuFormat(), Submenu: format},
 		{Label: locales.MenuView(), Submenu: viewItems},
-		{Role: mygo.RoleWindowMenu},
+		// The Window menu keeps its role label but not the role's Close item:
+		// File > Close now owns Cmd+W, and two menu items may not claim one
+		// key. Minimize (and, on macOS, Zoom and Front) stay the system's.
+		{Label: "", Role: mygo.RoleWindowMenu, Submenu: windowRoleSubmenu()},
 	})
 }
 

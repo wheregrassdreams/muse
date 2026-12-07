@@ -475,3 +475,32 @@ func TestCtrlTabCyclesTabs(t *testing.T) {
 		t.Fatal("the fixture has one tab")
 	}
 }
+
+// TestNoDuplicateMenuAccelerators walks the whole menu, system-role subtrees
+// included. Two items claiming one key means the OS dispatches whichever it
+// finds first, which is how a keyboard shortcut stops matching its label.
+func TestNoDuplicateMenuAccelerators(t *testing.T) {
+	a := New()
+	seen := map[string]string{}
+	var walk func([]*mygo.MenuItem)
+	walk = func(items []*mygo.MenuItem) {
+		for _, item := range items {
+			if item == nil {
+				continue
+			}
+			if item.Accelerator != "" {
+				if previous, ok := seen[item.Accelerator]; ok {
+					t.Fatalf("accelerator %q is claimed by %q and %q", item.Accelerator, previous, item.Label)
+				}
+				seen[item.Accelerator] = item.Label
+			}
+			if len(item.Submenu) > 0 {
+				walk(item.Submenu)
+			}
+		}
+	}
+	walk(a.nativeMenu().Items())
+	if seen["CmdOrCtrl+W"] == "" {
+		t.Fatalf("Cmd+W has no menu item after the Close takeover; accelerators=%v", seen)
+	}
+}
