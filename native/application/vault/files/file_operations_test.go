@@ -42,8 +42,10 @@ func (f *localFileSystem) CreateDirectory(path string) error {
 	}
 	return os.Mkdir(path, 0o755)
 }
-func (localFileSystem) Read(path string) ([]byte, error)       { return os.ReadFile(path) }
-func (localFileSystem) Write(path string, content []byte) error { return os.WriteFile(path, content, 0o644) }
+func (localFileSystem) Read(path string) ([]byte, error) { return os.ReadFile(path) }
+func (localFileSystem) Write(path string, content []byte) error {
+	return os.WriteFile(path, content, 0o644)
+}
 func (f *localFileSystem) Trash(path string) error {
 	if f.trashErr != nil && (f.trashErrAt == "" || filepath.Base(path) == f.trashErrAt) {
 		return f.trashErr

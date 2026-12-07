@@ -79,8 +79,8 @@ func TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot(t *testing.T) {
 		}
 		return n
 	}
-	cardRect := rectRange{int(card.X) + 4, int(card.X + card.W) - 4, int(card.Y) + 4, int(card.Y + card.H) - 4}
-	nearRect := rectRange{int(neighbour.X) + 4, int(neighbour.X + neighbour.W) - 4, int(neighbour.Y) + 4, int(neighbour.Y + neighbour.H) - 4}
+	cardRect := rectRange{int(card.X) + 4, int(card.X+card.W) - 4, int(card.Y) + 4, int(card.Y+card.H) - 4}
+	nearRect := rectRange{int(neighbour.X) + 4, int(neighbour.X+neighbour.W) - 4, int(neighbour.Y) + 4, int(neighbour.Y+neighbour.H) - 4}
 	rest := tt.Image()
 
 	tt.Press(card.X+card.W/2, card.Y+card.H/2)
