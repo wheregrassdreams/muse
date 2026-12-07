@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"muse/locales"
 	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
 	vaultlinks "muse/vault/links"
 )
@@ -34,8 +35,12 @@ func TestWikiSuggestionsFilterAndAcceptWithKeyboard(t *testing.T) {
 	}
 	h.key(0, ui.KeyDown)
 	h.key(0, ui.KeyEnter)
-	h.want("[[Projects/Atlas/Design Notes]]")
-	if h.e.Caret() != len("[[Projects/Atlas/Design Notes") {
+	// The accepted link writes the stem, not the vault path: the picker's row
+	// already carries the path as its caption, and "Design Notes" reads as a
+	// name. The path is written only when two notes answer to one stem, which
+	// TestWikiSuggestionTargetFormIsTheStemUnlessItCollides pins.
+	h.want("[[Design Notes]]")
+	if h.e.Caret() != len("[[Design Notes") {
 		t.Fatalf("accepted caret = %d, want just before closing brackets", h.e.Caret())
 	}
 	h.e.Undo()
@@ -58,7 +63,7 @@ func TestWikiSuggestionsMatchAliasesAndKeepCanonicalTarget(t *testing.T) {
 		t.Fatalf("alias query did not resolve canonical target: %+v", h.e.wikiPopup)
 	}
 	h.key(0, ui.KeyEnter)
-	h.want("[[Projects/Atlas/Overview]]")
+	h.want("[[Overview]]")
 }
 
 func TestWikiSuggestionPopupShowsTitleAndVaultPath(t *testing.T) {
@@ -110,6 +115,32 @@ func TestWikiSuggestionMouseSelection(t *testing.T) {
 	}
 }
 
+func TestWikiSuggestionCreateStateMakesTheNoteAndInsertsItsLink(t *testing.T) {
+	h := newHarness(t, "")
+	h.e.opts.WikiLinkSuggestions = func(string) []string { return []string{"Existing"} }
+	made := ""
+	h.e.opts.WikiLinkCreateNote = func(target string) (string, error) {
+		made = target
+		return "Rendering Notes 2", nil
+	}
+	h.typ("[")
+	h.typ("[")
+	h.typ("render")
+	frame := h.e.wikiPopup.Frame()
+	if !frame.Open() || frame.CreateTarget() != "render" || frame.RowCount() != 1 {
+		t.Fatalf("no-match frame = open %v target %q rows %d", frame.Open(), frame.CreateTarget(), frame.RowCount())
+	}
+	h.frame()
+	if !h.tt.HasText(locales.EditorLinkSuggestionCreate("render")) {
+		t.Fatalf("create row is missing: %q", h.tt.Texts())
+	}
+	h.key(0, ui.KeyEnter)
+	if made != "render" {
+		t.Fatalf("create callback target = %q, want render", made)
+	}
+	h.want("[[Rendering Notes 2]]")
+}
+
 func TestWikiSuggestionsEmacsNavigationAndTypeIcons(t *testing.T) {
 	h := newHarness(t, "")
 	h.e.opts.WikiLinkSuggestions = func(string) []string {
@@ -125,17 +156,14 @@ func TestWikiSuggestionsEmacsNavigationAndTypeIcons(t *testing.T) {
 	if h.e.wikiPopup.Frame().Selected() != 0 || h.e.Source() != "[[]]" {
 		t.Fatalf("Ctrl+P failed to select previous without inserting text: source=%q popup=%+v", h.e.Source(), h.e.wikiPopup)
 	}
-	note, noteColor := inlineui.SuggestionIcon("Projects/Target.md", ui.Hex("#8848dd"), ui.Hex("#777777"))
-	image, imageColor := inlineui.SuggestionIcon("Attachments/diagram.webp", ui.Hex("#8848dd"), ui.Hex("#777777"))
+	note := inlineui.SuggestionIcon("Projects/Target.md")
+	image := inlineui.SuggestionIcon("Attachments/diagram.webp")
 	if note == nil || image == nil || note == image {
 		t.Fatalf("note and image suggestions must have distinct SVG icons: note=%p image=%p", note, image)
 	}
-	if noteColor == imageColor {
-		t.Fatalf("note and image suggestions share an icon color: note=%v image=%v", noteColor, imageColor)
-	}
 	h.key(0, ui.KeyDown)
 	h.key(0, ui.KeyEnter)
-	h.want("[[Attachments/diagram.webp]]")
+	h.want("[[diagram.webp]]")
 }
 
 func TestSquareBracketPairInsertSkipAndBackspace(t *testing.T) {
@@ -251,5 +279,64 @@ func TestWikiSuggestionPopupScreenshot(t *testing.T) {
 	h.shot("wiki-suggestions")
 	if !h.tt.HasText("Projects/Atlas/Overview") {
 		t.Fatalf("popup candidates are not in the UI tree: %q", h.tt.Texts())
+	}
+}
+
+// TestWikiPickerSitsOutsideTheToken is §24i on the real editor: the panel is
+// anchored to the "[[query" token, its rectangle does not intersect the
+// token's, and the token is still shown beside it. Scrolling moves the panel
+// with the token instead of leaving it at its first placement.
+func TestWikiPickerSitsOutsideTheToken(t *testing.T) {
+	h := newHarness(t, strings.Repeat("A line of text that keeps the page scrollable.\n", 80))
+	h.e.opts.WikiLinkSuggestions = func(string) []string {
+		return []string{
+			"Projects/Atlas/Overview", "Projects/Atlas/Design Notes", "Journal/Day one",
+			"Home", "Journal/Day two", "ATTRIBUTION", "Projects/Atlas/Sources", "Other/Beacon",
+		}
+	}
+	h.e.setCaret(0, false)
+	h.frame()
+	h.typ("[")
+	h.typ("[")
+	h.typ("a")
+	h.frame()
+	frame := h.e.wikiPopup.Frame()
+	if !frame.Open() {
+		t.Fatal("the picker did not open")
+	}
+	anchor, ok := h.e.wikiSuggestionAnchor(frame.SourceRange())
+	if !ok {
+		t.Fatal("the editor could not place the token")
+	}
+	lift := func(r ui.Rect) ui.Rect {
+		return ui.Rect{X: h.e.viewport.X + r.X, Y: h.e.viewport.Y + r.Y, W: r.W, H: r.H}
+	}
+	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
+	first := frame.Bounds()
+	if rectsOverlap(first, anchor.Token) || rectsOverlap(first, anchor.Line) {
+		t.Fatalf("panel %+v covers the token %+v or its line %+v", first, anchor.Token, anchor.Line)
+	}
+	if first.Y < anchor.Line.Y+anchor.Line.H+4 {
+		t.Fatalf("panel %+v is not below the line %+v", first, anchor.Line)
+	}
+	if !h.shows("[[a") {
+		t.Fatalf("the token is not shown beside the panel: source %q", h.e.Source())
+	}
+
+	before := first.Y
+	h.e.wantReveal = false
+	h.e.scroll.Y = 4
+	h.frame()
+	frame = h.e.wikiPopup.Frame()
+	if got, want := frame.Bounds().Y, before-4; got != want {
+		t.Fatalf("after scrolling 4, panel y = %v, want %v", got, want)
+	}
+	anchor, ok = h.e.wikiSuggestionAnchor(frame.SourceRange())
+	if !ok {
+		t.Fatal("the editor could not place the token after scrolling")
+	}
+	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
+	if rectsOverlap(frame.Bounds(), anchor.Token) || rectsOverlap(frame.Bounds(), anchor.Line) {
+		t.Fatalf("after scrolling, panel %+v covers the token %+v or its line %+v", frame.Bounds(), anchor.Token, anchor.Line)
 	}
 }

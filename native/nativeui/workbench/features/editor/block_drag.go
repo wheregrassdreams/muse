@@ -7,9 +7,11 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
 	"muse/locales"
+	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/dnd"
+	"muse/nativeui/workbench/framework/zlayers"
 	"muse/theme"
 )
 
@@ -30,15 +32,6 @@ const (
 	// The ink is 7–8 × 13–14 DIP at this scale. Below 1.35 lucide's dots touch
 	// on some half-pixel positions, so the handle reads as three shapes.
 	blockGripScale float32 = 1.35
-	// blockGripGap is the room the grip keeps from the text it belongs to: it
-	// sits wholly in the gutter, where no word is under it, 8 DIP clear of the
-	// first column as the table's handle is.
-	blockGripGap float32 = 20
-	// tableViewHandleGap is how much further out a table's grip stands than
-	// another block's: its row handles are 14 DIP wide and start 18 DIP out
-	// from its edge, so a grip where the other blocks keep theirs would be
-	// under one, and the handle's press would take the grip's.
-	tableViewHandleGap float32 = 14
 	// blockDragFadeAlpha is how much of the page covers the block a drag
 	// carries: enough that it reads as a pale copy, little enough that its
 	// shape stays legible.
@@ -171,8 +164,9 @@ func (e *Editor) blockGrip(pointer ui.Point) (ui.Rect, *leaf, bool) {
 //
 // A line between blocks belongs to no block, and a drag of text or of a table
 // row takes the pointer for itself: neither shows a grip. A table does: its
-// row and column handles sit on its own edges, inside it, and the gutter grip
-// stands outside the column, so the two keep out of each other's way.
+// row and column handles sit on its own edges, inside it, and the page's
+// handle column stands outside the text column, so the two keep out of each
+// other's way.
 func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 	if e.dragging || e.tableHandleDrag != nil {
 		return nil
@@ -208,19 +202,16 @@ func (e *Editor) gripBlock(pointer ui.Point) *leaf {
 	return l
 }
 
-// blockGripRect returns the grip's box in document coordinates: in the gutter
-// left of the block's text, level with what the block starts with. ok is false
-// when the window leaves no gutter to put it in.
+// blockGripRect returns the grip's box in document coordinates: in the page's
+// shared handle column, level with what the block starts with. ok is false
+// when the window leaves no column to put it in.
 //
-// A block of text takes the grip on its first line. A block that draws as a
-// box — a picture, a fence, a formula, an embed — has no caret on its first
-// line (a picture's caret stands below the picture), so its grip sits in the
-// middle of the box instead of hanging under it.
-//
-// A table is the exception: its own row handles stand level with the middle of
-// its rows, the first of them beside the first line, so its grip keeps to that
-// line — the block's head, as a paragraph's grip marks it — and stands further
-// out in the gutter, beyond them (tableViewHandleGap).
+// The block decides only the anchor line; the column decides x. A block of
+// text anchors on its first line, while a block that draws as a box — a
+// picture, a fence, a formula, an embed — has no caret on its first line (a
+// picture's caret stands below the picture), so it anchors on the middle of
+// its box instead. A table keeps the head anchor of a paragraph, on its first
+// line, even though its own row handles stand level with the rows.
 func (e *Editor) blockGripRect(l *leaf) (ui.Rect, bool) {
 	line, ok := e.caretRect(l.start)
 	if !ok {
@@ -238,19 +229,21 @@ func (e *Editor) blockGripRect(l *leaf) (ui.Rect, bool) {
 	// However the block is laid out, the grip never sits below its middle: it
 	// marks the block, not whatever follows the text.
 	y = min(y, l.y+l.h/2)
-	gap := blockGripGap
-	if l.kind == kTable {
-		// A table's own handles keep the strip beside its edge: the gutter's
-		// grip stands beyond them, where both can be pressed.
-		gap += tableViewHandleGap
-	}
-	x := max(l.x-gap, 0)
-	if x+blockGripW > l.x {
-		// A narrow window leaves no gutter: the grip would cover the very
-		// text it belongs to, so the block has none.
+	column := e.gutterColumn()
+	if column.W < blockGripW {
+		// A narrow window leaves no room for even the handle: a mark clamped
+		// into the text would cover the very block it belongs to, so the
+		// block has none.
 		return ui.Rect{}, false
 	}
-	return ui.Rect{X: x, Y: y - blockGripH/2, W: blockGripW, H: blockGripH}, true
+	if column.Compact {
+		// With no room for both slots the fold owns the column. A foldable
+		// block yields its handle rather than drawing it over the fold.
+		if _, foldable := e.foldSectionAtHeading(l); foldable {
+			return ui.Rect{}, false
+		}
+	}
+	return column.slots(y, paragraphui.ChevronSize(e.lk.size)).Handle, true
 }
 
 // blockObject reports whether a block draws as one thing the caret does not
@@ -283,7 +276,7 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 	el := ui.Box(c.Key(blockGripKey{lineStart: l.lineStart})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
 		KeepFocus().Label(label).Tooltip(label).Cursor(ui.CursorGrab).
 		// The dots ride above the page a drag lays over its block.
-		ZIndex(1).
+		ZIndex(zlayers.BlockDecoration.Stack()).
 		Drag(blockGripDrag{lineStart: l.lineStart}).
 		OnClick(func() { e.selectBlock(l) })
 	_, _, over := el.PointerPosition()
@@ -495,7 +488,7 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 	x := max(min(bounds.X+px+blockGhostOffsetX, winW-w-blockGhostMargin), blockGhostMargin)
 	y := max(min(bounds.Y+py+blockGhostOffsetY, winH-h-blockGhostMargin), blockGhostMargin)
 	g.rect = ui.Rect{X: x, Y: y, W: w, H: h}
-	ui.Overlay(c, func() {
+	zlayers.Build(c, zlayers.BlockToolbar, func() {
 		ui.Box(c.Key(blockGhostKey)).Absolute().Left(x).Top(y).Width(w).Height(h).
 			// The block's own pixels, so no border, no radius and no card: at
 			// this alpha the shape of the block is what says it is lifted.

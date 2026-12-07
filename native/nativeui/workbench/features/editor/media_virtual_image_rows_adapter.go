@@ -124,7 +124,6 @@ func (e *Editor) moveVimImageRow(dir int, extend bool) bool {
 		e.setSessionLinewise(true)
 	}
 	e.wantReveal = true
-	e.blinkStart = time.Now()
 	e.invalidate()
 	return true
 }

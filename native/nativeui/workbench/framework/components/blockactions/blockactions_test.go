@@ -12,15 +12,15 @@ import (
 )
 
 // The block sits at a known place on the page, so the row of buttons has
-// somewhere exact to land: three 30 DIP buttons, 6 DIPs apart, 8 DIPs in from
+// somewhere exact to land: three 24 DIP buttons, 4 DIPs apart, 8 DIPs in from
 // its top-right corner.
 var block = ui.Rect{X: 20, Y: 20, W: 200, H: 100}
 
 func testActions(ran *[]string) []Action {
 	return []Action{
-		{ID: "more", Label: "More", Icon: icons.Fine("ellipsis"), Run: func() { *ran = append(*ran, "more") }},
-		{ID: "duplicate", Label: "Duplicate", Icon: icons.Fine("copy"), Run: func() { *ran = append(*ran, "duplicate") }},
-		{ID: "delete", Label: "Delete", Icon: icons.Fine("trash-2"), Danger: true, Run: func() { *ran = append(*ran, "delete") }},
+		{ID: "more", Label: "More", Icon: icons.More(), Run: func() { *ran = append(*ran, "more") }},
+		{ID: "duplicate", Label: "Duplicate", Icon: icons.WindowRestore(), Run: func() { *ran = append(*ran, "duplicate") }},
+		{ID: "delete", Label: "Delete", Icon: icons.TrashOpen(), Danger: true, Run: func() { *ran = append(*ran, "delete") }},
 	}
 }
 
@@ -52,15 +52,15 @@ func TestActionsSitInOneRightAlignedRow(t *testing.T) {
 	tt, _ := render(t, Model{Bounds: block, Actions: testActions(&ran), Visible: true})
 
 	// Listed right to left: More is the rightmost, 8 DIPs in from the block's
-	// right edge, then each next button 36 DIPs (the 30 DIP button and the 6
+	// right edge, then each next button 28 DIPs (the 24 DIP button and the 4
 	// DIP gap) further left.
 	for i, action := range testActions(&ran) {
 		rect, ok := tt.Find(action.Label)
 		if !ok {
 			t.Fatalf("action %q is missing; labels=%v", action.Label, tt.Texts())
 		}
-		wantX := block.X + block.W - DefaultPadding - float32(i+1)*30 - float32(i)*Gap
-		want := ui.Rect{X: wantX, Y: block.Y + DefaultPadding, W: 30, H: 30}
+		wantX := block.X + block.W - DefaultPadding - float32(i+1)*actionbutton.DefaultSize - float32(i)*Gap
+		want := ui.Rect{X: wantX, Y: block.Y + DefaultPadding, W: actionbutton.DefaultSize, H: actionbutton.DefaultSize}
 		if rect != want {
 			t.Fatalf("action %d (%q) = %+v, want %+v", i, action.Label, rect, want)
 		}
@@ -138,7 +138,7 @@ func TestNothingIsDrawnWhenHiddenOrEmpty(t *testing.T) {
 				}
 			}
 			// Where the leftmost button would be, the page shows through.
-			if got, want := pixel(img, int(block.X+block.W-DefaultPadding-3*30-2*Gap+15), int(block.Y+DefaultPadding+15)), pixel(img, 5, 5); got != want {
+			if got, want := pixel(img, int(block.X+block.W-DefaultPadding-3*actionbutton.DefaultSize-2*Gap+12), int(block.Y+DefaultPadding+15)), pixel(img, 5, 5); got != want {
 				t.Fatalf("a button was painted while %s: %+v, want the page %+v", tc.name, got, want)
 			}
 			if len(ran) != 0 {
@@ -150,7 +150,7 @@ func TestNothingIsDrawnWhenHiddenOrEmpty(t *testing.T) {
 
 func TestDangerActionKeepsItsDangerInk(t *testing.T) {
 	m := Model{Bounds: block, Visible: true, Actions: []Action{
-		{ID: "delete", Label: "Delete", Icon: icons.Fine("x"), Danger: true},
+		{ID: "delete", Label: "Delete", Icon: icons.CloseMark(), Danger: true},
 	}}
 	tt, img := render(t, m)
 	rect, ok := tt.Find("Delete")
@@ -180,31 +180,55 @@ func TestDarkUsesTheRaisedDarkSurface(t *testing.T) {
 	}
 }
 
-func TestFrostIsHandedToEveryButton(t *testing.T) {
+func TestPlateIsHandedToEveryButton(t *testing.T) {
 	var ran []string
 	red := ui.RGB(255, 0, 0)
 	tt, img := renderOn(t, red, Model{
-		Bounds: block, Visible: true, Actions: testActions(&ran), Frost: actionbutton.FrostRegular,
+		Bounds: block, Visible: true, Actions: testActions(&ran), Plate: actionbutton.PlateMedia,
 	})
-	paper := theme.Paper(false)
-	blend := func(fg, bg uint8) uint8 {
-		return uint8(float32(fg)*actionbutton.FillOpacity + float32(bg)*(1-actionbutton.FillOpacity) + .5)
-	}
-	plain := ui.RGB(blend(paper.R, 255), blend(paper.G, 0), blend(paper.B, 0))
+	// The over-media plate is black 62 % over the red, so every button's fill
+	// is the same fixed value rather than the page's paper blend.
+	want := ui.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(red)
 	for _, action := range testActions(&ran) {
 		rect, ok := tt.Find(action.Label)
 		if !ok {
 			t.Fatalf("action %q is missing", action.Label)
 		}
-		// Five DIPs in from the button's left edge, clear of the icon.
-		got := pixel(img, int(rect.X)+5, int(rect.Y+rect.H/2))
-		if got == plain {
-			t.Fatalf("%s fill = %+v, the plain paper blend: the row did not forward Frost", action.Label, got)
+		got := pixel(img, int(rect.X)+4, int(rect.Y+rect.H/2))
+		if got != want {
+			t.Fatalf("%s fill = %+v, want the media plate %+v", action.Label, got, want)
 		}
-		// Glass tones the red up, where the paper at 72% would only let it
-		// through at 181.
-		if got.G < 195 || got.G > 235 {
-			t.Fatalf("%s fill = %+v, want the red toned to about 211 under glass", action.Label, got)
-		}
+	}
+}
+
+func TestATextChipSitsInTheSameRow(t *testing.T) {
+	var ran []string
+	actions := []Action{
+		{ID: "fullscreen", Label: "Preview Diagram", Icon: icons.Fullscreen(), Run: func() { ran = append(ran, "preview") }},
+		{ID: "source", Label: "Show source", Text: "Source", Run: func() { ran = append(ran, "source") }},
+	}
+	tt, _ := render(t, Model{Bounds: block, Actions: actions, Visible: true})
+	preview, ok := tt.Find("Preview Diagram")
+	if !ok {
+		t.Fatal("the mark is missing")
+	}
+	source, ok := tt.Find("Show source")
+	if !ok {
+		t.Fatalf("the chip is missing; labels=%v", tt.Texts())
+	}
+	if source.H != actionbutton.DefaultSize {
+		t.Fatalf("chip height = %v, want the row's %v", source.H, actionbutton.DefaultSize)
+	}
+	if source.X+source.W+Gap != preview.X {
+		t.Fatalf("chip ends at %v and the mark starts at %v, want a %v gap", source.X+source.W, preview.X, Gap)
+	}
+	if preview.X+preview.W != block.X+block.W-DefaultPadding {
+		t.Fatalf("the row ends at %v, want the block's top-right inset", preview.X+preview.W)
+	}
+	if err := tt.Click("Show source"); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(ran, []string{"source"}) {
+		t.Fatalf("actions ran %v, want the chip's own action", ran)
 	}
 }

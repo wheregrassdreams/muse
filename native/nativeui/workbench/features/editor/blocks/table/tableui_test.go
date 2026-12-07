@@ -25,10 +25,14 @@ func (h *testHost) EdgeAction(action Action) (Result, error) {
 func (*testHost) Focus()                                              {}
 func (*testHost) MenuInput(int, ui.Rect, ui.Rect, ui.InputEvent) bool { return false }
 
-// HandlePhase reports every phase as long settled: the pixel tests assert what
-// a handle paints, not how long it takes to grow there.
-func (*testHost) HandlePhase(_ string, active bool, now time.Time) (time.Time, bool) {
-	return now.Add(-time.Second), active
+// HandleGrowth reports a handle that has never opened: the pixel tests assert
+// what a handle paints, not how long it takes to get there.
+func (*testHost) HandleGrowth(string, time.Time) float32 { return 0 }
+
+// HandlePhase reports every phase as already reached, at the shape its target
+// names.
+func (*testHost) HandlePhase(_ string, target HandleTarget, _ time.Time) (time.Time, float32) {
+	return time.Time{}, target.growth()
 }
 
 func TestComponentExposesFrameAndDispatchesTypedActions(t *testing.T) {
@@ -99,19 +103,22 @@ func TestOverflowFadeMarksTheCutSide(t *testing.T) {
 		tester.Frame()
 		return tester
 	}
-	// The page paper, dark, in the cut band; white elsewhere.
+	// The page paper, dark, in the cut band; white elsewhere. The band is
+	// content: it stops one DIP inside the viewport, where the table paints
+	// its own edge, so the edge itself never takes the fade.
+	left, right := int(table.Bounds.X)+2, int(table.Bounds.X+table.Viewport.W)-2
 	img := shot(0).Image()
-	if got := img.RGBAAt(299, 160); got.R > 90 {
+	if got := img.RGBAAt(right, 160); got.R > 90 {
 		t.Fatalf("the table's right edge did not fade: %v", got)
 	}
-	if got := img.RGBAAt(101, 160); got.R < 200 {
+	if got := img.RGBAAt(left, 160); got.R < 200 {
 		t.Fatalf("the table faded on its settled left edge: %v", got)
 	}
 	img = shot(300).Image()
-	if got := img.RGBAAt(101, 160); got.R > 90 {
+	if got := img.RGBAAt(left, 160); got.R > 90 {
 		t.Fatalf("the table's left edge did not fade once scrolled: %v", got)
 	}
-	if got := img.RGBAAt(299, 160); got.R < 200 {
+	if got := img.RGBAAt(right, 160); got.R < 200 {
 		t.Fatalf("the table faded on its settled right edge: %v", got)
 	}
 	// Content that fits takes no fade at all.

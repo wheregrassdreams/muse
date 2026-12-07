@@ -8,6 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
+	"muse/nativeui/workbench/framework/wheelscope"
+	"muse/ui/scrollbar"
 )
 
 const (
@@ -25,12 +28,15 @@ type Option struct {
 type ViewModel struct {
 	// Path is the store key being edited; Title names it when the key is not
 	// a path, as a type's display entry is.
-	Path    string
-	Title   string
-	Query   string
-	Scroll  *ui.ScrollState
-	Results []Option
-	Loading bool
+	Path   string
+	Title  string
+	Query  string
+	Scroll *ui.ScrollState
+	// ScrollIndicator keeps the bar's short window after a real move. A host
+	// that leaves it nil draws no bar at all, never a hover one.
+	ScrollIndicator *scrollbar.Indicator
+	Results         []Option
+	Loading         bool
 }
 
 type ActionKind uint8
@@ -52,9 +58,15 @@ type Action struct {
 
 func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
-	ui.Column(c).Key("nav-icon-picker").Width(336).Height(pickerHeight).Gap(8).Padding(14).Radius(14).
+	scroll := model.Scroll
+	if scroll == nil {
+		scroll = &ui.ScrollState{}
+	}
+	var scroller ui.Element
+	root := ui.Column(c).Key("nav-icon-picker").Width(336).Height(pickerHeight).Gap(8).Padding(14).Radius(14).
 		Background(t.Background).Border(1, t.Border).
-		Shadow(0, 14, 34, -4, ui.RGBA(0, 0, 0, 0.22)).Children(func() {
+		Shadow(0, 14, 34, -4, ui.RGBA(0, 0, 0, 0.22))
+	root.Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.IconPickerTitle()).FontSize(14).FontWeight(650)
 			ui.Spacer(c)
@@ -75,13 +87,17 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Text(c, locales.IconPickerResultCount(countLabel, len(model.Results))).FontSize(10).TextColor(t.TextMuted)
 		rows := (len(model.Results) + columns - 1) / columns
-		scroll := model.Scroll
-		if scroll == nil {
-			scroll = &ui.ScrollState{}
-		}
 		firstRow := max(int(scroll.Y/rowHeight)-1, 0)
 		lastRow := min(firstRow+visibleRows+2, rows)
-		ui.Scroll(c).FillWidth().Height(312).TrackScroll(scroll).Scrollbars(scroll.MaxY > 0).Children(func() {
+		// The picker is a transient surface: its bar follows the wheel, not
+		// the pointer. Without an indicator there is no bar, never the
+		// toolkit's hover one.
+		if model.ScrollIndicator != nil {
+			scroller = scrollui.QuietScroll(c, scroll, model.ScrollIndicator)
+		} else {
+			scroller = ui.Scroll(c).TrackScroll(scroll).Scrollbars(false)
+		}
+		scroller.FillWidth().Height(312).Children(func() {
 			ui.Column(c).FillWidth().Height(float32(rows) * rowHeight).Shrink(0).Children(func() {
 				if firstRow > 0 {
 					ui.Box(c).FillWidth().Height(float32(firstRow) * rowHeight).Shrink(0)
@@ -125,6 +141,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	})
+	// The picker floats over the page: the grid is the surface's own scroll,
+	// and a wheel the grid cannot take stops at the panel's edge rather than
+	// moving the page behind it.
+	wheelscope.Claim(root, scroller, scroll)
 }
 
 // editedName is what the picker's header names: a display title when the host

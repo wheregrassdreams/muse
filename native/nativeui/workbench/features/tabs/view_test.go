@@ -792,7 +792,9 @@ func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 // stripViewport is the box the pills scroll in: the bar's own padding at
 // either end, then the room the trailing spacer keeps for dragging the window.
 func stripViewport() (left, right float32) {
-	return barPadding, overflowWidth - barPadding - minDrag - barGap
+	// The bar carries no horizontal padding and the window-drag band is the
+	// content's trailing air, so the viewport is the bar's own span.
+	return 0, overflowWidth
 }
 
 // The whole strip scrolls, and its range is its content's: at the end the last
@@ -1605,9 +1607,17 @@ func TestTheStripEdgeAddsNoLight(t *testing.T) {
 			outside := img.RGBAAt(int(room.X)+2, int(room.Y+room.H)+16)
 
 			// The Home pill in the band is mostly the material by the edge,
-			// not the pill's paper nor a darker shadow over it.
+			// not the pill's paper nor a darker shadow over it. The paper
+			// pixel is read from the pill's own box, five DIP inside its
+			// trailing edge: the band's reach no longer tells us where the
+			// pill's ink ends, since the strip keeps its air inside the
+			// scrolling content.
+			homePill, ok := tester.Find(homeLabel)
+			if !ok {
+				t.Fatal("the Home pill did not draw")
+			}
 			pill := img.RGBAAt(int(room.X)+1, int(room.Y+room.H/2))
-			paper := img.RGBAAt(int(room.X)+20, int(room.Y+room.H/2))
+			paper := img.RGBAAt(int(homePill.X+homePill.W-5), int(room.Y+room.H/2))
 			if pixelDistance(pill, rgba(material)) >= pixelDistance(paper, rgba(material)) {
 				t.Fatalf("the pill in the band %v did not dissolve toward the material %v (paper %v)",
 					pill, material, paper)

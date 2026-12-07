@@ -8,18 +8,18 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/controlrow"
 	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/theme"
 )
 
 const (
-	testWindowW = 900
-	testWindowH = 600
-	testInset   = 16
-	testGap     = 8
-	testButton  = 30
-	testZoomW   = 46
+	testWindowW    = 900
+	testWindowH    = 600
+	testInset      = 12
+	testControlTop = 8
+	testGap        = 2
+	testButton     = 28
+	testZoomW      = 40
 )
 
 func previewModel() ViewModel {
@@ -156,8 +156,8 @@ func TestToolbarControlsSitInOneRowAtTheTopRight(t *testing.T) {
 		if !nearly(r.W, control.width) || !nearly(r.H, testButton) {
 			t.Fatalf("%q is %vx%v, want %vx%d", control.label, r.W, r.H, control.width, testButton)
 		}
-		if !nearly(r.Y, testInset) {
-			t.Fatalf("%q at y=%v, want the top inset %d", control.label, r.Y, testInset)
+		if !nearly(r.Y, testControlTop) {
+			t.Fatalf("%q at y=%v, want the band's centred top %d", control.label, r.Y, testControlTop)
 		}
 		if i > 0 {
 			if gap := r.X - (previous.X + previous.W); !nearly(gap, testGap) {
@@ -177,8 +177,8 @@ func TestToolbarButtonsEmitTheirTypedActions(t *testing.T) {
 		label string
 		want  Action
 	}{
-		{locales.ImageZoomOut(), Action{Kind: ZoomBy, Scale: 1 / zoomStep}},
-		{locales.ImageZoomIn(), Action{Kind: ZoomBy, Scale: zoomStep}},
+		{locales.ImageZoomOut(), Action{Kind: ZoomBy, Scale: 1 / controlrow.ZoomStep}},
+		{locales.ImageZoomIn(), Action{Kind: ZoomBy, Scale: controlrow.ZoomStep}},
 		{locales.ImageFitWindow(), Action{Kind: ResetView}},
 		{locales.ImageClosePreview(), Action{Kind: Close}},
 	}
@@ -269,54 +269,105 @@ func TestPreviewKeepsEscapeAndDragGestures(t *testing.T) {
 	}
 }
 
+// brightest is the lightest channel in a control's box: the fullest pixel of
+// a glyph drawn in a light ink on the dark scrim.
+func brightest(img *image.RGBA, r ui.Rect) uint8 {
+	best := uint8(0)
+	for y := int(r.Y); y < int(r.Y+r.H); y++ {
+		for x := int(r.X); x < int(r.X+r.W); x++ {
+			if c := img.RGBAAt(x, y); c.R > best {
+				best = c.R
+			}
+		}
+	}
+	return best
+}
+
 func pixelColor(img *image.RGBA, x, y int) ui.Color {
 	c := img.RGBAAt(x, y)
 	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
-// frostedFill draws one shared action button over backdrop and returns its
-// centre pixel, so a test can compare a toolbar button with the token's own
-// glass on the same colour.
-func frostedFill(t *testing.T, backdrop ui.Color, frost actionbutton.Frost) ui.Color {
-	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, ui.LightTheme()).Fill().Background(backdrop).Children(func() {
-			actionbutton.Render(c, actionbutton.Model{
-				Key: "fill", Label: "Fill", Shape: actionbutton.Squircle, Frost: frost,
-			}).Absolute().Left(20).Top(20)
-		})
-	}, 80, 80)
-	tt.SetScale(1)
-	return pixelColor(tt.Image(), 35, 35)
-}
-
-func TestToolbarControlsPaintTheActionButtonFill(t *testing.T) {
-	// The preview's backdrop is dark in both appearances, so the buttons keep
-	// the light paper either way; clear glass lets a photo behind them read.
+func TestToolbarControlsAreBorderlessMarks(t *testing.T) {
+	// The viewer's scrim is the surface; the row adds no plate at rest, only
+	// the chrome's hover fill.
 	for _, dark := range []bool{false, true} {
 		tt, _ := renderPreviewMode(t, previewModel(), testWindowW, testWindowH, dark)
 		button := findControl(t, tt, locales.ImageZoomIn())
 		img := tt.Image()
-
 		backdrop := pixelColor(img, 4, 4)
-		fill := pixelColor(img, int(button.X+button.W/2), int(button.Y+4))
-		plain := theme.Paper(false).Alpha(actionbutton.FillOpacity).Over(backdrop)
-		if fill == plain {
-			t.Fatalf("dark=%v button fill = %+v, the plain paper blend: the toolbar is not frosted", dark, fill)
+		rest := pixelColor(img, int(button.X+3), int(button.Y+button.H/2))
+		if rest != backdrop {
+			t.Fatalf("dark=%v resting control = %+v, want the scrim %+v: the row has no plate", dark, rest, backdrop)
 		}
-		want := frostedFill(t, backdrop, actionbutton.FrostClear)
-		for _, channel := range [][2]uint8{{fill.R, want.R}, {fill.G, want.G}, {fill.B, want.B}} {
-			if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {
-				t.Fatalf("dark=%v button fill = %+v, want the token's clear glass over the backdrop (%+v)",
-					dark, fill, want)
+		tt.Move(button.X+button.W/2, button.Y+button.H/2)
+		tt.Frame()
+		hover := pixelColor(tt.Image(), int(button.X+3), int(button.Y+button.H/2))
+		if hover == backdrop {
+			t.Fatalf("dark=%v hovered control drew no fill at its centre", dark)
+		}
+	}
+}
+
+// TestZoomOutIsSpentAtTheMinimum: at 10 % the zoom-out is inert and wears the
+// disabled ink, exactly as the image page's does; the zoom-in is spent at 800 %.
+func TestZoomOutIsSpentAtTheMinimum(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		vm    ViewModel
+		spent string
+		live  string
+	}{
+		{"min", ViewModel{Open: true, Zoom: viewport.MinZoom, BaseZoom: 1}, locales.ImageZoomOut(), locales.ImageZoomIn()},
+		{"max", ViewModel{Open: true, Zoom: viewport.MaxZoom, BaseZoom: 1}, locales.ImageZoomIn(), locales.ImageZoomOut()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt, actions := renderPreview(t, tc.vm)
+			*actions = (*actions)[:0]
+			_ = tt.Click(tc.spent)
+			tt.Frame()
+			if len(*actions) != 0 {
+				t.Fatalf("a press on the spent %q dispatched %+v", tc.spent, *actions)
 			}
-		}
-		if fill.R < backdrop.R+100 {
-			t.Fatalf("dark=%v button fill = %+v, barely above the backdrop %+v; want a light square, not bare text", dark, fill, backdrop)
-		}
-		outside := pixelColor(img, int(button.X)-4, int(button.Y+button.H/2))
-		if outside.R > backdrop.R+1 {
-			t.Fatalf("dark=%v pixel left of the button = %+v, want the backdrop %+v", dark, outside, backdrop)
-		}
+			info, ok := tt.Access(tc.spent)
+			if !ok || !info.Disabled {
+				t.Fatalf("%q is not disabled at its limit: %+v", tc.spent, info)
+			}
+			if err := tt.Click(tc.live); err != nil {
+				t.Fatalf("the live %q is unpressable: %v", tc.live, err)
+			}
+			tt.Frame()
+			if len(*actions) != 1 {
+				t.Fatalf("the live %q dispatched %+v", tc.live, *actions)
+			}
+			// The spent ink is the disabled rank: quiet at 35 %, not the
+			// quiet mark the live control keeps. The glyph is lighter than
+			// the scrim, so the fullest pixel is its brightest.
+			spentRect := findControl(t, tt, tc.spent)
+			liveRect := findControl(t, tt, tc.live)
+			img := tt.Image()
+			spentInk, liveInk := brightest(img, spentRect), brightest(img, liveRect)
+			if spentInk >= liveInk {
+				t.Fatalf("spent ink = %d, live ink = %d: the limit is not spent", spentInk, liveInk)
+			}
+			if spentInk*3 > liveInk*2 {
+				t.Fatalf("spent ink = %d, live ink = %d: want the spent rank well under the live one", spentInk, liveInk)
+			}
+		})
+	}
+}
+
+// TestTheLightboxAndThePageShareTheRow pins the one measurement both surfaces
+// wear: the chrome rank's constants, and the readout the page's width and size.
+func TestTheLightboxAndThePageShareTheRow(t *testing.T) {
+	if controlrow.Size != 28 || controlrow.Glyph != 16 || controlrow.Radius != 7 ||
+		controlrow.Gap != 2 || controlrow.ReadoutWidth != 40 || controlrow.ReadoutSize != 13 ||
+		controlrow.DisabledFade != 0.35 {
+		t.Fatalf("the shared row drifted from the chrome rank: %+v", controlrow.Model{})
+	}
+	tt, _ := renderPreview(t, previewModel())
+	readout := findControl(t, tt, locales.ImageResetZoom())
+	if !nearly(readout.W, 40) {
+		t.Fatalf("lightbox readout slot = %v, want the page's 40", readout.W)
 	}
 }

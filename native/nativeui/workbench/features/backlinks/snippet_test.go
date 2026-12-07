@@ -1,6 +1,9 @@
 package backlinks
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSnippetShowsTheLinesAroundTheLink(t *testing.T) {
 	source := "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight"
@@ -29,5 +32,30 @@ func TestSnippetKeepsTheStartAndEndWhole(t *testing.T) {
 	}
 	if lines, _ := Snippet("", 0); lines != nil {
 		t.Fatalf("empty note gave %q", lines)
+	}
+}
+
+func TestSnippetQuoteMarksTheReadableWords(t *testing.T) {
+	source := "one\nThis links to [[Atlas|the atlas]] and [[Other]]."
+	offset := strings.Index(source, "[[Atlas")
+	quote := SnippetQuote(source, offset)
+	if len(quote.Lines) != 2 || quote.Focus != 1 {
+		t.Fatalf("quote = %+v", quote)
+	}
+	if want := "This links to the atlas and Other."; quote.Lines[1] != want {
+		t.Fatalf("readable line = %q, want %q", quote.Lines[1], want)
+	}
+	if got := quote.Lines[1][quote.Start:quote.End]; got != "the atlas" {
+		t.Fatalf("washed range = %q, want the alias's words", got)
+	}
+}
+
+func TestSnippetQuoteLeavesTheRangeEmptyWithoutAToken(t *testing.T) {
+	quote := SnippetQuote("A line with no wiki link.", 2)
+	if len(quote.Lines) != 1 {
+		t.Fatalf("lines = %q", quote.Lines)
+	}
+	if quote.Start != -1 || quote.End != -1 {
+		t.Fatalf("range = %d..%d, want none", quote.Start, quote.End)
 	}
 }

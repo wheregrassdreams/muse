@@ -3,13 +3,14 @@ package mermaidpreview
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
+	"muse/locales"
+	"muse/nativeui/workbench/framework/components/controlrow"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/components/viewport"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/theme"
 )
 
 // mermaidToolbarHeight is the title row's band above the canvas; the canvas
@@ -108,38 +109,41 @@ func (s *Content) Render(c *ui.Context) {
 				Right:  &s.fadeRight,
 			})
 		})
-		ui.Row(c).Key("mermaid-preview-toolbar").Absolute().Top(10).Left(12).Right(12).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, "Mermaid preview").TextColor(t.Text).Grow(1)
-			ui.Button(c, "×").Label("Close preview").OnClick(func() {
-				if s.controls != nil {
-					s.controls.CloseSelf()
-				}
+		// The scrim is dark in both appearances, so the chrome controls are
+		// built under the dark theme even when the window is light.
+		controls := *t
+		controls.Dark = true
+		ui.Row(c).Key("mermaid-preview-toolbar").Absolute().Top(10).Left(theme.ChromeInset).Right(theme.ChromeInset).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, "Mermaid preview").TextColor(ui.RGB(255, 255, 255)).Grow(1)
+			ui.Themed(c, &controls).Background(ui.Transparent).Children(func() {
+				controlrow.Button(c, controlrow.ButtonModel{
+					Key: "mermaid-preview-close", Icon: icons.CloseMark(), Label: locales.CommonClose(), Enabled: true,
+					Run: func() {
+						if s.controls != nil {
+							s.controls.CloseSelf()
+						}
+					},
+				})
 			})
 		})
-		// The view controls ride the canvas's quiet action row, out of the
-		// diagram's way, as a picture's controls ride its corner.
-		rowW := 3*actionbutton.DefaultSize + 2*blockactions.Gap + 2*blockactions.DefaultPadding
-		blockactions.Render(c, blockactions.Model{
-			Bounds: ui.Rect{
-				X: canvasBox.X + canvasBox.W - rowW - 12,
-				Y: canvasBox.Y + canvasBox.H - actionbutton.DefaultSize - 2*blockactions.DefaultPadding - 12,
-				W: rowW, H: actionbutton.DefaultSize + 2*blockactions.DefaultPadding,
-			},
-			Dark:  t.Dark,
-			Frost: actionbutton.FrostClear,
-			Actions: []blockactions.Action{
-				{ID: "mermaid-zoom-out", Label: "Zoom out", Icon: icons.Fine("zoom-out"), Run: func() {
-					s.view.zoomBy(1/1.25, canvasBox)
-				}},
-				{ID: "mermaid-zoom-in", Label: "Zoom in", Icon: icons.Fine("zoom-in"), Run: func() {
-					s.view.zoomBy(1.25, canvasBox)
-				}},
-				{ID: "mermaid-reset", Label: "Reset view", Icon: icons.Fine("maximize"), Run: func() {
-					s.view.reset()
-				}},
-			},
-			Visible: canvasBox.W > 0 && canvasBox.H > 0,
-		})
+		// The view controls ride the same chrome row the picture page and the
+		// lightbox wear, out of the diagram's way, with the diagram's own zoom
+		// limits and no trailing action.
+		if canvasBox.W > 0 && canvasBox.H > 0 {
+			ui.Themed(c, &controls).Background(ui.Transparent).Absolute().
+				Right(theme.ChromeInset).Bottom(theme.ChromeInset).
+				Width(controlrow.Width(false)).Height(controlrow.Size).Children(func() {
+				controlrow.Render(c, controlrow.Model{
+					Key:  "mermaid-preview-controls",
+					Zoom: s.view.Zoom,
+					Base: 1,
+					// The diagram has its own zoom floor and ceiling.
+					MinZoom: mermaidMinZoom, MaxZoom: mermaidMaxZoom,
+					OnZoom:  func(scale float32) { s.view.zoomBy(scale, canvasBox) },
+					OnReset: func() { s.view.reset() },
+				})
+			})
+		}
 	})
 }
 

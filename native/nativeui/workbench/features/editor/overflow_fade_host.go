@@ -23,7 +23,10 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		if l.kind == kTable || l.h <= 0 {
 			continue
 		}
-		vp := blockViewport(l)
+		// A picture's open Markdown and a table's raw source scroll inside
+		// their slot, not across the block's viewport: the band marks the
+		// slot's cut side, and is the slot's own surface where it thins.
+		vp := e.blockContainerBox(l)
 		content := blockContentWidth(l)
 		if vp.W <= 0 || content <= vp.W+0.5 {
 			continue
@@ -40,15 +43,31 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		}
 		box := ui.Rect{X: page.X + vp.X, Y: top, W: vp.W, H: bottom - top}
 		tint := theme.Paper(e.lk.dark)
-		if l.kind == kCode {
+		slot := false
+		if _, ok := e.slotContainerBox(l); ok {
+			slot = true
+			// The slot is opaque, so the band is the slot's own surface: the
+			// fill, and the selection tint a selected slot wears over it.
+			tint = theme.Slot(e.lk.dark)
+			if e.blockSelected(l) {
+				tint = e.lk.accent.Alpha(imageSlotSelectionFill).Over(tint)
+			}
+		} else if l.kind == kCode {
 			tint = e.lk.panel.Over(tint)
 		}
+		fade := overflowfade.Fade{
+			Edges: overflowfade.Edges{Left: left, Right: right},
+			Reach: blockFadeReach,
+			Tint:  tint,
+		}
+		if slot || l.view != nil && l.view.panel {
+			// The band belongs to the content: it stays inside the
+			// container's own box, so the fade never paints over a corner
+			// the container draws.
+			fade.Clip, fade.ClipRadius = e.blockContainerClip(l, box)
+		}
 		ui.Overlay(c, func() {
-			overflowfade.Show(c, box, overflowfade.Fade{
-				Edges: overflowfade.Edges{Left: left, Right: right},
-				Reach: blockFadeReach,
-				Tint:  tint,
-			})
+			overflowfade.Show(c, box, fade)
 		})
 	}
 }

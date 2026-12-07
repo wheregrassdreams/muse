@@ -76,7 +76,7 @@ func TestMarkdownLinkCodeAndMarkColorsFollowAccent(t *testing.T) {
 			codeBG, codeInk := markdownui.InlineCodeColorsFor(accent, dark)
 			lk := look{
 				dark: dark, accent: accent, text: markdownui.BodyTextColor(dark),
-				link: palette.Link, linkHover: palette.Hover,
+				link: palette.Link, linkHover: palette.LinkHover,
 				muted: ui.Hex("#777777"), codeBg: codeBG, codeText: codeInk,
 				markBg: palette.Soft.Alpha(2.1), mono: "monospace",
 			}
@@ -91,8 +91,8 @@ func TestMarkdownLinkCodeAndMarkColorsFollowAccent(t *testing.T) {
 			}
 			link := lk.span(istyle{link: true}, 16)
 			code := lk.span(istyle{code: true}, 16)
-			if link.Color != markdownui.InlineLinkColorFor(accent, dark) || !link.Underline {
-				t.Fatalf("dark=%v accent=%v link span=%+v", dark, accent, link)
+			if link.Color != markdownui.InlineLinkColorFor(accent, dark) || link.Underline {
+				t.Fatalf("dark=%v accent=%v link span=%+v, want link ink with no rest underline", dark, accent, link)
 			}
 			wantBG, wantInk := markdownui.InlineCodeColorsFor(accent, dark)
 			if code.Color != wantInk || code.Background != wantBG || code.Font != lk.mono {

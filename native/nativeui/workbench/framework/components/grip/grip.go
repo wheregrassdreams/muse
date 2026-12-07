@@ -39,9 +39,10 @@ const (
 	BarThickness float32 = 2
 )
 
-// The two motions of a grip. There is no shared motion token in the app, and
-// the drawer handle reads this package's alpha ramp already, so its motions
-// live here too: a small affordance answers at once, then settles.
+// The motions of a grip, and the card's two. There is no shared motion token
+// in the app, and the drawer handle reads this package's alpha ramp already,
+// so its motions live here too: a small affordance answers at once, then
+// settles.
 var (
 	// InkMotion is how fast the dots' opacity follows the pointer. It is
 	// NonMotion because an opacity moves nothing on screen: the dots still
@@ -51,6 +52,14 @@ var (
 	// enough to read as a move rather than a jump, short enough to follow the
 	// hand.
 	BarMotion = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}
+	// LiftMotion is how fast a card rises to the pointer and settles back: a
+	// plain ease, not a spring — every pose frame repaints the card and its
+	// shadows, so the raise reads through a short glide, and a bounce would
+	// only bill the renderer for frames the eye reads as wobble.
+	LiftMotion = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}
+	// PressMotion is the held press's squeeze: the tab pill's own 90 ms down,
+	// so a press lands as one gesture everywhere.
+	PressMotion = ui.Animation{Duration: 90 * time.Millisecond, Ease: ui.EaseOut}
 )
 
 // State is how much a grip is asked for: it rests quiet, it reads a little

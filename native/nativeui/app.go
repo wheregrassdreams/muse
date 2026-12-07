@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -69,6 +70,7 @@ import (
 	tabsui "muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/diagnostics"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/imagebitmap"
@@ -79,6 +81,8 @@ import (
 	"muse/nativeui/workbench/framework/overflowfade"
 	overlayui "muse/nativeui/workbench/framework/overlay"
 	shellui "muse/nativeui/workbench/framework/shell"
+	appearance "muse/theme"
+	"muse/ui/scrollbar"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -111,31 +115,41 @@ type App struct {
 	newVaultIndex              applicationvault.IndexFactory
 	newVaultCatalog            applicationvault.CatalogFactory
 	fileOperations             vaultfileapp.FileOperationPort
-	imageCacheStore            images.CacheStore
-	imageLocalFiles            images.LocalFiles
-	temporaryImageStore        documentsave.TemporaryImageStore
-	openExternal               func(string) error
-	workspaceEvents            *events.Dispatcher[workspace.WorkspaceRestored]
-	workspaceRestorer          *workspaceapp.Restorer
-	workspaceSubscription      *events.Subscription
-	documents                  *documentdialogs.Handle
-	migrationHost              *documentdialogs.MigrationHost
-	exportMenu                 *dialogsui.ExportController
-	exportHost                 *dialogsui.ExportHost
-	vault                      *applicationvault.Session
-	vaultSnapshot              applicationvault.Snapshot
-	pendingLinks               bool
-	pendingWiki                string
-	workspaceSearch            *searchui.Host
-	indexedPath                string
-	indexedOffset              int
-	indexedRevision            string
-	win                        *mygo.Window
+	// noteProps caches the reconcile backend; it depends only on the
+	// fileOperations port and the session registry, both app-lifetime.
+	noteProps             *vaultfileapp.NoteProperties
+	imageCacheStore       images.CacheStore
+	imageLocalFiles       images.LocalFiles
+	thumbnails            *thumbnail.Store
+	temporaryImageStore   documentsave.TemporaryImageStore
+	openExternal          func(string) error
+	workspaceEvents       *events.Dispatcher[workspace.WorkspaceRestored]
+	workspaceRestorer     *workspaceapp.Restorer
+	workspaceSubscription *events.Subscription
+	documents             *documentdialogs.Handle
+	migrationHost         *documentdialogs.MigrationHost
+	exportMenu            *dialogsui.ExportController
+	exportHost            *dialogsui.ExportHost
+	vault                 *applicationvault.Session
+	vaultSnapshot         applicationvault.Snapshot
+	pendingLinks          bool
+	pendingWiki           string
+	workspaceSearch       *searchui.Host
+	indexedPath           string
+	indexedOffset         int
+	indexedRevision       string
+	win                   *mygo.Window
 	// sessions are the extra windows, each a view of the shared workspace.
 	// viewing is the session whose frame is being built; nil for the first
 	// window, which follows the workspace's active tab.
 	sessions []*windowSession
 	viewing  *windowSession
+	// noteOnlyMenuItems are the native File menu's commands a picture tab must
+	// not offer: Save and Save As. They are kept as state holders so the menu
+	// can hide and restore them as the shown document changes.
+	noteOnlyMenuItems []*mygo.MenuItem
+	noteMenuSynced    bool
+	noteMenuAvailable bool
 	// focusedSession is the session whose window has the keyboard; app-wide
 	// commands (menus, shortcuts) act on its document. nil is the first window,
 	// which the workspace's own focus already names.
@@ -147,7 +161,7 @@ type App struct {
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
 	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	fontLabWindow      *mygo.Window
+	styleLabWindow     *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
 	workspaceHost      *workspaceui.Host
@@ -158,9 +172,17 @@ type App struct {
 	// paneDocuments is the persistence workflow of every live pane surface.
 	// A pane's content creates it and that content's close releases it, so a
 	// workflow never outlives the pane it saves.
-	paneDocuments        map[workspace.PaneID]*paneDocument
-	imagePreview         imagepreviewui.Host
-	imageDocument        *imagedocumentui.Controller
+	paneDocuments map[workspace.PaneID]*paneDocument
+	imagePreview  imagepreviewui.Host
+	// imageDocument is the focused-pane viewer an external caller can still
+	// ask for (the assistant's "open this image" effect). An image note opened
+	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
+	imageDocument *imagedocumentui.Controller
+	imagePanes    map[workspace.PaneID]*paneImage
+	// mediaSizes caches a media document's intrinsic size by path. The
+	// properties sheet asks once per frame while it is open; a header read per
+	// frame would be a file read per frame.
+	mediaSizes           sync.Map
 	documentSave         *noteeditor.SaveActions
 	quickOpen            *quickopenui.Controller
 	mermaidPreviewHandle hostingui.Handle
@@ -169,9 +191,10 @@ type App struct {
 	navIconPicker        *naviconpicker.Host
 	navIconAnchor        ui.Element
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
-	// type rows; typeEdit is the type row being renamed, nil when none is.
+	// type rows; rename is the one row being renamed in place, nil when none
+	// is.
 	typeDisplay *typeDisplay
-	typeEdit    *sidebar.TypeEdit
+	rename      *sidebar.RenameEdit
 	// typeRename is the vault-wide type rename dialog, and typeRenameUndo the
 	// last successful run it can reverse. typeRenameWrite is a test seam for
 	// the vault write; nil uses the platform's atomic writer.
@@ -222,6 +245,7 @@ type App struct {
 	homeSearch           string
 	homeMode             int
 	homeScroll           ui.ScrollState
+	homeScrollIndicator  scrollbar.Indicator
 	homeGrid             vaulthome.GridState
 	tabsScroll           ui.ScrollState
 	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
@@ -230,12 +254,27 @@ type App struct {
 	// tabPress is the pill's squeeze while it is held, tabPressed what the
 	// strip reported this frame, and tabHover the pill the pointer rests on;
 	// tabPreview owns the card's dwell, slide and leave grace.
-	tabPress      tabsui.Press
-	tabPressed    tabsui.Pressed
-	tabHold       tabPressState
-	tabHover      tabsui.Hover
-	tabPreview    tabPreviewState
-	sidebarScroll ui.ScrollState
+	tabPress   tabsui.Press
+	tabPressed tabsui.Pressed
+	tabHold    tabPressState
+	tabHover   tabsui.Hover
+	// tabJoin is the chosen pill this frame, which the editor's own surface
+	// reads to grow the joined tab's tongue under it.
+	tabJoin    tabsui.Join
+	tabPreview tabPreviewState
+	// tabPreviewSnapshots keeps the page canvases of the tab under the pointer
+	// and the few it just left, so returning to one is one image draw. It is
+	// bounded; a snapshot is only ever taken on a miss, inside the card's
+	// paint.
+	tabPreviewSnapshots tabPreviewSnapshots
+	sidebarScroll       ui.ScrollState
+	// sidebarScrollIndicator keeps the sidebar's bar on screen only while a
+	// real offset change is recent. The lane in the view reserves the bar's
+	// width whenever the list overflows, so a bar appearing never narrows a
+	// row and a bar fading never widens one.
+	sidebarScrollIndicator scrollbar.Indicator
+	// sidebarBarDrag is the list bar's press in flight.
+	sidebarBarDrag sidebar.BarDrag
 	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
 	// behind its label, as Craft's folder heading does.
 	typesCollapsed   bool
@@ -267,9 +306,6 @@ type App struct {
 	// The component cache retains its shader resources for this window lifetime.
 	headerFadeCache overflowfade.FadeCache
 	themeApplied    int
-	// editorHeaderHovered keeps the floating document header alive while the
-	// pointer is over the header itself, not only over the probe strip.
-	editorHeaderHovered bool
 
 	// context panel
 	panel      shellui.Surface
@@ -282,6 +318,10 @@ type App struct {
 	// paneRect is the content pane the last first-window frame laid its canvas
 	// out in. The shell measures it; nothing derives a canvas from the window.
 	paneRect ui.Rect
+	// drawnPage is the page surface the canvas actually drew in the last
+	// frame: the value the shell handed down, not a second decision. Layout
+	// tests read it to prove the chrome and the content saw one value.
+	drawnPage shellui.PageSurface
 	// overlayPane is the same pane as the overlay pass saw it. A floating
 	// preview anchored to a note that has just been replaced by the overview
 	// is placed against it, not against the editor's old insets.
@@ -442,6 +482,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		activeLinkIndex:           &vaultlinkapp.ActiveLinkIndex{},
 		documents:                 documentdialogs.NewHandle(),
 		paneDocuments:             make(map[workspace.PaneID]*paneDocument),
+		imagePanes:                make(map[workspace.PaneID]*paneImage),
 	}
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
@@ -639,12 +680,18 @@ func NewWithDependencies(deps Dependencies) *App {
 	}
 	a.propertiesPanel = propertypanel.NewNativeHost(propertypanel.NativePorts{
 		Configuration: deps.Configuration,
-		CurrentPath:   a.documentPath,
+		CurrentPath:   a.activeDocumentPath,
 		Document: func() (string, string) {
+			// The projection describes the document the window shows, note or
+			// media. A media document has no source to parse; its facts come
+			// from the filesystem.
+			if a.imageDocumentOpen() {
+				return a.imageDocumentPath(), ""
+			}
 			return a.documentPath(), a.documentSource()
 		},
-		ImageDocument: a.imageDocumentOpen,
-		Metadata:      a.metadataReader,
+		Metadata:        a.metadataReader,
+		MediaDimensions: a.mediaDimensions,
 		Backlinks: func(string) []propertypanel.BacklinkSource {
 			sources := a.currentBacklinkSources()
 			result := make([]propertypanel.BacklinkSource, len(sources))
@@ -763,7 +810,9 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		a.activePane = workspace.PaneID(workspaceapp.DefaultPaneID)
 	}
 	a.workspaceState = session.Snapshot()
-	if a.documentPath() != "" || a.documentSource() != "" {
+	// A restored image tab is a document the window shows too: staying on the
+	// landing grid would hide the picture the session asked to restore.
+	if a.documentPath() != "" || a.documentSource() != "" || a.imageDocumentOpen() {
 		a.homeVisible = false
 	}
 	a.configureActiveNote(0)
@@ -811,6 +860,14 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	if a == nil || a.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
+	// A media document is a document of its own: the composition root asks the
+	// registry which surface the type opens in, and the media surface renders
+	// the tab body. The note editor never sees the file's bytes.
+	if request.Path != "" {
+		if tp := doctypes.TypeOfPath(request.Path); tp != nil && tp.Surface == doctypes.MediaSurface {
+			return a.openImagePane(request)
+		}
+	}
 	note := document.NewNote("", "", document.RevisionOf(""))
 	if request.Path != "" {
 		if a.documentRepository == nil {
@@ -827,7 +884,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		noteeditor.Dependencies{
 			Documents: a.documentRepository, Recovery: a.documentRecovery,
 			History: a.documentHistory, Events: a.documentEvents,
-		}, noteeditor.NativeEditorOptions{Editor: a.editorOptions()}, func(action noteeditor.Action) {
+		}, noteeditor.NativeEditorOptions{Editor: a.editorOptionsFor(note.Path, note.Source)}, func(action noteeditor.Action) {
 			switch action.Kind {
 			case noteeditor.DocumentChanged:
 				if a.activeLinkIndex != nil {
@@ -872,25 +929,45 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	return handle, nil
 }
 
+// editorOptions is the presentation of the document the focused pane holds.
+// A surface stacked over that pane — an image document — is not this
+// document's presentation and cannot change it.
 func (a *App) editorOptions() editorui.Options {
+	path, source := "", ""
+	if commands := a.noteEditor(); commands != nil {
+		snapshot := commands.Snapshot()
+		path, source = snapshot.Path, snapshot.Source
+	}
+	return a.editorOptionsFor(path, source)
+}
+
+// editorOptionsFor is editorOptions for a named document. Opening a pane uses
+// it with the note that pane will hold, so a background tab is not configured
+// from the document that happened to be focused.
+func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options := editorui.Options{
-		MaxWidth: 700, PadX: 40,
+		MaxWidth: appearance.PageColumn, PadX: appearance.PageGutter,
+		PageRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 		PreserveTypedLineBreaks: true,
 		Placeholder:             locales.DocumentStartWriting(),
 		Label:                   locales.DocumentDefaultLabel(),
 		ImageCacheStore:         a.imageCacheStore, ImageLocalFiles: a.imageLocalFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
-		ResolveImage:              a.resolveVaultImage,
-		WikiLinkSuggestions:       a.wikiLinkSuggestions,
-		WikiLinkSuggestionDetails: a.wikiLinkSuggestionDetails,
-		OnWikiLinkHover:           a.hoverWikiLinkAt,
-		ResolveWikiEmbed:          a.resolveWikiEmbed,
-		ResolveWikiLink:           a.resolveWikiLinkStyle,
-		OnImagePreview:            a.openImagePreview,
-		OnDiagramPreview:          a.openMermaidPreview,
-		OnCopied:                  a.notice,
-		SaveImage:                 a.saveEditorImage,
-		OnDropFiles:               a.openDroppedDocuments,
+		ResolveImage:                a.resolveVaultImage,
+		WikiLinkSuggestions:         a.wikiLinkSuggestions,
+		WikiLinkSuggestionDetails:   a.wikiLinkSuggestionDetails,
+		WikiLinkSuggestionThumbnail: a.wikiSuggestionThumbnail,
+		WikiLinkCreateNote:          a.createWikiLinkNote,
+		OnWikiLinkHover:             a.hoverWikiLinkAt,
+		ResolveWikiEmbed:            a.resolveWikiEmbed,
+		ResolveWikiLink:             a.resolveWikiLinkStyle,
+		OnImagePreview:              a.openImagePreview,
+		OutlineInSidebar:            func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
+		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
+		OnDiagramPreview:            a.openMermaidPreview,
+		OnCopied:                    a.notice,
+		SaveImage:                   a.saveEditorImage,
+		OnDropFiles:                 a.openDroppedDocuments,
 		OnVaultItemDragOver: func() {
 			if a.fileTreeState != nil {
 				a.fileTreeState.SetDragOperationDisplay(explorer.DragOperationDisplay{Kind: explorer.DragOperationInsertIntoEditor})
@@ -925,10 +1002,11 @@ func (a *App) editorOptions() editorui.Options {
 	options.Wikilinks = runtime.Editor.Wikilinks
 	options.VimYankFlash = runtime.Editor.VimYankFlash
 	options.SearchMatchPulse = runtime.Editor.SearchMatchPulse
-	options.BaseDir, options.AssetRoot = a.docDir(), a.root
-	if path := a.documentPath(); path != "" {
+	options.BaseDir, options.AssetRoot = a.docDirFor(path), a.root
+	markdown := path != "" && doctypes.IsMarkdownPath(path)
+	if path != "" {
 		options.CurrentPath = path
-		if !doctypes.IsMarkdownPath(path) {
+		if !markdown {
 			options.Code = strings.TrimPrefix(filepath.Ext(path), ".")
 		}
 	}
@@ -936,22 +1014,27 @@ func (a *App) editorOptions() editorui.Options {
 	// of the vault index must invalidate them, and a relative wiki target
 	// resolves against the note that renders it.
 	options.LinkRevision = a.editorLinkRevision()
-	options.LinkContext = a.editorLinkContext()
+	options.LinkContext = a.editorLinkContextFor(path)
 	// The edge reads the setting every frame, not only when the pane is
 	// made: toggling the header fade changes the open note at once, and
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
-	if a.propertiesPanel != nil {
+	if markdown && a.propertiesPanel != nil {
+		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
 		// The editor reserves the metadata row's height before the row has
 		// drawn once, so it is only claimed when there is a row to claim it:
 		// an empty row that gives its height back lifts the page a frame late.
-		if facts := a.propertiesPanel.PageFacts(); facts.Markdown {
-			options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
-			if facts.SummaryRow {
+		// The panel's projection is about the focused document, so it answers
+		// only for that one; another pane's summary row arrives when it is
+		// configured on activation.
+		if a.documentPath() == path {
+			if facts := a.propertiesPanel.PageFacts(); facts.Markdown && facts.SummaryRow {
 				options.HeaderHeight = propertypanel.MetadataRowHeight
 			}
-			options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && facts.FrontmatterValid
 		}
+		// Visibility belongs to this document: its own frontmatter and the
+		// source-mode preference. Nothing about another surface can clear it.
+		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && frontmatter.Parse(source).Err == nil
 	}
 	return options
 }
@@ -1016,8 +1099,10 @@ func (a *App) documentPath() string   { return a.documentSnapshot().Path }
 func (a *App) documentSource() string { return a.documentSnapshot().Source }
 func (a *App) diskSource() string     { return a.documentSnapshot().DiskSource }
 
-func (a *App) docDir() string {
-	if path := a.documentPath(); path != "" {
+func (a *App) docDir() string { return a.docDirFor(a.documentPath()) }
+
+func (a *App) docDirFor(path string) string {
+	if path != "" {
 		return filepath.Dir(path)
 	}
 	return a.root
@@ -1075,11 +1160,19 @@ func (a *App) openWorkspaceSearch() {
 	if a.commandPalette != nil {
 		a.commandPalette.Close()
 	}
-	if a.root == "" && a.documentPath() != "" {
-		a.root = filepath.Dir(a.documentPath())
+	if a.root == "" && a.activeDocumentPath() != "" {
+		a.root = filepath.Dir(a.activeDocumentPath())
 	}
 	a.workspaceSearch.Reset()
 	a.workspaceSearch.Open()
+	// The pane is drawn in this app's first window, but a shortcut can arrive
+	// while another Muse window is key (the style lab is one). The field's
+	// focus requests would then land in a background window: it would take
+	// element focus, but no caret would blink and keys would go to the key
+	// window. Make the pane's own window key before it asks for the field.
+	if a.win != nil && !a.win.IsDestroyed() {
+		a.win.Focus()
+	}
 	a.invalidate()
 }
 
@@ -1147,16 +1240,32 @@ func (a *App) documentWorkflows() documentsave.SessionWorkflows {
 }
 
 func (a *App) save() {
-	if a != nil && a.documentSave != nil {
-		a.documentSave.Save()
+	if a == nil || a.documentSave == nil {
+		return
 	}
+	// Save belongs to a note the editor holds. A picture tab has no editor, so
+	// the command is absent from the document menus; a keyboard route that
+	// still reaches it does nothing instead of reporting a workflow failure.
+	if a.noteEditor() == nil {
+		return
+	}
+	a.documentSave.Save()
 }
 
 func (a *App) newDoc() {
-	if a == nil || a.noteEditor() == nil {
+	if a == nil {
 		return
 	}
 	commands := a.noteEditor()
+	if commands == nil {
+		// A picture tab has no editor to reuse, but New is a document command,
+		// not a note-tab command: a note opens in a tab of its own. A vault
+		// gives it a file, which is where the strip's plus would put one.
+		if a.root != "" {
+			a.newFileIn(a.activeDirectory())
+		}
+		return
+	}
 	if commands.Snapshot().Dirty {
 		if _, err := commands.PreserveDraft(); err != nil {
 			a.notice(err.Error())
@@ -1258,17 +1367,17 @@ func (a *App) validateTextSource(path string) error {
 	return nil
 }
 
-// requestOpen routes a selected text document through application/workspace
-// state and asks the workspace host to replace the focused pane surface. It is
-// a navigation: the window that shows the document records it in its history.
+// requestOpen routes a selected document through application/workspace state
+// and asks the workspace host to replace the focused pane surface. It is a
+// navigation: the window that shows the document records it in its history.
 func (a *App) requestOpen(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
+	// A picture reached from history or a link follows the same tab rules as
+	// one reached from the tree: its own tab, never the note editor.
 	if doctypes.IsImagePath(path) {
-		a.homeVisible = false
-		a.markRecent(path)
-		a.openImageDocument(path, true)
+		a.openImageInTab(path)
 		return
 	}
 	if err := a.validateTextSource(path); err != nil {
@@ -1280,7 +1389,14 @@ func (a *App) requestOpen(path string) {
 	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
-	if a.workspaceSession == nil || a.workspaceHost == nil {
+	a.openInFocusedPane(path)
+}
+
+// openInFocusedPane installs a document in the focused pane through the
+// durable workspace session. The caller has already announced the selection:
+// this only performs the workspace transition and its bookkeeping.
+func (a *App) openInFocusedPane(path string) {
+	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
 		return
 	}
 	pane := a.focusedPane()
@@ -1318,7 +1434,8 @@ func (a *App) configureActiveNote(_ int) {
 	if commands == nil {
 		return
 	}
-	settings := a.editorOptions()
+	snapshot := commands.Snapshot()
+	settings := a.editorOptionsFor(snapshot.Path, snapshot.Source)
 	current := commands.PresentationCommands().Settings()
 	if modal := commands.ModalCommands(); modal != nil {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
@@ -1349,7 +1466,9 @@ func (a *App) editorLinkRevision() uint64 {
 // editorLinkContext identifies the note that relative wiki targets resolve
 // from, so switching documents re-resolves them even when the index did not
 // move.
-func (a *App) editorLinkContext() string {
+func (a *App) editorLinkContext() string { return a.editorLinkContextFor(a.documentPath()) }
+
+func (a *App) editorLinkContextFor(path string) string {
 	if a == nil {
 		return ""
 	}
@@ -1357,7 +1476,7 @@ func (a *App) editorLinkContext() string {
 	if root == "" {
 		root = a.vaultSnapshot.Root
 	}
-	return filepath.Clean(root) + "\x00" + filepath.Clean(a.documentPath())
+	return filepath.Clean(root) + "\x00" + filepath.Clean(path)
 }
 
 // hideMouseCursorPreference reports whether the user asked for the pointer to
@@ -1369,6 +1488,9 @@ func (a *App) hideMouseCursorPreference() bool {
 	return a.settingsPanel.Runtime().Editor.HideMouseCursor
 }
 
+// editorTopTrim is how much of the reserved strip is given back to the page.
+const editorTopTrim float32 = 4
+
 // configureEditorTopInset reserves the strip the document header floats over.
 // The header is an overlay in both layouts, so the note starts below the
 // window's title bar instead of scrolling under it.
@@ -1377,16 +1499,28 @@ func (a *App) configureEditorTopInset(c *ui.Context) {
 	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
 	}
-	inset := float32(editorHeaderH)
-	if height := c.TitleBar().Height; height > inset {
-		inset = height
-	}
+	inset := a.pageTopInset(c)
 	settings := commands.PresentationCommands().Settings()
 	if settings.TopInset == inset {
 		return
 	}
 	settings.TopInset = inset
 	commands.PresentationCommands().Configure(settings)
+}
+
+// pageTopInset is where a page's first line starts under the chrome: the
+// header band, or a taller native title bar, one grid step trimmed so the
+// first line can sit a step under a header that floats over a transparent bar.
+// The note editor and the image page both read it here, so their first lines
+// stand on one line.
+func (a *App) pageTopInset(c *ui.Context) float32 {
+	inset := float32(editorHeaderH)
+	if c != nil {
+		if height := c.TitleBar().Height; height > inset {
+			inset = height
+		}
+	}
+	return max(inset-editorTopTrim, 0)
 }
 
 func (a *App) saveEditorImage(data []byte, ext string) (string, error) {
@@ -1503,6 +1637,9 @@ func (a *App) SetDependencies(deps Dependencies) {
 	}
 	if deps.ImageLocalFiles != nil {
 		a.imageLocalFiles = deps.ImageLocalFiles
+		// Thumbnails read through the capability they were made with; a new
+		// filesystem port starts a new cache.
+		a.thumbnails = nil
 	}
 	if deps.TemporaryImages != nil {
 		a.temporaryImageStore = deps.TemporaryImages
@@ -1600,6 +1737,22 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 	}
 	switch request.Kind {
 	case propertypanel.SetValue, propertypanel.AddValue, propertypanel.DeleteValue, propertypanel.ReplaceSource:
+		// The reconcile route: the panel edits the document it sits beside,
+		// so the mutation pins to that document's own editing session and
+		// rides its undo stack. Untitled documents have no path to resolve;
+		// they keep the focused-editor route below, which reaches the same
+		// session's editor directly.
+		if session, ok := a.activeSessionMetadataSource(); ok {
+			properties := a.noteProperties()
+			switch request.Kind {
+			case propertypanel.SetValue:
+				return properties.SetPropertyIn(session, request.FieldKey, request.Value)
+			case propertypanel.AddValue:
+				return properties.AddPropertyIn(session, request.Add.Key, request.Add.Value, appPropertyValueKind(request.Add.Kind))
+			case propertypanel.DeleteValue:
+				return properties.DeletePropertyIn(session, request.FieldKey)
+			}
+		}
 		if a.noteEditor() == nil {
 			return propertypanel.ErrUnavailable
 		}
@@ -1612,6 +1765,8 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 		case propertypanel.DeleteValue:
 			return metadata.DeleteProperty(request.FieldKey)
 		default:
+			// ReplaceYAML stays on the focused editor: a whole-source
+			// replacement has no meaning for a note nobody has open.
 			return metadata.ReplaceYAML(request.Value)
 		}
 	case propertypanel.NavigateBacklink:
@@ -1629,14 +1784,18 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 }
 
 func (a *App) currentBacklinkSources() []vaultlinks.BacklinkSource {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready {
-		return nil
-	}
 	path := a.documentPath()
 	if a.imageDocumentOpen() && a.imageDocumentPath() != "" {
 		path = a.imageDocumentPath()
 	}
-	if path == "" {
+	return a.backlinkSourcesFor(path)
+}
+
+// backlinkSourcesFor answers for one path, not for whichever document happens
+// to be focused: a background picture pane draws its own metadata line while
+// a note is active, and it must not borrow the note's links.
+func (a *App) backlinkSourcesFor(path string) []vaultlinks.BacklinkSource {
+	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || path == "" {
 		return nil
 	}
 	return a.vault.BacklinkSourcesForDocument(path)
@@ -1651,9 +1810,16 @@ func (a *App) openCommandPalette() {
 }
 
 // paletteCatalog is the static catalog plus the commands whose availability
-// depends on app state.
+// depends on app state. Save and Save As write a note the editor holds, so an
+// image tab removes them from the list rather than showing a command that
+// cannot run.
 func (a *App) paletteCatalog() []commandpalette.Command {
 	commands := commandpalette.Catalog(a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled)
+	if a.imageDocumentOpen() {
+		commands = slices.DeleteFunc(commands, func(command commandpalette.Command) bool {
+			return command.ID == commandpalette.DocumentSave || command.ID == commandpalette.DocumentSaveAs
+		})
+	}
 	if a.typeRenameUndo != nil {
 		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: locales.TypeRenameUndo()})
 	}
@@ -1685,6 +1851,9 @@ func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
 }
 
 func (a *App) runPaletteCommand(id commandpalette.CommandID) {
+	if a.imageDocumentOpen() && (id == commandpalette.DocumentSave || id == commandpalette.DocumentSaveAs) {
+		return
+	}
 	switch id {
 	case commandpalette.DocumentNew:
 		a.newDoc()
@@ -2018,41 +2187,17 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 		}
 		switch mutation.Kind {
 		case applicationagent.WorkspaceDocumentMoved:
-			for _, move := range mutation.Moves {
-				if a.fileTreeState != nil {
-					a.fileTreeState.RemapIDs(func(path string) string {
-						if path == move.Source || strings.HasPrefix(path, move.Source+string(filepath.Separator)) {
-							return move.Target + strings.TrimPrefix(path, move.Source)
-						}
-						return path
-					})
-				}
-				if a.recentItems != nil {
-					_ = a.recentItems.Add(move.Target, false)
-				}
-				if filepath.Clean(a.documentPath()) == filepath.Clean(move.Source) && a.documentRepository != nil {
-					if note, err := a.documentRepository.Read(move.Target); err == nil {
-						if editor := a.noteEditor(); editor != nil {
-							_ = editor.Relocate(note)
-						}
-						if a.workspaceSession != nil {
-							if plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: move.Target, PaneID: a.focusedPane()}); err == nil {
-								a.workspaceState = plan.State
-								_ = a.workspaceRestorer.Persist(plan.State)
-							}
-						}
-					}
-				}
-				if a.vault != nil {
-					_ = a.vault.Refresh(move.Source, move.Target)
-				}
-			}
+			// One remap serves both producers of a move: the agent and the
+			// tree. It carries every tab whose document moved, picture or note.
+			a.applyTreeMoves(mutation.Moves)
 		case applicationagent.WorkspaceDocumentsTrashed:
+			// A deleted document has nothing to show, so its tab closes rather
+			// than keeping a path that no longer exists — the same outcome the
+			// tree's own trash already produces before it moves the file.
 			for _, path := range mutation.Trashed {
-				if filepath.Clean(path) == filepath.Clean(a.documentPath()) {
-					if editor := a.noteEditor(); editor != nil {
-						_ = editor.Open(document.NewNote("", "", document.RevisionOf("")), 0)
-					}
+				a.closeTabsUnder(path)
+				if pathAtOrInside(path, a.selectedPath) {
+					a.selectedPath = ""
 				}
 			}
 			if a.vault != nil {
@@ -2100,26 +2245,11 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 		Placement: func() hostingui.Placement {
 			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
 		},
-		Cache: func() images.CacheStore { return a.imageCacheStore },
-		Files: func() images.LocalFiles { return a.imageLocalFiles },
-		Surface: imagedocumentui.SurfaceOptions{
-			Header:        func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
-			HeaderHeight:  func(c *ui.Context) float32 { return a.headerH(c) },
-			BacklinkCount: func() int { return len(a.currentBacklinkSources()) },
-			OnBacklinks:   a.openLinks,
-			OnFullscreen:  a.openImagePreview,
-			OnCopy: func(path string) {
-				if a.noteEditor() != nil {
-					a.noteEditor().ClipboardCommands().CopyImageObject(path)
-				}
-			},
-		},
+		Cache:   func() images.CacheStore { return a.imageCacheStore },
+		Files:   func() images.LocalFiles { return a.imageLocalFiles },
+		Surface: a.imageSurfaceOptions(),
 		OnSelectedPath: func(path string) {
-			if a.propertiesPanel != nil {
-				a.propertiesPanel.Close()
-				a.propertiesPanel.CancelEdit()
-			}
-			a.selectedPath = path
+			a.selectImageDocument(path)
 		},
 		OnRecordHistory: a.recordNavigation,
 		OnNotice: func(err error) {
@@ -2152,12 +2282,33 @@ func (a *App) closeImageDocument() {
 	}
 }
 
+// imageDocumentOpen reports whether the window being drawn shows a picture.
+// An image tab is the normal case; the focused-pane controller remains for the
+// assistant's explicit "open this image" effect.
 func (a *App) imageDocumentOpen() bool {
-	return a.imageDocument != nil && a.imageDocument.IsOpen()
+	if a == nil {
+		return false
+	}
+	if a.imagePanePath(a.activeViewPane()) != "" {
+		return true
+	}
+	return a.focusedPaneImageOpen()
+}
+
+func (a *App) focusedPaneImageOpen() bool {
+	// The focused-pane viewer belongs to the first window: a torn-out window
+	// shows its own tab's pane.
+	return a.viewing == nil && a.imageDocument != nil && a.imageDocument.IsOpen()
 }
 
 func (a *App) imageDocumentPath() string {
-	if !a.imageDocumentOpen() {
+	if a == nil {
+		return ""
+	}
+	if path := a.imagePanePath(a.activeViewPane()); path != "" {
+		return path
+	}
+	if !a.focusedPaneImageOpen() {
 		return ""
 	}
 	if path, ok := a.activeHistory().Current(); ok && doctypes.IsImagePath(path) {
@@ -2331,25 +2482,22 @@ func (a *App) applyTreeMoves(moves []vaultfileapp.FileMove) {
 		if a.fileTreeState != nil {
 			a.fileTreeState.RemapIDs(remap)
 		}
-		a.selectedPath = remap(a.selectedPath)
-		if a.recentItems != nil {
-			_ = a.recentItems.Add(move.Target, false)
-		}
-		if filepath.Clean(a.documentPath()) == filepath.Clean(move.Source) && a.documentRepository != nil {
-			if note, err := a.documentRepository.Read(move.Target); err == nil {
-				if editor := a.noteEditor(); editor != nil {
-					_ = editor.Relocate(note)
-				}
-				if a.workspaceSession != nil {
-					if plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: move.Target, PaneID: a.focusedPane()}); err == nil {
-						a.workspaceState = plan.State
-						if a.workspaceRestorer != nil {
-							_ = a.workspaceRestorer.Persist(plan.State)
-						}
-					}
-				}
+		selected := remap(a.selectedPath)
+		// A document that left the vault's own tree — outside it, or in its
+		// trash — cannot be a selection or a tab any more. Everything else
+		// follows its file, whatever kind of document the pane shows.
+		if a.tabTargetLeavesDocuments(move.Target) {
+			if pathAtOrInside(move.Target, selected) {
+				selected = ""
 			}
+			a.closeTabsUnder(move.Source)
+		} else {
+			if a.recentItems != nil {
+				_ = a.recentItems.Add(move.Target, false)
+			}
+			a.relocateTabDocuments(move)
 		}
+		a.selectedPath = selected
 		if a.vault != nil {
 			_ = a.vault.Refresh(move.Source, move.Target)
 		}
@@ -2477,19 +2625,18 @@ func (a *App) openLinks() {
 			return backlinksui.Model{
 				Ready: snapshot.Ready, Busy: snapshot.LinksBusy,
 				Incoming: session.BacklinkSources(rel), Outgoing: snapshot.Outgoing,
-				Preview: a.previewOptions(library.Note{Path: rel}),
 			}
 		},
 		// The preview reads the note the link is in, around the link itself:
 		// the dialog shows why a note is listed, not only its name.
-		Context: func(path string, offset int) ([]string, int) {
+		Context: func(path string, offset int) backlinksui.Quote {
 			if a.vault != session {
-				return nil, 0
+				return backlinksui.Quote{}
 			}
 			if doc, ok := session.Document(path); ok {
-				return backlinksui.Snippet(doc.Source, offset)
+				return backlinksui.SnippetQuote(doc.Source, offset)
 			}
-			return nil, 0
+			return backlinksui.Quote{}
 		},
 		OpenSource: func(path string, offset int) {
 			if a.vault == session {
@@ -2719,6 +2866,60 @@ func (a *App) wikiLinkSuggestionDetails(_ string) []vaultlinks.Suggestion {
 		return nil
 	}
 	return a.vault.WikiSuggestions()
+}
+
+// wikiSuggestionThumbnail is the picker's row-picture gate: only an image
+// target asks the store, and it asks at the picker's own indicator edge. The
+// target is vault-relative, so it is joined to the vault root before the
+// store sees it.
+func (a *App) wikiSuggestionThumbnail(target string, size float32) *ui.Bitmap {
+	if a == nil || a.vaultSnapshot.Root == "" || !doctypes.IsImagePath(target) {
+		return nil
+	}
+	path := target
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(a.vaultSnapshot.Root, filepath.FromSlash(path))
+	}
+	return a.thumbnailForSize(path, size)
+}
+
+// createWikiLinkNote makes the note an empty link picker offers to create. A
+// query with folders creates them under the vault root; the returned target is
+// the file's actual vault-relative stem, so a collision suffix still links.
+func (a *App) createWikiLinkNote(target string) (string, error) {
+	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || a.vaultSnapshot.Root == "" {
+		return "", errors.New("vault is not ready")
+	}
+	target = strings.TrimSpace(target)
+	name := strings.TrimSuffix(target, ".md")
+	directory := ""
+	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
+		directory, name = name[:i], name[i+1:]
+	}
+	if name == "" || name == "." || name == ".." {
+		return "", errors.New("note name is empty")
+	}
+	source, err := documentsave.NewNoteSource(time.Now())
+	if err != nil {
+		return "", err
+	}
+	dir := a.vaultSnapshot.Root
+	if directory != "" {
+		dir = filepath.Join(dir, filepath.FromSlash(directory))
+	}
+	path, err := a.vaultFileUseCases().CreateAttachment(vaultfileapp.CreateAttachmentCommand{
+		Directory: dir, Name: name, Extension: ".md", Content: []byte(source),
+	})
+	if err != nil {
+		a.notice(locales.CommonCreateFailed(err.Error()))
+		return "", err
+	}
+	rel, err := filepath.Rel(a.vaultSnapshot.Root, path)
+	if err != nil {
+		return "", err
+	}
+	a.invalidate()
+	return strings.TrimSuffix(filepath.ToSlash(rel), ".md"), nil
 }
 
 func (a *App) clearWikiSuggestionCache() {

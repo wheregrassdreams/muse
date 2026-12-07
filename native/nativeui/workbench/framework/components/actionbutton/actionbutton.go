@@ -1,18 +1,20 @@
-// Package actionbutton draws the small icon button that block chrome floats
-// over a block: nearly round for a generic action, a circle for the one button
-// a surface offers on its own, such as a plus or a close. It is drawing code
-// only, so every block's overlay buttons look the same.
+// Package actionbutton draws the small control a block floats over its own
+// face: one 24 DIP mark, or a text chip of the same height, with the plate
+// that separates it from what is under it. It is drawing code only, so every
+// block's actions look the same.
 //
-// The look is Craft's: a light, translucent squircle with a hairline border, a
-// very soft shadow and a thin icon, flat on the page rather than a chip. On
-// paper the button is the theme's paper at 72% over whatever the block paints,
-// with the shadow supplying the rest of the separation. Where it floats over a
-// photo or a dark backdrop, Frost swaps that fill for the glass material,
-// which blurs and tones what is under it so the button keeps its legibility.
+// The rank is the inspector's row action — 24 DIP square, a 6 DIP corner, a
+// 14 DIP registered glyph at 2.0 stroke — one step under the page's 28 DIP
+// chrome. A block action is the only control in that rank that floats over
+// content, so it keeps a plate: the page's paper on the page and in a panel,
+// and the over-media plate (black 62 %, white 92 % ink) over a picture, where
+// the backdrop is not ours and a paper chip's shape would vanish on a bright
+// photograph. There is no glass material here: the plate is a flat fill whose
+// ink is a fixed value, so the glyph's contrast does not depend on the pixels
+// behind it.
 package actionbutton
 
 import (
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 	"muse/theme"
 )
@@ -26,51 +28,62 @@ const (
 	Circle
 )
 
-// Frost is how a button's surface relates to what is under it: paper, or glass
-// that blurs the page behind it.
-type Frost uint8
+// Plate is the surface a block action sits on. It is the separator that makes
+// "over the block's face" legal: paper where the backdrop is the page, panel
+// or grid; the over-media plate where the backdrop is a picture.
+type Plate uint8
 
 const (
-	// FrostNone is the paper fill every caller on flat paper keeps: the
-	// toolkit's glass would be invisible there and cost a frame's blur.
-	FrostNone Frost = iota
-	// FrostRegular frosts and tones what is behind the button, for a row over
-	// a table or the page.
-	FrostRegular
-	// FrostClear barely blurs or tones, for a row over a photograph or video
-	// where the picture itself supplies the contrast.
-	FrostClear
+	// PlatePaper is the paper plate: the fill §16 already specified for a
+	// block action, now at the row-action's square. It is correct on the
+	// page, inside a panel and over a table, because the backdrop there is
+	// the app's own paper.
+	PlatePaper Plate = iota
+	// PlateMedia is the over-media plate: a fixed black fill and fixed white
+	// ink, so the control keeps its contrast over a white sky as well as a
+	// dark one. It is the lightbox's own dark surface at control size.
+	PlateMedia
 )
 
 const (
-	// DefaultSize is the side of a button whose Model.Size is left zero.
-	DefaultSize float32 = 30
-	// IconSize is the side of the icon inside it: a 24-unit lucide asset at 16
-	// DIPs, a thin one (icons.Fine), reads as a line rather than a shape.
-	IconSize float32 = 16
-	// RadiusDivisor rounds a squircle's corner to a third of its side: 10 DIP
-	// on the default 30, as Craft's near-round buttons do.
-	RadiusDivisor float32 = 3
+	// DefaultSize is the side of a button whose Model.Size is left zero: the
+	// row-action rank the inspector's row actions use, and the smallest
+	// square that is also a legal pointer target (WCAG 2.2 SC 2.5.8).
+	DefaultSize float32 = 24
+	// IconSize is the side of the icon inside it. At 14 DIP a 1.5 stroke
+	// would be 0.875 DIP — a hairline — so the glyph comes from the
+	// registered set at 2.0, not from icons.Fine.
+	IconSize float32 = 14
+	// RadiusDivisor rounds a squircle's corner to a quarter of its side: 6 DIP
+	// on the default 24.
+	RadiusDivisor float32 = 4
 
-	// FillOpacity is how much of the block shows through the paper. Without a
-	// backdrop blur this translucency, not a frosted material, is what makes
-	// the button sit in the content instead of on it; it is also the base the
-	// tint of a frosted button starts from.
+	// FillOpacity is how much of the block shows through the paper plate.
+	// Without a backdrop blur this translucency is what makes the button sit
+	// in the content instead of on it.
 	FillOpacity float32 = 0.72
 	// HoverOpacity and PressedOpacity lift the fill rather than tint it: the
 	// paper turns more solid, which reads as light on both appearances.
 	HoverOpacity   float32 = 0.88
 	PressedOpacity float32 = 0.96
 
-	// FrostHoverLift and FrostPressedLift deepen a frosted button's tint a
-	// little: glass has no opaque fill to raise, and Interactive grows the
-	// pane on its own, so the tint only needs to say the pointer is there.
-	FrostHoverLift   float32 = 0.04
-	FrostPressedLift float32 = 0.08
+	// MediaFillOpacity and MediaPressedFillOpacity are the over-media
+	// plate's black fill; MediaInkOpacity is its white ink at rest and
+	// MediaHoverInkOpacity under the pointer. The pair is fixed: composited
+	// over a white photograph the fill is 97 and the ink 242 (5.56:1), over
+	// mid grey 104/242 (4.55:1 at worst), over black 0/235 (17.9:1).
+	MediaFillOpacity        float32 = 0.62
+	MediaPressedFillOpacity float32 = 0.68
+	MediaInkOpacity         float32 = 0.92
+	MediaHoverInkOpacity    float32 = 1
+	// MediaBorderOpacity is the hairline that holds the plate's shape on any
+	// backdrop without reading as a second ring.
+	MediaBorderOpacity float32 = 0.12
 
 	// SelectedOpacity is the accent's share of a selected button's fill; the
-	// hover and pressed values deepen it. A selected button's ink is the
-	// accent too, where a muted grey would disappear.
+	// hover and pressed values deepen it. A selected mark's ink is the accent
+	// too; a selected text chip keeps text ink, which is the only value that
+	// clears the 4.5:1 words floor on paper.
 	SelectedOpacity        float32 = 0.12
 	SelectedHoverOpacity   float32 = 0.18
 	SelectedPressedOpacity float32 = 0.24
@@ -94,6 +107,15 @@ const (
 	// DarkPaperLift brightens theme.Paper in the dark appearance until the
 	// button reads as a raised surface on a #202020 block rather than a hole.
 	DarkPaperLift float32 = 0.06
+
+	// ChipTextSize and ChipTextWeight are the text chip's rank: the same
+	// 24 DIP height and 6 DIP corner as a mark, with words instead of a glyph
+	// where §24c calls for a noun (a language) or a named mode.
+	ChipTextSize   float32 = 12
+	ChipTextWeight int     = 500
+	// ChipPaddingX is the room a text chip keeps beside its word. It is on the
+	// 4 DIP grid and keeps the chip from reading as a squeezed mark.
+	ChipPaddingX float32 = 8
 )
 
 // Model is one button: its icon, its accessible name, and how it reads.
@@ -103,9 +125,22 @@ type Model struct {
 	Label    string // accessible name and tooltip
 	Shape    Shape
 	Size     float32 // 0 = DefaultSize
-	Frost    Frost
+	Plate    Plate
 	Selected bool
 	Danger   bool
+	OnClick  func()
+}
+
+// Chip is one text control: the same family and plate as a mark, with a word
+// instead of a glyph. It is the code fence's language and a mode toggle.
+type Chip struct {
+	Key      string
+	Text     string // the word the chip shows
+	Label    string // accessible name; falls back to Text
+	Tooltip  string // defaults to Label
+	Plate    Plate
+	Selected bool
+	Size     float32 // height; 0 = DefaultSize
 	OnClick  func()
 }
 
@@ -118,6 +153,28 @@ func Size(dip float32) float32 {
 	return dip
 }
 
+// ChipWidth is the room a text chip needs: its word at the chip's text rank,
+// plus the padding on either side.
+func ChipWidth(c *ui.Context, text string) float32 {
+	w, _ := c.MeasureText(0, chipSpan(text))
+	return w + 2*ChipPaddingX
+}
+
+// Width is the room one action needs in a row: a mark's square, or a text
+// chip's measured word.
+func Width(c *ui.Context, text string, size float32) float32 {
+	if text != "" {
+		return ChipWidth(c, text)
+	}
+	return Size(size)
+}
+
+// chipSpan is the text style every text chip measures and draws with, so the
+// width a row reserves and the word it paints cannot drift.
+func chipSpan(text string) ui.Span {
+	return ui.Span{Text: text, Size: ChipTextSize, Weight: ChipTextWeight}
+}
+
 // Render draws the button. It keeps no state of its own: colours and hover
 // come from the toolkit's button under the caller's theme, and OnClick runs as
 // the frame that saw the click builds the button, so a caller composing
@@ -128,21 +185,7 @@ func Render(c *ui.Context, m Model) ui.Element {
 	t := c.Theme()
 	dark := t.Dark
 
-	paper := surface(dark)
-	fill, opacity := paper, FillOpacity
-	ink := theme.SidebarIcon(dark)
-	border := theme.PaperBorder(dark)
-
-	if m.Selected {
-		// The selection is the state; the accent says it, as it does on a
-		// selected row, with the icon on the accent to stay legible.
-		fill, opacity, ink = t.Accent, SelectedOpacity, t.Accent
-		border = t.Accent.Alpha(SelectedBorderOpacity)
-	}
-	if m.Danger {
-		// Danger owns the ink even when selected: the red must never hide.
-		ink = t.Danger
-	}
+	fill, ink, border := plate(t, m.Plate, m.Selected)
 
 	b := ui.ButtonBase(c).Size(size, size).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).
@@ -151,6 +194,7 @@ func Render(c *ui.Context, m Model) ui.Element {
 		Focusable().FocusRing(false).
 		Role(ui.RoleButton).
 		Cursor(ui.CursorPointer).
+		AccessSelected(m.Selected).
 		Label(m.Label)
 	if m.Key != "" {
 		b = b.Key(m.Key)
@@ -160,54 +204,41 @@ func Render(c *ui.Context, m Model) ui.Element {
 	}
 
 	switch {
+	case m.Plate == PlateMedia:
+		if b.Pressed() {
+			fill = ui.RGBA(0, 0, 0, MediaPressedFillOpacity)
+		}
+		if b.Hovered() {
+			ink = ui.RGBA(255, 255, 255, MediaHoverInkOpacity)
+		}
 	case m.Selected:
 		switch {
 		case b.Pressed():
-			opacity = SelectedPressedOpacity
+			fill, border = t.Accent.Alpha(SelectedPressedOpacity), t.Accent.Alpha(SelectedBorderOpacity)
 		case b.Hovered():
-			opacity = SelectedHoverOpacity
+			fill, border = t.Accent.Alpha(SelectedHoverOpacity), t.Accent.Alpha(SelectedBorderOpacity)
 		}
 	case m.Danger:
+		paper := surface(dark)
 		switch {
 		case b.Pressed():
-			fill, opacity = paper.Mix(t.Danger, DangerPressedTint), PressedOpacity
-			border = t.Danger.Alpha(DangerBorderTint)
+			fill, border = paper.Mix(t.Danger, DangerPressedTint).Alpha(PressedOpacity), t.Danger.Alpha(DangerBorderTint)
 		case b.Hovered():
-			fill, opacity = paper.Mix(t.Danger, DangerHoverTint), HoverOpacity
-			border = t.Danger.Alpha(DangerBorderTint)
+			fill, border = paper.Mix(t.Danger, DangerHoverTint).Alpha(HoverOpacity), t.Danger.Alpha(DangerBorderTint)
 		}
 	default:
 		switch {
 		case b.Pressed():
-			opacity = PressedOpacity
+			fill = surface(dark).Alpha(PressedOpacity)
 		case b.Hovered():
-			opacity = HoverOpacity
+			fill = surface(dark).Alpha(HoverOpacity)
 		}
 	}
-	if m.Frost == FrostNone {
-		b.Background(fill.Alpha(opacity))
-	} else {
-		// Glass tints by its alpha, so the state lifts the tint where the
-		// paper fill would turn more solid. The tint is the same colour as
-		// the paper fill, accent or danger mix, which keeps a selected or
-		// destructive button saying so over the glass.
-		base := FillOpacity
-		if m.Selected {
-			base = SelectedOpacity
-		}
-		switch {
-		case b.Pressed():
-			base += FrostPressedLift
-		case b.Hovered():
-			base += FrostHoverLift
-		}
-		b.Material(glass.Glass{
-			Style:       frostStyle(m.Frost),
-			Tint:        fill.Alpha(min(base, 1)),
-			Interactive: true,
-		})
+	if m.Danger {
+		// Danger owns the ink even when selected: the red must never hide.
+		ink = t.Danger
 	}
-	b.Border(BorderWidth, border)
+	b.Background(fill).Border(BorderWidth, border)
 
 	b.Children(func() {
 		ui.Icon(c, m.Icon).Size(IconSize, IconSize).TextColor(ink)
@@ -219,16 +250,99 @@ func Render(c *ui.Context, m Model) ui.Element {
 	return b
 }
 
-// frostStyle maps a button's Frost to the toolkit's glass material.
-func frostStyle(f Frost) glass.Style {
-	if f == FrostClear {
-		return glass.Clear
+// RenderChip draws one text control in the same family as a mark: the same
+// height, corner, plate and focus behaviour, with a word where the glyph
+// would be. A selected chip keeps text ink — accent ink on paper measures
+// 3.93:1, under the 4.5:1 words floor — and says the state with the accent
+// fill and border instead.
+func RenderChip(c *ui.Context, m Chip) ui.Element {
+	height := Size(m.Size)
+	width := ChipWidth(c, m.Text)
+	t := c.Theme()
+	dark := t.Dark
+
+	fill, ink, border := plate(t, m.Plate, m.Selected)
+	if m.Plate == PlatePaper {
+		ink = theme.TextMuted(dark)
+		if m.Selected {
+			ink = theme.SidebarText(dark)
+		}
 	}
-	return glass.Regular
+
+	label := m.Label
+	if label == "" {
+		label = m.Text
+	}
+	tooltip := m.Tooltip
+	if tooltip == "" {
+		tooltip = label
+	}
+
+	b := ui.ButtonBase(c).Key(m.Key).Size(width, height).Padding(0).
+		Justify(ui.Center).AlignItems(ui.Center).
+		Radius(height/RadiusDivisor).
+		Shadow(0, ShadowOffset, ShadowBlur, 0, shadow(dark)).
+		Focusable().FocusRing(false).
+		Role(ui.RoleButton).
+		Cursor(ui.CursorPointer).
+		AccessSelected(m.Selected).
+		Label(label).Tooltip(tooltip)
+
+	switch {
+	case m.Plate == PlateMedia:
+		if b.Pressed() {
+			fill = ui.RGBA(0, 0, 0, MediaPressedFillOpacity)
+		}
+		if b.Hovered() {
+			ink = ui.RGBA(255, 255, 255, MediaHoverInkOpacity)
+		}
+	case m.Selected:
+		switch {
+		case b.Pressed():
+			fill, border = t.Accent.Alpha(SelectedPressedOpacity), t.Accent.Alpha(SelectedBorderOpacity)
+		case b.Hovered():
+			fill, border = t.Accent.Alpha(SelectedHoverOpacity), t.Accent.Alpha(SelectedBorderOpacity)
+		}
+	default:
+		switch {
+		case b.Pressed():
+			fill = surface(dark).Alpha(PressedOpacity)
+		case b.Hovered():
+			fill = surface(dark).Alpha(HoverOpacity)
+		}
+	}
+	b.Background(fill).Border(BorderWidth, border)
+
+	b.Children(func() {
+		ui.Text(c, m.Text).FontSize(ChipTextSize).FontWeight(ChipTextWeight).
+			SingleLine().TextColor(ink)
+	})
+
+	if b.Clicked() && m.OnClick != nil {
+		m.OnClick()
+	}
+	return b
+}
+
+// plate returns a button's resting fill, ink and border for its plate and
+// state. A selected mark takes the accent ink; a selected text chip overrides
+// it with text ink in RenderChip.
+func plate(t *ui.Theme, p Plate, selected bool) (fill, ink, border ui.Color) {
+	dark := t.Dark
+	if p == PlateMedia {
+		return ui.RGBA(0, 0, 0, MediaFillOpacity),
+			ui.RGBA(255, 255, 255, MediaInkOpacity),
+			ui.RGBA(255, 255, 255, MediaBorderOpacity)
+	}
+	fill, ink, border = surface(dark).Alpha(FillOpacity), theme.SidebarIcon(dark), theme.PaperBorder(dark)
+	if selected {
+		fill, ink, border = t.Accent.Alpha(SelectedOpacity), t.Accent, t.Accent.Alpha(SelectedBorderOpacity)
+	}
+	return fill, ink, border
 }
 
 // radius is the corner for a button of side size: half of it for a circle, a
-// third for a squircle.
+// quarter for a squircle.
 func (s Shape) radius(size float32) float32 {
 	if s == Circle {
 		return size / 2

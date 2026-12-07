@@ -1,57 +1,51 @@
-// Package imagedocument renders a read-only image as the active document.
+// Package imagedocument renders a read-only media document: the page says what
+// the document is, and a click on the picture hands the close look to the
+// image preview overlay. Zoom, pan and fit are the overlay's job, not the
+// page's.
 package imagedocument
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
 	"muse/markdown/images"
+	propertypanel "muse/nativeui/workbench/features/properties"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/components/viewport"
+	"muse/nativeui/workbench/framework/pageshell"
+	"muse/theme"
 )
 
 type ActionKind uint8
 
 const (
-	ZoomBy ActionKind = iota
-	PanBy
-	BeginDrag
-	EndDrag
-	ResetView
-	OpenPreview
+	// OpenPreview asks the app to open the image preview overlay on the
+	// document the page shows. It is the page's only view action.
+	OpenPreview ActionKind = iota + 1
 )
 
 type Action struct {
-	Kind               ActionKind
-	Scale              float32
-	DX, DY             float32
-	PointerX, PointerY float32
+	Kind ActionKind
+	Path string
 }
 
 type ViewModel struct {
 	Path          string
 	Bitmap        *ui.Bitmap
-	Zoom          float32
-	X, Y          float32
-	Dragging      bool
-	DragX, DragY  float32
+	DocumentType  string
 	BacklinkCount int
 }
 
 type state struct {
-	path      string
-	bmp       *ui.Bitmap
-	open      bool
-	transform viewport.Transform
+	path string
+	bmp  *ui.Bitmap
+	open bool
 }
 
 func (s *state) Open(path string, cache images.CacheStore, files images.LocalFiles) {
 	if s == nil || path == "" {
 		return
 	}
-	*s = state{path: path, bmp: markdownui.LoadImageWithLocalFiles(path, "", files, cache, nil), open: true, transform: viewport.NewTransform()}
+	*s = state{path: path, bmp: markdownui.LoadImageWithLocalFiles(path, "", files, cache, nil), open: true}
 }
 
 func (s *state) Close() {
@@ -67,39 +61,35 @@ func (s state) Path() string { return s.path }
 
 func (s state) HasImage() bool { return s.bmp != nil }
 
-func (s state) ViewModel(backlinkCount int) ViewModel {
-	return ViewModel{
-		Path: s.path, Bitmap: s.bmp, Zoom: s.transform.Zoom, X: s.transform.X, Y: s.transform.Y,
-		Dragging: s.transform.Dragging, DragX: s.transform.DragX, DragY: s.transform.DragY,
-		BacklinkCount: backlinkCount,
-	}
-}
-
-func (s *state) Apply(action Action) {
-	if s == nil || !s.open {
-		return
-	}
-	switch action.Kind {
-	case ZoomBy:
-		s.transform.ZoomBy(action.Scale)
-	case PanBy:
-		s.transform.PanBy(action.DX, action.DY)
-	case BeginDrag:
-		s.transform.BeginDrag(action.PointerX, action.PointerY)
-	case EndDrag:
-		s.transform.EndDrag()
-	case ResetView:
-		s.transform.Reset()
-	}
+func (s state) ViewModel(documentType string, backlinkCount int) ViewModel {
+	return ViewModel{Path: s.path, Bitmap: s.bmp, DocumentType: documentType, BacklinkCount: backlinkCount}
 }
 
 type Options struct {
-	Header       func()
+	Header func()
+	// HeaderHeight is the band the document header occupies.
 	HeaderHeight float32
-	OnBacklinks  func()
-	OnFullscreen func()
-	OnCopy       func()
+	// HeaderFloats says Header draws itself out of flow, so the page reserves
+	// its band as part of the page top.
+	HeaderFloats bool
+	// PageTopInset is where the page's first line starts under the chrome. The
+	// note editor and this page read the same value from the app.
+	PageTopInset float32
+	// Metadata is the shared metadata line component. The note page mounts the
+	// same call through the properties host; nil falls back to the shared line
+	// with only this page's type and backlink count.
+	Metadata      func(*ui.Context)
+	DocumentType  string
+	BacklinkCount int
+	OnBacklinks   func()
+	OnOpenPreview func()
+	OnCopy        func()
 }
+
+// contentAir is the air the picture keeps inside the page column: six grid
+// cells on each side, so a fitted picture reads as content on the page rather
+// than as a canvas painted edge to edge.
+const contentAir float32 = 24
 
 func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 	if vm.Path == "" {
@@ -110,72 +100,57 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 			dispatch(action)
 		}
 	}
-	gesture := viewport.Transform{Dragging: vm.Dragging, DragX: vm.DragX, DragY: vm.DragY}
-	t := c.Theme()
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
-		if opts.Header != nil {
-			opts.Header()
+	frame := pageshell.Frame{
+		TopInset:       opts.PageTopInset,
+		HeaderHeight:   opts.HeaderHeight,
+		HeaderFloats:   opts.HeaderFloats,
+		MetadataHeight: propertypanel.MetadataRowHeight,
+	}
+	metadata := func() {
+		if opts.Metadata != nil {
+			opts.Metadata(c)
+			return
 		}
-		ui.Box(c).Height(opts.HeaderHeight).Shrink(0).Key("image-document-header-spacer")
-		if vm.BacklinkCount > 0 {
-			ui.Row(c).Height(36).Shrink(0).Padding(0, 12).AlignItems(ui.Center).Children(func() {
-				b := ui.ButtonBase(c).Height(30).Padding(0, 7).Radius(5).Label(locales.PropertyViewBacklinks())
-				if b.Hovered() {
-					b.Background(t.SurfaceHover)
-				}
-				b.OnClick(opts.OnBacklinks)
-				b.Children(func() {
-					ui.Text(c, locales.PropertyBacklinkCount(vm.BacklinkCount)).FontSize(13).TextColor(t.TextMuted)
-				})
-			})
-		}
-		canvas := ui.Box(c).Grow(1).FillWidth().MinHeight(0).Key("image-document-canvas").Clip().HandleInput(func(ev ui.InputEvent) bool {
-			switch ev.Kind {
-			case ui.InputScroll:
-				if ev.Precise {
-					emit(Action{Kind: PanBy, DX: -ev.DX, DY: -ev.DY})
-					return true
-				}
-				if ev.DY != 0 {
-					emit(Action{Kind: ZoomBy, Scale: viewport.ScrollZoom(ev.DY)})
-					return true
-				}
-			case ui.InputZoom:
-				if ev.Scale > 0 {
-					emit(Action{Kind: ZoomBy, Scale: ev.Scale})
-					return true
-				}
-			case ui.InputPointerDown:
-				if ev.Button == 0 {
-					emit(Action{Kind: BeginDrag, PointerX: ev.X, PointerY: ev.Y})
-					gesture.BeginDrag(ev.X, ev.Y)
-					return true
-				}
-			case ui.InputPointerMove:
-				if ev.Button == 0 {
-					if dx, dy, ok := gesture.DragTo(ev.X, ev.Y); ok {
-						emit(Action{Kind: PanBy, DX: dx, DY: dy})
-						emit(Action{Kind: BeginDrag, PointerX: ev.X, PointerY: ev.Y})
-						return true
-					}
-				}
-			case ui.InputPointerUp:
-				if gesture.Dragging {
-					emit(Action{Kind: EndDrag})
-					gesture.EndDrag()
-					return true
-				}
-			}
-			return false
-		}).ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
-				opts.OnCopy()
+		propertypanel.RenderMetadataLine(c, propertypanel.ViewModel{
+			DocumentType: opts.DocumentType, BacklinkCount: vm.BacklinkCount,
+		}, func(action propertypanel.Action) {
+			if action.Kind == propertypanel.OpenBacklinks && opts.OnBacklinks != nil {
+				opts.OnBacklinks()
 			}
 		})
-		vw, vh := canvas.Bounds().W, canvas.Bounds().H
-		canvas.Children(func() {
+	}
+	pageshell.Render(c, frame, pageshell.Slots{
+		Chrome: func() {
+			if opts.Header != nil {
+				opts.Header()
+			}
+		},
+		Metadata: metadata,
+		Content: func() {
+			renderPicture(c, vm, opts, emit)
+		},
+	})
+}
+
+// renderPicture centres the document's picture on the page column, fitted to
+// the room the column leaves. The picture is the page's content; clicking it
+// opens the overlay where the reader can move it.
+func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action)) {
+	t := c.Theme()
+	// The picture starts where a note's title starts, on the same column,
+	// rather than floating in the middle of the page: a document's content
+	// begins under its metadata line. Only the horizontal air is the page's;
+	// the vertical fit keeps one grid step at the bottom.
+	area := ui.Row(c).Key("image-document-canvas").Grow(1).FillWidth().MinHeight(0).
+		Padding(0, theme.PageGutter).Justify(ui.Center).AlignItems(ui.Start)
+	area.Children(func() {
+		column := ui.Row(c).Grow(1).MaxWidth(theme.PageColumn).FillHeight().MinHeight(0).
+			Justify(ui.Center).AlignItems(ui.Start)
+		vw, vh := column.Bounds().W, column.Bounds().H
+		column.Children(func() {
 			if vm.Bitmap == nil {
-				ui.Text(c, locales.ImageDecodeFailed()).Key("image-document-error").TextColor(t.TextMuted)
+				ui.Text(c, locales.ImageDecodeFailed()).Key("image-document-error").
+					TextColor(t.TextMuted).TextAlign(ui.Center)
 				return
 			}
 			bw, bh := ui.ImageSize(vm.Bitmap)
@@ -183,32 +158,20 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 				return
 			}
 			if vw <= 0 || vh <= 0 {
-				vw, vh = 1200, 800
+				vw, vh = theme.PageColumn, 600
 			}
-			fit := imageInitialScale(bw, bh, vw-64, vh-64) * vm.Zoom
-			ui.Row(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Image(c, vm.Bitmap).Key("image-document-image").Size(bw*fit, bh*fit).Translate(vm.X, vm.Y)
-			})
-		})
-		if vm.Bitmap != nil {
-			bw, bh := ui.ImageSize(vm.Bitmap)
-			percent := imageInitialScale(bw, bh, vw-64, vh-64) * vm.Zoom
-			toolbarTop := opts.HeaderHeight + 12
-			if vm.BacklinkCount > 0 {
-				toolbarTop += 36
-			}
-			ui.Row(c).Key("image-document-toolbar").Absolute().Top(toolbarTop).Right(16).Gap(6).AlignItems(ui.Center).Children(func() {
-				button(c, "−", locales.ImageZoomOut(), "image-document-zoom-out", func() { emit(Action{Kind: ZoomBy, Scale: 1 / 1.25}) })
-				ui.Text(c, fmt.Sprintf("%.0f%%", percent*100)).Key("image-document-zoom").Width(48).TextAlign(ui.Center).TextColor(t.Text)
-				button(c, "+", locales.ImageZoomIn(), "image-document-zoom-in", func() { emit(Action{Kind: ZoomBy, Scale: 1.25}) })
-				button(c, locales.ImageFitWindow(), locales.ImageFitWindow(), "image-document-fit", func() { emit(Action{Kind: ResetView}) })
-				button(c, "⛶", locales.ImagePreviewTitle(), "image-document-fullscreen", func() {
-					if opts.OnFullscreen != nil {
-						opts.OnFullscreen()
+			fit := imageInitialScale(bw, bh, vw-2*contentAir, vh-contentAir)
+			ui.Image(c, vm.Bitmap).Key("image-document-image").
+				Size(bw*fit, bh*fit).
+				Label(locales.ImageOpenPreview()).Tooltip(locales.ImageOpenPreview()).
+				Cursor(ui.CursorPointer).
+				OnClick(func() { emit(Action{Kind: OpenPreview, Path: vm.Path}) }).
+				ContextMenu(func(m *ui.Menu) {
+					if m.Item(locales.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
+						opts.OnCopy()
 					}
 				})
-			})
-		}
+		})
 	})
 }
 
@@ -217,14 +180,4 @@ func imageInitialScale(bw, bh, vw, vh float32) float32 {
 		return 1
 	}
 	return min(float32(1), min(vw/bw, vh/bh))
-}
-
-func button(c *ui.Context, text, label, key string, click func()) {
-	b := ui.Button(c, text).Key(key).Size(34, 32).Label(label)
-	if key == "image-document-fit" {
-		b.Size(88, 32)
-	}
-	if b.Clicked() {
-		click()
-	}
 }

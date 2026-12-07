@@ -20,7 +20,7 @@ func TestHeaderFadeBandProfile(t *testing.T) {
 		probe := ui.NewTester(func(c *ui.Context) {
 			var page ui.Element
 			page = ui.Column(c).Fill().Background(paper)
-			page = a.editorEdge(page, scrollY, 200, 400)
+			a.editorEdge(c, ui.Rect{W: 200, H: 400}, scrollY)
 			page.Children(func() {
 				// Text on the far side of the photo, so it cannot bleed into
 				// the photo's edge: the band has to carry both.

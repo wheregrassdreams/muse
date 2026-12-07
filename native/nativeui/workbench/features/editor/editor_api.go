@@ -150,18 +150,21 @@ func (e *Editor) WindowPoint(off int) (x, y float32, ok bool) {
 // table/visual structure state in their own subsystem and pass only the
 // document range here.
 func (e *Editor) setSessionSelection(anchor, head int) {
+	anchor, head = e.clampRange(anchor, head)
 	selection := e.Session.Selection()
 	selection.Anchor, selection.Head = anchor, head
 	e.updateSessionSelection(selection)
 }
 
 func (e *Editor) setSessionAnchor(anchor int) {
+	anchor = e.clampToBody(anchor)
 	selection := e.Session.Selection()
 	selection.Anchor = anchor
 	e.updateSessionSelection(selection)
 }
 
 func (e *Editor) setSessionHead(head int) {
+	head = e.clampToBody(head)
 	selection := e.Session.Selection()
 	selection.Head = head
 	e.updateSessionSelection(selection)
@@ -191,9 +194,12 @@ func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
 	e.selectedBlockSet = false
 	// A picture's Markdown line belongs to its block: a selection that moves
 	// out of the block closes it, as clicking away from it does. A call that
-	// only repeats the range (a modifier of a press, say) moves nothing.
+	// only repeats the range (a modifier of a press, say) moves nothing — and
+	// is not a caret move either, so a real change is what restarts the rest
+	// clock. This is the one place selection moves funnel through.
 	if old := e.Session.Selection(); old.Anchor != selection.Anchor || old.Head != selection.Head {
 		e.dismissPictureEnteredOutside(selection.Head)
+		e.restartCaretStill(e.vimClock())
 	}
 	if e.editBatch != nil {
 		_ = e.Session.UpdateTransactionSelection(e.editBatch, selection)

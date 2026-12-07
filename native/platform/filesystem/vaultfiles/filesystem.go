@@ -41,6 +41,33 @@ func (f *FileSystem) CreateFile(path string, content []byte) error {
 
 func (f *FileSystem) CreateDirectory(path string) error { return os.Mkdir(path, 0o755) }
 
+// Read returns a vault file's bytes. Regular files only; a directory or a
+// missing path is the caller's error to handle.
+func (f *FileSystem) Read(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return nil, fs.ErrInvalid
+	}
+	return os.ReadFile(path)
+}
+
+// Write replaces a vault file's bytes in place. The file must already exist:
+// creation is CreateFile's job, and an in-place metadata edit must not bring
+// a file back from deletion.
+func (f *FileSystem) Write(path string, content []byte) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fs.ErrInvalid
+	}
+	return os.WriteFile(path, content, 0o644)
+}
+
 func (f *FileSystem) Rename(oldPath, newPath string) error { return renameNoReplace(oldPath, newPath) }
 
 func (f *FileSystem) Copy(source, destination string) error {

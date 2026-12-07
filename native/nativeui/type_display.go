@@ -10,7 +10,6 @@ import (
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
 	naviconpicker "muse/nativeui/workbench/features/naviconpicker"
-	"muse/nativeui/workbench/features/sidebar"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 )
 
@@ -18,6 +17,11 @@ import (
 // the per-vault icon store. The icon takes the type collection's own ID
 // ("type:project"), so the label needs a key of its own.
 const typeDisplayLabelPrefix = "type-label:"
+
+// vaultDisplayLabelKey names the vault's shown name in the same per-vault
+// store. It is not a type: the key has no collection ID after it, so it can
+// never collide with a type's entry.
+const vaultDisplayLabelKey = "vault-label"
 
 // typeDisplay is the per-vault display registry of the sidebar's type rows:
 // the icon and the label shown for a frontmatter type. It shares the icon
@@ -76,6 +80,41 @@ func (d *typeDisplay) clearLabel(collectionID string) error {
 
 func typeDisplayLabelKey(collectionID string) string {
 	return typeDisplayLabelPrefix + collectionID
+}
+
+// vaultLabel is the name the brand row shows for this vault, or "" when the
+// folder's own name is shown.
+func (d *typeDisplay) vaultLabel() string {
+	if d == nil || d.store == nil {
+		return ""
+	}
+	root := d.root()
+	if root == "" {
+		return ""
+	}
+	return d.store.Get(root, vaultDisplayLabelKey)
+}
+
+func (d *typeDisplay) setVaultLabel(label string) error {
+	if d == nil || d.store == nil {
+		return errors.New("vault display storage is not configured")
+	}
+	root := d.root()
+	if root == "" {
+		return errors.New("vault display storage is not configured")
+	}
+	return d.store.Set(root, vaultDisplayLabelKey, strings.TrimSpace(label))
+}
+
+func (d *typeDisplay) clearVaultLabel() error {
+	if d == nil || d.store == nil {
+		return nil
+	}
+	root := d.root()
+	if root == "" {
+		return nil
+	}
+	return d.store.Delete(root, vaultDisplayLabelKey)
 }
 
 // migrateType moves a type row's display entries from one collection ID to
@@ -180,47 +219,22 @@ func (a *App) typeShownLabel(collectionID string) string {
 	return ""
 }
 
-// beginTypeRename opens the type row's label as a field, starting from what
-// the row shows now.
-func (a *App) beginTypeRename(collectionID string) {
-	if a == nil || collectionID == "" {
+// commitTypeLabel stores the typed display label. A name that repeats the
+// type's own label drops the override, so the row falls back to the type's
+// value. No note is written either way.
+func (a *App) commitTypeLabel(collectionID, label string) {
+	if a == nil || collectionID == "" || a.typeDisplay == nil {
 		return
 	}
-	a.typeEdit = &sidebar.TypeEdit{CollectionID: collectionID, Draft: a.typeShownLabel(collectionID)}
-	a.invalidate()
-}
-
-// updateTypeRenameDraft keeps what the row's field holds, so the next frame
-// shows the same text.
-func (a *App) updateTypeRenameDraft(collectionID, draft string) {
-	if a == nil || a.typeEdit == nil || a.typeEdit.CollectionID != collectionID {
-		return
+	var err error
+	if label == "" || label == a.typeShownLabelWithoutOverride(collectionID) {
+		err = a.typeDisplay.clearLabel(collectionID)
+	} else {
+		err = a.typeDisplay.setLabel(collectionID, label)
 	}
-	a.typeEdit.Draft = draft
-	a.invalidate()
-}
-
-// commitTypeRename stores the typed display label. An empty name, or one that
-// repeats the type's own label, drops the override, so the row falls back to
-// the type's value. No note is written either way.
-func (a *App) commitTypeRename(collectionID, label string) {
-	if a == nil || collectionID == "" {
-		return
+	if err != nil {
+		a.notice(locales.CommonSettingSaveError(err.Error()))
 	}
-	label = strings.TrimSpace(label)
-	a.typeEdit = nil
-	if a.typeDisplay != nil {
-		var err error
-		if label == "" || label == a.typeShownLabelWithoutOverride(collectionID) {
-			err = a.typeDisplay.clearLabel(collectionID)
-		} else {
-			err = a.typeDisplay.setLabel(collectionID, label)
-		}
-		if err != nil {
-			a.notice(locales.CommonSettingSaveError(err.Error()))
-		}
-	}
-	a.invalidate()
 }
 
 // typeShownLabelWithoutOverride is the label the library gave the type.
@@ -231,15 +245,6 @@ func (a *App) typeShownLabelWithoutOverride(collectionID string) string {
 	return ""
 }
 
-// cancelTypeRename closes the field without storing anything.
-func (a *App) cancelTypeRename() {
-	if a == nil {
-		return
-	}
-	a.typeEdit = nil
-	a.invalidate()
-}
-
 // openTypeIconPicker reuses the navigation icon picker for a type row. The
 // type's collection ID is its key in the icon store, and its shown label names
 // the entry in the picker's header.
@@ -248,7 +253,7 @@ func (a *App) openTypeIconPicker(collectionID string) {
 		return
 	}
 	if a.navIconPicker.OpenItem(collectionID, a.typeShownLabel(collectionID)) {
-		a.typeEdit = nil
+		a.rename = nil
 		a.invalidate()
 	}
 }

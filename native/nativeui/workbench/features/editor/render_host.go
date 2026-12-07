@@ -22,11 +22,12 @@ type editorRenderResources struct {
 // editorRenderScratch owns reusable frame and resource buffers. The host
 // resets it under paintMu and render borrows the slices only for Paint.
 type editorRenderScratch struct {
-	blocks    []render.Block
-	behind    []render.Overlay
-	inFront   []render.Overlay
-	clip      ui.Rect
-	resources editorRenderResources
+	blocks     []render.Block
+	behind     []render.Overlay
+	inFront    []render.Overlay
+	clip       ui.Rect
+	clipRadius float32
+	resources  editorRenderResources
 }
 
 func (s *editorRenderScratch) reset() {
@@ -34,12 +35,13 @@ func (s *editorRenderScratch) reset() {
 	s.behind = s.behind[:0]
 	s.inFront = s.inFront[:0]
 	s.clip = ui.Rect{}
+	s.clipRadius = 0
 	s.resources.reset()
 }
 
 func (s *editorRenderScratch) addBlock(block render.Block) {
 	if s.clip.W > 0 && s.clip.H > 0 && block.Clip.W == 0 {
-		block.Clip = s.clip
+		block.Clip, block.ClipRadius = s.clip, s.clipRadius
 	}
 	s.blocks = append(s.blocks, block)
 }
@@ -53,8 +55,9 @@ func (s *editorRenderScratch) addOverlay(overlay render.Overlay, front bool) {
 				return
 			}
 			overlay.Clip = ui.Rect{X: x1, Y: y1, W: x2 - x1, H: y2 - y1}
+			overlay.ClipRadius = 0
 		} else {
-			overlay.Clip = s.clip
+			overlay.Clip, overlay.ClipRadius = s.clip, s.clipRadius
 		}
 	}
 	if front {

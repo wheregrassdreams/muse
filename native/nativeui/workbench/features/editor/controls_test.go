@@ -14,6 +14,7 @@ func controlDoc() string {
 	for i := 0; i < 40; i++ {
 		fmt.Fprintf(&b, "第 %d 段，用来把控件推到下面去。\n\n", i)
 	}
+	b.WriteString("```go\nfmt.Println(\"hi\")\n```\n\n")
 	b.WriteString("```mermaid\ngraph TD\n  A --> B\n```\n\n")
 	b.WriteString("- [ ] 一件事\n\n| 甲 | 乙 |\n| --- | --- |\n| a | b |\n\n![图](a.png)\n\n")
 	for i := 0; i < 8; i++ {
@@ -55,7 +56,11 @@ func TestBlockControlsLeaveTheCaretAndTheViewAlone(t *testing.T) {
 			// (a block that shrinks must not be what moves the view), and
 			// the caret stays at the top, off the screen: that is where a
 			// person's eyes are when they click one.
-			h.e.scroll.Y = blockOfKind(h, kCode).y - 25
+			target := blockOfKind(h, kCode)
+			if c.name == "diagram-source" {
+				target = mermaidLeaf(h)
+			}
+			h.e.scroll.Y = target.y - 25
 			if c.name == "picture-tag" {
 				for _, l := range h.e.leaves {
 					if h.e.pictureBlock(l) {
@@ -104,31 +109,64 @@ func pressTaskBox(h *harness) bool {
 }
 
 func pressCodeLabel(h *harness) bool {
-	l := blockOfKind(h, kCode)
+	l := plainCodeLeaf(h)
 	if l == nil {
 		return false
 	}
-	h.tt.ClickAt(l.x+l.w-h.e.lk.size*1.2, l.y+4-h.e.scroll.Y)
+	name := l.language() + " · " + locales.EditorSourceAction()
+	r, ok := h.tt.Find(name)
+	if !ok {
+		return false
+	}
+	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	return true
 }
 
 // codeShowsSource: the block shows its fence and its lines.
 func codeShowsSource(h *harness) bool {
-	l := blockOfKind(h, kCode)
+	l := plainCodeLeaf(h)
 	return l != nil && l.view != nil && strings.Contains(l.view.disp.text, "```")
 }
 
 func codeHidesSource(h *harness) bool {
-	l := blockOfKind(h, kCode)
+	l := plainCodeLeaf(h)
 	return l != nil && l.view != nil && !strings.Contains(l.view.disp.text, "```")
 }
 
+// plainCodeLeaf is the document's non-Mermaid fence: the one whose language
+// chip is its source control.
+func plainCodeLeaf(h *harness) *leaf {
+	for _, l := range h.e.leaves {
+		if l.kind == kCode && l.fenced && !isMermaid(l) {
+			return l
+		}
+	}
+	return nil
+}
+
+// mermaidLeaf is the document's Mermaid fence.
+func mermaidLeaf(h *harness) *leaf {
+	for _, l := range h.e.leaves {
+		if isMermaid(l) {
+			return l
+		}
+	}
+	return nil
+}
+
 func pressDiagram(h *harness) bool {
-	l := blockOfKind(h, kCode)
-	if l == nil {
+	if mermaidLeaf(h) == nil {
 		return false
 	}
-	h.tt.ClickAt(l.x+l.w-h.e.lk.size*0.6-1, l.y+h.e.lk.size*0.7-h.e.scroll.Y)
+	label := "mermaid · " + locales.EditorSourceAction()
+	if h.e.sourceOpen(mermaidLeaf(h)) {
+		label = "mermaid · " + locales.EditorChartAction()
+	}
+	r, ok := h.tt.Find(label)
+	if !ok {
+		return false
+	}
+	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	return true
 }
 
@@ -198,12 +236,12 @@ func hasChecked(h *harness) bool   { return strings.Contains(h.e.Source(), "[x] 
 func hasUnchecked(h *harness) bool { return strings.Contains(h.e.Source(), "[ ] 一件事") }
 
 func diagramShowsSource(h *harness) bool {
-	l := blockOfKind(h, kCode)
+	l := mermaidLeaf(h)
 	return l != nil && l.view != nil && l.view.diagramModel == nil && strings.Contains(l.view.disp.text, "```")
 }
 
 func diagramDrawn(h *harness) bool {
-	l := blockOfKind(h, kCode)
+	l := mermaidLeaf(h)
 	return l != nil && l.view != nil && l.view.diagramModel != nil
 }
 

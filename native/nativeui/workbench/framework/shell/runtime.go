@@ -96,10 +96,13 @@ type RuntimeOptions struct {
 	TitleBarStyle        mygo.TitleBarStyle
 	TitleBarHeight       int
 	TrafficLightPosition *mygo.Point
-	HideWindowButtons    bool
-	View                 func(*ui.Context)
-	InstallMenu          func(*mygo.Window)
-	OnReady              func()
+	// TrafficLightCentreY centres the window controls on a line instead of
+	// taking Y as their top edge; it wins when both are set.
+	TrafficLightCentreY float64
+	HideWindowButtons   bool
+	View                func(*ui.Context)
+	InstallMenu         func(*mygo.Window)
+	OnReady             func()
 	// OnStarted runs after the first window is up, for tools that open a
 	// window of their own and should land above it rather than under it.
 	OnStarted         func()
@@ -259,7 +262,14 @@ func (r *Runtime) windowOptions(title string, content mygo.Content) mygo.WindowO
 		Content: content, Transparent: o.Transparent, Vibrancy: o.Vibrancy,
 		TitleBarStyle: o.TitleBarStyle, TitleBarHeight: o.TitleBarHeight,
 		TrafficLightPosition: o.TrafficLightPosition,
+		TrafficLightCentreY:  o.TrafficLightCentreY,
 		HideWindowButtons:    o.HideWindowButtons,
+		// The native inspector is compiled in unless the build says
+		// mygo_noinspector, and Auto resolves to mygo.IsDev(): a play build
+		// (go build, not mygo build) keeps it, while MYGO_ENV=production
+		// turns it off. The flag reaches a Content window's inspector too, so
+		// the lab can be inspected.
+		Page: mygo.PageOptions{DevTools: mygo.DevToolsAuto},
 	}
 }
 

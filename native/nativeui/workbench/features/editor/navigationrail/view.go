@@ -5,20 +5,13 @@ package navigationrail
 
 import (
 	"image/color"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/motion"
-)
-
-const (
-	Width      = float32(28)
-	Inset      = float32(12)
-	TickWidth  = float32(16)
-	TickHeight = float32(2)
-	ItemHeight = float32(14)
-	CardWidth  = float32(256)
+	appearance "muse/theme"
 )
 
 type Item struct {
@@ -55,13 +48,9 @@ type state struct {
 	Rect     ui.Rect
 	Ys       []float32
 	Pitch    float32
-	Scales   []float32
-	// Card is the preview card's centre: the house spring, because the card
-	// follows the heading under the pointer and must keep its momentum when
-	// the pointer crosses to the next one.
-	Card   motion.Spring
-	CardOn bool
-	Anim   bool
+	Ticks    []tickMotion
+	Anim     bool
+	Panel    panelState
 }
 
 func newState() state { return state{Hover: -1, Active: -1} }
@@ -73,92 +62,92 @@ func (s *state) Reset() {
 	*s = newState()
 }
 
+// ensureTicks keeps one spring bundle per heading. A row that appears with a
+// new projection opens already settled: an entrance would read as the rail
+// flashing, and the tick must never be seen coming from nothing.
+func (s *state) ensureTicks(count int, frame Frame, now time.Time) {
+	if len(s.Ticks) > count {
+		s.Ticks = s.Ticks[:count]
+	}
+	for len(s.Ticks) < count {
+		i := len(s.Ticks)
+		s.Ticks = append(s.Ticks, newTickMotion(tickStyleFor(i == s.Active, false, frame), now))
+	}
+}
+
 // Draw paints the rail and reports heading jumps through the supplied host
 // action. Preview data is requested only for the currently hovered heading.
-func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(int) Preview, jump func(uint64, int)) {
+func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	if s == nil || ctx == nil {
 		return
 	}
 	if !frame.Visible || len(frame.Items) < 2 {
 		s.Hover, s.Active = -1, -1
 		s.Rect = ui.Rect{}
-		s.Ys, s.Scales = nil, nil
-		s.Card, s.CardOn = motion.Spring{}, false
+		s.Ys, s.Ticks = nil, nil
+		s.Panel = panelState{}
 		return
 	}
 	if s.Revision != frame.Revision {
 		s.Hover = -1
-		s.Card, s.CardOn = motion.Spring{}, false
 		s.Revision = frame.Revision
 	}
 	s.Anim = false
 	s.Active = frame.Active
+	now := ctx.Now()
+	still := ctx.Preferences().ReduceMotion
 	avail := bounds.H - 2*Inset
 	s.Ys = Positions(s.Ys, len(frame.Items), avail, &s.Pitch)
-	if len(s.Scales) != len(frame.Items) {
-		s.Scales = make([]float32, len(frame.Items))
-		for i := range s.Scales {
-			s.Scales[i] = 1
+	s.ensureTicks(len(frame.Items), frame, now)
+	for i := range s.Ticks {
+		style := tickStyleFor(i == s.Active, i == s.Hover, frame)
+		if s.Ticks[i].advance(style, now, still) {
+			s.Anim = true
 		}
-	}
-	hi := s.Hover
-	if hi < 0 {
-		hi = s.Active
-	}
-	for i := range s.Scales {
-		distance := 1 << 20
-		if hi >= 0 {
-			distance = max(i-hi, hi-i)
-		}
-		Step(&s.Scales[i], Scale(distance), &s.Anim)
 	}
 	strip := ui.Rect{X: bounds.X + bounds.W - Width - Inset, Y: bounds.Y + Inset, W: Width, H: avail}
 	s.Rect = strip
 	ui.Overlay(ctx, func() {
 		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
-			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).Draw(func(p *ui.Painter, r ui.Rect) {
-			DrawTicks(p, r, s.Ys, s.Pitch, s.Scales, s.Active, s.Hover, frame)
-		})
+			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
+			})
 		_, pointerY, over := rail.PointerPosition()
 		hover := -1
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at.
-		if over && !ctx.HoverSuppressed() {
-			hover = IndexAt(s.Ys, s.Pitch, pointerY)
+		// The rail's surface is the teeth's band, not the column behind them.
+		railHover := over && !ctx.HoverSuppressed() && InTrigger(s.Ys, pointerY)
+		if railHover {
+			hover = TriggerIndex(s.Ys, pointerY)
 		}
 		if hover != s.Hover {
 			s.Hover = hover
-			if hover < 0 {
-				s.CardOn = false
-			}
 			ctx.Invalidate()
 		}
-		if s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
+		// While the panel is open it owns every press in its own box; the rail
+		// forwarding below is for the moment before it appears.
+		if !s.Panel.On && s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
-		if s.Hover >= 0 && s.Hover < len(s.Ys) {
-			now := ctx.Now()
-			center := strip.Y + s.Ys[s.Hover]
-			if !s.CardOn {
-				// The first frame is a placement, not a travel: the card opens
-				// on the heading the pointer found, then follows it.
-				s.CardOn = true
-				s.Card = motion.Spring{Value: center, Target: center, At: now}
-			}
-			// A new heading only moves the target, so crossing headings carries
-			// the card's speed instead of restarting it from the old place.
-			s.Card.Target = center
-			s.Card.Advance(now)
-			if !s.Card.Landed() {
-				s.Anim = true
-			}
-			DrawPreview(ctx, bounds, strip, s.Card.Value, s.Hover, preview)
+		s.advancePanel(frame, panel, now, still, railHover)
+		// The panel is the rail's only hover surface: the old single-heading
+		// card is retired (see DrawPreview), so nothing is painted here until
+		// the surface itself is drawn below.
+		if s.Panel.draws(now) {
+			s.drawPanel(ctx, bounds, frame, panel, jump, now)
 		}
 	})
-	if s.Anim {
-		ctx.After(16 * time.Millisecond)
-	} else if s.Hover >= 0 {
-		ctx.After(80 * time.Millisecond)
+	// Ask for the earliest frame anyone is waiting on: the panel's dwell or
+	// grace deadline, the springs' cadence while they move, or the slow poll
+	// that keeps the card under a still pointer.
+	wait := s.panelWait(now)
+	if s.Anim && (wait <= 0 || tickFrame < wait) {
+		wait = tickFrame
+	}
+	if wait > 0 {
+		ctx.After(wait)
 	}
 }
 
@@ -169,10 +158,22 @@ type Snapshot struct {
 	Rect          ui.Rect
 	Ys            []float32
 	Pitch         float32
-	// CardY is the preview card's centre and CardVelocity how fast it is
-	// moving, so a test can watch it follow a heading.
-	CardY        float32
-	CardVelocity float32
+	// PanelOn is whether the list panel is open or closing, PanelOpen how far
+	// its spring has carried it (0 closed, 1 open), PanelRect its full box,
+	// PanelBox the box as it is drawn on this frame, PanelVeil the content's
+	// opacity, and PanelScroll the list's offset, so a test can watch the
+	// surface and the row it opened on.
+	PanelOn     bool
+	PanelOpen   float32
+	PanelRect   ui.Rect
+	PanelBox    ui.Rect
+	PanelVeil   float32
+	PanelScroll float32
+	// Wash is the floating selection rectangle in the list's content space and
+	// PanelHoverRow the row under the pointer, so a test can watch the mark
+	// travel and settle on the active row.
+	Wash          ui.Rect
+	PanelHoverRow int
 }
 
 // Handle keeps pointer, animation and geometry state private to this package.
@@ -189,9 +190,9 @@ func (h *Handle) Reset() {
 	}
 }
 
-func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, preview func(int) Preview, jump func(uint64, int)) {
+func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	if h != nil && h.state != nil {
-		h.state.Draw(ctx, bounds, frame, preview, jump)
+		h.state.Draw(ctx, bounds, frame, panel, preview, jump)
 	}
 }
 
@@ -202,21 +203,180 @@ func (h *Handle) Snapshot() Snapshot {
 	return Snapshot{
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
-		CardY: h.state.Card.Value, CardVelocity: h.state.Card.Velocity,
+		PanelOn: h.state.Panel.On, PanelOpen: h.state.Panel.ease(),
+		PanelRect: h.state.Panel.Rect, PanelBox: h.state.Panel.Box, PanelVeil: h.state.Panel.Veil,
+		PanelScroll: h.state.Panel.Scroll.Y,
+		Wash:        h.state.Panel.Wash.Value, PanelHoverRow: h.state.Panel.HoverRow,
 	}
 }
 
-func Scale(distance int) float32 {
-	switch distance {
-	case 0:
-		return 1
-	case 1:
-		return 0.68
-	case 2:
-		return 0.44
-	default:
-		return 0.25
+// tickStyle is one tooth's resting or hovered target: its geometry and the
+// resolved ink it will spring toward.
+type tickStyle struct {
+	Length, Height float32
+	Ink            ui.Color
+}
+
+// tickStyleFor maps the host's three colours through the package's ink tokens.
+// The host names the ink; this function names how little of it may show.
+func tickStyleFor(active, hovered bool, frame Frame) tickStyle {
+	style := tickStyle{
+		Length: TickLength, Height: TickHeight,
+		Ink: inkFor(frame.MarkerColor, InactiveInk),
 	}
+	if active {
+		style.Length += ActiveTickStretch
+		style.Ink = inkFor(frame.ActiveColor, ActiveInk)
+	}
+	if hovered {
+		style.Length += TickHoverLength
+		style.Height += TickHoverHeight
+		if active {
+			style.Ink = inkFor(frame.ActiveColor, ActiveHoverInk)
+		} else {
+			style.Ink = inkFor(frame.HoverColor, HoverInk)
+		}
+	}
+	return style
+}
+
+// inkFor applies one ink token to one host colour. The host's alpha is kept
+// as the ceiling: tokens are fractions of the ink the host already made.
+func inkFor(value color.RGBA, token float32) ui.Color {
+	return toUI(value).Alpha(token)
+}
+
+func toUI(value color.RGBA) ui.Color { return ui.Color{R: value.R, G: value.G, B: value.B, A: value.A} }
+
+// tickRect places one tooth. It is right-aligned and centred on its row, so a
+// longer hovered or shorter active mark always grows toward the page, never
+// into a neighbour. The pitch caps the height when a document has more
+// headings than the column has room for: the comb tightens instead of
+// overflowing.
+func tickRect(strip ui.Rect, pitch, centerY, length, height float32) ui.Rect {
+	if pitch <= 0 || strip.W <= 0 {
+		return ui.Rect{}
+	}
+	length = min(max(length, 1), strip.W)
+	height = min(height, pitch)
+	if height <= 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{
+		X: strip.X + strip.W - length,
+		Y: centerY - height/2,
+		W: length,
+		H: height,
+	}
+}
+
+// drawTicks paints one tooth per row. Each mark has its own small springs;
+// no tick's rect depends on another tick's state, so hovering one cannot move
+// its neighbours.
+func drawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, ticks []tickMotion) {
+	if p == nil || pitch <= 0 {
+		return
+	}
+	n := min(len(ys), len(ticks))
+	for i := 0; i < n; i++ {
+		mark := tickRect(r, pitch, r.Y+ys[i], ticks[i].length.Value, ticks[i].height.Value)
+		if mark.W <= 0 || mark.H <= 0 {
+			continue
+		}
+		p.Fill(mark, ticks[i].ink.color(), mark.H/2)
+	}
+}
+
+// tickMotion is one tooth's length, height and ink. They share the house
+// spring, so the mark starts moving on the frame the pointer arrives and
+// carries its velocity if the pointer crosses to another heading.
+type tickMotion struct {
+	length, height motion.Spring
+	ink            inkMotion
+}
+
+func newTickMotion(style tickStyle, now time.Time) tickMotion {
+	return tickMotion{
+		length: motion.Spring{Value: style.Length, Target: style.Length, At: now},
+		height: motion.Spring{Value: style.Height, Target: style.Height, At: now},
+		ink:    newInkMotion(style.Ink, now),
+	}
+}
+
+// advance moves the tooth toward style and reports whether any axis is still
+// travelling. Reduced motion snaps instead, but always onto a non-zero ink:
+// the mark can be quiet, never absent.
+func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
+	t.length.Target = style.Length
+	t.height.Target = style.Height
+	if still {
+		t.length.Value, t.length.Velocity, t.length.At = style.Length, 0, now
+		t.height.Value, t.height.Velocity, t.height.At = style.Height, 0, now
+		t.ink.snap(style.Ink, now)
+		return false
+	}
+	t.length.Advance(now)
+	t.height.Advance(now)
+	t.ink.advance(style.Ink, now)
+	return !t.length.Landed() || !t.height.Landed() || !t.ink.landed()
+}
+
+// inkMotion springs the four channels of the ink, not only its opacity.
+// Hovering changes both the host colour (marker → muted, heading → heading)
+// and the token fraction, and a channel-wise spring is what keeps the first
+// hovered frame from jumping to the new grey before the fade has begun.
+type inkMotion struct {
+	r, g, b, a motion.Spring
+}
+
+func newInkMotion(c ui.Color, now time.Time) inkMotion {
+	return inkMotion{
+		r: motion.Spring{Value: float32(c.R), Target: float32(c.R), At: now},
+		g: motion.Spring{Value: float32(c.G), Target: float32(c.G), At: now},
+		b: motion.Spring{Value: float32(c.B), Target: float32(c.B), At: now},
+		a: motion.Spring{Value: float32(c.A), Target: float32(c.A), At: now},
+	}
+}
+
+func (m *inkMotion) snap(c ui.Color, now time.Time) {
+	m.r.Value, m.r.Velocity, m.r.At, m.r.Target = float32(c.R), 0, now, float32(c.R)
+	m.g.Value, m.g.Velocity, m.g.At, m.g.Target = float32(c.G), 0, now, float32(c.G)
+	m.b.Value, m.b.Velocity, m.b.At, m.b.Target = float32(c.B), 0, now, float32(c.B)
+	m.a.Value, m.a.Velocity, m.a.At, m.a.Target = float32(c.A), 0, now, float32(c.A)
+}
+
+func (m *inkMotion) advance(c ui.Color, now time.Time) {
+	m.r.Target, m.g.Target, m.b.Target, m.a.Target = float32(c.R), float32(c.G), float32(c.B), float32(c.A)
+	m.r.Advance(now)
+	m.g.Advance(now)
+	m.b.Advance(now)
+	m.a.Advance(now)
+}
+
+func (m *inkMotion) landed() bool {
+	return m.r.Landed() && m.g.Landed() && m.b.Landed() && m.a.Landed()
+}
+
+func (m *inkMotion) color() ui.Color {
+	return ui.Color{
+		R: channel(m.r.Value),
+		G: channel(m.g.Value),
+		B: channel(m.b.Value),
+		A: alphaChannel(m.a.Value),
+	}
+}
+
+func channel(v float32) uint8 {
+	return uint8(max(float32(0), min(float32(255), float32(math.Round(float64(v))))))
+}
+
+// alphaChannel keeps a travelling ink visible even if a spring undershoots
+// its byte target: the token floor is never zero, so neither is the paint.
+func alphaChannel(v float32) uint8 {
+	if a := channel(v); a > 0 {
+		return a
+	}
+	return 1
 }
 
 func Positions(dst []float32, count int, height float32, pitch *float32) []float32 {
@@ -225,7 +385,7 @@ func Positions(dst []float32, count int, height float32, pitch *float32) []float
 		*pitch = 0
 		return dst
 	}
-	*pitch = min(ItemHeight, height/float32(count))
+	*pitch = min(Pitch, height/float32(count))
 	top := (height - *pitch*float32(count)) / 2
 	for i := 0; i < count; i++ {
 		dst = append(dst, top+(float32(i)+0.5)*(*pitch))
@@ -233,6 +393,63 @@ func Positions(dst []float32, count int, height float32, pitch *float32) []float
 	return dst
 }
 
+// TriggerPad is how near a tooth's ink the pointer may rest and still count as
+// aiming at the rail. The column is tall and empty above and below the comb:
+// without this the whole page-edge band opened the panel.
+const TriggerPad = float32(4)
+
+// InTrigger reports whether y is in the teeth's band: the marks plus
+// TriggerPad above the first and below the last. It is the rail's pointer
+// surface, not its column.
+func InTrigger(ys []float32, y float32) bool {
+	if len(ys) == 0 {
+		return false
+	}
+	top := ys[0] - TickHeight/2 - TriggerPad
+	bottom := ys[len(ys)-1] + TickHeight/2 + TriggerPad
+	return y >= top && y <= bottom
+}
+
+// TriggerIndex is the tooth the pointer would pick at y: the nearest one, while
+// y is inside the teeth's band, and nothing outside it.
+func TriggerIndex(ys []float32, y float32) int {
+	if !InTrigger(ys, y) {
+		return -1
+	}
+	best := 0
+	for i := range ys {
+		if abs32(ys[i]-y) < abs32(ys[best]-y) {
+			best = i
+		}
+	}
+	return best
+}
+
+// toothAt maps a window point to a tooth in the rail's strip, using the same
+// band the pointer trigger uses.
+func toothAt(strip ui.Rect, ys []float32, x, y float32) (int, bool) {
+	if strip.W <= 0 || !strip.Contains(x, y) {
+		return 0, false
+	}
+	i := TriggerIndex(ys, y-strip.Y)
+	if i < 0 || i >= len(ys) {
+		return 0, false
+	}
+	return i, true
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// IndexAt gives every heading a full pitch-tall row even though the mark is
+// two DIP: the pointer may arrive anywhere on the tooth's rung, not only on
+// the ink. The small end padding lets the first and last row be caught from
+// just outside the strip. It is the row's index without the band test, which
+// TriggerIndex applies on top.
 func IndexAt(ys []float32, pitch, y float32) int {
 	if len(ys) == 0 || pitch <= 0 {
 		return -1
@@ -244,33 +461,27 @@ func IndexAt(ys []float32, pitch, y float32) int {
 	return min(max(int((y-top)/pitch), 0), len(ys)-1)
 }
 
-func Step(value *float32, target float32, anim *bool) {
-	delta := target - *value
-	if delta > -0.01 && delta < 0.01 {
-		*value = target
-		return
-	}
-	*value += delta * 0.22
-	*anim = true
+// PreviewCardRect places the hover card. Its right edge is the rail column's
+// right edge, so the card grows out of the trail and covers the teeth instead
+// of floating in a gap beside them; it grows leftwards one card width toward
+// the page, clamped to the window, and it is centred on the hovered tooth while
+// staying inside the page's height.
+func PreviewCardRect(bounds, strip ui.Rect, center float32) ui.Rect {
+	right := strip.X + strip.W
+	left := max(right-min(CardWidth, bounds.W-16), bounds.X+4)
+	top := min(max(center-CardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-CardHeight, bounds.Y+6))
+	return ui.Rect{X: left, Y: top, W: right - left, H: CardHeight}
 }
 
-func DrawTicks(p *ui.Painter, r ui.Rect, ys []float32, pitch float32, scales []float32, active, hover int, frame Frame) {
-	n := min(len(ys), len(scales))
-	dense := pitch < TickHeight
-	for i := 0; i < n; {
-		width, col := tickStyle(i, scales, active, hover, frame)
-		end := i + 1
-		if dense {
-			end = runEnd(ys[:n], scales[:n], i, active, hover)
-		}
-		top := r.Y + ys[i] - TickHeight/2
-		bottom := r.Y + ys[end-1] + TickHeight/2
-		p.Fill(ui.Rect{X: r.X + r.W - width, Y: top, W: width, H: bottom - top}, col, TickHeight/2)
-		i = end
-	}
-}
-
-func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview) {
+// DrawPreview is retired. The rail's hover surface is now the list panel
+// (panel.go): one surface, one anchor, one active heading. The card remains
+// here, with PreviewCardRect, because its geometry is the panel's seed and the
+// user asked for the code to be kept for reference — do not re-wire it beside
+// the panel: two hover surfaces opened by the same pointer was the defect.
+//
+// Its right edge sat on the rail column's right edge (the panel's anchor too),
+// so this is the one place to read what the card used to be.
+func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
 	if preview == nil {
 		return
 	}
@@ -279,65 +490,29 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 		return
 	}
 	theme := ctx.Theme()
-	right := strip.X - 8
-	left := max(right-min(CardWidth, bounds.W-16), bounds.X+4)
-	const cardHeight = float32(66)
-	top := min(max(center-cardHeight/2, bounds.Y+6), max(bounds.Y+bounds.H-6-cardHeight, bounds.Y+6))
+	cardRect := PreviewCardRect(bounds, strip, center)
 	shade := ui.RGBA(0, 0, 0, 0.12)
 	if theme.Dark {
 		shade = ui.RGBA(0, 0, 0, 0.4)
 	}
-	card := ui.Box(ctx).Absolute().Left(left).Top(top).Width(right-left).Radius(10).
-		Padding(8, 12).Background(theme.Surface).Border(1, theme.Border).Shadow(0, 6, 18, 0, shade)
+	// The card is the page's own surface lifted a step, not a panel: the same
+	// hairline-and-lift the rest of the app uses, so it reads as belonging to
+	// the rail rather than as a dialog that happens to be near it.
+	card := ui.Box(ctx).Absolute().Left(cardRect.X).Top(cardRect.Y).Width(cardRect.W).Radius(CardRadius).
+		Opacity(opacity).
+		Padding(10, 14).Background(appearance.Paper(theme.Dark)).
+		Border(1, appearance.PaperBorder(theme.Dark)).
+		Shadow(0, 8, 24, -2, shade).
+		// The card covers the teeth, but the pointer must still reach them:
+		// it is a read-out of the rail, not a surface that takes the hand.
+		HitTest(func(x, y float32, r ui.Rect) bool { return false })
 	card.Children(func() {
 		ui.Column(ctx).GapY(2).Children(func() {
-			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(14).FontWeight(600).
+			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).
 				TextColor(theme.Text).SingleLine().Ellipsis("…")
 			if item.Excerpt != "" {
-				ui.Text(ctx, item.Excerpt).FontSize(12).TextColor(theme.TextMuted).MaxLines(2)
+				ui.Text(ctx, item.Excerpt).FontSize(CardExcerptSize).TextColor(theme.TextMuted).MaxLines(2)
 			}
 		})
 	})
-}
-
-func tickStyle(i int, scales []float32, active, hover int, frame Frame) (float32, ui.Color) {
-	col := toUI(frame.MarkerColor)
-	switch {
-	case i == active:
-		col = toUI(frame.ActiveColor)
-	case i == hover:
-		col = toUI(frame.HoverColor)
-	}
-	return TickWidth * scales[i], col
-}
-
-func toUI(value color.RGBA) ui.Color { return ui.Color{R: value.R, G: value.G, B: value.B, A: value.A} }
-
-func runEnd(ys, scales []float32, start, active, hover int) int {
-	if start < 0 || start >= len(ys) || start >= len(scales) {
-		return start
-	}
-	w := TickWidth * scales[start]
-	style := styleKind(start, active, hover)
-	bottom := ys[start] + TickHeight/2
-	end := start + 1
-	for end < len(ys) && end < len(scales) {
-		if TickWidth*scales[end] != w || styleKind(end, active, hover) != style || ys[end]-TickHeight/2 > bottom {
-			break
-		}
-		bottom = max(bottom, ys[end]+TickHeight/2)
-		end++
-	}
-	return end
-}
-
-func styleKind(i, active, hover int) uint8 {
-	switch {
-	case i == active:
-		return 1
-	case i == hover:
-		return 2
-	default:
-		return 0
-	}
 }

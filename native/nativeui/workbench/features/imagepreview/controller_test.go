@@ -10,8 +10,8 @@ import (
 
 	"muse/locales"
 	"muse/markdown/images"
-	markdownui "muse/nativeui/workbench/framework/markdown"
 	hosting "muse/nativeui/workbench/framework/hosting"
+	markdownui "muse/nativeui/workbench/framework/markdown"
 )
 
 type missingImageFiles struct{}

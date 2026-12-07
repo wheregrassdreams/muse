@@ -10,11 +10,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	documentapp "muse/application/document"
 	"muse/document"
+	"muse/document/frontmatter"
 	"muse/events"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	"muse/workspace"
@@ -124,6 +124,9 @@ type ModalCommands interface {
 
 type NavigationCommands interface {
 	Caret() int
+	// BodyStart is the first addressable offset when the frontmatter is
+	// hidden, 0 otherwise; find/replace must not match before it.
+	BodyStart() int
 	SelectionRange() TextRange
 	Select(start, end int)
 	ScrollY() float32
@@ -251,6 +254,17 @@ type Content struct {
 	mutating  bool
 }
 
+// PreviewCommands is the page's read-only preview capability: the tab card
+// asks a tab's pane for the page's own frame at its scroll and paints it into a
+// canvas. It exposes no document state, no caret and no editor type.
+type PreviewCommands interface {
+	// PreviewWidth is the page column the preview draws, in DIPs.
+	PreviewWidth() float32
+	// DrawPreview paints the page's visible frame at scroll into canvas,
+	// scaled to the canvas's pixels; width zero keeps the live column.
+	DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, width float32, canvas *ui.Canvas) bool
+}
+
 // Commands is the feature-owned capability App may use while the pane handle
 // is live. It deliberately omits Render and Close, which belong to hosting.Manager.
 type Commands interface {
@@ -262,6 +276,7 @@ type Commands interface {
 	ClipboardCommands() ClipboardCommands
 	FormattingCommands() FormattingCommands
 	PresentationCommands() PresentationCommands
+	PreviewCommands() PreviewCommands
 	WantsUnmodifiedShortcuts() bool
 	Configure(PresentationSettings) bool
 	Source() string
@@ -375,6 +390,14 @@ func (c *Content) PresentationCommands() PresentationCommands {
 		return nil
 	}
 	commands, _ := c.surface.(PresentationCommands)
+	return commands
+}
+
+func (c *Content) PreviewCommands() PreviewCommands {
+	if c == nil {
+		return nil
+	}
+	commands, _ := c.surface.(PreviewCommands)
 	return commands
 }
 
@@ -736,11 +759,11 @@ func initialVisibleOffset(source string, requested int, surface hosting.Content)
 	if !ok || !presentation.Settings().HideFrontmatter {
 		return requested
 	}
-	frontmatterEnd := editorsource.FrontmatterEnd(source)
-	if frontmatterEnd == 0 {
+	span := frontmatter.SpanOf(source)
+	if !span.Has {
 		return requested
 	}
-	for offset := frontmatterEnd; offset < len(source); {
+	for offset := span.BodyStart; offset < len(source); {
 		for offset < len(source) && (source[offset] == '\r' || source[offset] == '\n') {
 			offset++
 		}

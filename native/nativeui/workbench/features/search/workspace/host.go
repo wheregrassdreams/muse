@@ -93,6 +93,9 @@ func (h *Host) ClosePanel() {
 
 func (h *Host) IsOpen() bool { return h != nil && h.view.IsOpen() }
 
+// Visible includes the close's 170 ms; see Handle.Visible.
+func (h *Host) Visible() bool { return h != nil && h.view.Visible() }
+
 func (h *Host) Query() string {
 	if h == nil {
 		return ""
@@ -118,6 +121,15 @@ func (h *Host) Apply(action Action) {
 	if h != nil {
 		h.view.Apply(action)
 	}
+}
+
+// InputFocused reports whether the query field holds the keyboard focus; see
+// Handle.InputFocused.
+func (h *Host) InputFocused(c *ui.Context) bool {
+	if h == nil {
+		return false
+	}
+	return h.view.InputFocused(c)
 }
 
 func (h *Host) FocusInput(c *ui.Context) {

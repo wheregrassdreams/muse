@@ -10,6 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
+	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 // Density is a card's body leading and its paragraph gap, as multiples of
@@ -113,10 +115,19 @@ var (
 type Surface struct {
 	Paper  bool
 	Radius float32
+	// Lift gives the card the page card's pose: it rests on the page step of
+	// the shadow ladder (theme.DressPageCard), and when the pointer is over
+	// it the card rises (LiftScale, LiftRise) into the floating stack
+	// (theme.DressCard) the window cards wear; a held press squeezes it by
+	// PressDepth instead of washing the paper. A card without OnClick has
+	// nothing to press, so it never lifts.
+	Lift bool
 }
 
-// GridSurface is the collection card's paper.
-var GridSurface = Surface{Paper: true, Radius: 14}
+// GridSurface is the collection card's paper. Its corner is the app's card
+// radius, the same value the window card and the picker panel carry — a card
+// here is one more card of the family, not a rounder sheet.
+var GridSurface = Surface{Paper: true, Radius: theme.CardRadius, Lift: true}
 
 // Align is where a scroll target lands in the viewport.
 type Align uint8
@@ -138,15 +149,18 @@ type ScrollTarget struct {
 
 // Scroll is a card's viewport behaviour.
 type Scroll struct {
-	// Enabled lets the wheel scroll the content and shows the scrollbar on
-	// hover. Disabled, the card clips (or measures) instead, as the grid's
-	// picture of a note does.
+	// Enabled lets the wheel scroll the content. Disabled, the card clips (or
+	// measures) instead, as the grid's picture of a note does.
 	Enabled bool
 	// Offset is where the viewport shows its content. The card applies it
 	// and reports user moves back through Scrolled.
 	Offset float32
-	// Scrollbar shows the overlay bar while the pointer is over the card.
+	// Scrollbar lets the card draw the overlay bar in its gutter, as the
+	// link preview does. The bar is shown by Indicator, never by hover.
 	Scrollbar bool
+	// Indicator is the host's scroll-only bar state, shared across the
+	// frames the card is rebuilt in. A nil Indicator draws no bar.
+	Indicator *scrollbar.Indicator
 	// EdgeFade is the height of the paper fade drawn where content is
 	// clipped at the viewport's top or bottom. Zero draws none.
 	EdgeFade float32
@@ -155,6 +169,13 @@ type Scroll struct {
 	// State is the host's scroll state, which keeps the offset between
 	// frames. A scrollable card needs one to report its moves.
 	State *ui.ScrollState
+	// Floating says the card sits over the page, as a hover preview's does,
+	// rather than in the page's flow. A floating card owns the wheel
+	// wherever the pointer is on it, padding included, and even when it has
+	// nothing to scroll: the page behind it never moves. A card in the flow
+	// owns the wheel only when it has content to scroll; with nothing to
+	// scroll, a wheel over it is the page's (§24k).
+	Floating bool
 }
 
 // MarkKind is what a mark means, which picks its default tone.

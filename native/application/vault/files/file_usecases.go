@@ -23,6 +23,10 @@ type FileOperationPort interface {
 	Rename(root, source, name string) (FileMove, error)
 	MoveTo(root, source, target string) (FileMove, error)
 	Trash(root string, paths []string) ([]string, error)
+	// Read and Write are the note-metadata pair: an in-place frontmatter
+	// edit reads a note's source and stores the rewritten one back.
+	Read(path string) ([]byte, error)
+	Write(path string, content []byte) error
 }
 
 var _ FileOperationPort = (*FileOperations)(nil)

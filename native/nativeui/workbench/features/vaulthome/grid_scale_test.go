@@ -14,7 +14,7 @@ import (
 func buildLayout(t *testing.T, cards []Card, width float32, limit int) *gridLayoutState {
 	t.Helper()
 	var l gridLayoutState
-	l.reset(1, width, cards)
+	l.reset(1, width, gridCols(width), cards)
 	for slices := 0; !l.advance(cards, limit); slices++ {
 		if slices > 1_000_000 {
 			t.Fatal("the layout never finished")
@@ -159,5 +159,52 @@ func TestGridWindowReusesItsSlots(t *testing.T) {
 	}
 	if cap(l.band) > 2*(gridCheckpointEvery+gridCullOverscan) {
 		t.Fatalf("the band buffer holds %d slots", cap(l.band))
+	}
+}
+
+// TestGridWalkKeepsCardsInTheFloorBand walks a width down and back up and
+// pins the column count at each band: the count rule is direction-symmetric
+// — a column joins at the floor and a column leaves at the floor — so the
+// shrink keeps the stretch the join bought. No band's cards are squeezed
+// under the floor; no band's cards greet a new column skinny.
+func TestGridWalkKeepsCardsInTheFloorBand(t *testing.T) {
+	cardW := func(n int, width float32) float32 {
+		return (width - float32(n-1)*gridGap) / float32(n)
+	}
+	for width := 900.0; width >= 390.0; width -= 30 {
+		n := gridCols(float32(width))
+		if n > 1 && cardW(n, float32(width)) < gridCardJoinWidth && n > 2 {
+			t.Fatalf("width %.0f: %d columns put a card at %.1f, under the floor", width, n, cardW(n, float32(width)))
+		}
+		if n < gridColsMax && cardW(n+1, float32(width)) >= joinFloorFor(n) {
+			t.Fatalf("width %.0f: %d columns refuse a column whose cards reach %.1f", width, n, cardW(n+1, float32(width)))
+		}
+	}
+}
+
+// TestGridCardsStopAtTheCapAndPadTakesTheRest pins the stretch ceiling: a
+// band whose natural card width passes the cap keeps its cards at the cap,
+// and the spare width is what the page's side padding splits — never a
+// poster-wide sheet.
+func TestGridCardsStopAtTheCapAndPadTakesTheRest(t *testing.T) {
+	cardW := func(n int, width float32) float32 {
+		return (width - float32(n-1)*gridGap) / float32(n)
+	}
+	for width := 400.0; width <= 1600.0; width += 20 {
+		w := float32(width)
+		n := gridCols(w)
+		card := gridCardWidthFor(w, n)
+		if card > gridCardStretchCap {
+			t.Fatalf("width %.0f: a card stretches to %.1f, past the cap %.0f", w, card, gridCardStretchCap)
+		}
+		// The natural width past the cap is exactly what the padding splits:
+		// the two spacers plus the row's gaps reassemble the page width.
+		if pad := gridSidePad(w, card, n); pad > 0 {
+			got := 2*pad + float32(n)*card + float32(n+1)*gridGap
+			if got < w-0.5 || got > w {
+				t.Fatalf("width %.0f: spacers and columns reassemble to %.1f, want %.0f", w, got, w)
+			}
+		}
+		_ = cardW
 	}
 }

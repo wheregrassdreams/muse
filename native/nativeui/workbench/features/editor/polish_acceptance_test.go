@@ -222,11 +222,11 @@ func TestPolishAcceptanceExternalIconWrapsWithLabel(t *testing.T) {
 		labelRects := v.layout.SelectionRects(ui.TextInputRange{Start: lastLabel, End: lastLabel + 1})
 		icons := 0
 		for _, p := range v.disp.pieces {
-			if !strings.Contains(p.text, "↗") {
+			if p.obj == nil || !p.obj.linkMark {
 				continue
 			}
 			icons++
-			iconRects := v.layout.SelectionRects(ui.TextInputRange{Start: p.d1 - 1, End: p.d1})
+			iconRects := v.layout.SelectionRects(ui.TextInputRange{Start: p.d0, End: p.d1})
 			if len(labelRects) != 1 || len(iconRects) != 1 || math.Abs(float64(labelRects[0].Y-iconRects[0].Y)) > 1 {
 				t.Fatalf("external icon orphaned at width %.0f: label=%+v icon=%+v", width, labelRects, iconRects)
 			}

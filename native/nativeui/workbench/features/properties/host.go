@@ -4,6 +4,8 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/wheelscope"
+	appearance "muse/theme"
 )
 
 // MetadataRowHeight is the compact metadata row above the document: 13 DIP
@@ -21,11 +23,13 @@ type PreferenceStore interface {
 }
 
 // Projection is a host-provided snapshot prepared from document/frontmatter
-// and application/document APIs. The properties feature only presents it.
+// and application/document APIs. The properties feature only presents it. Kind
+// is which projector produced the model; the view never re-derives it.
 type Projection struct {
 	Model            ViewModel
 	YAMLSource       string
 	Markdown         bool
+	Kind             DocumentKind
 	FrontmatterValid bool
 }
 
@@ -117,7 +121,11 @@ func (h *Host) Preferences() map[string]FieldPreference {
 }
 
 func (h *Host) Enabled() bool {
-	return h != nil && h.projection().Markdown
+	if h == nil {
+		return false
+	}
+	projection := h.projection()
+	return projection.Kind != NoDocument || projection.Markdown
 }
 
 func (h *Host) FrontmatterValid() bool {
@@ -130,6 +138,7 @@ func (h *Host) FrontmatterValid() bool {
 // three, so asking costs one parse of the document.
 type PageFacts struct {
 	Markdown         bool
+	Media            bool
 	SummaryRow       bool
 	FrontmatterValid bool
 }
@@ -144,9 +153,11 @@ func (h *Host) PageFacts() PageFacts {
 	}
 	projection := h.projection()
 	model := h.state.project(projection.Model)
+	projected := projection.Kind != NoDocument || projection.Markdown
 	return PageFacts{
 		Markdown:         projection.Markdown,
-		SummaryRow:       projection.Markdown && (model.DocumentType != "" || model.BacklinkCount > 0 || len(model.Summary) > 0),
+		Media:            projection.Kind == MediaDocument,
+		SummaryRow:       projected && (model.DocumentType != "" || model.BacklinkCount > 0 || len(model.Summary) > 0),
 		FrontmatterValid: projection.FrontmatterValid,
 	}
 }
@@ -179,15 +190,33 @@ func (h *Host) ViewModel() ViewModel {
 	return model
 }
 
+// RenderSidebar draws the inspector's card for the shell's sheet. The shell
+// owns the pane's lifetime: it composes this only while the sheet has a width
+// to show, through the whole of a close as through the whole of an open, so
+// the card travels with the sheet instead of vanishing the moment the state
+// says closed. IsOpen remains the feature's own state, which the toggle and
+// the shell's InspectorOpen read; it is not a second condition on drawing, or
+// the slide and its content would be two animations that end at different
+// times.
 func (h *Host) RenderSidebar(ctx *ui.Context) {
-	if h == nil || !h.IsOpen() {
+	if h == nil {
 		return
 	}
 	t := ctx.Theme()
-	ui.Column(ctx).Key("properties-sidebar").Width(340).Shrink(0).FillHeight().
-		BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Background(t.Background).Children(func() {
-		renderPanel(ctx, h.state, h.ViewModel(), h.Dispatch)
+	// The shell places this pane beside the page and owns the seam and the
+	// window's insets. The card is the feature's own: the same paper, hairline,
+	// radius and two shadows as the editor's sheet (§1), so the inspector reads
+	// as a second sheet rather than a wall against the window's edge.
+	card := appearance.DressCard(ui.Column(ctx).Key("properties-card").
+		Width(SheetWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
+	model := h.ViewModel()
+	var body ui.Element
+	card.Clip().Children(func() {
+		body = renderPanel(ctx, h.state, model, h.Dispatch)
 	})
+	// The sheet is a surface of its own: its fields scroll, and a wheel it
+	// cannot take stops at its edge rather than moving the page beside it.
+	wheelscope.Claim(card, body, model.Scroll.state)
 }
 
 func (h *Host) RenderSummary(ctx *ui.Context) {

@@ -175,6 +175,11 @@ func Render(c *ui.Context, handle *Handle, view View, dispatch func(Action)) {
 	}
 	ui.Column(c).Fill().Children(func() {
 		showScrollbar := state.indicator.Visible(c.Now(), state.scroll.X, state.scroll.Y)
+		if showScrollbar {
+			// Without this the bar keeps painting after its window: nothing
+			// else asks for the frame that would hide it again.
+			c.After(state.indicator.Remaining(c.Now()))
+		}
 		ui.Scroll(c).Grow(1).TrackScroll(&state.scroll).Scrollbars(showScrollbar).Children(func() {
 			conversation(c, model, dispatch)
 		})

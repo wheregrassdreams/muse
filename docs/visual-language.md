@@ -64,7 +64,7 @@ If you are looking at a surface and do not know what you are seeing, start here:
 | a 3 DIP band between a card's edge and its scrollbar | the card padding | 13 |
 | `#1e1e1e` showing under `#202020`, or `#141414` as the flat tab strip | the window's surfaces | 14 |
 | one rounded fill behind a badge + name + chevron | a hover pill | 15 |
-| a 30 DIP translucent icon button at a block's corner | the action row | 16 |
+| a 24 DIP plated mark, or its language chip, at a block's corner | the action row | 16 |
 | 180 / 170 / 150 / 120 ms | motion | 17 |
 | three rounded bars holding a paragraph's shape | the skeleton | 18 |
 | a dim `![` / `](` / `[[`, a link-coloured URL | punctuation furniture | 19 |
@@ -214,7 +214,7 @@ structural selection (its own subsystem, but the same family).
 - selection is **exclusive** with hover: the row switch is
   `case selected: tint; case hovered: fill`, so the two never stack. That
   exclusivity, not the alpha ordering, is what keeps a selected row quiet.
-- the tint's felt weight is the **area** it covers: the search pane's 72 DIP
+- the tint's felt weight is the **area** it covers: the search pane's 56 DIP
   result block reads heavier than a 28 DIP tree row at the same 4.1 %.
 
 **Where** — `native/theme/chrome.go:RowSelected`, `RowHover`,
@@ -247,10 +247,10 @@ blue again.
   row has no border at all. A drop target and a selection are different states,
   but both read as "the row is picked".
 - The row tint composites with different grounds: the sidebar is transparent on
-  `theme.Canvas` (`#e5e5e5` / `#1e1e1e`), while quick open, the palette, the
-  backlinks sheet and the search pane paint `t.Background` (`#ffffff` /
-  `#1f1f1f`). One alpha, two grounds — 4.1 % of the base is a 9-step drop,
-  4.1 % of white is an 11-step drop.
+  `theme.Canvas` (`#e5e5e5` / `#1e1e1e`), quick open, the palette and the
+  backlinks sheet paint `t.Background` (`#ffffff` / `#1f1f1f`), and the search
+  pane paints `theme.Paper` (`#fbfbfb` / `#202020`). One alpha, three grounds —
+  the same 4.1 % is a 9-step drop on the base and an 11-step drop on white.
 
 ## 4. 悬停 / Hover
 
@@ -377,8 +377,8 @@ cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 inside the sidebar panel, which is the window material when the shell is
 translucent);
 `native/nativeui/workbench/features/backlinks/view.go:Render` and
-`features/search/workspace/view.go:renderBody`/`renderRecent` (`Attach`,
-`SmallReach`, the sheet's own `t.Background` fill);
+`features/search/workspace/view.go:renderBody`/`renderList` (`Attach`,
+`SmallReach`, the sheet's own `theme.Paper` fill);
 
 **Divergence** —
 
@@ -503,6 +503,12 @@ is only the look.
   (`tabs/view.go:stripPills`), and the tree uses dnd's projection. Three drag
   visuals, one of which is this entry; the other two are not recorded anywhere
   but their code.
+
+**Overview 卡 / Overview card** — 卡片从 overview 拖出时,跟手的副本是 toolkit 的
+拖拽影像本身(0.75 淡化);副本拖到**文件夹落点**上时等比缩到 **1/4**
+(`vaulthome.dragFolderScale`),以按住点为锚——它是整页宽,全尺寸会盖住正在判定它的
+树;手离开树的应答,副本长回原大。留在槽位里的**源卡**淡化到 **0.4**
+(`cardDraggedFade`),与编辑器块的"源位蒙纸 0.55"同一语义:留下的是被拿住,不是被丢弃。
 
 ## 8. 把手 / Grip
 
@@ -856,9 +862,16 @@ the paper, §1) and not for a hover wash (§4).
 - a flush paper's hairline is `PaperBorder` (7 % / 9 %); a floating card's is
   `CardBorder` (5 % / 5 %). The weaker hairline belongs to the shadowed surface,
   because the shadow already draws the edge.
+- **one chrome band**: every panel's first row is **44** (`theme.ChromeBand`) —
+  the window's title band, the tab strip, the sidebar's identity row and the
+  document header. With the strip outside the card the sidebar and the card
+  start that band on the same line, so the two rows meet as **one seam across
+  the window**; the eye reads a band, not two columns. 
 
 **Where** — `native/theme/chrome.go`: `Canvas`, `Chrome`, `Paper`, `PaperBorder`,
-`CardBorder`, `Divider`; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
+`CardBorder`, `Divider`, `ChromeBand`; `sidebar/view.go:brandRowHeight`,
+`tabs/view.go:barHeight`, `nativeui/legacy_canvas_geometry.go:editorHeaderH`
+and `titleBand` all reference the band; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
 and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
 `dividerInset`, `dividerFade`.
 
@@ -881,6 +894,12 @@ and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
   which is the catalogued one.
 - The home's page *is* Canvas, so "the base is only under the paper" is not true:
   the home has no paper, and its cards float directly on the base.
+- **The seam holds only while the strip is outside the card.** Tabs-inside adds
+  the canvas inset and the strip row above the card, so the document header
+  starts a band lower than the sidebar's identity row. That is a composition
+  difference, not drift: the sidebar is deliberately not padded to follow the
+  card, because a floating identity row above a card that owns its own chrome
+  is the intended shape of that layout.
 
 ## 15. 药丸悬停 / Hover pill
 
@@ -898,7 +917,7 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 - brand pill: height **26**, radius **7**, horizontal padding **6**, gap **6**;
   it wraps badge + name + chevron, and the name drops out below 214 DIP (246 with
   the assistant button) so the pill never truncates to an ellipsis.
-- tab pill: height **32**, radius **12**, active = paper, hover = `SurfaceHover`;
+- tab pill: height **32**, radius **14**, active = paper, hover = `SurfaceHover`;
   the close `×` appears on the active/hovered tab, inside the same pill.
 - row pill: height **28**, radius **7**, padding `0, 8`, gap 8; the icon and the
   label share one fill.
@@ -912,14 +931,13 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 
 **Divergence** —
 
-- **"Pill" is not one radius**: 6 (eyebrow), 7 (brand, row), 12 (tab). The tab's
-  12 is the paper tab shape, but the same 12 is used for a hovered *inactive*
+- **"Pill" is not one radius**: 6 (eyebrow), 7 (brand, row), 14 (tab). The tab's
+  14 is the paper tab shape, but the same 14 is used for a hovered *inactive*
   tab, so a hover fill and a selected pill share a corner while the sidebar's
   hover pill does not.
 - Heights 26 / 28 / 32, and the backlinks and palette rows are 30 with radius 6
-  while quick open's is 42; the search result's "pill" is a 72 DIP block whose
-  fill has no visible corner. The family is wider than the three surfaces named
-  here.
+  while quick open's is 42; the search result's row is a 56 DIP block with a
+  10 DIP corner. The family is wider than the three surfaces named here.
 - The eyebrow contains its own pills (the plus and fold buttons at radius 5), so
   a pill-inside-a-pill is the normal case there, not an exception.
 - The brand pill's hover is `hoverFill` (0.6×) while the tab's is full
@@ -927,65 +945,88 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 
 ## 16. 动作行 / Action row
 
-**意图 / Intent** — a block's actions float in its top-right corner as small,
-translucent, hairline-bordered buttons; on paper they are a light chip, over a
-picture they are clear glass, over the page they are regular glass — never a
-solid toolbar.
+**意图 / Intent** — a block's own actions are **one rank and one anchor**: the
+row-action step the inspector already uses, at the block's own top-right, inset
+8, over its face. A **plate**, not a material, separates the control from what
+is under it: the page's paper where the backdrop is ours, the over-media plate
+where the backdrop is a picture. There is no glass in this family;
+`plugins/glass` has no call site.
 
-**When** — while an image block is hovered or selected (preview + source), while
-a table is hovered (source), and the image preview's toolbar. **Not** on a block
-too small to hold the row (an image narrower than 82 DIP, a table shorter than
-30 + 2 × 8), **not** when the corner has scrolled out of the viewport (the row is
-an overlay and is not clipped by the document), and **no frost on flat paper** —
-there the button is the paper chip, and glass over paper has nothing to blur.
+**When** — while a picture, a table or a math block is hovered, holds the caret
+or shows its source; **always** while a fenced block shows its language or its
+mode, because that is a state as well as an action (§24g rule 4). Not on a block
+too small to hold the row, and never as a solid toolbar.
 
 **Form** —
 
-- button side **30 DIP** (`actionbutton.DefaultSize`; a caller may pass 24/28 but
-  none does today), icon **16 DIP** (`icons.Fine`, a thin 24-unit asset), squircle
-  radius **10** (`size / 3`); a circle (the one solo button, a close) is
-  `size / 2`.
-- flat paper: fill `Paper` × **0.72** opacity, border 1 `PaperBorder`, a
-  `(x 0, y 1, blur 2)` shadow at black 12 % light / 35 % dark; hover **0.88**,
-  pressed **0.96**.
-- selected: accent fill **0.12**, accent border **0.30**, icon on the accent;
-  hover/press deepen to 0.18 / 0.24. Danger mixes red at 0.14 / 0.22 with a
-  0.35 border and owns the ink.
-- frost: `FrostClear` over a photograph or the dark image backdrop (the image
-  row, the image preview toolbar); `FrostRegular` over the page (the table's
-  source row); `FrostNone` on flat paper. Frost keeps the same paper tint as its
-  alpha, and *lifts* it (+0.04 hover, +0.08 press) instead of turning the fill
-  more solid; the pane grows on `Interactive`.
-- row: gap **6**, inset **8** from the block's top/right, buttons listed
-  right-to-left so the first action is nearest the corner.
+- **rank**: side **24** (`actionbutton.DefaultSize`), corner **6**
+  (`size / 4`), glyph **14** (`IconSize`) from the registered or catalog set at
+  its own **2.0** stroke. 24 is also WCAG 2.2 SC 2.5.8's pointer target. At 14
+  DIP a 1.5 stroke would be 0.875 DIP, so the old `icons.Fine` weight is gone
+  from every control.
+- **row**: gap **4**, inset **8** from the block's box; the first action listed
+  is nearest the corner, drawn right to left.
+- **paper plate**: `Paper` × **0.72**, 1 DIP `PaperBorder`, `(0,1,2)` shadow;
+  hover **0.88**, press **0.96**. This is the old `FrostNone`, and it is now the
+  default on the page, in a panel and over a table.
+- **over-media plate**: fill black **62 %**, ink white **92 %**, 1 DIP white
+  **12 %** hairline, no blur; hover ink white **100 %**, press fill **68 %**. The
+  fixed pair measures **5.56:1** over a white photograph (fill 97 / ink 242),
+  **11.8:1** over mid grey and **17.9:1** over black, in both appearances — the
+  glyph clears 4.5:1 *by construction*, not by the pixels behind it.
+- **text chip**: the same height, corner, plate and states, with a word instead
+  of a glyph — 12 DIP / 500 in `TextMuted` (5.57:1 on paper). A selected chip
+  keeps **text ink** (accent ink on paper is 3.93:1, under the words floor) and
+  says the state with the accent fill 0.12 and border 0.30.
+- **selected mark**: accent fill 0.12, border 0.30, ink accent; danger keeps its
+  red ink and mixes its tint into the paper.
 
-**Where** — `native/nativeui/workbench/framework/components/actionbutton/actionbutton.go`:
-`DefaultSize`, `IconSize`, `RadiusDivisor`, `FillOpacity`, `Frost*`,
-`Selected*`, `Danger*`, `Render`;
-`native/nativeui/workbench/framework/components/blockactions/blockactions.go`:
-`DefaultPadding`, `Gap`, `Render`;
-`native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`
-(`FrostClear`), `tableSourceActionsView` (`FrostRegular`);
-`native/nativeui/workbench/features/imagepreview/view.go:toolbarButton`.
+**Where** —
+
+- `native/nativeui/workbench/framework/components/actionbutton`:
+  `DefaultSize` 24, `IconSize` 14, `RadiusDivisor` 4, `FillOpacity`,
+  `MediaFillOpacity` / `MediaInkOpacity` / `MediaBorderOpacity`, `Selected*`,
+  `Danger*`, `Render`, `RenderChip`, `ChipWidth`;
+  tests `TestTheRankIsTwentyFourAtSix`,
+  `TestTheMarkIsTheRegisteredGlyphAtFourteen`,
+  `TestTheMediaPlateKeepsTheGlyphAboveTheFloor`.
+- `components/blockactions`: `DefaultPadding` 8, `Gap` 4, `Width`, `Render`;
+  test `TestActionsSitInOneRightAlignedRow`, `TestATextChipSitsInTheSameRow`.
+- call sites: `features/editor/virtual_view.go` — `imageActionsView` (media
+  plate), `tableSourceActionsView` (paper), `fencedActionsView` (the language
+  chip and Mermaid's mode + fullscreen), `mathActionsView` (the source mark).
+- the viewer row is a *different* rank, §14's chrome: `components/controlrow`
+  at 28 / r7 / 16 at 2.0 / gap 2 / readout 40 at 13, worn by the image page, the
+  image preview and the diagram preview.
+- editor tests: `TestEveryBlockActionIsOneRank`,
+  `TestImageActionPlateClearsTheInkFloorOverAWhitePicture`,
+  `TestCodeFenceLanguageIsANamedChip`, `TestMathHasItsSourceRow`,
+  `TestDiagramPreviewIsAVisibleBlockAction`, `TestDiagramToggleSource`.
 
 **Divergence** —
 
-- **The buttons are 30 DIP, not 24/28.** The circulating "16 DIP icons in 24/28
-  DIP buttons" does not match: both the block row and the image-preview toolbar
-  use `DefaultSize` 30 with a 16 DIP icon. 24/28 exist nowhere in the action
-  chrome (the tab bar's controls are 24/26, a different family).
-- **Two row implementations**: `blockactions` composes the row (inset, gap,
-  reverse order, overlay, theme flip) and `imagepreview` reuses only the button,
-  with its own `toolbarGap` 8 and a fixed 4 × 30 + readout width. A change to the
-  row's gap or inset will not reach the preview toolbar.
-- **`Selected` is dead state**: `actionbutton.Model.Selected` is implemented
-  (accent 0.12 / border 0.30) and no current caller sets it. The first caller to
-  use it will be inventing the semantic, not reusing one.
-- The image row is placed on the picture's box, the table's on `tableViewportWidth`
-  (the *visible* box, not the table's full width), so a table with horizontally
-  hidden columns puts its button at the visible right edge. That is deliberate
-  (the button must not leave the viewport) but it means "top-right of the block"
-  has two definitions.
+- **Two reveal rules, one family.** A language or a mode is a state, so the code
+  and Mermaid chips are always visible; the table, image and math rows appear
+  on hover or while the block holds the caret. The rank, plate and anchor are
+  the same; the difference is §24g rule 4, not a second family.
+- **The code chip overlaps the panel's first line.** A 24 DIP plate at inset 8
+  starts at 8 and ends at 32, inside the panel's 12.25 DIP top padding and over
+  the first line's tail. No reserved right inset was added to the code layout,
+  so a long first line runs under the chip.
+- **Math's face is the whole column.** The formula is centred inside the block
+  box, so its mark stands at the column's right edge, roughly the page gutter
+  from the formula. The block, not the formula, is the anchor; the row is still
+  the one documented gesture.
+- **The table's anchor hugs `min(column, table width)`.** For a table wider than
+  the column the chip stays at the column's right edge while the drawn table
+  continues (the button must stay visible); this is scroll-independent, but it
+  means the chip can sit inside the last header cell. The audit's reserved
+  header inset (P1-5) is **not** done.
+- **The table's other chrome is still painted furniture.** The 12×24 kebab, the
+  24 DIP edge plates and the six-dot grips keep `TableControlBackground/Ink`
+  (P2-5); the edge plus is now `icons.PlusMark()` at 12 DIP.
+- **The lightbox's readout ink** is `SidebarIconQuiet(true)` on the scrim, the
+  same rung as the page's row, rather than the old white 70 %.
 
 ## 17. 动效语言 / Motion
 
@@ -1094,8 +1135,8 @@ call site in the image block; `native/nativeui/workbench/features/linkpreview/vi
   does not cover it — but it is the one place the app answers "loading" with
   motion instead of shape.
 - **No skeleton for lists that load**: the backlinks sheet shows a hint line and
-  the search pane shows nothing while its first results arrive. Both have a known
-  row shape and could wear this rule; neither does.
+  the search pane shows only its "正在搜索…" section label while the first rows
+  arrive. Both have a known row shape and could wear this rule; neither does.
 
 ## 19. 标点与引用记号 / Punctuation and reference marks
 
@@ -1122,8 +1163,21 @@ preview card, which draws the rendered note.
   `theme.From(accent).Link`, tuned to ≥ 4.5:1). Wiki embeds use `![[` / `]]` as
   markers and the target/alias in link ink.
 - link source: `[`, `]`, `(` … `)` are markers when revealed; the label is link
-  ink; when not revealed, an external target gets a `↗` at **0.72 × font size**
-  after the label, with no underline.
+  ink. At rest an internal link has **no underline**; an external target gets a
+  **1 DIP hairline at 38% of the link ink, 1.5 DIP below the baseline at 15 DIP
+  type** (0.1 em, so it scales), so leaving the app is visible without shouting.
+  Hover — and the caret inside a link — lifts the ink to `LinkHover` and takes
+  the underline to full ink over **150 ms**.
+- an external target also ends with **Lucide `external-link`**, not a font
+  glyph: **0.75 em tall** (~11.25 DIP at 15), **0.18 em** after the label, its
+  box centred on the x-height's centre so the arrow's tip reaches about cap
+  height, drawn in the link ink at **85% alpha**, and lifted with the label on
+  hover. The mark's box is an inline object, so the following text keeps its
+  gap; when the link ends its block, only the gap takes width and the mark
+  hangs past the last word into the margin, so it never widens the line to make
+  room for itself. Lucide's 2.0 stroke survives the scale at about 1.1 DIP; the line-set
+  arrows tried before it (Solar `square-top-down`, `arrow-right-up`) either
+  thinned to a smudge or read as a bare tick beside 15 DIP text.
 - wiki source: `[[`, `]]` and the `|` are markers; the label is link ink. When
   not revealed the brackets are not drawn at all — a wiki link reads as its label.
 - inline code/math delimiters use the same marker ink (`codeMarker`), so the
@@ -1143,10 +1197,13 @@ markers, code panels).
   zoom. The ranks now read: marker 3.2–3.6:1 (furniture), eyebrow 4.6:1, muted
   text 4.6:1, quiet glyphs 5.0:1, primary 7.2:1 (§10) — five inks, each with a
   stated floor (`theme/ink_floor_test.go`).
-- **The external-link arrow is neither furniture nor content**: it is drawn in
-  the link span at 0.72× with underline explicitly off, so it inherits the link's
-  colour but not its underline. A reader cannot tell whether it is a mark or a
-  glyph.
+- **The external mark is neither furniture nor content**: it is Lucide's own
+  vector, parsed once and shown as a mask in the link ink at 85%, not a glyph
+  from the text face. The glyph it replaced (`↗`) inherited the type's weight
+  and hinting and read as an afterthought; the set's box-and-arrow carries the
+  same "leaves here" idea without borrowing the text's voice. It is the path,
+  not a trace of it: an early trace put the arrow's shaft on the box's top edge
+  and read as a tick beside the label.
 - **The rule is editor-only.** `previewcard` and the markdown renderer draw the
   rendered note, so a preview never shows a marker; the same note in the editor
   and in a hover preview differs by all of this furniture.
@@ -1429,6 +1486,255 @@ the sampling table, so the change is deliberate.
   not adopt it.
 
 ---
+
+
+## 24a. 滚动条 / The scrollbar
+
+**只在滚动时出现，不因为获得焦点、不因为悬停、不因为"反正有溢出"而出现。**
+
+滚动条是一条**反馈**，不是一处**状态**：它回答"内容在动，你还在原位"，回答完就该消失。
+一个有溢出但静止的列表没有任何东西要说，画一条一直在那儿的轨道只会让人以为那是内容的一部分。
+
+- 出现：滚轮/触控板使内容位移，或程序滚动（`ScrollTo`、跳转动画）；
+- 消失：位移停止后经过 `scrollbar.Indicator` 的窗口（约 700 ms，见 `muse/ui/scrollbar`）；
+- **不因焦点出现**：点进行列表不画条；键移动选择若引起滚动，则按"位移"处理，会出现；
+- **不改变布局**：条的通道是预留的，出现时不挤压内容——否则每次滚动都会让文字重排一次。
+- 唯一实现：`workbench/framework/components/scroll.QuietScroll(...)`，不要再手写 `Scrollbars(true)`。
+
+## 24b. 就地编辑 / Edit in place
+
+**改名发生在它已经在的地方，用它自己的字形和样式。** 行内文字直接变为可编辑，保留字号、字重、颜色、对齐和左侧图标；编辑状态只用**焦点环**表达，不换成另一个控件。
+
+不允许：独立输入框、弹窗字段、浮在行上的编辑层。它们把"我在改这一行的名字"变成"我在操作一个别的东西"，视觉上是一次断裂。
+
+- 行高、行背景、上下相邻行都不因编辑而变；
+- 图标与尾部标记（数字、chevron）留在原位，只有文字区域获得焦点环；
+- Enter 提交、Escape 取消、点走提交、空值回退到原名。
+
+## 24c. 按钮 / A button
+
+**优先图标；文字是辅助，或者只作为 tooltip。** 一个动作如果已有公认的图标，就不要再给它配一个文字标签——文字标签会把工具条变成一个句子。
+
+| 场景 | 表达 |
+| --- | --- |
+| 有公认图标（加号、关闭、更多、搜索） | 只画图标，文字进 tooltip |
+| 图标含义含糊（分享、导入、发布） | 图标 + 文字，文字与图标同色同号 |
+| 纯粹的场景动词（`Open in sidebar`） | 只画文字，不加图标 |
+
+判断标准不是"能不能加图标"，而是"读者是否需要被提醒这个图标是什么意思"。
+
+## 24d. 一个事实，一个推断点 / One fact, one inference
+
+**同一个事实只允许有一处推断，写成一个值传下去。** 如果两个地方各自从原始状态推算同一个结论，它们迟早不一致——而且不一致的形状通常是"看起来能用"。
+
+今天两次事故是同一个形状：
+
+- **frontmatter 泄漏**：`HideFrontmatter` 由"是否打开图片文档"这个全局标志推断，图片在屏时把 `false` 写进了下面那篇笔记的编辑器；
+- **无卡片的编辑器**：外壳用 `homeVisible` 决定"这是画布还是卡片"，内容用 `homeVisible && root != ""` 决定"画概览还是画编辑器"，两者在无 vault 时分叉，于是出现了**半透明、没有卡片、却能编辑**的页面。
+
+判据很简单：**如果"这是卡片吗"需要两处代码来回答，那就是错的设计**。应当有一处算出 `CanvasKind`、`HideFrontmatter`、`IsTab` 之类的值，其余所有地方只读这个值。
+
+配套要求（验收时必查）：**一致性测试**。例如"外壳算出的 kind 与内容算出的 kind 在九种状态下相等"，或"同一篇笔记在打开过图片 tab 前后渲染字节相同"。没有这条测试，这类 bug 只会以另一种形态回来。
+
+## 24e. 相邻的卡之间，缝是一个量 / One seam, not two
+
+**两块卡并排时，它们之间的距离是一个被定义的值，由两侧各给一半**，不是"A 的右内边距 + B 的左内边距"。
+
+这条与 §24d 同源：如果"它们之间多宽"需要两处代码来回答，就会得到两个数相加的结果，而且改一处会悄悄改掉它。左栏与页面之间的缝已经是这样修的（`PaneSeam = 8`，两侧各给 4）；右侧的属性栏当初没有并入这个规则，于是它与页面的距离是"页面的外缘留白 + 属性卡自己的边距"，比左栏那条宽出一截——同一屏里出现两种"到卡片的距离"。
+
+## 24f. 交付一个大规模视觉改动 / Delivering a large visual change
+
+规模大的视觉改动（新表面、整块重构、跨多个组件）在交付时必须附一节 **「我还不满意的地方」**，逐条写出：哪一处是妥协、缺哪个 token、参考比我们好在哪、需要什么才能修好。小改动（一个数值、一处间距、一个图标）不需要。
+
+理由不是礼貌，是**信息**：执行者处在最靠近细节的位置，比审阅者更早发现"这里将就了"。把这份清单交给审阅者，等于把最贵的判断提前；藏起来，审阅者只能从渲染里重新发现一遍，而且通常会漏。
+
+配套：这些条目应当被**记录并排期**，而不是留在消息里。当前未解决的条目记在 `docs/inspector-visual.md` §8。
+
+## 24g. 悬停显形 / Reveal on hover
+
+**一个控件可以在容器被指向或获得焦点时出现，但它的位置必须一直留着。**
+
+这是全站已经存在的惯例，不是某处的临时选择：
+
+| 表面 | 隐藏时出现的控件 |
+| --- | --- |
+| 侧栏分区标题（eyebrow） | 折叠 chevron、新建笔记 / 新建文件夹 |
+| 侧栏文件夹行 | 该文件夹的条目数 |
+| 属性面板的属性行 | `Pin`、`Hide`、移动、删除 |
+| 标签栏 | 关闭 ×（选中/悬停时更亮） |
+| 行内图标位 | 图片行的缩略图（就绪前是图标） |
+
+唯一实现：`workbench/framework/components/reveal`（`reveal.Shown(pointerInside, focusInside)` + `reveal.Control`）。
+
+## 纪律
+
+1. **占位不变**：隐藏时是 `Opacity(0) + IgnoreInput(true)`，不是从布局里拿掉。控件出现时文字**一像素都不许移动**。
+2. **焦点等同悬停**：键盘把焦点放进这一行时，控件必须出现并且**可以 Tab 到**。只认指针等于把键盘用户锁在门外。
+3. **只藏"强化"动作**：藏起来的必须是"这一行还能做更多"的动作。**主要动作不许藏**——新建按钮藏在悬停里、悬停没发生时用户找不到入口，那是把功能变成了猜谜。
+4. **藏动作，不藏状态**：显形只用于"还能做什么"，状态必须**始终可见**。例如一个属性被固定（pinned），它在静止时就该有一个安静的标记；把"已固定"藏进悬停里，等于让人在不知情的情况下改变了数据的含义。同理：已删除、已归档、已折叠、有未保存改动——这些都不是动作。
+5. **一次只亮一行**：悬停时**只有指针所在那一行**显形，不要整列都半亮（半亮读起来像禁用）。
+6. **不做自否决**：这是已有 token，不是新发明。如果一次设计里"只在悬停时出现"会让某处显得空，正确的问法是"**这个动作该不该藏**"，而不是"隐藏是不是错的"。属性面板那轮就因此把一个已有惯例当成了缺陷，改成 0.45 常亮，反而更吵。
+7. **新表面要接进来**：任何新增的行、分区、卡片，只要带"附加强化动作"，默认就该用 `reveal.Control`，并在测试里断言"静止时不可见、悬停时可见、占位不变"。
+
+## 24h. 优化日志 / The optimisation log
+
+**视觉优化不是一个分析换一次修改，而是一条不断追加的记录。**
+
+每次对一个表面做视觉对齐，都往 `docs/visual-consistency-log.md` 追加一条：日期、表面、这一轮发现了什么、改了什么、**留下了什么**、下一轮要做什么。旧的条目**不改写**，只追加。
+
+理由：同一个表面会被反复审视（一次抓结构、一次抓配色、一次抓交互），把过程写成"当前最佳答案"会丢掉**为什么当时那么决定**。而下一轮的人——往往是几周后的自己——需要的正是那个理由。
+
+配套：单个表面如果值得展开（有方法、有对照表），另写一份案例文档；日志里只放**一行摘要 + 链接**。
+
+## 24i. 弹层不得遮挡锚点 / A popover never covers what opened it
+
+**弹出物的出现不能盖住触发它的东西。** 文本补全不能盖住正在输入的那几个字，链接预览卡不能盖住被悬停的链接，锚定到按钮的菜单不能盖住那个按钮。
+
+理由：锚点是**读者的上下文**。盖住它，读者就失去"我正在哪儿、我在操作什么"的参照；补全尤其致命——你正在看自己打的 `[[`，面板却把它挡住了。
+
+规则：
+
+1. **矩形不相交**：锚点的矩形与弹层的矩形**不得相交**（测试断言，而不是目测）。
+2. **留一个 gap**：弹层与锚点之间留 4–8 DIP，具体值由家族定义（picker 用 4）。
+3. **优先下方，放不下就上方**。§24l 之后，"放不下"不再直接等于覆盖：贴着文字出现的浮层**先把高度压到该侧空间**，且**压后的高度吸附到整行边界**（`fixed + n·rowH`，余量留给页面），列表自己滚动；只有连最小面板（内距 + 一行）都放不下时才是例外，而且此时锚点所在的**整行**都必须可见，不是"一半"。
+4. **锚点随内容移动时，弹层跟随**（滚动、换行、光标移动），不是"打开时算一次"。
+5. **不要用"居中于锚点"来定位**：那必然遮挡。水平方向可以居中于锚点，垂直方向必须是"外侧"。
+
+这条是补全面板和 link preview card 共同踩过的：两者都把弹层画在锚点正上方/正中。记录在这里，下次做任何"贴着某个东西出现"的表面，先读这一条。
+
+## 24j. 悬浮层的边界是窗口，不是页面 / A floating surface lives over the window
+
+**浮起来的表面可以越出 page 卡片，落在画布、侧栏或右栏之上。**
+
+页面卡是"文档"的容器，不是"界面"的容器。补全、预览卡、菜单、轨道面板都是**窗口级的层**：它们盖在页面之上，也可以盖在侧栏之上——只要 z 顺序正确（`zlayers` 的 overlays 一档），读者的注意力不会因为"它跨过了一条缝"而中断。
+
+反面做法（曾经出现过）：把弹层夹在页面矩形内，于是靠近页面右沿时它被迫缩窄或翻转，而右边明明有整块侧栏可以放。
+
+规则：
+
+1. **夹紧的边界是窗口**（`WindowEdgeInset` / `CanvasInset`），不是页面卡；
+2. **可以横跨**页面与侧栏的缝，此时它自身的阴影和发丝边要保证边界清楚；
+3. **z 顺序**在 overlays 一档，必须高于页面 chrome 与侧栏；
+4. **不与锚点相交**（§24i）优先于本条：先确保锚点可见，再决定越界到哪一侧。
+
+## 24k. 滚轮属于最上层 / The wheel belongs to the top
+
+**指针在哪个表面之上，滚轮就归哪个表面。** 浮层滚动后不得把剩余的位移传给它下面的页面。
+
+这是一条**结构性**规则，不是每个表面的礼貌：一旦传导，读者在浮层里滚到底，页面会在背后偷偷移动，回来时已经找不到原位。
+
+- 浮层（预览卡、picker、菜单、属性栏、搜索面板）**吞掉**滚轮，即使自己没有溢出——差值为零也不传给下面；
+- 浮层没有溢出时，滚轮应**什么也不做**（而不是穿透）；
+- **唯一例外：轨道的展开 pane**——它贴在页面右沿、是页面的附属察看器，滚动它时页面随之滚动是期望行为，因为它展示的就是页面内容。这个例外必须写在代码注释里，避免被当成遗漏。
+
+## 24l. 锚点对齐与"不盖住输入行" / Anchor alignment
+
+补全、菜单这类贴着文字出现的浮层：
+
+1. **左沿对齐 token 的起点**（而不是水平居中）。这是业界惯例（编辑器补全、系统菜单），因为读者从左往右读，浮层的左沿与触发它的文字左沿对齐时，视线不需要重新定位；
+2. 空间不足时才水平夹紧到窗口；
+3. **永远不要盖住正在输入的那一行**——宁可把列表改矮（自己的滚动），也不要把锚点让出去。§24i 的"两半可见"是最后手段，不是第一选择。改矮的高度按**整行**取（`fixed + n·rowH`，余量属于页面），滚动列表的末行不得被面板自己的边切半。
+
+## 24m. 光标：动则实，静才眨 / The caret is solid while it moves
+
+**意图 / Intent** — 一个正在移动的光标是**实心**的；闪烁是**静止**的状态。正在打字、按键、拖选、滚动，或正被平滑光标 / Vim 滑行 / 输入法带着走时，看到一条稳定的线；它停下之后，闪烁才开始。
+
+**When** — 光标被键入、按键、拖选、滚动、Vim 块滑行、平滑光标插值或输入法 composition 携带。**不用于**结构性表格边界光标和行选择光标：它们另画自己的实心线，不闪。
+
+**Form** — 从静止的那一刻起 **530 ms**（`feedback.CaretBlinkPeriod`）内 alpha 恒为 **1**，不跑相位；到点后进入原有闪烁（亮 530 / 暗 530），`CursorFade` 仍在两个眨边上做 **120 ms** 的 `CaretFadeOpacity`。只有一个静止时钟 `caretStillSince`；下列任一输入把它拨到 now：**offset 变、绘制矩形变（文档坐标）、视口 scroll 变、有 caret travel（平滑光标 / Vim slide / composition）、编辑 commit / 表格事务、非重复的 selection 变更、pointer press**。点击落在光标原 offset（同一位置再选一次）也算一次新落点，实心一个周期；offset 变而矩形不变、或矩形变而 offset 不变，都算动。失焦不画，回焦为实心一个周期。
+
+**Where** — `native/nativeui/workbench/features/editor/caret_still.go`：`restartCaretStill` / `caretRest` / `observeCaret` / `forgetCaretFrame`；`feedback.CaretOpacity` / `feedback.CaretNextRedraw`；`paint.go:paintCaret`；复位在 `history_host.go:commit`、`table_host.go:Apply`、`editor_api.go:updateSessionSelection`、`input_production.go:press`。测试：`caret_still_test.go`、`feedback/caret_fade_test.go`。
+
+**Divergence** — 表格边界光标与行选择光标不经过这条时钟；`virtual_view.go` 还有一处 `c.After` 用同一时钟排帧，与 painter 的 `p.After` 重复（最多多一帧）。
+
+## 24n. 回家的拖拽不设欢迎 / A drag going home is a no-op
+
+**意图 / Intent** — 一件东西被拖回它出发的表面，对那个表面是**无操作**：不出现任何"可以放在这里"的到达指示（底色提亮、落点带、插入条）。指示是给**外来**的搬运物的；自己家族的搬运有自己的语言（tab 回栏是缝指示，不是欢迎带），第一帧就亮了又取消的指示比没有更糟——它读作一次拒绝，而不是一次等待。
+
+**When** — 拖拽源与落点同源：tab 拖回自己的 tab 栏、文件夹行拖回自己的树、块拖回自己的文档。**不用于**拖到**别的**窗口的同族表面——那是搬家，不是回家，要照常欢迎。
+
+**Form** — 判断依据是搬运值的**来源**（`Carried.From`），不是本地的拖拽状态：拖起的第一帧，本地状态常常还没跟上（会话尚未 Track），用它守卫就会亮一帧再取消。来源相同 → 不画任何到达指示；落点语义仍由各自的缝/插入逻辑表达。
+
+**Where** — `framework/dnd.Over`（来源窥视）；`features/tabs/view.go` 的条带落点带条件。测试：`dnd_test.go`。
+
+**Divergence** — 回家投放仍然可以**改变位置**（tab 回栏落在缝里是重排）：无操作指的是**指示**，不是结果——结果由家族自己的落点语言给。
+
+## 24o. 物动作与形态动作 / Referent actions and reference actions
+
+**意图 / Intent** — 拖拽携带的从来不是"那个文件",而是**指向它的引用**:文件行、overview 卡、tab 是同一指向物的不同形态。动作因此分两类:**指向物动作**(trash、archive、改 type、move、rename——定义一次,挂在路径上)与**形态动作**(关 tab、取消固定——只作用于引用形态)。指向物动作写一次,所有引用形态自动拥有;这条分工正是 §24n("回家不设欢迎")的全局版。
+
+**一个东西是不是引用:三条件全中才是** — ① 独立身份(引用有自己的生命周期:关 tab 文件还在);② 表面作用域(引用活在某个表面里:tab 活在窗口、卡活在查询结果);③ 可多实例(同一指向物可同时有多个该形态)。树文件夹行三条全不中——它是持久结构,**接收**物动作的落点,不是搬运物。
+
+**规则** —
+
+1. **非破坏性指向物动作,全形态通行**。archive、改 type、move、rename:tab 拖进 Archive 归档文件,卡片拖进 type 行改类型,搜索结果拖去任何地方——指向物动作可逆,引用形态自己会跟着状态走。
+2. **破坏性指向物动作,只接主要引用**。主要引用 = 存在目的就是陈列指向物本身的形态(文件行、overview 卡);次要引用 = 形态服务于别的东西(tab 服务于"正在看",搜索结果服务于"查询")。tab 拖进回收 zone 是**拒绝**,不是"关 tab"也不是"删文件"——降级解释让 zone 或形态必有一个在撒谎,而拒绝有现成的语言(不亮落点带,松手无事)。想删文件有文件行和卡片,想关 tab 有关闭钮;每个动作都已有它自然的家,模糊只发生在把动作带去错误的家里。
+3. **搜索结果按次要引用处理**,但规则 1 照常。不设"唯一引用"特例:特例会把三条件判定变成三条件加一堆例外。
+4. **形态动作的落点框架里存在,界面按需接入**。关闭 zone 在框架层成立(拖 tab 进去 = 关闭),界面暂未使用;接入时它属于形态动作,与物动作落点互不越界。
+
+**机制** — `dnd.Item` 已携带区分:ID 指向物、Tab 引用自己、From 来源家族。破坏性落点以 `Zone.SourceFamilies` 声明接受的主要引用家族;全文见 `docs/drag-and-drop.md`。
+
+**Divergence** — 目前界面接入的物动作落点(archive、type 行、文件夹 move)全部规则 1;规则 2 的第一个消费者是尚未实现的回收 zone。
+
+## 24p. 文件夹作用域框的几何 / The folder scope's frame
+
+**意图 / Intent** — 拖拽作用域框(悬停文件夹时亮起的虚线框)的三条边各有唯一、有名字的定义。它的几何曾经三轮从文字描述重推,每轮差 8~16px——宽度没有"大概对",只有钉死的锚点。
+
+**Form** —
+
+- **左沿** = 列左缘 `+ depth×rowIndent`(chevron 列:顶层文件夹=树的左缘,每深一层缩进一步)。没有基础内距——不是图标列(`+8+depth×rowIndent`),那个 8 曾让顶层框凭空缩进一截。
+- **右沿** = 列右缘 `− rowWashInset`(与行的选区洗底共用的右侧留白)。
+- **高** = 文件夹的可见身体:展开=自己的行+子树行,收起=单行。展开/收起只变高度,框不横跳。
+- **左沿同时是命中沿**:zone 的命中区经 `DropClip` 收窄到框自己画的范围——指针落在框左侧的槽沟里,判定归**包着它的那一层**(按 indent 横向定层,不是只按高度)。行的带状判定同样:收起文件夹行在自身 indent 列以左不接 drop。
+
+**Where** — `features/sidebar/view.go`:展开文件夹容器的 `DrawOver`(画自己的身体框)与收起文件夹行的 `DrawOver`(行靶);两处共用同一对左右沿定义。
+
+**Divergence** — 作用域在文件夹行之间转移的过渡动画悬置(backlog §八,mygo 投递空窗);悬停子文件行时由容器代答(子文件行不设 zone)。
+
+## 24q. 滚动的页面不给表面姿态 / A scrolling page grants no poses
+
+**意图 / Intent** — 页面滚动时,滑过静止指针的表面保持**静息形态**:hover 抬起这类 transform 姿态不启动。一个姿态在动画的每一帧都会全量重画它附着的整个子树的文字(mygo 悬置:backlog §九,静止的非零 pose 也逐帧付 ~5ms),而滚动恰恰让 hover 进出最频繁——卡从指针下滑过,每次进出重启一次 150ms 的抬起,帧帧 ~25ms,滚动于是发抖。抬起的语义是"指针在这里"的一次**陈述**,滚动中的掠过不是陈述,是噪声——不抬反而更安静。
+
+**Form** — 判断依据是页面的**运动状态**,不是指针:`GridState.Scrolling` 记录 scroll.Y 的最近一次移动,移动后 200ms 滑行尾内视为"滚动中"(与滚动条显隐同一族:条属于滚轮,不属于指针)。滚动中卡不 pose(`Surface.Lift` 置 false,连 shadow 换装一起收);静止后恢复,指针的下次进入照常抬起。首帧不算滚动(没有运动就没有尾)。
+
+**Where** — `features/vaulthome/grid.go`(`GridState.Scrolling`、`gridScrollQuiet`);`view.go` 的 `gridView`(算 `still`)经 `noteCard` 传入 `previewcard`。基准与契约测试:`hover_lift_test.go`(`BenchmarkHomeScrollHover` 四场景 + `TestTheCardsKeepTheirRestPoseWhileThePageScrolls`)。
+
+**Divergence** — 静止悬停(动画中/后)的重画代价仍在,等 mygo 修复(backlog §九)后 gate 可撤;sidebar 拖拽中的滑动抑制是另一条(`HoverSuppressed`,§24p 前身),那条管拖拽,这条管滚轮。
+
+## 图标来源 / Where an icon comes from
+
+**图标不自绘，除非确实没有可用的；字体字形和 emoji 不算图标。**
+
+1. 先用现有集合：Solar 线性（`native/nativeui/workbench/framework/components/icons/solar.go`）、Lucide
+   （目录表），以及我们已经拥有的 Nucleo 语汇标记。加一个 id 到表里，而不是在调用点画路径。
+2. 一个集合里有同义项就用同义项，不要为「更像」而手画——手画的图形没有网格、没有统一的线宽与圆角，
+   在 14–16 DIP 下最先露出破绽。
+3. 确实要新画时，先写清为什么 A/B 集合都没有，再按网格/线宽/圆角规格画，并放进集合表里（不要内联在调用点）。
+4. **不要用字体字形或 emoji 顶替图标**：字形会继承字体的重量、度量与 hinting，换字体会变形；
+   emoji 的绘制由系统决定，颜色、基线、大小都不受我们控制。
+5. 需要「临时」标记（例如试做阶段）时，用集合里的近似项，而不是画一个新的：近似项至少是同一个语汇。
+
+**一张位图就是它自己的标记 / A raster picture is its own mark.** 侧栏行和标签页
+的 14 DIP 图标槽里，位图笔记画一张 cover 裁成正方形的缩略图，圆角 3 DIP
+（`size / 4.67`），边上一条 0.5 DIP 的发丝线（`PaperBorder`）；像素未就绪或解码失败时
+才退回原来的字形。SVG 与 PDF 不缩略：一张图或一页纸不是照片，而且为每一行
+栅格化正是字形替你省下的成本。实现只有一处：
+`native/nativeui/workbench/framework/components/thumbnail`，尺寸是参数。
+
+### 线宽与尺寸 / Stroke against size
+
+小图标不能沿用大图标的线宽。24 网格上的 1.5 描边在 11 DIP 上只剩 **0.69 DIP（2x 下 1.4 px）**，
+抗锯齿会把它磨灰；同一条线在 20 DIP 上还有 1.25 DIP，足够立住。
+
+| 展示尺寸 | 建议线宽（24 网格） | 实际描边 |
+| --- | --- | --- |
+| ≤ 12 DIP | **2.0** | 0.9–1.0 DIP |
+| 13–18 DIP | 2.0（或 1.75） | 1.1–1.5 DIP |
+| ≥ 20 DIP | 1.5–2.0 | 1.25+ DIP |
+
+因此 `plus`、`x`、`chevron-down` 这类在 tab 栏和侧栏里以 11–14 DIP 出现的小标记，
+要用 **Lucide 的 2.0 版本按 id 注册**（`plus-mark`、`x-mark`、`chevron-down-mark`），
+而不是让它们跟随 Solar 线性的 1.5。
 
 ## 如何新增一条语义 / How to add a semantic
 

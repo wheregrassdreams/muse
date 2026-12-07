@@ -1,10 +1,10 @@
 package editor
 
 import (
-	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"muse/document/frontmatter"
 )
 
 // bindSessionAdapters connects the production presentation layer to the
@@ -93,7 +93,9 @@ func (e *Editor) resetParserForSource(source string) {
 }
 
 func (e *Editor) resetParserForChange(source string, revision uint64) {
-	frontmatterEnd := editorsource.FrontmatterEnd(source)
+	// The span owns both conventions: End is where the parser's mask stops,
+	// BodyStart is where the page's body begins.
+	frontmatterEnd := frontmatter.SpanOf(source).End
 	var imageInlines []syntax.IncrementalInline
 	if frontmatterEnd == 0 {
 		imageInlines, _ = syntax.LargeDataImageOnlySource(source)

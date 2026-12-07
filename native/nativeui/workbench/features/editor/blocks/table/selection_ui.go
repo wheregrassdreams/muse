@@ -9,6 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
 	"muse/nativeui/workbench/framework/components/grip"
+	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
 )
 
@@ -88,7 +89,7 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 }
 
 func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui.Point, frame Frame, item Table, axis table.Axis, index int, bounds ui.Rect, label string, textSize float32, accent ui.Color, dark bool) {
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		el := ui.Box(ctx.Key(tableHandleKey{frame.ScopeID, item.LineStart, axis, index})).Absolute().Left(bounds.X).Top(bounds.Y).Width(bounds.W).Height(bounds.H).
 			Label(label).Cursor(ui.CursorPointer).
 			HandleInput(func(event ui.InputEvent) bool {
@@ -127,18 +128,34 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		// row or column and shows from anywhere in it, as it always did; the
 		// plate it grows into is the pointer coming close to the strip itself.
 		hoverRow, hoverCol := HoverAxes(item, pointer)
-		hot := (axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index) &&
+		resting := (axis == table.Rows && hoverRow == index || axis == table.Columns && hoverCol == index) &&
 			!ctx.HoverSuppressed()
 		active := over && !ctx.HoverSuppressed()
 		now := ctx.Now()
-		since, growing := c.host.HandlePhase(handlePhaseKey(frame.ScopeID, item.LineStart, axis, index), active, now)
-		grow := handleGrow(since, now, growing)
-		// The strip shows whenever the pointer is in its row or column; it
-		// only leaves once the pointer has gone and the growth has settled.
-		if !hot && !over && grow <= 0 {
+		key := handlePhaseKey(frame.ScopeID, item.LineStart, axis, index)
+		// The resting state is read before the animation is chosen: the
+		// pointer's position now says whether a bar will be left behind. Only
+		// a handle with a bar to return to makes the shrink pass; one whose
+		// resting position shows no bar has nowhere to shrink to and goes in
+		// a single step. Leaving the window or a scroll region reads the same
+		// way, because the pointer is outside the bar's trigger area there.
+		target := HandleExpanded
+		if !active {
+			switch handleExitFor(resting, c.host.HandleGrowth(key, now) > 0) {
+			case handleShrink, handleStay:
+				target = HandleRest
+			default:
+				target = HandleHidden
+			}
+		}
+		since, from := c.host.HandlePhase(key, target, now)
+		if target == HandleHidden {
 			return
 		}
-		if grow < 1 {
+		grow := handleGrow(since, from, target, now)
+		// Only a mark that is on its way somewhere asks for the next frame; a
+		// strip at rest and a settled plate draw their one frame and stop.
+		if target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0 {
 			ctx.After(handleFrame)
 		}
 		el.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -182,20 +199,6 @@ func handlePhaseKey(scopeID uint64, lineStart int, axis table.Axis, index int) s
 		strconv.Itoa(int(axis)) + ":" + strconv.Itoa(index)
 }
 
-// handleGrow is how far the strip has grown into its plate: it opens over
-// handleOpen when the pointer arrives and closes over handleClose after it
-// leaves, so a sweep across the table does not leave marks behind.
-func handleGrow(since, now time.Time, growing bool) float32 {
-	if since.IsZero() {
-		return 0
-	}
-	t := float32(now.Sub(since))
-	if growing {
-		return ui.EaseOut(min(max(t/float32(handleOpen), 0), 1))
-	}
-	return 1 - ui.EaseOut(min(max(t/float32(handleClose), 0), 1))
-}
-
 func lerp(a, b, t float32) float32 { return a + (b-a)*t }
 
 func pointerForEvent(bounds, viewport ui.Rect, scrollY float32, event ui.InputEvent) Point {
@@ -209,7 +212,7 @@ func visibleHandle(r, viewport ui.Rect) bool {
 func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	x, y := viewport.X+item.Bounds.X, viewport.Y+item.Bounds.Y-scrollY
 	ctx.After(16 * time.Millisecond)
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		ui.Box(ctx.Key(tableHandleKey{scopeID, item.LineStart, drag.Axis, drag.Index})).Absolute().Left(viewport.X).Top(viewport.Y).Width(viewport.W).Height(viewport.H).
 			HandleInput(func(event ui.InputEvent) bool {
 				switch event.Kind {
@@ -255,7 +258,7 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 			gx := min(max(viewport.X+pointer.X-dx, viewport.X+8), viewport.X+viewport.W-drag.GhostW-8)
 			gy := min(max(viewport.Y+pointer.Y-scrollY-dy, viewport.Y+8), viewport.Y+viewport.H-drag.GhostH-8)
 			ghost, gw, gh := drag.Ghost, drag.GhostW, drag.GhostH
-			ui.Overlay(ctx, func() {
+			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(gx).Top(gy).
 					Width(gw).Height(gh).Opacity(handleGhostAlpha).IgnoreInput(true).
 					Draw(func(p *ui.Painter, box ui.Rect) {
@@ -298,7 +301,7 @@ func (c Component) paintHeldHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		axis = grip.Horizontal
 	}
 	accent := ctx.Theme().Accent
-	ui.Overlay(ctx, func() {
+	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		ui.Box(ctx.Key(tableHeldKey{scopeID, item.LineStart})).Absolute().
 			Left(plate.X).Top(plate.Y).Width(plate.W).Height(plate.H).IgnoreInput(true).
 			Draw(func(p *ui.Painter, box ui.Rect) {

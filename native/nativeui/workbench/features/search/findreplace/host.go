@@ -11,6 +11,9 @@ import (
 // edits through the active editor session.
 type EditorPort interface {
 	Source() string
+	// BodyStart is where the visible body begins when the frontmatter is
+	// hidden (0 when it is not); matching and replacing stay at or after it.
+	BodyStart() int
 	SetHighlights(matches []editfind.Match, selected int)
 	NavigateToRange(start, end int)
 	Focus()
@@ -70,7 +73,10 @@ func (h *Host) Invalidate() {
 // match highlights. It is safe to call once per frame; unchanged inputs do no
 // search work.
 func (h *Host) Sync() {
-	if h == nil || h.ports.Editor == nil || !h.handle.Sync(h.ports.Editor.Source()) {
+	if h == nil || h.ports.Editor == nil {
+		return
+	}
+	if !h.handle.Sync(h.ports.Editor.Source(), h.ports.Editor.BodyStart()) {
 		return
 	}
 	h.syncHighlights()

@@ -19,6 +19,12 @@ type FileSystem interface {
 	Rename(oldPath, newPath string) error
 	Copy(source, destination string) error
 	Trash(path string) error
+	// Read returns an existing file's bytes; Write replaces them in place.
+	// They are the metadata-edit pair: a note's frontmatter is mutated by
+	// reading its source, rewriting it, and writing it back — never by
+	// creating the file anew.
+	Read(path string) ([]byte, error)
+	Write(path string, content []byte) error
 }
 
 type FileMove struct {
@@ -550,4 +556,22 @@ func withinRoot(root, path string) bool {
 func isDescendant(path, parent string) bool {
 	rel, err := filepath.Rel(parent, path)
 	return err == nil && rel != "." && rel != ".." && !filepath.IsAbs(rel) && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// Read returns a vault file's bytes; Write replaces them in place. They
+// delegate to the filesystem capability, and exist on the port so the
+// note-property reconcile can hold the same capability the other file use
+// cases do.
+func (o *FileOperations) Read(path string) ([]byte, error) {
+	if o == nil || o.fs == nil {
+		return nil, errors.New("vault file operations are not configured")
+	}
+	return o.fs.Read(path)
+}
+
+func (o *FileOperations) Write(path string, content []byte) error {
+	if o == nil || o.fs == nil {
+		return errors.New("vault file operations are not configured")
+	}
+	return o.fs.Write(path, content)
 }

@@ -4,13 +4,17 @@
 package properties
 
 import (
+	"path"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/reveal"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/overflowfade"
-	appTheme "muse/theme"
+	appearance "muse/theme"
 	"muse/ui/scrollbar"
 )
 
@@ -31,16 +35,20 @@ type Field struct {
 	Key, Label, Value, DisplayValue string
 	Tags                            []string
 	Kind                            FieldKind
-	Editable                        bool
-	Removable                       bool
-	System                          bool
-	Pinned                          bool
-	Hidden                          bool
-	CanPin                          bool
-	CanHide                         bool
-	CanReorder                      bool
-	CanMoveUp                       bool
-	CanMoveDown                     bool
+	// Icon is the registered icon id the row wears. A caller that knows the
+	// document kind supplies the mark; an empty Icon keeps the field-key
+	// fallback, so a note projection is unchanged.
+	Icon        string
+	Editable    bool
+	Removable   bool
+	System      bool
+	Pinned      bool
+	Hidden      bool
+	CanPin      bool
+	CanHide     bool
+	CanReorder  bool
+	CanMoveUp   bool
+	CanMoveDown bool
 }
 
 type Backlink struct {
@@ -63,8 +71,12 @@ type ScrollPort struct {
 // SystemFields are already selected by the caller; the panel only lays them
 // out and reports user intent.
 type ViewModel struct {
-	Title, Error, EmptyMessage         string
-	DocumentType                       string
+	Title, Error, EmptyMessage string
+	DocumentType               string
+	// Media marks a media projection: the pane is named by its type, there is
+	// no frontmatter type to edit, and the overflow menu keeps only the
+	// actions a read-only document can honour.
+	Media                              bool
 	Fields, HiddenFields               []Field
 	SystemFields                       []Field
 	Summary                            []Field
@@ -117,9 +129,47 @@ type Action struct {
 	Backlink Backlink
 }
 
-func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) {
+// The panel's geometry. Every gap, inset and height is a multiple of 4; the
+// type sizes, the hairline and the radii are the documented exceptions (they
+// are optical or shape, not spacing). The row, chip and eyebrow ranks are the
+// ones docs/inspector-visual.md measures.
+const (
+	// SheetWidth is the inspector sheet's card width. It is exported because
+	// it is not only the card's own: the shell animates the sheet's span from
+	// it (Frame.InspectorWidth), so the value has this one owner and the frame
+	// carries it rather than a second 340.
+	SheetWidth        float32 = 340
+	panelHeaderHeight float32 = appearance.ChromeBand
+	panelDividerInset float32 = 12
+	panelPad          float32 = 12
+	panelPadTop       float32 = 8
+	panelPadBottom    float32 = 16
+	sectionGap        float32 = 12
+	eyebrowRowHeight  float32 = 28
+	rowHeight         float32 = 32
+	rowRadius         float32 = 7
+	rowPad            float32 = 8
+	rowGap            float32 = 8
+	actionSize        float32 = 24
+	actionRadius      float32 = 6
+	chipHeight        float32 = 22
+	chipRadius        float32 = 6
+	rowTextSize       float32 = 12.5
+	captionSize       float32 = 11
+	rowIconSize       float32 = 14
+	// labelColumnWidth is the row's label column. Values start on this line
+	// for every field, so an English label and a four-character CJK one do
+	// not push the value to two different columns.
+	labelColumnWidth float32 = 72
+	// eyebrowTextSize and eyebrowWeight are §11's eyebrow, not a local
+	// heading: 10.5 DIP at 650 in theme.Eyebrow.
+	eyebrowTextSize float32 = 10.5
+	eyebrowWeight   int     = 650
+)
+
+func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) ui.Element {
 	if handle == nil {
-		return
+		return ui.Element{}
 	}
 	model = handle.project(model)
 	t := c.Theme()
@@ -127,17 +177,21 @@ func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Ac
 	if title == "" {
 		title = locales.PropertyTitle()
 	}
-	ui.Column(c).Key("properties-panel").Fill().Background(t.Background).Children(func() {
+	var body ui.Element
+	ui.Column(c).Key("properties-panel").Fill().Children(func() {
 		renderHeader(c, model, title, dispatch)
+		panelDivider(c, t.Dark)
 		if model.Error != "" {
-			ui.Text(c, model.Error).FillWidth().Padding(8, 18).FontSize(12).TextColor(ui.Hex("#c34242")).Wrap()
+			ui.Text(c, model.Error).FillWidth().Padding(8, panelPad).FontSize(captionSize).
+				TextColor(t.Danger).Wrap()
 		}
 		if model.SourceMode {
 			renderSourceEditor(c, model, dispatch)
 			return
 		}
-		renderContent(c, model, dispatch)
+		body = renderContent(c, model, dispatch)
 	})
+	return body
 }
 
 // metadataHitHeight is the clickable height of the row's controls. The row
@@ -149,14 +203,41 @@ const metadataHitHeight = 30
 // separators between them.
 const metadataTextSize = 13
 
-// RenderSummary draws the compact document metadata row above the editor.
-// It emits navigation and editing intent without looking up document state.
+// renderMetadataHeader draws the compact document metadata row above the
+// editor. It is the page's own line, not the inspector pane; it keeps the
+// page's type size and only reports navigation and editing intent.
+
+// MetadataTextSize is metadataTextSize for a page that shares the line without
+// mounting the summary fields: the image page's backlink count and the quiet
+// readouts beside it.
+const MetadataTextSize float32 = metadataTextSize
+
 func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatch func(Action)) {
 	if handle != nil {
 		model = handle.project(model)
 	}
+	RenderMetadataLine(c, model, dispatch)
+}
+
+// MetadataInk is the quiet ink of the page's metadata line: the type, its
+// separators and the backlink count, and the readouts beside them (the image
+// page's zoom percentage). It is a text token, not a glyph one.
+func MetadataInk(dark bool) ui.Color {
+	return editorMutedColor(dark)
+}
+
+// RenderMetadataLine draws the compact document metadata row above a page:
+// the type, the separator and the backlink count, then the summary fields. It
+// emits navigation and editing intent without looking up document state.
+//
+// It is the one component that line has. A note page mounts it through
+// Host.RenderSummary; a page that is not a note (the image document) mounts it
+// directly with only BacklinkCount set. The count therefore keeps the note's
+// type size, ink and order instead of a second, hand-drawn line drifting from
+// them.
+func RenderMetadataLine(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
-	quiet := editorMutedColor(t.Dark)
+	quiet := MetadataInk(t.Dark)
 	ui.Row(c).Height(MetadataRowHeight).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center).ObserveInput(func(event ui.InputEvent) {
 		if model.EditingLocation == "summary" && event.Kind == ui.InputKeyDown && event.Key == ui.KeyEscape {
 			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: model.EditingKey})
@@ -212,74 +293,102 @@ func renderMetadataHeader(c *ui.Context, handle *state, model ViewModel, dispatc
 	})
 }
 
+// renderHeader is the pane's own 44 DIP band: the inspector's identity at the
+// sidebar's rank, the type control, and the overflow menu. It is not a card
+// header and it keeps the tab strip's band height, so the sheets start level.
 func renderHeader(c *ui.Context, model ViewModel, title string, dispatch func(Action)) {
 	t := c.Theme()
-	ui.Row(c).Height(70).Shrink(0).Padding(0, 20).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, title).FontSize(18).FontWeight(600).TextColor(t.Text)
-		ui.Spacer(c)
+	ui.Row(c).Key("properties-header").Height(panelHeaderHeight).Shrink(0).
+		Padding(0, panelPad).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, title).FontSize(13).FontWeight(500).
+			TextColor(appearance.SidebarText(t.Dark)).SingleLine().Ellipsis("…").Grow(1)
 		if model.SourceMode {
 			propertyButton(c, locales.PropertyBackToProperties(), func() {
 				dispatchAction(dispatch, Action{Kind: ReturnToProperties})
 			})
-		} else {
-			typeButton := ui.ButtonBase(c).Height(34).Padding(0, 14).Radius(17).
-				Background(propertyCardColor(t)).Label(locales.PropertyEditType())
+		} else if !model.Media {
+			typeButton := ui.ButtonBase(c).Height(28).Padding(0, 8).Gap(4).Radius(7).
+				Background(t.Surface).Label(locales.PropertyEditType())
+			if typeButton.Hovered() {
+				typeButton.Background(t.SurfaceHover)
+			}
 			typeButton.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: "type"}) })
 			typeButton.Children(func() {
-				ui.Text(c, locales.PropertyEditType()).FontSize(13).FontWeight(500).TextColor(t.Text)
+				ui.Icon(c, componenticons.Type()).Size(rowIconSize, rowIconSize).TextColor(t.TextMuted)
+				ui.Text(c, locales.PropertyEditType()).FontSize(rowTextSize).FontWeight(500).TextColor(t.Text)
 			})
 		}
-		menu := ui.ButtonBase(c).Size(26, 26).Radius(6).Padding(0).Label(locales.PropertyMenu())
+		menu := ui.ButtonBase(c).Size(28, 28).Radius(7).Padding(0).
+			Label(locales.PropertyMenu()).Tooltip(locales.PropertyMenu())
 		if menu.Hovered() {
 			menu.Background(t.SurfaceHover)
 		}
 		menu.Menu(func(m *ui.Menu) {
-			if m.Item(locales.PropertyAdd()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenAddForm})
+			// A media document has no frontmatter to add to, migrate or edit as
+			// YAML. The projection says so; the header does not inspect a path.
+			if !model.Media {
+				if m.Item(locales.PropertyAdd()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenAddForm})
+				}
+				if m.Item(locales.PropertyMigrationPreviewMenu()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenMigrationPreview})
+				}
+				if m.Item(locales.PropertyYAMLSource()).Chosen() {
+					dispatchAction(dispatch, Action{Kind: OpenSource})
+				}
+				m.Separator()
 			}
-			if m.Item(locales.PropertyMigrationPreviewMenu()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenMigrationPreview})
-			}
-			if m.Item(locales.PropertyYAMLSource()).Chosen() {
-				dispatchAction(dispatch, Action{Kind: OpenSource})
-			}
-			m.Separator()
 			if m.Item(locales.PropertyCloseSidebar()).Chosen() {
 				dispatchAction(dispatch, Action{Kind: ClosePanel})
 			}
 		})
-		menu.Children(func() { ui.Icon(c, componenticons.More()).Size(16, 16).TextColor(t.TextMuted) })
+		menu.Children(func() {
+			ui.Icon(c, componenticons.More()).Size(16, 16).TextColor(t.TextMuted)
+		})
 	})
 }
 
-func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func panelDivider(c *ui.Context, dark bool) {
+	ui.Row(c).FillWidth().Shrink(0).Padding(0, panelDividerInset).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Background(appearance.Divider(dark))
+	})
+}
+
+func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Element {
 	t := c.Theme()
 	var fallback ui.ScrollState
 	scroll := model.Scroll.state
 	if scroll == nil {
 		scroll = &fallback
 	}
-	showScrollbar := model.Scroll.state != nil && model.Scroll.Indicator != nil &&
-		model.Scroll.Indicator.Visible(c.Now(), model.Scroll.state.X, model.Scroll.state.Y)
-	if showScrollbar {
-		c.After(model.Scroll.Indicator.Remaining(c.Now()))
+	var fallbackIndicator scrollbar.Indicator
+	indicator := model.Scroll.Indicator
+	if indicator == nil {
+		indicator = &fallbackIndicator
 	}
-	panel := ui.Scroll(c).Fill().TrackScroll(scroll).Scrollbars(showScrollbar).Children(func() {
-		ui.Column(c).FillWidth().Padding(0, 18, 24, 18).Gap(10).Children(func() {
-			if len(model.Summary) > 0 {
-				renderSummary(c, model.Summary, model, dispatch)
-			}
-			if len(model.Fields) == 0 && len(model.HiddenFields) == 0 && len(model.SystemFields) == 0 && len(model.Backlinks) == 0 && !model.AddOpen {
+	panel := scrollui.QuietScroll(c, scroll, indicator).Fill().Children(func() {
+		ui.Column(c).FillWidth().Padding(panelPadTop, panelPad, panelPadBottom, panelPad).
+			Gap(sectionGap).Children(func() {
+			empty := len(model.Fields) == 0 && len(model.HiddenFields) == 0 &&
+				len(model.SystemFields) == 0 && len(model.Backlinks) == 0 && !model.AddOpen
+			if empty {
 				message := model.EmptyMessage
 				if message == "" {
 					message = locales.PropertyNoValue()
 				}
-				ui.Column(c).FillWidth().MinHeight(72).Center().Padding(18).Radius(18).Background(propertyCardColor(t)).Children(func() {
-					ui.Text(c, message).FontSize(13).TextColor(t.TextMuted).Wrap()
-				})
+				renderEmpty(c, t, message)
 			}
-			for _, field := range model.Fields {
-				renderField(c, field, model, dispatch)
+			if len(model.Fields) > 0 {
+				// The pane's 44 DIP band already names this group. A second
+				// eyebrow here would either repeat "Properties" or read as
+				// another property ("Note 5"), so the rows begin under the
+				// divider; the named sections below are the ones that need a
+				// label of their own.
+				ui.Column(c).FillWidth().Gap(0).Children(func() {
+					for _, field := range model.Fields {
+						renderField(c, field, model, dispatch)
+					}
+				})
 			}
 			renderBacklinks(c, model.Backlinks, dispatch)
 			if len(model.HiddenFields) > 0 || len(model.SystemFields) > 0 {
@@ -290,133 +399,286 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			}
 		})
 	})
-	panel = overflowfade.Attach(panel, scroll, t.Background, overflowfade.SmallReach)
+	return overflowfade.Attach(panel, scroll, appearance.Paper(t.Dark), overflowfade.SmallReach)
 }
 
-func renderSummary(c *ui.Context, fields []Field, model ViewModel, dispatch func(Action)) {
-	t := c.Theme()
-	ui.Row(c).FillWidth().MinHeight(36).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-		for _, field := range fields {
-			field := field
-			if field.Editable {
-				b := ui.ButtonBase(c).Label(locales.PropertyEditLabel(field.Key)).Height(30).Padding(0, 6).Radius(5)
-				if b.Hovered() {
-					b.Background(t.SurfaceHover)
-				}
-				b.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: field.Key}) })
-				b.Children(func() { renderFieldValue(c, field, true) })
-			} else {
-				renderFieldValue(c, field, true)
-			}
+// sectionHeader is the eyebrow row that names a group: 10.5/650 quiet ink in
+// a 28 DIP row, with the group's count in the number rank at the far end.
+func sectionHeader(c *ui.Context, t *ui.Theme, label string, count int) {
+	ui.Row(c).FillWidth().Shrink(0).Height(eyebrowRowHeight).Padding(0, rowPad).
+		AlignItems(ui.Center).Children(func() {
+		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.Eyebrow(t.Dark)).
+			SingleLine().Ellipsis("…").Grow(1)
+		if count > 0 {
+			ui.Text(c, strconv.Itoa(count)).FontSize(captionSize).FontWeight(400).
+				TextColor(t.TextMuted).Shrink(0)
 		}
 	})
 }
 
+// renderField is one 32 DIP property row: its leading mark, its quiet label,
+// its value, and its controls revealed on hover with their space kept.
 func renderField(c *ui.Context, field Field, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
 	editing := model.EditingKey == field.Key && field.Editable
-	ui.Column(c).Key("property-card-"+field.Key).FillWidth().MinHeight(64).Gap(8).Padding(18, 22).Radius(20).Background(propertyCardColor(t)).Children(func() {
+	row := ui.Row(c).Key("property-row-"+field.Key).FillWidth().Height(rowHeight).Shrink(0).
+		Radius(rowRadius).Padding(0, rowPad).Gap(rowGap).AlignItems(ui.Center)
+	hovered := row.Hovered()
+	if hovered {
+		row.Background(appearance.RowHover(t.SurfaceHover))
+	}
+	row.Children(func() {
+		ui.Icon(c, fieldGlyph(field)).Size(rowIconSize, rowIconSize).Shrink(0).
+			TextColor(appearance.SidebarIconQuiet(t.Dark))
+		ui.Text(c, field.Label).FontSize(rowTextSize).FontWeight(450).
+			TextColor(appearance.SidebarTextQuiet(t.Dark)).SingleLine().Ellipsis("…").
+			Width(labelColumnWidth).Shrink(0)
 		if editing {
-			ui.Text(c, field.Label).FontSize(14).TextColor(t.TextMuted)
 			renderEditor(c, field, model.Draft, dispatch)
 			return
 		}
-		stacked := field.Kind == Date || field.Kind == Structure || len([]rune(fieldDisplay(field))) > 26
-		content := func() {
-			ui.Text(c, field.Label).FontSize(14).TextColor(t.TextMuted).Shrink(0)
-			if field.Editable {
-				value := ui.ButtonBase(c).Key("property-value-" + field.Key).Label(field.Label + " " + fieldDisplay(field)).Grow(1).MinWidth(0).MinHeight(28).Padding(0).Justify(ui.Start)
-				value.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: field.Key}) })
-				value.Children(func() { renderFieldValue(c, field, false) })
-			} else {
-				renderFieldValue(c, field, false)
-			}
-		}
-		if stacked {
-			ui.Column(c).FillWidth().Gap(8).Children(content)
+		if field.Editable {
+			value := ui.ButtonBase(c).Key("property-value-" + field.Key).
+				Label(field.Label + " " + fieldDisplay(field)).
+				Grow(1).MinWidth(0).Height(rowHeight).Padding(0).Justify(ui.Start).Clip()
+			value.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: field.Key}) })
+			value.Children(func() { renderPanelValue(c, field) })
 		} else {
-			ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(content)
+			ui.Row(c).Grow(1).MinWidth(0).Height(rowHeight).AlignItems(ui.Center).Clip().
+				Children(func() { renderPanelValue(c, field) })
 		}
-		if !field.System {
-			renderFieldActions(c, field, dispatch)
-		}
+		renderFieldActions(c, field, dispatch, hovered, row.FocusWithin())
 	})
 }
 
+// renderPanelValue is a property's value at the row's own type rank: tags as
+// mode-height chips, an empty value in the quiet ink, everything else on one
+// line so the row keeps its 32 DIP height.
+func renderPanelValue(c *ui.Context, field Field) {
+	t := c.Theme()
+	value := fieldDisplay(field)
+	if field.Kind == List && len(field.Tags) > 0 {
+		ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
+			for _, tag := range field.Tags {
+				chip := ui.Row(c).Height(chipHeight).Radius(chipRadius).Padding(0, 8).
+					AlignItems(ui.Center).Shrink(0).Background(t.Surface)
+				chip.Children(func() {
+					ui.Text(c, tag).FontSize(captionSize).FontWeight(500).TextColor(t.Text).
+						SingleLine()
+				})
+			}
+		})
+		return
+	}
+	if value == "" {
+		ui.Text(c, locales.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
+			TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+		return
+	}
+	ui.Text(c, value).FontSize(rowTextSize).FontWeight(500).TextColor(t.Text).
+		SingleLine().Ellipsis("…")
+}
+
 func renderEditor(c *ui.Context, field Field, value string, dispatch func(Action)) {
+	t := c.Theme()
 	if field.Kind == Boolean {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			propertyButton(c, "true", func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "true"}) })
-			propertyButton(c, "false", func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "false"}) })
-			propertyButton(c, locales.CommonCancel(), func() { dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key}) })
+		ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
+			propertyChip(c, "true", func() {
+				dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "true"})
+			})
+			propertyChip(c, "false", func() {
+				dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "false"})
+			})
+			rowAction(c, t, componenticons.Close(), locales.CommonCancel(), false, func() {
+				dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key})
+			})
 		})
 		return
 	}
 	draft := value
-	ui.Row(c).FillWidth().Gap(5).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 		input := ui.TextInput(c.Key("property-edit-"+field.Key), &draft).Grow(1).MinWidth(0).
+			Height(28).FontSize(rowTextSize).Padding(0, 4).BorderWidth(0).
 			Placeholder(locales.PropertyListPlaceholder()).Label(field.Label).AutoFocus().
 			OnSubmit(func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) })
 		_ = input
 		if draft != value {
 			dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
 		}
-		propertyButton(c, locales.CommonSave(), func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) })
-		propertyButton(c, locales.CommonCancel(), func() { dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key}) })
+		rowAction(c, t, componenticons.Check(), locales.CommonSave(), false, func() {
+			dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft})
+		})
+		rowAction(c, t, componenticons.Close(), locales.CommonCancel(), false, func() {
+			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key})
+		})
 	})
 }
 
-func renderFieldActions(c *ui.Context, field Field, dispatch func(Action)) {
-	if !field.CanPin && !field.CanHide && !(field.CanReorder && (field.CanMoveUp || field.CanMoveDown)) && !field.Removable {
+// renderFieldActions is the row's trailing cluster. It always occupies its
+// width; it only paints and takes input when the row is hovered (or the field
+// is being edited), so a value never shifts as the pointer crosses it.
+func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), pointerInside, focusInside bool) {
+	count := fieldActionCount(field)
+	if count == 0 {
 		return
 	}
-	ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
-		if field.CanPin {
-			label := locales.PropertyPin()
-			if field.Pinned {
-				label = locales.PropertyUnpin()
+	t := c.Theme()
+	bandWidth := float32(count)*actionSize + float32(count-1)*4
+	band := ui.Row(c).Shrink(0).Width(bandWidth).Height(actionSize).Gap(4).
+		AlignItems(ui.Center).Justify(ui.End)
+	shown := reveal.Shown(pointerInside, focusInside)
+	permanentPin := field.Pinned && field.CanPin
+	band.Children(func() {
+		if permanentPin {
+			// The pin is state, not an affordance: it keeps one quiet mark at
+			// the trailing edge whether or not the row is shown. The rest of
+			// the cluster still waits for the pointer or focus.
+			if rest := fieldActionCount(field) - 1; rest > 0 {
+				restBand := ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center)
+				restBand.Children(func() {
+					fieldActionButtons(c, t, field, dispatch, false)
+				})
+				reveal.Control(restBand, shown)
 			}
-			propertyButton(c, label, func() { dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key}) })
+			pinnedControl(c, t, field, dispatch)
+			return
 		}
-		if field.CanHide {
-			label := locales.PropertyHideFromSummary()
-			if field.Hidden {
-				label = locales.PropertyShow()
-			}
-			propertyButton(c, label, func() { dispatchAction(dispatch, Action{Kind: ToggleHidden, FieldKey: field.Key}) })
+		fieldActionButtons(c, t, field, dispatch, true)
+	})
+	if !permanentPin {
+		reveal.Control(band, shown)
+	}
+}
+
+// fieldActionButtons adds the row's action buttons in reading order. Pin is
+// omitted for a pinned field, whose permanent quiet mark is its own control.
+func fieldActionButtons(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action), includePin bool) {
+	if includePin && field.CanPin {
+		label := locales.PropertyPin()
+		rowAction(c, t, componenticons.Pin(), label, false, func() {
+			dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
+		})
+	}
+	if field.CanHide {
+		label := locales.PropertyHideFromSummary()
+		glyph := componenticons.EyeOff()
+		if field.Hidden {
+			label = locales.PropertyShow()
+			glyph = componenticons.Eye()
 		}
-		if field.CanReorder && field.CanMoveUp {
-			propertyButton(c, "↑", func() { dispatchAction(dispatch, Action{Kind: MoveFieldUp, FieldKey: field.Key}) })
-		}
-		if field.CanReorder && field.CanMoveDown {
-			propertyButton(c, "↓", func() { dispatchAction(dispatch, Action{Kind: MoveFieldDown, FieldKey: field.Key}) })
-		}
-		if field.Removable {
-			propertyButton(c, locales.PropertyDelete(), func() { dispatchAction(dispatch, Action{Kind: DeleteField, FieldKey: field.Key}) })
-		}
+		rowAction(c, t, glyph, label, false, func() {
+			dispatchAction(dispatch, Action{Kind: ToggleHidden, FieldKey: field.Key})
+		})
+	}
+	if field.CanReorder && field.CanMoveUp {
+		rowAction(c, t, componenticons.ArrowUp(), locales.PropertyMoveUp(), false, func() {
+			dispatchAction(dispatch, Action{Kind: MoveFieldUp, FieldKey: field.Key})
+		})
+	}
+	if field.CanReorder && field.CanMoveDown {
+		rowAction(c, t, componenticons.ArrowDown(), locales.PropertyMoveDown(), false, func() {
+			dispatchAction(dispatch, Action{Kind: MoveFieldDown, FieldKey: field.Key})
+		})
+	}
+	if field.Removable {
+		rowAction(c, t, componenticons.Trash(), locales.PropertyDelete(), false, func() {
+			dispatchAction(dispatch, Action{Kind: DeleteField, FieldKey: field.Key})
+		})
+	}
+}
+
+// pinnedControl is the permanent pin mark: one quiet glyph at the row's
+// trailing edge, clickable to unpin, never a badge and never the accent.
+func pinnedControl(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action)) {
+	pin := ui.ButtonBase(c).Size(actionSize, actionSize).Shrink(0).Padding(0).
+		Radius(actionRadius).Label(locales.PropertyUnpin()).Tooltip(locales.PropertyUnpin()).
+		Cursor(ui.CursorPointer)
+	if pin.Hovered() {
+		pin.Background(t.SurfaceHover)
+	}
+	pin.OnClick(func() {
+		dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
+	})
+	pin.Children(func() {
+		ui.Icon(c, componenticons.Pin()).Size(rowIconSize, rowIconSize).
+			TextColor(pinnedMarkInk(t.Dark))
 	})
 }
 
-func renderFieldValue(c *ui.Context, field Field, compact bool) {
-	t := c.Theme()
-	renderFieldValueColor(c, field, compact, t.Text)
-}
-
-func renderMetadataSummaryValue(c *ui.Context, field Field) {
-	renderFieldValueSized(c, field, metadataTextSize, editorMutedColor(c.Theme().Dark))
-}
-
-func editorMutedColor(dark bool) ui.Color {
-	muted := appTheme.EditorColors(dark).Muted
-	return ui.RGBA(muted.R, muted.G, muted.B, float32(muted.A)/255)
-}
-
-func renderFieldValueColor(c *ui.Context, field Field, compact bool, valueColor ui.Color) {
-	fontSize := float32(14)
-	if compact {
-		fontSize = 12
+// fieldActionCount is how many 24 DIP controls the row's band reserves. The
+// width is the count, not the contents, so the pinned mark and the revealed
+// cluster occupy exactly the same box.
+func fieldActionCount(field Field) int {
+	count := 0
+	if field.CanPin {
+		count++
 	}
-	renderFieldValueSized(c, field, fontSize, valueColor)
+	if field.CanHide {
+		count++
+	}
+	if field.CanReorder && field.CanMoveUp {
+		count++
+	}
+	if field.CanReorder && field.CanMoveDown {
+		count++
+	}
+	if field.Removable {
+		count++
+	}
+	return count
+}
+
+// pinnedMarkInk is state ink, not action ink: the quiet glyph rank a folder's
+// count and a row's secondary caption use. A pinned field stays legible at
+// rest without borrowing the accent or a badge.
+func pinnedMarkInk(dark bool) ui.Color {
+	return appearance.SidebarIconQuiet(dark)
+}
+
+// rowAction is one 24 DIP icon control inside a row: a 14 DIP glyph at the
+// quiet rank, a square hover wash, and its words in the tooltip and the
+// accessible name (§24c).
+func rowAction(c *ui.Context, t *ui.Theme, glyph *ui.SVG, label string, active bool, fn func()) {
+	b := ui.ButtonBase(c).Size(actionSize, actionSize).Shrink(0).Padding(0).
+		Radius(actionRadius).Label(label).Tooltip(label)
+	if b.Hovered() {
+		b.Background(t.SurfaceHover)
+	}
+	b.OnClick(fn)
+	b.Children(func() {
+		ink := appearance.SidebarIconQuiet(t.Dark)
+		if active {
+			ink = t.Accent
+		}
+		ui.Icon(c, glyph).Size(rowIconSize, rowIconSize).TextColor(ink)
+	})
+}
+
+// propertyChip is a short scene verb as a control: 22 DIP high, the mode
+// chip's corner and type, with the quiet hover wash.
+func propertyChip(c *ui.Context, label string, fn func()) {
+	t := c.Theme()
+	b := ui.ButtonBase(c).Height(chipHeight).Shrink(0).Radius(chipRadius).Padding(0, 8).
+		Background(t.Surface).Label(label)
+	if b.Hovered() {
+		b.Background(t.SurfaceHover)
+	}
+	b.OnClick(fn)
+	b.Children(func() {
+		ui.Text(c, label).FontSize(captionSize).FontWeight(500).TextColor(t.Text).SingleLine()
+	})
+}
+
+// propertyButton is a text-only control for a scene verb (§24c): 28 DIP high
+// at the control radius, never a card and never an input's twin.
+func propertyButton(c *ui.Context, label string, fn func()) {
+	b := ui.ButtonBase(c).Height(28).Padding(0, 8).Radius(7).Label(label).OnClick(fn)
+	if b.Hovered() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(rowTextSize).FontWeight(500).TextColor(c.Theme().Text).SingleLine()
+	})
 }
 
 func renderFieldValueSized(c *ui.Context, field Field, fontSize float32, valueColor ui.Color) {
@@ -437,62 +699,130 @@ func renderFieldValueSized(c *ui.Context, field Field, fontSize float32, valueCo
 	ui.Text(c, value).FillWidth().FontSize(fontSize).TextColor(valueColor).Wrap()
 }
 
+func renderMetadataSummaryValue(c *ui.Context, field Field) {
+	renderFieldValueSized(c, field, metadataTextSize, editorMutedColor(c.Theme().Dark))
+}
+
+func editorMutedColor(dark bool) ui.Color {
+	muted := appearance.EditorColors(dark).Muted
+	return ui.RGBA(muted.R, muted.G, muted.B, float32(muted.A)/255)
+}
+
+// renderEmpty is the panel's empty state: the app's 20 DIP glyph and two
+// quiet lines, not a card that exists only to hold a sentence.
+func renderEmpty(c *ui.Context, t *ui.Theme, message string) {
+	ui.Column(c).FillWidth().MinHeight(160).AlignItems(ui.Center).Justify(ui.Center).
+		Gap(6).Padding(24).Children(func() {
+		ui.Icon(c, componenticons.Note()).Size(20, 20).TextColor(appearance.Eyebrow(t.Dark))
+		ui.Text(c, message).FontSize(13).FontWeight(600).TextColor(t.TextMuted).
+			TextAlign(ui.Center).Wrap()
+		ui.Text(c, locales.PropertyNoValue()).FontSize(captionSize).
+			TextColor(appearance.Eyebrow(t.Dark)).TextAlign(ui.Center).Wrap()
+	})
+}
+
+// renderBacklinks is the Linked Notes section: an eyebrow with the count and
+// a list of 32 DIP rows (mark, name, folder, count), never a second card.
 func renderBacklinks(c *ui.Context, backlinks []Backlink, dispatch func(Action)) {
 	t := c.Theme()
-	ui.Row(c).Key("property-card-backlinks").FillWidth().MinHeight(64).Padding(18, 22).Gap(12).AlignItems(ui.Center).
-		Radius(20).Background(propertyCardColor(t)).Children(func() {
-		ui.Text(c, locales.VaultBacklinksTitle()).FontSize(14).TextColor(t.TextMuted).Shrink(0)
-		if len(backlinks) == 0 {
-			ui.Text(c, locales.PropertyNoValue()).FontSize(14).TextColor(t.TextMuted)
-			return
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-			for _, backlink := range backlinks {
-				backlink := backlink
-				label := backlink.Label
-				if label == "" {
-					label = backlink.Path
+	sectionHeader(c, t, locales.VaultBacklinksTitle(), len(backlinks))
+	if len(backlinks) == 0 {
+		ui.Row(c).FillWidth().Height(rowHeight).Padding(0, rowPad).Gap(rowGap).
+			AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, componenticons.Link()).Size(rowIconSize, rowIconSize).Shrink(0).
+				TextColor(appearance.SidebarIconQuiet(t.Dark))
+			ui.Text(c, locales.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
+				TextColor(t.TextMuted).SingleLine()
+		})
+		return
+	}
+	ui.Column(c).Key("property-backlinks").FillWidth().Gap(0).Children(func() {
+		for _, backlink := range backlinks {
+			backlink := backlink
+			label := backlink.Label
+			if label == "" {
+				label = path.Base(backlink.Path)
+			}
+			row := ui.ButtonBase(c).Key("property-backlink-"+backlink.Path).FillWidth().
+				Height(rowHeight).Shrink(0).Radius(rowRadius).Padding(0, rowPad).
+				Gap(rowGap).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+				Label(locales.CorePropertyBacklinkLabel(backlink.Path))
+			if row.Hovered() {
+				row.Background(appearance.RowHover(t.SurfaceHover))
+			}
+			row.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenBacklink, Backlink: backlink}) })
+			row.Children(func() {
+				ui.Icon(c, backlinkGlyph(backlink.Path)).Size(rowIconSize, rowIconSize).Shrink(0).
+					TextColor(appearance.SidebarIconQuiet(t.Dark))
+				ui.Text(c, label).FontSize(rowTextSize).FontWeight(450).TextColor(t.Text).
+					SingleLine().Ellipsis("…").Shrink(0)
+				if dir := backlinkDir(label, backlink.Path); dir != "" {
+					ui.Text(c, dir).FontSize(captionSize).TextColor(t.TextMuted).
+						SingleLine().Ellipsis("…").Grow(1)
+				} else {
+					ui.Spacer(c)
 				}
 				if backlink.Count > 1 {
-					label += locales.VaultBacklinkCountSuffix(backlink.Count)
+					ui.Text(c, locales.VaultBacklinkCountSuffix(backlink.Count)).FontSize(captionSize).
+						FontWeight(400).TextColor(t.TextMuted).Shrink(0).SingleLine()
 				}
-				b := ui.ButtonBase(c).FillWidth().MinHeight(28).Padding(0).Justify(ui.Start).
-					Label(locales.CorePropertyBacklinkLabel(backlink.Path))
-				b.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenBacklink, Backlink: backlink}) })
-				b.Children(func() { ui.Text(c, label).FontSize(15).TextColor(t.Text).SingleLine().Ellipsis("…") })
-			}
-		})
+			})
+		}
 	})
 }
 
 func renderHiddenFields(c *ui.Context, model ViewModel, dispatch func(Action)) {
+	t := c.Theme()
 	label := locales.PropertyHidden()
 	if model.HiddenOpen {
 		label = locales.PropertyShow()
 	}
-	propertyButton(c, label, func() { dispatchAction(dispatch, Action{Kind: ToggleHiddenSection}) })
-	if model.HiddenOpen {
+	count := len(model.HiddenFields) + len(model.SystemFields)
+	header := ui.ButtonBase(c).Key("property-hidden-toggle").FillWidth().Height(eyebrowRowHeight).
+		Shrink(0).Radius(6).Padding(0, rowPad).Gap(8).AlignItems(ui.Center).Label(label)
+	if header.Hovered() {
+		header.Background(appearance.RowHover(t.SurfaceHover))
+	}
+	header.OnClick(func() { dispatchAction(dispatch, Action{Kind: ToggleHiddenSection}) })
+	header.Children(func() {
+		glyph := componenticons.Chevron()
+		if model.HiddenOpen {
+			glyph = componenticons.ChevronDown()
+		}
+		ui.Icon(c, glyph).Size(rowIconSize, rowIconSize).Shrink(0).
+			TextColor(appearance.SidebarIconQuiet(t.Dark))
+		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.Eyebrow(t.Dark)).
+			SingleLine().Grow(1)
+		if count > 0 {
+			ui.Text(c, strconv.Itoa(count)).FontSize(captionSize).FontWeight(400).
+				TextColor(t.TextMuted).Shrink(0)
+		}
+	})
+	if !model.HiddenOpen {
+		return
+	}
+	ui.Column(c).FillWidth().Gap(0).Children(func() {
 		for _, field := range model.HiddenFields {
 			renderField(c, field, model, dispatch)
 		}
 		for _, field := range model.SystemFields {
 			renderField(c, field, model, dispatch)
 		}
-	}
+	})
 }
 
 func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().Gap(7).Padding(14).Radius(15).Background(propertyCardColor(t)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.PropertyAdd()).FontSize(13).FontWeight(600).TextColor(t.Text)
-			ui.Spacer(c)
-			propertyButton(c, locales.CommonCancel(), func() { dispatchAction(dispatch, Action{Kind: CloseAddForm}) })
-		})
+	sectionHeader(c, t, locales.PropertyAdd(), 0)
+	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		key, value := draft.Key, draft.Value
-		ui.TextInput(c.Key("property-add-key"), &key).FillWidth().Placeholder(locales.PropertyName()).Label(locales.PropertyName())
+		ui.TextInput(c.Key("property-add-key"), &key).FillWidth().Height(32).
+			Placeholder(locales.PropertyName()).Label(locales.PropertyName())
 		kindLabel := fieldKindLabel(draft.Kind)
-		kind := ui.ButtonBase(c).Label(kindLabel).Height(28).Padding(0, 8)
+		kind := ui.ButtonBase(c).Label(kindLabel).Height(28).Radius(7).Padding(0, 8)
+		if kind.Hovered() {
+			kind.Background(t.SurfaceHover)
+		}
 		kind.Menu(func(m *ui.Menu) {
 			for _, option := range []FieldKind{Text, List, Boolean, Number, Date} {
 				if m.Item(fieldKindLabel(option)).Chosen() {
@@ -500,9 +830,9 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 				}
 			}
 		})
-		kind.Children(func() { ui.Text(c, kindLabel).FontSize(11).TextColor(t.Text) })
+		kind.Children(func() { ui.Text(c, kindLabel).FontSize(captionSize).TextColor(t.Text) })
 		if draft.Kind == Boolean {
-			ui.Row(c).Gap(5).Children(func() {
+			ui.Row(c).Gap(4).Children(func() {
 				propertyButton(c, locales.PropertyAddFalse(), func() {
 					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "false", Kind: draft.Kind}})
 				})
@@ -517,11 +847,17 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 			} else if draft.Kind == Date {
 				placeholder = locales.PropertyDateValuePlaceholder()
 			}
-			ui.TextInput(c.Key("property-add-value"), &value).FillWidth().Placeholder(placeholder).Label(locales.PropertyValue()).OnSubmit(func() {
+			ui.TextInput(c.Key("property-add-value"), &value).FillWidth().Height(32).
+				Placeholder(placeholder).Label(locales.PropertyValue()).OnSubmit(func() {
 				dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
 			})
-			propertyButton(c, locales.CommonAdd(), func() {
-				dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
+			ui.Row(c).Gap(4).Children(func() {
+				propertyButton(c, locales.CommonAdd(), func() {
+					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
+				})
+				propertyButton(c, locales.CommonCancel(), func() {
+					dispatchAction(dispatch, Action{Kind: CloseAddForm})
+				})
 			})
 		}
 		if key != draft.Key || value != draft.Value {
@@ -533,16 +869,68 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 func renderSourceEditor(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
 	draft := model.SourceDraft
-	ui.Column(c).Fill().MinHeight(0).Padding(12).Gap(8).Children(func() {
-		ui.Text(c, locales.PropertyYAMLDetail()).FillWidth().FontSize(11).TextColor(t.TextMuted)
-		ui.TextArea(c.Key("properties-yaml-source"), &draft).Grow(1).MinHeight(120).FillWidth().Font("monospace").Label(locales.PropertyYAMLSource())
+	ui.Column(c).Fill().MinHeight(0).Padding(panelPad).Gap(8).Children(func() {
+		ui.Text(c, locales.PropertyYAMLDetail()).FillWidth().FontSize(captionSize).
+			TextColor(appearance.Eyebrow(t.Dark))
+		ui.TextArea(c.Key("properties-yaml-source"), &draft).Grow(1).MinHeight(120).FillWidth().
+			Font("monospace").Label(locales.PropertyYAMLSource())
 		if draft != model.SourceDraft {
 			dispatchAction(dispatch, Action{Kind: SourceDraftChanged, Value: draft})
 		}
 		ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-			propertyButton(c, locales.PropertyApplySource(), func() { dispatchAction(dispatch, Action{Kind: ApplySource, Value: draft}) })
+			propertyButton(c, locales.PropertyApplySource(), func() {
+				dispatchAction(dispatch, Action{Kind: ApplySource, Value: draft})
+			})
 		})
 	})
+}
+
+// fieldGlyph is the row's leading mark: the kind of value a reader is looking
+// at, from the app's one icon set and at the row ladder's size.
+func fieldGlyph(field Field) *ui.SVG {
+	if field.Icon != "" {
+		if icon, ok := componenticons.Lookup(field.Icon); ok {
+			return icon
+		}
+	}
+	switch {
+	case field.Key == "type":
+		return componenticons.Type()
+	case field.Key == "tags":
+		return componenticons.Tag()
+	case field.Key == "aliases":
+		return componenticons.Link()
+	case field.Kind == Date, field.Key == "created_at", field.Key == "updated_at":
+		return componenticons.Calendar()
+	case field.System && strings.Contains(field.Key, "path"):
+		return componenticons.Folder()
+	case field.System:
+		return componenticons.File()
+	default:
+		return componenticons.Note()
+	}
+}
+
+func backlinkGlyph(target string) *ui.SVG {
+	lower := strings.ToLower(target)
+	switch {
+	case strings.HasSuffix(lower, ".png"), strings.HasSuffix(lower, ".jpg"),
+		strings.HasSuffix(lower, ".jpeg"), strings.HasSuffix(lower, ".webp"),
+		strings.HasSuffix(lower, ".gif"), strings.HasSuffix(lower, ".svg"):
+		return componenticons.Image()
+	case strings.HasSuffix(lower, ".md"), strings.HasSuffix(lower, ".markdown"):
+		return componenticons.Note()
+	default:
+		return componenticons.File()
+	}
+}
+
+func backlinkDir(label, target string) string {
+	dir := path.Dir(path.Clean(target))
+	if dir == "." || dir == "/" || dir == "" || dir == target || label == target {
+		return ""
+	}
+	return dir
 }
 
 func fieldDisplay(field Field) string {
@@ -567,21 +955,6 @@ func fieldKindLabel(kind FieldKind) string {
 	default:
 		return locales.PropertyTypeText()
 	}
-}
-
-func propertyCardColor(t *ui.Theme) ui.Color {
-	if t.Dark {
-		return ui.Hex("#2d2d30")
-	}
-	return ui.Hex("#f7f7f7")
-}
-
-func propertyButton(c *ui.Context, label string, fn func()) {
-	b := ui.ButtonBase(c).Height(25).Padding(0, 7).Radius(5).Label(label).OnClick(fn)
-	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
-	}
-	b.Children(func() { ui.Text(c, label).FontSize(10).TextColor(c.Theme().TextMuted) })
 }
 
 func dispatchAction(dispatch func(Action), action Action) {

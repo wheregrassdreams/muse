@@ -1,8 +1,8 @@
 # Drag and drop — the frame the surfaces share
 
 Status: framework in place, four surfaces wired, links drop into documents,
-and the same surfaces carry context menus. The trash, the scrolled-strip
-reorder and mouse-free moves are the next slices.
+and drop zones wear the dashed overlay (`dnd.DropOverlay`, theme tokens). The
+trash, the scrolled-strip reorder and mouse-free moves are the next slices.
 
 ## What the toolkit already gives
 
@@ -27,8 +27,9 @@ drag means, which is what this package adds.
 Kind     what a thing is: Note, File, Folder, Tab
 Item     Kind + ID + Label. ID is whatever the owner calls it: a
          vault-relative path, a tab id.
-Carried  Item + From (the surface it left), the value actually dragged.
-Zone     Accepts []Kind, Refuse(Carried), Drop(Carried).
+Carried  Item + From (the surface family it left), the value dragged.
+Zone     Accepts []Kind, SourceFamilies []string, Refuse(Carried),
+         Drop(Carried).
 ```
 
 Two calls do everything a surface needs:
@@ -55,6 +56,72 @@ carry `Item{Kind: Note}` when they stand for the same note, so a folder does
 not care where the drag started. `From` exists only for the cases where a
 surface must refuse its own rows (the strip refuses `tabs`; a folder refuses
 its own subtree).
+
+## References and referents
+
+Everything a drag carries is a **reference**. `Item.ID` names the thing it
+points at — the **referent** (for a note, the file in the vault); the rest of
+the item is the reference's own **form**: a file row, an overview card, a tab
+and a search hit are all the same note carried in different shapes. `Carried.
+From` names the family of surface the reference left (`"tree"`,
+`"overview"`, `"tabs"`, `"search"` — the `dnd.From*` constants).
+
+Actions split along that line:
+
+- **Referent actions** act on the thing the reference points at: trash,
+  archive, retype, move, rename. They are defined once, on the path, and a
+  reference of any form can carry them.
+- **Reference actions** act on the reference's own form only: closing a tab,
+  unpinning a card. "Close" is a thing a tab has, not a thing a file has.
+
+**What counts as a real reference** is a test with three conditions:
+
+1. **Independent identity** — the form names its own thing to act on (a
+   referent, or itself).
+2. **Surface scope** — the form lives on a surface, not in a persistent
+   structure.
+3. **Multi-instance** — the same referent can appear in the form more than
+   once at the same time.
+
+All three make it a reference; miss one and it is not. The tree's folder rows
+fail surface scope and multi-instance — they are persistent structure — so a
+folder row is a **place**, a landing surface, never something a drag carries
+around.
+
+The current inventory:
+
+| Form | Kind of reference |
+| --- | --- |
+| file row | primary |
+| overview card | primary |
+| tab | secondary |
+| search result | secondary (a projection of its query — no "only reference" special case) |
+| tree folder row | not a reference — a landing place |
+
+**Primary** means the form's whole purpose is to show the referent itself.
+
+Four rules follow:
+
+1. **A non-destructive referent action** (archive, retype, move) **can be
+   launched from any reference form.**
+2. **A destructive referent action** (trash) **accepts only primary
+   references.** A secondary reference dragged onto a destructive landing
+   zone is refused outright — no degrading explanation. Dropping a tab on the
+   trash does not close the tab and does not delete the file; it lands
+   nowhere. A zone states this with `Zone.SourceFamilies`: the families it
+   trusts (empty takes every form, non-empty requires `Carried.From` to be
+   one of them), judged in `Zone.Takes`.
+3. **Search results follow the same rules as any secondary reference**, and
+   rule 1 applies to them unchanged.
+4. **Reference actions have a landing place in the framework, and no
+   interface yet.** `dnd.CloseReferenceZone(action, emit, families...)`
+   builds the zone a reference action drops into: `action` turns the carried
+   reference into the surface's own typed action (as its menus do), `emit`
+   dispatches it, and `families` states which forms it takes (a tab's close
+   point takes `dnd.FromTabs`, so nothing else lands there). No surface
+   renders one today; the seam is held by a test in `features/tabs` that
+   drops a tab on such a zone and asserts the tab's own close is emitted and
+   the document the tab shows is never touched.
 
 ## Two constraints worth knowing
 
@@ -96,6 +163,42 @@ scroll and the reflow): the spring is what a still pointer does, not a frame
 count. A folder the drag only crosses stays closed, and the folder a drag
 pressed open is open afterwards — the tree is where the user put it, not a
 transient overlay.
+
+## The zone paints its own shape (the drop overlay)
+
+While a drag is over a zone, the zone shows a low-alpha rounded fill and a
+dashed border, so the reader sees the whole place the drop would land in and
+where it ends — not just the insertion point the strip's gap or the tree's
+edge line already mark. One helper paints it everywhere:
+`dnd.DropOverlay(p, rect, radius, dark)` from the zone's `DrawOver`.
+
+The rule that keeps it honest:
+
+- **The overlay's box is the zone's own full box, padding included.** The
+  zone's padding is the overlay's *inner air* — the content stands 12 and 4
+  DIP inside the band — never something the band eats. A band drawn at the
+  content edge runs its stroke along the first pill's or the row label's
+  edge, which is their breathing room; that was the experiment's first shape
+  and it read as the strip losing its padding. From the zone's box the stroke
+  lands in the whitespace instead.
+- **The radius is the rounding the zone's content already uses**, so the band
+  hugs the shape the reader knows: the strip's band rounds like a pill
+  (`tabRadius`), a folder row like its row radius.
+- **The material is one theme block for every surface**
+  (`theme.DropZone*`): a 7 % monochrome fill — white on dark, black on light
+  — a 40 % dashed stroke at 1.5 DIP, no accent, because selection and the
+  tree's drag indicator already own it. It reads over the strip's hover wash
+  and plain sidebar rows alike.
+- **It marks the zone, it does not replace the placement affordances.** The
+  strip's gap and the tree's edge line still say *where in the zone*; the
+  overlay says *that the zone takes the drop*. In the sidebar the overlay
+  replaced the older solid 1-DIP inside-drop border (two borders on one row
+  was noise); the wash stays.
+
+Wired today: the tab strip (band = the bar's box) and the sidebar's folder
+rows (band = the row's wash shape, inside-drop only; the beside-row line is
+the edge affordance and wears no overlay). Tab reorder keeps its gap and
+wears no overlay — the strip is already its indicator.
 
 ## Refusal is part of the design
 
@@ -172,9 +275,19 @@ indicator. Three rules make it stable:
 - **The gap is painted, not laid out.** An absolute box at the gap's place
   marks it without changing the strip's width, so the `+` and the overflow
   edges stay put.
-- **The pointer is judged against the pills as they show**, gap included, not
-  against a fresh re-flow: a re-flow moves the pills under the pointer, and the
-  index would chase its own result.
+- **The pointer is judged against the pills as they rest**, not against the
+  re-flow the gap opened: a boundary that moved with the gap would have to be
+  crossed twice, which made the way back a whole pill long. The trigger also
+  reads the direction of travel, so a pill is entered through its near edge
+  each way and the band between the two entries cannot flap.
+- **The gap's place is computed once per frame and it is the promise.** The
+  same value lays the gap out, is kept in `DragState.Index`, and is the index a
+  release asks for; the release does not read the pointer again and recompute.
+  The toolkit reports the drop to the build after the release, so a recompute
+  there would judge the release point rather than the place the hand was shown
+  — exactly the frame where the strip used to move a pill the gap had already
+  placed. `dnd.Dropped` peeks at the pending drop so the strip can keep its
+  shown place; the value is still delivered to `dnd.Takes`.
 - **The drop draws its own order.** The frame the pointer lets go is the frame
   that draws the new order, from the surface's own copy of the move the host is
   about to apply. Otherwise the strip animates the same move a second time: the
@@ -303,11 +416,34 @@ Host intents: `tabs.OpenPath` → open a tab; `sidebar.MoveInto` → `moveTreeEn
 drag sprung open.
 The editor writes its own drop, as it writes every other edit it owns.
 
+## A zone's hit region is the pixels it paints
+
+A zone whose element lays out wider than the drop area it shows — the tree's
+scope containers are full-width boxes whose dashed frame starts at the
+folder's own indent column — narrows its hit region to the painted frame with
+`DropClip`. A pointer the clip refuses is not the zone's at all: the toolkit
+passes it to the element around it, exactly as a point outside the element
+would. That is what makes the tree's levels judge by indent across as well as
+by height: the gutter left of a folder's box is the folder around it's to
+answer, and the judgment and the pixels stay one shape.
+
+The tree publishes the same judgment for the frame's other readers: while one
+of its zones would take the drop, `DropState.OverPath` names the folder it
+would land in. The overview reads it to scale its card's drag copy to a
+quarter over a folder target — the sheet is wider than the sidebar column,
+and at full size it hides the very rows that judge it. The toolkit's
+`DragScale` scales that copy about the hand, painting it from the ghost
+snapshot, so the live tree keeps its own transforms to itself; the source
+card fades in its slot while its picture is out (the look is pinned in
+visual-language §7, "Overview 卡").
+
 ## Adding a surface (the trash, for instance)
 
 1. Pick the kinds it takes.
 2. Render it with `dnd.Takes(el, dnd.Zone{Accepts: …, Drop: func(c) { emit(Delete…) }})`.
-3. Paint the `over` state.
+3. Paint the `over` state — `el.DrawOver(func(p, box) { dnd.DropOverlay(p, box, radius, dark) })`,
+   `box` unmodified: the rule is that the zone's box, padding included, is the
+   overlay's.
 
 No change to cards, rows or tabs.
 

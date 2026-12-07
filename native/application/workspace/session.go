@@ -185,6 +185,83 @@ func (s *Session) RecordActiveDocument(snapshot ActiveDocumentSnapshot) (ActiveD
 	return ActiveDocumentPlan{State: cloneState(candidate), TabID: tab.ID, PaneID: tab.ActivePaneID, CreatedDefaultTab: createdDefault}, nil
 }
 
+// DocumentRelocation is one pane whose document path moved. The presentation
+// layer carries the live surface, its buffer and its viewer to To, so a tab
+// follows the file it shows instead of keeping a path that no longer exists.
+type DocumentRelocation struct {
+	TabID  domain.TabID
+	PaneID domain.PaneID
+	From   string
+	To     string
+}
+
+// RemapDocuments rewrites every pane's document path through remap, carrying
+// cursor offsets and focus with it. It is the workspace's one path-remapping
+// surface: a rename, a move into another folder, and a folder move all reach
+// the open tabs here, whether the pane shows a note or a picture.
+//
+// remap receives an absolute document path. Returning the same path leaves the
+// pane untouched; returning an empty, relative or vault-escaping path rejects
+// the whole remap, so a caller that cannot keep a tab can close it instead of
+// persisting a document the workspace does not own. The returned snapshot is
+// only handed out after every pane was remapped, which keeps a partial move
+// from becoming durable.
+func (s *Session) RemapDocuments(remap func(string) string) (domain.State, []DocumentRelocation, error) {
+	if s == nil {
+		return domain.State{}, nil, ErrSessionClosed
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return domain.State{}, nil, ErrSessionClosed
+	}
+	if remap == nil {
+		return cloneState(s.state), nil, nil
+	}
+	candidate := cloneState(s.state)
+	moved := make([]DocumentRelocation, 0, 2)
+	var visit func(*domain.LayoutNode, domain.TabID) error
+	visit = func(node *domain.LayoutNode, tabID domain.TabID) error {
+		if node.Pane != nil {
+			from := node.Pane.Document.Path
+			to := remap(from)
+			if strings.TrimSpace(to) == "" || !filepath.IsAbs(to) {
+				return ErrDocumentOutsideVault
+			}
+			to = filepath.Clean(to)
+			if to == from {
+				return nil
+			}
+			if err := validateOwnedDocument(candidate.VaultPath, to); err != nil {
+				return err
+			}
+			node.Pane.Document.Path = to
+			moved = append(moved, DocumentRelocation{TabID: tabID, PaneID: node.Pane.ID, From: from, To: to})
+			return nil
+		}
+		if node.Split == nil {
+			return ErrUnknownPane
+		}
+		if err := visit(&node.Split.First, tabID); err != nil {
+			return err
+		}
+		return visit(&node.Split.Next, tabID)
+	}
+	for i := range candidate.Tabs {
+		if err := visit(&candidate.Tabs[i].Layout, candidate.Tabs[i].ID); err != nil {
+			return domain.State{}, nil, err
+		}
+	}
+	if len(moved) == 0 {
+		return cloneState(s.state), nil, nil
+	}
+	if err := candidate.Validate(); err != nil {
+		return domain.State{}, nil, err
+	}
+	s.state = candidate
+	return cloneState(candidate), moved, nil
+}
+
 // Restore atomically applies a validated, vault-confined state and returns
 // the exact document/focus plan for the presentation host.
 func (s *Session) Restore(state domain.State) (RestorePlan, error) {

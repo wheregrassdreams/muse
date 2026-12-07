@@ -117,7 +117,7 @@ func (e *Editor) setLook(t *ui.Theme) {
 	lk.muted = uiMarkdownColor(theme.EditorColors(t.Dark).Muted)
 	lk.accent = t.Accent
 	linkPalette := theme.From(t.Accent, t.Dark)
-	lk.link, lk.linkHover = linkPalette.Link, linkPalette.Hover
+	lk.link, lk.linkHover = linkPalette.Link, linkPalette.LinkHover
 	lk.marker = uiMarkdownColor(markdownColors.Marker)
 	lk.border = t.Border
 	lk.selection = t.Selection
@@ -138,7 +138,8 @@ func (lk *look) span(st istyle, size float32) ui.Span {
 		Bold: st.bold, Italic: st.italic, Strike: st.strike, Code: st.code,
 		Mono: st.mono, Link: st.link, Tag: st.tag, Under: st.under,
 		Mark: st.mark, Sup: st.sup, Sub: st.sub, Kbd: st.kbd,
-		LinkHover: st.linkHover, LinkInvalid: st.linkInvalid,
+		LinkHover: st.linkHover, LinkExternal: st.linkExternal, LinkInvalid: st.linkInvalid,
+		LinkGlow:   st.linkLift,
 		CodeJoined: st.codeJoined, Marker: st.marker, Muted: st.muted,
 		Heading: st.heading, Color: st.color, Background: st.bg,
 	}, size)
@@ -221,7 +222,6 @@ type leafView struct {
 	block  *object
 	bx, by float32
 	// label is a code block's language, drawn in its corner.
-	label string
 	// reveal tells a block showing its source because the caret is in
 	// it: a rule, a formula, a fence's info string.
 	reveal bool
@@ -281,6 +281,7 @@ type viewKey struct {
 	linkRev             uint64
 	linkContext         string
 	hoverLink           Range
+	linkGlow            uint64
 	align               syntax.IncrementalAlign
 	// linkDrop is the settled drop's label laid out in this leaf, if any.
 	linkDrop inlineDrop
@@ -309,6 +310,7 @@ type viewParams struct {
 	linkRev             uint64
 	linkContext         string
 	hoverLink           Range
+	linkGlow            uint64
 	align               syntax.IncrementalAlign
 	linkDrop            inlineDrop
 }
@@ -318,7 +320,8 @@ func (k *viewKey) params() viewParams {
 		typedBreaks: k.typedBreaks,
 		kind:        k.kind, level: k.level, flags: k.flags, width: k.width,
 		reveal: k.reveal, headingMarkerReveal: k.headingMarkerReveal, mathRange: k.mathRange, selection: k.selection, sourceReveal: k.sourceReveal, blockRev: k.blockRev, compose: k.compose, composeAt: k.composeAt,
-		look: k.look, assets: k.assets, linkRev: k.linkRev, linkContext: k.linkContext, hoverLink: k.hoverLink, align: k.align,
+		look: k.look, assets: k.assets, linkRev: k.linkRev, linkContext: k.linkContext, hoverLink: k.hoverLink,
+		linkGlow: k.linkGlow, align: k.align,
 		linkDrop: k.linkDrop,
 	}
 }
@@ -430,6 +433,7 @@ func (e *Editor) viewAt(l *leaf, width float32, header bool, align syntax.Increm
 		linkRev:     e.opts.LinkRevision,
 		linkContext: e.opts.LinkContext,
 		hoverLink:   hoverLink,
+		linkGlow:    e.linkGlowKey(l),
 		align:       align,
 		linkDrop:    e.dropInline().forLeaf(l),
 	}
@@ -805,10 +809,7 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		inner = max(width, 40)
 		b.width = inner
 	}
-	v := &leafView{panel: !l.whole, tx: padX, ty: padY, label: l.language()}
-	if l.whole {
-		v.label = ""
-	}
+	v := &leafView{panel: !l.whole, tx: padX, ty: padY}
 	plain := ui.Span{Color: e.lk.text}
 	// The block's source shows: its control was used on it, or the caret is
 	// on its fence's info string. Then the fence closes the block on screen
@@ -980,7 +981,9 @@ func (e *Editor) codeText(l *leaf) string {
 // typeset formula while the caret is in it.
 func (e *Editor) mathView(l *leaf, width float32, at int, withCompose bool) *leafView {
 	caretIn := at >= 0
-	sourceTargeted := sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false)
+	// The block's own source action opens the TeX, as a code fence's opens its
+	// fence: CapSourceView is the fact, sourceOpen is the state.
+	sourceTargeted := e.sourceOpen(l) || sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false)
 	tex := e.codeText(l)
 	obj := e.mathBlockObject(tex, 0)
 	if sourceTargeted && !caretIn {
@@ -1364,15 +1367,10 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			// Enter on the first line must show the line it adds.
 			start := 0
 			if e.opts.HideFrontmatter {
-				start = hideFrontMatterEnd(e.Source())
-				// The closing delimiter's own line ending is not a blank
-				// line before the body. Preserve only subsequent empty lines.
-				if start > 0 && start < len(e.Source()) && e.Source()[start] == '\r' {
-					start++
-				}
-				if start > 0 && start < len(e.Source()) && e.Source()[start] == '\n' {
-					start++
-				}
+				// BodyStart is already after the closing delimiter's own line
+				// break, so only the user's empty lines above the first block
+				// count.
+				start = e.frontmatter.BodyStart
 			}
 			top = float32(e.newlinesBetween(start, l.start)) * e.lk.size * e.lk.lh
 		} else if tight {

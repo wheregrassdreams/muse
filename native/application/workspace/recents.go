@@ -3,6 +3,8 @@ package workspace
 import (
 	"path/filepath"
 	"strings"
+
+	doctypes "muse/document/types"
 )
 
 // RecentEntry is a previously opened vault folder or document.
@@ -86,9 +88,29 @@ func (r *RecentItems) Live(limit int) []RecentEntry {
 	return entries
 }
 
-// LiveNotes returns existing Markdown files, excluding directory entries and
-// documents outside the active workspace root when one is supplied.
+// LiveDocuments returns the recently opened documents that still exist and
+// that the workspace can open: Markdown notes and pictures, but not folders or
+// files outside root. Both kinds are recorded when opened, so both kinds have
+// to be shown; keeping the .md-only filter would store a picture and then
+// pretend the list had never seen it.
+func (r *RecentItems) LiveDocuments(root string, limit int) []RecentEntry {
+	return r.liveMatching(root, limit, func(path string) bool {
+		return strings.EqualFold(filepath.Ext(path), ".md") || doctypes.IsImagePath(path)
+	})
+}
+
+// LiveNotes is the notes-only projection of LiveDocuments. A collection that
+// is by definition a list of notes — the overview's Recent collection — uses
+// it; the recent-document list itself uses LiveDocuments.
 func (r *RecentItems) LiveNotes(root string, limit int) []RecentEntry {
+	return r.liveMatching(root, limit, func(path string) bool {
+		return strings.EqualFold(filepath.Ext(path), ".md")
+	})
+}
+
+// liveMatching applies the shared recency, existence, workspace and limit
+// policy, then keeps only the entries keep accepts.
+func (r *RecentItems) liveMatching(root string, limit int, keep func(string) bool) []RecentEntry {
 	if limit <= 0 {
 		return nil
 	}
@@ -97,7 +119,7 @@ func (r *RecentItems) LiveNotes(root string, limit int) []RecentEntry {
 	}
 	entries := make([]RecentEntry, 0, limit)
 	for _, entry := range r.Live(MaxRecentEntries) {
-		if entry.IsDir || strings.ToLower(filepath.Ext(entry.Path)) != ".md" {
+		if entry.IsDir || !keep(entry.Path) {
 			continue
 		}
 		if root != "" {

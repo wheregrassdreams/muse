@@ -6,6 +6,7 @@ package settings
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 )
 
 type Page uint8
@@ -158,12 +159,16 @@ type Action struct {
 	Enabled    bool
 }
 
-func render(c *ui.Context, controller *controller, model ViewModel, dispatch func(Action)) {
+// render draws the dialog's page list and its content, and returns the
+// element that scrolls that content: the host claims the wheel on the dialog
+// with it.
+func render(c *ui.Context, controller *controller, model ViewModel, dispatch func(Action)) ui.Element {
 	if controller == nil || controller.state == nil {
-		return
+		return ui.Element{}
 	}
 	state := controller.state
 	t := c.Theme()
+	var body ui.Element
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Width(164).Shrink(0).Padding(8, 8, 8, 10).Gap(3).Children(func() {
 			pageButton(c, locales.SettingsAppearance(), AppearancePage, state.page, dispatch)
@@ -190,9 +195,11 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 					}
 				})
 			}
-			ui.Scroll(c).Grow(1).TrackScroll(&state.scroll).Children(content)
+			body = scrollui.QuietScroll(c, &state.scroll, &state.indicator).Grow(1)
+			body.Children(content)
 		})
 	})
+	return body
 }
 
 func pageTitle(page Page) string {

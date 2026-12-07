@@ -1,10 +1,12 @@
 package properties
 
 import (
+	"image"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	appearance "muse/theme"
 )
 
 func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
@@ -55,6 +57,14 @@ func TestDeleteFieldEmitsTypedAction(t *testing.T) {
 	state := &state{}
 	model := ViewModel{Fields: []Field{{Key: "custom", Label: "Custom", Value: "value", Removable: true}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
+	tester.Frame()
+	// The row's controls reveal on hover and keep their space; a pointer has
+	// to be on the row before the delete control is a target (§24c).
+	value, ok := tester.Find("Custom")
+	if !ok {
+		t.Fatalf("the custom row is missing; texts=%q", tester.Texts())
+	}
+	tester.Move(value.X+value.W/2, value.Y+value.H/2)
 	tester.Frame()
 	if err := tester.Click(locales.PropertyDelete()); err != nil {
 		t.Fatal(err)
@@ -162,7 +172,7 @@ func TestReadOnlySystemFieldDoesNotOfferDeleteAction(t *testing.T) {
 	model := ViewModel{SystemFields: []Field{{Key: "path", Label: "Path", Value: "/vault/Plan.md", System: true, Removable: true}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
-	if tester.HasText(locales.PropertyDelete()) {
+	if _, ok := tester.Find(locales.PropertyDelete()); ok {
 		t.Fatalf("system field rendered a delete action: %q", tester.Texts())
 	}
 	if len(actions) != 0 {
@@ -219,4 +229,224 @@ func TestSummaryPropertyDispatchesEditAction(t *testing.T) {
 	if len(actions) != 1 || actions[0].Kind != BeginEdit || actions[0].FieldKey != "status" {
 		t.Fatalf("summary action = %+v", actions)
 	}
+}
+
+// TestPropertyRowsAreThirtyTwo pins the row language: a property row is 32
+// DIP high and consecutive rows sit on that pitch, so a later pass cannot grow
+// the row back into a card.
+func TestPropertyRowsAreThirtyTwo(t *testing.T) {
+	state := &state{}
+	model := ViewModel{
+		DocumentType: "Note",
+		Fields: []Field{
+			{Key: "type", Label: "Type", Value: "note", DisplayValue: "Note", Editable: true, Kind: Text},
+			{Key: "created_at", Label: "Created", Value: "2026-12-01", DisplayValue: "2026-12-01", Editable: true, Kind: Date},
+		},
+	}
+	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 400)
+	tester.Frame()
+	first, ok := tester.Find("Type Note")
+	if !ok {
+		t.Fatalf("the first row is missing: %q", tester.Texts())
+	}
+	second, ok := tester.Find("Created 2026-12-01")
+	if !ok {
+		t.Fatalf("the second row is missing: %q", tester.Texts())
+	}
+	if first.H != 32 || second.H != 32 {
+		t.Fatalf("row heights = %.1f, %.1f; want 32", first.H, second.H)
+	}
+	if got := second.Y - first.Y; got != 32 {
+		t.Fatalf("row pitch = %.1f; want 32", got)
+	}
+	// Two labels of different widths still put their values on one column:
+	// content pad 12 + row pad 8 + icon 14 + gap 8 + label column 72 + gap 8.
+	if first.X != second.X {
+		t.Fatalf("value column = %.1f and %.1f; want one column", first.X, second.X)
+	}
+	if first.X != 122 {
+		t.Fatalf("value column starts at %.1f, want 122", first.X)
+	}
+}
+
+// TestPanelWearsTheCardAndRowTokens pins the surface numbers: the pane is the
+// card family's 12 DIP paper, its first row is the window's 44 DIP band, and
+// the chips are the mode-chip rank rather than the reference's 16 DIP pills.
+func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
+	if SheetWidth != 340 {
+		t.Fatalf("sheet width = %v, want 340", SheetWidth)
+	}
+	if panelHeaderHeight != appearance.ChromeBand {
+		t.Fatalf("header = %v, want the 44 DIP chrome band", panelHeaderHeight)
+	}
+	if appearance.CardRadius != 12 {
+		t.Fatalf("card radius = %v, want 12", appearance.CardRadius)
+	}
+	if rowHeight != 32 || rowRadius != 7 || rowPad != 8 {
+		t.Fatalf("row = %v/%v/%v, want 32/7/8", rowHeight, rowRadius, rowPad)
+	}
+	if labelColumnWidth != 72 {
+		t.Fatalf("label column = %v, want 72", labelColumnWidth)
+	}
+	if chipHeight != 22 || chipRadius != 6 {
+		t.Fatalf("chip = %v/%v, want the 22/6 mode-chip rank", chipHeight, chipRadius)
+	}
+	if actionSize != 24 || actionRadius != 6 {
+		t.Fatalf("row action = %v/%v, want 24/6", actionSize, actionRadius)
+	}
+}
+
+// TestSectionLabelsUseTheEyebrow pins the section rank: 10.5 DIP at 650 in
+// theme.Eyebrow, not the 14 DIP muted body text the old cards used.
+func TestSectionLabelsUseTheEyebrow(t *testing.T) {
+	if eyebrowTextSize != 10.5 || eyebrowWeight != 650 {
+		t.Fatalf("eyebrow = %v/%v, want 10.5/650", eyebrowTextSize, eyebrowWeight)
+	}
+	if eyebrowRowHeight != 28 {
+		t.Fatalf("eyebrow row = %v, want 28", eyebrowRowHeight)
+	}
+	if appearance.Eyebrow(false) == appearance.Eyebrow(true) {
+		t.Fatal("the eyebrow token does not follow the appearance")
+	}
+}
+
+// TestRowActionsPaintOnlyWhenTheRowIsRevealed pins the interaction the renders
+// show: the trailing cluster is invisible at rest and paints on the row's
+// hover. The band still reserves its width, but no disabled-looking icons sit
+// there.
+func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
+			state := &state{}
+			model := ViewModel{Fields: []Field{{
+				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
+				Editable: true, Kind: Text, CanPin: true, CanHide: true,
+			}}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				renderPanel(c, state, model, nil)
+			}, 360, 300, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			pin, ok := tester.Find(locales.PropertyPin())
+			if !ok {
+				t.Fatalf("the pin control is missing: %q", tester.Texts())
+			}
+			if got := inkPixels(tester.Image(), pin, th.Background, 2); got != 0 {
+				t.Fatalf("%d action pixels paint at rest, want none", got)
+			}
+			value, ok := tester.Find("Type Note")
+			if !ok {
+				t.Fatalf("the value is missing: %q", tester.Texts())
+			}
+			tester.Move(value.X+value.W/2, value.Y+value.H/2)
+			tester.Frame()
+			wash := blend(appearance.RowHover(th.SurfaceHover), th.Background)
+			if got := inkPixels(tester.Image(), pin, wash, 2); got == 0 {
+				t.Fatal("the pin control does not paint on the row's hover")
+			}
+		})
+	}
+}
+
+// inkPixels counts the pixels of rect that differ from the expected ground.
+func inkPixels(img *image.RGBA, rect ui.Rect, ground ui.Color, tolerance int) int {
+	count := 0
+	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
+		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
+			c := img.RGBAAt(x, y)
+			d := func(a, b uint8) int {
+				v := int(a) - int(b)
+				if v < 0 {
+					return -v
+				}
+				return v
+			}
+			if d(c.R, ground.R) > tolerance || d(c.G, ground.G) > tolerance || d(c.B, ground.B) > tolerance {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func blend(fg, bg ui.Color) ui.Color {
+	a := float32(fg.A) / 255
+	channel := func(f, b uint8) uint8 {
+		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
+	}
+	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+}
+
+// TestPinnedMarkIsQuietAtRest pins the state mark: a pinned row keeps one pin
+// glyph in the trailing band whether or not the row is hovered, it is painted
+// in the quiet glyph ink rather than the row's text ink, and it is still the
+// control that unpins.
+func TestPinnedMarkIsQuietAtRest(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
+			var actions []Action
+			state := &state{}
+			model := ViewModel{Fields: []Field{{
+				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
+				Editable: true, Kind: Text, CanPin: true, CanHide: true, Pinned: true,
+			}}}
+			var th ui.Theme
+			tester := ui.NewTesterWith(func(c *ui.Context) {
+				th = *c.Theme()
+				renderPanel(c, state, model, func(a Action) { actions = append(actions, a) })
+			}, 360, 300, ui.TesterOptions{Dark: dark})
+			tester.Frame()
+			mark, ok := tester.Find(locales.PropertyUnpin())
+			if !ok {
+				t.Fatalf("the pinned mark is missing: %q", tester.Texts())
+			}
+			if mark.H != actionSize {
+				t.Fatalf("pinned mark height = %v, want %v", mark.H, actionSize)
+			}
+			img := tester.Image()
+			if got := inkPixels(img, mark, th.Background, 2); got == 0 {
+				t.Fatal("the pinned mark does not paint at rest")
+			}
+			ink := farthestPixel(img, mark, th.Background)
+			quiet := blend(appearance.SidebarIconQuiet(dark), th.Background)
+			text := blend(appearance.SidebarText(dark), th.Background)
+			if colorDistance(ink, quiet) >= colorDistance(ink, text) {
+				t.Fatalf("pinned mark ink = %+v; want quiet %+v, not text %+v", ink, quiet, text)
+			}
+			if err := tester.Click(locales.PropertyUnpin()); err != nil {
+				t.Fatalf("the pinned mark is not a target: %v", err)
+			}
+			if len(actions) != 1 || actions[0].Kind != TogglePinned || actions[0].FieldKey != "type" {
+				t.Fatalf("unpin actions = %+v", actions)
+			}
+		})
+	}
+}
+
+// farthestPixel returns the pixel of rect that differs most from ground, which
+// is the closest the antialiased glyph gets to its declared ink.
+func farthestPixel(img *image.RGBA, rect ui.Rect, ground ui.Color) ui.Color {
+	best, bestDistance := ground, -1
+	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
+		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
+			c := img.RGBAAt(x, y)
+			got := ui.RGB(c.R, c.G, c.B)
+			if d := colorDistance(got, ground); d > bestDistance {
+				best, bestDistance = got, d
+			}
+		}
+	}
+	return best
+}
+
+func colorDistance(a, b ui.Color) int {
+	d := func(x, y uint8) int {
+		v := int(x) - int(y)
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	return d(a.R, b.R) + d(a.G, b.G) + d(a.B, b.B)
 }

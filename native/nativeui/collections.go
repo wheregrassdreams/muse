@@ -10,6 +10,7 @@ import (
 	mdoc "muse/markdown"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/linkpreview"
+	"muse/nativeui/workbench/features/sidebar"
 	"muse/nativeui/workbench/features/vaulthome"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
@@ -54,13 +55,17 @@ func (a *App) refreshLibrary() {
 	}
 	// A rename does not outlive the type it edits: a snapshot without it has
 	// no row to hold the field.
-	if a.typeEdit != nil {
-		if _, ok := a.librarySnapshot.Collection(a.typeEdit.CollectionID); !ok {
-			a.typeEdit = nil
+	if a.rename != nil && a.rename.Kind == sidebar.RenameKindType {
+		if _, ok := a.librarySnapshot.Collection(a.rename.ID); !ok {
+			a.rename = nil
 		}
 	}
 }
 
+// libraryRecentPaths is the overview's Recent collection: notes only, because
+// that collection is by definition a list of notes ("Inbox", "All notes",
+// "Recent"). Pictures are recent documents too, but they are shown by the
+// search pane's recent list rather than projected as note cards here.
 func (a *App) libraryRecentPaths() []string {
 	if a == nil || a.recentItems == nil {
 		return nil
@@ -249,7 +254,7 @@ func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
 	case library.Inbox:
 		return componenticons.Inbox()
 	case library.All:
-		return componenticons.Grid()
+		return componenticons.AllNotes()
 	case library.Recent:
 		return componenticons.Clock()
 	case library.Archive:

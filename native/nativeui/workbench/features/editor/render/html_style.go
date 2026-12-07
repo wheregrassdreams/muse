@@ -11,9 +11,12 @@ import (
 // InlineStyle is the editor-independent inline presentation state produced
 // from Markdown and HTML semantics.
 type InlineStyle struct {
-	Bold, Italic, Strike, Code, Mono, Link, Tag, Under, Mark, Sup, Sub, Kbd bool
-	LinkHover, LinkInvalid, CodeJoined, Marker, Muted, Heading              bool
-	Color, Background                                                       ui.Color
+	Bold, Italic, Strike, Code, Mono, Link, Tag, Under, Mark, Sup, Sub, Kbd  bool
+	LinkHover, LinkExternal, LinkInvalid, CodeJoined, Marker, Muted, Heading bool
+	// LinkGlow is how far a link has risen from its resting ink to its hover
+	// ink, 0 to 1. It is the editor's 150 ms transition, not a hover flag.
+	LinkGlow          float32
+	Color, Background ui.Color
 }
 
 // ImageSize is the DIP size and zoom requested by an HTML image tag.

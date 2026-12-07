@@ -3,6 +3,7 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
+	doctypes "muse/document/types"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
@@ -46,7 +47,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	history := a.historyFor(session)
 	model := tabs.ViewModel{
 		Mode: mode, Style: style, HomeActive: home,
-		ShowHome: !flat, ShowHistory: flat && a.tabsInside,
+		// Style experiment: the strip is tabs only. Home stays a rail
+		// destination, so the pill no longer takes the first slot.
+		ShowHome: false, ShowHistory: flat && a.tabsInside,
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
@@ -58,6 +61,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		Press:   &a.tabPress,
 		Pressed: &a.tabPressed,
 		Hover:   &a.tabHover,
+		Join:    &a.tabJoin,
 		// The card and the tooltip are two channels for the same answer, so
 		// only the one the user chose shows: no tip while the card is enabled.
 		HideTooltip: a.tabPreviewCardEnabled(),
@@ -74,30 +78,34 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
 	for _, tab := range a.workspaceState.Tabs {
-		path := ""
+		path, absolute := "", ""
 		if panes := tab.Panes(); len(panes) > 0 {
-			if relative, ok := a.vaultRelativePath(panes[0].Document.Path); ok {
+			absolute = panes[0].Document.Path
+			if relative, ok := a.vaultRelativePath(absolute); ok {
 				path = relative
 			}
+		}
+		var thumb *ui.Bitmap
+		typeID := ""
+		isImage := path != "" && doctypes.IsImagePath(path)
+		if absolute != "" {
+			if tp := doctypes.TypeOfPath(absolute); tp != nil {
+				typeID = tp.ID
+				isImage = tp.Surface == doctypes.MediaSurface
+			}
+		}
+		if isImage {
+			thumb = a.thumbnailFor(absolute)
 		}
 		model.Tabs = append(model.Tabs, tabs.Tab{
 			ID: string(tab.ID), Title: a.tabTitle(tab),
 			Active: !home && tab.ID == activeID,
 			Dirty:  dirty && tab.ID == activeID,
-			Path:   path,
+			Path:   path, Type: typeID, Image: isImage, Thumbnail: thumb,
 		})
 	}
 	if flat && a.tabsInside {
-		model.MoreItems = []tabs.MenuItem{
-			{ID: "save", Label: locales.MenuSave(), Enabled: true},
-			{ID: "export-md", Label: locales.DocumentExportMarkdown(), Enabled: true},
-			{ID: "export-html", Label: locales.DocumentExportHTML(), Enabled: true},
-			{ID: "export-pdf", Label: locales.DocumentExportPDF(), Enabled: true},
-			{ID: "copy-path", Label: locales.DocumentCopyPathMenu(), Enabled: true},
-			{ID: "properties", Label: locales.DocumentInfo(), Enabled: true},
-			{ID: "home", Label: locales.CollectionHome(), Enabled: true},
-			{ID: "close", Label: locales.CommonClose(), Enabled: activeID != ""},
-		}
+		model.MoreItems = a.tabMoreItems(activeID)
 	}
 	// The strip fills Hover and Pressed while it draws; clear them whole, so a
 	// pill that stopped hovering or a press that ended cannot survive as a
@@ -106,6 +114,10 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
+			// The click speaks for the pill: a card describing where it goes
+			// would arrive after the jump it describes.
+			a.tabPreview.muted = action.TabID
+			a.tabPreview.mutedSeen = c.Now()
 			// A click on a pill moves that window's tab, not the shared
 			// workspace's: the source window keeps the tab it was showing.
 			if session != nil {
@@ -170,9 +182,46 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	ui.Overlay(c, func() { a.renderTabPreview(c) })
 }
 
+// tabMoreItems is the strip's document menu. Save and export belong to a note
+// the editor can write; an image tab has no editor, so those items are absent
+// rather than disabled: a greyed Save would still say the picture could be
+// saved. The document actions a picture does have — its path, its properties,
+// the collection home and close — stay.
+func (a *App) tabMoreItems(activeTab workspace.TabID) []tabs.MenuItem {
+	items := make([]tabs.MenuItem, 0, 8)
+	if !a.imageDocumentOpen() {
+		items = append(items,
+			tabs.MenuItem{ID: "save", Label: locales.MenuSave(), Enabled: true},
+			tabs.MenuItem{ID: "export-md", Label: locales.DocumentExportMarkdown(), Enabled: true},
+			tabs.MenuItem{ID: "export-html", Label: locales.DocumentExportHTML(), Enabled: true},
+			tabs.MenuItem{ID: "export-pdf", Label: locales.DocumentExportPDF(), Enabled: true},
+		)
+	}
+	return append(items,
+		tabs.MenuItem{ID: "copy-path", Label: locales.DocumentCopyPathMenu(), Enabled: true},
+		tabs.MenuItem{ID: "properties", Label: locales.DocumentInfo(), Enabled: true},
+		tabs.MenuItem{ID: "home", Label: locales.CollectionHome(), Enabled: true},
+		tabs.MenuItem{ID: "close", Label: locales.CommonClose(), Enabled: activeTab != ""},
+	)
+}
+
+// noteOnlyTabMenuItem reports the strip menu items that describe writing a
+// note. The image filter above should already have kept them out; this guard
+// keeps a stale menu or a direct caller from reaching one anyway.
+func noteOnlyTabMenuItem(item string) bool {
+	switch item {
+	case "save", "export-md", "export-html", "export-pdf":
+		return true
+	}
+	return false
+}
+
 // dispatchTabMore runs one item of the strip's document menu for the window
 // that drew it: withSession has already pointed the app at that window's pane.
 func (a *App) dispatchTabMore(item string, activeTab workspace.TabID) {
+	if a.imageDocumentOpen() && noteOnlyTabMenuItem(item) {
+		return
+	}
 	switch item {
 	case "save":
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderSave})

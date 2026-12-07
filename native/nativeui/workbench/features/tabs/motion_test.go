@@ -1,12 +1,18 @@
 package tabs
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/color"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"muse/theme"
 )
 
 // motionModel is a strip that remembers what it animates: the tests hand it a
@@ -427,6 +433,171 @@ func TestAClosedTabShrinksOut(t *testing.T) {
 	}
 	if ghost, ok := tester.Find("Note 03"); ok && ghost.W > 0 {
 		t.Fatalf("the closed tab still shows at %+v after its ghost", ghost)
+	}
+}
+
+// pillTitles returns the pills the strip paints, in the order they are given:
+// a title counts when its pill has width, so a ghost on its way out counts too
+// and the test can tell "still leaving" from "still there".
+func pillTitles(tester *ui.Tester, titles []string) []string {
+	painted := make([]string, 0, len(titles))
+	for _, title := range titles {
+		if r, ok := tester.Find(title); ok && r.W > 0 {
+			painted = append(painted, title)
+		}
+	}
+	return painted
+}
+
+// frameCopy is the tester's frame as its own image: the next frame may reuse
+// the buffer, and a comparison of two frames needs both to stay put.
+func frameCopy(tester *ui.Tester) *image.RGBA {
+	src := tester.Image()
+	if src == nil {
+		return &image.RGBA{}
+	}
+	out := image.NewRGBA(src.Bounds())
+	copy(out.Pix, src.Pix)
+	return out
+}
+
+func asRGBA(c ui.Color) color.RGBA {
+	return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A}
+}
+
+func sameFrame(a, b *image.RGBA) bool {
+	return a.Bounds() == b.Bounds() && bytes.Equal(a.Pix, b.Pix)
+}
+
+// Closing the last of several tabs: the strip runs the close motion and then
+// paints exactly the pills the model holds. A second frame paints the same
+// strip — the closed pill is gone for good, not parked behind the model.
+func TestTheClosedPillLeavesTheStrip(t *testing.T) {
+	const wide = 1400
+	model, _ := motionModel(notes(4, 3), &ui.ScrollState{})
+	tester := motionTester(&model, wide)
+	tester.Frame()
+
+	model.Tabs = model.Tabs[:3]
+	tester.Frame()
+	closed, ok := tester.Find("Note 04")
+	if !ok || closed.W == 0 {
+		t.Fatal("the close runs no exit: the last pill vanished instead of leaving")
+	}
+	tester.Advance(growDuration / 2)
+	leaving, ok := tester.Find("Note 04")
+	if !ok || leaving.W >= closed.W {
+		t.Fatalf("the closed pill does not narrow on its way out: %+v then %+v", closed, leaving)
+	}
+
+	tester.Advance(growDuration)
+	tester.Frame()
+	want := []string{"Note 01", "Note 02", "Note 03"}
+	candidates := append(append([]string{}, want...), "Note 04")
+	if got := pillTitles(tester, candidates); !slices.Equal(got, want) {
+		t.Fatalf("the strip paints %q, want the model's %q", got, want)
+	}
+	settled := frameCopy(tester)
+	tester.Frame()
+	if !sameFrame(settled, frameCopy(tester)) {
+		t.Fatal("a second frame changed the settled strip; the closed pill is still moving")
+	}
+}
+
+// The pill that leaves is never the chosen pill. The chosen state hands over to
+// the tab that stays in the frame of the close — the same way an opening pill
+// wears the state it opens into — so a closed chosen tab cannot leave a second
+// filled pill standing exactly where it was.
+func TestALeavingPillIsNotTheChosenPill(t *testing.T) {
+	motion := &Motion{}
+	model := ViewModel{Mode: Card, Style: Inline, Tabs: notes(3, 2), Motion: motion}
+	tester := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Column(c).Fill().Background(theme.Paper(false)).Children(func() {
+			Render(c, model, nil)
+		})
+	}, 900, 80, ui.TesterOptions{})
+	tester.Frame()
+
+	chosen, ok := tester.Find("Note 03")
+	if !ok || chosen.W == 0 {
+		t.Fatal("the chosen pill is missing")
+	}
+	paper := asRGBA(theme.Paper(false))
+	fill := tester.Image().RGBAAt(int(chosen.X+chosen.W/2), int(chosen.Y+3))
+	if pixelDistance(fill, paper) < 8 {
+		t.Fatalf("the chosen pill has no fill to lose: %v on paper %v", fill, paper)
+	}
+
+	// The close hands the strip to the tab that stays, as the shell does when
+	// it closes the active tab.
+	model.Tabs = model.Tabs[:2]
+	model.Tabs[1].Active = true
+	tester.Frame()
+	ghost, ok := tester.Find("Note 03")
+	if !ok || ghost.W == 0 {
+		t.Fatal("the close runs no exit: there is no ghost to judge")
+	}
+	if got := tester.Image().RGBAAt(int(ghost.X+ghost.W/2), int(ghost.Y+3)); pixelDistance(got, paper) > 2 {
+		t.Fatalf("the leaving pill is painted with the chosen fill %v where the closed tab was", got)
+	}
+	next, ok := tester.Find("Note 02")
+	if !ok || next.W == 0 {
+		t.Fatal("the tab that stays is missing")
+	}
+	if got := tester.Image().RGBAAt(int(next.X+next.W/2), int(next.Y+3)); pixelDistance(got, paper) < 8 {
+		t.Fatal("the chosen fill did not hand over to the tab that stays")
+	}
+}
+
+// Opening a tab: the pill is in the strip on the frame it opens (growing from
+// no width), and once it has grown in the strip paints exactly the model's
+// pills. A second frame paints the same strip.
+func TestTheOpenedPillJoinsTheStrip(t *testing.T) {
+	const wide = 1400
+	model, _ := motionModel(notes(3, 0), &ui.ScrollState{})
+	tester := motionTester(&model, wide)
+	tester.Frame()
+
+	model.Tabs = append(model.Tabs, Tab{ID: "delta", Title: "Delta"})
+	tester.Frame()
+	if _, ok := tester.Find("Delta"); !ok {
+		t.Fatal("the opened pill is not in the strip on the frame it opens")
+	}
+	tester.Advance(growDuration + 40*time.Millisecond)
+	tester.Frame()
+	want := []string{"Note 01", "Note 02", "Note 03", "Delta"}
+	if got := pillTitles(tester, want); !slices.Equal(got, want) {
+		t.Fatalf("the strip paints %q, want the model's %q", got, want)
+	}
+	settled := frameCopy(tester)
+	tester.Frame()
+	if !sameFrame(settled, frameCopy(tester)) {
+		t.Fatal("a second frame changed the settled strip; the opened pill is still moving")
+	}
+}
+
+// Opening a tab takes over the ghost of the tab whose id it reuses: closing a
+// pill and opening another gives the newest tab the lowest free id, and the
+// strip must not keep the ghost of the pill that left beside the pill that grew
+// back into its place.
+func TestAnOpenedTabTakesOverItsOwnGhost(t *testing.T) {
+	model, _ := motionModel(notes(2, 1), &ui.ScrollState{})
+	tester := motionTester(&model, 900)
+	tester.Frame()
+
+	closed := model.Tabs[1]
+	model.Tabs = model.Tabs[:1]
+	tester.Frame()
+	if ghost, ok := tester.Find("Note 02"); !ok || ghost.W == 0 {
+		t.Fatal("the close runs no exit: there is no ghost to take over")
+	}
+	model.Tabs = append(model.Tabs, Tab{ID: closed.ID, Title: "Delta", Active: true})
+	tester.Frame()
+	if ghost, ok := tester.Find("Note 02"); ok && ghost.W > 0 {
+		t.Fatalf("the ghost of the old pill outlived the tab that took its id: %+v", ghost)
+	}
+	if _, ok := tester.Find("Delta"); !ok {
+		t.Fatal("the pill that took the id back is missing")
 	}
 }
 

@@ -8,10 +8,11 @@ import (
 )
 
 // dragModel names the tree's folder apart from the type rows, so a label finds
-// one row: a note in Journal, a folder for it to land in, and a selected note
-// whose fill the drop's own fill matches.
+// one row: a note in Journal, a folder for it to land in, and a chosen note
+// beside them.
 func dragModel() ViewModel {
 	model := testModel()
+	model.Drop = &DropState{}
 	model.Tree = []TreeRow{
 		{Path: "Library", Title: "Library", Directory: true, Expanded: true},
 		{Path: "Library/Roadmap.md", Title: "Roadmap", Depth: 1, Selected: true},
@@ -52,7 +53,6 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 		return tester.Image().RGBAAt(300, int(rect.Y+rect.H-4))
 	}
 	collection, folder, source := find("All notes"), find("Library"), find("Day one")
-	selected := find("Roadmap")
 	rest := fill(collection)
 
 	// The pointer over a row is a hover, and shows its own fill.
@@ -70,6 +70,7 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 
 	dragOver(tester, source.X+40, source.Y+source.H-2, collection.X+40, collection.Y+14)
 	tester.Frame()
+	tester.Frame()
 	if got := fill(collection); got != rest {
 		t.Fatalf("the row a drag crosses paints %v, want its resting %v", got, rest)
 	}
@@ -77,12 +78,14 @@ func TestADragPaintsNoHoverButItsDropTargetStillDoes(t *testing.T) {
 		t.Fatalf("the row a drag carries paints %v, want its resting %v", got, rest)
 	}
 
-	// The folder the note would land in paints the drop: the fill a chosen row
-	// takes, which is not the hover a drag must not show.
+	// The folder the note would land in paints the drop: since the dashed
+	// overlay took the border's place, its low fill sits over the wash, so
+	// the target reads as neither its resting row nor a hover.
 	tester.Move(folder.X+40, folder.Y+14)
 	tester.Frame()
-	if got, want := fill(folder), fill(selected); got != want {
-		t.Fatalf("the drop target paints %v, want the drop's own %v", got, want)
+	tester.Frame()
+	if got := fill(folder); got == rest {
+		t.Fatalf("the drop target paints its resting fill %v", rest)
 	}
 	if got := fill(source); got != rest {
 		t.Fatalf("the row a drag carries paints %v, want its resting %v", got, rest)

@@ -6,22 +6,28 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	appearance "muse/theme"
 )
 
 func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 	var order []string
+	open := true
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
 			order = nil
-			return Frame{PanelOpen: true, PanelWidth: 248, Surface: SurfaceAgent, Background: ui.Hex("#fff")}
+			return Frame{
+				PanelOpen: true, PanelWidth: 248, Surface: SurfaceAgent, Background: ui.Hex("#fff"),
+				InspectorWidth: 340,
+			}
 		},
+		InspectorOpen: func() bool { return open },
 		RenderPanel: func(_ *ui.Context, surface Surface) {
 			if surface != SurfaceAgent {
 				t.Errorf("panel surface = %v, want agent", surface)
 			}
 			order = append(order, "panel")
 		},
-		RenderCanvas:    func(*ui.Context, ui.Rect, bool) { order = append(order, "canvas") },
+		RenderCanvas:    func(*ui.Context, ui.Rect, PageSurface) { order = append(order, "canvas") },
 		RenderInspector: func(*ui.Context) { order = append(order, "inspector") },
 		RenderOverlays:  func(*ui.Context, ui.Rect) { order = append(order, "overlays") },
 	})
@@ -30,12 +36,22 @@ func TestLayoutComposesSurfacesThroughPorts(t *testing.T) {
 	if !reflect.DeepEqual(order, []string{"panel", "canvas", "inspector", "overlays"}) {
 		t.Fatalf("surface order = %v", order)
 	}
+
+	// A shut sheet composes nothing: the feature's card would otherwise be
+	// drawn bare beside the canvas on the frame before the slide starts.
+	open = false
+	tester.Frame()
+	tester.Advance(250 * time.Millisecond)
+	tester.Frame()
+	if !reflect.DeepEqual(order, []string{"panel", "canvas", "overlays"}) {
+		t.Fatalf("closed surface order = %v, want the inspector out of it", order)
+	}
 }
 
 func TestPanelResizeHandleDoesNotAddCanvasGap(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return Frame{PanelOpen: true, PanelWidth: 248} },
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
 			ui.Box(c).Key("canvas-marker").Label("canvas-marker").Size(1, 1)
 		},
 	})
@@ -54,7 +70,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 		RenderTabs: func(c *ui.Context) {
 			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
 		},
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ bool) {
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
 			ui.Box(c).Key("canvas-marker").Label("canvas-marker").Size(1, 1)
 		},
 	})
@@ -73,7 +89,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 	if !cardOK || closedCard.X != 9 {
 		t.Fatalf("closed card x = %+v, want 9px (8px canvas inset + border)", closedCard)
 	}
-	wantTabs := float32(9 + collapsedHeaderInset)
+	wantTabs := float32(9 + collapsedHeaderInset())
 	if !tabsOK || closedTabs.X != wantTabs {
 		t.Fatalf("closed tabs x = %+v, want %.0fpx (card inset + collapsed header inset)", closedTabs, wantTabs)
 	}
@@ -82,7 +98,7 @@ func TestCollapsedHeaderInsetsTabsNotTheCard(t *testing.T) {
 func TestCollapsedCardPanelDoesNotLeaveAResizeHandleOnCanvas(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame:        func() Frame { return Frame{PanelOpen: false, PanelWidth: 248} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -97,7 +113,7 @@ func TestLayoutOmitsVerticalSurfaceRail(t *testing.T) {
 			return Frame{PanelOpen: true, PanelWidth: 248, Surface: SurfaceFiles}
 		},
 		RenderPanel:  func(*ui.Context, Surface) {},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 800, 600)
 	tester.Frame()
@@ -229,8 +245,8 @@ func TestPanelResizeCanStartBesideVisibleGrip(t *testing.T) {
 func TestFlatResizeHandleAnchorsToEditorEdge(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -259,9 +275,9 @@ func TestFlatPanelContinuousDragTracksEachMove(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 220, PanelMaxWidth: 560}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 220, PanelMaxWidth: 560}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -290,9 +306,9 @@ func TestFlatPanelSlowLeftDragTracksBeforeFoldThreshold(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 224, PanelFoldAt: 200}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -327,9 +343,9 @@ func TestFlatPanelSlowDragAndReverseWaitsForHandle(t *testing.T) {
 	open, width := true, float32(248)
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelMinWidth: 224, PanelFoldAt: 200, PanelOpenAt: 36}
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -465,7 +481,7 @@ func TestResizeGripExpandsOnHoverAndHold(t *testing.T) {
 	}
 }
 
-func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
+func TestPanelToggleTravelsBothWays(t *testing.T) {
 	open := true
 	icon := ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`))
 	layout := NewLayout(LayoutPorts{
@@ -484,16 +500,151 @@ func TestPanelToggleMakesRoomForTrafficLightsWhenClosed(t *testing.T) {
 	if !ok {
 		t.Fatal("panel toggle is missing")
 	}
+	wantOpen := float32(248) - panelToggleInset() - panelToggleSize
+	if openToggle.X != wantOpen || openToggle.W != panelToggleSize {
+		t.Fatalf("open toggle = %+v, want x=%.0f width=%.0f", openToggle, wantOpen, panelToggleSize)
+	}
+	// Fold: the toggle has to be strictly between its two homes while the
+	// panel is moving, then settle on the dock.
 	if err := tester.Click("sidebar"); err != nil {
 		t.Fatal(err)
 	}
+	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
+		t.Fatalf("collapse mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
+	}
+	tester.Advance(300 * time.Millisecond)
 	tester.Frame()
 	closedToggle, ok := tester.Find("sidebar")
-	if !ok || closedToggle.X != collapsedPanelToggleX || openToggle.X != collapsedPanelToggleX {
-		t.Fatalf("toggle positions open=%+v closed=%+v, want both x=%.1f", openToggle, closedToggle, collapsedPanelToggleX)
+	if !ok || closedToggle.X != collapsedPanelToggleX || closedToggle.W != panelToggleSize {
+		t.Fatalf("closed toggle = %+v, want x=%.0f width=%.0f", closedToggle, collapsedPanelToggleX, panelToggleSize)
 	}
 	if open {
 		t.Fatal("toggle click did not close panel")
+	}
+	// Unfold: same path, same endpoints, the other way.
+	if err := tester.Click("sidebar"); err != nil {
+		t.Fatal(err)
+	}
+	if mid := foldMidX(t, tester, collapsedPanelToggleX, wantOpen); mid <= collapsedPanelToggleX || mid >= wantOpen {
+		t.Fatalf("expand mid x = %.1f, want strictly between %.0f and %.0f", mid, collapsedPanelToggleX, wantOpen)
+	}
+	tester.Advance(300 * time.Millisecond)
+	tester.Frame()
+	reopened, ok := tester.Find("sidebar")
+	if !ok || reopened.X != wantOpen {
+		t.Fatalf("reopened toggle = %+v, want x=%.0f", reopened, wantOpen)
+	}
+	if !open {
+		t.Fatal("toggle click did not open panel")
+	}
+}
+
+// foldMidX advances the fold until the toggle is clear of both endpoints and
+// returns the x it had on the way.
+func foldMidX(t *testing.T, tester *ui.Tester, lo, hi float32) float32 {
+	t.Helper()
+	for i := 0; i < 60; i++ {
+		tester.Advance(5 * time.Millisecond)
+		tester.Frame()
+		box, ok := tester.Find("sidebar")
+		if !ok {
+			t.Fatal("panel toggle vanished mid-fold")
+		}
+		if box.X > lo+1 && box.X < hi-1 {
+			return box.X
+		}
+	}
+	t.Fatalf("toggle never left the ends between %.0f and %.0f", lo, hi)
+	return 0
+}
+
+func TestPanelTogglePlacementAndFold(t *testing.T) {
+	const (
+		full         = float32(248)
+		trafficRight = float32(66)
+	)
+	dock := trafficRight + panelToggleInkGutter - panelTogglePad
+	open := full - panelToggleInset() - panelToggleSize
+	if panelToggleInset() != 4 {
+		t.Fatalf("panelToggleInset() = %.0f, want 4 (14 - (36-16)/2)", panelToggleInset())
+	}
+	if sidebarRowContentInset() != 14 {
+		t.Fatalf("sidebarRowContentInset() = %.0f, want 14", sidebarRowContentInset())
+	}
+	// The gap belongs to the ink, not the box: the glyph's trailing edge has
+	// to land on the sidebar row content's column.
+	glyphRight := open + panelTogglePad + panelToggleGlyph
+	if gap := full - glyphRight; gap != sidebarRowContentInset() {
+		t.Fatalf("open ink gap = %.0f, want %.0f", gap, sidebarRowContentInset())
+	}
+	// Expand and collapse are the same path read in opposite directions.
+	directions := []struct {
+		name   string
+		widths [3]float32
+	}{
+		{"expand", [3]float32{0, full / 2, full}},
+		{"collapse", [3]float32{full, full / 2, 0}},
+	}
+	for _, direction := range directions {
+		var xs [3]float32
+		for i, width := range direction.widths {
+			xs[i] = panelToggleX(width, full, dock)
+		}
+		t.Logf("%s x: start %.0f, mid %.0f, end %.0f DIP", direction.name, xs[0], xs[1], xs[2])
+		if xs[1] <= min(xs[0], xs[2]) || xs[1] >= max(xs[0], xs[2]) {
+			t.Fatalf("%s mid x %.0f is not strictly between %.0f and %.0f", direction.name, xs[1], xs[0], xs[2])
+		}
+		wantStart, wantEnd := dock, open
+		if direction.name == "collapse" {
+			wantStart, wantEnd = open, dock
+		}
+		if xs[0] != wantStart || xs[2] != wantEnd {
+			t.Fatalf("%s endpoints = %.0f..%.0f, want %.0f..%.0f", direction.name, xs[0], xs[2], wantStart, wantEnd)
+		}
+	}
+	if open != 208 || dock != 68 {
+		t.Fatalf("toggle homes = %.0f and %.0f, want 68 and 208", dock, open)
+	}
+	if panelToggleInkGutter != 12 {
+		t.Fatalf("panelToggleInkGutter = %.0f, want ceil4(10) = 12", panelToggleInkGutter)
+	}
+	if overlap := trafficRight - dock; overlap > 0 {
+		t.Fatalf("folded box overlaps the lights by %.0f DIP", overlap)
+	}
+	glyphLeft := dock + panelTogglePad
+	glyphRight = glyphLeft + panelToggleGlyph
+	if gap := glyphLeft - trafficRight; gap != panelToggleInkGutter {
+		t.Fatalf("folded ink gap to traffic lights = %.0f, want %.0f", gap, panelToggleInkGutter)
+	}
+	if cardContentInset() != 7 || tabsBarLeadingInset != 12 {
+		t.Fatalf("strip chrome = card %.0f + pad %.0f, want 7 + 12", cardContentInset(), tabsBarLeadingInset)
+	}
+	if collapsedHeaderInset() != 87 {
+		t.Fatalf("collapsedHeaderInset() = %.0f, want 87", collapsedHeaderInset())
+	}
+	pillLeft := cardContentInset() + collapsedHeaderInset() + tabsBarLeadingInset
+	if gap := pillLeft - glyphRight; gap != tabsBarLeadingInset {
+		t.Fatalf("pill left to glyph right = %.0f, want %.0f", gap, tabsBarLeadingInset)
+	}
+	t.Logf("folded: lights right %.0f, glyph right %.0f, pill left %.0f, gap %.0f, box/lights %+.0f",
+		trafficRight, glyphRight, pillLeft, pillLeft-glyphRight, trafficRight-dock)
+	if top := appearance.FrameInsets().Top + TabsHeight/2 - panelToggleSize/2; top != 6 {
+		t.Fatalf("toggle top = %.0f, want 6", top)
+	}
+}
+
+func TestPanelToggleHoverInkStepsUp(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		rest := appearance.ControlInk(dark, 0)
+		mid := appearance.ControlInk(dark, 0.5)
+		lit := appearance.ControlInk(dark, 1)
+		t.Logf("dark=%v ink alpha: rest %d, mid %d, hover %d", dark, rest.A, mid.A, lit.A)
+		if !(rest.A < mid.A && mid.A < lit.A) {
+			t.Fatalf("dark=%v ink alphas are not monotonic: %d, %d, %d", dark, rest.A, mid.A, lit.A)
+		}
+		if lit.A < 210 || lit.A > 220 {
+			t.Fatalf("dark=%v hover ink alpha = %d, want about 85%% (217)", dark, lit.A)
+		}
 	}
 }
 
@@ -527,8 +678,8 @@ func TestPanelResizeClampsWidthToFrameLimits(t *testing.T) {
 func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 	open, width := false, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}} },
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -556,8 +707,10 @@ func TestCollapsedPanelReopensAfterPullingPastThreshold(t *testing.T) {
 func TestCollapsedPanelWaitsForPointerAtFinalEdgeBeforeResize(t *testing.T) {
 	open, width := false, float32(248)
 	layout := NewLayout(LayoutPorts{
-		Frame:        func() Frame { return Frame{PanelOpen: open, PanelWidth: width, FlatCanvas: true, PanelOpenAt: 36} },
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		Frame: func() Frame {
+			return Frame{PanelOpen: open, PanelWidth: width, Page: PageSurface{Flat: true}, PanelOpenAt: 36}
+		},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 		Dispatch: func(action Action) {
 			if action.Kind == PanelGeometryChanged {
 				open, width = action.PanelOpen, action.PanelWidth
@@ -604,12 +757,16 @@ func TestTabStripKeepsItsLineAcrossHomeAndCard(t *testing.T) {
 	home := false
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame {
-			return Frame{PanelOpen: true, PanelWidth: 248, HomeCanvas: home, TabsOutside: true}
+			page := PageSurface{}
+			if home {
+				page.Kind = PageHome
+			}
+			return Frame{PanelOpen: true, PanelWidth: 248, Page: page, TabsOutside: true}
 		},
 		RenderTabs: func(c *ui.Context) {
 			ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(1, 1)
 		},
-		RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+		RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)
 	tester.Frame()
@@ -648,15 +805,19 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 			home := false
 			layout := NewLayout(LayoutPorts{
 				Frame: func() Frame {
+					page := PageSurface{Flat: tc.flat}
+					if home {
+						page.Kind = PageHome
+					}
 					return Frame{
-						PanelOpen: true, PanelWidth: 248, HomeCanvas: home,
-						FlatCanvas: tc.flat, TabsOutside: tc.outside,
+						PanelOpen: true, PanelWidth: 248, Page: page,
+						TabsOutside: tc.outside,
 					}
 				},
 				RenderTabs: func(c *ui.Context) {
 					ui.Box(c).Key("tabs-marker").Label("tabs-marker").Size(2, 2)
 				},
-				RenderCanvas: func(*ui.Context, ui.Rect, bool) {},
+				RenderCanvas: func(*ui.Context, ui.Rect, PageSurface) {},
 			})
 			tester := ui.NewTester(layout.Render, 1000, 700)
 			tester.Frame()
@@ -675,5 +836,67 @@ func TestTabStripKeepsItsBoxAcrossEveryCanvasStyle(t *testing.T) {
 					editor.X, editor.Y, overview.X, overview.Y)
 			}
 		})
+	}
+}
+
+// TestInspectorKeepsThePaneSeam pins how the optional right pane joins the
+// window: the canvas gives up half of PaneSeam, the inspector gives the other
+// half, and the window's own inset stays outside the inspector. The card
+// starts on the page's first line instead of over the chrome band.
+func TestInspectorKeepsThePaneSeam(t *testing.T) {
+	open := true
+	layout := NewLayout(LayoutPorts{
+		Frame: func() Frame {
+			return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: true}
+		},
+		InspectorOpen: func() bool { return open },
+		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
+			// The card's content ends here; an absolute edge marker is the
+			// one box whose x is the content's trailing edge whatever width
+			// the children measured.
+			ui.Box(c).Label("canvas-edge").Absolute().Right(0).Top(0).Width(1).Height(1)
+		},
+		RenderInspector: func(c *ui.Context) {
+			if !open {
+				return
+			}
+			ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+		},
+	})
+	tester := ui.NewTester(layout.Render, 1000, 700)
+	tester.Frame()
+	canvas, ok := tester.Find("canvas-edge")
+	if !ok {
+		t.Fatal("the canvas did not draw")
+	}
+	inspector, ok := tester.Find("inspector-card")
+	if !ok {
+		t.Fatal("the inspector did not draw")
+	}
+	// The marker is the card's content edge; the visible sheet ends one
+	// hairline later, on the border the card is drawn with.
+	if seam := inspector.X - (canvas.X + canvas.W + appearance.CardBorderWidth); seam != PaneSeam {
+		t.Fatalf("seam = %v, want PaneSeam %v (canvas %+v, inspector %+v)", seam, PaneSeam, canvas, inspector)
+	}
+	if inset := 1000 - (inspector.X + inspector.W); inset != CanvasInset+appearance.FrameInsets().Right {
+		t.Fatalf("window inset = %v, want %v", inset, CanvasInset+appearance.FrameInsets().Right)
+	}
+	if want := titleBandHeight() + appearance.FrameInsets().Top; inspector.Y != want {
+		t.Fatalf("inspector top = %v, want the page's first line %v", inspector.Y, want)
+	}
+
+	// Without the inspector the canvas keeps the window's full inset, so the
+	// page does not move when the pane is closed. The close is animated, the
+	// panel's fold's own way: one frame turns the state, the clock then moves
+	// past the motion before the reading.
+	open = false
+	tester.Frame()
+	tester.Advance(220 * time.Millisecond)
+	closed, ok := tester.Find("canvas-edge")
+	if !ok {
+		t.Fatal("the canvas did not draw after the inspector closed")
+	}
+	if inset := 1000 - (closed.X + closed.W + appearance.CardBorderWidth); inset != CanvasInset+appearance.FrameInsets().Right {
+		t.Fatalf("closed canvas inset = %v, want %v", inset, CanvasInset+appearance.FrameInsets().Right)
 	}
 }

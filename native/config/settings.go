@@ -55,7 +55,19 @@ type EditorSettings struct {
 	// Wikilinks is the shape of the links Muse writes, as Obsidian's "Use
 	// [[Wikilinks]]": unset keeps the vault's own links, false writes Markdown.
 	Wikilinks *bool `json:"wikilinks,omitempty"`
+	// FontSize and LineHeight are the body type the Settings panel edits.
+	// Zero means the field was never written, so it reads as the shipped
+	// default rather than as a document with no size or no leading.
+	FontSize   float64 `json:"fontSize,omitempty"`
+	LineHeight float64 `json:"lineHeight,omitempty"`
 }
+
+// The shipped body type: 15 DIP on a 1.5 line, the same defaults the editor's
+// own Options apply when a caller leaves them zero.
+const (
+	DefaultFontSize   = 15.0
+	DefaultLineHeight = 1.5
+)
 
 // VimBlockWalk spellings. They are the setting's persisted values and the
 // names the settings panel asks for.
@@ -100,7 +112,10 @@ func DefaultPreferences() Preferences {
 }
 
 func DefaultEditorSettings() EditorSettings {
-	return EditorSettings{Keymap: "default", VimBlockWalk: VimBlockWalkLines}
+	return EditorSettings{
+		Keymap: "default", VimBlockWalk: VimBlockWalkLines,
+		FontSize: DefaultFontSize, LineHeight: DefaultLineHeight,
+	}
 }
 
 func DefaultAssistantSettings() AssistantSettings {
@@ -132,6 +147,15 @@ func NormalizeEditorSettings(settings EditorSettings) EditorSettings {
 	// The old key is not written again: keeping it would leave two settings
 	// that disagree the next time one of them is changed.
 	settings.VimVirtualImageRows = nil
+	// An older profile predates the type fields, and a fresh struct has zero
+	// values: both mean the reader never chose, so the default type applies.
+	// The numbers are written on the next save, never as zero.
+	if settings.FontSize <= 0 {
+		settings.FontSize = DefaultFontSize
+	}
+	if settings.LineHeight <= 0 {
+		settings.LineHeight = DefaultLineHeight
+	}
 	return settings
 }
 

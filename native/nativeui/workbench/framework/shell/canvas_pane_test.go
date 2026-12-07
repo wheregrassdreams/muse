@@ -25,9 +25,13 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 			var canvasRects, overlayRects []ui.Rect
 			layout := NewLayout(LayoutPorts{
 				Frame: func() Frame {
-					return Frame{PanelOpen: tc.open, PanelWidth: tc.panel, HomeCanvas: tc.home}
+					page := PageSurface{}
+					if tc.home {
+						page.Kind = PageHome
+					}
+					return Frame{PanelOpen: tc.open, PanelWidth: tc.panel, Page: page}
 				},
-				RenderCanvas: func(c *ui.Context, pane ui.Rect, _ bool) {
+				RenderCanvas: func(c *ui.Context, pane ui.Rect, _ PageSurface) {
 					canvasRects = append(canvasRects, pane)
 					ui.Box(c).Key("canvas-probe").Label("canvas-probe").Fill()
 				},

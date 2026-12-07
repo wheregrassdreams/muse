@@ -138,7 +138,7 @@ func fadeProbe(a *App, dark, masked bool) *image.RGBA {
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		page := ui.Column(c).Fill().Background(paper)
 		if masked {
-			page = a.editorEdge(page, 1300, 200, 700)
+			a.editorEdge(c, ui.Rect{W: 200, H: 700}, 1300)
 		}
 		page.Children(func() {
 			ui.Column(c).Fill().Children(func() {
@@ -429,14 +429,13 @@ func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
 func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 	a, tt, _ := fadeApp(t, 0)
 	stripe := func(c *ui.Context) {
-		var el ui.Element
-		el = ui.Column(c).Width(280).Height(320).Children(func() {
+		ui.Column(c).Width(280).Height(320).Children(func() {
 			for i := range 8 {
 				ui.Box(c).Width(280).Height(20).Background(ui.RGB(uint8(30*i), 40, 200))
 			}
 		})
 		ui.Box(c).Width(300).Height(340).Children(func() {
-			el = a.editorEdge(el, 200, 280, 340)
+			a.editorEdge(c, ui.Rect{W: 280, H: 320}, 200)
 		})
 	}
 	probe := ui.NewTester(stripe, 320, 360)
@@ -466,7 +465,7 @@ func TestTheEditorTopStripBlursThePage(t *testing.T) {
 	frame := func(scrollY float32) *image.RGBA {
 		probe := ui.NewTester(func(c *ui.Context) {
 			page := ui.Column(c).Fill().Background(paper)
-			page = a.editorEdge(page, scrollY, 200, 400)
+			a.editorEdge(c, ui.Rect{W: 200, H: 400}, scrollY)
 			page.Children(func() {
 				ui.Column(c).Fill().Children(func() {
 					// A sharp rule inside the band: the blur spreads its ink

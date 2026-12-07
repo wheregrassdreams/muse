@@ -9,7 +9,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"muse/locales"
+	render "muse/nativeui/workbench/features/editor/render"
+	"muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/reveal"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/zlayers"
 	tabletheme "muse/theme"
 )
 
@@ -25,11 +29,16 @@ type Host interface {
 	EdgeAction(Action) (Result, error)
 	Focus()
 	MenuInput(lineStart int, button, viewport ui.Rect, event ui.InputEvent) bool
-	// HandlePhase records a table handle's hover phase and reports when the
-	// phase it is in began. A handle grows out of its strip when the pointer
-	// arrives and shrinks back after it leaves, and the component keeps no
-	// state between frames: the host owns the clock.
-	HandlePhase(key string, active bool, now time.Time) (time.Time, bool)
+	// HandleGrowth is how far a handle is grown right now, in [0,1], without
+	// changing where it is heading. The view reads the resting shape before it
+	// chooses a transition: a handle only shrinks into a bar that its resting
+	// position still shows.
+	HandleGrowth(key string, now time.Time) float32
+	// HandlePhase points a handle at target and reports when the phase began
+	// and the growth it began from. A zero since means the target is already
+	// reached and from is its value; HandleHidden forgets the handle. The
+	// component keeps no state between frames, so the host owns the clock.
+	HandlePhase(key string, target HandleTarget, now time.Time) (time.Time, float32)
 }
 
 // Component is the feature-owned UI entry point over the host contract.
@@ -94,7 +103,7 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				continue
 			}
 			lineStart, controlBounds, hitBounds := table.LineStart, bounds, trigger
-			ui.Overlay(ctx, func() {
+			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				el := ui.Box(ctx.Key(edgeKey{frame.ScopeID, lineStart, column})).Absolute().Left(controlBounds.X).Top(controlBounds.Y).Width(controlBounds.W).Height(controlBounds.H).
 					Label(label).Cursor(ui.CursorPointer).Tooltip(label).
 					HandleInput(func(event ui.InputEvent) bool { return c.host.MenuInput(lineStart, controlBounds, viewport, event) })
@@ -102,18 +111,26 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				near := hitBounds.Contains(viewport.X+pointer.X, viewport.Y+pointer.Y-frame.ScrollY)
 				// A drag's pointer still fills a box, but it is not a hover:
 				// the plate stays dark while something is dragged past it.
-				if (over || near) && !ctx.HoverSuppressed() {
+				shown := (over || near) && !ctx.HoverSuppressed()
+				background, _ := tableControlColors(dark)
+				// The plus is a control mark, so it takes the family's quiet
+				// glyph ink rather than the table furniture's lighter tone
+				// (which measures under the 3:1 non-text floor on the plate).
+				ink := tabletheme.SidebarIconQuiet(dark)
+				if shown {
 					ctx.After(40 * time.Millisecond)
 					el.Draw(func(p *ui.Painter, r ui.Rect) {
-						colors := tabletheme.MarkdownColors(dark)
-						bg := ui.RGBA(colors.TableControlBackground.R, colors.TableControlBackground.G, colors.TableControlBackground.B, float32(colors.TableControlBackground.A)/255)
-						ink := ui.RGBA(colors.TableControlInk.R, colors.TableControlInk.G, colors.TableControlInk.B, float32(colors.TableControlInk.A)/255)
-						p.Fill(r, bg, min(r.W, r.H)/2)
-						cx, cy := r.X+r.W/2, r.Y+r.H/2
-						p.Fill(ui.Rect{X: cx - 4, Y: cy - 1, W: 8, H: 2}, ink, 1)
-						p.Fill(ui.Rect{X: cx - 1, Y: cy - 4, W: 2, H: 8}, ink, 1)
+						p.Fill(r, background, min(r.W, r.H)/2)
 					})
 				}
+				// The plus is the family's registered mark at 2.0, not two
+				// hand-drawn rects: 12 DIP is Lucide's own weight on the grid.
+				el.Children(func() {
+					ui.Row(ctx).Fill().Justify(ui.Center).AlignItems(ui.Center).IgnoreInput(true).Children(func() {
+						icon := ui.Icon(ctx, icons.PlusMark()).Size(12, 12).TextColor(ink)
+						reveal.Control(icon, shown)
+					})
+				})
 				if el.Clicked() {
 					kind := AddRow
 					if column {
@@ -152,12 +169,16 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 			continue
 		}
 		box := ui.Rect{X: viewport.X + table.Bounds.X, Y: top, W: table.Viewport.W, H: bottom - top}
-		ui.Overlay(ctx, func() {
-			overflowfade.Show(ctx, box, overflowfade.Fade{
-				Edges: overflowfade.Edges{Left: left, Right: right},
-				Reach: tableFadeReach,
-				Tint:  tabletheme.Paper(dark),
-			})
+		fade := overflowfade.Fade{
+			Edges: overflowfade.Edges{Left: left, Right: right},
+			Reach: tableFadeReach,
+			Tint:  tabletheme.Paper(dark),
+		}
+		// The band is content: clipping it inside the table's own edge is what
+		// keeps the border and the rounded corners on the cut side.
+		fade.Clip, fade.ClipRadius = render.ContentClip(box, render.TableRadius, render.TableBorder)
+		zlayers.Build(ctx, zlayers.BlockScrollEdge, func() {
+			overflowfade.Show(ctx, box, fade)
 		})
 	}
 }
@@ -297,7 +318,7 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				if r.Y+r.H < viewport.Y || r.Y > viewport.Y+viewport.H {
 					continue
 				}
-				ui.Overlay(ctx, func() {
+				zlayers.Build(ctx, zlayers.BlockToolbar, func() {
 					button := ui.ButtonBase(ctx.Key(cellMenuKey{frame.ScopeID, table.LineStart, row, col})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).Padding(0).Radius(5).
 						Label(locales.EditorTableCellAlignment(row+1, col+1)).Tooltip(locales.EditorTableColumnAlignment())
 					button.HandleInput(func(event ui.InputEvent) bool {

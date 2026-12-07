@@ -32,10 +32,25 @@ func missingImageMessage(src string) string {
 func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	e.paintMu.Lock()
 	defer e.paintMu.Unlock()
-	scratch := &e.renderScratch
-	scratch.reset()
-	e.imageHits = e.imageHits[:0]
+	e.preparePaint(p, r)
+	vis := p.Visible()
+	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
+	frame, resources := e.buildPageFrame(p, r, top, bottom, r, false)
+	render.Paint(p, frame, resources)
+	if e.scrollbarShown {
+		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y, W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
+	}
+}
+
+// preparePaint resets the frame's scratch and makes the width and the layout
+// exact before either the live page or a preview reads the leaves.
+func (e *Editor) preparePaint(p *ui.Painter, r ui.Rect) {
 	e.elemRect = r
+	if e.railFlash.armed {
+		// The wash starts on the first frame that shows it, not while the jump
+		// is still on its way.
+		e.railFlash.at, e.railFlash.armed = p.Now(), false
+	}
 	// The scroll handle can still report its provisional first-frame width
 	// while MyGo has resolved the actual draw bounds. Recompute the centered
 	// column and its layout before painting, so the first visible frame has the
@@ -52,9 +67,21 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	// built this element. Pair the current source/parser and geometry before
 	// reading leaves retained by this draw.
 	e.layoutIfNeeded()
+}
+
+// buildPageFrame builds one detached frame of the page's visible blocks. It is
+// the page's own render path: the live page paints the frame it returns, and a
+// preview paints the same frame into a canvas. preview leaves out what is the
+// editor's chrome rather than the page: caret, selection, search and vim marks,
+// fold affordances, block grips and scrollbars.
+func (e *Editor) buildPageFrame(p *ui.Painter, r ui.Rect, top, bottom float32, viewport ui.Rect, preview bool) (render.Frame, render.Resources) {
+	scratch := &e.renderScratch
+	scratch.reset()
+	e.imageHits = e.imageHits[:0]
+	e.elemRect = r
+	e.previewFrame = preview
+	defer func() { e.previewFrame = false }()
 	t := p.Theme()
-	vis := p.Visible()
-	top, bottom := vis.Y-r.Y-40, vis.Y-r.Y+vis.H+40
 	visible := e.paintVisibleSpan(top, bottom)
 	ox, oy := r.X, r.Y
 	e.paintCallouts(p, ox, oy)
@@ -103,21 +130,37 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 				}
 			default:
 				e.paintUnit(p, l, ox, oy)
-				if l.kind == kHeading {
+				if !preview && l.kind == kHeading {
 					e.paintFoldChevron(p, l, ox, oy)
 				}
 			}
 		}
 		if blockContentWidth(l) > blockViewport(l).W {
-			clip := blockViewport(l)
-			clip.X, clip.Y = clip.X+ox, clip.Y+oy
-			scratch.clip = clip
+			// Overflow belongs to the content, never to the slot: the block's
+			// container paints its surface and edge first, and only what
+			// scrolls is clipped, inside a box inset by the container's border
+			// and rounded by the rest of its radius.
+			e.paintBlockContainer(l, ox, oy)
+			e.containerPainted = l
+			// The container is the block's box, or the slot its content
+			// scrolls inside: a picture's Markdown and a table's raw source
+			// do not overflow their viewport, they overflow their slot.
+			box := e.blockContainerBox(l)
+			box.X, box.Y = box.X+ox, box.Y+oy
+			scratch.clip, scratch.clipRadius = e.blockContainerClip(l, box)
 			drawBlock()
-			scratch.clip = ui.Rect{}
+			scratch.clip, scratch.clipRadius = ui.Rect{}, 0
+			e.containerPainted = nil
 		} else {
 			drawBlock()
 		}
-		e.paintBlockHorizontalBar(p, l, ox, oy)
+		if !preview {
+			e.paintBlockHorizontalBar(p, l, ox, oy)
+		}
+	}
+	if preview {
+		snapshot := scratch.snapshot(e, viewport, e.renderStyle())
+		return e.renderer.Build(snapshot, scratch.resources.ports()), scratch.resources.ports()
 	}
 	// What the block a drag carries paints is what its ghost shows: it is
 	// taken here, before the caret and the image chrome, so neither rides with
@@ -147,12 +190,8 @@ func (e *Editor) paint(p *ui.Painter, r ui.Rect) {
 	if !e.smoothCursorOverlayEnabled() {
 		e.paintCaretLayer(p, ox, oy)
 	}
-	snapshot := scratch.snapshot(e, r, e.renderStyle())
-	frame := e.renderer.Build(snapshot, scratch.resources.ports())
-	render.Paint(p, frame, scratch.resources.ports())
-	if e.scrollbarShown {
-		p.Scrollbar(e.visualScrollbar(ui.Rect{X: r.X, Y: r.Y + e.scroll.Y, W: r.W, H: e.viewH}), ui.ScrollbarState{Dragging: e.scrollbarThumb.dragging})
-	}
+	snapshot := scratch.snapshot(e, viewport, e.renderStyle())
+	return e.renderer.Build(snapshot, scratch.resources.ports()), scratch.resources.ports()
 }
 
 // paintVisibleSpan finds the laid out leaves that intersect the painter's
@@ -198,14 +237,95 @@ func (e *Editor) paintCaretLayer(p *ui.Painter, ox, oy float32) {
 	}
 }
 
+// The container's own paint: a block's panel and a table's edge.
+const (
+	blockPanelRadius float32 = render.PanelRadius
+	tableRadius      float32 = render.TableRadius
+	tableBorder      float32 = render.TableBorder
+)
+
+// blockContainerBox is the box a block's container paints and the box its
+// content scrolls inside. A code, math or HTML block's container is the
+// block's own box. A slot is not: a picture's open Markdown scrolls inside a
+// slot as tall as the picture, and a table's raw source inside a box padded
+// around its lines. Those two own the slot's box instead of the block's.
+func (e *Editor) blockContainerBox(l *leaf) ui.Rect {
+	if slot, ok := e.slotContainerBox(l); ok {
+		return slot
+	}
+	return blockViewport(l)
+}
+
+// blockContainerClip is the box the content is clipped to inside the
+// container, and the radius of that clip: the container's box inset by its
+// border and rounded by the rest of its radius.
+func (e *Editor) blockContainerClip(l *leaf, box ui.Rect) (ui.Rect, float32) {
+	if _, ok := e.slotContainerBox(l); ok {
+		// The content clips inside the slot's outline, so a scrolled slot
+		// keeps its edge and its corners on the cut side.
+		return render.ContentClip(box, imageSlotRadius, imageSlotSelectionWidth)
+	}
+	if l != nil && l.kind == kTable {
+		return render.ContentClip(box, tableRadius, tableBorder)
+	}
+	return render.ContentClip(box, blockPanelRadius, 0)
+}
+
+// slotContainerBox is the slot a block paints its chrome on and scrolls its
+// content inside, when it has one.
+func (e *Editor) slotContainerBox(l *leaf) (ui.Rect, bool) {
+	if l == nil || l.view == nil {
+		return ui.Rect{}, false
+	}
+	if l.view.pictureEntered {
+		return e.pictureEnteredSlot(l)
+	}
+	if e.tableSourceOpen(l) {
+		return e.tableSourceSlot(l, l.view), true
+	}
+	return ui.Rect{}, false
+}
+
+// paintBlockContainer paints what the block owns rather than what it holds:
+// its surface and edge, at the block's box or slot, before the scroller's
+// clip. The content then scrolls inside it, so the container keeps its
+// background, border and radius at every offset.
+func (e *Editor) paintBlockContainer(l *leaf, ox, oy float32) {
+	if l == nil || l.kind == kTable {
+		return
+	}
+	if slot, ok := e.slotContainerBox(l); ok {
+		// The slot is the picture's or the raw table's container: its
+		// surface, selection tint and edge stay put while its content
+		// scrolls across it.
+		e.paintSlot(ui.Rect{X: ox + slot.X, Y: oy + slot.Y, W: slot.W, H: slot.H}, e.blockSelected(l))
+		return
+	}
+	if l.view == nil || !l.view.panel {
+		return
+	}
+	e.addRenderOverlay(render.Overlay{
+		Kind:   render.FillOverlay,
+		Bounds: ui.Rect{X: ox + l.x, Y: oy + l.y, W: l.w, H: l.h},
+		Color:  e.lk.panel, Radius: blockPanelRadius,
+	}, false)
+}
+
 // paintUnit draws a leaf or a cell: its panel, what is found and selected
 // in it, its text and its objects.
 func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	a, z := e.textSelectionForUnit(u)
 	yankOpacity, yankActive := e.vimYankFlashOpacity(p.Now())
+	if e.previewFrame {
+		// A preview is the page, not this editing session: no selection,
+		// search/vim marks or yank washes.
+		a, z, yankOpacity, yankActive = 0, 0, 0, false
+	}
 	v := u.view
 	if v == nil {
-		e.paintBlockRowBackground(p, u, nil, ox, oy)
+		if !e.previewFrame {
+			e.paintBlockRowBackground(p, u, nil, ox, oy)
+		}
 		if yankActive && e.yankFlashTouches(u) {
 			box := ui.Rect{X: ox + u.x, Y: oy + u.y, W: u.w, H: u.h}
 			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.accent.Alpha(.32 * yankOpacity), Radius: 3}, false)
@@ -220,21 +340,28 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	x, y := ox+u.x, oy+u.y
 	contentX := x - blockScrollOffset(u)
 	box := ui.Rect{X: x, Y: y, W: u.w, H: u.h}
-	if v.panel {
-		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: 6}, false)
+	if v.panel && u != e.containerPainted {
+		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.panel, Radius: blockPanelRadius}, false)
 	}
-	e.paintBlockRowBackground(p, u, v, ox, oy)
-	if e.tableSourceOpen(u) {
-		e.paintTableSourceSlot(u, v)
+	if !e.previewFrame {
+		e.paintBlockRowBackground(p, u, v, ox, oy)
 	}
-	if v.pictureEntered {
-		// The slot is behind the Markdown line it now holds, so it is
-		// painted before the text rather than with the picture below it.
-		e.paintPictureEnteredSlot(u)
+	if u != e.containerPainted {
+		// A slot's chrome belongs to its container, which paints it outside
+		// the scroller's clip; only a slot that does not overflow paints it
+		// here, with the content it holds.
+		if e.tableSourceOpen(u) {
+			e.paintTableSourceSlot(u, v)
+		}
+		if v.pictureEntered {
+			// The slot is behind the Markdown line it now holds, so it is
+			// painted before the text rather than with the picture below it.
+			e.paintPictureEnteredSlot(u)
+		}
 	}
 	if v.layout != nil && len(v.disp.codeBoxes) > 0 {
 		var ranges []Range
-		if e.block != nil {
+		if !e.previewFrame && e.block != nil {
 			ranges = e.SelectionRanges()
 		} else if a != z {
 			ranges = []Range{{Start: a, End: z}}
@@ -246,7 +373,15 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	}
 	if v.layout != nil {
 		lx, ly := contentX+v.tx, y+v.ty
+		if ink := e.railFlash.alpha(u.start, p.Now()); ink > 0 && !e.previewFrame {
+			// The landing wash: the app's accent at twelve percent, on the
+			// heading's own lines, under its text like a selection.
+			e.fillRange(p, u, v, u.start, u.end, lx, ly, e.lk.accent.Alpha(ink))
+		}
 		highlights, current := e.highlights, e.current
+		if e.previewFrame {
+			highlights, current = nil, -1
+		}
 		if e.vimHighlightsActive {
 			highlights, current = e.vimHighlights, e.vimCurrent
 		}
@@ -260,7 +395,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			}
 			e.fillRange(p, u, v, h.Start, h.End, lx, ly, col)
 		}
-		structural := e.tableSelection != nil && u.table != nil && e.tableSelection.lineStart == u.table.lineStart
+		structural := !e.previewFrame && e.tableSelection != nil && u.table != nil && e.tableSelection.lineStart == u.table.lineStart
 		if a != z && !structural && e.block == nil {
 			sel := e.lk.selection
 			if !e.focused {
@@ -288,7 +423,7 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 	if yankActive {
 		e.paintVimYankFlash(p, u, v, contentX+v.tx, y+v.ty, box, yankOpacity)
 	}
-	if state, ok := e.vimImageRowState(); ok && state.LineStart == u.lineStart && a < z {
+	if state, ok := e.vimImageRowState(); ok && !e.previewFrame && state.LineStart == u.lineStart && a < z {
 		lineStart, lineEnd := e.sourceLineRange(u.lineStart)
 		if a <= lineEnd && z > lineStart {
 			if image, _, ok := e.vimImageGeometry(u); ok {
@@ -296,22 +431,12 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			}
 		}
 	}
-	if e.focused {
+	if e.focused && !e.previewFrame {
 		if r, ok := e.vimImageRowMarkerRect(u); ok {
 			// A walked picture's row is marked in the gutter, quiet and short,
 			// so it never reads as a caret on the picture's edge. Like the
 			// caret, the mark belongs to the focused editor.
 			e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}, Color: theme.SidebarIconQuiet(e.lk.dark), Radius: 1}, false)
-		}
-	}
-	if v.label != "" && !v.reveal && v.panel {
-		size := e.lk.size
-		sp := ui.Span{Text: v.label, Size: size * 0.7, Color: e.lk.muted.Alpha(0.75)}
-		w, _ := p.MeasureText(0, sp)
-		lx := x + u.w - w - size*0.6
-		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: lx, Y: y + size*.35}, Text: sp}, true)
-		if isMermaid(u) {
-			e.paintDiagramToggle(p, u, lx, y)
 		}
 	}
 }
@@ -479,31 +604,6 @@ func (e *Editor) paintInlineCodeBoxes(p *ui.Painter, u *leaf, v *leafView, x, y 
 	}
 }
 
-// paintDiagramToggle draws the control at a Mermaid block's corner that
-// shows its source, or brings its diagram back, a faint pill under it
-// while the pointer is there.
-func (e *Editor) paintDiagramToggle(p *ui.Painter, l *leaf, labelX, top float32) {
-	action := locales.EditorSourceAction()
-	if l.view != nil && l.view.diagramModel == nil {
-		action = locales.EditorChartAction()
-	}
-	size := e.lk.size * 0.7
-	sp := ui.Span{Text: action, Size: size, Color: e.lk.accent}
-	w, h := p.MeasureText(0, sp)
-	x := labelX - w - e.lk.size*0.8
-	y := top + e.lk.size*0.35
-	hot := e.pointerY >= l.y && e.pointerY <= l.y+e.lk.size*1.4 &&
-		e.pointerX >= l.x && e.pointerX <= l.x+l.w
-	overlays := make([]render.Overlay, 0, 2)
-	if hot {
-		overlays = append(overlays, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: x - 4, Y: y - 2, W: w + 8, H: h + 4}, Color: e.lk.accent.Alpha(0.12), Radius: 4})
-	}
-	overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: x, Y: y}, Text: sp})
-	for _, overlay := range overlays {
-		e.addRenderOverlay(overlay, true)
-	}
-}
-
 // diagramBox returns the box a diagram leaf draws in: the leaf's box
 // without the code padding, at the origin ox, oy, and the diagram's
 // natural width.
@@ -664,6 +764,10 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				if pc.obj.spacer {
 					break
 				}
+				if pc.obj.linkMark {
+					e.paintExternalLinkMark(pc.obj, ui.Rect{X: o.Rect.X + lx, Y: o.Rect.Y + ly, W: o.Rect.W, H: o.Rect.H})
+					break
+				}
 				r := o.Rect
 				r.X += lx
 				r.Y += ly
@@ -679,7 +783,7 @@ func (e *Editor) paintObjects(p *ui.Painter, u *leaf, v *leafView, lx, ly float3
 				if slot, picture, ok := e.pictureSlotFor(u, v, doc); ok {
 					slot, picture = e.painterBox(slot), e.painterBox(picture)
 					r = picture
-					e.paintPictureSlot(slot, e.blockSelected(u))
+					e.paintSlot(slot, e.blockSelected(u))
 					if host, ok := e.vimHostForLeaf(u); ok {
 						if line, t, drawn := e.vimImageAnimation(u, now); drawn {
 							host.DrawIn(p, line, t)
@@ -895,10 +999,10 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 	x, y := ox+tableContentX(l), oy+l.y
 	h := g.rowY[len(g.rowY)-1]
 	box := ui.Rect{X: x, Y: y, W: g.w, H: h}
-	const radius = 4
+	radius := tableRadius
 	line := uiMarkdownColor(theme.MarkdownColors(e.lk.dark).TableRule)
 	overlays := make([]render.Overlay, 0, len(g.rowY)+len(g.colX)+3)
-	if s := e.tableStructureSelection(l); s != nil {
+	if s := e.tableStructureSelection(l); s != nil && !e.previewFrame {
 		selection := e.lk.selection.Alpha(0.4)
 		if !e.focused {
 			selection = selection.Alpha(0.6)
@@ -949,10 +1053,20 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 		}
 		overlays = append(overlays, render.Overlay{Kind: render.FillOverlay, Bounds: ui.Rect{X: x + cx - .5, Y: y, W: 1, H: h}, Color: line})
 	}
-	overlays = append(overlays, render.Overlay{Kind: render.StrokeOverlay, Bounds: box, Color: line, Radius: radius, Width: 1})
 	for _, overlay := range overlays {
 		e.addRenderOverlay(overlay, false)
 	}
+	// The outer edge is the table's container paint, not scrolling content:
+	// the grid carries it, but the scroller's inset rounded clip does not.
+	// The slot keeps it inside the viewport instead, so its radius survives
+	// at every offset.
+	savedClip, savedRadius := e.renderScratch.clip, e.renderScratch.clipRadius
+	if l == e.containerPainted {
+		e.renderScratch.clip = ui.Rect{X: ox + l.x, Y: oy + l.y, W: tableViewportWidth(l), H: l.h}
+		e.renderScratch.clipRadius = 0
+	}
+	e.addRenderOverlay(render.Overlay{Kind: render.StrokeOverlay, Bounds: box, Color: line, Radius: radius, Width: tableBorder}, false)
+	e.renderScratch.clip, e.renderScratch.clipRadius = savedClip, savedRadius
 }
 
 // clampPaintSelection keeps a structurally selected range inside the current
@@ -978,11 +1092,13 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 		}
 	}
 	if !e.focused {
+		e.forgetCaretFrame()
 		return
 	}
 	if _, virtualRow := e.vimImageRowScrollRect(e.leafAt(e.Caret())); virtualRow {
 		// Below the Markdown line a picture has no text: its rows are marked
 		// in the gutter, and no caret is drawn on them.
+		e.forgetCaretFrame()
 		return
 	}
 	var nextRedraw time.Duration
@@ -1009,41 +1125,28 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 			}
 		}
 	}
+	now := p.Now()
+	off := e.Caret()
+	travelling := e.compositionText() != ""
 	if e.vimSlideActive(e.vimClock()) {
 		// The slide is the caret's own clock; keep frames coming while it
-		// travels, independently of the smooth-cursor preference.
+		// travels, independently of the smooth-cursor preference, and let the
+		// travel keep the caret solid.
 		p.AnimationFrameRate(feedback.SmoothCursorFrameRate)
+		travelling = true
 	}
-	phase := p.Now().Sub(e.blinkStart)
-	if phase < 30*time.Second {
-		untilTransition := feedback.CaretBlinkPeriod - phase%feedback.CaretBlinkPeriod
-		if e.opts.CursorFade {
-			if _, fading := feedback.CaretFadeOpacity(phase); fading {
-				// Painter callbacks are the editor's animation clock. Keep the
-				// caret repainting during the short opacity ramp, not just at
-				// the on/off boundary.
-				scheduleRedraw(16 * time.Millisecond)
-			} else {
-				scheduleRedraw(untilTransition)
-			}
-		} else {
-			scheduleRedraw(untilTransition)
-		}
-	}
-	caretAlpha := float32(1)
-	if e.opts.CursorFade && e.compositionText() == "" {
-		caretAlpha, _ = feedback.CaretFadeOpacity(phase)
-	} else if e.compositionText() == "" && phase%(2*feedback.CaretBlinkPeriod) >= feedback.CaretBlinkPeriod {
-		return
-	}
-	if e.Session.Selection().Anchor != e.Caret() && e.compositionText() == "" && !e.blockCaret() {
+	if e.Session.Selection().Anchor != off && e.compositionText() == "" && !e.blockCaret() {
+		// No caret stands while a range is selected. When the range collapses,
+		// the first frame is a fresh rest rather than a continued blink.
+		e.forgetCaretFrame()
 		return
 	}
 	r, ok := e.composeCaretRect()
 	if !ok {
-		r, ok = e.caretRect(e.Caret())
+		r, ok = e.caretRect(off)
 	}
 	if !ok {
+		e.forgetCaretFrame()
 		return
 	}
 	transition := e.feedbackState.CursorState()
@@ -1059,9 +1162,10 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 				feedback.Rect{X: from.X, Y: from.Y, W: from.W, H: from.H},
 				feedback.Rect{X: target.X, Y: target.Y, W: target.W, H: target.H},
 			)
-			if visual, active := e.feedbackState.CursorRects(p.Now()); active {
+			if visual, active := e.feedbackState.CursorRects(now); active {
 				r = ui.Rect{X: visual.X, Y: visual.Y, W: visual.W, H: visual.H}
 				p.AnimationFrameRate(feedback.SmoothCursorFrameRate)
+				travelling = true
 			}
 		} else {
 			e.feedbackState.CancelCursor()
@@ -1069,6 +1173,16 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 	}
 	if e.blockCaret() && e.compositionText() == "" {
 		r = e.blockCaretRect(r)
+	}
+	// The caret is solid while it travels and for a blink period after it
+	// settles; only then does the blink begin.
+	rest := e.observeCaret(now, off, r, travelling)
+	scheduleRedraw(feedback.CaretNextRedraw(rest, e.opts.CursorFade))
+	caretAlpha, drawn := feedback.CaretOpacity(rest, e.opts.CursorFade)
+	if !drawn {
+		return
+	}
+	if e.blockCaret() && e.compositionText() == "" {
 		box := ui.Rect{X: ox + r.X, Y: oy + r.Y, W: r.W, H: r.H}
 		e.paintCaretOverlay(p, clip, render.Overlay{Kind: render.FillOverlay, Bounds: box, Color: e.lk.caret.Alpha(caretAlpha)})
 		// Repaint the shaped text through the caret box so the glyph itself

@@ -2,12 +2,10 @@ package imagedocument
 
 import (
 	"testing"
-
-	"muse/nativeui/workbench/framework/components/viewport"
 )
 
 func TestCloseClearsImageDocument(t *testing.T) {
-	state := state{path: "diagram.png", open: true, transform: viewport.NewTransform()}
+	state := state{path: "diagram.png", open: true}
 	state.Close()
 	if state.IsOpen() || state.Path() != "" {
 		t.Fatalf("close left image document state: %+v", state)

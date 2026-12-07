@@ -5,6 +5,7 @@ import (
 
 	"muse/locales"
 	texmath "muse/markdown/math"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 // Viewport is an editor-local rectangle in logical pixels.
@@ -33,21 +34,22 @@ func DrawInlineMathPreview(ctx *ui.Context, frame MathPreviewFrame) {
 	if !ok {
 		return
 	}
-	ui.Overlay(ctx, func() {
-		ui.Box(ctx).Absolute().Left(card.X).Top(card.Y).Width(card.W).Height(card.H).Draw(func(p *ui.Painter, r ui.Rect) {
-			// The floating card needs an opaque surface so underlying text cannot
-			// bleed through the math preview.
-			p.Fill(r, p.Theme().Background, 8)
-			p.Stroke(r, p.Theme().Border, 8, 1)
-			p.Clip(r, 8, func() {
-				if frame.Failed || frame.Raster == nil {
-					p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: locales.EditorMathRenderError(), Size: frame.FontSize * 0.8, Color: p.Theme().TextMuted})
-					return
-				}
-				dst := ui.Rect{X: r.X + 12, Y: r.Y + 12, W: max(r.W-24, 1), H: max(r.H-24, 1)}
-				DrawMathRaster(p, dst, frame.Raster, frame.Dark, frame.Font)
+	zlayers.Build(ctx, zlayers.BlockToolbar, func() {
+		ui.Box(ctx).Absolute().Left(card.X).Top(card.Y).Width(card.W).Height(card.H).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				// The floating card needs an opaque surface so underlying text cannot
+				// bleed through the math preview.
+				p.Fill(r, p.Theme().Background, 8)
+				p.Stroke(r, p.Theme().Border, 8, 1)
+				p.Clip(r, 8, func() {
+					if frame.Failed || frame.Raster == nil {
+						p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: locales.EditorMathRenderError(), Size: frame.FontSize * 0.8, Color: p.Theme().TextMuted})
+						return
+					}
+					dst := ui.Rect{X: r.X + 12, Y: r.Y + 12, W: max(r.W-24, 1), H: max(r.H-24, 1)}
+					DrawMathRaster(p, dst, frame.Raster, frame.Dark, frame.Font)
+				})
 			})
-		})
 	})
 }
 

@@ -1,4 +1,24 @@
 // Package frontmatter projects YAML properties without rewriting unrelated source.
+//
+// It owns the one definition of where a note's frontmatter begins and ends:
+// SpanOf, documented on Span. Every layer that has to know where the body
+// starts asks this package; no other package re-derives the delimiters. The
+// edge cases, decided here and nowhere else:
+//
+//   - with frontmatter (an opening "---", YAML, a closing "---" or "..."):
+//     Has is true, Start is 0, End is the offset of the closing line's line
+//     break, and BodyStart is the first byte after it;
+//   - without frontmatter: Has is false, every offset is 0, and the note is
+//     body from byte 0;
+//   - the empty pair ("---" immediately followed by "---"): frontmatter with
+//     no YAML; BodyStart is the first byte after the closing delimiter line;
+//   - a UTF-8 BOM: tolerated, inside the span, and never part of the YAML
+//     text; when a block is created it is written after the BOM;
+//   - an opening "---" with no closing line: not frontmatter. Opens reports
+//     it, Parse reports the missing delimiter as an error for the properties
+//     panel, but the line stays Markdown: nothing is hidden or truncated;
+//   - CRLF: the same rules; the closing line's CR is inside [Start, End) and
+//     BodyStart is after the LF.
 package frontmatter
 
 import (
@@ -72,28 +92,17 @@ func metadataList(node *yaml.Node) []string {
 
 func Parse(src string) Document {
 	d := Document{}
-	if !strings.HasPrefix(src, "---\n") && !strings.HasPrefix(src, "---\r\n") {
+	span := SpanOf(src)
+	if !span.Has {
+		if Opens(src) {
+			d.Err = fmt.Errorf("%s", locales.FrontmatterDelimiterMissing())
+		}
 		return d
 	}
-	d.offset = strings.IndexByte(src, '\n') + 1
-	off := d.offset
-	for off < len(src) {
-		end := lineEnd(src, off)
-		next := end
-		if next < len(src) {
-			next++
-		}
-		if v := strings.TrimSpace(src[off:end]); v == "---" || v == "..." {
-			d.End = next
-			break
-		}
-		off = next
-	}
-	if d.End == 0 {
-		d.Err = fmt.Errorf("%s", locales.FrontmatterDelimiterMissing())
-		return d
-	}
-	d.body = src[d.offset:off]
+	d.Start, d.End = span.Start, span.BodyStart
+	bodyStart, bodyEnd := span.YAMLRange(src)
+	d.offset = bodyStart
+	d.body = src[bodyStart:bodyEnd]
 	var n yaml.Node
 	if err := yaml.Unmarshal([]byte(d.body), &n); err != nil {
 		d.Err = fmt.Errorf("%s", locales.PropertyYAMLParseError(err.Error()))
@@ -249,12 +258,10 @@ func EnsureCore(src string) (string, error) {
 	if len(missing) == 0 {
 		return src, nil
 	}
-	newline := "\n"
-	if strings.HasPrefix(src, "---\r\n") {
-		newline = "\r\n"
-	}
+	bom, rest := splitBOM(src)
+	newline := newlineOf(rest)
 	if d.End == 0 {
-		return "---" + newline + strings.Join(missing, newline) + newline + "---" + newline + newline + src, nil
+		return bom + "---" + newline + strings.Join(missing, newline) + newline + "---" + newline + newline + rest, nil
 	}
 	pos := d.offset + len(d.body)
 	sep := newline
@@ -263,6 +270,25 @@ func EnsureCore(src string) (string, error) {
 	}
 	return src[:pos] + sep + strings.Join(missing, newline) + newline + src[pos:], nil
 }
+
+// splitBOM separates a leading UTF-8 byte order mark from the note. A BOM is
+// tolerated before frontmatter and must stay the first bytes of the file, so a
+// block created for a note that has none goes after it.
+func splitBOM(src string) (bom, rest string) {
+	if strings.HasPrefix(src, "\ufeff") {
+		return "\ufeff", src[len("\ufeff"):]
+	}
+	return "", src
+}
+
+// newlineOf returns the line ending the note uses, from its first line break.
+func newlineOf(src string) string {
+	if i := strings.IndexByte(src, '\n'); i > 0 && src[i-1] == '\r' {
+		return "\r\n"
+	}
+	return "\n"
+}
+
 func lineOffset(s string, line, col int) int {
 	off := 0
 	for i := 1; i < line; i++ {
@@ -411,14 +437,12 @@ func SetTyped(src, key, value, kind string) (string, error) {
 	return insert(src, key, text, d), nil
 }
 func insert(src, key, text string, d Document) string {
-	newline := "\n"
-	if strings.HasPrefix(src, "---\r\n") {
-		newline = "\r\n"
-	}
+	bom, rest := splitBOM(src)
+	newline := newlineOf(rest)
 	keyBytes, _ := yaml.Marshal(key)
 	entry := strings.TrimSpace(string(keyBytes)) + ": " + text + newline
 	if d.End == 0 {
-		return "---\n" + entry + "---\n\n" + src
+		return bom + "---" + newline + entry + "---" + newline + newline + rest
 	}
 	return src[:d.offset] + d.body + entry + src[d.offset+len(d.body):]
 }

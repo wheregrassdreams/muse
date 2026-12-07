@@ -91,3 +91,43 @@ func TestRecentItemsLiveNotesAppliesDocumentAndWorkspacePolicy(t *testing.T) {
 		t.Fatalf("LiveNotes(oversized limit) = %+v, want %+v", got, want)
 	}
 }
+
+// TestRecentItemsLiveDocumentsKeepsPicturesAndNotes: the list is a list of
+// documents, so a picture the app opened is as recent as a note. Keeping the
+// .md-only filter would record the picture and then never show it, which is
+// the half-state the decision removes; the notes-only view stays available for
+// the collections that are by definition notes.
+func TestRecentItemsLiveDocumentsKeepsPicturesAndNotes(t *testing.T) {
+	root := filepath.Join("", "vault")
+	note := filepath.Join(root, "note.md")
+	picture := filepath.Join(root, "Photos", "sunset.png")
+	outside := filepath.Join("other-vault", "note.md")
+	store := &memoryRecentStore{
+		entries: []RecentEntry{
+			{Path: picture},
+			{Path: filepath.Join(root, "folder"), IsDir: true},
+			{Path: filepath.Join(root, "readme.txt")},
+			{Path: outside},
+			{Path: note},
+		},
+		paths: map[string]bool{
+			picture:                           true,
+			filepath.Join(root, "folder"):     true,
+			filepath.Join(root, "readme.txt"): true,
+			outside:                           true,
+			note:                              true,
+		},
+	}
+	items := NewRecentItems(store)
+
+	want := []RecentEntry{{Path: picture}, {Path: note}}
+	if got := items.LiveDocuments(root, MaxVisibleRecent); !reflect.DeepEqual(got, want) {
+		t.Fatalf("LiveDocuments() = %+v, want %+v", got, want)
+	}
+	if got := items.LiveNotes(root, MaxVisibleRecent); !reflect.DeepEqual(got, []RecentEntry{{Path: note}}) {
+		t.Fatalf("LiveNotes() = %+v, want only the note", got)
+	}
+	if got := items.LiveDocuments(root, 1); !reflect.DeepEqual(got, want[:1]) {
+		t.Fatalf("LiveDocuments(limit=1) = %+v, want %+v", got, want[:1])
+	}
+}

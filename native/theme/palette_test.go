@@ -93,3 +93,33 @@ func TestPaletteUsesAccentHueAndThemeTuning(t *testing.T) {
 		t.Errorf("zero accent fallback = %#v, want red-derived %#v", got, light.Accent)
 	}
 }
+
+func TestLinkRestAndHoverBracketTheReadableBand(t *testing.T) {
+	white := ui.Hex("#ffffff")
+	darkSurface := ui.Hex("#202020")
+	for _, preset := range Presets {
+		for _, dark := range []bool{false, true} {
+			p := From(preset.Color, dark)
+			bg := white
+			if dark {
+				bg = darkSurface
+			}
+			if ratio := contrast(p.Link, bg); ratio < 4.5 {
+				t.Errorf("%s dark=%t rest Link contrast %.2f:1, want >= 4.5:1", preset.ID, dark, ratio)
+			}
+			if ratio := contrast(p.LinkHover, bg); ratio < 4.5 {
+				t.Errorf("%s dark=%t LinkHover contrast %.2f:1, want >= 4.5:1", preset.ID, dark, ratio)
+			}
+			_, _, restLightness := rgbToHSL(p.Link)
+			_, _, hoverLightness := rgbToHSL(p.LinkHover)
+			// Hover is the brighter ink in both appearances; rest never borrows
+			// the lift, so the two are a deliberate step apart.
+			if hoverLightness <= restLightness {
+				t.Errorf("%s dark=%t hover lightness %.3f is not above rest %.3f", preset.ID, dark, hoverLightness, restLightness)
+			}
+			if p.Link == p.LinkHover {
+				t.Errorf("%s dark=%t rest and hover Link are the same colour", preset.ID, dark)
+			}
+		}
+	}
+}

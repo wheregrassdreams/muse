@@ -5,9 +5,10 @@
 #
 # A normal build takes native/fontlab/stub.go and has no lab in it at all; this
 # one adds -tags fontlab, which swaps the stub for the real package: the
-# candidate faces are embedded and the Font Lab window is reachable from the
-# View menu. Its binary is deliberately bigger and separately named, so a lab
-# build cannot be mistaken for the one people run.
+# candidate faces are embedded. The rows themselves register into the Style
+# Lab panel, so the build also mounts -tags stylelab and the switches are under
+# View → Style Lab. Its binary is deliberately bigger and separately named, so
+# a lab build cannot be mistaken for the one people run.
 #
 # The faces themselves are fetched, not committed: run
 # `sh native/fontlab/fonts/fetch.sh` once before the first lab build.
@@ -28,4 +29,4 @@ fi
 mkdir -p "$(dirname -- "$out")"
 cd "$repo"
 exec env GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -C native -tags fontlab -o "$out" ./cmd/muse-native
+  go build -C native -tags fontlab,stylelab -o "$out" ./cmd/muse-native

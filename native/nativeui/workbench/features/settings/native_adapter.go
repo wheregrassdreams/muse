@@ -47,21 +47,17 @@ type RuntimeSettings struct {
 // NativeAdapter owns the persisted settings workflow and its MyGo effects.
 // It has no reference to nativeui.App or feature-private UI state.
 type NativeAdapter struct {
-	ports         NativePorts
-	preferences   config.Preferences
-	editor        config.EditorSettings
-	loaded        bool
-	headerFade    bool
-	fontSize      float64
-	lineHeight    float64
-	hasFontSize   bool
-	hasLineHeight bool
+	ports       NativePorts
+	preferences config.Preferences
+	editor      config.EditorSettings
+	loaded      bool
+	headerFade  bool
 }
 
 func NewNativeAdapter(ports NativePorts) *NativeAdapter {
 	return &NativeAdapter{
 		ports: ports, preferences: config.DefaultPreferences(), editor: config.DefaultEditorSettings(),
-		headerFade: true, fontSize: 16, lineHeight: 1.62,
+		headerFade: true,
 	}
 }
 
@@ -100,7 +96,7 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 		Appearance: Appearance{
 			Theme: themeFromConfig(a.preferences.Theme), Accents: accents(),
 			AccentID:   appearance.Normalize(a.preferences.Accent),
-			HeaderFade: a.headerFade, FontSize: a.fontSize, LineHeight: a.lineHeight,
+			HeaderFade: a.headerFade, FontSize: a.editor.FontSize, LineHeight: a.editor.LineHeight,
 			FlatEditor: a.preferences.FlatEditor, TabsInside: a.preferences.TabsInside,
 			TabPreviewCard: boolValueDefault(a.preferences.TabPreviewCard, true),
 			WindowBlur:     a.preferences.WindowBlur, WindowOpacity: a.preferences.WindowOpacity,
@@ -223,11 +219,13 @@ func (a *NativeAdapter) Dispatch(action Action) {
 		a.editor.SearchMatchPulse = boolPtr(action.Enabled)
 		a.persistEditor()
 	case FontSizeChanged:
-		a.fontSize, a.hasFontSize = action.Number, true
-		a.applyEditor()
+		// Type is a persisted editor preference, not window state: writing it
+		// here is what lets the next launch read the same size back.
+		a.editor.FontSize = action.Number
+		a.persistEditor()
 	case LineHeightChanged:
-		a.lineHeight, a.hasLineHeight = action.Number, true
-		a.applyEditor()
+		a.editor.LineHeight = action.Number
+		a.persistEditor()
 	case AssistantEnabledChanged:
 		a.preferences.AIEnabled = action.Enabled
 		a.persistPreferences()

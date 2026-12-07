@@ -3,17 +3,39 @@ package previewcard
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	"muse/nativeui/workbench/framework/components/icons"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/nativeui/workbench/framework/wheelscope"
 	"muse/theme"
 )
 
 const (
-	// expandButton and expandIcon size the top-right affordance: a target
-	// big enough to hit and to read in the card's tight gutter.
-	expandButton = 24
-	expandIcon   = 14
+	// expandButton is the affordance's field: a 28 DIP square, the size the
+	// sidebar's small controls use, on the app's 4 DIP grid. The glyph sits
+	// centred in it, so the field is the hit box and the visual box at once.
+	expandButton = 28
+	// expandIcon is the mark inside the field. Lucide's fullscreen ink spans
+	// two thirds of its 24-unit box, so 16 DIP reads at the weight of the
+	// sidebar's 16 DIP glyphs rather than looking small inside 28.
+	expandIcon = 16
+	// expandRadius is the app's control radius: the sidebar's 32 DIP action
+	// rows use 12. The bar's 16 at 36 is rounder still, and would make a 28
+	// field read as a capsule on a card.
+	expandRadius = 12
+	// expandHoverInk is the pointer's ink for the glyph. At rest the mark is
+	// the sidebar action ink (white 60% dark / black 66% light); under the
+	// pointer it lifts to the text ink at 85%, as the panel toggle does.
+	expandHoverInk float32 = 0.85
+	// scrollbarLane is the width of the scrollbar's lane at the card's right
+	// edge. The bar is 6 DIP of thumb inside a 12 DIP track, painted flush
+	// after the card's own inset, so the field has to end before the
+	// outermost 12 DIP or it sits under the track.
+	scrollbarLane = 12
+	// expandLaneGutter is the air the field keeps past that lane when a
+	// card's own pad is narrower than the lane, so the two never touch.
+	expandLaneGutter = 4
 )
 
 // Render draws one card: its surface, a content viewport that clips (and
@@ -73,7 +95,25 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			label = m.Title
 		}
 		cardEl = cardEl.Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer).OnClick(m.OnClick)
-		if m.Surface.Paper && cardEl.Pressed() {
+		// The pose is the card's press language. Hover raises it a step and
+		// into the floating stack (see surface); a held press squeezes it
+		// into the page by the tab pill's own depth — a wash of selected
+		// tint would say "chosen", and a card under the pointer is not one.
+		// AnimatePose runs the raise on the compositor and steps aside for
+		// ReduceMotion, as every pose in the app does.
+		if m.Surface.Lift {
+			pose := ui.Pose{}
+			if cardEl.Pressed() {
+				pose = ui.Pose{Scale: 1 - theme.PressDepth}
+			} else if cardEl.Hovered() {
+				pose = ui.Pose{Y: -theme.LiftRise, Scale: theme.LiftScale}
+			}
+			motion := grip.LiftMotion
+			if cardEl.Pressed() {
+				motion = grip.PressMotion
+			}
+			cardEl = cardEl.TransformOrigin(0.5, 0.5).AnimatePose(pose, motion)
+		} else if m.Surface.Paper && cardEl.Pressed() {
 			cardEl = cardEl.Background(theme.SidebarSelected(m.Dark).Over(theme.Paper(m.Dark)))
 		}
 	}
@@ -84,6 +124,7 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 		overflow = m.scrolledOverflow(c, geom, offset, viewportMax)
 	}
 
+	var body ui.Element
 	cardEl.Children(func() {
 		viewport := ui.Box(c).FillWidth().MinHeight(0)
 		if fixed {
@@ -97,11 +138,6 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 			if !fixed {
 				viewport = viewport.Clip()
 			}
-			// The wheel belongs to the card while the pointer is over it:
-			// at either end it is swallowed, never handed to the page.
-			viewport = viewport.HandleInput(func(ev ui.InputEvent) bool {
-				return m.consumeWheel(c, geom, ev)
-			})
 		} else {
 			viewport = viewport.Clip().IgnoreInput(true)
 		}
@@ -114,8 +150,19 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 				if m.Scroll.Scrollbar {
 					barInset = -m.viewportInset()
 				}
-				scroller := ui.Scroll(c).FillWidth().Scrollbars(m.Scroll.Scrollbar).
+				// The bar belongs to the wheel, not to the pointer: it shows
+				// while the viewport's offset is moving and fades one window
+				// later. Without the host's indicator the card draws none.
+				showBar := false
+				if m.Scroll.Scrollbar && m.Scroll.Indicator != nil {
+					showBar = m.Scroll.Indicator.Visible(c.Now(), 0, offset)
+					if showBar {
+						c.After(m.Scroll.Indicator.Remaining(c.Now()))
+					}
+				}
+				scroller := ui.Scroll(c).FillWidth().Scrollbars(showBar).
 					ScrollbarInsets(0, barInset, 0, 0)
+				body = scroller
 				if fixed {
 					scroller = scroller.FillHeight()
 				}
@@ -135,6 +182,14 @@ func Render(c *ui.Context, m ViewModel) ui.Element {
 
 	if m.Measure != nil {
 		m.report(c, geom, offset, maxOffset, progress)
+	}
+	if m.Scroll.Enabled || m.Scroll.Floating {
+		// A card with content to scroll owns the wheel, and so does one
+		// floating over the page even when it has nothing to scroll: the
+		// whole card is the surface, its padding included. What the wheel
+		// cannot move stops at the card's edge. A card in the page's flow
+		// with nothing to scroll leaves the wheel to the page.
+		cardEl = wheelscope.Claim(cardEl, body, m.Scroll.State)
 	}
 	return cardEl
 }
@@ -157,55 +212,70 @@ func (m ViewModel) surface(c *ui.Context) ui.Element {
 	if !m.Surface.Paper {
 		return el
 	}
-	return theme.DressCard(el, m.Dark).Clip()
+	// A liftable card rests on the page step of the ladder and wears the
+	// floating stack only while the pointer holds it — through a press too:
+	// the press squeezes the card 3 % toward its centre, so a pointer near
+	// the edge leaves and re-enters the shrunken box, and a hover-tested
+	// shadow here would flicker between the two stacks while it is held.
+	// Everything else keeps the floating card's dress.
+	if m.Surface.Lift && (el.Hovered() || el.Pressed()) {
+		return theme.DressCard(el, m.Dark).Clip()
+	}
+	return theme.DressPageCard(el, m.Dark).Clip()
 }
 
-// expandAffordance draws the card's open-in-a-pane arrow in the small
-// padding at the top right, above the note. It shows only while the card is
-// hovered: a preview should not keep a button on every sheet.
+// expandAffordance draws the card's open-in-a-pane control in the card's own
+// top-right pad, above the note. It shows only while the card is hovered: a
+// preview should not keep a button on every sheet. The field is the hit box
+// and the visual box; the ink lifts as the sidebar's icons do, on the chrome's
+// 120 ms fade, and the field itself is not animated.
 func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element, geom *Geometry) {
 	if m.OnExpand == nil || !card.Hovered() {
 		return
 	}
-	pad, _, _ := m.pads()
 	label := m.ExpandLabel
 	if label == "" {
 		label = locales.CommonExpand()
 	}
-	button := ui.ButtonBase(c).Absolute().Top(pad).Right(pad).
-		Width(expandButton).Height(expandButton).Radius(5).Padding(0).
+	insetX, insetY := m.expandInsets()
+	button := ui.ButtonBase(c).Absolute().Top(insetY).Right(insetX).
+		Size(expandButton, expandButton).Radius(expandRadius).Padding(0).
 		Justify(ui.Center).AlignItems(ui.Center).Label(label)
+	hover := float32(0)
 	if button.Hovered() {
+		hover = 1
 		button = button.Background(c.Theme().SurfaceHover)
 	}
+	ink := button.AnimateTo("expand-ink", hover, grip.InkMotion)
 	button = button.OnClick(m.OnExpand)
 	button.Children(func() {
-		ui.Icon(c, icons.Fine("arrow-up-right")).Size(expandIcon, expandIcon).
-			TextColor(theme.Eyebrow(m.Dark)).Bind(&geom.Expand)
+		ui.Icon(c, icons.Fullscreen()).Size(expandIcon, expandIcon).
+			TextColor(expandInk(m.Dark, ink)).Bind(&geom.Expand)
 	})
 }
 
-// consumeWheel keeps the wheel inside a scrolling card: it moves the card
-// while the card can move, and swallows the notch at either end instead of
-// handing it to the document behind the card.
-func (m ViewModel) consumeWheel(c *ui.Context, geom *Geometry, ev ui.InputEvent) bool {
-	if ev.Kind != ui.InputScroll || ev.DY == 0 {
-		return false
+// expandInsets is the field's inset from the card's top-right edge: the card's
+// own reading pad, so the control stands on the content column instead of in
+// the window gutter. A pad narrower than the scrollbar's lane is floored past
+// it, because the field's right edge must clear the bar in every card size.
+func (m ViewModel) expandInsets() (x, y float32) {
+	card, padX, padY := m.pads()
+	if padX <= 0 {
+		padX = card
 	}
-	if ev.Mods&ui.Shift != 0 && ev.DX == 0 {
-		// Shift turns the wheel sideways; the card does not scroll there.
-		return false
+	if padY <= 0 {
+		padY = card
 	}
-	state := m.Scroll.State
-	if state == nil {
-		return true
-	}
-	maxY := state.MaxY
-	if maxY <= 0 {
-		maxY = max(geom.Content.Bounds(c).H-geom.Viewport.Bounds(c).H, 0)
-	}
-	state.Y = min(max(state.Y+ev.DY, 0), maxY)
-	return true
+	return max(padX, scrollbarLane+expandLaneGutter), padY
+}
+
+// expandInk steps the glyph from the sidebar's action ink to the text ink at
+// 85%: the field alone leaves the mark dim, so the pointer lights the glyph
+// rather than only a patch. The caller drives hover 0..1 with grip.InkMotion,
+// the same fade the chrome's small affordances use.
+func expandInk(dark bool, hover float32) ui.Color {
+	lit := theme.SidebarText(dark).Alpha(expandHoverInk)
+	return theme.SidebarActionIcon(dark).Mix(lit, min(max(hover, 0), 1))
 }
 
 // contentElement builds the reading column inside the viewport.

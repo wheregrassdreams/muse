@@ -26,19 +26,45 @@ const (
 	TextParser     Parser = "text"
 )
 
+// Surface is the document surface a type opens in. The composition root binds
+// a type to one surface; a feature never decides for itself that a file is a
+// picture or a note.
+type Surface string
+
+const (
+	// NoteSurface is the writable Markdown or plain-text page.
+	NoteSurface Surface = "note"
+	// MediaSurface is a media document: the page presents the file's own
+	// content and the preview overlay offers the close look. Pictures are the
+	// first member; video and audio join the same type without a rename.
+	MediaSurface Surface = "media"
+)
+
 // Type is one kind of openable document.
 type Type struct {
-	// ID is a stable identifier, such as "markdown".
+	// ID is a stable identifier, such as "markdown" or "media".
 	ID string
 	// Name is the name shown to the user.
 	Name string
 	// Extensions are the suffixes this type claims, lowercase and with
 	// the leading dot.
 	Extensions []string
-	// Parser selects the parser the composition root binds to this type.
+	// Parser selects the parser the composition root binds to this type. A
+	// media type has no text parser.
 	Parser Parser
 	// Editable reports whether the type can be edited and written back.
 	Editable bool
+	// Surface is the surface the composition root opens for this type.
+	Surface Surface
+	// Icon is the registered icon mark the type wears in tabs, pickers and
+	// headers. It is an icon id, not a path, so every surface draws the same
+	// shape.
+	Icon string
+	// Previewable reports whether the type has a close-look overlay of its
+	// own (a picture's zoom/pan/fit overlay).
+	Previewable bool
+	// Embeddable reports whether a note can link or embed the type.
+	Embeddable bool
 }
 
 // Registry resolves extensions and paths to a Type.
@@ -58,6 +84,11 @@ func NewRegistry() *Registry {
 		Extensions: []string{".md", ".markdown", ".mdx", ".mdown", ".mkd"},
 		Parser:     MarkdownParser,
 		Editable:   true,
+		Surface:    NoteSurface,
+		Icon:       "wiki-note",
+		// A note can be embedded in another note and is not previewed in a
+		// close-look overlay: the page is already the reading surface.
+		Embeddable: true,
 	})
 
 	r.Register(&Type{
@@ -71,6 +102,22 @@ func NewRegistry() *Registry {
 		},
 		Parser:   TextParser,
 		Editable: true,
+		Surface:  NoteSurface,
+		Icon:     "wiki-note",
+	})
+
+	// Media is the document type for files whose page is their own content.
+	// Pictures are the first member; the ID is deliberately broader than the
+	// current surface so video and audio can join without renaming the type.
+	r.Register(&Type{
+		ID:          "media",
+		Name:        "Media",
+		Extensions:  inlineblock.ImageExtensions(),
+		Editable:    false,
+		Surface:     MediaSurface,
+		Icon:        "wiki-image",
+		Previewable: true,
+		Embeddable:  true,
 	})
 
 	r.text = r.byExt[".txt"]
@@ -82,6 +129,11 @@ func NewRegistry() *Registry {
 func (r *Registry) Register(t *Type) {
 	if t == nil || t.ID == "" {
 		return
+	}
+	// A plugin that names no surface gets the note surface: the text editor is
+	// the default document presentation, and a media surface is opt-in.
+	if t.Surface == "" {
+		t.Surface = NoteSurface
 	}
 	replaced := false
 	for i, e := range r.list {
@@ -108,7 +160,9 @@ func (r *Registry) Types() []*Type {
 
 // Lookup resolves a file extension to a type. An unknown extension still
 // resolves to plain text unless it is a known binary, so any text-editable
-// file opens rather than being refused.
+// file opens rather than being refused. A registered binary format wins over
+// the binary refusal: an image extension resolves to the Media type, whose
+// surface is not the text editor.
 func (r *Registry) Lookup(ext string) (*Type, bool) {
 	ext = strings.ToLower(ext)
 	if t, ok := r.byExt[ext]; ok {
@@ -207,6 +261,25 @@ func IsMarkdownPath(path string) bool {
 	}
 	t, err := builtins.Resolve(path)
 	return err == nil && t.Parser == MarkdownParser
+}
+
+// TypeOfPath resolves a path to its registered type, or nil when the path is
+// a known-binary format no type claims. It applies the plain-text fallback for
+// unknown but text-shaped extensions, exactly as Lookup does.
+func TypeOfPath(path string) *Type {
+	t, ok := builtins.Lookup(filepath.Ext(path))
+	if !ok {
+		return nil
+	}
+	return t
+}
+
+// IsMediaPath reports whether a path opens on the media surface. It is the
+// document-type question; IsImagePath stays the engine question (what the
+// renderer draws and what a drop embeds).
+func IsMediaPath(path string) bool {
+	t := TypeOfPath(path)
+	return t != nil && t.Surface == MediaSurface
 }
 
 // EditableExtensions returns the built-in explicit editable extensions.

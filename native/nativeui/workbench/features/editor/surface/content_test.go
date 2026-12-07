@@ -50,7 +50,8 @@ func (s *testSurface) SetKeymap(keymap string) { s.keymap = keymap }
 func (s *testSurface) ModeLabel() string       { return "" }
 func (s *testSurface) ModalAcceptsText() bool  { return s.keymap != "vim" }
 
-func (s *testSurface) Caret() int { return s.session.Selection().Head }
+func (s *testSurface) Caret() int     { return s.session.Selection().Head }
+func (s *testSurface) BodyStart() int { return 0 }
 func (s *testSurface) SelectionRange() TextRange {
 	selection := s.session.Selection()
 	return TextRange{Start: min(selection.Anchor, selection.Head), End: max(selection.Anchor, selection.Head)}

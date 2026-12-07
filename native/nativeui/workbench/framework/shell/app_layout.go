@@ -1,30 +1,127 @@
 package shell
 
 import (
+	"math"
 	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"muse/nativeui/workbench/framework/components/chrome"
 	"muse/nativeui/workbench/framework/components/grip"
 	appearance "muse/theme"
 )
+
+// The panel toggle wears the tabs' 36 DIP block, centred on the title band's
+// 24 DIP axis. Its open x is a column of the sidebar's own, not a number:
+// a row's content ends sidebarRowContentInset from the sidebar's trailing
+// edge, and the glyph — not the box — has to end on that column. The box is
+// wider than its glyph, so panelToggleInset is what is left of the column
+// once the box's own centring is taken out; change either size and the
+// inset follows.
+//
+// Folded, the glyph — not the box — keeps panelToggleInkGutter past the
+// traffic lights: the box's padding is a hit target, not a gap. The strip's
+// first tab is measured from the glyph's trailing edge for the same reason.
+//
+// The folded gutter is not free: moving by ink alone would let the box slide
+// over the lights. The clearing inequality is
+//
+//	lightsRight + gutter - pad >= lightsRight  =>  gutter >= pad
+//
+// and the gutter is then rounded up to the 4 DIP grid.
+const (
+	// The bar's controls wear the tabs' block: same height, same radius, so the
+	// row reads as one set rather than a small square beside a row of pills.
+	// The three sizes are the theme's window-toggle rank; the aliases keep the
+	// layout algebra below — and the tests that pin it — reading in the
+	// shell's own vocabulary while the values have their one owner in theme.
+	panelToggleSize   = appearance.ToggleSize
+	panelToggleRadius = appearance.ToggleRadius
+	// panelToggleGlyph is the seam's anchor, not a small switch: at the panel's
+	// trailing edge the icon has to hold the weight of the sidebar behind it.
+	// (The size's own rationale is theme.ToggleGlyph's.)
+	panelToggleGlyph = appearance.ToggleGlyph
+	// panelTogglePad is the box's own air around the glyph. It belongs to the
+	// hit target; no spacing may be measured from the box's edge instead.
+	panelTogglePad = (panelToggleSize - panelToggleGlyph) / 2
+	// panelToggleEdgeStep is how much nearer the divider the anchor sits than
+	// the rows' content does: it is the seam's marker, and at the row's inset it
+	// read as one more row item rather than as the edge of the panel.
+	panelToggleEdgeStep = 4
+	// tabsBarLeadingInset is the pad the strip already keeps before its first
+	// pill, not a second gap. See sidebarRowContentInset.
+	tabsBarLeadingInset float32 = 12
+)
+
+// sidebarRowContentInset is where a sidebar row's content ends, measured from
+// the panel's trailing edge: the frame's correction + the band pad 4 + the
+// row's own 8. It is a function, not a constant, so a change to FrameInsets
+// moves the panel's anchor with the rows.
+func sidebarRowContentInset() float32 {
+	return appearance.FrameInsets().Right + 4 + 8
+}
+
+// panelToggleInset leaves room for the glyph's half of the box: the glyph's
+// trailing edge, not the box's, lands on sidebarRowContentInset.
+func panelToggleInset() float32 {
+	return sidebarRowContentInset() - panelToggleEdgeStep - panelTogglePad
+}
+
+// cardContentInset is how far the tab strip's row starts inside the window:
+// CanvasInset 4 + the frame's correction + the card's outline 1. The strip's
+// first pill is at glyphRight + tabsBarLeadingInset, so this pad cancels out of
+// the row shift: row = glyph - cardContent.
+func cardContentInset() float32 {
+	return appearance.CanvasInset + appearance.FrameInsets().Left + appearance.CardBorderWidth
+}
 
 // macOS draws its traffic lights inside the title band, so the folded panel
 // leaves room for them. Windows and Linux draw their buttons at the right edge
 // instead, and reserving the same left inset there only produced an empty gap.
 var (
 	panelWindowControlInset = platformWindowControlInset()
-	// With the panel folded the titlebar has to make room for both the native
-	// traffic lights and the floating panel toggle. The old inset only counted
-	// the lights, so the toggle and the tab row overlapped them.
-	collapsedPanelToggleX = panelWindowControlInset + 12
-	collapsedHeaderInset  = collapsedPanelToggleX + 26 + 8
+	// panelToggleInkGutter is the folded gutter, lifted from the box's own pad
+	// to the next grid step so the box clears the lights instead of covering
+	// them. At 36/16 that is ceil4(10) = 12.
+	// panelToggleInkGutter clears the window controls by a full pad, not by a
+	// hair: the toggle wears a 36 DIP field, so at an ink gap of the lights'
+	// own padding the field touches the green button on macOS 27, where the
+	// lights sit a little larger than the layout's older numbers assumed.
+	panelToggleInkGutter = gridCeil(panelTogglePad + 8)
+	// panelToggleGutter is the air between the toggle and the strip's first
+	// pill, measured past the ink: one grid gutter on top of the bar's own
+	// leading pad, so the toggle's hover field does not end up against the pill.
+	panelToggleGutter float32 = 8
+	// The toggle's box and the strip both hang off the glyph's edge: the box
+	// leads by panelTogglePad, the strip is measured from the same edge.
+	collapsedPanelToggleX = panelWindowControlInset + panelToggleInkGutter - panelTogglePad
+	// collapsedHeaderInset puts the first pill one more step past the ink: the
+	// toggle's hover field is a 36 DIP box, so a pill at glyph+12 leaves the
+	// field two DIP from it and the two read as crowded the moment the field
+	// appears. The extra step is a gutter, not a gap, so the air survives a
+	// change of box or glyph size.
 )
+
+// collapsedHeaderInset is the collapsed header's shift: the toggle's box, its
+// pad, glyph and gutter, measured back from the card's content edge.
+func collapsedHeaderInset() float32 {
+	return collapsedPanelToggleX + panelTogglePad + panelToggleGlyph + panelToggleGutter - cardContentInset()
+}
+
+// gridCeil lifts v to the next 4 DIP multiple, the grid the chrome is laid on.
+func gridCeil(v float32) float32 {
+	const cell float32 = 4
+	return float32(math.Ceil(float64(v/cell))) * cell
+}
 
 func platformWindowControlInset() float32 {
 	if runtime.GOOS == "darwin" {
-		return 56
+		// mygo's layoutTrafficLights pins the close button at x=12 and spaces
+		// the three 14 DIP buttons 20 apart, so the zoom button's right edge is
+		// 12 + 2*20 + 14 = 66. The old 56 counted the lights by eye and left the
+		// toggle two DIP off them.
+		return 66
 	}
 	return 0
 }
@@ -34,17 +131,38 @@ func platformWindowControlInset() float32 {
 // Windows and Linux centre their caption buttons in TitleBarHeight, so the band
 // must be that height for the strip and the buttons to share one axis.
 func titleBandHeight() float32 {
-	if runtime.GOOS == "darwin" {
-		return TabsHeight + CanvasInset
-	}
+	// One band on every platform: the strip, the sidebar's top row and the
+	// caption buttons share a single 44-DIP centre line, so the window is the
+	// same shape on macOS and Windows and the card below keeps its own margin.
 	return TabsHeight
 }
 
 const (
-	// TabsHeight is the global document-tab strip above the editor area.
-	TabsHeight float32 = 44
-	// CanvasInset is the floating editor card's margin inside the canvas.
-	CanvasInset float32 = 8
+	// TabsHeight is the global document-tab strip above the editor area. It is
+	// the chrome band, and the band's height lives in theme so the sidebar and
+	// the shell's bands are built from one number.
+	TabsHeight float32 = appearance.ChromeBand
+	// CanvasInset is the floating editor card's margin inside the canvas. It
+	// lives in theme because the completion picker clamps to the same two
+	// numbers; a local copy is how those drift apart.
+	CanvasInset float32 = appearance.CanvasInset
+	// PaneSeam is the air between the panel and the page. It is a seam, so it
+	// is wider than the window's own edge (FrameInsets): an enclosed gap reads
+	// larger than the same gap on the window's rim, and halving the two sides
+	// keeps the page's left edge from drifting as the panel changes.
+	PaneSeam float32 = 8
+	// cardSeat is the card row's half of the seam: the air between the panel
+	// and the card's outline.
+	cardSeat = PaneSeam / 2
+	// CardPageInset is where an editor's page starts inside the canvas column:
+	// the seat plus the card's own 1 DIP outline. The overview's page starts at
+	// the column itself, so the two page columns differ by exactly this. That
+	// is not a fudge to hide: the card is paper set into the canvas, and the
+	// overview is the canvas. Both add the same 12 DIP chrome inset to their
+	// page column, which is why the tab strip and the document header still
+	// stand on one line; TestThePageColumnKeepsTheChromeOnOneLine pins both
+	// facts.
+	CardPageInset = cardSeat + appearance.CardBorderWidth
 )
 
 // Surface identifies the workbench surface currently hosted in the context
@@ -58,6 +176,39 @@ const (
 	SurfaceAgent
 )
 
+// PageKind is what the page area is this frame: an editor's page or the
+// collection overview. It is decided once, by the application, from the same
+// state that decides the content, and handed to the shell; the shell only
+// dresses it. There is deliberately no second predicate for the chrome to
+// drift away from: the shell reads Page for the layout, and passes that same
+// value to the canvas renderer, which switches on it instead of re-reading
+// homeVisible, root or the image document.
+type PageKind uint8
+
+const (
+	// PageEditor is a page of content a reader can type in or look at: a note,
+	// the untitled blank note a window opens on when no vault exists, and an
+	// image tab. The editor always owns paper; Flat chooses whether that paper
+	// is the floating card or the flat sheet.
+	PageEditor PageKind = iota
+	// PageHome is the collection overview drawn on the window material. It is
+	// the only cardless kind, and it is chosen only when the overview is the
+	// content: a vault is open, no image document is showing, and the window is
+	// on home.
+	PageHome
+)
+
+// PageSurface is the whole page decision for one frame: its kind, and whether
+// the flat style dresses it. One value is built by the application and read by
+// both the chrome and the content, so they cannot disagree.
+type PageSurface struct {
+	Kind PageKind
+	// Flat is a dressing, not a second kind: the page is still an editor's page
+	// (or the overview) and keeps its content; only the paper becomes the
+	// full-bleed flat sheet instead of the floating card.
+	Flat bool
+}
+
 type Frame struct {
 	PanelOpen      bool
 	PanelWidth     float32
@@ -66,14 +217,12 @@ type Frame struct {
 	PanelFoldAt    float32
 	PanelOpenAt    float32
 	PanelResizeTop float32
-	FlatCanvas     bool
+	// Page is the one value the chrome and the content share. See PageSurface:
+	// the shell must not derive a canvas kind of its own.
+	Page PageSurface
 	// TabsOutside draws the tab strip as separate chrome above the editor
 	// instead of keeping it on the editor surface/card.
-	TabsOutside bool
-	// HomeCanvas places the canvas content directly on the canvas instead of
-	// the floating editor card. The collection home uses it; editors leave it
-	// false (the zero value) so the card stays the default.
-	HomeCanvas       bool
+	TabsOutside      bool
 	WindowBlur       bool
 	WindowOpacity    float32
 	Surface          Surface
@@ -85,12 +234,40 @@ type Frame struct {
 	PanelToggleLabel string
 	PanelToggleHint  string
 	PanelToggleIcon  *ui.SVG
-	ThemeMode        uint8
-	AccentID         string
+	// InspectorTogglePlacement switches the right-hand control between the
+	// window's title band and the page header. The shell draws only the title
+	// band one; the header placement is handed to the editor header through
+	// HeaderModel.InspectorToggle. The app owns the one switch, so neither
+	// placement changes any layout maths below this line.
+	InspectorTogglePlacement InspectorTogglePlacement
+	InspectorToggleLabel     string
+	InspectorToggleHint      string
+	InspectorToggleIcon      *ui.SVG
+	// InspectorWidth is the sheet card's own width, the properties feature's
+	// SheetWidth. The shell composes the sheet's whole animated span from it
+	// (the seam's half and the window's inset around the card), the way
+	// PanelWidth is the sidebar's width and not the panel's whole column.
+	InspectorWidth float32
+	ThemeMode      uint8
+	AccentID       string
 	// Font overrides the theme's widget family for this frame. The font lab
 	// sets it; empty keeps the theme's own, so a normal launch is unchanged.
 	Font string
 }
+
+// InspectorTogglePlacement is where the right-hand inspector toggle lives.
+// The two values are the two candidates the exploration compares; the app
+// holds the one constant that chooses between them.
+type InspectorTogglePlacement uint8
+
+const (
+	// InspectorToggleTitleBand puts the control at the title band's right end,
+	// on the tab strip's own band and trailing inset, opposite the left toggle.
+	InspectorToggleTitleBand InspectorTogglePlacement = iota + 1
+	// InspectorTogglePageHeader puts it in the document header's right
+	// cluster, immediately left of the info and overflow controls.
+	InspectorTogglePageHeader
+)
 
 type ActionKind uint8
 
@@ -99,6 +276,7 @@ const (
 	SelectSurface
 	TogglePanel
 	OpenSettings
+	ToggleInspector
 )
 
 type Action struct {
@@ -115,13 +293,19 @@ type LayoutPorts struct {
 	Frame              func() Frame
 	RenderPanel        func(*ui.Context, Surface)
 	RenderTabs         func(*ui.Context)
-	RenderCanvas       func(*ui.Context, ui.Rect, bool)
+	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color, float32)
+	RenderCanvas       func(*ui.Context, ui.Rect, PageSurface)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
-	RenderOverlays     func(*ui.Context, ui.Rect)
-	PanelWidth         func(float32)
-	ObserveInput       func(ui.InputEvent)
-	Dispatch           func(Action)
+	// InspectorOpen reports whether the optional right-hand pane is showing.
+	// The canvas gives up the seam's half only while it is, so the page keeps
+	// its full inset when there is no inspector to sit beside.
+	InspectorOpen   func() bool
+	ToggleInspector func()
+	RenderOverlays  func(*ui.Context, ui.Rect)
+	PanelWidth      func(float32)
+	ObserveInput    func(ui.InputEvent)
+	Dispatch        func(Action)
 }
 
 type Layout struct {
@@ -185,14 +369,26 @@ func (l *Layout) Render(c *ui.Context) {
 	// the previous frame's, so a fresh window falls back to the frame's own
 	// geometry instead of handing the canvas the window's rect.
 	pane := l.contentPane(c, frame)
+	// The frame's rim geometry is read once per frame: every band and inset
+	// below takes its distance from this value, so a change to the correction
+	// or the band height moves all of them together.
+	band := chrome.Window()
+	// The toggle rides the panel's animated width, so the width the panel
+	// reports this frame has to outlive the row that draws it. The sheet's
+	// animated width is the same kind of value read the other way round: the
+	// canvas's trailing insets and the title band's reserve need it before the
+	// canvas builds, though the surface order puts the sheet itself last (see
+	// inspectorSheet).
+	var panelWidth float32
+	var sheetWidth, sheetSpan float32
+	inspectorOpen := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
 	row.Children(func() {
-		panelWidth := l.renderPanel(c, frame)
-		l.renderCanvas(c, frame, panelWidth, pane)
-		if l.ports.RenderInspector != nil {
-			l.ports.RenderInspector(c)
-		}
+		panelWidth = l.renderPanel(c, frame)
+		sheetWidth, sheetSpan = l.inspectorSheet(c, frame, band, inspectorOpen)
+		l.renderCanvas(c, frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
 	})
-	l.renderPanelToggle(c, frame)
+	l.renderPanelToggle(c, frame, panelWidth, band)
+	l.renderInspectorToggleAtTitleBand(c, frame, band)
 	if l.ports.RenderOverlays != nil {
 		l.ports.RenderOverlays(c, pane)
 	}
@@ -253,7 +449,7 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 			// A flat editor fills the canvas, so the grip would sit on its paper;
 			// the overview is flush too but keeps the card layout's grip at the
 			// sidebar's edge, where it is the only resize affordance.
-			if !frame.FlatCanvas || frame.HomeCanvas {
+			if !frame.Page.Flat || frame.Page.Kind == PageHome {
 				l.resizeHandle(c, frame, width-12)
 			}
 		})
@@ -265,8 +461,56 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 // folded away, so its controls clear the window's traffic lights: none when
 // the panel is open, its most when the panel is gone.
 func HeaderInset(panelWidth, full float32) float32 {
-	progress := 1 - clamp(panelWidth/positive(full, 156), 0, 1)
-	return collapsedHeaderInset * progress
+	return collapsedHeaderInset() * (1 - panelProgress(panelWidth, full))
+}
+
+// panelProgress is how far the panel's animated width has travelled from
+// folded (0) to open (1). The header inset and the toggle both read it, so
+// neither invents an animation of its own.
+func panelProgress(panelWidth, full float32) float32 {
+	return clamp(panelWidth/positive(full, 156), 0, 1)
+}
+
+// panelToggleX interpolates the toggle between its folded dock and its open
+// column with the panel's own animated progress. Both endpoints are x
+// positions, so expanding and collapsing travel the same path; nothing here
+// reads PanelOpen to choose a state.
+func panelToggleX(panelWidth, full, dock float32) float32 {
+	open := positive(full, 156) - panelToggleInset() - panelToggleSize
+	return dock + (open-dock)*panelProgress(panelWidth, full)
+}
+
+// inspectorSheet advances the right sheet's open/close motion and reports the
+// width the sheet occupies this frame plus the span that width travels. The
+// motion is the left panel's own (renderPanel): one 180 ms ease-out driven by
+// AnimateTo, so retargeting mid-flight continues from where the width is and
+// a desktop asking for less motion lands on the target at once. The animated
+// value lives on an element of its own because the surface order puts the
+// sheet after the canvas while the canvas's trailing insets have to read the
+// width first: this zero-sized box carries the motion, and the sheet and the
+// canvas only apply it.
+func (l *Layout) inspectorSheet(c *ui.Context, frame Frame, band chrome.Frame, open bool) (float32, float32) {
+	card := frame.InspectorWidth
+	if card <= 0 {
+		// The frame carries the card's width the way it carries the panel's;
+		// a fixture that leaves it out stands in for the properties feature's
+		// shipped sheet.
+		card = 340
+	}
+	full := PaneSeam/2 + card + CanvasInset + band.Right
+	target := float32(0)
+	if open {
+		target = full
+	}
+	carrier := ui.Box(c).Key("shell-inspector-motion").Absolute().Size(0, 0)
+	return carrier.AnimateTo("width", target, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}), full
+}
+
+// inspectorProgress is how far the sheet's animated width has travelled from
+// closed (0) to open (1). The canvas's trailing insets and the title band's
+// reserve both read it, so neither invents an animation of its own.
+func inspectorProgress(sheetWidth, full float32) float32 {
+	return clamp(sheetWidth/positive(full, 1), 0, 1)
 }
 
 // contentPane is the rect the canvas content occupies this frame, in window
@@ -282,7 +526,7 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 		}
 	}
 	canvas := &l.canvas
-	if frame.HomeCanvas {
+	if frame.Page.Kind == PageHome {
 		canvas = &l.homeCanvas
 	}
 	pane := canvas.Bounds(c)
@@ -302,11 +546,32 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 	return ui.Rect{X: left, W: max(width-left, 0), H: height}
 }
 
-func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect) {
+// tabStripTrailingInset is the window's right edge to the tab strip row's
+// trailing edge: the theme's rule fed the title bar's report of the window
+// buttons. The title-band inspector toggle and the strip row read this one
+// value, so "the same right inset as the strip's trailing edge" is not two
+// numbers that can drift.
+func tabStripTrailingInset(c *ui.Context) float32 {
+	return appearance.StripTrailingInset(c.TitleBar().Right)
+}
+
+func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32) {
 	if l.ports.RenderCanvas == nil {
 		return
 	}
 	theme := c.Theme()
+	// The page's trailing inset is the window's while the page is the last
+	// surface, and the seam's half while the inspector sits beside it: the
+	// inspector gives the other half, so the air between the two sheets is
+	// PaneSeam and the window edge still gets its own correction outside the
+	// inspector. Both endpoints ride the sheet's animated width
+	// (inspectorProgress), so the page's edge slides with the sheet instead of
+	// jumping when it opens or closes.
+	rightInset := CanvasInset + band.Right + (PaneSeam/2-(CanvasInset+band.Right))*sheetProgress
+	// The flat sheet and the overview are their own window-edge surfaces, so
+	// the closed inset is none of their business: they give up only the seam's
+	// half, and only while the sheet is there.
+	outerSeam := PaneSeam / 2 * sheetProgress
 	// When the panel is folded away the canvas must leave room for the native
 	// traffic lights; once it is open the sidebar itself owns that space.
 	// Follow the panel's animated width instead of its target boolean so the
@@ -315,77 +580,127 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// The window controls sit over the strip's right end. macOS reports them on
 	// the left (traffic lights, handled by HeaderInset); Windows and Linux draw
 	// their own buttons at the right, which MyGo reports through TitleBar.
-	windowControls := c.TitleBar().Right
-	// The buttons already stand between the strip and the window edge, so the
-	// strip needs only a hair of breathing room next to them. Their glyphs sit
-	// centred in a 46 DIP cell, which leaves a transparent margin on each side:
-	// the strip tucks under that margin so the tabs read as running up to the
-	// controls instead of stopping a button-width short.
-	stripRight := float32(8)
-	if windowControls > 0 {
-		stripRight = 0
-		windowControls -= 6
+	// The strip's trailing edge is the row's right inset. The title-band
+	// inspector toggle stands on that same inset, so the row gives up the
+	// toggle's width while it is there: the bar's own trailing pad then keeps
+	// the last pill a full 12 DIP off the toggle's field instead of flush
+	// against it. The reserve follows the sheet's animated width rather than
+	// the open boolean, so the strip slides with the sheet instead of snapping
+	// when it opens or closes. With the sheet open the strip lives inside the
+	// canvas and its seam already clears the toggle, so no room is taken.
+	// The strip's trailing air belongs to the window's right edge. Once the
+	// sheet opens, that edge is no longer the strip's: the row ends on the
+	// sheet's own left edge, so the air rides the sheet's animated width and
+	// closes with it. Leaving it fixed is the site that opened an 8 DIP gap
+	// between the strip's last pill and the inspector's edge; the title-band
+	// toggle keeps the raw inset, because the toggle stands on the window's
+	// edge whether the sheet is there or not.
+	stripRight := tabStripTrailingInset(c)
+	if frame.InspectorTogglePlacement == InspectorToggleTitleBand {
+		stripRight += panelToggleSize
 	}
-	// tabsRow draws the strip in a band of height whose content starts top
-	// DIP below the canvas: the card's own strip starts under the canvas inset
-	// and the card's border, so a band that has to match it passes both.
-	tabsRow := func(background ui.Color, height, top, horizontal float32) {
-		row := ui.Row(c).Height(height).Shrink(0).FillWidth().Padding(top, stripRight+windowControls, 0, horizontal).
-			AlignItems(ui.Center)
-		if background != (ui.Color{}) {
-			row.Background(background)
+	// tabsRow draws the strip in the frame's chrome band. Its top offset is
+	// the frame's rim when the strip is the first surface at the window's edge,
+	// and 0 when another band or the card above already supplied the distance.
+	// stripSpec and fillStrip are the strip's band whichever constructor places
+	// it: on the rim, or at an explicit top the mode chose.
+	stripSpec := func(background ui.Color, horizontal float32) chrome.Spec {
+		return chrome.Spec{
+			Leading: horizontal, Trailing: stripRight,
+			Background: background, Drag: true, Center: true,
 		}
-		row.DragWindow()
-		row.Children(func() {
+	}
+	fillStrip := func(row ui.Element) {
+		row.FillWidth().Children(func() {
 			if l.ports.RenderTabs != nil {
 				l.ports.RenderTabs(c)
 				ui.Spacer(c)
 			}
 		})
 	}
-	if frame.HomeCanvas {
+	tabsRow := func(background ui.Color, top, horizontal float32) {
+		spec := stripSpec(background, horizontal)
+		spec.Top = top
+		fillStrip(band.Row(c, spec))
+	}
+	tabsRowOnRim := func(background ui.Color, horizontal float32) {
+		fillStrip(band.Rim(c, stripSpec(background, horizontal)))
+	}
+	// underBand places the mode's own content and the inspector sheet on one
+	// row under the band: the band is the window's chrome, so the sheet starts
+	// on its floor and the top-right of the window stays chrome — draggable,
+	// with the toggle's own place — instead of the sheet declaring the band as
+	// its content. A pane that wants the top space asks the band for it, as the
+	// sidebar's identity row does.
+	underBand := func(top float32, buildBody func()) {
+		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Padding(top, 0, 0, 0).Children(func() {
+			buildBody()
+			l.renderInspector(c, frame, band, sheetWidth, sheetSpan)
+		})
+	}
+	if frame.Page.Kind == PageHome {
 		// The overview draws the editor's own strip line, so a click that swaps
 		// an overview for a note never moves the tabs: in the flat style the bar
 		// sits at the canvas top, a strip outside the card is the centred canvas
 		// band, and a strip on the card starts below the 8 DIP inset and the
 		// card's 1 DIP border. Centring a shorter band here instead stepped
 		// every pill 5 DIP up and left on each such click.
-		top, height, horizontal := float32(0), titleBandHeight(), trafficInset+4
+		top, horizontal := float32(0), trafficInset+CanvasInset
+		onRim := false
 		switch {
-		case frame.FlatCanvas:
-			height = TabsHeight
+		case frame.Page.Flat:
+			// The flat sheet is the window's own material and reaches its
+			// edge; its band starts at 0 like the rest of that page.
 			if frame.TabsOutside {
 				horizontal = trafficInset
 			}
 		case !frame.TabsOutside:
-			top = CanvasInset + 1
-			height = top + TabsHeight
+			top = CanvasInset + appearance.CardBorderWidth
 			horizontal = trafficInset + top
+		default:
+			// The overview draws the editor's strip line, and on a framed
+			// overview that line starts at the window's rim exactly as the
+			// editor's does.
+			onRim = true
 		}
-		ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
-			tabsRow(ui.Color{}, height, top, horizontal)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.homeCanvas).Children(func() {
-				l.ports.RenderCanvas(c, pane, false)
+		home := ui.Column(c).Grow(1).FillHeight().MinWidth(0)
+		home.Children(func() {
+			if onRim {
+				tabsRowOnRim(ui.Color{}, horizontal)
+			} else {
+				tabsRow(ui.Color{}, top, horizontal)
+			}
+			underBand(0, func() {
+				ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).
+					Bind(&l.homeCanvas).Children(func() {
+					l.ports.RenderCanvas(c, pane, frame.Page)
+				})
 			})
 		})
 		return
 	}
-	if frame.FlatCanvas {
+	if frame.Page.Flat {
 		if !frame.TabsOutside {
 			// Tabs on the editor paper: the whole canvas is one continuous
 			// sheet. The tab row must live *inside* the paper column, not
 			// above it, or the window background shows as a grey band.
-			ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).
-				Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-				ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset+4).Children(func() {
-					if l.ports.RenderTabs != nil {
-						l.ports.RenderTabs(c)
-						ui.Spacer(c)
-					}
-				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, true)
-					l.resizeHandle(c, frame, 0)
+			outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+			outer.Children(func() {
+				underBand(0, func() {
+					ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Children(func() {
+						ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+							band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
+								if l.ports.RenderTabs != nil {
+									l.ports.RenderTabs(c)
+									ui.Spacer(c)
+								}
+							})
+							ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+								l.ports.RenderCanvas(c, pane, frame.Page)
+								l.resizeHandle(c, frame, 0)
+							})
+						})
+					})
 				})
 			})
 			return
@@ -393,17 +708,24 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 		// Browser-like chrome strip above a flush editor. The active tab is
 		// paper and sits on the strip's bottom edge, so it joins the editor;
 		// history and document actions move into the editor's own header.
-		ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0).Children(func() {
-			tabsRow(appearance.Chrome(theme.Dark), TabsHeight, 0, trafficInset)
-			ui.Column(c).Grow(1).FillWidth().MinHeight(0).Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
-				ui.Row(c).Height(TabsHeight).Shrink(0).FillWidth().Children(func() {
-					if l.ports.RenderEditorHeader != nil {
-						l.ports.RenderEditorHeader(c)
-					}
-				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, true)
-					l.resizeHandle(c, frame, 0)
+		outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+		outer.Children(func() {
+			tabsRow(appearance.Chrome(theme.Dark), 0, trafficInset)
+			underBand(0, func() {
+				paper := ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Clip().Background(appearance.Paper(theme.Dark))
+				if l.ports.DrawEditorJoin != nil {
+					l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark), 0)
+				}
+				paper.Children(func() {
+					band.Row(c, chrome.Spec{}).FillWidth().Children(func() {
+						if l.ports.RenderEditorHeader != nil {
+							l.ports.RenderEditorHeader(c)
+						}
+					})
+					ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+						l.ports.RenderCanvas(c, pane, frame.Page)
+						l.resizeHandle(c, frame, 0)
+					})
 				})
 			})
 		})
@@ -416,29 +738,106 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 			// The strip takes the canvas inset above the card with it, so the
 			// active tab is centred between the window's edge and the card
 			// instead of sitting high with the whole inset hanging below it.
-			tabsRow(ui.Color{}, titleBandHeight(), 0, trafficInset+4)
+			// The strip sits on the canvas, not in the card, so it carries the
+			// canvas inset too: the first pill then stands on the same column
+			// as the document header's first control, which is measured from
+			// the card's edge. Without it the two columns sit eight apart.
+			// The band starts at the frame's rim, the same correction the other
+			// three edges of the window carry, so the strip reads as sitting
+			// inside the frame rather than against it.
+			tabsRowOnRim(ui.Color{}, trafficInset+CanvasInset)
+			// The one deliberate zero: the card takes no top inset of its own
+			// here. The band above already ends on the frame's floor, so the
+			// card starts on that same line and the sidebar's identity row and
+			// the document header meet as one seam across the window. This is
+			// the layout the card's own inset exists for; a card that started
+			// lower would draw its header a band below the sidebar's.
 			cardTopInset = 0
 		}
-		ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(cardTopInset, CanvasInset, CanvasInset, CanvasInset).Children(func() {
-			card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(10).Clip(), theme.Dark)
-			card.Children(func() {
-				if !frame.TabsOutside {
-					ui.Row(c).Height(TabsHeight).Shrink(0).Padding(0, stripRight+windowControls, 0, trafficInset).DragWindow().Children(func() {
-						if l.ports.RenderTabs != nil {
-							l.ports.RenderTabs(c)
-							ui.Spacer(c)
-						}
-					})
+		// The seam between the panel and the page is its own measure, not the
+		// sum of two unrelated insets: each side gives half of PaneSeam, so the
+		// seam stays what it was defined as when either side's padding changes
+		// for another reason. The card's outer edge takes the frame's
+		// correction once, through the frame value, on the right and bottom.
+		underBand(cardTopInset, func() {
+			ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(0, rightInset, CanvasInset+band.Bottom, cardSeat).Children(func() {
+				// The card itself does not clip: the join paints on its
+				// background, under the content, and a card that clipped would
+				// paint its own outline over that join at the end. The content
+				// keeps the same rounded box through an inner clip, inset by the
+				// outline's width.
+				card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(appearance.CardRadius), theme.Dark)
+				// The join's open stroke and the card's outline are one line, so
+				// both take PaperBorder. Only the top span is skipped; the join
+				// strokes it with the tab's sides.
+				card.BorderColor(appearance.PaperBorder(theme.Dark))
+				if l.ports.DrawEditorJoin != nil {
+					l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth, appearance.Paper(theme.Dark), appearance.CardRadius)
 				}
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
-					l.ports.RenderCanvas(c, pane, false)
+				card.Children(func() {
+					content := ui.Column(c).Fill().Clip().Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
+					content.Children(func() {
+						if !frame.TabsOutside {
+							band.Row(c, chrome.Spec{Leading: trafficInset, Trailing: stripRight, Drag: true}).Children(func() {
+								if l.ports.RenderTabs != nil {
+									l.ports.RenderTabs(c)
+									ui.Spacer(c)
+								}
+							})
+						}
+						ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+							l.ports.RenderCanvas(c, pane, frame.Page)
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
-func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
+// renderInspector places the optional right-hand pane beside the page. It is
+// a sheet of the same family as the editor card, not a wall against the
+// window's edge: the canvas gives up half the seam, the inspector gives the
+// other half, and the window's own inset stays outside both. The pane starts
+// on the line the page starts on, never over the chrome band.
+//
+// The width is the sheet's animated one (inspectorSheet), the panel's mirror:
+// the dressed sheet is one fixed-width column the width reveals, the panel's
+// fixed-width content read the other way, and the opacity is the panel's own
+// ratio of revealed width. The reveal runs from the window's trailing edge:
+// the sheet's content stands on its animated leading edge, the only edge a
+// child of the column can stand on, so the sheet arrives from the window's
+// rim instead of uncovering in place.
+//
+// The column is built every frame, shut or not, as the sidebar's is: the width
+// alone decides what shows, and the feature composes only while there is a
+// width to show it in. The state that says "open" is not a second width: a
+// frame that applied it before the motion had begun used to draw the feature
+// bare beside the canvas, a full card at the window's edge for one frame
+// before the slide started — the flash. The same rule keeps the card through
+// a close: the feature is asked for its content until its sheet is gone,
+// exactly as the sidebar is during the fold.
+func (l *Layout) renderInspector(c *ui.Context, frame Frame, band chrome.Frame, sheetWidth, full float32) {
+	if l.ports.RenderInspector == nil {
+		return
+	}
+	sheet := ui.Column(c).Key("shell-inspector").Shrink(0).FillHeight().Clip().Width(max(sheetWidth, 0))
+	if sheetWidth <= 0.5 {
+		// Narrower than a DIP the sheet is a sliver of seam: the column
+		// stays (its key carries the motion's state) and composes nothing.
+		return
+	}
+	sheet.Children(func() {
+		ui.Column(c).Width(full).FillHeight().
+			Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2).
+			Opacity(min(sheetWidth/full, 1)).
+			Children(func() {
+				l.ports.RenderInspector(c)
+			})
+	})
+}
+
+func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float32, band chrome.Frame) {
 	icon, label := frame.PanelToggleIcon, frame.PanelToggleLabel
 	if label == "" || icon == nil {
 		return
@@ -447,24 +846,116 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame) {
 	if tooltip == "" {
 		tooltip = label
 	}
-	// One fixed x keeps the glyph still while the sidebar slides; it is
-	// already clear of the traffic lights in both states.
-	x := collapsedPanelToggleX
+	// The x is a function of the sidebar's own trailing edge and the panel's
+	// animated width, not a second animation or a branch on PanelOpen: both
+	// directions travel the same path.
+	x := panelToggleX(panelWidth, frame.PanelWidth, collapsedPanelToggleX)
 	// Keep the panel toggle on the titlebar centre line in every canvas mode.
 	// It used to sit at 18 in card/home and at 9 in flat, so the icon shifted
 	// down whenever the home overview or a card was shown.
-	top := max(c.TitleBar().Height, 44)/2 - 13
-	button := ui.ButtonBase(c).Key("shell-panel-toggle").Absolute().Left(x).Top(top).
-		Size(26, 26).Padding(0).Radius(6).Label(label).Tooltip(tooltip)
-	if button.Hovered() {
-		button.Background(c.Theme().SurfaceHover)
-	}
-	button.OnClick(func() {
+	// The strip's own centre line, correction included, so the toggle shares the
+	// tabs' axis rather than the raw title bar's: the 36 DIP block sits 6..42 in
+	// the 2..46 band, its centre still 24.
+	top := band.CentreTop(panelToggleSize)
+	panelToggleButton(c, "shell-panel-toggle", label, tooltip, icon, func() {
 		if l.ports.Dispatch != nil {
 			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
 		}
+	}, func(button ui.Element) {
+		// The button is the hit box and the visual box; the icon only paints in
+		// it, so the pointer target is exactly the square the user sees.
+		button.Absolute().Left(x).Top(top)
 	})
-	button.Children(func() { ui.Icon(c, icon).Size(16, 16).TextColor(c.Theme().TextMuted) })
+}
+
+// InspectorToggleOptions is what the right-hand toggle needs from the app:
+// its accessible name, the state-dependent tooltip, the mirrored mark, and the
+// one action it performs. The control itself is the left toggle mirrored, so
+// both placements draw through the same button.
+type InspectorToggleOptions struct {
+	Label   string
+	Hint    string
+	Icon    *ui.SVG
+	OnClick func()
+}
+
+// RenderInspectorToggle draws the inspector toggle in the current row: the
+// page header's right cluster calls it through its chrome slot. The title-band
+// placement is positioned by the shell itself; both go through the same
+// geometry and ink below.
+func RenderInspectorToggle(c *ui.Context, o InspectorToggleOptions) ui.Element {
+	return renderInspectorToggle(c, o, nil)
+}
+
+// renderInspectorToggle is the shared body. place, when set, runs before the
+// children so an absolute placement sees the same button the row would.
+func renderInspectorToggle(c *ui.Context, o InspectorToggleOptions, place func(ui.Element)) ui.Element {
+	if o.Label == "" || o.Icon == nil {
+		return ui.Element{}
+	}
+	tooltip := o.Hint
+	if tooltip == "" {
+		tooltip = o.Label
+	}
+	return panelToggleButton(c, "shell-inspector-toggle", o.Label, tooltip, o.Icon, o.OnClick, place)
+}
+
+// renderInspectorToggleAtTitleBand is placement A: the band's right end, on
+// the tab strip's trailing inset. The glyph is not moved to a column of its
+// own; the box's trailing edge is the strip row's edge, so the control is the
+// same 36 DIP block at the same 24 DIP axis as the left toggle, only on the
+// other side of the window.
+func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, band chrome.Frame) {
+	if frame.InspectorTogglePlacement != InspectorToggleTitleBand {
+		return
+	}
+	if frame.InspectorToggleLabel == "" || frame.InspectorToggleIcon == nil {
+		return
+	}
+	// The title band's centre line, exactly the left toggle's: the 36 DIP block
+	// sits in the 44 DIP band on the frame's rim, so its top is the band's inset
+	// plus half the band minus half the block. The right edge is the strip
+	// row's own trailing inset, which is 8 DIP on macOS and the caption
+	// buttons' margin on Windows and Linux.
+	top := band.CentreTop(panelToggleSize)
+	right := tabStripTrailingInset(c)
+	renderInspectorToggle(c, InspectorToggleOptions{
+		Label: frame.InspectorToggleLabel,
+		Hint:  frame.InspectorToggleHint,
+		Icon:  frame.InspectorToggleIcon,
+		OnClick: func() {
+			if l.ports.Dispatch != nil {
+				l.ports.Dispatch(Action{Kind: ToggleInspector})
+			}
+		},
+	}, func(button ui.Element) {
+		button.Absolute().Right(right).Top(top)
+	})
+}
+
+// panelToggleButton is the one control the two toggles share: 36 DIP hit and
+// visual box, r16, an 18 DIP glyph, and the theme's ControlInk ladder. The
+// left toggle adds its travelling x; the right one is placed by its band or
+// row. Sharing the body is what makes "mirrored" a fact rather than a claim.
+func panelToggleButton(c *ui.Context, key, label, tooltip string, icon *ui.SVG, onClick func(), place func(ui.Element)) ui.Element {
+	button := ui.ButtonBase(c).Key(key).Size(panelToggleSize, panelToggleSize).
+		Padding(0).Radius(panelToggleRadius).Label(label).Tooltip(tooltip)
+	if place != nil {
+		place(button)
+	}
+	hover := float32(0)
+	if button.Hovered() {
+		hover = 1
+		button.Background(c.Theme().SurfaceHover)
+	}
+	ink := button.AnimateTo("ink", hover, grip.InkMotion)
+	if onClick != nil {
+		button.OnClick(onClick)
+	}
+	button.Children(func() {
+		ui.Icon(c, icon).Size(panelToggleGlyph, panelToggleGlyph).TextColor(appearance.ControlInk(c.Theme().Dark, ink))
+	})
+	return button
 }
 
 func (l *Layout) applyTheme(c *ui.Context, frame Frame) {

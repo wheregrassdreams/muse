@@ -40,7 +40,7 @@ func TestTypedCardStartsWithItsTitle(t *testing.T) {
 		height := cardHeight(card, width)
 		tester := ui.NewTester(func(c *ui.Context) {
 			ui.Column(c).Padding(40).Children(func() {
-				noteCard(c, card, false, width, height, nil, nil)
+				noteCard(c, card, false, width, height, nil, false, true, nil)
 			})
 		}, int(width)+80, int(height)+80)
 		for i := 0; i < 2; i++ {
@@ -101,7 +101,7 @@ func TestCardHeightMatchesTheDrawnPreview(t *testing.T) {
 
 	tester := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Padding(40).Children(func() {
-			noteCard(c, typed, false, width, height, nil, nil)
+			noteCard(c, typed, false, width, height, nil, false, true, nil)
 		})
 	}, int(width)+80, int(height)+200)
 	for i := 0; i < 2; i++ {
@@ -150,7 +150,7 @@ func drawnCardHeight(t *testing.T, card Card, width, height float32) float32 {
 	t.Helper()
 	tester := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Padding(40).Children(func() {
-			noteCard(c, card, false, width, height, nil, nil)
+			noteCard(c, card, false, width, height, nil, false, true, nil)
 		})
 	}, int(width)+80, int(height)+200)
 	for i := 0; i < 2; i++ {
@@ -219,7 +219,7 @@ func TestCardSheetSizesArePinned(t *testing.T) {
 		paragraphs int
 		want       float32
 	}{
-		{330, 11, 446.41}, // the note's paper, above the floor
+		{330, 11, 438.85}, // the note's paper, above the floor (re-pinned after the committed ramp change)
 		{330, 1, 379.5},   // the sheet floor: 1.15 * width
 		{240, 11, 339.42}, // the sheet cap: width / A4
 		{240, 1, 276.0},   // the sheet floor

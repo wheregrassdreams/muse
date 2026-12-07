@@ -12,11 +12,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/markdown"
+	editorui "muse/nativeui/workbench/features/editor"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	settingsui "muse/nativeui/workbench/features/settings"
 	"muse/nativeui/workbench/features/tabs"
-	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/theme"
 	"muse/workspace"
 )
@@ -41,20 +40,6 @@ func tabPreviewNote() string {
 	}
 	b.WriteString("A closing paragraph that gives the crop something to end on.\n")
 	return b.String()
-}
-
-// tabTestOptions are the page's own type: the editor's body size and leading,
-// the 700 DIP reading column, and no renderer padding (the miniature draws the
-// page's margin itself).
-func tabTestOptions() markdownui.Options {
-	return markdownui.Options{
-		BodyFontSize: 16, Font: "sans-serif", BodyLineHeight: 1.62,
-		Padding: 0.01, ContentWidth: tabPreviewPageColumn,
-	}
-}
-
-func tabTestPage(src string) tabPreviewPage {
-	return tabPreviewPage{ready: true, doc: markdown.Parse(src), options: tabTestOptions()}
 }
 
 type tabTestLine struct{ top, bottom, minX, maxX int }
@@ -92,91 +77,107 @@ func tabTestInkLines(img *image.RGBA, x0, x1, y0, y1 int, paper color.RGBA) []ta
 	return lines
 }
 
-// TestTabPreviewLineBreaksMatchThePage is the point of the change: the
-// miniature is the page scaled, not a narrower column re-laid out. Render the
-// note at the page's 700 DIP column and in the card, and every line must end at
-// the same word — measured by the rightmost ink, mapped back through the
-// scale.
-func TestTabPreviewLineBreaksMatchThePage(t *testing.T) {
-	src := tabPreviewNote()
-	page := tabTestPage(src)
+// tabTestPageColumn is the page column the preview lays out: the editor's
+// own reading measure, not a second miniature width.
+const tabTestPageColumn float32 = 700
 
-	const naturalW, naturalH = 720, 1400
-	natural := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Paper(false)).Children(func() {
-			ui.Column(c).Fill().Padding(0, tabPreviewPagePadX).Children(func() {
-				markdownui.View(c, markdown.Parse(src), tabTestOptions()).Scrollbars(false)
-			})
+// tabTestPageEditor is the page the card snapshots: the real editor at the
+// page's own type.
+func tabTestPageEditor(src string) *editorui.Editor {
+	return editorui.New(src, editorui.Options{
+		FontSize: 16, LineHeight: 1.62,
+		MaxWidth: tabTestPageColumn, PadX: 10,
+	})
+}
+
+// tabTestPageCanvas paints the page's preview frame into a canvas, the way the
+// card does on a cache miss.
+func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float32, dark bool) *ui.Canvas {
+	t.Helper()
+	cv := ui.NewCanvas(w, h)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(theme.Paper(dark)).Draw(func(p *ui.Painter, r ui.Rect) {
+			if !e.DrawPreview(p, p.Theme(), scroll, tabTestPageColumn, cv) {
+				t.Error("DrawPreview drew nothing")
+			}
 		})
-	}, naturalW, naturalH)
-	natural.Frame()
-	natLines := tabTestInkLines(natural.Image(), 0, naturalW-1, 0, naturalH-1, tabTestPaper)
-	if len(natLines) < 10 {
-		t.Fatalf("the page drew %d lines, want a full column: %+v", len(natLines), natLines)
-	}
+	}, w, h)
+	tt.SetDark(dark)
+	tt.Frame()
+	return cv
+}
 
+// tabTestSnapshot is the card's state for a page at scroll: exactly what a
+// capture leaves behind.
+func tabTestSnapshot(t *testing.T, src string, w, h int, scroll float32, dark bool) *tabPreviewState {
+	t.Helper()
+	cv := tabTestPageCanvas(t, tabTestPageEditor(src), w, h, scroll, dark)
+	st := &tabPreviewState{scroll: scroll, dark: dark}
+	st.snapshot = tabPreviewSnapshot{
+		canvas: cv, pageW: tabTestPageColumn,
+		key: tabPreviewSnapshotKey{
+			scroll: scroll, width: float32(w), height: float32(h), dark: dark,
+		},
+	}
+	return st
+}
+
+// TestTabPreviewIsThePagesOwnFrame: the card's page is a frame painted by the
+// page editor, not a second composition. A scroll moves the page's own pixels,
+// and the card holds no page text as elements at all.
+func TestTabPreviewIsThePagesOwnFrame(t *testing.T) {
+	src := tabPreviewNote()
 	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
-	card := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { renderTabPreviewCard(c, page, 0, false, 1, at) })
-	}, 400, 320)
-	card.Frame()
 	innerX := int(at.X) + int(tabPreviewMatHairline+tabPreviewMatInset)
 	innerY := int(at.Y) + int(tabPreviewMatHairline+tabPreviewMatInset)
-	innerW := int(tabPreviewWidth) - 2*int(tabPreviewMatHairline+tabPreviewMatInset)
-	innerH := int(tabPreviewHeight) - 2*int(tabPreviewMatHairline+tabPreviewMatInset)
-	// The page's rounded top and bottom edges antialias across their whole
-	// span, so start one row inside them.
-	miniLines := tabTestInkLines(card.Image(), innerX+5, innerX+innerW-5, innerY+2, innerY+innerH-3, tabTestPaper)
-	k := tabPreviewScale(float32(innerW))
-	if k <= tabPreviewScaleFloor {
-		t.Fatalf("k = %.4f, want above the floor at the default card size", k)
-	}
+	innerW, innerH := tabPreviewInnerSize(tabPreviewWidth)
 
-	// A last line cut by the clip is not comparable: drop it when it runs into
-	// the inner rect's bottom.
-	if n := len(miniLines); n > 0 && miniLines[n-1].bottom >= innerY+innerH-3 {
-		miniLines = miniLines[:n-1]
+	top := tabTestCard(t, tabTestSnapshot(t, src, int(innerW), int(innerH), 0, false), false, at)
+	scrolled := tabTestCard(t, tabTestSnapshot(t, src, int(innerW), int(innerH), 400, false), false, at)
+	if ink := tabTestInkPixels(top.Image(), innerX+2, innerX+int(innerW)-2, innerY+2, innerY+int(innerH)-2, tabTestPaper); ink < 400 {
+		t.Fatalf("the card drew %d page ink pixels, want the page's text", ink)
 	}
-	if len(miniLines) < 10 {
-		t.Fatalf("the miniature drew %d whole lines, want a full card: %+v", len(miniLines), miniLines)
+	if tabTestSamePixels(top.Image(), scrolled.Image(), ui.Rect{X: float32(innerX), Y: float32(innerY), W: innerW, H: innerH}) {
+		t.Fatal("scrolling the page did not change the card: it is not the page's frame")
 	}
-	for i, line := range miniLines {
-		if i >= len(natLines) {
-			t.Fatalf("the miniature has line %d, the page only %d", i, len(natLines))
-		}
-		want := float32(natLines[i].maxX)
-		got := float32(line.maxX-innerX) / k
-		// One miniature pixel is 2.7 page DIPs, so 3 DIPs is under two
-		// pixels of rasterisation; a different last word moves this by tens.
-		if math.Abs(float64(got-want)) > 3 {
-			t.Fatalf("line %d ends at %.1f page DIPs in the miniature, %.1f in the page (k=%.4f): the wrap differs", i, got, want, k)
-		}
+	if top.HasText("the quick brown fox") {
+		t.Fatal("the card still composes the page as text elements; it is not a snapshot")
 	}
 }
 
-// tabTestNaturalLines draws the note at the page's own width on paper and
-// returns its painted lines, the frame the card's crop is measured against.
-func tabTestNaturalLines(t *testing.T, src string) []tabTestLine {
-	t.Helper()
-	const w, h = 720, 1400
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Paper(false)).Children(func() {
-			ui.Column(c).Fill().Padding(0, tabPreviewPagePadX).Children(func() {
-				markdownui.View(c, markdown.Parse(src), tabTestOptions()).Scrollbars(false)
-			})
-		})
-	}, w, h)
-	tt.Frame()
-	return tabTestInkLines(tt.Image(), 0, w-1, 0, h-1, tabTestPaper)
+// tabTestInkPixels counts pixels in r that differ from paper by more than a
+// rasterised edge would.
+func tabTestInkPixels(img *image.RGBA, x0, x1, y0, y1 int, paper color.RGBA) int {
+	n := 0
+	for y := y0; y <= y1; y++ {
+		for x := x0; x <= x1; x++ {
+			if diff(img.RGBAAt(x, y), paper) > 24 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// tabTestSamePixels reports whether two frames are identical in r.
+func tabTestSamePixels(a, b *image.RGBA, r ui.Rect) bool {
+	for y := int(r.Y); y < int(r.Y+r.H); y++ {
+		for x := int(r.X); x < int(r.X+r.W); x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // tabTestCard draws one card at a fixed place on paper, the harness the mat
 // and geometry tests sample.
-func tabTestCard(t *testing.T, page tabPreviewPage, scroll float32, dark bool, at ui.Rect) *ui.Tester {
+func tabTestCard(t *testing.T, st *tabPreviewState, dark bool, at ui.Rect) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Box(c).Fill().Background(theme.Paper(dark)).Children(func() {
-			renderTabPreviewCard(c, page, scroll, dark, 1, at)
+			renderTabPreviewCard(c, st, dark, 1, at, nil)
 		})
 	}, int(at.X+at.W+60), int(at.Y+at.H+60), ui.TesterOptions{Dark: dark})
 	tt.Frame()
@@ -193,9 +194,9 @@ func TestTabPreviewMatFramesThePage(t *testing.T) {
 	innerY := int(at.Y) + int(tabPreviewMatHairline+tabPreviewMatInset)
 	innerW := int(tabPreviewWidth) - 2*int(tabPreviewMatHairline+tabPreviewMatInset)
 	innerH := int(tabPreviewHeight) - 2*int(tabPreviewMatHairline+tabPreviewMatInset)
-	page := tabTestPage(tabPreviewNote())
+	st := tabTestSnapshot(t, tabPreviewNote(), innerW, innerH, 0, true)
 
-	dark := tabTestCard(t, page, 0, true, at)
+	dark := tabTestCard(t, st, true, at)
 	img := dark.Image()
 	mid := int(at.Y + at.H/2)
 	if got := img.RGBAAt(int(at.X), mid); got == tabTestMat || got == tabTestDarkPaper {
@@ -237,13 +238,9 @@ func TestTabPreviewMatFramesThePage(t *testing.T) {
 		t.Fatalf("page pixel y=%d = %v, want dark paper %v", innerY+2, got, tabTestDarkPaper)
 	}
 
-	// No eyebrow: the note's own H1 is the first thing the inner rect draws,
-	// within a few DIP of its top. A chrome band would leave a blank strip.
-	if r, ok := dark.Find("Alpha heading"); !ok {
-		t.Fatalf("the note's H1 is missing from the card: %v", dark.Texts())
-	} else if dy := r.Y - float32(innerY); dy > 2 {
-		t.Fatalf("the note's H1 starts %.1f DIP below the inner rect, want the page's first line", dy)
-	}
+	// No eyebrow: the page's first line is the first ink inside the inner
+	// rect, within a few DIP of its top. A chrome band would leave a blank
+	// strip.
 	firstInk := -1
 	for y := innerY + 2; y < innerY+10 && firstInk < 0; y++ {
 		for x := innerX + 5; x < innerX+innerW-5; x++ {
@@ -268,23 +265,12 @@ func TestTabPreviewMatFramesThePage(t *testing.T) {
 	if got := img.RGBAAt(centreX, int(at.Y+at.H)-5); got != tabTestMat {
 		t.Fatalf("bottom mat pixel = %v, want %v", got, tabTestMat)
 	}
-	// The crop is a cut, not a pad: scroll the page so the clip lands inside
-	// a line, and the last rows above the border must still carry ink.
-	natLines := tabTestNaturalLines(t, tabPreviewNote())
-	k := tabPreviewScale(float32(innerW))
-	var cut float32
-	for _, line := range natLines {
-		if at := float32(line.top+4) - float32(innerH)/k; at > 0 {
-			cut = at // the deepest line: its top sits at the card's bottom edge
-		}
-	}
-	if cut <= 0 {
-		t.Fatal("the note has no line far enough down to test the crop")
-	}
-	cutCard := tabTestCard(t, page, cut, true, at)
+	// The crop is a cut, not a pad: scroll the page into its middle, and the
+	// last rows above the border must still carry ink.
+	cutCard := tabTestCard(t, tabTestSnapshot(t, tabPreviewNote(), innerW, innerH, 460, true), true, at)
 	cimg := cutCard.Image()
 	lastInk := false
-	for y := innerY + innerH - 2; y <= innerY+innerH-1; y++ {
+	for y := innerY + innerH - 10; y <= innerY+innerH-1; y++ {
 		for x := innerX + 5; x < innerX+innerW-5; x++ {
 			if c := cimg.RGBAAt(x, y); diff(c, tabTestDarkPaper) > 60 {
 				lastInk = true
@@ -293,12 +279,12 @@ func TestTabPreviewMatFramesThePage(t *testing.T) {
 		}
 	}
 	if !lastInk {
-		t.Fatalf("the last rows above the bottom mat are bare paper at scroll %.0f: the crop ends on a gap", cut)
+		t.Fatalf("the last rows above the bottom mat are bare paper at scroll 460: the crop ends on a gap")
 	}
 
 	// The light appearance keeps the same near-black mat and the page's own
 	// light paper: the mat is a mount, not a paper card.
-	light := tabTestCard(t, page, 0, false, at)
+	light := tabTestCard(t, tabTestSnapshot(t, tabPreviewNote(), innerW, innerH, 0, false), false, at)
 	limg := light.Image()
 	if got := limg.RGBAAt(int(at.X), mid); got != (color.RGBA{10, 10, 11, 255}) {
 		t.Fatalf("light hairline = %v, want black 12%% over the mat", got)
@@ -324,37 +310,33 @@ func tabTestAbsInt(v int) int {
 	return v
 }
 
-// TestTabPreviewCardSizeIsPinned keeps the eye-tuned box honest: the card's
-// width and height are the ones the miniature's scale and crop follow, so a
-// later change has to be deliberate. The floor must not bind at this size.
+// TestTabPreviewCardSizeIsPinned keeps the eye-tuned box honest and pins the
+// snapshot's aspect to the page's: the canvas is the inner box at the display
+// scale, and the page it holds has the same proportion.
 func TestTabPreviewCardSizeIsPinned(t *testing.T) {
 	if tabPreviewWidth != 285 || tabPreviewHeight != 230 {
 		t.Fatalf("card = %v x %v, want the pinned 285 x 230", tabPreviewWidth, tabPreviewHeight)
 	}
-	innerW := tabPreviewWidth - 2*(tabPreviewMatHairline+tabPreviewMatInset)
-	innerH := tabPreviewHeight - 2*(tabPreviewMatHairline+tabPreviewMatInset)
+	innerW, innerH := tabPreviewInnerSize(tabPreviewWidth)
 	if innerW != 267 || innerH != 212 {
 		t.Fatalf("inner rect = %v x %v, want 267 x 212", innerW, innerH)
 	}
-	k := tabPreviewScale(innerW)
-	if math.Abs(float64(k)-267.0/720.0) > 1e-4 {
-		t.Fatalf("k = %.5f, want 267/720", k)
+	if w, h := tabPreviewInnerSize(tabPreviewCardWidth(286)); w != 252 || h != 212 {
+		t.Fatalf("a 286 DIP window gives inner %v x %v, want 252 x 212", w, h)
 	}
-	if k <= tabPreviewScaleFloor {
-		t.Fatalf("k = %.4f at the default size, want above the %.2f floor", k, tabPreviewScaleFloor)
+	// The page's visible height follows the card's aspect at the page column:
+	// the snapshot is not a wider or taller page squeezed into the box.
+	st := tabTestSnapshot(t, tabPreviewNote(), int(innerW), int(innerH), 0, false)
+	if st.snapshot.pageW <= 0 {
+		t.Fatal("the snapshot has no page column")
 	}
-	if visible := innerH / k; math.Abs(float64(visible)-571.5) > 1 {
-		t.Fatalf("visible page height = %.1f DIP, want about 571.5", visible)
+	cw, ch := st.snapshot.canvas.Size()
+	if math.Abs(float64(float32(cw)/float32(ch))-float64(innerW/innerH)) > 0.01 {
+		t.Fatalf("canvas aspect %v/%v does not match the card's %v/%v", cw, ch, innerW, innerH)
 	}
-	// The floor only binds when the window squeezes the card below 286 DIP.
-	if got := tabPreviewCardWidth(286); got != 270 {
-		t.Fatalf("a 286 DIP window gives a %.0f DIP card, want 270", got)
-	}
-	if got := tabPreviewScale(tabPreviewCardWidth(286) - 2*(tabPreviewMatHairline+tabPreviewMatInset)); got != tabPreviewScaleFloor {
-		t.Fatalf("at a 286 DIP window k = %.3f, want the floor", got)
-	}
-	if got := tabPreviewScale(tabPreviewCardWidth(340) - 2*(tabPreviewMatHairline+tabPreviewMatInset)); got <= tabPreviewScaleFloor {
-		t.Fatalf("at a 340 DIP window k = %.3f, want it off the floor", got)
+	pageH := float32(ch) / (float32(cw) / st.snapshot.pageW)
+	if math.Abs(float64(pageH*st.snapshot.pageW)-float64(st.snapshot.pageW*innerH*(st.snapshot.pageW/innerW))) > 1 {
+		t.Fatalf("page visible height = %.1f, want the card's aspect at the page column", pageH)
 	}
 }
 
@@ -649,7 +631,7 @@ func TestTabPreviewEntranceScalesAndFades(t *testing.T) {
 // has no scroll state to move.
 func TestTabPreviewIsInert(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
-	page := tabTestPage(tabPreviewNote())
+	st := tabTestSnapshot(t, tabPreviewNote(), 267, 212, 0, false)
 	var scroll ui.ScrollState
 	clicks := 0
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -661,7 +643,7 @@ func TestTabPreviewIsInert(t *testing.T) {
 				OnClick(func() { clicks++ })
 			ui.Box(c).Absolute().Left(450).Top(300).Width(100).Height(40).
 				OnClick(func() { clicks++ })
-			renderTabPreviewCard(c, page, 0, false, 1, at)
+			renderTabPreviewCard(c, st, false, 1, at, nil)
 		})
 	}, 600, 400)
 	tt.Frame()
@@ -758,7 +740,7 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 	if a.tabPreview.shown {
 		t.Fatal("the card opened before the 450 ms dwell")
 	}
-	tt.Advance(280 * time.Millisecond)
+	tt.Advance(600 * time.Millisecond)
 	if !a.tabPreview.shown {
 		t.Fatal("the card did not open after the dwell")
 	}
@@ -813,7 +795,7 @@ func TestTabPreviewOneCardTravels(t *testing.T) {
 	bx, by := betaPill.X+betaPill.W/2, betaPill.Y+betaPill.H/2
 	tt.Move(ax, ay)
 	tt.Frame()
-	tt.Advance(480 * time.Millisecond)
+	tt.Advance(800 * time.Millisecond)
 	if !a.tabPreview.shown {
 		t.Fatal("the card did not open")
 	}
@@ -904,7 +886,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	// Turning it back on brings the card back and takes the tooltip away.
 	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.TabPreviewCardChanged, Enabled: true})
 	tt.Frame() // a live window would be invalidated by the setting
-	tt.Advance(500 * time.Millisecond)
+	tt.Advance(800 * time.Millisecond)
 	if !a.tabPreview.shown {
 		t.Fatal("the card did not return after its setting was turned back on")
 	}
@@ -947,21 +929,25 @@ func TestTabPreviewShowsTheLiveBuffer(t *testing.T) {
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
 	tt.Move(ax, ay)
 	tt.Frame()
-	tt.Advance(500 * time.Millisecond)
+	tt.Advance(800 * time.Millisecond)
+	tt.Frame()
 	if !a.tabPreview.shown {
 		t.Fatal("the card did not open")
 	}
-	if tt.HasText("LIVE-MARKER") {
-		t.Fatal("the card already shows text that is not in the note")
-	}
+	beforeRev, beforeBuilds := a.tabPreview.snapshot.key.rev, tabPreviewSnapshotBuilds
 	tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
-		if err := commands.ReplaceSystem("# Alpha heading\n\nLIVE-MARKER typed but unsaved\n"); err != nil {
+		src := commands.Source()
+		if err := commands.Replace(0, len(src), "# Alpha heading\n\nLIVE-MARKER typed but unsaved\n"); err != nil {
 			t.Fatal(err)
 		}
 	})
 	tt.Advance(20 * time.Millisecond)
-	if !tt.HasText("LIVE-MARKER") {
-		t.Fatalf("the open card did not pick up the unsaved edit: %v", tt.Texts())
+	tt.Frame()
+	if a.tabPreview.snapshot.key.rev == beforeRev {
+		t.Fatal("an unsaved edit did not invalidate the page snapshot's revision")
+	}
+	if tabPreviewSnapshotBuilds == beforeBuilds {
+		t.Fatal("the open card did not repaint the edited page")
 	}
 	disk, err := os.ReadFile(filepath.Join(root, "alpha-note.md"))
 	if err != nil {
@@ -985,7 +971,9 @@ func tabScrollNote(name string) string {
 }
 
 // TestTabPreviewMirrorsTheTabsOwnScroll: the card starts where the tab's pane
-// is scrolled, and two background tabs keep their own places.
+// is scrolled, and two background tabs keep their own places. The card is a
+// page snapshot now, so its text is pixels: the state's scroll and the snapshot
+// key carry what used to be found in Texts().
 func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	a, root := windowTestApp(t, map[string]string{
 		"alpha-note.md": tabScrollNote("ALPHA"),
@@ -1003,31 +991,15 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 		t.Fatal("the Beta tab is missing")
 	}
 
-	// The natural page, for where the end marker sits and where the card must
-	// paint it once the pane is scrolled.
-	alphaSrc := tabScrollNote("ALPHA")
-	alphaNatural := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Paper(false)).Children(func() {
-			ui.Column(c).Fill().Padding(0, tabPreviewPagePadX).Children(func() {
-				markdownui.View(c, markdown.Parse(alphaSrc), tabTestOptions()).Scrollbars(false)
-			})
-		})
-	}, 720, 4200)
-	alphaNatural.Frame()
-	end, ok := alphaNatural.Find("ALPHA-END at the bottom.")
-	if !ok {
-		t.Fatalf("the Alpha end marker is not in the natural page: %v", alphaNatural.Texts())
-	}
-
-	// Give each tab a place of its own: Alpha scrolls to its end, Beta stays
-	// at its top.
+	// Give each tab a place of its own: Alpha scrolls far down, Beta stays at
+	// its top.
 	a.activateTab(alphaTab)
 	app.Frame()
 	app.Frame()
 	var alphaScroll float32
 	tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
 		nav := commands.NavigationCommands()
-		if nav == nil || !nav.RestorePosition(0, end.Y-100) {
+		if nav == nil || !nav.RestorePosition(0, 3200) {
 			t.Fatal("the Alpha pane is not laid out")
 		}
 		alphaScroll = nav.ScrollY()
@@ -1048,38 +1020,23 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
 	tt.Move(ax, ay)
 	tt.Frame()
-	tt.Advance(500 * time.Millisecond)
+	tt.Advance(800 * time.Millisecond)
 	if !a.tabPreview.shown {
 		t.Fatal("the Alpha card did not open")
 	}
 	if got := a.tabPreview.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
 		t.Fatalf("the card crops from %.1f, Alpha's pane is at %.1f", got, alphaScroll)
 	}
-	if !tt.HasText("ALPHA-END at the bottom.") {
-		t.Fatalf("the Alpha card does not show the scrolled-to line: %v", tt.Texts())
+	if a.tabPreview.snapshot.canvas == nil {
+		t.Fatal("the Alpha card holds no page snapshot")
 	}
-	innerTop := a.tabPreview.at.Y + tabPreviewMatHairline + tabPreviewMatInset
-	k := tabPreviewScale(tabPreviewWidth - 2*(tabPreviewMatHairline+tabPreviewMatInset))
-	// The visible crop starts at the scroll: the end marker is painted near
-	// the top of the card, not a page-height below it.
-	if r, ok := tt.Find("ALPHA-END at the bottom."); ok {
-		want := innerTop + (end.Y-a.tabPreview.scroll)*k
-		if math.Abs(float64(r.Y-want)) > 2 {
-			t.Fatalf("the marker is painted at %.1f, want %.1f (its page y %.1f, scroll %.1f, k %.4f)", r.Y, want, end.Y, a.tabPreview.scroll, k)
-		}
-		if r.Y-innerTop > 80 {
-			t.Fatalf("the scrolled-to line is %.0f DIP into the card, want it near the top", r.Y-innerTop)
-		}
-	} else {
-		t.Fatal("the marker's painted rect is missing")
+	if got := a.tabPreview.snapshot.key.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
+		t.Fatalf("the snapshot was captured at %.1f, Alpha's pane is at %.1f", got, alphaScroll)
 	}
-	if r, ok := tt.Find("ALPHA-END at the bottom."); ok {
-		want := innerTop + (end.Y-a.tabPreview.scroll)*k
-		if math.Abs(float64(r.Y-want)) > 2 {
-			t.Fatalf("the marker is painted at %.1f, want %.1f (its page y %.1f, scroll %.1f, k %.4f)", r.Y, want, end.Y, a.tabPreview.scroll, k)
-		}
-	} else {
-		t.Fatal("the marker's painted rect is missing")
+	// The page's text is in the canvas, not in the element tree: the old
+	// miniature's Find would see it here.
+	if tt.HasText("ALPHA-END at the bottom.") {
+		t.Fatal("the card still composes words as elements; it is not a snapshot")
 	}
 
 	// Beta keeps its own, much smaller offset: the card must not borrow
@@ -1094,6 +1051,207 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	}
 	if a.tabPreview.path != "beta-note.md" {
 		t.Fatalf("the card shows %q, want beta-note.md", a.tabPreview.path)
+	}
+	if a.tabPreview.snapshot.key.scroll != betaScroll {
+		t.Fatalf("the Beta snapshot was captured at %.1f, its pane is at %.1f", a.tabPreview.snapshot.key.scroll, betaScroll)
+	}
+}
+
+// TestTabPreviewSnapshotCache is the cache contract: one page frame per
+// (revision, scroll, size, appearance); a hit paints nothing, a change in any
+// of them repaints.
+func TestTabPreviewSnapshotCache(t *testing.T) {
+	a, _ := windowTestApp(t, map[string]string{
+		"alpha-note.md": tabScrollNote("ALPHA"),
+	})
+	src := tabScrollNote("ALPHA")
+	e := a.newTabPreviewPage("alpha-note.md", src)
+	st := &tabPreviewState{snapshot: tabPreviewSnapshot{detached: e}}
+
+	const innerW, innerH = 267, 212
+	key := func(scroll float32, dark bool) *tabPreviewSnapshotKey {
+		return &tabPreviewSnapshotKey{
+			tabID: "alpha", path: "alpha-note.md", rev: "r1", scroll: scroll,
+			width: innerW, height: innerH, dark: dark, font: "sans-serif", column: 700,
+		}
+	}
+	capture := func(scroll float32, dark bool, scale float32) {
+		st.snapshot.pending = key(scroll, dark)
+		tt := ui.NewTester(func(c *ui.Context) {
+			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+				a.captureTabPreview(p, st)
+			})
+		}, innerW, innerH)
+		tt.SetScale(scale)
+		tt.Frame()
+	}
+
+	build := func() int { return tabPreviewSnapshotBuilds }
+	capture(0, false, 1)
+	if st.snapshot.canvas == nil {
+		t.Fatal("the first capture made no canvas")
+	}
+	if st.snapshot.key.scroll != 0 || st.snapshot.key.dark {
+		t.Fatalf("captured key = %+v", st.snapshot.key)
+	}
+	cw, ch := st.snapshot.canvas.Size()
+	if cw != innerW || ch != innerH {
+		t.Fatalf("canvas = %dx%d, want %dx%d at 1x", cw, ch, innerW, innerH)
+	}
+	// A hit: no pending key, the same display scale. The page is not painted.
+	before := build()
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
+	}, innerW, innerH)
+	tt.Frame()
+	if got := build(); got != before {
+		t.Fatalf("a cache hit painted the page: %d builds, want %d", got, before)
+	}
+
+	// A scroll change is a miss.
+	before = build()
+	capture(400, false, 1)
+	if got := build(); got != before+1 {
+		t.Fatalf("a scroll change did not repaint: %d builds, want %d", got, before+1)
+	}
+	if st.snapshot.key.scroll != 400 {
+		t.Fatalf("the scroll key = %.1f, want 400", st.snapshot.key.scroll)
+	}
+
+	// An appearance change is a miss.
+	before = build()
+	capture(400, true, 1)
+	if got := build(); got != before+1 {
+		t.Fatalf("an appearance change did not repaint: %d builds, want %d", got, before+1)
+	}
+	if !st.snapshot.key.dark {
+		t.Fatal("the snapshot key did not take the dark appearance")
+	}
+
+	// A display-scale change is a miss too: the pixels are recaptured, not
+	// stretched.
+	before = build()
+	capture(400, true, 2)
+	if got := build(); got < before+1 {
+		t.Fatalf("a display-scale change did not repaint: %d builds, want at least %d", got, before+1)
+	}
+	if cw, ch := st.snapshot.canvas.Size(); cw != innerW*2 || ch != innerH*2 {
+		t.Fatalf("the 2x canvas = %dx%d, want %dx%d", cw, ch, innerW*2, innerH*2)
+	}
+}
+
+// TestTabPreviewSnapshotFollowsAFileOnDisk: a tab whose pane was never built
+// (or whose pane has gone) has no live buffer, so the page comes from the
+// file. The card stat's the file on every hover frame and reads it only when
+// it changed — a hover must not read the note sixty times a second, and an
+// edit on disk must still reach the card.
+func TestTabPreviewSnapshotFollowsAFileOnDisk(t *testing.T) {
+	a, root := windowTestApp(t, map[string]string{
+		"alpha-note.md": "# Alpha heading\n\nOLD-ON-DISK\n",
+	})
+	path := filepath.Join(root, "alpha-note.md")
+	st := &tabPreviewState{}
+	// A tab id the workspace does not know: no pane can answer for it, which
+	// is the restored-tab case the detached page exists for.
+	const ghost = workspace.TabID("ghost-tab")
+	const innerW, innerH = 267, 212
+
+	capture := func() {
+		t.Helper()
+		tt := ui.NewTester(func(c *ui.Context) {
+			a.refreshTabPreviewSnapshot(c, st, ghost, "alpha-note.md")
+			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+				a.captureTabPreview(p, st)
+			})
+		}, innerW, innerH)
+		tt.Frame()
+	}
+
+	capture()
+	if st.snapshot.canvas == nil {
+		t.Fatal("the file-backed tab drew no page")
+	}
+	if st.snapshot.key.rev == "" {
+		t.Fatal("the snapshot key has no file revision")
+	}
+	if !strings.Contains(st.snapshot.detachedSrc, "OLD-ON-DISK") {
+		t.Fatalf("the detached page did not read the file: %q", st.snapshot.detachedSrc)
+	}
+	loaded := st.snapshot.detached
+	rev := st.snapshot.key.rev
+
+	// Another frame, the file unchanged: the stat keeps the page and the
+	// editor — no re-read, no re-layout.
+	st.snapshot.pending = nil
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.refreshTabPreviewSnapshot(c, st, ghost, "alpha-note.md")
+		ui.Box(c).Fill()
+	}, innerW, innerH)
+	tt.Frame()
+	if st.snapshot.detached != loaded {
+		t.Fatal("the card rebuilt its page while the file did not change")
+	}
+	if st.snapshot.pending != nil {
+		t.Fatal("an unchanged file asked for a capture")
+	}
+
+	// The file changes on disk: a new revision, a new page, a capture.
+	if err := os.WriteFile(path, []byte("# Alpha heading\n\nNEW-ON-DISK\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(path, future, future); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if st.snapshot.key.rev == rev && st.snapshot.pending == nil {
+		t.Fatal("an edit on disk did not invalidate the page snapshot")
+	}
+	if st.snapshot.pending == nil {
+		t.Fatal("an edit on disk did not ask for a capture")
+	}
+	capture()
+	if !strings.Contains(st.snapshot.detachedSrc, "NEW-ON-DISK") {
+		t.Fatalf("the card still holds the old file: %q", st.snapshot.detachedSrc)
+	}
+}
+
+// TestTabPreviewSnapshotsKeepTheRecentPagesOnly: the cache is a handful of
+// pages, not one per tab a session visits. The oldest entry goes when the
+// bound is passed, and reading an entry keeps it.
+func TestTabPreviewSnapshotsKeepTheRecentPagesOnly(t *testing.T) {
+	var cache tabPreviewSnapshots
+	tab := func(i int) workspace.TabID { return workspace.TabID(rune('a' + i)) }
+	put := func(i int) {
+		cache.put(tabPreviewSnapshot{
+			canvas: ui.NewCanvas(10, 10),
+			key:    tabPreviewSnapshotKey{tabID: tab(i)},
+		})
+	}
+	for i := 0; i < tabPreviewSnapshotLimit+2; i++ {
+		put(i)
+	}
+	if got := cache.len(); got != tabPreviewSnapshotLimit {
+		t.Fatalf("cache holds %d pages, want the bound %d", got, tabPreviewSnapshotLimit)
+	}
+	if got := cache.get(tab(0)); got.canvas != nil {
+		t.Fatal("the cache kept the page evicted first")
+	}
+	if got := cache.get(tab(tabPreviewSnapshotLimit + 1)); got.canvas == nil {
+		t.Fatal("the cache dropped the page it just captured")
+	}
+	// Reading the oldest survivor marks it as the most recent: the next
+	// capture evicts its neighbour, not it.
+	oldest := tab(2)
+	if got := cache.get(oldest); got.canvas == nil {
+		t.Fatal("the oldest survivor was already evicted")
+	}
+	put(tabPreviewSnapshotLimit + 2)
+	if got := cache.get(oldest); got.canvas == nil {
+		t.Fatal("a page read since the last capture was evicted before its neighbour")
+	}
+	if got := cache.get(tab(3)); got.canvas != nil {
+		t.Fatal("the least recently used page survived a capture over the bound")
 	}
 }
 
@@ -1180,83 +1338,80 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	}
 }
 
-// TestTabPreviewPageCache: a hovered card re-parses when the pane's text
-// changes and not once between keystrokes. It also reports the cost of the
-// parse and of the frames, the numbers the design's budget is set from.
-func TestTabPreviewPageCache(t *testing.T) {
+// TestTabPreviewSnapshotFromTheLivePane: a background tab's card is painted
+// from that tab's own editor, at its own column and scroll, through the same
+// preview port the card uses.
+func TestTabPreviewSnapshotFromTheLivePane(t *testing.T) {
 	a, root := windowTestApp(t, map[string]string{
 		"alpha-note.md": tabScrollNote("ALPHA"),
-		"beta-note.md":  tabScrollNote("BETA"),
 	})
 	alphaTab, _, ok := a.tabForPath(filepath.Join(root, "alpha-note.md"))
 	if !ok {
 		t.Fatal("the Alpha tab is missing")
 	}
-	tt := tabPreviewWindow(a, 640, 400)
-	alphaPill := hoverTab(t, a, tt, alphaTab)
-	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tt.Move(ax, ay)
+	a.activateTab(alphaTab)
+	app := ui.NewTester(a.View, 1200, 800)
+	app.Frame()
+	app.Frame()
+
+	live := func() (rev string, scroll, column float32) {
+		tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
+			rev = string(commands.Snapshot().Revision)
+			if nav := commands.NavigationCommands(); nav != nil {
+				scroll = nav.ScrollY()
+			}
+			if preview := commands.PreviewCommands(); preview != nil {
+				column = preview.PreviewWidth()
+			}
+		})
+		return
+	}
+	rev, scroll, column := live()
+	if column <= 0 {
+		t.Fatal("the live pane has no preview column")
+	}
+	st := &tabPreviewState{}
+	st.snapshot.pending = &tabPreviewSnapshotKey{
+		tabID: alphaTab, rev: rev, scroll: scroll, width: 267, height: 212,
+		column: column, font: "sans-serif",
+	}
+	before := tabPreviewSnapshotBuilds
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
+	}, 267, 212)
 	tt.Frame()
-	tt.Advance(500 * time.Millisecond)
-	if !a.tabPreview.shown {
-		t.Fatal("the card did not open")
+	if st.snapshot.canvas == nil {
+		t.Fatal("the live pane painted no page snapshot")
 	}
-	doc := a.tabPreview.page.doc
-	for i := 0; i < 5; i++ {
-		tt.Advance(16 * time.Millisecond)
+	if st.snapshot.key.rev != rev || st.snapshot.key.column != column {
+		t.Fatalf("snapshot key = %+v, want rev %q column %v", st.snapshot.key, rev, column)
 	}
-	if a.tabPreview.page.doc != doc {
-		t.Fatal("the card re-parsed the note while only being hovered")
-	}
-	tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
-		edited := strings.Replace(tabScrollNote("ALPHA"), "ALPHA-START at the top.\n\n",
-			"EDITED after the hover.\n\nALPHA-START at the top.\n\n", 1)
-		if err := commands.ReplaceSystem(edited); err != nil {
-			t.Fatal(err)
-		}
-	})
-	tt.Advance(16 * time.Millisecond)
-	if a.tabPreview.page.doc == doc {
-		t.Fatal("an edit while the card is open did not invalidate the parsed page")
-	}
-	if !tt.HasText("EDITED after the hover.") {
-		t.Fatalf("the edit is not on the card: %v", tt.Texts())
+	if got := tabPreviewSnapshotBuilds; got != before+1 {
+		t.Fatalf("the first capture painted %d frames, want 1", got-before)
 	}
 
-	// Cost, measured on this machine's headless toolkit: a cold parse of the
-	// page, the first card frame, and the steady per-frame layout.
-	src := tabScrollNote("ALPHA")
-	parse := time.Now()
-	page := a.tabPreviewPageOf("alpha-note.md", "sans-serif", src, true)
-	parseCost := time.Since(parse)
-	if !page.ready {
-		t.Fatal("the cost fixture did not parse")
+	// Scroll the pane: the card's next capture follows it, and a hit paints
+	// nothing.
+	tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
+		if nav := commands.NavigationCommands(); nav != nil {
+			nav.RestorePosition(0, 2400)
+		}
+	})
+	rev, scroll, column = live()
+	if scroll < 500 {
+		t.Fatalf("the pane did not scroll: %.0f", scroll)
 	}
-	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
-	card := tabTestCard(t, page, 0, false, at)
-	first := time.Now()
-	card.Frame()
-	firstCost := time.Since(first)
-	var total time.Duration
-	const frames = 30
-	for i := 0; i < frames; i++ {
-		start := time.Now()
-		card.Frame()
-		total += time.Since(start)
+	st.snapshot.pending = &tabPreviewSnapshotKey{
+		tabID: alphaTab, rev: rev, scroll: scroll, width: 267, height: 212,
+		column: column, font: "sans-serif",
 	}
-	steady := total / frames
-	edit := time.Now()
-	_ = a.tabPreviewPageOf("alpha-note.md", "sans-serif", src+"\nEDITED.\n", true)
-	editCost := time.Since(edit)
-	// A deep scroll lays out every row above the crop; the cost grows with
-	// the scroll, which is why the number is reported beside the shallow one.
-	deep := tabTestCard(t, page, 2400, false, at)
-	var deepTotal time.Duration
-	for i := 0; i < frames; i++ {
-		start := time.Now()
-		deep.Frame()
-		deepTotal += time.Since(start)
+	tt.Frame()
+	if st.snapshot.key.scroll != scroll {
+		t.Fatalf("the snapshot followed to %.0f, the pane is at %.0f", st.snapshot.key.scroll, scroll)
 	}
-	t.Logf("tab preview cost: parse %v, first frame %v, steady shallow frame %v, steady at 2400 DIP scroll %v, parse after one edit %v (headless ui.Tester, %d-line note)",
-		parseCost, firstCost, steady, deepTotal/frames, editCost, strings.Count(src, "\n")+1)
+	before = tabPreviewSnapshotBuilds
+	tt.Frame()
+	if got := tabPreviewSnapshotBuilds; got != before {
+		t.Fatalf("a cache hit repainted the page: %d frames", got-before)
+	}
 }

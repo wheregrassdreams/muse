@@ -11,11 +11,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	"muse/nativeui/workbench/framework/components/grip"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
+	scrollui "muse/nativeui/workbench/framework/components/scroll"
 	"muse/nativeui/workbench/framework/dnd"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/previewcard"
 	"muse/theme"
+	"muse/ui/scrollbar"
 )
 
 // Mode is the presentation of a collection's notes.
@@ -78,6 +81,9 @@ type ViewModel struct {
 	// Scroll is the overview body's own scroll state. Supplying it keeps the
 	// home position from being shared with the editor's scroll state.
 	Scroll *ui.ScrollState
+	// ScrollIndicator keeps the bar's short window after a real move. A host
+	// that leaves it nil draws no bar at all, never a hover one.
+	ScrollIndicator *scrollbar.Indicator
 	// EmptyTitle and EmptyMessage fill the empty state; either may be
 	// empty.
 	EmptyTitle, EmptyMessage string
@@ -92,6 +98,13 @@ type ViewModel struct {
 	// order the tree shows them. It is called when a card's Move To menu
 	// opens, so a large vault is not walked every frame.
 	MoveFolders func() []string
+	// FolderDrop is the vault-relative path of the folder the tree's own
+	// drop judgment answers to this frame, empty when nothing that takes a
+	// drop is under the hand. A card shrinks the copy that follows the
+	// pointer while a folder is where it would land: the sheet is wider
+	// than the sidebar column, and at full size it hides the very rows
+	// that are judging it.
+	FolderDrop string
 }
 
 // ActionKind is what a collection home asks the application to do.
@@ -139,8 +152,6 @@ const (
 	titleMinWidth    = 150
 	searchWidth      = 160
 	searchMinWidth   = 150
-	cardMinHeight    = 320
-	cardRadius       = 14
 	cardFade         = 34
 	excerptRuneLimit = 240
 	gridGap          = 16
@@ -167,7 +178,15 @@ const (
 	gridAccessibleLabel = "Grid view"
 	listAccessibleLabel = "List view"
 	searchAccessible    = "Search"
-	newNoteAccessible   = "New note"
+
+	// dragFolderScale is how big a card's drag copy shows while the hand is
+	// over the folder the drop would land in: a quarter of the sheet, kept
+	// in its own proportions — small enough that the tree it would land in
+	// stays readable, large enough to still know what it carries.
+	dragFolderScale = 0.25
+	// cardDraggedFade is how much a card dims in its slot while it is the
+	// one being carried.
+	cardDraggedFade = 0.4
 )
 
 // cardPadding is the whole inset from a card's edge to its text: the small
@@ -200,8 +219,14 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			headerOverlay(c, model, dark, dispatch)
 			return
 		}
-		body := ui.Scroll(c).Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
-			ScrollbarInsets(0, 8, 0, 0).TrackScroll(model.Scroll)
+		var body ui.Element
+		if model.ScrollIndicator != nil {
+			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
+		} else {
+			body = ui.Scroll(c).TrackScroll(model.Scroll).Scrollbars(false)
+		}
+		body = body.Key("vaulthome-scroll-"+model.Title).Fill().MinHeight(0).
+			ScrollbarInsets(0, 8, 0, 0)
 		if model.ScrollEdge && model.Scroll != nil && model.Scroll.Y > 0.5 {
 			// The band grows as the cards slide up: at rest it is only the
 			// bar's own height, so the first row never fades for nothing.
@@ -225,7 +250,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				case List:
 					listView(c, model.Cards, dark, model.MoveFolders, dispatch)
 				default:
-					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, dispatch)
+					gridView(c, model.Cards, dark, model.Grid, pageW, model.Scroll, model.Revision, model.MoveFolders, model.FolderDrop != "", dispatch)
 				}
 			})
 		})
@@ -248,15 +273,20 @@ func headerOverlay(c *ui.Context, model ViewModel, dark bool, dispatch func(Acti
 	})
 }
 
-// header draws the collection's title and count beside the new-note control,
-// the mode toggle and the local search field. It stays put while the overview
-// scrolls.
+// header draws the collection's title and count beside the mode toggle and
+// the local search field. It stays put while the overview scrolls. There is
+// no new-note button here: the sidebar's brand row owns that verb, and a
+// second plus beside it read as two controls for one action.
 func header(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
 	ui.Row(c).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(headerGap).Children(func() {
-		newNoteButton(c, dark, dispatch)
+		// The title is the collection's H1: the same step and weight a note
+		// starts with, so the page and the cards below it share one type
+		// system instead of a hand-typed display size competing with them.
 		ui.Column(c).Grow(1).MinWidth(titleMinWidth).Gap(2).Children(func() {
 			if model.Title != "" {
-				ui.Text(c, model.Title).FontSize(30).FontWeight(650).LineHeight(1.15).
+				ui.Text(c, model.Title).FontSize(markdownui.HeadingSize(1, 16)).
+					FontWeight(markdownui.HeadingWeight(1)).
+					LineHeight(markdownui.HeadingLineHeight(1)).
 					TextColor(theme.SidebarText(dark)).SingleLine().Ellipsis("…")
 			}
 			if model.CountLabel != "" {
@@ -272,41 +302,27 @@ func header(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)) {
 	})
 }
 
-// newNoteButton is Craft's circular add affordance beside the collection
-// title. It is intentionally the only accent-filled control on the page.
-func newNoteButton(c *ui.Context, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(28, 28).Radius(14).Shrink(0).
-		Role(ui.RoleButton).Label(newNoteAccessible).Cursor(ui.CursorPointer).
-		Background(theme.SidebarSelected(dark))
-	if b.Hovered() {
-		b.Background(c.Theme().Accent)
-	}
-	b.OnClick(func() { emit(dispatch, Action{Kind: NewNote}) })
-	b.Children(func() {
-		color := theme.SidebarText(dark)
-		if b.Hovered() {
-			color = c.Theme().AccentText
-		}
-		ui.Icon(c, componenticons.Plus()).Size(14, 14).TextColor(color)
-	})
-}
-
-// modeButton is a 28 DIP icon button; the active mode carries the selected
-// sidebar tint.
+// modeButton is a small chrome-control icon button (theme.ControlSize). The
+// active mode carries the selected sidebar tint — the same "selected" the
+// lists use — and its icon at full ink; an inactive mode sits at the chrome's
+// ControlInk rest ink and lifts to full on hover over the surface's hover
+// field, so hover never reads as selected.
 func modeButton(c *ui.Context, icon *ui.SVG, label string, active bool, kind ActionKind, dark bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(28, 28).Radius(7).Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
+	b := ui.ButtonBase(c).Size(theme.ControlSize, theme.ControlSize).Radius(theme.ControlRadius).
+		Role(ui.RoleButton).Label(label).Cursor(ui.CursorPointer)
 	if active {
 		b.Background(theme.SidebarSelected(dark))
 	} else if b.Hovered() {
-		b.Background(theme.SidebarSelected(dark))
+		b.Background(c.Theme().SurfaceHover)
 	}
+	lit := float32(0)
+	if active || b.Hovered() {
+		lit = 1
+	}
+	ink := b.AnimateTo("ink", lit, grip.InkMotion)
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
-		color := theme.SidebarIcon(dark)
-		if active {
-			color = theme.SidebarText(dark)
-		}
-		ui.Icon(c, icon).Size(15, 15).TextColor(color)
+		ui.Icon(c, icon).Size(theme.ControlGlyph, theme.ControlGlyph).TextColor(theme.ControlInk(dark, ink))
 	})
 }
 
@@ -338,11 +354,11 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 // of cards the window can show is walked and built each frame: the rest of a
 // column is one empty sheet of its exact height, so a collection of ten
 // thousand notes costs what the ten on screen cost.
-func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, dispatch func(Action)) {
+func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW float32, scroll *ui.ScrollState, revision uint64, moveFolders func() []string, shrinkDrag bool, dispatch func(Action)) {
 	if state == nil {
 		// A bare embedding without a host width: the flexible columns are the
 		// only layout that needs no measurement.
-		masonryGrid(c, cards, dark, scroll, moveFolders, dispatch)
+		masonryGrid(c, cards, dark, scroll, moveFolders, shrinkDrag, true, dispatch)
 		return
 	}
 	box := ui.Box(c).FillWidth().Bind(&state.handle)
@@ -368,6 +384,9 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 		width = w
 		c.After(gridResizeSettle)
 	}
+	// The cards lift for the pointer only while the page stands still; the
+	// quiet tail is the wheel glide's (see GridState.Scrolling).
+	still := !state.Scrolling(scroll, c.Now())
 	layout := state.layoutFor(revision, width, cards)
 	state.cardW = layout.cardW
 	if !layout.advance(cards, gridLayoutChunk) {
@@ -390,7 +409,14 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 	now := c.Now()
 	moving := false
 	box.Children(func() {
+		// A band whose cards sit at the stretch cap hands its spare width to
+		// the two sides, split evenly: the cards stop at the cap and the page
+		// breathes instead of carrying poster-wide sheets.
+		pad := gridSidePad(width, layout.cardW, layout.cols)
 		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
+			if pad > 0 {
+				ui.Box(c).Width(pad).Shrink(0)
+			}
 			for col := 0; col < layout.cols; col++ {
 				col := col
 				ui.Column(c).Width(layout.cardW).Shrink(0).Gap(gridGap).Children(func() {
@@ -443,7 +469,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 							continue
 						}
 						ui.Box(c).Translate(tx, ty).Children(func() {
-							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, dispatch)
+							noteCard(c, card, dark, layout.cardW, slot.h, moveFolders, shrinkDrag, still, dispatch)
 						})
 					}
 					// And the cards below it keep theirs as one sheet, so the
@@ -452,6 +478,9 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 						gridSheet(c, tail)
 					}
 				})
+			}
+			if pad > 0 {
+				ui.Box(c).Width(pad).Shrink(0)
 			}
 		})
 	})
@@ -465,36 +494,30 @@ func gridSheet(c *ui.Context, height float32) {
 	ui.Box(c).FillWidth().Height(height).IgnoreInput(true)
 }
 
-// masonryGrid lays the cards in two flexible columns, without the reflow
-// animation, for a frame whose page width is not measured yet: the columns
-// give the cards their width, so nothing can be laid out wider than the page.
-// It culls like the measured grid does — a card out of the window keeps its
-// estimated height as an empty sheet — because a live resize asks for this
-// frame again at every new width. Only the first screenful is distributed, so
-// a collection of thousands never builds a sheet per note for one frame.
-func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, dispatch func(Action)) {
+// masonryGrid lays the cards in one flexible column for the frame whose page
+// width is not measured yet — a bare embedding's first frame. One column
+// cannot draw a card small: the old two-column fallback split an unmeasured
+// pane in half and greeted the collection with ~90 DIP sheets. It culls like
+// the measured grid does — a card out of the window keeps its estimated
+// height as an empty sheet — because a live resize asks for this frame again
+// at every new width. Only the first screenful is distributed, so a
+// collection of thousands never builds a sheet per note for one frame.
+func masonryGrid(c *ui.Context, cards []Card, dark bool, scroll *ui.ScrollState, moveFolders func() []string, shrinkDrag bool, still bool, dispatch func(Action)) {
 	if len(cards) > gridUnmeasuredCards {
 		cards = cards[:gridUnmeasuredCards]
 	}
-	left, right := masonryColumns(cards)
 	_, windowH := c.Size()
-	column := func(items []Card) {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(gridGap).Children(func() {
-			y := float32(0)
-			for _, card := range items {
-				height := float32(estimateCardHeight(card))
-				if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
-					gridSheet(c, height)
-				} else {
-					noteCard(c, card, dark, 0, 0, moveFolders, dispatch)
-				}
-				y += height + gridGap
+	ui.Column(c).FillWidth().Gap(gridGap).Children(func() {
+		y := float32(0)
+		for _, card := range cards {
+			height := float32(estimateCardHeight(card))
+			if !cardInView(gridSlot{y: y, h: height}, 0, scroll, windowH) {
+				gridSheet(c, height)
+			} else {
+				noteCard(c, card, dark, 0, 0, moveFolders, shrinkDrag, still, dispatch)
 			}
-		})
-	}
-	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(gridGap).Children(func() {
-		column(left)
-		column(right)
+			y += height + gridGap
+		}
 	})
 }
 
@@ -511,25 +534,6 @@ func cardInView(slot gridSlot, dy float32, scroll *ui.ScrollState, windowH float
 	bottom += gridCullOverscan
 	y := homeBodyTop + slot.y + dy
 	return y+slot.h >= top && y <= bottom
-}
-
-// masonryColumns greedily assigns each card to the currently shorter column.
-// The estimate is only for distribution; card heights remain content-driven.
-func masonryColumns(cards []Card) ([]Card, []Card) {
-	left := make([]Card, 0, len(cards)/2+1)
-	right := make([]Card, 0, len(cards)/2+1)
-	leftHeight, rightHeight := 0, 0
-	for _, card := range cards {
-		height := estimateCardHeight(card)
-		if leftHeight <= rightHeight {
-			left = append(left, card)
-			leftHeight += height
-		} else {
-			right = append(right, card)
-			rightHeight += height
-		}
-	}
-	return left, right
 }
 
 func estimateCardHeight(card Card) int {
@@ -571,8 +575,12 @@ func cardPreview(card Card, width float32) previewcard.ViewModel {
 // that heading is the card title, so the card never repeats a separate title
 // above it. Notes without a leading H1 fall back to the vault title at the
 // same visual level.
-func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, dispatch func(Action)) {
+func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFolders func() []string, shrinkDrag bool, still bool, dispatch func(Action)) {
 	opts := cardPreview(card, width)
+	// While the page scrolls the card keeps its rest pose: the hover lift's
+	// animated frames re-paint the card's whole text, and a scroll slides
+	// cards under a still pointer nearly every frame (see GridState.Scrolling).
+	opts.Surface.Lift = opts.Surface.Lift && still
 	opts.Markdown = card.Preview
 	opts.Dark = dark
 	opts.Height = height
@@ -597,6 +605,20 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	// The card is the note: it can be dragged onto the tab strip, into a
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")
+	// Over a folder the drop would land in, the copy steps down to a quarter
+	// of the sheet, about the hand, so it stops covering the rows that judge
+	// it and grows back the moment the hand leaves the tree's answer.
+	scale := float32(1)
+	if shrinkDrag {
+		scale = dragFolderScale
+	}
+	b = b.DragScale(scale)
+	// And the card left behind fades while its picture is out with the hand:
+	// what stays in the slot reads as held, not abandoned (the copy carries
+	// the toolkit's own drag fade; this one is the source's).
+	if b.Dragging() {
+		b = b.Opacity(cardDraggedFade)
+	}
 	cardMenu(b, card, moveFolders, dispatch)
 }
 
@@ -780,7 +802,7 @@ func emptyState(c *ui.Context, model ViewModel, dark bool, dispatch func(Action)
 // decorative; the fade below dissolves it into the canvas.
 func ghostGrid(c *ui.Context, dark bool) {
 	ghost := func(height float32) {
-		ui.Box(c).FillWidth().Height(height).Radius(cardRadius).
+		ui.Box(c).FillWidth().Height(height).Radius(theme.CardRadius).
 			Background(theme.Paper(dark).Alpha(0.38)).
 			Border(1, theme.PaperBorder(dark).Alpha(0.45)).
 			IgnoreInput(true)

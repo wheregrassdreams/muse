@@ -76,16 +76,22 @@ type object struct {
 	mediaImage  *media.ImageObject
 	footnote    bool
 	spacer      bool
+	// linkMark is the external-link mark after a label, and linkRange is the
+	// link it belongs to so painting can follow the link's hover lift.
+	linkMark  bool
+	linkRange Range
 }
 
 // istyle is the inline style a run of text is in.
 type istyle struct {
 	bold, italic, strike, code, mono, link, tag, under, mark, sup, sub, kbd bool
-	linkHover, linkInvalid                                                  bool
-	codeJoined                                                              bool
-	marker                                                                  bool
-	muted                                                                   bool
-	heading                                                                 bool
+	linkHover, linkExternal, linkInvalid                                    bool
+	// linkLift is the link's current hover glow, 0 at rest and 1 lifted.
+	linkLift   float32
+	codeJoined bool
+	marker     bool
+	muted      bool
+	heading    bool
 	// weight is the run's own weight when the block resolves one, as a
 	// heading takes the scale's: zero keeps the inline style's answer.
 	weight int
@@ -136,8 +142,10 @@ type builder struct {
 	// sourceLine tells a picture block's entered Markdown line: its image
 	// draws its own source, styled, and the object below it is the caller's.
 	sourceLine bool
-	// fontSize is the size of the leaf's text.
+	// fontSize is the size of the leaf's text; blockEnd is the leaf's end,
+	// so a trailing external mark can hang past the last word.
 	fontSize float32
+	blockEnd int
 	// starts are the offsets of the lines of the leaf's block, where a
 	// line break inside an inline ends; cell tells a table's cell.
 	starts []int
@@ -484,6 +492,7 @@ func (b *builder) gap(to int, st istyle) {
 // from to to.
 func (b *builder) inlines(ins []syntax.IncrementalInline, from, to int, st istyle) {
 	b.pos = from
+	b.blockEnd = to
 	b.walk(ins, 0, len(ins), st)
 	b.gap(to, st)
 	b.finish(to)
@@ -748,7 +757,7 @@ func (b *builder) text_(s, e int, st istyle, marks []inlineblock.HighlightMark, 
 func (b *builder) wiki(w inlineblock.WikiLink, st istyle) {
 	inner := st
 	inner.link = true
-	inner.linkHover = b.e.hoverLink == (Range{Start: w.From, End: w.To})
+	inner.linkLift = b.e.linkGlowAt(Range{Start: w.From, End: w.To})
 	if b.e.opts.ResolveWikiLink != nil && b.e.opts.ResolveWikiLink(b.e.opts.CurrentPath, w.Target) == inlineui.LinkTargetInvalid {
 		inner.linkInvalid = true
 	}
@@ -831,7 +840,8 @@ func (b *builder) link(ins []syntax.IncrementalInline, i int, st istyle) {
 	cs, ce := children(ins, i, in.Start)
 	inner := st
 	inner.link = true
-	inner.linkHover = b.e.hoverLink == (Range{Start: in.Start, End: in.End})
+	inner.linkExternal = isExternalLinkTarget(in.Dest)
+	inner.linkLift = b.e.linkGlowAt(Range{Start: in.Start, End: in.End})
 	if i+1 >= in.Next || i+1 >= len(ins) {
 		// A link without text shows its source, as there is nothing else
 		// to click or to see.
@@ -853,13 +863,21 @@ func (b *builder) link(ins []syntax.IncrementalInline, i int, st istyle) {
 	}
 	if rev {
 		b.marker(ce, in.End, st)
-	} else if isExternalLinkTarget(in.Dest) {
-		// The icon follows the label in display space but has no source bytes.
-		icon := b.span(inner)
-		icon.Text = ""
-		icon.Size = max(9, b.fontSize*0.72)
-		icon.Underline, icon.DottedUnderline = false, false
-		b.deco(in.End, " ↗", icon, nil)
+	} else if inner.linkExternal {
+		// The mark follows the label in display space but has no source bytes.
+		// It is an inline object so the following text keeps the gap; the
+		// Solar path is painted into its box.
+		mark := &object{linkMark: true, linkRange: Range{Start: in.Start, End: in.End}}
+		mark.w, mark.h, mark.descent = ExternalMarkBox(b.fontSize)
+		if strings.TrimSpace(b.src[in.End:b.blockEnd]) == "" {
+			// The link ends the block, and so its last line: the mark may hang
+			// past the last word into the margin rather than widen the line
+			// and wrap the link to keep room for furniture.
+			mark.w = ExternalMarkGap(b.fontSize)
+		}
+		sp := b.span(inner)
+		sp.Underline, sp.DottedUnderline = false, false
+		b.deco(in.End, "", sp, mark)
 	}
 	b.pos = in.End
 }

@@ -17,15 +17,19 @@ type GridState struct {
 	// while the grid had no width to lay out at. It is a diagnostic for the
 	// host and its tests, which must not infer a card's size from the window.
 	cardW float32
-	// pad is how far the page's margins grew for the grid's column count:
-	// the header indents by it too, so the two stay aligned.
-	pad   float32
 	pos   map[string]gridPoint
 	moves map[string]gridMove
 	// pending is the width the page measured last, while the grid still
 	// lays out at width: a resize only moves the columns once it settles.
 	pending      float32
 	pendingSince time.Time
+	// scrollAt is where the page's scroll stood when it was last seen, when,
+	// and whether any movement started the quiet tail: while the tail runs,
+	// the cards give up their hover lift (see Scrolling).
+	scrollY    float32
+	scrollSeen bool
+	scrollAt   time.Time
+	scrolling  bool
 	// layout is the masonry of the collection, kept across frames and keyed
 	// by the view's revision and the settled width.
 	layout gridLayoutState
@@ -71,6 +75,43 @@ func absDiff(a, b float32) float32 {
 	return b - a
 }
 
+// gridScrollQuiet is how long the page has to stand still before its cards
+// may lift under the pointer again.
+const gridScrollQuiet = 200 * time.Millisecond
+
+// Scrolling reports whether the page's scroll moved recently: within the
+// last frame or inside the quiet tail a wheel glide leaves. While it did,
+// the cards keep their rest pose — a card that lifts as it slides under a
+// still pointer starts its raise animation over nearly every frame, and
+// every animated frame of a posed card re-paints the card's whole text
+// (the lift pose is on the card, so nothing under it is cache-stable),
+// which is what made a scroll over the grid judder. A card that does not
+// lift while the page moves loses nothing a reader would see: the raise
+// asks for a pointer at rest, and scroll is exactly when the pointer's
+// hover is not a statement of intent. When the page stands still the lift
+// comes back and the pointer's next entry raises the card as ever.
+func (s *GridState) Scrolling(scroll *ui.ScrollState, now time.Time) bool {
+	if s == nil {
+		return false
+	}
+	y := float32(0)
+	if scroll != nil {
+		y = scroll.Y
+	}
+	if !s.scrollSeen {
+		s.scrollY, s.scrollSeen = y, true
+		return false
+	}
+	if absDiff(y, s.scrollY) >= 0.5 {
+		s.scrollY, s.scrollAt, s.scrolling = y, now, true
+		return true
+	}
+	if s.scrolling && now.Sub(s.scrollAt) > gridScrollQuiet {
+		s.scrolling = false
+	}
+	return s.scrolling
+}
+
 // gridPoint is where a card's column puts it, in the grid's space.
 type gridPoint struct{ x, y float32 }
 
@@ -81,11 +122,30 @@ type gridMove struct {
 }
 
 const (
-	// gridCardWidth is the width a card aims for; the grid keeps them
-	// between the least and most, adding or dropping columns rather than
+	// gridCardWidth is the width a card aims for; the grid keeps them between
+	// the least and the join floor, adding or dropping columns rather than
 	// growing them out of the range.
 	gridCardWidth    = 180
 	gridCardMinWidth = 150
+	// gridCardJoinWidth is the least width a NEW column's cards may have: a
+	// column joins only above it. It sits above the target on purpose —
+	// joining late lets the narrower band's cards stretch a little past the
+	// target instead of greeting the new column with skinny ones, which is
+	// what the old cap did: every band began at (n−1)/n of the cap, and the
+	// step into four columns landed at 173. One constant to retune if 184
+	// still reads small.
+	gridCardJoinWidth = float32(184)
+	// gridCardStretchCap is the widest a card may stretch before the band's
+	// spare width stops going into the cards and goes to the page's side
+	// padding instead: the join floor's late bands once topped out near 250,
+	// and a sheet that wide reads as a poster, not a card. A band whose cards
+	// sit at the cap keeps its count until the next column's cards would
+	// reach the join floor; the width between is the padding's.
+	gridCardStretchCap = float32(212)
+	// gridCardMaxWidth is the width a card may not exceed while its band
+	// still has a wider neighbour to hand over to — the pure rule's cap, kept
+	// for the reference layout. The live grid's hysteresis can stretch a band
+	// past it by the join floor's design (see gridCardJoinWidth).
 	gridCardMaxWidth = 230
 	gridColsMax      = 6
 	// gridMoveDuration is how long a card takes to reach its new place.
@@ -110,34 +170,79 @@ const (
 	gridUnmeasuredCards = 160
 )
 
-// gridCols returns how many columns fit in width: the fewest whose cards
-// stay at or under the widest, so the cards grow with the window until one
-// more column fits, and only then step down.
+// gridCols returns the column count a width lays out at: a column joins when
+// the new column's cards would reach the join floor, and a column leaves when
+// its cards fall under the same floor — the same threshold both ways, so the
+// shrink keeps the stretch the join bought: a band gives its column back
+// while its cards are still near the floor, not after they have been squeezed
+// to the least. Only the full-width sheet's own seam sits at the least, both
+// ways (see the join floor's n == 1 case).
 func gridCols(width float32) int {
 	if width <= 0 {
 		return 1
 	}
+	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
 	n := 1
-	for n < gridColsMax {
-		if width-float32(n-1)*gridGap <= float32(n)*gridCardMaxWidth {
-			break
-		}
+	for n < gridColsMax && cardW(n+1) >= joinFloorFor(n) {
 		n++
 	}
-	cardW := func(n int) float32 { return (width - float32(n-1)*gridGap) / float32(n) }
-	for n > 1 && cardW(n) < gridCardMinWidth {
+	for n > 2 && cardW(n) < gridCardJoinWidth {
 		n--
+	}
+	// Two columns sit on the sheet's seam: they leave at the least, the same
+	// width one column hands over at.
+	if n == 2 && cardW(2) < gridCardMinWidth {
+		n = 1
 	}
 	return n
 }
 
-// gridCardWidthFor is the width of one card in a grid of cols columns.
+// joinFloorFor is the card width a hand-over demands: one full-width sheet
+// hands over to two at the least, not at the floor — a single column has no
+// row to shrink, and a 384 DIP sheet beside a 150 DIP pair would read as two
+// different layouts. Every wider band trades at the floor.
+func joinFloorFor(n int) float32 {
+	if n == 1 {
+		return gridCardMinWidth
+	}
+	return gridCardJoinWidth
+}
+
+// gridColsFor is the live grid's column count at width. The count rule is
+// direction-symmetric (see gridCols), so this is the pure rule; what keeps a
+// live drag from reflowing is the settle, which takes a width only after it
+// has been quiet — the count never changes mid-drag at all.
+func (s *GridState) gridColsFor(width float32) int {
+	return gridCols(width)
+}
+
+// gridCardWidthFor is the width of one card in a grid of cols columns,
+// clamped to the stretch cap: a band wider than cols·cap + its gaps has
+// reached its cards' ceiling, and the spare goes to the side padding (see
+// gridSidePad) rather than into poster-wide cards.
 func gridCardWidthFor(width float32, cols int) float32 {
 	w := (width - float32(cols-1)*gridGap) / float32(cols)
+	if w > gridCardStretchCap {
+		w = gridCardStretchCap
+	}
 	if w < 1 {
 		w = 1
 	}
 	return w
+}
+
+// gridSidePad is the air each side of the grid keeps when the band's cards
+// sit at the stretch cap and the width still has spare: the leftover is
+// split evenly, minus one gap for the spacer's own seam with the first
+// column. Below a gap of spare there is nothing worth splitting, and the
+// row simply holds the slack on its right.
+func gridSidePad(width, cardW float32, cols int) float32 {
+	total := float32(cols)*cardW + float32(cols-1)*gridGap
+	pad := (width - total) / 2
+	if pad < gridGap {
+		return 0
+	}
+	return pad - gridGap
 }
 
 // gridSlot is where a card goes: its column's place and its own height.
@@ -237,19 +342,22 @@ type gridLayoutState struct {
 }
 
 // layoutFor returns the grid's layout at revision and width, starting a new
-// one when either changed.
+// one when either changed — or when the column count changed, which the
+// hysteresis can decide without the settled width moving.
 func (s *GridState) layoutFor(revision uint64, width float32, cards []Card) *gridLayoutState {
+	cols := s.gridColsFor(width)
 	l := &s.layout
-	if l.width != width || l.revision != revision || l.total != len(cards) {
-		l.reset(revision, width, cards)
+	if l.width != width || l.revision != revision || l.total != len(cards) || l.cols != cols {
+		l.reset(revision, width, cols, cards)
 	}
 	return l
 }
 
-// reset starts an empty layout. The first slice is placed by advance.
-func (l *gridLayoutState) reset(revision uint64, width float32, cards []Card) {
+// reset starts an empty layout at the count colsFor chose. The first slice
+// is placed by advance.
+func (l *gridLayoutState) reset(revision uint64, width float32, cols int, cards []Card) {
 	l.revision, l.width, l.total = revision, width, len(cards)
-	l.cols = gridCols(width)
+	l.cols = cols
 	l.cardW = gridCardWidthFor(width, l.cols)
 	l.placed, l.done, l.summed = 0, len(cards) == 0, 0
 	if cap(l.heights) < l.cols {

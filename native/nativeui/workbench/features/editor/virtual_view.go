@@ -25,6 +25,8 @@ import (
 	"muse/nativeui/workbench/framework/components/blockactions"
 	"muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
+	"muse/nativeui/workbench/framework/pageshell"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged
@@ -584,9 +586,12 @@ func (e *Editor) estimatedLines(l *leaf, width float32) int {
 // The title's own top margin is dropped for the first block, so the page has
 // one spacing, not stacked margins.
 const (
-	pageInset       = 20
-	metadataToTitle = 12
-	titleToBody     = 18
+	// pageInset is the page's own air under the strip the header reserves:
+	// four grid cells were taken out of it, which leaves the first line
+	// directly under that strip.
+	pageInset       = 0
+	metadataToTitle = pageshell.MetadataGap
+	titleToBody     = 16
 )
 
 // View builds the editor: a scroll view of the document as one surface
@@ -597,6 +602,17 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	e.frame++
 	e.beginScrollFrame()
 	e.frameClock = c.Now()
+	if changed, animating := e.advanceLinkGlow(e.frameClock); changed || animating {
+		// A link's lift changes only its ink, so the leaves that hold it keep
+		// their geometry and are reshaped by the glow key alone.
+		e.leavesLaid = false
+	}
+	if e.linkGlowAnimating() {
+		c.After(linkHoverFrame)
+	}
+	if e.railFlash.armed || (!e.railFlash.at.IsZero() && railFlashAlpha(e.frameClock.Sub(e.railFlash.at)) > 0) {
+		c.After(16 * time.Millisecond)
+	}
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
 	// A grip reports its drag as the content below is built; a frame none
@@ -617,6 +633,12 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 
 	b := e.scrollHandle.Bounds(c)
+	// Everything this page's blocks contribute is clipped to the page's own
+	// viewport: a handle for a row scrolled past the top, a toolbar at the
+	// page's corner, a cut-edge fade. The box is rounded like the card, so
+	// nothing paints into the tab strip or the page's corner.
+	zlayers.OpenPage(c, b, e.opts.PageRadius)
+	defer zlayers.ClosePage()
 	e.viewport = media.Viewport{X: b.X, Y: b.Y, W: b.W, H: b.H}
 	// A first View pass can run before the scroll handle has bounds: it has no
 	// reliable column width, and the draw callback will resolve one. Estimate
@@ -690,7 +712,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		page := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			sc = e.opts.Edge(page, e.scroll.Y, b.W, e.viewH)
+			e.opts.Edge(c, b, e.scroll.Y)
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element
@@ -771,13 +793,15 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					// the chrome. It keeps its own drawn height, so a header
 					// with nothing to show leaves no gap above the title.
 					ui.Box(c).Height(max(e.opts.TopInset, 0) + pageInset).Shrink(0)
-					// The slot centers the row as the drawn text is centered,
-					// rather than repeating a column the editor has only measured
-					// after a frame: the first frame's passes have no width, and
-					// a margin computed there put the row beside its column.
-					ui.Row(c).Key("document-header").ZIndex(1).FillWidth().Shrink(0).Padding(0, e.columnPadX()).Justify(ui.Center).Children(func() {
-						ui.Column(c).Bind(&e.headerHandle).Grow(1).MaxWidth(e.columnMaxWidth()).Children(func() { e.opts.Header(c) })
+					// The row is the page shell's, so the note and the media
+					// page put their metadata on one column and one line. The
+					// editor still owns the measured column and the header
+					// handle: the first frame's passes have no width, and a
+					// margin computed there would put the row beside its text.
+					row := pageshell.MetadataRow(c, e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
+						column.Bind(&e.headerHandle).Children(func() { e.opts.Header(c) })
 					})
+					row.Key("document-header").ZIndex(zlayers.Content.Stack())
 					e.headerLaid = true
 				}
 				// The grip of the block under the pointer, and, while it is
@@ -815,6 +839,8 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// menu the table opens still sits above it.
 		e.imageActionsView(c, b)
 		e.tableSourceActionsView(c, b)
+		e.fencedActionsView(c, b)
+		e.mathActionsView(c, b)
 		// The rail floats over the document's right edge, and follows the pointer
 		// there as an overlay does.
 		tableUI := e.tableUI()
@@ -841,10 +867,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			c.After(16 * time.Millisecond)
 		}
 		if e.focused && !e.smoothCursorOverlayEnabled() {
-			phase := c.Now().Sub(e.blinkStart)
-			if phase < 30*time.Second {
-				c.After(feedback.CaretBlinkPeriod - phase%feedback.CaretBlinkPeriod)
-			}
+			// The caret asks for its next opacity change; its rest clock says
+			// whether that is the end of a solid period or a blink edge.
+			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade))
 		}
 		if e.elemW <= 0 {
 			// The first frame has no size yet: lay out again at the next.
@@ -908,16 +933,17 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	blockactions.Render(c, blockactions.Model{
 		Bounds: bounds,
 		Dark:   e.lk.dark,
-		// The row sits on the picture: clear glass keeps its colours.
-		Frost: actionbutton.FrostClear,
+		// The row sits on the picture: the over-media plate keeps its ink
+		// fixed over whatever the photograph is.
+		Plate: actionbutton.PlateMedia,
 		Actions: []blockactions.Action{
-			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fine("zoom-in"), Run: func() {
+			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
 				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
-			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
@@ -961,10 +987,10 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		blockactions.Render(c, blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
-			// The row sits over the page: regular glass frosts it.
-			Frost: actionbutton.FrostRegular,
+			// The row sits over the page: the paper plate is the separator.
+			Plate: actionbutton.PlatePaper,
 			Actions: []blockactions.Action{
-				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.Fine("code-xml"), Run: func() {
+				{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 					e.focusWithoutScroll()
 					e.toggleSource(l)
 				}},
@@ -972,6 +998,132 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 			Visible: true,
 		})
 	}
+}
+
+// fencedActionsView floats a fenced block's actions at the same anchor as
+// every other block action: the block's own top-right, inset 8, over its face.
+// A code fence shows the language as a text chip — a language is a noun, not an
+// icon — and that chip is the source control. A Mermaid fence adds the mode
+// chip (Source / Chart, selected while the source shows) and the fullscreen
+// mark, whose slot stays reserved while the source is open.
+func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
+	for _, l := range e.leaves {
+		if l.kind != kCode || !l.fenced || l.view == nil || !l.view.panel || l.view.reveal {
+			continue
+		}
+		lang := l.language()
+		if lang == "" {
+			continue
+		}
+		box := ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h}
+		if box.W < actionbutton.DefaultSize+2*blockactions.DefaultPadding ||
+			box.H < actionbutton.DefaultSize+2*blockactions.DefaultPadding {
+			continue
+		}
+		bounds := ui.Rect{
+			X: viewport.X + box.X,
+			Y: viewport.Y + box.Y - e.scroll.Y,
+			W: box.W,
+			H: box.H,
+		}
+		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
+			continue
+		}
+		leaf := l
+		open := e.sourceOpen(l)
+		var actions []blockactions.Action
+		if isMermaid(l) {
+			mode := locales.EditorSourceAction()
+			if open {
+				mode = locales.EditorChartAction()
+			}
+			actions = append(actions, blockactions.Action{
+				ID: "mermaid-source", Label: lang + " · " + mode, Text: mode, Selected: open,
+				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
+			})
+			actions = append(actions, blockactions.Action{
+				ID: "mermaid-preview", Label: locales.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
+				Hidden: l.view.diagramModel == nil || e.opts.OnDiagramPreview == nil,
+				Run: func() {
+					e.focusWithoutScroll()
+					e.previewDiagram(e.codeText(leaf))
+				},
+			})
+		} else {
+			actions = append(actions, blockactions.Action{
+				ID: "code-source", Label: lang + " · " + locales.EditorSourceAction(), Text: lang,
+				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
+			})
+		}
+		blockactions.Render(c, blockactions.Model{
+			Bounds: bounds,
+			Dark:   e.lk.dark,
+			// The block is a panel on the page: the paper plate separates it.
+			Plate:   actionbutton.PlatePaper,
+			Actions: actions,
+			Visible: true,
+		})
+	}
+}
+
+// mathActionsView gives math the row it never had. Its action is the one the
+// block's CapSourceView declares and no control reached: the TeX in place of
+// the typeset formula. The row shows while the block is hovered, while the
+// caret is in it, or while its source is open, so a keyboard reader who puts
+// the caret in the formula gets the Tab stop too.
+func (e *Editor) mathActionsView(c *ui.Context, viewport ui.Rect) {
+	for _, l := range e.leaves {
+		if l.kind != kMath || l.view == nil {
+			continue
+		}
+		if _, ok := e.blockCaps(l).SourceView(); !ok {
+			continue
+		}
+		if !e.mathActionsShown(l) {
+			continue
+		}
+		box := ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h}
+		if box.W < actionbutton.DefaultSize+2*blockactions.DefaultPadding ||
+			box.H < actionbutton.DefaultSize+blockactions.DefaultPadding {
+			continue
+		}
+		bounds := ui.Rect{
+			X: viewport.X + box.X,
+			Y: viewport.Y + box.Y - e.scroll.Y,
+			W: box.W,
+			H: box.H,
+		}
+		if bounds.Y+blockactions.DefaultPadding < viewport.Y {
+			continue
+		}
+		leaf := l
+		blockactions.Render(c, blockactions.Model{
+			Bounds: bounds,
+			Dark:   e.lk.dark,
+			// The formula is drawn on the page: the paper plate separates it.
+			Plate: actionbutton.PlatePaper,
+			Actions: []blockactions.Action{
+				{ID: "math-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+					e.focusWithoutScroll()
+					e.toggleSource(leaf)
+				}},
+			},
+			Visible: true,
+		})
+	}
+}
+
+// mathActionsShown is the row's reveal rule: the block under the pointer, the
+// caret inside it, or its source open.
+func (e *Editor) mathActionsShown(l *leaf) bool {
+	if e.sourceOpen(l) {
+		return true
+	}
+	if caret := e.Caret(); caret >= l.start && caret <= l.end {
+		return true
+	}
+	return e.pointerX >= l.x && e.pointerX <= l.x+l.w &&
+		e.pointerY >= l.y && e.pointerY <= l.y+l.h
 }
 
 // tableSourceBounds returns the box whose top-right corner holds a table's

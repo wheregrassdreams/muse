@@ -47,6 +47,44 @@ func TestRefuseKeepsAnItemOut(t *testing.T) {
 	}
 }
 
+// SourceFamilies is rule 2's mechanism: a destructive drop point names the
+// reference forms it trusts, and a secondary reference — a tab, a search hit
+// — is refused, not reinterpreted.
+func TestZoneTakesOnlyTheFamiliesItNames(t *testing.T) {
+	trash := Zone{
+		Accepts:        []Kind{Note, File, Folder},
+		SourceFamilies: []string{FromTree, FromOverview},
+		Drop:           func(Carried) {},
+	}
+	cases := []struct {
+		name string
+		from string
+		want bool
+	}{
+		{"a file row is a primary reference", FromTree, true},
+		{"an overview card is a primary reference", FromOverview, true},
+		{"a tab is a secondary reference and is refused", FromTabs, false},
+		{"a search hit is a secondary reference and is refused", FromSearch, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Carried{Item: Item{Kind: Note, ID: "notes/home.md"}, From: tc.from}
+			if got := trash.Takes(c); got != tc.want {
+				t.Fatalf("Takes(from %q) = %v, want %v", tc.from, got, tc.want)
+			}
+		})
+	}
+	all := Zone{Accepts: []Kind{Note}, Drop: func(Carried) {}}
+	for _, from := range []string{FromTree, FromOverview, FromTabs, FromSearch} {
+		if !all.Takes(Carried{Item: Item{Kind: Note}, From: from}) {
+			t.Fatalf("a zone naming no family refused from %q", from)
+		}
+	}
+	if trash.Takes(Carried{Item: Item{Kind: Note}}) {
+		t.Fatal("a carry without a family was taken by a zone that names families")
+	}
+}
+
 // dragWith presses on from, moves to to, and releases there.
 func dragWith(tester *ui.Tester, from, to rect) {
 	tester.Press(from.x, from.y)
@@ -109,5 +147,41 @@ func TestZoneIgnoresKindsItDoesNotTake(t *testing.T) {
 
 	if dropped != 0 {
 		t.Fatalf("a zone taking notes and folders took %d tabs", dropped)
+	}
+}
+
+// Dropped is a peek, not the drop: a surface that settles its place before it
+// asks still has the value when Takes runs, and the drop happens once.
+func TestDroppedPeekingKeepsTheDropForTakes(t *testing.T) {
+	var dropped []Carried
+	var peeked []bool
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Gap(20).Padding(20).Children(func() {
+			Carries(ui.Box(c).Size(90, 40).Label("card"), Item{Kind: Note, ID: "notes/home.md"}, "overview")
+			zone := ui.Box(c).Size(200, 90).Label("strip")
+			peeked = append(peeked, Dropped(zone))
+			Takes(zone, Zone{
+				Accepts: []Kind{Note},
+				Drop:    func(carried Carried) { dropped = append(dropped, carried) },
+			})
+		})
+	}, 420, 200)
+	tester.Frame()
+
+	card, _ := tester.Find("card")
+	strip, _ := tester.Find("strip")
+	peeked = nil
+	dragWith(tester, rect{card.X + 20, card.Y + 10}, rect{strip.X + 40, strip.Y + 30})
+	tester.Frame()
+
+	if len(dropped) != 1 || dropped[0].ID != "notes/home.md" {
+		t.Fatalf("dropped %+v after a peek, want the note once", dropped)
+	}
+	sawDrop := false
+	for _, ok := range peeked {
+		sawDrop = sawDrop || ok
+	}
+	if !sawDrop {
+		t.Fatal("the peek never saw the drop it was looking for")
 	}
 }

@@ -66,6 +66,10 @@ type exit struct {
 	full  float32
 	start time.Time
 	width float32
+	// ink is how visible the leaving pill's content is: the entrance run
+	// backwards, so the label goes before the width does. A ghost that kept
+	// its ink to the end would read as a pill standing still.
+	ink float32
 }
 
 // window returns the memory of the strip that c draws.
@@ -118,6 +122,11 @@ func (m *Motion) settle(c *ui.Context, tabs []Tab, widths []float32, dragging bo
 		w.exits = nil
 	} else {
 		w.close(tabs, now)
+		// A tab that comes back takes its place again: opening one after a
+		// close reuses the lowest free id, so the new pill would grow in beside
+		// the shrinking ghost of the pill it used to be. The ghost belongs to
+		// the tab, not to the id, so it goes when the tab returns.
+		w.exits = w.withoutReturned(tabs)
 	}
 	if w.entered == nil {
 		w.entered = map[string]time.Time{}
@@ -187,11 +196,37 @@ func (w *windowMotion) close(tabs []Tab, now time.Time) {
 			continue
 		}
 		delete(w.entered, old.ID)
+		// The chosen state belongs to the strip, not to the pill: the tab that
+		// stays has already taken it this frame, and a ghost that kept it would
+		// be painted as a chosen pill exactly where the closed one stood — in
+		// the joined style, a second sheet of paper glued to the page. A pill
+		// that leaves is an ordinary pill from the moment it leaves.
+		old.Active = false
 		w.exits = append(w.exits, exit{
 			tab: old, at: i, full: w.lastWidths[old.ID],
 			start: now, width: w.lastWidths[old.ID],
 		})
 	}
+}
+
+// withoutReturned drops the ghosts of tabs the strip shows again. Closing a
+// tab and opening another reuses the lowest free id, so the pill that grew back
+// would otherwise share the strip with the ghost of the pill it was.
+func (w *windowMotion) withoutReturned(tabs []Tab) []exit {
+	kept := w.exits[:0]
+	for _, e := range w.exits {
+		returned := false
+		for i := range tabs {
+			if tabs[i].ID == e.tab.ID {
+				returned = true
+				break
+			}
+		}
+		if !returned {
+			kept = append(kept, e)
+		}
+	}
+	return kept
 }
 
 // advanceExits narrows the ghosts by this frame and drops the ones that are
@@ -208,6 +243,10 @@ func (w *windowMotion) advanceExits(now time.Time) []exit {
 			continue
 		}
 		e.width = shrink.At(now)
+		// The label and the close go before the width does, the same way the
+		// entrance brings them after it: an exit whose ink outlives its motion
+		// leaves a pill standing where the tab already ended.
+		e.ink = inkAt(1 - shrink.Progress(now))
 		kept = append(kept, e)
 	}
 	if len(kept) > most {
@@ -315,6 +354,18 @@ func activeKey(model ViewModel, homeRoom float32) string {
 	return ""
 }
 
+// contentLead is the air the strip's first item keeps inside the scrolling
+// content: the chrome grid's inset. The bar carries none of it, so the scroll's
+// clip — and the overflow fade drawn on it — is the bar's own edge. A flat bar
+// with history buttons keeps that air in its fixed button cluster instead, so
+// the content starts at zero there.
+func contentLead(m ViewModel) float32 {
+	if m.Mode == Flat && m.ShowHistory {
+		return 0
+	}
+	return barPadding
+}
+
 // revealTarget is the scroll offset that shows the active tab whole, with a
 // margin at the strip's edge, and whether there is anything to scroll: a strip
 // that does not overflow keeps its place.
@@ -332,6 +383,7 @@ func revealTarget(c *ui.Context, model ViewModel, widths []float32, homeRoom flo
 		if homeRoom <= 0 {
 			return 0, false
 		}
+		left = contentLead(model)
 		width = tabHeight
 	} else {
 		index := -1
@@ -344,7 +396,7 @@ func revealTarget(c *ui.Context, model ViewModel, widths []float32, homeRoom flo
 		if index < 0 {
 			return 0, false
 		}
-		left = homeRoom
+		left = contentLead(model) + homeRoom
 		for i := 0; i < index; i++ {
 			left += widths[i] + tabGap
 		}

@@ -296,6 +296,10 @@ type testFindReplaceEditorPort struct {
 
 func (p testFindReplaceEditorPort) Source() string { return p.commands.Source() }
 
+func (p testFindReplaceEditorPort) BodyStart() int {
+	return p.commands.NavigationCommands().BodyStart()
+}
+
 func (p testFindReplaceEditorPort) SetHighlights(matches []editfind.Match, selected int) {
 	ranges := make([]noteeditor.TextRange, len(matches))
 	for i, match := range matches {

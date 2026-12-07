@@ -22,9 +22,12 @@ import (
 // callers must treat their contents as immutable.
 type Document struct {
 	Path, Title, Source, SearchText string
-	Revision                        document.Revision
-	Type, CreatedAt, UpdatedAt      string
-	Aliases, Tags                   []string
+	// BodyStart is the first byte after the frontmatter (0 when there is
+	// none). SearchText keeps source offsets, so a hit before it is not body.
+	BodyStart                  int
+	Revision                   document.Revision
+	Type, CreatedAt, UpdatedAt string
+	Aliases, Tags              []string
 	// Archived reports a frontmatter `archived` (or legacy `archive`) field
 	// whose value is an explicit truthy scalar.
 	Archived bool
@@ -355,6 +358,10 @@ func (i *Index) query(query string, limit int) []Match {
 					break
 				}
 				start, end = starts[a], ends[z-1]
+			}
+			if start < d.BodyStart {
+				from = z
+				continue
 			}
 			out = append(out, Match{Path: path, Start: start, End: end, Snippet: snippet(d.Source, start, end)})
 			if limit > 0 && len(out) >= limit {

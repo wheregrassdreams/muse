@@ -12,10 +12,18 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
 	icons "muse/nativeui/workbench/framework/components/icons"
+	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
+	"muse/stylelab"
 	"muse/theme"
 )
+
+// dropGapProbe names the gap the strip shows while a pill is out of the flow.
+// It is empty in the app — the gap is paint, not content, and names nothing to
+// anyone — and a test sets it to read the place the indicator is drawn at and
+// compare it with the order a release asks for.
+var dropGapProbe string
 
 // Mode selects the layout the bar serves.
 type Mode uint8
@@ -56,6 +64,17 @@ type Tab struct {
 	Active bool
 	Dirty  bool
 	Path   string
+	// Type is the registered document type's ID ("media", "markdown", "text").
+	// It is the model's answer to "what is this document"; Image stays the
+	// engine answer to "does this tab have pixels for a thumbnail".
+	Type string
+	// Image marks a media tab: its leading slot falls back to the media mark
+	// rather than the note glyph while the thumbnail is not ready.
+	Image bool
+	// Thumbnail is the picture's ready thumbnail, drawn in the pill's leading
+	// icon slot. Nil draws the tab's own fallback glyph, which is what a note,
+	// a loading picture and an undecodable file all show.
+	Thumbnail *ui.Bitmap
 }
 
 // MenuItem is one entry of the flat bar's more menu.
@@ -94,6 +113,10 @@ type ViewModel struct {
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
 	Surface ui.Color
+	// Join is the chosen tab of the frame, which the view fills while drawing
+	// the strip and the editor's own background paints from before its
+	// children. Unset leaves the joined style without a tongue.
+	Join *Join
 	// Drag is the strip's reorder in flight, owned by the host so the gap
 	// survives between frames. Unset leaves reordering off.
 	Drag *DragState
@@ -144,6 +167,10 @@ type DragState struct {
 	Drag dnd.Session
 	// Index is where a drop would put it, among the tabs left in the flow.
 	Index int
+	// HasIndex reports Index holds a place this strip has already drawn. The
+	// zero index is a real place, so before the first frame of a drag it is
+	// not one: the gap belongs at the dragged pill's own place then.
+	HasIndex bool
 	// Over reports whether the pointer is over the strip this frame.
 	Over bool
 	// LastX, HasLast and Forward carry the hand's direction of travel between
@@ -202,27 +229,62 @@ type Action struct {
 }
 
 const (
-	barHeight  float32 = 44
-	barPadding float32 = 8
+	barHeight float32 = theme.ChromeBand
+	// barPadding is the chrome grid's inset: the tab strip and the document
+	// header above the paper share it, so the first pill and the header's
+	// first control stand on one vertical line, clear of the card's corner.
+	barPadding float32 = 12
 	barGap     float32 = 4
 
 	// tabEdgeReach is the strip's cut edge: narrow, because a pill is close to
 	// the ink it cuts and the strip is only a bar high.
-	tabEdgeReach float32 = 10
+	tabEdgeReach float32 = 12
 
-	// The pill fills about three quarters of the bar and rounds at roughly a
-	// third of its own height. A shorter pill with a smaller radius read as a
-	// squashed strip next to the paper below it.
-	tabHeight   float32 = 32
-	tabRadius   float32 = 12
-	tabPadX     float32 = 12
-	tabGap      float32 = 2
-	tabInnerGap float32 = 6
-	tabIcon     float32 = 14
-	tabMinWidth float32 = 64
-	tabMaxWidth float32 = 180
-	tabClose    float32 = 12
-	tabDot      float32 = 4
+	// The pill fills about three quarters of the bar and rounds to nearly a
+	// capsule: 14 on a 32-DIP pill leaves only a short straight run on each
+	// side, which is what makes the strip read as pills rather than as a cut
+	// strip. The two top corners of a Chrome tab carry the same number.
+	// Every number here is a multiple of the style grid's 4 DIP, so the tab
+	// band, the pill and the card below share the same lines: the band is 44
+	// (11 cells), the pill 36 (9), and the 4 left over sits above and below it.
+	tabHeight float32 = 36
+	tabRadius float32 = 16
+	// joinedTopRadius is the joined tab's own top corner, smaller than the
+	// ordinary pill's because the tab is now the page's corner. The fill and
+	// its top border are drawn together from it; the join's side stroke
+	// begins where that corner's straight side starts.
+	joinedTopRadius float32 = 12
+	// tabJoinRadius is the bottom flare's radius. It is not the strip's gap:
+	// the join may begin above the pill's bottom edge because it paints the
+	// pill's own paper, so only the pill's own height limits it.
+	tabJoinRadius float32 = 8
+	tabPadX       float32 = 12
+	tabGap        float32 = 4
+	tabInnerGap   float32 = 8
+	tabIcon       float32 = 14
+	tabMinWidth   float32 = 64
+	// hoverTabMinWidth is the hover variant's floor: the close no longer takes
+	// a slot, so a short title would otherwise make a pill that reads as a
+	// squeezed label rather than as a target.
+	hoverTabMinWidth float32 = 88
+	tabMaxWidth      float32 = 176
+	// tabClose is the close slot's box, not the × in it: the hover fill is the
+	// box, so the slot sets how big that fill reads. The box stays wider than
+	// the glyph by a comfortable margin.
+	tabClose float32 = 16
+	// tabPadEnd is the pill's trailing padding. The close slot is a box of its
+	// own, so the distance from it to the pill's edge has to match the one
+	// above and below it, or the × drifts off centre in a pill whose corners
+	// are already near a capsule.
+	tabPadEnd float32 = (tabHeight - tabClose) / 2
+	// hoverTabPadEnd is the hover variant's trailing padding: the label's own
+	// air, now that the close floats instead of taking a slot.
+	hoverTabPadEnd float32 = 12
+	// tabFadeReach is how much of the title's trailing end dissolves while
+	// the close is over it: the same trick a scroll edge uses, so the label
+	// sinks into the pill instead of stopping at it.
+	tabFadeReach float32 = 20
+	tabDot       float32 = 4
 
 	controlSize float32 = 24
 	navSize     float32 = 26
@@ -232,6 +294,24 @@ const (
 	minDrag     float32 = 18
 	minTrailing float32 = 8
 )
+
+// tabMinWidthFor is the pill's floor under the selected close treatment.
+func tabMinWidthFor() float32 {
+	if stylelab.TabClose() == stylelab.Hover {
+		return hoverTabMinWidth
+	}
+	return tabMinWidth
+}
+
+// tabPadEndFor is the pill's trailing padding under the selected close
+// treatment: the resident close takes a slot, while the hover close floats
+// over the label's own trailing air.
+func tabPadEndFor() float32 {
+	if stylelab.TabClose() == stylelab.Hover {
+		return hoverTabPadEnd
+	}
+	return tabPadEnd
+}
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
 const homeLabel = "Home"
@@ -243,6 +323,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	dark := c.Theme().Dark
+	if model.Join != nil {
+		*model.Join = Join{}
+	}
 
 	// The widths the strip settles at, and the ones it shows this frame: a tab
 	// just added grows from nothing, and one just closed shrinks out.
@@ -286,7 +369,23 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if model.RightInset > 0 {
 		barRightPadding = 0
 	}
-	contentWidth := homeRoom + stripWidth + barGap + controlSize + barRightPadding
+	// The bar keeps no horizontal padding: the air the strip's first and last
+	// items keep belongs to the scrolling content, so the scroll's clip — and
+	// the overflow fade drawn on it — is the bar's own edge. A fade anchored
+	// to a padded viewport dissolves the pills one padding short of the bar
+	// and leaves that padding as dead air behind it, which is the shape the
+	// overview card was fixed out of.
+	lead := contentLead(model)
+	// The window-drag band at the bar's end is the content's trailing air, not
+	// a sibling box: a box would narrow the scroll, so the strip's fade would
+	// stop 18 DIP short of the bar and the right side would read as a gap. As a
+	// margin it scrolls with the content, and an empty bar still drags the
+	// window through the bar's own drag surface.
+	tail := barRightPadding
+	if model.Mode != Flat {
+		tail += minDrag
+	}
+	contentWidth := lead + homeRoom + stripWidth + barGap + controlSize + tail
 
 	// The strip follows whatever became active into view: a note opened off
 	// the end, a tab chosen from a shortcut, the Home pill it had scrolled
@@ -312,15 +411,24 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	dragFlow := map[int]float32(nil)
 	dragGapX := float32(-1)
 
+	// The bar's horizontal padding is a deliberate zero: the strip's leading
+	// and trailing air live in the content's own margins (see lead and the
+	// plus's margin), so the scroll's clip and its overflow fade are the bar's
+	// edge. The zero is kept as a line rather than dropped because the gutter
+	// is tuned between these two places — moving the air back out is changing
+	// this number, not re-adding a line.
 	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
-		Padding(0, barRightPadding, 0, barPadding).Gap(barGap).AlignItems(ui.Center)
+		Padding(0, 0, 0, 0).Gap(barGap).AlignItems(ui.Center)
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
-	// Where the dragged pill would land. The gap of the last frame is part of
-	// how the strip shows, but not of the frame the pointer is judged in: a
-	// boundary that moved with the gap would have to be crossed twice, which
-	// is what made the way back a whole pill long.
+	// Where the dragged pill would land, decided once for the frame. The
+	// place the gap is drawn at and the place a release asks for are the
+	// same value: the gap is the promise, so reading the pointer again on
+	// release would let it say something the strip never showed. The
+	// boundary is judged against the resting pills, not the ones the gap
+	// pushed aside: a boundary that moved with the gap would have to be
+	// crossed twice, which is what made the way back a whole pill long.
 	if dragged >= 0 {
 		// Where the pills start in the bar: after the history buttons, and
 		// after the Home pill, which takes its room whether it sits in the
@@ -329,25 +437,24 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Mode == Flat && model.ShowHistory {
 			stripLeft += 2 * barGap
 		}
-		// The last place holds even while the pointer is off the strip: a
-		// drag carried past the bar's end must keep the place it reached.
-		prev := dragged
-		if model.Drag.Index >= 0 {
-			prev = model.Drag.Index
+		// The place the gap showed last frame. It is the promise a release
+		// must keep: the pointer may have crossed a seam since that frame,
+		// but the hand has not been shown a gap there.
+		shown := dragged
+		if model.Drag.HasIndex && model.Drag.Index >= 0 {
+			shown = model.Drag.Index
 		}
-		if prev > len(model.Tabs)-1 {
-			prev = dragged
+		if shown > len(model.Tabs)-1 {
+			shown = dragged
 		}
-		xs, gapX := flowLayout(model.Tabs, widths, dragged, prev, gapWidth)
-		dragFlow = xs
-		dragGapX = gapX
-		// Off the strip the place holds where it was: a pointer carried past
-		// the bar's end must not send the pill back to the front.
-		insertAt = prev
-		if insertAt < 0 || insertAt > len(model.Tabs)-1 {
-			insertAt = 0
-		}
-		if px, _, over := bar.PointerPosition(); over {
+		insertAt = shown
+		// A drop ends the drag on this frame. It keeps the place the gap
+		// already showed instead of reading the release point, which is how
+		// the indicator stays authoritative. The one case with no shown
+		// place is a flick released before the strip drew a gap: it has no
+		// promise to keep, so the release point decides.
+		releasing := dnd.Dropped(bar)
+		if px, _, over := bar.PointerPosition(); over && (!releasing || !model.Drag.HasLast) {
 			// The strip scrolls: the pointer is in the viewport, and the pills
 			// are in the content it shows. Nothing to scroll adds nothing.
 			local := px - stripLeft
@@ -367,6 +474,14 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			model.Drag.LastX, model.Drag.HasLast, model.Drag.Forward = local, true, forward
 			insertAt = dropIndex(local, widths, restPlaces(widths), dragged, forward)
 		}
+		// Off the strip the place holds where it was: a pointer carried past
+		// the bar's end must not send the pill back to the front.
+		if insertAt < 0 || insertAt > len(model.Tabs)-1 {
+			insertAt = 0
+		}
+		xs, gapX := flowLayout(model.Tabs, widths, dragged, insertAt, gapWidth)
+		dragFlow = xs
+		dragGapX = gapX
 	}
 	// The strip takes what is dragged onto it: a note from an overview opens
 	// as a tab, a pill from the strip reorders.
@@ -396,15 +511,36 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	if model.Drag != nil {
 		model.Drag.Index = insertAt
+		model.Drag.HasIndex = insertAt >= 0
 		model.Drag.Over = over
 	}
-	if over && dragged < 0 {
-		bar.Background(c.Theme().SurfaceHover.Alpha(0.5))
+	// The band is for a carry from outside the strip only. A pill going home
+	// is a no-op landing — its own gap already names the place it would keep
+	// (§24n) — and reading the carried value instead of the strip's reorder
+	// index is what kills the first-frame flash: on the frame a pill drag
+	// starts, the session has not tracked the pill yet, so dragged is still
+	// -1 while over is already true, and the old guard lit the band for one
+	// frame before cancelling it.
+	if carried, home := dnd.Over(bar); over && home && carried.From != "tabs" {
+		// The experiment's drop overlay: with a note over the strip, the
+		// dashed band names the whole strip as the place the drop would land.
+		// Its box is the bar's own, padding included — the strip's pads are
+		// the band's inner air, not something it may eat. A band at the
+		// content edge would run its stroke along the first pill's edge and
+		// the plus's, which is the pills' own breathing room; from the bar's
+		// box the pills stand 12 and 4 inside it instead, and the stroke
+		// lands in the pads.
+		bar.DrawOver(func(p *ui.Painter, box ui.Rect) {
+			dnd.DropOverlay(p, box, tabRadius, dark)
+		})
 	}
 	bar.Children(func() {
 		if model.Mode == Flat && model.ShowHistory {
-			navButton(c, icons.ChevronLeft(), locales.ToolbarBack(), model.CanBack, dispatch, Back)
-			navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
+			navs := ui.Row(c).Shrink(0).Gap(barGap).AlignItems(ui.Center).Padding(0, 0, 0, barPadding)
+			navs.Children(func() {
+				navButton(c, icons.ChevronLeft(), locales.ToolbarBack(), model.CanBack, dispatch, Back)
+				navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
+			})
 		}
 		if showTabs {
 			// The strip keeps the room its pills still show in: a tab sliding
@@ -430,14 +566,17 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					content := ui.Row(c).Height(tabHeight).Shrink(0).Gap(barGap).AlignItems(ui.Center)
 					content.Children(func() {
 						if homeRoom > 0 {
-							homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+							homeButton(c, model.HomeActive, model.Style, dark, dispatch).Margin(0, 0, 0, lead)
 						}
 						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, dispatch)
+							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, viewport, dispatch)
 						})
 						pills.Width(stripWidth + extra)
-						plusButton(c, dispatch)
+						if homeRoom == 0 {
+							pills.Margin(0, 0, 0, lead)
+						}
+						plusButton(c, dispatch).Margin(0, tail, 0, 0)
 					})
 					// Exactly as wide as what it holds, the plus and the
 					// padding after it included: the scroll can go neither
@@ -470,9 +609,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// No tabs: the Home pill is the bar's own first child, and the
 			// plus follows it in the bar rather than in a strip.
 			if homeRoom > 0 {
-				homeButton(c, model.HomeActive, model.Style, dark, dispatch)
+				homeButton(c, model.HomeActive, model.Style, dark, dispatch).Margin(0, 0, 0, lead)
+				plusButton(c, dispatch).Margin(0, tail, 0, 0)
+			} else {
+				plusButton(c, dispatch).Margin(0, tail, 0, lead)
 			}
-			plusButton(c, dispatch)
 		}
 		if model.Mode == Flat {
 			ui.Box(c).Width(minTrailing).Shrink(0)
@@ -482,9 +623,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			if model.ShowMore {
 				moreButton(c, model.MoreItems, dispatch)
 			}
-			return
 		}
-		ui.Box(c).Width(minDrag).Shrink(0).DragWindow()
 	})
 	// Closing the frame ends a drag no pill reported, so the strip takes the
 	// pill back by itself.
@@ -575,16 +714,218 @@ func layoutPills(tabs []Tab, widths []float32, shown []acting, leaving []exit) [
 	return items
 }
 
+// joinedTarget is the chosen pill of the frame and the box that clips it.
+// Both are read again when the editor paints the tongue, after the frame's
+// layout, so the join is never one frame behind the strip.
+type joinedTarget struct {
+	pill, clip ui.Element
+	// inset is the press squeeze: the fill is drawn that far inside the pill
+	// while the pointer holds it, so the tongue follows the paint, not the box.
+	inset float32
+	valid bool
+}
+
+// Join is the chosen tab of the frame, in window coordinates, for the editor's
+// own surface to grow a tongue under it. The host owns it and hands it to the
+// view every frame; the view fills it while drawing the strip, and the editor's
+// background paints it before its children.
+//
+// It is not an overlay: a layer over the card would also cover whatever the
+// page drew in its first few DIP. Painted from the surface's own Draw, the
+// tongue shows after the bar and the surface's outline, and under the content.
+type Join struct {
+	Pill, Clip, Room ui.Element
+	// Inset is the press squeeze: the fill is drawn that far inside the pill,
+	// so the tongue follows the paint, not the box.
+	Inset float32
+	// Surface and Border are the bar's and the page outline's colour for
+	// the frame. The page's own surface is handed to Paint by the editor,
+	// so the join cannot drift from what the card actually paints.
+	Surface, Border ui.Color
+	Valid           bool
+}
+
+// Paint grows the tongue on surface, whose first pixel sits pageInset DIP
+// below its border box. page is the colour that surface actually paints
+// (the card's own Paper in the current appearance), passed by the editor.
+// radius is the surface's own corner, or zero for a flush page; the page-level
+// part of the join is clipped to it so a first tab cannot overhang the card's
+// rounded page. The callback runs after the surface's background and outline
+// and before its children.
+func (j *Join) Paint(surface ui.Element, pageInset float32, page ui.Color, radius float32) {
+	if j == nil || !j.Valid {
+		return
+	}
+	// Take the state now: another window may reset and refill the host's join
+	// before this surface paints.
+	join := *j
+	surface.Draw(func(p *ui.Painter, r ui.Rect) { join.draw(p, r, pageInset, page, radius) })
+}
+
+// draw paints the tongue: the page's surface from the pill's bottom edge to
+// the page's first pixel, where the paper flares out and the bar fills the
+// two coves beside it.
+func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor ui.Color, radius float32) {
+	pill := j.Pill.Bounds()
+	clip := j.Clip.Bounds()
+	room := j.Room.Bounds()
+	if pill.W <= 0 || surface.W <= 0 {
+		return
+	}
+	// The surface sits on the bar's floor, so its top is that floor: what the
+	// pill leaves under itself is the centring gap, (barHeight-pillHeight)/2,
+	// read from the boxes rather than written down. The page starts one
+	// outline further in, at the surface's first pixel.
+	pillBottom := pill.Y + pill.H
+	page := surface.Y + pageInset
+	if page <= pillBottom {
+		return
+	}
+	x0, x1 := pill.X+j.Inset, pill.X+pill.W-j.Inset
+	if x1 <= x0 {
+		return
+	}
+	left, right := x0, x1
+	// A tab scrolling out of the strip leaves no flare behind it.
+	x0 = max(x0, clip.X, room.X)
+	x1 = min(x1, clip.X+clip.W, room.X+room.W)
+	if x1-x0 <= 0 {
+		return
+	}
+	const eps = 0.01
+	showLeft, showRight := x0 <= left+eps, x1 >= right-eps
+	// The flare may start above the pill's bottom: the join is the pill's own
+	// paper, so it can run up into the pill. Only the pill's height limits it.
+	r := min(tabJoinRadius, tabHeight/2)
+	joinTop := page - r
+	margin := tabGap
+	sx0, sx1 := x0-r, x1+r
+	if showLeft {
+		sx0 = x0 - r - margin
+	} else {
+		sx0 = x0
+	}
+	if showRight {
+		sx1 = x1 + r + margin
+	} else {
+		sx1 = x1
+	}
+	paint := func() {
+		// The card's top outline is part of the join's stroke, so mask its own
+		// top border across the stroke's span. This is paper, not a bar patch:
+		// the bar already paints every cove pixel above this one-DIP row.
+		if pageInset > 0 {
+			p.Fill(ui.Rect{X: sx0, Y: surface.Y, W: sx1 - sx0, H: pageInset}, pageColor, 0)
+		}
+		// One closed path is the paper: the tab's width down to the flare, then
+		// out to the page line. The top edge is inside the pill when the flare
+		// reaches above its bottom; the pill's own fill carries it.
+		const k = 0.5522847498
+		var q ui.Path
+		q.MoveTo(x0, joinTop)
+		q.LineTo(x1, joinTop)
+		if showRight {
+			q.CubeTo(x1, joinTop+k*r, x1+r-k*r, page, x1+r, page)
+		} else {
+			q.LineTo(x1, page)
+		}
+		if showLeft {
+			q.LineTo(x0-r, page)
+			q.CubeTo(x0-r+k*r, page, x0, joinTop+k*r, x0, joinTop)
+		} else {
+			q.LineTo(x0, page)
+			q.LineTo(x0, joinTop)
+		}
+		q.Close()
+		p.FillPath(&q, pageColor)
+		// The top border is the pill's own, drawn from the same layer as its
+		// fill, so the continuous corners cannot disagree with the paper. The
+		// join's stroke therefore starts on the straight side, below that
+		// corner, and goes down the side, around the flare and out along the
+		// page edge. The two meet on the straight segment, with the same ink,
+		// width and cap.
+		by := surface.Y + pageInset/2
+		half := theme.CardBorderWidth / 2
+		topSide := pill.Y + joinedTopRadius
+		if showLeft {
+			var ls ui.Path
+			ls.MoveTo(sx0, by)
+			ls.LineTo(x0-r, by)
+			ls.CubeTo(x0-r+k*r, by, x0+half, by-r+k*r, x0+half, by-r)
+			ls.LineTo(x0+half, topSide)
+			ls.Cap(ui.ButtCap)
+			p.StrokePath(&ls, theme.CardBorderWidth, j.Border)
+		} else {
+			var ls ui.Path
+			ls.MoveTo(x0+half, by)
+			ls.LineTo(x0+half, topSide)
+			ls.Cap(ui.ButtCap)
+			p.StrokePath(&ls, theme.CardBorderWidth, j.Border)
+		}
+		if showRight {
+			var rs ui.Path
+			rs.MoveTo(x1-half, topSide)
+			rs.LineTo(x1-half, by-r)
+			rs.CubeTo(x1-half, by-r+k*r, x1+r-k*r, by, x1+r, by)
+			rs.LineTo(sx1, by)
+			rs.Cap(ui.ButtCap)
+			p.StrokePath(&rs, theme.CardBorderWidth, j.Border)
+		} else {
+			var rs ui.Path
+			rs.MoveTo(x1-half, topSide)
+			rs.LineTo(x1-half, by)
+			rs.Cap(ui.ButtCap)
+			p.StrokePath(&rs, theme.CardBorderWidth, j.Border)
+		}
+	}
+	// The page-level part of the join belongs to the card's rounded page; the
+	// tab above it is outside the card. Clip their union, so the first tab's
+	// flare cannot overhang the card's corner and leave a burr on the bar.
+	if radius > 0 {
+		var clip ui.Path
+		addRoundedRect(&clip, surface, radius)
+		clip.MoveTo(sx0, pill.Y)
+		clip.LineTo(sx1, pill.Y)
+		clip.LineTo(sx1, surface.Y)
+		clip.LineTo(sx0, surface.Y)
+		clip.Close()
+		p.ClipPath(&clip, paint)
+	} else {
+		paint()
+	}
+}
+
+// addRoundedRect appends a clockwise rounded rectangle, with the same quarter
+// control points as the rest of the tab geometry.
+func addRoundedRect(q *ui.Path, r ui.Rect, radius float32) {
+	const k = 0.5522847498
+	radius = min(radius, min(r.W, r.H)/2)
+	q.MoveTo(r.X+radius, r.Y)
+	q.LineTo(r.X+r.W-radius, r.Y)
+	q.CubeTo(r.X+r.W-radius+k*radius, r.Y, r.X+r.W, r.Y+radius-k*radius, r.X+r.W, r.Y+radius)
+	q.LineTo(r.X+r.W, r.Y+r.H-radius)
+	q.CubeTo(r.X+r.W, r.Y+r.H-radius+k*radius, r.X+r.W-radius+k*radius, r.Y+r.H, r.X+r.W-radius, r.Y+r.H)
+	q.LineTo(r.X+radius, r.Y+r.H)
+	q.CubeTo(r.X+radius-k*radius, r.Y+r.H, r.X, r.Y+r.H-radius+k*radius, r.X, r.Y+r.H-radius)
+	q.LineTo(r.X, r.Y+radius)
+	q.CubeTo(r.X, r.Y+radius-k*radius, r.X+radius-k*radius, r.Y, r.X+radius, r.Y)
+	q.Close()
+}
+
 // stripPills lays the strip's pills out in its own coordinates: the pills that
 // stay take their place in the flow the gap opened, the lifted one stays out of
 // the flow, and the gap is painted where a drop would put it.
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, dispatch func(Action)) (extra float32) {
+func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, viewport ui.Element, dispatch func(Action)) (extra float32) {
 	now := c.Now()
 	natural := float32(0)
 	others := len(model.Tabs) > 1
+	// The chosen pill this frame, with the box that clips it: the joined
+	// style draws its bridge from those two boxes as they are laid out in
+	// this frame, not from last frame's.
+	var joined *joinedTarget
 	for _, item := range layoutPills(model.Tabs, widths, shown, leaving) {
 		tab := item.tab
 		if item.index >= 0 && item.index == dragged {
@@ -599,7 +940,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
 				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, nil, dispatch)
 			})
 			continue
 		}
@@ -618,33 +959,63 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 		case item.index < 0:
 			// The ghost of a closed tab: it narrows from where it stood, so
 			// the tabs after it slide left instead of jumping, and it takes
-			// neither the pointer nor a tooltip on its way out.
+			// neither the pointer nor a tooltip on its way out. Its content
+			// leaves before its width does — the entrance reversed — and it is
+			// never the chosen pill, so it cannot read as a tab still open.
 			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
 				IgnoreInput(true)
 			ghost.Children(func() {
-				tabView(c, model, tab, item.full, false, dark, nil, 1, false, dispatch)
+				tabView(c, model, tab, item.full, false, dark, nil, 1, false, nil, dispatch)
 			})
 		case item.shown < item.full:
 			// Growing in: the box opens while the pill inside keeps its full
 			// width, clipped, so the label is uncovered rather than re-wrapped
 			// narrower and narrower.
 			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
+			candidate := &joinedTarget{clip: grow}
 			grow.Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
+			if candidate.valid {
+				joined = candidate
+			}
 		default:
-			ui.Box(c).Translate(dx, 0).Shrink(0).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, dispatch)
+			box := ui.Box(c).Translate(dx, 0).Shrink(0)
+			candidate := &joinedTarget{clip: box}
+			box.Children(func() {
+				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
+			if candidate.valid {
+				joined = candidate
+			}
 		}
 		natural += item.shown + tabGap
 	}
 	// The gap is painted, not laid out: it marks where the pill would land
 	// without moving the strip's own width.
 	if dragged >= 0 && gapX >= 0 {
-		ui.Box(c).Absolute().Left(gapX).Top(0).
+		gap := ui.Box(c).Absolute().Left(gapX).Top(0).
 			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
 			Background(theme.SidebarSelected(dark).Alpha(0.55))
+		if dropGapProbe != "" {
+			gap.Label(dropGapProbe)
+		}
+	}
+	// The joined style hands the chosen pill to the editor's own background,
+	// which grows a tongue upward from its first pixel before its children
+	// paint. It belongs there rather than in this bar: a bar sibling paints
+	// before the card, and an overlay would paint over the page's content.
+	chosenLifted := dragged >= 0 && dragged < len(model.Tabs) && model.Tabs[dragged].Active
+	if stylelab.TabStyle() == stylelab.Joined && !chosenLifted && joined != nil && model.Join != nil {
+		j := model.Join
+		j.Pill, j.Clip, j.Room = joined.pill, joined.clip, viewport
+		j.Inset = joined.inset
+		j.Surface = model.Surface
+		j.Border = theme.PaperBorder(dark)
+		if j.Surface.A == 0 {
+			j.Surface = theme.Canvas(dark)
+		}
+		j.Valid = true
 	}
 	if model.Drag != nil && model.Drag.Reflow.Moving() {
 		c.After(16 * time.Millisecond)
@@ -680,11 +1051,22 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 // sum exceeds the viewport instead of shrinking or clipping titles away.
 func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
+	// One read for the strip: the treatment does not change between tabs in a
+	// frame, and the formula below must use the same one for every pill.
+	hover := stylelab.TabClose() == stylelab.Hover
 	for i, tab := range tabs {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
 		// as wide as a clean one.
-		w := measureText(c, tab.Title) + 2*tabPadX + tabIcon + 2*tabInnerGap + tabClose
-		widths[i] = min(max(w, tabMinWidth), tabMaxWidth)
+		w := measureText(c, tab.Title) + tabPadX + tabPadEndFor() + tabIcon
+		if hover {
+			// The close is not part of the pill: it lies over the title's
+			// trailing end while the pill is hovered, so a resting tab pays no
+			// width for a control that is not there.
+			w += tabInnerGap
+		} else {
+			w += 2*tabInnerGap + tabClose
+		}
+		widths[i] = min(max(w, tabMinWidthFor()), tabMaxWidth)
 	}
 	return widths
 }
@@ -752,12 +1134,21 @@ func liftedPaper(dark bool) ui.Color {
 	return theme.Paper(false)
 }
 
+// tabLeadingIcon is the glyph a tab wears until its thumbnail is ready: a
+// media tab keeps the registered media mark, a note keeps the note mark.
+func tabLeadingIcon(tab Tab) *ui.SVG {
+	if tab.Image {
+		return icons.WikiImage()
+	}
+	return icons.Note()
+}
+
 // ink is how visible the pill's content is: 1 at rest, and on the way in only
 // part of it, so the label and the close button arrive behind the width.
 // lifted marks the pill the hand is carrying out of the strip: it keeps a
 // surface of its own whatever its active state, since a flat inactive pill is
 // deliberately transparent and would leave bare ink flying over the bar.
-func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, dispatch func(Action)) {
+func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, target *joinedTarget, dispatch func(Action)) {
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch model.Style {
@@ -793,12 +1184,27 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
 	hovered := b.Hovered()
+	// The joined paint belongs to the styles that sit on the bar: on the
+	// paper itself (Inline) the quiet grey pill is the chosen one in every
+	// paint, so the page surface would change what the layout means.
+	joined := tab.Active && !lifted && model.Style != Inline && stylelab.TabStyle() == stylelab.Joined
+	if stylelab.Enabled() {
+		// The overlay audits real edges, so the pill registers the box it is
+		// actually drawn at this frame rather than a token.
+		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupTabs, Name: "pill " + tab.ID, Rect: b.Bounds()})
+	}
 	// A press narrows the pill's paint, never its box: the strip's layout is
 	// the same whether a tab is being pressed or resting, so no neighbour
 	// moves while the finger is down.
 	pressedInset := float32(0)
 	if model.Press != nil && model.Press.ID == tab.ID && model.Press.ScaleX > 0 && model.Press.ScaleX < 1 {
 		pressedInset = width * (1 - model.Press.ScaleX) / 2
+	}
+	if joined && target != nil {
+		// The bridge reads these boxes again when it paints, after this
+		// frame's layout, so it never joins the page one frame behind, and it
+		// squeezes with the fill while the pill is held.
+		target.pill, target.inset, target.valid = b, pressedInset, true
 	}
 	if model.Pressed != nil && b.Pressed() {
 		model.Pressed.TabID, model.Pressed.Valid = tab.ID, true
@@ -823,6 +1229,23 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		}
 	case tab.Active && model.Style == Inline:
 		bg = theme.SidebarSelected(dark).Over(theme.Paper(dark))
+	case tab.Active && joined:
+		// The page's own surface, so the tab and the card below are one piece.
+		bg = theme.Paper(dark)
+	case tab.Active && stylelab.TabStyle() == stylelab.Tinted:
+		// Dia tints the chosen tab with the page's own colour; we take the
+		// window accent, which is the colour the reader already reads as "this
+		// one". A wash, not a fill: the title stays the brightest thing.
+		bg = c.Theme().Accent.Alpha(0.22)
+	case tab.Active && stylelab.TabStyle() == stylelab.Glass:
+		// The Dia-style chosen tab: a translucent wash over the strip, a
+		// hairline that reads thinner than a pixel, and a soft lift. It is a
+		// pane of glass on the bar rather than a sheet of paper on it.
+		if dark {
+			bg = ui.RGBA(255, 255, 255, 0.10)
+		} else {
+			bg = ui.RGBA(0, 0, 0, 0.05)
+		}
 	case tab.Active:
 		bg = theme.Paper(dark)
 	case model.Style == Chrome:
@@ -856,17 +1279,48 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			// the close slot. Absolute keeps it out of the layout, so a
 			// press can narrow the paint alone.
 			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
-				Left(pressedInset).Right(pressedInset).Top(0).Bottom(0).
-				Radius(radius...).Background(bg)
+				Left(pressedInset).Right(pressedInset).Top(0)
+			if joined {
+				// The page's surface, run down to the card's top edge with square
+				// bottom corners: the tab and the page are one piece, and a
+				// rounded bottom would draw the seam this style removes. The
+				// outline and the lift stay on the three edges that still meet the
+				// bar; the fourth edge is left open, because a bottom border would
+				// draw the line the bridge is there to remove.
+				// Only the top border is the pill's. It is drawn from the same
+				// layer as the fill, so its continuous corner is the fill's
+				// corner; the join's two side strokes begin where it ends.
+				layer = layer.Bottom(-4).Radius(joinedTopRadius, joinedTopRadius, 0, 0).Background(bg).
+					BorderWidth(1, 0, 0, 0).BorderColor(theme.PaperBorder(dark)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+			} else {
+				layer = layer.Bottom(0).Radius(radius...).Background(bg)
+			}
+			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
+				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
+					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+			}
+			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
+				// A hairline and a shadow do the thickness an opaque fill would:
+				// the border is a fraction of a DIP of ink, the shadow lifts the
+				// pane off the bar without drawing an edge. Softness is a wide,
+				// weak shadow and a border that barely carries ink.
+				if dark {
+					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
+				} else {
+					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
+						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
+				}
+			}
 			if lifted {
-				// A pill in the hand wears the card's own outline and lift:
-				// the filled box alone would still read as a patch of the
-				// bar, and in the dark appearance paper sits almost on it.
+				// A pill in the hand wears the card's own outline and lift: the
+				// filled box alone would still read as a patch of the bar.
 				layer = theme.DressCard(layer, dark).Background(bg)
 			}
 			layer.IgnoreInput(true)
 		}
-		content := ui.Row(c).Fill().Padding(0, tabPadX, 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
 		if fill {
 			// Absolute children paint and take the pointer above the flow,
 			// so the fill would cover the content and win the close slot's
@@ -877,19 +1331,56 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			content.Opacity(max(ink, 0))
 		}
 		content.Children(func() {
-			iconTint := theme.SidebarIcon(dark)
+			// The note glyph is a marker, not a second title: it sits a step
+			// under the label's ink in both states, so a row of tabs reads as
+			// text with a cue rather than as icon-and-text pairs.
+			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
-				iconTint = theme.SidebarText(dark)
+				iconTint = theme.SidebarIcon(dark)
+			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted || stylelab.TabStyle() == stylelab.Joined {
+				iconTint = theme.TabIconQuiet(dark)
 			}
-			ui.Icon(c, icons.Note()).Size(tabIcon, tabIcon).Shrink(0).TextColor(iconTint)
+			thumbnail.Draw(c, thumbnail.Request{
+				Bitmap: tab.Thumbnail, Size: tabIcon, Tint: iconTint,
+				Fallback: tabLeadingIcon(tab), Edge: theme.PaperBorder(dark),
+			})
 			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.
 			switch {
 			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
+			case stylelab.TabStyle() == stylelab.Glass, stylelab.TabStyle() == stylelab.Tinted, stylelab.TabStyle() == stylelab.Joined:
+				// On a glass bar the dim step sits too far from the chosen tab:
+				// Dia keeps an unselected title readable and lets the pane do
+				// the marking. Half a step up, not a whole one.
+				title.TextColor(theme.SidebarTextQuiet(dark))
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
+			}
+			if stylelab.TabClose() == stylelab.Hover {
+				// The trailing end dissolves instead of being cut, the way a
+				// scroll edge hands its content to the surface behind it. Only
+				// the last DIPs go: the close or the unsaved dot is what needs
+				// the quiet field, and the rest of the title keeps its ink.
+				titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
+				if hovered || tab.Dirty {
+					title = overflowfade.ScrollEdge{
+						Edges:     overflowfade.Edges{Right: true},
+						Treatment: overflowfade.Dissolve,
+						Reach:     tabFadeReach,
+					}.Apply(title, ui.Rect{W: titleWidth, H: height})
+				}
+				switch {
+				case hovered:
+					// The close lies over the dissolved end: it takes no room,
+					// so nothing shifts, and the label does not lose a
+					// character.
+					hoverCloseButton(c, tab, dark, height, dispatch)
+				case tab.Dirty:
+					dirtyMark(c, dark, height)
+				}
+				return
 			}
 			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
@@ -901,7 +1392,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // marker never moves the title or changes the pill's width. The slot keeps the
 // close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(4).
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
 		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
@@ -915,16 +1406,58 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 	// resting slot (and the dot in it) is out of sight.
 	showClose := !tab.Dirty || hovered
 	b.Children(func() {
-		tint := theme.SidebarIcon(dark)
-		if visible {
-			tint = theme.SidebarText(dark)
+		// The close mark is the quietest ink on the pill: a tab is closed on
+		// purpose, so the target does not advertise itself. It lifts one step
+		// on its own hover, which is the moment it is about to be hit.
+		tint := theme.SidebarIconQuiet(dark)
+		if b.Hovered() {
+			tint = theme.SidebarIcon(dark)
 		}
 		if showClose {
-			ui.Icon(c, icons.Close()).Size(10, 10).TextColor(tint)
+			ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
 			return
 		}
 		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
 	})
+}
+
+// hoverCloseButton is the hover variant's close target. It exists only while
+// the pill is hovered, and it lies over the title rather than beside it: the
+// label's end has already dissolved into the pill, so the × lands on that
+// quiet field and no neighbour moves when it appears.
+func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatch func(Action)) {
+	// The target sits the same distance from the pill's right edge as from its
+	// top and bottom, so it reads as held by the pill rather than pushed
+	// against one side.
+	inset := (height - tabClose) / 2
+	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
+		Absolute().Right(inset).Top(inset).
+		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+	b.ZIndex(2)
+	if b.Hovered() {
+		b.Background(c.Theme().SurfaceHover)
+	}
+	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
+	b.Children(func() {
+		tint := theme.SidebarIconQuiet(dark)
+		if b.Hovered() {
+			tint = theme.SidebarIcon(dark)
+		}
+		ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
+	})
+}
+
+// dirtyMark is the unsaved marker on a tab at rest in the hover variant. It is
+// the only thing a resting pill spends room on, and only when there is
+// something to say; the close takes its place while the pointer is in the
+// pill.
+func dirtyMark(c *ui.Context, dark bool, height float32) {
+	// The dot keeps the ×'s centre, so the two never look like different
+	// targets in the same place.
+	inset := (height - tabDot) / 2
+	ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
+		Background(theme.SidebarIconQuiet(dark)).
+		Absolute().Right(inset).Top(inset).ZIndex(2)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.
@@ -939,7 +1472,7 @@ func closeLabel(title string) string {
 // with the same height, corner and fill rules as a tab: the fill means "this
 // is where you are", and a tab can never be active at the same time, so only
 // one of them is ever filled.
-func homeButton(c *ui.Context, active bool, style Style, dark bool, dispatch func(Action)) {
+func homeButton(c *ui.Context, active bool, style Style, dark bool, dispatch func(Action)) ui.Element {
 	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
 		Label(homeLabel).Tooltip(homeLabel)
 	tint := theme.SidebarIcon(dark)
@@ -956,6 +1489,7 @@ func homeButton(c *ui.Context, active bool, style Style, dark bool, dispatch fun
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Home}) })
 	b.Children(func() { ui.Icon(c, icons.Home()).Size(14, 14).TextColor(tint) })
+	return b
 }
 
 func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch func(Action), kind ActionKind) {
@@ -963,7 +1497,7 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 	if !enabled {
 		tint = tint.Alpha(0.35)
 	}
-	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if enabled {
 		if b.Hovered() {
@@ -974,21 +1508,25 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 	b.Children(func() { ui.Icon(c, icon).Size(14, 14).TextColor(tint) })
 }
 
-func plusButton(c *ui.Context, dispatch func(Action)) {
+func plusButton(c *ui.Context, dispatch func(Action)) ui.Element {
 	label := locales.DocumentNew()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	// The new-tab control is the same block as a tab: same height, same radius,
+	// so the strip's last item is a pill-shaped target rather than a small
+	// square sitting in a row of them.
+	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		ui.Icon(c, icons.Plus()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		ui.Icon(c, icons.PlusMark()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
 	})
+	return b
 }
 
 func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action), kind ActionKind) {
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)
@@ -1001,7 +1539,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action)
 
 func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
 	label := locales.DocumentMore()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(6).
+	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {
 		b.Background(c.Theme().SurfaceHover)

@@ -1,14 +1,15 @@
 package nativeui
 
 import (
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	doctypes "muse/document/types"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/tabs"
 	"muse/nativeui/workbench/framework/motion"
+	"muse/theme"
 	"muse/workspace"
 )
 
@@ -16,11 +17,14 @@ import (
 // same dwell the wiki-link preview uses, a leave keeps the card alive for the
 // same grace, and the card is the note's page in a mat, not a tooltip.
 const (
-	tabPreviewDwell = 450 * time.Millisecond
-	tabPreviewLeave = 220 * time.Millisecond
-	tabPreviewIn    = 120 * time.Millisecond
-	tabPreviewOut   = 110 * time.Millisecond
-	tabPreviewFrame = 16 * time.Millisecond
+	tabPreviewDwell = 700 * time.Millisecond
+	// tabPreviewUnmuteAfter is how long the pointer must stay off the pill a
+	// click settled before that pill may preview again.
+	tabPreviewUnmuteAfter = 250 * time.Millisecond
+	tabPreviewLeave       = 220 * time.Millisecond
+	tabPreviewIn          = 120 * time.Millisecond
+	tabPreviewOut         = 110 * time.Millisecond
+	tabPreviewFrame       = 16 * time.Millisecond
 
 	// tabPreviewInScale is where the entrance starts: the card arrives at 96 %
 	// of its box, so its appearance is a short scale and fade and the position
@@ -46,6 +50,15 @@ type tabPreviewState struct {
 	closing time.Time
 	opened  time.Time
 
+	// muted is the pill a click just settled, and mutedSeen the last frame the
+	// pointer was still on it. The visit that began with a click raises no
+	// card. The mute lifts when the pointer rests on another pill, or when it
+	// has been off this one long enough that coming back is a new visit — not
+	// on a single frame without a hover, because switching windows produces
+	// exactly one such frame and used to lift the mute immediately.
+	muted     string
+	mutedSeen time.Time
+
 	// target is the rect the hovered pill reports; at is the card's own rect,
 	// driven by the house spring (workbench/framework/motion) so the frame
 	// follows the pointer from the first frame and keeps its momentum when a
@@ -59,7 +72,11 @@ type tabPreviewState struct {
 
 	tabID, path string
 	dark        bool
-	page        tabPreviewPage
+	snapshot    tabPreviewSnapshot
+	// picture is an image tab's card content. An image never reaches the page
+	// above: its bytes are not Markdown, and parsing them would cost a large
+	// file's whole decode for a card that cannot show text anyway.
+	picture tabPreviewPicture
 	// scroll is the hovered tab's own pane offset, in page DIPs: the card
 	// shows what switching to that tab would show, not the top of the file.
 	scroll float32
@@ -88,23 +105,56 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	now := c.Now()
 	st := &a.tabPreview
 	hover := a.tabHover
+	// A pill the pointer just clicked is not asking for a preview: the click
+	// already did what the card would describe. The mute lifts as soon as the
+	// pointer rests on another pill, or leaves this one, so the card is only
+	// suppressed for the visit that began with a click — an active pill whose
+	// title is truncated can still be previewed by coming back to it.
+	if st.muted != "" {
+		switch {
+		case hover.Valid && hover.TabID != st.muted:
+			st.muted = ""
+		case hover.Valid:
+			st.mutedSeen = now
+		case now.Sub(st.mutedSeen) > tabPreviewUnmuteAfter:
+			st.muted = ""
+		}
+	}
+	if hover.Valid && hover.TabID == st.muted {
+		hover = tabs.Hover{}
+	}
 
 	if hover.Valid {
 		if hover.TabID != st.tabID {
 			wasShown := st.shown
 			st.tabID, st.path = hover.TabID, hover.Path
-			st.page = tabPreviewPage{}
+			// A tab the pointer visited before brings its page canvas back:
+			// the card is drawn from it at once, and refresh below only asks
+			// for a new capture if the page, its place or the card changed.
+			st.snapshot = a.tabPreviewSnapshots.get(workspace.TabID(hover.TabID))
+			st.picture = tabPreviewPicture{}
 			if !wasShown {
 				st.opened = now
 			}
 			st.closing = time.Time{}
 		}
 		st.dark = c.Theme().Dark
-		// The pane is read every frame: its buffer covers unsaved edits and
-		// its scroll is the place switching to the tab would land on. Only a
-		// changed text costs a parse; the scroll alone is free.
-		st.page, st.scroll = a.refreshTabPreviewPage(st.page, workspace.TabID(hover.TabID), hover.Path, c.Theme().Font)
 		windowW, _ := c.Size()
+		if doctypes.IsImagePath(hover.Path) {
+			// A picture tab's card is the picture, not its bytes read as a
+			// page: the viewer's own loader decodes it at the card's width,
+			// and the caption below carries the facts a reader wants.
+			st.snapshot = tabPreviewSnapshot{}
+			st.scroll = 0
+			st.picture = a.refreshTabPreviewPicture(st.picture, hover.Path, tabPreviewCardWidth(windowW))
+		} else {
+			// The pane is read every frame: its buffer covers unsaved edits and
+			// its scroll is the place switching to the tab would land on. The
+			// page itself is painted only when its revision, place or card
+			// changed; the rest of the time the card is one image.
+			st.picture = tabPreviewPicture{}
+			a.refreshTabPreviewSnapshot(c, st, workspace.TabID(hover.TabID), hover.Path)
+		}
 		st.target = ui.Rect{
 			X: hover.Rect.X,
 			Y: hover.Rect.Y + hover.Rect.H + tabPreviewGap,
@@ -127,7 +177,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			// The pointer left before the dwell finished, so no card ever
 			// opened: there is nothing to fade, and the state must not linger
 			// as a card that shows up after the pointer is gone.
-			*st = tabPreviewState{}
+			st.resetKeepMute()
 			return
 		}
 		if st.closing.IsZero() {
@@ -138,7 +188,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 		} else if now.Sub(st.closing) < tabPreviewOut {
 			c.After(tabPreviewFrame) // the fade-out is still drawing
 		} else {
-			*st = tabPreviewState{}
+			st.resetKeepMute()
 		}
 	}
 }
@@ -147,6 +197,14 @@ func (a *App) updateTabPreview(c *ui.Context) {
 // really passed since the last advance. The primitive owns the integrator and
 // the tokens; the card hands it its state and takes it back, so a resting card
 // is exactly the target and a retarget keeps the velocity it had.
+// resetKeepMute clears the card's state but keeps the pill a click muted, so
+// the reset that ends a cancelled dwell cannot also cancel the mute and let the
+// card appear a dwell later on the same visit.
+func (st *tabPreviewState) resetKeepMute() {
+	muted, seen := st.muted, st.mutedSeen
+	*st = tabPreviewState{muted: muted, mutedSeen: seen}
+}
+
 func (st *tabPreviewState) slideTabPreview(now time.Time) {
 	spring := motion.RectSpring{Value: st.at, Velocity: st.vel, Target: st.target, At: st.stepped}
 	spring.Advance(now)
@@ -189,22 +247,6 @@ func (st *tabPreviewState) tabPreviewAlpha(now time.Time) float32 {
 		return motion.Tween{From: 1, To: 0, Start: st.closing, Duration: tabPreviewOut}.At(now)
 	}
 	return 1
-}
-
-// stripFrontMatter drops a leading YAML block: the card shows the note, and a
-// note that opens with front matter would otherwise stop reading as one that
-// opens with its own title.
-func stripFrontMatter(source string) string {
-	lines := strings.Split(source, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return source
-	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			return strings.Join(lines[i+1:], "\n")
-		}
-	}
-	return source
 }
 
 // tabPreviewCardWidth keeps the card inside a narrow window: the type never
@@ -265,7 +307,14 @@ func (a *App) renderTabPreview(c *ui.Context) {
 	windowW, _ := c.Size()
 	x := tabPreviewCardX(st.at.X, st.at.W, windowW)
 	card := ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H}
-	renderTabPreviewCard(c, st.page, st.scroll, st.dark, alpha, tabPreviewEntranceRect(card, st.tabPreviewScale(now)))
+	at := tabPreviewEntranceRect(card, st.tabPreviewScale(now))
+	if st.picture.path != "" {
+		renderTabPreviewPictureCard(c, st.picture, st.dark, alpha, at)
+		return
+	}
+	renderTabPreviewCard(c, st, st.dark, alpha, at, func(p *ui.Painter) {
+		a.captureTabPreview(p, st)
+	})
 }
 
 // A pill's press is a squeeze along the strip: it compresses while the pointer
@@ -273,9 +322,12 @@ func (a *App) renderTabPreview(c *ui.Context) {
 // press reads as a physical touch rather than a click animation that plays
 // after the fact.
 const (
-	tabPressDown  = 90 * time.Millisecond
-	tabPressUp    = 200 * time.Millisecond
-	tabPressDepth = 0.03
+	tabPressDown = 90 * time.Millisecond
+	tabPressUp   = 200 * time.Millisecond
+	// tabPressDepth is the strip's share of the shared press depth: the same
+	// squeeze a lifted card takes (theme.PressDepth), so a held press reads
+	// as one gesture everywhere.
+	tabPressDepth = theme.PressDepth
 )
 
 type tabPressState struct {

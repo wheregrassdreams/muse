@@ -277,29 +277,6 @@ func lineEndAt(src string, off int) int {
 	return len(src)
 }
 
-// frontMatterEnd returns where the YAML front matter at the top of src
-// ends, after its closing line, or 0 when it has none: a first line of
-// ---, up to a line of --- or ....
-// hideFrontMatterEnd is a display policy: the editor can hide even an empty
-// frontmatter delimiter pair, while the parser correctly treats it as rules.
-func hideFrontMatterEnd(src string) int {
-	if end := sourceview.FrontmatterEnd(src); end > 0 {
-		return end
-	}
-	if !strings.HasPrefix(src, "---\n") && !strings.HasPrefix(src, "---\r\n") {
-		return 0
-	}
-	off := strings.IndexByte(src, '\n') + 1
-	if off != 4 && off != 5 {
-		return 0
-	}
-	end := lineEndAt(src, off)
-	if line := strings.TrimRight(src[off:end], " \t\r"); line == "---" || line == "..." {
-		return end
-	}
-	return 0
-}
-
 // leafArena reuses the leaves of the last parse. A document of a few
 // thousand blocks would otherwise allocate a leaf, its containers and its
 // lines on every keystroke; the arena keeps their memory and fills it

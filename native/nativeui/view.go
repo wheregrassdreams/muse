@@ -10,6 +10,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"muse/stylelab"
+	appearance "muse/theme"
+
 	applicationvault "muse/application/vault"
 	doctypes "muse/document/types"
 	"muse/fontlab"
@@ -20,13 +23,15 @@ import (
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/nativeui/workbench/features/explorer"
+	propertypanel "muse/nativeui/workbench/features/properties"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/sidebar"
+	tabsui "muse/nativeui/workbench/features/tabs"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/overflowfade"
 	shellui "muse/nativeui/workbench/framework/shell"
+	"muse/nativeui/workbench/framework/zlayers"
 	domainsearch "muse/search"
-	appearance "muse/theme"
 
 	hostingui "muse/nativeui/workbench/framework/hosting"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -71,15 +76,19 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		// The canvas is laid out against the content pane the shell hands it,
 		// never against the window: a zero or stale pane would otherwise let
 		// feature content size itself to the whole window.
-		RenderCanvas: func(c *ui.Context, pane ui.Rect, flat bool) {
+		RenderCanvas: func(c *ui.Context, pane ui.Rect, page shellui.PageSurface) {
 			if session == nil {
 				a.paneRect = pane
 			}
-			a.renderEditorCanvas(c, pane, flat, session)
+			a.renderEditorCanvas(c, pane, page, session)
 		},
-		RenderTabs:         func(c *ui.Context) { a.renderTabsBarFor(c, session) },
+		RenderTabs: func(c *ui.Context) { a.renderTabsBarFor(c, session) },
+		DrawEditorJoin: func(_ *ui.Context, surface ui.Element, pageInset float32, page ui.Color, radius float32) {
+			a.tabJoin.Paint(surface, pageInset, page, radius)
+		},
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
+		InspectorOpen:      func() bool { return a.propertiesPanel != nil && a.propertiesPanel.IsOpen() },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
 		PanelWidth:         func(width float32) { a.panelW = width },
 		Actions: shellui.ActionPorts{
@@ -100,7 +109,8 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				}
 				a.invalidate()
 			},
-			OpenSettings: a.openSettings,
+			OpenSettings:    a.openSettings,
+			ToggleInspector: a.toggleInspector,
 		},
 	})
 }
@@ -146,8 +156,10 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	}
 	name := locales.DocumentUntitled()
 	if a.root != "" {
-		name = filepath.Base(a.root)
-	} else if path := a.documentPath(); path != "" {
+		// The vault's own display name first, as the sidebar's brand row reads
+		// it; the folder's name when the vault has none.
+		name = a.vaultShownName()
+	} else if path := a.activeDocumentPath(); path != "" {
 		name = filepath.Base(filepath.Dir(path))
 	}
 	ui.Column(c).Width(a.panelWidth).FillHeight().Children(func() {
@@ -248,18 +260,19 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			availability = searchui.Ready
 		}
 	}
-	view := searchui.View{Availability: availability, CanChangeMode: true, SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted}
+	vaultName := ""
+	if a.root != "" {
+		vaultName = filepath.Base(a.root)
+		if vaultName == "." || vaultName == string(filepath.Separator) {
+			vaultName = "Muse"
+		}
+	}
+	view := searchui.View{Availability: availability, CanChangeMode: true, VaultName: vaultName,
+		SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted}
 	if a.vaultSnapshot.Ready {
 		view.Error = a.vaultSnapshot.Search.Error
 	}
-	if a.recentItems != nil {
-		for _, entry := range a.recentItems.LiveNotes(a.root, 8) {
-			view.Recent = append(view.Recent, searchui.RecentItem{
-				Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
-				PathLabel: a.workspaceSearchPathLabel(entry.Path),
-			})
-		}
-	}
+	view.Recent = a.workspaceSearchRecentItems()
 	if availability == searchui.Ready && strings.TrimSpace(a.workspaceSearch.Query()) != "" {
 		for _, hit := range a.vaultSnapshot.Search.Hits {
 			fullPath, err := searchui.NewVaultSearchPort(a.vault).ResolveHitPath(hit.Path)
@@ -268,7 +281,8 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			}
 			view.Results = append(view.Results, searchui.Result{Path: hit.Path,
 				Title:     strings.TrimSuffix(filepath.Base(hit.Path), filepath.Ext(hit.Path)),
-				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision})
+				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision,
+				Thumbnail: a.searchThumbnail(fullPath)})
 		}
 		view.Busy = a.vaultSnapshot.Search.Busy
 	}
@@ -308,6 +322,31 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	})
 }
 
+// workspaceSearchRecentItems projects the recently opened documents — notes
+// and pictures — as the search pane's rows. A picture is a recent document
+// like a note: opening one records it, so hiding it here would leave a list
+// that shows nothing while the store remembers something. The row's title is
+// the file name without its extension and its caption is the document type
+// ("Image" for a picture), the same pair a search result carries; the picture
+// itself fills the row's media slot once the shared store has it.
+//
+// renderWorkspaceSearch runs only while the pane is open or still leaving, so
+// the store is asked for row pictures only while the pane is visible.
+func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
+	if a == nil || a.recentItems == nil {
+		return nil
+	}
+	entries := a.recentItems.LiveDocuments(a.root, 8)
+	items := make([]searchui.RecentItem, 0, len(entries))
+	for _, entry := range entries {
+		items = append(items, searchui.RecentItem{
+			Path: entry.Path, Title: strings.TrimSuffix(filepath.Base(entry.Path), filepath.Ext(entry.Path)),
+			PathLabel: a.workspaceSearchPathLabel(entry.Path), Thumbnail: a.searchThumbnail(entry.Path),
+		})
+	}
+	return items
+}
+
 func searchHit(result searchui.Result) domainsearch.Hit {
 	return domainsearch.Hit{Path: result.Path, Revision: result.Revision, Snippet: result.Snippet, Start: result.Offset}
 }
@@ -344,6 +383,11 @@ func (a *App) pollVault(c *ui.Context) {
 			// A picture may have been replaced or a symlink retargeted; the
 			// resolver's short metadata cache must not keep the old answer.
 			images.InvalidateLocalMetadata()
+			// The tree's thumbnails are keyed by content, so the next frame
+			// re-stats them and decodes only what actually changed.
+			if a.thumbnails != nil {
+				a.thumbnails.Invalidate()
+			}
 			a.reconcileRefreshedDocuments(result)
 		}
 		if indexChanged {
@@ -379,6 +423,9 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	previous := a.viewing
 	a.viewing = session
 	defer func() { a.viewing = previous }()
+	// The menu bar belongs to the app, so it follows the document the keyboard
+	// acts on rather than the window whose frame happens to be building.
+	a.syncNativeNoteCommands()
 	if !a.windowHasContent(session) {
 		return
 	}
@@ -446,7 +493,18 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if session == nil {
 		a.fitPanelWidth(c)
 	}
+	stylelab.ResetBoxes()
+	// The strip fills the join while it draws; the editor surface reads it
+	// later in this same frame. A window that draws no joined strip leaves it
+	// empty rather than inheriting the last frame's.
+	a.tabJoin = tabsui.Join{}
+	// The document's chrome layer opens before anything in the window builds,
+	// so every menu, popover and tooltip opened later paints above the whole
+	// zlayers ladder; its own children are ordered by that ladder.
+	zlayers.Begin(c)
+	defer zlayers.End()
 	a.workbenchFor(session).Render(c)
+	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.
@@ -533,15 +591,76 @@ func (a *App) ensureVaultSession() {
 	}
 }
 
+// pageSurface decides the page area once per frame. The shell reads it to
+// dress the page and hands the same value to the canvas, which switches on it;
+// no other code may choose a card from homeVisible, root or the image
+// document. The overview is the only cardless kind, and it needs a vault to
+// land on. An image document is content, not an overview: while one is showing
+// the page stays an editor page even when a collection click has just set
+// homeVisible, which is the state that used to leave the viewer full-bleed on
+// the home canvas.
+func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
+	if a == nil {
+		return shellui.PageSurface{}
+	}
+	page := shellui.PageSurface{Flat: a.flat}
+	if session == nil && a.root != "" && a.homeVisible && !a.imageDocumentOpen() {
+		page.Kind = shellui.PageHome
+	}
+	return page
+}
+
+// inspectorTogglePlacement is the one switch between the two candidates this
+// exploration compares. Changing it moves the control between the window's
+// title band and the document header's right cluster; neither placement needs
+// a different layout calculation, because both read this value.
+const inspectorTogglePlacement = shellui.InspectorToggleTitleBand
+
+// inspectorTogglePlacementOverride lets the opt-in shot test render both
+// candidates in one run. Production never writes it; a shipped frame reads the
+// constant above.
+var inspectorTogglePlacementOverride *shellui.InspectorTogglePlacement
+
+func activeInspectorTogglePlacement() shellui.InspectorTogglePlacement {
+	if inspectorTogglePlacementOverride != nil {
+		return *inspectorTogglePlacementOverride
+	}
+	return inspectorTogglePlacement
+}
+
+// inspectorToggleHint is the tooltip that carries the sheet's state: the same
+// pattern as the left toggle's "Show/Hide Sidebar", not a second open marker.
+func (a *App) inspectorToggleHint() string {
+	if a.propertiesPanel != nil && a.propertiesPanel.IsOpen() {
+		return locales.PropertyHide()
+	}
+	return locales.PropertyShowPanel()
+}
+
+// toggleInspector is the one action both placements dispatch. The properties
+// host owns the open state; opening also re-projects the active document, and
+// closing leaves the feature's drafts untouched, as its own Close does.
+func (a *App) toggleInspector() {
+	if a == nil || a.propertiesPanel == nil {
+		return
+	}
+	if a.propertiesPanel.IsOpen() {
+		a.propertiesPanel.Close()
+	} else {
+		a.propertiesPanel.Open()
+	}
+	a.invalidate()
+}
+
 // workbenchFrame describes the chrome of the window being drawn. Most of it is
-// the app's (the panel, the theme, the tab style); the window and the home
-// canvas are the session's, because a second window shows a note rather than the
-// shared overview and its controls belong to itself.
+// the app's (the panel, the theme, the tab style); the window and the page
+// surface are the session's, because a second window shows a note rather than
+// the shared overview and its controls belong to itself.
 func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	if a == nil {
 		return shellui.Frame{}
 	}
-	home := a.homeVisible && session == nil
+	page := a.pageSurface(session)
 	panelWidth := a.panelWidth
 	if panelWidth <= 0 {
 		panelWidth = panelWidthCeiling
@@ -561,16 +680,21 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
-		// The overview has no card either way, but it draws the strip on the
-		// editor's line: it needs to know the style it returns to, or the tabs
-		// step down by the canvas inset when a note opens.
-		FlatCanvas:  a.flat,
+		// One value, dressed by the shell and switched on by the canvas: the
+		// overview is the only cardless kind, and it still draws the strip on
+		// the editor's line because the flat dressing travels with it.
+		Page:        page,
 		TabsOutside: !a.tabsInside,
-		HomeCanvas:  home, Surface: a.shellSurface(),
-		Window: a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
+		Surface:     a.shellSurface(),
+		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
 		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
-		ThemeMode: mode, AccentID: accent,
+		InspectorTogglePlacement: activeInspectorTogglePlacement(),
+		InspectorToggleLabel:     locales.PropertyPanelLabel(),
+		InspectorToggleHint:      a.inspectorToggleHint(),
+		InspectorToggleIcon:      componenticons.PanelRightMark(),
+		InspectorWidth:           propertypanel.SheetWidth,
+		ThemeMode:                mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
 		Font: chromeFont(),
 	}
@@ -629,25 +753,29 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 // renderEditorCanvas draws the canvas content of the window being drawn. pane is
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
-func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session *windowSession) {
-	// The image document and the collection overview belong to the first
-	// window: a session shows the note it was torn out with.
-	if session == nil && a.imageDocumentOpen() {
-		a.renderWorkspace(c, nil)
-		return
-	}
-	// The collection overview belongs to a vault; without one the window opens
-	// on its untitled note, which is the surface the user can type into.
-	if session == nil && a.homeVisible && a.root != "" {
+func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, page shellui.PageSurface, session *windowSession) {
+	a.drawnPage = page
+	// The page value is the only answer to "overview or editor?" on this
+	// frame. The overview is drawn when that value says home; it is not
+	// re-decided here from homeVisible and root, which is how the chrome and
+	// the content drifted apart before.
+	if page.Kind == shellui.PageHome {
 		a.renderCollectionHome(c, pane)
 		return
 	}
+	// An image tab draws the viewer itself, header included, in whichever
+	// window shows it. The focused-pane viewer belongs to the first window
+	// only, which imageDocumentOpen already accounts for.
+	if a.imageDocumentOpen() {
+		a.renderWorkspace(c, session)
+		return
+	}
 	a.configureEditorTopInset(c)
-	if !flat {
+	if !page.Flat {
 		ui.Column(c).Fill().Children(func() {
 			a.renderWorkspace(c, session)
-			a.renderEditorHeaderOverlay(c)
 		})
+		a.renderEditorHeaderOverlay(c, pane)
 		return
 	}
 	// Flat mode has no editor header: history, info and the document menu
@@ -663,9 +791,20 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, flat bool, session
 // header asks for. The band is the eye-tuned graded blur, not a mask, so the
 // page's scrollbar is kept by what the strip leaves out rather than by a
 // unioned keep-out mask.
-func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element {
+func (a *App) editorEdge(c *ui.Context, page ui.Rect, scrollY float32) {
+	edge, ok := a.editorScrollEdge(scrollY)
+	if !ok {
+		return
+	}
+	zlayers.Build(c, zlayers.PageScrollEdge, func() { edge.PaintBand(c, page) })
+}
+
+// editorScrollEdge is the page's cut-edge treatment, or false when the setting
+// keeps it off. It is split out so a render of the page's edge and the editor
+// use one config, not two.
+func (a *App) editorScrollEdge(scrollY float32) (overflowfade.ScrollEdge, bool) {
 	if a == nil || !a.headerFadeEnabled() {
-		return scroll
+		return overflowfade.ScrollEdge{}, false
 	}
 	return overflowfade.ScrollEdge{
 		Edges:     overflowfade.Edges{Top: true},
@@ -677,7 +816,11 @@ func (a *App) editorEdge(scroll ui.Element, scrollY, viewW, viewH float32) ui.El
 		// strip stops short of the bar's right-edge band.
 		KeepOut: overflowfade.BarKeepOut,
 		Cache:   &a.headerFadeCache,
-	}.Apply(scroll, ui.Rect{W: viewW, H: viewH})
+		// The page's edge is the outermost layer of the document, so it is
+		// painted in the overlay stack above the blocks' chrome; its clip
+		// keeps the card's rounded top corners at the page's own radius.
+		Radius: appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
+	}, true
 }
 
 func (a *App) headerFadeEnabled() bool {
@@ -709,27 +852,26 @@ func (a *App) renderEditorHeaderFor(c *ui.Context, flat bool, session *windowSes
 	})
 }
 
-// renderEditorHeaderOverlay keeps the document header out of the layout and
-// reveals it only while the pointer is over the top strip of the floating
-// card. The strip already sits above the metadata header's top spacing, so
-// showing it never shifts or covers the note.
-func (a *App) renderEditorHeaderOverlay(c *ui.Context) {
+// renderEditorHeaderOverlay floats the document header over the page's top
+// band. The strip is transparent on purpose: the graded blur behind it is the
+// separation, and a fill or a hairline would be a second one laid over the
+// pixels the blur just softened. The header is always there, so the note's
+// location stays readable while the note scrolls under it.
+func (a *App) renderEditorHeaderOverlay(c *ui.Context, pane ui.Rect) {
 	if a == nil || c == nil {
 		return
 	}
-	probe := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
-		Key("editor-header-probe")
-	if !a.editorHeaderHovered && !probe.Hovered() {
-		return
-	}
-	bar := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(editorHeaderH).
-		Background(appearance.Paper(c.Theme().Dark)).
-		BorderWidth(0, 0, 1, 0).BorderColor(appearance.Divider(c.Theme().Dark))
-	bar.Children(func() { a.renderEditorHeader(c, false) })
-	_, _, over := bar.PointerPosition()
-	// A drag passing the top of the card does not reveal the header: what the
-	// hover shows is chrome, and chrome is not a drop target either.
-	a.editorHeaderHovered = over && !c.HoverSuppressed()
+	// The header floats over the page's cut edge, so it is page chrome above
+	// that edge: both are in the window's overlay stack, and the ladder puts
+	// the header one rung above the edge it sits on. It gets a page box of
+	// its own, clipped to the canvas, so the clip is the same one the page
+	// gives its blocks and no block rung can paint over the header.
+	zlayers.OpenPage(c, pane, appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
+	defer zlayers.ClosePage()
+	zlayers.Build(c, zlayers.PageChrome, func() {
+		bar := ui.Box(c).Absolute().Left(pane.X).Top(pane.Y).Width(pane.W).Height(editorHeaderH)
+		bar.Children(func() { a.renderEditorHeader(c, false) })
+	})
 }
 
 func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel {
@@ -751,13 +893,17 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		mode = commands.ModalCommands().ModeLabel()
 	}
 	items := []string{locales.DocumentPathValue(label)}
-	chars := utf8.RuneCountInString(snapshot.Source)
-	lines := strings.Count(snapshot.Source, "\n") + 1
-	items = append(items, locales.DocumentCharacterLineCount(chars, lines))
+	// A picture has no characters or lines to count; only its path and its
+	// file's modification time are true of it.
+	if !a.imageDocumentOpen() {
+		chars := utf8.RuneCountInString(snapshot.Source)
+		lines := strings.Count(snapshot.Source, "\n") + 1
+		items = append(items, locales.DocumentCharacterLineCount(chars, lines))
+	}
 	if info, err := os.Stat(path); err == nil {
 		items = append(items, locales.DocumentModifiedAt(info.ModTime()))
 	}
-	return noteeditor.HeaderModel{
+	model := noteeditor.HeaderModel{
 		Flat:       flat,
 		PanelWidth: a.panelW, HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
@@ -767,6 +913,17 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
 		InfoItems: items, HasFile: path != "",
 	}
+	if activeInspectorTogglePlacement() == shellui.InspectorTogglePageHeader {
+		model.InspectorToggle = func(c *ui.Context) {
+			shellui.RenderInspectorToggle(c, shellui.InspectorToggleOptions{
+				Label:   locales.PropertyPanelLabel(),
+				Hint:    a.inspectorToggleHint(),
+				Icon:    componenticons.PanelRightMark(),
+				OnClick: a.toggleInspector,
+			})
+		}
+	}
+	return model
 }
 
 func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
@@ -786,8 +943,10 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 			a.propertiesPanel.Open()
 			a.invalidate()
 		}
+	case noteeditor.HeaderToggleInspector:
+		a.toggleInspector()
 	case noteeditor.HeaderRevealFile:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			mygo.Shell.ShowItemInFolder(path)
 		}
 	case noteeditor.HeaderExportMarkdown:
@@ -817,11 +976,11 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderOpenBacklinks:
 		a.openLinks()
 	case noteeditor.HeaderSetWorkspace:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			a.setWorkspace(filepath.Dir(path))
 		}
 	case noteeditor.HeaderCopyPath:
-		if path := a.documentPath(); path != "" {
+		if path := a.activeDocumentPath(); path != "" {
 			mygo.Clipboard.WriteText(path)
 			a.notice(locales.DocumentCopiedPath())
 		}
@@ -900,7 +1059,7 @@ func (a *App) renderFilesSurface(c *ui.Context) {
 		}
 	}
 	explorer.RenderSurface(c, explorer.SurfacePorts{CatalogPanelPorts: explorer.CatalogPanelPorts{
-		Root: a.root, ActivePath: a.documentPath(), Controller: a.fileTreeState,
+		Root: a.root, ActivePath: a.activeDocumentPath(), Controller: a.fileTreeState,
 		Loading:     a.vault == nil || !a.vaultSnapshot.Ready,
 		LoadError:   a.vaultSnapshot.CatalogError,
 		Revision:    a.vaultSnapshot.FilesRevision,
@@ -946,7 +1105,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.commandPalette != nil {
 		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
-	if a.workspaceSearch != nil && a.workspaceSearch.IsOpen() {
+	if a.workspaceSearch != nil && (a.workspaceSearch.IsOpen() || a.workspaceSearch.Visible()) {
 		a.renderWorkspaceSearch(c)
 	}
 	if a.migrationHost != nil {

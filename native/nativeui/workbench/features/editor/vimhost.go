@@ -279,20 +279,18 @@ func (e *Editor) enterPicture(l *leaf, reason pictureEnter, now time.Time) {
 	if e.Keymap() == "vim" || e.Keymap() == "helix" {
 		e.modalSetMode(helix.ModeInsert)
 	}
-	e.blinkStart = time.Now()
 }
 
 // landPictureEntry moves a Vim entry's caret into the picture's alt text. It is
 // a convenience landing spot, not a mode of its own: the caret is ordinary text
 // inside the line, and 0, ^ and $ still go where they always do from it.
-func (e *Editor) landPictureEntry(l *leaf, now time.Time) {
+func (e *Editor) landPictureEntry(l *leaf) {
 	if l == nil || !e.pictureBlock(l) {
 		return
 	}
 	at := pictureEntryOffset(l)
 	e.setSessionSelection(at, at)
 	e.wantReveal = true
-	e.blinkStart = now
 }
 
 // beginVimImageExit starts the picture growing back after the cursor leaves
@@ -449,7 +447,7 @@ func (e *Editor) noteVimBlockCaret(prev int, extend bool) {
 			e.vimOneStop = vimOneStop{lineStart: curLeaf.lineStart, active: true}
 			e.enterPicture(curLeaf, enteredForVim, now)
 			if !extend {
-				e.landPictureEntry(curLeaf, now)
+				e.landPictureEntry(curLeaf)
 			}
 		}
 	} else {
@@ -458,7 +456,7 @@ func (e *Editor) noteVimBlockCaret(prev int, extend bool) {
 		if inPicture && !wasInPicture {
 			e.enterPicture(curLeaf, enteredForVim, now)
 			if !extend {
-				e.landPictureEntry(curLeaf, now)
+				e.landPictureEntry(curLeaf)
 			}
 		}
 	}

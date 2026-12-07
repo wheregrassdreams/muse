@@ -24,6 +24,7 @@ import (
 	layoutindex "github.com/wheregrassdreams/muse-editor/text/layout"
 	textnav "github.com/wheregrassdreams/muse-editor/text/navigation"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"muse/document/frontmatter"
 	"muse/markdown/images"
 	texmath "muse/markdown/math"
 	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
@@ -71,17 +72,18 @@ var nextEditorScopeID atomic.Uint64
 
 // Options configure an editor. The app sets them before building the
 // editor and changes them as its settings change.
-// The page's own type: 15 DIP on a 1.6 line. The column is set for reading a
-// sentence at a time, and at this size the paragraph holds about a hand's span
-// of words before it wraps.
+// The page's own type: 15 DIP on a 1.5 line, the shipped default the Settings
+// panel shows and persists. The column is set for reading a sentence at a
+// time, and at this size the paragraph holds about a hand's span of words
+// before it wraps.
 const (
 	defaultBodySize   float32 = 15
-	defaultLineHeight float32 = 1.6
+	defaultLineHeight float32 = 1.5
 )
 
 type Options struct {
 	// FontSize is the body text's size in DIPs (15 when 0), LineHeight its
-	// line height as a multiple of it (1.75 when 0).
+	// line height as a multiple of it (1.5 when 0).
 	FontSize   float32
 	LineHeight float32
 	// DisableSmartTypography opts out of bounded Knuth-Plass paragraph layout.
@@ -138,12 +140,17 @@ type Options struct {
 	// page uses the height the header actually takes, which may be zero.
 	Header       func(*ui.Context)
 	HeaderHeight float32
-	// Edge, unless nil, decorates the page's scroll container: the app
-	// passes it, so the edge treatment lives outside the editor and can
-	// change without the editor knowing which effect it is. It is handed
-	// the container, the page's scrolling and the viewport the last frame
-	// measured, and returns what to draw.
-	Edge func(scroll ui.Element, scrollY, viewW, viewH float32) ui.Element
+	// PageRadius is the page card's corner radius: the editor clips every
+	// block-owned layer to the page viewport, rounded by it, so no handle or
+	// toolbar can paint above the page's top edge. Zero clips square.
+	PageRadius float32
+	// Edge, unless nil, paints the page's scroll edge: the app passes it, so
+	// the edge treatment lives outside the editor and can change without the
+	// editor knowing which effect it is. It is handed the page's box as the
+	// last frame measured it and the page's scrolling, and paints in the
+	// window's overlay layer at the page-edge rung of zlayers, so it stays
+	// above every block's chrome.
+	Edge func(c *ui.Context, page ui.Rect, scrollY float32)
 	// BaseDir resolves the relative paths of images.
 	BaseDir   string
 	AssetRoot string
@@ -182,6 +189,16 @@ type Options struct {
 	// WikiLinkSuggestionDetails optionally adds display titles and aliases while
 	// keeping Target as the stable text inserted into the source.
 	WikiLinkSuggestionDetails func(query string) []vaultlinks.Suggestion
+	// WikiLinkSuggestionThumbnail supplies a ready picture for an image
+	// candidate at the picker's indicator edge. A nil result keeps the type
+	// glyph, so a loading or undecodable picture never empties the tile.
+	WikiLinkSuggestionThumbnail func(target string, size float32) *ui.Bitmap
+	// WikiLinkCreateNote makes the note an empty picker's create row names.
+	// It returns the vault-relative link target to insert, which may differ
+	// from the query when the file name had to take a collision suffix. A nil
+	// callback leaves the create row inert; an error leaves the source
+	// untouched and is the host's to report.
+	WikiLinkCreateNote func(target string) (linkTarget string, err error)
 	// OnWikiLinkHover reports a wiki target and the link's source range. The
 	// range, not a screen rect, is what a host anchors its preview to: a
 	// preview resolved from this range follows the page when it scrolls. An
@@ -199,6 +216,12 @@ type Options struct {
 	LinkRevision uint64
 	// LinkContext identifies the current document/workspace context for relative wiki resolution.
 	LinkContext string
+	// OutlineInSidebar reports whether the outline is the sidebar's surface
+	// now, so the heading rail's panel offers to show it only while it is not.
+	OutlineInSidebar func() bool
+	// OpenOutlineInSidebar shows the outline in the sidebar, from the rail's
+	// panel. The rail owns the row; the app owns what it does.
+	OpenOutlineInSidebar func()
 	// OnImagePreview opens an image preview for its resolved local path or URL.
 	OnImagePreview func(pathOrURL string)
 	// OnDiagramPreview opens the selected Mermaid block in an app-owned
@@ -284,6 +307,10 @@ type Editor struct {
 	// that mask hides, where the front matter ends. Only p.set and p.edit
 	// write it (see parsed.go); everything else reads it.
 	p *source.Document
+	// frontmatter is the note's canonical span. The parser's mask, the paint
+	// filter, the body caret and every clamp derive from it; sync refreshes
+	// it with the source, so there is no second scan in the editor.
+	frontmatter frontmatter.Span
 	// largeDataImageCache keeps a source-backed synthetic inline projection for
 	// one parsed block. The source module owns its revision lifetime.
 	largeDataImageCache source.ImageInlineCache
@@ -340,7 +367,7 @@ type Editor struct {
 	// selection leaves its table; anchor/caret alone cannot encode a rectangle.
 	tableDocumentRegion *tableSelection
 	tableVirtualEdit    *tableVirtualEditState
-	tableHandlePhases   map[string]tableHandlePhaseState
+	tableHandleClock    tableui.HandleClock
 	tableHandleSettleAt time.Time
 	tableHandleDrag     *tableHandleDrag
 	tableBridge         *tableContentBridge
@@ -360,10 +387,13 @@ type Editor struct {
 	frame           uint64
 	frameClock      time.Time
 	renderScratch   editorRenderScratch
-	renderer        render.Renderer
-	assetGen        atomic.Uint64
-	imageHits       []imageHit
-	imageDrag       *imageResizeDrag
+	// containerPainted is the block whose own surface and edge are painted
+	// outside the scroller's clip for the draw in progress.
+	containerPainted *leaf
+	renderer         render.Renderer
+	assetGen         atomic.Uint64
+	imageHits        []imageHit
+	imageDrag        *imageResizeDrag
 	// imageAlignments stores per-image presentation overrides by source offset.
 	// Standalone images default to centered; false is an explicit left alignment.
 	imageAlignments media.ImageAlignmentState
@@ -406,7 +436,17 @@ type Editor struct {
 	// Focus since v0.10.0, which would scroll the page back to the caret.
 	focusQuiet bool
 	focused    bool
-	blinkStart time.Time
+	// caretStillSince is when the caret came to rest, the one clock its blink
+	// measures from. It moves whenever the caret's offset, painted box or
+	// scroll changes, while a caret animation travels, and when an input places
+	// the caret again. A caret at rest for less than a blink period is solid.
+	caretStillSince time.Time
+	// caretPainted says the caret was drawn in the last frame, and where, so
+	// the next frame can tell whether it moved.
+	caretPainted       bool
+	caretPaintedOffset int
+	caretPaintedRect   ui.Rect
+	caretPaintedScroll ui.Point
 	// wantReveal scrolls the caret into view at the next frame.
 	wantReveal bool
 	// revealFirstLine, armed by an upward keyboard move that reaches the
@@ -424,6 +464,7 @@ type Editor struct {
 	scrollCenter    bool
 	scrollPlacement input.CaretLinePlacement
 	pageJump        bool
+	pageJumpFrame   uint64
 	pageJumpAlign   layoutindex.PageJumpAlignment
 
 	// The pointer: a drag selecting by characters, words or blocks, from
@@ -443,6 +484,12 @@ type Editor struct {
 	contextImageAt       int
 	contextDiagramSource string
 	hoverLink            Range
+	// linkGlow is the live hover lift of each link, 0 at rest and 1 at the
+	// hover ink. The caret inside a link is a target too, so entering a link
+	// by keyboard lifts it the same way. linkGlowClock is the frame time of
+	// the last step.
+	linkGlow      map[Range]float32
+	linkGlowClock time.Time
 	// diagDrag is a diagram's scroll bar being dragged, if one is; diagPan
 	// is the pointer dragging a rendered diagram itself sideways.
 	diagDrag       *diagDrag
@@ -488,6 +535,10 @@ type Editor struct {
 	// width yet: the pass estimates geometry but shapes nothing, and the draw
 	// callback lays the document out exactly at the width it actually paints.
 	measureOnly bool
+	// previewFrame marks the pass that builds a read-only frame for the tab
+	// preview (DrawPreview): the page's blocks, never the caret, the selection,
+	// search/vim marks, fold affordances, grips or scrollbars.
+	previewFrame bool
 	// layoutPlan is the cached exact-or-virtual decision of virtualLayout.
 	layoutPlan layoutPlan
 	// unitList is the leaves and table cells the caret moves through,
@@ -516,13 +567,36 @@ type Editor struct {
 	railReady    bool
 	railItems    []navigationrail.Item
 	railItemsRev uint64
+	// railTitles is the list panel's headings, projected only while the panel
+	// is on screen and kept until the revision changes.
+	railTitles    []string
+	railTitlesRev uint64
+	// railFlash is the heading the last jump landed on: a wash that fades,
+	// so the page answers the rail's jump without the rail staying marked.
+	railFlash railFlash
+	// railPin is the heading an explicit jump is travelling to. While the page
+	// is still moving, the caret can sit off screen and the scroll position can
+	// still belong to the old section, so asking those would make the rail
+	// answer with a heading in between. The pin holds the destination until the
+	// jump lands.
+	railPin    int
+	railPinned bool
+	// railJumpIdx/Frame debounce a heading jumped to twice by one press: the
+	// rail's own handler and the panel row can both see the same click.
+	railJumpIdx   int
+	railJumpFrame uint64
 	// hoverBlock is the start of the block the pointer is on, or -1: a
 	// block shows its source control there (see showsSourceControl).
 	hoverBlock int
 	// foldHover is the source offset of the heading under the pointer, or -1.
 	// Its control is shown only while this heading owns the pointer.
-	foldHover      int
-	wikiPopup      inlineui.Popup
+	foldHover int
+	wikiPopup inlineui.Popup
+	// wikiRevision is the document revision the popup's rows and token range
+	// were built from. A system edit (the managed frontmatter a save writes)
+	// bumps it while the popup keeps its old offsets; the accept compares it
+	// to the live revision before trusting the range it was handed.
+	wikiRevision   uint64
 	wikiHover      string
 	wikiHoverRange Range
 	wikiHoverX     float32
@@ -698,7 +772,7 @@ func (e *Editor) SetOptions(opts Options) {
 	}
 	hideFMEnd := 0
 	if opts.HideFrontmatter {
-		hideFMEnd = hideFrontMatterEnd(e.Source())
+		hideFMEnd = e.frontmatter.BodyStart
 	}
 	if frontmatterChanged && hideFMEnd > 0 && e.Caret() < hideFMEnd {
 		e.setSessionHead(e.firstStop())
@@ -824,6 +898,7 @@ func (e *Editor) ResetForDocumentOpen() {
 // sync parses the source again when it changed, and makes the leaves.
 func (e *Editor) sync() {
 	e.drainSessionChanges()
+	e.frontmatter = frontmatter.SpanOf(e.Source())
 	e.dataImageAssets.ResetForRevision(e.Session.Revision())
 	e.largeDataImageCache.ResetForRevision(e.Session.Revision())
 	if e.parsed == e.Session.Revision() && e.leaves != nil {
@@ -853,7 +928,7 @@ func (e *Editor) sync() {
 	// follow, or the whole source again. The choice is the same for every
 	// field of it, so a fast path cannot leave one of them behind.
 	if e.p.Source() != e.Source() {
-		fm := source.FrontmatterEnd(e.Source())
+		fm := e.frontmatter.End
 		if e.pending == nil || e.pendingMulti || fm != e.p.FrontmatterEnd() || !e.p.Edit(e.Source(), e.pending.from, e.pending.to, e.pending.text) {
 			var imageInlines []syntax.IncrementalInline
 			if fm == 0 {
@@ -867,18 +942,18 @@ func (e *Editor) sync() {
 	e.arenaCur ^= 1
 	e.leaves = buildLeaves(e.Source(), e.p.Parser(), e.p.FrontmatterEnd(), &e.arena[e.arenaCur], &e.documentProjection)
 	if e.opts.HideFrontmatter {
-		hideFMEnd := hideFrontMatterEnd(e.Source())
-		if hideFMEnd > 0 {
+		bodyStart := e.frontmatter.BodyStart
+		if bodyStart > 0 {
 			kept := e.leaves[:0]
 			for _, l := range e.leaves {
-				if l.lineStart >= hideFMEnd {
+				if l.lineStart >= bodyStart {
 					kept = append(kept, l)
 				}
 			}
 			e.leaves = kept
 			// A frontmatter-only document still has an editable body position.
 			if len(e.leaves) == 0 {
-				e.leaves = insertPhantom(e.leaves, &phantom{at: hideFMEnd})
+				e.leaves = insertPhantom(e.leaves, &phantom{at: bodyStart})
 			}
 		}
 	}
@@ -904,6 +979,10 @@ func (e *Editor) sync() {
 		case e.leaves[i].kind == kCode:
 			// A block of code shows its source in place, fence and all: its
 			// view asks sourceOpen (see codeView).
+		case e.leaves[i].kind == kMath:
+			// Math shows its TeX in place too: the source action is the
+			// CapSourceView its block always declared, and mathView asks
+			// sourceOpen (see mathView).
 		case !e.pictureBlock(e.leaves[i]):
 			e.sourceOK = false
 			e.sourceTable = false
@@ -1351,6 +1430,13 @@ func (e *Editor) lastStop() int {
 // setCaret moves the caret to off, keeping the anchor when extend is set,
 // and leaves the phantom unless the caret stays in it.
 func (e *Editor) setCaret(off int, extend bool) {
+	if e.pageJump && e.pageJumpFrame == e.frame {
+		// The jump the reader asked for started on this frame. A caret
+		// placement arriving in the same event is the page beneath the chrome
+		// answering a press it does not own: its offset was computed before
+		// the jump and would cancel it on the first step.
+		return
+	}
 	previous := e.Caret()
 	if !extend {
 		e.tableDocumentRegion = nil
@@ -1387,6 +1473,8 @@ func (e *Editor) setCaret(off int, extend bool) {
 		e.inlineMath.Clear()
 	}
 	off = max(0, min(off, len(e.Source())))
+	// No caret enters the hidden frontmatter, whatever path proposed it.
+	off = e.clampToBody(off)
 	if off != e.Caret() {
 		// A virtual destination belongs to the current structural focus. Once
 		// navigation moves the source caret, later puts resolve from that caret.
@@ -1417,7 +1505,6 @@ func (e *Editor) setCaret(off int, extend bool) {
 	}
 	e.wantReveal = true
 	e.clearComposition()
-	e.blinkStart = time.Now()
 	if extend && e.tableBridge == nil {
 		e.structuralSelectionForRange()
 	}
@@ -1449,7 +1536,6 @@ func (e *Editor) setPhantom(p *phantom) {
 	e.setSessionSelection(p.at, p.at)
 	e.wantReveal = true
 	e.clearComposition()
-	e.blinkStart = time.Now()
 }
 
 // Select selects a range of the source, as a search's match, and scrolls
@@ -1461,8 +1547,8 @@ func (e *Editor) Select(start, end int) {
 	e.cancelPageJump()
 	e.clearTableSelectionSession()
 	e.dropPhantom()
-	start = max(0, min(start, len(e.Source())))
-	end = max(start, min(end, len(e.Source())))
+	start = e.clampToBody(max(0, min(start, len(e.Source()))))
+	end = max(start, e.clampToBody(min(end, len(e.Source()))))
 	e.expandFoldsForRange(start, end)
 	e.setSessionSelection(start, end)
 	e.block, e.blockInput = nil, nil

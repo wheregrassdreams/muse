@@ -47,7 +47,29 @@ muse_sign() {
   fi
 }
 
+# muse_sdk_stamp <binary>
+# AppKit picks the window chrome from the SDK a binary was linked against, not
+# from the system it runs on. The Tantivy build links through the Command Line
+# Tools' SDK, which is older than the system, so the window would keep the older
+# look; restamp the binary to the running system's SDK.
+muse_sdk_stamp() {
+  [ "$(uname -s)" = Darwin ] || return 0
+  command -v vtool >/dev/null 2>&1 || return 0
+  _muse_sys=$(sw_vers -productVersion)
+  case "$_muse_sys" in
+    1[0-9].*|2[0-5].*) return 0 ;;
+  esac
+  _muse_minos=$(vtool -show-build "$1" 2>/dev/null | awk '/minos/{print $2; exit}')
+  _muse_tmp="$1.sdk"
+  if vtool -set-build-version macos "${_muse_minos:-13.0}" "$_muse_sys" -replace \
+      -output "$_muse_tmp" "$1" >/dev/null 2>&1; then
+    mv "$_muse_tmp" "$1"
+  fi
+  rm -f "$_muse_tmp"
+}
+
 muse_build_signed() {
   muse_build "$1"
+  muse_sdk_stamp "$1"
   muse_sign "$1"
 }

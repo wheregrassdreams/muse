@@ -5,6 +5,7 @@ import (
 
 	"muse/locales"
 	"muse/nativeui/workbench/features/vaulthome"
+	shellui "muse/nativeui/workbench/framework/shell"
 )
 
 // homePageMargin is the overview page's side margin, either side of the grid.
@@ -25,13 +26,21 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 	// The page is named the way the type's sidebar row is: a renamed type
 	// keeps one name wherever the reader meets it.
 	title := a.typeLabel(collection)
+	// The tree's own judgment of where a drag in flight would land, only
+	// while the tree is the panel showing: a stale answer from a panel
+	// since swapped would shrink copies over a sidebar that is not there.
+	folderDrop := ""
+	if a.panelOpen && a.panel == shellui.SurfaceFiles {
+		folderDrop = a.sidebarDrop.OverPath
+	}
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: locales.WorkspaceNoteCount(count),
 		// The shell measured the content pane; the grid lays out against it
 		// instead of measuring its own page, which is zero until the first
 		// frame has been laid out.
 		Width: max(pane.W-2*homePageMargin, 0),
-		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, Grid: &a.homeGrid,
+		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, ScrollIndicator: &a.homeScrollIndicator,
+		Grid:              &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
 		Cards:             cards,
@@ -41,6 +50,7 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		NewLabel:          locales.CollectionNewNote(),
 		OpenLabel:         locales.CollectionOpenFile(),
 		MoveFolders:       a.moveVaultFolders,
+		FolderDrop:        folderDrop,
 	}
 	vaulthome.Render(c, model, func(action vaulthome.Action) {
 		switch action.Kind {

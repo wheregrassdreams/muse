@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	documentsave "muse/application/document"
 	vaultfileapp "muse/application/vault/files"
 	doctypes "muse/document/types"
 	"muse/locales"
@@ -29,7 +30,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	// a name and not a path either.
 	vaultName, vaultPath := "", ""
 	if a.root != "" {
-		vaultName, vaultPath = filepath.Base(a.root), a.root
+		vaultName, vaultPath = a.vaultShownName(), a.root
 	}
 	model := sidebar.ViewModel{
 		AppName:    "Muse",
@@ -39,12 +40,14 @@ func (a *App) renderSidebar(c *ui.Context) {
 		Width:      a.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
+		ScrollIndicator:  &a.sidebarScrollIndicator,
+		ScrollBar:        &a.sidebarBarDrag,
 		TypesCollapsed:   a.typesCollapsed,
 		FoldersCollapsed: a.foldersCollapsed,
 		TreeReflow:       &a.sidebarReflow,
 		Drop:             &a.sidebarDrop,
 		MoveFolders:      a.moveVaultFolders,
-		TypeEdit:         a.typeEdit,
+		Rename:           a.rename,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Muse"
@@ -53,12 +56,9 @@ func (a *App) renderSidebar(c *ui.Context) {
 	model.Labels.Folders = locales.SidebarFolders()
 	model.Labels.EmptyTree = locales.SidebarEmptyFolders()
 
-	selectedNote := ""
-	if !a.homeVisible {
-		if relative, ok := a.vaultRelativePath(a.documentPath()); ok {
-			selectedNote = relative
-			a.revealSidebarNote(relative)
-		}
+	selectedNote := a.selectedTreeNote()
+	if selectedNote != "" {
+		a.revealSidebarNote(selectedNote)
 	}
 	pickerPath := ""
 	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
@@ -70,9 +70,18 @@ func (a *App) renderSidebar(c *ui.Context) {
 			// sidebar lists types under their own heading.
 			continue
 		}
+		// Inbox and All notes carry how much they hold; the other collections
+		// stay bare, because a number on Recent or Archive says nothing a
+		// glance at the list does not.
+		count := 0
+		switch collection.Kind {
+		case library.Inbox, library.All:
+			count = len(collection.Notes)
+		}
 		model.Collections = append(model.Collections, sidebar.Collection{
 			ID: collection.ID, Label: a.collectionLabel(collection),
 			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+			Count: count,
 		})
 	}
 	for _, collection := range a.librarySnapshot.Types {
@@ -127,6 +136,18 @@ func (a *App) renderSidebar(c *ui.Context) {
 			}
 		case sidebar.MoveInto:
 			a.moveVaultItem(action.Path, action.TargetPath)
+		case sidebar.ArchiveNote:
+			// The archive row is a view of the notes' own `archived` field,
+			// so the drop writes the field and the row follows.
+			a.assignNoteProperty([]string{action.Path}, "archived", "true")
+		case sidebar.AssignType:
+			// The type row's label is how its type displays; writing it joins
+			// the note to the group without renaming the others.
+			value := action.Label
+			if strings.TrimSpace(value) == "" {
+				value = action.CollectionID
+			}
+			a.assignNoteProperty([]string{action.Path}, "type", value)
 		case sidebar.Trash:
 			a.trashVaultItem(action.Path)
 		case sidebar.ToggleTypes:
@@ -157,14 +178,33 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.beginTypeRename(action.CollectionID)
 		case sidebar.RenameTypeEverywhere:
 			a.openTypeRenameEverywhere(action.CollectionID)
-		case sidebar.TypeRenameDraft:
-			a.updateTypeRenameDraft(action.CollectionID, action.Label)
-		case sidebar.CommitTypeRename:
-			a.commitTypeRename(action.CollectionID, action.Label)
-		case sidebar.CancelTypeRename:
-			a.cancelTypeRename()
+		case sidebar.RenameTreeRow:
+			a.beginTreeRename(action.Path)
+		case sidebar.RenameVault:
+			a.beginVaultRename()
+		case sidebar.RenameDraft:
+			a.updateRenameDraft(action.Label)
+		case sidebar.CommitRename:
+			a.commitRename(action.Label)
+		case sidebar.CancelRename:
+			a.cancelRename()
 		}
 	})
+}
+
+// selectedTreeNote is the vault-relative document the tree marks as open. It
+// is the shown document whether the pane renders a note or a picture: an image
+// tab keeps its row selected exactly as a note tab does, instead of dropping
+// the selection because an editor path does not exist.
+func (a *App) selectedTreeNote() string {
+	if a == nil || a.homeVisible {
+		return ""
+	}
+	relative, ok := a.vaultRelativePath(a.activeDocumentPath())
+	if !ok {
+		return ""
+	}
+	return relative
 }
 
 // sidebarTreeRows projects the vault's file tree onto the sidebar's rows. The
@@ -206,6 +246,10 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 		}
 		if row.Directory {
 			projected.Count = a.directChildCount(row.Path)
+		} else if doctypes.IsImagePath(relative) {
+			// The tree row's slot carries the picture itself once it is ready;
+			// the row's chosen icon stays as the fallback.
+			projected.Thumbnail = a.thumbnailFor(row.Path)
 		}
 		if pickerPath != "" && pickerPath == relative {
 			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
@@ -311,4 +355,113 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 		return "", false
 	}
 	return filepath.Join(a.root, filepath.FromSlash(relative)), true
+}
+
+// noteProperties is the one backend a note-property mutation goes through:
+// the reconcile use case, which routes a note an editing session holds
+// through that session's own source and an unopened note through the vault
+// store. No caller decides between the two.
+func (a *App) noteProperties() *vaultfileapp.NoteProperties {
+	if a.noteProps == nil && a.fileOperations != nil {
+		a.noteProps = vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
+	}
+	return a.noteProps
+}
+
+type notePropertiesSessions func(string) []documentsave.MetadataSource
+
+func (f notePropertiesSessions) MetadataEditors(absPath string) []documentsave.MetadataSource {
+	return f(absPath)
+}
+
+// assignNoteProperty applies one frontmatter property to vault-relative
+// paths and lets the views follow: the watcher re-indexes the written files,
+// and the archive and type counts are views of these fields.
+func (a *App) assignNoteProperty(paths []string, key, value string) {
+	if a == nil || a.root == "" {
+		return
+	}
+	properties := a.noteProperties()
+	changed := false
+	for _, rel := range paths {
+		absolute, ok := a.absoluteVaultPath(rel)
+		if !ok {
+			continue
+		}
+		if err := properties.SetProperty(a.root, absolute, key, value); err != nil {
+			a.notice(locales.NotePropertyFailed(err.Error()))
+			continue
+		}
+		changed = true
+	}
+	if changed {
+		a.invalidate()
+	}
+}
+
+// metadataEditorsFor is the reconcile port's session half: the live editors
+// of every window whose pane shows the note. Panes name documents by their
+// vault-relative path, but a document opened by absolute path carries an
+// absolute one, so both shapes are resolved before they are compared — a
+// miss must mean "no session holds it", never "the path looked different".
+// More than one owner is reported as such, so the reconcile can refuse an
+// ambiguous note instead of silently writing behind a session's back.
+func (a *App) metadataEditorsFor(absPath string) []documentsave.MetadataSource {
+	if a == nil || a.root == "" || strings.TrimSpace(absPath) == "" {
+		return nil
+	}
+	target := filepath.Clean(absPath)
+	seen := map[*windowSession]bool{}
+	var owners []documentsave.MetadataSource
+	sessions := append([]*windowSession{a.viewing, a.focusedSession}, a.sessions...)
+	for _, session := range sessions {
+		if session == nil || seen[session] {
+			continue
+		}
+		seen[session] = true
+		tab, ok := a.sessionTab(session)
+		if !ok {
+			continue
+		}
+		for _, pane := range tab.Panes() {
+			if pane.Document.Path == "" {
+				continue
+			}
+			panePath := pane.Document.Path
+			if !filepath.IsAbs(panePath) {
+				panePath = filepath.Join(a.root, filepath.FromSlash(panePath))
+			}
+			if filepath.Clean(panePath) == target {
+				if commands := a.noteEditorFor(session); commands != nil {
+					owners = append(owners, commands)
+					break
+				}
+			}
+		}
+	}
+	return owners
+}
+
+// activeSessionMetadataSource pins the property workflow to the session that
+// shows the active document — the session the properties panel sits beside is
+// that document's live editor. Untitled documents have no path to resolve and
+// report false; their caller keeps its own editor route.
+func (a *App) activeSessionMetadataSource() (documentsave.MetadataSource, bool) {
+	docPath := a.documentPath()
+	if docPath == "" {
+		return nil, false
+	}
+	abs := docPath
+	if !filepath.IsAbs(abs) {
+		resolved, ok := a.absoluteVaultPath(abs)
+		if !ok {
+			return nil, false
+		}
+		abs = resolved
+	}
+	owners := a.metadataEditorsFor(abs)
+	if len(owners) == 1 {
+		return owners[0], true
+	}
+	return nil, false
 }

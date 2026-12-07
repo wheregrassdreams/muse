@@ -1,6 +1,6 @@
 // Package blockactions draws the generic chrome every block type reuses: the
-// row of small icon buttons at a block's top-right corner, shown while the
-// block is hovered or selected. It is drawing code only: the caller says what
+// row of small controls at a block's own top-right corner, shown while the
+// block is hovered or focused. It is drawing code only: the caller says what
 // the actions are and runs them through Run, so no block type owns a private
 // overlay look.
 package blockactions
@@ -8,43 +8,67 @@ package blockactions
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/components/actionbutton"
+	"muse/nativeui/workbench/framework/components/reveal"
+	"muse/nativeui/workbench/framework/zlayers"
 )
 
 const (
 	// DefaultPadding is the inset from the block's top and right edges when
-	// Model.Padding is left zero.
+	// Model.Padding is left zero. One inset, 8, for every block type: the
+	// anchor is the block's own box, not the viewport's edge.
 	DefaultPadding float32 = 8
-	// Gap is the room between two buttons. Six DIPs keeps a row of three
-	// compact while their rounded corners stay apart.
-	Gap float32 = 6
+	// Gap is the room between two controls. Four DIPs is the inspector row's
+	// gap, and the row-action rank's own step on the 4 DIP grid.
+	Gap float32 = 4
 )
 
-// Action is one thing a block offers while it is hovered or selected.
+// Action is one thing a block offers while it is hovered or focused. An
+// action with Text draws as a text chip in the same plate; one with Icon draws
+// the 14 DIP mark. Text and Icon are alternatives, not a pair.
 type Action struct {
-	ID     string // stable across frames, unique in the row
-	Label  string
-	Icon   *ui.SVG
-	Danger bool
+	ID       string // stable across frames, unique in the row
+	Label    string
+	Icon     *ui.SVG
+	Text     string
+	Selected bool
+	Danger   bool
+	// Hidden reserves the action's place without showing it, for a state in
+	// which the action cannot run (the diagram preview while the source
+	// shows). The row does not move when it comes back (§24g).
+	Hidden bool
 	Run    func()
 }
 
 // Model is a block's action row.
 type Model struct {
-	// Bounds is the block's box in the caller's coordinate space; the actions
-	// sit at its top-right corner, inset by Padding. Render places them in an
-	// Overlay, so that space is the window's DIPs: a caller that scrolls its
-	// blocks converts their box before calling.
+	// Bounds is the block's own box in the caller's coordinate space; the
+	// actions sit at its top-right corner, inset by Padding. Render places
+	// them in an Overlay, so that space is the window's DIPs: a caller that
+	// scrolls its blocks converts their box before calling.
 	Bounds  ui.Rect
 	Actions []Action
 	// Dark is the appearance the block is drawn on: the buttons take it even
 	// when the theme around them has not caught up.
 	Dark bool
-	// Frost is the surface every button in the row wears: paper on flat paper,
-	// glass where the row floats over a picture or another backdrop.
-	Frost   actionbutton.Frost
+	// Plate is the surface every control in the row wears: paper on flat
+	// paper, the over-media plate where the row floats over a picture.
+	Plate   actionbutton.Plate
 	Visible bool
 	Padding float32 // 0 = DefaultPadding
-	Size    float32 // 0 = 30
+	Size    float32 // 0 = DefaultSize
+}
+
+// Width is how much room a row of actions needs, so a caller can decide
+// whether the block is wide enough to hold it before drawing.
+func Width(c *ui.Context, actions []Action, size float32) float32 {
+	if len(actions) == 0 {
+		return 0
+	}
+	width := float32(0)
+	for _, action := range actions {
+		width += actionbutton.Width(c, action.Text, size)
+	}
+	return width + float32(len(actions)-1)*Gap
 }
 
 // Render draws the block's actions in one row at the block's top-right corner,
@@ -63,12 +87,12 @@ func Render(c *ui.Context, m Model) bool {
 		padding = DefaultPadding
 	}
 	size := actionbutton.Size(m.Size)
-	rowWidth := float32(len(m.Actions))*size + float32(len(m.Actions)-1)*Gap
+	rowWidth := Width(c, m.Actions, size)
 	left := m.Bounds.X + m.Bounds.W - padding - rowWidth
 	top := m.Bounds.Y + padding
 
 	clicked := false
-	ui.Overlay(c, func() {
+	zlayers.Build(c, zlayers.BlockToolbar, func() {
 		// The buttons read their paper, ink and border from the theme. Turn
 		// the caller's theme to the block's appearance for the row, and leave
 		// the frame transparent: a Themed fills with the theme's background by
@@ -85,22 +109,43 @@ func Render(c *ui.Context, m Model) bool {
 			row.Children(func() {
 				for _, action := range m.Actions {
 					action := action
-					button := actionbutton.Render(c, actionbutton.Model{
-						Key:    action.ID,
-						Icon:   action.Icon,
-						Label:  action.Label,
-						Shape:  actionbutton.Squircle,
-						Size:   size,
-						Frost:  m.Frost,
-						Danger: action.Danger,
-						OnClick: func() {
-							clicked = true
-							if action.Run != nil {
-								action.Run()
-							}
-						},
-					})
-					button.Shrink(0)
+					shown := !action.Hidden
+					if action.Text != "" {
+						chip := actionbutton.RenderChip(c, actionbutton.Chip{
+							Key:      action.ID,
+							Text:     action.Text,
+							Label:    action.Label,
+							Plate:    m.Plate,
+							Selected: action.Selected,
+							Size:     size,
+							OnClick: func() {
+								clicked = true
+								if action.Run != nil {
+									action.Run()
+								}
+							},
+						})
+						reveal.Control(chip, shown)
+					} else {
+						button := actionbutton.Render(c, actionbutton.Model{
+							Key:      action.ID,
+							Icon:     action.Icon,
+							Label:    action.Label,
+							Shape:    actionbutton.Squircle,
+							Size:     size,
+							Plate:    m.Plate,
+							Selected: action.Selected,
+							Danger:   action.Danger,
+							OnClick: func() {
+								clicked = true
+								if action.Run != nil {
+									action.Run()
+								}
+							},
+						})
+						button.Shrink(0)
+						reveal.Control(button, shown)
+					}
 				}
 			})
 		})

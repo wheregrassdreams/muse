@@ -75,6 +75,13 @@ type Fade struct {
 	Reach   float32
 	Tint    ui.Color
 	KeepOut float32
+	// Clip, when set, keeps every strip inside this rounded box: the surface
+	// a block's content scrolls inside, inset by its border and rounded by
+	// the rest of its radius. The container's own paint lies outside it, so a
+	// fade never covers a corner the container draws. ClipRadius is that
+	// inner radius; zero keeps square corners.
+	Clip       ui.Rect
+	ClipRadius float32
 	// Top, Bottom, Left and Right, when set, receive the strip each edge
 	// painted, so a host can measure or test what it drew.
 	Top, Bottom, Left, Right *ui.Handle
@@ -128,6 +135,9 @@ type ScrollEdge struct {
 	// Cache, for Blur, holds the shader values between frames. Nil is allowed
 	// but allocates their set on every paint.
 	Cache *FadeCache
+	// Radius, for PaintBand, rounds the band's top corners by that much, as
+	// the page's own card does. Zero leaves them square.
+	Radius float32
 }
 
 // Apply returns el with e's treatment applied, or el itself for a treatment
@@ -161,6 +171,42 @@ func (e ScrollEdge) Apply(el ui.Element, viewport ui.Rect) ui.Element {
 		return blurEdge(el, e)
 	}
 	return el
+}
+
+// PaintBand paints the Blur treatment as a band over page, in the parent
+// being built: wrap the call in zlayers.Build(c, zlayers.PageScrollEdge, ...) to put it above
+// the document's blocks. Apply paints the band on the scrolling surface
+// itself, which leaves it under every overlay the document builds; a surface
+// whose edge is the outermost layer of the document paints it here instead.
+// The band keeps its own clip on page (Radius its top corners), so moving it
+// out of the scroll container does not change its box or its treatment.
+func (e ScrollEdge) PaintBand(c *ui.Context, page ui.Rect) {
+	if c == nil || e.Treatment != Blur || !e.Edges.Top || page.W <= 0 || page.H <= 0 {
+		return
+	}
+	reach := e.Reach
+	if reach <= 0 {
+		reach = FadeReach
+	}
+	keep := e.KeepOut
+	if keep <= 0 {
+		keep = BarKeepOut
+	}
+	width := max(page.W-keep, 0)
+	height := min(e.Header+reach, page.H)
+	if width <= 0 || height <= 0 {
+		return
+	}
+	band := ui.Box(c).Absolute().Left(page.X).Top(page.Y).
+		Width(width).Height(height).IgnoreInput(true)
+	if e.Radius > 0 {
+		band = band.Clip().Radius(e.Radius, e.Radius, 0, 0)
+	}
+	band.Children(func() {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+			paintBlur(p, e.Cache, r, e.Header, e.ScrollY)
+		})
+	})
 }
 
 // opaque is the mask's "show all": a mask reads only its alpha.
@@ -248,17 +294,18 @@ func Show(c *ui.Context, viewport ui.Rect, f Fade) {
 		keep = DefaultKeepOut
 	}
 	fill := viewport.W <= 0 || viewport.H <= 0
+	clip, radius := f.Clip, f.ClipRadius
 	if f.Edges.Top {
-		showEdge(c, strip(c, axisVertical, sideStart, viewport, fill, reach, keep), f.Tint, EdgeTop, f.Top)
+		showEdge(c, strip(c, axisVertical, sideStart, viewport, fill, reach, keep), f.Tint, EdgeTop, f.Top, clip, radius)
 	}
 	if f.Edges.Bottom {
-		showEdge(c, strip(c, axisVertical, sideEnd, viewport, fill, reach, keep), f.Tint, EdgeBottom, f.Bottom)
+		showEdge(c, strip(c, axisVertical, sideEnd, viewport, fill, reach, keep), f.Tint, EdgeBottom, f.Bottom, clip, radius)
 	}
 	if f.Edges.Left {
-		showEdge(c, strip(c, axisHorizontal, sideStart, viewport, fill, reach, 0), f.Tint, EdgeLeft, f.Left)
+		showEdge(c, strip(c, axisHorizontal, sideStart, viewport, fill, reach, 0), f.Tint, EdgeLeft, f.Left, clip, radius)
 	}
 	if f.Edges.Right {
-		showEdge(c, strip(c, axisHorizontal, sideEnd, viewport, fill, reach, 0), f.Tint, EdgeRight, f.Right)
+		showEdge(c, strip(c, axisHorizontal, sideEnd, viewport, fill, reach, 0), f.Tint, EdgeRight, f.Right, clip, radius)
 	}
 }
 
@@ -370,25 +417,38 @@ func Paint(p *ui.Painter, viewport ui.Rect, f Fade) {
 		keep = DefaultKeepOut
 	}
 	w := max(viewport.W-keep, 0)
+	paint := func(r ui.Rect, edge Edge) {
+		if f.Clip.W > 0 && f.Clip.H > 0 {
+			p.Clip(f.Clip, f.ClipRadius, func() { paintEdge(p, r, f.Tint, edge) })
+			return
+		}
+		paintEdge(p, r, f.Tint, edge)
+	}
 	if f.Edges.Top {
-		paintEdge(p, ui.Rect{X: viewport.X, Y: viewport.Y, W: w, H: reach}, f.Tint, EdgeTop)
+		paint(ui.Rect{X: viewport.X, Y: viewport.Y, W: w, H: reach}, EdgeTop)
 	}
 	if f.Edges.Bottom {
-		paintEdge(p, ui.Rect{X: viewport.X, Y: viewport.Y + viewport.H - reach, W: w, H: reach}, f.Tint, EdgeBottom)
+		paint(ui.Rect{X: viewport.X, Y: viewport.Y + viewport.H - reach, W: w, H: reach}, EdgeBottom)
 	}
 	if f.Edges.Left {
-		paintEdge(p, ui.Rect{X: viewport.X, Y: viewport.Y, W: reach, H: viewport.H}, f.Tint, EdgeLeft)
+		paint(ui.Rect{X: viewport.X, Y: viewport.Y, W: reach, H: viewport.H}, EdgeLeft)
 	}
 	if f.Edges.Right {
-		paintEdge(p, ui.Rect{X: viewport.X + viewport.W - reach, Y: viewport.Y, W: reach, H: viewport.H}, f.Tint, EdgeRight)
+		paint(ui.Rect{X: viewport.X + viewport.W - reach, Y: viewport.Y, W: reach, H: viewport.H}, EdgeRight)
 	}
 }
 
-func showEdge(c *ui.Context, el ui.Element, tint ui.Color, edge Edge, bind *ui.Handle) {
+func showEdge(c *ui.Context, el ui.Element, tint ui.Color, edge Edge, bind *ui.Handle, clip ui.Rect, radius float32) {
 	if bind != nil {
 		el = el.Bind(bind)
 	}
 	el.Draw(func(p *ui.Painter, bounds ui.Rect) {
+		if clip.W > 0 && clip.H > 0 {
+			// The band is content: it stays inside the rounded box the
+			// content scrolls in, so it never covers the container's paint.
+			p.Clip(clip, radius, func() { paintEdge(p, bounds, tint, edge) })
+			return
+		}
 		paintEdge(p, bounds, tint, edge)
 	})
 }

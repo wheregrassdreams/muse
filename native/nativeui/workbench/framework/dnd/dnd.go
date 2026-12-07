@@ -41,6 +41,16 @@ func (k Kind) String() string {
 // Item is one thing a drag carries between surfaces. ID is whatever the
 // surface that owns it calls it: a vault-relative path for notes, files and
 // folders, a tab id for tabs.
+//
+// Every item is a reference. ID is the thing it points at (the referent —
+// for a note, the file in the vault); the rest of the item is the reference's
+// own form: a file row, an overview card, a tab, a search hit are all the
+// same note carried in different shapes. Actions split along that line into
+// referent actions (trash, archive, retype, move, rename — defined once on
+// the path, whatever form launched them) and reference actions (close a tab,
+// unpin — they act on the form only). The full model, its test for what
+// counts as a reference and the rules that follow from it live in
+// docs/drag-and-drop.md ("References and referents").
 type Item struct {
 	Kind  Kind
 	ID    string
@@ -54,11 +64,27 @@ type Item struct {
 	Count int
 }
 
+// Source families name the family of surface a drag left. A family is one
+// reference form a note or file can appear in; the strings below are what
+// sources pass to Carries and zones list in Zone.SourceFamilies.
+const (
+	// FromTree is the sidebar's tree: a folder row, the place things land.
+	FromTree = "tree"
+	// FromOverview is a card on the vault's overview.
+	FromOverview = "overview"
+	// FromTabs is the tab strip: a tab is the reference's own form.
+	FromTabs = "tabs"
+	// FromSearch is a hit in a search's results, a projection of its query.
+	FromSearch = "search"
+)
+
 // Carried is the value a drag hands to a zone: the item, and the surface it
 // left. Origin lets a surface refuse its own rows (a folder cannot move into
-// itself, the tab strip cannot re-open the tab it is showing).
+// itself, the tab strip cannot re-open the tab it is showing); SourceFamilies
+// reads it to judge which reference form a drop point accepts.
 type Carried struct {
 	Item
+	// From is the source surface family, one of the From* constants.
 	From string
 }
 
@@ -68,6 +94,15 @@ type Carried struct {
 type Zone struct {
 	// Accepts lists the kinds that land here; empty takes every kind.
 	Accepts []Kind
+	// SourceFamilies lists the reference forms a zone takes, by the family
+	// the drag left ("tree", "overview", "tabs", "search"); empty takes
+	// every form. This is the mechanism behind the reference model's rule 2:
+	// a destructive referent action (trash) declares the families it trusts —
+	// its primary references, whose whole purpose is showing the referent
+	// itself — and a secondary reference (a tab, a search hit) dragged onto
+	// it is refused rather than reinterpreted. See docs/drag-and-drop.md,
+	// "References and referents".
+	SourceFamilies []string
 	// Refuse rejects an item the zone would otherwise take, as a folder that
 	// may not move into its own subtree.
 	Refuse func(Carried) bool
@@ -83,11 +118,28 @@ func (z Zone) Takes(c Carried) bool {
 	if z.Refuse != nil && z.Refuse(c) {
 		return false
 	}
+	if !takesFamily(z.SourceFamilies, c.From) {
+		return false
+	}
 	if len(z.Accepts) == 0 {
 		return true
 	}
 	for _, k := range z.Accepts {
 		if k == c.Kind {
+			return true
+		}
+	}
+	return false
+}
+
+// takesFamily reports whether from is one of the families a zone names; no
+// families named means every family.
+func takesFamily(families []string, from string) bool {
+	if len(families) == 0 {
+		return true
+	}
+	for _, f := range families {
+		if f == from {
 			return true
 		}
 	}
@@ -126,4 +178,26 @@ func Takes(el ui.Element, z Zone) (over bool) {
 		return true
 	}
 	return false
+}
+
+// Dropped reports whether el is taking a drop this frame without taking it,
+// so a zone can decide where the item lands before it asks. The value is
+// still there for Takes: reading it is a peek, not the drop.
+//
+// A surface whose preview is a promise uses this on the frame the pointer
+// lets go, to keep the place it already showed instead of reading the
+// release point a second time. The toolkit reports the drop to the build
+// after the release, which is the same frame the strip would otherwise
+// recompute the place in.
+func Dropped(el ui.Element) bool {
+	_, ok := ui.Drop[Carried](el)
+	return ok
+}
+
+// Over peeks at the item a drag is carrying over el this frame, whether or
+// not z would take it, so a surface can tell where the carry came from
+// before it decides to announce itself. Reading it draws nothing; it is the
+// same value Takes would hand to Drop.
+func Over(el ui.Element) (Carried, bool) {
+	return ui.DragOver[Carried](el)
 }

@@ -129,9 +129,11 @@ func TestToolbarDispatchesSearchNewSettingsAndAI(t *testing.T) {
 	}
 }
 
-func TestNewMenuDispatchesNewFolder(t *testing.T) {
+// The brand row carries one plus, not a split button; a folder is created
+// from the vault menu, where a vault-level action belongs.
+func TestVaultMenuDispatchesNewFolder(t *testing.T) {
 	tester, actions := render(t, testModel(), false)
-	if err := tester.Click("New menu"); err != nil {
+	if err := tester.Click("Switch vault"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.ChooseMenuItem("New folder"); err != nil {
@@ -235,22 +237,29 @@ func TestSidebarScrollsAsOnePage(t *testing.T) {
 	}
 }
 
-// TestBrandRowDropsTheNameRatherThanTruncateIt: the panel's opening width can
-// be narrower than the row's fixed parts plus the app's name. Every icon then
-// keeps its place and the logo alone carries the identity, instead of the name
-// trailing off into an ellipsis.
-func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
+// TestBrandRowFoldsTheNameWhenTheGapRunsOut: the name is kept while the row
+// can give it brandNameMinReadable between the pill and the action cluster.
+// The boundary is the gap arithmetic, not a panel width:
+//
+//	2*sidebarEdgePad() + brandPillFixed + actions + brandActionsGap + min
+//	12 + 58 + 56 + 8 + 48 = 182  (no assistant)
+//	12 + 58 + 84 + 8 + 48 = 210  (with the assistant button)
+//
+// At 213 without the assistant — the width the old 214 rule folded at — the
+// name now survives, and it only goes when the gap itself is under 48.
+func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 	for _, tc := range []struct {
 		width float32
 		ai    bool
 		named bool
 	}{
 		{268, false, true},
-		{214, false, true},
-		{213, false, false},
-		{268, true, true},
-		{246, true, true},
-		{245, true, false},
+		{216, false, true},
+		{213, false, true},
+		{199, false, true},
+		{198, false, false},
+		{227, true, true},
+		{226, true, false},
 	} {
 		model := testModel()
 		model.ShowAI = tc.ai
@@ -258,8 +267,8 @@ func TestBrandRowDropsTheNameRatherThanTruncateIt(t *testing.T) {
 		var rects brandRects
 		var texts []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(0, 10).Children(func() {
-				rects = brandRow(c, model, DefaultLabels(), func(Action) {})
+			ui.Column(c).Fill().Padding(0, sidebarEdgePad()).Children(func() {
+				rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
 			})
 		}, int(tc.width), 640, ui.TesterOptions{})
 		tt.Frame()
@@ -373,7 +382,7 @@ func TestNoteRowMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{locales.CommonOpen(), "-", locales.FilesRenameTitle(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -392,7 +401,7 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 		t.Fatalf("right click the folder: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.FilesRenameTitle(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
@@ -701,7 +710,7 @@ func TestTheBrandNamesTheVault(t *testing.T) {
 		var out []string
 		tt := ui.NewTesterWith(func(c *ui.Context) {
 			ui.Column(c).Fill().Padding(0, 10).Children(func() {
-				brandRow(c, model, Labels{}, func(Action) {})
+				brandRow(c, model, Labels{}, nil, func(Action) {})
 			})
 		}, 340, 60, ui.TesterOptions{})
 		tt.Frame()
@@ -724,7 +733,7 @@ func TestTheBrandIsOneGroup(t *testing.T) {
 	var rects brandRects
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, func(Action) {})
+			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 60, ui.TesterOptions{})
 	tt.Frame()
@@ -773,7 +782,7 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 	var rects brandRects
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, func(Action) {})
+			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 80, ui.TesterOptions{})
 	tt.Frame()
@@ -984,7 +993,9 @@ func TestEveryRowKeepsOneIconColumn(t *testing.T) {
 			t.Fatalf("row %q is missing", label)
 		}
 		y := int(rect.Y + rect.H/2)
-		page := img.RGBAAt(int(rect.X)+int(rect.W)-4, y)
+		// The row's fill now stops short of its trailing edge for the bar;
+		// sample the page in the row's own leading padding instead.
+		page := img.RGBAAt(int(rect.X)+4, y)
 		for x := int(rect.X) + 8; x < int(rect.X)+int(rect.W)-4; x++ {
 			c := img.RGBAAt(x, y)
 			if page.R-c.R > 20 || c.R-page.R > 20 || page.G-c.G > 20 || c.G-page.G > 20 {
@@ -1048,11 +1059,23 @@ func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTesterWith(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			treeRows(c, rows, nil, nil, nil, Labels{}, func(Action) {})
+			treeRows(c, rows, nil, nil, nil, nil, Labels{}, func(Action) {})
 		})
 	}, width, 200, ui.TesterOptions{})
 	tt.Frame()
 	return tt
+}
+
+// hoverTitle puts the pointer on a row so the marks it shows only on hover
+// appear, and frames once more so the row is drawn hovered.
+func hoverTitle(t *testing.T, tt *ui.Tester, title string) {
+	t.Helper()
+	box, ok := tt.Find(title)
+	if !ok {
+		t.Fatalf("row %q missing", title)
+	}
+	tt.Move(box.X+box.W/2, box.Y+box.H/2)
+	tt.Frame()
 }
 
 // A folder's count is the row's last word and keeps the content edge: what the
@@ -1061,6 +1084,7 @@ func TestAFolderRowShowsItsCountAtTheRightEdge(t *testing.T) {
 	tt := treeTester(t, []TreeRow{
 		{Path: "Projects", Title: "Projects", Directory: true, Expanded: true, Count: 3},
 	}, 320)
+	hoverTitle(t, tt, "Projects")
 
 	texts := tt.Texts()
 	if len(texts) == 0 || texts[len(texts)-1] != "3" {
@@ -1070,7 +1094,8 @@ func TestAFolderRowShowsItsCountAtTheRightEdge(t *testing.T) {
 	if !ok {
 		t.Fatalf("the count is missing; texts=%q", texts)
 	}
-	// The panel pads 10 and the row pads 8 for its contents.
+	// The panel pads 10 and the row pads 8; the count carries its own 4 inside
+	// its box, so its ink ends a further 4 in.
 	const want = 320 - 10 - 8
 	if right := count.X + count.W; diff(right, want) > 1 {
 		t.Fatalf("the count ends at %.1f, want %.1f", right, float32(want))
@@ -1097,12 +1122,14 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 	tt := treeTester(t, []TreeRow{
 		{Path: "Long", Title: long, Directory: true, Count: 12},
 	}, 220)
+	hoverTitle(t, tt, long)
 
 	count, ok := tt.Find("12")
 	if !ok {
 		t.Fatalf("the count fell off the row; texts=%q", tt.Texts())
 	}
-	// The panel pads 10 and the row pads 8, even when the title is oversized.
+	// The panel pads 10 and the row pads 8, even when the title is oversized;
+	// the count's own 4 sits inside its box.
 	if right := count.X + count.W; diff(right, 220-10-8) > 1 {
 		t.Fatalf("the count ends at %.1f, want the content edge %.1f", right, float32(220-10-8))
 	}
@@ -1120,6 +1147,10 @@ func TestALongFolderTitleYieldsToTheCount(t *testing.T) {
 // appearances, which chaining another Alpha onto SidebarIcon did not. The
 // footer's settings mark is the same rank, and used to be muted text with an
 // alpha on it until it landed under the floor.
+// minCountContrast is how faint a row's count may be: the reference's is about
+// 1.9:1, so the floor sits just under it rather than at the 4.5:1 a label owes.
+const minCountContrast = 1.7
+
 func TestQuietGlyphsStayReadable(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dark=%v", dark), func(t *testing.T) {
@@ -1142,6 +1173,11 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			}
 			// Bare band left of the panel's padding, beside the row.
 			band := quietLuminance(img.RGBAAt(2, int(row.Y+row.H/2)))
+			// The count is a hover mark now, so the row has to be under the
+			// pointer before it is drawn.
+			tt.Move(row.X+row.W/2, row.Y+row.H/2)
+			tt.Frame()
+			img = tt.Image()
 			count, ok := tt.Find("3")
 			if !ok {
 				t.Fatalf("folder count missing; texts=%q", tt.Texts())
@@ -1155,15 +1191,20 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 			glyphs := []struct {
 				name string
 				rect ui.Rect
+				// floor is this mark's own contrast floor: a glyph that says
+				// what a row is has to be read, while a count is a hint of
+				// weight and the reference keeps it near 1.9:1. The floor is
+				// still a test so the number cannot drift to invisible.
+				floor float64
 			}{
-				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}},
-				{"count", count},
-				{"footer settings", settings},
+				{"chevron", ui.Rect{X: row.X, Y: row.Y, W: rowSlot, H: row.H}, 4.5},
+				{"count", count, minCountContrast},
+				{"footer settings", settings, 4.5},
 			}
 			for _, glyph := range glyphs {
 				ink := quietInk(img, glyph.rect, dark)
-				if ratio := quietContrast(quietLuminance(ink), band); ratio < 4.5 {
-					t.Fatalf("%s: the ink furthest from the band has %.2f:1, want at least 4.5:1", glyph.name, ratio)
+				if ratio := quietContrast(quietLuminance(ink), band); ratio < glyph.floor {
+					t.Fatalf("%s: the ink furthest from the band has %.2f:1, want at least %.1f:1", glyph.name, ratio, glyph.floor)
 				}
 			}
 		})
@@ -1263,7 +1304,7 @@ func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
 	}
 	tester.Frame()
 	for _, item := range tester.Menu() {
-		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRename() {
+		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRenameEverywhere() {
 			t.Fatalf("tree row menu offers a type display entry: %q", tester.Menu())
 		}
 	}
@@ -1273,14 +1314,14 @@ func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
 // typed action; the renderer never stores anything itself.
 func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 	model := testModel()
-	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
 	field, ok := tester.Access(locales.SidebarTypeRename())
 	if !ok || field.Value != "Bets" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Bets; texts=%v", field, ok, tester.Texts())
 	}
 	tester.Key(0, ui.KeyEnter)
-	want := []Action{{Kind: CommitTypeRename, CollectionID: "projects", Label: "Bets"}}
+	want := []Action{{Kind: CommitRename, CollectionID: "projects", Label: "Bets"}}
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
@@ -1289,10 +1330,10 @@ func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 // TestTypeRenameFieldCancelsOnEscape: Escape drops the draft.
 func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 	model := testModel()
-	model.TypeEdit = &TypeEdit{CollectionID: "projects", Draft: "Bets"}
+	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
 	tester.Key(0, ui.KeyEscape)
-	want := []Action{{Kind: CancelTypeRename, CollectionID: "projects"}}
+	want := []Action{{Kind: CancelRename, CollectionID: "projects"}}
 	if !reflect.DeepEqual(*actions, want) {
 		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
@@ -1525,4 +1566,63 @@ func pixelDistance(a, b color.RGBA) int {
 		return v
 	}
 	return diff(int(a.R)-int(b.R)) + diff(int(a.G)-int(b.G)) + diff(int(a.B)-int(b.B))
+}
+
+// TestADropOnArchiveOrTypeRowAsksForTheBusinessAction: the archive and type
+// rows take a carried note, and the drop becomes one action each — archive
+// writes the note's own field, the type row assigns its own type. Inbox and
+// All notes take nothing yet.
+func TestADropOnArchiveOrTypeRowAsksForTheBusinessAction(t *testing.T) {
+	tester, actions := render(t, testModel(), false)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tester.Find(label)
+		if !ok {
+			t.Fatalf("row %q missing; texts=%v", label, tester.Texts())
+		}
+		return rect
+	}
+	source := find("Day one")
+	archive := find("Archive")
+	project := find("Projects")
+	inbox := find("Inbox")
+
+	dragOver(tester, source.X+40, source.Y+source.H-2, archive.X+40, archive.Y+14)
+	tester.Frame()
+	tester.Release(archive.X+40, archive.Y+14)
+	tester.Frame()
+
+	dragOver(tester, source.X+40, source.Y+source.H-2, project.X+40, project.Y+14)
+	tester.Frame()
+	tester.Release(project.X+40, project.Y+14)
+	tester.Frame()
+
+	var got []Action
+	for _, action := range *actions {
+		if action.Kind == ArchiveNote || action.Kind == AssignType {
+			got = append(got, action)
+		}
+	}
+	want := []Action{
+		{Kind: ArchiveNote, Path: "Journal/Day one.md"},
+		{Kind: AssignType, Path: "Journal/Day one.md", CollectionID: "projects", Label: "Projects"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the drops asked for %+v, want %+v", got, want)
+	}
+
+	// Inbox takes no drop: dragging there asks for nothing new.
+	dragOver(tester, source.X+40, source.Y+source.H-2, inbox.X+40, inbox.Y+14)
+	tester.Frame()
+	tester.Release(inbox.X+40, inbox.Y+14)
+	tester.Frame()
+	got = got[:0]
+	for _, action := range *actions {
+		if action.Kind == ArchiveNote || action.Kind == AssignType {
+			got = append(got, action)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the inbox drop asked for %v, want only the first two drops", got)
+	}
 }

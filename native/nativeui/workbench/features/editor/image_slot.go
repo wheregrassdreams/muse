@@ -360,9 +360,10 @@ func (e *Editor) paintSlotOutline(slot ui.Rect) {
 	}, true)
 }
 
-// paintPictureSlot paints the picture block's slot: its surface, its selection
-// tint and, when the block selection picked it, its outline.
-func (e *Editor) paintPictureSlot(slot ui.Rect, selected bool) {
+// paintSlot paints a slot: its recessed surface, its selection tint and, when
+// the block selection picked it, its outline. Every slot wears one chrome,
+// whether it holds a picture or a table's raw source.
+func (e *Editor) paintSlot(slot ui.Rect, selected bool) {
 	e.paintSlotSurface(slot, selected)
 	if selected {
 		e.paintSlotOutline(slot)
@@ -395,7 +396,7 @@ func (e *Editor) paintPictureEnteredSlot(l *leaf) {
 	if !ok {
 		return
 	}
-	e.paintPictureSlot(e.painterBox(slot), e.blockSelected(l))
+	e.paintSlot(e.painterBox(slot), e.blockSelected(l))
 }
 
 // paintPictureEnteredPicture draws the picture below the open Markdown line at
@@ -457,9 +458,5 @@ func (e *Editor) tableSourceSlot(l *leaf, v *leafView) ui.Rect {
 // surface, the accent tint and, when the block is picked, the outline. A
 // selected table is a selected block, whether it shows its grid or its source.
 func (e *Editor) paintTableSourceSlot(l *leaf, v *leafView) {
-	slot, selected := e.painterBox(e.tableSourceSlot(l, v)), e.blockSelected(l)
-	e.paintSlotSurface(slot, selected)
-	if selected {
-		e.paintSlotOutline(slot)
-	}
+	e.paintSlot(e.painterBox(e.tableSourceSlot(l, v)), e.blockSelected(l))
 }

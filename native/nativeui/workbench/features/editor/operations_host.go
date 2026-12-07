@@ -100,14 +100,15 @@ func (e *Editor) NavigateToOffset(off int, align layout.PageJumpAlignment) {
 	defer e.paintMu.Unlock()
 	e.clearTableSelectionSession()
 	e.dropPhantom()
-	off = max(0, min(off, len(e.Source())))
+	off = e.clampToBody(max(0, min(off, len(e.Source()))))
 	// Expand against the requested source offset before normalizing. A folded
 	// virtual layout can normalize hidden text to its visible heading edge.
 	e.expandFoldsAt(off)
 	off = e.normalize(off, 1)
 	e.setSessionSelection(off, off)
 	e.scrollTo, e.hasScrollTo = off, true
-	e.pageJump, e.pageJumpAlign = true, align
+	e.pageJump, e.pageJumpFrame = true, e.frame
+	e.pageJumpAlign = align
 	e.scrollCenter = align == layout.PageJumpCenter
 	e.scrollPlacement = 0
 	e.wantReveal = false
@@ -120,7 +121,7 @@ func (e *Editor) NavigateToOffset(off int, align layout.PageJumpAlignment) {
 func (e *Editor) NavigateToRange(start, end int) {
 	e.Select(start, end)
 	e.paintMu.Lock()
-	e.scrollTo, e.hasScrollTo = max(0, min(start, len(e.Source()))), true
+	e.scrollTo, e.hasScrollTo = e.clampToBody(max(0, min(start, len(e.Source())))), true
 	e.pageJump, e.pageJumpAlign = true, layout.PageJumpNearest
 	e.scrollCenter, e.scrollPlacement = false, 0
 	e.wantReveal = false

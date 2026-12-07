@@ -1,6 +1,10 @@
 package nativeui
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+
+	"muse/theme"
+)
 
 // These dimensions are part of the existing canvas design. Keep them in the
 // shell geometry while the app and editor surface are composed by separate
@@ -8,11 +12,11 @@ import "github.com/egoist/mygo/ui"
 const (
 	canvasPadding float32 = 8
 	cardBorder    float32 = 1
-	editorHeaderH float32 = 44
-	// titleBand is the strip the traffic lights live in. It stays 44 however
-	// far down the buttons are placed, so putting them on the tab strip's
-	// centre line does not grow the rows that keep clear of them.
-	titleBand float32 = 44
+	editorHeaderH float32 = theme.ChromeBand
+	// titleBand is the strip the traffic lights live in. It stays a chrome
+	// band however far down the buttons are placed, so putting them on the tab
+	// strip's centre line does not grow the rows that keep clear of them.
+	titleBand float32 = theme.ChromeBand
 )
 
 // editorHeader is retained as the narrow callback used by hosted image

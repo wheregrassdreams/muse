@@ -95,6 +95,8 @@ const (
 	TextOverlay
 	PolylineOverlay
 	LayoutOverlay
+	// IconOverlay draws a parsed SVG as a mask in Color, fitted to Bounds.
+	IconOverlay
 )
 
 // Overlay is a small immutable drawing instruction. Behind overlays are
@@ -110,6 +112,7 @@ type Overlay struct {
 	Text       ui.Span
 	MaxW       float32
 	Layout     TextLayout
+	Icon       *ui.SVG
 	X, Y       float32
 	Points     [][2]float32
 }

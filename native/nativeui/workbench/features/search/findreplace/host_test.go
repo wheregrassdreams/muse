@@ -1,6 +1,7 @@
 package findreplace
 
 import (
+	"strings"
 	"testing"
 
 	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
@@ -8,6 +9,7 @@ import (
 
 type fakeEditor struct {
 	source       string
+	bodyStart    int
 	highlights   []editfind.Match
 	selected     int
 	navigated    [2]int
@@ -17,6 +19,7 @@ type fakeEditor struct {
 }
 
 func (e *fakeEditor) Source() string { return e.source }
+func (e *fakeEditor) BodyStart() int { return e.bodyStart }
 func (e *fakeEditor) SetHighlights(matches []editfind.Match, selected int) {
 	e.highlights = append([]editfind.Match(nil), matches...)
 	e.selected = selected
@@ -80,5 +83,29 @@ func TestHostInvalidationRecomputesMatchesForSameSource(t *testing.T) {
 	host.Sync()
 	if len(editor.highlights) != 1 {
 		t.Fatalf("highlights after invalidation = %+v", editor.highlights)
+	}
+}
+
+// Replace-all must never rewrite the hidden frontmatter: the match list is
+// filtered at the body, and the replacement is applied to those ranges only.
+func TestHostReplaceAllLeavesTheHiddenFrontmatterAlone(t *testing.T) {
+	const block = "---\naliases: atlas\nstatus: atlas\n---\n"
+	source := block + "# Body\n\natlas body\n"
+	editor := &fakeEditor{source: source, bodyStart: len(block)}
+	host := NewHost(Options{Ports: Ports{Editor: editor}})
+	host.Apply(Action{Kind: QueryChanged, Query: "atlas"})
+	if got := host.Snapshot().Matches; len(got) != 1 {
+		t.Fatalf("matches = %+v, want only the body's", got)
+	}
+	host.Apply(Action{Kind: ReplacementChanged, Text: "x"})
+	host.Apply(Action{Kind: ReplaceAll})
+	if editor.allCalls != 1 {
+		t.Fatalf("replace-all calls = %d", editor.allCalls)
+	}
+	if !strings.HasPrefix(editor.source, block) {
+		t.Fatalf("the frontmatter was rewritten: %q", editor.source)
+	}
+	if !strings.HasSuffix(editor.source, "x body\n") {
+		t.Fatalf("the body was not replaced: %q", editor.source)
 	}
 }

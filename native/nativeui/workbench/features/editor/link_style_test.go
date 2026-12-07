@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -19,13 +20,13 @@ func TestExternalLinkIconStaysOutsideSourceMapping(t *testing.T) {
 	h := newHarness(t, src)
 	h.caretAt(0)
 	l := h.e.leaves[0]
-	if !strings.Contains(l.view.disp.text, "↗") {
-		t.Fatalf("external link has no inline marker: %q", l.view.disp.text)
+	if externalMarks(l.view.disp) != 1 {
+		t.Fatalf("external link has no inline mark: %q", l.view.disp.text)
 	}
 	from, to := strings.Index(src, "[网页]"), strings.Index(src, ")")+1
 	iconCount, iconAt := 0, -1
 	for _, p := range l.view.disp.pieces {
-		if strings.Contains(p.text, "↗") {
+		if p.obj != nil && p.obj.linkMark {
 			iconCount++
 			if p.kind != pDeco || p.s0 != p.s1 {
 				t.Fatalf("external icon occupies source bytes: %+v", p)
@@ -47,8 +48,8 @@ func TestExternalLinkIconStaysOutsideSourceMapping(t *testing.T) {
 			if inked == 0 {
 				t.Fatal("external icon has no rendered pixels in its inline geometry")
 			}
-			if p.span.Underline || p.span.DottedUnderline || p.span.Size >= h.e.lk.size {
-				t.Fatalf("external icon lost its compact, undecorated style: %+v", p.span)
+			if p.span.Underline || p.span.DottedUnderline {
+				t.Fatalf("external mark inherited the label's underline: %+v", p.span)
 			}
 		}
 	}
@@ -58,14 +59,14 @@ func TestExternalLinkIconStaysOutsideSourceMapping(t *testing.T) {
 	if got := l.view.disp.dispToSrc(iconAt, false) + l.lineStart; got != to {
 		t.Fatalf("icon maps to byte %d, want adjacent source boundary %d", got, to)
 	}
-	if got := strings.Count(l.view.disp.text, "↗"); got != 1 {
-		t.Fatalf("relative, heading, mailto or wiki links received an external icon: %q", l.view.disp.text)
+	if got := externalMarks(l.view.disp); got != 1 {
+		t.Fatalf("relative, heading, mailto or wiki links received an external mark: %q", l.view.disp.text)
 	}
 	h.shot("link-external-icon")
 	h.e.setSessionSelection(from, to)
 	h.frame()
-	if strings.Contains(h.e.leaves[0].view.disp.text, "↗") {
-		t.Fatalf("source-expanded link retained its decoration: %q", h.e.leaves[0].view.disp.text)
+	if externalMarks(h.e.leaves[0].view.disp) != 0 {
+		t.Fatalf("source-expanded link retained its mark: %q", h.e.leaves[0].view.disp.text)
 	}
 	if got, want := h.e.SelectedText(), src[from:to]; got != want {
 		t.Fatalf("selection=%q, want source bytes %q", got, want)
@@ -110,13 +111,13 @@ func TestWikiLinkResolverDistinguishesValidInvalidAndUnknown(t *testing.T) {
 			invalid := linkStyleAt(t, h.e, strings.Index(h.e.Source(), "失效"))
 			unknown := linkStyleAt(t, h.e, strings.Index(h.e.Source(), "未知"))
 			want := markdownui.InlineLinkColorFor(h.e.lk.accent, dark)
-			if valid.Color != want || !valid.Underline || valid.DottedUnderline {
-				t.Fatalf("valid wiki style=%+v, want regular linked underline %v", valid, want)
+			if valid.Color != want || valid.Underline || valid.DottedUnderline {
+				t.Fatalf("valid wiki style=%+v, want link ink and no rest underline %v", valid, want)
 			}
 			if !invalid.DottedUnderline || !invalid.Underline || invalid.Color == want {
 				t.Fatalf("invalid wiki style=%+v, want subdued dotted link", invalid)
 			}
-			if unknown.Color != want || !unknown.Underline || unknown.DottedUnderline {
+			if unknown.Color != want || unknown.Underline || unknown.DottedUnderline {
 				t.Fatalf("unknown wiki state was treated as invalid: %+v", unknown)
 			}
 			h.shot("link-states-" + name)
@@ -156,6 +157,9 @@ func TestWikiLinkResolverDistinguishesValidInvalidAndUnknown(t *testing.T) {
 func TestLinkHoverHighlightsOnlyCurrentLink(t *testing.T) {
 	const src = "[first](https://same.test) and [second](https://same.test)   tail"
 	h := newHarness(t, src)
+	// The caret must not sit in either link: a caret inside a link is a hover
+	// of its own, which the test below covers.
+	h.caretAt(len(src))
 	first := strings.Index(src, "first")
 	second := strings.Index(src, "second")
 	if got := linkStyleAt(t, h.e, first); got.Color == (ui.Color{}) {
@@ -166,6 +170,7 @@ func TestLinkHoverHighlightsOnlyCurrentLink(t *testing.T) {
 	beforeLines := h.e.leaves[0].view.layout.Lines()
 	h.e.hover(x, y)
 	h.frame()
+	settleLinkHover(h)
 	if h.e.Source() != beforeSource || h.e.Session.Selection().Anchor != beforeAnchor || h.e.Caret() != beforeCaret {
 		t.Fatalf("hover changed source or selection: source=%q anchor=%d caret=%d", h.e.Source(), h.e.Session.Selection().Anchor, h.e.Caret())
 	}
@@ -181,6 +186,7 @@ func TestLinkHoverHighlightsOnlyCurrentLink(t *testing.T) {
 	x, y = pointForSource(t, h.e, second+2)
 	h.e.hover(x, y)
 	h.frame()
+	settleLinkHover(h)
 	if h.e.Source() != beforeSource || h.e.Session.Selection().Anchor != beforeAnchor || h.e.Caret() != beforeCaret {
 		t.Fatalf("moving hover changed source or selection: source=%q anchor=%d caret=%d", h.e.Source(), h.e.Session.Selection().Anchor, h.e.Caret())
 	}
@@ -193,12 +199,14 @@ func TestLinkHoverHighlightsOnlyCurrentLink(t *testing.T) {
 	h.shot("link-hover-first")
 	h.e.hover(980, 680)
 	h.frame()
+	settleLinkHover(h)
 	if a, b := linkStyleAt(t, h.e, first), linkStyleAt(t, h.e, second); a.Color != b.Color {
 		t.Fatalf("link hover did not clear after leaving: first=%+v second=%+v", a, b)
 	}
 	x, y = pointForSource(t, h.e, strings.Index(src, "   tail")+1)
 	h.e.hover(x, y)
 	h.frame()
+	settleLinkHover(h)
 	if a, b := linkStyleAt(t, h.e, first), linkStyleAt(t, h.e, second); a.Color != b.Color {
 		t.Fatalf("link hover remained active in trailing paragraph whitespace: first=%+v second=%+v", a, b)
 	}
@@ -249,6 +257,7 @@ func TestLinkHoverRemainsReadableInDarkTheme(t *testing.T) {
 	x, y := pointForSource(t, h.e, strings.Index(src, "link")+1)
 	h.e.hover(x, y)
 	h.frame()
+	settleLinkHover(h)
 	sp := linkStyleAt(t, h.e, strings.Index(src, "link"))
 	if sp.Color == markdownui.InlineLinkColorFor(h.e.lk.accent, true) {
 		t.Fatal("dark-theme link hover did not change the current link")
@@ -256,6 +265,25 @@ func TestLinkHoverRemainsReadableInDarkTheme(t *testing.T) {
 	if contrast := contrastOn(sp.Color, ui.Transparent, theme.Background); contrast < 4.5 {
 		t.Fatalf("dark-theme hovered link contrast %.2f is too low", contrast)
 	}
+}
+
+// settleLinkHover advances the editor's 150 ms link lift to its end.
+func settleLinkHover(h *harness) {
+	for i := 0; i < 12; i++ {
+		h.tt.Advance(20 * time.Millisecond)
+		h.frame()
+	}
+}
+
+// externalMarks counts painted external marks in a display.
+func externalMarks(d display) int {
+	n := 0
+	for _, p := range d.pieces {
+		if p.obj != nil && p.obj.linkMark {
+			n++
+		}
+	}
+	return n
 }
 
 func linkStyleAt(t *testing.T, e *Editor, off int) ui.Span {
@@ -283,4 +311,32 @@ func pointForSource(t *testing.T, e *Editor, off int) (float32, float32) {
 	}
 	r := rects[0]
 	return l.x + l.view.tx + r.X + r.W/2, l.y + l.view.ty + r.Y + r.H/2
+}
+
+func TestCaretInsideALinkIsItsHover(t *testing.T) {
+	const src = "[one](note.md)   tail"
+	h := newHarness(t, src)
+	h.caretAt(len(src))
+	h.frame()
+	settleLinkHover(h)
+	base := linkStyleAt(t, h.e, strings.Index(src, "one"))
+	if base.Underline {
+		t.Fatalf("internal link at rest is underlined: %+v", base)
+	}
+	// The caret in the label is the reader standing in the link: it takes the
+	// hover ink and underline, with no pointer involved.
+	h.caretAt(strings.Index(src, "one") + 1)
+	h.frame()
+	settleLinkHover(h)
+	inside := linkStyleAt(t, h.e, strings.Index(src, "one"))
+	if inside.Color == base.Color || !inside.Underline {
+		t.Fatalf("caret in link = %+v, want hover ink and underline", inside)
+	}
+	// Leaving the link lowers it again.
+	h.caretAt(len(src))
+	h.frame()
+	settleLinkHover(h)
+	if after := linkStyleAt(t, h.e, strings.Index(src, "one")); after.Color != base.Color || after.Underline {
+		t.Fatalf("caret left link = %+v, want rest ink", after)
+	}
 }

@@ -188,3 +188,31 @@ func TestSnapshotCopiesAndApplySnapshot(t *testing.T) {
 		t.Fatalf("source file changed: %q, %v", disk, err)
 	}
 }
+
+// Full-text search reads the body. A note's own frontmatter values are
+// metadata, not prose: a query for them returns no hit, and every hit that
+// remains carries the offset of the real source.
+func TestSearchDoesNotMatchFrontmatter(t *testing.T) {
+	root := t.TempDir()
+	const src = "---\naliases:\n  - Hidden Alias\nstatus: hidden-status\n---\n# Atlas Overview\n\nBody token here.\n"
+	writeNote(t, root, "atlas.md", src)
+	idx := testIndex(t, root)
+	if got := idx.Query("Hidden Alias"); len(got) != 0 {
+		t.Fatalf("search matched an alias in the frontmatter: %#v", got)
+	}
+	if got := idx.Query("hidden-status"); len(got) != 0 {
+		t.Fatalf("search matched a field in the frontmatter: %#v", got)
+	}
+	if got := idx.Query("Body token"); len(got) != 1 || src[got[0].Start:got[0].End] != "Body token" {
+		t.Fatalf("body search = %#v", got)
+	}
+	doc := idx.docs["atlas.md"]
+	if doc.BodyStart != strings.Index(src, "# Atlas") {
+		t.Fatalf("BodyStart = %d, want %d", doc.BodyStart, strings.Index(src, "# Atlas"))
+	}
+	for _, m := range idx.Query("a") {
+		if m.Start < doc.BodyStart {
+			t.Fatalf("hit %#v starts inside the frontmatter", m)
+		}
+	}
+}

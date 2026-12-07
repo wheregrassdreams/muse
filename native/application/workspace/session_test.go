@@ -318,3 +318,60 @@ func workspaceInRoot(root string) domain.State {
 	)
 	return state
 }
+
+// TestRemapDocumentsCarriesEveryPaneAndRejectsEscapes: the session is the one
+// place a vault move rewrites open documents, so it must move every pane — a
+// split's hidden leaf included — keep cursor offsets, and refuse a remap that
+// would point the workspace at a file it does not own.
+func TestRemapDocumentsCarriesEveryPaneAndRejectsEscapes(t *testing.T) {
+	root := t.TempDir()
+	state := workspaceInRoot(root)
+	left := filepath.Join(root, "left.md")
+	right := filepath.Join(root, "right.md")
+	movedLeft := filepath.Join(root, "Archive", "left.md")
+	// Give the left pane a caret so the remap has something to preserve.
+	if !updatePane(&state.Tabs[0].Layout, "left", func(p *domain.Pane) { p.Document.CursorOffset = 12 }) {
+		t.Fatal("the split fixture lost its left pane")
+	}
+	session, err := NewSession(nil, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, relocations, err := session.RemapDocuments(func(path string) string {
+		if filepath.Clean(path) == left {
+			return movedLeft
+		}
+		return path
+	})
+	if err != nil {
+		t.Fatalf("RemapDocuments = %v", err)
+	}
+	wantRelocations := []DocumentRelocation{{TabID: "main", PaneID: "left", From: left, To: movedLeft}}
+	if !reflect.DeepEqual(relocations, wantRelocations) {
+		t.Fatalf("relocations = %+v, want %+v", relocations, wantRelocations)
+	}
+	if got.Tabs[0].Panes()[0].Document.Path != movedLeft || got.Tabs[0].Panes()[0].Document.CursorOffset != 12 {
+		t.Fatalf("left pane = %+v, want the moved path with its caret", got.Tabs[0].Panes()[0])
+	}
+	if got.Tabs[0].Panes()[1].Document.Path != right {
+		t.Fatalf("right pane = %+v, want it untouched", got.Tabs[0].Panes()[1])
+	}
+	if snapshot := session.Snapshot(); !reflect.DeepEqual(snapshot, got) {
+		t.Fatalf("session snapshot = %+v, want the returned state %+v", snapshot, got)
+	}
+
+	// A remap that leaves the vault, and one that erases the path, both leave
+	// the session exactly as it was: the caller closes the tab instead.
+	for name, remap := range map[string]func(string) string{
+		"outside": func(string) string { return filepath.Join(filepath.Dir(root), "outside.md") },
+		"empty":   func(string) string { return "" },
+	} {
+		if _, _, err := session.RemapDocuments(remap); err == nil {
+			t.Fatalf("%s remap was accepted", name)
+		}
+		if snapshot := session.Snapshot(); !reflect.DeepEqual(snapshot, got) {
+			t.Fatalf("%s remap changed the session to %+v", name, snapshot)
+		}
+	}
+}

@@ -20,14 +20,11 @@ func (a *App) openNoteInTab(path string) {
 	if a == nil || strings.TrimSpace(path) == "" {
 		return
 	}
-	// The tree and the open dialog hand both notes and media to this
-	// transition: an image belongs to the image document, never to a text
-	// pane, and anything Muse cannot show as text is refused rather than
-	// loaded into the editor as bytes.
+	// The tree, search and the overview hand both notes and media to this
+	// transition. An image opens the same way a note does: one durable tab
+	// whose body is the image document.
 	if doctypes.IsImagePath(path) {
-		a.homeVisible = false
-		a.markRecent(path)
-		a.openImageDocument(path, true)
+		a.openImageInTab(path)
 		return
 	}
 	if err := a.validateTextSource(path); err != nil {
@@ -40,13 +37,6 @@ func (a *App) openNoteInTab(path string) {
 	a.captureNavigationPosition()
 	a.homeVisible = false
 	a.markRecent(path)
-	// An image is not a note: the sidebar's tree lists every file in the
-	// vault, so a click on one has to reach the image viewer instead of the
-	// text surface, whose session cannot hold its bytes.
-	if doctypes.IsImagePath(path) {
-		a.openImageDocument(path, true)
-		return
-	}
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
 		// Opening a note that already has a tab still changes the document the
@@ -60,12 +50,63 @@ func (a *App) openNoteInTab(path string) {
 		return
 	}
 	// The initial blank pane (and an untitled note) is a scratch surface; the
-	// first real open promotes it instead of leaving an empty tab behind.
-	if a.documentPath() == "" && a.documentSource() == "" {
+	// first real open promotes it instead of leaving an empty tab behind. An
+	// image pane is not blank even though it has no note editor: it owns a
+	// picture, and the note opens in a tab of its own.
+	if a.activePaneIsBlank() {
 		a.requestOpen(path)
 		return
 	}
 	a.createTabForPath(path)
+}
+
+// openImageInTab applies the tab rules to a picture: its existing tab comes
+// forward, a blank workspace is promoted, and every other open gets a new tab
+// whose pane is the image document. Opening the same path twice therefore
+// focuses the first tab rather than duplicating it.
+func (a *App) openImageInTab(path string) {
+	if a == nil || strings.TrimSpace(path) == "" {
+		return
+	}
+	a.captureNavigationPosition()
+	a.homeVisible = false
+	a.markRecent(path)
+	if tabID, paneID, ok := a.tabForPath(path); ok {
+		a.activateTabPane(tabID, paneID)
+		a.selectedPath = path
+		a.recordNavigation(path)
+		a.invalidate()
+		return
+	}
+	if a.workspaceSession == nil || a.workspaceHost == nil {
+		return
+	}
+	if a.activePaneIsBlank() {
+		a.openInFocusedPane(path)
+		return
+	}
+	a.createTabForPath(path)
+}
+
+// activePaneIsBlank reports whether the workspace still shows its scratch
+// surface: no note path, no edited source, and no path in the active tab's
+// pane. It is the image sibling of openNoteInTab's documentPath check, and it
+// never mistakes an image tab or a dirty untitled note for the blank pane.
+func (a *App) activePaneIsBlank() bool {
+	if a == nil {
+		return false
+	}
+	if a.documentPath() != "" || a.documentSource() != "" {
+		return false
+	}
+	if a.workspaceState.ActiveTab == "" {
+		return true
+	}
+	tab, ok := a.tabByID(a.workspaceState.ActiveTab)
+	if !ok {
+		return false
+	}
+	return panePath(tab, tab.ActivePaneID) == ""
 }
 
 func (a *App) tabForPath(path string) (workspace.TabID, workspace.PaneID, bool) {
@@ -145,7 +186,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 				if a.windows != nil {
 					a.windows.Focus(handle)
 				}
-				a.selectedPath = a.documentPath()
+				a.selectedPath = a.activeDocumentPath()
 				a.invalidate()
 				return
 			}
@@ -168,7 +209,7 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 			if a.windows != nil {
 				a.windows.Focus(handle)
 			}
-			a.selectedPath = a.documentPath()
+			a.selectedPath = a.activeDocumentPath()
 			a.invalidate()
 			return
 		}
@@ -207,7 +248,7 @@ func (a *App) restoreActiveTab() {
 	}
 	a.workspaceState = a.workspaceSession.Snapshot()
 	a.activePane = plan.ActivePane
-	a.selectedPath = a.documentPath()
+	a.selectedPath = a.activeDocumentPath()
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	_ = a.workspaceRestorer.Persist(a.workspaceState)

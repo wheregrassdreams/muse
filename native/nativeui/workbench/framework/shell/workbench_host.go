@@ -8,10 +8,11 @@ import (
 type SurfaceRenderer func(*ui.Context)
 
 type ActionPorts struct {
-	SelectSurface func(Surface)
-	TogglePanel   func(open bool, width float32, surface Surface)
-	Geometry      func(open bool, width float32, surface Surface)
-	OpenSettings  func()
+	SelectSurface   func(Surface)
+	TogglePanel     func(open bool, width float32, surface Surface)
+	Geometry        func(open bool, width float32, surface Surface)
+	OpenSettings    func()
+	ToggleInspector func()
 }
 
 // Composition is the full view boundary between workbench and application.
@@ -22,9 +23,11 @@ type Composition struct {
 	Frame              func() Frame
 	Surfaces           map[Surface]SurfaceRenderer
 	RenderTabs         func(*ui.Context)
-	RenderCanvas       func(*ui.Context, ui.Rect, bool)
+	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color, float32)
+	RenderCanvas       func(*ui.Context, ui.Rect, PageSurface)
 	RenderEditorHeader func(*ui.Context)
 	RenderInspector    func(*ui.Context)
+	InspectorOpen      func() bool
 	RenderOverlays     func(*ui.Context, ui.Rect)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
@@ -46,9 +49,12 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 			}
 		},
 		RenderTabs:         composition.RenderTabs,
+		DrawEditorJoin:     composition.DrawEditorJoin,
 		RenderCanvas:       composition.RenderCanvas,
 		RenderEditorHeader: composition.RenderEditorHeader,
 		RenderInspector:    composition.RenderInspector,
+		InspectorOpen:      composition.InspectorOpen,
+		ToggleInspector:    composition.Actions.ToggleInspector,
 		RenderOverlays:     composition.RenderOverlays,
 		PanelWidth:         composition.PanelWidth,
 		ObserveInput:       composition.ObserveInput,
@@ -83,6 +89,10 @@ func (h *WorkbenchHost) dispatch(action Action) {
 	case OpenSettings:
 		if h.composition.Actions.OpenSettings != nil {
 			h.composition.Actions.OpenSettings()
+		}
+	case ToggleInspector:
+		if h.composition.Actions.ToggleInspector != nil {
+			h.composition.Actions.ToggleInspector()
 		}
 	}
 }
