@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/theme"
 )
 
@@ -156,4 +157,52 @@ func nearColor(a, b ui.Color, tolerance int) bool {
 		return d >= -tolerance && d <= tolerance
 	}
 	return near(a.R, b.R) && near(a.G, b.G) && near(a.B, b.B)
+}
+
+// TestArrowKeysMoveSelection covers the promise the placeholder makes: ↑/↓
+// move the highlight through the registry's quickopen.next/previous scope,
+// and the Ctrl+N/P aliases stay executable.
+func TestArrowKeysMoveSelection(t *testing.T) {
+	state := state{Open: true}
+	registry := keys.NewRegistryFor(keys.Darwin)
+	registry.MustRegister(keys.Binding{
+		ID: "quickopen.next", Chords: []keys.Chord{keys.MustParse("Down"), keys.MustParse("Ctrl+N")},
+		Scope: keys.ScopeQuickOpen, Owner: keys.OwnerExecutor, AllowBare: true, Repeat: keys.RepeatAllow,
+		Run: func() { state.Selected = min(state.Selected+1, 2) },
+	})
+	registry.MustRegister(keys.Binding{
+		ID: "quickopen.previous", Chords: []keys.Chord{keys.MustParse("Up"), keys.MustParse("Ctrl+P")},
+		Scope: keys.ScopeQuickOpen, Owner: keys.OwnerExecutor, AllowBare: true, Repeat: keys.RepeatAllow,
+		Run: func() { state.Selected = max(state.Selected-1, 0) },
+	})
+	if err := registry.Freeze(); err != nil {
+		t.Fatal(err)
+	}
+	keys.Use(registry)
+	defer keys.ResetForTest()
+
+	rows := testRows{{Path: "/a.md", Title: "A"}, {Path: "/b.md", Title: "B"}, {Path: "/c.md", Title: "C"}}
+	tester := ui.NewTester(func(c *ui.Context) {
+		Render(c, ViewModel{State: state, Rows: rows}, func(action Action) {
+			if action.Kind == MoveSelection {
+				state.Selected = action.Index
+			}
+		})
+	}, 800, 600)
+	tester.Frame()
+	tester.Key(0, ui.KeyDown)
+	tester.Frame()
+	if state.Selected != 1 {
+		t.Fatalf("Down selected %d, want 1", state.Selected)
+	}
+	tester.Key(0, ui.KeyUp)
+	tester.Frame()
+	if state.Selected != 0 {
+		t.Fatalf("Up selected %d, want 0", state.Selected)
+	}
+	tester.Key(ui.Ctrl, ui.KeyN)
+	tester.Frame()
+	if state.Selected != 1 {
+		t.Fatalf("Ctrl+N selected %d, want 1", state.Selected)
+	}
 }

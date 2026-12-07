@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/components/chrome"
 	"muse/nativeui/workbench/framework/components/grip"
+	keys "muse/nativeui/workbench/framework/keys"
 	appearance "muse/theme"
 )
 
@@ -441,7 +442,11 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 	panel.Width(visible).Background(panelBackground)
 	if visible > 0.5 {
 		panel.Children(func() {
-			ui.Column(c).Width(width).FillHeight().Opacity(min(visible/width, 1)).Children(func() {
+			// The focused panel's scope lives on this root: Escape closes the
+			// panel and returns to the editor, and it can only fire while the
+			// focus chain is inside the panel. The editor keeps its own Escape.
+			body := keys.BindElement(c, ui.Column(c).Width(width).FillHeight().Opacity(min(visible/width, 1)), keys.ScopePanel)
+			body.Children(func() {
 				if l.ports.RenderPanel != nil {
 					l.ports.RenderPanel(c, frame.Surface)
 				}

@@ -6,6 +6,7 @@ package quickopen
 import (
 	"github.com/egoist/mygo/ui"
 	"muse/locales"
+	keys "muse/nativeui/workbench/framework/keys"
 	"muse/theme"
 )
 
@@ -69,16 +70,25 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		return
 	}
 	t := c.Theme()
-	ui.Box(c).Fill().Background(ui.RGBA(0, 0, 0, 0.32)).Children(func() {
+	// The overlay's own scopes are declared on its root: ↑/↓ (and their
+	// Ctrl+N/P aliases) come from the registry's quickopen.next/previous
+	// entries, so the hint text, the cheat sheet and the keys agree.
+	root := keys.BindElement(c, ui.Box(c).Fill().Background(ui.RGBA(0, 0, 0, 0.32)), keys.ScopeQuickOpen)
+	root.Children(func() {
 		ui.Column(c).Width(560).Margin(110, ui.Auto, 0, ui.Auto).Radius(12).
 			Background(t.Background).Border(1, t.Border).
 			Shadow(0, 12, 32, -6, ui.RGBA(0, 0, 0, 0.28)).
 			Padding(10).Gap(8).Children(func() {
 			before := model.State.Query
 			query := before
-			ui.TextInput(c, &query).Placeholder(locales.QuickOpenPlaceholder()).Label(locales.QuickOpenTitle()).
-				AutoFocus().OnSubmit(func() { dispatch(Action{Kind: OpenSelection, Index: model.State.Selected}) }).
-				OnTextKey(func(k ui.TextKey) bool {
+			input := ui.TextInput(c, &query).Placeholder(locales.QuickOpenPlaceholder()).Label(locales.QuickOpenTitle()).
+				AutoFocus().OnSubmit(func() { dispatch(Action{Kind: OpenSelection, Index: model.State.Selected}) })
+			if !keys.Current().HasScope(keys.ScopeQuickOpen) {
+				// A package test renders the view without the composition
+				// root. Keep the historical Ctrl+N/P path only when no
+				// registry scope exists; production dispatches the one
+				// quickopen.next/previous binding.
+				input.OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || model.Rows == nil || model.Rows.Len() == 0 {
 						return false
 					}
@@ -90,6 +100,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 					dispatch(Action{Kind: MoveSelection, Index: index})
 					return true
 				})
+			}
 			if query != before {
 				dispatch(Action{Kind: QueryChanged, Query: query})
 			}
