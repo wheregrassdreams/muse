@@ -1,6 +1,6 @@
 # 统一键盘路由与按键呈现（设计提案）
 
-状态：**设计提案，未实现**。本文只描述目标模型、迁移顺序和验收方式；不在主工作树改产品代码。行号对应当前分支 `ui/redesign-20261128` 的 HEAD `5e6727d4`（`ui/redesign-20261128` 工作树另有图像链路的未提交改动，与本文无关）。
+状态：**设计已实现**（2026-12-07，分支 `design/keyboard-routing`）。本文保留目标模型与验收口径；文末「实现状态」记录落地范围、隐藏决策与延期项。行号对应当前分支 `ui/redesign-20261128` 的 HEAD `5e6727d4`（`ui/redesign-20261128` 工作树另有图像链路的未提交改动，与本文无关）。
 
 依据：`docs/input-coverage-audit.md`（2026-12-07，输入覆盖审计；该文件当前只在主工作树中，尚未提交，本分支只提交本文档）。审计的结论不是"少几个键"，而是"按键被登记在四个互不相认的地方，显示与执行没有共同事实源"。
 
@@ -749,6 +749,88 @@ type EditorShortcut struct {
 | G20 | 平台正确提示 | P0（命令面板 + tooltip） |
 | G22 | `⌘T` 新标签 | P1（行为变更，单独 PR） |
 | G25 | `⌥` 吞字符 | OwnerEditor 保持编辑器所有，不在本提案改 |
+
+---
+
+## 12. 实现状态（2026-12-07，branch `design/keyboard-routing`）
+
+### 12.1 已落地
+
+| 内容 | 位置 |
+|---|---|
+| 单一注册表、chord 解析/平台格式化、作用域/冲突检测、缺失 ID 记录 | `native/nativeui/workbench/framework/keys/{chord,registry,router,present}.go` |
+| 唯一应用级注册点；编辑器表镜像；冻结失败即启动失败 | `native/nativeui/shortcuts.go`；`native/nativeui/app.go` 的 `NewWithDependencies` 调用 `installKeyboardRegistry` |
+| 路由器安装 | `native/nativeui/view.go` 的 `renderWindow`：`applyUIZoom` + `routeWindowShortcuts`，随后才是 workbench 构建 |
+| 焦点快照 | `keyboardFocusSnapshot`：`hasModalKeyboardOwner` + palette + Quick Open；`FocusTakesText`；根 `ObserveInput` 的 IME 组合状态 |
+| 面板 Esc 作用域 | `workbench/framework/shell/app_layout.go` 的 `renderPanel` 用 `keys.BindElement(..., ScopePanel)` 包住面板根；`App.closePanelToEditor` 关闭面板并请求编辑器焦点 |
+| Quick Open `↑/↓` | `features/quickopen/view.go` 用 `ScopeQuickOpen` 绑定；`Controller.MoveSelection/Selection`；无注册表时保留旧的 `Ctrl+N/P` 回退 |
+| 编辑器快捷键表 | `features/editor/inputadapter/shortcut.go` 新增 `Shortcuts() []ShortcutSpec`，`Shortcut()` 改为遍历该表；组合根部镜像为 `OwnerEditor` 只显示条目 |
+| 原生菜单 | `nativeui/run.go` 拆出可测的 `nativeMenu()`；应用项 `Accelerator: keys.MenuAccelerator(id)`、`Click: a.invokeBinding(id)`；`⌘W` 由自定义 Close 项接管 |
+| 命令面板 | `features/commandpalette/catalog.go` 的 `HintID`；`runPaletteCommand` 优先走 `invokeBinding`；空 ID = 没有快捷键，显式事实 |
+| tooltip | 标签关闭、面板开关、查找输入、图片预览关闭、Mermaid 预览关闭；`keys.Tooltip(label, id)` |
+| 右键目标 | `input_production.go` 右键落点在选区外先移动光标；`virtual_view.go` 的链接/表格/块子菜单改读点击偏移 |
+| 不变量测试 | `keys/keys_test.go`、`nativeui/keyboard_routing_test.go`、`quickopen/view_test.go`、`findreplace/host_test.go` |
+
+### 12.2 已实现的快捷键（除既有 11 条菜单项外）
+
+| 键 | ID | 行为 |
+|---|---|---|
+| `⌘W` / `Ctrl+W` | `tabs.close` | 关闭当前标签；有窗口且已是最后一个标签时关窗（无窗口的 headless 环境落回首页） |
+| `⌘T` / `Ctrl+T` | `tabs.new` | 新建标签（有 vault 时新建文件，否则新建未命名文档） |
+| `⌃Tab` / `⌃⇧Tab` | `tabs.next` / `tabs.previous` | 标签循环，`RepeatAllow` |
+| `⌘G` / `⇧⌘G` | `find.next` / `find.previous` | 仅在查找面板打开时启用；与 Enter 共用 `Host.openMatch` |
+| `Enter`（查找输入） | — | 打开下一个匹配（`findreplace` 的 `OnSubmit`） |
+| `↑` / `↓`；`⌃N` / `⌃P` | `quickopen.next` / `quickopen.previous` | Quick Open 选择移动 |
+| `Esc`（面板内） | `panel.escape` | 关闭面板并把焦点交回编辑器；编辑器聚焦时 Esc 仍归编辑器 |
+| `⌘⇧E`；`⇧⌘L`（隐藏别名） | `panel.files.toggle` | 开关文件面板；菜单只显示 `⌘⇧E` |
+| `⌘⇧=` / `⌘⇧-` / `⌘⇧0` | `view.zoom-in/out/reset` | 窗口内容缩放（0.5–3×） |
+| `⌘,` 等菜单项 | 见注册表 | 菜单、键盘、命令面板共用同一 `Run` |
+
+### 12.3 对 5 个待决策项采用的默认值
+
+1. **编辑器键进原生菜单栏**：选 A。`OwnerEditor` 只在 tooltip/命令面板/速查表/右键菜单显示；原生菜单完全不挂这些加速键。`TestEveryMenuAcceleratorHasBinding` 明确拒绝编辑器绑定取得菜单加速键。
+2. **面板 Esc 的焦点语义**：统一为「关闭/收起当前面板并回编辑器」，由 `closePanelToEditor` 实现；编辑器焦点时面板 Esc 绑定不在焦点链上，因此不会误触。
+3. **文件面板键**：`⌘⇧E` 为唯一显示键与菜单加速键；`⇧⌘L` 作为 `Hidden` 别名保留一版，可执行但不参与任何显示。文档 `docs/directory-tree-interactions.md` 无需改动。
+4. **注册表作用域**：进程级单例 `keys.Use/Current` + `ResetForTest`；每窗口一个 `Router`，注册表共享。没有多 vault 隔离需求。
+5. **Quick Open 宿主**：仍由 `hosting.Manager` 以 `ModalOverlay` 渲染在同一 `ui.Context`；`OverlayOpen` 快照暂停窗口级绑定，作用域绑定挂在 overlay 根元素上。
+
+### 12.4 延期项（未在本分支实现）
+
+- 编辑器键以「选项 B」进原生菜单栏（执行权转移）；需要逐键上下文回归。
+- 文件树键盘接线（`↑↓`、`F2`、`Delete`、`⌘A/C/X/V` 等）与树焦点模型；本分支只实现 `⌘⇧E` 面板开关。
+- `⇧⌘T` 重开已关闭标签（需要关闭历史）。
+- `⌘⇧C` 复制为 Markdown；`⌘⇧V` 已有编辑器处理。
+- 中键关标签、双击空标签条新建、`⌘`+单击在新标签打开、标签固定。
+- 文档级缩放（`⌘=`/`⌘-`/`⌘0` 与编辑器标题键冲突）；本分支改用 UI 缩放 `⌘⇧=` 等。
+- Vim/Helix 多键序列进入注册表；序列匹配器仍归 `interactions/keybindings`。
+- Split pane 的作用域扩展；依赖 split 功能本身。
+- 快捷键速查表 UI；当前只保留 registry 的 `Group/Order` 元数据，未新增面板。
+
+### 12.5 开放产品问题
+
+- 官网首页仍写 `⌘O` = 快速打开；应用内 `⌘O` 固定为工作区搜索（`app_test.go` 的既有断言）。注册表能统一显示，但产品语义仍需决定：改官网文案还是改应用。
+- 平台归一化后 `⌃N/P` 在 Windows/Linux 与 `⌘N/P` 同形；当前用「Quick Open 焦点作用域更近」的 `PrecedenceNote` 解决冲突检测，未改实际按键。
+- `⌘W` 在最后一个标签时关窗：生产窗口按浏览器约定关窗；headless 测试无窗口时落回首页。多窗口场景下「哪个窗口最后关闭」仍需产品确认。
+- UI 缩放是全局窗口偏好，未持久化；是否按窗口/按文档记忆待定。
+
+### 12.6 验证
+
+```sh
+# 新包
+cd native && GOWORK=<worktree-local go.work> CGO_ENABLED=0 go test ./nativeui/workbench/framework/keys/ -count=1
+
+# 受影响的 feature 包
+CGO_ENABLED=0 go test ./nativeui/workbench/features/editor/inputadapter/ \
+  ./nativeui/workbench/features/quickopen/ ./nativeui/workbench/features/commandpalette/ \
+  ./nativeui/workbench/features/search/findreplace/ -count=1
+
+# 组合根：不变量 + 端到端
+CGO_ENABLED=0 go test ./nativeui/ -run 'TestEveryMenuAccelerator|TestNoUnknownDisplayIDs|TestPaletteHintsResolve|TestTooltipHintsResolve|TestEditorTableMatchesRegistry|TestMenuAndKeyboardInvokeTheSameHandler|TestEditorFirstNoDoubleDispatch|TestTypingLetterDoesNotFireBinding|TestEscapeClosesPanelAndReturnsToEditor|TestPanelFilesChord|TestNoLiteralHintsInUI|TestShortcutDisplayProjection|TestCmdWClosesActiveTab|TestCtrlTabCyclesTabs' -count=1
+```
+
+环境说明：本工作树的 `go.work` 指向较旧的本地 MyGo 快照（`muse-redesign/native/.mygo/deps/mygo-src`），分支代码需要主工作树当前使用的 `muse-lab-inset-scale/native/.mygo/deps/mygo-src`。验证时用临时 `GOWORK` 指向同一份源码，不修改主工作树，也不把 `go.work` 改动带进本分支。
+
+既存失败（与本分支无关，已在 HEAD `10d4c8c3` 的干净 worktree 复现）：`TestTabPreviewIsThePagesOwnFrame`、`TestTabPreviewMatFramesThePage`、`TestTheSourceWindowKeepsShowingTheTornOutNote`、`TestTwoWindowsShowDifferentNotesOfOneVault`、`TestClosingOneWindowLeavesTheOtherAlone`；`inputadapter` 的 `TestKeyEventMapsLogicalKeysAndModifiers` 亦为既存失败（`Repeat:true` 期望值）。
 
 ---
 
