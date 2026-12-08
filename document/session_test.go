@@ -42,7 +42,7 @@ func TestSessionDebouncesAutosaveAndTracksGeneration(t *testing.T) {
 	if session.CompleteSave(document.SaveResult{Request: request}, "notes/a.md") {
 		t.Fatal("stale save completion was accepted after switching documents")
 	}
-	if got := session.Snapshot(); got.Saving {
+	if got := session.Snapshot(); got.Phase != document.SaveIdle || got.InFlight != nil {
 		t.Fatalf("new session remained marked saving after switch: %+v", got)
 	}
 }
@@ -81,7 +81,7 @@ func TestSessionMetadataPatchDuringSaveQueuesOneFollowup(t *testing.T) {
 	session.MetadataChanged(now.Add(2 * time.Second))
 	state := session.Snapshot()
 	want := now.Add(document.MetadataUpdateDelay + time.Second + document.AutosaveDelay)
-	if !state.AutosaveDue.Equal(want) || !state.Saving || !state.HasInFlight || state.InFlight != request {
+	if !state.AutosaveDue.Equal(want) || state.Phase != document.SaveInFlight || state.InFlight == nil || *state.InFlight != request {
 		t.Fatalf("system patch during save state = %+v, want one follow-up at %v", state, want)
 	}
 }
@@ -112,7 +112,7 @@ func TestSessionPublishesAsyncSaveResults(t *testing.T) {
 			t.Fatal("current save result was rejected")
 		}
 		state := session.Snapshot()
-		if state.Saving || state.Revision != result.Note.Revision || state.BaseSource != "after" {
+		if state.Phase != document.SaveIdle || state.InFlight != nil || state.Revision != result.Note.Revision || state.BaseSource != "after" {
 			t.Fatalf("completed state = %+v", state)
 		}
 	case <-time.After(time.Second):
@@ -142,7 +142,7 @@ func TestSessionAcceptsSaveCompletionWhenBufferAdvancedInFlight(t *testing.T) {
 		t.Fatal("matching save completion was rejected after the buffer advanced")
 	}
 	state := session.Snapshot()
-	if state.Saving || state.Revision != result.Note.Revision || state.BaseSource != request.Source {
+	if state.Phase != document.SaveIdle || state.InFlight != nil || state.Revision != result.Note.Revision || state.BaseSource != request.Source {
 		t.Fatalf("completed state did not advance the durable baseline: %+v", state)
 	}
 	if state.AutosaveDue.IsZero() {
@@ -268,7 +268,7 @@ func TestSessionCloseInvalidatesClaimedSave(t *testing.T) {
 		t.Fatalf("closed session save result=%+v disk=%q", result, data)
 	}
 	state := session.Snapshot()
-	if state.Saving || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero() {
+	if state.Phase != document.SaveIdle || state.InFlight != nil || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero() {
 		t.Fatalf("closed session retained pending work: %+v", state)
 	}
 }
@@ -440,5 +440,110 @@ func TestEnsureCreatedAtPreservesAuthoredTimestampOrAddsFallback(t *testing.T) {
 	updated, createdAt, err = document.EnsureCreatedAt("# body", fallback)
 	if err != nil || createdAt != fallback.Format(time.RFC3339Nano) || !strings.Contains(updated, createdAt) {
 		t.Fatalf("fallback created_at result=%q value=%q error=%v", updated, createdAt, err)
+	}
+}
+
+func TestSessionStatePhaseTracksInFlightAndDeferredPayload(t *testing.T) {
+	session := document.NewSession(nil, nil, nil, nil)
+	path := "notes/a.md"
+	session.Open(path, "before")
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	session.Changed(now)
+	session.ClearMetadataDeadline()
+	request, ok := session.BeginSave(path, "after", true, now.Add(document.AutosaveDelay))
+	if !ok {
+		t.Fatal("save request was not claimed")
+	}
+
+	state := session.Snapshot()
+	if state.Phase != document.SaveInFlight || state.InFlight == nil || *state.InFlight != request || !state.Consistent() {
+		t.Fatalf("in-flight state = %+v, want request %+v", state, request)
+	}
+	if !state.Saving || !state.HasInFlight || state.HasDeferred {
+		t.Fatalf("in-flight derived mirrors = %+v", state)
+	}
+	// A snapshot must not alias the session's claimed request.
+	state.InFlight.Source = "mutated"
+	if again := session.Snapshot(); again.InFlight == nil || again.InFlight.Source != "after" {
+		t.Fatalf("snapshot aliased the session's in-flight request: %+v", again.InFlight)
+	}
+
+	external := document.NewRecord(path, "external", document.RevisionOf("external"))
+	if !session.DeferExternal(external) {
+		t.Fatal("external revision was not deferred during the in-flight save")
+	}
+	state = session.Snapshot()
+	if state.Phase != document.SaveInFlight || state.Deferred == nil || *state.Deferred != external || !state.Consistent() {
+		t.Fatalf("deferred-in-flight state = %+v", state)
+	}
+	state.Deferred.Source = "mutated deferred"
+	if again := session.Snapshot(); again.Deferred == nil || again.Deferred.Source != "external" {
+		t.Fatalf("snapshot aliased the session's deferred note: %+v", again.Deferred)
+	}
+	if note, ok := session.TakeDeferredExternal(); ok || note != (document.Record{}) {
+		t.Fatalf("deferred note was released while a save was in flight: %+v", note)
+	}
+
+	result := document.SaveResult{
+		Request: request,
+		Note:    document.NewRecord(path, "after", document.RevisionOf("after")),
+	}
+	wrongPath := document.SaveResult{Request: request, Note: result.Note}
+	if session.CompleteSave(wrongPath, "notes/other.md") {
+		t.Fatal("completion for another path was accepted")
+	}
+	wrongRequest := request
+	wrongRequest.Source = "other"
+	if session.CompleteSave(document.SaveResult{Request: wrongRequest, Note: result.Note}, path) {
+		t.Fatal("completion for another request was accepted")
+	}
+	if state := session.Snapshot(); state.Phase != document.SaveInFlight {
+		t.Fatalf("rejected completions changed the phase: %+v", state)
+	}
+	if !session.CompleteSave(result, path) {
+		t.Fatal("matching save completion was rejected")
+	}
+	state = session.Snapshot()
+	if state.Phase != document.SaveDeferring || state.InFlight != nil || state.Deferred == nil || !state.Consistent() {
+		t.Fatalf("deferring state = %+v", state)
+	}
+	if state.Saving || state.HasInFlight || !state.HasDeferred {
+		t.Fatalf("deferring derived mirrors = %+v", state)
+	}
+
+	note, ok := session.TakeDeferredExternal()
+	if !ok || note != external {
+		t.Fatalf("taken deferred note = %+v, ok=%t, want %+v", note, ok, external)
+	}
+	state = session.Snapshot()
+	if state.Phase != document.SaveIdle || state.InFlight != nil || state.Deferred != nil || !state.Consistent() {
+		t.Fatalf("idle state after taking the deferred note = %+v", state)
+	}
+}
+
+func TestSessionStateRejectsInconsistentPhasePayloads(t *testing.T) {
+	request := document.SaveRequest{Path: "notes/a.md"}
+	note := document.NewRecord("notes/a.md", "disk", document.RevisionOf("disk"))
+	for _, state := range []document.SessionState{
+		{},
+		{Phase: document.SaveInFlight, InFlight: &request},
+		{Phase: document.SaveDeferring, Deferred: &note},
+	} {
+		if !state.Consistent() {
+			t.Fatalf("valid state reported inconsistent: %+v", state)
+		}
+	}
+	for _, state := range []document.SessionState{
+		{Phase: document.SaveInFlight},
+		{Phase: document.SaveDeferring},
+		{Phase: document.SaveDeferring, InFlight: &request},
+		{Phase: document.SaveDeferring, InFlight: &request, Deferred: &note},
+		{Phase: document.SaveIdle, InFlight: &request},
+		{Phase: document.SaveIdle, Deferred: &note},
+		{Phase: document.SavePhase(200)},
+	} {
+		if state.Consistent() {
+			t.Fatalf("illegal phase/payload combination was accepted: %+v", state)
+		}
 	}
 }

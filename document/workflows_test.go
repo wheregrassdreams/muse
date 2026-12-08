@@ -29,9 +29,12 @@ func (e *workflowEditing) StartSave(SaveRequest)                   {}
 func (e *workflowEditing) CompleteSave(SaveResult) bool            { return false }
 func (e *workflowEditing) InvalidatePendingSave(key string) (SaveResult, bool, error) {
 	e.state.Generation++
+	e.state.Phase = SaveIdle
+	e.state.InFlight = nil
+	e.state.Deferred = nil
 	e.state.Saving = false
 	e.state.HasInFlight = false
-	e.state.InFlight = SaveRequest{}
+	e.state.HasDeferred = false
 	e.state.AutosaveDue = time.Time{}
 	e.state.MetadataDue = time.Time{}
 	e.state.ConflictPath = ""
@@ -207,7 +210,7 @@ func TestDiscardTransitionClearsRecoveryAndPersistenceState(t *testing.T) {
 	if !editing.state.AutosaveDue.IsZero() || !editing.state.MetadataDue.IsZero() || editing.conflict != "" {
 		t.Fatalf("discard left persistence work/conflict active: state=%+v conflict=%q", editing.state, editing.conflict)
 	}
-	if editing.state.Saving || editing.state.HasInFlight || editing.state.Generation != 2 {
+	if editing.state.Phase != SaveIdle || editing.state.InFlight != nil || editing.state.Generation != 2 {
 		t.Fatalf("discard did not invalidate claimed save: %+v", editing.state)
 	}
 }
@@ -249,5 +252,101 @@ func TestReconcileCurrentRereadsRepositoryAndMarksMissing(t *testing.T) {
 	result, err = workflow.ReconcileCurrent(path, root)
 	if err != nil || !result.Missing || editing.conflict != path {
 		t.Fatalf("missing outcome=%+v conflict=%q err=%v", result, editing.conflict, err)
+	}
+}
+
+func TestEditingSnapshotDraftCapability(t *testing.T) {
+	draft := EditingSnapshot{Source: "draft body"}
+	if !draft.IsDraft() {
+		t.Fatal("pathless snapshot was not reported as a draft")
+	}
+	if path, err := draft.Destination(); path != "" || !errors.Is(err, ErrDocumentNotSaved) || !errors.Is(err, ErrSaveAsRequired) {
+		t.Fatalf("draft destination = (%q, %v), want empty path and the shared not-saved sentinel", path, err)
+	}
+
+	saved := EditingSnapshot{Path: "/vault/note.md"}
+	if saved.IsDraft() {
+		t.Fatal("durable snapshot was reported as a draft")
+	}
+	if path, err := saved.Destination(); err != nil || path != "/vault/note.md" {
+		t.Fatalf("durable destination = (%q, %v)", path, err)
+	}
+}
+
+func TestSaveCurrentUsesDestinationAndRejectsDraft(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.md")
+	editing := &workflowEditing{
+		snapshot: EditingSnapshot{Path: path, Source: "body", DiskSource: "body", Dirty: true},
+	}
+	var savedPath string
+	workflow := SessionWorkflows{
+		Editing: editing,
+		Save: func(path, source string, _ Revision) error {
+			savedPath = path
+			return nil
+		},
+	}
+	if err := workflow.SaveCurrent(); err != nil || savedPath != path {
+		t.Fatalf("save current = %q, %v; want %q", savedPath, err, path)
+	}
+
+	draft := &workflowEditing{snapshot: EditingSnapshot{Source: "draft", DiskSource: "draft", Dirty: true}}
+	writes := 0
+	workflow = SessionWorkflows{
+		Editing: draft,
+		Save: func(string, string, Revision) error {
+			writes++
+			return nil
+		},
+	}
+	if err := workflow.SaveCurrent(); !errors.Is(err, ErrDocumentNotSaved) || !errors.Is(err, ErrSaveAsRequired) {
+		t.Fatalf("save draft = %v, want ErrDocumentNotSaved wrapping ErrSaveAsRequired", err)
+	}
+	if writes != 0 {
+		t.Fatalf("save draft wrote %d times", writes)
+	}
+}
+
+func TestUnsavedOperationsShareDocumentNotSavedSentinel(t *testing.T) {
+	editing := &workflowEditing{snapshot: EditingSnapshot{Source: "draft", DiskSource: "draft", Dirty: true}}
+	workflow := SessionWorkflows{
+		Editing:    editing,
+		Repository: workflowReadRepository{},
+		Replace:    func(string, string, bool) error { return nil },
+		Save:       func(string, string, Revision) error { return nil },
+	}
+	if err := workflow.ReloadDisk(); !errors.Is(err, ErrDocumentNotSaved) || !errors.Is(err, ErrSaveAsRequired) {
+		t.Fatalf("reload draft = %v, want the shared not-saved sentinel", err)
+	}
+	if _, err := workflow.ListHistory(""); !errors.Is(err, ErrDocumentNotSaved) {
+		t.Fatalf("history of draft = %v, want ErrDocumentNotSaved", err)
+	}
+	if _, err := workflow.TryMergeExternalChanges(); !errors.Is(err, ErrDocumentNotSaved) {
+		t.Fatalf("merge of draft = %v, want ErrDocumentNotSaved", err)
+	}
+}
+
+func TestReconcileExternalUsesInFlightPayload(t *testing.T) {
+	path := "notes/a.md"
+	request := SaveRequest{Path: path, Source: "in-flight source"}
+	editing := &workflowEditing{
+		snapshot: EditingSnapshot{
+			Path: path, Dirty: true, BaseSource: "base", DiskSource: "in-flight source",
+			Saving: true, InFlight: &request, HasInFlight: true,
+		},
+	}
+	workflow := SessionWorkflows{
+		Editing: editing,
+		Replace: func(string, string, bool) error { return nil },
+	}
+	same := NewRecord(path, "in-flight source", RevisionOf("in-flight source"))
+	if outcome, err := workflow.ReconcileExternal(same); err != nil || outcome != ExternalChangeAcknowledged {
+		t.Fatalf("in-flight revision outcome=%v err=%v, want acknowledged", outcome, err)
+	}
+
+	other := NewRecord(path, "external source", RevisionOf("external source"))
+	outcome, err := workflow.ReconcileExternal(other)
+	if err != nil || outcome != ExternalChangeDeferred || !editing.hasExternal || editing.external != other {
+		t.Fatalf("deferred revision outcome=%v external=%+v has=%t err=%v", outcome, editing.external, editing.hasExternal, err)
 	}
 }

@@ -38,19 +38,74 @@ type Session struct {
 // SessionState is an immutable copy of the persistence state needed by a
 // presentation adapter. Dialog visibility and scroll positions stay in UI.
 type SessionState struct {
-	Path             string
-	Generation       uint64
-	Revision         Revision
-	BaseSource       string
-	AutosaveDue      time.Time
-	MetadataDue      time.Time
-	Saving           bool
-	InFlight         SaveRequest
-	HasInFlight      bool
-	DeferredExternal Record
-	HasDeferred      bool
-	DraftKey         string
-	ConflictPath     string
+	Path        string
+	Generation  uint64
+	Revision    Revision
+	BaseSource  string
+	AutosaveDue time.Time
+	MetadataDue time.Time
+
+	// Phase is the durable-write lifecycle. InFlight is non-nil exactly when
+	// Phase is SaveInFlight. Deferred is non-nil whenever a disk observation
+	// waits for the write (it may already be set while the write is still in
+	// flight) and is cleared by TakeDeferredExternal.
+	Phase    SavePhase
+	InFlight *SaveRequest
+	Deferred *Record
+
+	// Saving, HasInFlight and HasDeferred are derived mirrors for adapters
+	// written before Phase existed. Snapshot fills them from Phase and the
+	// payload pointers; setting them on a SessionState has no effect on the
+	// session.
+	Saving      bool
+	HasInFlight bool
+	HasDeferred bool
+
+	DraftKey     string
+	ConflictPath string
+}
+
+// SavePhase is the durable-write phase of one editing session.
+type SavePhase uint8
+
+const (
+	SaveIdle SavePhase = iota
+	SaveInFlight
+	SaveDeferring
+)
+
+// Consistent reports whether Phase and its payloads form a state the session
+// can actually produce: a claimed write implies InFlight, a deferred note
+// implies a non-idle phase, and SaveDeferring never coexists with InFlight.
+// Legacy mirrors are derived by Snapshot and are not part of this check.
+func (s SessionState) Consistent() bool {
+	switch s.Phase {
+	case SaveIdle:
+		return s.InFlight == nil && s.Deferred == nil
+	case SaveInFlight:
+		return s.InFlight != nil
+	case SaveDeferring:
+		return s.InFlight == nil && s.Deferred != nil
+	default:
+		return false
+	}
+}
+
+// clone copies the payloads so a snapshot never aliases live session state,
+// then derives the legacy mirrors from the authoritative phase.
+func (s SessionState) clone() SessionState {
+	if s.InFlight != nil {
+		request := *s.InFlight
+		s.InFlight = &request
+	}
+	if s.Deferred != nil {
+		note := *s.Deferred
+		s.Deferred = &note
+	}
+	s.Saving = s.Phase == SaveInFlight
+	s.HasInFlight = s.InFlight != nil
+	s.HasDeferred = s.Deferred != nil
+	return s
 }
 
 type SaveRequest struct {
@@ -112,7 +167,7 @@ func EnsureCreatedAt(source string, fallback time.Time) (string, string, error) 
 func (s *Session) Snapshot() SessionState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.state
+	return s.state.clone()
 }
 
 // DeferExternal retains the newest disk observation while a save is in
@@ -124,17 +179,17 @@ func (s *Session) DeferExternal(note Record) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || !s.state.Saving || s.state.Path != note.Path {
+	if s.closed || s.state.Phase != SaveInFlight || s.state.Path != note.Path {
 		return false
 	}
-	if s.state.HasInFlight && note.Source == s.state.InFlight.Source {
+	if s.state.InFlight != nil && note.Source == s.state.InFlight.Source {
 		return true
 	}
-	if s.state.HasDeferred && s.state.DeferredExternal.Revision == note.Revision {
+	if s.state.Deferred != nil && s.state.Deferred.Revision == note.Revision {
 		return true
 	}
-	s.state.DeferredExternal = note
-	s.state.HasDeferred = true
+	deferred := note
+	s.state.Deferred = &deferred
 	return true
 }
 
@@ -145,12 +200,12 @@ func (s *Session) TakeDeferredExternal() (Record, bool) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.state.Saving || !s.state.HasDeferred {
+	if s.closed || s.state.Phase == SaveInFlight || s.state.Deferred == nil {
 		return Record{}, false
 	}
-	note := s.state.DeferredExternal
-	s.state.DeferredExternal = Record{}
-	s.state.HasDeferred = false
+	note := *s.state.Deferred
+	s.state.Deferred = nil
+	s.state.Phase = SaveIdle
 	return note, true
 }
 
@@ -169,11 +224,9 @@ func (s *Session) Close() {
 	s.state.Path = ""
 	s.state.BaseSource = ""
 	s.state.ConflictPath = ""
-	s.state.Saving = false
-	s.state.InFlight = SaveRequest{}
-	s.state.HasInFlight = false
-	s.state.DeferredExternal = Record{}
-	s.state.HasDeferred = false
+	s.state.Phase = SaveIdle
+	s.state.InFlight = nil
+	s.state.Deferred = nil
 	s.state.AutosaveDue = time.Time{}
 	s.state.MetadataDue = time.Time{}
 	s.mu.Unlock()
@@ -306,11 +359,9 @@ func (s *Session) Open(path, source string) {
 	}
 	s.state.Generation = s.token.Add(1)
 	s.state.Path = path
-	s.state.Saving = false
-	s.state.InFlight = SaveRequest{}
-	s.state.HasInFlight = false
-	s.state.DeferredExternal = Record{}
-	s.state.HasDeferred = false
+	s.state.Phase = SaveIdle
+	s.state.InFlight = nil
+	s.state.Deferred = nil
 	if path == "" {
 		s.state.DraftKey = newDraftKey()
 	}
@@ -376,7 +427,7 @@ func (s *Session) ClearAutosave() {
 func (s *Session) BeginSave(path, source string, dirty bool, now time.Time) (SaveRequest, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state.Saving || !s.state.MetadataDue.IsZero() || s.state.AutosaveDue.IsZero() || now.Before(s.state.AutosaveDue) || !dirty {
+	if s.state.InFlight != nil || !s.state.MetadataDue.IsZero() || s.state.AutosaveDue.IsZero() || now.Before(s.state.AutosaveDue) || !dirty {
 		return SaveRequest{}, false
 	}
 	key := path
@@ -391,9 +442,8 @@ func (s *Session) BeginSave(path, source string, dirty bool, now time.Time) (Sav
 		Expected:   s.state.Revision,
 		Conflict:   s.state.ConflictPath != "",
 	}
-	s.state.Saving = true
-	s.state.InFlight = request
-	s.state.HasInFlight = true
+	s.state.Phase = SaveInFlight
+	s.state.InFlight = &request
 	s.state.AutosaveDue = time.Time{}
 	return request, true
 }
@@ -450,11 +500,9 @@ func (s *Session) InvalidatePendingSave(draftKey string) (SaveResult, bool, erro
 		committed = completed.Err == nil && completed.Note.Path != ""
 	}
 	s.state.Generation = s.token.Add(1)
-	s.state.Saving = false
-	s.state.InFlight = SaveRequest{}
-	s.state.HasInFlight = false
-	s.state.DeferredExternal = Record{}
-	s.state.HasDeferred = false
+	s.state.Phase = SaveIdle
+	s.state.InFlight = nil
+	s.state.Deferred = nil
 	s.state.AutosaveDue = time.Time{}
 	s.state.MetadataDue = time.Time{}
 	s.state.ConflictPath = ""
@@ -518,12 +566,15 @@ func (s *Session) CompleteSave(result SaveResult, currentPath string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if result.Request.Generation != s.state.Generation || result.Request.Path != currentPath ||
-		!s.state.HasInFlight || result.Request != s.state.InFlight {
+		s.state.InFlight == nil || result.Request != *s.state.InFlight {
 		return false
 	}
-	s.state.Saving = false
-	s.state.InFlight = SaveRequest{}
-	s.state.HasInFlight = false
+	s.state.InFlight = nil
+	if s.state.Deferred != nil {
+		s.state.Phase = SaveDeferring
+	} else {
+		s.state.Phase = SaveIdle
+	}
 	if result.Err != nil {
 		if errors.Is(result.Err, ErrConflict) && result.Request.Path != "" {
 			s.state.ConflictPath = result.Request.Path

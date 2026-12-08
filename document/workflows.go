@@ -2,6 +2,7 @@ package document
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -16,20 +17,41 @@ var (
 	ErrNotText             = errors.New("document source is not valid text")
 	ErrMergeConflict       = errors.New("external changes overlap with local edits")
 	ErrSaveAsRequired      = errors.New("document needs a destination path")
-	ErrStaleSavePlan       = errors.New("document changed while preparing the save")
-	ErrUnsupportedPath     = errors.New("document path is not editable")
+	// ErrDocumentNotSaved is the shared sentinel for operations that need a
+	// durable path but the active buffer is still a draft. It wraps
+	// ErrSaveAsRequired so callers that already detect the Save As fallback
+	// through errors.Is keep working.
+	ErrDocumentNotSaved = fmt.Errorf("document has not been saved: %w", ErrSaveAsRequired)
+	ErrStaleSavePlan    = errors.New("document changed while preparing the save")
+	ErrUnsupportedPath  = errors.New("document path is not editable")
 )
 
 type EditingSnapshot struct {
-	Path        string
-	Source      string
-	DiskSource  string
-	BaseSource  string
-	Revision    Revision
-	Dirty       bool
+	Path       string
+	Source     string
+	DiskSource string
+	BaseSource string
+	Revision   Revision
+	Dirty      bool
+	// InFlight is the claimed write, or nil when nothing is in flight.
+	InFlight *SaveRequest
+	// Saving and HasInFlight mirror InFlight for adapters that predate the
+	// payload pointer. Document code reads InFlight directly.
 	Saving      bool
-	InFlight    SaveRequest
 	HasInFlight bool
+}
+
+// IsDraft reports whether the snapshot has no durable destination yet.
+func (s EditingSnapshot) IsDraft() bool { return s.Path == "" }
+
+// Destination returns the durable path for this snapshot. Drafts must be
+// saved as a new document first; ErrDocumentNotSaved wraps ErrSaveAsRequired
+// so the Save As fallback keeps working through errors.Is.
+func (s EditingSnapshot) Destination() (string, error) {
+	if s.IsDraft() {
+		return "", ErrDocumentNotSaved
+	}
+	return s.Path, nil
 }
 
 // EditingPort is the active mutable note capability. It contains only source
@@ -180,13 +202,14 @@ func (w SessionWorkflows) SaveCurrent() error {
 		return err
 	}
 	snapshot := w.Editing.Snapshot()
-	if snapshot.Path == "" {
-		return ErrSaveAsRequired
-	}
-	if err := w.Save(snapshot.Path, snapshot.DiskSource, snapshot.Revision); err != nil {
+	path, err := snapshot.Destination()
+	if err != nil {
 		return err
 	}
-	if !w.Editing.Rebase(snapshot.Path, RevisionOf(snapshot.DiskSource), snapshot.DiskSource) {
+	if err := w.Save(path, snapshot.DiskSource, snapshot.Revision); err != nil {
+		return err
+	}
+	if !w.Editing.Rebase(path, RevisionOf(snapshot.DiskSource), snapshot.DiskSource) {
 		return ErrStaleSavePlan
 	}
 	return nil
@@ -208,7 +231,7 @@ func (w SessionWorkflows) PrepareSaveAs(path string, now time.Time) (SaveAsPlan,
 	snapshot := w.Editing.Snapshot()
 	state := w.Editing.PersistenceState()
 	source := snapshot.DiskSource
-	if snapshot.Path == "" && doctypes.IsMarkdownPath(path) {
+	if snapshot.IsDraft() && doctypes.IsMarkdownPath(path) {
 		var err error
 		source, _, err = EnsureCreatedAt(source, now)
 		if err != nil {
@@ -329,7 +352,7 @@ func OpenDocument(repository Repository, path string) (Record, error) {
 
 func (w SessionWorkflows) ListHistory(path string) ([]HistoryEntry, error) {
 	if path == "" {
-		return nil, errors.New("document has not been saved")
+		return nil, ErrDocumentNotSaved
 	}
 	if w.History == nil {
 		return nil, errors.New("document history repository is not configured")
@@ -358,10 +381,7 @@ func (w SessionWorkflows) ResolveDirtyTransition(decision DirtyTransitionDecisio
 	case DirtyTransitionCancel:
 		return DirtyTransitionOutcome{}, nil
 	case DirtyTransitionDiscard:
-		key := snapshot.Path
-		if key == "" {
-			key = w.Editing.PersistenceState().DraftKey
-		}
+		key := w.draftKey(snapshot)
 		completed, committed, err := w.Editing.InvalidatePendingSave(key)
 		if err != nil {
 			return DirtyTransitionOutcome{}, err
@@ -370,7 +390,7 @@ func (w SessionWorkflows) ResolveDirtyTransition(decision DirtyTransitionDecisio
 			completed.Request.Path == snapshot.Path && completed.Request.Source == snapshot.DiskSource
 		return DirtyTransitionOutcome{Allowed: true, Saved: saved, Path: snapshot.Path}, nil
 	case DirtyTransitionSave:
-		if savePath == "" {
+		if savePath == "" && !snapshot.IsDraft() {
 			savePath = snapshot.Path
 		}
 		if savePath == "" || w.Save == nil {
@@ -390,10 +410,7 @@ func (w SessionWorkflows) ResolveDirtyTransition(decision DirtyTransitionDecisio
 		} else if err := w.Editing.Relocate(savePath, RevisionOf(snapshot.DiskSource), snapshot.DiskSource); err != nil {
 			return DirtyTransitionOutcome{}, err
 		}
-		key := snapshot.Path
-		if key == "" {
-			key = w.Editing.PersistenceState().DraftKey
-		}
+		key := w.draftKey(snapshot)
 		if key != "" {
 			_ = w.Editing.DeleteDraft(key)
 		}
@@ -419,10 +436,11 @@ func (w SessionWorkflows) ReloadDisk() error {
 		return ErrWorkflowUnavailable
 	}
 	snapshot := w.Editing.Snapshot()
-	if snapshot.Path == "" {
-		return errors.New("document has not been saved")
+	path, err := snapshot.Destination()
+	if err != nil {
+		return err
 	}
-	note, err := w.Repository.Read(snapshot.Path)
+	note, err := w.Repository.Read(path)
 	if err != nil {
 		return err
 	}
@@ -432,7 +450,7 @@ func (w SessionWorkflows) ReloadDisk() error {
 	if err := w.preserveCurrentDraft(snapshot); err != nil {
 		return err
 	}
-	return w.Replace(snapshot.Path, note.Source, false)
+	return w.Replace(path, note.Source, false)
 }
 
 func (w SessionWorkflows) RestoreDraft(key string) error {
@@ -474,10 +492,11 @@ func (w SessionWorkflows) TryMergeExternalChanges() (MergeOutcome, error) {
 		return MergeNoop, ErrWorkflowUnavailable
 	}
 	snapshot := w.Editing.Snapshot()
-	if snapshot.Path == "" {
-		return MergeNoop, errors.New("document has not been saved")
+	path, err := snapshot.Destination()
+	if err != nil {
+		return MergeNoop, err
 	}
-	external, err := w.Repository.Read(snapshot.Path)
+	external, err := w.Repository.Read(path)
 	if err != nil {
 		return MergeNoop, err
 	}
@@ -526,9 +545,9 @@ func (w SessionWorkflows) ReconcileExternal(external Record) (ExternalChangeOutc
 	if external.Path == "" || external.Revision == snapshot.Revision {
 		return ExternalChangeNoop, nil
 	}
-	if snapshot.Dirty || snapshot.Saving {
-		if snapshot.Saving {
-			if snapshot.HasInFlight && external.Source == snapshot.InFlight.Source {
+	if snapshot.Dirty || snapshot.InFlight != nil {
+		if snapshot.InFlight != nil {
+			if external.Source == snapshot.InFlight.Source {
 				return ExternalChangeAcknowledged, nil
 			}
 			if w.Editing.DeferExternal(external) {
@@ -544,7 +563,7 @@ func (w SessionWorkflows) ReconcileExternal(external Record) (ExternalChangeOutc
 			return ExternalChangeAcknowledged, nil
 		}
 		merged, ok := "", false
-		if !snapshot.Saving {
+		if snapshot.InFlight == nil {
 			merged, ok = MergeDisjointEdits(snapshot.BaseSource, snapshot.DiskSource, external.Source)
 		}
 		if ok {
@@ -614,11 +633,20 @@ func (w SessionWorkflows) MarkExternalMissing() error {
 		return ErrWorkflowUnavailable
 	}
 	snapshot := w.Editing.Snapshot()
-	if snapshot.Path == "" {
+	if snapshot.IsDraft() {
 		return nil
 	}
 	w.Editing.SetConflict(snapshot.Path)
 	return nil
+}
+
+// draftKey returns the recovery key that stands in for an unsaved path: the
+// note path once durable, otherwise the session's untitled draft key.
+func (w SessionWorkflows) draftKey(snapshot EditingSnapshot) string {
+	if !snapshot.IsDraft() {
+		return snapshot.Path
+	}
+	return w.Editing.PersistenceState().DraftKey
 }
 
 func (w SessionWorkflows) preserveCurrentDraft(snapshot EditingSnapshot) error {
