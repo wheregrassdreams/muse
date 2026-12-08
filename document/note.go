@@ -3,9 +3,6 @@ package document
 import (
 	"crypto/sha256"
 	"encoding/hex"
-
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
-	"github.com/wheregrassdreams/tarn/document/types"
 )
 
 type Revision string
@@ -15,16 +12,19 @@ type Revision string
 // represented as delete plus create. Path may be blank for an untitled note.
 // Source is an immutable Go string, so copying a Record does not copy a large
 // Markdown buffer.
+//
+// Record owns only path, source, and revision. Authored properties and metadata
+// are obtained from InspectDocument/PropertiesSnapshot; NewRecord deliberately
+// does not parse the source, so constructing a record is cheap and never fails
+// on malformed frontmatter.
 type Record struct {
 	Path     string
 	Source   string
-	Metadata types.Metadata
 	Revision Revision
 }
 
 func NewRecord(path, source string, revision Revision) Record {
-	metadata := frontmatter.Parse(source).Metadata()
-	return Record{Path: path, Source: source, Metadata: metadata, Revision: revision}
+	return Record{Path: path, Source: source, Revision: revision}
 }
 
 func (n Record) DirtyComparedTo(saved Revision) bool { return n.Revision != saved }

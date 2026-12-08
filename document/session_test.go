@@ -420,9 +420,14 @@ func TestUpdateManagedTimestampPreservesCoreMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := document.NewRecord("note.md", updated, document.RevisionOf(updated)).Metadata
-	if metadata.Type == "" || metadata.UpdatedAt == "" || metadata.UpdatedAt != now.Format(time.RFC3339Nano) {
-		t.Fatalf("updated metadata = %+v", metadata)
+	properties := document.InspectProperties(updated).Properties
+	noteType, ok := properties.Get("type")
+	if !ok || noteType.Text == "" {
+		t.Fatalf("updated type property = %+v, ok = %v", noteType, ok)
+	}
+	updatedAt, ok := properties.Get("updated_at")
+	if !ok || updatedAt.Text != now.Format(time.RFC3339Nano) {
+		t.Fatalf("updated_at property = %+v, ok = %v", updatedAt, ok)
 	}
 }
 

@@ -15,9 +15,9 @@ Durable record for the save lifecycle:
 rec := document.NewRecord(path, source, document.RevisionOf(source))
 fmt.Println(rec.Path, rec.Revision)
 ```
-Do not chain `NewRecord` and `InspectProperties` on the same source; each parses.
+`NewRecord` owns only path, source, and revision and never parses the source; metadata is parsed by `InspectDocument`/`InspectProperties`, so pairing the two on the same source costs one parse, not two.
 ## Public surface
-- `Record` / `RevisionOf` — path identity, source, and disk fingerprint.
+- `Record` / `RevisionOf` — path identity, source, and disk fingerprint; metadata comes from `InspectDocument`, not from `Record` construction.
 - `PropertySet` / `Property` — ordered typed properties with YAML hidden.
 - `InspectDocument` / `PropertiesSnapshot` (`Body`, `Facts`) / `ProjectProperties` / `Session` — one-parse snapshots, policy, save lifecycle.
 - `InspectProperties` — property-only snapshot when metadata facts are not needed.
