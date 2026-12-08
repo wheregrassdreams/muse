@@ -4,14 +4,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/platform/filesystem/configstore"
+	"muse/platform"
 )
 
 func TestNativeHostProjectsDocumentAndPersistsFieldPreferences(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "note.md")
 	source := "---\ntags: [design]\n---\nBody text.\n"
 	host := NewNativeHost(NativePorts{
-		Configuration: configstore.NewAt(t.TempDir()),
+		Configuration: platform.NewConfigStoreAt(t.TempDir()),
 		CurrentPath:   func() string { return path },
 		Document:      func() (string, string) { return path, source },
 	})

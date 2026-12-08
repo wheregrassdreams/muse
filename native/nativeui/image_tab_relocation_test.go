@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationagent "muse/application/agent"
-	vaultfileapp "muse/application/vault/files"
+	applicationagent "muse/agent"
+	vaultfileapp "muse/vault/files"
 )
 
 // assertImageTabStillShows renders the window and checks the picture itself:

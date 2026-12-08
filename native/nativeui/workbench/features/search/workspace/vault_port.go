@@ -1,8 +1,8 @@
 package workspace
 
 import (
-	applicationsearch "muse/application/search"
-	applicationvault "muse/application/vault"
+	applicationsearch "muse/search"
+	applicationvault "muse/vault"
 )
 
 // VaultSearchPort adapts vault index/query capabilities to the search Host.

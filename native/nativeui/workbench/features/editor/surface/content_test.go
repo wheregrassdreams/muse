@@ -13,7 +13,7 @@ import (
 	"muse/document"
 	editorui "muse/nativeui/workbench/features/editor"
 	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/platform/filesystem/documentstore"
+	"muse/platform"
 	"muse/workspace"
 )
 
@@ -117,7 +117,7 @@ func TestContentOwnsEditorAndDocumentLifecycle(t *testing.T) {
 	if err := os.WriteFile(path, []byte(diskSource), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
 	var actions []Action
 	content, err := NewContent("pane-a", document.NewNote(path, diskSource, document.RevisionOf(diskSource)), 5, Dependencies{
@@ -199,7 +199,7 @@ func TestHostedVimInsertSurvivesACommittedCharacter(t *testing.T) {
 
 func TestOpenPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testing.T) {
 	source := "---\ntype: note\ntags: []\n---\n\n# Body\ntext\n"
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
 	content, err := NewContent("pane-frontmatter", document.NewNote("note.md", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
@@ -226,7 +226,7 @@ func TestOpenPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testing.T) {
 
 func TestNewContentPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testing.T) {
 	source := "---\ntype: note\ntags: []\n---\n\n# Body\ntext\n"
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
 	content, err := NewContent("pane-frontmatter", document.NewNote("note.md", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
@@ -279,7 +279,7 @@ func TestNewNativeContentPlacesDefaultCaretAtFirstEditableText(t *testing.T) {
 }
 
 func TestContentCloseClosesOwnerOnce(t *testing.T) {
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var actions []Action
 	var hosted *testSurface
 	content, err := NewUntitled("pane-b", "", Dependencies{Documents: store, Recovery: store, History: store}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
@@ -297,7 +297,7 @@ func TestContentCloseClosesOwnerOnce(t *testing.T) {
 }
 
 func TestContentMutationConsolidatesRendererChangeCallback(t *testing.T) {
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var actions []Action
 	var hosted *testSurface
 	content, err := NewUntitled("pane-c", "", Dependencies{Documents: store, Recovery: store, History: store}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
@@ -323,7 +323,7 @@ func TestNewContentRefusesABinaryDocument(t *testing.T) {
 	// A GIF header: these bytes are not UTF-8, and the editing session would
 	// panic building spans from them.
 	source := "GIF89a\x00\x01\xff\xfe"
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	_, err := NewContent("pane-binary", document.NewNote("image.gif", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
 	}, func(session *editor.Session, options SurfaceOptions) hosting.Content {

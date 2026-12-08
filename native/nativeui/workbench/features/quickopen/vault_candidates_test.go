@@ -6,22 +6,20 @@ import (
 	"testing"
 	"time"
 
-	applicationsearch "muse/application/search"
 	workspaceSearch "muse/nativeui/workbench/features/search/workspace"
-	vaultfilessource "muse/platform/filesystem/vaultfilessource"
-	"muse/platform/filesystem/vaultindexsource"
-	"muse/platform/filesystem/vaultsearchstore"
+	"muse/platform"
 	"muse/search"
 	vaultfiles "muse/vault/files"
 	vaultindex "muse/vault/index"
 	vaultwatch "muse/vault/watch"
 
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
+	searchquickopen "muse/search/quickopen"
 )
 
 type testVaultQuickOpen struct {
 	snapshot applicationvault.Snapshot
-	matches  []applicationvault.QuickOpenMatch
+	matches  []searchquickopen.Match
 	queries  []string
 }
 
@@ -31,7 +29,7 @@ func (w *quickOpenTestWatcher) Events() <-chan vaultwatch.Event { return w.event
 func (*quickOpenTestWatcher) WatchFile(string) error            { return nil }
 func (*quickOpenTestWatcher) Close() error                      { return nil }
 
-type quickOpenTestReconciler struct{ store *vaultsearchstore.Store }
+type quickOpenTestReconciler struct{ store *platform.VaultSearchStore }
 
 func (r quickOpenTestReconciler) OpenAndReconcile(ctx context.Context, root string, corpus search.Corpus) (*search.Index, error) {
 	index, err := r.store.Open(root)
@@ -58,7 +56,7 @@ func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, "Projects", "Atlas", "Overview.md")
-	cache, err := vaultsearchstore.New(filepath.Join(t.TempDir(), "cache"))
+	cache, err := platform.NewVaultSearchStore(filepath.Join(t.TempDir(), "cache"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,14 +64,14 @@ func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
 	started := time.Now()
 	session, err := applicationvault.NewSession(root, applicationvault.SessionDependencies{
 		NewIndex: func(root string) (applicationvault.IndexPort, error) {
-			source, err := vaultindexsource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
 			return vaultindex.New(source), nil
 		},
 		NewCatalog: func(root string) (applicationvault.CatalogPort, error) {
-			source, err := vaultfilessource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +103,7 @@ func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
 		t.Fatalf("Quick Open fixture row = %+v", row)
 	}
 	searchPort := workspaceSearch.NewVaultSearchPort(session)
-	token, err := searchPort.Query(applicationsearch.QueryInput{Text: "vaultfixturehomeunique"})
+	token, err := searchPort.Query(search.QueryInput{Text: "vaultfixturehomeunique"})
 	if err != nil {
 		t.Fatalf("workspace search query: %v", err)
 	}
@@ -119,7 +117,7 @@ func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
 	}
 }
 
-func (v *testVaultQuickOpen) QuickOpen(query string) []applicationvault.QuickOpenMatch {
+func (v *testVaultQuickOpen) QuickOpen(query string) []searchquickopen.Match {
 	v.queries = append(v.queries, query)
 	return v.matches
 }
@@ -129,7 +127,7 @@ func (v *testVaultQuickOpen) Snapshot() applicationvault.Snapshot { return v.sna
 func TestVaultCandidatesAdaptsReadySessionAndRevision(t *testing.T) {
 	vault := &testVaultQuickOpen{
 		snapshot: applicationvault.Snapshot{Ready: true, FilesRevision: 3, IndexRevision: 7},
-		matches: []applicationvault.QuickOpenMatch{{
+		matches: []searchquickopen.Match{{
 			Path: "/vault/note.md", PathText: "note.md", Title: "Note",
 			TitleMatches: []int{0}, PathMatches: []int{0, 1},
 		}},
@@ -158,7 +156,7 @@ func TestVaultCandidatesAdaptsReadySessionAndRevision(t *testing.T) {
 func TestVaultCandidatesSwitchesSessionsAndIgnoresUnreadyVault(t *testing.T) {
 	first := &testVaultQuickOpen{
 		snapshot: applicationvault.Snapshot{Ready: false, FilesRevision: 4, IndexRevision: 9},
-		matches:  []applicationvault.QuickOpenMatch{{Path: "/old.md"}},
+		matches:  []searchquickopen.Match{{Path: "/old.md"}},
 	}
 	source := NewVaultCandidates(first)
 	if got := source.Revision(); got != (Revision{Catalog: 4, Index: 9}) {
@@ -170,7 +168,7 @@ func TestVaultCandidatesSwitchesSessionsAndIgnoresUnreadyVault(t *testing.T) {
 
 	second := &testVaultQuickOpen{
 		snapshot: applicationvault.Snapshot{Ready: true, FilesRevision: 11, IndexRevision: 12},
-		matches:  []applicationvault.QuickOpenMatch{{Path: "/new.md", Title: "New"}},
+		matches:  []searchquickopen.Match{{Path: "/new.md", Title: "New"}},
 	}
 	source.SetVault(second)
 	if got := source.Revision(); got != (Revision{Catalog: 11, Index: 12}) {

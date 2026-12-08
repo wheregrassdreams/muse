@@ -10,9 +10,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	workspaceapp "muse/application/workspace"
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/recentstore"
+	workspaceapp "muse/workspace"
+	"muse/platform"
 )
 
 // TestSearchRowsAskTheThumbnailStoreOnlyForImages pins the pane's one store
@@ -35,8 +34,8 @@ func TestSearchRowsAskTheThumbnailStoreOnlyForImages(t *testing.T) {
 	writeSolidPNG(t, picture, color.RGBA{R: 220, G: 30, B: 30, A: 255})
 
 	a := New()
-	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(recentstore.New(filepath.Join(config, "recent.json")))})
-	a.imageLocalFiles = imagefiles.New()
+	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
+	a.imageLocalFiles = platform.NewLocalImageFiles()
 	a.setWorkspace(root)
 	if err := a.recentItems.Add(home, false); err != nil {
 		t.Fatal(err)

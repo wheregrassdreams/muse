@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	appworkspace "muse/application/workspace"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	domain "muse/workspace"
 )
@@ -27,9 +26,9 @@ func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 			return manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
-	plan := appworkspace.RestorePlan{
+	plan := domain.RestorePlan{
 		ActiveTab: "main", ActivePane: "right",
-		Documents: []appworkspace.DocumentRestore{
+		Documents: []domain.DocumentRestore{
 			{TabID: "main", PaneID: "left", Path: "/notes/left.md", Cursor: 3},
 			{TabID: "main", PaneID: "right", Path: "/notes/right.md", Cursor: 8, Focused: true},
 			{TabID: "later", PaneID: "later-pane", Path: "/notes/later.md", Cursor: 13},
@@ -66,8 +65,8 @@ func TestHostRestoreUsesApplicationDefaultTabPlan(t *testing.T) {
 			return manager.Open(&testContent{}, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
-	plan := appworkspace.RestorePlan{DefaultTab: appworkspace.DefaultTabPlan{
-		Decision: appworkspace.CreateBlankTab, TabID: appworkspace.DefaultTabID, PaneID: appworkspace.DefaultPaneID,
+	plan := domain.RestorePlan{DefaultTab: domain.DefaultTabPlan{
+		Decision: domain.CreateBlankTab, TabID: domain.DefaultTabID, PaneID: domain.DefaultPaneID,
 	}}
 	if err := host.OpenRestorePlan(plan); err != nil {
 		t.Fatal(err)
@@ -88,16 +87,16 @@ func TestHostOpenPaneReplacesLiveSurfaceInSameSlot(t *testing.T) {
 			return manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
-	first, err := host.OpenPane(PaneRequest{TabID: appworkspace.DefaultTabID, PaneID: appworkspace.DefaultPaneID, Focused: true})
+	first, err := host.OpenPane(PaneRequest{TabID: domain.DefaultTabID, PaneID: domain.DefaultPaneID, Focused: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := host.OpenPane(PaneRequest{TabID: appworkspace.DefaultTabID, PaneID: appworkspace.DefaultPaneID, Path: "/notes/next.md", Focused: true})
+	second, err := host.OpenPane(PaneRequest{TabID: domain.DefaultTabID, PaneID: domain.DefaultPaneID, Path: "/notes/next.md", Focused: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opened != 2 || first == second || manager.Contains(first) || host.PaneHandle(appworkspace.DefaultPaneID) != second {
-		t.Fatalf("open count=%d handles=(%v,%v) slot=%v", opened, first, second, host.PaneHandle(appworkspace.DefaultPaneID))
+	if opened != 2 || first == second || manager.Contains(first) || host.PaneHandle(domain.DefaultPaneID) != second {
+		t.Fatalf("open count=%d handles=(%v,%v) slot=%v", opened, first, second, host.PaneHandle(domain.DefaultPaneID))
 	}
 }
 
@@ -164,12 +163,12 @@ func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	content := &testContent{}
-	handle, err := manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(appworkspace.DefaultPaneID), Layer: hosting.PaneContent})
+	handle, err := manager.Open(content, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(domain.DefaultPaneID), Layer: hosting.PaneContent})
 	if err != nil {
 		t.Fatal(err)
 	}
 	host := NewHost(Ports{Windows: manager})
-	host.RegisterPane(appworkspace.DefaultPaneID, handle)
+	host.RegisterPane(domain.DefaultPaneID, handle)
 	tester := ui.NewTester(func(c *ui.Context) {
 		host.Render(c, domain.State{Version: 1}, nil)
 	}, 800, 600)
@@ -192,9 +191,9 @@ func TestHostActivateRestorePlanKeepsOtherTabsAlive(t *testing.T) {
 			return manager.Open(&testContent{}, hosting.Placement{Host: MainHost, Pane: hosting.PaneID(request.PaneID), Layer: hosting.PaneContent})
 		},
 	})
-	firstTab := appworkspace.RestorePlan{
+	firstTab := domain.RestorePlan{
 		ActiveTab: "one", ActivePane: "one-pane",
-		Documents: []appworkspace.DocumentRestore{{TabID: "one", PaneID: "one-pane", Path: "/notes/one.md", Focused: true}},
+		Documents: []domain.DocumentRestore{{TabID: "one", PaneID: "one-pane", Path: "/notes/one.md", Focused: true}},
 	}
 	if err := host.OpenRestorePlan(firstTab); err != nil {
 		t.Fatal(err)
@@ -204,9 +203,9 @@ func TestHostActivateRestorePlanKeepsOtherTabsAlive(t *testing.T) {
 		t.Fatal("first tab pane did not open")
 	}
 
-	secondTab := appworkspace.RestorePlan{
+	secondTab := domain.RestorePlan{
 		ActiveTab: "two", ActivePane: "two-pane",
-		Documents: []appworkspace.DocumentRestore{{TabID: "two", PaneID: "two-pane", Path: "/notes/two.md", Focused: true}},
+		Documents: []domain.DocumentRestore{{TabID: "two", PaneID: "two-pane", Path: "/notes/two.md", Focused: true}},
 	}
 	if err := host.ActivateRestorePlan(secondTab); err != nil {
 		t.Fatal(err)

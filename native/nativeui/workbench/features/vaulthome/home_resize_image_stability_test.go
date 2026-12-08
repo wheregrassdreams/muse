@@ -15,7 +15,7 @@ import (
 	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
 	"muse/nativeui/workbench/framework/previewcard"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // homeResizePaneInset is what a window spends before the overview page gets
@@ -89,7 +89,7 @@ type homeResizePage struct {
 
 func newHomeResizePage(t *testing.T, dir string, windowW, windowH int, scale float32) *homeResizePage {
 	t.Helper()
-	files := imagefiles.New()
+	files := platform.NewLocalImageFiles()
 	cards := make([]Card, len(homeResizeFills))
 	for i, fill := range homeResizeFills {
 		homeResizePNG(t, dir, i, fill)

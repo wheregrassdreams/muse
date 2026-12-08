@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	applicationvault "muse/application/vault"
-	typerename "muse/application/vault/typerename"
+	applicationvault "muse/vault"
+	vaultmigration "muse/vault/migration"
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
 	"muse/nativeui/workbench/features/sidebar"
-	"muse/symbols"
+	"muse/platform"
 )
 
 // typeRenameEverywhere is one "rename this type everywhere" operation: the
@@ -59,9 +59,16 @@ type lastTypeRename struct {
 // typeRenameService adapts the symbols engine to the vault the dialog was
 // opened on. The session and root are captured by the caller so the worker
 // never reads mutable App fields.
-func (a *App) typeRenameService(session *applicationvault.Session, root string) (*typerename.Service, error) {
-	return typerename.New(typerename.Options{
-		Root: root, Vault: session, Write: a.typeRenameWrite,
+func (a *App) typeRenameService(session *applicationvault.Session, root string) (*applicationvault.TypeRenameService, error) {
+	write := a.typeRenameWrite
+	if write == nil {
+		write = func(p string, data []byte) error {
+			_, err := platform.WriteAtomic(p, ".muse-rename-*.tmp", data, 0o644)
+			return err
+		}
+	}
+	return applicationvault.NewTypeRenameService(applicationvault.TypeRenameOptions{
+		Root: root, Vault: session, Write: write,
 	})
 }
 
@@ -101,9 +108,9 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 // scanTypeRenameReferences asks the engine how many notes carry the type.
 func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
 	svc, err := a.typeRenameService(st.session, st.root)
-	var locations []symbols.Location
+	var locations []vaultmigration.Location
 	if err == nil {
-		locations, err = svc.References(symbols.Symbol{Kind: symbols.Type, Name: st.oldValue})
+		locations, err = svc.References(vaultmigration.Symbol{Kind: vaultmigration.Type, Name: st.oldValue})
 	}
 	a.onMain(func() {
 		if a.typeRename != st {
@@ -177,10 +184,10 @@ func (a *App) confirmTypeRenameEverywhere(name string) {
 // engine's rollback.
 func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywhere, newName string) {
 	svc, err := a.typeRenameService(st.session, st.root)
-	var edit symbols.WorkspaceEdit
-	var migration symbols.Migration
+	var edit vaultmigration.WorkspaceEdit
+	var migration vaultmigration.Migration
 	if err == nil {
-		edit, err = svc.Rename(symbols.Symbol{Kind: symbols.Type, Name: st.oldValue}, newName)
+		edit, err = svc.Rename(vaultmigration.Symbol{Kind: vaultmigration.Type, Name: st.oldValue}, newName)
 	}
 	if err == nil {
 		migration, err = svc.Apply(ctx, edit, func(done, total int) {
@@ -203,7 +210,7 @@ func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywh
 // finishTypeRenameEverywhere presents the outcome and, after a successful
 // apply, moves the display registry and asks the vault to re-index the files.
 // A rollback reaches here with an error, so the registry is untouched.
-func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit symbols.WorkspaceEdit, migration symbols.Migration, err error) {
+func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmigration.WorkspaceEdit, migration vaultmigration.Migration, err error) {
 	if a == nil || a.typeRename != st {
 		return
 	}
@@ -415,7 +422,7 @@ func (a *App) undoTypeRename() {
 	a.notice(locales.TypeRenameUndoing())
 	go func() {
 		svc, err := a.typeRenameService(session, root)
-		var migration symbols.Migration
+		var migration vaultmigration.Migration
 		if err == nil {
 			migration, err = svc.Undo(last.id)
 		}
@@ -427,7 +434,7 @@ func (a *App) undoTypeRename() {
 				if st := a.typeRename; st != nil {
 					st.undoID = last.id
 				}
-				if errors.Is(err, symbols.ErrConflict) {
+				if errors.Is(err, vaultmigration.ErrConflict) {
 					a.notice(locales.TypeRenameUndoConflict())
 				} else {
 					a.notice(locales.TypeRenameUndoFailed(err.Error()))
@@ -462,21 +469,21 @@ func typeRenameErrorText(err error) string {
 		return ""
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return locales.TypeRenameEverywhereCanceled()
-	case errors.Is(err, symbols.ErrUnsafeValue):
+	case errors.Is(err, vaultmigration.ErrUnsafeValue):
 		return locales.TypeRenameEverywhereUnsafeValue()
-	case errors.Is(err, symbols.ErrDuplicateKey):
-		var fileErr *symbols.FileError
+	case errors.Is(err, vaultmigration.ErrDuplicateKey):
+		var fileErr *vaultmigration.FileError
 		if errors.As(err, &fileErr) {
 			return locales.TypeRenameEverywhereDuplicateKey(fileErr.Path)
 		}
 		return locales.TypeRenameEverywhereDuplicateKey("")
-	case errors.Is(err, symbols.ErrConflict):
+	case errors.Is(err, vaultmigration.ErrConflict):
 		return locales.TypeRenameEverywhereConflict()
-	case errors.Is(err, symbols.ErrNoChange):
+	case errors.Is(err, vaultmigration.ErrNoChange):
 		return locales.TypeRenameEverywhereNoChange()
-	case errors.Is(err, symbols.ErrNoReferences):
+	case errors.Is(err, vaultmigration.ErrNoReferences):
 		return locales.TypeRenameEverywhereNoReferences()
-	case errors.Is(err, symbols.ErrInvalidSymbol):
+	case errors.Is(err, vaultmigration.ErrInvalidSymbol):
 		return locales.TypeRenameEverywhereInvalidName()
 	default:
 		return locales.TypeRenameEverywhereFailed(err.Error())
@@ -485,7 +492,7 @@ func typeRenameErrorText(err error) string {
 
 // typeRenameSkipText lists why notes were left alone. Paths come first so a
 // user can open the note the engine could not rewrite.
-func typeRenameSkipText(skipped []symbols.FileIssue) string {
+func typeRenameSkipText(skipped []vaultmigration.FileIssue) string {
 	// A large vault can skip many notes; name a few so the notice stays a
 	// notice, and let the count carry the rest.
 	parts := make([]string, 0, len(skipped))

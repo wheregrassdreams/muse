@@ -4,8 +4,7 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo"
-	applicationagent "muse/application/agent"
-	applicationconfig "muse/application/config"
+	applicationagent "muse/agent"
 	"muse/config"
 	"muse/locales"
 	appearance "muse/theme"
@@ -26,7 +25,7 @@ type AssistantSettingsPort interface {
 // Persisted preferences and editor settings are owned by NativeAdapter;
 // toolkit-specific effects are kept behind these narrow callbacks.
 type NativePorts struct {
-	Configuration applicationconfig.Repository
+	Configuration config.Repository
 	Assistant     AssistantSettingsPort
 	ApplyEditor   func(Editor)
 	ApplyLayout   func(flat, tabsInside bool)
@@ -68,9 +67,22 @@ func (a *NativeAdapter) Load() error {
 	if a == nil {
 		return nil
 	}
-	service := applicationconfig.NewService(a.ports.Configuration)
-	preferences, preferencesErr := service.LoadPreferences()
-	editor, editorErr := service.LoadEditorSettings()
+	preferences := config.DefaultPreferences()
+	var preferencesErr error
+	editor := config.DefaultEditorSettings()
+	var editorErr error
+	if a.ports.Configuration != nil {
+		if loaded, err := a.ports.Configuration.LoadPreferences(); err != nil {
+			preferencesErr = err
+		} else {
+			preferences = config.NormalizePreferences(loaded)
+		}
+		if loaded, err := a.ports.Configuration.LoadEditorSettings(); err != nil {
+			editorErr = err
+		} else {
+			editor = config.NormalizeEditorSettings(loaded)
+		}
+	}
 	a.preferences, a.editor, a.loaded = preferences, editor, true
 	if preferences.LocaleConfigured {
 		mygo.App.SetLocale(preferences.Locale)
@@ -293,14 +305,19 @@ func (a *NativeAdapter) dispatchAssistant(action Action) {
 }
 
 func (a *NativeAdapter) persistPreferences() {
-	if err := applicationconfig.NewService(a.ports.Configuration).SavePreferences(a.preferences); err != nil {
+	if a.ports.Configuration == nil {
+		return
+	}
+	if err := a.ports.Configuration.SavePreferences(config.NormalizePreferences(a.preferences)); err != nil {
 		a.notify(locales.CommonSettingSaveError(err.Error()))
 	}
 }
 
 func (a *NativeAdapter) persistEditor() {
-	if err := applicationconfig.NewService(a.ports.Configuration).SaveEditorSettings(a.editor); err != nil {
-		a.notify(locales.CommonSettingSaveError(err.Error()))
+	if a.ports.Configuration != nil {
+		if err := a.ports.Configuration.SaveEditorSettings(config.NormalizeEditorSettings(a.editor)); err != nil {
+			a.notify(locales.CommonSettingSaveError(err.Error()))
+		}
 	}
 	if a.ports.ApplyEditor != nil {
 		a.ports.ApplyEditor(editorFromConfig(a.editor))

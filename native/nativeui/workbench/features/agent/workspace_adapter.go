@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	applicationagent "muse/application/agent"
+	applicationagent "muse/agent"
 )
 
 // WorkspaceAdapterPorts are the typed capabilities needed to expose the

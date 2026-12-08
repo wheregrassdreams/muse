@@ -3,7 +3,6 @@ package nativeui
 import (
 	"strings"
 
-	workspaceapp "muse/application/workspace"
 	doctypes "muse/document/types"
 	"muse/workspace"
 )
@@ -17,7 +16,7 @@ import (
 // historyFor returns the navigation history of the window a frame belongs to.
 // The first window follows the shared workspace and keeps the app's history; a
 // torn-out window carries its own.
-func (a *App) historyFor(session *windowSession) *workspaceapp.DocumentHistory {
+func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
 	if a == nil {
 		return nil
 	}
@@ -28,7 +27,7 @@ func (a *App) historyFor(session *windowSession) *workspaceapp.DocumentHistory {
 }
 
 // activeHistory is the history of the window being drawn or dispatched for.
-func (a *App) activeHistory() *workspaceapp.DocumentHistory {
+func (a *App) activeHistory() *workspace.DocumentHistory {
 	if a == nil {
 		return nil
 	}
@@ -97,7 +96,7 @@ const restoreFrameLimit = 120
 // overwrite the others; the frame that applies a place removes its record.
 type historyRestore struct {
 	path     string
-	place    workspaceapp.Place
+	place    workspace.Place
 	attempts int
 }
 
@@ -105,7 +104,7 @@ type historyRestore struct {
 // was left. The open that follows may load and lay the pane out
 // asynchronously, so the place waits for applyPendingRestore instead of being
 // applied to whatever document happens to be showing now.
-func (a *App) requestPositionRestore(pane workspace.PaneID, path string, place workspaceapp.Place) {
+func (a *App) requestPositionRestore(pane workspace.PaneID, path string, place workspace.Place) {
 	if a == nil || path == "" {
 		return
 	}

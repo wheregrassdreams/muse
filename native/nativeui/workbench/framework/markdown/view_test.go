@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // View draws a document with the ui package alone; the headless Tester
@@ -92,7 +92,7 @@ func TestRenderBareAttachmentFallsBackToVaultAssetRoot(t *testing.T) {
 	src := "![Bare attachment](landscape.webp)\n"
 	doc := Parse(src)
 	done := make(chan struct{}, 1)
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	tt := ui.NewTester(func(c *ui.Context) {
 		View(c, doc, Options{
 			BaseDir:    base,

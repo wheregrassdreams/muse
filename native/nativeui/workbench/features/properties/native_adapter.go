@@ -7,8 +7,7 @@ import (
 	"strings"
 	"time"
 
-	applicationconfig "muse/application/config"
-	documentapp "muse/application/document"
+	documentapp "muse/document"
 	"muse/config"
 	"muse/document/frontmatter"
 	"muse/document/types"
@@ -19,7 +18,7 @@ import (
 // needed to compose the properties feature. The feature owns projection and
 // preference adaptation; document mutations remain application use cases.
 type NativePorts struct {
-	Configuration applicationconfig.Repository
+	Configuration config.Repository
 	CurrentPath   func() string
 	Document      func() (path, source string)
 	Metadata      documentapp.MetadataReader
@@ -148,7 +147,7 @@ func (a *NativeAdapter) Load(path string) (map[string]FieldPreference, error) {
 	if a == nil || a.ports.Configuration == nil {
 		return nil, ErrUnavailable
 	}
-	stored, err := applicationconfig.NewService(a.ports.Configuration).LoadDocumentPropertyPreferences(path)
+	stored, err := a.ports.Configuration.LoadDocumentPropertyPreferences(path)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +166,7 @@ func (a *NativeAdapter) Save(path string, fields map[string]FieldPreference) err
 	for key, preference := range fields {
 		stored.Fields[key] = config.FieldDisplayPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
-	return applicationconfig.NewService(a.ports.Configuration).SaveDocumentPropertyPreferences(path, stored)
+	return a.ports.Configuration.SaveDocumentPropertyPreferences(path, stored)
 }
 
 func systemProperties(path string, snapshot documentapp.InspectorSnapshot) []SystemProperty {

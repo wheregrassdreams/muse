@@ -12,7 +12,7 @@ import (
 
 	"muse/locales"
 	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/platform/filesystem/naviconstore"
+	"muse/platform"
 )
 
 // writeTypedNote writes a root note whose frontmatter names typ.
@@ -35,7 +35,7 @@ func typeDisplayFixture(t *testing.T) (app *App, tester *ui.Tester, cacheDir str
 	writeTypedNote(t, root, "retro", "project")
 	writeTypedNote(t, root, "plan", "area")
 	cacheDir = t.TempDir()
-	store, err := naviconstore.New(cacheDir)
+	store, err := platform.NewNavIconStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	if redraw := typeIconInk(tester, "Project"); !bytes.Equal(chosen, redraw) {
 		t.Fatal("the chosen icon did not survive a re-render")
 	}
-	restarted, err := naviconstore.New(cacheDir)
+	restarted, err := platform.NewNavIconStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}

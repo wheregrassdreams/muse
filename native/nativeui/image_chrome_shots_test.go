@@ -17,10 +17,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/platform/filesystem/configstore"
-	"muse/platform/filesystem/filemetadata"
-	"muse/platform/filesystem/imagecache"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 func TestMediaPageShots(t *testing.T) {
@@ -159,15 +156,15 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
-	cache, err := imagecache.New(t.TempDir())
+	cache, err := platform.NewImageCacheStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := NewWithDependencies(Dependencies{
-		Configuration:    configstore.New(),
-		DocumentMetadata: filemetadata.New(),
+		Configuration:    platform.NewConfigStore(),
+		DocumentMetadata: platform.NewFileMetadataReader(),
 		ImageCacheStore:  cache,
-		ImageLocalFiles:  imagefiles.New(),
+		ImageLocalFiles:  platform.NewLocalImageFiles(),
 	})
 	configureVaultPorts(t, a)
 	withDocumentPorts(t, a)

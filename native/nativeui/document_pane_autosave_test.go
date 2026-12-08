@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/platform/filesystem/documentstore"
+	"muse/platform"
 	"muse/workspace"
 )
 
@@ -357,7 +357,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 // key, so a restart recovers the background pane's draft on its own.
 func TestUntitledPaneDraftIsRecoveredPerPane(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()

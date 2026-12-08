@@ -9,8 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform/filesystem/imagecache"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // TestTheAppReusesPersistedThumbnailsAcrossAppInstances: the composition
@@ -38,8 +37,8 @@ func TestTheAppReusesPersistedThumbnailsAcrossAppInstances(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cache := imagecache.NewThumbnailStore(t.TempDir(), 1<<20)
-	deps := Dependencies{ImageLocalFiles: imagefiles.New(), ThumbnailCache: cache}
+	cache := platform.NewThumbnailStore(t.TempDir(), 1<<20)
+	deps := Dependencies{ImageLocalFiles: platform.NewLocalImageFiles(), ThumbnailCache: cache}
 	first := NewWithDependencies(deps)
 	deadline := time.Now().Add(5 * time.Second)
 	for first.thumbnailFor(path) == nil {
@@ -90,7 +89,7 @@ func TestTheAppCachesOneThumbnailPerImagePath(t *testing.T) {
 	}
 
 	a := New()
-	a.imageLocalFiles = imagefiles.New()
+	a.imageLocalFiles = platform.NewLocalImageFiles()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if a.thumbnailFor(path) != nil {

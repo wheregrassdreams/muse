@@ -27,14 +27,9 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	markdownsyntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	applicationagent "muse/application/agent"
-	applicationconfig "muse/application/config"
-	documentsave "muse/application/document"
-	applicationvault "muse/application/vault"
-	vaultfileapp "muse/application/vault/files"
-	vaulticonapp "muse/application/vault/iconpreferences"
-	vaultlinkapp "muse/application/vault/links"
-	workspaceapp "muse/application/workspace"
+	applicationagent "muse/agent"
+	applicationvault "muse/vault"
+	vaulticonapp "muse/vault/iconpreferences"
 	"muse/config"
 	"muse/document"
 	"muse/document/frontmatter"
@@ -98,14 +93,14 @@ var openDialog = mygo.Dialog.Open
 
 // App is the window's state: everything the view reads and the actions write.
 type App struct {
-	configRepository           applicationconfig.Repository
+	configRepository           config.Repository
 	assistantSettingsLocation  string
 	newWatcher                 func(root string) (applicationvault.WatcherPort, error)
 	documentRepository         document.Repository
 	documentRecovery           document.RecoveryRepository
 	documentHistory            document.HistoryRepository
-	documentExportWriter       documentsave.ExportWriter
-	metadataReader             documentsave.MetadataReader
+	documentExportWriter       document.ExportWriter
+	metadataReader             document.MetadataReader
 	documentEvents             *events.Dispatcher[document.DocumentSaved]
 	documentSubscription       *events.Subscription
 	agentWorkspaceMutations    *applicationagent.WorkspaceMutationService
@@ -114,18 +109,18 @@ type App struct {
 	vaultSearchReconciler      applicationvault.SearchReconciler
 	newVaultIndex              applicationvault.IndexFactory
 	newVaultCatalog            applicationvault.CatalogFactory
-	fileOperations             vaultfileapp.FileOperationPort
+	fileOperations             vaultfiles.FileOperationPort
 	// noteProps caches the reconcile backend; it depends only on the
 	// fileOperations port and the session registry, both app-lifetime.
-	noteProps             *vaultfileapp.NoteProperties
+	noteProps             *vaultfiles.NoteProperties
 	imageCacheStore       images.CacheStore
 	imageLocalFiles       images.LocalFiles
 	thumbnailCache        thumbnail.CacheStore
 	thumbnails            *thumbnail.Store
-	temporaryImageStore   documentsave.TemporaryImageStore
+	temporaryImageStore   document.TemporaryImageStore
 	openExternal          func(string) error
 	workspaceEvents       *events.Dispatcher[workspace.WorkspaceRestored]
-	workspaceRestorer     *workspaceapp.Restorer
+	workspaceRestorer     *workspace.Restorer
 	workspaceSubscription *events.Subscription
 	documents             *documentdialogs.Handle
 	migrationHost         *documentdialogs.MigrationHost
@@ -163,7 +158,7 @@ type App struct {
 	// close, as the font lab does. nil until Run installs the shell's factory.
 	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
 	windows            *hostingui.Manager
-	workspaceSession   *workspaceapp.Session
+	workspaceSession   *workspace.Session
 	workspaceHost      *workspaceui.Host
 	workbench          *shellui.WorkbenchHost
 	workspaceLifecycle *shellui.WorkspaceLifecycle
@@ -213,14 +208,14 @@ type App struct {
 	fileDialogs    *filedialogs.Host
 
 	// appearance
-	navigationHistory *workspaceapp.DocumentHistory
+	navigationHistory *workspace.DocumentHistory
 	// placeRepository persists each vault's note places; placeRoot is the
 	// vault whose cache is loaded, and places is that cache. Pending restores
 	// are per pane so a startup restore can wait for several panes without one
 	// overwriting another.
-	placeRepository workspaceapp.PlaceRepository
+	placeRepository workspace.PlaceRepository
 	placeRoot       string
-	places          *workspaceapp.PlaceCache
+	places          *workspace.PlaceCache
 	placesDirty     bool
 	placesDirtyAt   time.Time
 	pendingRestores map[workspace.PaneID]historyRestore
@@ -348,13 +343,13 @@ type App struct {
 	panelNarrow      bool
 
 	// workspace
-	recentItems *workspaceapp.RecentItems
+	recentItems *workspace.RecentItems
 	// mainMu 在 headless 下把 onMain 和渲染帧串起来：没有窗口事件循环
 	// 时 onMain 就地执行，后台 Agent 会与测试的帧同时改编辑器和 AI
 	// 状态；有窗口时 onMain 本来就在帧的线程上，锁空转。
 	mainMu                  sync.Mutex
 	root                    string
-	directoryCatalog        *vaultfileapp.DirectoryCatalog
+	directoryCatalog        *vaultfiles.DirectoryCatalog
 	fileTreeState           *explorer.Controller
 	treeDragItem            dragdrop.VaultItem
 	treeNativeHandoff       bool
@@ -374,7 +369,7 @@ type App struct {
 
 	// The active note pane is the sole owner of document identity, source,
 	// line-ending policy, selection, and persistence state.
-	activeLinkIndex *vaultlinkapp.ActiveLinkIndex
+	activeLinkIndex *applicationvault.ActiveLinkIndex
 
 	// settings
 	settingsPanel          *settingsui.Host
@@ -403,29 +398,29 @@ type App struct {
 // Dependencies are concrete persistence ports selected by the composition
 // root. The presentation shell does not construct filesystem adapters.
 type Dependencies struct {
-	Configuration             applicationconfig.Repository
+	Configuration             config.Repository
 	AssistantSettingsLocation string
 	AssistantProvider         applicationagent.ProviderManagement
 	AssistantStream           applicationagent.StreamClient
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
 	Documents                 document.Repository
-	DocumentExportWriter      documentsave.ExportWriter
-	DocumentMetadata          documentsave.MetadataReader
+	DocumentExportWriter      document.ExportWriter
+	DocumentMetadata          document.MetadataReader
 	Recovery                  document.RecoveryRepository
 	History                   document.HistoryRepository
 	DocumentEvents            *events.Dispatcher[document.DocumentSaved]
 	VaultSearchReconciler     applicationvault.SearchReconciler
 	NewVaultIndex             applicationvault.IndexFactory
 	NewVaultCatalog           applicationvault.CatalogFactory
-	FileOperations            vaultfileapp.FileOperationPort
-	RecentItems               *workspaceapp.RecentItems
+	FileOperations            vaultfiles.FileOperationPort
+	RecentItems               *workspace.RecentItems
 	NavIcons                  vaulticonapp.NavigationIconRepository
-	Places                    workspaceapp.PlaceRepository
+	Places                    workspace.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
 	ThumbnailCache            thumbnail.CacheStore
-	TemporaryImages           documentsave.TemporaryImageStore
+	TemporaryImages           document.TemporaryImageStore
 	NewWatcher                func(root string) (applicationvault.WatcherPort, error)
 	NewAgentWorkspace         func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
 	OpenExternal              func(string) error
@@ -460,7 +455,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		temporaryImageStore:       deps.TemporaryImages,
 		openExternal:              deps.OpenExternal,
 		workspaceEvents:           deps.WorkspaceEvents,
-		workspaceRestorer:         workspaceapp.NewRestorer(deps.Workspace, deps.WorkspaceEvents),
+		workspaceRestorer:         workspace.NewRestorer(deps.Workspace, deps.WorkspaceEvents),
 		recentItems:               deps.RecentItems,
 		newAgentWorkspace:         deps.NewAgentWorkspace,
 		panel:                     shellui.SurfaceFiles,
@@ -475,14 +470,14 @@ func NewWithDependencies(deps Dependencies) *App {
 		previewDocs:               make(map[string]*mdoc.Doc),
 		homeCards:                 make(map[homeCardKey]vaulthome.Card),
 		themeApplied:              -1,
-		directoryCatalog:          vaultfileapp.NewDirectoryCatalog(),
-		navigationHistory:         workspaceapp.NewDocumentHistory(),
+		directoryCatalog:          vaultfiles.NewDirectoryCatalog(),
+		navigationHistory:         workspace.NewDocumentHistory(),
 		pendingRestores:           make(map[workspace.PaneID]historyRestore),
 		fileTreeState:             explorer.NewController(),
 		outlinePanel:              outlineui.NewHandle(),
 		workspaceSearch:           searchui.NewHost(nil),
 		commandPalette:            commandpalette.NewHost(),
-		activeLinkIndex:           &vaultlinkapp.ActiveLinkIndex{},
+		activeLinkIndex:           &applicationvault.ActiveLinkIndex{},
 		documents:                 documentdialogs.NewHandle(),
 		paneDocuments:             make(map[workspace.PaneID]*paneDocument),
 		imagePanes:                make(map[workspace.PaneID]*paneImage),
@@ -538,8 +533,8 @@ func NewWithDependencies(deps Dependencies) *App {
 	})
 	a.agentWorkspaceMutations = applicationagent.NewWorkspaceMutationService(
 		a.documentRepository, a.documentRecovery, a.documentEvents,
-		func(root string) *vaultfileapp.FileUseCases {
-			return vaultfileapp.NewFileUseCases(root, a.fileOperations, a.catalogIsDirectory)
+		func(root string) *vaultfiles.FileUseCases {
+			return vaultfiles.NewFileUseCases(root, a.fileOperations, a.catalogIsDirectory)
 		}, a.agentWorkspaceEvents,
 	)
 	a.agentWorkspaceSubscription = a.agentWorkspaceEvents.Subscribe(a.handleAgentWorkspaceMutation)
@@ -553,7 +548,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Spec: func(format dialogsui.ExportFormat, doc dialogsui.ExportDocument) dialogsui.ExportSpec {
 			appFormat := applicationExportFormat(format)
-			baseName := documentsave.ExportBaseName(doc.Title, doc.SourcePath)
+			baseName := document.ExportBaseName(doc.Title, doc.SourcePath)
 			if baseName == locales.DocumentUntitled() {
 				baseName = "Untitled"
 			}
@@ -569,9 +564,9 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Prepare: func(ctx context.Context, request dialogsui.ExportRequest) ([]byte, error) {
 			appFormat := applicationExportFormat(request.Format)
-			return documentsave.PrepareExport(ctx, documentsave.ExportRequest{
+			return document.PrepareExport(ctx, document.ExportRequest{
 				Format: appFormat, Title: request.Title, Source: request.Source,
-				BaseURL: documentsave.FileBaseURL(request.SourcePath), Language: i18n.Locale(),
+				BaseURL: document.FileBaseURL(request.SourcePath), Language: i18n.Locale(),
 			}, dialogsui.MyGoPDFRenderer{})
 		},
 		Write: func(ctx context.Context, path string, data []byte) error {
@@ -606,12 +601,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		IsCurrent: func(source documentdialogs.MigrationSource) bool {
 			return a.vault != nil && coreMigrationToken(a.vault) == source.Token
 		},
-		Preview: func(root, openPath string, candidates []documentsave.CoreMetadataCandidate) (documentsave.CoreMetadataPlan, error) {
-			migration := documentsave.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
+		Preview: func(root, openPath string, candidates []document.CoreMetadataCandidate) (document.CoreMetadataPlan, error) {
+			migration := document.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
 			return migration.Preview(root, openPath, candidates)
 		},
-		Apply: func(plan documentsave.CoreMetadataPlan, openPath string) (documentsave.CoreMetadataApplyResult, error) {
-			migration := documentsave.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
+		Apply: func(plan document.CoreMetadataPlan, openPath string) (document.CoreMetadataApplyResult, error) {
+			migration := document.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
 			return migration.Apply(plan, openPath)
 		},
 		Refresh: func(source documentdialogs.MigrationSource, paths []string) {
@@ -739,7 +734,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			if a.workspaceSession == nil {
 				return
 			}
-			plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()})
+			plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()})
 			if err == nil {
 				a.workspaceState, a.activePane = plan.State, plan.PaneID
 				_ = a.workspaceRestorer.Persist(plan.State)
@@ -763,7 +758,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		return
 	}
 	initial := workspace.State{Version: 1}
-	session, err := workspaceapp.NewSession(repository, initial)
+	session, err := workspace.NewSession(repository, initial)
 	if err != nil {
 		panic(err)
 	}
@@ -814,9 +809,9 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if err := a.workspaceHost.OpenRestorePlan(plan); err != nil {
 		panic(err)
 	}
-	a.activePane = a.workspaceHost.FocusedPane(workspace.PaneID(workspaceapp.DefaultPaneID))
+	a.activePane = a.workspaceHost.FocusedPane(workspace.PaneID(workspace.DefaultPaneID))
 	if a.activePane == "" {
-		a.activePane = workspace.PaneID(workspaceapp.DefaultPaneID)
+		a.activePane = workspace.PaneID(workspace.DefaultPaneID)
 	}
 	a.workspaceState = session.Snapshot()
 	// A restored image tab is a document the window shows too: staying on the
@@ -1263,7 +1258,7 @@ func (a *App) navigateIndexed(path string, offset int) {
 // that is inherently about "the current document" (explicit save, save as,
 // recovery and history dialogs) goes through this; the frame tick uses each
 // pane's own workflow from paneDocuments instead.
-func (a *App) documentWorkflows() documentsave.SessionWorkflows {
+func (a *App) documentWorkflows() document.SessionWorkflows {
 	return a.paneWorkflow(a.noteEditor())
 }
 
@@ -1305,7 +1300,7 @@ func (a *App) newDoc() {
 		return
 	}
 	if a.workspaceSession != nil {
-		if plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
+		if plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
 			a.workspaceState, a.activePane = plan.State, plan.PaneID
 			_ = a.workspaceRestorer.Persist(plan.State)
 		}
@@ -1326,11 +1321,11 @@ func (a *App) newFileIn(directory string) {
 	}
 	explorer.HandleAction(explorer.Action{Kind: explorer.CreateFile, Directory: directory}, explorer.ActionPorts{
 		CreateNote: func(directory string) (string, error) {
-			source, err := documentsave.NewNoteSource(time.Now())
+			source, err := document.NewNoteSource(time.Now())
 			if err != nil {
 				return "", err
 			}
-			return a.vaultFileUseCases().CreateFile(vaultfileapp.CreateFileCommand{
+			return a.vaultFileUseCases().CreateFile(vaultfiles.CreateFileCommand{
 				Directory: directory, Name: locales.DocumentUntitled(), Extension: ".md", Content: []byte(source),
 			})
 		},
@@ -1346,7 +1341,7 @@ func (a *App) newFolderIn(directory string) {
 	}
 	explorer.HandleAction(explorer.Action{Kind: explorer.CreateFolder, Directory: directory}, explorer.ActionPorts{
 		CreateFolder: func(directory string) error {
-			_, err := a.vaultFileUseCases().CreateFolder(vaultfileapp.CreateFolderCommand{
+			_, err := a.vaultFileUseCases().CreateFolder(vaultfiles.CreateFolderCommand{
 				Directory: directory, Name: locales.FilesNewFolderDefault(),
 			})
 			return err
@@ -1386,8 +1381,8 @@ func (a *App) validateTextSource(path string) error {
 	if a.documentRepository == nil {
 		return nil
 	}
-	if _, err := documentsave.OpenDocument(a.documentRepository, path); err != nil {
-		if errors.Is(err, documentsave.ErrNotText) {
+	if _, err := document.OpenDocument(a.documentRepository, path); err != nil {
+		if errors.Is(err, document.ErrNotText) {
 			return errors.New(locales.DocumentNotTextWithName(filepath.Base(path)))
 		}
 		return err
@@ -1429,10 +1424,10 @@ func (a *App) openInFocusedPane(path string) {
 	}
 	pane := a.focusedPane()
 	if pane == "" {
-		pane = workspace.PaneID(workspaceapp.DefaultPaneID)
+		pane = workspace.PaneID(workspace.DefaultPaneID)
 	}
 	previous := a.workspaceSession.Snapshot()
-	plan, err := a.workspaceSession.RecordActiveDocument(workspaceapp.ActiveDocumentSnapshot{Path: path, PaneID: pane})
+	plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: pane})
 	if err != nil {
 		a.notice(err.Error())
 		return
@@ -1448,7 +1443,7 @@ func (a *App) openInFocusedPane(path string) {
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	if err := a.workspaceRestorer.Persist(plan.State); err != nil && !errors.Is(err, workspaceapp.ErrUnavailable) {
+	if err := a.workspaceRestorer.Persist(plan.State); err != nil && !errors.Is(err, workspace.ErrUnavailable) {
 		a.notice(err.Error())
 	}
 	a.invalidate()
@@ -1570,9 +1565,9 @@ func (a *App) saveEditorImage(data []byte, ext string) (string, error) {
 	useCases := a.vaultFileUseCases()
 	if _, ok := a.vaultRelativePath(directory); !ok {
 		root = directory
-		useCases = vaultfileapp.NewFileUseCases(root, a.fileOperations, nil)
+		useCases = vaultfiles.NewFileUseCases(root, a.fileOperations, nil)
 	}
-	path, err := useCases.CreateAttachment(vaultfileapp.CreateAttachmentCommand{
+	path, err := useCases.CreateAttachment(vaultfiles.CreateAttachmentCommand{
 		Directory: filepath.Join(directory, "assets"),
 		Name:      "image-" + time.Now().Format("20060102-150405.000000000"),
 		Extension: ext,
@@ -1685,7 +1680,7 @@ func (a *App) SetDependencies(deps Dependencies) {
 		a.openExternal = deps.OpenExternal
 	}
 	if deps.Workspace != nil {
-		a.workspaceRestorer = workspaceapp.NewRestorer(deps.Workspace, deps.WorkspaceEvents)
+		a.workspaceRestorer = workspace.NewRestorer(deps.Workspace, deps.WorkspaceEvents)
 	}
 	if deps.WorkspaceEvents != nil {
 		a.workspaceEvents = deps.WorkspaceEvents
@@ -1790,7 +1785,7 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 		if a.noteEditor() == nil {
 			return propertypanel.ErrUnavailable
 		}
-		metadata := documentsave.NewMetadataEditor(a.noteEditor())
+		metadata := document.NewMetadataEditor(a.noteEditor())
 		switch request.Kind {
 		case propertypanel.SetValue:
 			return metadata.SetProperty(request.FieldKey, request.Value)
@@ -1931,31 +1926,31 @@ func (a *App) commandPaletteDialog(c *ui.Context) {
 	}
 }
 
-func appPropertyValueKind(kind propertypanel.FieldKind) documentsave.PropertyValueKind {
+func appPropertyValueKind(kind propertypanel.FieldKind) document.PropertyValueKind {
 	switch kind {
 	case propertypanel.List:
-		return documentsave.PropertyList
+		return document.PropertyList
 	case propertypanel.Boolean:
-		return documentsave.PropertyBoolean
+		return document.PropertyBoolean
 	case propertypanel.Number:
-		return documentsave.PropertyNumber
+		return document.PropertyNumber
 	case propertypanel.Date:
-		return documentsave.PropertyDate
+		return document.PropertyDate
 	case propertypanel.Structure:
-		return documentsave.PropertyStructure
+		return document.PropertyStructure
 	default:
-		return documentsave.PropertyText
+		return document.PropertyText
 	}
 }
 
-func applicationExportFormat(format dialogsui.ExportFormat) documentsave.ExportFormat {
+func applicationExportFormat(format dialogsui.ExportFormat) document.ExportFormat {
 	switch format {
 	case dialogsui.ExportHTML:
-		return documentsave.ExportHTML
+		return document.ExportHTML
 	case dialogsui.ExportPDF:
-		return documentsave.ExportPDF
+		return document.ExportPDF
 	default:
-		return documentsave.ExportMarkdown
+		return document.ExportMarkdown
 	}
 }
 
@@ -1979,7 +1974,7 @@ func (a *App) coreMigrationSource() documentdialogs.MigrationSource {
 	if root == "" {
 		root = session.Snapshot().Root
 	}
-	candidates := documentsave.CollectCoreMetadataCandidates(appCoreMetadataSource{session: session, root: root})
+	candidates := document.CollectCoreMetadataCandidates(appCoreMetadataSource{session: session, root: root})
 	return documentdialogs.MigrationSource{
 		Ready: a.vaultSnapshot.Ready, Token: coreMigrationToken(session),
 		Root: root, OpenPath: a.documentPath(), Candidates: candidates,
@@ -2000,15 +1995,15 @@ func (s appCoreMetadataSource) Paths() []string {
 	return s.session.Paths()
 }
 
-func (s appCoreMetadataSource) ReadDocument(relativePath string) (documentsave.CoreMetadataDocument, bool) {
+func (s appCoreMetadataSource) ReadDocument(relativePath string) (document.CoreMetadataDocument, bool) {
 	if s.session == nil {
-		return documentsave.CoreMetadataDocument{}, false
+		return document.CoreMetadataDocument{}, false
 	}
 	doc, ok := s.session.Document(relativePath)
 	if !ok {
-		return documentsave.CoreMetadataDocument{}, false
+		return document.CoreMetadataDocument{}, false
 	}
-	return documentsave.CoreMetadataDocument{Source: doc.Source, Revision: doc.Revision}, true
+	return document.CoreMetadataDocument{Source: doc.Source, Revision: doc.Revision}, true
 }
 
 func coreMigrationToken(session *applicationvault.Session) string {
@@ -2056,7 +2051,7 @@ func newAssistantHost(app *App) *agentui.Host {
 				if app.configRepository == nil {
 					return applicationagent.ErrUnavailable
 				}
-				return applicationconfig.NewService(app.configRepository).SaveAssistantSettings(settings)
+				return app.configRepository.SaveAssistantSettings(settings)
 			},
 			RunOnMain: mygo.RunOnMain,
 			SetDefaultModel: func(model string) {
@@ -2412,9 +2407,11 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		}
 	}
 	explorer.HandleAction(action, explorer.ActionPorts{
-		CreateNote: a.vaultFileUseCases().CreateUntitledNote,
+		CreateNote: func(directory string) (string, error) {
+			return a.vaultFileUseCases().CreateUntitledNote(directory, locales.DocumentUntitled())
+		},
 		CreateFolder: func(directory string) error {
-			_, err := a.vaultFileUseCases().CreateDefaultFolder(directory)
+			_, err := a.vaultFileUseCases().CreateDefaultFolder(directory, locales.FilesNewFolderDefault())
 			return err
 		},
 		Open: a.requestOpen,
@@ -2509,7 +2506,7 @@ func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
 	a.importExplorerFiles(paths, destination)
 }
 
-func (a *App) applyTreeMoves(moves []vaultfileapp.FileMove) {
+func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 	if a == nil {
 		return
 	}
@@ -2546,7 +2543,7 @@ func (a *App) applyTreeMoves(moves []vaultfileapp.FileMove) {
 	}
 }
 
-func remapMovedPath(path string, move vaultfileapp.FileMove) string {
+func remapMovedPath(path string, move vaultfiles.FileMove) string {
 	rel, err := filepath.Rel(move.Source, path)
 	if err != nil || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return path
@@ -2717,11 +2714,11 @@ func (a *App) closeLinks() {
 	}
 }
 
-func (a *App) vaultFileUseCases() *vaultfileapp.FileUseCases {
+func (a *App) vaultFileUseCases() *vaultfiles.FileUseCases {
 	if a == nil {
-		return vaultfileapp.NewFileUseCases("", nil, nil)
+		return vaultfiles.NewFileUseCases("", nil, nil)
 	}
-	return vaultfileapp.NewFileUseCases(a.root, a.fileOperations, func(path string) bool {
+	return vaultfiles.NewFileUseCases(a.root, a.fileOperations, func(path string) bool {
 		if a.fileOperations == nil {
 			return false
 		}
@@ -2789,8 +2786,8 @@ func (a *App) memoryDiagnosticsSnapshot() diagnostics.Snapshot {
 
 // linkNavigation composes the application use case with the active vault's
 // file-kind capability. It owns target policy; App only enacts its result.
-func (a *App) linkNavigation() *vaultlinkapp.LinkNavigation {
-	return vaultlinkapp.NewLinkNavigation(a.fileOperations, a.imageLocalFiles)
+func (a *App) linkNavigation() *applicationvault.LinkNavigation {
+	return applicationvault.NewLinkNavigation(a.fileOperations, a.imageLocalFiles)
 }
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
@@ -2939,7 +2936,7 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 	if name == "" || name == "." || name == ".." {
 		return "", errors.New("note name is empty")
 	}
-	source, err := documentsave.NewNoteSource(time.Now())
+	source, err := document.NewNoteSource(time.Now())
 	if err != nil {
 		return "", err
 	}
@@ -2947,7 +2944,7 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 	if directory != "" {
 		dir = filepath.Join(dir, filepath.FromSlash(directory))
 	}
-	path, err := a.vaultFileUseCases().CreateAttachment(vaultfileapp.CreateAttachmentCommand{
+	path, err := a.vaultFileUseCases().CreateAttachment(vaultfiles.CreateAttachmentCommand{
 		Directory: dir, Name: name, Extension: ".md", Content: []byte(source),
 	})
 	if err != nil {
@@ -3014,9 +3011,9 @@ func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTarg
 		currentPath = a.documentPath()
 	}
 	switch a.linkNavigation().WikiLinkValidity(a.vault, currentPath, target) {
-	case vaultlinkapp.LinkValid:
+	case applicationvault.LinkValid:
 		return inlineui.LinkTargetValid
-	case vaultlinkapp.LinkInvalid:
+	case applicationvault.LinkInvalid:
 		return inlineui.LinkTargetInvalid
 	default:
 		return inlineui.LinkTargetUnknown
@@ -3037,9 +3034,9 @@ func (a *App) linkNavigates(href string) bool {
 	}
 	destination := a.linkNavigation().ResolveClick(a.vault, a.documentPath(), href)
 	switch destination.Kind {
-	case vaultlinkapp.LinkDestinationIgnored:
+	case applicationvault.LinkDestinationIgnored:
 		return false
-	case vaultlinkapp.LinkDestinationNote:
+	case applicationvault.LinkDestinationNote:
 		if destination.Path == "" {
 			return true
 		}
@@ -3068,12 +3065,12 @@ func (a *App) openLink(href string) {
 	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.vault, a.documentPath(), href))
 }
 
-func (a *App) routeLinkDestination(destination vaultlinkapp.LinkDestination) {
-	if destination.Kind != vaultlinkapp.LinkDestinationPending {
+func (a *App) routeLinkDestination(destination applicationvault.LinkDestination) {
+	if destination.Kind != applicationvault.LinkDestinationPending {
 		a.pendingWiki = ""
 	}
 	switch destination.Kind {
-	case vaultlinkapp.LinkDestinationHeading:
+	case applicationvault.LinkDestinationHeading:
 		if a.noteEditor() == nil {
 			return
 		}
@@ -3084,16 +3081,16 @@ func (a *App) routeLinkDestination(destination vaultlinkapp.LinkDestination) {
 				return
 			}
 		}
-	case vaultlinkapp.LinkDestinationPending:
+	case applicationvault.LinkDestinationPending:
 		a.pendingWiki = destination.Value
-	case vaultlinkapp.LinkDestinationNote:
+	case applicationvault.LinkDestinationNote:
 		a.navigateIndexed(destination.Path, destination.Offset)
-	case vaultlinkapp.LinkDestinationFile:
+	case applicationvault.LinkDestinationFile:
 		a.requestOpen(destination.Path)
-	case vaultlinkapp.LinkDestinationImage:
+	case applicationvault.LinkDestinationImage:
 		a.pendingWiki = ""
 		a.openImagePreview(destination.Path)
-	case vaultlinkapp.LinkDestinationExternal:
+	case applicationvault.LinkDestinationExternal:
 		a.launchExternal(destination.Value)
 	}
 }

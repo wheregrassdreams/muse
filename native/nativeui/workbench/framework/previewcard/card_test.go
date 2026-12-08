@@ -14,7 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"muse/nativeui/workbench/framework/imagebitmap"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 	"muse/theme"
 	"muse/ui/scrollbar"
 )
@@ -43,7 +43,7 @@ func fixtureImage(t *testing.T, dir, name string, w, h int, fill color.RGBA) str
 
 // imageOptions points the renderer at the fixture directory.
 func imageOptions(dir string) markdownui.Options {
-	return markdownui.Options{BaseDir: dir, AssetRoot: dir, LocalFiles: imagefiles.New()}
+	return markdownui.Options{BaseDir: dir, AssetRoot: dir, LocalFiles: platform.NewLocalImageFiles()}
 }
 
 // magenta is the wide picture's color, cyan the small one's.

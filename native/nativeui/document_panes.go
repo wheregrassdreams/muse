@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	documentsave "muse/application/document"
 	"muse/document"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	"muse/workspace"
@@ -15,7 +14,7 @@ import (
 type paneDocument struct {
 	pane     workspace.PaneID
 	content  *noteeditor.Content
-	workflow documentsave.SessionWorkflows
+	workflow document.SessionWorkflows
 	// surfacedConflict is the conflict path already presented for this pane.
 	// A background pane marks its conflict but leaves the dialog for the
 	// moment it regains focus, and a dismissed dialog must not reopen every
@@ -79,13 +78,13 @@ func (a *App) paneIsFocused(pane workspace.PaneID) bool {
 // paneWorkflow binds the application document workflow to one pane's command
 // port. Every capability that mutates the document goes through that pane, so
 // a background save or reconciliation can never edit the focused buffer.
-func (a *App) paneWorkflow(commands noteeditor.Commands) documentsave.SessionWorkflows {
-	workflow := documentsave.SessionWorkflows{
+func (a *App) paneWorkflow(commands noteeditor.Commands) document.SessionWorkflows {
+	workflow := document.SessionWorkflows{
 		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
 		Editing: noteeditor.WorkflowEditingPort(commands),
 		Save: func(path, source string, expected document.Revision) error {
 			if commands == nil {
-				return documentsave.ErrWorkflowUnavailable
+				return document.ErrWorkflowUnavailable
 			}
 			if _, err := commands.SaveExact(path, source, expected); err != nil {
 				return err
@@ -110,7 +109,7 @@ func (a *App) paneWorkflow(commands noteeditor.Commands) documentsave.SessionWor
 // nothing but its own buffer.
 func (a *App) replacePaneDocument(commands noteeditor.Commands, path, source string, dirty bool) error {
 	if commands == nil {
-		return documentsave.ErrWorkflowUnavailable
+		return document.ErrWorkflowUnavailable
 	}
 	if err := commands.Open(document.NewNote(path, source, document.RevisionOf(source)), 0); err != nil {
 		return err

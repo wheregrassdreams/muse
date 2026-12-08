@@ -5,15 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	applicationvault "muse/application/vault"
-	vaultfilesapp "muse/application/vault/files"
+	applicationvault "muse/vault"
 	doctypes "muse/document/types"
 	explorer "muse/nativeui/workbench/features/explorer"
 	vaultfiles "muse/vault/files"
 )
 
 func vaultRowsForIntegration(a *App, root string) []explorer.Row {
-	files := vaultfilesapp.NewFileUseCases(root, a.fileOperations, nil)
+	files := vaultfiles.NewFileUseCases(root, a.fileOperations, nil)
 	return a.fileTreeState.Rows(root, explorer.CatalogPort{
 		Pending:  a.vault == nil || !a.vaultSnapshot.CatalogReady || filepath.Clean(a.vaultSnapshot.Root) != filepath.Clean(root),
 		Revision: a.vaultSnapshot.FilesRevision,
@@ -21,7 +20,7 @@ func vaultRowsForIntegration(a *App, root string) []explorer.Row {
 			if a.vault == nil || !a.vaultSnapshot.CatalogReady || filepath.Clean(a.vaultSnapshot.Root) != filepath.Clean(root) {
 				return nil
 			}
-			entries := files.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfilesapp.CatalogVersion{
+			entries := files.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfiles.CatalogVersion{
 				Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
 			})
 			children := make([]explorer.CatalogEntry, 0, len(entries))

@@ -2,7 +2,7 @@ package agent
 
 import (
 	"github.com/egoist/mygo/ui"
-	applicationagent "muse/application/agent"
+	applicationagent "muse/agent"
 	"muse/config"
 )
 

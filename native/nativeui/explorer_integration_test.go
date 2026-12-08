@@ -7,14 +7,9 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
-	applicationvault "muse/application/vault"
-	vaultfilesapp "muse/application/vault/files"
+	applicationvault "muse/vault"
 	"muse/document/frontmatter"
-	"muse/platform/filesystem/documentstore"
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/vaultfiles"
-	vaultfilessource "muse/platform/filesystem/vaultfilessource"
-	vaultindexsource "muse/platform/filesystem/vaultindexsource"
+	"muse/platform"
 	vaultcatalog "muse/vault/files"
 	vaultindex "muse/vault/index"
 	"os"
@@ -26,22 +21,22 @@ import (
 func configureFileTreeTestApp(t testing.TB, a *App, root string) {
 	t.Helper()
 	a.root = root
-	fileOps := vaultfilesapp.NewFileOperations(vaultfiles.New(func(path string) error {
+	fileOps := vaultcatalog.NewFileOperations(platform.NewVaultFileSystem(func(path string) error {
 		return os.RemoveAll(path)
 	}))
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a.SetDependencies(Dependencies{
 		Documents: store, Recovery: store, History: store,
-		FileOperations: fileOps, ImageLocalFiles: imagefiles.New(),
+		FileOperations: fileOps, ImageLocalFiles: platform.NewLocalImageFiles(),
 		NewVaultIndex: func(root string) (applicationvault.IndexPort, error) {
-			source, err := vaultindexsource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
 			return vaultindex.New(source), nil
 		},
 		NewVaultCatalog: func(root string) (applicationvault.CatalogPort, error) {
-			source, err := vaultfilessource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}

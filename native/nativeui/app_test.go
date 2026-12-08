@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	workspaceapp "muse/application/workspace"
+	workspaceapp "muse/workspace"
 	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/platform/filesystem/recentstore"
+	"muse/platform"
 )
 
 func TestNativeShellRendersMarkdown(t *testing.T) {
@@ -173,7 +173,7 @@ func TestWorkspaceSearchEmacsNavigationAndVaultRelativePaths(t *testing.T) {
 		}
 	}
 	a := New()
-	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(recentstore.New(filepath.Join(config, "recent.json")))})
+	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
 	a.setWorkspace(root)
 	if err := a.recentItems.Add(rendering, false); err != nil {
 		t.Fatal(err)

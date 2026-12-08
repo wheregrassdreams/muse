@@ -5,11 +5,10 @@ import (
 	"strings"
 	"time"
 
-	applicationvault "muse/application/vault"
-	typerename "muse/application/vault/typerename"
+	applicationvault "muse/vault"
+	migration "muse/vault/migration"
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
-	"muse/symbols"
 )
 
 // typeRenameUndoWindow bounds how long a recovered rename is offered by the
@@ -65,7 +64,7 @@ func (a *App) recoverTypeRenameJournals(pass *typeRenameRecovery) {
 		seam()
 	}
 	svc, err := a.typeRenameService(pass.session, pass.root)
-	var recovered []typerename.Recovery
+	var recovered []applicationvault.TypeRenameRecovery
 	if err == nil {
 		recovered, err = svc.Recover(context.Background())
 	}
@@ -76,7 +75,7 @@ func (a *App) recoverTypeRenameJournals(pass *typeRenameRecovery) {
 // to date. Nothing was interrupted is the common case and stays silent; any
 // failure is a notice, never a dialog: a broken journal must not hold the app
 // closed.
-func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []typerename.Recovery, err error) {
+func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []applicationvault.TypeRenameRecovery, err error) {
 	if a == nil || a.typeRenameRecover != pass {
 		return
 	}
@@ -91,9 +90,9 @@ func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []typ
 	for _, result := range recovered {
 		paths = append(paths, result.Files...)
 		switch result.Outcome {
-		case symbols.RecoveryCompleted:
+		case migration.RecoveryCompleted:
 			pass.completed++
-		case symbols.RecoveryRestored:
+		case migration.RecoveryRestored:
 			pass.restored++
 		default:
 			pass.failed++
@@ -137,8 +136,8 @@ func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []typ
 // the old collection ID belong to the new one; the journal's symbol and new
 // name are the record of both IDs. A restored recovery put the notes back and
 // leaves the registry alone.
-func (a *App) finishRecoveredTypeDisplay(result typerename.Recovery) error {
-	if a == nil || result.Outcome != symbols.RecoveryCompleted || result.Symbol.Kind != symbols.Type {
+func (a *App) finishRecoveredTypeDisplay(result applicationvault.TypeRenameRecovery) error {
+	if a == nil || result.Outcome != migration.RecoveryCompleted || result.Symbol.Kind != migration.Type {
 		return nil
 	}
 	oldID := library.TypeCollectionID(result.Symbol.Name)

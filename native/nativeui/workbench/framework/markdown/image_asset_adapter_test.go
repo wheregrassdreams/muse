@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 func TestImageAssetAdaptsFeatureFrameToBitmap(t *testing.T) {
@@ -27,7 +27,7 @@ func TestImageAssetAdaptsFeatureFrameToBitmap(t *testing.T) {
 	}
 
 	loaded := make(chan struct{}, 1)
-	files := imagefiles.New()
+	files := platform.NewLocalImageFiles()
 	asset := LoadImageAssetWithLocalFiles(path, "", files, nil, nil, func() { loaded <- struct{}{} })
 	select {
 	case <-loaded:
@@ -69,7 +69,7 @@ func TestACollectedAdapterReusesTheSharedBitmap(t *testing.T) {
 	if err := os.WriteFile(path, encoded.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files := imagefiles.New()
+	files := platform.NewLocalImageFiles()
 	loaded := make(chan struct{}, 1)
 	adapter := LoadImageAssetWithLocalFiles(path, "", files, nil, nil, func() { loaded <- struct{}{} })
 	select {
@@ -117,7 +117,7 @@ func TestDisplayAssetDecodesOnlyOneGIFrame(t *testing.T) {
 	if err := os.WriteFile(path, encoded.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files := imagefiles.New()
+	files := platform.NewLocalImageFiles()
 
 	stillLoaded := make(chan struct{}, 1)
 	still := LoadImageAssetForDisplay(path, "", 80, files, nil, nil, func() { stillLoaded <- struct{}{} })

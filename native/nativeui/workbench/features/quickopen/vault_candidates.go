@@ -3,14 +3,15 @@ package quickopen
 import (
 	"sync"
 
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
+	searchquickopen "muse/search/quickopen"
 )
 
 // VaultQuickOpen is the narrow application capability Quick Open needs. The
 // vault owns candidate construction and matching; this feature adapts its
 // ranked value results to the palette's row contract.
 type VaultQuickOpen interface {
-	QuickOpen(string) []applicationvault.QuickOpenMatch
+	QuickOpen(string) []searchquickopen.Match
 	Snapshot() applicationvault.Snapshot
 }
 

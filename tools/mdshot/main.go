@@ -16,7 +16,7 @@ import (
 
 	"muse/markdown"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 func main() {
@@ -38,7 +38,7 @@ func main() {
 	}
 
 	doc := markdown.Parse(string(src))
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	tt := ui.NewTester(func(c *ui.Context) {
 		markdownui.View(c, doc, markdownui.Options{LocalFiles: localFiles})
 	}, *width, *height)

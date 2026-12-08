@@ -8,10 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "muse/application/workspace"
+	workspaceapp "muse/workspace"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/platform/filesystem/configstore"
-	"muse/platform/filesystem/placestore"
+	"muse/platform"
 )
 
 // placesFixture builds a headless app with the place cache rooted at cacheDir.
@@ -22,11 +21,11 @@ func placesFixture(t *testing.T, cacheDir, configDir, root, path string) (*App, 
 	t.Helper()
 	t.Setenv("MUSE_CONFIG_DIR", configDir)
 	t.Setenv("MUSE_CACHE_DIR", cacheDir)
-	store, err := placestore.New(cacheDir)
+	store, err := platform.NewPlaceStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	configuration := configstore.New()
+	configuration := platform.NewConfigStore()
 	a := NewWithDependencies(Dependencies{
 		Configuration:             configuration,
 		AssistantSettingsLocation: configuration.AssistantSettingsLocation(),
@@ -116,7 +115,7 @@ func TestPlaceCacheSurvivesRestart(t *testing.T) {
 	want := editorPlace(t, first)
 	first.persistPlacesNow()
 
-	store, err := placestore.New(cache)
+	store, err := platform.NewPlaceStore(cache)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +131,7 @@ func TestPlaceCacheSurvivesRestart(t *testing.T) {
 	if err := json.Unmarshal(data, &shape); err != nil {
 		t.Fatalf("place cache is not JSON: %v", err)
 	}
-	if shape.Version != placestore.FormatVersion || shape.Root != filepath.Clean(root) {
+	if shape.Version != platform.FormatVersion || shape.Root != filepath.Clean(root) {
 		t.Fatalf("cache header = version %d root %q", shape.Version, shape.Root)
 	}
 	if len(shape.Entries) != 1 || shape.Entries[0].Path != note {
@@ -185,7 +184,7 @@ func TestPlaceCachePrunesDeletedNotes(t *testing.T) {
 	a.flushPlaces()
 
 	cacheDir := os.Getenv("MUSE_CACHE_DIR")
-	store, err := placestore.New(cacheDir)
+	store, err := platform.NewPlaceStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}

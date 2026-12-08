@@ -25,10 +25,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/nativeui/workbench/features/library"
-	"muse/platform/filesystem/documentstore"
-	"muse/platform/filesystem/imagecache"
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/workspacestore"
+	"muse/platform"
 )
 
 const pageSurfaceShotRoot = "/tmp/muse-page-surface-shots"
@@ -173,11 +170,11 @@ func pageSurfacePixel(img *image.RGBA, x, y float32) color.RGBA {
 
 func pageSurfaceNoVaultApp(t *testing.T, name string) *App {
 	t.Helper()
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{
-		Workspace: workspacestore.New(filepath.Join(t.TempDir(), "workspace.json")),
+		Workspace: platform.NewWorkspaceStore(filepath.Join(t.TempDir(), "workspace.json")),
 		Documents: store, Recovery: store, History: store,
-		ImageLocalFiles: imagefiles.New(),
+		ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
 	pageSurfaceImageDeps(t, a)
 	return a
@@ -210,11 +207,11 @@ func pageSurfaceVault(t *testing.T, name string, notes map[string]string) (*App,
 
 func pageSurfaceImageDeps(t *testing.T, a *App) {
 	t.Helper()
-	cache, err := imagecache.New(t.TempDir())
+	cache, err := platform.NewImageCacheStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.SetDependencies(Dependencies{ImageCacheStore: cache, ImageLocalFiles: imagefiles.New()})
+	a.SetDependencies(Dependencies{ImageCacheStore: cache, ImageLocalFiles: platform.NewLocalImageFiles()})
 }
 
 func pageSurfaceBody() string {

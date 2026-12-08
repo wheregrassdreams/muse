@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped follows the Home.md
@@ -38,7 +38,7 @@ func TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped(t *testing.T) {
 		AssetRoot:        root,
 		CurrentPath:      homePath,
 		ResolveWikiEmbed: resolveEmbed,
-		ImageLocalFiles:  imagefiles.New(),
+		ImageLocalFiles:  platform.NewLocalImageFiles(),
 	})
 	tt := stressTester(e)
 	tt.Frame()

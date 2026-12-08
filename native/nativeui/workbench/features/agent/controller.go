@@ -10,8 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	transcript "muse/agent"
-	applicationagent "muse/application/agent"
+	applicationagent "muse/agent"
 	"muse/config"
 	"muse/document/types"
 	"muse/locales"
@@ -112,25 +111,25 @@ func (c *Controller) Render(ctx *ui.Context, settings config.AssistantSettings) 
 	}
 	for _, message := range snapshot.Messages {
 		role := Assistant
-		if message.Role == transcript.User {
+		if message.Role == applicationagent.User {
 			role = User
 		}
 		out := Message{Role: role, Text: message.Content}
 		for _, part := range message.Parts {
 			c.applyEffect(part)
 			kind := TextPart
-			if part.Kind == transcript.ThoughtPart {
+			if part.Kind == applicationagent.ThoughtPart {
 				kind = ThoughtPart
-			} else if part.Kind == transcript.ToolPart {
+			} else if part.Kind == applicationagent.ToolPart {
 				kind = ToolPart
 			}
 			status := ToolRunning
 			switch part.Tool.Status {
-			case transcript.PartApproval:
+			case applicationagent.PartApproval:
 				status = ToolNeedsApproval
-			case transcript.PartSucceeded:
+			case applicationagent.PartSucceeded:
 				status = ToolSucceeded
-			case transcript.PartFailed:
+			case applicationagent.PartFailed:
 				status = ToolFailed
 			}
 			out.Parts = append(out.Parts, Part{
@@ -393,8 +392,8 @@ func providerErrorMessage(err error) string {
 	}
 }
 
-func (c *Controller) applyEffect(part transcript.Part) {
-	if c == nil || part.Kind != transcript.ToolPart || part.Tool.Status != transcript.PartSucceeded || part.Tool.Result == "" {
+func (c *Controller) applyEffect(part applicationagent.Part) {
+	if c == nil || part.Kind != applicationagent.ToolPart || part.Tool.Status != applicationagent.PartSucceeded || part.Tool.Result == "" {
 		return
 	}
 	var effect applicationagent.ToolEffect

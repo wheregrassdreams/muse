@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
-	vaulticons "muse/application/vault/iconpreferences"
-	"muse/platform/filesystem/naviconstore"
+	vaulticons "muse/vault/iconpreferences"
+	"muse/platform"
 )
 
 // TestTypeDisplaySharesTheIconStore: a type's icon and its display label are
@@ -13,7 +13,7 @@ import (
 func TestTypeDisplaySharesTheIconStore(t *testing.T) {
 	cacheDir := t.TempDir()
 	vault := t.TempDir()
-	repository, err := naviconstore.New(cacheDir)
+	repository, err := platform.NewNavIconStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestTypeDisplaySharesTheIconStore(t *testing.T) {
 	}
 
 	// A store built over the same cache, as a restart does, sees both.
-	restarted, err := naviconstore.New(cacheDir)
+	restarted, err := platform.NewNavIconStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
 	}

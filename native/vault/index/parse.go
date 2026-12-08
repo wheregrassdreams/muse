@@ -267,58 +267,7 @@ func parseLinks(path, source, visible string, base int) []links.Link {
 }
 
 func parseFrontmatter(s string) (title string, aliases, tags []string) {
-	lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
-	key := ""
-	for _, line := range lines[1:] {
-		t := strings.TrimSpace(line)
-		if t == "---" || t == "..." {
-			break
-		}
-		if t == "" || strings.HasPrefix(t, "#") {
-			continue
-		}
-		if strings.HasPrefix(t, "-") && (key == "aliases" || key == "tags") {
-			v := yamlScalar(strings.TrimSpace(strings.TrimPrefix(t, "-")))
-			if v != "" {
-				if key == "aliases" {
-					aliases = append(aliases, v)
-				} else {
-					tags = append(tags, v)
-				}
-			}
-			continue
-		}
-		k, v, ok := strings.Cut(t, ":")
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(k)
-		v = strings.TrimSpace(v)
-		switch key {
-		case "title":
-			title = yamlScalar(v)
-		case "aliases":
-			aliases = append(aliases, yamlList(v)...)
-		case "tags":
-			tags = append(tags, yamlList(v)...)
-		default:
-			key = ""
-		}
-	}
-	return
-}
-func yamlList(s string) []string {
-	s = strings.TrimSpace(s)
-	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") {
-		s = s[1 : len(s)-1]
-	}
-	var out []string
-	for _, v := range strings.Split(s, ",") {
-		if x := yamlScalar(v); x != "" {
-			out = append(out, x)
-		}
-	}
-	return out
+	return frontmatter.ScanHeaders(s)
 }
 
 // truthyScalar reports whether a frontmatter scalar explicitly marks a
@@ -329,17 +278,6 @@ func truthyScalar(s string) bool {
 		return true
 	}
 	return false
-}
-func yamlScalar(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) >= 2 && ((s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'')) {
-		if s[0] == '"' {
-			s = strings.ReplaceAll(s[1:len(s)-1], `\"`, `"`)
-		} else {
-			s = s[1 : len(s)-1]
-		}
-	}
-	return strings.TrimSpace(s)
 }
 func stripClosingHashes(s string) string {
 	s = strings.TrimSpace(s)

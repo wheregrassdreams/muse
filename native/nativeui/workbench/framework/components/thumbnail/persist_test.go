@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform/filesystem/imagecache"
+	"muse/platform"
 )
 
 // memCache is a disk-free CacheStore for the component tests. The platform
@@ -151,7 +151,7 @@ func translucent(w, h int) image.Image {
 // and a warm hit from a second Store instance built over the same directory.
 func TestRealDiskStoreIsReusedByASecondStore(t *testing.T) {
 	root := t.TempDir()
-	cache := imagecache.NewThumbnailStore(root, 1<<20)
+	cache := platform.NewThumbnailStore(root, 1<<20)
 	src := Source{Path: filepath.Join(t.TempDir(), "photo.jpg"), ModTime: time.Unix(1_700_000_000, 0), Size: 4096}
 
 	firstDecoder := &countDecode{pic: photo(96, 96)}
@@ -172,7 +172,7 @@ func TestRealDiskStoreIsReusedByASecondStore(t *testing.T) {
 	if got := second.Stats().Decodes; got != 0 {
 		t.Fatalf("second store reports %d cold source decodes, want 0", got)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, imagecache.ThumbnailDirName))
+	entries, err := os.ReadDir(filepath.Join(root, platform.ThumbnailDirName))
 	if err != nil {
 		t.Fatal(err)
 	}

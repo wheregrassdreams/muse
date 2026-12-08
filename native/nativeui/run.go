@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	documentsave "muse/application/document"
+	documentsave "muse/document"
 	"muse/fonts"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"

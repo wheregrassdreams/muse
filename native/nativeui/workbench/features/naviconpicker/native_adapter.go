@@ -3,7 +3,7 @@ package naviconpicker
 import (
 	"errors"
 
-	vaulticons "muse/application/vault/iconpreferences"
+	vaulticons "muse/vault/iconpreferences"
 	"muse/locales"
 )
 

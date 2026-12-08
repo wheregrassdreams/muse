@@ -7,8 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	documentsave "muse/application/document"
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
 	"muse/document"
 	"muse/locales"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
@@ -33,7 +32,7 @@ func (a *App) documentTick(c *ui.Context) {
 			continue
 		}
 		a.drainPaneResults(pane)
-		if err := pane.workflow.Advance(time.Now()); err != nil && !errors.Is(err, documentsave.ErrWorkflowUnavailable) {
+		if err := pane.workflow.Advance(time.Now()); err != nil && !errors.Is(err, document.ErrWorkflowUnavailable) {
 			a.notice(locales.CommonAutosaveError(err.Error()))
 		}
 		if panePersistenceActive(pane.content) {
@@ -76,7 +75,7 @@ func (a *App) drainPaneResults(pane *paneDocument) {
 // applyPaneSaveResult presents one completed write and releases any observer
 // that was deferred while it was in flight. The write belongs to the same
 // pane that requested it, never to whichever pane happens to be focused.
-func (a *App) applyPaneSaveResult(pane *paneDocument, result documentsave.SaveResult) {
+func (a *App) applyPaneSaveResult(pane *paneDocument, result document.SaveResult) {
 	if pane == nil || pane.content == nil {
 		return
 	}
@@ -211,21 +210,21 @@ func (a *App) reconcilePaneDocument(pane *paneDocument) {
 		return
 	}
 	switch outcome.Change {
-	case documentsave.ExternalChangeLoaded:
+	case document.ExternalChangeLoaded:
 		if focused {
 			a.configureActiveNote(0)
 			a.notice(locales.DocumentExternalLoaded())
 		}
-	case documentsave.ExternalChangeMergedSaving:
+	case document.ExternalChangeMergedSaving:
 		if focused {
 			a.configureActiveNote(0)
 			a.notice(locales.VaultExternalMergedSaving())
 		}
-	case documentsave.ExternalChangeConflict:
+	case document.ExternalChangeConflict:
 		if focused {
 			a.surfacePaneConflict(pane, path, "")
 		}
-	case documentsave.ExternalChangeNoop, documentsave.ExternalChangeAcknowledged, documentsave.ExternalChangeDeferred:
+	case document.ExternalChangeNoop, document.ExternalChangeAcknowledged, document.ExternalChangeDeferred:
 	}
 	a.invalidate()
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/config"
-	"muse/platform/filesystem/configstore"
+	"muse/platform"
 )
 
 // Every candidate face is built in so the lab can compare them without a
@@ -37,7 +37,7 @@ var weightCycle = [...]int{300, 400, 500, 600, 700, 800}
 // embedded faces registered, and the one window that shows them.
 var lab struct {
 	mu       sync.Mutex
-	store    *configstore.Store
+	store    *platform.ConfigStore
 	font     config.Font
 	families []string
 	window   *mygo.Window
@@ -45,7 +45,7 @@ var lab struct {
 
 func main() {
 	registerFaces()
-	lab.store = configstore.New()
+	lab.store = platform.NewConfigStore()
 	prefs, err := lab.store.LoadPreferences()
 	if err != nil {
 		log.Printf("stylelab: cannot read settings: %v", err)

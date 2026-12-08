@@ -3,16 +3,15 @@ package shell
 import (
 	"errors"
 
-	appworkspace "muse/application/workspace"
 	domain "muse/workspace"
 )
 
 type RestoreHost interface {
-	OpenRestorePlan(appworkspace.RestorePlan) error
+	OpenRestorePlan(domain.RestorePlan) error
 }
 
 type WorkspaceLifecyclePorts struct {
-	Session         *appworkspace.Session
+	Session         *domain.Session
 	Restore         RestoreHost
 	CurrentDocument func() string
 	CloseVault      func()
@@ -46,7 +45,7 @@ func (l *WorkspaceLifecycle) SwitchVault(root string) error {
 			l.ports.CloseVault()
 		}
 		l.ports.SetRoot(plan.VaultPath)
-		if err := l.ports.Restore.OpenRestorePlan(appworkspace.RestorePlan{
+		if err := l.ports.Restore.OpenRestorePlan(domain.RestorePlan{
 			State: plan.State, DefaultTab: plan.DefaultTab,
 		}); err != nil {
 			return err

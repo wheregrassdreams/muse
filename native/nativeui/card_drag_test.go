@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	vaultfilesapp "muse/application/vault/files"
+	vaultfilesapp "muse/vault/files"
 	"muse/nativeui/workbench/features/library"
-	"muse/platform/filesystem/vaultfiles"
+	"muse/platform"
 )
 
 // TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot: dragging an
@@ -41,7 +41,7 @@ func TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot(t *testing.T) {
 	// The drop's mover: real file operations over the fixture vault, with
 	// trash-clean renames like the other fixtures use.
 	a.SetDependencies(Dependencies{
-		FileOperations: vaultfilesapp.NewFileOperations(vaultfiles.New(func(path string) error {
+		FileOperations: vaultfilesapp.NewFileOperations(platform.NewVaultFileSystem(func(path string) error {
 			return os.RemoveAll(path)
 		})),
 	})

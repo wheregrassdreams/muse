@@ -12,19 +12,24 @@
 6. 自建框架 `internal/ui`（不是换回裸 MyGo，是自己封装归拢）。zlayers 的页面裁剪盒机制保留；overflowfade 的 shader 保留；QuietScroll 的 700ms 策略保留；块拖拽快照保留。真正删除的只有死代码：`interactions/focus`、`framework/overlay`、`interactions/commands`（ActionDispatcher 从未接线）、`editor/session`（与 EditingPort 重复）。
 7. `hosting` 取消：窗格部分进 `panes`；模态开关状态由各 feature 用普通字段持有（`ui.Modal` / `DialogBase`）。浮层只剩 `popup` 一个包（定位、停留、scrim、菜单模型 + 页面裁剪盒）。
 8. previewcard 更名 **peek**；`framework/preview` 更名 **viewer**；两者是同一产品概念（只读预览）的两个形态，共享目录 `internal/ui/preview/{peek, viewer}`。
-9. vault 做成一个系统：吸收 `vault/{files,index,links,watch}`、`application/vault`、`application/vault/{files,typerename,iconpreferences}`、`symbols`。`document` 与 `search` 在 vault 之外平级（依赖方向 document ← search ← vault）。`workspace` 暂不改名（可选：session/layout）。
+9. vault 做成一个系统：吸收 `vault/{files,index,links,watch}`、`application/vault`、`application/vault/{files,iconpreferences}`；`symbols` 的位置感知改写并入 `document/frontmatter`；迁移引擎名词化为 `vault/migration`；`RenameType` 用例与 `.muse/symbols.json` 声明表为 `vault` 根的文件；不设 `typerename` 包。`document` 与 `search` 在 vault 之外平级（依赖方向 document ← search ← vault）。`workspace` 暂不改名（可选：session/layout）。
 10. 重复实现合并：Place×3、Entry/Source×2、QuickOpenMatch×2、frontmatter 解析×3、笔记摘要结构×6、键盘循环×5、行绘制×6、scrim×4、定位×7、停留×3、菜单模型×3、悬浮图片卡×3、查看器 controller×3、icon button helper×12、字阶×3、Rect 转换×4。
 11. 死代码删除：`interactions/focus`、`framework/overlay`、`notepreview`（无引用）、`explorer/filetree` 视图层、`native/vaulthome.test`（33 MB）、fontlab 无调用方的窗口代码。
 12. UI 层扁平化：`internal/app` 一个扁平包，文件按主题前缀分组（window_/tabs_/sidebar_/inspector_/frame_/home_/…）。
 13. 编辑器包结构：根 + `render`、`textlayout`、`ime`、`surface`、`navigationrail`、`blocks/{table,media,inline}`；`feedback`/`navigation`/`inputadapter`/`paragraph` 并回根；`blockcaps`、`floattoolbar`、`blockactions`、`dragghost` 从 framework 移入编辑器；`copy` 并入编辑器；只有 `surface` 可以 import 应用层。
 14. 标识符改名（工具批量做）：Host、Snapshot、Session、Place→Position、Quiet→Muted、Band→TitleBar、Eyebrow→SectionLabel、Ghost→DragImage、Corridor→HoverZone。实测修正（tools/refactor/renames-p6.tsv）：Snapshot 实为 14 个顶层声明（逐包定名）；Place 是 3 个不同类型（逐个 gopls 改）；Host 有 69 个复合字面量键；Band/Ghost/Eyebrow 是字段级词、sed 可改；Corridor 本仓库无出现；Quiet 2 处 sed 可改。策略：sed 仅限 Quiet/Eyebrow/Band/Ghost；Snapshot/Place/Session/Host 一律 gopls（tools/refactor/rename-ident.sh --strategy gopls，含 LSP 批量驱动 cmd/rename-driver）；gorename 实测漏跨包引用，弃用；引擎侧限定引用（如 tablemodel.Snapshot）必须排除在 sed 范围外（实测 3 处编译错误）。
 15. `check-architecture.sh` 整体重写为依赖方向检查（go list 实现）。
+16. **业务模型化原则（owner，2026-12-08）**：上层业务只接触业务实体和渲染视图——app 不处理源码与 fs；vault 把文件抽象成业务模型（Note：类型/标题/带类型属性/正文/链接），frontmatter 与 YAML 只存在于 document/vault 内部，UI 零感知（properties 绑定 PropertySet 实体，不解析 YAML）；正文源码只有 editor 与 findreplace 允许接触，peek/home/linkpreview 等只读展示一律消费渲染视图（editor 页面快照或只读渲染管线）；editor/渲染引擎是文本层（源码↔渲染的唯一主人）。**布局信号**：vault/document/search/platform 为公共包（外部可导入，vault=完整可独立使用的基于 fs 的笔记系统，不带编辑壳），其余全部 internal/；vault 经自身端口用 fs，cmd 装配时注入 platform 适配器。
 
 ## 目标结构
 
 ```
 <repo root>                        module github.com/wheregrassdreams/tarn
 ├── cmd/tarn/                      唯一入口
+├── vault/                         公共：完整可独立使用的 fs 笔记系统（不含编辑壳）
+├── document/                      公共：单篇笔记模型（Note 实体、属性、frontmatter、types）
+├── search/                        公共：索引与查询（不知道 vault 存在）
+├── platform/                      公共：OS/文件适配器（实现 vault/document 的端口）
 ├── internal/
 │   ├── app/                       界面，扁平包（window_/tabs_/sidebar_/frame_/home_/…）
 │   ├── editor/                    根 + render, textlayout, ime, surface, navigationrail, blocks/{table,media,inline}
@@ -33,14 +38,12 @@
 │   │   ├── image/ commands/ panes/
 │   │   ├── markdown/              只读渲染
 │   │   └── preview/{peek, viewer}/
-│   ├── document/                  单篇笔记模型 + frontmatter + types + 保存合并
-│   ├── vault/                     库系统：目录/索引/链接图/监控/文件操作/类型重命名/图标偏好
-│   ├── search/                    索引与查询（不知道 vault 存在）
 │   ├── workspace/                 窗口会话与布局状态
 │   ├── settings/                  config
-│   ├── agent/                     application/agent + agent 类型
+│   ├── agent/                     agent 类型 + 用例
 │   ├── i18n/                      locales
-│   └── platform/                  所有 OS/文件适配器，一个包
+│   ├── boot/                      进程装配（原 native/app，P5 并入 app 或 cmd）
+│   └── nativeui/                  P3b 过渡名：现 UI 树原样搬入，P4/P5 拆解为 app/editor/ui
 ├── tools/                         删掉不影响产品
 │   ├── stylelab/ fontlab/(section) shots/ searchbench/ mdshot/ searchprobe/
 │   └── refactor/                  本次重组用的批量改名脚本（长期保留）
@@ -48,13 +51,14 @@
 ```
 
 依赖方向（脚本强制）：
-- `cmd/tarn → app, editor, internal/*`
-- `app → editor, ui, document, vault, workspace, search, settings, agent, i18n`
-- `editor → ui, document, …`（仅 `editor/surface` 可 import 应用层）
-- `ui → 仅 MyGo`（不 import app/editor/领域包）
-- `document, vault, search, workspace, settings, agent → 不 import MyGo、app、editor`
-- `platform → 实现 internal/* 定义的端口，不反向`
+- `cmd/tarn → internal/*, vault`
+- `internal/app → internal/editor, internal/ui, vault, document, …`
+- `internal/editor → internal/ui, document, …`（仅 `editor/surface` 可 import 应用层）
+- `internal/ui → 仅 MyGo`（不 import app/editor/领域包）
+- `vault, document, search, internal/{workspace,settings,agent} → 不 import MyGo、app、editor`；vault 不 import internal/*
+- `platform → 实现 vault/document 定义的端口，不反向`
 - 任何 internal 包不得 import `tools/`
+- `internal/` 下除 editor/surface 与 findreplace 外，禁止 import document/frontmatter（渲染分层：只读展示消费渲染视图，不碰源码细节）
 
 ## 阶段
 
@@ -89,10 +93,29 @@ P1 事实记录（2026-12-08）：
 - [ ] module 根上移：go.mod 到根，`module github.com/wheregrassdreams/tarn`
 - [ ] 用 tools/refactor 脚本批量改 import（约 1600 处）+ `muse/` 路径段
 - [ ] cmd/muse-native → cmd/tarn；`muse-vault-item` → `tarn-vault-item`；MUSE_* → TARN_*（脚本处理，先列出清单人工过目）
-- [ ] 目录归位：application/* 并入领域包；platform 21 包合一；document/search/vault 按 P5 领域合并做（vault 吸收 symbols、typerename、iconpreferences；Entry/Source、QuickOpenMatch、frontmatter、摘要结构体合并）
+- [x] 目录归位：application/* 并入领域包；platform 22 包合一；document/search/vault 按领域合并做（symbols 的位置感知改写并入 document/frontmatter；迁移引擎名词化为 vault/migration；RenameType 用例与 .muse/symbols.json 声明表为 vault 根的文件；不设 typerename 包；vault 吸收 iconpreferences；Entry/Source、QuickOpenMatch、frontmatter、摘要结构体合并）
 - [ ] resources/logo muse-icon 改名；scripts/CI 路径更新；README/website 品牌文案
 - [ ] 待确认（不阻塞）：用户数据目录 Muse→Tarn 迁移；macOS bundle id；更新公钥/发布渠道名
 - [ ] 验收：构建+测试绿；架构脚本（旧版只跑 import 部分）无违规
+
+P3a 事实记录（2026-12-08，领域层收拢，未提交）：
+- 包数变化：`native/` 从 **141 → 112**（-29 包）。`native/application/` 与 `native/symbols/` 整体删除。
+- **platform 22 → 1**：`platform/filesystem/*`（18 包）+ `platform/{agent,cachepath,externalopener,vaultsearchindexer}` 合为扁平包 `native/platform`（文件按子域前缀命名；`Store`/`New` 按前缀消歧；`VaultFilesSource` 与 `VaultIndexSource` 实现完全一致，合并为一个 `VaultIndexSource` 同时满足 `vault/files.Source` 与 `vault/index.Source`）。同步更新 `native/` 及 `tools/{mdshot,stylelab,searchbench}` 共 53 处 importer。
+- **settings**：删除 `application/config`（93 行透传 `Service`），`Repository` 端口与 `ErrRepositoryUnavailable` 迁入 `native/config/repository.go`，4 处调用方直接调端口。
+- **agent**：`application/agent` 并入 `native/agent`（无符号冲突；实查 `application/agent` 已无 `locales` import）。
+- **workspace**：`application/workspace` 并入 `native/workspace`（保留唯一权威 `workspace.Place`；编辑器内部 `features/editor/place.go` 与 `editor/surface` 的 Place 副本留待 P5）。
+- **document**：`application/document` 并入 `native/document`（含 `EditingPort`、`MetadataSource`、`CoreMetadataSource`）。
+- **search**：`application/search` 并入 `native/search`；`application/vault.QuickOpenMatch` 与 `search/quickopen.Match` 合并（向 `quickopen.Match` 补 `PathText` 字段并删除前者）。
+- **vault 系统**：
+  - `Entry`/`EntryKind`/`ErrSkipDir`/`Source` 去重：定义归 `vault/files`，`vault/index` 复用类型别名并嵌入 `vaultfiles.Source`。
+  - `application/vault` + `application/vault/links` 并入 `native/vault` 根包（解决 `vault/links ↔ vault` 循环依赖：`vault/links` 保持零 muse 依赖纯图结构，链接导航用例归 `vault` 根包）。
+  - `application/vault/files` 并入 `vault/files`；`CreateUntitledNote` / `CreateDefaultFolder` 的 `locales` 调用提升至 UI 调用点（`nativeui/app.go`），领域层零 `locales` import。
+  - `application/vault/iconpreferences` → `vault/iconpreferences`。
+  - `symbols` + `application/vault/typerename` 按“包必须是名词、操作归属聚合根文件”原则拆解（owner: verbs are not packages）：位置感知 frontmatter 改写/字节拼接并入 `document/frontmatter/splice.go`；多文件事务迁移引擎（Journal/Apply/Undo/Recover）名词化为 `vault/migration`；`RenameType` 用例与 `.muse/symbols.json` 声明表归入 `vault` 根（`vault/type_rename.go`、`vault/type_rename_planner.go`、`vault/type_registry.go`）；不设 `typerename` 包。
+- **frontmatter 解析 3 → 1**：`document/frontmatter` 为唯一入口；`vault/index/parse.go` 的快路径扫描器迁入 `document/frontmatter.ScanHeaders` 保持索引吞吐；位置感知标量解析与字节拼接迁入 `document/frontmatter/splice.go`（`ParseScalarFields`/`SpliceBytes`）。
+- **摘要结构体**：`vault/index.Match` 设为 `search.Hit` 类型别名；`quickopen.Match` 吸收 `QuickOpenMatch`；`vault/index.Document`、`search.Document`、`quickopen.Candidate` 因语义与依赖方向（`search` 不得 import `vault`）刻意保持独立。
+- **偏差（events）**：`native/events`（94 行泛型 `Dispatcher[T]`，零外部依赖，3 处实例化中 2 处为 workspace 事件）保持独立不并入 `document`。
+- **验收**：`CGO_ENABLED=0 go build ./...` 绿，`CGO_ENABLED=0 go vet ./...` 干净；所有领域包测试全绿（`platform` 仅含基线已知的 `TestSettingsDefaultsRoundTripAndPrivatePermissions`，`vault/files` 仅含基线已知的 `TestFileUseCasesOwnCatalogPathResolution` panic，零新增失败）。
 
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)

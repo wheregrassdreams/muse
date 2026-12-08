@@ -1,7 +1,6 @@
 package noteeditor
 
 import (
-	documentapp "muse/application/document"
 	"muse/document"
 )
 
@@ -9,16 +8,16 @@ type workflowEditingPort struct{ Commands }
 
 // WorkflowEditingPort adapts the pane's feature-owned command capability to
 // the application document workflow without exposing the native surface.
-func WorkflowEditingPort(commands Commands) documentapp.EditingPort {
+func WorkflowEditingPort(commands Commands) document.EditingPort {
 	if commands == nil {
 		return nil
 	}
 	return workflowEditingPort{Commands: commands}
 }
 
-func (p workflowEditingPort) Snapshot() documentapp.EditingSnapshot {
+func (p workflowEditingPort) Snapshot() document.EditingSnapshot {
 	snapshot, state := p.Commands.Snapshot(), p.Commands.PersistenceState()
-	return documentapp.EditingSnapshot{
+	return document.EditingSnapshot{
 		Path: snapshot.Path, Source: snapshot.Source, DiskSource: snapshot.DiskSource,
 		BaseSource: state.BaseSource, Revision: snapshot.Revision, Dirty: snapshot.Dirty,
 		Saving: state.Saving, InFlight: state.InFlight, HasInFlight: state.HasInFlight,

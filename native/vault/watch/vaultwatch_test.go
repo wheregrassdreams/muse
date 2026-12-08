@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	filesystemwatcher "muse/platform/filesystem/watcher"
+	"muse/platform"
 	vaultwatch "muse/vault/watch"
 )
 
@@ -41,11 +41,11 @@ func waitEvent(t *testing.T, events <-chan Event, match func(Event) bool) Event 
 func newTempWatcher(t *testing.T) (string, *Watcher) {
 	t.Helper()
 	root := t.TempDir()
-	backend, err := filesystemwatcher.New()
+	backend, err := platform.NewWatcherBackend()
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+	w, err := vaultwatch.New(root, backend, platform.NewDirectoryAccess())
 	if err != nil {
 		t.Fatal(err)
 	}

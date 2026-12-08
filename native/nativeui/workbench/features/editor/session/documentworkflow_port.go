@@ -3,7 +3,6 @@
 package session
 
 import (
-	documentapp "muse/application/document"
 	"muse/document"
 )
 
@@ -13,15 +12,15 @@ type MainThread func(func())
 // EditingPort keeps the application workflow independent from native UI
 // scheduling while ensuring system edits always reach the editor owner thread.
 type EditingPort struct {
-	documentapp.EditingPort
+	document.EditingPort
 	OnMain MainThread
 }
 
-func (p EditingPort) Snapshot() documentapp.EditingSnapshot {
+func (p EditingPort) Snapshot() document.EditingSnapshot {
 	if p.EditingPort == nil {
-		return documentapp.EditingSnapshot{}
+		return document.EditingSnapshot{}
 	}
-	var snapshot documentapp.EditingSnapshot
+	var snapshot document.EditingSnapshot
 	apply := func() { snapshot = p.EditingPort.Snapshot() }
 	if p.OnMain != nil {
 		p.OnMain(apply)
@@ -33,7 +32,7 @@ func (p EditingPort) Snapshot() documentapp.EditingSnapshot {
 
 func (p EditingPort) Relocate(path string, revision document.Revision, source string) error {
 	if p.EditingPort == nil {
-		return documentapp.ErrWorkflowUnavailable
+		return document.ErrWorkflowUnavailable
 	}
 	var err error
 	apply := func() { err = p.EditingPort.Relocate(path, revision, source) }
@@ -61,7 +60,7 @@ func (p EditingPort) Rebase(path string, revision document.Revision, source stri
 
 func (p EditingPort) ReplaceSystem(source string) error {
 	if p.EditingPort == nil {
-		return documentapp.ErrWorkflowUnavailable
+		return document.ErrWorkflowUnavailable
 	}
 	var err error
 	apply := func() { err = p.EditingPort.ReplaceSystem(source) }

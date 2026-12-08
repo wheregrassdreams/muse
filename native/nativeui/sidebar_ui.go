@@ -7,8 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	documentsave "muse/application/document"
-	vaultfileapp "muse/application/vault/files"
+	documentsave "muse/document"
 	doctypes "muse/document/types"
 	"muse/locales"
 	"muse/nativeui/workbench/features/explorer"
@@ -317,7 +316,7 @@ func (a *App) toggleSidebarFolder(relative string) {
 // vocabulary of its rows.
 func (a *App) catalogChildren(directory string) []explorer.CatalogEntry {
 	useCases := a.vaultFileUseCases()
-	entries := useCases.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfileapp.CatalogVersion{
+	entries := useCases.CatalogChildren(a.vault, a.directoryCatalog, directory, files.CatalogVersion{
 		Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
 	})
 	result := make([]explorer.CatalogEntry, len(entries))
@@ -361,9 +360,9 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 // the reconcile use case, which routes a note an editing session holds
 // through that session's own source and an unopened note through the vault
 // store. No caller decides between the two.
-func (a *App) noteProperties() *vaultfileapp.NoteProperties {
+func (a *App) noteProperties() *files.NoteProperties {
 	if a.noteProps == nil && a.fileOperations != nil {
-		a.noteProps = vaultfileapp.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
+		a.noteProps = files.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
 	}
 	return a.noteProps
 }

@@ -9,7 +9,7 @@ import (
 	"muse/nativeui/workbench/framework/components/viewport"
 	"muse/nativeui/workbench/framework/imagebitmap"
 	"muse/nativeui/workbench/framework/preview"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 func TestTypedActionsUpdatePreviewState(t *testing.T) {
@@ -44,7 +44,7 @@ func TestContentCloseIsIdempotent(t *testing.T) {
 func TestOpenMissingLocalImageStopsLoading(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.png")
 	var state state
-	state.Open(path, "missing.png", nil, imagefiles.New(), nil, nil, 0)
+	state.Open(path, "missing.png", nil, platform.NewLocalImageFiles(), nil, nil, 0)
 	if state.asset == nil || !state.asset.Failed() {
 		t.Fatal("missing local image was not reported as failed by the asset")
 	}
@@ -61,7 +61,7 @@ func TestOpenDecodeFailureStopsLoading(t *testing.T) {
 
 	mainQueue := make(chan func(), 1)
 	var state state
-	state.Open(path, "invalid.png", nil, imagefiles.New(), func(complete func()) { mainQueue <- complete }, nil, 0)
+	state.Open(path, "invalid.png", nil, platform.NewLocalImageFiles(), func(complete func()) { mainQueue <- complete }, nil, 0)
 
 	select {
 	case complete := <-mainQueue:

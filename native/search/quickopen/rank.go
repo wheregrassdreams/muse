@@ -17,7 +17,7 @@ type Candidate struct {
 // Match is a ranked result. Highlight positions are rune offsets into
 // Title and PathText so they remain valid for CJK and other multibyte text.
 type Match struct {
-	Path, Title               string
+	Path, PathText, Title     string
 	Score                     int
 	TitleMatches, PathMatches []int
 }
@@ -30,7 +30,7 @@ func Rank(query string, items []Candidate) []Match {
 	if query == "" {
 		out := make([]Match, 0, len(items))
 		for _, item := range items {
-			out = append(out, Match{Path: item.Path, Title: item.Title})
+			out = append(out, Match{Path: item.Path, PathText: item.PathText, Title: item.Title})
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 		return out
@@ -59,7 +59,7 @@ func Rank(query string, items []Candidate) []Match {
 		}
 		if found {
 			results = append(results, scored{
-				match: Match{Path: item.Path, Title: item.Title, Score: best, TitleMatches: titlePositions, PathMatches: pathPositions},
+				match: Match{Path: item.Path, PathText: item.PathText, Title: item.Title, Score: best, TitleMatches: titlePositions, PathMatches: pathPositions},
 				score: best,
 			})
 		}

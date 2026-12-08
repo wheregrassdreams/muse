@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // animatedGIFFixture writes a flat-colour animated GIF so a test can see the
@@ -44,7 +44,7 @@ func previewFrame(t *testing.T, animate bool) (*ui.Tester, *int) {
 	animatedGIFFixture(t, filepath.Join(dir, "animation.gif"), 40, 30)
 	doc := Parse("![animation](animation.gif)\n")
 	options := Options{
-		BaseDir: dir, AssetRoot: dir, LocalFiles: imagefiles.New(),
+		BaseDir: dir, AssetRoot: dir, LocalFiles: platform.NewLocalImageFiles(),
 		Padding: 0.01, ContentWidth: 200,
 		ImageFit: ImageFitContent, ImageMaxWidth: 120, ImageMaxHeight: 90,
 		ImageTargetWidth: 400, AnimateImages: animate,

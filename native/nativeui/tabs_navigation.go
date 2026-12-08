@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	workspaceapp "muse/application/workspace"
 	doctypes "muse/document/types"
 	"muse/locales"
 	workspaceui "muse/nativeui/workbench/framework/workspace"
@@ -365,4 +364,4 @@ func (a *App) tabTitle(tab workspace.Tab) string {
 	return locales.DocumentUntitled()
 }
 
-var _ = workspaceapp.DefaultTabID
+var _ = workspace.DefaultTabID

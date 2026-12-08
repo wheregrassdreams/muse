@@ -18,7 +18,7 @@ import (
 	"muse/locales"
 	"muse/nativeui/workbench/features/imagedocument"
 	hostingui "muse/nativeui/workbench/framework/hosting"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 	"muse/workspace"
 )
 
@@ -172,7 +172,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
 	a := NewWithDependencies(Dependencies{
-		Workspace: repository, ImageLocalFiles: imagefiles.New(),
+		Workspace: repository, ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
 
 	if got := len(a.workspaceState.Tabs); got != 1 {

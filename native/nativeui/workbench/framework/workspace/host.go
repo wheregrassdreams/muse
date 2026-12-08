@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
-	appworkspace "muse/application/workspace"
 	hosting "muse/nativeui/workbench/framework/hosting"
 	domain "muse/workspace"
 )
@@ -72,7 +71,7 @@ func (h *Host) Render(c *ui.Context, state domain.State, dispatch func(Action)) 
 		// gives it the canonical default pane identity; render that slot until a
 		// successful save promotes it into durable workspace state.
 		ui.Box(c).Key("workspace-empty-pane").Fill().MinWidth(0).MinHeight(0).Children(func() {
-			h.ports.Windows.RenderPane(c, h.ports.Host, hosting.PaneID(appworkspace.DefaultPaneID))
+			h.ports.Windows.RenderPane(c, h.ports.Host, hosting.PaneID(domain.DefaultPaneID))
 		})
 		return
 	}
@@ -86,7 +85,7 @@ func (h *Host) Render(c *ui.Context, state domain.State, dispatch func(Action)) 
 // the workbench composition root.
 func (h *Host) RenderSession(
 	c *ui.Context,
-	session *appworkspace.Session,
+	session *domain.Session,
 	state domain.State,
 	onFocus func(domain.PaneID),
 	onUpdate func(domain.State),
@@ -124,7 +123,7 @@ func (h *Host) FocusedPane(fallback domain.PaneID) domain.PaneID {
 // OpenRestorePlan replaces current pane slots with the active tab's documents
 // from an application-produced restore plan. It is the fresh-workspace entry
 // point (startup and vault switches): every previous surface is closed first.
-func (h *Host) OpenRestorePlan(plan appworkspace.RestorePlan) error {
+func (h *Host) OpenRestorePlan(plan domain.RestorePlan) error {
 	return h.openRestorePlan(plan, false)
 }
 
@@ -133,11 +132,11 @@ func (h *Host) OpenRestorePlan(plan appworkspace.RestorePlan) error {
 // keeps its live content, buffer and persistence workflow; only panes that do
 // not exist yet are created. Activating a tab therefore never decides whether
 // a pane's work is saved.
-func (h *Host) ActivateRestorePlan(plan appworkspace.RestorePlan) error {
+func (h *Host) ActivateRestorePlan(plan domain.RestorePlan) error {
 	return h.openRestorePlan(plan, true)
 }
 
-func (h *Host) openRestorePlan(plan appworkspace.RestorePlan, retain bool) error {
+func (h *Host) openRestorePlan(plan domain.RestorePlan, retain bool) error {
 	if h == nil {
 		return errors.New("workspaceui: host is unavailable")
 	}
@@ -148,7 +147,7 @@ func (h *Host) openRestorePlan(plan appworkspace.RestorePlan, retain bool) error
 		return errors.New("workspaceui: pane opener is unavailable")
 	}
 	requests := make([]PaneRequest, 0, len(plan.Documents))
-	if plan.DefaultTab.Decision == appworkspace.CreateBlankTab {
+	if plan.DefaultTab.Decision == domain.CreateBlankTab {
 		requests = append(requests, PaneRequest{TabID: plan.DefaultTab.TabID, PaneID: plan.DefaultTab.PaneID, Focused: true})
 	} else {
 		for _, doc := range plan.Documents {

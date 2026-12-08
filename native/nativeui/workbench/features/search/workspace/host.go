@@ -4,8 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	applicationsearch "muse/application/search"
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
 	"muse/document"
 	domainsearch "muse/search"
 )
@@ -20,8 +19,8 @@ type InputSnapshot struct {
 	ActiveSource   string
 }
 
-func (s InputSnapshot) queryInput() applicationsearch.QueryInput {
-	return applicationsearch.QueryInput{
+func (s InputSnapshot) queryInput() domainsearch.QueryInput {
+	return domainsearch.QueryInput{
 		Text: s.Query, Literal: s.Literal, ActivePath: s.ActivePath,
 		ActiveRevision: s.ActiveRevision, ActiveSource: s.ActiveSource,
 	}
@@ -69,14 +68,14 @@ type Outcome struct {
 // Host owns workspace-search workflow policy for one search surface.
 type Host struct {
 	view     *Handle
-	workflow *applicationsearch.Workflow
+	workflow *domainsearch.Workflow
 }
 
 func NewHost(view *Handle) *Host {
 	if view == nil {
 		view = NewHandle()
 	}
-	return &Host{view: view, workflow: applicationsearch.NewWorkflow()}
+	return &Host{view: view, workflow: domainsearch.NewWorkflow()}
 }
 
 func (h *Host) Open() {
@@ -153,9 +152,9 @@ func (h *Host) Render(c *ui.Context, view View, dispatch func(Action)) {
 	}
 }
 
-func (h *Host) ScheduleQuery(port applicationsearch.Port, input InputSnapshot, now time.Time) (time.Duration, error) {
+func (h *Host) ScheduleQuery(port domainsearch.Port, input InputSnapshot, now time.Time) (time.Duration, error) {
 	if h == nil || h.workflow == nil {
-		return 0, applicationsearch.ErrWorkflowUnavailable
+		return 0, domainsearch.ErrWorkflowUnavailable
 	}
 	return h.workflow.ScheduleQuery(port, input.queryInput(), now)
 }
@@ -172,9 +171,9 @@ func (h *Host) IndexChanged(now time.Time) {
 	}
 }
 
-func (h *Host) CloseSearch(port applicationsearch.Port, input InputSnapshot) error {
+func (h *Host) CloseSearch(port domainsearch.Port, input InputSnapshot) error {
 	if h == nil || h.workflow == nil {
-		return applicationsearch.ErrWorkflowUnavailable
+		return domainsearch.ErrWorkflowUnavailable
 	}
 	h.view.Close()
 	return h.workflow.Close(port, input.queryInput())
@@ -197,17 +196,17 @@ func (h *Host) PendingNavigationInput() (InputSnapshot, bool) {
 	}, ok
 }
 
-func (h *Host) Navigate(port applicationsearch.Port, repository document.Repository, input InputSnapshot, hit domainsearch.Hit, currentPath string, currentRevision document.Revision, now time.Time) Outcome {
+func (h *Host) Navigate(port domainsearch.Port, repository document.Repository, input InputSnapshot, hit domainsearch.Hit, currentPath string, currentRevision document.Revision, now time.Time) Outcome {
 	if h == nil || h.workflow == nil {
-		return Outcome{Err: applicationsearch.ErrWorkflowUnavailable}
+		return Outcome{Err: domainsearch.ErrWorkflowUnavailable}
 	}
 	result := h.workflow.Navigate(port, repository, input.queryInput(), hit, currentPath, currentRevision, now)
 	switch result.Kind {
-	case applicationsearch.NavigationAccepted:
+	case domainsearch.NavigationAccepted:
 		return Outcome{Kind: OutcomeNavigate, Hit: result.Hit, Path: result.Path}
-	case applicationsearch.NavigationRequery:
+	case domainsearch.NavigationRequery:
 		return Outcome{Kind: OutcomeResultsUpdated, Path: result.Path}
-	case applicationsearch.NavigationNoMatch:
+	case domainsearch.NavigationNoMatch:
 		return Outcome{Kind: OutcomeNoMatch, Path: result.Path}
 	default:
 		return Outcome{Err: result.Err, Path: result.Path}
@@ -218,10 +217,10 @@ func (h *Host) Complete(result ResultSnapshot) Outcome {
 	if h == nil || h.workflow == nil {
 		return Outcome{Kind: OutcomeIgnored}
 	}
-	queryResult := applicationsearch.QueryResult{
+	queryResult := domainsearch.QueryResult{
 		Completed: result.Completed, Token: result.Token, Query: result.Query, Literal: result.Literal,
 	}
-	state := applicationsearch.SearchState{
+	state := domainsearch.SearchState{
 		Token: result.Search.Token, Query: result.Search.Query, Literal: result.Search.Literal,
 		Hits: result.Search.Hits, Busy: result.Search.Busy, Cost: result.Search.Cost,
 	}
@@ -231,9 +230,9 @@ func (h *Host) Complete(result ResultSnapshot) Outcome {
 	outcome := Outcome{Kind: OutcomeResultsUpdated, Search: result.Search}
 	navigation := h.workflow.AcceptResult(queryResult, state)
 	switch navigation.Kind {
-	case applicationsearch.NavigationAccepted:
+	case domainsearch.NavigationAccepted:
 		outcome.Kind, outcome.Hit = OutcomeNavigate, navigation.Hit
-	case applicationsearch.NavigationNoMatch:
+	case domainsearch.NavigationNoMatch:
 		outcome.Kind, outcome.Path = OutcomeNoMatch, navigation.Path
 	}
 	return outcome

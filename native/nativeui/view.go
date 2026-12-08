@@ -12,7 +12,7 @@ import (
 
 	appearance "muse/theme"
 
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
 	"muse/config"
 	doctypes "muse/document/types"
 	"muse/fonts"

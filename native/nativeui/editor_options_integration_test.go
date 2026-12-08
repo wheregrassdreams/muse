@@ -6,12 +6,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	vaultfileapp "muse/application/vault/files"
+	vaultfileapp "muse/vault/files"
 	"muse/locales"
 	explorer "muse/nativeui/workbench/features/explorer"
-	"muse/platform/filesystem/documentstore"
-	"muse/platform/filesystem/temporaryimages"
-	"muse/platform/filesystem/vaultfiles"
+	"muse/platform"
 	"strings"
 )
 
@@ -24,11 +22,11 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{
 		Documents: store, Recovery: store, History: store,
-		FileOperations:  vaultfileapp.NewFileOperations(vaultfiles.New(func(string) error { return nil })),
-		TemporaryImages: temporaryimages.NewAt(filepath.Join(t.TempDir(), "temporary-images")),
+		FileOperations:  vaultfileapp.NewFileOperations(platform.NewVaultFileSystem(func(string) error { return nil })),
+		TemporaryImages: platform.NewTemporaryImageStoreAt(filepath.Join(t.TempDir(), "temporary-images")),
 	})
 	a.root = root
 	a.requestOpen(note)
@@ -70,7 +68,7 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 	tt.Frame()
 
 	temporaryRoot := filepath.Join(t.TempDir(), "temporary-images")
-	temporaryApp := NewWithDependencies(Dependencies{TemporaryImages: temporaryimages.NewAt(temporaryRoot)})
+	temporaryApp := NewWithDependencies(Dependencies{TemporaryImages: platform.NewTemporaryImageStoreAt(temporaryRoot)})
 	t.Cleanup(func() { temporaryApp.windows.CloseAll() })
 	temporaryPath, err := temporaryApp.editorOptions().SaveImage([]byte("temporary"), ".png")
 	if err != nil {

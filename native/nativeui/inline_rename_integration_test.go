@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
-	"muse/platform/filesystem/naviconstore"
+	"muse/platform"
 )
 
 func writeRenameVault(t *testing.T) string {
@@ -30,7 +30,7 @@ func newRenameApp(t *testing.T) (*App, string) {
 	t.Helper()
 	root := writeRenameVault(t)
 	app := newFileTreeTestApp(t, root)
-	store, err := naviconstore.New(t.TempDir())
+	store, err := platform.NewNavIconStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

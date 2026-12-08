@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // The overview's proportions are easier to judge in pixels than in a test
@@ -132,7 +132,7 @@ func writeCaptureImage(t *testing.T, dir string) {
 
 func captureCards(t *testing.T, dir string) []Card {
 	t.Helper()
-	files := imagefiles.New()
+	files := platform.NewLocalImageFiles()
 	makeCard := func(name, src string) Card {
 		return Card{
 			Path: name + ".md", Title: name, Meta: "Notes",

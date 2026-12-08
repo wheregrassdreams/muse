@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"muse/document/types"
-	"muse/platform/filesystem/vaultsearchstore"
+	"muse/platform"
 	"muse/search"
 	"muse/search/rank"
 )
@@ -23,7 +23,7 @@ func acceptanceIndex(t *testing.T, dir string) *search.Index {
 }
 
 func openSearchTestIndex(dir string) (*search.Index, error) {
-	storage, err := vaultsearchstore.NewAt(dir)
+	storage, err := platform.NewVaultSearchStoreAt(dir)
 	if err != nil {
 		return nil, err
 	}

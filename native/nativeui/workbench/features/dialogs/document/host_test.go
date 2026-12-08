@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	documentapp "muse/application/document"
+	documentapp "muse/document"
 )
 
 func TestMigrationHostPreviewsAndAppliesViaTypedPorts(t *testing.T) {

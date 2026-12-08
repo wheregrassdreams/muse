@@ -17,7 +17,7 @@ import (
 	"unicode/utf8"
 
 	"muse/document/types"
-	"muse/platform/filesystem/vaultsearchstore"
+	"muse/platform"
 	"muse/search"
 )
 
@@ -110,7 +110,7 @@ func main() {
 	}
 
 	ctx := context.Background()
-	searchStorage, err := vaultsearchstore.NewAt(*indexDir)
+	searchStorage, err := platform.NewVaultSearchStoreAt(*indexDir)
 	must(err)
 	var idx *search.Index
 	r.InitialOpen = measure(func() error {

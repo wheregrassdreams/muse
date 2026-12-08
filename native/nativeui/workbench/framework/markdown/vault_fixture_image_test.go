@@ -7,14 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/vaultfilessource"
+	"muse/platform"
 	vaultfiles "muse/vault/files"
 )
 
 func fixtureImageCatalog(t *testing.T, root string) *vaultfiles.Catalog {
 	t.Helper()
-	source, err := vaultfilessource.New(root)
+	source, err := platform.NewVaultIndexSource(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +44,7 @@ func markdownVaultFixtureRoot(t *testing.T) string {
 func TestVaultFixtureImagesResolveAndDecode(t *testing.T) {
 	root := markdownVaultFixtureRoot(t)
 	base := filepath.Join(root, "Projects", "Atlas")
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	catalog := fixtureImageCatalog(t, root)
 	cases := []struct {
 		name, src, wantPath string
@@ -95,14 +94,14 @@ func TestResolveImageSourceWithSharedLookup(t *testing.T) {
 		}
 		return ""
 	}
-	if got := ResolveImageSourceWithLocalFilesAndLookup("shared.png", base, root, imagefiles.New(), lookup); got != image {
+	if got := ResolveImageSourceWithLocalFilesAndLookup("shared.png", base, root, platform.NewLocalImageFiles(), lookup); got != image {
 		t.Fatalf("resolved = %q, want %q", got, image)
 	}
 	if calls != 1 {
 		t.Fatalf("lookup calls = %d, want 1", calls)
 	}
 	remote := "https://example.test/image.png"
-	if got := ResolveImageSourceWithLocalFilesAndLookup(remote, base, root, imagefiles.New(), lookup); got != remote {
+	if got := ResolveImageSourceWithLocalFilesAndLookup(remote, base, root, platform.NewLocalImageFiles(), lookup); got != remote {
 		t.Fatalf("remote = %q", got)
 	}
 	if calls != 1 {
@@ -112,7 +111,7 @@ func TestResolveImageSourceWithSharedLookup(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ResolveImageSourceWithLocalFilesAndLookup("outside.png", base, root, imagefiles.New(), func(string) string { return outside }); got == outside {
+	if got := ResolveImageSourceWithLocalFilesAndLookup("outside.png", base, root, platform.NewLocalImageFiles(), func(string) string { return outside }); got == outside {
 		t.Fatalf("outside resolver escaped root: %q", got)
 	}
 }
@@ -121,7 +120,7 @@ func TestVaultFixtureBareDuplicateAttachmentHasStableResolution(t *testing.T) {
 	root := markdownVaultFixtureRoot(t)
 	base := filepath.Join(root, "Journal")
 	want := filepath.Join(root, "Assets", "diagram.png")
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	catalog := fixtureImageCatalog(t, root)
 	for attempt := 0; attempt < 3; attempt++ {
 		if got := ResolveImageSourceWithLocalFilesAndLookup("diagram.png", base, root, localFiles, catalog.FindImage); got != want {
@@ -141,7 +140,7 @@ func TestImageResolutionCannotEscapeVaultRoot(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("not an image"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	if got := ResolveImageSourceWithLocalFilesAndLookup("../../outside.png", base, root, localFiles, nil); got != "" {
 		t.Fatalf("outside relative path resolved to %q", got)
 	}
@@ -175,7 +174,7 @@ func TestImageResolutionKeepsMissingFallbackUnderTmpSymlinkRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	catalog := fixtureImageCatalog(t, root)
 	got := ResolveImageSourceWithLocalFilesAndLookup("fallback.jpg", base, root, localFiles, catalog.FindImage)
 	want := filepath.Join(attachments, "fallback.jpg")
@@ -194,7 +193,7 @@ func TestVaultFixtureGalleryRendersKnownAndMissingAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := Parse(string(source))
-	localFiles := imagefiles.New()
+	localFiles := platform.NewLocalImageFiles()
 	catalog := fixtureImageCatalog(t, root)
 	images := 0
 	for _, block := range doc.Blocks {

@@ -1,14 +1,15 @@
-package events
+package events_test
 
 import (
 	"reflect"
 	"testing"
 
+	"muse/events"
 	"muse/workspace"
 )
 
 func TestWorkspaceRestoredSubscriptionsAreScopedAndCloseable(t *testing.T) {
-	dispatcher := New[workspace.WorkspaceRestored]()
+	dispatcher := events.New[workspace.WorkspaceRestored]()
 	var first, second int
 	subscription := dispatcher.Subscribe(func(workspace.WorkspaceRestored) { first++ })
 	dispatcher.Subscribe(func(workspace.WorkspaceRestored) { second++ })
@@ -27,7 +28,7 @@ func TestWorkspaceRestoredSubscriptionsAreScopedAndCloseable(t *testing.T) {
 }
 
 func TestDispatcherPublishesInRegistrationOrder(t *testing.T) {
-	dispatcher := New[int]()
+	dispatcher := events.New[int]()
 	var order []int
 	dispatcher.Subscribe(func(int) { order = append(order, 1) })
 	dispatcher.Subscribe(func(int) { order = append(order, 2) })

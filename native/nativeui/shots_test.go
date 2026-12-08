@@ -26,12 +26,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	vaultfileapp "muse/application/vault/files"
+	vaultfileapp "muse/vault/files"
 	"muse/locales"
 	propertypanel "muse/nativeui/workbench/features/properties"
 	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/platform/filesystem/configstore"
-	"muse/platform/filesystem/vaultfiles"
+	"muse/platform"
 	appearance "muse/theme"
 )
 
@@ -144,7 +143,7 @@ func TestShots(t *testing.T) {
 
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
 	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
-	a := NewWithDependencies(Dependencies{Configuration: configstore.New()})
+	a := NewWithDependencies(Dependencies{Configuration: platform.NewConfigStore()})
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
@@ -156,7 +155,7 @@ func TestShots(t *testing.T) {
 	// The inline-edit scenes rename a note, so the shot app needs the file
 	// operations a window has: a commit would otherwise fail off screen.
 	a.SetDependencies(Dependencies{
-		FileOperations: vaultfileapp.NewFileOperations(vaultfiles.New(func(path string) error {
+		FileOperations: vaultfileapp.NewFileOperations(platform.NewVaultFileSystem(func(path string) error {
 			return os.RemoveAll(path)
 		})),
 	})

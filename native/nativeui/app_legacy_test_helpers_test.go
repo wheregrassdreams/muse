@@ -13,15 +13,14 @@ import (
 	"strings"
 	"testing"
 
-	applicationconfig "muse/application/config"
-	applicationvault "muse/application/vault"
+	applicationvault "muse/vault"
 	"muse/config"
 	"muse/document"
 	doctypes "muse/document/types"
 	explorer "muse/nativeui/workbench/features/explorer"
 	settingsui "muse/nativeui/workbench/features/settings"
 	commands "muse/nativeui/workbench/framework/interactions/commands"
-	"muse/platform/filesystem/documentstore"
+	"muse/platform"
 )
 
 // loadDoc replaces the active document's source, keeping the path the test
@@ -115,7 +114,7 @@ func (a *App) children(dir string) []string {
 // injected at construction so the initial pane owns it.
 func newAppWithDocumentPorts(t *testing.T) *App {
 	t.Helper()
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	a.homeVisible = false
 	return a
@@ -157,19 +156,25 @@ func (a *App) focusPanel(panel commands.PanelID) {
 }
 
 func (a *App) loadEditorSettings() config.EditorSettings {
-	settings, err := applicationconfig.NewService(a.configRepository).LoadEditorSettings()
+	if a.configRepository == nil {
+		return config.DefaultEditorSettings()
+	}
+	settings, err := a.configRepository.LoadEditorSettings()
 	if err != nil {
 		return config.DefaultEditorSettings()
 	}
-	return settings
+	return config.NormalizeEditorSettings(settings)
 }
 
 func (a *App) loadNativePreferences() config.Preferences {
-	preferences, err := applicationconfig.NewService(a.configRepository).LoadPreferences()
+	if a.configRepository == nil {
+		return config.DefaultPreferences()
+	}
+	preferences, err := a.configRepository.LoadPreferences()
 	if err != nil {
 		return config.DefaultPreferences()
 	}
-	return preferences
+	return config.NormalizePreferences(preferences)
 }
 
 // applyNativePreferences re-reads persisted preferences into the settings

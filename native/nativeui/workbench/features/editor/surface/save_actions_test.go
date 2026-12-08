@@ -5,24 +5,23 @@ import (
 	"testing"
 	"time"
 
-	documentapp "muse/application/document"
 	"muse/document"
 )
 
 type saveActionsEditing struct {
-	snapshot documentapp.EditingSnapshot
-	state    documentapp.SessionState
+	snapshot document.EditingSnapshot
+	state    document.SessionState
 }
 
-func (e *saveActionsEditing) Snapshot() documentapp.EditingSnapshot      { return e.snapshot }
-func (e *saveActionsEditing) PersistenceState() documentapp.SessionState { return e.state }
-func (*saveActionsEditing) BeginSave(time.Time) (documentapp.SaveRequest, bool) {
-	return documentapp.SaveRequest{}, false
+func (e *saveActionsEditing) Snapshot() document.EditingSnapshot      { return e.snapshot }
+func (e *saveActionsEditing) PersistenceState() document.SessionState { return e.state }
+func (*saveActionsEditing) BeginSave(time.Time) (document.SaveRequest, bool) {
+	return document.SaveRequest{}, false
 }
-func (*saveActionsEditing) StartSave(documentapp.SaveRequest)        {}
-func (*saveActionsEditing) CompleteSave(documentapp.SaveResult) bool { return false }
-func (*saveActionsEditing) InvalidatePendingSave(string) (documentapp.SaveResult, bool, error) {
-	return documentapp.SaveResult{}, false, nil
+func (*saveActionsEditing) StartSave(document.SaveRequest)        {}
+func (*saveActionsEditing) CompleteSave(document.SaveResult) bool { return false }
+func (*saveActionsEditing) InvalidatePendingSave(string) (document.SaveResult, bool, error) {
+	return document.SaveResult{}, false, nil
 }
 func (*saveActionsEditing) DestinationRevision(string, document.Revision) (document.Revision, error) {
 	return document.Revision("destination"), nil
@@ -52,8 +51,8 @@ func TestSaveActionsRequestsSaveAsForUntitledNote(t *testing.T) {
 	requested := ""
 	var reported error
 	actions := NewSaveActions(SaveActionPorts{
-		Workflows: func() documentapp.SessionWorkflows {
-			return documentapp.SessionWorkflows{Editing: editing, Save: func(string, string, document.Revision) error { return nil }}
+		Workflows: func() document.SessionWorkflows {
+			return document.SessionWorkflows{Editing: editing, Save: func(string, string, document.Revision) error { return nil }}
 		},
 		CurrentPath:   func() string { return "" },
 		UntitledName:  func() string { return "Untitled note" },
@@ -72,13 +71,13 @@ func TestSaveActionsRequestsSaveAsForUntitledNote(t *testing.T) {
 }
 
 func TestSaveActionsCommitSaveAsThroughApplicationWorkflow(t *testing.T) {
-	editing := &saveActionsEditing{snapshot: documentapp.EditingSnapshot{DiskSource: "body"}}
+	editing := &saveActionsEditing{snapshot: document.EditingSnapshot{DiskSource: "body"}}
 	var savedPath string
 	var selectedPath string
 	var notificationCount, invalidations int
 	actions := NewSaveActions(SaveActionPorts{
-		Workflows: func() documentapp.SessionWorkflows {
-			return documentapp.SessionWorkflows{
+		Workflows: func() document.SessionWorkflows {
+			return document.SessionWorkflows{
 				Editing: editing,
 				Save: func(path, source string, expected document.Revision) error {
 					if path != "/vault/Note.md" || source != "body" || expected != "destination" {
@@ -112,14 +111,14 @@ func TestSaveActionsCommitSaveAsThroughApplicationWorkflow(t *testing.T) {
 func TestSaveActionsSaveIsSilentWithoutAWorkflow(t *testing.T) {
 	var reported error
 	actions := NewSaveActions(SaveActionPorts{
-		Workflows:   func() documentapp.SessionWorkflows { return documentapp.SessionWorkflows{} },
+		Workflows:   func() document.SessionWorkflows { return document.SessionWorkflows{} },
 		NotifyError: func(err error) { reported = err },
 	})
 	actions.Save()
 	if reported != nil {
 		t.Fatalf("Save reported %v on a surface with no editor", reported)
 	}
-	if err := actions.SaveCurrent(); !errors.Is(err, documentapp.ErrWorkflowUnavailable) {
-		t.Fatalf("SaveCurrent = %v, want %v", err, documentapp.ErrWorkflowUnavailable)
+	if err := actions.SaveCurrent(); !errors.Is(err, document.ErrWorkflowUnavailable) {
+		t.Fatalf("SaveCurrent = %v, want %v", err, document.ErrWorkflowUnavailable)
 	}
 }

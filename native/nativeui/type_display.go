@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	vaulticons "muse/application/vault/iconpreferences"
+	vaulticons "muse/vault/iconpreferences"
 	"muse/locales"
 	library "muse/nativeui/workbench/features/library"
 	naviconpicker "muse/nativeui/workbench/features/naviconpicker"

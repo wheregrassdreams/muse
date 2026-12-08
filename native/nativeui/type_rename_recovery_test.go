@@ -14,9 +14,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	typerename "muse/application/vault/typerename"
+	vaultmigration "muse/vault/migration"
 	"muse/locales"
-	"muse/symbols"
 )
 
 const recoveryJournalID = "20260101T000000.000000000Z-recovery"
@@ -54,18 +53,18 @@ func writeRecoveryNotes(t *testing.T, root string, notes map[string]string) {
 }
 
 // writeRenameRecoveryJournal hand-writes the journal a crash leaves behind.
-// symbols.Migration is the journal's on-disk shape, so the test can put the
+// vaultmigration.Migration is the journal's on-disk shape, so the test can put the
 // vault in the exact state the engine would find after a process died between
 // two writes: `applied` names the files that already carry the new value.
-func writeRenameRecoveryJournal(t *testing.T, root string, notes map[string]string, applied []string, state symbols.MigrationState) {
+func writeRenameRecoveryJournal(t *testing.T, root string, notes map[string]string, applied []string, state vaultmigration.MigrationState) {
 	t.Helper()
 	written := make(map[string]bool, len(applied))
 	for _, rel := range applied {
 		written[rel] = true
 	}
-	migration := symbols.Migration{
+	migration := vaultmigration.Migration{
 		Version: 1, ID: recoveryJournalID,
-		Symbol:    symbols.Symbol{Kind: symbols.Type, Name: "Project"},
+		Symbol:    vaultmigration.Symbol{Kind: vaultmigration.Type, Name: "Project"},
 		NewName:   "Travail",
 		State:     state,
 		CreatedAt: time.Now().UTC(),
@@ -76,13 +75,13 @@ func writeRenameRecoveryJournal(t *testing.T, root string, notes map[string]stri
 		if offset < 0 {
 			t.Fatalf("%s carries no Project type to rename", rel)
 		}
-		record := symbols.FileRecord{
+		record := vaultmigration.FileRecord{
 			Path: rel, Offset: offset + len("type: "), Old: "Project", New: "Travail",
 			OldHash: sha256Hex(old), OldContent: base64.StdEncoding.EncodeToString(old),
-			State: symbols.FilePending,
+			State: vaultmigration.FilePending,
 		}
 		if written[rel] {
-			record.State = symbols.FileApplied
+			record.State = vaultmigration.FileApplied
 			record.NewHash = sha256Hex([]byte(renamedRecoveryNote(notes[rel])))
 		}
 		migration.Files = append(migration.Files, record)
@@ -90,9 +89,9 @@ func writeRenameRecoveryJournal(t *testing.T, root string, notes map[string]stri
 	writeRecoveryJournal(t, root, migration)
 }
 
-func writeRecoveryJournal(t *testing.T, root string, migration symbols.Migration) {
+func writeRecoveryJournal(t *testing.T, root string, migration vaultmigration.Migration) {
 	t.Helper()
-	dir := filepath.Join(root, filepath.FromSlash(typerename.JournalDir))
+	dir := filepath.Join(root, filepath.FromSlash(vaultmigration.DefaultJournalDir))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -106,13 +105,13 @@ func writeRecoveryJournal(t *testing.T, root string, migration symbols.Migration
 }
 
 // readRecoveryJournal reads the journal back the way a later startup would.
-func readRecoveryJournal(t *testing.T, root string) symbols.Migration {
+func readRecoveryJournal(t *testing.T, root string) vaultmigration.Migration {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(typerename.JournalDir), recoveryJournalID+".json"))
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(vaultmigration.DefaultJournalDir), recoveryJournalID+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var migration symbols.Migration
+	var migration vaultmigration.Migration
 	if err := json.Unmarshal(data, &migration); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +201,7 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 	root := t.TempDir()
 	notes := recoveryNotes()
 	writeRecoveryNotes(t, root, notes)
-	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, symbols.StateApplying)
+	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, vaultmigration.StateApplying)
 	for _, rel := range []string{"alpha.md", "beta.md"} {
 		writeRecoveryNote(t, root, rel, renamedRecoveryNote(notes[rel]))
 	}
@@ -272,7 +271,7 @@ func TestTypeRenameRecoveryCompletesAPendingRegistryMove(t *testing.T) {
 	notes := recoveryNotes()
 	writeRecoveryNotes(t, root, notes)
 	all := sortedRecoveryPaths(notes)
-	writeRenameRecoveryJournal(t, root, notes, all, symbols.StateApplying)
+	writeRenameRecoveryJournal(t, root, notes, all, vaultmigration.StateApplying)
 	for _, rel := range all {
 		writeRecoveryNote(t, root, rel, renamedRecoveryNote(notes[rel]))
 	}
@@ -330,7 +329,7 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 	root := t.TempDir()
 	notes := recoveryNotes()
 	writeRecoveryNotes(t, root, notes)
-	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, symbols.StateApplying)
+	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, vaultmigration.StateApplying)
 	for _, rel := range []string{"alpha.md", "beta.md"} {
 		writeRecoveryNote(t, root, rel, renamedRecoveryNote(notes[rel]))
 	}
@@ -340,7 +339,7 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 	if _, restored, _ := recoveryCounts(first); restored != 1 {
 		t.Fatalf("first startup restored %d journals, want 1", restored)
 	}
-	if state := readRecoveryJournal(t, root).State; state != symbols.StateRolledBack {
+	if state := readRecoveryJournal(t, root).State; state != vaultmigration.StateRolledBack {
 		t.Fatalf("journal state after the first startup = %q, want rolled-back", state)
 	}
 	_ = first.vault.Close()
@@ -361,7 +360,7 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 			t.Fatalf("the second startup reported %q", second.status)
 		}
 	}
-	if state := readRecoveryJournal(t, root).State; state != symbols.StateRolledBack {
+	if state := readRecoveryJournal(t, root).State; state != vaultmigration.StateRolledBack {
 		t.Fatalf("the second startup moved the journal to %q", state)
 	}
 	for rel, want := range notes {
@@ -377,7 +376,7 @@ func TestTypeRenameRecoveryPaintsWhileTheJournalIsUnresolved(t *testing.T) {
 	root := t.TempDir()
 	notes := recoveryNotes()
 	writeRecoveryNotes(t, root, notes)
-	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, symbols.StateApplying)
+	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md", "beta.md"}, vaultmigration.StateApplying)
 	for _, rel := range []string{"alpha.md", "beta.md"} {
 		writeRecoveryNote(t, root, rel, renamedRecoveryNote(notes[rel]))
 	}
@@ -413,7 +412,7 @@ func TestTypeRenameRecoveryConflictLeavesTheJournalOpen(t *testing.T) {
 	root := t.TempDir()
 	notes := recoveryNotes()
 	writeRecoveryNotes(t, root, notes)
-	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md"}, symbols.StateApplying)
+	writeRenameRecoveryJournal(t, root, notes, []string{"alpha.md"}, vaultmigration.StateApplying)
 	writeRecoveryNote(t, root, "alpha.md", renamedRecoveryNote(notes["alpha.md"]))
 	// beta.md changed outside the rename: neither the old nor the new bytes.
 	external := strings.Replace(notes["beta.md"], "# Beta", "# Beta, edited elsewhere", 1)
@@ -425,7 +424,7 @@ func TestTypeRenameRecoveryConflictLeavesTheJournalOpen(t *testing.T) {
 		t.Fatalf("recovery counts = %d/%d/%d, want one failure", completed, restored, failed)
 	}
 	journal := readRecoveryJournal(t, root)
-	if journal.State != symbols.StateFailed || journal.Error == "" {
+	if journal.State != vaultmigration.StateFailed || journal.Error == "" {
 		t.Fatalf("journal = %q (%q), want a non-terminal failure", journal.State, journal.Error)
 	}
 	want := locales.TypeRenameRecoveryJournalFailed(recoveryJournalID, journal.Error)

@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	transcript "muse/agent"
-	applicationagent "muse/application/agent"
+	applicationagent "muse/agent"
 	"muse/config"
 )
 
@@ -75,10 +74,10 @@ func TestControllerAppliesToolEffectsOnceAndClearsEffectHistory(t *testing.T) {
 		InsertAtStart:     func(text string) { inserted = append(inserted, "start:"+text) },
 		InsertAtEnd:       func(text string) { inserted = append(inserted, "end:"+text) },
 	}})
-	parts := []transcript.Part{
-		{Kind: transcript.ToolPart, Tool: transcript.ToolPartState{ID: "doc", Status: transcript.PartSucceeded, Result: `{"kind":"open_document","path":"notes.md"}`}},
-		{Kind: transcript.ToolPart, Tool: transcript.ToolPartState{ID: "image", Status: transcript.PartSucceeded, Result: `{"kind":"open_document","path":"diagram.png"}`}},
-		{Kind: transcript.ToolPart, Tool: transcript.ToolPartState{ID: "insert", Status: transcript.PartSucceeded, Result: `{"kind":"insert_document","position":"start","text":"  new block  "}`}},
+	parts := []applicationagent.Part{
+		{Kind: applicationagent.ToolPart, Tool: applicationagent.ToolPartState{ID: "doc", Status: applicationagent.PartSucceeded, Result: `{"kind":"open_document","path":"notes.md"}`}},
+		{Kind: applicationagent.ToolPart, Tool: applicationagent.ToolPartState{ID: "image", Status: applicationagent.PartSucceeded, Result: `{"kind":"open_document","path":"diagram.png"}`}},
+		{Kind: applicationagent.ToolPart, Tool: applicationagent.ToolPartState{ID: "insert", Status: applicationagent.PartSucceeded, Result: `{"kind":"insert_document","position":"start","text":"  new block  "}`}},
 	}
 	for _, part := range parts {
 		controller.applyEffect(part)

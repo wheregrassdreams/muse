@@ -15,6 +15,7 @@ import (
 
 	"muse/document"
 	"muse/document/types"
+	"muse/search"
 	"muse/vault/links"
 )
 
@@ -49,12 +50,10 @@ func (d *Document) Metadata() types.Metadata {
 	}
 }
 
-// Match is a case-insensitive search hit with byte offsets into the source.
-type Match struct {
-	Path       string
-	Start, End int
-	Snippet    string
-}
+// Match is a case-insensitive search hit with byte offsets into the source,
+// aliased to search.Hit so vault index queries and search backend queries
+// share one canonical hit type.
+type Match = search.Hit
 
 // Index stores a workspace snapshot backed by a source for its lifetime.
 type Index struct {

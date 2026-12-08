@@ -3,7 +3,6 @@ package settings
 import (
 	"testing"
 
-	applicationconfig "muse/application/config"
 	"muse/config"
 )
 
@@ -38,7 +37,7 @@ func (*memorySettingsRepository) SaveDocumentPropertyPreferences(string, config.
 }
 func (*memorySettingsRepository) AssistantSettingsLocation() string { return "" }
 
-var _ applicationconfig.Repository = (*memorySettingsRepository)(nil)
+var _ config.Repository = (*memorySettingsRepository)(nil)
 
 func TestNativeHostOwnsPreferencePersistenceAndRuntimeProjection(t *testing.T) {
 	repository := &memorySettingsRepository{preferences: config.DefaultPreferences(), editor: config.DefaultEditorSettings()}

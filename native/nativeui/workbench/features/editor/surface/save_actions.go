@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
-	documentapp "muse/application/document"
+	documentapp "muse/document"
 )
 
 // SaveActionPorts bind editor save commands to the active pane and native

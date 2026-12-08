@@ -11,7 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"muse/locales"
-	"muse/platform/filesystem/atomicfile"
+	"muse/platform"
 )
 
 const typeRenameProjectNote = "---\n" +
@@ -192,7 +192,7 @@ func TestTypeRenameEverywhereRollbackRestoresTheVault(t *testing.T) {
 		if info, err := os.Stat(path); err == nil {
 			perm = info.Mode().Perm()
 		}
-		_, err := atomicfile.Write(path, ".rename-test-*.tmp", data, perm)
+		_, err := platform.WriteAtomic(path, ".rename-test-*.tmp", data, perm)
 		return err
 	}
 

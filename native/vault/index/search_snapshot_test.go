@@ -1,11 +1,13 @@
-package index
+package index_test
 
 import (
 	"context"
 	"path/filepath"
+	"os"
 	"testing"
 
-	"muse/platform/filesystem/vaultsearchstore"
+	"muse/platform"
+	"muse/vault/index"
 	"muse/search"
 )
 
@@ -13,7 +15,14 @@ func TestSearchSnapshotIsNarrowStableProjection(t *testing.T) {
 	root := t.TempDir()
 	writeNote(t, root, "b.md", "---\ntitle: legacy B\ntype: reference\naliases: [Bee]\ntags: [two]\ncreated_at: 2026-01-02T03:04:05Z\nupdated_at: 2026-02-03T04:05:06Z\n---\n# B\n\n[[a]]\n")
 	writeNote(t, root, "a.md", "# A\n\nbody\n")
-	idx := testIndex(t, root)
+	src, err := platform.NewVaultIndexSource(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := index.New(src)
+	if err := idx.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
 	snapshot := idx.SearchSnapshot()
 	if len(snapshot) != 2 || snapshot[0].Path != "a.md" || snapshot[1].Path != "b.md" {
 		t.Fatalf("search snapshot order/paths = %+v", snapshot)
@@ -39,12 +48,19 @@ func TestSearchSnapshotIsNarrowStableProjection(t *testing.T) {
 func TestSearchDocumentsImplementsSearchOwnedCorpusPort(t *testing.T) {
 	root := t.TempDir()
 	writeNote(t, root, "note.md", "---\ntags: [work]\n---\n# Corpus\n")
-	idx := testIndex(t, root)
+	src, err := platform.NewVaultIndexSource(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := index.New(src)
+	if err := idx.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
 	docs := idx.SearchDocuments()
 	if len(docs) != 1 || docs[0].Path != "note.md" || docs[0].Title != "Corpus" || len(docs[0].Metadata.Tags) != 1 || docs[0].Metadata.Tags[0] != "work" || docs[0].ID == "" {
 		t.Fatalf("SearchDocuments() = %#v", docs)
 	}
-	storage, err := vaultsearchstore.NewAt(filepath.Join(t.TempDir(), "search"))
+	storage, err := platform.NewVaultSearchStoreAt(filepath.Join(t.TempDir(), "search"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,4 +76,16 @@ func TestSearchDocumentsImplementsSearchOwnedCorpusPort(t *testing.T) {
 	if err != nil || len(hits) != 1 || hits[0].Path != "note.md" {
 		t.Fatalf("ReconcileCorpus/typed Search = %#v, %v", hits, err)
 	}
+}
+
+func writeNote(t *testing.T, root, rel, content string) string {
+	t.Helper()
+	path := filepath.Join(root, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }

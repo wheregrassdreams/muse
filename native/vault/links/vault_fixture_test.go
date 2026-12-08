@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	vaultindexsource "muse/platform/filesystem/vaultindexsource"
+	"muse/platform"
 	vaultindex "muse/vault/index"
 	"muse/vault/links"
 )
@@ -15,7 +15,7 @@ func fixtureLinkIndex(t *testing.T) (*vaultindex.Index, *links.Index, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := vaultindexsource.New(root)
+	source, err := platform.NewVaultIndexSource(root)
 	if err != nil {
 		t.Fatal(err)
 	}

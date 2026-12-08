@@ -20,7 +20,7 @@ import (
 
 	"muse/markdown/images"
 	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 type fakeHost struct {
@@ -69,7 +69,7 @@ func TestControllerOpensLocalImageThroughTypedPorts(t *testing.T) {
 	controller := NewController(Ports{
 		Host:            host,
 		Placement:       func() hosting.Placement { return placement },
-		Files:           func() images.LocalFiles { return imagefiles.New() },
+		Files:           func() images.LocalFiles { return platform.NewLocalImageFiles() },
 		OnSelectedPath:  func(path string) { selected = path },
 		OnRecordHistory: func(path string) { recorded = path },
 	})
@@ -206,7 +206,7 @@ func TestControllerKeepsAnUndecodableImageOpen(t *testing.T) {
 		Placement: func() hosting.Placement {
 			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
 		},
-		Files:         func() images.LocalFiles { return imagefiles.New() },
+		Files:         func() images.LocalFiles { return platform.NewLocalImageFiles() },
 		OnDecodeError: func(path string) { decodeErrors <- path },
 	})
 	if err := controller.Open(path, true); err != nil {
@@ -288,7 +288,7 @@ func TestControllerOpensAnImageAboveTheDocumentPixelLimit(t *testing.T) {
 		Placement: func() hosting.Placement {
 			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
 		},
-		Files: func() images.LocalFiles { return imagefiles.New() },
+		Files: func() images.LocalFiles { return platform.NewLocalImageFiles() },
 	})
 	if err := controller.Open(path, true); err != nil {
 		t.Fatal(err)
@@ -326,7 +326,7 @@ func TestControllerReportsATooLargeImage(t *testing.T) {
 		Placement: func() hosting.Placement {
 			return hosting.Placement{Host: "main", Pane: "editor-1", Layer: hosting.PaneContent}
 		},
-		Files:         func() images.LocalFiles { return imagefiles.New() },
+		Files:         func() images.LocalFiles { return platform.NewLocalImageFiles() },
 		OnDecodeError: func(path string) { decodeErrors <- path },
 	})
 	if err := controller.Open(path, true); err != nil {

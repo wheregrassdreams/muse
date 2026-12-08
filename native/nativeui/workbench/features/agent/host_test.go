@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	applicationagent "muse/application/agent"
+	applicationagent "muse/agent"
 	"muse/config"
 )
 

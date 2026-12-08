@@ -13,7 +13,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"muse/markdown/images"
-	"muse/platform/filesystem/imagefiles"
+	"muse/platform"
 )
 
 // heldFiles holds every read until released, so a test paints the frame a
@@ -242,7 +242,7 @@ func TestImageRebuildReusesTheDecodedBitmap(t *testing.T) {
 	pngFixture(t, filepath.Join(dir, "photo.png"), 1200, 800, color.RGBA{R: 20, G: 200, B: 120, A: 255})
 	doc := Parse("![photo](photo.png)\n")
 	tester := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, skeletonOptions(dir, imagefiles.New()))
+		View(c, doc, skeletonOptions(dir, platform.NewLocalImageFiles()))
 	}, 400, 400)
 	deadline := time.Now().Add(3 * time.Second)
 	for {

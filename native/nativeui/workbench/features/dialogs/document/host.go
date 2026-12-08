@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	documentapp "muse/application/document"
+	documentapp "muse/document"
 	"muse/locales"
 )
 

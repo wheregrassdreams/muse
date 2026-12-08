@@ -12,11 +12,11 @@ import (
 
 	"muse/app"
 	"muse/nativeui"
-	"muse/platform/vaultsearchindexer"
+	"muse/platform"
 )
 
 func main() {
-	if len(os.Args) == 3 && os.Args[1] == vaultsearchindexer.WorkerArgument {
+	if len(os.Args) == 3 && os.Args[1] == platform.WorkerArgument {
 		if err := app.RebuildVaultSearchIndex(os.Args[2]); err != nil {
 			log.Fatal(err)
 		}

@@ -4,23 +4,15 @@ import (
 	"context"
 	"github.com/egoist/mygo/ui"
 	"image/png"
-	documentsave "muse/application/document"
-	applicationvault "muse/application/vault"
-	vaulticons "muse/application/vault/iconpreferences"
+	applicationvault "muse/vault"
+	vaulticons "muse/vault/iconpreferences"
 	"muse/document"
 	"muse/document/frontmatter"
 	"muse/locales"
 	"muse/nativeui/workbench/features/dialogs/document"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/platform/filesystem/documentstore"
-	"muse/platform/filesystem/filemetadata"
-	"muse/platform/filesystem/imagecache"
-	"muse/platform/filesystem/imagefiles"
-	vaultfilessource "muse/platform/filesystem/vaultfilessource"
-	vaultindexsource "muse/platform/filesystem/vaultindexsource"
-	vaultsearchstore "muse/platform/filesystem/vaultsearchstore"
-	filesystemwatcher "muse/platform/filesystem/watcher"
+	"muse/platform"
 	"muse/search"
 	vaultfiles "muse/vault/files"
 	vaultindex "muse/vault/index"
@@ -78,7 +70,7 @@ func TestManagedUpdatedAtIsDebouncedAndKeepsCoreKeys(t *testing.T) {
 	if a.noteEditor().PersistenceState().MetadataDue.IsZero() {
 		t.Fatal("content edit did not schedule updated_at")
 	}
-	time.Sleep(documentsave.MetadataUpdateDelay + 10*time.Millisecond)
+	time.Sleep(document.MetadataUpdateDelay + 10*time.Millisecond)
 	tt.Frame()
 	doc := frontmatter.Parse(a.documentSource())
 	fields := map[string]frontmatter.Field{}
@@ -134,7 +126,7 @@ func TestTypingManagedTimestampKeepsCaretAndDoesNotRescheduleForever(t *testing.
 		t.Fatal(err)
 	}
 	stable := string(saved)
-	time.Sleep(2 * documentsave.MetadataUpdateDelay)
+	time.Sleep(2 * document.MetadataUpdateDelay)
 	tt.Frame()
 	saved, err = os.ReadFile(path)
 	if err != nil {
@@ -168,7 +160,7 @@ func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
 	}
 	a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
 	outcome, err := a.documentWorkflows().TryMergeExternalChanges()
-	if err != nil || outcome != documentsave.MergeSaved {
+	if err != nil || outcome != document.MergeSaved {
 		t.Fatal("non-overlapping edits were not merged")
 	}
 	data, err := os.ReadFile(path)
@@ -190,7 +182,7 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 	if err := os.WriteFile(path, []byte(base), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	repository := &changeBeforeSaveRepository{
 		Repository: store,
 		path:       path,
@@ -210,7 +202,7 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 		t.Fatal(err)
 	}
 	a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
-	if outcome, err := a.documentWorkflows().TryMergeExternalChanges(); err == nil || outcome == documentsave.MergeSaved {
+	if outcome, err := a.documentWorkflows().TryMergeExternalChanges(); err == nil || outcome == document.MergeSaved {
 		t.Fatal("merge unexpectedly overwrote a concurrent disk change")
 	}
 	disk, err := os.ReadFile(path)
@@ -334,40 +326,40 @@ func (r nativeUITestSearchReconciler) Reconcile(ctx context.Context, root string
 
 func configureVaultPorts(t *testing.T, a *App) {
 	t.Helper()
-	store, err := vaultsearchstore.New(filepath.Join(t.TempDir(), "search"))
+	store, err := platform.NewVaultSearchStore(filepath.Join(t.TempDir(), "search"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	imageCache, err := imagecache.New(t.TempDir())
+	imageCache, err := platform.NewImageCacheStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.SetDependencies(Dependencies{
-		DocumentMetadata:      filemetadata.New(),
+		DocumentMetadata:      platform.NewFileMetadataReader(),
 		ImageCacheStore:       imageCache,
-		ImageLocalFiles:       imagefiles.New(),
+		ImageLocalFiles:       platform.NewLocalImageFiles(),
 		NavIcons:              &memoryNavIconRepository{values: make(map[string]map[string]string)},
 		VaultSearchReconciler: nativeUITestSearchReconciler{store: store},
 		NewVaultIndex: func(root string) (applicationvault.IndexPort, error) {
-			source, err := vaultindexsource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
 			return vaultindex.New(source), nil
 		},
 		NewVaultCatalog: func(root string) (applicationvault.CatalogPort, error) {
-			source, err := vaultfilessource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
 			return vaultfiles.New(source), nil
 		},
 		NewWatcher: func(root string) (applicationvault.WatcherPort, error) {
-			backend, err := filesystemwatcher.New()
+			backend, err := platform.NewWatcherBackend()
 			if err != nil {
 				return nil, err
 			}
-			return vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+			return vaultwatch.New(root, backend, platform.NewDirectoryAccess())
 		},
 	})
 }
@@ -504,7 +496,7 @@ func TestExternalReconciliationReadsRepositoryAcrossIndexGap(t *testing.T) {
 
 func TestUntitledDraftSurvivesRecreatingApp(t *testing.T) {
 	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	if err := a.noteEditor().ReplaceUser("unsaved untitled"); err != nil {
 		t.Fatal(err)
@@ -524,12 +516,12 @@ func TestUntitledDraftSurvivesRecreatingApp(t *testing.T) {
 
 func withDocumentPorts(t *testing.T, a *App) {
 	t.Helper()
-	store := documentstore.New(filepath.Join(t.TempDir(), "recovery"))
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a.SetDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 }
 
 func expireAutosave(a *App) {
-	time.Sleep(documentsave.AutosaveDelay + 10*time.Millisecond)
+	time.Sleep(document.AutosaveDelay + 10*time.Millisecond)
 }
 
 func refreshVaultSearchForTest(t *testing.T, a *App, tt *ui.Tester) {

@@ -8,37 +8,14 @@ import (
 	"path/filepath"
 	"sync"
 
-	"muse/application/agent"
-	applicationconfig "muse/application/config"
-	documentapp "muse/application/document"
-	applicationvault "muse/application/vault"
-	vaultfilesapp "muse/application/vault/files"
-	vaulticons "muse/application/vault/iconpreferences"
-	workspaceapp "muse/application/workspace"
+	"muse/agent"
+	applicationvault "muse/vault"
+	vaulticons "muse/vault/iconpreferences"
+	"muse/config"
 	"muse/document"
 	"muse/events"
 	"muse/markdown/images"
-	platformagent "muse/platform/agent"
-	"muse/platform/cachepath"
-	"muse/platform/externalopener"
-	"muse/platform/filesystem/agentworkspace"
-	"muse/platform/filesystem/configstore"
-	"muse/platform/filesystem/documentstore"
-	"muse/platform/filesystem/exportstore"
-	"muse/platform/filesystem/filemetadata"
-	"muse/platform/filesystem/imagecache"
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/naviconstore"
-	"muse/platform/filesystem/placestore"
-	"muse/platform/filesystem/recentstore"
-	"muse/platform/filesystem/temporaryimages"
-	"muse/platform/filesystem/vaultfiles"
-	"muse/platform/filesystem/vaultfilessource"
-	"muse/platform/filesystem/vaultindexsource"
-	"muse/platform/filesystem/vaultsearchstore"
-	filesystemwatcher "muse/platform/filesystem/watcher"
-	"muse/platform/filesystem/workspacestore"
-	"muse/platform/vaultsearchindexer"
+	"muse/platform"
 	vaultfilecatalog "muse/vault/files"
 	vaultindex "muse/vault/index"
 	vaultwatch "muse/vault/watch"
@@ -48,7 +25,7 @@ import (
 // Runtime is the process-scoped set of feature ports selected by the
 // composition root. Its event dispatchers are owned here and closed with it.
 type Runtime struct {
-	Configuration             applicationconfig.Repository
+	Configuration             config.Repository
 	AssistantSettingsLocation string
 	AssistantProvider         agent.ProviderManagement
 	AssistantStream           agent.StreamClient
@@ -56,8 +33,8 @@ type Runtime struct {
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
 	Documents                 document.Repository
-	DocumentExportWriter      documentapp.ExportWriter
-	DocumentMetadata          documentapp.MetadataReader
+	DocumentExportWriter      document.ExportWriter
+	DocumentMetadata          document.MetadataReader
 	Recovery                  document.RecoveryRepository
 	History                   document.HistoryRepository
 	DocumentEvents            *events.Dispatcher[document.DocumentSaved]
@@ -65,16 +42,16 @@ type Runtime struct {
 	NewAgentWorkspace         func(root string, current agent.CurrentDocument) (agent.WorkspacePort, error)
 	NewVaultIndex             applicationvault.IndexFactory
 	NewVaultCatalog           applicationvault.CatalogFactory
-	FileOperations            *vaultfilesapp.FileOperations
-	RecentItems               *workspaceapp.RecentItems
+	FileOperations            *vaultfilecatalog.FileOperations
+	RecentItems               *workspace.RecentItems
 	NavIcons                  vaulticons.NavigationIconRepository
-	Places                    workspaceapp.PlaceRepository
+	Places                    workspace.PlaceRepository
 	ImageCacheStore           images.CacheStore
 	ImageLocalFiles           images.LocalFiles
-	ThumbnailCache            *imagecache.ThumbnailStore
-	TemporaryImages           documentapp.TemporaryImageStore
+	ThumbnailCache            *platform.ThumbnailStore
+	TemporaryImages           document.TemporaryImageStore
 	NewWatcher                func(root string) (applicationvault.WatcherPort, error)
-	vaultSearchWorker         *vaultsearchindexer.Reconciler
+	vaultSearchWorker         *platform.VaultSearchReconciler
 
 	closeOnce sync.Once
 }
@@ -83,48 +60,48 @@ type Runtime struct {
 // destructive trash operation is supplied by the selected desktop platform;
 // the rest of the feature ports are platform adapters owned by this package.
 func NewRuntime(trashItem func(string) error) (*Runtime, error) {
-	cacheRoot, err := cachepath.Root()
+	cacheRoot, err := platform.CacheRoot()
 	if err != nil {
 		return nil, err
 	}
-	searchStore, err := vaultsearchstore.New(cacheRoot)
+	searchStore, err := platform.NewVaultSearchStore(cacheRoot)
 	if err != nil {
 		return nil, err
 	}
-	navIcons, err := naviconstore.New(cacheRoot)
+	navIcons, err := platform.NewNavIconStore(cacheRoot)
 	if err != nil {
 		return nil, err
 	}
-	places, err := placestore.New(cacheRoot)
+	places, err := platform.NewPlaceStore(cacheRoot)
 	if err != nil {
 		return nil, err
 	}
-	images, err := imagecache.New(cacheRoot)
+	images, err := platform.NewImageCacheStore(cacheRoot)
 	if err != nil {
 		return nil, err
 	}
 	// Thumbnails get their own namespace and quota beside the remote image
 	// cache. The store never fails construction: an unwritable cache directory
 	// only disables persistence, and thumbnails keep decoding into memory.
-	thumbnailCache := imagecache.NewThumbnailStore(cacheRoot, 0)
-	imageLocalFiles := imagefiles.New()
-	temporaryImageStore := temporaryimages.New()
-	configuration := configstore.New()
-	documents := documentstore.New(filepath.Join(configuration.Root(), "recovery"))
-	documentExportWriter := exportstore.New()
-	documentMetadata := filemetadata.New()
+	thumbnailCache := platform.NewThumbnailStore(cacheRoot, 0)
+	imageLocalFiles := platform.NewLocalImageFiles()
+	temporaryImageStore := platform.NewTemporaryImageStore()
+	configuration := platform.NewConfigStore()
+	documents := platform.NewDocumentStore(filepath.Join(configuration.Root(), "recovery"))
+	documentExportWriter := platform.NewExportWriter()
+	documentMetadata := platform.NewFileMetadataReader()
 	workspaceEvents := events.New[workspace.WorkspaceRestored]()
 	documentEvents := events.New[document.DocumentSaved]()
-	assistantProvider := platformagent.NewProvider()
-	assistantStream := platformagent.NewProviderClient(assistantProvider)
-	searchWorker := vaultsearchindexer.New(searchStore, newVaultIndex)
+	assistantProvider := platform.NewProvider()
+	assistantStream := platform.NewProviderClient(assistantProvider)
+	searchWorker := platform.NewVaultSearchReconciler(searchStore, newVaultIndex)
 	return &Runtime{
 		Configuration:             configuration,
 		AssistantSettingsLocation: configuration.AssistantSettingsLocation(),
 		AssistantProvider:         assistantProvider,
 		AssistantStream:           assistantStream,
-		OpenExternal:              externalopener.Open,
-		Workspace:                 workspacestore.New(workspacestore.DefaultPath()),
+		OpenExternal:              platform.OpenExternal,
+		Workspace:                 platform.NewWorkspaceStore(platform.DefaultWorkspaceStorePath()),
 		WorkspaceEvents:           workspaceEvents,
 		Documents:                 documents,
 		DocumentExportWriter:      documentExportWriter,
@@ -134,18 +111,18 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 		DocumentEvents:            documentEvents,
 		VaultSearchReconciler:     searchWorker,
 		NewAgentWorkspace: func(root string, current agent.CurrentDocument) (agent.WorkspacePort, error) {
-			return agentworkspace.New(root, agentworkspace.CurrentDocument(current))
+			return platform.NewAgentWorkspace(root, platform.CurrentDocument(current))
 		},
 		NewVaultIndex: newVaultIndex,
 		NewVaultCatalog: func(root string) (applicationvault.CatalogPort, error) {
-			source, err := vaultfilessource.New(root)
+			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {
 				return nil, err
 			}
 			return vaultfilecatalog.New(source), nil
 		},
-		FileOperations:    vaultfilesapp.NewFileOperations(vaultfiles.New(trashItem)),
-		RecentItems:       workspaceapp.NewRecentItems(recentstore.New(recentstore.DefaultPath())),
+		FileOperations:    vaultfilecatalog.NewFileOperations(platform.NewVaultFileSystem(trashItem)),
+		RecentItems:       workspace.NewRecentItems(platform.NewRecentStore(platform.DefaultRecentStorePath())),
 		NavIcons:          navIcons,
 		Places:            places,
 		ImageCacheStore:   images,
@@ -163,11 +140,11 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 // filesystem the watcher cannot cover (a Windows build pointed at a WSL path)
 // must still open, just without live invalidations.
 func newVaultWatcher(root string) (applicationvault.WatcherPort, error) {
-	backend, err := filesystemwatcher.New()
+	backend, err := platform.NewWatcherBackend()
 	if err != nil {
 		return nil, err
 	}
-	watcher, err := vaultwatch.New(root, backend, filesystemwatcher.NewDirectoryAccess())
+	watcher, err := vaultwatch.New(root, backend, platform.NewDirectoryAccess())
 	if err != nil {
 		return nil, err
 	}
@@ -179,19 +156,19 @@ func newVaultWatcher(root string) (applicationvault.WatcherPort, error) {
 // window services, and image caches so background indexing remains a narrow
 // application entry point.
 func RebuildVaultSearchIndex(root string) error {
-	cacheRoot, err := cachepath.Root()
+	cacheRoot, err := platform.CacheRoot()
 	if err != nil {
 		return err
 	}
-	store, err := vaultsearchstore.New(cacheRoot)
+	store, err := platform.NewVaultSearchStore(cacheRoot)
 	if err != nil {
 		return err
 	}
-	return vaultsearchindexer.New(store, newVaultIndex).Rebuild(root)
+	return platform.NewVaultSearchReconciler(store, newVaultIndex).Rebuild(root)
 }
 
 func newVaultIndex(root string) (applicationvault.IndexPort, error) {
-	source, err := vaultindexsource.New(root)
+	source, err := platform.NewVaultIndexSource(root)
 	if err != nil {
 		return nil, err
 	}

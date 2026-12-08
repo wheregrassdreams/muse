@@ -12,7 +12,6 @@ import (
 
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
-	documentapp "muse/application/document"
 	"muse/document"
 	"muse/document/frontmatter"
 	"muse/events"
@@ -246,7 +245,7 @@ type Content struct {
 	crlf      bool
 	dirty     bool
 	session   *editor.Session
-	document  *documentapp.Session
+	document  *document.Session
 	surface   hosting.Content
 	onAction  func(Action)
 	closed    bool
@@ -283,12 +282,12 @@ type Commands interface {
 	Undo() bool
 	Replace(start, end int, value string) error
 	Snapshot() Snapshot
-	PersistenceState() documentapp.SessionState
-	BeginSave(time.Time) (documentapp.SaveRequest, bool)
-	StartSave(documentapp.SaveRequest)
-	Results() <-chan documentapp.SaveResult
-	CompleteSave(documentapp.SaveResult) bool
-	InvalidatePendingSave(draftKey string) (documentapp.SaveResult, bool, error)
+	PersistenceState() document.SessionState
+	BeginSave(time.Time) (document.SaveRequest, bool)
+	StartSave(document.SaveRequest)
+	Results() <-chan document.SaveResult
+	CompleteSave(document.SaveResult) bool
+	InvalidatePendingSave(draftKey string) (document.SaveResult, bool, error)
 	MemorySnapshot() MemorySnapshot
 	ListDrafts() ([]document.Draft, error)
 	ReadDraft(key string) (document.Draft, error)
@@ -474,7 +473,7 @@ func NewContent(
 		// file) is refused here instead of taking the window down.
 		return nil, ErrNotText
 	}
-	doc := documentapp.NewSession(dependencies.Documents, dependencies.Recovery, dependencies.History, dependencies.Events)
+	doc := document.NewSession(dependencies.Documents, dependencies.Recovery, dependencies.History, dependencies.Events)
 	doc.Open(note.Path, note.Source)
 	session := editor.NewSession(source)
 	cursorOffset = clampOffset(source, cursorOffset)
@@ -576,7 +575,7 @@ func (c *Content) Snapshot() Snapshot {
 	}
 }
 
-func (c *Content) PersistenceState() documentapp.SessionState { return c.document.Snapshot() }
+func (c *Content) PersistenceState() document.SessionState { return c.document.Snapshot() }
 func (c *Content) SessionFrame() editor.Frame                 { return c.session.Frame() }
 
 // MemorySnapshot forwards renderer-owned resource estimates through the
@@ -622,7 +621,7 @@ func (c *Content) ReadHistory(path, id string) (document.Note, error) {
 
 func (c *Content) BaseSource() string { return c.PersistenceState().BaseSource }
 
-func (c *Content) AutosaveState() documentapp.SessionState { return c.PersistenceState() }
+func (c *Content) AutosaveState() document.SessionState { return c.PersistenceState() }
 
 func (c *Content) DestinationRevision(path string, expected document.Revision) (document.Revision, error) {
 	if c == nil || c.document == nil {
@@ -814,28 +813,28 @@ func (c *Content) Load(path string, cursorOffset int) error {
 	return c.Open(note, cursorOffset)
 }
 
-func (c *Content) BeginSave(now time.Time) (documentapp.SaveRequest, bool) {
+func (c *Content) BeginSave(now time.Time) (document.SaveRequest, bool) {
 	if c == nil || c.closed {
-		return documentapp.SaveRequest{}, false
+		return document.SaveRequest{}, false
 	}
 	snapshot := c.Snapshot()
 	return c.document.BeginSave(snapshot.Path, snapshot.DiskSource, snapshot.Dirty, now)
 }
 
-func (c *Content) StartSave(request documentapp.SaveRequest) {
+func (c *Content) StartSave(request document.SaveRequest) {
 	if c != nil && !c.closed {
 		c.document.StartSave(request)
 	}
 }
 
-func (c *Content) Results() <-chan documentapp.SaveResult {
+func (c *Content) Results() <-chan document.SaveResult {
 	if c == nil || c.document == nil {
 		return nil
 	}
 	return c.document.Results()
 }
 
-func (c *Content) CompleteSave(result documentapp.SaveResult) bool {
+func (c *Content) CompleteSave(result document.SaveResult) bool {
 	if c == nil || c.closed {
 		return false
 	}
@@ -947,9 +946,9 @@ func (c *Content) ClearAutosave() {
 	}
 }
 
-func (c *Content) InvalidatePendingSave(draftKey string) (documentapp.SaveResult, bool, error) {
+func (c *Content) InvalidatePendingSave(draftKey string) (document.SaveResult, bool, error) {
 	if c == nil || c.closed || c.document == nil {
-		return documentapp.SaveResult{}, false, documentapp.ErrWorkflowUnavailable
+		return document.SaveResult{}, false, document.ErrWorkflowUnavailable
 	}
 	return c.document.InvalidatePendingSave(draftKey)
 }

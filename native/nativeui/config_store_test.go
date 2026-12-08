@@ -1,9 +1,9 @@
 package nativeui
 
-import "muse/platform/filesystem/configstore"
+import "muse/platform"
 
 func newConfigTestApp() *App {
-	store := configstore.New()
+	store := platform.NewConfigStore()
 	// Dependencies must be present at construction: the settings host binds
 	// its configuration repository when it is built.
 	app := NewWithDependencies(Dependencies{

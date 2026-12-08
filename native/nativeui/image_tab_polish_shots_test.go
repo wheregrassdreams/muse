@@ -14,10 +14,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "muse/application/workspace"
+	workspaceapp "muse/workspace"
 	"muse/locales"
-	"muse/platform/filesystem/imagefiles"
-	"muse/platform/filesystem/recentstore"
+	"muse/platform"
 )
 
 func shotTheme(a *App, tt *ui.Tester, dark bool) {
@@ -67,8 +66,8 @@ func polishShotApp(t *testing.T) (*App, string, string) {
 	}
 	a := newFileTreeTestApp(t, root)
 	a.SetDependencies(Dependencies{
-		RecentItems:     workspaceapp.NewRecentItems(recentstore.New(filepath.Join(config, "recent.json"))),
-		ImageLocalFiles: imagefiles.New(),
+		RecentItems:     workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json"))),
+		ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
 	a.setWorkspace(root)
 	a.openNoteInTab(note)

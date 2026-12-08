@@ -5,18 +5,17 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	applicationsearch "muse/application/search"
 	"muse/document"
 	domainsearch "muse/search"
 )
 
 type hostPort struct {
-	state   applicationsearch.SearchState
-	queries []applicationsearch.QueryInput
+	state   domainsearch.SearchState
+	queries []domainsearch.QueryInput
 }
 
-func (p *hostPort) SearchState() applicationsearch.SearchState { return p.state }
-func (p *hostPort) Query(input applicationsearch.QueryInput) (uint64, error) {
+func (p *hostPort) SearchState() domainsearch.SearchState { return p.state }
+func (p *hostPort) Query(input domainsearch.QueryInput) (uint64, error) {
 	p.state.Token++
 	p.state.Query, p.state.Literal = input.Text, input.Literal
 	p.queries = append(p.queries, input)
@@ -34,7 +33,7 @@ func (r hostRepository) Save(string, string, document.Revision) (document.Revisi
 
 func TestHostOwnsFreshnessAndReturnsTypedResults(t *testing.T) {
 	now := time.Now()
-	port := &hostPort{state: applicationsearch.SearchState{Cost: 12 * time.Millisecond}}
+	port := &hostPort{state: domainsearch.SearchState{Cost: 12 * time.Millisecond}}
 	host := NewHost(nil)
 	first := InputSnapshot{Query: "needle", ActivePath: "/vault/a.md", ActiveRevision: "revision-1", ActiveSource: "first source"}
 	delay, err := host.ScheduleQuery(port, first, now)
@@ -112,7 +111,7 @@ func TestHostStaleNavigationReturnsRequeryThenTypedIntent(t *testing.T) {
 		t.Fatalf("pending navigation input=%+v ok=%v", pending, ok)
 	}
 	pending.ActiveSource, pending.ActiveRevision = input.ActiveSource, input.ActiveRevision
-	if _, err := host.ScheduleQuery(port, pending, now.Add(applicationsearch.StaleNavigationRefreshDelay)); err != nil {
+	if _, err := host.ScheduleQuery(port, pending, now.Add(domainsearch.StaleNavigationRefreshDelay)); err != nil {
 		t.Fatal(err)
 	}
 	refreshed := hit
