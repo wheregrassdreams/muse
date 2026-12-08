@@ -195,8 +195,8 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
 - [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
 - [ ] 迁移计划类型扩展（复用 `vault/migration` 引擎）：改名字段（frontmatter 键全库改写，含碰撞校验与 journal 回滚）、字段改型（值转换 + 校验报告）、删字段（破坏性，需确认）；注册表文件自身格式版本迁移
 - [ ] 键语义权威：系统键清单（`_` 前缀 + 生态裸名键）、关系键识别、字段目录投影——properties 面板的隐藏/显示改为问 registry
-- [ ] 偏好接线：系统字段启用/停用/排序/钉住（扩展 FieldDisplayPreference）；`.muse/vault-id`（决策 21-5）
-- [ ] 验收：type_rename 行为与现状一致（现有测试全绿）；registry 变更→迁移计划→undo 全链路有测试
+- [ ] 偏好接线（作用域修正，owner 问答 2026-12-08）：**语义配置进 vault，个人/派生在外**——判定标准："换机 clone 后语义必须原样回归"。系统字段的**启用/停用**写 `.muse/registry.json`（它决定文件内容里写不写 `_created`，放用户偏好会造成两台机器语义分叉）；**显示/钉住/排序**才是用户偏好（扩展现有 FieldDisplayPreference）；派生缓存（索引/缩略图）在 OS 缓存、按 `.muse/vault-id` 寻址（决策 21-5）。`.muse/` 即 Obsidian `.obsidian/` 模式的 dotfile，随文件夹走；趋势：用户创作语义持续从 `.muse/` 迁进文档（18/21-3），`.muse/` 终态只留机器管理的最小件
+- [ ] 验收：type_rename 行为与现状一致（现有测试全绿）；registry 变更→迁移计划→undo 全链路有测试；语义配置在换机 clone 后回归（两台机器字段开关一致性测试）
 
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
