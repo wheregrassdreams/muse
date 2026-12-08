@@ -23,7 +23,15 @@
 17. **实体与类型命名（owner，2026-12-08）**：通用实体 `vault.Document`；`Note` 是默认 Type（富文本 markdown），不是实体名；image/audio/video 是各自独立的 Type，不设 Media 父类型；`Type.Category`（text/image/audio/video/data）为扁平粗分类，驱动图标/预览/索引；共享属性走字段库（组合）；类型继承这类成熟产品都不做的复杂功能明确不上。
 18. **集合收敛为单一 `query` Type（owner，2026-12-08）**：不建静态 collection——手动/层级归类归 folder（fs 既有概念），跨维度圈定走"成员属性 + query"；Notion 无静态集合（只有数据库+属性）是最强先例。名字取 `query` 而非 `view`：view 携带布局语义（Notion/Linear 的 view=过滤+布局），我们存的是一条可执行查询，字面对应 `search/query.Parse` 语法（Logseq 同名先例）。未来布局（网格/看板）作为 query 文档的属性，不提前占 view 一词。
 19. **编辑器长轨（owner，2026-12-08）**：P5 先在 UI 内把选区/命令各统一到一套（无论如何要做）；之后以独立渐进轨道向引擎收敛——CodeMirror 式 State/View 边界：引擎（`text.Session` 扩展）拥有文档状态/事务/选区/命令注册表/位置代数，UI 退为纯视图（视口、块视图工厂、输入翻译、手势、反馈）。不变式：UI 不持有编辑状态副本。取向：文本优先（源码即文档，块作锚点 widget），不做模型优先（markdown 无损往返是研究级难题，ArcMD 的 5,279 行 markdown.go 是代价样本）。
-20. **本地优先路线（owner，2026-12-08）**：c→b→a 三步——(c) 仅实时协作会话（文件仍纯 markdown）；(b) **日志兼容**：运行时状态仍是引擎 session，每个事务双写一条 Yjs update 按文档落盘，多设备合并=更新日志并集回放收敛（git 传输，CRDT 顺序无关）——落地即获得"git 合并永不丢字"；(a) CRDT 即状态，挂决策 19 的引擎边界定案之后。(b) 的库选定 **reearth/ygo**：纯 Go 零 FFI（CGO_ENABLED=0 原样成立，优于 yffi/purego 方案）、CI 对 yjs@13.6.30 fixture 逐字节兼容验证、V1/V2 全覆盖、MIT、v1.x API 稳定；实现时注意其三个已知约束：Transact 闭包内禁读（死锁）、Transact 不随 panic 回滚（先校验后写入）、Y.Text 按 UTF-16 索引（与引擎偏移一致，对账一次即可）。
+20. **本地优先路线（owner，2026-12-08）**：c→b→a 三步——(c) 仅实时协作会话（文件仍纯 markdown）；(b) **日志兼容**：运行时状态仍是引擎 session，每个事务双写一条 Yjs update 按文档落盘，多设备合并=更新日志并集回放收敛（git 传输，CRDT 顺序无关）——落地即获得"git 合并永不丢字"；(a) CRDT 即状态，挂决策 19 的引擎边界定案之后。(b) 的库选定 **reearth/ygo**：纯 Go 零 FFI（CGO_ENABLED=0 原样成立，优于 yffi/purego 方案）、CI 对 yjs@13.6.30 fixture 逐字节兼容验证、V1/V2 全覆盖、MIT、v1.x API 稳定；实现时注意其三个已知约束：Transact 闭包内禁读（死锁）、Transact 不随 panic 回滚（先校验后写入）、Y.Text 按 UTF-16 索引（与引擎偏移一致，对账一次即可）。**增补（Tolaria 变体，2026-12-08）**：Tolaria 桌面端不用 Yjs（仅 Web 多人协作），markdown 始终权威，Yjs 快照是可丢弃缓存；git 进来的编辑用行级三路合并回账，冲突复制分叉。他们为此付出 BlockNote 序列化非字节稳定的代价（33 篇仅 1 篇无损往返，专门造了 sourcePreserve 保全层）——**我们的引擎字节稳定，天然免掉这层，这是文本优先（决策 19）的结构性红利**。由此并列一个更便宜的变体 **(b′)：会话级 Yjs + 落账三路合并**（Tolaria 配方且无需保全层；单人 git 流根本没有 Yjs，Yjs 只存在于 (c) 的实时会话内；复用 document 现成的 merge/rebase session，无 (b) 的日志压缩/二进制 diff 问题）。(b) 与 (b′) 在引擎边界定案后并列评估，(c)→(b′)/(b)→(a) 顺序不变。
+21. **Tolaria 借鉴（owner 调研 refactoringhq/tolaria，2026-12-08；20.7k 星，TypeScript）**：
+    - **`_` 前缀系统键**：tarn 私有的系统键（`_icon`、`_display`、`_archived`、`_pinned`…）落盘 frontmatter 并对属性面板隐藏；**生态通用键（title/tags/aliases/date）保持裸名**，即便系统维护——互操作优先于命名整齐。变更检测（内容哈希）必须排除系统键，防"保存触发脏"自指循环；日期取值链：YAML `_created` → git log（有 git 时批量）→ fs birthtime/mtime 兜底。
+    - **frontmatter 语义关系**：含 `[[...]]` 的键动态成为语义关系；`Relation` 进 PropertySet 类型集（第一类公民，含校验），动态规则作为 schema 外键的回退；多值数组必须支持。vault/links 图分两条边通道（正文反链 / 关系引用），反链面板分栏是 P5 UI 活。与决策 18 协同：关系可被 query 文档过滤。
+    - **Type 定义即库文件**（21-3）：`type: Type` 的普通笔记声明类型（图标/颜色/钉住字段/排序/新文档默认值/模板）。是 P3c schema 端口的非默认实现；P3c 只做端口 + **识别**，创作体验放后续；坏类型文件回退默认注册表（不拖垮 vault）；元类型 `Type` 在默认注册表引导。
+    - **语义与渲染解耦**：`_display` 类 per-Document 渲染覆盖仅记观察，P3c 后评估。
+    - **派生缓存放库外**：搜索索引/缩略图已在 OS 缓存（cachepath）；增量是 **vault 稳定身份**——`.muse/vault-id`（UUID，不用路径哈希，防移动/改名失效）；git-HEAD 增量扫描与 git log 时间戳仅对 git 仓库启用，git 可选（桌面用户未必装）。
+    - 来源标注：sourcePreserve 命名、"33 篇仅 1 篇无损"、桌面端不 import Yjs 三项来自调研记录，公开面未逐条复核；yjs fixture 版本号（13.6.30）与 Tolaria 根 package.json 实际锁定（13.6.29）差一个小号，实现 ygo 对接时再核对。标签模型差异（Tolaria 仅 frontmatter 数组，无行内 #tag）是产品决策，模型两侧兼容，不现在定；其 wikilink 不支持 `#标题`/`^块` 锚点，是我们对它的超集（vim/表格块寻址需要），保持现状。
+22. **vault 注册表子系统（owner 提议，2026-12-08）**：vault 增加名词子模块 `registry`，作为**键语义的唯一权威**——统一回答"这个键/类型是什么"：系统键（`_` 前缀，21-1）、字段目录条目（P3c）、关系键（21-2）、类型声明（现 `.muse/symbols.json` 并入，未来含 21-3 文档式类型）三层来源合并出有效注册表。`type_rename` 从独立用例降为 registry 的一个操作；**迁移器即现有 `vault/migration` 引擎**——任何 registry 变更产生迁移计划（改名类型已有；改名字段/字段改型/删字段 = 新计划类型，沿用 journal/undo）。注册表文件自身的格式版本迁移也走同一路径（读旧 `symbols.json` 一次性升级，复用 fontlab.json 迁移模式）。偏好分层：**系统字段的启用/停用/排序/钉住**是偏好（扩展现有 FieldDisplayPreference）；**自定义字段**是字段目录条目（用户键，无 `_` 前缀）；计算字段（如字数）是未来类别。排期：P3d（P3c 落地后，见阶段表）。
 
 ## 目标结构
 
@@ -181,6 +189,14 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
 - [ ] **集合收敛（决策 18）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
 - [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
 - [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
+
+### P3d vault 注册表子系统（决策 22；P3c 落地后做）
+- [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
+- [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
+- [ ] 迁移计划类型扩展（复用 `vault/migration` 引擎）：改名字段（frontmatter 键全库改写，含碰撞校验与 journal 回滚）、字段改型（值转换 + 校验报告）、删字段（破坏性，需确认）；注册表文件自身格式版本迁移
+- [ ] 键语义权威：系统键清单（`_` 前缀 + 生态裸名键）、关系键识别、字段目录投影——properties 面板的隐藏/显示改为问 registry
+- [ ] 偏好接线：系统字段启用/停用/排序/钉住（扩展 FieldDisplayPreference）；`.muse/vault-id`（决策 21-5）
+- [ ] 验收：type_rename 行为与现状一致（现有测试全绿）；registry 变更→迁移计划→undo 全链路有测试
 
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
