@@ -92,3 +92,28 @@ func TestVaultItemDropIndicatorTracksAndClearsHitBoundary(t *testing.T) {
 		t.Fatalf("drop inserted at a different boundary: %q, want %q", got, want)
 	}
 }
+
+// TestDropClassifiesFilesWithTheDocumentRegistry pins the drop's one kind
+// question to the registry. The local switch missed .mdown and .mkd, which the
+// registry opens as Markdown notes, and kept README a plain file.
+func TestDropClassifiesFilesWithTheDocumentRegistry(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"Note.md", "[[Note]]"},
+		{"Note.mdx", "[[Note]]"},
+		{"Note.mdown", "[[Note]]"},
+		{"Note.mkd", "[[Note]]"},
+		{"README", "[README](README)"},
+		{"Guide.pdf", "[Guide.pdf](Guide.pdf)"},
+	}
+	for _, tc := range cases {
+		h := newHarness(t, "")
+		h.e.opts.AssetRoot = "/vault"
+		h.e.dropVaultItem(dragdrop.VaultItem{Path: "/vault/" + tc.name, Name: tc.name})
+		if got := h.e.Source(); got != tc.want {
+			t.Errorf("drop %q = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

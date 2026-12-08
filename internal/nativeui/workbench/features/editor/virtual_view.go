@@ -15,6 +15,7 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
@@ -81,13 +82,13 @@ func (e *Editor) dropVaultItem(item dragdrop.VaultItem) {
 	e.insertText("[" + label + "](" + linkDest(filepath.ToSlash(linkTarget)) + ")")
 }
 
+// isMarkdownVaultItem reports whether a dragged vault file opens as a note and
+// can resolve through the note index. The document registry owns the extension
+// list; TypeOfPath keeps an unknown or extensionless file a plain text file,
+// which cannot resolve as a wiki link.
 func isMarkdownVaultItem(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".markdown", ".mdx":
-		return true
-	default:
-		return false
-	}
+	kind := doctypes.TypeOfPath(path)
+	return kind != nil && kind.Parser == doctypes.MarkdownParser
 }
 
 // laid is what the last layout was made of: the layout is done again only
