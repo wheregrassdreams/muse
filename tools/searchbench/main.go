@@ -144,7 +144,7 @@ func main() {
 		updated.Revision = "revision-updated"
 		updated.Source = strings.Replace(updated.Source, "oldrevisiontoken", "updatedrevisiontoken", 1)
 		updated.Source = fitUTF8Bytes(updated.Source, sourceBytes)
-		r.SingleDocumentUpdate = measure(func() error { return idx.Apply(ctx, []search.Document{updated}, nil) })
+		r.SingleDocumentUpdate = measure(func() error { return idx.Apply(ctx, []search.Doc{updated}, nil) })
 		updatedHits, searchErr := idx.Search(ctx, "updatedrevisiontoken", 10)
 		must(searchErr)
 		oldHits, searchErr := idx.Search(ctx, "oldrevisiontoken", 10)
@@ -202,8 +202,8 @@ func main() {
 	idx = nil
 }
 
-func synthetic(count int) []search.Document {
-	docs := make([]search.Document, count)
+func synthetic(count int) []search.Doc {
+	docs := make([]search.Doc, count)
 	for i := range docs {
 		id := fmt.Sprintf("note-%06d", i)
 		path := fmt.Sprintf("notes/%06d.md", i)
@@ -219,7 +219,7 @@ func synthetic(count int) []search.Document {
 		if len(source) != sourceBytes || !utf8.ValidString(source) {
 			fatalf("generated source for %s is not valid UTF-8 with exactly %d bytes", path, sourceBytes)
 		}
-		docs[i] = search.Document{
+		docs[i] = search.Doc{
 			ID:       id,
 			Path:     path,
 			Title:    fmt.Sprintf("知识笔记 Knowledge %06d", i),

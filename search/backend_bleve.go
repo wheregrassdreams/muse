@@ -72,7 +72,7 @@ func (b *bleveBackend) open(dir string) error {
 	return nil
 }
 
-func (b *bleveBackend) apply(docs []Document, deleteIDs []string) error {
+func (b *bleveBackend) apply(docs []Doc, deleteIDs []string) error {
 	if len(docs) == 0 && len(deleteIDs) == 0 {
 		return nil
 	}
@@ -189,7 +189,7 @@ func bleveTextQuery(text string) *query.DisjunctionQuery {
 	return disjunction
 }
 
-func bleveDocument(d Document) map[string]interface{} {
+func bleveDocument(d Doc) map[string]interface{} {
 	metaValues := append(append([]string(nil), d.Metadata.Aliases...), d.Metadata.Tags...)
 	metaValues = append(metaValues, string(d.Metadata.Type), d.Metadata.CreatedAt, d.Metadata.UpdatedAt)
 	meta := strings.Join(metaValues, "\n")

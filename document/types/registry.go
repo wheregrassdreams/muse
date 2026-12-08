@@ -46,6 +46,10 @@ type Type struct {
 	ID string
 	// Name is the name shown to the user.
 	Name string
+	// Category is the flat coarse classification that drives defaults such as
+	// the mark icon, preview strategy and indexing behaviour. The zero value
+	// means unspecified.
+	Category Category
 	// Extensions are the suffixes this type claims, lowercase and with
 	// the leading dot.
 	Extensions []string
@@ -81,6 +85,7 @@ func NewRegistry() *Registry {
 	r.Register(&Type{
 		ID:         "markdown",
 		Name:       "Markdown",
+		Category:   CategoryText,
 		Extensions: []string{".md", ".markdown", ".mdx", ".mdown", ".mkd"},
 		Parser:     MarkdownParser,
 		Editable:   true,
@@ -92,8 +97,9 @@ func NewRegistry() *Registry {
 	})
 
 	r.Register(&Type{
-		ID:   "text",
-		Name: "Plain text",
+		ID:       "text",
+		Name:     "Plain text",
+		Category: CategoryText,
 		Extensions: []string{
 			".txt", ".text", ".log", ".csv", ".tsv", ".ini", ".conf", ".cfg", ".env", ".yaml", ".yml", ".toml", ".json",
 			".jsonc", ".json5", ".go", ".rs", ".py", ".rb", ".php", ".java", ".kt", ".kts", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".swift",
@@ -112,6 +118,7 @@ func NewRegistry() *Registry {
 	r.Register(&Type{
 		ID:          "media",
 		Name:        "Media",
+		Category:    CategoryImage,
 		Extensions:  inlineblock.ImageExtensions(),
 		Editable:    false,
 		Surface:     MediaSurface,
@@ -156,6 +163,21 @@ func (r *Registry) Types() []*Type {
 	out := append([]*Type(nil), r.list...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// ByID resolves a stable type identifier, such as "markdown" or "media".
+// Registration order does not matter here; a later registration that replaced
+// a built-in wins because the registry list holds the replacement.
+func (r *Registry) ByID(id string) (*Type, bool) {
+	if r == nil {
+		return nil, false
+	}
+	for _, t := range r.list {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return nil, false
 }
 
 // Lookup resolves a file extension to a type. An unknown extension still

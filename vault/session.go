@@ -961,7 +961,7 @@ func (s *Session) runQuery(request queryRequest) ([]search.Hit, error) {
 	if index == nil || searchIndex == nil {
 		return nil, ErrSessionNotReady
 	}
-	var overlays []search.Document
+	var overlays []search.Doc
 	if request.path != "" && strings.EqualFold(filepath.Ext(request.path), ".md") {
 		doc, err := index.ParseSnapshot(request.path, request.source)
 		if err == nil {
@@ -1055,7 +1055,7 @@ func (s *Session) refresh(events map[string]vaultwatch.Event, full bool) {
 	ctx, cancel := context.WithTimeout(s.ctx, refreshTimeout)
 	defer cancel()
 	var errs []error
-	var upserts []search.Document
+	var upserts []search.Doc
 	var deletes []string
 	changed := make([]string, 0, len(events))
 	indexReady := false
@@ -1219,8 +1219,8 @@ func cloneIndexDocument(in vaultindex.Document) vaultindex.Document {
 	return in
 }
 
-func searchDocument(doc vaultindex.Document) search.Document {
-	return search.Document{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata()}
+func searchDocument(doc vaultindex.Document) search.Doc {
+	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata()}
 }
 
 func searchDocumentID(path string) string {

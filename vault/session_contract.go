@@ -22,7 +22,7 @@ type IndexPort interface {
 	Remove(path string)
 	Document(path string) (vaultindex.Document, bool)
 	NoteContent(path string) (title, source string, ok bool)
-	SearchDocuments() []search.Document
+	SearchDocuments() []search.Doc
 	LinkSnapshot() []vaultlinks.Document
 	LinkDocument(path string) (vaultlinks.Document, bool)
 }

@@ -11,9 +11,9 @@ import (
 	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
-// Document is a disk snapshot or a query-time overlay. ID is stable across
+// Doc is a disk snapshot or a query-time overlay. ID is stable across
 // path changes; Revision identifies the caller's snapshot version.
-type Document struct {
+type Doc struct {
 	ID, Path, Title, Source, Revision string
 	Metadata                          types.Metadata
 }
@@ -33,7 +33,7 @@ type Index struct{ state *indexState }
 // Corpus is a search-owned port implemented by vault indexes. It exposes an
 // immutable projection and keeps the vault's discovery/link graph private.
 type Corpus interface {
-	SearchDocuments() []Document
+	SearchDocuments() []Doc
 }
 
 // QueryOptions injects query semantics and ranking policies during app
@@ -55,7 +55,7 @@ func OpenWithStorage(storage Persistence) (*Index, error) {
 }
 
 // Reconcile makes the disk index match docs, skipping unchanged revisions.
-func (i *Index) Reconcile(ctx context.Context, docs []Document) error {
+func (i *Index) Reconcile(ctx context.Context, docs []Doc) error {
 	return i.reconcile(ctx, docs)
 }
 
@@ -70,25 +70,25 @@ func (i *Index) ReconcileCorpus(ctx context.Context, corpus Corpus) error {
 
 // NeedsReconcile reports whether docs differ from the durable snapshot without
 // changing the index. It is useful for choosing a full-rebuild execution path.
-func (i *Index) NeedsReconcile(docs []Document) (bool, error) {
+func (i *Index) NeedsReconcile(docs []Doc) (bool, error) {
 	return i.needsReconcile(docs)
 }
 
 // Apply applies disk snapshot upserts and deletions and makes them searchable.
-func (i *Index) Apply(ctx context.Context, upserts []Document, deletes []string) error {
+func (i *Index) Apply(ctx context.Context, upserts []Doc, deletes []string) error {
 	return i.apply(ctx, upserts, deletes)
 }
 
 // Search finds relevant documents. Plain terms are treated as literal input;
 // recognized typed filters use the search query language. Overlays shadow
 // persisted documents by ID.
-func (i *Index) Search(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {
+func (i *Index) Search(ctx context.Context, query string, limit int, overlays ...Doc) ([]Hit, error) {
 	return i.SearchQuery(ctx, query, limit, QueryOptions{}, overlays...)
 }
 
 // Literal finds Unicode case-insensitive substring matches and source spans.
 // Overlays shadow persisted documents by ID and are never persisted.
-func (i *Index) Literal(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {
+func (i *Index) Literal(ctx context.Context, query string, limit int, overlays ...Doc) ([]Hit, error) {
 	return i.literal(ctx, query, limit, overlays...)
 }
 

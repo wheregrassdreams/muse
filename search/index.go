@@ -270,7 +270,7 @@ func (i *Index) getState() (*indexState, error) {
 	return i.state, nil
 }
 
-func (i *Index) reconcile(ctx context.Context, docs []Document) error {
+func (i *Index) reconcile(ctx context.Context, docs []Doc) error {
 	s, err := i.getState()
 	if err != nil {
 		return err
@@ -303,7 +303,7 @@ func (i *Index) reconcile(ctx context.Context, docs []Document) error {
 		return err
 	}
 	seen := make(map[string]struct{}, len(docs))
-	upserts := make([]Document, 0, len(docs))
+	upserts := make([]Doc, 0, len(docs))
 	for _, d := range docs {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -357,7 +357,7 @@ func (i *Index) reconcile(ctx context.Context, docs []Document) error {
 // docs without mutating the index or building its query-time projections.
 // Callers can use this to move expensive full-corpus indexing into a short-lived
 // worker process while keeping the long-lived UI process read-only.
-func (i *Index) needsReconcile(docs []Document) (bool, error) {
+func (i *Index) needsReconcile(docs []Doc) (bool, error) {
 	s, err := i.getState()
 	if err != nil {
 		return false, err
@@ -394,12 +394,12 @@ func (i *Index) needsReconcile(docs []Document) (bool, error) {
 	return false, nil
 }
 
-func (i *Index) apply(ctx context.Context, upserts []Document, deletes []string) error {
+func (i *Index) apply(ctx context.Context, upserts []Doc, deletes []string) error {
 	s, err := i.getState()
 	if err != nil {
 		return err
 	}
-	prepared := append([]Document(nil), upserts...)
+	prepared := append([]Doc(nil), upserts...)
 	s.mu.RLock()
 	prepareProjection := s.literalReady
 	availableProjectionBytes := int64(0)
@@ -447,7 +447,7 @@ func (i *Index) apply(ctx context.Context, upserts []Document, deletes []string)
 	return nil
 }
 
-func (s *indexState) applyLocked(ctx context.Context, upserts []Document, deletes []string) error {
+func (s *indexState) applyLocked(ctx context.Context, upserts []Doc, deletes []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -524,7 +524,7 @@ func (s *indexState) applyLocked(ctx context.Context, upserts []Document, delete
 			sourceBytes += size
 			end++
 		}
-		batch := make([]Document, 0, end-at)
+		batch := make([]Doc, 0, end-at)
 		for _, input := range upserts[at:end] {
 			d := input // shallow copy; Source and metadata strings remain caller-owned.
 			if d.Revision == "" {
@@ -572,7 +572,7 @@ func clearDirtyMarker(storage Persistence, path string) error {
 	return storage.RemoveAndSync(path)
 }
 
-func validateDocument(d Document) error {
+func validateDocument(d Doc) error {
 	if d.ID == "" || d.Path == "" {
 		return errors.New("search: document ID and path are required")
 	}

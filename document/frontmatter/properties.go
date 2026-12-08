@@ -76,7 +76,7 @@ func IsSecondaryProperty(key string) bool {
 }
 
 // HasField tests semantic identity so legacy spellings behave consistently.
-func HasField(d Document, key string) bool {
+func HasField(d Parsed, key string) bool {
 	canonical := CanonicalKey(key)
 	for _, field := range d.Fields {
 		if CanonicalKey(field.Key) == canonical {
@@ -116,7 +116,7 @@ func CoreFields(fields []Field) []Field {
 }
 
 // DocumentType returns the display value for the typed document kind.
-func DocumentType(d Document) string {
+func DocumentType(d Parsed) string {
 	if d.Err == nil {
 		for _, field := range d.Fields {
 			if CanonicalKey(field.Key) == "type" && strings.TrimSpace(field.Value) != "" {

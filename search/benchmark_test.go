@@ -281,7 +281,7 @@ func BenchmarkApplyOneDocument(b *testing.B) {
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
 				updated.Revision = fmt.Sprintf("update-%d", n)
-				if err := idx.Apply(context.Background(), []Document{updated}, nil); err != nil {
+				if err := idx.Apply(context.Background(), []Doc{updated}, nil); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -298,7 +298,7 @@ func BenchmarkApplyBatch(b *testing.B) {
 	defer idx.Close()
 	for _, batchSize := range []int{1, 128, 512, 1024} {
 		b.Run(fmt.Sprintf("upserts=%d", batchSize), func(b *testing.B) {
-			batch := append([]Document(nil), docs[:batchSize]...)
+			batch := append([]Doc(nil), docs[:batchSize]...)
 			b.ReportAllocs()
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
@@ -322,7 +322,7 @@ func BenchmarkApplyOrderMaintenance(b *testing.B) {
 	idx, docs := benchmarkPersistentIndex(b, 10_000)
 	defer idx.Close()
 	for _, batchSize := range []int{1, 128, 512, 1024} {
-		batch := append([]Document(nil), docs[:batchSize]...)
+		batch := append([]Doc(nil), docs[:batchSize]...)
 		b.Run(fmt.Sprintf("upserts=%d/ordered", batchSize), func(b *testing.B) {
 			idx.state.mu.Lock()
 			idx.state.literalOrder, idx.state.literalOrderBytes, idx.state.literalOrderReady = buildLiteralOrderFromManifest(idx.state.manifest.Docs)
@@ -372,7 +372,7 @@ func BenchmarkLiteralOrderMergeCost(b *testing.B) {
 		b.Fatal("benchmark order exceeded budget")
 	}
 	for _, batchSize := range []int{1, 128, 512, 1024} {
-		upserts := append([]Document(nil), docs[:batchSize]...)
+		upserts := append([]Doc(nil), docs[:batchSize]...)
 		b.Run(fmt.Sprintf("upserts=%d", batchSize), func(b *testing.B) {
 			state := &indexState{manifest: manifest{Docs: manifestDocs}, literalOrder: append([]string(nil), order...), literalOrderBytes: orderBytes, literalOrderReady: true}
 			b.ReportAllocs()
@@ -396,9 +396,9 @@ func BenchmarkPrepareLiteralProjectionsLargeBatch(b *testing.B) {
 		sourceSize = 128 << 10
 	)
 	source := strings.Repeat("Searchable text with mixed case. 中文检索内容。 ", sourceSize/len("Searchable text with mixed case. 中文检索内容。 "))
-	docs := make([]Document, count)
+	docs := make([]Doc, count)
 	for n := range docs {
-		docs[n] = Document{ID: fmt.Sprintf("doc-%04d", n), Path: fmt.Sprintf("%04d.md", n), Revision: "v1", Source: source}
+		docs[n] = Doc{ID: fmt.Sprintf("doc-%04d", n), Path: fmt.Sprintf("%04d.md", n), Revision: "v1", Source: source}
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -447,7 +447,7 @@ func benchmarkLiteral(b *testing.B, idx *Index, query string, limit int) {
 	b.ReportMetric(float64(idx.state.literalOrderBytes), "order-B")
 }
 
-func benchmarkPersistentIndex(b *testing.B, count int) (*Index, []Document) {
+func benchmarkPersistentIndex(b *testing.B, count int) (*Index, []Doc) {
 	b.Helper()
 	docs := searchBenchmarkDocuments(count)
 	idx, err := openLocalTestIndex(b.TempDir())
@@ -460,7 +460,7 @@ func benchmarkPersistentIndex(b *testing.B, count int) (*Index, []Document) {
 	return idx, docs
 }
 
-func estimatedLiteralProjectionBytes(docs []Document) int64 {
+func estimatedLiteralProjectionBytes(docs []Doc) int64 {
 	var bytes int64
 	for _, doc := range docs {
 		projection := makeLiteralDoc(doc)
@@ -469,8 +469,8 @@ func estimatedLiteralProjectionBytes(docs []Document) int64 {
 	return bytes
 }
 
-func searchBenchmarkDocuments(count int) []Document {
-	docs := make([]Document, count)
+func searchBenchmarkDocuments(count int) []Doc {
+	docs := make([]Doc, count)
 	var body strings.Builder
 	for body.Len() < searchBenchmarkDocBytes-160 {
 		body.WriteString("common searchable phrase with punctuation: alpha+beta. 笔记正文检索片段，提供中文搜索内容。 ")
@@ -480,7 +480,7 @@ func searchBenchmarkDocuments(count int) []Document {
 		if n%97 == 0 {
 			source += " 稀有词语基准 rarebenchmarktoken。"
 		}
-		docs[n] = Document{
+		docs[n] = Doc{
 			ID:       fmt.Sprintf("doc-%05d", n),
 			Path:     fmt.Sprintf("Projects/Atlas/Note %05d.md", n),
 			Title:    fmt.Sprintf("Project Atlas Note %05d", n),
@@ -491,7 +491,7 @@ func searchBenchmarkDocuments(count int) []Document {
 	return docs
 }
 
-func searchBenchmarkDocumentsUnique(count int) []Document {
+func searchBenchmarkDocumentsUnique(count int) []Doc {
 	docs := searchBenchmarkDocuments(count)
 	for n := range docs {
 		docs[n].ID = fmt.Sprintf("%064x", n)

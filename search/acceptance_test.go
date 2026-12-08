@@ -55,14 +55,14 @@ func TestIndependentVaultsAndIncrementalReconcile(t *testing.T) {
 	dir := t.TempDir()
 	one := acceptanceIndex(t, filepath.Join(dir, "one"))
 	two := acceptanceIndex(t, filepath.Join(dir, "two"))
-	docs := []search.Document{
+	docs := []search.Doc{
 		{ID: "a", Path: "a.md", Source: "firstneedle", Revision: "a1"},
 		{ID: "b", Path: "b.md", Source: "secondneedle", Revision: "b1"},
 	}
 	if err := one.Reconcile(ctx, docs); err != nil {
 		t.Fatal(err)
 	}
-	if err := two.Reconcile(ctx, []search.Document{{ID: "a", Path: "other.md", Source: "otherneedle", Revision: "a1"}}); err != nil {
+	if err := two.Reconcile(ctx, []search.Doc{{ID: "a", Path: "other.md", Source: "otherneedle", Revision: "a1"}}); err != nil {
 		t.Fatal(err)
 	}
 	requireSearchPaths(t, one, "firstneedle", "a.md")
@@ -100,7 +100,7 @@ func (r preferPathRanker) Score(candidate rank.Context) float64 {
 func TestStructuredSearchExecutesFiltersAndRegisteredRanker(t *testing.T) {
 	ctx := context.Background()
 	i := acceptanceIndex(t, filepath.Join(t.TempDir(), "cache"))
-	docs := []search.Document{
+	docs := []search.Doc{
 		{ID: "first", Path: "a/first.md", Title: "Migration plan", Source: "migration details", Revision: "1", Metadata: types.Metadata{Type: "research", CreatedAt: "2026-11-13", Tags: []string{"deep work"}}},
 		{ID: "second", Path: "z/second.md", Title: "Migration notes", Source: "migration details", Revision: "1", Metadata: types.Metadata{Type: "research", CreatedAt: "2026-11-14", Tags: []string{"deep work", "private"}}},
 		{ID: "third", Path: "third.md", Title: "Migration archive", Source: "migration details", Revision: "1", Metadata: types.Metadata{Type: "reference", CreatedAt: "2026-11-14", Tags: []string{"deep work"}}},
@@ -137,7 +137,7 @@ func TestMissingManifestCannotLeaveGhostDocuments(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "cache")
 	i := acceptanceIndex(t, dir)
-	if err := i.Reconcile(ctx, []search.Document{{ID: "old", Path: "old.md", Source: "staleorphan", Revision: "1"}}); err != nil {
+	if err := i.Reconcile(ctx, []search.Doc{{ID: "old", Path: "old.md", Source: "staleorphan", Revision: "1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := i.Close(); err != nil {
@@ -147,7 +147,7 @@ func TestMissingManifestCannotLeaveGhostDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	i = acceptanceIndex(t, dir)
-	if err := i.Reconcile(ctx, []search.Document{{ID: "new", Path: "new.md", Source: "freshcurrent", Revision: "1"}}); err != nil {
+	if err := i.Reconcile(ctx, []search.Doc{{ID: "new", Path: "new.md", Source: "freshcurrent", Revision: "1"}}); err != nil {
 		t.Fatal(err)
 	}
 	requireSearchPaths(t, i, "staleorphan")
@@ -158,7 +158,7 @@ func TestMissingNativeDataDoesNotReuseOldManifest(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "cache")
 	i := acceptanceIndex(t, dir)
-	docs := []search.Document{{ID: "one", Path: "one.md", Source: "recoverexistingnote", Revision: "same-revision"}}
+	docs := []search.Doc{{ID: "one", Path: "one.md", Source: "recoverexistingnote", Revision: "same-revision"}}
 	if err := i.Reconcile(ctx, docs); err != nil {
 		t.Fatal(err)
 	}

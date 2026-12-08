@@ -1,0 +1,231 @@
+package types
+
+import (
+	"strconv"
+	"strings"
+)
+
+// PropertyKind is the value type a property carries. It is deliberately
+// small: the UI picks an editor from the kind, while YAML spelling and
+// validation stay in document/frontmatter.
+type PropertyKind uint8
+
+const (
+	// KindUnknown is the zero value. It also stands for authored structures
+	// (mappings, aliases) that have no lossless flat representation.
+	KindUnknown PropertyKind = iota
+	KindText
+	KindDate
+	KindNumber
+	KindList
+	KindSelect
+	KindCheckbox
+)
+
+// String returns the stable spelling used by the model and tests.
+func (k PropertyKind) String() string {
+	switch k {
+	case KindText:
+		return "text"
+	case KindDate:
+		return "date"
+	case KindNumber:
+		return "number"
+	case KindList:
+		return "list"
+	case KindSelect:
+		return "select"
+	case KindCheckbox:
+		return "checkbox"
+	default:
+		return "unknown"
+	}
+}
+
+// ParsePropertyKind maps the authored frontmatter kind strings onto the
+// property model. A structure or an unrecognised future kind becomes
+// KindUnknown; callers decide whether to skip it or surface it.
+func ParsePropertyKind(kind string) PropertyKind {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "text", "string":
+		return KindText
+	case "date":
+		return KindDate
+	case "number", "int", "float":
+		return KindNumber
+	case "list", "array":
+		return KindList
+	case "select", "enum":
+		return KindSelect
+	case "checkbox", "bool", "boolean":
+		return KindCheckbox
+	default:
+		return KindUnknown
+	}
+}
+
+// Property is one typed value in a PropertySet. Text carries Text, Select and
+// Date values: a date keeps the author's literal spelling rather than being
+// converted to time.Time here. Number and Bool carry the parsed scalar, and
+// List carries multiple values, both for KindList and for a multi-valued
+// Select (a field whose FieldDefinition has Multiple set). Only the field
+// selected by Kind is meaningful.
+type Property struct {
+	Key    string
+	Kind   PropertyKind
+	Text   string
+	Number float64
+	Bool   bool
+	List   []string
+}
+
+// DisplayValue renders the value a read-only surface shows. Formatting that
+// depends on locale or user preferences belongs in the presentation layer.
+func (p Property) DisplayValue() string {
+	switch p.Kind {
+	case KindNumber:
+		return strconv.FormatFloat(p.Number, 'f', -1, 64)
+	case KindCheckbox:
+		return strconv.FormatBool(p.Bool)
+	}
+	// KindList and a multi-valued Select both keep their values in List.
+	if len(p.List) > 0 {
+		return strings.Join(p.List, ", ")
+	}
+	return p.Text
+}
+
+// Clone returns a copy whose list can be mutated independently.
+func (p Property) Clone() Property {
+	if p.List != nil {
+		p.List = append([]string{}, p.List...)
+	}
+	return p
+}
+
+// PropertySet is the UI's only property entity: YAML exists below it in
+// document/frontmatter and vault, never above it. The zero value is ready to
+// use. Keys keep insertion order, and setting an existing key replaces its
+// value in place. Keys are stored verbatim; canonical spelling (created vs
+// created_at) remains frontmatter's concern until the registry owns it.
+type PropertySet struct {
+	keys   []string
+	values map[string]Property
+}
+
+// Get returns a copy of the property stored under key, including a copy of its
+// list, so callers cannot mutate the set through the returned value.
+func (s *PropertySet) Get(key string) (Property, bool) {
+	if s == nil {
+		return Property{}, false
+	}
+	property, ok := s.values[key]
+	if !ok {
+		return Property{}, false
+	}
+	return property.Clone(), true
+}
+
+// Set adds a property or replaces the value of an existing key. An empty key
+// is ignored. The stored list is copied so later mutation of the argument does
+// not affect the set.
+func (s *PropertySet) Set(property Property) {
+	if s == nil || property.Key == "" {
+		return
+	}
+	if s.values == nil {
+		s.values = make(map[string]Property)
+	}
+	if _, exists := s.values[property.Key]; !exists {
+		s.keys = append(s.keys, property.Key)
+	}
+	s.values[property.Key] = property.Clone()
+}
+
+// Delete removes a property. Deleting a missing key is a no-op.
+func (s *PropertySet) Delete(key string) {
+	if s == nil {
+		return
+	}
+	if _, exists := s.values[key]; !exists {
+		return
+	}
+	delete(s.values, key)
+	for i, existing := range s.keys {
+		if existing == key {
+			s.keys = append(s.keys[:i], s.keys[i+1:]...)
+			break
+		}
+	}
+}
+
+// Len reports how many properties the set holds.
+func (s *PropertySet) Len() int {
+	if s == nil {
+		return 0
+	}
+	return len(s.keys)
+}
+
+// Keys returns the keys in insertion order. The returned slice is a copy.
+func (s *PropertySet) Keys() []string {
+	if s == nil {
+		return nil
+	}
+	return append([]string(nil), s.keys...)
+}
+
+// All returns every property in insertion order. Lists are copied so the
+// caller cannot mutate the set through the result.
+func (s *PropertySet) All() []Property {
+	if s == nil || len(s.keys) == 0 {
+		return nil
+	}
+	out := make([]Property, 0, len(s.keys))
+	for _, key := range s.keys {
+		if property, ok := s.values[key]; ok {
+			out = append(out, property.Clone())
+		}
+	}
+	return out
+}
+
+// Clone returns an independent copy. Values, including lists, can be mutated
+// on either side without affecting the other.
+func (s *PropertySet) Clone() PropertySet {
+	var out PropertySet
+	if s == nil {
+		return out
+	}
+	out.keys = append([]string(nil), s.keys...)
+	if s.values != nil {
+		out.values = make(map[string]Property, len(s.values))
+		for key, property := range s.values {
+			out.values[key] = property.Clone()
+		}
+	}
+	return out
+}
+
+// The system fields are maintained by the document lifecycle, so they are not
+// part of a user-defined schema. The ecosystem-facing keys keep the bare names
+// (decision 21-1); timestamps keep the canonical spellings already authored by
+// frontmatter.
+const (
+	FieldTitle     = "title"
+	FieldType      = "type"
+	FieldCreatedAt = "created_at"
+	FieldUpdatedAt = "updated_at"
+)
+
+// IsSystemField reports whether key names a system field. Only the canonical
+// spellings count; legacy aliases such as "created" are canonicalised by
+// document/frontmatter, which remains the one owner of that mapping.
+func IsSystemField(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case FieldTitle, FieldType, FieldCreatedAt, FieldUpdatedAt:
+		return true
+	default:
+		return false
+	}
+}

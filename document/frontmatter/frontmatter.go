@@ -38,7 +38,7 @@ type Field struct {
 	Key, Value, Kind string
 	Editable         bool
 }
-type Document struct {
+type Parsed struct {
 	Fields     []Field
 	Start, End int
 	Err        error
@@ -49,7 +49,7 @@ type Document struct {
 
 // Metadata projects the core semantic values retained by document.Note. Query
 // interpretation remains the responsibility of the search module.
-func (d Document) Metadata() types.Metadata {
+func (d Parsed) Metadata() types.Metadata {
 	metadata := types.Metadata{Type: types.DefaultNoteType}
 	if d.Err != nil || d.root == nil || d.root.Kind != yaml.MappingNode {
 		return metadata
@@ -90,8 +90,8 @@ func metadataList(node *yaml.Node) []string {
 	return nil
 }
 
-func Parse(src string) Document {
-	d := Document{}
+func Parse(src string) Parsed {
+	d := Parsed{}
 	span := SpanOf(src)
 	if !span.Has {
 		if Opens(src) {
@@ -436,7 +436,7 @@ func SetTyped(src, key, value, kind string) (string, error) {
 	}
 	return insert(src, key, text, d), nil
 }
-func insert(src, key, text string, d Document) string {
+func insert(src, key, text string, d Parsed) string {
 	bom, rest := splitBOM(src)
 	newline := newlineOf(rest)
 	keyBytes, _ := yaml.Marshal(key)

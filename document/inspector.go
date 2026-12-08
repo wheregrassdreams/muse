@@ -42,7 +42,7 @@ type InspectorSnapshot struct {
 // detached file facts needed by the properties feature. It is a read-only
 // application snapshot; callers supply the source and metadata port.
 type DocumentInspectorSnapshot struct {
-	Frontmatter frontmatter.Document
+	Frontmatter frontmatter.Parsed
 	Facts       InspectorSnapshot
 	YAMLSource  string
 }

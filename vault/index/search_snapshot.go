@@ -43,16 +43,16 @@ func (i *Index) SearchSnapshot() []SearchSnapshot {
 // SearchDocuments implements search.Corpus without exposing index storage or
 // the richer link/heading graph. Path-derived IDs preserve the current vault
 // identity semantics; a move is represented as delete plus insert.
-func (i *Index) SearchDocuments() []search.Document {
+func (i *Index) SearchDocuments() []search.Doc {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
 	paths := i.pathsLocked()
-	out := make([]search.Document, 0, len(paths))
+	out := make([]search.Doc, 0, len(paths))
 	for _, path := range paths {
 		doc := i.docs[path]
 		cleanPath := filepath.ToSlash(filepath.Clean(doc.Path))
 		id := sha256.Sum256([]byte(cleanPath))
-		out = append(out, search.Document{
+		out = append(out, search.Doc{
 			ID: hex.EncodeToString(id[:]), Path: doc.Path, Title: doc.Title,
 			Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata(),
 		})

@@ -71,7 +71,7 @@ func (q *QuickOpen) candidates() []quickopen.Candidate {
 			paths = append(paths, doc.Path)
 		}
 	}
-	metadata := make(map[string]search.Document)
+	metadata := make(map[string]search.Doc)
 	if q.index != nil {
 		for _, doc := range q.index.SearchDocuments() {
 			metadata[filepath.ToSlash(filepath.Clean(doc.Path))] = doc

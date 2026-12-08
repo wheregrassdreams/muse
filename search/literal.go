@@ -12,7 +12,7 @@ import (
 
 // Literal deliberately does not use token candidates: punctuation, short CJK
 // queries and matches crossing token boundaries must never disappear.
-func (i *Index) literal(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {
+func (i *Index) literal(ctx context.Context, query string, limit int, overlays ...Doc) ([]Hit, error) {
 	query = strings.TrimSpace(query)
 	if limit <= 0 || query == "" {
 		return nil, nil
@@ -38,7 +38,7 @@ func (i *Index) literal(ctx context.Context, query string, limit int, overlays .
 	if s.literalReady {
 		return literalCachedLocked(ctx, s, query, limit, overlays)
 	}
-	shadow := make(map[string]Document, len(overlays))
+	shadow := make(map[string]Doc, len(overlays))
 	for _, d := range overlays {
 		if err := validateDocument(d); err != nil {
 			return nil, err
@@ -97,7 +97,7 @@ func (i *Index) literal(ctx context.Context, query string, limit int, overlays .
 				if !ok {
 					return nil, fmt.Errorf("search: missing indexed snapshot %q", entry.id)
 				}
-				d = Document{ID: v.ID, Path: v.Path, Source: v.Source, Revision: v.Revision}
+				d = Doc{ID: v.ID, Path: v.Path, Source: v.Source, Revision: v.Revision}
 			}
 			folded, starts, ends := lowercaseOffsets(d.Source)
 			for from := 0; from < len(folded) && len(out) < limit; {

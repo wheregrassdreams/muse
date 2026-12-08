@@ -27,7 +27,7 @@ type queryCandidate struct {
 // Plain text expressions retain Search's established literal-query behavior.
 // Structured filters are applied to the persisted metadata projection, then
 // only the final page of source text is loaded for snippets.
-func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, options QueryOptions, overlays ...Document) ([]Hit, error) {
+func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, options QueryOptions, overlays ...Doc) ([]Hit, error) {
 	if limit <= 0 || strings.TrimSpace(expression) == "" {
 		return nil, nil
 	}
@@ -69,7 +69,7 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 	if s.poisoned {
 		return nil, errors.New("search: index transaction is incomplete; close and reopen to rebuild")
 	}
-	overlayByID := make(map[string]Document, len(overlays))
+	overlayByID := make(map[string]Doc, len(overlays))
 	for _, d := range overlays {
 		if err := validateDocument(d); err != nil {
 			return nil, err

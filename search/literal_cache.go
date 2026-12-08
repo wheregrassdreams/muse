@@ -36,13 +36,13 @@ func (d literalDoc) bytes(id string) int64 {
 	return literalMapEntryBudget + int64(len(id)+len(d.Path)+len(d.folded)+(len(d.starts)+len(d.ends))*8)
 }
 
-func makeLiteralDoc(d Document) literalDoc {
+func makeLiteralDoc(d Doc) literalDoc {
 	folded, starts, ends := lowercaseOffsets(d.Source)
 	return literalDoc{Path: d.Path, Revision: d.Revision, folded: folded, starts: starts, ends: ends}
 }
 
-func buildLiteralProjection(ctx context.Context, docs []Document, previous map[string]literalDoc) (map[string]literalDoc, int64, []string, bool, error) {
-	ordered := append([]Document(nil), docs...)
+func buildLiteralProjection(ctx context.Context, docs []Doc, previous map[string]literalDoc) (map[string]literalDoc, int64, []string, bool, error) {
+	ordered := append([]Doc(nil), docs...)
 	sort.Slice(ordered, func(i, j int) bool {
 		if ordered[i].Path != ordered[j].Path {
 			return ordered[i].Path < ordered[j].Path
@@ -94,7 +94,7 @@ func buildLiteralProjection(ctx context.Context, docs []Document, previous map[s
 // It removes changed/deleted IDs from the old sorted sequence, sorts only the
 // changed IDs, then merges the two sorted runs. If the optional sequence would
 // exceed its fixed budget, queries fall back to sorting candidates per call.
-func (s *indexState) applyLiteralOrder(upserts []Document, deletes []string) {
+func (s *indexState) applyLiteralOrder(upserts []Doc, deletes []string) {
 	if !s.literalOrderReady {
 		return
 	}
@@ -150,7 +150,7 @@ func (s *indexState) applyLiteralOrder(upserts []Document, deletes []string) {
 	s.literalOrderBytes = literalOrderSize(merged)
 }
 
-func literalOrderBytesForDocs(docs []Document) int64 {
+func literalOrderBytesForDocs(docs []Doc) int64 {
 	var bytes int64
 	for _, doc := range docs {
 		bytes += literalOrderEntryBytes + int64(len(doc.ID))
@@ -195,7 +195,7 @@ func literalOrderLess(docs map[string]manifestRecord, a, b string) bool {
 	return a < b
 }
 
-func (s *indexState) applyLiteralProjection(upserts []Document, deletes []string, prepared map[string]literalDoc) {
+func (s *indexState) applyLiteralProjection(upserts []Doc, deletes []string, prepared map[string]literalDoc) {
 	for _, id := range deletes {
 		if old, ok := s.literalDocs[id]; ok {
 			s.literalBytes -= old.bytes(id)
@@ -220,7 +220,7 @@ func (s *indexState) applyLiteralProjection(upserts []Document, deletes []string
 	}
 }
 
-func prepareLiteralProjections(upserts []Document, budget int64) map[string]literalDoc {
+func prepareLiteralProjections(upserts []Doc, budget int64) map[string]literalDoc {
 	projections := make(map[string]literalDoc)
 	if budget <= 0 || len(upserts) == 0 {
 		return projections
@@ -255,7 +255,7 @@ func prepareLiteralProjections(upserts []Document, budget int64) map[string]lite
 	return projections
 }
 
-func literalProjectionEstimate(d Document) int64 {
+func literalProjectionEstimate(d Doc) int64 {
 	foldedBytes := 0
 	lengthChanged := false
 	for _, r := range d.Source {
@@ -288,14 +288,14 @@ type literalMatch struct {
 
 // literalCachedLocked runs with indexState.mu held for reading. Results remain
 // ordered by path and source position, exactly like the storage scan.
-func literalCachedLocked(ctx context.Context, s *indexState, query string, limit int, overlays []Document) ([]Hit, error) {
+func literalCachedLocked(ctx context.Context, s *indexState, query string, limit int, overlays []Doc) ([]Hit, error) {
 	if limit <= 0 || strings.TrimSpace(query) == "" {
 		return nil, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	shadow := make(map[string]Document, len(overlays))
+	shadow := make(map[string]Doc, len(overlays))
 	for _, d := range overlays {
 		if err := validateDocument(d); err != nil {
 			return nil, err

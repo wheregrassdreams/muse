@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
-func (i *Index) search(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {
+func (i *Index) search(ctx context.Context, query string, limit int, overlays ...Doc) ([]Hit, error) {
 	if limit <= 0 || strings.TrimSpace(query) == "" {
 		return nil, nil
 	}

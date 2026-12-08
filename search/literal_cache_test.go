@@ -11,9 +11,9 @@ import (
 
 func TestLiteralProjectionBudgetAndPartialFallback(t *testing.T) {
 	const sourceBytes = 1 << 20
-	docs := make([]Document, 40)
+	docs := make([]Doc, 40)
 	for n := range docs {
-		docs[n] = Document{ID: fmt.Sprintf("doc-%02d", n), Path: fmt.Sprintf("%02d.md", n), Revision: "v1", Source: strings.Repeat("x", sourceBytes)}
+		docs[n] = Doc{ID: fmt.Sprintf("doc-%02d", n), Path: fmt.Sprintf("%02d.md", n), Revision: "v1", Source: strings.Repeat("x", sourceBytes)}
 	}
 	projection, bytes, _, _, err := buildLiteralProjection(context.Background(), docs, nil)
 	if err != nil {
@@ -36,7 +36,7 @@ func TestLiteralProjectionBudgetAndPartialFallback(t *testing.T) {
 
 	idx := openTestIndex(t)
 	ctx := context.Background()
-	indexed := []Document{
+	indexed := []Doc{
 		{ID: "first", Path: "a.md", Source: "alpha phrase"},
 		{ID: "middle", Path: "b.md", Source: "alpha phrase"},
 		{ID: "last", Path: "c.md", Source: "alpha phrase"},
@@ -59,7 +59,7 @@ func TestLiteralProjectionBudgetAndPartialFallback(t *testing.T) {
 
 func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 	ctx := context.Background()
-	docs := []Document{
+	docs := []Doc{
 		{ID: "a", Path: "A.md", Revision: "r1", Source: "İstanbul! alpha+beta alpha+beta\n中文词语重复中文词语; A—B."},
 		{ID: "b", Path: "B.md", Revision: "r2", Source: "alpha+beta, 中文词语。\n第二行跨token内容"},
 		{ID: "c", Path: "C.md", Revision: "r3", Source: "shadowunique must disappear after overlay"},
@@ -72,7 +72,7 @@ func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy.state.literalReady = false
-	overlays := []Document{
+	overlays := []Doc{
 		{ID: "b", Path: "B.md", Revision: "overlay-r2", Source: "overlay shadowunique + alpha+beta"},
 		{ID: "z", Path: "Z.md", Revision: "overlay-z", Source: "new overlay: 中文词语 and İstanbul!"},
 	}
@@ -91,7 +91,7 @@ func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 			}
 		}
 	}
-	mutations := []Document{
+	mutations := []Doc{
 		{ID: "b", Path: "A.md", Revision: "r4", Source: "alpha+beta moved alpha+beta"},
 		{ID: "d", Path: "A.md", Revision: "r5", Source: "İstanbul! alpha+beta"},
 	}
@@ -100,7 +100,7 @@ func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pathChangeOverlays := []Document{
+	pathChangeOverlays := []Doc{
 		{ID: "a", Path: "A.md", Revision: "overlay-a", Source: "alpha+beta overlay tie"},
 		{ID: "z", Path: "A.md", Revision: "overlay-z", Source: "İstanbul! alpha+beta"},
 	}
@@ -119,9 +119,9 @@ func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 			}
 		}
 	}
-	rename := Document{ID: "e", Path: "Renamed/Note.md", Revision: "r6", Source: "renamedunique"}
+	rename := Doc{ID: "e", Path: "Renamed/Note.md", Revision: "r6", Source: "renamedunique"}
 	for _, idx := range []*Index{cached, legacy} {
-		if err := idx.Apply(ctx, []Document{rename}, []string{"b"}); err != nil {
+		if err := idx.Apply(ctx, []Doc{rename}, []string{"b"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,9 +141,9 @@ func TestLiteralProjectionMatchesLegacyResults(t *testing.T) {
 func TestLiteralOrderLargeBatchMerge(t *testing.T) {
 	ctx := context.Background()
 	const count = 256
-	docs := make([]Document, count)
+	docs := make([]Doc, count)
 	for n := range docs {
-		docs[n] = Document{ID: fmt.Sprintf("id-%04d", n), Path: fmt.Sprintf("Notes/%04d.md", n), Revision: "r1", Source: "commonphrase 中文内容"}
+		docs[n] = Doc{ID: fmt.Sprintf("id-%04d", n), Path: fmt.Sprintf("Notes/%04d.md", n), Revision: "r1", Source: "commonphrase 中文内容"}
 	}
 	cached, legacy := openTestIndex(t), openTestIndex(t)
 	for _, idx := range []*Index{cached, legacy} {
@@ -151,9 +151,9 @@ func TestLiteralOrderLargeBatchMerge(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	upserts := make([]Document, 128)
+	upserts := make([]Doc, 128)
 	for n := range upserts {
-		upserts[n] = Document{ID: docs[n].ID, Path: fmt.Sprintf("Moved/%04d.md", 127-n), Revision: "r2", Source: "changedphrase 中文更新"}
+		upserts[n] = Doc{ID: docs[n].ID, Path: fmt.Sprintf("Moved/%04d.md", 127-n), Revision: "r2", Source: "changedphrase 中文更新"}
 	}
 	deletes := make([]string, 64)
 	for n := range deletes {
@@ -190,9 +190,9 @@ func TestLiteralOrderLargeBatchMerge(t *testing.T) {
 func TestLiteralOrderOversizedApplyRebuildsBoundedly(t *testing.T) {
 	ctx := context.Background()
 	const count = 1_100
-	docs := make([]Document, count)
+	docs := make([]Doc, count)
 	for n := range docs {
-		docs[n] = Document{ID: fmt.Sprintf("large-id-%04d", n), Path: fmt.Sprintf("Notes/%04d.md", n), Revision: "r1", Source: "stable-token"}
+		docs[n] = Doc{ID: fmt.Sprintf("large-id-%04d", n), Path: fmt.Sprintf("Notes/%04d.md", n), Revision: "r1", Source: "stable-token"}
 	}
 	cached, legacy := openTestIndex(t), openTestIndex(t)
 	for _, idx := range []*Index{cached, legacy} {
@@ -203,9 +203,9 @@ func TestLiteralOrderOversizedApplyRebuildsBoundedly(t *testing.T) {
 			idx.state.literalReady = false
 		}
 	}
-	upserts := make([]Document, 1_025)
+	upserts := make([]Doc, 1_025)
 	for n := range upserts {
-		upserts[n] = Document{ID: docs[n].ID, Path: fmt.Sprintf("Moved/%04d.md", len(upserts)-n), Revision: "r2", Source: "oversizedbatchtoken"}
+		upserts[n] = Doc{ID: docs[n].ID, Path: fmt.Sprintf("Moved/%04d.md", len(upserts)-n), Revision: "r2", Source: "oversizedbatchtoken"}
 	}
 	deletes := make([]string, 10)
 	for n := range deletes {
@@ -233,9 +233,9 @@ func TestLiteralOrderOversizedApplyRebuildsBoundedly(t *testing.T) {
 }
 
 func TestLiteralOrderBudgetFallsBackAsAWhole(t *testing.T) {
-	docs := make([]Document, int(literalOrderBudget/literalOrderEntryBytes)+1)
+	docs := make([]Doc, int(literalOrderBudget/literalOrderEntryBytes)+1)
 	for n := range docs {
-		docs[n] = Document{ID: strings.Repeat("x", 64), Path: "same.md", Source: ""}
+		docs[n] = Doc{ID: strings.Repeat("x", 64), Path: "same.md", Source: ""}
 	}
 	_, _, order, ready, err := buildLiteralProjection(context.Background(), docs, nil)
 	if err != nil {
@@ -248,9 +248,9 @@ func TestLiteralOrderBudgetFallsBackAsAWhole(t *testing.T) {
 
 func TestLiteralUncachedFallbackScansMultipleBatches(t *testing.T) {
 	ctx := context.Background()
-	docs := make([]Document, 300)
+	docs := make([]Doc, 300)
 	for n := range docs {
-		docs[n] = Document{ID: fmt.Sprintf("fallback-%03d", n), Path: fmt.Sprintf("Notes/%03d.md", n), Revision: "r1", Source: "fallbackbatchneedle"}
+		docs[n] = Doc{ID: fmt.Sprintf("fallback-%03d", n), Path: fmt.Sprintf("Notes/%03d.md", n), Revision: "r1", Source: "fallbackbatchneedle"}
 	}
 	idx := openTestIndex(t)
 	if err := idx.Reconcile(ctx, docs); err != nil {
@@ -299,15 +299,15 @@ func TestHanOnlyMatchesWhitespaceCollapsedReference(t *testing.T) {
 func TestLiteralProjectionFollowsApplyAndClose(t *testing.T) {
 	idx := openTestIndex(t)
 	ctx := context.Background()
-	docs := []Document{
+	docs := []Doc{
 		{ID: "a", Path: "a.md", Source: "oldphrase"},
 		{ID: "b", Path: "b.md", Source: "deletephrase"},
 	}
 	if err := idx.Reconcile(ctx, docs); err != nil {
 		t.Fatal(err)
 	}
-	updated := Document{ID: "a", Path: "a.md", Source: "newphrase", Revision: "v2"}
-	if err := idx.Apply(ctx, []Document{updated}, []string{"b"}); err != nil {
+	updated := Doc{ID: "a", Path: "a.md", Source: "newphrase", Revision: "v2"}
+	if err := idx.Apply(ctx, []Doc{updated}, []string{"b"}); err != nil {
 		t.Fatal(err)
 	}
 	for query, want := range map[string]int{"oldphrase": 0, "deletephrase": 0, "newphrase": 1} {

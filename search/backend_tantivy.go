@@ -29,7 +29,7 @@ func (b *tantivyBackend) open(dir string) error {
 	return nil
 }
 
-func (b *tantivyBackend) apply(docs []Document, deleteIDs []string) error {
+func (b *tantivyBackend) apply(docs []Doc, deleteIDs []string) error {
 	native := make([]*tantivy.Document, 0, len(docs))
 	ids := make([]string, 0, len(docs)+len(deleteIDs))
 	ids = append(ids, deleteIDs...)
@@ -165,7 +165,7 @@ func openTantivyEngine(dir string) (*tantivy.TantivyContext, error) {
 	return engine, nil
 }
 
-func makeNativeDocument(engine *tantivy.TantivyContext, d Document) (*tantivy.Document, error) {
+func makeNativeDocument(engine *tantivy.TantivyContext, d Doc) (*tantivy.Document, error) {
 	doc := tantivy.NewDocument()
 	add := func(field, value string) error { return doc.AddField(value, engine, field) }
 	for _, f := range []struct{ field, value string }{

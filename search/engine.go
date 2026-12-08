@@ -26,7 +26,7 @@ type backend interface {
 	// apply deletes deleteIDs and then adds docs, committing the batch. The
 	// caller bounds batch size; an interrupted apply is recovered by the
 	// shared dirty-marker policy.
-	apply(docs []Document, deleteIDs []string) error
+	apply(docs []Doc, deleteIDs []string) error
 
 	// reload makes the latest committed batch visible to searches, for engines
 	// whose readers are snapshot-pinned. No-op backends return nil.
