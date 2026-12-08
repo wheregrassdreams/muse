@@ -4,29 +4,29 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 func TestProjectViewModelOwnsDisplayProjection(t *testing.T) {
 	input := ProjectionInput{
 		Title:        "Properties",
 		DocumentType: "note",
-		Projection: frontmatter.InspectorProjection{
-			Ordered: []frontmatter.Field{
-				{Key: "tags", Value: "one, two", Kind: "list", Editable: true},
-				{Key: "status", Value: "draft", Kind: "text", Editable: true},
+		Projection: document.PropertyProjection{
+			Ordered: []document.Property{
+				{Key: "tags", Kind: document.KindList, List: []string{"one", "two"}, Editable: true},
+				{Key: "status", Kind: document.KindText, Text: "draft", Editable: true},
 			},
-			Visible: []frontmatter.Field{
-				{Key: "tags", Value: "one, two", Kind: "list", Editable: true},
-				{Key: "status", Value: "draft", Kind: "text", Editable: true},
+			Visible: []document.Property{
+				{Key: "tags", Kind: document.KindList, List: []string{"one", "two"}, Editable: true},
+				{Key: "status", Kind: document.KindText, Text: "draft", Editable: true},
 			},
-			Summary: []frontmatter.Field{
-				{Key: "tags", Value: "one, two", Kind: "list", Editable: true},
-				{Key: "status", Value: "draft", Kind: "text", Editable: true},
-				{Key: "date", Value: "2026-11-16", Kind: "date", Editable: true},
-				{Key: "aliases", Value: "a", Kind: "list", Editable: true},
-				{Key: "updated_at", Value: "today", Kind: "date", Editable: false},
-				{Key: "custom", Value: "x", Kind: "text", Editable: true},
+			Summary: []document.Property{
+				{Key: "tags", Kind: document.KindList, List: []string{"one", "two"}, Editable: true},
+				{Key: "status", Kind: document.KindText, Text: "draft", Editable: true},
+				{Key: "date", Kind: document.KindDate, Text: "2026-11-16", Editable: true},
+				{Key: "aliases", Kind: document.KindList, List: []string{"a"}, Editable: true},
+				{Key: "updated_at", Kind: document.KindDate, Text: "today", Editable: false},
+				{Key: "custom", Kind: document.KindText, Text: "x", Editable: true},
 			},
 		},
 		Preferences: map[string]FieldPreference{
@@ -66,6 +66,34 @@ func TestProjectViewModelStopsAtProjectionError(t *testing.T) {
 	model := ProjectViewModel(ProjectionInput{Title: "Properties", Error: "invalid frontmatter"})
 	if model.Error != "invalid frontmatter" || len(model.Fields) != 0 || len(model.Backlinks) != 0 {
 		t.Fatalf("error projection = %+v", model)
+	}
+}
+
+func TestProjectFieldKeepsAuthoredNumberAndCheckboxSpelling(t *testing.T) {
+	model := ProjectViewModel(ProjectionInput{
+		Title: "Properties",
+		Projection: document.PropertyProjection{Visible: []document.Property{
+			{Key: "amount", Kind: document.KindNumber, Text: "1.50", Number: 1.5, Editable: true},
+			{Key: "enabled", Kind: document.KindCheckbox, Text: "TRUE", Bool: true, Editable: true},
+			{Key: "count", Kind: document.KindNumber, Number: 2, Editable: true},
+		}},
+	})
+	fields := make(map[string]Field, len(model.Fields))
+	for _, field := range model.Fields {
+		fields[field.Key] = field
+	}
+	for _, tc := range []struct{ key, value, displayValue string }{
+		{"amount", "1.50", "1.50"},
+		{"enabled", "TRUE", "TRUE"},
+		{"count", "2", "2"},
+	} {
+		field, ok := fields[tc.key]
+		if !ok {
+			t.Fatalf("%s missing from the projection: %+v", tc.key, model.Fields)
+		}
+		if field.Value != tc.value || field.DisplayValue != tc.displayValue {
+			t.Errorf("%s = value %q display %q, want %q/%q", tc.key, field.Value, field.DisplayValue, tc.value, tc.displayValue)
+		}
 	}
 }
 

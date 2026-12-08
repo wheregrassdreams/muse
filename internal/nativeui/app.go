@@ -28,7 +28,6 @@ import (
 	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	markdownsyntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/config"
@@ -544,7 +543,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		ImageDocumentOpen: a.imageDocumentOpen,
 		Document: func() dialogsui.ExportDocument {
 			path, source := a.documentPath(), a.documentSource()
-			return dialogsui.ExportDocument{Title: frontmatter.Title(source, path), SourcePath: path, Source: source}
+			return dialogsui.ExportDocument{Title: document.DocumentTitle(source, path), SourcePath: path, Source: source}
 		},
 		Spec: func(format dialogsui.ExportFormat, doc dialogsui.ExportDocument) dialogsui.ExportSpec {
 			appFormat := applicationExportFormat(format)
@@ -1045,7 +1044,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		}
 		// Visibility belongs to this document: its own frontmatter and the
 		// source-mode preference. Nothing about another surface can clear it.
-		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && frontmatter.Parse(source).Err == nil
+		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && document.ValidFrontmatter(source)
 	}
 	return options
 }

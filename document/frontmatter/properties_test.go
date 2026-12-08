@@ -5,24 +5,6 @@ import (
 	"testing"
 )
 
-func TestCorePropertiesProjectDefaultsAndManagedReadOnlyFields(t *testing.T) {
-	fields := CoreFields(nil)
-	if len(fields) != 5 || fields[0].Key != "type" || fields[0].Value != "note" || !fields[0].Editable {
-		t.Fatalf("core fields = %+v", fields)
-	}
-	for _, field := range fields[3:] {
-		if field.Editable {
-			t.Errorf("managed field %q is editable", field.Key)
-		}
-	}
-	if !IsCoreKey("Created") || CanonicalKey("last modified date") != "updated_at" {
-		t.Fatal("core canonicalization did not normalize authored aliases")
-	}
-	if !OmitFromPropertySummary("title") || !IsSecondaryProperty("last opened date") || IsSecondaryProperty("tags") {
-		t.Fatal("property summary and secondary-field projection rules are inconsistent")
-	}
-}
-
 func TestSetPropertyKeepsTitleAndListSemantics(t *testing.T) {
 	const source = "---\ntitle: Legacy\nstatus: draft\n---\nBody\n"
 	withTitle, err := SetProperty(source, "title", "", "text")
@@ -44,19 +26,13 @@ func TestSetPropertyKeepsTitleAndListSemantics(t *testing.T) {
 	}
 }
 
-func TestDeletePropertyProtectsCoreMetadataAndDisplayFormats(t *testing.T) {
+func TestDeletePropertyProtectsCoreMetadata(t *testing.T) {
 	const source = "---\ntype: note\ntags: [one]\nstatus: in_progress\n---\nBody\n"
 	if _, err := DeleteProperty(source, "tags"); err == nil {
 		t.Fatal("core tags field was deletable")
 	}
 	if _, err := SetProperty("---\ncreated_at: today\n---\n", "created", "tomorrow", "date"); err == nil {
 		t.Fatal("managed timestamp was editable through generic property operation")
-	}
-	fields := Parse(source).Fields
-	for _, field := range fields {
-		if field.Key == "status" && DisplayValue(field) == field.Value {
-			t.Fatal("status display value was not localized")
-		}
 	}
 }
 

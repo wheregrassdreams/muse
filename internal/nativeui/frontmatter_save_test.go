@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 // TestFM003SavingIsIdempotent: the managed timestamp rewrites only its value.
@@ -44,14 +44,15 @@ func TestFM003SavingIsIdempotent(t *testing.T) {
 
 			first := save("1")
 			second := save("2")
-			firstSpan, secondSpan := frontmatter.SpanOf(first), frontmatter.SpanOf(second)
-			if firstSpan.Has != secondSpan.Has {
-				t.Fatalf("the first save and the second disagree about having frontmatter: %+v then %+v", firstSpan, secondSpan)
+			firstSnapshot, secondSnapshot := document.InspectProperties(first), document.InspectProperties(second)
+			firstHas, secondHas := strings.HasPrefix(first, firstSnapshot.YAMLSource), strings.HasPrefix(second, secondSnapshot.YAMLSource)
+			if firstHas != secondHas {
+				t.Fatalf("the first save and the second disagree about having frontmatter: %+v then %+v", firstSnapshot, secondSnapshot)
 			}
 			// The timestamp's fractional digits vary, so offsets may move by a
 			// few bytes; the shape must not. Normalise the value and the edit
 			// tail and require the whole note to be the same.
-			normal := func(source string, span frontmatter.Span) string {
+			normal := func(source string) string {
 				lines := strings.Split(source, "\n")
 				for i, line := range lines {
 					if strings.HasPrefix(line, "updated_at:") {
@@ -63,13 +64,14 @@ func TestFM003SavingIsIdempotent(t *testing.T) {
 				}
 				return strings.Join(lines, "\n")
 			}
-			if normal(first, firstSpan) != normal(second, secondSpan) {
+			if normal(first) != normal(second) {
 				t.Fatalf("a save changed the note besides its timestamp and edit:\nfirst=%q\nsecond=%q", first, second)
 			}
 			if strings.Count(first, "\n") != strings.Count(second, "\n") {
 				t.Fatalf("a save changed the line count: %d then %d", strings.Count(first, "\n"), strings.Count(second, "\n"))
 			}
-			if firstGap, secondGap := strings.HasPrefix(first[firstSpan.End:], "\n\n"), strings.HasPrefix(second[secondSpan.End:], "\n\n"); firstGap != secondGap {
+			firstBody, secondBody := strings.TrimPrefix(first, firstSnapshot.YAMLSource), strings.TrimPrefix(second, secondSnapshot.YAMLSource)
+			if firstGap, secondGap := strings.HasPrefix(firstBody, "\n"), strings.HasPrefix(secondBody, "\n"); firstGap != secondGap {
 				t.Fatalf("a save added or removed the separator after the block: %q then %q", first, second)
 			}
 

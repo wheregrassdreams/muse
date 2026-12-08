@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
@@ -72,17 +71,13 @@ func TestManagedUpdatedAtIsDebouncedAndKeepsCoreKeys(t *testing.T) {
 	}
 	time.Sleep(document.MetadataUpdateDelay + 10*time.Millisecond)
 	tt.Frame()
-	doc := frontmatter.Parse(a.documentSource())
-	fields := map[string]frontmatter.Field{}
-	for _, f := range doc.Fields {
-		fields[f.Key] = f
-	}
+	properties := document.InspectProperties(a.documentSource()).Properties
 	for _, key := range []string{"type", "tags", "aliases", "created_at", "updated_at"} {
-		if _, ok := fields[key]; !ok {
+		if _, ok := properties.Get(key); !ok {
 			t.Fatalf("managed metadata update omitted %q: %q", key, a.documentSource())
 		}
 	}
-	if fields["updated_at"].Value == "" {
+	if updatedAt, ok := properties.Get("updated_at"); !ok || updatedAt.Text == "" {
 		t.Fatalf("updated_at was not set after debounce: %q", a.documentSource())
 	}
 	if due := a.noteEditor().PersistenceState().MetadataDue; !due.IsZero() {

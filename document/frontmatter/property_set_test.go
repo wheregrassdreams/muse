@@ -78,6 +78,20 @@ body
 	}
 }
 
+func TestPropertiesKeepsAuthoredNumberAndCheckboxSpelling(t *testing.T) {
+	const source = "---\namount: 1.50\nenabled: TRUE\n---\nbody\n"
+	properties := Parse(source).Properties()
+
+	amount, ok := properties.Get("amount")
+	if !ok || amount.Kind != types.KindNumber || amount.Number != 1.5 || amount.Text != "1.50" {
+		t.Errorf("amount = %+v, %v; want number 1.5 with authored text 1.50", amount, ok)
+	}
+	enabled, ok := properties.Get("enabled")
+	if !ok || enabled.Kind != types.KindCheckbox || !enabled.Bool || enabled.Text != "TRUE" {
+		t.Errorf("enabled = %+v, %v; want true with authored text TRUE", enabled, ok)
+	}
+}
+
 func TestPropertiesKeepsMappingAndAliasStructures(t *testing.T) {
 	source := `---
 base: &base

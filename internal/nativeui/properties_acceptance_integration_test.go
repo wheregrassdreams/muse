@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
@@ -40,7 +40,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	if a.noteEditor().Source() != src {
 		t.Fatal("opening properties rewrote Markdown")
 	}
-	if frontmatter.Title(src, a.documentPath()) != "Body" {
+	if document.DocumentTitle(src, a.documentPath()) != "Body" {
 		t.Fatal("canonical H1 title was not selected")
 	}
 }
@@ -57,7 +57,7 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 	if err := a.propertiesPanel.SetProperty("title", "Manual title"); err != nil {
 		t.Fatal(err)
 	}
-	if frontmatter.Title(a.noteEditor().Source(), a.documentPath()) != "default-name" || a.documentPath() != "/tmp/default-name.md" {
+	if document.DocumentTitle(a.noteEditor().Source(), a.documentPath()) != "default-name" || a.documentPath() != "/tmp/default-name.md" {
 		t.Fatal("legacy YAML title incorrectly overrode the canonical title")
 	}
 	if !a.noteEditor().Undo() || a.noteEditor().Source() != src || a.noteEditor().NavigationCommands().Caret() != caret {
@@ -72,7 +72,7 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 	if err := a.propertiesPanel.DeleteProperty("title"); err != nil {
 		t.Fatal(err)
 	}
-	if frontmatter.Title(a.noteEditor().Source(), a.documentPath()) != "default-name" {
+	if document.DocumentTitle(a.noteEditor().Source(), a.documentPath()) != "default-name" {
 		t.Fatal("removing title did not restore filename fallback")
 	}
 }
@@ -115,13 +115,9 @@ func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
 	tt.Type("done")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	found := false
-	for _, f := range frontmatter.Parse(a.noteEditor().Source()).Fields {
-		if f.Key == "status" && f.Value == "done" {
-			found = true
-		}
-	}
-	if !found {
+	properties := document.InspectProperties(a.noteEditor().Source()).Properties
+	status, ok := properties.Get("status")
+	if !ok || status.Text != "done" {
 		t.Fatalf("inline edit not saved: %q", a.noteEditor().Source())
 	}
 	saved := a.noteEditor().Source()
@@ -177,7 +173,6 @@ func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
 	setDocumentPathForTest(a, "/tmp/preferences-note.md")
 	src := "---\ntags: [one]\nstatus: draft\n---\nBody\n"
 	a.loadDoc(src)
-	frontmatter.Parse(a.noteEditor().Source())
 	a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHidden, FieldKey: "tags"})
 	a.propertiesPanel.MoveProperty("status", -1)
 	if a.noteEditor().Source() != src {
@@ -186,15 +181,15 @@ func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
 	b := newConfigTestApp()
 	setDocumentPathForTest(b, a.documentPath())
 	b.loadDoc(src)
-	d := frontmatter.Parse(b.noteEditor().Source())
+	properties := document.InspectProperties(b.noteEditor().Source()).Properties
 	if !b.propertiesPanel.Preference("tags").Hidden {
 		t.Fatal("hidden preference not restored on document open")
 	}
-	preferences := make(map[string]frontmatter.FieldPreference)
+	preferences := make(map[string]document.PropertyPreference)
 	for key, preference := range b.propertiesPanel.Preferences() {
-		preferences[key] = frontmatter.FieldPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
+		preferences[key] = document.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
-	projection := frontmatter.ProjectInspector(d.Fields, preferences)
+	projection := document.ProjectProperties(properties, preferences)
 	if len(projection.Ordered) < 2 || projection.Ordered[0].Key != "status" {
 		t.Fatalf("order was not restored: %+v", projection.Ordered)
 	}

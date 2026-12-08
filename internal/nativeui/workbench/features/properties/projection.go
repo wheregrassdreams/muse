@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
@@ -59,7 +59,7 @@ type ProjectionInput struct {
 	Title        string
 	Error        string
 	DocumentType string
-	Projection   frontmatter.InspectorProjection
+	Projection   document.PropertyProjection
 	Preferences  map[string]FieldPreference
 	System       []SystemProperty
 	LastOpened   string
@@ -67,9 +67,9 @@ type ProjectionInput struct {
 }
 
 // ProjectViewModel converts a domain projection into display-ready panel
-// fields. Frontmatter parsing and grouping policy remain owned by
-// document/frontmatter; this package owns labels, value formatting, field
-// capabilities, summary sizing, and the final presentation shape.
+// fields. Property parsing and grouping policy remain owned by the document
+// package; this package owns labels, value formatting, field capabilities,
+// summary sizing, and the final presentation shape.
 func ProjectViewModel(input ProjectionInput) ViewModel {
 	model := ViewModel{Title: input.Title, Error: input.Error, DocumentType: input.DocumentType}
 	if input.Error != "" {
@@ -193,44 +193,57 @@ func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
 	return model
 }
 
-func projectField(field frontmatter.Field, preference FieldPreference) Field {
-	core := frontmatter.IsCoreKey(field.Key)
+func projectField(property document.Property, preference FieldPreference) Field {
+	core := document.IsCoreProperty(property.Key)
 	projected := Field{
-		Key: field.Key, Label: propertyLabel(field.Key), Value: field.Value,
-		DisplayValue: frontmatter.DisplayValue(field), Kind: fieldKind(field.Kind),
-		Editable: field.Editable, Removable: field.Editable && !core,
+		Key: property.Key, Label: propertyLabel(property.Key), Value: authoredValue(property),
+		DisplayValue: document.DisplayPropertyValue(property), Kind: fieldKind(property.Kind),
+		Editable: property.Editable, Removable: property.Editable && !core,
 		Pinned: preference.Pinned, Hidden: preference.Hidden,
-		CanPin: field.Editable, CanHide: field.Editable,
-		CanReorder: field.Editable && !core,
+		CanPin: property.Editable, CanHide: property.Editable,
+		CanReorder: property.Editable && !core,
 	}
-	if field.Kind == "list" {
-		for _, tag := range strings.Split(field.Value, ",") {
-			if tag = strings.TrimSpace(tag); tag != "" {
-				projected.Tags = append(projected.Tags, tag)
-			}
-		}
+	if property.Kind == document.KindList {
+		projected.Tags = append(projected.Tags, property.List...)
 	}
 	return projected
 }
 
-func fieldKind(kind string) FieldKind {
+// authoredValue keeps the value the author wrote rather than its localized
+// display form: a list is joined for the single-line row, and a numeric or
+// boolean scalar keeps its authored spelling when the source carried one.
+func authoredValue(property document.Property) string {
+	switch property.Kind {
+	case document.KindList:
+		return strings.Join(property.List, ", ")
+	case document.KindNumber, document.KindCheckbox:
+		if strings.TrimSpace(property.Text) != "" {
+			return property.Text
+		}
+		return property.DisplayValue()
+	default:
+		return property.Text
+	}
+}
+
+func fieldKind(kind document.PropertyKind) FieldKind {
 	switch kind {
-	case "list":
+	case document.KindList:
 		return List
-	case "bool":
+	case document.KindCheckbox:
 		return Boolean
-	case "number":
+	case document.KindNumber:
 		return Number
-	case "date":
+	case document.KindDate:
 		return Date
-	case "structure":
+	case document.KindUnknown:
 		return Structure
 	default:
 		return Text
 	}
 }
 
-func moveCapabilities(fields []frontmatter.Field, preferences map[string]FieldPreference) (map[string]bool, map[string]bool) {
+func moveCapabilities(fields []document.Property, preferences map[string]FieldPreference) (map[string]bool, map[string]bool) {
 	moveUp := make(map[string]bool, len(fields))
 	moveDown := make(map[string]bool, len(fields))
 	for i, field := range fields {
@@ -245,7 +258,7 @@ func moveCapabilities(fields []frontmatter.Field, preferences map[string]FieldPr
 }
 
 func propertyLabel(key string) string {
-	switch frontmatter.CanonicalKey(key) {
+	switch document.CanonicalPropertyKey(key) {
 	case "type":
 		return i18n.PropertyTypeFieldLabel()
 	case "tags":

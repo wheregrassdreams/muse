@@ -8,7 +8,6 @@ import (
 	"time"
 
 	documentapp "github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
@@ -66,25 +65,27 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	}
 	projection.Kind = NoteDocument
 
-	snapshot := documentapp.InspectDocumentProperties(source, path, a.ports.Metadata)
-	parsed := snapshot.Frontmatter
+	// InspectProperties owns the UI-facing property snapshot. The inspector
+	// snapshot contributes the detached body and file facts the system rows
+	// show; neither leak the YAML representation into this feature.
+	snapshot := documentapp.InspectProperties(source)
 	projection.YAMLSource = snapshot.YAMLSource
-	projection.FrontmatterValid = parsed.Err == nil
+	projection.FrontmatterValid = snapshot.Valid
 	input := ProjectionInput{Title: i18n.PropertyTitle(), Preferences: preferences}
-	if parsed.Err != nil {
-		input.Error = parsed.Err.Error()
+	if !snapshot.Valid {
+		input.Error = snapshot.Error
 		projection.Model = ProjectViewModel(input)
 		return projection
 	}
-	frontmatterPreferences := make(map[string]frontmatter.FieldPreference, len(preferences))
+	storedPreferences := make(map[string]documentapp.PropertyPreference, len(preferences))
 	for key, preference := range preferences {
-		frontmatterPreferences[key] = frontmatter.FieldPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
+		storedPreferences[key] = documentapp.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
-	input.DocumentType = frontmatter.DocumentType(parsed)
-	input.Projection = frontmatter.ProjectInspector(parsed.Fields, frontmatterPreferences)
-	input.Projection.Summary = metadataHeaderFields(input.Projection.Summary, frontmatterPreferences)
-	input.System = systemProperties(path, snapshot.Facts)
-	if !frontmatter.HasField(parsed, "last_opened") {
+	input.DocumentType = documentType(snapshot.Properties)
+	input.Projection = documentapp.ProjectProperties(snapshot.Properties, storedPreferences)
+	input.Projection.Summary = metadataHeaderFields(input.Projection.Summary, storedPreferences)
+	input.System = systemProperties(path, documentapp.InspectDocumentProperties(source, path, a.ports.Metadata).Facts)
+	if !hasProperty(snapshot.Properties, "last_opened") {
 		input.LastOpened = i18n.PropertyDateTime(time.Now())
 	}
 	if a.ports.Backlinks != nil {
@@ -133,14 +134,40 @@ func (a *NativeAdapter) projectMedia(path string) Projection {
 	}
 }
 
-func metadataHeaderFields(fields []frontmatter.Field, preferences map[string]frontmatter.FieldPreference) []frontmatter.Field {
-	selected := make([]frontmatter.Field, 0, len(fields))
+func metadataHeaderFields(fields []documentapp.Property, preferences map[string]documentapp.PropertyPreference) []documentapp.Property {
+	selected := make([]documentapp.Property, 0, len(fields))
 	for _, field := range fields {
-		if frontmatter.CanonicalKey(field.Key) == "tags" || preferences[field.Key].Pinned {
+		if documentapp.CanonicalPropertyKey(field.Key) == "tags" || preferences[field.Key].Pinned {
 			selected = append(selected, field)
 		}
 	}
 	return selected
+}
+
+// documentType returns the localized display value of the authored type, or
+// the default note type when the document does not carry a flat value.
+func documentType(properties documentapp.PropertySet) string {
+	for _, property := range properties.All() {
+		if documentapp.CanonicalPropertyKey(property.Key) != "type" || property.Kind == documentapp.KindUnknown {
+			continue
+		}
+		if value := documentapp.DisplayPropertyValue(property); strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return i18n.PropertyDefaultNoteType()
+}
+
+// hasProperty tests semantic identity so legacy key spellings answer the same
+// question as the canonical spelling.
+func hasProperty(properties documentapp.PropertySet, key string) bool {
+	canonical := documentapp.CanonicalPropertyKey(key)
+	for _, property := range properties.All() {
+		if documentapp.CanonicalPropertyKey(property.Key) == canonical {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *NativeAdapter) Load(path string) (map[string]FieldPreference, error) {

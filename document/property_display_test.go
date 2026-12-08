@@ -23,6 +23,10 @@ func TestDisplayPropertyValueMatchesLegacyFormatting(t *testing.T) {
 		{"structure", Property{Key: "config", Kind: KindUnknown}, i18n.PropertyStructureSourceOnly()},
 		{"plain text", Property{Key: "custom", Kind: KindText, Text: "  hello  "}, "hello"},
 		{"list", Property{Key: "tags", Kind: KindList, List: []string{"one", "two"}}, "one, two"},
+		{"authored number", Property{Key: "amount", Kind: KindNumber, Text: "1.50", Number: 1.5}, "1.50"},
+		{"normalized number fallback", Property{Key: "amount", Kind: KindNumber, Number: 1.5}, "1.5"},
+		{"authored checkbox", Property{Key: "enabled", Kind: KindCheckbox, Text: "TRUE", Bool: true}, "TRUE"},
+		{"normalized checkbox fallback", Property{Key: "enabled", Kind: KindCheckbox, Bool: true}, "true"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

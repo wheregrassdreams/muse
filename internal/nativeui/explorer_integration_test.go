@@ -7,7 +7,7 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultcatalog "github.com/wheregrassdreams/tarn/vault/files"
@@ -87,18 +87,17 @@ func TestNewFileToolbarCreatesAndOpens(t *testing.T) {
 	if a.documentPath() != created {
 		t.Fatalf("新文件未自动打开: path=%q", a.documentPath())
 	}
-	doc := frontmatter.Parse(a.documentSource())
-	fields := map[string]frontmatter.Field{}
-	for _, f := range doc.Fields {
-		fields[f.Key] = f
-	}
+	properties := document.InspectProperties(a.documentSource()).Properties
 	for _, key := range []string{"type", "tags", "aliases", "created_at", "updated_at"} {
-		if _, ok := fields[key]; !ok {
+		if _, ok := properties.Get(key); !ok {
 			t.Fatalf("新文件缺少核心字段 %q: %q", key, a.documentSource())
 		}
 	}
-	if fields["type"].Value != "note" || fields["created_at"].Value == "" || fields["updated_at"].Value != "" {
-		t.Fatalf("新文件核心字段初始值错误: %+v", fields)
+	typeProperty, _ := properties.Get("type")
+	createdAt, _ := properties.Get("created_at")
+	updatedAt, _ := properties.Get("updated_at")
+	if typeProperty.Text != "note" || createdAt.Text == "" || updatedAt.Text != "" {
+		t.Fatalf("新文件核心字段初始值错误: %+v", properties.All())
 	}
 
 }

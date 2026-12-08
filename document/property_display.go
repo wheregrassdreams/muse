@@ -71,6 +71,9 @@ func propertyDisplayText(property Property) string {
 		return strings.Join(property.List, ", ")
 	}
 	if property.Kind == KindNumber || property.Kind == KindCheckbox {
+		if strings.TrimSpace(property.Text) != "" {
+			return property.Text
+		}
 		return property.DisplayValue()
 	}
 	return property.Text

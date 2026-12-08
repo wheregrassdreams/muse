@@ -22,9 +22,9 @@ type PreferenceStore interface {
 	Save(path string, preferences map[string]FieldPreference) error
 }
 
-// Projection is a host-provided snapshot prepared from document/frontmatter
-// and application/document APIs. The properties feature only presents it. Kind
-// is which projector produced the model; the view never re-derives it.
+// Projection is a host-provided snapshot prepared from document property and
+// application/document APIs. The properties feature only presents it. Kind is
+// which projector produced the model; the view never re-derives it.
 type Projection struct {
 	Model            ViewModel
 	YAMLSource       string

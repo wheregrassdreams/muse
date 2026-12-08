@@ -3,32 +3,7 @@ package document
 import (
 	"reflect"
 	"testing"
-
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
-
-// assertEquivalentProjection compares groups from the Property projection with
-// the legacy Field projection. Keys, editability, and display values must all
-// agree; display values also cover localization and date formatting.
-func assertEquivalentProjection(t *testing.T, got []Property, want []frontmatter.Field) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("projected %d properties, legacy projected %d fields: got %v, want %v",
-			len(got), len(want), propertyKeys(got), fieldKeys(want))
-	}
-	for i := range want {
-		if got[i].Key != want[i].Key {
-			t.Fatalf("property %d key = %q, want %q (got %v, want %v)",
-				i, got[i].Key, want[i].Key, propertyKeys(got), fieldKeys(want))
-		}
-		if got[i].Editable != want[i].Editable {
-			t.Errorf("%q editable = %v, want %v", got[i].Key, got[i].Editable, want[i].Editable)
-		}
-		if value, wantValue := DisplayPropertyValue(got[i]), frontmatter.DisplayValue(want[i]); value != wantValue {
-			t.Errorf("%q display value = %q, want %q", got[i].Key, value, wantValue)
-		}
-	}
-}
 
 func propertyKeys(properties []Property) []string {
 	keys := make([]string, len(properties))
@@ -38,15 +13,7 @@ func propertyKeys(properties []Property) []string {
 	return keys
 }
 
-func fieldKeys(fields []frontmatter.Field) []string {
-	keys := make([]string, len(fields))
-	for i, field := range fields {
-		keys[i] = field.Key
-	}
-	return keys
-}
-
-func TestProjectPropertiesMatchesLegacyInspectorProjection(t *testing.T) {
+func TestProjectPropertiesGroupsCoreOrderedVisibleHiddenAndSummary(t *testing.T) {
 	const source = `---
 type: note
 tags: [work, urgent]
@@ -66,9 +33,9 @@ empty:
 ---
 # Body
 `
-	parsed := frontmatter.Parse(source)
-	if parsed.Err != nil {
-		t.Fatalf("fixture did not parse: %v", parsed.Err)
+	snapshot := InspectProperties(source)
+	if !snapshot.Valid {
+		t.Fatalf("fixture did not parse: %s", snapshot.Error)
 	}
 	preferences := map[string]PropertyPreference{
 		"custom":       {Hidden: true},
@@ -77,22 +44,8 @@ empty:
 		"status":       {Order: 2},
 		"last_opened":  {Pinned: true},
 	}
-	frontmatterPreferences := map[string]frontmatter.FieldPreference{
-		"custom":       {Hidden: true},
-		"pinned_extra": {Pinned: true},
-		"aliases":      {Order: 1},
-		"status":       {Order: 2},
-		"last_opened":  {Pinned: true},
-	}
 
-	got := ProjectProperties(parsed.Properties(), preferences)
-	want := frontmatter.ProjectInspector(parsed.Fields, frontmatterPreferences)
-
-	assertEquivalentProjection(t, got.Core, want.Core)
-	assertEquivalentProjection(t, got.Ordered, want.Ordered)
-	assertEquivalentProjection(t, got.Visible, want.Visible)
-	assertEquivalentProjection(t, got.Hidden, want.Hidden)
-	assertEquivalentProjection(t, got.Summary, want.Summary)
+	got := ProjectProperties(snapshot.Properties, preferences)
 
 	if gotKeys, wantKeys := propertyKeys(got.Core), []string{"type", "tags", "aliases", "created", "updated_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
 		t.Errorf("core keys = %v, want %v", gotKeys, wantKeys)
@@ -125,17 +78,9 @@ empty:
 	}
 }
 
-func TestProjectPropertiesMatchesLegacyProjectionForMissingCore(t *testing.T) {
+func TestProjectPropertiesSynthesizesMissingCore(t *testing.T) {
 	const source = "---\nstatus: draft\ncustom: value\n---\nbody\n"
-	parsed := frontmatter.Parse(source)
-	got := ProjectProperties(parsed.Properties(), nil)
-	want := frontmatter.ProjectInspector(parsed.Fields, nil)
-
-	assertEquivalentProjection(t, got.Core, want.Core)
-	assertEquivalentProjection(t, got.Ordered, want.Ordered)
-	assertEquivalentProjection(t, got.Visible, want.Visible)
-	assertEquivalentProjection(t, got.Hidden, want.Hidden)
-	assertEquivalentProjection(t, got.Summary, want.Summary)
+	got := ProjectProperties(InspectProperties(source).Properties, nil)
 
 	if gotKeys, wantKeys := propertyKeys(got.Core), []string{"type", "tags", "aliases", "created_at", "updated_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
 		t.Fatalf("synthesized core keys = %v, want %v", gotKeys, wantKeys)
@@ -160,21 +105,33 @@ func TestProjectPropertiesMatchesLegacyProjectionForMissingCore(t *testing.T) {
 	}
 }
 
-func TestProjectPropertiesMatchesLegacyProjectionWithoutFrontmatter(t *testing.T) {
+func TestProjectPropertiesWithoutFrontmatter(t *testing.T) {
 	for name, source := range map[string]string{
 		"no frontmatter": "body only\n",
 		"empty block":    "---\n---\nbody\n",
 		"bad yaml":       "---\nfoo: [unclosed\n---\nbody\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			parsed := frontmatter.Parse(source)
-			got := ProjectProperties(parsed.Properties(), nil)
-			want := frontmatter.ProjectInspector(parsed.Fields, nil)
-			assertEquivalentProjection(t, got.Core, want.Core)
-			assertEquivalentProjection(t, got.Ordered, want.Ordered)
-			assertEquivalentProjection(t, got.Visible, want.Visible)
-			assertEquivalentProjection(t, got.Hidden, want.Hidden)
-			assertEquivalentProjection(t, got.Summary, want.Summary)
+			snapshot := InspectProperties(source)
+			if wantValid := name != "bad yaml"; snapshot.Valid != wantValid {
+				t.Fatalf("valid = %v, want %v (error %q)", snapshot.Valid, wantValid, snapshot.Error)
+			}
+			got := ProjectProperties(snapshot.Properties, nil)
+			if gotKeys, wantKeys := propertyKeys(got.Core), []string{"type", "tags", "aliases", "created_at", "updated_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
+				t.Errorf("core keys = %v, want %v", gotKeys, wantKeys)
+			}
+			if len(got.Ordered) != 0 {
+				t.Errorf("ordered keys = %v, want none", propertyKeys(got.Ordered))
+			}
+			if gotKeys, wantKeys := propertyKeys(got.Visible), []string{"type", "tags", "aliases", "created_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
+				t.Errorf("visible keys = %v, want %v", gotKeys, wantKeys)
+			}
+			if gotKeys, wantKeys := propertyKeys(got.Hidden), []string{"updated_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
+				t.Errorf("hidden keys = %v, want %v", gotKeys, wantKeys)
+			}
+			if len(got.Summary) != 0 {
+				t.Errorf("summary keys = %v, want none", propertyKeys(got.Summary))
+			}
 		})
 	}
 }

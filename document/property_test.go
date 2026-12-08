@@ -33,3 +33,21 @@ func TestPropertyReExportsKeepTheDocumentSpelling(t *testing.T) {
 		t.Errorf("FieldDefinition.Kind = %v, want select", definition.Kind)
 	}
 }
+
+func TestPropertyPolicyReExportsMatchDocumentTypes(t *testing.T) {
+	if got := CanonicalPropertyKey("last modified date"); got != "updated_at" {
+		t.Errorf("CanonicalPropertyKey(last modified date) = %q, want updated_at", got)
+	}
+	if !IsCoreProperty("tags") || IsCoreProperty("status") {
+		t.Errorf("IsCoreProperty did not delegate to document/types")
+	}
+	if !IsManagedProperty("created") || IsManagedProperty("tags") {
+		t.Errorf("IsManagedProperty did not delegate to document/types")
+	}
+	if !OmitFromSummary("title") || OmitFromSummary("tags") {
+		t.Errorf("OmitFromSummary did not delegate to document/types")
+	}
+	if !IsSecondaryProperty("last opened date") || IsSecondaryProperty("tags") {
+		t.Errorf("IsSecondaryProperty did not delegate to document/types")
+	}
+}

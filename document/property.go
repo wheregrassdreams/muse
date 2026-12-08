@@ -57,3 +57,35 @@ const (
 	CategoryVideo = types.CategoryVideo
 	CategoryData  = types.CategoryData
 )
+
+// CanonicalPropertyKey maps accepted user spellings to the semantic property
+// key. UI and projection code share the definition without importing the
+// frontmatter package.
+func CanonicalPropertyKey(key string) string {
+	return types.CanonicalPropertyKey(key)
+}
+
+// IsCoreProperty reports properties with schema-managed deletion and edit
+// behavior. Core properties are always projected, even when the source is
+// missing them.
+func IsCoreProperty(key string) bool {
+	return types.IsCoreProperty(key)
+}
+
+// IsManagedProperty reports timestamps maintained by document lifecycle
+// operations. They are projected but never editable through the property UI.
+func IsManagedProperty(key string) bool {
+	return types.IsManagedProperty(key)
+}
+
+// OmitFromSummary lists metadata keys that remain available in YAML but are
+// intentionally not rendered in the compact document header.
+func OmitFromSummary(key string) bool {
+	return types.OmitFromSummary(key)
+}
+
+// IsSecondaryProperty groups infrequently used timestamps in the collapsed
+// hidden section while retaining their authored frontmatter values.
+func IsSecondaryProperty(key string) bool {
+	return types.IsSecondaryProperty(key)
+}

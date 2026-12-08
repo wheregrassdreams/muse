@@ -8,12 +8,14 @@ import (
 )
 
 // Properties projects the parsed fields onto the UI-visible property model.
-// It does not change Parse's output. Text, select and date values keep the
-// authored spelling; dates are not converted to time.Time here. A structure
-// (mapping or alias) has no lossless flat value, so it is kept as KindUnknown
-// with Text holding the source value when one exists; the properties panel
-// still shows its "source only" row, and the presentation layer decides how to
-// draw an Unknown property. A malformed document yields an empty set.
+// It does not change Parse's output. Text, select, date, number and checkbox
+// values keep the authored spelling; dates are not converted to time.Time
+// here, and a numeric or boolean scalar also carries its parsed value. A
+// structure (mapping or alias) has no lossless flat value, so it is kept as
+// KindUnknown with Text holding the source value when one exists; the
+// properties panel still shows its "source only" row, and the presentation
+// layer decides how to draw an Unknown property. A malformed document yields
+// an empty set.
 func (d Parsed) Properties() types.PropertySet {
 	var set types.PropertySet
 	if d.Err != nil {
@@ -26,6 +28,7 @@ func (d Parsed) Properties() types.PropertySet {
 		case types.KindList:
 			property.List = d.listValue(i, field)
 		case types.KindNumber:
+			property.Text = field.Value
 			number, err := strconv.ParseFloat(strings.TrimSpace(field.Value), 64)
 			if err != nil {
 				property.Kind = types.KindText
@@ -34,6 +37,7 @@ func (d Parsed) Properties() types.PropertySet {
 			}
 			property.Number = number
 		case types.KindCheckbox:
+			property.Text = field.Value
 			value, err := strconv.ParseBool(strings.TrimSpace(field.Value))
 			if err != nil {
 				property.Kind = types.KindText

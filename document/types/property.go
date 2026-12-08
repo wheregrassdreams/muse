@@ -66,10 +66,11 @@ func ParsePropertyKind(kind string) PropertyKind {
 
 // Property is one typed value in a PropertySet. Text carries Text, Select and
 // Date values: a date keeps the author's literal spelling rather than being
-// converted to time.Time here. Number and Bool carry the parsed scalar, and
-// List carries multiple values, both for KindList and for a multi-valued
-// Select (a field whose FieldDefinition has Multiple set). Only the field
-// selected by Kind is meaningful.
+// converted to time.Time here. For Number and Checkbox, Text keeps the
+// author's original scalar spelling while Number and Bool carry the parsed
+// value. List carries multiple values, both for KindList and for a
+// multi-valued Select (a field whose FieldDefinition has Multiple set). Only
+// the field selected by Kind is meaningful.
 type Property struct {
 	Key    string
 	Kind   PropertyKind

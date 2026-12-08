@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
@@ -102,8 +102,9 @@ func TestReferenceInspectorTypeEditPreservesBodyAndUndo(t *testing.T) {
 	tt.Type("Article")
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	d := frontmatter.Parse(a.noteEditor().Source())
-	if frontmatter.DocumentType(d) != "Article" || !strings.HasSuffix(a.noteEditor().Source(), src) {
+	properties := document.InspectProperties(a.noteEditor().Source()).Properties
+	typeProperty, ok := properties.Get("type")
+	if !ok || document.DisplayPropertyValue(typeProperty) != "Article" || !strings.HasSuffix(a.noteEditor().Source(), src) {
 		t.Fatalf("type edit damaged document: %q", a.noteEditor().Source())
 	}
 	if !a.noteEditor().Undo() || a.noteEditor().Source() != src {
