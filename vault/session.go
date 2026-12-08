@@ -50,7 +50,9 @@ type queryRequest struct {
 //
 // Session methods are safe for concurrent use. Snapshot returns detached
 // slices. Results is a capacity-one latest-state notification stream; when a
-// consumer falls behind, the older pending notification is replaced. A
+// consumer falls behind, the older pending notification is replaced by the
+// newest one, but its Changed paths and Full flag are folded into the
+// replacement so infrequent polling still observes every changed path. A
 // consumer should call Snapshot after each notification and discard query
 // results whose token is no longer current.
 type Session struct {
@@ -91,6 +93,9 @@ type Session struct {
 	results      chan Result
 	resultsClose bool
 
+	ready     chan struct{}
+	readyOnce sync.Once
+
 	closeOnce sync.Once
 	closeDone chan struct{}
 	closeErr  error
@@ -100,7 +105,8 @@ type Session struct {
 // background. Startup failures are reported in Snapshot.Error and a
 // SessionReady result; independently working capabilities remain available.
 // NewSession rejects an empty root and missing index/catalog factories before
-// starting any work.
+// starting any work. The returned session's Ready channel closes when startup
+// settles.
 func NewSession(root string, deps SessionDependencies) (*Session, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("application/vault: root is required")
@@ -123,6 +129,7 @@ func NewSession(root string, deps SessionDependencies) (*Session, error) {
 		refreshJobs: make(chan struct{}, refreshBufferSize), pending: make(map[string]vaultwatch.Event),
 		searchGate: make(chan struct{}, 1),
 		results:    make(chan Result, resultBufferSize), closeDone: make(chan struct{}),
+		ready: make(chan struct{}),
 	}
 	s.workers.Add(3)
 	go s.queryWorker()
@@ -142,7 +149,10 @@ func (s *Session) Snapshot() Snapshot {
 }
 
 // Results reports state transitions using a latest-only, non-blocking channel.
-// The channel closes after Close has stopped and joined all session workers.
+// When a consumer falls behind, the pending notification is replaced by the
+// newest one, and the replaced notification's Changed paths and Full flag are
+// merged into the replacement. The channel closes after Close has stopped and
+// joined all session workers.
 func (s *Session) Results() <-chan Result {
 	if s == nil {
 		closed := make(chan Result)
@@ -150,6 +160,30 @@ func (s *Session) Results() <-chan Result {
 		return closed
 	}
 	return s.results
+}
+
+// Ready returns a channel that closes once startup has settled, whether it
+// succeeded or failed, or once Close begins. Waiting on it never blocks after
+// that point. A nil session returns an already closed channel.
+func (s *Session) Ready() <-chan struct{} {
+	if s == nil || s.ready == nil {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
+	return s.ready
+}
+
+// markReady publishes startup completion exactly once.
+func (s *Session) markReady() {
+	if s == nil {
+		return
+	}
+	s.readyOnce.Do(func() {
+		if s.ready != nil {
+			close(s.ready)
+		}
+	})
 }
 
 // Query starts a latest-wins search. The active editor source is parsed as a
@@ -749,6 +783,9 @@ func (s *Session) Close() error {
 		s.mu.Unlock()
 		s.cancel()
 		s.opMu.Unlock()
+		// Release Ready waiters even if startup is still blocked: Close is
+		// the session's terminal state. markReady is idempotent.
+		s.markReady()
 		go s.closeResources()
 	})
 	<-s.closeDone
@@ -813,6 +850,10 @@ func (s *Session) closeResources() {
 
 func (s *Session) startup() {
 	defer s.workers.Done()
+	// Startup has settled once this function returns: the session owns its
+	// resources, or it recorded the failure that prevented it. Close also
+	// closes this channel so a wait cannot outlive a canceled session.
+	defer s.markReady()
 	var errs []error
 	var catalogErr error
 	index, err := s.deps.NewIndex(s.root)
@@ -1188,16 +1229,47 @@ func (s *Session) publish(result Result) {
 	}
 	select {
 	case s.results <- result:
+		return
 	default:
-		select {
-		case <-s.results:
-		default:
-		}
-		select {
-		case s.results <- result:
-		default:
+	}
+	// The consumer has not read the pending notification. Replace it, but
+	// carry its change signal forward: a refresh that arrives while another
+	// refresh is unread must not disappear from the latest-only stream. The
+	// newest result keeps its own Kind, Err, Snapshot, and Token.
+	select {
+	case pending := <-s.results:
+		result.Changed = mergeChanged(pending.Changed, result.Changed)
+		result.Full = result.Full || pending.Full
+	default:
+	}
+	select {
+	case s.results <- result:
+	default:
+	}
+}
+
+// mergeChanged concatenates two changed-path sets in first-seen order,
+// removing duplicates. The previous set comes first because those changes
+// happened first.
+func mergeChanged(previous, next []string) []string {
+	if len(previous) == 0 {
+		return next
+	}
+	if len(next) == 0 {
+		return append([]string(nil), previous...)
+	}
+	merged := make([]string, 0, len(previous)+len(next))
+	seen := make(map[string]struct{}, len(previous)+len(next))
+	for _, paths := range [][]string{previous, next} {
+		for _, path := range paths {
+			if _, ok := seen[path]; ok {
+				continue
+			}
+			seen[path] = struct{}{}
+			merged = append(merged, path)
 		}
 	}
+	return merged
 }
 
 func cloneSnapshot(snapshot Snapshot) Snapshot {

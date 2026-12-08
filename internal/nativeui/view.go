@@ -375,31 +375,43 @@ func (a *App) pollVault(c *ui.Context) {
 	}
 	select {
 	case result := <-a.vault.Results():
-		indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
-		a.vaultSnapshot = result.Snapshot
-		if result.Kind == applicationvault.FilesRefreshed {
-			// A picture may have been replaced or a symlink retargeted; the
-			// resolver's short metadata cache must not keep the old answer.
-			images.InvalidateLocalMetadata()
-			// The tree's thumbnails are keyed by content, so the next frame
-			// re-stats them and decodes only what actually changed.
-			if a.thumbnails != nil {
-				a.thumbnails.Invalidate()
-			}
-			a.reconcileRefreshedDocuments(result)
-		}
-		if indexChanged {
-			// Link styles are cached against the index revision, so a new
-			// snapshot has to reach the live editor.
-			a.configureActiveNote(0)
-		}
-		outcome := a.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
-		if outcome.Kind == searchui.OutcomeNavigate {
-			a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
-		}
+		a.applyVaultResult(result)
 		c.After(time.Millisecond)
 	default:
 	}
+}
+
+// applyVaultResult folds one session notification into the shell and reports
+// whether it ran the external-change coordination. The gate is len(Changed)
+// or Full, not Kind: the session's latest-only channel merges the changed
+// paths of any notification it replaces into the newest one, so a refresh can
+// arrive under another Kind. The gate is evaluated once so the coordination
+// cannot run twice for one result.
+func (a *App) applyVaultResult(result applicationvault.Result) bool {
+	indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
+	a.vaultSnapshot = result.Snapshot
+	refresh := len(result.Changed) > 0 || result.Full
+	if refresh {
+		// A picture may have been replaced or a symlink retargeted; the
+		// resolver's short metadata cache must not keep the old answer.
+		images.InvalidateLocalMetadata()
+		// The tree's thumbnails are keyed by content, so the next frame
+		// re-stats them and decodes only what actually changed.
+		if a.thumbnails != nil {
+			a.thumbnails.Invalidate()
+		}
+		a.reconcileRefreshedDocuments(result)
+	}
+	if indexChanged {
+		// Link styles are cached against the index revision, so a new
+		// snapshot has to reach the live editor.
+		a.configureActiveNote(0)
+	}
+	outcome := a.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
+	if outcome.Kind == searchui.OutcomeNavigate {
+		a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
+	}
+	return refresh
 }
 
 // View is the first window's surface. It composes the Explorer, workspace,

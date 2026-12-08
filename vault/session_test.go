@@ -480,3 +480,155 @@ func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
 		t.Fatalf("Body() = %q, want %q", got, want)
 	}
 }
+
+func TestSessionReadyClosesAfterStartupSettles(t *testing.T) {
+	root := t.TempDir()
+	watcher := newSessionTestWatcher()
+	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+
+	select {
+	case <-session.Ready():
+	case <-time.After(8 * time.Second):
+		t.Fatal("Ready() did not close after startup settled")
+	}
+	if !session.Snapshot().Ready {
+		t.Fatalf("startup settled without a ready snapshot: %+v", session.Snapshot())
+	}
+	select {
+	case <-session.Ready():
+	default:
+		t.Fatal("Ready() returned an open channel after it closed once")
+	}
+}
+
+func TestSessionReadyClosesWhenCloseInterruptsStartup(t *testing.T) {
+	root := t.TempDir()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce, releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	defer unblock()
+	session, err := appvault.NewSession(root, appvault.SessionDependencies{
+		NewIndex: func(string) (appvault.IndexPort, error) {
+			enteredOnce.Do(func() { close(entered) })
+			<-release
+			return nil, nil
+		},
+		NewCatalog: func(string) (appvault.CatalogPort, error) { return nil, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("startup did not enter the index factory")
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- session.Close() }()
+	select {
+	case <-session.Ready():
+	case <-time.After(2 * time.Second):
+		unblock()
+		t.Fatal("Ready() stayed open while Close interrupted startup")
+	}
+	unblock()
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close did not finish after startup was released")
+	}
+}
+
+func TestNilSessionReadyIsClosed(t *testing.T) {
+	var session *appvault.Session
+	select {
+	case <-session.Ready():
+	case <-time.After(time.Second):
+		t.Fatal("nil session Ready() blocked")
+	}
+}
+
+// TestSessionResultMergesSlowConsumerChanges leaves the result channel unread
+// across two publications. The one result the consumer finally reads must
+// carry both changed documents and the newest snapshot.
+func TestSessionResultMergesSlowConsumerChanges(t *testing.T) {
+	root := t.TempDir()
+	paths := []string{filepath.Join(root, "a.md"), filepath.Join(root, "b.md")}
+	for index, path := range paths {
+		if err := os.WriteFile(path, []byte(fmt.Sprintf("# Note %d", index)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	watcher := newSessionTestWatcher()
+	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	// Consume startup's notification so the two foreground applications below
+	// are the only results the slow consumer misses.
+	waitResultKind(t, session, appvault.SessionReady)
+
+	if err := session.ApplyActiveDocument(paths[0], "# Alpha\n\n[[b]]"); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.ApplyActiveDocument(paths[1], "# Beta\n\n[[a]]"); err != nil {
+		t.Fatal(err)
+	}
+	latest := session.Snapshot()
+
+	select {
+	case result, ok := <-session.Results():
+		if !ok {
+			t.Fatal("results channel closed before the merged result")
+		}
+		if result.Kind != appvault.ActiveDocumentApplied {
+			t.Fatalf("merged Kind = %v, want the newest ActiveDocumentApplied", result.Kind)
+		}
+		if result.Snapshot.IndexRevision != latest.IndexRevision {
+			t.Fatalf("merged Snapshot revision = %d, want newest %d", result.Snapshot.IndexRevision, latest.IndexRevision)
+		}
+		for _, want := range []string{"a.md", "b.md"} {
+			found := false
+			for _, changed := range result.Changed {
+				if changed == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("merged Changed = %v, missing %q", result.Changed, want)
+			}
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no merged result was published")
+	}
+}
+
+func waitResultKind(t *testing.T, session *appvault.Session, kind appvault.ResultKind) appvault.Result {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case result, ok := <-session.Results():
+			if !ok {
+				t.Fatalf("results channel closed before a %v result", kind)
+			}
+			if result.Kind == kind {
+				return result
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for result kind %v", kind)
+		}
+	}
+}
