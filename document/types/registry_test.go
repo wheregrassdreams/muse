@@ -122,6 +122,149 @@ func TestEditableVisibilityUsesRegisteredAllowlist(t *testing.T) {
 	}
 }
 
+func TestForPathReturnsAnObjectForEveryPath(t *testing.T) {
+	cases := []struct {
+		path   string
+		wantID string
+	}{
+		{"note.md", "markdown"},
+		{"notes/readme.markdown", "markdown"},
+		{"draft.mdx", "markdown"},
+		{"picture.png", "media"},
+		{"favicon.ico", "media"},
+		{"photo.heif", "media"},
+		{"plain.txt", "text"},
+		{"code.rs", "text"},
+		{"README", "text"},
+		{"manual.pdf", Unknown.ID},
+		{"", Unknown.ID},
+		{"dir/", Unknown.ID},
+		{"/", Unknown.ID},
+		{"nested/dir/", Unknown.ID},
+	}
+	for _, tc := range cases {
+		got := ForPath(tc.path)
+		if got == nil {
+			t.Fatalf("ForPath(%q) = nil, want a non-nil type", tc.path)
+		}
+		if got.ID != tc.wantID {
+			t.Errorf("ForPath(%q).ID = %q, want %q", tc.path, got.ID, tc.wantID)
+		}
+	}
+}
+
+func TestForPathDerivesCategoryAndPreview(t *testing.T) {
+	if tp := ForPath("note.md"); !tp.Is(CategoryText) || tp.Category != CategoryText {
+		t.Errorf("markdown type = %+v, want the text category", tp)
+	}
+	if tp := ForPath("picture.png"); !tp.Is(CategoryImage) || tp.Category != CategoryImage {
+		t.Errorf("png type = %+v, want the image category", tp)
+	}
+	if got := ForPath("picture.png").Preview(); got != PreviewImage {
+		t.Errorf("image preview = %v, want %v", got, PreviewImage)
+	}
+	if got := ForPath("note.md").Preview(); got != PreviewNone {
+		t.Errorf("note preview = %v, want %v", got, PreviewNone)
+	}
+	if got := ForPath("manual.pdf").Preview(); got != PreviewNone {
+		t.Errorf("unknown preview = %v, want %v", got, PreviewNone)
+	}
+}
+
+func TestPreviewKindFollowsCategory(t *testing.T) {
+	cases := []struct {
+		name string
+		typ  *Type
+		want PreviewKind
+	}{
+		{"image", &Type{Category: CategoryImage}, PreviewImage},
+		{"audio", &Type{Category: CategoryAudio}, PreviewWaveform},
+		{"video", &Type{Category: CategoryVideo}, PreviewPlayer},
+		{"data previewable", &Type{Category: CategoryData, Previewable: true}, PreviewDocument},
+		{"data plain", &Type{Category: CategoryData}, PreviewNone},
+		{"text", &Type{Category: CategoryText}, PreviewNone},
+	}
+	for _, tc := range cases {
+		if got := tc.typ.Preview(); got != tc.want {
+			t.Errorf("%s: Preview() = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if got := PreviewWaveform.String(); got != "waveform" {
+		t.Errorf("PreviewWaveform.String() = %q, want waveform", got)
+	}
+}
+
+func TestUnknownIsTheReadOnlyEmptyObject(t *testing.T) {
+	if Unknown == nil {
+		t.Fatal("Unknown is nil")
+	}
+	if Unknown.ID != "unknown" || Unknown.Name != "File" || Unknown.Icon != "file" || Unknown.Category != CategoryData {
+		t.Errorf("Unknown = %+v, want the file empty object", Unknown)
+	}
+	if !Unknown.IsUnknown() || Unknown.CanEdit() || Unknown.IsMedia() || Unknown.IndexesText() {
+		t.Errorf("Unknown capabilities = unknown:%v edit:%v media:%v text:%v, want true/false/false/false",
+			Unknown.IsUnknown(), Unknown.CanEdit(), Unknown.IsMedia(), Unknown.IndexesText())
+	}
+	if got := Unknown.Preview(); got != PreviewNone {
+		t.Errorf("Unknown.Preview() = %v, want %v", got, PreviewNone)
+	}
+}
+
+func TestUnknownIsNotRegistered(t *testing.T) {
+	for _, tp := range builtins.Types() {
+		if tp.ID == Unknown.ID {
+			t.Fatalf("Unknown appears in Types(): %+v", tp)
+		}
+	}
+	if _, ok := builtins.ByID(Unknown.ID); ok {
+		t.Fatal("Unknown resolved through ByID")
+	}
+	if len(Unknown.Extensions) != 0 {
+		t.Errorf("Unknown claims extensions %v, want none", Unknown.Extensions)
+	}
+}
+
+func TestTypeSemanticMethodsAreNilSafe(t *testing.T) {
+	var tp *Type
+	if tp.Is(CategoryText) {
+		t.Error("nil.Is(CategoryText) = true, want false")
+	}
+	if tp.IsMedia() || tp.CanEdit() || tp.IndexesText() {
+		t.Error("nil type reported a capability")
+	}
+	if !tp.IsUnknown() {
+		t.Error("nil.IsUnknown() = false, want true")
+	}
+	if got := tp.Preview(); got != PreviewNone {
+		t.Errorf("nil.Preview() = %v, want %v", got, PreviewNone)
+	}
+}
+
+func TestIsAcceptsSeveralCategories(t *testing.T) {
+	tp := ForPath("note.md")
+	if !tp.Is(CategoryImage, CategoryText) {
+		t.Error("Is did not match the second category")
+	}
+	if tp.Is(CategoryImage, CategoryVideo) {
+		t.Error("Is matched an unrelated category")
+	}
+}
+
+func TestTypeOfPathKeepsItsNilContract(t *testing.T) {
+	if tp := TypeOfPath("manual.pdf"); tp != nil {
+		t.Errorf("TypeOfPath(pdf) = %+v, want nil", tp)
+	}
+	if tp := TypeOfPath("archive.zip"); tp != nil {
+		t.Errorf("TypeOfPath(zip) = %+v, want nil", tp)
+	}
+	if tp := TypeOfPath("note.md"); tp == nil || tp.ID != "markdown" {
+		t.Errorf("TypeOfPath(md) = %+v, want markdown", tp)
+	}
+	if tp := TypeOfPath("unknown.unknownext"); tp == nil || tp.ID != "text" {
+		t.Errorf("TypeOfPath(unknown text ext) = %+v, want the text fallback", tp)
+	}
+}
+
 func TestImageExtensionsAreSharedWithPathClassification(t *testing.T) {
 	for _, ext := range ImageExtensions() {
 		if !IsImagePath("image" + ext) {

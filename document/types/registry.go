@@ -69,6 +69,106 @@ type Type struct {
 	Embeddable bool
 }
 
+// Unknown is the empty type object returned when a path names no file type the
+// registry knows: a known-binary format no type claims, an empty path, or a
+// directory. It is a read-only sentinel and is deliberately not registered, so
+// it never appears in Types, Lookup or EditableExtensions. Every path lookup
+// returns a non-nil object, and Unknown is what lets callers stop writing
+// extension switches and nil checks.
+var Unknown = &Type{
+	ID:       "unknown",
+	Name:     "File",
+	Category: CategoryData,
+	Icon:     "file",
+}
+
+// PreviewKind is the coarse preview strategy a type asks the UI to draw. It is
+// derived from Category and Previewable instead of stored on Type, so adding a
+// preview strategy never changes the registration surface.
+type PreviewKind uint8
+
+const (
+	// PreviewNone means the type has no close-look presentation of its own.
+	PreviewNone PreviewKind = iota
+	// PreviewImage is the zoom/pan/fit picture overlay.
+	PreviewImage
+	// PreviewWaveform is the audio waveform scrubber.
+	PreviewWaveform
+	// PreviewPlayer is the video player.
+	PreviewPlayer
+	// PreviewDocument is the paginated or rendered document view.
+	PreviewDocument
+)
+
+// String returns the stable spelling used by tests and diagnostics.
+func (k PreviewKind) String() string {
+	switch k {
+	case PreviewImage:
+		return "image"
+	case PreviewWaveform:
+		return "waveform"
+	case PreviewPlayer:
+		return "player"
+	case PreviewDocument:
+		return "document"
+	default:
+		return "none"
+	}
+}
+
+// Is reports whether the type's category is one of categories. It is the
+// replacement for comparing Category at each call site. A nil type belongs to
+// none of them.
+func (t *Type) Is(categories ...Category) bool {
+	if t == nil {
+		return false
+	}
+	for _, category := range categories {
+		if t.Category == category {
+			return true
+		}
+	}
+	return false
+}
+
+// IsMedia reports whether the type opens on the media surface: the page shows
+// the file's own content rather than the text editor.
+func (t *Type) IsMedia() bool { return t != nil && t.Surface == MediaSurface }
+
+// IsUnknown reports whether the type is the empty object. A nil type is
+// treated as unknown so a lookup that forgot the empty-object entry still
+// answers the predicate rather than panicking.
+func (t *Type) IsUnknown() bool { return t == nil || t.ID == Unknown.ID }
+
+// CanEdit reports whether the type can be edited and written back.
+func (t *Type) CanEdit() bool { return t != nil && t.Editable }
+
+// IndexesText reports whether the type's content takes part in full-text
+// indexing. Binary categories stay out.
+func (t *Type) IndexesText() bool { return t.Is(CategoryText) }
+
+// Preview returns the close-look strategy for the type. Category chooses the
+// strategy; data only previews as a document when the type declares
+// Previewable, so an unclaimed file stays without a preview.
+func (t *Type) Preview() PreviewKind {
+	if t == nil {
+		return PreviewNone
+	}
+	switch t.Category {
+	case CategoryImage:
+		return PreviewImage
+	case CategoryAudio:
+		return PreviewWaveform
+	case CategoryVideo:
+		return PreviewPlayer
+	case CategoryData:
+		if t.Previewable {
+			return PreviewDocument
+		}
+	}
+	return PreviewNone
+}
+
 // Registry resolves extensions and paths to a Type.
 type Registry struct {
 	byExt map[string]*Type
@@ -335,6 +435,23 @@ func TypeOfPath(path string) *Type {
 	t, ok := builtins.Lookup(filepath.Ext(path))
 	if !ok {
 		return nil
+	}
+	return t
+}
+
+// ForPath resolves a path to its type and always returns a non-nil object. An
+// empty path or a path ending in a separator names a directory, not a file, so
+// it resolves to Unknown. An extension no type claims also resolves to
+// Unknown, while an unknown but text-shaped extension keeps Lookup's
+// plain-text fallback. TypeOfPath stays the nil-returning entry point for
+// callers that must distinguish "no type" from the empty object.
+func ForPath(path string) *Type {
+	if path == "" || strings.HasSuffix(path, "/") {
+		return Unknown
+	}
+	t, ok := builtins.Lookup(filepath.Ext(path))
+	if !ok || t == nil {
+		return Unknown
 	}
 	return t
 }
