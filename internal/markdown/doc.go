@@ -7,7 +7,7 @@ import (
 	editormath "github.com/wheregrassdreams/muse-editor/markdown/math"
 	"github.com/wheregrassdreams/muse-editor/markdown/render"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/typography"
+	"github.com/wheregrassdreams/tarn/internal/typography"
 )
 
 type Kind = syntax.Kind

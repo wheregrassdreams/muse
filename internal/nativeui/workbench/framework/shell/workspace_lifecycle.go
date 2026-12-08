@@ -3,7 +3,7 @@ package shell
 import (
 	"errors"
 
-	domain "muse/workspace"
+	domain "github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 type RestoreHost interface {

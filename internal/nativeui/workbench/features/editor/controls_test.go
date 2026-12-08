@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func controlDoc() string {
@@ -113,7 +113,7 @@ func pressCodeLabel(h *harness) bool {
 	if l == nil {
 		return false
 	}
-	name := l.language() + " · " + locales.EditorSourceAction()
+	name := l.language() + " · " + i18n.EditorSourceAction()
 	r, ok := h.tt.Find(name)
 	if !ok {
 		return false
@@ -158,9 +158,9 @@ func pressDiagram(h *harness) bool {
 	if mermaidLeaf(h) == nil {
 		return false
 	}
-	label := "mermaid · " + locales.EditorSourceAction()
+	label := "mermaid · " + i18n.EditorSourceAction()
 	if h.e.sourceOpen(mermaidLeaf(h)) {
-		label = "mermaid · " + locales.EditorChartAction()
+		label = "mermaid · " + i18n.EditorChartAction()
 	}
 	r, ok := h.tt.Find(label)
 	if !ok {
@@ -183,7 +183,7 @@ func pressTableTag(h *harness) bool {
 	}
 	h.tt.Move(l.x+40, l.y+20-h.e.scroll.Y)
 	h.frame()
-	r, ok := h.tt.Find(locales.EditorSourceAction())
+	r, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		return false
 	}
@@ -201,7 +201,7 @@ func pictureSourceAction(h *harness, p *leaf) (ui.Rect, bool) {
 		}
 		h.tt.Move(hit.box.X+hit.box.W/2, hit.box.Y+hit.box.H/2-h.e.scroll.Y)
 		h.frame()
-		return h.tt.Find(locales.EditorSourceAction())
+		return h.tt.Find(i18n.EditorSourceAction())
 	}
 	return ui.Rect{}, false
 }

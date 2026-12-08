@@ -4,10 +4,10 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo"
-	applicationagent "muse/agent"
-	"muse/config"
-	"muse/locales"
-	appearance "muse/theme"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // AssistantSettingsPort is the narrow feature API used by settings to edit
@@ -139,7 +139,7 @@ func (a *NativeAdapter) ViewModel() ViewModel {
 			APIKey: settings.APIKey, Model: settings.Model, SystemPrompt: settings.System,
 			Capabilities:    Capabilities{Browse: settings.Tools.Browse, Edit: settings.Tools.Edit, Manage: settings.Tools.Manage},
 			AvailableModels: models, ModelsLoading: catalog.Loading, ModelsError: catalog.Error,
-			SettingsPath: a.ports.SettingsPath, CapabilitiesDetail: locales.AiCapabilitiesDetail(),
+			SettingsPath: a.ports.SettingsPath, CapabilitiesDetail: i18n.AiCapabilitiesDetail(),
 		}
 	}
 	return ViewModel{Appearance: runtime.Appearance, Editor: runtime.Editor, Assistant: assistant}
@@ -253,13 +253,13 @@ func (a *NativeAdapter) Dispatch(action Action) {
 		}
 	case SaveAssistant:
 		if a.ports.Assistant == nil {
-			a.notify(locales.CommonSaveFailed("assistant settings are unavailable"))
+			a.notify(i18n.CommonSaveFailed("assistant settings are unavailable"))
 			return
 		}
 		if err := a.ports.Assistant.SaveSettings(); err != nil {
-			a.notify(locales.CommonSaveFailed(err.Error()))
+			a.notify(i18n.CommonSaveFailed(err.Error()))
 		} else {
-			a.notify(locales.AiModelSettingsSaved())
+			a.notify(i18n.AiModelSettingsSaved())
 		}
 	}
 	if a.ports.Invalidate != nil {
@@ -299,7 +299,7 @@ func (a *NativeAdapter) dispatchAssistant(action Action) {
 	a.ports.Assistant.SetSettings(settings)
 	if action.Kind == ProviderChanged || action.Kind == CapabilityChanged {
 		if err := a.ports.Assistant.SaveSettings(); err != nil {
-			a.notify(locales.CommonSaveFailed(err.Error()))
+			a.notify(i18n.CommonSaveFailed(err.Error()))
 		}
 	}
 }
@@ -309,14 +309,14 @@ func (a *NativeAdapter) persistPreferences() {
 		return
 	}
 	if err := a.ports.Configuration.SavePreferences(config.NormalizePreferences(a.preferences)); err != nil {
-		a.notify(locales.CommonSettingSaveError(err.Error()))
+		a.notify(i18n.CommonSettingSaveError(err.Error()))
 	}
 }
 
 func (a *NativeAdapter) persistEditor() {
 	if a.ports.Configuration != nil {
 		if err := a.ports.Configuration.SaveEditorSettings(config.NormalizeEditorSettings(a.editor)); err != nil {
-			a.notify(locales.CommonSettingSaveError(err.Error()))
+			a.notify(i18n.CommonSettingSaveError(err.Error()))
 		}
 	}
 	if a.ports.ApplyEditor != nil {

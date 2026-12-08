@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	vaultmigration "muse/vault/migration"
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultmigration "github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 type fakeVault struct {

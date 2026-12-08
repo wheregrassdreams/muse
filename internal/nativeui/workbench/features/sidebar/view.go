@@ -15,16 +15,16 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/chrome"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/reveal"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/chrome"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // Collection is one clickable organisational row: a built-in collection or a
@@ -188,23 +188,23 @@ func DefaultLabels() Labels {
 		Types:                "Types",
 		Folders:              "Folders",
 		EmptyTree:            "No folders yet",
-		Search:               locales.MenuSearchWorkspace(),
-		New:                  locales.DocumentNew(),
-		NewMenu:              locales.MenuNew(),
-		SwitchVault:          locales.MenuOpenFolder(),
-		Settings:             locales.SettingsTitle(),
-		AI:                   locales.AiAssistant(),
-		NewNote:              locales.DocumentNew(),
-		NewFolder:            locales.FilesNewFolderMenu(),
-		Collapse:             locales.FilesCollapseMenu(),
+		Search:               i18n.MenuSearchWorkspace(),
+		New:                  i18n.DocumentNew(),
+		NewMenu:              i18n.MenuNew(),
+		SwitchVault:          i18n.MenuOpenFolder(),
+		Settings:             i18n.SettingsTitle(),
+		AI:                   i18n.AiAssistant(),
+		NewNote:              i18n.DocumentNew(),
+		NewFolder:            i18n.FilesNewFolderMenu(),
+		Collapse:             i18n.FilesCollapseMenu(),
 		Expand:               "Expand",
-		OpenFolder:           locales.MenuOpenFolder(),
-		OpenFile:             locales.CommonOpenFile(),
-		Outline:              locales.MenuOutline(),
-		Trash:                locales.CommonMoveToTrash(),
-		TypeChangeIcon:       locales.SidebarTypeChangeIcon(),
-		TypeRename:           locales.SidebarTypeRename(),
-		TypeRenameEverywhere: locales.SidebarTypeRenameEverywhere(),
+		OpenFolder:           i18n.MenuOpenFolder(),
+		OpenFile:             i18n.CommonOpenFile(),
+		Outline:              i18n.MenuOutline(),
+		Trash:                i18n.CommonMoveToTrash(),
+		TypeChangeIcon:       i18n.SidebarTypeChangeIcon(),
+		TypeRename:           i18n.SidebarTypeRename(),
+		TypeRenameEverywhere: i18n.SidebarTypeRenameEverywhere(),
 	}
 }
 
@@ -699,7 +699,7 @@ func logo(c *ui.Context, dark bool) ui.Rect {
 
 func appName(name string) string {
 	if name == "" {
-		return "Muse"
+		return "Tarn"
 	}
 	return name
 }
@@ -723,7 +723,7 @@ func vaultRenameField(c *ui.Context, rename *RenameEdit, textWidth, maxWidth flo
 	const bleed float32 = brandGap
 	width := min(textWidth+2*bleed, maxWidth+bleed)
 	return inlineRenameField(c, inlineRename{
-		Edit: rename, Label: locales.FilesRenameTitle(),
+		Edit: rename, Label: i18n.FilesRenameTitle(),
 		Size: brandTypeSize, Weight: 500, Ink: theme.SidebarText(dark),
 		MaxLength: maxVaultNameRunes,
 		Height:    brandPillH - 2*inlineRenameInset,
@@ -830,7 +830,7 @@ func vaultMenuItems(menu *ui.Menu, model ViewModel, labels Labels, dispatch func
 	if model.VaultName != "" {
 		menu.Item(model.VaultName).Disabled(true)
 		menu.Separator()
-		if menu.Item(locales.FilesRenameTitle()).Chosen() {
+		if menu.Item(i18n.FilesRenameTitle()).Chosen() {
 			emit(dispatch, Action{Kind: RenameVault})
 		}
 		menu.Separator()
@@ -1419,7 +1419,7 @@ func treeRenameRow(c *ui.Context, row TreeRow, rename *RenameEdit, labels Labels
 		drawFolderIcon(c, line, row, iconInk)
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
 			inlineRenameField(c, inlineRename{
-				Edit: rename, Label: locales.FilesRenameTitle(),
+				Edit: rename, Label: i18n.FilesRenameTitle(),
 				Size: sidebarTypeSize, Weight: weight, Ink: ink,
 				MaxLength: maxTreeNameRunes,
 				Height:    rowHeight - 2*inlineRenameInset,
@@ -1572,38 +1572,38 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 	}
 	line.ContextMenu(func(m *ui.Menu) {
 		if row.Directory {
-			fold := locales.CommonExpand()
+			fold := i18n.CommonExpand()
 			if row.Expanded {
-				fold = locales.CommonCollapse()
+				fold = i18n.CommonCollapse()
 			}
 			if m.Item(fold).Chosen() {
 				emit(dispatch, Action{Kind: ToggleFolder, Path: row.Path})
 			}
 			m.Separator()
-			if m.Item(locales.DocumentNew()).Chosen() {
+			if m.Item(i18n.DocumentNew()).Chosen() {
 				emit(dispatch, Action{Kind: NewNoteIn, Path: row.Path})
 			}
-			if m.Item(locales.FilesNewFolderMenu()).Chosen() {
+			if m.Item(i18n.FilesNewFolderMenu()).Chosen() {
 				emit(dispatch, Action{Kind: NewFolderIn, Path: row.Path})
 			}
 		} else {
-			if m.Item(locales.CommonOpen()).Chosen() {
+			if m.Item(i18n.CommonOpen()).Chosen() {
 				emit(dispatch, Action{Kind: OpenNote, Path: row.Path})
 			}
 		}
 		// The name edits where it is, so the menu opens the row rather than a
 		// dialog: the row stays put and its label becomes the field.
 		m.Separator()
-		if m.Item(locales.FilesRenameTitle()).Chosen() {
+		if m.Item(i18n.FilesRenameTitle()).Chosen() {
 			emit(dispatch, Action{Kind: RenameTreeRow, Path: row.Path})
 		}
 		moveToMenu(m, row.Path, row.Directory, moveFolders, dispatch)
 		m.Separator()
 		// A folder is a place, not a target: it has no link to copy.
-		if !row.Directory && m.Item(locales.CommonCopyLink()).Chosen() {
+		if !row.Directory && m.Item(i18n.CommonCopyLink()).Chosen() {
 			emit(dispatch, Action{Kind: CopyLink, Path: row.Path, Label: title})
 		}
-		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
+		if m.Item(i18n.DocumentCopyPathMenu()).Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, Path: row.Path})
 		}
 		// Host commands (the icon picker today) follow the row's own items.
@@ -1617,7 +1617,7 @@ func treeRow(c *ui.Context, row TreeRow, rowIdx int, drop *DropState, moveFolder
 		// Trash stays the last item: it takes the row away, so it must not sit
 		// between the commands that still act on it.
 		m.Separator()
-		if m.Item(locales.CommonMoveToTrash()).Danger().Chosen() {
+		if m.Item(i18n.CommonMoveToTrash()).Danger().Chosen() {
 			emit(dispatch, Action{Kind: Trash, Path: row.Path})
 		}
 	})
@@ -1749,11 +1749,11 @@ func moveToMenu(m *ui.Menu, rowPath string, directory bool, moveFolders func() [
 	if len(targets) == 0 {
 		return
 	}
-	m.Submenu(locales.CommonMoveTo(), func(sub *ui.Menu) {
+	m.Submenu(i18n.CommonMoveTo(), func(sub *ui.Menu) {
 		for _, target := range targets {
 			label := target
 			if target == "" {
-				label = locales.CommonVaultRoot()
+				label = i18n.CommonVaultRoot()
 			}
 			item := sub.Item(label).Disabled(target == parent)
 			if item.Chosen() && target != parent {

@@ -19,7 +19,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	render "muse/nativeui/workbench/features/editor/render"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // DocPoint is a point in a document's own coordinates: y grows down the

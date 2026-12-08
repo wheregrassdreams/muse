@@ -6,9 +6,9 @@ import (
 	"context"
 	"errors"
 
-	"muse/document/types"
-	"muse/search/fields"
-	"muse/search/rank"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/fields"
+	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
 // Document is a disk snapshot or a query-time overlay. ID is stable across

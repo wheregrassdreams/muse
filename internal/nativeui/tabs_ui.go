@@ -3,12 +3,12 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/nativeui/workbench/features/tabs"
-	"muse/theme"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // renderTabsBar projects the durable workspace tabs onto the frame's strip.
@@ -191,17 +191,17 @@ func (a *App) tabMoreItems(activeTab workspace.TabID) []tabs.MenuItem {
 	items := make([]tabs.MenuItem, 0, 8)
 	if !a.imageDocumentOpen() {
 		items = append(items,
-			tabs.MenuItem{ID: "save", Label: locales.MenuSave(), Enabled: true},
-			tabs.MenuItem{ID: "export-md", Label: locales.DocumentExportMarkdown(), Enabled: true},
-			tabs.MenuItem{ID: "export-html", Label: locales.DocumentExportHTML(), Enabled: true},
-			tabs.MenuItem{ID: "export-pdf", Label: locales.DocumentExportPDF(), Enabled: true},
+			tabs.MenuItem{ID: "save", Label: i18n.MenuSave(), Enabled: true},
+			tabs.MenuItem{ID: "export-md", Label: i18n.DocumentExportMarkdown(), Enabled: true},
+			tabs.MenuItem{ID: "export-html", Label: i18n.DocumentExportHTML(), Enabled: true},
+			tabs.MenuItem{ID: "export-pdf", Label: i18n.DocumentExportPDF(), Enabled: true},
 		)
 	}
 	return append(items,
-		tabs.MenuItem{ID: "copy-path", Label: locales.DocumentCopyPathMenu(), Enabled: true},
-		tabs.MenuItem{ID: "properties", Label: locales.DocumentInfo(), Enabled: true},
-		tabs.MenuItem{ID: "home", Label: locales.CollectionHome(), Enabled: true},
-		tabs.MenuItem{ID: "close", Label: locales.CommonClose(), Enabled: activeTab != ""},
+		tabs.MenuItem{ID: "copy-path", Label: i18n.DocumentCopyPathMenu(), Enabled: true},
+		tabs.MenuItem{ID: "properties", Label: i18n.DocumentInfo(), Enabled: true},
+		tabs.MenuItem{ID: "home", Label: i18n.CollectionHome(), Enabled: true},
+		tabs.MenuItem{ID: "close", Label: i18n.CommonClose(), Enabled: activeTab != ""},
 	)
 }
 

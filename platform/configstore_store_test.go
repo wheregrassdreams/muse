@@ -7,16 +7,16 @@ import (
 	"reflect"
 	"testing"
 
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 func TestNewUsesMuseConfigDirThenStandardMuseDirectory(t *testing.T) {
 	custom := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", custom)
+	t.Setenv("TARN_CONFIG_DIR", custom)
 	if got := NewConfigStore().Root(); got != custom {
-		t.Fatalf("MUSE_CONFIG_DIR root = %q, want %q", got, custom)
+		t.Fatalf("TARN_CONFIG_DIR root = %q, want %q", got, custom)
 	}
-	t.Setenv("MUSE_CONFIG_DIR", "")
+	t.Setenv("TARN_CONFIG_DIR", "")
 	base, err := os.UserConfigDir()
 	if err != nil {
 		base = os.TempDir()

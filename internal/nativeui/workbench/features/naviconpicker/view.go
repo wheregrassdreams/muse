@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
-	"muse/nativeui/workbench/framework/wheelscope"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 const (
@@ -68,24 +68,24 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		Shadow(0, 14, 34, -4, ui.RGBA(0, 0, 0, 0.22))
 	root.Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.IconPickerTitle()).FontSize(14).FontWeight(650)
+			ui.Text(c, i18n.IconPickerTitle()).FontSize(14).FontWeight(650)
 			ui.Spacer(c)
 			ui.Text(c, editedName(model)).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-			if ui.Button(c, locales.CommonClose()).Clicked() {
+			if ui.Button(c, i18n.CommonClose()).Clicked() {
 				dispatchAction(dispatch, Action{Kind: Close})
 			}
 		})
 		before := model.Query
 		query := before
-		ui.TextInput(c, &query).Placeholder(locales.IconPickerSearchPlaceholder()).Label(locales.IconPickerSearch()).AutoFocus()
+		ui.TextInput(c, &query).Placeholder(i18n.IconPickerSearchPlaceholder()).Label(i18n.IconPickerSearch()).AutoFocus()
 		if query != before {
 			dispatchAction(dispatch, Action{Kind: QueryChanged, Query: query})
 		}
-		countLabel := locales.IconPickerAllIcons()
+		countLabel := i18n.IconPickerAllIcons()
 		if query != "" {
-			countLabel = locales.IconPickerResults()
+			countLabel = i18n.IconPickerResults()
 		}
-		ui.Text(c, locales.IconPickerResultCount(countLabel, len(model.Results))).FontSize(10).TextColor(t.TextMuted)
+		ui.Text(c, i18n.IconPickerResultCount(countLabel, len(model.Results))).FontSize(10).TextColor(t.TextMuted)
 		rows := (len(model.Results) + columns - 1) / columns
 		firstRow := max(int(scroll.Y/rowHeight)-1, 0)
 		lastRow := min(firstRow+visibleRows+2, rows)
@@ -128,15 +128,15 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			})
 		})
 		if model.Loading {
-			ui.Text(c, locales.IconPickerLoading()).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, i18n.IconPickerLoading()).FontSize(10).TextColor(t.TextMuted)
 		} else if len(model.Results) == 0 {
-			ui.Text(c, locales.IconPickerNoMatch()).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, i18n.IconPickerNoMatch()).FontSize(10).TextColor(t.TextMuted)
 		}
 		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.CommonRestoreDefaultIcon()).Clicked() {
+			if ui.Button(c, i18n.CommonRestoreDefaultIcon()).Clicked() {
 				dispatchAction(dispatch, Action{Kind: RestoreDefault})
 			}
-			if ui.Button(c, locales.CommonCancel()).Clicked() {
+			if ui.Button(c, i18n.CommonCancel()).Clicked() {
 				dispatchAction(dispatch, Action{Kind: Close})
 			}
 		})

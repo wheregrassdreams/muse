@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // summaryRow runs the metadata row inset from the window's own edge, as it
@@ -39,7 +39,7 @@ func TestMetadataRowIsCompactWithClickableControls(t *testing.T) {
 	if rect.H != MetadataRowHeight {
 		t.Fatalf("metadata row is %.1f high, want %v", rect.H, MetadataRowHeight)
 	}
-	for _, label := range []string{locales.PropertyViewBacklinks(), locales.PropertyEditLabel("status")} {
+	for _, label := range []string{i18n.PropertyViewBacklinks(), i18n.PropertyEditLabel("status")} {
 		box, ok := tester.Find(label)
 		if !ok {
 			t.Fatalf("%q is missing; texts=%v", label, tester.Texts())
@@ -57,7 +57,7 @@ func TestMetadataRowHitAreaGrowsPastTheRow(t *testing.T) {
 	var actions []Action
 	model := ViewModel{DocumentType: "Project", BacklinkCount: 2}
 	tester, _, rect := summaryRow(t, model, func(action Action) { actions = append(actions, action) })
-	back, ok := tester.Find(locales.PropertyViewBacklinks())
+	back, ok := tester.Find(i18n.PropertyViewBacklinks())
 	if !ok {
 		t.Fatalf("the backlink button is missing; texts=%v", tester.Texts())
 	}

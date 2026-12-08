@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestCaptureSelection writes a selected paragraph at 2x in both appearances,

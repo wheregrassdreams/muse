@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 func TestInlineMathPreview(t *testing.T) {

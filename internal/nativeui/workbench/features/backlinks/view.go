@@ -2,9 +2,9 @@ package backlinks
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
 )
 
 // backdropAlpha is the sheet's scrim. There is no backdrop token in the
@@ -45,13 +45,13 @@ func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
 	}
 	frame := pickerui.Frame{
 		Header: &pickerui.Header{
-			Title:   locales.VaultBacklinksTitle(),
+			Title:   i18n.VaultBacklinksTitle(),
 			OnClose: func() { dispatch(Action{Kind: Dismiss}) },
 		},
 		Footer: pickerui.Footer{
-			Move:  locales.SearchKeyNavigate(),
-			Open:  locales.SearchKeyOpen(),
-			Close: locales.SearchKeyClose(),
+			Move:  i18n.SearchKeyNavigate(),
+			Open:  i18n.SearchKeyOpen(),
+			Close: i18n.SearchKeyClose(),
 		},
 		Height:   pickerui.DefaultHeight,
 		Selected: model.Selected,
@@ -67,13 +67,13 @@ func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
 			For: func(index int) pickerui.PreviewCard {
 				return previewCard(model, index, dispatch)
 			},
-			Empty: locales.VaultNoBacklinks(),
+			Empty: i18n.VaultNoBacklinks(),
 		}
 	}
 	if model.Ready && len(model.Incoming) > 0 {
 		index := model.Selected
 		frame.Action = &pickerui.Action{
-			Label: locales.CommonOpen(),
+			Label: i18n.CommonOpen(),
 			Run:   func() { open(index) },
 		}
 	}
@@ -82,19 +82,19 @@ func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
 
 func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
-		Eyebrow: locales.VaultLinksToHere(),
+		Eyebrow: i18n.VaultLinksToHere(),
 		Count:   len(model.Incoming),
 	}
 	if !model.Ready {
 		section.Empty = func(c *ui.Context) {
-			emptyNotice(c, componenticons.Clock(), locales.VaultIndexBuildingShort())
+			emptyNotice(c, componenticons.Clock(), i18n.VaultIndexBuildingShort())
 		}
 		return section
 	}
 	if len(model.Incoming) == 0 {
-		text := locales.VaultNoBacklinks()
+		text := i18n.VaultNoBacklinks()
 		if model.Busy {
-			text = locales.VaultFindingBacklinks()
+			text = i18n.VaultFindingBacklinks()
 		}
 		section.Empty = func(c *ui.Context) {
 			emptyNotice(c, componenticons.Link(), text)
@@ -111,7 +111,7 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 			Count:   link.Count,
 			// The row's heard name stays the full source, which is also how
 			// the integration tests find it.
-			Label: locales.VaultBacklinkSourceLabel(link.Source),
+			Label: i18n.VaultBacklinkSourceLabel(link.Source),
 			OnClick: func() {
 				dispatch(Action{Kind: OpenSource, Path: link.Source, Offset: link.Start})
 			},
@@ -123,7 +123,7 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 
 func outgoingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
-		Eyebrow: locales.VaultOutgoingLinks(),
+		Eyebrow: i18n.VaultOutgoingLinks(),
 		Count:   len(model.Outgoing),
 		// Links in this note are actions, not candidates: the selection and
 		// the preview belong to the incoming list.
@@ -136,7 +136,7 @@ func outgoingSection(model Model, dispatch func(Action)) pickerui.Section {
 			Glyph:   glyphFor(link.Target),
 			Title:   name,
 			Caption: dir,
-			Label:   locales.VaultOpenLinkLabel(link.Target),
+			Label:   i18n.VaultOpenLinkLabel(link.Target),
 			OnClick: func() { dispatch(Action{Kind: OpenTarget, Target: link.Target}) },
 		})
 	}
@@ -155,7 +155,7 @@ func previewCard(model Model, index int, dispatch func(Action)) pickerui.Preview
 		Title:   name,
 		Caption: typeLabel(link.Source) + " · " + link.Source,
 		Action: &pickerui.Action{
-			Label: locales.CommonOpen(),
+			Label: i18n.CommonOpen(),
 			Run: func() {
 				dispatch(Action{Kind: OpenSource, Path: link.Source, Offset: link.Start})
 			},

@@ -4,7 +4,7 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
 )
 
 // productionHistorySnapshot contains only feature-owned state that must move

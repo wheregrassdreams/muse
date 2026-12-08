@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // draw paints the laid-out table into rect, which is the content box in

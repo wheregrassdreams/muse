@@ -10,9 +10,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // writeTypedNote writes a root note whose frontmatter names typ.
@@ -55,7 +55,7 @@ func typeDisplayFixture(t *testing.T) (app *App, tester *ui.Tester, cacheDir str
 func openTypeIconPicker(t *testing.T, app *App, tester *ui.Tester, row string) {
 	t.Helper()
 	rightClickTreeRow(t, tester, row)
-	if err := tester.ChooseMenuItem(locales.SidebarTypeChangeIcon()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeChangeIcon()); err != nil {
 		t.Fatalf("open the type icon picker: %v", err)
 	}
 	for i := 0; i < 100; i++ {
@@ -113,7 +113,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	if snapshot.Path != "type:project" || snapshot.Title != "Project" {
 		t.Fatalf("picker edits %q (%q), want the type's own store key and label", snapshot.Path, snapshot.Title)
 	}
-	if err := tester.Click(locales.IconPickerSearch()); err != nil {
+	if err := tester.Click(i18n.IconPickerSearch()); err != nil {
 		t.Fatalf("focus the icon search: %v", err)
 	}
 	tester.Type("bookmark")
@@ -188,10 +188,10 @@ func TestTypeRowRenameChangesTheLabelNotTheType(t *testing.T) {
 	}
 
 	rightClickTreeRow(t, tester, "Project")
-	if err := tester.ChooseMenuItem(locales.SidebarTypeRename()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeRename()); err != nil {
 		t.Fatalf("start the rename: %v", err)
 	}
-	field, ok := tester.Access(locales.SidebarTypeRename())
+	field, ok := tester.Access(i18n.SidebarTypeRename())
 	if !ok || field.Value != "Project" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want the row's own label focused", field, ok)
 	}
@@ -238,7 +238,7 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 	app, tester, _ := typeDisplayFixture(t)
 
 	rightClickTreeRow(t, tester, "Project")
-	if err := tester.ChooseMenuItem(locales.SidebarTypeRename()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeRename()); err != nil {
 		t.Fatalf("start the rename: %v", err)
 	}
 	tester.Key(ui.Cmd, ui.KeyA)
@@ -253,7 +253,7 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 	}
 
 	rightClickTreeRow(t, tester, "Project")
-	if err := tester.ChooseMenuItem(locales.SidebarTypeRename()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeRename()); err != nil {
 		t.Fatalf("start the rename again: %v", err)
 	}
 	tester.Key(ui.Cmd, ui.KeyA)

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"muse/document/frontmatter"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // DocumentKind is what a projection describes. The panel renders the model it
@@ -115,7 +115,7 @@ func ProjectViewModel(input ProjectionInput) ViewModel {
 	}
 	if input.LastOpened != "" {
 		model.HiddenFields = append(model.HiddenFields, Field{
-			Key: "system-last-opened", Label: locales.PropertyLastOpenedDate(), Value: input.LastOpened,
+			Key: "system-last-opened", Label: i18n.PropertyLastOpenedDate(), Value: input.LastOpened,
 			DisplayValue: input.LastOpened, Kind: Date, System: true,
 		})
 	}
@@ -170,20 +170,20 @@ func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
 		})
 	}
 	facts := input.Facts
-	add("media-name", locales.PropertyFileName(), filepath.Base(facts.Path), "file-text", Text)
+	add("media-name", i18n.PropertyFileName(), filepath.Base(facts.Path), "file-text", Text)
 	if facts.Width > 0 && facts.Height > 0 {
-		add("media-dimensions", locales.PropertyDimensions(),
+		add("media-dimensions", i18n.PropertyDimensions(),
 			fmt.Sprintf("%d × %d", facts.Width, facts.Height), "image", Text)
 	}
-	add("media-format", locales.PropertyFormat(), strings.ToUpper(facts.Format), "file", Text)
+	add("media-format", i18n.PropertyFormat(), strings.ToUpper(facts.Format), "file", Text)
 	if facts.Size > 0 {
-		add("media-size", locales.PropertyFileSize(), formatSize(facts.Size), "file", Text)
+		add("media-size", i18n.PropertyFileSize(), formatSize(facts.Size), "file", Text)
 	}
 	if !facts.CreatedAt.IsZero() {
-		add("media-created", locales.PropertyCreationDate(),
-			locales.PropertyDateTime(facts.CreatedAt.Local()), "calendar", Date)
+		add("media-created", i18n.PropertyCreationDate(),
+			i18n.PropertyDateTime(facts.CreatedAt.Local()), "calendar", Date)
 	}
-	add("media-path", locales.PropertyPath(), facts.Path, "folder", Text)
+	add("media-path", i18n.PropertyPath(), facts.Path, "folder", Text)
 	for _, source := range input.Backlinks {
 		model.Backlinks = append(model.Backlinks, Backlink{
 			Path: source.Path, Label: backlinkLabel(source.Path), Offset: source.Offset, Count: source.Count,
@@ -247,21 +247,21 @@ func moveCapabilities(fields []frontmatter.Field, preferences map[string]FieldPr
 func propertyLabel(key string) string {
 	switch frontmatter.CanonicalKey(key) {
 	case "type":
-		return locales.PropertyTypeFieldLabel()
+		return i18n.PropertyTypeFieldLabel()
 	case "tags":
-		return locales.PropertyTagsFieldLabel()
+		return i18n.PropertyTagsFieldLabel()
 	case "created_at":
-		return locales.PropertyCreationDate()
+		return i18n.PropertyCreationDate()
 	case "updated_at":
-		return locales.PropertyModifiedDate()
+		return i18n.PropertyModifiedDate()
 	case "last_opened":
-		return locales.PropertyLastOpenedDate()
+		return i18n.PropertyLastOpenedDate()
 	case "status":
-		return locales.PropertyStatusFieldLabel()
+		return i18n.PropertyStatusFieldLabel()
 	case "aliases":
-		return locales.PropertyAliasesFieldLabel()
+		return i18n.PropertyAliasesFieldLabel()
 	case "date":
-		return locales.PropertyDateFieldLabel()
+		return i18n.PropertyDateFieldLabel()
 	default:
 		return key
 	}
@@ -270,17 +270,17 @@ func propertyLabel(key string) string {
 func systemPropertyLabel(key string) string {
 	switch key {
 	case SystemPropertyFileName:
-		return locales.PropertyFileName()
+		return i18n.PropertyFileName()
 	case SystemPropertyPath:
-		return locales.PropertyPath()
+		return i18n.PropertyPath()
 	case SystemPropertyWordCount:
-		return locales.PropertyWordCountLabel()
+		return i18n.PropertyWordCountLabel()
 	case SystemPropertyCreatedAt:
-		return locales.PropertyCreationDate()
+		return i18n.PropertyCreationDate()
 	case SystemPropertyFileSize:
-		return locales.PropertyFileSize()
+		return i18n.PropertyFileSize()
 	case SystemPropertyUpdatedAt:
-		return locales.PropertyModifiedDate()
+		return i18n.PropertyModifiedDate()
 	default:
 		return key
 	}

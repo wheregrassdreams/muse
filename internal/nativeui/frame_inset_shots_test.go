@@ -3,7 +3,7 @@ package nativeui
 // TestFrameInsetShots renders the scenes the frame-inset refactor is judged on:
 // the tab strip outside the card, the home canvas, the sidebar/card seam, and
 // the inspector, in both appearances and at 2x. It is inert without
-// MUSE_FRAME_INSET_DIR, like the other shot tests.
+// TARN_FRAME_INSET_DIR, like the other shot tests.
 //
 // The file deliberately uses only state and helpers that exist at the base
 // commit, so copying it into a base checkout produces the "before" images from
@@ -28,9 +28,9 @@ const frameInsetBody = "## The frame\n\n" +
 	"- the sidebar's identity row meets the document header\n"
 
 func TestFrameInsetShots(t *testing.T) {
-	dir := os.Getenv("MUSE_FRAME_INSET_DIR")
+	dir := os.Getenv("TARN_FRAME_INSET_DIR")
 	if dir == "" {
-		t.Skip("MUSE_FRAME_INSET_DIR is unset; frame-inset shots are opt-in")
+		t.Skip("TARN_FRAME_INSET_DIR is unset; frame-inset shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

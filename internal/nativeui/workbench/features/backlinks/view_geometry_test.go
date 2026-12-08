@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
-	"muse/theme"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // TestBacklinksDrawsTheShellsGeometry pins the rebuilt popup to the shell, not
@@ -45,7 +45,7 @@ func TestRenderedRowIsFortyWithTheIndicatorTileOnShellPaper(t *testing.T) {
 				Render(c, model, &state, func(Action) {})
 			}, 900, 700, ui.TesterOptions{Dark: dark})
 			tester.Frame()
-			row, ok := tester.Find(locales.VaultBacklinkSourceLabel("alpha/one.md"))
+			row, ok := tester.Find(i18n.VaultBacklinkSourceLabel("alpha/one.md"))
 			if !ok {
 				t.Fatalf("the first row is missing: %q", tester.Texts())
 			}
@@ -54,7 +54,7 @@ func TestRenderedRowIsFortyWithTheIndicatorTileOnShellPaper(t *testing.T) {
 			}
 			// The first row is selected; its second neighbour is bare paper
 			// inside the row, which is where the tile's size is measured.
-			unselected, ok := tester.Find(locales.VaultBacklinkSourceLabel("beta/two.md"))
+			unselected, ok := tester.Find(i18n.VaultBacklinkSourceLabel("beta/two.md"))
 			if !ok {
 				t.Fatalf("the second row is missing: %q", tester.Texts())
 			}

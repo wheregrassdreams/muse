@@ -10,11 +10,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
-	"muse/document"
-	editorui "muse/nativeui/workbench/features/editor"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/platform"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/document"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 type testSurface struct {

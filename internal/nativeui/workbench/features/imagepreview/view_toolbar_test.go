@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/controlrow"
-	"muse/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/controlrow"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
 )
 
 const (
@@ -144,11 +144,11 @@ func TestToolbarControlsSitInOneRowAtTheTopRight(t *testing.T) {
 		label string
 		width float32
 	}{
-		{locales.ImageZoomOut(), testButton},
-		{locales.ImageResetZoom(), testZoomW},
-		{locales.ImageZoomIn(), testButton},
-		{locales.ImageFitWindow(), testButton},
-		{locales.ImageClosePreview(), testButton},
+		{i18n.ImageZoomOut(), testButton},
+		{i18n.ImageResetZoom(), testZoomW},
+		{i18n.ImageZoomIn(), testButton},
+		{i18n.ImageFitWindow(), testButton},
+		{i18n.ImageClosePreview(), testButton},
 	}
 	var previous ui.Rect
 	for i, control := range controls {
@@ -177,10 +177,10 @@ func TestToolbarButtonsEmitTheirTypedActions(t *testing.T) {
 		label string
 		want  Action
 	}{
-		{locales.ImageZoomOut(), Action{Kind: ZoomBy, Scale: 1 / controlrow.ZoomStep}},
-		{locales.ImageZoomIn(), Action{Kind: ZoomBy, Scale: controlrow.ZoomStep}},
-		{locales.ImageFitWindow(), Action{Kind: ResetView}},
-		{locales.ImageClosePreview(), Action{Kind: Close}},
+		{i18n.ImageZoomOut(), Action{Kind: ZoomBy, Scale: 1 / controlrow.ZoomStep}},
+		{i18n.ImageZoomIn(), Action{Kind: ZoomBy, Scale: controlrow.ZoomStep}},
+		{i18n.ImageFitWindow(), Action{Kind: ResetView}},
+		{i18n.ImageClosePreview(), Action{Kind: Close}},
 	}
 	for _, tc := range cases {
 		*actions = (*actions)[:0]
@@ -207,7 +207,7 @@ func TestZoomReadoutShowsTheEffectiveZoomAndReturnsTo100(t *testing.T) {
 	}
 
 	*actions = (*actions)[:0]
-	if err := tt.Click(locales.ImageResetZoom()); err != nil {
+	if err := tt.Click(i18n.ImageResetZoom()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -229,7 +229,7 @@ func TestZoomReadoutGuardsAZeroZoom(t *testing.T) {
 	vm.BaseZoom, vm.Zoom = 0, 1
 	tt, actions := renderPreview(t, vm)
 	*actions = (*actions)[:0]
-	if err := tt.Click(locales.ImageResetZoom()); err != nil {
+	if err := tt.Click(i18n.ImageResetZoom()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -293,7 +293,7 @@ func TestToolbarControlsAreBorderlessMarks(t *testing.T) {
 	// the chrome's hover fill.
 	for _, dark := range []bool{false, true} {
 		tt, _ := renderPreviewMode(t, previewModel(), testWindowW, testWindowH, dark)
-		button := findControl(t, tt, locales.ImageZoomIn())
+		button := findControl(t, tt, i18n.ImageZoomIn())
 		img := tt.Image()
 		backdrop := pixelColor(img, 4, 4)
 		rest := pixelColor(img, int(button.X+3), int(button.Y+button.H/2))
@@ -318,8 +318,8 @@ func TestZoomOutIsSpentAtTheMinimum(t *testing.T) {
 		spent string
 		live  string
 	}{
-		{"min", ViewModel{Open: true, Zoom: viewport.MinZoom, BaseZoom: 1}, locales.ImageZoomOut(), locales.ImageZoomIn()},
-		{"max", ViewModel{Open: true, Zoom: viewport.MaxZoom, BaseZoom: 1}, locales.ImageZoomIn(), locales.ImageZoomOut()},
+		{"min", ViewModel{Open: true, Zoom: viewport.MinZoom, BaseZoom: 1}, i18n.ImageZoomOut(), i18n.ImageZoomIn()},
+		{"max", ViewModel{Open: true, Zoom: viewport.MaxZoom, BaseZoom: 1}, i18n.ImageZoomIn(), i18n.ImageZoomOut()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tt, actions := renderPreview(t, tc.vm)
@@ -366,7 +366,7 @@ func TestTheLightboxAndThePageShareTheRow(t *testing.T) {
 		t.Fatalf("the shared row drifted from the chrome rank: %+v", controlrow.Model{})
 	}
 	tt, _ := renderPreview(t, previewModel())
-	readout := findControl(t, tt, locales.ImageResetZoom())
+	readout := findControl(t, tt, i18n.ImageResetZoom())
 	if !nearly(readout.W, 40) {
 		t.Fatalf("lightbox readout slot = %v, want the page's 40", readout.W)
 	}

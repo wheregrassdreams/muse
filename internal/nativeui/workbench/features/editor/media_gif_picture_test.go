@@ -13,8 +13,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/blockcaps"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // writeAnimatedGIF writes a flat-colour animated GIF and returns its folder

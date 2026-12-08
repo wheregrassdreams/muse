@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestRestoreDefaultDispatchesTypedAction(t *testing.T) {
@@ -13,7 +13,7 @@ func TestRestoreDefaultDispatchesTypedAction(t *testing.T) {
 		Render(c, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 400, 500)
 	tester.Frame()
-	if err := tester.Click(locales.CommonRestoreDefaultIcon()); err != nil {
+	if err := tester.Click(i18n.CommonRestoreDefaultIcon()); err != nil {
 		t.Fatal(err)
 	}
 	for _, action := range actions {
@@ -44,7 +44,7 @@ func TestQueryChooseAndDismissUseTypedActions(t *testing.T) {
 	if got := actions[len(actions)-1]; got.Kind != Choose || got.ID != "bookmark" {
 		t.Fatalf("choose action = %+v, want selected icon", got)
 	}
-	if err := tester.Click(locales.CommonCancel()); err != nil {
+	if err := tester.Click(i18n.CommonCancel()); err != nil {
 		t.Fatal(err)
 	}
 	if got := actions[len(actions)-1]; got.Kind != Close {

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	linkpreview "muse/nativeui/workbench/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
 )
 
 // The popover's own size, as the preview places it. The type rule lives with
@@ -92,7 +92,7 @@ func hoverLink(t *testing.T, tt *ui.Tester, rect ui.Rect) {
 // previewCard returns the rendered popover's rect, failing when it is absent.
 func previewCard(t *testing.T, tt *ui.Tester) ui.Rect {
 	t.Helper()
-	card, ok := tt.Find(locales.LinkPreviewTitle())
+	card, ok := tt.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("no hover preview is drawn: %q", tt.Texts())
 	}
@@ -236,7 +236,7 @@ func TestWikiHoverPreviewDismissesWhenItsLinkLeavesTheViewport(t *testing.T) {
 	if nav.ScrollY() < link.Y+link.H {
 		t.Fatalf("only scrolled %.1f DIP past a link at %.1f", nav.ScrollY(), link.Y)
 	}
-	if card, ok := tt.Find(locales.LinkPreviewTitle()); ok {
+	if card, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatalf("popover %+v stayed after its link scrolled out at %.1f", card, nav.ScrollY())
 	}
 	if target := a.linkPreview.Snapshot().Target; target != "" {
@@ -261,7 +261,7 @@ func TestWikiHoverPreviewAnchorsTheLinkUnderThePointerAfterScroll(t *testing.T) 
 	tt.Frame()
 	time.Sleep(linkpreview.LeaveDelay + 40*time.Millisecond)
 	tt.Frame()
-	if _, ok := tt.Find(locales.LinkPreviewTitle()); ok {
+	if _, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatal("the first popover did not close before the scroll")
 	}
 

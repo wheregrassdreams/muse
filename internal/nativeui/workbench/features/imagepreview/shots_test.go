@@ -14,16 +14,16 @@ import (
 // TestLightboxShots renders the full-window preview at two device pixels per
 // DIP in both appearances, at rest and at the zoom floor, so the shared row and
 // the spent zoom-out can be looked at beside the page's row. It is inert
-// without MUSE_SHOT_DIR.
+// without TARN_SHOT_DIR.
 func TestLightboxShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("../../../../testdata/vault-fixture/Attachments/landscape.webp")
+	data, err := os.ReadFile("../../../../../testdata/vault-fixture/Attachments/landscape.webp")
 	if err != nil {
 		t.Fatal(err)
 	}

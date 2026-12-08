@@ -1,8 +1,8 @@
 package imagepreview
 
 import (
-	"muse/markdown/images"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // ControllerOptions are the application capabilities used by the preview.

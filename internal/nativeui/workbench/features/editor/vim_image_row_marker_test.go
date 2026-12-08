@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // nearCaretAccent tells the caret's accent stroke from everything else in the

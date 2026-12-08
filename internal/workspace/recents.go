@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 // RecentEntry is a previously opened vault folder or document.

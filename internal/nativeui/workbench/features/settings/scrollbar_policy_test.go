@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
 )
 
 // TestSettingsBarOnlyWhileScrolling pins the preferences page to the app's

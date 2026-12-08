@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 // TestGridWithoutAHostWidthNeverFillsThePane: with a grid state but no width

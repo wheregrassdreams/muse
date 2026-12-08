@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
-
 )
 
 // FileSystem is the platform capability required by vault file operations.

@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	vaultfileapp "muse/vault/files"
-	"muse/document"
-	"muse/events"
-	"muse/agent"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 func TestWorkspaceMutationServiceSaveUsesRevisionAndPublishesOnlySuccess(t *testing.T) {

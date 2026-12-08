@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 )
 
 // The reference model's rule 4: the close-reference drop point exists in the

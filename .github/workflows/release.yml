@@ -49,13 +49,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: native/go.mod
-          cache-dependency-path: native/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - name: Format check
-        working-directory: native
         shell: bash
-        run: test -z "$(gofmt -l .)"
+        run: test -z "$(gofmt -l cmd document internal platform search vault)"
 
       - name: Install Linux native toolchain
         if: matrix.os == 'ubuntu-latest'
@@ -75,11 +74,9 @@ jobs:
           printf 'CGO_ENABLED=1\nCGO_LDFLAGS="-L%s"\n' "$tantivy_dir" >> "$GITHUB_ENV"
 
       - name: Vet
-        working-directory: native
         run: go vet ./...
 
       - name: Test
-        working-directory: native
         run: |
           go test ./...
           go test -tags tantivy ./...
@@ -91,7 +88,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p out
-          go build -C native -tags tantivy -o "../out/${{ matrix.output }}" ./cmd/muse-native
+          go build -tags tantivy -o "out/${{ matrix.output }}" ./cmd/tarn
 
       # TCC 授权（文件与文件夹、屏幕录制、辅助功能）绑定在 App 的代码签名上。
       # ad-hoc 签名每次发版 cdhash 都会变，用户更新后旧授权匹配不上，只能重新

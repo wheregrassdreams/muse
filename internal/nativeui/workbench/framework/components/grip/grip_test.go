@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // render draws one token on white at scale 1, as a page shows it.

@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 var (

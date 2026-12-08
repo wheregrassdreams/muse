@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func testModel() ViewModel {
@@ -382,11 +382,11 @@ func TestNoteRowMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), "-", locales.FilesRenameTitle(), "-", locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{i18n.CommonOpen(), "-", i18n.FilesRenameTitle(), "-", i18n.CommonCopyLink(), i18n.DocumentCopyPathMenu(), "-", i18n.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.DocumentCopyPathMenu()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.DocumentCopyPathMenu()); err != nil {
 		t.Fatalf("choose copy path: %v", err)
 	}
 	tester.Frame()
@@ -401,11 +401,11 @@ func TestFolderRowMenuCreatesInside(t *testing.T) {
 		t.Fatalf("right click the folder: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonExpand(), "-", locales.DocumentNew(), locales.FilesNewFolderMenu(), "-", locales.FilesRenameTitle(), "-", locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{i18n.CommonExpand(), "-", i18n.DocumentNew(), i18n.FilesNewFolderMenu(), "-", i18n.FilesRenameTitle(), "-", i18n.DocumentCopyPathMenu(), "-", i18n.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.DocumentNew()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.DocumentNew()); err != nil {
 		t.Fatalf("choose new note: %v", err)
 	}
 	tester.Frame()
@@ -594,24 +594,24 @@ func TestNoteRowMoveToListsFoldersAndDisablesItsParent(t *testing.T) {
 		t.Fatalf("right click the row: %v", err)
 	}
 	tester.Frame()
-	if !menuHas(tester, locales.CommonMoveTo()) {
-		t.Fatalf("menu has no %q: %q", locales.CommonMoveTo(), tester.Menu())
+	if !menuHas(tester, i18n.CommonMoveTo()) {
+		t.Fatalf("menu has no %q: %q", i18n.CommonMoveTo(), tester.Menu())
 	}
 
 	// The folder holding the note is shown but changing nothing is refused.
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects"); err == nil ||
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Projects"); err == nil ||
 		!strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("the note's own parent was not disabled: %v", err)
 	}
 	reopenMenu(t, tester, "Roadmap")
 
 	// Only folders are listed: the note's own path is not an entry.
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects/Roadmap.md"); err == nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Projects/Roadmap.md"); err == nil {
 		t.Fatal("the move menu listed a note")
 	}
 	reopenMenu(t, tester, "Roadmap")
 
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Projects/Archive"); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Projects/Archive"); err != nil {
 		t.Fatalf("choose Archive: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -640,19 +640,19 @@ func TestFolderRowMoveToRefusesItsSubtreeAndOffersSiblingAndRoot(t *testing.T) {
 
 	// The folder cannot land in itself or in its own descendant.
 	for _, target := range []string{"Parent/Box", "Parent/Box/Deep"} {
-		if err := tester.ChooseMenuItem(locales.CommonMoveTo(), target); err == nil {
+		if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), target); err == nil {
 			t.Fatalf("a folder was offered its own subtree at %q", target)
 		}
 		reopenMenu(t, tester, "Box")
 	}
 	// Its current parent is shown, disabled.
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Parent"); err == nil ||
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Parent"); err == nil ||
 		!strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("the folder's own parent was not disabled: %v", err)
 	}
 	reopenMenu(t, tester, "Box")
 
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Parent/Sibling"); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Parent/Sibling"); err != nil {
 		t.Fatalf("choose the sibling: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -661,7 +661,7 @@ func TestFolderRowMoveToRefusesItsSubtreeAndOffersSiblingAndRoot(t *testing.T) {
 	}
 	reopenMenu(t, tester, "Box")
 
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), i18n.CommonVaultRoot()); err != nil {
 		t.Fatalf("choose the vault root: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -688,12 +688,12 @@ func TestMoveToOffersTheRootOnlyForANestedNote(t *testing.T) {
 		t.Fatalf("right click the rooted note: %v", err)
 	}
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err == nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), i18n.CommonVaultRoot()); err == nil {
 		t.Fatal("a rooted note was offered the vault root")
 	}
 	reopenMenu(t, tester, "Nested")
 
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), locales.CommonVaultRoot()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), i18n.CommonVaultRoot()); err != nil {
 		t.Fatalf("choose the vault root: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -820,7 +820,7 @@ func TestTheWholeBrandPillLightsUp(t *testing.T) {
 // assistive technology, so the rect is the target at rest as well as armed.
 func trashRect(t *testing.T, tester *ui.Tester) ui.Rect {
 	t.Helper()
-	rect, ok := tester.Find(locales.CommonMoveToTrash())
+	rect, ok := tester.Find(i18n.CommonMoveToTrash())
 	if !ok {
 		t.Fatalf("the trash target is missing; texts=%v", tester.Texts())
 	}
@@ -915,10 +915,10 @@ func TestRowMenuTrashIsLastAndDispatchesTheSameAction(t *testing.T) {
 	}
 	tester.Frame()
 	menu := tester.Menu()
-	if len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
-		t.Fatalf("menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	if len(menu) == 0 || menu[len(menu)-1] != i18n.CommonMoveToTrash() {
+		t.Fatalf("menu = %q, want %q last", menu, i18n.CommonMoveToTrash())
 	}
-	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveToTrash()); err != nil {
 		t.Fatalf("choose trash: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -928,10 +928,10 @@ func TestRowMenuTrashIsLastAndDispatchesTheSameAction(t *testing.T) {
 
 	// A folder offers it too and names the folder's own path.
 	reopenMenu(t, tester, "Journal")
-	if menu := tester.Menu(); len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
-		t.Fatalf("folder menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	if menu := tester.Menu(); len(menu) == 0 || menu[len(menu)-1] != i18n.CommonMoveToTrash() {
+		t.Fatalf("folder menu = %q, want %q last", menu, i18n.CommonMoveToTrash())
 	}
-	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveToTrash()); err != nil {
 		t.Fatalf("choose trash on the folder: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -1254,11 +1254,11 @@ func TestTypeRowMenuOffersIconAndBothRenames(t *testing.T) {
 		t.Fatalf("right click the type row: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.SidebarTypeChangeIcon(), locales.SidebarTypeRename(), locales.SidebarTypeRenameEverywhere()}
+	want := []string{i18n.SidebarTypeChangeIcon(), i18n.SidebarTypeRename(), i18n.SidebarTypeRenameEverywhere()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.SidebarTypeChangeIcon()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeChangeIcon()); err != nil {
 		t.Fatalf("choose change icon: %v", err)
 	}
 	tester.Frame()
@@ -1266,7 +1266,7 @@ func TestTypeRowMenuOffersIconAndBothRenames(t *testing.T) {
 		t.Fatalf("right click the type row again: %v", err)
 	}
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.SidebarTypeRename()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeRename()); err != nil {
 		t.Fatalf("choose rename: %v", err)
 	}
 	tester.Frame()
@@ -1274,7 +1274,7 @@ func TestTypeRowMenuOffersIconAndBothRenames(t *testing.T) {
 		t.Fatalf("right click the type row a third time: %v", err)
 	}
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.SidebarTypeRenameEverywhere()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.SidebarTypeRenameEverywhere()); err != nil {
 		t.Fatalf("choose the vault-wide rename: %v", err)
 	}
 	tester.Frame()
@@ -1304,7 +1304,7 @@ func TestCollectionAndTreeRowsHaveNoTypeDisplayMenu(t *testing.T) {
 	}
 	tester.Frame()
 	for _, item := range tester.Menu() {
-		if item == locales.SidebarTypeChangeIcon() || item == locales.SidebarTypeRenameEverywhere() {
+		if item == i18n.SidebarTypeChangeIcon() || item == i18n.SidebarTypeRenameEverywhere() {
 			t.Fatalf("tree row menu offers a type display entry: %q", tester.Menu())
 		}
 	}
@@ -1316,7 +1316,7 @@ func TestTypeRenameFieldSubmitsTheDraft(t *testing.T) {
 	model := testModel()
 	model.Rename = &RenameEdit{Kind: RenameKindType, ID: "projects", Draft: "Bets"}
 	tester, actions := render(t, model, false)
-	field, ok := tester.Access(locales.SidebarTypeRename())
+	field, ok := tester.Access(i18n.SidebarTypeRename())
 	if !ok || field.Value != "Bets" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Bets; texts=%v", field, ok, tester.Texts())
 	}

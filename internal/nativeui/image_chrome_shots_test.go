@@ -5,7 +5,7 @@ package nativeui
 // properties sheet over each, and the preview overlay open on the picture.
 // Each appearance gets a fresh app, so an earlier split pane cannot leave a
 // stale surface under the next frame. Like TestShots it is inert without
-// MUSE_SHOT_DIR; the frames land at 2×.
+// TARN_SHOT_DIR; the frames land at 2×.
 
 import (
 	"image"
@@ -17,13 +17,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestMediaPageShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 	if err := os.MkdirAll(filepath.Join(root, "Attachments"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	picture, err := os.ReadFile("../testdata/vault-fixture/Attachments/landscape.webp")
+	picture, err := os.ReadFile("../../testdata/vault-fixture/Attachments/landscape.webp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,8 +154,8 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 		}
 	}
 
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	cache, err := platform.NewImageCacheStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

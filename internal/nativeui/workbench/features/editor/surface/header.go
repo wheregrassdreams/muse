@@ -4,10 +4,10 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	icons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/zlayers"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // chromeInset is the chrome grid's horizontal inset: the tab strip's
@@ -88,8 +88,8 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	row.Children(func() {
 		dark := c.Theme().Dark
 		tint := chromeInk(dark)
-		headerIcon(c, icons.ChevronLeft(), locales.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
-		headerIcon(c, icons.Chevron(), locales.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
+		headerIcon(c, icons.ChevronLeft(), i18n.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
+		headerIcon(c, icons.Chevron(), i18n.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
 		// The location is a tooltip and the tab's job now: the row keeps only
 		// the controls, so the middle stays empty and the two clusters sit at
 		// the ends where the eye already looks for them.
@@ -105,20 +105,20 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 			model.InspectorToggle(c)
 		}
 		if model.Properties {
-			headerIcon(c, icons.Info(), locales.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
+			headerIcon(c, icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
 		} else {
-			info := headerButton(c, icons.Info(), locales.DocumentInfo(), true, actionInk(dark), nil)
+			info := headerButton(c, icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), nil)
 			info.Menu(func(menu *ui.Menu) {
 				for _, item := range model.InfoItems {
 					menu.Item(item)
 				}
 				menu.Separator()
-				if menu.Item(locales.FilesInFinder()).Chosen() && model.HasFile {
+				if menu.Item(i18n.FilesInFinder()).Chosen() && model.HasFile {
 					dispatchHeader(dispatch, HeaderRevealFile)
 				}
 			})
 		}
-		more := headerButton(c, icons.More(), locales.DocumentMore(), true, actionInk(dark), nil)
+		more := headerButton(c, icons.More(), i18n.DocumentMore(), true, actionInk(dark), nil)
 		more.Menu(func(menu *ui.Menu) {
 			// An image document has no editor to write or export and no saved
 			// versions or drafts. Its menu keeps only the actions that do
@@ -126,36 +126,36 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 			// only fail.
 			if !model.ImageDocument {
 				if model.CanExport {
-					menu.Submenu(locales.DocumentExport(), func(export *ui.Menu) {
-						if export.Item(locales.DocumentExportMarkdown()).Chosen() {
+					menu.Submenu(i18n.DocumentExport(), func(export *ui.Menu) {
+						if export.Item(i18n.DocumentExportMarkdown()).Chosen() {
 							dispatchHeader(dispatch, HeaderExportMarkdown)
 						}
-						if export.Item(locales.DocumentExportHTML()).Chosen() {
+						if export.Item(i18n.DocumentExportHTML()).Chosen() {
 							dispatchHeader(dispatch, HeaderExportHTML)
 						}
-						if export.Item(locales.DocumentExportPDF()).Chosen() {
+						if export.Item(i18n.DocumentExportPDF()).Chosen() {
 							dispatchHeader(dispatch, HeaderExportPDF)
 						}
 					})
 					menu.Separator()
 				}
-				if menu.Item(locales.DocumentHistoryMenu()).Chosen() {
+				if menu.Item(i18n.DocumentHistoryMenu()).Chosen() {
 					dispatchHeader(dispatch, HeaderOpenHistory)
 				}
-				if menu.Item(locales.DocumentRecoveryMenu()).Chosen() {
+				if menu.Item(i18n.DocumentRecoveryMenu()).Chosen() {
 					dispatchHeader(dispatch, HeaderOpenRecovery)
 				}
 			}
-			if menu.Item(locales.DocumentLinksMenu()).Chosen() {
+			if menu.Item(i18n.DocumentLinksMenu()).Chosen() {
 				dispatchHeader(dispatch, HeaderOpenBacklinks)
 			}
-			if !model.ImageDocument && menu.Item(locales.MenuSave()).Chosen() {
+			if !model.ImageDocument && menu.Item(i18n.MenuSave()).Chosen() {
 				dispatchHeader(dispatch, HeaderSave)
 			}
-			if menu.Item(locales.DocumentCopyPathMenu()).Chosen() && model.HasFile {
+			if menu.Item(i18n.DocumentCopyPathMenu()).Chosen() && model.HasFile {
 				dispatchHeader(dispatch, HeaderCopyPath)
 			}
-			if menu.Item(locales.FilesSetWorkspace()).Chosen() && model.HasFile {
+			if menu.Item(i18n.FilesSetWorkspace()).Chosen() && model.HasFile {
 				dispatchHeader(dispatch, HeaderSetWorkspace)
 			}
 		})

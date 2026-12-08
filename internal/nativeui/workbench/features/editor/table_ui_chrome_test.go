@@ -8,8 +8,8 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"muse/locales"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
 )
 
 func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing.T) {
@@ -20,7 +20,7 @@ func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing
 	e.Select(a, a+len("outside"))
 	h.frame()
 	beforeScroll := e.scroll.Y
-	if err := h.tt.Click(locales.EditorTableCellAlignment(2, 2)); err != nil {
+	if err := h.tt.Click(i18n.EditorTableCellAlignment(2, 2)); err != nil {
 		t.Fatal(err)
 	}
 	h.frame()

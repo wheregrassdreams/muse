@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "muse/nativeui/workbench/features/settings"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 )
 
 func TestSettingsDialog(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	tt := ui.NewTester(a.View, 1200, 800)
@@ -59,7 +59,7 @@ func TestSettingsDialog(t *testing.T) {
 
 func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 	configDir := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", configDir)
+	t.Setenv("TARN_CONFIG_DIR", configDir)
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.AssistantPage)
@@ -103,7 +103,7 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 }
 
 func TestThemePreferenceRoundTripsAndDefaultsToSystem(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
 	if a.themeMode() != themeSystem {
@@ -121,7 +121,7 @@ func TestThemePreferenceRoundTripsAndDefaultsToSystem(t *testing.T) {
 }
 
 func TestSmoothPageJumpAppearanceSettingDefaultsOffAndPersists(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
 	if a.smoothPageJumps() || a.noteEditor().PresentationCommands().Settings().SmoothPageJumps {
@@ -154,7 +154,7 @@ func TestSettingsPersistenceFailureIsVisible(t *testing.T) {
 	if err := os.WriteFile(badConfigDir, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("MUSE_CONFIG_DIR", badConfigDir)
+	t.Setenv("TARN_CONFIG_DIR", badConfigDir)
 	a := newConfigTestApp()
 	a.setAIEnabled(true)
 	if !strings.Contains(a.status, "保存设置失败") {

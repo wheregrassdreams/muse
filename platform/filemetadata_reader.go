@@ -4,7 +4,7 @@ package platform
 import (
 	"os"
 
-	documentapp "muse/document"
+	documentapp "github.com/wheregrassdreams/tarn/document"
 )
 
 type FileMetadataReader struct{}

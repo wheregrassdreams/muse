@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 func TestFileUseCasesCreateApplicationDefaultNoteAndFolder(t *testing.T) {

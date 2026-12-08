@@ -3,7 +3,7 @@ package editor
 import (
 	"sync"
 
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 // A picture's box on the page is layout, not paint: its height has to follow

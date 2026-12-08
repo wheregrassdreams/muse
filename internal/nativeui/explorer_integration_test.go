@@ -7,11 +7,11 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
-	applicationvault "muse/vault"
-	"muse/document/frontmatter"
-	"muse/platform"
-	vaultcatalog "muse/vault/files"
-	vaultindex "muse/vault/index"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/platform"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	vaultcatalog "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 	"os"
 	"path/filepath"
 	"testing"

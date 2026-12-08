@@ -1,6 +1,6 @@
 package nativeui
 
-import "muse/platform"
+import "github.com/wheregrassdreams/tarn/platform"
 
 func newConfigTestApp() *App {
 	store := platform.NewConfigStore()

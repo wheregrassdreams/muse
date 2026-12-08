@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"muse/vault/migration"
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	"github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 // migration.DefaultJournalDir keeps a rename's journal inside the vault, so opening the same

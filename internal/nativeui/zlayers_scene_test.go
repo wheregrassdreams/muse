@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/components/blockactions"
-	"muse/nativeui/workbench/framework/components/grip"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 // zSceneGeometry is the one cluster the scene draws: a page's top edge, a
@@ -93,7 +93,7 @@ func zSceneImage(t *testing.T, a *App, ladder bool) *image.RGBA {
 
 // TestZLayerOverlapOrder is the defect as a picture: the same four layers,
 // the page edge last under the ladder and first without it. It also writes the
-// two renders when MUSE_SHOTS says where.
+// two renders when TARN_SHOTS says where.
 func TestZLayerOverlapOrder(t *testing.T) {
 	a := New()
 	a.setHeaderFade(true)

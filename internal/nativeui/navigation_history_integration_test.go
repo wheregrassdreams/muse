@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // siblingNote returns the absolute path of a fixture note beside the one the
@@ -40,7 +40,7 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 			if a.navigationHistory.CanMove(-1) || a.navigationHistory.CanMove(1) {
 				t.Fatalf("fresh history can move: %v", a.navigationHistory.Paths())
 			}
-			_ = tt.Click(locales.ToolbarBack())
+			_ = tt.Click(i18n.ToolbarBack())
 			tt.Frame()
 			if got := a.documentPath(); got != noteA {
 				t.Fatalf("disabled back moved to %q, want %q", got, noteA)
@@ -53,7 +53,7 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 				t.Fatalf("history after opening two notes cannot go back: %v", a.navigationHistory.Paths())
 			}
 
-			if err := tt.Click(locales.ToolbarBack()); err != nil {
+			if err := tt.Click(i18n.ToolbarBack()); err != nil {
 				t.Fatalf("click back: %v", err)
 			}
 			waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
@@ -64,7 +64,7 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 				t.Fatalf("back did not leave a forward entry: %v", a.navigationHistory.Paths())
 			}
 
-			if err := tt.Click(locales.ToolbarForward()); err != nil {
+			if err := tt.Click(i18n.ToolbarForward()); err != nil {
 				t.Fatalf("click forward: %v", err)
 			}
 			waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
@@ -72,7 +72,7 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 				t.Fatalf("forward at the last entry should be disabled: %v", a.navigationHistory.Paths())
 			}
 			// A disabled arrow is drawn, but it must not dispatch.
-			_ = tt.Click(locales.ToolbarForward())
+			_ = tt.Click(i18n.ToolbarForward())
 			tt.Frame()
 			if got := a.documentPath(); got != noteB {
 				t.Fatalf("disabled forward moved to %q, want %q", got, noteB)

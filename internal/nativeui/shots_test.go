@@ -2,7 +2,7 @@ package nativeui
 
 // TestShots renders the app's real window in a handful of fixed states, so a
 // change can be looked at beside the revision it came from instead of being
-// argued about from the description. It is inert without MUSE_SHOT_DIR, which
+// argued about from the description. It is inert without TARN_SHOT_DIR, which
 // keeps it out of every ordinary test run; the tool that sets it lives in
 // tools/shots/shots.sh.
 //
@@ -26,12 +26,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	vaultfileapp "muse/vault/files"
-	"muse/locales"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/platform"
-	appearance "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 const (
@@ -101,9 +101,9 @@ var shotAtlasDoc = "---\n" +
 var shotEmptyDoc = "---\ntype: note\ncreated_at: 2026-12-01\nstatus:\n---\n\n# Empty Props\n\nA note with nothing to link.\n"
 
 func TestShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -141,8 +141,8 @@ func TestShots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	a := NewWithDependencies(Dependencies{Configuration: platform.NewConfigStore()})
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
@@ -348,7 +348,7 @@ func TestShots(t *testing.T) {
 
 		// The row's controls while the pointer is on it: Pin and Hide are
 		// icons with their words in tooltips, and the value does not move.
-		if value, ok := tt.Find(locales.PropertyNoValue()); ok {
+		if value, ok := tt.Find(i18n.PropertyNoValue()); ok {
 			tt.Move(value.X+value.W/2, value.Y+value.H/2)
 			tt.Frame()
 			shot("properties-hover-" + appearance)

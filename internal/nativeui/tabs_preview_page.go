@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/features/editor"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/theme"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // The tab preview is the page's own snapshot, not a second miniature of it.

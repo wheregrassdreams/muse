@@ -5,12 +5,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	doctypes "muse/document/types"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/nativeui/workbench/features/tabs"
-	"muse/nativeui/workbench/framework/motion"
-	"muse/theme"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // A tab's preview follows the house hover-card rules: the pointer rests for the

@@ -5,9 +5,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	table "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 // The boundary marks are the handle mark at a table's corners: where a
@@ -168,9 +168,9 @@ func (c Component) boundaryTrailing(ctx *ui.Context, viewport ui.Rect, frame Fra
 
 // boundaryPair draws the given marks of one boundary axis.
 func (c Component) boundaryPair(ctx *ui.Context, viewport ui.Rect, frame Frame, item Table, axis table.Axis, marks []boundaryMark, accent ui.Color) {
-	label, svg := locales.EditorTableInsertVertical(), icons.BetweenVerticalStart()
+	label, svg := i18n.EditorTableInsertVertical(), icons.BetweenVerticalStart()
 	if axis == table.Rows {
-		label, svg = locales.EditorTableInsertHorizontal(), icons.BetweenHorizontalStart()
+		label, svg = i18n.EditorTableInsertHorizontal(), icons.BetweenHorizontalStart()
 	}
 	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		for _, mark := range marks {
@@ -290,8 +290,8 @@ func (c Component) boundaryCornerButton(ctx *ui.Context, viewport ui.Rect, frame
 		// domain shifts the header down. The right one is the vertical
 		// insert at the boundary the corner belongs to: a column before
 		// the first.
-		half(true, locales.EditorTableInsertHorizontal(), Action{Kind: InsertRowBefore, LineStart: item.LineStart, First: 0})
-		half(false, locales.EditorTableInsertVertical(), boundaryInsertAction(item.LineStart, table.Columns, 0))
+		half(true, i18n.EditorTableInsertHorizontal(), Action{Kind: InsertRowBefore, LineStart: item.LineStart, First: 0})
+		half(false, i18n.EditorTableInsertVertical(), boundaryInsertAction(item.LineStart, table.Columns, 0))
 
 		target := HandleRest
 		if (hoverL || hoverR) && !ctx.HoverSuppressed() {

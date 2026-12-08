@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"muse/document/types"
+	"github.com/wheregrassdreams/tarn/document/types"
 )
 
 type Scorer interface {

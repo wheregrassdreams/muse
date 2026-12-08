@@ -8,11 +8,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"muse/document/types"
-	"muse/search/fields"
-	"muse/search/plan"
-	"muse/search/query"
-	"muse/search/rank"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/fields"
+	"github.com/wheregrassdreams/tarn/search/plan"
+	"github.com/wheregrassdreams/tarn/search/query"
+	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
 type queryCandidate struct {

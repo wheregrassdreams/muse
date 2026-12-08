@@ -8,11 +8,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationvault "muse/vault"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/platform"
-	"muse/workspace"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 // paneCommands resolves one live pane's command port through the window host,
@@ -356,7 +356,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 // next to the window's default untitled note. Each pane owns its own recovery
 // key, so a restart recovers the background pane's draft on its own.
 func TestUntitledPaneDraftIsRecoveredPerPane(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	tt := ui.NewTester(a.View, 1200, 800)

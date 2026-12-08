@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/floattoolbar"
-	"muse/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 )
 
 // The axis toolbar is the floating toolbar family's first member: the long
@@ -158,7 +158,7 @@ func axisDeleteGuarded(item Table, sel tablemodel.Selection) bool {
 func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []floattoolbar.Button {
 	buttons := []floattoolbar.Button{
 		{
-			ID: "clear", Icon: icons.Eraser(), Label: locales.EditorTableClearCells(),
+			ID: "clear", Icon: icons.Eraser(), Label: i18n.EditorTableClearCells(),
 			Run: func() {
 				selection := sel
 				_, _ = c.Dispatch(Action{Kind: ClearRegion, LineStart: item.LineStart, Selection: &selection})
@@ -167,14 +167,14 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		},
 	}
 	if !axisDeleteGuarded(item, sel) {
-		label, kind := locales.EditorDeleteColumn(), DeleteColumns
+		label, kind := i18n.EditorDeleteColumn(), DeleteColumns
 		switch {
 		case sel.Axis == tablemodel.Rows && axisRowCount(item) <= 1:
-			label, kind = locales.EditorDeleteTable(), DeleteTable
+			label, kind = i18n.EditorDeleteTable(), DeleteTable
 		case sel.Axis == tablemodel.Rows:
-			label, kind = locales.EditorDeleteRow(), DeleteRows
+			label, kind = i18n.EditorDeleteRow(), DeleteRows
 		case axisColumnCount(item) <= 1:
-			label, kind = locales.EditorDeleteTable(), DeleteTable
+			label, kind = i18n.EditorDeleteTable(), DeleteTable
 		}
 		buttons = append(buttons, floattoolbar.Button{
 			ID: "delete", Icon: icons.Trash(), Label: label, Danger: true,
@@ -228,9 +228,9 @@ func axisToolbarButtons(c Component, item Table, sel tablemodel.Selection) []flo
 		label string
 		value tablemodel.Alignment
 	}{
-		{"align-left", icons.AlignLeft(), locales.EditorAlignLeft(), tablemodel.AlignmentLeft},
-		{"align-center", icons.AlignCenter(), locales.EditorAlignCenter(), tablemodel.AlignmentCenter},
-		{"align-right", icons.AlignRight(), locales.EditorAlignRight(), tablemodel.AlignmentRight},
+		{"align-left", icons.AlignLeft(), i18n.EditorAlignLeft(), tablemodel.AlignmentLeft},
+		{"align-center", icons.AlignCenter(), i18n.EditorAlignCenter(), tablemodel.AlignmentCenter},
+		{"align-right", icons.AlignRight(), i18n.EditorAlignRight(), tablemodel.AlignmentRight},
 	}
 	// The state the selection holds now: the trio is a segmented control, so
 	// the chip matching it lifts and the other two stay flat. Columns that

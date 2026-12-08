@@ -4,7 +4,7 @@ package workspace
 
 import (
 	"errors"
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 var ErrUnavailable = errors.New("workspace repository is not configured")

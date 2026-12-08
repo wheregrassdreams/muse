@@ -6,7 +6,7 @@ import (
 	pathpkg "path"
 	"strings"
 
-	vaultfiles "muse/vault/files"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 // ErrSkipDir tells a Source.Walk implementation not to visit the descendants

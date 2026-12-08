@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	applicationvault "muse/vault"
-	vaultindex "muse/vault/index"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 func TestRebuildCreatesDurableIndexWithoutOpeningUI(t *testing.T) {

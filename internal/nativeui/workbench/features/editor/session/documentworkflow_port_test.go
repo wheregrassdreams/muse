@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	documentapp "muse/document"
+	documentapp "github.com/wheregrassdreams/tarn/document"
 )
 
 type replacePort struct {

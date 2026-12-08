@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/gofrs/flock"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 // VaultSearchStore resolves one persistent search-index directory per vault and opens it

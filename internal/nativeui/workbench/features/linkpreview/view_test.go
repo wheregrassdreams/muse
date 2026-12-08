@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/markdown"
-	"muse/nativeui/internal/scrollcheck"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	overlayui "muse/nativeui/workbench/framework/overlay"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 func TestPlaceKeepsTriggerVisible(t *testing.T) {
@@ -74,7 +74,7 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 	if !ok {
 		t.Fatalf("Markdown preview heading missing: %q", tester.Texts())
 	}
-	card, ok := tester.Find(locales.LinkPreviewTitle())
+	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("popover missing: %q", tester.Texts())
 	}
@@ -96,10 +96,10 @@ func TestImagePreviewDispatchesHoverTransitions(t *testing.T) {
 		})
 	}, 600, 400)
 	tester.Frame()
-	if !tester.HasText(locales.ImagePreviewUnavailable()) {
+	if !tester.HasText(i18n.ImagePreviewUnavailable()) {
 		t.Fatalf("missing image state not rendered: %q", tester.Texts())
 	}
-	box, ok := tester.Find(locales.ImageLinkPreviewTitle())
+	box, ok := tester.Find(i18n.ImageLinkPreviewTitle())
 	if !ok {
 		t.Fatal("image preview card missing")
 	}
@@ -134,7 +134,7 @@ func TestMarkdownPreviewTableFitsTheHoverCard(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 700, 500)
 	tester.Frame()
-	card, ok := tester.Find(locales.LinkPreviewTitle())
+	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatal("hover card missing")
 	}
@@ -304,7 +304,7 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewport.W), int(viewport.H))
 	tester.Frame()
-	card, ok := tester.Find(locales.LinkPreviewTitle())
+	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("popover card missing: %q", tester.Texts())
 	}
@@ -337,7 +337,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
 	tester.Frame()
-	card, ok := tester.Find(locales.LinkPreviewTitle())
+	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("preview did not render: %q", tester.Texts())
 	}
@@ -439,7 +439,7 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewW), int(viewH))
 	tester.Frame()
-	box, ok := tester.Find(locales.LinkPreviewTitle())
+	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("popover missing: %q", tester.Texts())
 	}
@@ -506,7 +506,7 @@ func TestPopoverStaysInsideTheContentPane(t *testing.T) {
 			}
 			tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
 			tester.Frame()
-			box, ok := tester.Find(locales.LinkPreviewTitle())
+			box, ok := tester.Find(i18n.LinkPreviewTitle())
 			if !ok {
 				t.Fatalf("popover missing: %q", tester.Texts())
 			}
@@ -533,7 +533,7 @@ func TestPopoverIsCappedToAShortPane(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
 	tester.Frame()
-	box, ok := tester.Find(locales.LinkPreviewTitle())
+	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("popover missing: %q", tester.Texts())
 	}
@@ -558,7 +558,7 @@ func TestPopoverNarrowsToASplitPane(t *testing.T) {
 	}
 	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
 	tester.Frame()
-	box, ok := tester.Find(locales.LinkPreviewTitle())
+	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("popover missing: %q", tester.Texts())
 	}
@@ -608,7 +608,7 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
 	tester.Frame()
-	box, ok := tester.Find(locales.LinkPreviewTitle())
+	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("preview did not render: %q", tester.Texts())
 	}

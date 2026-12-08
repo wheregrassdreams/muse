@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/markdown"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
 )
 
 func TestInternalParserCJKFlankingMatchesSourceNormalization(t *testing.T) {

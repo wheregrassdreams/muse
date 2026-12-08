@@ -3,7 +3,7 @@ package nativeui
 // TestThumbnailShots renders the sidebar and the tab strip with picture
 // thumbnails in the icon slots, and again with the loader held so the fallback
 // icons show, so the two states can be looked at side by side. Inert without
-// MUSE_SHOT_DIR, like TestShots.
+// TARN_SHOT_DIR, like TestShots.
 
 import (
 	"errors"
@@ -18,7 +18,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 )
 
 func thumbnailShotImage(t *testing.T, path string, img image.Image) {
@@ -124,9 +124,9 @@ func cropShot(t *testing.T, dir, name string, img *image.RGBA, x, y, w, h int) {
 }
 
 func TestThumbnailShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -143,8 +143,8 @@ func TestThumbnailShots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	a := New()
 	configureVaultPorts(t, a)
 	withDocumentPorts(t, a)

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	domain "muse/workspace"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	domain "github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // testContent is a hosting.Content stand-in that counts render passes, so a

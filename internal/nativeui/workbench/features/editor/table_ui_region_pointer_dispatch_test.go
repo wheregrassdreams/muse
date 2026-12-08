@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // These cases go through Tester so the pointer is transformed by the real UI
@@ -86,7 +86,7 @@ func TestPointerTableSourceActionPressDoesNotStartCellDrag(t *testing.T) {
 	cellY := table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2 - h.e.scroll.Y
 	h.tt.Move(cellX, cellY)
 	h.frame() // reveal the table's source action
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}

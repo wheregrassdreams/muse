@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/wheelscope"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type Mode uint8
@@ -224,7 +224,7 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 		query := state.query
 		ui.Row(c).Grow(1).MinWidth(0).Children(func() {
 			input := ui.TextInputBase(c, &query).Grow(1).MinWidth(0).
-				Placeholder("").Label(locales.MenuSearchWorkspace()).AutoFocus().
+				Placeholder("").Label(i18n.MenuSearchWorkspace()).AutoFocus().
 				FontSize(15).TextColor(t.Text).
 				OnSubmit(submit).
 				OnTextKey(func(k ui.TextKey) bool {
@@ -275,8 +275,8 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 				// shows its caret alone, as one being typed into.
 				ui.Row(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).
 					AlignItems(ui.Center).Gap(0).IgnoreInput(true).Children(func() {
-					ui.Text(c, locales.SearchFieldPlaceholder()).FontSize(15).TextColor(t.Text).SingleLine()
-					ui.Text(c, " · "+locales.SearchFieldHint()).FontSize(15).TextColor(theme.Eyebrow(t.Dark)).SingleLine()
+					ui.Text(c, i18n.SearchFieldPlaceholder()).FontSize(15).TextColor(t.Text).SingleLine()
+					ui.Text(c, " · "+i18n.SearchFieldHint()).FontSize(15).TextColor(theme.Eyebrow(t.Dark)).SingleLine()
 				})
 			}
 		})
@@ -305,7 +305,7 @@ func renderVaultChip(c *ui.Context, state *state, name string, dispatch func(Act
 		ui.Text(c, name).FontSize(12.5).FontWeight(600).TextColor(t.Text).
 			SingleLine().Ellipsis("…").MaxWidth(150)
 		closeButton := ui.ButtonBase(c).Size(18, 18).Radius(9).Background(t.SurfacePressed).
-			Label(locales.SearchClose()).Tooltip(locales.SearchClose()).
+			Label(i18n.SearchClose()).Tooltip(i18n.SearchClose()).
 			Justify(ui.Center).AlignItems(ui.Center)
 		if closeButton.Hovered() {
 			closeButton.Background(t.SurfaceHover)
@@ -323,8 +323,8 @@ func renderVaultChip(c *ui.Context, state *state, name string, dispatch func(Act
 }
 
 func renderClear(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme) {
-	clear := ui.ButtonBase(c).Size(20, 20).Radius(10).Label(locales.SearchClear()).
-		Tooltip(locales.SearchClear()).Justify(ui.Center).AlignItems(ui.Center).Shrink(0)
+	clear := ui.ButtonBase(c).Size(20, 20).Radius(10).Label(i18n.SearchClear()).
+		Tooltip(i18n.SearchClear()).Justify(ui.Center).AlignItems(ui.Center).Shrink(0)
 	if clear.Hovered() {
 		clear.Background(t.SurfaceHover)
 	}
@@ -340,8 +340,8 @@ func renderClear(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme
 
 func renderModeChips(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme) {
 	ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-		modeChip(c, state, dispatch, t, FullText, locales.WorkspaceSearchFullText())
-		modeChip(c, state, dispatch, t, Literal, locales.WorkspaceSearchLiteral())
+		modeChip(c, state, dispatch, t, FullText, i18n.WorkspaceSearchFullText())
+		modeChip(c, state, dispatch, t, Literal, i18n.WorkspaceSearchLiteral())
 	})
 }
 
@@ -370,7 +370,7 @@ func modeChip(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme, m
 
 func renderFilterStrip(c *ui.Context, state *state, view View, t *ui.Theme) {
 	ui.Row(c).Height(surface.stripH).Padding(0, 24).AlignItems(ui.Center).Gap(18).Children(func() {
-		filterChip(c, state, t, "", locales.SearchFilterAll())
+		filterChip(c, state, t, "", i18n.SearchFilterAll())
 		for _, scope := range state.scopes(view) {
 			filterChip(c, state, t, scope, scopeLabel(scope))
 		}
@@ -380,7 +380,7 @@ func renderFilterStrip(c *ui.Context, state *state, view View, t *ui.Theme) {
 func filterChip(c *ui.Context, state *state, t *ui.Theme, scope, label string) {
 	active := state.scope == scope
 	chip := ui.ButtonBase(c).Height(surface.chipH).Radius(surface.chipRadius).Padding(0, 8).
-		Label(locales.SearchFilterScopeLabel() + ": " + label)
+		Label(i18n.SearchFilterScopeLabel() + ": " + label)
 	if !active && chip.Hovered() {
 		chip.Background(theme.RowHover(t.SurfaceHover))
 	}
@@ -402,7 +402,7 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 		if !querying {
 			renderSectionHeader(c, state, view, len(items), true, t)
 			if len(view.Recent) == 0 {
-				renderNotice(c, t, locales.WorkspaceRecentEmpty(), locales.SearchRecentEmptyHint())
+				renderNotice(c, t, i18n.WorkspaceRecentEmpty(), i18n.SearchRecentEmptyHint())
 				return
 			}
 			list = renderList(c, state, view, items, dispatch, t, true)
@@ -410,20 +410,20 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 		}
 		switch view.Availability {
 		case VaultRequired:
-			renderNotice(c, t, "", locales.WorkspaceSearchHint())
+			renderNotice(c, t, "", i18n.WorkspaceSearchHint())
 			return
 		case IndexBuilding:
-			title := locales.VaultIndexBuilding()
+			title := i18n.VaultIndexBuilding()
 			hint := ""
 			if view.Error != "" {
-				hint = locales.WorkspaceSearchIndexUnavailable(view.Error)
+				hint = i18n.WorkspaceSearchIndexUnavailable(view.Error)
 			}
 			renderNotice(c, t, title, hint)
 			return
 		}
 		renderSectionHeader(c, state, view, len(items), false, t)
 		if view.Error != "" {
-			ui.Text(c, locales.WorkspaceSearchFailed(view.Error)).FontSize(11).TextColor(t.Danger).
+			ui.Text(c, i18n.WorkspaceSearchFailed(view.Error)).FontSize(11).TextColor(t.Danger).
 				Wrap().Padding(4, 24)
 		}
 		switch {
@@ -432,7 +432,7 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 			// copy in the middle of the sheet would read as two states.
 			return
 		case len(items) == 0:
-			renderNotice(c, t, locales.SearchEmptyTitle(), locales.SearchEmptyHint())
+			renderNotice(c, t, i18n.SearchEmptyTitle(), i18n.SearchEmptyHint())
 		default:
 			list = renderList(c, state, view, items, dispatch, t, false)
 		}
@@ -442,12 +442,12 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 
 func renderSectionHeader(c *ui.Context, state *state, view View, count int, recent bool, t *ui.Theme) {
 	ui.Row(c).Height(surface.sectionH).Padding(0, surface.rowInset+surface.rowPad).AlignItems(ui.Center).Children(func() {
-		left := locales.SearchSectionResults(count)
+		left := i18n.SearchSectionResults(count)
 		switch {
 		case recent:
-			left = locales.SearchSectionRecent()
+			left = i18n.SearchSectionRecent()
 		case view.Busy:
-			left = locales.VaultSearching()
+			left = i18n.VaultSearching()
 		}
 		ui.Text(c, left).FontSize(10.5).FontWeight(650).TextColor(theme.Eyebrow(t.Dark)).
 			SingleLine().Ellipsis("…")
@@ -457,15 +457,15 @@ func renderSectionHeader(c *ui.Context, state *state, view View, count int, rece
 }
 
 func renderSort(c *ui.Context, state *state, recent bool, t *ui.Theme) {
-	label := locales.SearchSortRelevance()
+	label := i18n.SearchSortRelevance()
 	if recent {
-		label = locales.SearchSortNatural()
+		label = i18n.SearchSortNatural()
 	}
 	if state.sort == SortTitle {
-		label = locales.SearchSortTitle()
+		label = i18n.SearchSortTitle()
 	}
 	sort := ui.ButtonBase(c).Height(24).Radius(6).Padding(0, 8).
-		Label(locales.SearchSortTooltip()).Tooltip(locales.SearchSortTooltip())
+		Label(i18n.SearchSortTooltip()).Tooltip(i18n.SearchSortTooltip())
 	if sort.Hovered() {
 		sort.Background(theme.RowHover(t.SurfaceHover))
 	}
@@ -546,7 +546,7 @@ func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {
 	if pathLabel == "" {
 		pathLabel = result.Path
 	}
-	row := ui.ButtonBase(c).Label(locales.WorkspaceSearchResultLabel(pathLabel)).
+	row := ui.ButtonBase(c).Label(i18n.WorkspaceSearchResultLabel(pathLabel)).
 		FillWidth().Height(surface.rowH).Shrink(0).Radius(surface.rowRadius).
 		Padding(0, surface.rowPad).Cursor(ui.CursorPointer)
 	// Selection and hover are two paints: the selected row takes the row token

@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/document"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestRecoveryAndHistoryDialogsEmitTypedRestoreActions(t *testing.T) {
@@ -28,7 +28,7 @@ func TestRecoveryAndHistoryDialogsEmitTypedRestoreActions(t *testing.T) {
 	handle.OpenHistory("note.md", []document.HistoryEntry{{ID: "entry", Revision: "1234567890", CreatedAt: time.Now()}})
 	actions = nil
 	tester.Frame()
-	if err := tester.Click(locales.DocumentHistoryVersionLabel(handle.HistoryEntries()[0].CreatedAt.Local(), "12345678")); err != nil {
+	if err := tester.Click(i18n.DocumentHistoryVersionLabel(handle.HistoryEntries()[0].CreatedAt.Local(), "12345678")); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) == 0 || actions[len(actions)-1] != (Action{Kind: RestoreHistory, ID: "entry"}) {
@@ -44,7 +44,7 @@ func TestConflictDialogEmitsMergeAction(t *testing.T) {
 		Render(c, handle, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
-	if err := tester.Click(locales.CommonTryMerge()); err != nil {
+	if err := tester.Click(i18n.CommonTryMerge()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) == 0 || actions[len(actions)-1] != (Action{Kind: TryMerge}) {

@@ -2,7 +2,7 @@ package inputadapter
 
 import (
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -37,7 +37,7 @@ func ModalCommandLineView(c *ui.Context, host CommandLineHost) {
 		ui.Text(c, prompt).FontSize(12.5).FontWeight(620).TextColor(t.TextMuted)
 		input := ui.TextInputBase(c, &query).Grow(1).MinWidth(0).
 			AutoFocus().FontSize(12.5).TextColor(t.Text).
-			Background(t.SurfaceHover).Label(locales.EditorVimSearch()).
+			Background(t.SurfaceHover).Label(i18n.EditorVimSearch()).
 			OnSubmit(host.SubmitSearch).
 			OnChange(func() { host.UpdateSearchQuery(query) }).
 			OnTextKey(func(k ui.TextKey) bool {

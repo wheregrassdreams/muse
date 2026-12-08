@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
-	vaulticons "muse/vault/iconpreferences"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 )
 
 // TestTypeDisplaySharesTheIconStore: a type's icon and its display label are

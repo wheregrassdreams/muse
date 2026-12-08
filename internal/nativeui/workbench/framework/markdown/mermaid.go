@@ -3,7 +3,7 @@ package markdown
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // mermaidGraph is the MyGo painter adapter for the backend-neutral flowchart
@@ -45,7 +45,7 @@ func adaptFlowchart(model *diagrams.Flowchart) *mermaidGraph {
 }
 
 func adaptFlowchartSource(source string) (*mermaidGraph, bool) {
-	model, ok := diagrams.ParseFlowchart(source, diagrams.FlowchartOptions{StartLabel: locales.DiagramStart()})
+	model, ok := diagrams.ParseFlowchart(source, diagrams.FlowchartOptions{StartLabel: i18n.DiagramStart()})
 	if !ok {
 		return nil, false
 	}

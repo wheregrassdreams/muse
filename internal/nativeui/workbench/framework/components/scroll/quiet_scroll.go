@@ -2,7 +2,7 @@ package scroll
 
 import (
 	"github.com/egoist/mygo/ui"
-	scrollbar "muse/ui/scrollbar"
+	scrollbar "github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 func QuietScroll(c *ui.Context, state *ui.ScrollState, indicator *scrollbar.Indicator) ui.Element {

@@ -17,8 +17,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"muse/config"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // Every candidate face is built in so the lab can compare them without a

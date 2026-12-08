@@ -5,9 +5,9 @@ import (
 	"strings"
 	"unicode"
 
-	"muse/document/frontmatter"
-	"muse/document/types"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 var blockRE = regexp.MustCompile(`\^([A-Za-z0-9_-]+)\s*$`)

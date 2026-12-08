@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // state owns only transient presentation state for the workspace-search

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"muse/platform"
-	vaultfiles "muse/vault/files"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 func fixtureImageCatalog(t *testing.T, root string) *vaultfiles.Catalog {

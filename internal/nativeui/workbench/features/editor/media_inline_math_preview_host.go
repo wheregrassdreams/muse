@@ -2,9 +2,9 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	texmath "muse/markdown/math"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	"muse/nativeui/workbench/framework/blockcaps"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
 )
 
 // InlineMathPreview is the editor host seam for the media-owned preview

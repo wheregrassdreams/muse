@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 // ImageHost is the narrow capability used by the media subsystem to resolve

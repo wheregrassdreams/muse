@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"muse/search"
-	"muse/search/quickopen"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
-	vaultlinks "muse/vault/links"
-	vaultwatch "muse/vault/watch"
+	"github.com/wheregrassdreams/tarn/search"
+	"github.com/wheregrassdreams/tarn/search/quickopen"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 )
 
 var (

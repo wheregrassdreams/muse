@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // pictureSourceHarness opens a document whose only picture is w×h with alt as

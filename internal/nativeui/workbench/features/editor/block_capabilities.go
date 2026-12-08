@@ -8,8 +8,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/blockcaps"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
 )
 
 // The editor's kinds, as the capability registry names them. They are strings
@@ -501,12 +501,12 @@ func (e *Editor) CapabilitiesProvider() blockcaps.Provider {
 // Cut/Copy/Paste item is about the text selection and keeps its own word.
 func blockMenuLabels() blockcaps.MenuLabels {
 	return blockcaps.MenuLabels{
-		Open:          locales.CommonOpenLinkAction(),
-		Copy:          locales.EditorCopyBlockAction(),
-		CopyMarkdown:  locales.EditorCopyAsMarkdown(),
-		CopyPlainText: locales.EditorCopyAsPlainText(),
-		Expand:        locales.EditorSourceAction(),
-		Collapse:      locales.CommonCollapse(),
+		Open:          i18n.CommonOpenLinkAction(),
+		Copy:          i18n.EditorCopyBlockAction(),
+		CopyMarkdown:  i18n.EditorCopyAsMarkdown(),
+		CopyPlainText: i18n.EditorCopyAsPlainText(),
+		Expand:        i18n.EditorSourceAction(),
+		Collapse:      i18n.CommonCollapse(),
 	}
 }
 

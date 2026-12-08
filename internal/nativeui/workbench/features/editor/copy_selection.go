@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/transfer"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
-	blockcopy "muse/copy"
-	"muse/locales"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
-	"muse/nativeui/workbench/framework/blockcaps"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
 )
 
 // The clipboard path: a selection is asked for its block's copyable flavours,
@@ -69,13 +69,13 @@ func (e *Editor) selectionCopyable() (blockcopy.Copyable, blockcopy.CopyContext,
 		return table, ctx, true
 	}
 	if code, ok := e.codeCopyable(); ok {
-		return blockcopy.Labeled(code, locales.CommonCopiedCode()), ctx, true
+		return blockcopy.Labeled(code, i18n.CommonCopiedCode()), ctx, true
 	}
 	text := e.textCopyable()
 	if text.Source == "" {
 		return nil, ctx, false
 	}
-	return blockcopy.Labeled(text, locales.CommonCopiedText()), ctx, true
+	return blockcopy.Labeled(text, i18n.CommonCopiedText()), ctx, true
 }
 
 // wholeBlockCopyable builds the copy of a block the capability named. A
@@ -95,7 +95,7 @@ func (e *Editor) wholeBlockCopyable(l *leaf, source blockcaps.CopySource) (block
 		}
 	case blockKindCode:
 		if code, ok := e.codeCopyable(); ok {
-			return blockcopy.Labeled(code, locales.CommonCopiedCode()), true
+			return blockcopy.Labeled(code, i18n.CommonCopiedCode()), true
 		}
 	}
 	flavours := blockCopyFlavours(source.Flavours())
@@ -110,13 +110,13 @@ func (e *Editor) wholeBlockCopyable(l *leaf, source blockcaps.CopySource) (block
 func (e *Editor) blockCopyLabel(l *leaf) string {
 	switch e.blockCapKind(l) {
 	case blockKindImage:
-		return locales.CommonCopiedImage()
+		return i18n.CommonCopiedImage()
 	case blockKindTable:
-		return locales.CommonCopiedTable()
+		return i18n.CommonCopiedTable()
 	case blockKindCode:
-		return locales.CommonCopiedCode()
+		return i18n.CommonCopiedCode()
 	}
-	return locales.CommonCopiedText()
+	return i18n.CommonCopiedText()
 }
 
 // blockCopyFlavours is the one adapter between the framework's clipboard
@@ -206,7 +206,7 @@ func (e *Editor) imageCopyable(hit imageHit) blockcopy.Copyable {
 		Bytes:    e.readImageBytes(path),
 		Markdown: markdown,
 	}
-	return blockcopy.Labeled(block, locales.CommonCopiedImage())
+	return blockcopy.Labeled(block, i18n.CommonCopiedImage())
 }
 
 // imageCopyObject is the path-only copy the image preview and the image
@@ -230,7 +230,7 @@ func (e *Editor) imageCopyObject(path string) blockcopy.Copyable {
 		Wiki:      true,
 		Markdown:  md,
 		PlainText: md,
-	}, locales.CommonCopiedImage())
+	}, i18n.CommonCopiedImage())
 }
 
 // imageCopyTarget names the picture the way the document links it: the path
@@ -308,7 +308,7 @@ func (e *Editor) tableCopyable() (blockcopy.Copyable, bool) {
 		Rows: rows, Header: header,
 		HTML:         tableui.ClipboardHTML(*reg),
 		MarkdownText: reg.Markdown(),
-	}, locales.CommonCopiedTable()), true
+	}, i18n.CommonCopiedTable()), true
 }
 
 func (e *Editor) codeCopyable() (blockcopy.CodeBlock, bool) {

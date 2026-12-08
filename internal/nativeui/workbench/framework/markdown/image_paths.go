@@ -3,21 +3,21 @@ package markdown
 import (
 	"strings"
 
-	"muse/locales"
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 // MissingImageMessage is the localized renderer label for a missing source.
 func MissingImageMessage(src string) string {
 	src = strings.TrimSpace(src)
 	if len(src) >= len("data:") && strings.EqualFold(src[:len("data:")], "data:") {
-		return locales.DocumentMissingImage()
+		return i18n.DocumentMissingImage()
 	}
 	src = strings.ReplaceAll(src, "\\", "/")
 	if src == "" {
-		return locales.DocumentMissingImage()
+		return i18n.DocumentMissingImage()
 	}
-	return locales.DocumentMissingImageNamed(src)
+	return i18n.DocumentMissingImageNamed(src)
 }
 
 // ResolveImageSource resolves a path relative to a document or vault root.

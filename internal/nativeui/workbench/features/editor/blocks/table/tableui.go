@@ -8,14 +8,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/locales"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/components/floattoolbar"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/reveal"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/zlayers"
-	tabletheme "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Host supplies a borrowed visible frame and applies typed table actions.
@@ -93,13 +93,13 @@ func (c Component) EdgesView(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 		width, height := table.Bounds.W, table.Rows[len(table.Rows)-1]
 		for _, column := range []bool{false, true} {
 			bounds := ui.Rect{X: x, Y: y + height - 6, W: width, H: 24}
-			label := locales.EditorAddRowBelow()
+			label := i18n.EditorAddRowBelow()
 			if column {
 				if x+width > viewport.X+table.Bounds.X+table.Viewport.W+1 {
 					continue
 				}
 				bounds = ui.Rect{X: x + width - 6, Y: y, W: 24, H: height}
-				label = locales.EditorAddColumnRight()
+				label = i18n.EditorAddColumnRight()
 			}
 			trigger := bounds
 			if column {
@@ -341,7 +341,7 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 				}
 				zlayers.Build(ctx, zlayers.BlockToolbar, func() {
 					button := ui.ButtonBase(ctx.Key(cellMenuKey{frame.ScopeID, table.LineStart, row, col})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).Padding(0).Radius(5).
-						Label(locales.EditorTableCellAlignment(row+1, col+1)).Tooltip(locales.EditorTableColumnAlignment())
+						Label(i18n.EditorTableCellAlignment(row+1, col+1)).Tooltip(i18n.EditorTableColumnAlignment())
 					button.HandleInput(func(event ui.InputEvent) bool {
 						return c.host.MenuInput(table.LineStart, r, viewport, event)
 					})
@@ -353,7 +353,7 @@ func (c Component) CellMenus(ctx *ui.Context, viewport ui.Rect, pointer ui.Point
 						items := []struct {
 							label string
 							value tablemodel.Alignment
-						}{{locales.EditorAlignLeftColumn(), tablemodel.AlignmentLeft}, {locales.EditorAlignCenterColumn(), tablemodel.AlignmentCenter}, {locales.EditorAlignRightColumn(), tablemodel.AlignmentRight}}
+						}{{i18n.EditorAlignLeftColumn(), tablemodel.AlignmentLeft}, {i18n.EditorAlignCenterColumn(), tablemodel.AlignmentCenter}, {i18n.EditorAlignRightColumn(), tablemodel.AlignmentRight}}
 						for _, item := range items {
 							checked := alignment == item.value || item.value == tablemodel.AlignmentLeft && alignment == tablemodel.AlignmentNone
 							if menu.Item(item.label).Checked(checked).Chosen() {

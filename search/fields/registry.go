@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	notedate "muse/document/date"
-	"muse/document/types"
-	"muse/search/query"
+	notedate "github.com/wheregrassdreams/tarn/document/date"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/query"
 )
 
 type Matcher func(types.Metadata, string, string) (bool, error)

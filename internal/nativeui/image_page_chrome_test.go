@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestImagePageChromeMatchesANotePage opens a note and a picture that both have
@@ -30,7 +30,7 @@ func TestImagePageChromeMatchesANotePage(t *testing.T) {
 	}
 	a, tt, _ := runtimeFixtureAt(t, root, notePath)
 
-	backlinks := locales.PropertyBacklinkCount(2)
+	backlinks := i18n.PropertyBacklinkCount(2)
 	noteBox, ok := tt.Find(backlinks)
 	if !ok {
 		t.Fatalf("the note page shows no %q; texts=%v", backlinks, tt.Texts())
@@ -39,9 +39,9 @@ func TestImagePageChromeMatchesANotePage(t *testing.T) {
 	if !ok {
 		t.Fatalf("the note page shows no type label; texts=%v", tt.Texts())
 	}
-	more, ok := tt.Find(locales.DocumentMore())
+	more, ok := tt.Find(i18n.DocumentMore())
 	if !ok {
-		t.Fatalf("the note header shows no %q", locales.DocumentMore())
+		t.Fatalf("the note header shows no %q", i18n.DocumentMore())
 	}
 	headerRight := more.X + more.W
 
@@ -49,7 +49,7 @@ func TestImagePageChromeMatchesANotePage(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
-	mediaType, ok := tt.Find(locales.MediaDocumentType())
+	mediaType, ok := tt.Find(i18n.MediaDocumentType())
 	if !ok {
 		t.Fatalf("the media page shows no type label; texts=%v", tt.Texts())
 	}
@@ -75,15 +75,15 @@ func TestImagePageChromeMatchesANotePage(t *testing.T) {
 	// The page is a document, not a viewer: the view controls belong to the
 	// overlay. The document header's own info control still ends on the same
 	// column as the note's.
-	if _, ok := tt.Find(locales.ImageZoomIn()); ok {
+	if _, ok := tt.Find(i18n.ImageZoomIn()); ok {
 		t.Fatal("the media page still shows a zoom-in control")
 	}
-	if _, ok := tt.Find(locales.ImagePreviewTitle()); ok {
+	if _, ok := tt.Find(i18n.ImagePreviewTitle()); ok {
 		t.Fatal("the media page still shows a fullscreen control")
 	}
-	mediaMore, ok := tt.Find(locales.DocumentMore())
+	mediaMore, ok := tt.Find(i18n.DocumentMore())
 	if !ok {
-		t.Fatalf("the media header shows no %q", locales.DocumentMore())
+		t.Fatalf("the media header shows no %q", i18n.DocumentMore())
 	}
 	if got := mediaMore.X + mediaMore.W; got != headerRight {
 		t.Fatalf("the media header's controls end at %.1f, the note header's at %.1f", got, headerRight)

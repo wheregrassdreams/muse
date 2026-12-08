@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/nativeui/workbench/features/editor/feedback"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
 )
 
 func TestSearchMatchPulseIsBriefAndOptIn(t *testing.T) {

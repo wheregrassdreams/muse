@@ -18,9 +18,9 @@
 # for pixel.
 #
 # Environment:
-#   MUSE_DEPS        module mirror directory (default: the checkout's go.work,
+#   TARN_DEPS        module mirror directory (default: the checkout's go.work,
 #                    then any sibling worktree that has native/.mygo/deps)
-#   MUSE_SHOT_TEST_ARGS extra args passed to the test run
+#   TARN_SHOT_TEST_ARGS extra args passed to the test run
 set -eu
 
 cd "$(dirname "$0")/../.."
@@ -65,8 +65,8 @@ if [ -z "$revs" ]; then
 fi
 
 out="$muse_root/out/shots"
-worktrees="$muse_root/native/.mygo/shots/worktrees"
-work=$(mktemp -d "${TMPDIR:-/tmp}/muse-shots.XXXXXX")
+worktrees="$muse_root/.mygo/shots/worktrees"
+work=$(mktemp -d "${TMPDIR:-/tmp}/tarn-shots.XXXXXX")
 mkdir -p "$out" "$worktrees"
 cleanup_file="$work/cleanup"
 : > "$cleanup_file"
@@ -88,16 +88,16 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM HUP
 
-# find_deps mirrors scripts/worktree.sh: MUSE_DEPS wins, then this checkout's
+# find_deps mirrors scripts/worktree.sh: TARN_DEPS wins, then this checkout's
 # own mirrors, then the paths this checkout's go.work already points at, then
 # any sibling worktree that has fetched them.
 find_deps() {
-  if [ -n "${MUSE_DEPS:-}" ]; then
-    printf '%s\n' "$MUSE_DEPS"
+  if [ -n "${TARN_DEPS:-}" ]; then
+    printf '%s\n' "$TARN_DEPS"
     return 0
   fi
-  if [ -d "$muse_root/native/.mygo/deps/muse-editor-src" ] && [ -d "$muse_root/native/.mygo/deps/mygo-src" ]; then
-    printf '%s\n' "$muse_root/native/.mygo/deps"
+  if [ -d "$muse_root/.mygo/deps/muse-editor-src" ] && [ -d "$muse_root/.mygo/deps/mygo-src" ]; then
+    printf '%s\n' "$muse_root/.mygo/deps"
     return 0
   fi
   if [ -f "$muse_root/go.work" ]; then
@@ -108,7 +108,10 @@ find_deps() {
     fi
   fi
   for tree in $(git -C "$muse_root" worktree list --porcelain | awk '$1 == "worktree" { print $2 }'); do
-    if [ -d "$tree/native/.mygo/deps/muse-editor-src" ] && [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
+    if [ -d "$tree/.mygo/deps/muse-editor-src" ] && [ -d "$tree/.mygo/deps/mygo-src" ]; then
+      printf '%s\n' "$tree/.mygo/deps"
+      return 0
+    elif [ -d "$tree/native/.mygo/deps/muse-editor-src" ] && [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
       printf '%s\n' "$tree/native/.mygo/deps"
       return 0
     fi
@@ -117,14 +120,14 @@ find_deps() {
 }
 
 deps=$(find_deps) || {
-  echo "shots: no local module mirrors under native/.mygo/deps" >&2
+  echo "shots: no local module mirrors under .mygo/deps" >&2
   echo "       build once in a checkout that is online enough to fetch them," >&2
-  echo "       or set MUSE_DEPS to that checkout's native/.mygo/deps." >&2
+  echo "       or set TARN_DEPS to that checkout's .mygo/deps." >&2
   exit 1
 }
 
-if [ ! -f "$muse_root/native/nativeui/shots_test.go" ]; then
-  echo "shots: native/nativeui/shots_test.go is missing" >&2
+if [ ! -f "$muse_root/internal/nativeui/shots_test.go" ]; then
+  echo "shots: internal/nativeui/shots_test.go is missing" >&2
   exit 1
 fi
 
@@ -137,7 +140,7 @@ html_escape() {
 }
 
 # render <label> <sha> <dir> builds the revision in a fresh worktree and runs
-# only TestShots with MUSE_SHOT_DIR pointed at dir.
+# only TestShots with TARN_SHOT_DIR pointed at dir.
 render() {
   label=$1
   sha=$2
@@ -149,22 +152,22 @@ render() {
   cat > "$wt/go.work" <<EOF
 go 1.27.3
 
-use ./native
+use .
 
 replace github.com/wheregrassdreams/muse-editor => $deps/muse-editor-src
 
 replace github.com/egoist/mygo => $deps/mygo-src
 EOF
-  cp "$muse_root/native/nativeui/shots_test.go" "$wt/native/nativeui/shots_test.go"
+  cp "$muse_root/internal/nativeui/shots_test.go" "$wt/internal/nativeui/shots_test.go"
   rm -rf -- "$dir"
   mkdir -p "$dir"
   say "rendering $label ($sha)"
   render_log="$work/render-$sha.log"
   status_file="$work/render-$sha.status"
   rm -f "$status_file"
-  { ( cd "$wt/native" && \
-      MUSE_SHOT_DIR="$dir" MUSE_SEARCH_BACKEND=bleve \
-      sh "$wt/scripts/go.sh" test ./nativeui -run '^TestShots$' -count=1 ${MUSE_SHOT_TEST_ARGS:-} ) 2>&1; \
+  { ( cd "$wt" && \
+      TARN_SHOT_DIR="$dir" TARN_SEARCH_BACKEND=bleve \
+      sh "$wt/scripts/go.sh" test ./internal/nativeui -run '^TestShots$' -count=1 ${TARN_SHOT_TEST_ARGS:-} ) 2>&1; \
     printf '%s\n' "$?" > "$status_file"; } | tee "$render_log"
   status=$(cat "$status_file")
   if [ "$status" -ne 0 ]; then

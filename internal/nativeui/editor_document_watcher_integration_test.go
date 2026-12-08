@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"muse/document"
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 type blockingInternalSaveRepository struct {

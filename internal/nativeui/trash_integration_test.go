@@ -9,15 +9,15 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	library "muse/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
 )
 
 // trashTargetRect finds the sidebar's footer target. Its accessible label is
 // set at rest too, so the same lookup works before and after a drag.
 func trashTargetRect(t *testing.T, tt *ui.Tester) ui.Rect {
 	t.Helper()
-	rect, ok := tt.Find(locales.CommonMoveToTrash())
+	rect, ok := tt.Find(i18n.CommonMoveToTrash())
 	if !ok {
 		t.Fatalf("the trash target is missing; texts=%v", tt.Texts())
 	}
@@ -234,7 +234,7 @@ func TestMenuTrashUsesTheSameMoverAsTheDrop(t *testing.T) {
 		t.Fatalf("right click the row: %v; texts=%v", err, tt.Texts())
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonMoveToTrash()); err != nil {
 		t.Fatalf("choose trash: %v; menu=%q", err, tt.Menu())
 	}
 	tt.Frame()
@@ -333,7 +333,7 @@ func TestOverviewMenuTrashMovesTheNote(t *testing.T) {
 		t.Fatalf("right click the card: %v; texts=%v", err, tt.Texts())
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonMoveToTrash()); err != nil {
 		t.Fatalf("choose trash: %v; menu=%q", err, tt.Menu())
 	}
 	tt.Frame()

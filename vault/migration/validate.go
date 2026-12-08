@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 func ValidateSymbol(sym Symbol) error {

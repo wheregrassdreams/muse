@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/transfer"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/blockcaps"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
 )
 
 // capabilityValue reports whether the typed accessor agrees with the bitmask.
@@ -515,14 +515,14 @@ func TestSourceMenuItemCheckedWhenTableSourceOpens(t *testing.T) {
 	}
 	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || item.Checked {
 		t.Fatalf("a closed table's source item = %+v, want unchecked", item)
-	} else if item.Label != locales.EditorSourceAction() {
+	} else if item.Label != i18n.EditorSourceAction() {
 		t.Fatalf("the closed table's source item is labelled %q, want the source toggle", item.Label)
 	}
 	h.e.toggleSource(grid)
 	h.frame()
 	if item := sourceItem(); item.ID != blockcaps.MenuItemToggleExpand || !item.Checked {
 		t.Fatalf("an open table's source item = %+v, want checked", item)
-	} else if item.Label != locales.CommonCollapse() {
+	} else if item.Label != i18n.CommonCollapse() {
 		t.Fatalf("the open table's source item is labelled %q, want the collapse side of the toggle", item.Label)
 	}
 	h.e.toggleSource(grid)
@@ -565,18 +565,18 @@ func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
 	// copy words, so the proof is their count and the words only a block item
 	// carries.
 	menu := openBlockMenu(t, h, grid)
-	if !slices.Contains(menu, locales.CommonCopyAction()) {
+	if !slices.Contains(menu, i18n.CommonCopyAction()) {
 		t.Fatalf("the default menu lost its generic Copy: %v", menu)
 	}
 	for _, label := range []string{
-		locales.EditorCopyBlockAction(), locales.EditorSourceAction(),
+		i18n.EditorCopyBlockAction(), i18n.EditorSourceAction(),
 	} {
 		if slices.Contains(menu, label) {
 			t.Fatalf("without a provider the menu showed %q: %v", label, menu)
 		}
 	}
 	for _, label := range []string{
-		locales.EditorCopyAsMarkdown(), locales.EditorCopyAsPlainText(),
+		i18n.EditorCopyAsMarkdown(), i18n.EditorCopyAsPlainText(),
 	} {
 		if got := labelCount(menu, label); got != 1 {
 			t.Fatalf("without a provider %q appeared %d times: %v", label, got, menu)
@@ -588,8 +588,8 @@ func TestBlockMenuAsksTheRegisteredProvider(t *testing.T) {
 	registerCapabilities(h)
 	menu = openBlockMenu(t, h, grid)
 	for _, label := range []string{
-		locales.EditorCopyBlockAction(), locales.EditorCopyAsMarkdown(),
-		locales.EditorCopyAsPlainText(), locales.EditorSourceAction(),
+		i18n.EditorCopyBlockAction(), i18n.EditorCopyAsMarkdown(),
+		i18n.EditorCopyAsPlainText(), i18n.EditorSourceAction(),
 	} {
 		if !slices.Contains(menu, label) {
 			t.Fatalf("the registered provider did not reach the menu: %v", menu)
@@ -609,7 +609,7 @@ func TestBlockMenuCopyWritesTheFlavourTheItemNames(t *testing.T) {
 		}
 	}
 	openBlockMenu(t, h, grid)
-	if err := h.tt.ChooseMenuItem(locales.EditorCopyAsPlainText()); err != nil {
+	if err := h.tt.ChooseMenuItem(i18n.EditorCopyAsPlainText()); err != nil {
 		t.Fatalf("choose the plain-text copy: %v", err)
 	}
 	data, err := h.clip.Read(transfer.Text)
@@ -621,7 +621,7 @@ func TestBlockMenuCopyWritesTheFlavourTheItemNames(t *testing.T) {
 	}
 
 	openBlockMenu(t, h, grid)
-	if err := h.tt.ChooseMenuItem(locales.EditorCopyBlockAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(i18n.EditorCopyBlockAction()); err != nil {
 		t.Fatalf("choose the block copy: %v", err)
 	}
 	if _, err := h.clip.Read(transfer.HTML); err != nil {

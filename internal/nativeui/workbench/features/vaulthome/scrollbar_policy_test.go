@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/internal/scrollcheck"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // TestHomeBarOnlyWhileScrolling pins the overview page to the app's one

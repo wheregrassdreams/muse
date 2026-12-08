@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 )
 
 // The bar's ink leaves on its own track, over the box's own travel: in fast,

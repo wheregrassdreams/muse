@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	overlayui "muse/nativeui/workbench/framework/overlay"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 )
 
 // TestASweptLinkNeverShowsItsPreview: a pointer that crosses a link faster than

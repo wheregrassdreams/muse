@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 func TestHorizontalAcceptanceTableMovesAsOneClippedObject(t *testing.T) {

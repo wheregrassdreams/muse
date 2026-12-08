@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 
-	blockcopy "muse/copy"
-	"muse/locales"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func hasFormat(data transfer.Data, format transfer.Format) bool {
@@ -175,7 +175,7 @@ func TestCopyReportsLocalizedLabel(t *testing.T) {
 	if !h.e.Copy() {
 		t.Fatal("copy failed")
 	}
-	if want := locales.CommonCopiedText(); label != want {
+	if want := i18n.CommonCopiedText(); label != want {
 		t.Fatalf("label = %q, want %q", label, want)
 	}
 }
@@ -204,12 +204,12 @@ func TestImageContextMenuCopyAsMarkdownNarrows(t *testing.T) {
 	menu := h.tt.Menu()
 	found := false
 	for _, item := range menu {
-		found = found || item == locales.CommonCopyAsMarkdown()
+		found = found || item == i18n.CommonCopyAsMarkdown()
 	}
 	if !found {
 		t.Fatalf("image context menu = %#v, missing Copy as Markdown", menu)
 	}
-	if err := h.tt.ChooseMenuItem(locales.CommonCopyAsMarkdown()); err != nil {
+	if err := h.tt.ChooseMenuItem(i18n.CommonCopyAsMarkdown()); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.clip.Formats(); len(got) != 1 || got[0] != transfer.Markdown {

@@ -2,7 +2,7 @@ package nativeui
 
 // TestRightToggleShots renders the inspector toggle's four states
 // (closed/open × away/over) for both placements (title band, page header)
-// in both appearances. Like TestShots it is inert without MUSE_SHOT_DIR; the
+// in both appearances. Like TestShots it is inert without TARN_SHOT_DIR; the
 // frames land at 2×.
 
 import (
@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"muse/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 func TestRightToggleShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 )
 
 func editorPlace(t *testing.T, a *App) noteeditor.Place {

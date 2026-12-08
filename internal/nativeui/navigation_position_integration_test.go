@@ -9,7 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 )
 
 // longNoteSource makes a note tall enough that a scroll offset of a few

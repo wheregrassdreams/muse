@@ -8,12 +8,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 )
 
 type ActionKind uint8
@@ -262,9 +262,9 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 		model.Loading = vm.Loading
 		switch {
 		case vm.TooLarge:
-			model.Status = locales.ImageTooLarge()
+			model.Status = i18n.ImageTooLarge()
 		case vm.Loading:
-			model.Status = locales.ImageLoading()
+			model.Status = i18n.ImageLoading()
 		default:
 			model.Status = markdownui.MissingImageMessage(vm.Label)
 		}
@@ -351,7 +351,7 @@ func titleName(vm ViewModel) string {
 		source = vm.Source
 	}
 	if strings.HasPrefix(source, "data:") {
-		return locales.ImagePreviewTitle()
+		return i18n.ImagePreviewTitle()
 	}
 	if base := path.Base(source); base != "." && base != "/" && base != "" {
 		return base

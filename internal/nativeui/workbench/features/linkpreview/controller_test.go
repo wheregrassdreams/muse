@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	overlayui "muse/nativeui/workbench/framework/overlay"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 )
 
 func TestControllerOwnsHoverLifecycle(t *testing.T) {

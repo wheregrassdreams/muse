@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo/transfer"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func EncodeVaultItem(item VaultItem) (transfer.Data, error) {
@@ -16,12 +16,12 @@ func EncodeVaultItem(item VaultItem) (transfer.Data, error) {
 
 func EncodeVaultItems(items []VaultItem) (transfer.Data, error) {
 	if len(items) == 0 {
-		return transfer.Data{}, fmt.Errorf("%s", locales.FilesNoDraggableItems())
+		return transfer.Data{}, fmt.Errorf("%s", i18n.FilesNoDraggableItems())
 	}
 	paths := make([]string, 0, len(items))
 	for _, item := range items {
 		if !filepath.IsAbs(item.Path) {
-			return transfer.Data{}, fmt.Errorf("%s", locales.FilesAbsolutePathRequired())
+			return transfer.Data{}, fmt.Errorf("%s", i18n.FilesAbsolutePathRequired())
 		}
 		paths = append(paths, item.Path)
 	}
@@ -60,7 +60,7 @@ func EncodeVaultItems(items []VaultItem) (transfer.Data, error) {
 			transfer.Bytes(transfer.Text, []byte(items[i].Path)),
 		}
 		if i == 0 {
-			reps = append(reps, transfer.Bytes(transfer.Format("application/x-muse-vault-item+json"), b))
+			reps = append(reps, transfer.Bytes(transfer.Format("application/x-tarn-vault-item+json"), b))
 		}
 		dataItems = append(dataItems, transfer.NewItem(reps...))
 	}

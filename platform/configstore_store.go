@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 type ConfigStore struct {
@@ -20,10 +20,10 @@ type ConfigStore struct {
 
 var _ config.Repository = (*ConfigStore)(nil)
 
-// NewConfigStore resolves MUSE_CONFIG_DIR first, then the standard user configuration
+// NewConfigStore resolves TARN_CONFIG_DIR first, then the standard user configuration
 // directory, and finally the system temporary directory when unavailable.
 func NewConfigStore() *ConfigStore {
-	root := os.Getenv("MUSE_CONFIG_DIR")
+	root := os.Getenv("TARN_CONFIG_DIR")
 	if root == "" {
 		base, err := os.UserConfigDir()
 		if err != nil {

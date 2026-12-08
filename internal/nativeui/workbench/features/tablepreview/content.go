@@ -5,11 +5,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/viewport"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/nativeui/workbench/framework/preview"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Content hosts one table preview. It owns the detached snapshot, the
@@ -42,7 +42,7 @@ func NewContent(snapshot Snapshot, font Font, onClose func()) *Content {
 	return &Content{
 		snapshot: snapshot,
 		layout:   newTableLayout(snapshot, font),
-		title:    locales.TablePreviewTitle(),
+		title:    i18n.TablePreviewTitle(),
 		subtitle: fmt.Sprintf("%d × %d", snapshot.Rows(), snapshot.Columns()),
 		view:     viewport.NewTransform(),
 		onClose:  onClose,
@@ -82,7 +82,7 @@ func (s *Content) previewModel() preview.Model {
 		PressX: s.pressX, PressY: s.pressY, PressOnContent: s.pressOnContent,
 		Selection:  s.selection,
 		Scrim:      preview.DefaultScrim,
-		CloseLabel: locales.CommonClose(),
+		CloseLabel: i18n.CommonClose(),
 		Policy:     preview.Policy{Fades: true},
 	}
 }

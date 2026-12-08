@@ -9,8 +9,8 @@ import (
 	"path"
 	"strings"
 
-	doctypes "muse/document/types"
-	"muse/nativeui/workbench/framework/dnd"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 )
 
 // Format is how a link is written.

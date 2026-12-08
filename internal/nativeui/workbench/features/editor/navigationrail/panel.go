@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/motion"
-	appearance "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Panel is what only the host can supply: every heading's display title, and
@@ -440,13 +440,13 @@ func drawPanelAction(ctx *ui.Context, panel Panel, open func()) {
 	row := ui.Row(ctx).Height(PanelRowHeight).AlignItems(ui.Center).
 		Padding(0, PanelTextInset)
 	if panel.SidebarOpen || panel.OpenSidebar == nil {
-		row.Label(locales.EditorRailOutlineShown()).Disabled(true).Children(func() {
-			ui.Text(ctx, locales.EditorRailOutlineShown()).FontSize(PanelRowSize).TextColor(theme.TextMuted)
+		row.Label(i18n.EditorRailOutlineShown()).Disabled(true).Children(func() {
+			ui.Text(ctx, i18n.EditorRailOutlineShown()).FontSize(PanelRowSize).TextColor(theme.TextMuted)
 		})
 		return
 	}
-	row.Label(locales.EditorRailOpenSidebar()).Cursor(ui.CursorPointer).Children(func() {
-		ui.Text(ctx, locales.EditorRailOpenSidebar()).FontSize(PanelRowSize).TextColor(theme.TextMuted)
+	row.Label(i18n.EditorRailOpenSidebar()).Cursor(ui.CursorPointer).Children(func() {
+		ui.Text(ctx, i18n.EditorRailOpenSidebar()).FontSize(PanelRowSize).TextColor(theme.TextMuted)
 	})
 }
 

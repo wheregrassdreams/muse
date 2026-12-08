@@ -6,7 +6,7 @@ import (
 
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 // A wiki embed of an image is only another way to write an image: `![[a.png]]`

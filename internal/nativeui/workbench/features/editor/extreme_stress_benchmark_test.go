@@ -9,16 +9,16 @@ import (
 	"time"
 	"unsafe"
 
-	render "muse/nativeui/workbench/features/editor/render"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // BenchmarkStressBase64Heavy measures one cold frame plus one scroll frame on
 // the single persistent Base64-heavy Markdown fixture selected by
-// MUSE_STRESS_BASE64_PATH. It never creates another on-disk sample.
+// TARN_STRESS_BASE64_PATH. It never creates another on-disk sample.
 func BenchmarkStressBase64Heavy(b *testing.B) {
-	path := os.Getenv("MUSE_STRESS_BASE64_PATH")
+	path := os.Getenv("TARN_STRESS_BASE64_PATH")
 	if path == "" {
-		b.Skip("set MUSE_STRESS_BASE64_PATH to the persistent Base64 stress note")
+		b.Skip("set TARN_STRESS_BASE64_PATH to the persistent Base64 stress note")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -70,10 +70,10 @@ func BenchmarkStressBase64Heavy(b *testing.B) {
 // It is intentionally small enough to profile without another disk fixture.
 func BenchmarkStressSingleLongCodeLine(b *testing.B) {
 	payloadSize := 1 << 20
-	if raw := os.Getenv("MUSE_STRESS_LONG_LINE_BYTES"); raw != "" {
+	if raw := os.Getenv("TARN_STRESS_LONG_LINE_BYTES"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 || parsed > 100<<20 {
-			b.Fatalf("invalid MUSE_STRESS_LONG_LINE_BYTES %q", raw)
+			b.Fatalf("invalid TARN_STRESS_LONG_LINE_BYTES %q", raw)
 		}
 		payloadSize = parsed
 	}
@@ -101,10 +101,10 @@ func BenchmarkStressSingleLongCodeLine(b *testing.B) {
 
 func BenchmarkStressMultilineCodeBlock(b *testing.B) {
 	payloadSize := 1 << 20
-	if raw := os.Getenv("MUSE_STRESS_MULTILINE_BYTES"); raw != "" {
+	if raw := os.Getenv("TARN_STRESS_MULTILINE_BYTES"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 || parsed > 100<<20 {
-			b.Fatalf("invalid MUSE_STRESS_MULTILINE_BYTES %q", raw)
+			b.Fatalf("invalid TARN_STRESS_MULTILINE_BYTES %q", raw)
 		}
 		payloadSize = parsed
 	}

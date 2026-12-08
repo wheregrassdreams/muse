@@ -3,9 +3,9 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/features/vaulthome"
-	shellui "muse/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // homePageMargin is the overview page's side margin, either side of the grid.
@@ -34,7 +34,7 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		folderDrop = a.sidebarDrop.OverPath
 	}
 	model := vaulthome.ViewModel{
-		Title: title, CountLabel: locales.WorkspaceNoteCount(count),
+		Title: title, CountLabel: i18n.WorkspaceNoteCount(count),
 		// The shell measured the content pane; the grid lays out against it
 		// instead of measuring its own page, which is zero until the first
 		// frame has been laid out.
@@ -42,13 +42,13 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, ScrollIndicator: &a.homeScrollIndicator,
 		Grid:              &a.homeGrid,
 		ScrollEdge:        a.headerFadeEnabled(),
-		SearchPlaceholder: locales.CollectionSearchPlaceholder(),
+		SearchPlaceholder: i18n.CollectionSearchPlaceholder(),
 		Cards:             cards,
 		Revision:          revision,
-		EmptyTitle:        locales.CollectionEmptyTitle(),
-		EmptyMessage:      locales.CollectionEmptyMessage(),
-		NewLabel:          locales.CollectionNewNote(),
-		OpenLabel:         locales.CollectionOpenFile(),
+		EmptyTitle:        i18n.CollectionEmptyTitle(),
+		EmptyMessage:      i18n.CollectionEmptyMessage(),
+		NewLabel:          i18n.CollectionNewNote(),
+		OpenLabel:         i18n.CollectionOpenFile(),
 		MoveFolders:       a.moveVaultFolders,
 		FolderDrop:        folderDrop,
 	}

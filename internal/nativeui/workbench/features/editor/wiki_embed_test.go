@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
+	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
 )
 
 const embeddedNoteMarkdown = "# Embedded Heading\n\nA **bold** body paragraph with [a link](https://example.com).\n"

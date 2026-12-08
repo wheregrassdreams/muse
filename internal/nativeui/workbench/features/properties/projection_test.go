@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 func TestProjectViewModelOwnsDisplayProjection(t *testing.T) {

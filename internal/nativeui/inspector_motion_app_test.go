@@ -10,10 +10,10 @@ package nativeui
 // frame movement is the sheet's own, and a sample without the header is a
 // frame that painted no properties content.
 //
-// MUSE_INSPECTOR_MOTION_DIR also writes the frames as PNGs and the samples as
+// TARN_INSPECTOR_MOTION_DIR also writes the frames as PNGs and the samples as
 // CSV:
 //
-//	MUSE_INSPECTOR_MOTION_DIR=/tmp/muse-inspector-motion \
+//	TARN_INSPECTOR_MOTION_DIR=/tmp/muse-inspector-motion \
 //	  go test ./nativeui -run TestInspectorMotionFrames -v
 
 import (
@@ -26,9 +26,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	shellui "muse/nativeui/workbench/framework/shell"
-	appearance "muse/theme"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // inspectorHeaderLabel is the properties panel's title: composed only while
@@ -108,7 +108,7 @@ func sampleInspectorFrame(step int, atMS float64, tt *ui.Tester, name string) in
 		f.Header = box.X
 	}
 	if img := tt.Image(); img != nil {
-		if dir := os.Getenv("MUSE_INSPECTOR_MOTION_DIR"); dir != "" {
+		if dir := os.Getenv("TARN_INSPECTOR_MOTION_DIR"); dir != "" {
 			path := filepath.Join(dir, fmt.Sprintf("%s-%03d.png", name, step))
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				panic(err)
@@ -144,7 +144,7 @@ func logInspectorSamples(t *testing.T, name string, samples []inspectorAppFrame,
 // dumpInspectorSamples writes the samples as CSV next to the PNGs.
 func dumpInspectorSamples(t *testing.T, name string, samples []inspectorAppFrame, cardInset float32) {
 	t.Helper()
-	dir := os.Getenv("MUSE_INSPECTOR_MOTION_DIR")
+	dir := os.Getenv("TARN_INSPECTOR_MOTION_DIR")
 	if dir == "" {
 		return
 	}

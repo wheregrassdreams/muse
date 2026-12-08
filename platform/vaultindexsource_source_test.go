@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 func vaultIndexWriteFile(t *testing.T, root, name, content string) string {

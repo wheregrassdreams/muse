@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func TestQueryNavigationExecutionAndDismissAreTypedActions(t *testing.T) {
@@ -51,7 +51,7 @@ func TestEmptyCommandListShowsNoMatchAndSubmitDismisses(t *testing.T) {
 		Render(c, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
-	if !tester.HasText(locales.CommandPaletteNoMatch()) {
+	if !tester.HasText(i18n.CommandPaletteNoMatch()) {
 		t.Fatalf("empty state missing: %q", tester.Texts())
 	}
 	tester.TypeKey(0, ui.KeyEnter, "")

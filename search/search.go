@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"muse/search/rank"
+	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
 func (i *Index) search(ctx context.Context, query string, limit int, overlays ...Document) ([]Hit, error) {

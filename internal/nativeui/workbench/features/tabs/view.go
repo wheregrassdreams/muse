@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	icons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // dropGapProbe names the gap the strip shows while a pill is out of the flow.
@@ -527,8 +527,8 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Mode == Flat && model.ShowHistory {
 			navs := ui.Row(c).Shrink(0).Gap(barGap).AlignItems(ui.Center).Padding(0, 0, 0, barPadding)
 			navs.Children(func() {
-				navButton(c, icons.ChevronLeft(), locales.ToolbarBack(), model.CanBack, dispatch, Back)
-				navButton(c, icons.Chevron(), locales.ToolbarForward(), model.CanForward, dispatch, Forward)
+				navButton(c, icons.ChevronLeft(), i18n.ToolbarBack(), model.CanBack, dispatch, Back)
+				navButton(c, icons.Chevron(), i18n.ToolbarForward(), model.CanForward, dispatch, Forward)
 			})
 		}
 		if showTabs {
@@ -607,7 +607,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		if model.Mode == Flat {
 			ui.Box(c).Width(minTrailing).Shrink(0)
 			if model.ShowInfo {
-				iconButton(c, icons.Info(), locales.DocumentInfo(), dispatch, Info)
+				iconButton(c, icons.Info(), i18n.DocumentInfo(), dispatch, Info)
 			}
 			if model.ShowMore {
 				moreButton(c, model.MoreItems, dispatch)
@@ -1217,19 +1217,19 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
 	b.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.CommonClose()).Chosen() {
+		if m.Item(i18n.CommonClose()).Chosen() {
 			emit(dispatch, Action{Kind: Close, TabID: tab.ID})
 		}
-		if m.Item(locales.TabsCloseOthers()).Disabled(!others).Chosen() {
+		if m.Item(i18n.TabsCloseOthers()).Disabled(!others).Chosen() {
 			emit(dispatch, Action{Kind: CloseOthers, TabID: tab.ID})
 		}
-		if m.Item(locales.CommonRevealInSidebar()).Disabled(tab.Path == "").Chosen() {
+		if m.Item(i18n.CommonRevealInSidebar()).Disabled(tab.Path == "").Chosen() {
 			emit(dispatch, Action{Kind: Reveal, TabID: tab.ID, Path: tab.Path})
 		}
-		if m.Item(locales.CommonCopyLink()).Disabled(tab.Path == "").Chosen() {
+		if m.Item(i18n.CommonCopyLink()).Disabled(tab.Path == "").Chosen() {
 			emit(dispatch, Action{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
 		}
-		if m.Item(locales.DocumentCopyPathMenu()).Disabled(tab.Path == "").Chosen() {
+		if m.Item(i18n.DocumentCopyPathMenu()).Disabled(tab.Path == "").Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
 		}
 	})
@@ -1307,7 +1307,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // close label either way: it always closes the tab.
 func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
 	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
-		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
+		Label(closeLabel(tab.Title)).Tooltip(i18n.CommonClose())
 	if !visible {
 		b.Opacity(0).IgnoreInput(true)
 	}
@@ -1338,9 +1338,9 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 // closeLabel keeps each close button addressable by its tab's title.
 func closeLabel(title string) string {
 	if title == "" {
-		return locales.CommonClose()
+		return i18n.CommonClose()
 	}
-	return locales.CommonClose() + " " + title
+	return i18n.CommonClose() + " " + title
 }
 
 // homeButton is the Home location. It is drawn as one more pill of the strip,
@@ -1384,7 +1384,7 @@ func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch
 }
 
 func plusButton(c *ui.Context, dispatch func(Action)) ui.Element {
-	label := locales.DocumentNew()
+	label := i18n.DocumentNew()
 	// The new-tab control is the same block as a tab: same height, same radius,
 	// so the strip's last item is a pill-shaped target rather than a small
 	// square sitting in a row of them.
@@ -1413,7 +1413,7 @@ func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action)
 }
 
 func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
-	label := locales.DocumentMore()
+	label := i18n.DocumentMore()
 	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
 		Label(label).Tooltip(label)
 	if b.Hovered() {

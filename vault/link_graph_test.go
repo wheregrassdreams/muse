@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	appvault "muse/vault"
-	"muse/platform"
-	"muse/vault/index"
+	"github.com/wheregrassdreams/tarn/platform"
+	appvault "github.com/wheregrassdreams/tarn/vault"
+	"github.com/wheregrassdreams/tarn/vault/index"
 )
 
 func TestLinkGraphTracksVaultIndexLifecycle(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // TestTabPreviewSnapshotCost is the snapshot's budget, measured on the real

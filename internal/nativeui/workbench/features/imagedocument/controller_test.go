@@ -15,12 +15,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 
-	"muse/markdown/images"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 type fakeHost struct {

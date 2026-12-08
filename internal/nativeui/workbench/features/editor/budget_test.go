@@ -24,13 +24,13 @@ import (
 // in a row. So it runs when it is asked to, and the suite's colour stays
 // about the code:
 //
-//	MUSE_PERF=1 go test ./editor -run TestTypingFrameBudget -v
+//	TARN_PERF=1 go test ./editor -run TestTypingFrameBudget -v
 func TestTypingFrameBudget(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the frame budget is a timing test")
 	}
-	if os.Getenv("MUSE_PERF") == "" && os.Getenv("CI") == "" {
-		t.Skip("a timing gate: run it alone with MUSE_PERF=1")
+	if os.Getenv("TARN_PERF") == "" && os.Getenv("CI") == "" {
+		t.Skip("a timing gate: run it alone with TARN_PERF=1")
 	}
 	src := benchmarkSource(1 << 20)
 	e := New(src, Options{FontSize: 16, TopInset: 44})

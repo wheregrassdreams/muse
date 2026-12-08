@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // writePicture writes a flat-colour PNG of the given size and returns its
@@ -260,7 +260,7 @@ func TestClickingAPictureSelectsTheBlockWithoutOpeningItsSource(t *testing.T) {
 	}
 	hit = h.e.imageHits[0]
 	hoverPicture(h, hit)
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}

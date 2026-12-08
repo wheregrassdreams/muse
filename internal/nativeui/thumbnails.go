@@ -3,8 +3,8 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/framework/components/thumbnail"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 )
 
 // thumbnailStore is the sidebar's and the tabs' one thumbnail cache. It is

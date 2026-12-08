@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/theme"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestCaptureExpandControl writes the hover popover's card at 2x in both

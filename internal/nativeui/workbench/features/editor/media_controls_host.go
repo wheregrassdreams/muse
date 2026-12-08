@@ -3,8 +3,8 @@ package editor
 import (
 	"github.com/egoist/mygo/ui"
 
-	blockcopy "muse/copy"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 // imageHit and the adapter around it remain at the editor host because they

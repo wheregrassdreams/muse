@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // TestInspectorTogglePlacementFlip: the one constant in view.go really moves
@@ -26,7 +26,7 @@ func TestInspectorTogglePlacementFlip(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		tt.Frame()
 	}
-	if toggle, ok := tt.Find(locales.PropertyPanelLabel()); !ok {
+	if toggle, ok := tt.Find(i18n.PropertyPanelLabel()); !ok {
 		t.Fatal("placement B: the header toggle is missing")
 	} else if toggle.Y < 40 {
 		t.Fatalf("placement B: toggle top = %.0f, want it in the document header below the band", toggle.Y)
@@ -36,7 +36,7 @@ func TestInspectorTogglePlacementFlip(t *testing.T) {
 	inspectorTogglePlacementOverride = &kind
 	tt.Frame()
 	tt.Frame()
-	toggle, ok := tt.Find(locales.PropertyPanelLabel())
+	toggle, ok := tt.Find(i18n.PropertyPanelLabel())
 	if !ok {
 		t.Fatal("placement A: the title-band toggle is missing")
 	}

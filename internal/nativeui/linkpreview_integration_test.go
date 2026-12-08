@@ -2,7 +2,7 @@ package nativeui
 
 import (
 	"bytes"
-	mdoc "muse/markdown"
+	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	"os"
 	"path"
 	"path/filepath"
@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
-	linkpreview "muse/nativeui/workbench/features/linkpreview"
-	vaultlinks "muse/vault/links"
+	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 func TestWikiLinkHoverPreviewDelayAndDismissal(t *testing.T) {
@@ -69,7 +69,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 }
 
 func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok
@@ -101,7 +101,7 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 }
 
 func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	path := filepath.Join(a.root, "Projects", "Atlas", "Overview.md")
 	source := "---\naliases: [Preview]\n---\n# Atlas Overview\n\n## Architecture\n\nThe **rendered section** has a [link](https://example.test).\n\n![A diagram](../../Attachments/diagram.png)\n\n![Bare vault attachment](landscape.webp)\n"
 	if err := os.WriteFile(path, []byte(source), 0644); err != nil {
@@ -148,7 +148,7 @@ func TestWikiHoverPreviewRendersMarkdownAndRelativeImage(t *testing.T) {
 }
 
 func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok && a.noteEditor().Source() != ""
@@ -237,7 +237,7 @@ func TestBacklinkListDisplaysAndNavigatesToNestedSource(t *testing.T) {
 }
 
 func TestFixtureBacklinksDisplayAndNavigateNestedVaultSource(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok
@@ -297,7 +297,7 @@ func TestWikiLinkSuggestionsUseVaultRelativePaths(t *testing.T) {
 }
 
 func TestResolveWikiEmbedUsesIndexedVaultSource(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok
@@ -312,7 +312,7 @@ func TestResolveWikiEmbedUsesIndexedVaultSource(t *testing.T) {
 }
 
 func TestFixtureEmbeddedNoteRendersReadOnlyWithoutLinkPreview(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok
@@ -337,7 +337,7 @@ func TestFixtureEmbeddedNoteRendersReadOnlyWithoutLinkPreview(t *testing.T) {
 }
 
 func TestWikiImageLinksSuggestResolveAndOpenImagePreview(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Home.md")
 		return ok
@@ -375,7 +375,7 @@ func TestWikiImageLinksSuggestResolveAndOpenImagePreview(t *testing.T) {
 }
 
 func TestWikiImageHoverShowsThumbnailBeforeFullPreviewClick(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Home.md")
 		return ok
@@ -397,7 +397,7 @@ func TestWikiImageHoverShowsThumbnailBeforeFullPreviewClick(t *testing.T) {
 }
 
 func TestWikiAnimatedImageHoverAdvancesThumbnailFrames(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Home.md")
 		return ok
@@ -424,7 +424,7 @@ func TestWikiAnimatedImageHoverAdvancesThumbnailFrames(t *testing.T) {
 }
 
 func TestVaultDocumentPathHeaderIsVaultRelative(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
 	tt.Frame()
 	if got := a.docPath(); got != "Home.md" {

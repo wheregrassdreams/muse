@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 // ActiveLinkGraphPort is the session capability consumed when an active

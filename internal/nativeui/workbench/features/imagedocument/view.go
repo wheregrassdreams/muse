@@ -7,13 +7,13 @@ package imagedocument
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/markdown/images"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/pageshell"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/pageshell"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type ActionKind uint8
@@ -178,12 +178,12 @@ func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action))
 		vw, vh := column.Bounds().W, column.Bounds().H
 		column.Children(func() {
 			if vm.Bitmap == nil {
-				message := locales.ImageDecodeFailed()
+				message := i18n.ImageDecodeFailed()
 				switch {
 				case vm.TooLarge:
-					message = locales.ImageTooLarge()
+					message = i18n.ImageTooLarge()
 				case vm.Loading:
-					message = locales.ImageLoading()
+					message = i18n.ImageLoading()
 				}
 				ui.Text(c, message).Key("image-document-error").
 					TextColor(t.TextMuted).TextAlign(ui.Center)
@@ -199,11 +199,11 @@ func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action))
 			fit := imageInitialScale(bw, bh, vw-2*contentAir, vh-contentAir)
 			ui.Image(c, vm.Bitmap).Key("image-document-image").
 				Size(bw*fit, bh*fit).
-				Label(locales.ImageOpenPreview()).Tooltip(locales.ImageOpenPreview()).
+				Label(i18n.ImageOpenPreview()).Tooltip(i18n.ImageOpenPreview()).
 				Cursor(ui.CursorPointer).
 				OnClick(func() { emit(Action{Kind: OpenPreview, Path: vm.Path}) }).
 				ContextMenu(func(m *ui.Menu) {
-					if m.Item(locales.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
+					if m.Item(i18n.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
 						opts.OnCopy()
 					}
 				})

@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"muse/document/frontmatter"
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 const (

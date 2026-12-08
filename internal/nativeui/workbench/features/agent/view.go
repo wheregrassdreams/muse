@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 type Role uint8
@@ -188,10 +188,10 @@ func Render(c *ui.Context, handle *Handle, view View, dispatch func(Action)) {
 				ui.Spinner(c).TextColor(t.TextMuted)
 				phase := model.Phase
 				if phase == "" {
-					phase = locales.AiThinkingShort()
+					phase = i18n.AiThinkingShort()
 				}
 				ui.Text(c, phase).FontSize(11).TextColor(t.TextMuted).Grow(1)
-				button(c, locales.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
+				button(c, i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
 			})
 		}
 		if model.Error != "" {
@@ -222,8 +222,8 @@ func conversation(c *ui.Context, model View, dispatch func(Action)) {
 			if model.Icon != nil {
 				ui.Icon(c, model.Icon).Size(25, 25).TextColor(t.TextMuted)
 			}
-			ui.Text(c, locales.AiChatWelcomeTitle()).FontSize(13).FontWeight(600)
-			ui.Text(c, locales.AiChatWelcomeDetail()).FontSize(11.5).TextColor(t.TextMuted).Wrap().TextAlign(ui.Center)
+			ui.Text(c, i18n.AiChatWelcomeTitle()).FontSize(13).FontWeight(600)
+			ui.Text(c, i18n.AiChatWelcomeDetail()).FontSize(11.5).TextColor(t.TextMuted).Wrap().TextAlign(ui.Center)
 			if len(model.Suggestions) > 0 {
 				ui.Row(c).Gap(6).Wrap().Justify(ui.Center).Children(func() {
 					for _, suggestion := range model.Suggestions {
@@ -247,7 +247,7 @@ func conversation(c *ui.Context, model View, dispatch func(Action)) {
 		}
 		if !model.Busy {
 			ui.Row(c).Justify(ui.End).Padding(2, 0).Children(func() {
-				button(c, locales.AiClearConversation(), func() { emit(dispatch, Action{Kind: ClearConversation}) })
+				button(c, i18n.AiClearConversation(), func() { emit(dispatch, Action{Kind: ClearConversation}) })
 			})
 		}
 	})
@@ -304,11 +304,11 @@ func markdown(c *ui.Context, text string, model View) {
 
 func thought(c *ui.Context, part Part, messageIndex, partIndex int, dispatch func(Action)) {
 	t := c.Theme()
-	label := locales.AiThinkProcess()
+	label := i18n.AiThinkProcess()
 	if part.Thinking > 0 {
-		label = locales.AiThinkingDuration(formatSeconds(part.Thinking))
+		label = i18n.AiThinkingDuration(formatSeconds(part.Thinking))
 	} else if strings.TrimSpace(part.Text) == "" {
-		label = locales.AiThinkingLong()
+		label = i18n.AiThinkingLong()
 	}
 	ui.Column(c).FillWidth().Gap(4).Children(func() {
 		if strings.TrimSpace(part.Text) == "" {
@@ -341,7 +341,7 @@ func tool(c *ui.Context, value Tool, expanded bool, messageIndex, partIndex int,
 	}
 	label := value.Name
 	if label == "" {
-		label = locales.AiToolCallPrefix("tool")
+		label = i18n.AiToolCallPrefix("tool")
 	}
 	ui.Column(c).FillWidth().Gap(3).Children(func() {
 		b := ui.ButtonBase(c).Height(26).Padding(4, 8).Radius(7).FillWidth().AlignItems(ui.Center).Label(label)
@@ -384,7 +384,7 @@ func approval(c *ui.Context, value Tool, dispatch func(Action)) {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			title := value.Name
 			if title == "" {
-				title = locales.AiApprovalEditDocument()
+				title = i18n.AiApprovalEditDocument()
 			}
 			ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(t.Text)
 			ui.Spacer(c)
@@ -396,9 +396,9 @@ func approval(c *ui.Context, value Tool, dispatch func(Action)) {
 			ui.Text(c, value.Summary).FontSize(10).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
 		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-			approvalButton(c, locales.AiApproveChange(), true, func() { emit(dispatch, Action{Kind: ApproveTool, ToolID: value.ID}) })
-			approvalButton(c, locales.AiAlwaysAllow(), false, func() { emit(dispatch, Action{Kind: AlwaysAllowTool, ToolID: value.ID}) })
-			approvalButton(c, locales.CommonReject(), false, func() { emit(dispatch, Action{Kind: RejectTool, ToolID: value.ID}) })
+			approvalButton(c, i18n.AiApproveChange(), true, func() { emit(dispatch, Action{Kind: ApproveTool, ToolID: value.ID}) })
+			approvalButton(c, i18n.AiAlwaysAllow(), false, func() { emit(dispatch, Action{Kind: AlwaysAllowTool, ToolID: value.ID}) })
+			approvalButton(c, i18n.CommonReject(), false, func() { emit(dispatch, Action{Kind: RejectTool, ToolID: value.ID}) })
 		})
 	})
 }
@@ -433,7 +433,7 @@ func composer(c *ui.Context, state *state, model View, dispatch func(Action)) {
 		card.Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
 				draft := state.draft
-				ta := ui.TextAreaBase(c, &draft).Grow(1).Placeholder(locales.AiPromptPlaceholder()).Lines(1, 7).
+				ta := ui.TextAreaBase(c, &draft).Grow(1).Placeholder(i18n.AiPromptPlaceholder()).Lines(1, 7).
 					FontSize(12.5).Padding(4, 2).LineHeight(1.5)
 				if draft != state.draft {
 					emit(dispatch, Action{Kind: DraftChanged, Text: draft})
@@ -442,9 +442,9 @@ func composer(c *ui.Context, state *state, model View, dispatch func(Action)) {
 					emit(dispatch, Action{Kind: Send, Text: strings.TrimSpace(draft)})
 				}
 				if model.Busy {
-					button(c, locales.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
+					button(c, i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
 				} else {
-					button(c, locales.CommonSend(), func() {
+					button(c, i18n.CommonSend(), func() {
 						if strings.TrimSpace(draft) != "" {
 							emit(dispatch, Action{Kind: Send, Text: strings.TrimSpace(draft)})
 						}

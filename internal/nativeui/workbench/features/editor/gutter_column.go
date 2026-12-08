@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
+	paragraphui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/paragraph"
 )
 
 // gutterColumn is the page's one handle column: the rail left of the text

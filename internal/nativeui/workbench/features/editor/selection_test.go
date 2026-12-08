@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
 )
 
 func TestTableStructuralRowDelete(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestApprovalDispatchesToolDecision(t *testing.T) {
@@ -17,7 +17,7 @@ func TestApprovalDispatchesToolDecision(t *testing.T) {
 		}}}}}, func(action Action) { actions = append(actions, action) })
 	}, 420, 600)
 	tester.Frame()
-	if err := tester.Click(locales.AiApproveChange()); err != nil {
+	if err := tester.Click(i18n.AiApproveChange()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != ApproveTool || actions[0].ToolID != "call-17" {
@@ -33,7 +33,7 @@ func TestComposerDispatchesSendWithDraft(t *testing.T) {
 		Render(c, state, View{}, func(action Action) { actions = append(actions, action) })
 	}, 420, 500)
 	tester.Frame()
-	if err := tester.Click(locales.CommonSend()); err != nil {
+	if err := tester.Click(i18n.CommonSend()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != Send || actions[0].Text != "Summarize this note" {
@@ -55,7 +55,7 @@ func TestExpandedPartDispatchesItsLocation(t *testing.T) {
 		Render(c, state, model, func(action Action) { actions = append(actions, action) })
 	}, 420, 500)
 	tester.Frame()
-	if err := tester.Click(locales.AiThinkProcess()); err != nil {
+	if err := tester.Click(i18n.AiThinkProcess()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) == 0 || actions[len(actions)-1].Kind != TogglePart || actions[len(actions)-1].MessageIndex != 0 || actions[len(actions)-1].PartIndex != 1 {

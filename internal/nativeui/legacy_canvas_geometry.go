@@ -3,7 +3,7 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // These dimensions are part of the existing canvas design. Keep them in the

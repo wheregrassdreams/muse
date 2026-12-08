@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 )
 
 // TestFenceInAHoverCardLeavesTheWheelToTheCard: the hover card's viewport

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 func TestLargeDataImageAssetSurvivesAssetInvalidationWithoutRedecode(t *testing.T) {

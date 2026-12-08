@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 type saveActionsEditing struct {

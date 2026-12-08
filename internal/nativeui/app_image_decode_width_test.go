@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
-	linkpreview "muse/nativeui/workbench/features/linkpreview"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 // TestAssistantAndHoverCardDecodeImagesAtTheirDrawWidth pins the two surfaces

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"muse/document"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestSessionDebouncesAutosaveAndTracksGeneration(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // testControls stands in for the window manager: the surface only asks it to
@@ -136,7 +136,7 @@ func TestThePreviewActionOpensTheSelectedNote(t *testing.T) {
 	})
 	tester := ui.NewTester(host.Render, 900, 700)
 	tester.Frame()
-	if err := tester.Click(locales.CommonOpen()); err != nil {
+	if err := tester.Click(i18n.CommonOpen()); err != nil {
 		t.Fatalf("click the preview's 打开: %v\ntexts=%q", err, tester.Texts())
 	}
 	if openedPath != "projects/source.md" || openedOffset != 27 {

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 const StaleNavigationRefreshDelay = 120 * time.Millisecond

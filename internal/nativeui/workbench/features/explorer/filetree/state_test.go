@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestDragOperationDisplayLabels(t *testing.T) {
@@ -14,9 +14,9 @@ func TestDragOperationDisplayLabels(t *testing.T) {
 		display DragOperationDisplay
 		want    string
 	}{
-		{"folder", DragOperationDisplay{Kind: DragOperationMoveToFolder, TargetLabel: "Notes"}, locales.FilesMoveItemToFolder("Notes")},
-		{"trash", DragOperationDisplay{Kind: DragOperationMoveToTrash}, locales.FilesMoveToTrash()},
-		{"editor", DragOperationDisplay{Kind: DragOperationInsertIntoEditor}, locales.FilesInsertIntoEditor()},
+		{"folder", DragOperationDisplay{Kind: DragOperationMoveToFolder, TargetLabel: "Notes"}, i18n.FilesMoveItemToFolder("Notes")},
+		{"trash", DragOperationDisplay{Kind: DragOperationMoveToTrash}, i18n.FilesMoveToTrash()},
+		{"editor", DragOperationDisplay{Kind: DragOperationInsertIntoEditor}, i18n.FilesInsertIntoEditor()},
 		{"none", DragOperationDisplay{Kind: DragOperationNone}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

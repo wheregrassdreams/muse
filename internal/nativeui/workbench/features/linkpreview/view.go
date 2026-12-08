@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/markdown"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	overlayui "muse/nativeui/workbench/framework/overlay"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 type Kind uint8
@@ -192,9 +192,9 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	boxRect := Place(model.Viewport, model.Anchor, width, height)
 	t := c.Theme()
-	key, label := "wiki-link-preview", locales.LinkPreviewTitle()
+	key, label := "wiki-link-preview", i18n.LinkPreviewTitle()
 	if model.Kind == Image {
-		key, label = "wiki-image-link-preview", locales.ImageLinkPreviewTitle()
+		key, label = "wiki-image-link-preview", i18n.ImageLinkPreviewTitle()
 	}
 	// The card and the trigger are both hover targets, but the room between
 	// them is neither: the corridor owns it, so the pointer can cross from
@@ -226,12 +226,12 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 		ui.Text(c, title).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 		ui.Box(c).FillWidth().Height(1).Background(t.Border)
 		if model.Bitmap == nil {
-			ui.Text(c, locales.ImagePreviewUnavailable()).Fill().Center().TextColor(t.TextMuted)
+			ui.Text(c, i18n.ImagePreviewUnavailable()).Fill().Center().TextColor(t.TextMuted)
 			return
 		}
 		bw, bh := ui.ImageSize(model.Bitmap)
 		if bw <= 0 || bh <= 0 {
-			ui.Text(c, locales.ImagePreviewUnavailable()).Fill().Center().TextColor(t.TextMuted)
+			ui.Text(c, i18n.ImagePreviewUnavailable()).Fill().Center().TextColor(t.TextMuted)
 			return
 		}
 		fit := min(254/bw, 178/bh)
@@ -296,7 +296,7 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 				dispatch(Action{Kind: Expand})
 			}
 		},
-		ExpandLabel: locales.CommonExpand(),
+		ExpandLabel: i18n.CommonExpand(),
 		OnDismiss: func() {
 			if dispatch != nil {
 				dispatch(Action{Kind: Dismiss})

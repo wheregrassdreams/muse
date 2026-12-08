@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/markdown"
-	"muse/nativeui/workbench/framework/preview"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func joinSpanTexts(spans []inlineSpan) string {

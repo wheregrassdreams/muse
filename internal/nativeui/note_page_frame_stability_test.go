@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // summaryProbe is the field the metadata row alone shows: a tag value, which
@@ -124,7 +124,7 @@ func TestNotePageFirstFrameKeepsTheDefaultTypeRow(t *testing.T) {
 	frames := make([]notePageFrame, 0, 3)
 	for i := 0; i < 3; i++ {
 		tt.Frame()
-		frames = append(frames, recordNotePage(t, a, tt, source, locales.PropertyBacklinkCount(1)))
+		frames = append(frames, recordNotePage(t, a, tt, source, i18n.PropertyBacklinkCount(1)))
 	}
 	if !frames[0].hasRow {
 		t.Fatalf("frame 1 has no properties row; the frame shows %q", tt.Texts())
@@ -164,8 +164,8 @@ func TestNotePageWithBrokenFrontmatterClaimsNoRow(t *testing.T) {
 // metadata row its backlink count.
 func openFirstFrameNote(t *testing.T, source string, flat, inbound bool) (*App, *ui.Tester) {
 	t.Helper()
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	a := New()
 	root := t.TempDir()
 	notePath := filepath.Join(root, "note.md")

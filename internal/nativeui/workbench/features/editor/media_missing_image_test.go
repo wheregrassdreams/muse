@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestMissingImageMessageUsesLocalizedSourceLabel(t *testing.T) {
@@ -14,10 +14,10 @@ func TestMissingImageMessageUsesLocalizedSourceLabel(t *testing.T) {
 		source string
 		want   string
 	}{
-		{"", locales.DocumentMissingImage()},
-		{"  data:image/png;base64,abc  ", locales.DocumentMissingImage()},
-		{"folder\\image.png", locales.DocumentMissingImageNamed("folder/image.png")},
-		{" folder/image.png ", locales.DocumentMissingImageNamed("folder/image.png")},
+		{"", i18n.DocumentMissingImage()},
+		{"  data:image/png;base64,abc  ", i18n.DocumentMissingImage()},
+		{"folder\\image.png", i18n.DocumentMissingImageNamed("folder/image.png")},
+		{" folder/image.png ", i18n.DocumentMissingImageNamed("folder/image.png")},
 	} {
 		if got := missingImageMessage(tc.source); got != tc.want {
 			t.Errorf("missingImageMessage(%q) = %q, want %q", tc.source, got, tc.want)

@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestTableSourceActionIsTheSharedButton: a table's source control is the
@@ -34,7 +34,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	}
 	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -107,7 +107,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 	if h.e.Source() != src {
 		t.Fatalf("showing the source changed it: %q", h.e.Source())
 	}
-	action, ok = h.tt.Find(locales.EditorSourceAction())
+	action, ok = h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source view has no source action; texts=%v", h.tt.Texts())
 	}
@@ -140,7 +140,7 @@ func TestTableSourceActionIsTheSharedButton(t *testing.T) {
 func TestAPictureDropsTheOldChip(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 	hoverPicture(h, hit)
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the picture's source action is missing; texts=%v", h.tt.Texts())
 	}
@@ -149,7 +149,7 @@ func TestAPictureDropsTheOldChip(t *testing.T) {
 	}
 	controls := 0
 	for _, text := range h.tt.Texts() {
-		if text == locales.EditorSourceAction() {
+		if text == i18n.EditorSourceAction() {
 			controls++
 		}
 	}
@@ -205,7 +205,7 @@ func TestTableSourceActionIsOnThePaperPlate(t *testing.T) {
 	}
 	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the table's source action is missing; texts=%v", h.tt.Texts())
 	}

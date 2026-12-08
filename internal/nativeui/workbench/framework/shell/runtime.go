@@ -361,7 +361,7 @@ func (r *Runtime) openWindow() *mygo.Window {
 }
 
 func CaptureDelayFromEnv() time.Duration {
-	if value := os.Getenv("MUSE_CAPTURE_DELAY_MS"); value != "" {
+	if value := os.Getenv("TARN_CAPTURE_DELAY_MS"); value != "" {
 		if ms, err := strconv.Atoi(value); err == nil && ms > 0 {
 			return time.Duration(ms) * time.Millisecond
 		}

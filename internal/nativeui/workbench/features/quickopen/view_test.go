@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type testRows []Row

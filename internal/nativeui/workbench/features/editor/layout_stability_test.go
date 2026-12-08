@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"muse/markdown/images"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 // A stable page is one the reader can trust: scrolling does not rewrite the

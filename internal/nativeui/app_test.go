@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	workspaceapp "muse/workspace"
-	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/platform"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestNativeShellRendersMarkdown(t *testing.T) {
@@ -159,7 +159,7 @@ func TestCmdOOpensWorkspaceQuickSearch(t *testing.T) {
 
 func TestWorkspaceSearchEmacsNavigationAndVaultRelativePaths(t *testing.T) {
 	config := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", config)
+	t.Setenv("TARN_CONFIG_DIR", config)
 	root := t.TempDir()
 	nested := filepath.Join(root, "Projects", "Atlas")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
@@ -310,7 +310,7 @@ func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
 }
 
 func TestSidebarDefaultHidesAIAndFollowsSystemInHeadless(t *testing.T) {
-	captureDir := os.Getenv("MUSE_SIDEBAR_CAPTURE_DIR")
+	captureDir := os.Getenv("TARN_SIDEBAR_CAPTURE_DIR")
 	for _, tc := range []struct {
 		name string
 		dark bool

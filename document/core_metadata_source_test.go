@@ -3,7 +3,6 @@ package document
 import (
 	"path/filepath"
 	"testing"
-
 )
 
 type fakeCoreMetadataSource struct {

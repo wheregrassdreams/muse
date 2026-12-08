@@ -3,7 +3,7 @@ package nativeui
 // TestScrollDisciplineShots renders the surfaces the scroll discipline was
 // changed for, at two device pixels per DIP, so the lane and the bar's
 // window can be judged from pixels rather than from the description. It is
-// inert without MUSE_SCROLL_SHOT_DIR, which keeps it out of ordinary runs.
+// inert without TARN_SCROLL_SHOT_DIR, which keeps it out of ordinary runs.
 
 import (
 	"image"
@@ -17,16 +17,16 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	agentui "muse/nativeui/workbench/features/agent"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/features/sidebar"
-	"muse/ui/scrollbar"
+	agentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/agent"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 func TestScrollDisciplineShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SCROLL_SHOT_DIR")
+	dir := os.Getenv("TARN_SCROLL_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SCROLL_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SCROLL_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

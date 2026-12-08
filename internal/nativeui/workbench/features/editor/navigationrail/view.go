@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/motion"
-	"muse/nativeui/workbench/framework/zlayers"
-	appearance "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type Item struct {
@@ -115,7 +115,7 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	// including the header and the card's clip its shadow must respect.
 	zlayers.Build(ctx, zlayers.PageRail, func() {
 		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
-			Label(locales.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
+			Label(i18n.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
 			})
@@ -514,7 +514,7 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 		HitTest(func(x, y float32, r ui.Rect) bool { return false })
 	card.Children(func() {
 		ui.Column(ctx).GapY(2).Children(func() {
-			ui.Text(ctx, locales.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).
+			ui.Text(ctx, i18n.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).
 				TextColor(theme.Text).SingleLine().Ellipsis("…")
 			if item.Excerpt != "" {
 				ui.Text(ctx, item.Excerpt).FontSize(CardExcerptSize).TextColor(theme.TextMuted).MaxLines(2)

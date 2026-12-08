@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/markdown"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 // One compact fixture exercises the hierarchy, prose, chrome and editable

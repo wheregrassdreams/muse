@@ -4,7 +4,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // The external mark is Lucide's external-link, line set: a rounded box with an

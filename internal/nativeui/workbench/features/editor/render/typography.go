@@ -1,6 +1,6 @@
 package render
 
-import "muse/typography"
+import "github.com/wheregrassdreams/tarn/internal/typography"
 
 // HeadingStyle is a neutral typography recipe, shared with the Markdown views.
 type HeadingStyle = typography.HeadingStyle

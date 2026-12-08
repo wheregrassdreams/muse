@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 func buildSingleEdit(t *testing.T, root, rel, oldType, newType string) WorkspaceEdit {

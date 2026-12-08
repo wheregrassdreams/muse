@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
-	"muse/nativeui/workbench/framework/components/floattoolbar"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
 )
 
 // editorTableHost adapts the editor's private parser/history state to the

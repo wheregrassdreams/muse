@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 )
 
 // GridState keeps the collection grid between frames: the layout it last

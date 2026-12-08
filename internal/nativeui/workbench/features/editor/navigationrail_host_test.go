@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"muse/nativeui/workbench/features/editor/navigationrail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
 )
 
 func railDoc(heads int) string {

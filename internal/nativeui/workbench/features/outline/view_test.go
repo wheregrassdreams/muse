@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestRenderClickEmitsSelectHeadingAction(t *testing.T) {
@@ -76,7 +76,7 @@ func TestRenderEmptyOutline(t *testing.T) {
 	handle := NewHandle()
 	tester := ui.NewTester(func(c *ui.Context) { handle.Render(c, ViewModel{}, nil) }, 320, 160)
 	tester.Frame()
-	if !tester.HasText(locales.DocumentNoHeading()) {
+	if !tester.HasText(i18n.DocumentNoHeading()) {
 		t.Fatalf("empty state missing: %q", tester.Texts())
 	}
 }

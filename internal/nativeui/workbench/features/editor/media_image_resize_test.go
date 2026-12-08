@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 func TestImageResizeReferenceMarkdownIsUndoableAndDoesNotWriteImage(t *testing.T) {
@@ -139,7 +139,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 	if bytes.Equal(base, h.tt.Image().Pix) {
 		t.Fatal("hover did not draw image preview/source controls")
 	}
-	if capture := os.Getenv("MUSE_IMAGE_HOVER_CAPTURE"); capture != "" {
+	if capture := os.Getenv("TARN_IMAGE_HOVER_CAPTURE"); capture != "" {
 		f, err := os.Create(capture)
 		if err != nil {
 			t.Fatal(err)

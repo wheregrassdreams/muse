@@ -16,9 +16,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"muse/document/types"
-	"muse/platform"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 const sourceBytes = 2 * 1024
@@ -94,7 +94,7 @@ func main() {
 
 	docs := synthetic(*n)
 	r := report{
-		Backend:                "muse/search (Tantivy)",
+		Backend:                "github.com/wheregrassdreams/tarn/search (Tantivy)",
 		Dataset:                "deterministic mixed English/Chinese UTF-8 notes",
 		Documents:              len(docs),
 		SourceBytesPerDocument: sourceBytes,

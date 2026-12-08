@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
-	"muse/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 )
 
 // Layout constants mirror the editor's block table: the same cell padding as

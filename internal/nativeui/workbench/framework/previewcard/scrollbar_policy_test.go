@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/internal/scrollcheck"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // TestCardBarOnlyWhileScrolling pins the shared note card to the app's one

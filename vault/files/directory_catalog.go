@@ -3,7 +3,6 @@ package files
 import (
 	"path/filepath"
 	"sync"
-
 )
 
 // CatalogSession is the read capability needed to project catalog entries

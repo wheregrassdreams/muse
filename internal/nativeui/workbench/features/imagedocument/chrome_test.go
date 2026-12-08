@@ -16,9 +16,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // testBitmap is a picture a page can lay out: any opaque bitmap has a size,
@@ -127,7 +127,7 @@ func TestImageMetadataLineIsTheNotesLine(t *testing.T) {
 		noteTester.Frame()
 		noteTester.Frame()
 
-		text := locales.PropertyBacklinkCount(2)
+		text := i18n.PropertyBacklinkCount(2)
 		imageBox, ok := imageTester.Find(text)
 		if !ok {
 			t.Fatalf("dark=%v: the media page shows no %q; texts=%v", dark, text, imageTester.Texts())
@@ -170,7 +170,7 @@ func TestImagePageStartsWhereANoteStarts(t *testing.T) {
 	want := float32(44.34473) // 40 + (24 - 15.310547)/2, the note row's text top
 	for _, floats := range []bool{false, true} {
 		f := newImageFrame(t, ViewModel{BacklinkCount: 2}, floats)
-		got := f.find(locales.PropertyBacklinkCount(2)).Y
+		got := f.find(i18n.PropertyBacklinkCount(2)).Y
 		if math.Abs(float64(got-want)) > 0.01 {
 			t.Fatalf("floats=%v: the metadata line starts at %.2f, want %.2f (a note's)", floats, got, want)
 		}
@@ -182,7 +182,7 @@ func TestImagePageStartsWhereANoteStarts(t *testing.T) {
 func TestImageBacklinkCountOpensTheBacklinks(t *testing.T) {
 	f := newImageFrame(t, ViewModel{BacklinkCount: 2}, false)
 	f.actions = nil
-	if err := f.tester.Click(locales.PropertyViewBacklinks()); err != nil {
+	if err := f.tester.Click(i18n.PropertyViewBacklinks()); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.actions) != 1 || f.actions[0].Kind != OpenPreview {
@@ -196,8 +196,8 @@ func TestImageBacklinkCountOpensTheBacklinks(t *testing.T) {
 func TestPicturePageHasNoViewControls(t *testing.T) {
 	f := newImageFrame(t, ViewModel{BacklinkCount: 2}, false)
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.ImagePreviewTitle(),
+		i18n.ImageZoomOut(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.ImagePreviewTitle(),
 	} {
 		if f.tester.HasText(label) {
 			t.Errorf("the page still shows the %q control", label)
@@ -215,8 +215,8 @@ func TestPicturePageHasNoViewControls(t *testing.T) {
 func TestClickingThePictureOpensTheOverlay(t *testing.T) {
 	f := newImageFrame(t, ViewModel{}, false)
 	f.actions = nil
-	box := f.find(locales.ImageOpenPreview())
-	if err := f.tester.Click(locales.ImageOpenPreview()); err != nil {
+	box := f.find(i18n.ImageOpenPreview())
+	if err := f.tester.Click(i18n.ImageOpenPreview()); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.actions) != 1 || f.actions[0].Kind != OpenPreview || f.actions[0].Path == "" {
@@ -232,7 +232,7 @@ func TestClickingThePictureOpensTheOverlay(t *testing.T) {
 // canvas painted to the pane's edges.
 func TestPictureSitsOnThePageColumn(t *testing.T) {
 	f := newImageFrame(t, ViewModel{}, false)
-	box := f.find(locales.ImageOpenPreview())
+	box := f.find(i18n.ImageOpenPreview())
 	left := (f.width-theme.PageColumn)/2 - theme.PageGutter
 	right := left + theme.PageColumn + 2*theme.PageGutter
 	if box.X < left || box.X+box.W > right+0.01 {

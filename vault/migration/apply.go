@@ -5,8 +5,8 @@ import (
 	"encoding/base64"
 	"errors"
 
-	"muse/document/frontmatter"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"io/fs"
 	"sort"
 	"strings"

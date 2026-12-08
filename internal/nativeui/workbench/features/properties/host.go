@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/wheelscope"
-	appearance "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // MetadataRowHeight is the compact metadata row above the document: 13 DIP

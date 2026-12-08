@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/document/types"
-	"muse/platform"
-	"muse/search"
-	"muse/search/rank"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
+	"github.com/wheregrassdreams/tarn/search/rank"
 )
 
 func acceptanceIndex(t *testing.T, dir string) *search.Index {

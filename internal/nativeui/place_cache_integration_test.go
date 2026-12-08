@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "muse/workspace"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/platform"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // placesFixture builds a headless app with the place cache rooted at cacheDir.
@@ -19,8 +19,8 @@ import (
 // per app: only the cache is shared.
 func placesFixture(t *testing.T, cacheDir, configDir, root, path string) (*App, *ui.Tester) {
 	t.Helper()
-	t.Setenv("MUSE_CONFIG_DIR", configDir)
-	t.Setenv("MUSE_CACHE_DIR", cacheDir)
+	t.Setenv("TARN_CONFIG_DIR", configDir)
+	t.Setenv("TARN_CACHE_DIR", cacheDir)
 	store, err := platform.NewPlaceStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestPlaceCachePrunesDeletedNotes(t *testing.T) {
 	a.closeTab(tab)
 	a.flushPlaces()
 
-	cacheDir := os.Getenv("MUSE_CACHE_DIR")
+	cacheDir := os.Getenv("TARN_CACHE_DIR")
 	store, err := platform.NewPlaceStore(cacheDir)
 	if err != nil {
 		t.Fatal(err)

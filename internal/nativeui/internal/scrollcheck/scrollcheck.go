@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // T is the part of *testing.T a probe uses, so this package stays usable

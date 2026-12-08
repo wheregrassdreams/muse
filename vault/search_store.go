@@ -3,7 +3,7 @@ package vault
 import (
 	"context"
 
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 // SearchIndexStore opens the persistent query index for one normalized vault

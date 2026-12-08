@@ -27,9 +27,9 @@ import (
 	"strconv"
 	"strings"
 
-	"muse/document/date"
-	"muse/document/types"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/document/date"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 
 	"gopkg.in/yaml.v3"
 )
@@ -95,7 +95,7 @@ func Parse(src string) Document {
 	span := SpanOf(src)
 	if !span.Has {
 		if Opens(src) {
-			d.Err = fmt.Errorf("%s", locales.FrontmatterDelimiterMissing())
+			d.Err = fmt.Errorf("%s", i18n.FrontmatterDelimiterMissing())
 		}
 		return d
 	}
@@ -105,7 +105,7 @@ func Parse(src string) Document {
 	d.body = src[bodyStart:bodyEnd]
 	var n yaml.Node
 	if err := yaml.Unmarshal([]byte(d.body), &n); err != nil {
-		d.Err = fmt.Errorf("%s", locales.PropertyYAMLParseError(err.Error()))
+		d.Err = fmt.Errorf("%s", i18n.PropertyYAMLParseError(err.Error()))
 		return d
 	}
 	if len(n.Content) == 0 {
@@ -113,14 +113,14 @@ func Parse(src string) Document {
 	}
 	d.root = n.Content[0]
 	if d.root.Kind != yaml.MappingNode {
-		d.Err = fmt.Errorf("%s", locales.FrontmatterMustBeMap())
+		d.Err = fmt.Errorf("%s", i18n.FrontmatterMustBeMap())
 		return d
 	}
 	seen := map[string]bool{}
 	for i := 0; i < len(d.root.Content); i += 2 {
 		k, v := d.root.Content[i], d.root.Content[i+1]
 		if k.Kind != yaml.ScalarNode || seen[k.Value] {
-			d.Err = fmt.Errorf("%s", locales.FrontmatterInvalidKey(k.Value))
+			d.Err = fmt.Errorf("%s", i18n.FrontmatterInvalidKey(k.Value))
 			return d
 		}
 		seen[k.Value] = true
@@ -195,7 +195,7 @@ func Title(src, path string) string {
 		break
 	}
 	if path == "" {
-		return locales.FrontmatterUntitled()
+		return i18n.FrontmatterUntitled()
 	}
 	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 }
@@ -314,7 +314,7 @@ func encoded(value, kind string) (string, error) {
 	switch kind {
 	case "date":
 		if _, _, err := notedate.Parse(value); err != nil {
-			return "", fmt.Errorf("%s", locales.FrontmatterDateInvalid())
+			return "", fmt.Errorf("%s", i18n.FrontmatterDateInvalid())
 		}
 		return value, nil
 	case "list":
@@ -337,7 +337,7 @@ func encoded(value, kind string) (string, error) {
 		return "[" + strings.Join(a, ", ") + "]", nil
 	case "bool":
 		if value != "true" && value != "false" {
-			return "", fmt.Errorf("%s", locales.FrontmatterBooleanInvalid())
+			return "", fmt.Errorf("%s", i18n.FrontmatterBooleanInvalid())
 		}
 		return value, nil
 	case "number":
@@ -346,7 +346,7 @@ func encoded(value, kind string) (string, error) {
 			return "", err
 		}
 		if len(n.Content) == 0 || (n.Content[0].Tag != "!!int" && n.Content[0].Tag != "!!float") {
-			return "", fmt.Errorf("%s", locales.FrontmatterNumberInvalid())
+			return "", fmt.Errorf("%s", i18n.FrontmatterNumberInvalid())
 		}
 		return value, nil
 	default:
@@ -356,7 +356,7 @@ func encoded(value, kind string) (string, error) {
 func Set(src, key, value string) (string, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return src, fmt.Errorf("%s", locales.FrontmatterKeyEmpty())
+		return src, fmt.Errorf("%s", i18n.FrontmatterKeyEmpty())
 	}
 	d := Parse(src)
 	if d.Err != nil {
@@ -367,7 +367,7 @@ func Set(src, key, value string) (string, error) {
 			continue
 		}
 		if !f.Editable {
-			return src, fmt.Errorf("%s", locales.FrontmatterStructureSourceOnly())
+			return src, fmt.Errorf("%s", i18n.FrontmatterStructureSourceOnly())
 		}
 		kind := f.Kind
 		if key == "title" {
@@ -428,7 +428,7 @@ func SetTyped(src, key, value, kind string) (string, error) {
 		}
 	}
 	if strings.TrimSpace(key) == "" {
-		return src, fmt.Errorf("%s", locales.FrontmatterKeyEmpty())
+		return src, fmt.Errorf("%s", i18n.FrontmatterKeyEmpty())
 	}
 	text, err := encoded(value, kind)
 	if err != nil {

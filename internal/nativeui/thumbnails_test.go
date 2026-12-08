@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // TestTheAppReusesPersistedThumbnailsAcrossAppInstances: the composition

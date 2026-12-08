@@ -9,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Axis is the direction a grip runs along: the dots of a vertical grip stack

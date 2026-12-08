@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 )
 
 const (

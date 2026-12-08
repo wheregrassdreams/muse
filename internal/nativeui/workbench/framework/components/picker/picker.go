@@ -19,14 +19,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	keycapui "muse/nativeui/workbench/framework/components/keycap"
-	"muse/nativeui/workbench/framework/components/scroll"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // Header is the card's eyebrow band: the surface's name and, when the surface
@@ -291,7 +291,7 @@ func renderHeader(c *ui.Context, header Header, dark bool) {
 		}
 		closeButton := ui.ButtonBase(c).Size(CloseSize, CloseSize).Shrink(0).
 			Radius(CloseRadius).Padding(0).
-			Label(locales.CommonClose()).Tooltip(locales.CommonClose())
+			Label(i18n.CommonClose()).Tooltip(i18n.CommonClose())
 		if closeButton.Hovered() {
 			closeButton.Background(t.SurfaceHover)
 		}

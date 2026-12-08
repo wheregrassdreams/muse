@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // assertSelectedPictureSlot pins the paints a selected picture block wears:

@@ -15,19 +15,19 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	blockcopy "muse/copy"
-	"muse/locales"
-	"muse/markdown/images"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	"muse/nativeui/workbench/features/editor/feedback"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/nativeui/workbench/framework/interactions/dragdrop"
-	"muse/nativeui/workbench/framework/pageshell"
-	"muse/nativeui/workbench/framework/zlayers"
+	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/pageshell"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged
@@ -727,7 +727,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			ui.Column(c).FillWidth().Height(h).Shrink(0).Children(func() {
 				label := e.opts.Label
 				if label == "" {
-					label = locales.DocumentLabel()
+					label = i18n.DocumentLabel()
 				}
 				// Cursor comes after HandleTextInput, which sets the text cursor
 				// itself: the shape set last is the one the window shows, and the
@@ -945,13 +945,13 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 		// fixed over whatever the photograph is.
 		Plate: actionbutton.PlateMedia,
 		Actions: []blockactions.Action{
-			{ID: "image-preview", Label: locales.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
+			{ID: "image-preview", Label: i18n.ImagePreviewTitle(), Icon: icons.Fullscreen(), Run: func() {
 				e.focusWithoutScroll()
 				if e.opts.OnImagePreview != nil {
 					e.opts.OnImagePreview(path)
 				}
 			}},
-			{ID: "image-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+			{ID: "image-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				if leaf != nil {
 					e.toggleSource(leaf)
@@ -995,11 +995,11 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		// The source control stays nearest the corner, where it has always
 		// been; the preview joins it on its left as the row's secondary action.
 		actions := []blockactions.Action{
-			{ID: "table-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+			{ID: "table-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 				e.focusWithoutScroll()
 				e.toggleSource(l)
 			}},
-			{ID: "table-preview", Label: locales.EditorTablePreviewAction(), Icon: icons.Fullscreen(),
+			{ID: "table-preview", Label: i18n.EditorTablePreviewAction(), Icon: icons.Fullscreen(),
 				Hidden: e.opts.OnTablePreview == nil, Run: func() {
 					e.focusWithoutScroll()
 					e.previewTable(l.lineStart)
@@ -1055,16 +1055,16 @@ func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
 		open := e.sourceOpen(l)
 		var actions []blockactions.Action
 		if isMermaid(l) {
-			mode := locales.EditorSourceAction()
+			mode := i18n.EditorSourceAction()
 			if open {
-				mode = locales.EditorChartAction()
+				mode = i18n.EditorChartAction()
 			}
 			actions = append(actions, blockactions.Action{
 				ID: "mermaid-source", Label: lang + " · " + mode, Text: mode, Selected: open,
 				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
 			})
 			actions = append(actions, blockactions.Action{
-				ID: "mermaid-preview", Label: locales.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
+				ID: "mermaid-preview", Label: i18n.EditorDiagramPreviewAction(), Icon: icons.Fullscreen(),
 				Hidden: l.view.diagramModel == nil || e.opts.OnDiagramPreview == nil,
 				Run: func() {
 					e.focusWithoutScroll()
@@ -1073,7 +1073,7 @@ func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
 			})
 		} else {
 			actions = append(actions, blockactions.Action{
-				ID: "code-source", Label: lang + " · " + locales.EditorSourceAction(), Text: lang,
+				ID: "code-source", Label: lang + " · " + i18n.EditorSourceAction(), Text: lang,
 				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
 			})
 		}
@@ -1125,7 +1125,7 @@ func (e *Editor) mathActionsView(c *ui.Context, viewport ui.Rect) {
 			// The formula is drawn on the page: the paper plate separates it.
 			Plate: actionbutton.PlatePaper,
 			Actions: []blockactions.Action{
-				{ID: "math-source", Label: locales.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
+				{ID: "math-source", Label: i18n.EditorSourceAction(), Icon: icons.SourceMark(), Run: func() {
 					e.focusWithoutScroll()
 					e.toggleSource(leaf)
 				}},
@@ -1257,9 +1257,9 @@ func (e *Editor) advanceVisibleImageAssets(c *ui.Context) {
 
 // revealDebug appends one line to a log beside the app's temp files, so a jump
 // that is too fast to see can be read afterwards. It is off unless
-// MUSE_REVEAL_DEBUG is set.
+// TARN_REVEAL_DEBUG is set.
 func revealDebug(format string, args ...any) {
-	if os.Getenv("MUSE_REVEAL_DEBUG") == "" {
+	if os.Getenv("TARN_REVEAL_DEBUG") == "" {
 		return
 	}
 	f, err := os.OpenFile(filepath.Join(os.TempDir(), "muse-reveal.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -1597,22 +1597,22 @@ func textData(s string) transfer.Data { return transfer.TextData(s) }
 func (e *Editor) menu(m *ui.Menu) {
 	e.layoutIfNeeded()
 	if source := e.contextDiagramSource; source != "" {
-		if m.Item(locales.EditorDiagramPreviewAction()).Chosen() {
+		if m.Item(i18n.EditorDiagramPreviewAction()).Chosen() {
 			e.previewDiagram(source)
 		}
 		return
 	}
 	if imagePath := e.contextImagePath; imagePath != "" {
-		if m.Item(locales.CommonCopyAction()).Chosen() {
+		if m.Item(i18n.CommonCopyAction()).Chosen() {
 			e.copyImageObject(imagePath)
 		}
-		if m.Item(locales.CommonCopyAsMarkdown()).Chosen() {
+		if m.Item(i18n.CommonCopyAsMarkdown()).Chosen() {
 			e.copyImageObjectAs(imagePath, blockcopy.Markdown)
 		}
-		if m.Item(locales.CommonCopyAsPlainText()).Chosen() {
+		if m.Item(i18n.CommonCopyAsPlainText()).Chosen() {
 			e.copyImageObjectAs(imagePath, blockcopy.Plain)
 		}
-		if m.Item(locales.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
+		if m.Item(i18n.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
 		// The block's own items (its copy group and source toggle) come from
@@ -1628,22 +1628,22 @@ func (e *Editor) menu(m *ui.Menu) {
 	// scope, so the selection's pair steps aside: one word is one action.
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
-	if m.Item(locales.CommonCutAction()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == z).Chosen() {
+	if m.Item(i18n.CommonCutAction()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == z).Chosen() {
 		e.Cut()
 	}
-	if m.Item(locales.CommonCopyAction()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == z).Chosen() {
+	if m.Item(i18n.CommonCopyAction()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == z).Chosen() {
 		e.Copy()
 	}
-	if !blockCopyAs && m.Item(locales.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(i18n.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
 		e.CopyAs(blockcopy.Markdown)
 	}
-	if !blockCopyAs && m.Item(locales.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(i18n.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
 		e.CopyAs(blockcopy.Plain)
 	}
-	if m.Item(locales.CommonPasteAction()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
+	if m.Item(i18n.CommonPasteAction()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
 		e.Paste(false)
 	}
-	if m.Item(locales.CommonPastePlainText()).Shortcut(ui.Cmd|ui.Shift, ui.KeyV).Chosen() {
+	if m.Item(i18n.CommonPastePlainText()).Shortcut(ui.Cmd|ui.Shift, ui.KeyV).Chosen() {
 		e.Paste(true)
 	}
 	m.Separator()
@@ -1654,7 +1654,7 @@ func (e *Editor) menu(m *ui.Menu) {
 	if url := e.linkAt(e.Caret()); url != "" {
 		e.blockMenuChoices(m, menuBlock)
 		blockItemsShown = true
-		if m.Item(locales.CommonCopyLinkAddress()).Chosen() {
+		if m.Item(i18n.CommonCopyLinkAddress()).Chosen() {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
 			} else {
@@ -1667,11 +1667,11 @@ func (e *Editor) menu(m *ui.Menu) {
 		e.blockMenuChoices(m, menuBlock)
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
-		m.Submenu(locales.EditorTableMenu(), func(m *ui.Menu) {
+		m.Submenu(i18n.EditorTableMenu(), func(m *ui.Menu) {
 			for _, it := range []struct{ label, cmd string }{
-				{locales.EditorInsertRowAbove(), "rowAbove"}, {locales.EditorInsertRowBelow(), "rowBelow"}, {locales.EditorDeleteRow(), "deleteRow"}, {"", ""},
-				{locales.EditorInsertColumnLeft(), "colLeft"}, {locales.EditorInsertColumnRight(), "colRight"}, {locales.EditorDeleteColumn(), "deleteCol"}, {"", ""},
-				{locales.EditorAlignLeft(), "alignLeft"}, {locales.EditorAlignCenter(), "alignCenter"}, {locales.EditorAlignRight(), "alignRight"}, {"", ""}, {locales.EditorDeleteTable(), "deleteTable"},
+				{i18n.EditorInsertRowAbove(), "rowAbove"}, {i18n.EditorInsertRowBelow(), "rowBelow"}, {i18n.EditorDeleteRow(), "deleteRow"}, {"", ""},
+				{i18n.EditorInsertColumnLeft(), "colLeft"}, {i18n.EditorInsertColumnRight(), "colRight"}, {i18n.EditorDeleteColumn(), "deleteCol"}, {"", ""},
+				{i18n.EditorAlignLeft(), "alignLeft"}, {i18n.EditorAlignCenter(), "alignCenter"}, {i18n.EditorAlignRight(), "alignRight"}, {"", ""}, {i18n.EditorDeleteTable(), "deleteTable"},
 			} {
 				if it.label == "" {
 					m.Separator()
@@ -1683,69 +1683,69 @@ func (e *Editor) menu(m *ui.Menu) {
 			}
 		})
 	}
-	m.Submenu(locales.EditorParagraphMenu(), func(m *ui.Menu) {
+	m.Submenu(i18n.EditorParagraphMenu(), func(m *ui.Menu) {
 		lv := e.headingLevel()
-		headings := []string{locales.ParagraphHeading1(), locales.ParagraphHeading2(), locales.ParagraphHeading3(), locales.ParagraphHeading4(), locales.ParagraphHeading5(), locales.ParagraphHeading6()}
+		headings := []string{i18n.ParagraphHeading1(), i18n.ParagraphHeading2(), i18n.ParagraphHeading3(), i18n.ParagraphHeading4(), i18n.ParagraphHeading5(), i18n.ParagraphHeading6()}
 		for i := 1; i <= 6; i++ {
 			if m.Item(headings[i-1]).Shortcut(ui.Cmd, ui.Key0+ui.Key(i)).Checked(lv == i).Chosen() {
 				e.SetHeading(i)
 			}
 		}
-		if m.Item(locales.ParagraphBody()).Shortcut(ui.Cmd, ui.Key0).Checked(lv == 0).Chosen() {
+		if m.Item(i18n.ParagraphBody()).Shortcut(ui.Cmd, ui.Key0).Checked(lv == 0).Chosen() {
 			e.SetHeading(0)
 		}
 		m.Separator()
-		if m.Item(locales.ParagraphQuote()).Shortcut(ui.Cmd|ui.Shift, ui.KeyQ).Chosen() {
+		if m.Item(i18n.ParagraphQuote()).Shortcut(ui.Cmd|ui.Shift, ui.KeyQ).Chosen() {
 			e.ToggleQuote()
 		}
-		if m.Item(locales.ParagraphOrderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft).Chosen() {
+		if m.Item(i18n.ParagraphOrderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft).Chosen() {
 			e.ToggleList("1.")
 		}
-		if m.Item(locales.ParagraphUnorderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight).Chosen() {
+		if m.Item(i18n.ParagraphUnorderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight).Chosen() {
 			e.ToggleList("-")
 		}
-		if m.Item(locales.ParagraphTaskList()).Chosen() {
+		if m.Item(i18n.ParagraphTaskList()).Chosen() {
 			e.ToggleList("- [ ]")
 		}
 		m.Separator()
-		if m.Item(locales.ParagraphCodeBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyK).Chosen() {
+		if m.Item(i18n.ParagraphCodeBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyK).Chosen() {
 			e.InsertCodeBlock()
 		}
-		if m.Item(locales.ParagraphMathBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyM).Chosen() {
+		if m.Item(i18n.ParagraphMathBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyM).Chosen() {
 			e.InsertMathBlock()
 		}
-		if m.Item(locales.ParagraphTable()).Shortcut(ui.Cmd|ui.Alt, ui.KeyT).Chosen() {
+		if m.Item(i18n.ParagraphTable()).Shortcut(ui.Cmd|ui.Alt, ui.KeyT).Chosen() {
 			e.InsertTable(3, 3)
 		}
-		if m.Item(locales.ParagraphRule()).Chosen() {
+		if m.Item(i18n.ParagraphRule()).Chosen() {
 			e.InsertRule()
 		}
 	})
-	m.Submenu(locales.EditorFormatMenu(), func(m *ui.Menu) {
-		if m.Item(locales.FormatBold()).Shortcut(ui.Cmd, ui.KeyB).Chosen() {
+	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {
+		if m.Item(i18n.FormatBold()).Shortcut(ui.Cmd, ui.KeyB).Chosen() {
 			e.ToggleBold()
 		}
-		if m.Item(locales.FormatItalic()).Shortcut(ui.Cmd, ui.KeyI).Chosen() {
+		if m.Item(i18n.FormatItalic()).Shortcut(ui.Cmd, ui.KeyI).Chosen() {
 			e.ToggleItalic()
 		}
-		if m.Item(locales.FormatUnderline()).Shortcut(ui.Cmd, ui.KeyU).Chosen() {
+		if m.Item(i18n.FormatUnderline()).Shortcut(ui.Cmd, ui.KeyU).Chosen() {
 			e.ToggleUnderline()
 		}
-		if m.Item(locales.FormatStrike()).Shortcut(ui.Cmd|ui.Shift, ui.KeyX).Chosen() {
+		if m.Item(i18n.FormatStrike()).Shortcut(ui.Cmd|ui.Shift, ui.KeyX).Chosen() {
 			e.ToggleStrike()
 		}
-		if m.Item(locales.FormatInlineCode()).Shortcut(ui.Cmd, ui.KeyE).Chosen() {
+		if m.Item(i18n.FormatInlineCode()).Shortcut(ui.Cmd, ui.KeyE).Chosen() {
 			e.ToggleCode()
 		}
-		if m.Item(locales.FormatHighlight()).Shortcut(ui.Cmd|ui.Shift, ui.KeyH).Chosen() {
+		if m.Item(i18n.FormatHighlight()).Shortcut(ui.Cmd|ui.Shift, ui.KeyH).Chosen() {
 			e.ToggleHighlight()
 		}
-		if m.Item(locales.FormatLink()).Shortcut(ui.Cmd, ui.KeyK).Chosen() {
+		if m.Item(i18n.FormatLink()).Shortcut(ui.Cmd, ui.KeyK).Chosen() {
 			e.InsertLink()
 		}
 	})
 	m.Separator()
-	if m.Item(locales.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
+	if m.Item(i18n.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
 		e.SelectAll()
 	}
 }

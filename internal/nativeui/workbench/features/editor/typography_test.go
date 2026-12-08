@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	appearance "muse/theme"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func TestSmartTypographyToggleAndEditingGeometry(t *testing.T) {

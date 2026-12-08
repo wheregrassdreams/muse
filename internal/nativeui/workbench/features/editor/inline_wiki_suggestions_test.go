@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
-	vaultlinks "muse/vault/links"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 func TestWikiSuggestionsFilterAndAcceptWithKeyboard(t *testing.T) {
@@ -131,7 +131,7 @@ func TestWikiSuggestionCreateStateMakesTheNoteAndInsertsItsLink(t *testing.T) {
 		t.Fatalf("no-match frame = open %v target %q rows %d", frame.Open(), frame.CreateTarget(), frame.RowCount())
 	}
 	h.frame()
-	if !h.tt.HasText(locales.EditorLinkSuggestionCreate("render")) {
+	if !h.tt.HasText(i18n.EditorLinkSuggestionCreate("render")) {
 		t.Fatalf("create row is missing: %q", h.tt.Texts())
 	}
 	h.key(0, ui.KeyEnter)

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 func TestNewNoteSourceIncludesCoreFieldsAndCreatedAt(t *testing.T) {

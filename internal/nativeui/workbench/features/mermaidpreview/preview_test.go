@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 )
 
 const (
@@ -81,8 +81,8 @@ func TestMermaidPreviewRendersThroughTheSharedViewer(t *testing.T) {
 		t.Fatalf("preview texts = %q, want the title", tt.Texts())
 	}
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageResetZoom(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.CommonClose(),
+		i18n.ImageZoomOut(), i18n.ImageResetZoom(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.CommonClose(),
 	} {
 		if _, ok := tt.Find(label); !ok {
 			t.Fatalf("the shared chrome has no %q: texts = %q", label, tt.Texts())
@@ -148,7 +148,7 @@ func TestMermaidFitReturnsToHundredPercent(t *testing.T) {
 	content.view.Zoom, content.view.X, content.view.Y = 2, 30, -20
 	tt.Frame()
 
-	if err := tt.Click(locales.ImageFitWindow()); err != nil {
+	if err := tt.Click(i18n.ImageFitWindow()); err != nil {
 		t.Fatalf("click fit: %v", err)
 	}
 	tt.Frame()
@@ -162,7 +162,7 @@ func TestMermaidFitReturnsToHundredPercent(t *testing.T) {
 func TestMermaidZoomButtonsStepTheReadout(t *testing.T) {
 	tt, content, _ := renderMermaid(t)
 
-	if err := tt.Click(locales.ImageZoomIn()); err != nil {
+	if err := tt.Click(i18n.ImageZoomIn()); err != nil {
 		t.Fatalf("click zoom in: %v", err)
 	}
 	tt.Frame()
@@ -173,7 +173,7 @@ func TestMermaidZoomButtonsStepTheReadout(t *testing.T) {
 		t.Fatalf("preview texts = %q, want the 125%% readout", tt.Texts())
 	}
 
-	if err := tt.Click(locales.ImageZoomOut()); err != nil {
+	if err := tt.Click(i18n.ImageZoomOut()); err != nil {
 		t.Fatalf("click zoom out: %v", err)
 	}
 	tt.Frame()
@@ -184,7 +184,7 @@ func TestMermaidZoomButtonsStepTheReadout(t *testing.T) {
 	// The readout is a 100 % shortcut: from 200 % it halves back.
 	content.view.Zoom = 2
 	tt.Frame()
-	if err := tt.Click(locales.ImageResetZoom()); err != nil {
+	if err := tt.Click(i18n.ImageResetZoom()); err != nil {
 		t.Fatalf("click readout: %v", err)
 	}
 	tt.Frame()
@@ -321,7 +321,7 @@ func TestMermaidClosePathsUseTheSharedChrome(t *testing.T) {
 
 	t.Run("close mark", func(t *testing.T) {
 		tt, _, controls := renderMermaid(t)
-		if err := tt.Click(locales.CommonClose()); err != nil {
+		if err := tt.Click(i18n.CommonClose()); err != nil {
 			t.Fatalf("click close: %v", err)
 		}
 		tt.Frame()
@@ -372,7 +372,7 @@ func TestMermaidCopyFallsBackToTheSource(t *testing.T) {
 
 	tt.RightClickAt(450, 300)
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
 	}
 	tt.Frame()
@@ -400,7 +400,7 @@ func newBitmapAdapter() *bitmapAdapter {
 		Content:    preview.NewBitmapContent(ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 200, 100)))),
 		Zoom:       1,
 		BaseZoom:   1,
-		CloseLabel: locales.ImageClosePreview(),
+		CloseLabel: i18n.ImageClosePreview(),
 	}}
 }
 
@@ -461,8 +461,8 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 
 	// One chrome row: the same labels sit in the same boxes on both surfaces.
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageResetZoom(),
-		locales.ImageZoomIn(), locales.ImageFitWindow(),
+		i18n.ImageZoomOut(), i18n.ImageResetZoom(),
+		i18n.ImageZoomIn(), i18n.ImageFitWindow(),
 	} {
 		mermaidRect, ok := mtt.Find(label)
 		if !ok {
@@ -476,17 +476,17 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 			t.Fatalf("%q sits at %+v on Mermaid and %+v on the image, want one row", label, mermaidRect, bitmapRect)
 		}
 	}
-	mermaidClose, _ := mtt.Find(locales.CommonClose())
-	bitmapClose, _ := btt.Find(locales.ImageClosePreview())
+	mermaidClose, _ := mtt.Find(i18n.CommonClose())
+	bitmapClose, _ := btt.Find(i18n.ImageClosePreview())
 	if !rectEqual(mermaidClose, bitmapClose) {
 		t.Fatalf("close marks at %+v and %+v, want one row", mermaidClose, bitmapClose)
 	}
 
 	// Zoom in: one controlrow step on both.
-	if err := mtt.Click(locales.ImageZoomIn()); err != nil {
+	if err := mtt.Click(i18n.ImageZoomIn()); err != nil {
 		t.Fatalf("Mermaid zoom in: %v", err)
 	}
-	if err := btt.Click(locales.ImageZoomIn()); err != nil {
+	if err := btt.Click(i18n.ImageZoomIn()); err != nil {
 		t.Fatalf("bitmap zoom in: %v", err)
 	}
 	mtt.Frame()
@@ -496,10 +496,10 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 	}
 
 	// Fit: one ResetView on both.
-	if err := mtt.Click(locales.ImageFitWindow()); err != nil {
+	if err := mtt.Click(i18n.ImageFitWindow()); err != nil {
 		t.Fatalf("Mermaid fit: %v", err)
 	}
-	if err := btt.Click(locales.ImageFitWindow()); err != nil {
+	if err := btt.Click(i18n.ImageFitWindow()); err != nil {
 		t.Fatalf("bitmap fit: %v", err)
 	}
 	mtt.Frame()

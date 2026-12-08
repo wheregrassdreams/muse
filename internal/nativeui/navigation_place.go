@@ -3,8 +3,8 @@ package nativeui
 import (
 	"time"
 
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/workspace"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // placeSaveDelay is how long a changed place waits before the cache is

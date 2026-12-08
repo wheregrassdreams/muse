@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/platform"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // The overview's proportions are easier to judge in pixels than in a test

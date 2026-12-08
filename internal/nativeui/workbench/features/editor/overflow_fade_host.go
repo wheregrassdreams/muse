@@ -2,8 +2,8 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // blockFadeReach is a shallow band over a block: a code line's or a picture

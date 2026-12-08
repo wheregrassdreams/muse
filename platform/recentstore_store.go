@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	workspaceapp "muse/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 type RecentStore struct{ path string }
@@ -17,7 +17,7 @@ var _ workspaceapp.RecentRepository = (*RecentStore)(nil)
 func NewRecentStore(path string) *RecentStore { return &RecentStore{path: path} }
 
 func DefaultRecentStorePath() string {
-	if dir := os.Getenv("MUSE_CONFIG_DIR"); dir != "" {
+	if dir := os.Getenv("TARN_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, "recent.json")
 	}
 	dir, err := os.UserConfigDir()

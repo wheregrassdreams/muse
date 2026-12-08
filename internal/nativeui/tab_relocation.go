@@ -3,8 +3,8 @@ package nativeui
 import (
 	"path/filepath"
 
-	vaultfileapp "muse/vault/files"
-	workspaceapp "muse/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 // relocateTabDocuments carries every open tab through one completed vault

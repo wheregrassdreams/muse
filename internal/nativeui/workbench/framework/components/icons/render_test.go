@@ -3,7 +3,7 @@ package icons
 import (
 	"testing"
 
-	iconlibrary "muse/ui/iconlibrary"
+	iconlibrary "github.com/wheregrassdreams/tarn/internal/ui/iconlibrary"
 )
 
 func TestEveryBundledIconParses(t *testing.T) {

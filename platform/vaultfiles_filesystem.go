@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	vaultfilesapp "muse/vault/files"
+	vaultfilesapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 type VaultFileSystem struct {
@@ -68,7 +68,9 @@ func (f *VaultFileSystem) Write(path string, content []byte) error {
 	return os.WriteFile(path, content, 0o644)
 }
 
-func (f *VaultFileSystem) Rename(oldPath, newPath string) error { return renameNoReplace(oldPath, newPath) }
+func (f *VaultFileSystem) Rename(oldPath, newPath string) error {
+	return renameNoReplace(oldPath, newPath)
+}
 
 func (f *VaultFileSystem) Copy(source, destination string) error {
 	info, err := os.Lstat(source)

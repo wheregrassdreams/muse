@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // state owns the picker lifecycle, query, scroll, and asynchronous result

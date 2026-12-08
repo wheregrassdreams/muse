@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // dragTester draws a note above the strip, as the tree shows one, so a drag can

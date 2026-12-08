@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	doctypes "muse/document/types"
-	markdownimages "muse/markdown/images"
-	vaultfiles "muse/vault/files"
-	vaultlinks "muse/vault/links"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	markdownimages "github.com/wheregrassdreams/tarn/internal/markdown/images"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // LinkNavigationSession is the vault-scoped read model needed to resolve

@@ -3,8 +3,8 @@ package naviconpicker
 import (
 	"errors"
 
-	vaulticons "muse/vault/iconpreferences"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 )
 
 // NativePorts are the filesystem and shell capabilities needed by the native
@@ -46,13 +46,13 @@ func NewNativeHost(ports NativePorts) *Host {
 			}
 			switch notice.Kind {
 			case PreferencesUnavailable:
-				ports.Notify(locales.CommonOpenIconSettingsError("navigation icon storage is not configured"))
+				ports.Notify(i18n.CommonOpenIconSettingsError("navigation icon storage is not configured"))
 			case PreferenceSaveFailed:
 				if notice.Err != nil {
-					ports.Notify(locales.CommonSaveIconError(notice.Err.Error()))
+					ports.Notify(i18n.CommonSaveIconError(notice.Err.Error()))
 				}
 			case PreferenceUpdated:
-				ports.Notify(locales.NavigationIconUpdated())
+				ports.Notify(i18n.NavigationIconUpdated())
 			}
 		},
 	})

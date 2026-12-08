@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 // Kind identifies the shape of a collection.

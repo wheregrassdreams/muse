@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // TestRealHomeMouseWheelRoundTripKeepsImagesAndTextShaped follows the Home.md

@@ -2,7 +2,7 @@ package editor
 
 import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
 )
 
 func (e *Editor) tableSelectionLeaf() *leaf {

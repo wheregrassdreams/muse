@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/document/frontmatter"
-	"muse/locales"
-	propertypanel "muse/nativeui/workbench/features/properties"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
@@ -78,7 +78,7 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 }
 
 func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := New()
 	root := t.TempDir()
 	const src = "---\nstatus: draft\ntags: [one]\n---\nBody\n"
@@ -139,7 +139,7 @@ func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
 }
 
 func TestDocumentUsesBodyH1AndPreservesLegacyTitle(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	setDocumentPathForTest(a, "/tmp/Filename.md")
 	const src = "---\ntitle: Legacy metadata title\ntags: [one]\n---\n# Body H1\n\nBody\n"
@@ -162,7 +162,7 @@ func TestDocumentUsesBodyH1AndPreservesLegacyTitle(t *testing.T) {
 	tt.Frame()
 	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
-	if tt.HasText("Legacy metadata title") || !tt.HasText(locales.PropertyTypeFieldLabel()) || !tt.HasText(locales.PropertyDefaultNoteType()) {
+	if tt.HasText("Legacy metadata title") || !tt.HasText(i18n.PropertyTypeFieldLabel()) || !tt.HasText(i18n.PropertyDefaultNoteType()) {
 		t.Fatalf("inspector has a legacy title or lacks the localized default Type: %q", tt.Texts())
 	}
 	if a.noteEditor().Source() != src {
@@ -172,7 +172,7 @@ func TestDocumentUsesBodyH1AndPreservesLegacyTitle(t *testing.T) {
 }
 
 func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	setDocumentPathForTest(a, "/tmp/preferences-note.md")
 	src := "---\ntags: [one]\nstatus: draft\n---\nBody\n"

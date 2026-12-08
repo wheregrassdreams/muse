@@ -5,9 +5,9 @@ import (
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/markdown/images"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	render "muse/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // editorMediaHost supplies only vault resolution and asset acquisition. The

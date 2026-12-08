@@ -7,11 +7,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/grip"
-	"muse/nativeui/workbench/framework/dragghost"
-	"muse/nativeui/workbench/framework/zlayers"
-	tabletheme "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -68,7 +68,7 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 				W: 2 * handleReach, H: textSize * 1.15,
 			}
 			if visibleHandle(r, viewport) {
-				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Rows, row, r, locales.EditorSelectRow(row+1), textSize, accent, dark)
+				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Rows, row, r, i18n.EditorSelectRow(row+1), textSize, accent, dark)
 			}
 		}
 		for col := 0; col+1 < len(item.Columns); col++ {
@@ -83,7 +83,7 @@ func (c Component) SelectionHandles(ctx *ui.Context, viewport ui.Rect, pointer u
 				W: 2*handleReach + 12, H: 2 * handleReach,
 			}
 			if visibleHandle(r, viewport) {
-				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Columns, col, r, locales.EditorSelectColumn(col+1), textSize, accent, dark)
+				c.selectionHandle(ctx, viewport, pointer, frame, item, table.Columns, col, r, i18n.EditorSelectColumn(col+1), textSize, accent, dark)
 			}
 		}
 		// The boundary marks ride the same pass as the strips they

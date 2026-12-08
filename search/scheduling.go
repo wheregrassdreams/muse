@@ -47,7 +47,7 @@ type QueryScheduler struct {
 
 // Schedule records the latest request and returns the time remaining before
 // it can be submitted. A burst of edits updates the pending request but keeps
-// the original deadline, so repeated keystrokes coalesce into one 
+// the original deadline, so repeated keystrokes coalesce into one
 // When the latest request is identical to the already submitted request, any
 // obsolete pending request is cancelled.
 func (s *QueryScheduler) Schedule(request QueryRequest, estimatedCost time.Duration, queryInFlight bool, now time.Time) time.Duration {

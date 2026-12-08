@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // newTester renders the bar over the canvas the shell paints behind it, so
@@ -64,7 +64,7 @@ func TestCardBarDispatchesTabActions(t *testing.T) {
 	if err := tester.Click(closeLabel("Beta")); err != nil {
 		t.Fatal(err)
 	}
-	if err := tester.Click(locales.DocumentNew()); err != nil {
+	if err := tester.Click(i18n.DocumentNew()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.Click(homeLabel); err != nil {
@@ -101,24 +101,24 @@ func TestFlatBarNavigationInfoAndMoreMenu(t *testing.T) {
 	tester := newTester(model, &actions, 900, 72, false)
 	tester.Frame()
 
-	if err := tester.Click(locales.ToolbarBack()); err != nil {
+	if err := tester.Click(i18n.ToolbarBack()); err != nil {
 		t.Fatal(err)
 	}
 	// Forward is disabled and dispatches nothing.
-	if err := tester.Click(locales.ToolbarForward()); err != nil {
+	if err := tester.Click(i18n.ToolbarForward()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tester.Click(locales.DocumentInfo()); err != nil {
+	if err := tester.Click(i18n.DocumentInfo()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tester.Click(locales.DocumentNew()); err != nil {
+	if err := tester.Click(i18n.DocumentNew()); err != nil {
 		t.Fatal(err)
 	}
 	if want := []Action{{Kind: Back}, {Kind: Info}, {Kind: New}}; !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions = %+v, want %+v", actions, want)
 	}
 
-	if err := tester.Click(locales.DocumentMore()); err != nil {
+	if err := tester.Click(i18n.DocumentMore()); err != nil {
 		t.Fatal(err)
 	}
 	labels := tester.Menu()
@@ -129,7 +129,7 @@ func TestFlatBarNavigationInfoAndMoreMenu(t *testing.T) {
 		t.Fatal("a disabled menu item was choosable")
 	}
 	tester.CloseMenu()
-	if err := tester.Click(locales.DocumentMore()); err != nil {
+	if err := tester.Click(i18n.DocumentMore()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.ChooseMenuItem("Collection home"); err != nil {
@@ -145,7 +145,7 @@ func TestFlatBarForwardWhenEnabled(t *testing.T) {
 	var actions []Action
 	tester := newTester(ViewModel{Mode: Flat, CanForward: true, ShowHistory: true}, &actions, 900, 72, false)
 	tester.Frame()
-	if err := tester.Click(locales.ToolbarForward()); err != nil {
+	if err := tester.Click(i18n.ToolbarForward()); err != nil {
 		t.Fatal(err)
 	}
 	if want := []Action{{Kind: Forward}}; !reflect.DeepEqual(actions, want) {
@@ -168,14 +168,14 @@ func TestHistoryButtonsOnlyInFlatModeWithShowHistory(t *testing.T) {
 			tester := newTester(tc.model, &actions, 900, 72, false)
 			tester.Frame()
 
-			back, hasBack := tester.Find(locales.ToolbarBack())
-			forward, hasForward := tester.Find(locales.ToolbarForward())
+			back, hasBack := tester.Find(i18n.ToolbarBack())
+			forward, hasForward := tester.Find(i18n.ToolbarForward())
 			want := tc.model.Mode == Flat && tc.model.ShowHistory
 			if hasBack != want || hasForward != want {
 				t.Fatalf("history buttons present = %v/%v, want %v", hasBack, hasForward, want)
 			}
 			if !want {
-				if err := tester.Click(locales.ToolbarBack()); err == nil {
+				if err := tester.Click(i18n.ToolbarBack()); err == nil {
 					t.Fatal("a hidden back button was clickable")
 				}
 				if len(actions) != 0 {
@@ -190,10 +190,10 @@ func TestHistoryButtonsOnlyInFlatModeWithShowHistory(t *testing.T) {
 			if back.X+back.W > forward.X || forward.X+forward.W > first.X {
 				t.Fatalf("history buttons are not before the tabs: back %+v, forward %+v, tab %+v", back, forward, first)
 			}
-			if err := tester.Click(locales.ToolbarBack()); err != nil {
+			if err := tester.Click(i18n.ToolbarBack()); err != nil {
 				t.Fatal(err)
 			}
-			if err := tester.Click(locales.ToolbarForward()); err != nil {
+			if err := tester.Click(i18n.ToolbarForward()); err != nil {
 				t.Fatal(err)
 			}
 			if want := []Action{{Kind: Back}, {Kind: Forward}}; !reflect.DeepEqual(actions, want) {
@@ -282,7 +282,7 @@ func TestManyTabsScrollInsteadOfPushingTheBarOut(t *testing.T) {
 	scroll.X = math.MaxFloat32
 	tester.Frame()
 
-	plus, ok := tester.Find(locales.DocumentNew())
+	plus, ok := tester.Find(i18n.DocumentNew())
 	if !ok {
 		t.Fatal("the plus button left the screen")
 	}
@@ -457,11 +457,11 @@ func TestTabMenuClosesTheOthers(t *testing.T) {
 		t.Fatalf("right click the tab: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()}
+	want := []string{i18n.CommonClose(), i18n.TabsCloseOthers(), i18n.CommonRevealInSidebar(), i18n.CommonCopyLink(), i18n.DocumentCopyPathMenu()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.TabsCloseOthers()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.TabsCloseOthers()); err != nil {
 		t.Fatalf("choose close others: %v", err)
 	}
 	tester.Frame()
@@ -485,7 +485,7 @@ func TestTheOnlyTabCannotCloseOthers(t *testing.T) {
 		t.Fatalf("right click the tab: %v", err)
 	}
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.TabsCloseOthers()); err == nil {
+	if err := tester.ChooseMenuItem(i18n.TabsCloseOthers()); err == nil {
 		t.Fatal("close others is offered with one tab open")
 	}
 }
@@ -507,13 +507,13 @@ func TestTabMenuRevealsTheNoteInTheTree(t *testing.T) {
 	}
 	tester.Frame()
 	want := []string{
-		locales.CommonClose(), locales.TabsCloseOthers(), locales.CommonRevealInSidebar(),
-		locales.CommonCopyLink(), locales.DocumentCopyPathMenu(),
+		i18n.CommonClose(), i18n.TabsCloseOthers(), i18n.CommonRevealInSidebar(),
+		i18n.CommonCopyLink(), i18n.DocumentCopyPathMenu(),
 	}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.CommonRevealInSidebar()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonRevealInSidebar()); err != nil {
 		t.Fatalf("choose reveal: %v", err)
 	}
 	tester.Frame()
@@ -537,7 +537,7 @@ func TestAnUntitledTabOffersNoFileActions(t *testing.T) {
 		t.Fatalf("right click the tab: %v", err)
 	}
 	tester.Frame()
-	for _, item := range []string{locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu()} {
+	for _, item := range []string{i18n.CommonRevealInSidebar(), i18n.CommonCopyLink(), i18n.DocumentCopyPathMenu()} {
 		if err := tester.ChooseMenuItem(item); err == nil {
 			t.Fatalf("%q is offered for a tab with no file", item)
 		}
@@ -694,7 +694,7 @@ func TestClosingATabDoesNotClipTheOnesItPullsLeft(t *testing.T) {
 		if moving.W != delta.W {
 			t.Fatalf("frame %d: the last tab is %.1f wide, was %.1f", frame, moving.W, delta.W)
 		}
-		plus, ok := tester.Find(locales.DocumentNew())
+		plus, ok := tester.Find(i18n.DocumentNew())
 		if !ok {
 			t.Fatalf("frame %d: the plus is missing", frame)
 		}
@@ -830,7 +830,7 @@ func TestTheLastPillArrivesWhole(t *testing.T) {
 	tester.Frame()
 
 	left, right := stripViewport()
-	plus, ok := tester.Find(locales.DocumentNew())
+	plus, ok := tester.Find(i18n.DocumentNew())
 	if !ok || plus.W != controlSize {
 		t.Fatalf("the plus shows %.1f of %.1f at the end of the scroll", plus.W, controlSize)
 	}
@@ -917,7 +917,7 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 
 	// The end of the scroll is inside the window: the plus in full, the last
 	// pill in full, and nothing crossing the window's edge.
-	plus, ok := tester.Find(locales.DocumentNew())
+	plus, ok := tester.Find(i18n.DocumentNew())
 	if !ok || plus.W != controlSize {
 		t.Fatalf("the plus shows %.1f of %.1f at the end of the scroll", plus.W, controlSize)
 	}
@@ -993,7 +993,7 @@ func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 	// item: the tabs took the room the Home pill held, and the strip ends
 	// inside the viewport with its own padding after the plus.
 	last, _ := tester.Find("Epsilon")
-	plus, _ := tester.Find(locales.DocumentNew())
+	plus, _ := tester.Find(i18n.DocumentNew())
 	_, right := stripViewport()
 	if got, want := last.X+last.W, plus.X-barGap; math.Abs(float64(got-want)) > 0.5 {
 		t.Fatalf("the last pill ends at %.2f, want %.2f before the plus", got, want)
@@ -1107,7 +1107,7 @@ func TestTheStripHasNoArrows(t *testing.T) {
 	scroll.X = math.MaxFloat32
 	tester.Frame()
 	last, _ := tester.Find("Epsilon")
-	plus, _ := tester.Find(locales.DocumentNew())
+	plus, _ := tester.Find(i18n.DocumentNew())
 	if got, want := plus.X, last.X+last.W+barGap; got != want {
 		t.Fatalf("the plus at %.1f, want %.1f after the last pill", got, want)
 	}
@@ -1196,7 +1196,7 @@ func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
 	if got, want := pills["Gamma"].X, pills["Beta"].X+pills["Beta"].W+tabGap; got != want {
 		t.Fatalf("Gamma at %.1f, want %.1f", got, want)
 	}
-	plus, _ := tester.Find(locales.DocumentNew())
+	plus, _ := tester.Find(i18n.DocumentNew())
 	if got, want := plus.X, pills["Gamma"].X+pills["Gamma"].W+barGap; got != want {
 		t.Fatalf("the plus at %.1f, want %.1f after the last pill", got, want)
 	}
@@ -1239,7 +1239,7 @@ func TestClosingTabsClampsTheScroll(t *testing.T) {
 	if !ok || home.X != barPadding {
 		t.Fatalf("the Home pill at %+v, want the bar's first slot %v", home, barPadding)
 	}
-	plus, _ := tester.Find(locales.DocumentNew())
+	plus, _ := tester.Find(i18n.DocumentNew())
 	last, _ := tester.Find("Beta")
 	if got, want := plus.X, last.X+last.W+barGap; got != want {
 		t.Fatalf("the plus at %.2f, want %.2f after the last pill: not the plain layout", got, want)

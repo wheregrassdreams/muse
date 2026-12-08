@@ -4,9 +4,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	applicationvault "muse/vault"
-	"muse/document"
-	domainsearch "muse/search"
+	"github.com/wheregrassdreams/tarn/document"
+	domainsearch "github.com/wheregrassdreams/tarn/search"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 // InputSnapshot is the feature's complete query input. ActiveSource is only a

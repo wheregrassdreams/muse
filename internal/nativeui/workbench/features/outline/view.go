@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/motion"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // The rail is a short horizontal tick beside each heading's title. The title
@@ -259,7 +259,7 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
 	if len(model.Headings) == 0 {
 		ui.Column(c).Fill().Center().Padding(20).Children(func() {
-			ui.Text(c, locales.DocumentNoHeading()).FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, i18n.DocumentNoHeading()).FontSize(12).TextColor(t.TextMuted)
 		})
 		return
 	}

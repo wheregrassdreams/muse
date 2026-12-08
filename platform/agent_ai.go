@@ -8,9 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"io"
-	applicationagent "muse/agent"
-	"muse/locales"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -85,7 +85,7 @@ func normalizeBaseURL(raw string) string {
 
 func describeHTTPError(status int, raw string) string {
 	if status == 401 || status == 403 {
-		return locales.AiServiceAuthFailure()
+		return i18n.AiServiceAuthFailure()
 	}
 	var parsed struct {
 		Error struct {
@@ -95,12 +95,12 @@ func describeHTTPError(status int, raw string) string {
 	if json.Unmarshal([]byte(raw), &parsed) == nil && parsed.Error.Message != "" {
 		return parsed.Error.Message
 	}
-	return locales.AiServiceRequestFailed(status)
+	return i18n.AiServiceRequestFailed(status)
 }
 
 func describeNetworkError(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) || osIsTimeout(err) {
-		return locales.AiServiceTimeout(int(aiTimeout / time.Second))
+		return i18n.AiServiceTimeout(int(aiTimeout / time.Second))
 	}
 	var uerr *url.Error
 	if errors.As(err, &uerr) && uerr.Err != nil {
@@ -110,7 +110,7 @@ func describeNetworkError(err error) string {
 	for _, code := range []string{"ENOTFOUND", "ECONNREFUSED", "EHOSTUNREACH", "ECONNRESET", "ETIMEDOUT",
 		"no such host", "connection refused", "network is unreachable"} {
 		if strings.Contains(msg, code) {
-			return locales.AiServiceUnreachable()
+			return i18n.AiServiceUnreachable()
 		}
 	}
 	return msg
@@ -253,7 +253,7 @@ func (a *Provider) ChatStreamWith(req ChatStreamRequest, sink ChatSink) ChatResu
 	baseURL := normalizeBaseURL(req.BaseURL)
 	apiKey := strings.TrimSpace(req.APIKey)
 	if requestID == "" || baseURL == "" || req.Body == nil {
-		return ChatResult{Ok: false, Message: locales.AiServiceRequestIncomplete()}
+		return ChatResult{Ok: false, Message: i18n.AiServiceRequestIncomplete()}
 	}
 
 	payload, err := json.Marshal(req.Body)
@@ -283,7 +283,7 @@ func (a *Provider) ChatStreamWith(req ChatStreamRequest, sink ChatSink) ChatResu
 	res, err := a.client.Do(httpReq)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return ChatResult{Ok: false, Aborted: true, Message: locales.AiServiceAborted()}
+			return ChatResult{Ok: false, Aborted: true, Message: i18n.AiServiceAborted()}
 		}
 		message := describeNetworkError(err)
 		if sink.Error != nil {
@@ -338,7 +338,7 @@ func (a *Provider) ChatStreamWith(req ChatStreamRequest, sink ChatSink) ChatResu
 		}
 	}
 	if ctx.Err() != nil {
-		return ChatResult{Ok: false, Aborted: true, Message: locales.AiServiceAborted()}
+		return ChatResult{Ok: false, Aborted: true, Message: i18n.AiServiceAborted()}
 	}
 	if sink.End != nil {
 		sink.End()
@@ -369,10 +369,10 @@ func (a *Provider) WebSearch(req struct {
 	query := strings.TrimSpace(req.Query)
 	apiKey := strings.TrimSpace(req.APIKey)
 	if query == "" {
-		return WebSearchResponse{Ok: false, Message: locales.AiServiceSearchQueryEmpty()}
+		return WebSearchResponse{Ok: false, Message: i18n.AiServiceSearchQueryEmpty()}
 	}
 	if apiKey == "" {
-		return WebSearchResponse{Ok: false, Message: locales.AiServiceSearchKeyMissing()}
+		return WebSearchResponse{Ok: false, Message: i18n.AiServiceSearchKeyMissing()}
 	}
 	count := req.Count
 	if count <= 0 {
@@ -401,9 +401,9 @@ func (a *Provider) WebSearch(req struct {
 	defer res.Body.Close()
 
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		message := locales.AiServiceSearchFailed(res.StatusCode)
+		message := i18n.AiServiceSearchFailed(res.StatusCode)
 		if res.StatusCode == 401 || res.StatusCode == 403 {
-			message = locales.AiServiceSearchKeyInvalid()
+			message = i18n.AiServiceSearchKeyInvalid()
 		}
 		return WebSearchResponse{Ok: false, Status: res.StatusCode, Message: message}
 	}

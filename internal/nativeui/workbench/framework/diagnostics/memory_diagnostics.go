@@ -56,7 +56,7 @@ const memoryHighProfileThreshold = 50 << 20
 
 func enabled() bool {
 	diagnosticsOnce.Do(func() {
-		diagnosticsOn = os.Getenv("MUSE_MEMORY_DIAGNOSTICS") == "1"
+		diagnosticsOn = os.Getenv("TARN_MEMORY_DIAGNOSTICS") == "1"
 	})
 	return diagnosticsOn
 }
@@ -95,7 +95,7 @@ func Log(snapshot func() Snapshot) {
 		}
 	}
 	state := snapshot()
-	profilePath := os.Getenv("MUSE_MEMORY_PROFILE_PATH")
+	profilePath := os.Getenv("TARN_MEMORY_PROFILE_PATH")
 	// A vault can retain meaningful memory even while the editor is on its
 	// blank home page. Wait for its index to become ready, then profile the
 	// whole process instead of requiring an image-bearing note to be open.

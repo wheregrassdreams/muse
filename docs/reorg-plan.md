@@ -141,12 +141,34 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - **偏差（events）**：`native/events`（94 行泛型 `Dispatcher[T]`，零外部依赖，3 处实例化中 2 处为 workspace 事件）保持独立不并入 `document`。
 - **验收**：`CGO_ENABLED=0 go build ./...` 绿，`CGO_ENABLED=0 go vet ./...` 干净；所有领域包测试全绿（`platform` 仅含基线已知的 `TestSettingsDefaultsRoundTripAndPrivatePermissions`，`vault/files` 仅含基线已知的 `TestFileUseCasesOwnCatalogPathResolution` panic，零新增失败）。
 
-### P3b module 到仓库根 + 更名 tarn（纯机械，用 tools/refactor）
-- [ ] 目录归位（纯移动，不改内容）：`native/{vault,document,search,platform}` → 根（公共包）；`native/nativeui` → `internal/nativeui`（结构原样，P4/P5 再拆）；`native/app`（装配）→ `internal/boot`；`native/{config,workspace,agent,events,copy,markdown,theme,typography,fonts}` → `internal/*`；`native/ui`（iconlibrary+scrollbar 子包）→ `internal/ui`；`native/locales` → `internal/i18n`（目录+包名，需同步 mygo.json 与 generate.sh）；`native/cmd/muse-native` → `cmd/tarn`；go.mod/go.sum/mygo.json 到根；testdata → 根；删过期的 native/README.md
-- [ ] module 名 `muse` → `github.com/wheregrassdreams/tarn`（rename-module.sh，实测 1590 处/643 文件）；go.work `use .`；`.mygo` 镜像目录随迁并更新 replace 路径；tools/*/go.mod 的 replace 同步
-- [ ] `MUSE_*` → `TARN_*`（脚本 sed，先 git grep 列清单）；`muse-vault-item` → `tarn-vault-item`；代码内用户可见品牌串 "Muse" → "Tarn"（窗口标题/菜单；**用户数据目录 Muse 不动**，迁移待确认；resources/website 品牌资产延后）
-- [ ] scripts/（common/go/dev/test/build/generate/play）与 release.yml、package.json 的 `native/` 路径更新；check-architecture.sh 留待 P6 重写，仅注记
-- [ ] 验收：开始前自测全量记录失败集为基线；完成后 build/vet 绿、失败集 ⊆ 自测基线；残留检查：`git grep 'muse/'` 于 *.go 为 0、tracked 文件 `MUSE_` 为 0（除刻意保留的数据目录串）
+### P3b module 到仓库根 + 更名 tarn（纯机械，用 tools/refactor）✅（2026-12-08，未提交）
+- [x] 目录归位（纯移动，不改内容）：`native/{vault,document,search,platform}` → 根（公共包）；`native/nativeui` → `internal/nativeui`（结构原样，P4/P5 再拆）；`native/app`（装配）→ `internal/boot`；`native/{config,workspace,agent,events,copy,markdown,theme,typography,fonts}` → `internal/*`；`native/ui`（iconlibrary+scrollbar 子包）→ `internal/ui`；`native/locales` → `internal/i18n`（目录+包名，需同步 mygo.json 与 generate.sh）；`native/cmd/muse-native` → `cmd/tarn`；go.mod/go.sum/mygo.json 到根；testdata → 根；删过期的 native/README.md
+- [x] module 名 `muse` → `github.com/wheregrassdreams/tarn`（rename-module.sh，实测 1423 处/608 文件）；go.work `use .`；`.mygo` 镜像目录随迁并更新 replace 路径；tools/*/go.mod 的 replace 同步
+- [x] `MUSE_*` → `TARN_*`（脚本 sed，先 git grep 列清单）；`muse-vault-item` → `tarn-vault-item`；代码内用户可见品牌串 "Muse" → "Tarn"（窗口标题/菜单；**用户数据目录 Muse 不动**，迁移待确认；resources/website 品牌资产延后）
+- [x] scripts/（common/go/dev/test/build/generate/play/worktree/prepare-tantivy/README）与 release.yml、package.json、tools/shots/shots.sh 的 `native/` 路径更新；check-architecture.sh 留待 P6 重写，仅注记
+- [x] 验收：开始前自测全量记录失败集为基线；完成后 build/vet 绿、失败集 ⊆ 自测基线；残留检查：`git grep 'muse/'` 于 *.go 为 0、代码/脚本/CI 中 `MUSE_` 为 0（除刻意保留的数据目录串与历史文档）
+
+P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
+- **目录映射（`git mv`，`native/` 已清空并删除）**：
+  - 公共包到根：`native/{vault,document,search,platform}` → `{vault,document,search,platform}`
+  - 私有包进 `internal/`：`native/nativeui` → `internal/nativeui`；`native/app` → `internal/boot`（包名仍为 `app`）；`native/internal/cache` → `internal/cache`；`native/{config,workspace,agent,events,copy,markdown,theme,typography,fonts,ui}` → `internal/<same>`；`native/locales` → `internal/i18n`（包名 `locales`→`i18n`，155 处调用重写，`internal/nativeui/app.go` 将 `github.com/egoist/mygo/i18n` 别名化为 `mygoi18n` 消歧）
+  - 入口与根文件：`native/cmd/muse-native` → `cmd/tarn`；`native/{go.mod,go.sum,mygo.json,testdata}` → 根；`native/.mygo` → `.mygo`；删除 `native/README.md`；`mygo.json` 更新为 `"dir": "internal/i18n"`；同步更新 12 个 `internal/` 测试文件的 `../testdata` 相对路径与 `internal/theme/one_selection_test.go` 的模块根遍历路径
+- **module 与 workspace**：
+  - `go.mod`：`module github.com/wheregrassdreams/tarn`
+  - `go.work`（untracked）：`use .` + 两条 replace（逐字）：
+    - `replace github.com/wheregrassdreams/muse-editor => /home/zane/Workspace/code/projects/muse-reorg-tarn/.mygo/deps/muse-editor-src`
+    - `replace github.com/egoist/mygo => /home/zane/Workspace/code/projects/muse-lab-inset-scale/native/.mygo/deps/mygo-src`
+  - 改名计数：`tools/refactor/rename-module.sh --apply` 重写 **1423** 处 `.go` 导入/引用（**608** 文件）+ **7** 处 `go.mod` 命中（随后人工修正 `rename-module.sh` 误伤的 4 处非导入 `"muse"` 字面量：`platform/cachepath_cachepath.go` `appDir`、`e2e_flow_test.go`、`findreplace/state_test.go`、`sidebar/brand_name_test.go`）
+  - **tools 偏差**：`tools/stylelab`（导入 `internal/config`、`internal/theme`、`internal/nativeui/...`）与 `tools/mdshot`（导入 `internal/markdown`、`internal/nativeui/...`）因 Go 的 `internal/` 可见性规则不能作为独立模块导入根模块的 `internal/*`，故删除 `tools/{stylelab,mdshot}/go.{mod,sum}` 使其归属根模块构建（产品包零导入 `tools/`，删除模拟仍绿）；`tools/searchbench` 只导入公共包 `document/types`、`platform`、`search`，保留独立 `go.mod` 并更新 replace 为 `../..` 与 `../../.mygo/deps/muse-editor-src`；`tools/searchprobe` 无产品依赖未动；`tools/shots/shotsdiff.go` 仅用标准库
+- **机械更名**：
+  - `MUSE_*` → `TARN_*`：重写 65 个代码与脚本文件（`*.go`、`scripts/*.sh`、`tools/shots/shots.sh`）；`muse-vault-item` → `tarn-vault-item`：2 处（`internal/nativeui/app.go`、`dragdrop/app_host.go`）
+  - 品牌串 `"Muse"` → `"Tarn"`：窗口标题/关闭提示（`internal/nativeui/run.go`）、侧边栏与搜索回退名（`sidebar_ui.go`、`view.go`、`sidebar/view.go`）、PDF 导出窗口标题（`mygo_pdf_renderer.go`）、以及 `internal/i18n/{en,zh-Hans}.json`（并经 `sh scripts/generate.sh` 重新生成 `catalog_gen.go`）
+  - **刻意保留（数据目录/持久化键/待 owner 确认）**：`platform/configstore_store.go:32` (`filepath.Join(base, "Muse")`)、`platform/recentstore_store.go:27` (`Muse/recent.json`)、`platform/workspacestore_store.go:30` (`Muse/workspace.json`)、`platform/cachepath_cachepath.go:16` (`appDir = "muse"`)、`platform/temporaryimages_store.go:16` (`"muse-images"`)、`platform/vaultsearchindexer_reconciler.go:17` (`--muse-internal-vault-search-indexer`)、`internal/nativeui/run.go:31` (`StateKey: "muse-native"`)、`vault/migration/engine.go:12` (`.muse/migrations`)、`vault/type_registry.go:12` (`.muse/symbols.json`)、`thumbnail/store.go:68` (`muse-thumbnail-v1`)、`search/backend_bleve.go:38-41` (`muse_edge*`/`muse_han*`)、`editor/input_rectangle.go:13` (`x-muse-rectangle+json`)、`resources/`、`website/`、`scripts/build-macos-app.sh`（bundle id）
+- **脚本与 CI 更新**：`scripts/{common.sh,go.sh,dev.sh,test.sh,build.sh,generate.sh,play.sh,worktree.sh,prepare-tantivy.sh,README.md}`、`tools/shots/shots.sh`、`package.json`、`.github/workflows/release.yml`。`scripts/check-architecture.sh` 未改（所有 `native/` 路径已过期，留待 P6 重写）。
+- **验收**：
+  - `CGO_ENABLED=0 go build ./...` 绿、`CGO_ENABLED=0 go vet ./...` 干净、`gofmt -l` 干净；`sh scripts/generate.sh` 正常生成 `internal/i18n/catalog_gen.go`；`tools/{stylelab,mdshot,searchbench,searchprobe,shots}` 全可构建；移走 `tools/{stylelab,mdshot,searchbench}` 后 `go build ./...` 与 `go vet ./...` 均绿
+  - 全量 `CGO_ENABLED=0 go test ./...`：基线 84 ok / 16 FAIL / 12 `?`（148 失败用例）→ P3b 后 85 ok / 15 FAIL / 18 `?`（147 失败用例，`document` 转绿，失败包集 ⊂ 基线，0 新增失败用例）
+  - 残留检查：`git grep -n '"muse/' -- '*.go'` = 0；代码/脚本/CI 中 `MUSE_` = 0；`*.go` 中 `muse-vault-item` = 0（文档/CHANGELOG 中的历史记录未动）
 
 ### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
 - [x] **实体命名（owner 已定，2026-12-08）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体

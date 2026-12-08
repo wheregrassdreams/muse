@@ -11,7 +11,7 @@ import (
 // overview, never anything inside the card, and the card still opens its
 // note on a click.
 func TestHomeCardPreviewIsInert(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, "../testdata/vault-fixture")
+	a, tt, _ := runtimeFixtureCopy(t, "../../testdata/vault-fixture")
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok

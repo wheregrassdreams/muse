@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 )
 
 func mathLeaf(h *harness) *leaf {
@@ -32,7 +32,7 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
 	h.frame()
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the math source action is missing; labels=%v", h.tt.Texts())
 	}
@@ -44,11 +44,11 @@ func TestMathHasItsSourceRow(t *testing.T) {
 	if !rectNear(action, want) {
 		t.Fatalf("math source action = %+v, want the family anchor %+v", action, want)
 	}
-	info, ok := h.tt.Access(locales.EditorSourceAction())
+	info, ok := h.tt.Access(i18n.EditorSourceAction())
 	if !ok || !info.Focusable {
 		t.Fatalf("the math source action is not a named Tab stop: %+v", info)
 	}
-	if info.Description != locales.EditorSourceAction() {
+	if info.Description != i18n.EditorSourceAction() {
 		t.Fatalf("math source tooltip = %q", info.Description)
 	}
 
@@ -67,7 +67,7 @@ func TestMathHasItsSourceRow(t *testing.T) {
 		t.Fatal("the math block did not enter its source state")
 	}
 	// The same row puts the typeset formula back.
-	action, ok = h.tt.Find(locales.EditorSourceAction())
+	action, ok = h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source view has no source action; labels=%v", h.tt.Texts())
 	}
@@ -92,12 +92,12 @@ func TestMathRowLeavesWithThePointer(t *testing.T) {
 	l := mathLeaf(h)
 	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
 	h.frame()
-	if _, ok := h.tt.Find(locales.EditorSourceAction()); !ok {
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); !ok {
 		t.Fatal("the row is missing while the pointer is on the block")
 	}
 	h.tt.Move(5, float32(h.tt.Image().Bounds().Dy())-5)
 	h.frame()
-	if _, ok := h.tt.Find(locales.EditorSourceAction()); ok {
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
 		t.Fatal("the row stayed after the pointer left the block")
 	}
 }

@@ -9,7 +9,7 @@ import (
 // TestMouseWheelHomeFixtureImagesStayRendered follows the app-level path of
 // opening Home.md and scrolling its editor with animated mouse-wheel events.
 func TestMouseWheelHomeFixtureImagesStayRendered(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, "../testdata/vault-fixture")
+	a, tt, _ := runtimeFixtureCopy(t, "../../testdata/vault-fixture")
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok

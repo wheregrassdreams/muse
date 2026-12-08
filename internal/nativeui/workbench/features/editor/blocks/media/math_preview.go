@@ -3,9 +3,9 @@ package media
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	texmath "muse/markdown/math"
-	"muse/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 // Viewport is an editor-local rectangle in logical pixels.
@@ -43,7 +43,7 @@ func DrawInlineMathPreview(ctx *ui.Context, frame MathPreviewFrame) {
 				p.Stroke(r, p.Theme().Border, 8, 1)
 				p.Clip(r, 8, func() {
 					if frame.Failed || frame.Raster == nil {
-						p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: locales.EditorMathRenderError(), Size: frame.FontSize * 0.8, Color: p.Theme().TextMuted})
+						p.RichText(r.X+12, r.Y+12, max(r.W-24, 1), ui.Span{Text: i18n.EditorMathRenderError(), Size: frame.FontSize * 0.8, Color: p.Theme().TextMuted})
 						return
 					}
 					dst := ui.Rect{X: r.X + 12, Y: r.Y + 12, W: max(r.W-24, 1), H: max(r.H-24, 1)}

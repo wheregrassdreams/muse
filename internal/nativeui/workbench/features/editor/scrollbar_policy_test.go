@@ -2,7 +2,7 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"strings"
 	"testing"
 	"time"

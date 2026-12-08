@@ -19,9 +19,9 @@ package floattoolbar
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/zlayers"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (

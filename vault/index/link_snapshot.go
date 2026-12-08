@@ -1,7 +1,7 @@
 package index
 
 import (
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // LinkSnapshot projects immutable parsed structure into the narrow input

@@ -7,11 +7,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationvault "muse/vault"
-	"muse/document"
-	"muse/locales"
-	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 // documentTick advances every open pane's persistence session from the
@@ -33,7 +33,7 @@ func (a *App) documentTick(c *ui.Context) {
 		}
 		a.drainPaneResults(pane)
 		if err := pane.workflow.Advance(time.Now()); err != nil && !errors.Is(err, document.ErrWorkflowUnavailable) {
-			a.notice(locales.CommonAutosaveError(err.Error()))
+			a.notice(i18n.CommonAutosaveError(err.Error()))
 		}
 		if panePersistenceActive(pane.content) {
 			working = true
@@ -91,7 +91,7 @@ func (a *App) applyPaneSaveResult(pane *paneDocument, result document.SaveResult
 				a.surfacePaneConflict(pane, result.Request.Path, "")
 			}
 		} else {
-			a.notice(locales.CommonAutosaveError(result.Err.Error()))
+			a.notice(i18n.CommonAutosaveError(result.Err.Error()))
 		}
 		a.invalidate()
 		return
@@ -134,7 +134,7 @@ func (a *App) surfacePaneConflict(pane *paneDocument, path, text string) {
 	pane.surfacedConflict = path
 	a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
 	if text == "" {
-		text = locales.DocumentExternalChangedAutosavePaused()
+		text = i18n.DocumentExternalChangedAutosavePaused()
 	}
 	a.notice(text)
 	a.invalidate()
@@ -204,7 +204,7 @@ func (a *App) reconcilePaneDocument(pane *paneDocument) {
 	}
 	if outcome.Missing {
 		if focused {
-			a.surfacePaneConflict(pane, path, locales.VaultCurrentFileDeleted())
+			a.surfacePaneConflict(pane, path, i18n.VaultCurrentFileDeleted())
 		}
 		a.invalidate()
 		return
@@ -213,12 +213,12 @@ func (a *App) reconcilePaneDocument(pane *paneDocument) {
 	case document.ExternalChangeLoaded:
 		if focused {
 			a.configureActiveNote(0)
-			a.notice(locales.DocumentExternalLoaded())
+			a.notice(i18n.DocumentExternalLoaded())
 		}
 	case document.ExternalChangeMergedSaving:
 		if focused {
 			a.configureActiveNote(0)
-			a.notice(locales.VaultExternalMergedSaving())
+			a.notice(i18n.VaultExternalMergedSaving())
 		}
 	case document.ExternalChangeConflict:
 		if focused {

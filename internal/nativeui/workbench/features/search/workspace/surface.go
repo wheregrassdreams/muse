@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	keycapui "muse/nativeui/workbench/framework/components/keycap"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // surfaceMetrics is the search panel's frame, in DIP. The values are the
@@ -150,16 +150,16 @@ func footerKeys(c *ui.Context, t *ui.Theme) {
 	group(func() {
 		keycap(c, "↑", t.Surface, t.TextMuted)
 		keycap(c, "↓", t.Surface, t.TextMuted)
-	}, locales.SearchKeyNavigate())
+	}, i18n.SearchKeyNavigate())
 	group(func() {
 		keycap(c, "Ctrl N/P", t.Surface, t.TextMuted)
-	}, locales.SearchKeySelect())
+	}, i18n.SearchKeySelect())
 	group(func() {
 		keycap(c, "↵", t.Surface, t.TextMuted)
-	}, locales.SearchKeyOpen())
+	}, i18n.SearchKeyOpen())
 	group(func() {
 		keycap(c, "Esc", t.Surface, t.TextMuted)
-	}, locales.SearchKeyClose())
+	}, i18n.SearchKeyClose())
 }
 
 // typeGlyph is the row's mark when no thumbnail is available: the file type
@@ -180,11 +180,11 @@ func typeGlyph(path string) *ui.SVG {
 func typeCaption(path string) string {
 	switch {
 	case IsImagePath(path):
-		return locales.SearchTypeImage()
+		return i18n.SearchTypeImage()
 	case isMarkdownPath(path):
 		return "Markdown"
 	default:
-		return locales.SearchTypeFile()
+		return i18n.SearchTypeFile()
 	}
 }
 
@@ -221,7 +221,7 @@ func scopeOf(path string) string {
 
 func scopeLabel(scope string) string {
 	if scope == "" {
-		return locales.SearchFilterAll()
+		return i18n.SearchFilterAll()
 	}
 	return scope
 }

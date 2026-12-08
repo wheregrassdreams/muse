@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 )
 
 // TestANoteOverTheOverviewLightsNoCard: a card's hover is its outline, and a

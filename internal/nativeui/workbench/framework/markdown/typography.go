@@ -5,8 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
-	"muse/typography"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/typography"
 )
 
 // HeadingSize is the native heading scale, shared with the block editor.

@@ -2,7 +2,7 @@ package platform
 
 import (
 	"context"
-	applicationagent "muse/agent"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 	"net/http"
 	"net/http/httptest"
 	"strings"

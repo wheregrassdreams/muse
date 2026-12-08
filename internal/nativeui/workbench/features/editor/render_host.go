@@ -2,10 +2,10 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	texmath "muse/markdown/math"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	render "muse/nativeui/workbench/features/editor/render"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 // editorRenderResources is a frame-scoped set of visible assets. It stores

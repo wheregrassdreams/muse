@@ -3,8 +3,8 @@ package fields
 import (
 	"testing"
 
-	"muse/document/types"
-	"muse/search/query"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/query"
 )
 
 func TestDefaultFieldsMatchTypeTagsAndTime(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	textvim "github.com/wheregrassdreams/muse-editor/text/vim"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
 )
 
 // modalText is the UI host for the keymap controller. Vim printable-key

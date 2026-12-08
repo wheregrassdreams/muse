@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/fsnotify/fsnotify"
-	vaultwatch "muse/vault/watch"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 )
 
 // WatcherBackend translates operating-system notifications into the vault watch

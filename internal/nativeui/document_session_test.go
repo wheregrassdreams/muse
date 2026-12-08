@@ -3,20 +3,20 @@ package nativeui
 import (
 	"context"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 	"image/png"
-	applicationvault "muse/vault"
-	vaulticons "muse/vault/iconpreferences"
-	"muse/document"
-	"muse/document/frontmatter"
-	"muse/locales"
-	"muse/nativeui/workbench/features/dialogs/document"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/platform"
-	"muse/search"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
-	vaultwatch "muse/vault/watch"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,7 +141,7 @@ func TestTypingManagedTimestampKeepsCaretAndDoesNotRescheduleForever(t *testing.
 }
 
 func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	path := filepath.Join(t.TempDir(), "merge.md")
 	base := "line one\nline two\nline three\n"
 	if err := os.WriteFile(path, []byte(base), 0o640); err != nil {
@@ -176,7 +176,7 @@ func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
 }
 
 func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	path := filepath.Join(t.TempDir(), "merge-race.md")
 	base := "line one\nline two\nline three\n"
 	if err := os.WriteFile(path, []byte(base), 0o640); err != nil {
@@ -278,8 +278,8 @@ func runtimeFixtureWithNotes(t *testing.T, notes map[string]string) (*App, *ui.T
 
 func runtimeFixtureAt(t *testing.T, root, path string) (*App, *ui.Tester, string) {
 	t.Helper()
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	a := New()
 	configureVaultPorts(t, a)
 	withDocumentPorts(t, a)
@@ -495,7 +495,7 @@ func TestExternalReconciliationReadsRepositoryAcrossIndexGap(t *testing.T) {
 }
 
 func TestUntitledDraftSurvivesRecreatingApp(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	if err := a.noteEditor().ReplaceUser("unsaved untitled"); err != nil {
@@ -593,7 +593,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 }
 
 func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.T) {
-	a, tt, rootNote := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, rootNote := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	root := filepath.Dir(rootNote)
 	nested := filepath.Join(root, "Projects", "Atlas", "Overview.md")
 	waitDocument(t, tt, func() bool {
@@ -661,7 +661,7 @@ func TestHistoryRestoreDoesNotOverwriteOriginal(t *testing.T) {
 		t.Fatal("history list is empty")
 	}
 	h := history[0]
-	label := locales.DocumentHistoryVersionLabel(h.CreatedAt.Local(), string(h.Revision)[:8])
+	label := i18n.DocumentHistoryVersionLabel(h.CreatedAt.Local(), string(h.Revision)[:8])
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
@@ -697,7 +697,7 @@ func TestPausedAutosaveKeepsBaseline(t *testing.T) {
 
 func runtimeShot(t *testing.T, tt *ui.Tester, name string) {
 	t.Helper()
-	dir := os.Getenv("MUSE_UI_SHOTS")
+	dir := os.Getenv("TARN_UI_SHOTS")
 	if dir == "" {
 		return
 	}

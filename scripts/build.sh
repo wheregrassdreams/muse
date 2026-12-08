@@ -5,4 +5,4 @@ set -eu
 cd "$(dirname "$0")/.."
 . scripts/common.sh
 
-muse_build_signed "$muse_root/out/Muse"
+muse_build_signed "$muse_root/out/Tarn"

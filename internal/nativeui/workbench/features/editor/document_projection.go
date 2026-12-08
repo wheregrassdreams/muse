@@ -18,7 +18,7 @@ import (
 	editorprojection "github.com/wheregrassdreams/muse-editor/markdown/render"
 	sourceview "github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // exts is the Markdown the editor reads: GitHub's flavor, footnotes, math,

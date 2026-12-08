@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestThemeChoiceEmitsTypedTheme(t *testing.T) {
@@ -14,7 +14,7 @@ func TestThemeChoiceEmitsTypedTheme(t *testing.T) {
 		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
-	if err := tester.Click(locales.ThemeDark()); err != nil {
+	if err := tester.Click(i18n.ThemeDark()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != ThemeChanged || actions[0].Theme != ThemeDark {
@@ -31,10 +31,10 @@ func TestWindowBackdropControlsEmitTypedActions(t *testing.T) {
 		})
 	}, 820, 620)
 	tester.Frame()
-	if !tester.HasText(locales.SettingsWindowOpacity()) {
+	if !tester.HasText(i18n.SettingsWindowOpacity()) {
 		t.Fatal("window opacity slider is missing while window blur is enabled")
 	}
-	if err := tester.Click(locales.SettingsWindowBlur()); err != nil {
+	if err := tester.Click(i18n.SettingsWindowBlur()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != WindowBlurChanged || actions[0].Enabled {
@@ -49,7 +49,7 @@ func TestPageNavigationEmitsTypedPage(t *testing.T) {
 		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
-	if err := tester.Click(locales.SettingsEditor()); err != nil {
+	if err := tester.Click(i18n.SettingsEditor()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != SelectPage || actions[0].Page != EditorPage {
@@ -65,7 +65,7 @@ func TestAssistantSaveAndCapabilityActions(t *testing.T) {
 		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
-	if err := tester.Click(locales.AiSaveModelSettings()); err != nil {
+	if err := tester.Click(i18n.AiSaveModelSettings()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != SaveAssistant {
@@ -82,10 +82,10 @@ func TestLayoutTogglesEmitTypedActions(t *testing.T) {
 		})
 	}, 820, 760)
 	tester.Frame()
-	if err := tester.Click(locales.SettingsFlatEditor()); err != nil {
+	if err := tester.Click(i18n.SettingsFlatEditor()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tester.Click(locales.SettingsTabsInside()); err != nil {
+	if err := tester.Click(i18n.SettingsTabsInside()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 2 || actions[0].Kind != FlatEditorChanged || !actions[0].Enabled ||

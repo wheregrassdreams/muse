@@ -10,33 +10,33 @@
 #
 # A rebuild is a new binary, so the window closes and opens again; the window
 # keeps its place (window-state.json), so the note comes back where it was.
-# The options pass through: MUSE_THEME=dark sh scripts/play.sh.
+# The options pass through: TARN_THEME=dark sh scripts/play.sh.
 # Memory diagnostics are enabled by default for play runs: five-second Go/image
 # cache snapshots, GC traces, a startup heap profile, and a second profile after
 # the Go heap crosses 50 MiB under .mygo/play/diagnostics.
-# Set MUSE_MEMORY_DIAGNOSTICS=0 to disable snapshots or override
-# MUSE_MEMORY_PROFILE_PATH to choose another heap profile location.
+# Set TARN_MEMORY_DIAGNOSTICS=0 to disable snapshots or override
+# TARN_MEMORY_PROFILE_PATH to choose another heap profile location.
 set -eu
 # Same defaults as dev.sh: no cgo, pure-Go search, and the SDK stamp that gives
 # the window macOS 27's chrome (only the 15.1 SDK is installed here). Override
 # any of them from the environment, e.g. CGO_ENABLED=1 sh scripts/play.sh.
 export CGO_ENABLED="${CGO_ENABLED-0}"
-export MUSE_SEARCH_BACKEND="${MUSE_SEARCH_BACKEND-bleve}"
+export TARN_SEARCH_BACKEND="${TARN_SEARCH_BACKEND-bleve}"
 cd "$(dirname "$0")/.."
 . scripts/common.sh
 
-out=native/.mygo/play
+out=.mygo/play
 diagnostics_abs=$(pwd)/$out/diagnostics
 diagnostics_log=$diagnostics_abs/play.log
-memory_profile=${MUSE_MEMORY_PROFILE_PATH:-$diagnostics_abs/heap.pprof}
-fixture=native/testdata/vault-fixture
+memory_profile=${TARN_MEMORY_PROFILE_PATH:-$diagnostics_abs/heap.pprof}
+fixture=testdata/vault-fixture
 vault_abs=$(pwd)/$out/vault
 cache_abs=$(pwd)/$out/cache
 note_abs=$vault_abs/Home.md
 mode=watch
 # target=native builds for this host; target=windows cross-builds the exe the
-# VM runs. MUSE_PLAY_TARGET is the same switch without the flag.
-target=${MUSE_PLAY_TARGET:-native}
+# VM runs. TARN_PLAY_TARGET is the same switch without the flag.
+target=${TARN_PLAY_TARGET:-native}
 for arg in "$@"; do
   case "$arg" in
     --windows) target=windows ;;
@@ -58,18 +58,18 @@ build() {
   # write is not blocked by the running process, and the running app's code
   # pages change under it: it then dies with a corrupted symbol table. Close
   # the window before saving, or let this script stop it first.
-  if [ "$target" = windows ] && tasklist.exe 2>/dev/null | grep -qi 'Muse.exe'; then
-    echo "warning: a Muse.exe is still running; rebuilding under it corrupts that window" >&2
+  if [ "$target" = windows ] && tasklist.exe 2>/dev/null | grep -qi 'Tarn.exe'; then
+    echo "warning: a Tarn.exe is still running; rebuilding under it corrupts that window" >&2
   fi
   if [ "$target" = windows ]; then
     # bleve is the pure-Go backend, so the exe cross-builds here without a C
     # toolchain, and the host's own signing means nothing to it.
-    MUSE_SEARCH_BACKEND=bleve GOOS=windows GOARCH=amd64 \
-      muse_go_build "$muse_root/$out/Muse.exe"
+    TARN_SEARCH_BACKEND=bleve GOOS=windows GOARCH=amd64 \
+      muse_go_build "$muse_root/$out/Tarn.exe"
     return 0
   fi
-  muse_go_build "$muse_root/$out/Muse"
-  muse_sign "$muse_root/$out/Muse"
+  muse_go_build "$muse_root/$out/Tarn"
+  muse_sign "$muse_root/$out/Tarn"
 }
 
 # wsl names its kernel; there a Windows exe is a local binary that runs with
@@ -85,7 +85,7 @@ is_wsl() {
 # there; exec keeps the pid the one to stop.
 launch() {
   if [ "$target" = windows ]; then
-    exe=$muse_root/$out/Muse.exe
+    exe=$muse_root/$out/Tarn.exe
     mkdir -p "$diagnostics_abs"
     if is_wsl; then
       # WSL runs the exe itself, and WSLENV's /p translates the vault paths
@@ -94,20 +94,20 @@ launch() {
       # across the 9p boundary is slower than rebuilding it.
       # A window the last run left behind keeps its vault open: the reset
       # below wipes that vault, and the stale app may then crash reading it.
-      if tasklist.exe 2>/dev/null | grep -qi 'Muse.exe'; then
-        echo "warning: another Muse.exe is running; close it (taskkill /F /IM Muse.exe) if this window looks stale" >&2
+      if tasklist.exe 2>/dev/null | grep -qi 'Tarn.exe'; then
+        echo "warning: another Tarn.exe is running; close it (taskkill /F /IM Tarn.exe) if this window looks stale" >&2
       fi
       echo "opening $exe"
-      ( cd native && \
-          WSLENV="${WSLENV:+$WSLENV:}MUSE_WORKSPACE/p:MUSE_OPEN/p" \
-          MUSE_WORKSPACE="$vault_abs" \
-          MUSE_OPEN="$note_abs" \
+      ( cd "$muse_root" && \
+          WSLENV="${WSLENV:+$WSLENV:}TARN_WORKSPACE/p:TARN_OPEN/p" \
+          TARN_WORKSPACE="$vault_abs" \
+          TARN_OPEN="$note_abs" \
           exec "$exe" ) >> "$diagnostics_log" 2>&1 &
       pid=$!
       return 0
     fi
     # Elsewhere `open` hands the exe to the Windows host. It starts its own
-    # process tree, so there is no child to hold; it also cannot carry MUSE_*
+    # process tree, so there is no child to hold; it also cannot carry TARN_*
     # over, so that window keeps the vault it had last.
     echo "opening $exe"
     open -n "$exe"
@@ -120,29 +120,27 @@ launch() {
     rm -f "$memory_profile.high"
     diagnostics_log_started=1
   fi
-  printf '\n--- Muse play launch %s ---\n' "$(date '+%Y-%m-%d %H:%M:%S %z')" >> "$diagnostics_log"
-  if [ "${MUSE_MEMORY_DIAGNOSTICS:-1}" = 1 ]; then
+  printf '\n--- Tarn play launch %s ---\n' "$(date '+%Y-%m-%d %H:%M:%S %z')" >> "$diagnostics_log"
+  if [ "${TARN_MEMORY_DIAGNOSTICS:-1}" = 1 ]; then
     echo "memory diagnostics enabled; log: $diagnostics_log; heap profiles: $memory_profile and $memory_profile.high"
   else
-    echo "memory diagnostics disabled (MUSE_MEMORY_DIAGNOSTICS=$MUSE_MEMORY_DIAGNOSTICS); log: $diagnostics_log"
+    echo "memory diagnostics disabled (TARN_MEMORY_DIAGNOSTICS=$TARN_MEMORY_DIAGNOSTICS); log: $diagnostics_log"
   fi
-  ( cd native && \
-      MUSE_WORKSPACE="$vault_abs" \
-      MUSE_OPEN="$note_abs" \
-      MUSE_CACHE_DIR="${MUSE_CACHE_DIR:-$cache_abs}" \
-      MUSE_MEMORY_DIAGNOSTICS="${MUSE_MEMORY_DIAGNOSTICS:-1}" \
-      MUSE_MEMORY_PROFILE_PATH="$memory_profile" \
+  ( cd "$muse_root" && \
+      TARN_WORKSPACE="$vault_abs" \
+      TARN_OPEN="$note_abs" \
+      TARN_CACHE_DIR="${TARN_CACHE_DIR:-$cache_abs}" \
+      TARN_MEMORY_DIAGNOSTICS="${TARN_MEMORY_DIAGNOSTICS:-1}" \
+      TARN_MEMORY_PROFILE_PATH="$memory_profile" \
       GODEBUG="${GODEBUG:-gctrace=1}" \
-      exec ./.mygo/play/Muse ) >> "$diagnostics_log" 2>&1 &
+      exec ./.mygo/play/Tarn ) >> "$diagnostics_log" 2>&1 &
   pid=$!
 }
 
 # The files whose change means a rebuild; the fixture is one of them, so
 # editing it brings the note back with what was written.
 sources() {
-  find native/app native/application native/agent native/config native/document native/editor native/events \
-    native/locales native/markdown native/nativeui native/platform native/search native/theme native/ui \
-    native/vault native/workspace native/cmd "$fixture" \
+  find cmd document internal platform search vault "$fixture" \
     -newer "$1" \( -name '*.go' -o -name '*.md' -o -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.gif' -o -name '*.webp' \) -print -quit 2>/dev/null
 }
 
@@ -158,7 +156,7 @@ stop() {
   if [ "$target" = windows ]; then
     # Best effort: a window `open` started is not our child, so it is killed by
     # name. If it misses, the next build opens beside it.
-    pkill -f 'Muse\.exe' 2>/dev/null || true
+    pkill -f 'Tarn\.exe' 2>/dev/null || true
   fi
 }
 
@@ -181,7 +179,7 @@ fi
 
 stamp=$(mktemp)
 trap 'stop; rm -f "$stamp"; exit 0' INT TERM
-echo "watching native/**/*.go and $fixture — save a file to reopen the note"
+echo "watching **/*.go and $fixture — save a file to reopen the note"
 while :; do
   sleep 0.4
   if [ -z "$(sources "$stamp")" ]; then

@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -199,7 +199,7 @@ func TestTableLikeAdapterUsesThePlateAndSelectsCells(t *testing.T) {
 
 	tt.RightClickAt(400, 260)
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
 	}
 	tt.Frame()
@@ -345,7 +345,7 @@ func TestDragInsideSelectableContentSelectsInsteadOfPanning(t *testing.T) {
 	*actions = (*actions)[:0]
 	tt.RightClickAt(400, 260)
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
 	}
 	tt.Frame()

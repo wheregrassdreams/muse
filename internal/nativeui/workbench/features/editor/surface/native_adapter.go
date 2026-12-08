@@ -2,10 +2,10 @@ package noteeditor
 
 import (
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"muse/document"
-	editorui "muse/nativeui/workbench/features/editor"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/document"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // NativeEditorOptions is the MyGo renderer configuration needed to construct

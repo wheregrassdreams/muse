@@ -35,33 +35,36 @@ fi
 # way the hand-made worktrees already do. A lab checkout often has none of its
 # own, so this scans the worktrees for one that does: the primary is not
 # necessarily the one that fetched them.
-# MUSE_DEPS names the mirror to use. They are snapshots, not a shared cache, so
+# TARN_DEPS names the mirror to use. They are snapshots, not a shared cache, so
 # a checkout whose mygo matches your base may not be the one found by scanning.
 #
 # The current checkout's go.work is the best answer when it has the replaces:
 # it is the exact snapshot this tree builds against, and a sibling checkout's
 # native/.mygo/deps may be an older fetch (the primary is not necessarily the
-# one that fetched the newest mirror). MUSE_DEPS still wins over all of it.
+# one that fetched the newest mirror). TARN_DEPS still wins over all of it.
 editor_src=
 mygo_src=
-if [ -z "${MUSE_DEPS:-}" ] && [ -f "$muse_root/go.work" ]; then
+if [ -z "${TARN_DEPS:-}" ] && [ -f "$muse_root/go.work" ]; then
   editor_src=$(awk -F'=>' '/muse-editor[[:space:]]*=>/ {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}' "$muse_root/go.work")
   mygo_src=$(awk -F'=>' '/egoist\/mygo[[:space:]]*=>/ {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}' "$muse_root/go.work")
   [ -n "$editor_src" ] && [ -d "$editor_src" ] || editor_src=
   [ -n "$mygo_src" ] && [ -d "$mygo_src" ] || mygo_src=
 fi
 if [ -z "$editor_src" ] || [ -z "$mygo_src" ]; then
-  deps=${MUSE_DEPS:-$muse_root/native/.mygo/deps}
+  deps=${TARN_DEPS:-$muse_root/.mygo/deps}
   if [ ! -d "$deps/muse-editor-src" ] || [ ! -d "$deps/mygo-src" ]; then
     deps=
     for tree in $(git -C "$muse_root" worktree list --porcelain | awk '$1 == "worktree" { print $2 }'); do
-      if [ -d "$tree/native/.mygo/deps/muse-editor-src" ] && [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
+      if [ -d "$tree/.mygo/deps/muse-editor-src" ] && [ -d "$tree/.mygo/deps/mygo-src" ]; then
+        deps=$tree/.mygo/deps
+        break
+      elif [ -d "$tree/native/.mygo/deps/muse-editor-src" ] && [ -d "$tree/native/.mygo/deps/mygo-src" ]; then
         deps=$tree/native/.mygo/deps
         break
       fi
     done
     if [ -z "$deps" ]; then
-      echo "error: no checkout has the local mirrors under native/.mygo/deps" >&2
+      echo "error: no checkout has the local mirrors under .mygo/deps" >&2
       echo "       build once in a checkout that is online enough to fetch them." >&2
       exit 1
     fi
@@ -75,7 +78,7 @@ git -C "$muse_root" worktree add -b "$branch" "$path" "$base"
 cat > "$path/go.work" <<EOF
 go 1.27.3
 
-use ./native
+use .
 
 replace github.com/wheregrassdreams/muse-editor => $editor_src
 

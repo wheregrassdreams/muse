@@ -2,7 +2,7 @@ package media
 
 import (
 	"github.com/egoist/mygo/ui"
-	texmath "muse/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 )
 
 // InlineMathHost exposes the small set of live editor facts needed to build a

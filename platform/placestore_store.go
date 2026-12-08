@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	workspaceapp "muse/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 const (

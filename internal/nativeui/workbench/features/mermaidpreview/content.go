@@ -3,11 +3,11 @@ package mermaidpreview
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/viewport"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 )
 
 // mermaidToolbarHeight is the title row's band above the canvas; the shared
@@ -86,7 +86,7 @@ func (s *Content) previewModel(windowW, windowH float32) preview.Model {
 		// The diagram sits on the viewer's near-black sheet, and its fades
 		// take the same tint.
 		Scrim:      preview.DefaultScrim,
-		CloseLabel: locales.CommonClose(),
+		CloseLabel: i18n.CommonClose(),
 		Viewport: ui.Rect{
 			X: 0, Y: mermaidToolbarHeight,
 			W: windowW, H: max(windowH-mermaidToolbarHeight, 0),

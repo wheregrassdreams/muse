@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 // TestFM003SavingIsIdempotent: the managed timestamp rewrites only its value.

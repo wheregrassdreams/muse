@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/dragghost"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
 )
 
 // tableBandArea is the rows or columns a drag carries, in document

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"muse/nativeui/workbench/framework/interactions/context"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/context"
 )
 
 // PanelID identifies the panel that owns the current interaction context.

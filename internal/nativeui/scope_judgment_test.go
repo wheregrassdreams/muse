@@ -17,8 +17,8 @@ func TestScopeJudgmentSurvivesReflow(t *testing.T) {
 	// is judged, the scope freezes at the last folder. The mygo runtime's
 	// d.over update points (dragMove on move events, retarget at frame
 	// end) are the suspects. Gated until that is chased into the toolkit.
-	if os.Getenv("MUSE_SCOPE_APP_DEBUG") == "" {
-		t.Skip("MUSE_SCOPE_APP_DEBUG is unset; the app-level scope repro is opt-in")
+	if os.Getenv("TARN_SCOPE_APP_DEBUG") == "" {
+		t.Skip("TARN_SCOPE_APP_DEBUG is unset; the app-level scope repro is opt-in")
 	}
 	root := t.TempDir()
 	for _, f := range []struct{ dir, name string }{

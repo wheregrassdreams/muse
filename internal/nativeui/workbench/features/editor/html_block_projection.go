@@ -1,8 +1,8 @@
 package editor
 
 import (
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	"muse/nativeui/workbench/features/editor/render"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // htmlBlockDisplay adapts the render package's detached HTML projection into

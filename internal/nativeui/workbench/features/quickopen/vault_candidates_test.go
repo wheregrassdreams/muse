@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	workspaceSearch "muse/nativeui/workbench/features/search/workspace"
-	"muse/platform"
-	"muse/search"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
-	vaultwatch "muse/vault/watch"
+	workspaceSearch "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 
-	applicationvault "muse/vault"
-	searchquickopen "muse/search/quickopen"
+	searchquickopen "github.com/wheregrassdreams/tarn/search/quickopen"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 type testVaultQuickOpen struct {
@@ -51,7 +51,7 @@ func (r quickOpenTestReconciler) Reconcile(ctx context.Context, root string, cur
 }
 
 func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "testdata", "vault-fixture"))
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "testdata", "vault-fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}

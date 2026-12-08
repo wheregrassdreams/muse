@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/nativeui/workbench/features/editor/navigationrail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
 )
 
 // scrollTo sets the document's scroll position and lets the editor settle on

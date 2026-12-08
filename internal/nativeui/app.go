@@ -20,70 +20,70 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
+	mygoi18n "github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	editorsource "github.com/wheregrassdreams/muse-editor/markdown/source"
 	markdownsyntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	applicationagent "muse/agent"
-	applicationvault "muse/vault"
-	vaulticonapp "muse/vault/iconpreferences"
-	"muse/config"
-	"muse/document"
-	"muse/document/frontmatter"
-	doctypes "muse/document/types"
-	"muse/events"
-	"muse/locales"
-	mdoc "muse/markdown"
-	"muse/markdown/images"
-	agentui "muse/nativeui/workbench/features/agent"
-	backlinksui "muse/nativeui/workbench/features/backlinks"
-	"muse/nativeui/workbench/features/commandpalette"
-	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
-	dialogsui "muse/nativeui/workbench/features/dialogs/export"
-	filedialogs "muse/nativeui/workbench/features/dialogs/files"
-	editorui "muse/nativeui/workbench/features/editor"
-	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	explorer "muse/nativeui/workbench/features/explorer"
-	imagedocumentui "muse/nativeui/workbench/features/imagedocument"
-	imagepreviewui "muse/nativeui/workbench/features/imagepreview"
-	library "muse/nativeui/workbench/features/library"
-	linkpreview "muse/nativeui/workbench/features/linkpreview"
-	"muse/nativeui/workbench/features/mermaidpreview"
-	naviconpicker "muse/nativeui/workbench/features/naviconpicker"
-	outlineui "muse/nativeui/workbench/features/outline"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	quickopenui "muse/nativeui/workbench/features/quickopen"
-	findreplaceui "muse/nativeui/workbench/features/search/findreplace"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/nativeui/workbench/features/sidebar"
-	tablepreviewui "muse/nativeui/workbench/features/tablepreview"
-	tabsui "muse/nativeui/workbench/features/tabs"
-	"muse/nativeui/workbench/features/vaulthome"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/diagnostics"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	commands "muse/nativeui/workbench/framework/interactions/commands"
-	"muse/nativeui/workbench/framework/interactions/dragdrop"
-	keybindings "muse/nativeui/workbench/framework/interactions/keybindings"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/overflowfade"
-	overlayui "muse/nativeui/workbench/framework/overlay"
-	shellui "muse/nativeui/workbench/framework/shell"
-	appearance "muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	agentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/agent"
+	backlinksui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/backlinks"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/commandpalette"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	dialogsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/export"
+	filedialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/files"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	imagedocumentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
+	imagepreviewui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagepreview"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/mermaidpreview"
+	naviconpicker "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
+	outlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/outline"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	quickopenui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/quickopen"
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/findreplace"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	tablepreviewui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tablepreview"
+	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/diagnostics"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
+	keybindings "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/keybindings"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
-	hostingui "muse/nativeui/workbench/framework/hosting"
-	workspaceui "muse/nativeui/workbench/framework/workspace"
-	vaultfiles "muse/vault/files"
-	vaultlinks "muse/vault/links"
-	"muse/workspace"
+	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // saveDialog is the NativeUI platform seam used by export integration tests.
@@ -549,7 +549,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Spec: func(format dialogsui.ExportFormat, doc dialogsui.ExportDocument) dialogsui.ExportSpec {
 			appFormat := applicationExportFormat(format)
 			baseName := document.ExportBaseName(doc.Title, doc.SourcePath)
-			if baseName == locales.DocumentUntitled() {
+			if baseName == i18n.DocumentUntitled() {
 				baseName = "Untitled"
 			}
 			label := exportFormatLabel(format)
@@ -566,7 +566,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			appFormat := applicationExportFormat(request.Format)
 			return document.PrepareExport(ctx, document.ExportRequest{
 				Format: appFormat, Title: request.Title, Source: request.Source,
-				BaseURL: document.FileBaseURL(request.SourcePath), Language: i18n.Locale(),
+				BaseURL: document.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
 			}, dialogsui.MyGoPDFRenderer{})
 		},
 		Write: func(ctx context.Context, path string, data []byte) error {
@@ -590,8 +590,8 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Go:               func(work func()) { go work() },
 		Notify:           a.notice,
-		SavedMessage:     locales.DocumentExported,
-		SaveErrorMessage: func(err error) string { return locales.CommonSaveError(err.Error()) },
+		SavedMessage:     i18n.DocumentExported,
+		SaveErrorMessage: func(err error) string { return i18n.CommonSaveError(err.Error()) },
 	})
 	a.exportMenu = dialogsui.NewExportController(func(action dialogsui.ExportAction) {
 		a.exportHost.Select(action.Format)
@@ -680,7 +680,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Notify: a.notice, Invalidate: a.invalidate,
 	})
 	if err := a.settingsPanel.Load(); err != nil {
-		a.notice(locales.CommonSettingSaveError(err.Error()))
+		a.notice(i18n.CommonSettingSaveError(err.Error()))
 	}
 	a.propertiesPanel = propertypanel.NewNativeHost(propertypanel.NativePorts{
 		Configuration: deps.Configuration,
@@ -720,14 +720,14 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.documentSave = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{
 		Workflows:    a.documentWorkflows,
 		CurrentPath:  a.documentPath,
-		UntitledName: locales.DocumentUntitled,
+		UntitledName: i18n.DocumentUntitled,
 		RequestSaveAs: func(defaultPath string) {
 			if a.fileDialogs == nil {
 				return
 			}
 			a.fileDialogs.SaveFile(filedialogs.Request{
-				Title: locales.CommonSaveFile(), DefaultPath: defaultPath,
-				FilterName: locales.CommonTextFiles(), Extensions: doctypes.EditableExtensions(),
+				Title: i18n.CommonSaveFile(), DefaultPath: defaultPath,
+				FilterName: i18n.CommonTextFiles(), Extensions: doctypes.EditableExtensions(),
 			})
 		},
 		RecordSavedPath: func(path string) {
@@ -741,8 +741,8 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 		},
 		SelectPath:  func(path string) { a.selectedPath = path },
-		NotifyError: func(err error) { a.notice(locales.CommonSaveError(err.Error())) },
-		NotifySaved: func() { a.notice(locales.DocumentSaved()) },
+		NotifyError: func(err error) { a.notice(i18n.CommonSaveError(err.Error())) },
+		NotifySaved: func() { a.notice(i18n.DocumentSaved()) },
 		Invalidate:  a.invalidate,
 	})
 	a.initializeWorkbench()
@@ -953,8 +953,8 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		MaxWidth: appearance.PageColumn, PadX: appearance.PageGutter,
 		PageRadius:              appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth),
 		PreserveTypedLineBreaks: true,
-		Placeholder:             locales.DocumentStartWriting(),
-		Label:                   locales.DocumentDefaultLabel(),
+		Placeholder:             i18n.DocumentStartWriting(),
+		Label:                   i18n.DocumentDefaultLabel(),
 		ImageCacheStore:         a.imageCacheStore, ImageLocalFiles: a.imageLocalFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:                a.resolveVaultImage,
@@ -1149,7 +1149,7 @@ func (a *App) openFileDialog() {
 	// the workspace once the note is open, which is how a first document is
 	// opened from the landing screen.
 	a.fileDialogs.OpenFile(filedialogs.Request{
-		Title: locales.CommonDialogFileTitle(), FilterName: locales.CommonDialogOpenFileFilter(),
+		Title: i18n.CommonDialogFileTitle(), FilterName: i18n.CommonDialogOpenFileFilter(),
 		Extensions: append(doctypes.EditableExtensions(), doctypes.ImageExtensions()...),
 	})
 }
@@ -1158,7 +1158,7 @@ func (a *App) openFolderDialog() {
 	if a == nil || a.fileDialogs == nil {
 		return
 	}
-	a.fileDialogs.OpenFolder(filedialogs.Request{Title: locales.CommonDialogFolderTitle()})
+	a.fileDialogs.OpenFolder(filedialogs.Request{Title: i18n.CommonDialogFolderTitle()})
 }
 
 func (a *App) setWorkspace(root string) {
@@ -1326,11 +1326,11 @@ func (a *App) newFileIn(directory string) {
 				return "", err
 			}
 			return a.vaultFileUseCases().CreateFile(vaultfiles.CreateFileCommand{
-				Directory: directory, Name: locales.DocumentUntitled(), Extension: ".md", Content: []byte(source),
+				Directory: directory, Name: i18n.DocumentUntitled(), Extension: ".md", Content: []byte(source),
 			})
 		},
 		Open:       a.openNoteInTab,
-		OnError:    func(err error) { a.notice(locales.CommonCreateFailed(err.Error())) },
+		OnError:    func(err error) { a.notice(i18n.CommonCreateFailed(err.Error())) },
 		Invalidate: a.invalidate,
 	})
 }
@@ -1342,11 +1342,11 @@ func (a *App) newFolderIn(directory string) {
 	explorer.HandleAction(explorer.Action{Kind: explorer.CreateFolder, Directory: directory}, explorer.ActionPorts{
 		CreateFolder: func(directory string) error {
 			_, err := a.vaultFileUseCases().CreateFolder(vaultfiles.CreateFolderCommand{
-				Directory: directory, Name: locales.FilesNewFolderDefault(),
+				Directory: directory, Name: i18n.FilesNewFolderDefault(),
 			})
 			return err
 		},
-		OnError:    func(err error) { a.notice(locales.CommonCreateFailed(err.Error())) },
+		OnError:    func(err error) { a.notice(i18n.CommonCreateFailed(err.Error())) },
 		Invalidate: a.invalidate,
 	})
 }
@@ -1376,14 +1376,14 @@ func (a *App) vaultRelativePath(path string) (string, bool) {
 // corrupt file that would otherwise be loaded as if it were text).
 func (a *App) validateTextSource(path string) error {
 	if !doctypes.IsEditablePath(path) {
-		return errors.New(locales.FilesUnsupportedType(filepath.Base(path)))
+		return errors.New(i18n.FilesUnsupportedType(filepath.Base(path)))
 	}
 	if a.documentRepository == nil {
 		return nil
 	}
 	if _, err := document.OpenDocument(a.documentRepository, path); err != nil {
 		if errors.Is(err, document.ErrNotText) {
-			return errors.New(locales.DocumentNotTextWithName(filepath.Base(path)))
+			return errors.New(i18n.DocumentNotTextWithName(filepath.Base(path)))
 		}
 		return err
 	}
@@ -1850,7 +1850,7 @@ func (a *App) paletteCatalog() []commandpalette.Command {
 		})
 	}
 	if a.typeRenameUndo != nil {
-		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: locales.TypeRenameUndo()})
+		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: i18n.TypeRenameUndo()})
 	}
 	return commands
 }
@@ -1957,11 +1957,11 @@ func applicationExportFormat(format dialogsui.ExportFormat) document.ExportForma
 func exportFormatLabel(format dialogsui.ExportFormat) string {
 	switch format {
 	case dialogsui.ExportHTML:
-		return locales.DocumentExportHTML()
+		return i18n.DocumentExportHTML()
 	case dialogsui.ExportPDF:
-		return locales.DocumentExportPDF()
+		return i18n.DocumentExportPDF()
 	default:
-		return locales.DocumentExportMarkdown()
+		return i18n.DocumentExportMarkdown()
 	}
 }
 
@@ -2078,7 +2078,7 @@ func (a *App) saveAssistantSettings() error {
 
 func (a *App) saveAITools() {
 	if err := a.saveAssistantSettings(); err != nil {
-		a.notice(locales.CommonSaveFailed(err.Error()))
+		a.notice(i18n.CommonSaveFailed(err.Error()))
 	}
 	a.invalidate()
 }
@@ -2104,7 +2104,7 @@ func (a *App) insertAIContent(text string) {
 		return
 	}
 	a.noteEditor().FormattingCommands().AppendBlock(text)
-	a.notice(locales.DocumentInserted())
+	a.notice(i18n.DocumentInserted())
 	a.invalidate()
 }
 
@@ -2117,7 +2117,7 @@ func (a *App) insertAIContentAtStart(text string) {
 		return
 	}
 	a.noteEditor().FormattingCommands().PrependBlock(text)
-	a.notice(locales.DocumentInserted())
+	a.notice(i18n.DocumentInserted())
 	a.invalidate()
 }
 
@@ -2287,7 +2287,7 @@ func newImageDocumentController(a *App) *imagedocumentui.Controller {
 				a.notice(err.Error())
 			}
 		},
-		OnDecodeError: func(path string) { a.notice(locales.ImageDecodeError(filepath.Base(path))) },
+		OnDecodeError: func(path string) { a.notice(i18n.ImageDecodeError(filepath.Base(path))) },
 		OnChanged: func() {
 			a.invalidate()
 		},
@@ -2408,15 +2408,15 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 	}
 	explorer.HandleAction(action, explorer.ActionPorts{
 		CreateNote: func(directory string) (string, error) {
-			return a.vaultFileUseCases().CreateUntitledNote(directory, locales.DocumentUntitled())
+			return a.vaultFileUseCases().CreateUntitledNote(directory, i18n.DocumentUntitled())
 		},
 		CreateFolder: func(directory string) error {
-			_, err := a.vaultFileUseCases().CreateDefaultFolder(directory, locales.FilesNewFolderDefault())
+			_, err := a.vaultFileUseCases().CreateDefaultFolder(directory, i18n.FilesNewFolderDefault())
 			return err
 		},
 		Open: a.requestOpen,
 		OnError: func(err error) {
-			a.notice(locales.CommonCreateFailed(err.Error()))
+			a.notice(i18n.CommonCreateFailed(err.Error()))
 			a.invalidate()
 		},
 		Invalidate: func() {
@@ -2447,7 +2447,7 @@ func (a *App) moveTreeEntries(paths []string, destination string) {
 	}
 	mutation, err := a.vaultFileUseCases().MoveFiles(paths, destination)
 	if err != nil {
-		a.notice(locales.CommonMoveFailed(err.Error()))
+		a.notice(i18n.CommonMoveFailed(err.Error()))
 		return
 	}
 	a.applyTreeMoves(mutation.Moves)
@@ -2459,7 +2459,7 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 		return
 	}
 	if _, err := a.vaultFileUseCases().ImportFiles(paths, destination); err != nil {
-		a.notice(locales.CommonImportFailed(err.Error()))
+		a.notice(i18n.CommonImportFailed(err.Error()))
 		return
 	}
 	if a.directoryCatalog != nil {
@@ -2472,7 +2472,7 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 }
 
 func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
-	b, err := drop.Data.Read(transfer.Format("application/x-muse-vault-item+json"))
+	b, err := drop.Data.Read(transfer.Format("application/x-tarn-vault-item+json"))
 	if err != nil {
 		return
 	}
@@ -2483,7 +2483,7 @@ func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(b, &payload); err != nil {
-		a.notice(locales.FilesReadDropFailed())
+		a.notice(i18n.FilesReadDropFailed())
 		return
 	}
 	paths := make([]string, 0, len(payload.Items)+1)
@@ -2496,7 +2496,7 @@ func (a *App) dropExplorerTransfer(drop transfer.Drop, destination string) {
 		paths = append(paths, payload.Path)
 	}
 	if len(paths) == 0 {
-		a.notice(locales.FilesReadDropFailed())
+		a.notice(i18n.FilesReadDropFailed())
 		return
 	}
 	if drop.Operation == transfer.Move {
@@ -2645,7 +2645,7 @@ func (a *App) openLinks() {
 		return
 	}
 	if err := session.OpenLinks(filepath.ToSlash(rel)); err != nil {
-		a.notice(locales.VaultIndexBuildingShort())
+		a.notice(i18n.VaultIndexBuildingShort())
 		return
 	}
 	rel = filepath.ToSlash(rel)
@@ -2948,7 +2948,7 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 		Directory: dir, Name: name, Extension: ".md", Content: []byte(source),
 	})
 	if err != nil {
-		a.notice(locales.CommonCreateFailed(err.Error()))
+		a.notice(i18n.CommonCreateFailed(err.Error()))
 		return "", err
 	}
 	rel, err := filepath.Rel(a.vaultSnapshot.Root, path)

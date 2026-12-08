@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 )
 
 // paintedAlpha recovers how opaque a capsule painted in ink is over the

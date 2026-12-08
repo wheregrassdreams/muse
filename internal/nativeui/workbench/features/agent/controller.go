@@ -10,10 +10,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationagent "muse/agent"
-	"muse/config"
-	"muse/document/types"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/document/types"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // Session is the application-owned conversation capability consumed by the
@@ -97,9 +97,9 @@ func (c *Controller) Render(ctx *ui.Context, settings config.AssistantSettings) 
 	model := View{
 		Busy: snapshot.Busy, Phase: snapshot.Phase, Error: snapshot.Error,
 		Suggestions: []string{
-			locales.AiSuggestionSummarize(),
-			locales.AiSuggestionFormalize(),
-			locales.AiSuggestionTitles(),
+			i18n.AiSuggestionSummarize(),
+			i18n.AiSuggestionFormalize(),
+			i18n.AiSuggestionTitles(),
 		},
 		RenderMarkdown: c.ports.RenderMarkdown,
 	}
@@ -107,7 +107,7 @@ func (c *Controller) Render(ctx *ui.Context, settings config.AssistantSettings) 
 		model.Icon = c.ports.Icon()
 	}
 	if strings.TrimSpace(settings.BaseURL) == "" || strings.TrimSpace(settings.Model) == "" {
-		model.SetupTitle, model.SetupDetail, model.SetupButton = locales.AiSetupModelTitle(), locales.AiSetupModelDetail(), locales.AiSetupModel()
+		model.SetupTitle, model.SetupDetail, model.SetupButton = i18n.AiSetupModelTitle(), i18n.AiSetupModelDetail(), i18n.AiSetupModel()
 	}
 	for _, message := range snapshot.Messages {
 		role := Assistant
@@ -271,7 +271,7 @@ func (c *Controller) FetchModels(settings config.AssistantSettings) {
 	c.modelMu.Unlock()
 	c.invalidate()
 	if c.ports.Provider == nil {
-		c.completeModels(generation, nil, locales.AiServiceRequestFailed(0))
+		c.completeModels(generation, nil, i18n.AiServiceRequestFailed(0))
 		return
 	}
 	credentials := applicationagent.ProviderCredentials{BaseURL: settings.BaseURL, APIKey: settings.APIKey}
@@ -289,7 +289,7 @@ func (c *Controller) FetchModels(settings config.AssistantSettings) {
 			if providerErr == nil {
 				models = result.Models
 				if len(models) == 0 {
-					message = locales.AiNoModelsReturned()
+					message = i18n.AiNoModelsReturned()
 				}
 			} else {
 				message = providerErrorMessage(providerErr)
@@ -338,7 +338,7 @@ func (c *Controller) InsertAtStart(text string) {
 	}
 	c.ports.InsertAtStart(text)
 	if c.ports.Notify != nil {
-		c.ports.Notify(locales.DocumentInserted())
+		c.ports.Notify(i18n.DocumentInserted())
 	}
 	c.invalidate()
 }
@@ -353,7 +353,7 @@ func (c *Controller) InsertAtEnd(text string) {
 	}
 	c.ports.InsertAtEnd(text)
 	if c.ports.Notify != nil {
-		c.ports.Notify(locales.DocumentInserted())
+		c.ports.Notify(i18n.DocumentInserted())
 	}
 	c.invalidate()
 }
@@ -371,22 +371,22 @@ func providerErrorMessage(err error) string {
 	}
 	switch providerErr.Kind {
 	case applicationagent.ProviderErrorInvalidConfiguration:
-		return locales.AiServiceFillBaseURL()
+		return i18n.AiServiceFillBaseURL()
 	case applicationagent.ProviderErrorTimeout:
-		return locales.AiServiceTimeout(10)
+		return i18n.AiServiceTimeout(10)
 	case applicationagent.ProviderErrorNetwork:
-		return locales.AiServiceUnreachable()
+		return i18n.AiServiceUnreachable()
 	case applicationagent.ProviderErrorUnauthorized:
-		return locales.AiServiceAuthFailure()
+		return i18n.AiServiceAuthFailure()
 	case applicationagent.ProviderErrorRequest:
 		if providerErr.Detail != "" {
 			return providerErr.Detail
 		}
-		return locales.AiServiceRequestFailed(providerErr.StatusCode)
+		return i18n.AiServiceRequestFailed(providerErr.StatusCode)
 	case applicationagent.ProviderErrorReadResponse:
-		return locales.AiServiceReadModelsFailed()
+		return i18n.AiServiceReadModelsFailed()
 	case applicationagent.ProviderErrorInvalidModelList:
-		return locales.AiServiceInvalidModelList()
+		return i18n.AiServiceInvalidModelList()
 	default:
 		return err.Error()
 	}

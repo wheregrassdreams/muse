@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
-	"muse/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 )
 
 // flatPicture writes a 160×80 flat-colour PNG into a fresh folder and returns
@@ -91,11 +91,11 @@ func TestImageActionsSitInOneRightAlignedRow(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 	hoverPicture(h, hit)
 
-	preview, ok := h.tt.Find(locales.ImagePreviewTitle())
+	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
 	if !ok {
 		t.Fatalf("the preview action is missing; labels=%v", h.tt.Texts())
 	}
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the source action is missing; labels=%v", h.tt.Texts())
 	}
@@ -125,11 +125,11 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	picture := color.RGBA{R: 90, G: 120, B: 150, A: 255}
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, picture))
 	hoverPicture(h, hit)
-	preview, ok := h.tt.Find(locales.ImagePreviewTitle())
+	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
 	if !ok {
 		t.Fatal("the preview action is missing")
 	}
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
@@ -225,7 +225,7 @@ func TestImageActionPlateClearsTheInkFloorOverAWhitePicture(t *testing.T) {
 			h.tt.SetDark(dark)
 			h.frame()
 			hoverPicture(h, hit)
-			action, ok := h.tt.Find(locales.ImagePreviewTitle())
+			action, ok := h.tt.Find(i18n.ImagePreviewTitle())
 			if !ok {
 				t.Fatalf("the image action is missing; labels=%v", h.tt.Texts())
 			}
@@ -274,10 +274,10 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, picture))
 	hoverPicture(h, hit)
 
-	if _, ok := h.tt.Find(locales.ImagePreviewTitle()); !ok {
+	if _, ok := h.tt.Find(i18n.ImagePreviewTitle()); !ok {
 		t.Fatal("the preview action is missing")
 	}
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}
@@ -332,7 +332,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 	}
 	hoverPicture(h, h.e.imageHits[0])
 
-	preview, ok := h.tt.Find(locales.ImagePreviewTitle())
+	preview, ok := h.tt.Find(i18n.ImagePreviewTitle())
 	if !ok {
 		t.Fatal("the preview action is missing")
 	}
@@ -348,7 +348,7 @@ func TestImageActionsRunThePreviewAndSource(t *testing.T) {
 		t.Fatal("the preview action left the keyboard on the button")
 	}
 
-	source, ok := h.tt.Find(locales.EditorSourceAction())
+	source, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source action is missing")
 	}

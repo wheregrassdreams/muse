@@ -4,14 +4,14 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
-	"muse/locales"
-	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/components/grip"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/dragghost"
-	"muse/nativeui/workbench/framework/zlayers"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	paragraphui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/paragraph"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // A block is dragged by the grip in its gutter: a press holds it, a drag
@@ -275,7 +275,7 @@ func (e *Editor) blockObject(l *leaf) bool {
 // keeps the keyboard focus, so taking a block by its handle does not end the
 // editing the pointer started elsewhere.
 func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
-	label := locales.EditorDragBlock()
+	label := i18n.EditorDragBlock()
 	el := ui.Box(c.Key(blockGripKey{lineStart: l.lineStart})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
 		KeepFocus().Label(label).Tooltip(label).Cursor(ui.CursorGrab).
 		// The dots ride above the page a drag lays over its block.

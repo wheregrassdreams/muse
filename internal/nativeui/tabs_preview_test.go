@@ -12,12 +12,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editorui "muse/nativeui/workbench/features/editor"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/nativeui/workbench/features/tabs"
-	"muse/theme"
-	"muse/workspace"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // The palette the pixel tests expect, spelled from theme.Paper and the mat's

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/editor/textlayout"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/textlayout"
 )
 
 // shapedTexts records the paragraphs one frame shaped. A paragraph shaped in
@@ -144,10 +144,10 @@ func TestResizeCachesHeightsAtSameWidth(t *testing.T) {
 //
 // It is a timing test on a shared machine, so it runs when asked for:
 //
-//	MUSE_PERF=1 go test ./nativeui/workbench/features/editor -run TestLayoutFirstPaintBudget -v
+//	TARN_PERF=1 go test ./nativeui/workbench/features/editor -run TestLayoutFirstPaintBudget -v
 func TestLayoutFirstPaintBudget(t *testing.T) {
-	if os.Getenv("MUSE_PERF") == "" && os.Getenv("CI") == "" {
-		t.Skip("a timing gate: run it with MUSE_PERF=1")
+	if os.Getenv("TARN_PERF") == "" && os.Getenv("CI") == "" {
+		t.Skip("a timing gate: run it with TARN_PERF=1")
 	}
 	editorPerfWarm()
 	for _, tc := range []struct {

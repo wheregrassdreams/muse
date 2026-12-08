@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"muse/vault/migration"
+	"github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 func TestFrontmatterFormattingEdges(t *testing.T) {

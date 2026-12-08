@@ -2,13 +2,13 @@ package index_test
 
 import (
 	"context"
-	"path/filepath"
 	"os"
+	"path/filepath"
 	"testing"
 
-	"muse/platform"
-	"muse/vault/index"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
+	"github.com/wheregrassdreams/tarn/vault/index"
 )
 
 func TestSearchSnapshotIsNarrowStableProjection(t *testing.T) {

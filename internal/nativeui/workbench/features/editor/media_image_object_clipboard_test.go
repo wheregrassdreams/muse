@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/transfer"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestCopyImageObjectPastesAsVaultRelativeInternalEmbed(t *testing.T) {
@@ -83,13 +83,13 @@ func TestInlineImageRightClickMenuOffersCopyAndPreview(t *testing.T) {
 	menu := h.tt.Menu()
 	wantCopy, wantPreview := false, false
 	for _, item := range menu {
-		wantCopy = wantCopy || item == locales.CommonCopyAction()
-		wantPreview = wantPreview || item == locales.ImagePreviewTitle()
+		wantCopy = wantCopy || item == i18n.CommonCopyAction()
+		wantPreview = wantPreview || item == i18n.ImagePreviewTitle()
 	}
 	if !wantCopy || !wantPreview {
 		t.Fatalf("inline image context menu = %#v, want Copy and Preview", menu)
 	}
-	if err := h.tt.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose Copy from image context menu: %v", err)
 	}
 	data, err := h.clip.Read(transfer.Markdown)

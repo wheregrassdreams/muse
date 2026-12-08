@@ -3,7 +3,7 @@
 package session
 
 import (
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 // MainThread schedules a callback on the native UI owner's thread.

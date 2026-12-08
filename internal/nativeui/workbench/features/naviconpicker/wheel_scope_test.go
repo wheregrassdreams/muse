@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // TestWheelOverTheIconPickerStaysInThePicker: the picker floats over the
@@ -68,7 +68,7 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 	}
 
 	// The panel's padding, clear of the grid: the picker's, not the page's.
-	title, ok := tt.Find(locales.IconPickerTitle())
+	title, ok := tt.Find(i18n.IconPickerTitle())
 	if !ok {
 		t.Fatalf("no panel title: %q", tt.Texts())
 	}

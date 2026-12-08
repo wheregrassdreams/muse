@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	"muse/nativeui/workbench/features/sidebar"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 )
 
 // The sidebar renames in place: the row that names something turns its own
@@ -128,7 +128,7 @@ func (a *App) commitTreeRename(relative, name string) {
 	}
 	mutation, err := a.vaultFileUseCases().RenameFile(source, name)
 	if err != nil {
-		a.notice(locales.CommonMoveFailed(err.Error()))
+		a.notice(i18n.CommonMoveFailed(err.Error()))
 		return
 	}
 	a.applyTreeMoves(mutation.Moves)
@@ -150,7 +150,7 @@ func (a *App) commitVaultRename(label string) {
 		err = a.typeDisplay.setVaultLabel(label)
 	}
 	if err != nil {
-		a.notice(locales.CommonSettingSaveError(err.Error()))
+		a.notice(i18n.CommonSettingSaveError(err.Error()))
 	}
 }
 

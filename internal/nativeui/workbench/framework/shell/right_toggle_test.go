@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	appearance "muse/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // rightToggleIcon is a stand-in mark; the real one is tested in the icons

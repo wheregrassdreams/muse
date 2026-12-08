@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/events"
-	"muse/document"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestSaverPersistsAndPublishesOnlySuccessfulSave(t *testing.T) {

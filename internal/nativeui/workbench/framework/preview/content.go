@@ -3,7 +3,7 @@ package preview
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 )
 
 // Content is the pluggable payload of a preview. Its Size is intrinsic, in

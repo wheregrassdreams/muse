@@ -8,7 +8,7 @@ package pageshell
 import (
 	"github.com/egoist/mygo/ui"
 
-	appearance "muse/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // MetadataGap is the air between the metadata row's bottom and the first line

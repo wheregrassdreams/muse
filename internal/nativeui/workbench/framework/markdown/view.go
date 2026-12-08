@@ -7,10 +7,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	mdrender "github.com/wheregrassdreams/muse-editor/markdown/render"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/locales"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 )
 
 const (
@@ -478,7 +478,7 @@ func renderCode(c *ui.Context, b mdrender.Block, s rstyle) {
 		Background(CodePanelColor(t.Dark))
 	if s.o.OnCopyCode != nil {
 		code.ContextMenu(func(m *ui.Menu) {
-			if m.Item(locales.DocumentCopyCode()).Chosen() {
+			if m.Item(i18n.DocumentCopyCode()).Chosen() {
 				s.o.OnCopyCode(b.Text)
 			}
 		})
@@ -709,7 +709,7 @@ func renderTable(c *ui.Context, b mdrender.Block, s rstyle) {
 					if e := s.o.CellEdit; e != nil && e.Row == ri && e.Col == ci {
 						box.Children(func() {
 							inp := ui.TextInputBase(c, e.Value).AutoFocus().FillWidth().
-								FontSize(s.o.BodyFontSize - 1).TextColor(t.Text).Label(locales.DiagramCellLabel())
+								FontSize(s.o.BodyFontSize - 1).TextColor(t.Text).Label(i18n.DiagramCellLabel())
 							if inp.Focused() && e.WasFocus != nil {
 								*e.WasFocus = true
 							}
@@ -1073,7 +1073,7 @@ func imagePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPre
 // imageTooLargePlaceholder is the missing-image row's sibling for a source the
 // decode budget refused: the file is there and is an image, it is just too big.
 func imageTooLargePlaceholder(c *ui.Context, source, resolved string, t *ui.Theme, onPreview func(string)) {
-	imageMessagePlaceholder(c, locales.ImageTooLarge(), source, resolved, t, onPreview)
+	imageMessagePlaceholder(c, i18n.ImageTooLarge(), source, resolved, t, onPreview)
 }
 
 func imageMessagePlaceholder(c *ui.Context, message, source, resolved string, t *ui.Theme, onPreview func(string)) {

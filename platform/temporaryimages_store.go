@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 const directoryName = "muse-images"

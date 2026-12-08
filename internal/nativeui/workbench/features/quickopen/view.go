@@ -5,8 +5,8 @@ package quickopen
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type Row struct {
@@ -76,7 +76,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			Padding(10).Gap(8).Children(func() {
 			before := model.State.Query
 			query := before
-			ui.TextInput(c, &query).Placeholder(locales.QuickOpenPlaceholder()).Label(locales.QuickOpenTitle()).
+			ui.TextInput(c, &query).Placeholder(i18n.QuickOpenPlaceholder()).Label(i18n.QuickOpenTitle()).
 				AutoFocus().OnSubmit(func() { dispatch(Action{Kind: OpenSelection, Index: model.State.Selected}) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || model.Rows == nil || model.Rows.Len() == 0 {
@@ -94,7 +94,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				dispatch(Action{Kind: QueryChanged, Query: query})
 			}
 			if model.Rows == nil || model.Rows.Len() == 0 {
-				ui.Text(c, locales.QuickOpenNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+				ui.Text(c, i18n.QuickOpenNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 				return
 			}
 			selected := max(0, min(model.State.Selected, model.Rows.Len()-1))
@@ -120,7 +120,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				item.OnClick(func() { dispatch(Action{Kind: OpenSelection, Index: rowIndex}) })
 			}
 			ui.Row(c).Height(18).Padding(0, 2).Children(func() {
-				ui.Text(c, locales.QuickOpenCount(model.Rows.Len())).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, i18n.QuickOpenCount(model.Rows.Len())).FontSize(10).TextColor(t.TextMuted)
 			})
 		})
 	})

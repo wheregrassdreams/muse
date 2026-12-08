@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
 )
 
 // ToolInput is the validated, typed argument surface for assistant tools.

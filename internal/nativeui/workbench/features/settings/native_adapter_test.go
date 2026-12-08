@@ -3,7 +3,7 @@ package settings
 import (
 	"testing"
 
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 type memorySettingsRepository struct {

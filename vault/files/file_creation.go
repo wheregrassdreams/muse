@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	documentsave "muse/document"
+	documentsave "github.com/wheregrassdreams/tarn/document"
 )
 
 // CreateUntitledNote applies the application's default note type, name, and

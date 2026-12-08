@@ -3,9 +3,9 @@ package preview
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/framework/components/controlrow"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/controlrow"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (

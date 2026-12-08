@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/markdown/images"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 type missingImageFiles struct{}
@@ -109,7 +109,7 @@ func TestControllerRenderUsesInjectedLabelAndCopyCallback(t *testing.T) {
 	}
 	tester.RightClickAt(450, 300)
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy image action: %v", err)
 	}
 	tester.Frame()

@@ -9,7 +9,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 // Inline formats: a command on a selection wraps it in the format's

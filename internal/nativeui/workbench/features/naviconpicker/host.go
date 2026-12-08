@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/ui/iconlibrary"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/iconlibrary"
 )
 
 // Preferences is the narrow persistence port for vault-relative item paths.

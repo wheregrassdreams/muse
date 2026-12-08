@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	appvault "muse/vault"
-	"muse/platform"
-	"muse/search"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
-	vaultwatch "muse/vault/watch"
+	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/search"
+	appvault "github.com/wheregrassdreams/tarn/vault"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 )
 
 type sessionTestWatcher struct {

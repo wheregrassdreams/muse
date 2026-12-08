@@ -4,7 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
-
 )
 
 var ErrFileOperationsUnavailable = errors.New("vault file operations are not configured")

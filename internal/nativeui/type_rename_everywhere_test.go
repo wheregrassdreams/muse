@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 const typeRenameProjectNote = "---\n" +
@@ -137,7 +137,7 @@ func TestTypeRenameEverywhereRewritesOnlyTheTypeValue(t *testing.T) {
 	if st.errText != "" {
 		t.Fatalf("rename failed: %s", st.errText)
 	}
-	if !strings.Contains(st.result, locales.TypeRenameEverywhereDone(3)) {
+	if !strings.Contains(st.result, i18n.TypeRenameEverywhereDone(3)) {
 		t.Fatalf("result = %q, want the completed count", st.result)
 	}
 
@@ -241,7 +241,7 @@ func TestTypeRenameEverywhereUndoRestoresFilesAndRegistry(t *testing.T) {
 	// Undo restores the files on its worker and then moves the registry on the
 	// UI thread; wait for that same callback before inspecting either.
 	waitTypeRenameState(t, a, func(st *typeRenameEverywhere) bool {
-		return st != nil && st.result == locales.TypeRenameUndone(3)
+		return st != nil && st.result == i18n.TypeRenameUndone(3)
 	})
 	for rel, want := range before {
 		if got := readFileString(t, filepath.Join(root, filepath.FromSlash(rel))); got != want {
@@ -277,7 +277,7 @@ func TestTypeRenameEverywhereRefusesDirtyOpenNote(t *testing.T) {
 
 	openTypeRenameDialog(t, a, "type:project")
 	a.confirmTypeRenameEverywhere("Travail")
-	if !strings.Contains(a.status, locales.TypeRenameEverywhereDirtyOpenNote("alpha.md")) {
+	if !strings.Contains(a.status, i18n.TypeRenameEverywhereDirtyOpenNote("alpha.md")) {
 		t.Fatalf("notice = %q, want the dirty-open-note refusal", a.status)
 	}
 	if got := readFileString(t, alpha); got != before {
@@ -306,7 +306,7 @@ func TestTypeRenameEverywhereRefusesUnsafeYAMLValue(t *testing.T) {
 	openTypeRenameDialog(t, a, "type:project")
 	a.confirmTypeRenameEverywhere("true")
 	st := waitTypeRenameDone(t, a)
-	if st.errText != locales.TypeRenameEverywhereUnsafeValue() {
+	if st.errText != i18n.TypeRenameEverywhereUnsafeValue() {
 		t.Fatalf("error = %q, want the unsafe-value notice", st.errText)
 	}
 	for rel, want := range before {
@@ -352,14 +352,14 @@ func TestTypeRenameEverywhereReloadsACleanOpenNote(t *testing.T) {
 func TestTypeRowMenuOpensTheRenameEverywhereDialog(t *testing.T) {
 	a, tt, _ := typeRenameFixture(t)
 	rightClickTreeRow(t, tt, "Project")
-	if err := tt.ChooseMenuItem(locales.SidebarTypeRenameEverywhere()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.SidebarTypeRenameEverywhere()); err != nil {
 		t.Fatalf("choose the type rename entry: %v", err)
 	}
 	waitTypeRenameState(t, a, func(st *typeRenameEverywhere) bool {
 		return st != nil && !st.checking && st.count == 3
 	})
 	tt.Frame()
-	if !tt.HasText(locales.TypeRenameEverywhereCount(3)) {
+	if !tt.HasText(i18n.TypeRenameEverywhereCount(3)) {
 		t.Fatalf("the dialog did not show the preview count: %q", tt.Texts())
 	}
 }

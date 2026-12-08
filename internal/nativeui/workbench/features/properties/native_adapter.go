@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	documentapp "muse/document"
-	"muse/config"
-	"muse/document/frontmatter"
-	"muse/document/types"
-	"muse/locales"
+	documentapp "github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // NativePorts supplies the desktop-specific facts and typed workflow route
@@ -61,7 +61,7 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	markdown := types.IsMarkdownPath(path)
 	projection := Projection{Markdown: markdown, FrontmatterValid: true}
 	if !markdown {
-		projection.Model = ProjectViewModel(ProjectionInput{Title: locales.PropertyTitle()})
+		projection.Model = ProjectViewModel(ProjectionInput{Title: i18n.PropertyTitle()})
 		return projection
 	}
 	projection.Kind = NoteDocument
@@ -70,7 +70,7 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	parsed := snapshot.Frontmatter
 	projection.YAMLSource = snapshot.YAMLSource
 	projection.FrontmatterValid = parsed.Err == nil
-	input := ProjectionInput{Title: locales.PropertyTitle(), Preferences: preferences}
+	input := ProjectionInput{Title: i18n.PropertyTitle(), Preferences: preferences}
 	if parsed.Err != nil {
 		input.Error = parsed.Err.Error()
 		projection.Model = ProjectViewModel(input)
@@ -85,7 +85,7 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	input.Projection.Summary = metadataHeaderFields(input.Projection.Summary, frontmatterPreferences)
 	input.System = systemProperties(path, snapshot.Facts)
 	if !frontmatter.HasField(parsed, "last_opened") {
-		input.LastOpened = locales.PropertyDateTime(time.Now())
+		input.LastOpened = i18n.PropertyDateTime(time.Now())
 	}
 	if a.ports.Backlinks != nil {
 		input.Backlinks = a.ports.Backlinks(path)
@@ -119,8 +119,8 @@ func (a *NativeAdapter) projectMedia(path string) Projection {
 		}
 	}
 	input := MediaProjectionInput{
-		Title:        locales.MediaDocumentType(),
-		DocumentType: locales.MediaDocumentType(),
+		Title:        i18n.MediaDocumentType(),
+		DocumentType: i18n.MediaDocumentType(),
 		Facts:        facts,
 	}
 	if a.ports.Backlinks != nil {
@@ -173,16 +173,16 @@ func systemProperties(path string, snapshot documentapp.InspectorSnapshot) []Sys
 	properties := []SystemProperty{
 		{Key: SystemPropertyFileName, Value: filepath.Base(path)},
 		{Key: SystemPropertyPath, Value: path},
-		{Key: SystemPropertyWordCount, Value: locales.PropertyWordCount(snapshot.Text.Characters, snapshot.BodyWords)},
+		{Key: SystemPropertyWordCount, Value: i18n.PropertyWordCount(snapshot.Text.Characters, snapshot.BodyWords)},
 	}
 	if snapshot.HasMetadata {
 		metadata := snapshot.Metadata
 		if !metadata.CreatedAt.IsZero() {
-			properties = append(properties, SystemProperty{Key: SystemPropertyCreatedAt, Value: locales.PropertyDateTime(metadata.CreatedAt.Local())})
+			properties = append(properties, SystemProperty{Key: SystemPropertyCreatedAt, Value: i18n.PropertyDateTime(metadata.CreatedAt.Local())})
 		}
 		properties = append(properties,
 			SystemProperty{Key: SystemPropertyFileSize, Value: formatSize(metadata.Size)},
-			SystemProperty{Key: SystemPropertyUpdatedAt, Value: locales.PropertyDateTime(metadata.ModifiedAt.Local())},
+			SystemProperty{Key: SystemPropertyUpdatedAt, Value: i18n.PropertyDateTime(metadata.ModifiedAt.Local())},
 		)
 	}
 	return properties

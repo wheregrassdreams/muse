@@ -14,9 +14,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/markdown"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func main() {

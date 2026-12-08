@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	linkpreview "muse/nativeui/workbench/features/linkpreview"
-	"muse/nativeui/workbench/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
 )
 
 // paneFrame is one build of the first window while an overview is on screen:
@@ -111,7 +111,7 @@ func TestHomeCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 	if _, ok := tt.Find("Card Beta"); !ok {
 		t.Fatalf("the tab strip lost its pill; texts=%q", tt.Texts())
 	}
-	if _, ok := tt.Find(locales.WorkspaceNoteCount(2)); !ok {
+	if _, ok := tt.Find(i18n.WorkspaceNoteCount(2)); !ok {
 		t.Fatalf("the overview header is missing; texts=%q", tt.Texts())
 	}
 	if _, ok := tt.Find("全部笔记"); !ok {
@@ -158,7 +158,7 @@ func TestTornOutWindowKeepsTheSourceHomePaneSized(t *testing.T) {
 	torn := ui.NewTester(a.viewFor((*opened)[0]), 900, 600)
 	torn.Frame()
 	torn.Frame()
-	if torn.HasText(locales.WorkspaceNoteCount(2)) {
+	if torn.HasText(i18n.WorkspaceNoteCount(2)) {
 		t.Fatal("the torn-out window drew the overview instead of its note")
 	}
 
@@ -176,7 +176,7 @@ func TestTornOutWindowKeepsTheSourceHomePaneSized(t *testing.T) {
 // rect, which would cover the pane, and it is never left where the old note
 // was.
 func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, "../testdata/vault-fixture")
+	a, tt, _ := runtimeFixtureCopy(t, "../../testdata/vault-fixture")
 	waitDocument(t, tt, func() bool {
 		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
 		return ok
@@ -189,7 +189,7 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	a.hoverWikiLink("Projects/Atlas/Overview#Architecture", trigger.X, trigger.Y)
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
-	before, ok := tt.Find(locales.LinkPreviewTitle())
+	before, ok := tt.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatalf("no hover preview; texts=%q", tt.Texts())
 	}
@@ -197,7 +197,7 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 		t.Fatalf("the preview is %.1f wide, not a card-sized popover", before.W)
 	}
 	openOverview(t, tt)
-	if after, ok := tt.Find(locales.LinkPreviewTitle()); ok {
+	if after, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatalf("the preview hung over the overview after its note left: %v", after)
 	}
 	if a.linkPreview.Snapshot().Target != "" {

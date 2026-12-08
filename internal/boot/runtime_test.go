@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/document"
-	"muse/events"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 func TestRuntimeCloseClosesOwnedDispatchersIdempotently(t *testing.T) {
@@ -28,8 +28,8 @@ func TestRuntimeCloseClosesOwnedDispatchersIdempotently(t *testing.T) {
 
 func TestRuntimeInjectsConfigurationRepositoryAndLocation(t *testing.T) {
 	configRoot := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", configRoot)
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", configRoot)
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	runtime, err := NewRuntime(func(string) error { return nil })
 	if err != nil {
 		t.Fatal(err)

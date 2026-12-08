@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-
 )
 
 var validKey = regexp.MustCompile(`^[a-f0-9]{64}$`)

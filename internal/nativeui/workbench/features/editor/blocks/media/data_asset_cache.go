@@ -3,7 +3,7 @@ package media
 import (
 	"unsafe"
 
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 // DataImageAssets retains non-cacheable data URL assets for one document

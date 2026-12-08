@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	workspaceapp "muse/workspace"
-	"muse/platform"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // TestSearchRowsAskTheThumbnailStoreOnlyForImages pins the pane's one store
@@ -21,7 +21,7 @@ import (
 // stops these calls at the call site in renderOverlays.
 func TestSearchRowsAskTheThumbnailStoreOnlyForImages(t *testing.T) {
 	config := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", config)
+	t.Setenv("TARN_CONFIG_DIR", config)
 	root := t.TempDir()
 	home := filepath.Join(root, "Home.md")
 	if err := os.WriteFile(home, []byte("# Home\n"), 0o644); err != nil {

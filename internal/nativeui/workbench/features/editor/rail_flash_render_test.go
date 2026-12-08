@@ -2,7 +2,7 @@ package editor
 
 // TestTheRailJumpFlashRenders writes the landing wash at 2× in both
 // appearances: on arrival, at the end of the hold, half faded, and gone. It is
-// inert without MUSE_RAILPANEL_RENDER_DIR.
+// inert without TARN_RAILPANEL_RENDER_DIR.
 
 import (
 	"image"
@@ -16,9 +16,9 @@ import (
 )
 
 func TestTheRailJumpFlashRenders(t *testing.T) {
-	dir := os.Getenv("MUSE_RAILPANEL_RENDER_DIR")
+	dir := os.Getenv("TARN_RAILPANEL_RENDER_DIR")
 	if dir == "" {
-		t.Skip("MUSE_RAILPANEL_RENDER_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_RAILPANEL_RENDER_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

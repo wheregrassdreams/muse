@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
 )
 
 // TestViewDrawsNoBarOfItsOwn: a markdown page still scrolls with the wheel,

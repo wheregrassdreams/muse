@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	appearance "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
@@ -44,7 +44,7 @@ func TestEditableValueStartsEditAndSaveEmitsSourceValue(t *testing.T) {
 	actions = nil
 	state.BeginEdit("status", "sidebar", "in progress")
 	tester.Frame()
-	if err := tester.Click(locales.CommonSave()); err != nil {
+	if err := tester.Click(i18n.CommonSave()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != SaveEdit || actions[0].FieldKey != "status" || actions[0].Value != "in progress" {
@@ -66,7 +66,7 @@ func TestDeleteFieldEmitsTypedAction(t *testing.T) {
 	}
 	tester.Move(value.X+value.W/2, value.Y+value.H/2)
 	tester.Frame()
-	if err := tester.Click(locales.PropertyDelete()); err != nil {
+	if err := tester.Click(i18n.PropertyDelete()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != DeleteField || actions[0].FieldKey != "custom" {
@@ -82,7 +82,7 @@ func TestAddFieldEmitsCallerDraftAndKind(t *testing.T) {
 	model := ViewModel{}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
-	if err := tester.Click(locales.CommonAdd()); err != nil {
+	if err := tester.Click(i18n.CommonAdd()); err != nil {
 		t.Fatal(err)
 	}
 	want := AddDraft{Key: "priority", Value: "2", Kind: Number}
@@ -99,7 +99,7 @@ func TestBooleanAddDraftReportsKeyChanges(t *testing.T) {
 	model := ViewModel{}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
-	if err := tester.Click(locales.PropertyName()); err != nil {
+	if err := tester.Click(i18n.PropertyName()); err != nil {
 		t.Fatal(err)
 	}
 	tester.Type("flag")
@@ -127,7 +127,7 @@ func TestEmptyBacklinksCardRemainsVisible(t *testing.T) {
 		renderBacklinks(c, nil, nil)
 	}, 360, 120)
 	tester.Frame()
-	for _, text := range []string{locales.VaultBacklinksTitle(), locales.PropertyNoValue()} {
+	for _, text := range []string{i18n.VaultBacklinksTitle(), i18n.PropertyNoValue()} {
 		if !tester.HasText(text) {
 			t.Errorf("missing empty backlinks text %q: %q", text, tester.Texts())
 		}
@@ -137,24 +137,24 @@ func TestEmptyBacklinksCardRemainsVisible(t *testing.T) {
 func TestPropertiesHeaderRoutesOverflowActions(t *testing.T) {
 	var actions []Action
 	tester := ui.NewTester(func(c *ui.Context) {
-		renderHeader(c, ViewModel{DocumentType: "note"}, locales.PropertyTitle(), func(action Action) {
+		renderHeader(c, ViewModel{DocumentType: "note"}, i18n.PropertyTitle(), func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 360, 100)
 	tester.Frame()
-	if tester.HasText(locales.PropertyAdd()) || tester.HasText(locales.PropertyYAMLSource()) {
+	if tester.HasText(i18n.PropertyAdd()) || tester.HasText(i18n.PropertyYAMLSource()) {
 		t.Fatal("Add and YAML source should remain in the overflow menu")
 	}
 	for _, item := range []struct {
 		label string
 		kind  ActionKind
 	}{
-		{locales.PropertyAdd(), OpenAddForm},
-		{locales.PropertyMigrationPreviewMenu(), OpenMigrationPreview},
-		{locales.PropertyYAMLSource(), OpenSource},
-		{locales.PropertyCloseSidebar(), ClosePanel},
+		{i18n.PropertyAdd(), OpenAddForm},
+		{i18n.PropertyMigrationPreviewMenu(), OpenMigrationPreview},
+		{i18n.PropertyYAMLSource(), OpenSource},
+		{i18n.PropertyCloseSidebar(), ClosePanel},
 	} {
-		if err := tester.Click(locales.PropertyMenu()); err != nil {
+		if err := tester.Click(i18n.PropertyMenu()); err != nil {
 			t.Fatalf("open overflow menu: %v", err)
 		}
 		if err := tester.ChooseMenuItem(item.label); err != nil {
@@ -172,7 +172,7 @@ func TestReadOnlySystemFieldDoesNotOfferDeleteAction(t *testing.T) {
 	model := ViewModel{SystemFields: []Field{{Key: "path", Label: "Path", Value: "/vault/Plan.md", System: true, Removable: true}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
-	if _, ok := tester.Find(locales.PropertyDelete()); ok {
+	if _, ok := tester.Find(i18n.PropertyDelete()); ok {
 		t.Fatalf("system field rendered a delete action: %q", tester.Texts())
 	}
 	if len(actions) != 0 {
@@ -199,14 +199,14 @@ func TestSummaryBacklinkAndMoreButtonsDispatchNavigationActions(t *testing.T) {
 		renderMetadataHeader(c, state, model, func(action Action) { actions = append(actions, action) })
 	}, 760, 80)
 	tester.Frame()
-	if err := tester.Click(locales.PropertyViewBacklinks()); err != nil {
+	if err := tester.Click(i18n.PropertyViewBacklinks()); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != OpenBacklinks {
 		t.Fatalf("backlink action = %+v", actions)
 	}
 	actions = nil
-	if err := tester.Click(locales.PropertyMoreCount(3)); err != nil {
+	if err := tester.Click(i18n.PropertyMoreCount(3)); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions) != 1 || actions[0].Kind != OpenPanel {
@@ -328,7 +328,7 @@ func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
 				renderPanel(c, state, model, nil)
 			}, 360, 300, ui.TesterOptions{Dark: dark})
 			tester.Frame()
-			pin, ok := tester.Find(locales.PropertyPin())
+			pin, ok := tester.Find(i18n.PropertyPin())
 			if !ok {
 				t.Fatalf("the pin control is missing: %q", tester.Texts())
 			}
@@ -397,7 +397,7 @@ func TestPinnedMarkIsQuietAtRest(t *testing.T) {
 				renderPanel(c, state, model, func(a Action) { actions = append(actions, a) })
 			}, 360, 300, ui.TesterOptions{Dark: dark})
 			tester.Frame()
-			mark, ok := tester.Find(locales.PropertyUnpin())
+			mark, ok := tester.Find(i18n.PropertyUnpin())
 			if !ok {
 				t.Fatalf("the pinned mark is missing: %q", tester.Texts())
 			}
@@ -414,7 +414,7 @@ func TestPinnedMarkIsQuietAtRest(t *testing.T) {
 			if colorDistance(ink, quiet) >= colorDistance(ink, text) {
 				t.Fatalf("pinned mark ink = %+v; want quiet %+v, not text %+v", ink, quiet, text)
 			}
-			if err := tester.Click(locales.PropertyUnpin()); err != nil {
+			if err := tester.Click(i18n.PropertyUnpin()); err != nil {
 				t.Fatalf("the pinned mark is not a target: %v", err)
 			}
 			if len(actions) != 1 || actions[0].Kind != TogglePinned || actions[0].FieldKey != "type" {

@@ -1,6 +1,6 @@
 package platform
 
-import "muse/document"
+import "github.com/wheregrassdreams/tarn/document"
 
 import (
 	"errors"

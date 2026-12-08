@@ -1,7 +1,7 @@
 package backlinks
 
 // TestBacklinkShots renders the rebuilt popup at two device pixels per DIP, in
-// both appearances, when MUSE_BACKLINK_SHOT_DIR is set. The scenes are the
+// both appearances, when TARN_BACKLINK_SHOT_DIR is set. The scenes are the
 // acceptance frames: two sections with a preview, the preview dropped in a
 // narrow window, an empty incoming section, and the card beside the search
 // pane so the family's shared card/row language is visible.
@@ -17,10 +17,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/search/workspace"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
-	"muse/theme"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 func shotModel() Model {
@@ -53,9 +53,9 @@ func shotModel() Model {
 }
 
 func TestBacklinkShots(t *testing.T) {
-	dir := os.Getenv("MUSE_BACKLINK_SHOT_DIR")
+	dir := os.Getenv("TARN_BACKLINK_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_BACKLINK_SHOT_DIR is unset; backlink shots are opt-in")
+		t.Skip("TARN_BACKLINK_SHOT_DIR is unset; backlink shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

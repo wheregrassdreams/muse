@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // homeResizePaneInset is what a window spends before the overview page gets

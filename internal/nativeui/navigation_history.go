@@ -3,8 +3,8 @@ package nativeui
 import (
 	"strings"
 
-	doctypes "muse/document/types"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // A navigation history entry is a document the window showed, not a tab it

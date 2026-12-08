@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/workspace"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 type presenterTestContent struct{ rendered int }

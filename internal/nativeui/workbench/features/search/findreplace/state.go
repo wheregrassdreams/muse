@@ -5,7 +5,7 @@ package findreplace
 import (
 	"github.com/egoist/mygo/ui"
 	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 type ActionKind uint8

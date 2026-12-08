@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 func TestChildrenShowsImagesButHidesOtherBinaryFiles(t *testing.T) {

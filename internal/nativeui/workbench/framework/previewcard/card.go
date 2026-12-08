@@ -8,10 +8,10 @@ package previewcard
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // Density is a card's body leading and its paragraph gap, as multiples of

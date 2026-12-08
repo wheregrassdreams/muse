@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 type memoryWorkspaceRepository struct {

@@ -2,7 +2,7 @@ package navigationrail
 
 // TestRailQuietRenders writes the rail at 2× against the page it really sits
 // on, in both appearances, at rest and with each of three teeth hovered. It is
-// inert without MUSE_NAVRAIL_RENDER_DIR, which keeps it out of ordinary runs;
+// inert without TARN_NAVRAIL_RENDER_DIR, which keeps it out of ordinary runs;
 // the frames are the visual acceptance for the tick tokens in tokens.go.
 
 import (
@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -31,9 +31,9 @@ var railHeadings = []Item{
 }
 
 func TestRailQuietRenders(t *testing.T) {
-	dir := os.Getenv("MUSE_NAVRAIL_RENDER_DIR")
+	dir := os.Getenv("TARN_NAVRAIL_RENDER_DIR")
 	if dir == "" {
-		t.Skip("MUSE_NAVRAIL_RENDER_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_NAVRAIL_RENDER_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

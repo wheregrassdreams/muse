@@ -8,12 +8,12 @@ import (
 
 	"github.com/egoist/mygo"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	"muse/nativeui/workbench/features/explorer"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/linkfmt"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/linkfmt"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // copyVaultPath puts a vault file's path on the clipboard, as the document
@@ -28,7 +28,7 @@ func (a *App) copyVaultPath(relative string) {
 		return
 	}
 	mygo.Clipboard.WriteText(absolute)
-	a.notice(locales.DocumentCopiedPath())
+	a.notice(i18n.DocumentCopiedPath())
 	a.invalidate()
 }
 
@@ -76,7 +76,7 @@ func (a *App) trashVaultItem(relative string) {
 	}
 	trash := filepath.Join(a.root, ".trash")
 	if err := os.MkdirAll(trash, 0o755); err != nil {
-		a.notice(locales.CommonMoveFailed(err.Error()))
+		a.notice(i18n.CommonMoveFailed(err.Error()))
 		return
 	}
 	// Close before moving: applyTreeMoves would otherwise carry a tab showing
@@ -205,7 +205,7 @@ func (a *App) copyVaultLink(relative, label string) {
 		return
 	}
 	mygo.Clipboard.WriteText(link)
-	a.notice(locales.CommonCopiedLink())
+	a.notice(i18n.CommonCopiedLink())
 	a.invalidate()
 }
 

@@ -1,7 +1,7 @@
 package tablepreview
 
 import (
-	hosting "muse/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // ControllerOptions are the application capabilities used by the preview.

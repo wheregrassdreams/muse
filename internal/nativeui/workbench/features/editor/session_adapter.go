@@ -4,7 +4,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 // bindSessionAdapters connects the production presentation layer to the

@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"muse/document/frontmatter"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"io/fs"
 	"path"
 	"strings"

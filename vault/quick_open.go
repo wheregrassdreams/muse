@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"muse/search"
-	"muse/search/quickopen"
+	"github.com/wheregrassdreams/tarn/search"
+	"github.com/wheregrassdreams/tarn/search/quickopen"
 )
 
 // QuickOpen builds the source-agnostic candidate projection from the vault's

@@ -12,12 +12,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestTabCloseShots renders the strip at 2x before a tab closes, on the frame
 // right after it, and once the strip has settled, in both appearances: the six
-// frames the close motion is judged by. It is inert without MUSE_TAB_SHOT_DIR,
+// frames the close motion is judged by. It is inert without TARN_TAB_SHOT_DIR,
 // which keeps it out of every ordinary test run.
 //
 // The frames are the strip and the top of the card under it, so the joined
@@ -29,9 +29,9 @@ import (
 // renders the shipped solid pill. The strip is drawn where the app draws it —
 // above the card, so a joined pill bridges to the page.
 func TestTabCloseShots(t *testing.T) {
-	dir := os.Getenv("MUSE_TAB_SHOT_DIR")
+	dir := os.Getenv("TARN_TAB_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_TAB_SHOT_DIR is unset; the close frames are opt-in")
+		t.Skip("TARN_TAB_SHOT_DIR is unset; the close frames are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestTabCloseShots(t *testing.T) {
 		countPills := func() int {
 			n := 0
 			for _, title := range opened {
-				if _, ok := tt.Find(locales.CommonClose() + " " + title); ok {
+				if _, ok := tt.Find(i18n.CommonClose() + " " + title); ok {
 					n++
 				}
 			}

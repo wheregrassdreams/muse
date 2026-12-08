@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"testing"
-
 )
 
 type testOperations struct {

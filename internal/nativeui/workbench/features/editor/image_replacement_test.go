@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 // heldReads blocks a source read until its queue is released, so a decode

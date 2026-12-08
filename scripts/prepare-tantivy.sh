@@ -1,10 +1,10 @@
 #!/bin/sh
-# Fetch the exact native archive paired with tantivy-go in native/go.mod.
+# Fetch the exact native archive paired with tantivy-go in go.mod.
 # Checksums are pinned from anyproto/anytype-heart/tantivity_sha256.txt.
 set -eu
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=v1.0.6
-binding_version=$(awk '$1 == "github.com/anyproto/tantivy-go" {print $2}' "$repo_root/native/go.mod")
+binding_version=$(awk '$1 == "github.com/anyproto/tantivy-go" {print $2}' "$repo_root/go.mod")
 if [ "$binding_version" != "$version" ]; then
   echo "Tantivy Go binding ($binding_version) and native archive ($version) differ; update the pinned archive/checksums together." >&2
   exit 1
@@ -20,7 +20,7 @@ case "$target" in
   windows-amd64) digest=28b3a02cb3a3ad9d54675e7e2e65494c03183055e1b59f6866fd9dcf77b062e9 ;;
   *) echo "Tantivy native build is not configured for $target" >&2; exit 1 ;;
 esac
-destination="$repo_root/native/.mygo/tantivy/$version/$target"
+destination="$repo_root/.mygo/tantivy/$version/$target"
 if [ ! -s "$destination/libtantivy_go.a" ]; then
   mkdir -p "$destination"
   staging=$(mktemp -d "$destination/.download.XXXXXX")

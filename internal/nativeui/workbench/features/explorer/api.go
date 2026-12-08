@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/explorer/filetree"
-	"muse/nativeui/workbench/framework/interactions/commands"
-	"muse/nativeui/workbench/framework/interactions/dragdrop"
-	"muse/nativeui/workbench/framework/interactions/keybindings"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer/filetree"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/keybindings"
 )
 
 // Controller owns Explorer's per-window transient presentation state. It is

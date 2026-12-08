@@ -19,7 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"muse/document/types"
+	"github.com/wheregrassdreams/tarn/document/types"
 )
 
 const (

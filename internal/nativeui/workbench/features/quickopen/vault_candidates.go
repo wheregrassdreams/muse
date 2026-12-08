@@ -3,8 +3,8 @@ package quickopen
 import (
 	"sync"
 
-	applicationvault "muse/vault"
-	searchquickopen "muse/search/quickopen"
+	searchquickopen "github.com/wheregrassdreams/tarn/search/quickopen"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 // VaultQuickOpen is the narrow application capability Quick Open needs. The

@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 type WorkspaceStore struct{ path string }
@@ -20,7 +20,7 @@ var _ workspace.Repository = (*WorkspaceStore)(nil)
 func NewWorkspaceStore(path string) *WorkspaceStore { return &WorkspaceStore{path: path} }
 
 func DefaultWorkspaceStorePath() string {
-	if dir := os.Getenv("MUSE_CONFIG_DIR"); dir != "" {
+	if dir := os.Getenv("TARN_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, "workspace.json")
 	}
 	dir, err := os.UserConfigDir()

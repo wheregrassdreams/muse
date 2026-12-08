@@ -13,14 +13,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "muse/workspace"
-	"muse/locales"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestTheRecentListShowsAnOpenedPicture(t *testing.T) {
 	config := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", config)
+	t.Setenv("TARN_CONFIG_DIR", config)
 	dir := t.TempDir()
 	picture := writeImageTabPicture(t, dir, "photo.png")
 	note := filepath.Join(dir, "note.md")
@@ -67,7 +67,7 @@ func TestTheRecentListShowsAnOpenedPicture(t *testing.T) {
 	if !tt.HasText("photo") {
 		t.Fatalf("the recent list drew no row for the picture: %v", tt.Texts())
 	}
-	if !tt.HasText(locales.SearchTypeImage()) {
+	if !tt.HasText(i18n.SearchTypeImage()) {
 		t.Fatalf("the picture's row has no image caption: %v", tt.Texts())
 	}
 

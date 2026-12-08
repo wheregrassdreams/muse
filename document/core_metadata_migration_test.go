@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 type migrationMetadata map[string]FileMetadata
@@ -42,8 +42,8 @@ func (r *migrationRepository) Save(path, source string, expected Revision) (Revi
 type migrationRecovery struct{}
 
 func (migrationRecovery) WriteDraft(string, string, string) error { return nil }
-func (migrationRecovery) ListDrafts() ([]Draft, error)     { return nil, nil }
-func (migrationRecovery) ReadDraft(string) (Draft, error)  { return Draft{}, nil }
+func (migrationRecovery) ListDrafts() ([]Draft, error)            { return nil, nil }
+func (migrationRecovery) ReadDraft(string) (Draft, error)         { return Draft{}, nil }
 func (migrationRecovery) DeleteDraft(string) error                { return nil }
 
 func TestCoreMetadataMigrationPreviewUsesInjectedMetadataAndSkipsOpenNote(t *testing.T) {

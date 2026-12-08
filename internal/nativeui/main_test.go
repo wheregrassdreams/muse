@@ -4,7 +4,7 @@ package nativeui
 // ai.json and chat.json, so without this a test machine with saved settings
 // or a chat transcript would render someone's real conversation into the
 // test view and fail assertions about the empty state. Tests that care
-// about the path still set MUSE_CONFIG_DIR themselves.
+// about the path still set TARN_CONFIG_DIR themselves.
 
 import (
 	"os"
@@ -16,7 +16,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	os.Setenv("MUSE_CONFIG_DIR", dir)
+	os.Setenv("TARN_CONFIG_DIR", dir)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

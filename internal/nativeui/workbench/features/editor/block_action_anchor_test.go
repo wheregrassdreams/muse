@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 )
 
 // checkBlockAction pins the one rank and the one anchor every block action
@@ -59,19 +59,19 @@ func TestEveryBlockActionIsOneRank(t *testing.T) {
 		}
 		h.tt.Move(tbl.x+40, tbl.y+20-h.e.scroll.Y)
 		h.frame()
-		checkBlockAction(t, h, locales.EditorSourceAction(), h.e.tableSourceBounds(tbl))
+		checkBlockAction(t, h, i18n.EditorSourceAction(), h.e.tableSourceBounds(tbl))
 	})
 	t.Run("code", func(t *testing.T) {
 		h := newHarness(t, "```go\nx := 1\n```\n")
 		l := plainCodeLeaf(h)
 		h.frame()
-		checkBlockAction(t, h, "go · "+locales.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, "go · "+i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("mermaid", func(t *testing.T) {
 		h := newHarness(t, "```mermaid\ngraph TD\n A --> B\n```\n")
 		l := mermaidLeaf(h)
 		h.frame()
-		checkBlockAction(t, h, "mermaid · "+locales.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, "mermaid · "+i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("math", func(t *testing.T) {
 		h := newHarness(t, "before\n\n$$\nx^2 + 1\n$$\n")
@@ -79,15 +79,15 @@ func TestEveryBlockActionIsOneRank(t *testing.T) {
 		l := mathLeaf(h)
 		h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
 		h.frame()
-		checkBlockAction(t, h, locales.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
+		checkBlockAction(t, h, i18n.EditorSourceAction(), ui.Rect{X: l.x, Y: l.y, W: l.w, H: l.h})
 	})
 	t.Run("image", func(t *testing.T) {
 		h, hit := pictureHarness(t, "![flat](flat.png)", flatPicture(t, color.RGBA{R: 90, G: 120, B: 150, A: 255}))
 		hoverPicture(h, hit)
 		// The picture's first action is nearest the corner; its source sits
 		// one step (24 + 4) to the left, both on the same row.
-		preview := checkBlockAction(t, h, locales.ImagePreviewTitle(), hit.box)
-		source, ok := h.tt.Find(locales.EditorSourceAction())
+		preview := checkBlockAction(t, h, i18n.ImagePreviewTitle(), hit.box)
+		source, ok := h.tt.Find(i18n.EditorSourceAction())
 		if !ok {
 			t.Fatalf("the picture's source action is missing; labels=%v", h.tt.Texts())
 		}

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // View draws a document with the ui package alone; the headless Tester

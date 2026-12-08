@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // Diagram is a Mermaid diagram mdoc draws natively: flowcharts, sequence,
@@ -31,13 +31,13 @@ func (d Diagram) Draw(p *ui.Painter, r ui.Rect, t *ui.Theme) { d.draw(p, r, t) }
 // draws; the older parsers here are the fallback for what it refuses.
 func ParseDiagramThemed(code string, opts diagrams.Options) (Diagram, bool) {
 	if opts.DefaultSection == "" {
-		opts.DefaultSection = locales.DiagramTask()
+		opts.DefaultSection = i18n.DiagramTask()
 	}
 	if opts.StartLabel == "" {
-		opts.StartLabel = locales.DiagramStart()
+		opts.StartLabel = i18n.DiagramStart()
 	}
 	if opts.EndLabel == "" {
-		opts.EndLabel = locales.DiagramEnd()
+		opts.EndLabel = i18n.DiagramEnd()
 	}
 	if opts.Today.IsZero() {
 		opts.Today = time.Now()
@@ -53,8 +53,8 @@ func ParseDiagramThemed(code string, opts diagrams.Options) (Diagram, bool) {
 // its kinds, and reports false for one it cannot draw.
 func ParseDiagram(code string) (Diagram, bool) {
 	model, ok := diagrams.ParseFallbackModel(code, diagrams.Options{
-		DefaultSection: locales.DiagramTask(), StartLabel: locales.DiagramStart(),
-		EndLabel: locales.DiagramEnd(), Today: time.Now(),
+		DefaultSection: i18n.DiagramTask(), StartLabel: i18n.DiagramStart(),
+		EndLabel: i18n.DiagramEnd(), Today: time.Now(),
 	})
 	if !ok {
 		return Diagram{}, false

@@ -12,11 +12,11 @@ import (
 
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
-	"muse/document"
-	"muse/document/frontmatter"
-	"muse/events"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 var (
@@ -576,7 +576,7 @@ func (c *Content) Snapshot() Snapshot {
 }
 
 func (c *Content) PersistenceState() document.SessionState { return c.document.Snapshot() }
-func (c *Content) SessionFrame() editor.Frame                 { return c.session.Frame() }
+func (c *Content) SessionFrame() editor.Frame              { return c.session.Frame() }
 
 // MemorySnapshot forwards renderer-owned resource estimates through the
 // backend-neutral editor model contract.

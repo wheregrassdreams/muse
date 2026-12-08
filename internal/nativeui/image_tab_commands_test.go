@@ -14,9 +14,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/features/commandpalette"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/commandpalette"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 )
 
 // tabMoreMenu renders just the strip and returns the items its More button
@@ -29,7 +29,7 @@ func tabMoreMenu(t *testing.T, a *App) []string {
 		})
 	}, 900, 140)
 	tt.Frame()
-	if err := tt.Click(locales.DocumentMore()); err != nil {
+	if err := tt.Click(i18n.DocumentMore()); err != nil {
 		t.Fatalf("open the strip's More menu: %v; texts=%v", err, tt.Texts())
 	}
 	return tt.Menu()
@@ -66,10 +66,10 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	a.flat, a.tabsInside = true, true
 
 	banned := []string{
-		locales.MenuSave(), locales.DocumentExportMarkdown(),
-		locales.DocumentExportHTML(), locales.DocumentExportPDF(),
+		i18n.MenuSave(), i18n.DocumentExportMarkdown(),
+		i18n.DocumentExportHTML(), i18n.DocumentExportPDF(),
 	}
-	wanted := []string{locales.DocumentCopyPathMenu(), locales.DocumentInfo(), locales.CommonClose()}
+	wanted := []string{i18n.DocumentCopyPathMenu(), i18n.DocumentInfo(), i18n.CommonClose()}
 
 	// The strip's More menu: Save and Export are absent, not disabled.
 	labels := tabMoreMenu(t, a)
@@ -102,20 +102,20 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	header := ui.NewTester(func(c *ui.Context) {
 		noteeditor.RenderHeader(c, noteeditor.HeaderModel{
 			HeaderHeight: 44, ImageDocument: true, HasFile: true,
-			Path: "photo.png", InfoItems: []string{locales.DocumentPathValue("photo.png")},
+			Path: "photo.png", InfoItems: []string{i18n.DocumentPathValue("photo.png")},
 		}, func(action noteeditor.HeaderAction) { headerAction = action })
 	}, 600, 60)
 	header.Frame()
-	if err := header.Click(locales.DocumentMore()); err != nil {
+	if err := header.Click(i18n.DocumentMore()); err != nil {
 		t.Fatalf("open the header's More menu: %v", err)
 	}
 	headerLabels := header.Menu()
-	for _, label := range append(banned, locales.DocumentHistoryMenu(), locales.DocumentRecoveryMenu()) {
+	for _, label := range append(banned, i18n.DocumentHistoryMenu(), i18n.DocumentRecoveryMenu()) {
 		if containsText(headerLabels, label) {
 			t.Fatalf("the image header still lists %q: %v", label, headerLabels)
 		}
 	}
-	if !containsText(headerLabels, locales.DocumentLinksMenu()) {
+	if !containsText(headerLabels, i18n.DocumentLinksMenu()) {
 		t.Fatalf("the image header lost its backlinks: %v", headerLabels)
 	}
 	if headerAction.Kind != 0 {
@@ -123,8 +123,8 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	}
 
 	// The native File menu hides Save and Save As while the picture is shown.
-	save := &mygo.MenuItem{Label: locales.MenuSave()}
-	saveAs := &mygo.MenuItem{Label: locales.MenuSaveAs()}
+	save := &mygo.MenuItem{Label: i18n.MenuSave()}
+	saveAs := &mygo.MenuItem{Label: i18n.MenuSaveAs()}
 	a.noteOnlyMenuItems = []*mygo.MenuItem{save, saveAs}
 	a.noteMenuSynced = false
 	a.syncNativeNoteCommands()

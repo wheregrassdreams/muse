@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 // vimImageRowMarkerW is how wide the walked row's gutter bar is: one short

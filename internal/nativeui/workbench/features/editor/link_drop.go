@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
-	"muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/components/grip"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/linkfmt"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/linkfmt"
 )
 
 // A dropped link goes through three states, the way a text caret does:

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestMediaDocumentOpensAsMediaTypeAndSharesTheNoteFrame(t *testing.T) {
@@ -29,7 +29,7 @@ func TestMediaDocumentOpensAsMediaTypeAndSharesTheNoteFrame(t *testing.T) {
 	if !ok {
 		t.Fatalf("the note page shows no type label; texts=%v", tt.Texts())
 	}
-	noteBack, ok := tt.Find(locales.ToolbarBack())
+	noteBack, ok := tt.Find(i18n.ToolbarBack())
 	if !ok {
 		t.Fatalf("the note header shows no back control; texts=%v", tt.Texts())
 	}
@@ -41,15 +41,15 @@ func TestMediaDocumentOpensAsMediaTypeAndSharesTheNoteFrame(t *testing.T) {
 	if got := a.documentTypeID(); got != "media" {
 		t.Fatalf("the open document's type = %q, want media", got)
 	}
-	if got := a.propertiesPanel.ViewModel().DocumentType; got != locales.MediaDocumentType() {
-		t.Fatalf("metadata type = %q, want %q", got, locales.MediaDocumentType())
+	if got := a.propertiesPanel.ViewModel().DocumentType; got != i18n.MediaDocumentType() {
+		t.Fatalf("metadata type = %q, want %q", got, i18n.MediaDocumentType())
 	}
 
-	mediaType, ok := tt.Find(locales.MediaDocumentType())
+	mediaType, ok := tt.Find(i18n.MediaDocumentType())
 	if !ok {
 		t.Fatalf("the media page shows no type label; texts=%v", tt.Texts())
 	}
-	mediaBack, ok := tt.Find(locales.ToolbarBack())
+	mediaBack, ok := tt.Find(i18n.ToolbarBack())
 	if !ok {
 		t.Fatalf("the media header shows no back control; texts=%v", tt.Texts())
 	}
@@ -81,18 +81,18 @@ func TestMediaPageHasNoViewControlsAndTheOverlayKeepsThem(t *testing.T) {
 		tt.Frame()
 	}
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.ImagePreviewTitle(),
+		i18n.ImageZoomOut(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.ImagePreviewTitle(),
 	} {
 		if tt.HasText(label) {
 			t.Fatalf("the media page still shows the %q control", label)
 		}
 	}
 
-	if _, ok := tt.Find(locales.ImageOpenPreview()); !ok {
+	if _, ok := tt.Find(i18n.ImageOpenPreview()); !ok {
 		t.Fatalf("the media page shows no picture; texts=%v", tt.Texts())
 	}
-	if err := tt.Click(locales.ImageOpenPreview()); err != nil {
+	if err := tt.Click(i18n.ImageOpenPreview()); err != nil {
 		t.Fatalf("click the picture: %v", err)
 	}
 	for range 3 {
@@ -102,26 +102,26 @@ func TestMediaPageHasNoViewControlsAndTheOverlayKeepsThem(t *testing.T) {
 		t.Fatal("clicking the picture did not open the preview overlay")
 	}
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.ImageClosePreview(),
+		i18n.ImageZoomOut(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.ImageClosePreview(),
 	} {
 		if _, ok := tt.Find(label); !ok {
 			t.Fatalf("the overlay is missing the %q control; texts=%v", label, tt.Texts())
 		}
 	}
-	if err := tt.Click(locales.ImageFitWindow()); err != nil {
+	if err := tt.Click(i18n.ImageFitWindow()); err != nil {
 		t.Fatalf("fit on the overlay: %v", err)
 	}
 	tt.Frame()
 	// The picture remains the page's own content after the overlay closes.
-	if err := tt.Click(locales.ImageClosePreview()); err != nil {
+	if err := tt.Click(i18n.ImageClosePreview()); err != nil {
 		t.Fatalf("close the overlay: %v", err)
 	}
 	tt.Frame()
 	if a.imagePreviewOpen() {
 		t.Fatal("the overlay did not close")
 	}
-	if _, ok := tt.Find(locales.ImageOpenPreview()); !ok {
+	if _, ok := tt.Find(i18n.ImageOpenPreview()); !ok {
 		t.Fatal("the media page lost its picture after the overlay closed")
 	}
 }
@@ -141,7 +141,7 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 	tt.Frame()
 	tt.Advance(220 * time.Millisecond)
 	tt.Frame()
-	if !tt.HasText(locales.PropertyTagsFieldLabel()) {
+	if !tt.HasText(i18n.PropertyTagsFieldLabel()) {
 		t.Fatalf("the note sheet lost its tags field; texts=%v", tt.Texts())
 	}
 
@@ -150,20 +150,20 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 		tt.Frame()
 	}
 	model := a.propertiesPanel.ViewModel()
-	if !model.Media || model.Title != locales.MediaDocumentType() {
+	if !model.Media || model.Title != i18n.MediaDocumentType() {
 		t.Fatalf("media panel model = media=%v title=%q", model.Media, model.Title)
 	}
 	for _, label := range []string{
-		locales.PropertyFileName(), locales.PropertyDimensions(), locales.PropertyFormat(),
-		locales.PropertyFileSize(), locales.PropertyCreationDate(), locales.PropertyPath(),
+		i18n.PropertyFileName(), i18n.PropertyDimensions(), i18n.PropertyFormat(),
+		i18n.PropertyFileSize(), i18n.PropertyCreationDate(), i18n.PropertyPath(),
 	} {
 		if !tt.HasText(label) {
 			t.Errorf("the media sheet is missing %q; texts=%v", label, tt.Texts())
 		}
 	}
 	for _, label := range []string{
-		locales.PropertyTagsFieldLabel(), locales.PropertyAliasesFieldLabel(),
-		locales.PropertyStatusFieldLabel(), locales.PropertyEditType(),
+		i18n.PropertyTagsFieldLabel(), i18n.PropertyAliasesFieldLabel(),
+		i18n.PropertyStatusFieldLabel(), i18n.PropertyEditType(),
 	} {
 		if tt.HasText(label) {
 			t.Errorf("the media sheet still shows the note control %q", label)
@@ -182,7 +182,7 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 	if !a.propertiesPanel.IsOpen() {
 		t.Fatal("returning to the note closed the properties sheet")
 	}
-	if !tt.HasText(locales.PropertyTagsFieldLabel()) {
+	if !tt.HasText(i18n.PropertyTagsFieldLabel()) {
 		t.Fatalf("the note sheet did not return; texts=%v", tt.Texts())
 	}
 	if got := a.propertiesPanel.ViewModel().Media; got {

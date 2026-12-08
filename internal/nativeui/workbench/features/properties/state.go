@@ -2,7 +2,7 @@ package properties
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // state owns transient inspector presentation and editing state. The host

@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestSidebarMoveToMovesTheOpenNote: choosing the row menu's Move To entry is
@@ -34,7 +34,7 @@ func TestSidebarMoveToMovesTheOpenNote(t *testing.T) {
 		t.Fatalf("right click the note row: %v; texts=%v", err, tt.Texts())
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonMoveTo(), "Archive"); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonMoveTo(), "Archive"); err != nil {
 		t.Fatalf("choose Archive: %v; menu=%v", err, tt.Menu())
 	}
 	tt.Frame()
@@ -99,7 +99,7 @@ func TestSidebarMoveToMovesAFolderAndKeepsItsExpansion(t *testing.T) {
 		t.Fatalf("right click the folder row: %v; texts=%v", err, tt.Texts())
 	}
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonMoveTo(), "Archive"); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonMoveTo(), "Archive"); err != nil {
 		t.Fatalf("choose Archive: %v; menu=%v", err, tt.Menu())
 	}
 	tt.Frame()

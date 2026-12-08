@@ -2,7 +2,7 @@ package nativeui
 
 // TestPageSurfaceShots renders the nine states around "nothing is open" at
 // 2x, in both appearances, so the page-surface change can be compared with the
-// commit it came from. It is inert without MUSE_PAGE_SURFACE_DIR, like TestShots.
+// commit it came from. It is inert without TARN_PAGE_SURFACE_DIR, like TestShots.
 //
 // The file deliberately uses nothing newer than the app's own state and
 // a.paneRect, so the same file runs at the base commit (lab/inset-scale) and on
@@ -24,16 +24,16 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/nativeui/workbench/features/library"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 const pageSurfaceShotRoot = "/tmp/muse-page-surface-shots"
 
 func TestPageSurfaceShots(t *testing.T) {
-	dir := os.Getenv("MUSE_PAGE_SURFACE_DIR")
+	dir := os.Getenv("TARN_PAGE_SURFACE_DIR")
 	if dir == "" {
-		t.Skip("MUSE_PAGE_SURFACE_DIR is unset; page-surface shots are opt-in")
+		t.Skip("TARN_PAGE_SURFACE_DIR is unset; page-surface shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

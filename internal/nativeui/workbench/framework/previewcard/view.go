@@ -2,13 +2,13 @@ package previewcard
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/grip"
-	"muse/nativeui/workbench/framework/components/icons"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/nativeui/workbench/framework/wheelscope"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -235,7 +235,7 @@ func (m ViewModel) expandAffordance(c *ui.Context, card ui.Element, geom *Geomet
 	}
 	label := m.ExpandLabel
 	if label == "" {
-		label = locales.CommonExpand()
+		label = i18n.CommonExpand()
 	}
 	insetX, insetY := m.expandInsets()
 	button := ui.ButtonBase(c).Absolute().Top(insetY).Right(insetX).

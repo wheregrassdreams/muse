@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 func TestLiteralSourceSpansAndOccurrenceLimit(t *testing.T) {

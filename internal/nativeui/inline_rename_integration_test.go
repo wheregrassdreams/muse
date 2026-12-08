@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func writeRenameVault(t *testing.T) string {
@@ -52,7 +52,7 @@ func TestSidebarNoteRenameInPlace(t *testing.T) {
 	}
 	app.beginTreeRename("Old.md")
 	tester.Frame()
-	field, ok := tester.Access(locales.FilesRenameTitle())
+	field, ok := tester.Access(i18n.FilesRenameTitle())
 	if !ok || field.Value != "Old" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Old", field, ok)
 	}
@@ -179,7 +179,7 @@ func TestVaultRenameIsInPlaceAndDisplayOnly(t *testing.T) {
 	tester.Frame()
 	app.beginVaultRename()
 	tester.Frame()
-	field, ok := tester.Access(locales.FilesRenameTitle())
+	field, ok := tester.Access(i18n.FilesRenameTitle())
 	if !ok || field.Value != filepath.Base(root) || !field.Focused {
 		t.Fatalf("vault field = %+v (present=%v), want the folder's name", field, ok)
 	}

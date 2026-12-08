@@ -14,7 +14,7 @@ muse_generate() {
 }
 
 # muse_go_build <output>
-# Builds cmd/muse-native without regenerating locale code. Outputs are absolute
+# Builds cmd/tarn without regenerating locale code. Outputs are absolute
 # so callers cannot accidentally depend on their current directory. The _muse_
 # prefix keeps helper variables from overwriting a caller's own globals.
 muse_go_build() {
@@ -24,7 +24,7 @@ muse_go_build() {
     *) _muse_out="$muse_root/$_muse_out" ;;
   esac
   mkdir -p "$(dirname -- "$_muse_out")"
-  sh "$muse_scripts_dir/go.sh" build -C "$muse_root/native" -o "$_muse_out" ./cmd/muse-native
+  sh "$muse_scripts_dir/go.sh" build -C "$muse_root" -o "$_muse_out" ./cmd/tarn
 }
 
 # muse_build <output>

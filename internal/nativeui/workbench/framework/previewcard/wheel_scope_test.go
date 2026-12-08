@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 // floatingFixture builds a page with a card over it, its own scroll state
@@ -116,13 +116,13 @@ func TestFloatingCardWithNothingToScrollChangesNothing(t *testing.T) {
 }
 
 // TestFloatingCardShot writes the 2× frame of a card floating over an
-// already scrolled page when MUSE_SHOTS says where: the record of the bug,
+// already scrolled page when TARN_SHOTS says where: the record of the bug,
 // not an assertion. The card is an overlay, as a popover's is, so the page
 // scrolls under it instead of carrying it.
 func TestFloatingCardShot(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOTS")
+	dir := os.Getenv("TARN_SHOTS")
 	if dir == "" {
-		t.Skip("set MUSE_SHOTS to write the frame")
+		t.Skip("set TARN_SHOTS to write the frame")
 	}
 	var geom Geometry
 	var layout Layout

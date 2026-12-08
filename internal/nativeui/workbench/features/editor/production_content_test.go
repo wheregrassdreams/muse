@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	texmath "muse/markdown/math"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	"muse/nativeui/workbench/features/editor/navigationrail"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 func TestProductionEditorContentHostsVirtualizedEditorAndClosesOnce(t *testing.T) {

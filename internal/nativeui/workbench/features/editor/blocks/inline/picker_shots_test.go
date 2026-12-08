@@ -1,7 +1,7 @@
 package inlineui
 
 // TestPickerShots renders the small member's acceptance states at two device
-// pixels per DIP, in both appearances, when MUSE_PICKER_SHOT_DIR is set. The
+// pixels per DIP, in both appearances, when TARN_PICKER_SHOT_DIR is set. The
 // scenes are the ones the family asks for: eight candidates with a middle row
 // selected, the first row selected, a long path pair whose captions show
 // middle ellipsis, the create state, a scrolled list, and a Home row whose
@@ -17,7 +17,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type pickerShot struct {
@@ -66,9 +66,9 @@ func pickerShotPicture() *ui.Bitmap {
 }
 
 func TestPickerShots(t *testing.T) {
-	dir := os.Getenv("MUSE_PICKER_SHOT_DIR")
+	dir := os.Getenv("TARN_PICKER_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_PICKER_SHOT_DIR is unset; picker shots are opt-in")
+		t.Skip("TARN_PICKER_SHOT_DIR is unset; picker shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

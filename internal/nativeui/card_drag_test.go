@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	vaultfilesapp "muse/vault/files"
-	"muse/nativeui/workbench/features/library"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfilesapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 // TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot: dragging an

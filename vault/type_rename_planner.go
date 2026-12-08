@@ -10,8 +10,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"muse/document/frontmatter"
-	"muse/vault/migration"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 var errMissingValue = errors.New("value is missing")
@@ -41,10 +41,13 @@ func (e *typeRenamePlanner) Undo(id string) (migration.Migration, error) {
 	return e.engine.Undo(id)
 }
 
-
 func (e *typeRenamePlanner) JournalPath(id string) string { return e.engine.JournalPath(id) }
-func (e *typeRenamePlanner) ReadJournal(id string) (migration.Migration, error) { return e.engine.ReadJournal(id) }
-func (e *typeRenamePlanner) WriteJournal(m *migration.Migration) error { return e.engine.WriteJournal(m) }
+func (e *typeRenamePlanner) ReadJournal(id string) (migration.Migration, error) {
+	return e.engine.ReadJournal(id)
+}
+func (e *typeRenamePlanner) WriteJournal(m *migration.Migration) error {
+	return e.engine.WriteJournal(m)
+}
 
 func (e *typeRenamePlanner) Recover(ctx context.Context) ([]migration.Recovery, error) {
 	return e.engine.Recover(ctx)
@@ -151,10 +154,10 @@ const (
 )
 
 type Diagnostic struct {
-	Path    string `json:"path"`
-	Range migration.Range  `json:"range"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Path    string          `json:"path"`
+	Range   migration.Range `json:"range"`
+	Code    string          `json:"code"`
+	Message string          `json:"message"`
 }
 
 // Diagnostics is intentionally cheap and read-only: it never repairs anything.

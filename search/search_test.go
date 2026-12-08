@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"muse/document/types"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 func TestSearchChineseEnglishPrefixPathAndLiteralInput(t *testing.T) {

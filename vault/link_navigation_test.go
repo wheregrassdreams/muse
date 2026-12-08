@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	vaultfiles "muse/vault/files"
-	vaultlinks "muse/vault/links"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 type fakeLinkNavigationSession struct {

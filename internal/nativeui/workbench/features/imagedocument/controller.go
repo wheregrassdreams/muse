@@ -3,8 +3,8 @@ package imagedocument
 import (
 	"errors"
 
-	"muse/markdown/images"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 var ErrHostUnavailable = errors.New("image document: window host is unavailable")

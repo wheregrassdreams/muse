@@ -125,13 +125,13 @@ func TestTheSubtreeScopePaintsWhileTheDragIsOverIt(t *testing.T) {
 }
 
 // TestSubtreeScopeShots renders the scope's frames for the visual log when
-// MUSE_SIDEBAR_TREE_SHOT_DIR is set: the drag over a deep descendant, over
+// TARN_SIDEBAR_TREE_SHOT_DIR is set: the drag over a deep descendant, over
 // the folder row's inside band, and refused over its own subtree — both
 // appearances.
 func TestSubtreeScopeShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SIDEBAR_TREE_SHOT_DIR")
+	dir := os.Getenv("TARN_SIDEBAR_TREE_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SIDEBAR_TREE_SHOT_DIR is unset; tree scope shots are opt-in")
+		t.Skip("TARN_SIDEBAR_TREE_SHOT_DIR is unset; tree scope shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

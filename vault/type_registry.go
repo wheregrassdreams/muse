@@ -1,11 +1,11 @@
 package vault
 
 import (
-	"muse/vault/migration"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wheregrassdreams/tarn/vault/migration"
 	"io/fs"
 )
 
@@ -18,7 +18,7 @@ type Declaration struct {
 	Icon   string
 	Label  string
 	Path   string
-	Range migration.Range
+	Range  migration.Range
 }
 
 type Registry interface {

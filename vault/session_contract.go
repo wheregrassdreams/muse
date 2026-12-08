@@ -3,11 +3,11 @@ package vault
 import (
 	"time"
 
-	"muse/search"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
-	vaultlinks "muse/vault/links"
-	vaultwatch "muse/vault/watch"
+	"github.com/wheregrassdreams/tarn/search"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 )
 
 // IndexPort is the narrow index capability needed by one vault session.

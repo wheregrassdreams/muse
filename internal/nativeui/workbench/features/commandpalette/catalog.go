@@ -1,6 +1,6 @@
 package commandpalette
 
-import "muse/locales"
+import "github.com/wheregrassdreams/tarn/internal/i18n"
 
 const (
 	DocumentNew         CommandID = "document.new"
@@ -28,22 +28,22 @@ const (
 // the caller only supplies cross-feature capability facts.
 func Catalog(assistantEnabled bool) []Command {
 	commands := []Command{
-		{ID: DocumentNew, Name: locales.DocumentNew(), Hint: "⌘N"},
-		{ID: DocumentSave, Name: locales.MenuSave(), Hint: "⌘S"},
-		{ID: DocumentSaveAs, Name: locales.CommonSaveAs(), Hint: "⇧⌘S"},
-		{ID: WorkspaceSearch, Name: locales.MenuWorkspaceSearch(), Hint: "⌘O"},
-		{ID: WorkspaceQuickOpen, Name: locales.WorkspaceQuickOpenPath()},
-		{ID: DocumentOpenFile, Name: locales.CommonOpenFile()},
-		{ID: WorkspaceOpenFolder, Name: locales.CommonOpenFolder(), Hint: "⇧⌘O"},
-		{ID: WorkspaceNewFile, Name: locales.PaletteNewFile()},
-		{ID: WorkspaceNewFolder, Name: locales.PaletteNewFolder()},
-		{ID: PanelFiles, Name: locales.WorkspaceFilePanel()},
-		{ID: PanelOutline, Name: locales.WorkspaceOutlinePanel()},
-		{ID: WorkspaceSearchAll, Name: locales.MenuSearchWorkspace(), Hint: "⇧⌘F"},
-		{ID: AppSettings, Name: locales.MenuSettings()},
+		{ID: DocumentNew, Name: i18n.DocumentNew(), Hint: "⌘N"},
+		{ID: DocumentSave, Name: i18n.MenuSave(), Hint: "⌘S"},
+		{ID: DocumentSaveAs, Name: i18n.CommonSaveAs(), Hint: "⇧⌘S"},
+		{ID: WorkspaceSearch, Name: i18n.MenuWorkspaceSearch(), Hint: "⌘O"},
+		{ID: WorkspaceQuickOpen, Name: i18n.WorkspaceQuickOpenPath()},
+		{ID: DocumentOpenFile, Name: i18n.CommonOpenFile()},
+		{ID: WorkspaceOpenFolder, Name: i18n.CommonOpenFolder(), Hint: "⇧⌘O"},
+		{ID: WorkspaceNewFile, Name: i18n.PaletteNewFile()},
+		{ID: WorkspaceNewFolder, Name: i18n.PaletteNewFolder()},
+		{ID: PanelFiles, Name: i18n.WorkspaceFilePanel()},
+		{ID: PanelOutline, Name: i18n.WorkspaceOutlinePanel()},
+		{ID: WorkspaceSearchAll, Name: i18n.MenuSearchWorkspace(), Hint: "⇧⌘F"},
+		{ID: AppSettings, Name: i18n.MenuSettings()},
 	}
 	if assistantEnabled {
-		commands = append(commands, Command{ID: PanelAssistant, Name: locales.AiAssistantPanel()})
+		commands = append(commands, Command{ID: PanelAssistant, Name: i18n.AiAssistantPanel()})
 	}
 	return commands
 }

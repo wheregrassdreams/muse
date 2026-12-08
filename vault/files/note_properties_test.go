@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	documentapp "muse/document"
+	documentapp "github.com/wheregrassdreams/tarn/document"
 )
 
 // fakeSessionSource reports the paths it owns and the editors that hold them,

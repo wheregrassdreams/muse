@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"muse/locales"
-	tabletheme "muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // differingClusters groups the pixels of area that differ from base, so a test
@@ -77,7 +77,7 @@ func plateClusterCentres(cs []image.Rectangle) (columns, rows map[int]bool) {
 func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	h := newHarness(t, "| A | B |\n| --- | --- |\n| one | two |")
 	h.frame()
-	menu, ok := h.tt.Find(locales.EditorTableCellAlignment(2, 1))
+	menu, ok := h.tt.Find(i18n.EditorTableCellAlignment(2, 1))
 	if !ok {
 		t.Fatalf("the cell menu is missing; texts=%v", h.tt.Texts())
 	}
@@ -86,7 +86,7 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	}
 	h.tt.Move(menu.X+menu.W/2, menu.Y+menu.H/2)
 	h.frame()
-	menu, _ = h.tt.Find(locales.EditorTableCellAlignment(2, 1))
+	menu, _ = h.tt.Find(i18n.EditorTableCellAlignment(2, 1))
 	img := h.tt.Image()
 	left, top := int(math.Round(float64(menu.X))), int(math.Round(float64(menu.Y)))
 	area := image.Rect(left, top, left+12, top+24).Inset(2)
@@ -106,13 +106,13 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 
 	// A row handle keeps the six-dot grip: its 10×24 plate shows two columns
 	// of three dots.
-	row, ok := h.tt.Find(locales.EditorSelectRow(1))
+	row, ok := h.tt.Find(i18n.EditorSelectRow(1))
 	if !ok {
 		t.Fatalf("the first row handle is missing; texts=%v", h.tt.Texts())
 	}
 	h.tt.Move(row.X+row.W/2, row.Y+row.H/2)
 	h.frame()
-	row, _ = h.tt.Find(locales.EditorSelectRow(1))
+	row, _ = h.tt.Find(i18n.EditorSelectRow(1))
 	img = h.tt.Image()
 	cx, cy := row.X+row.W/2, row.Y+row.H/2
 	rowPlate := image.Rect(int(math.Round(float64(cx-5))), int(math.Round(float64(cy-12))),
@@ -127,13 +127,13 @@ func TestCellMenuDrawsAKebabWhileHandlesKeepTheGrip(t *testing.T) {
 	}
 
 	// A column handle does too: three columns of two dots on its 24×10 plate.
-	column, ok := h.tt.Find(locales.EditorSelectColumn(1))
+	column, ok := h.tt.Find(i18n.EditorSelectColumn(1))
 	if !ok {
 		t.Fatalf("the first column handle is missing; texts=%v", h.tt.Texts())
 	}
 	h.tt.Move(column.X+column.W/2, column.Y+column.H/2)
 	h.frame()
-	column, _ = h.tt.Find(locales.EditorSelectColumn(1))
+	column, _ = h.tt.Find(i18n.EditorSelectColumn(1))
 	img = h.tt.Image()
 	cx, cy = column.X+column.W/2, column.Y+column.H/2
 	columnPlate := image.Rect(int(math.Round(float64(cx-12))), int(math.Round(float64(cy-5))),

@@ -2,7 +2,7 @@ package editor
 
 import (
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	mygoinputadapter "muse/nativeui/workbench/features/editor/inputadapter"
+	mygoinputadapter "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/inputadapter"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -10,10 +10,10 @@ import (
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	editorinput "github.com/wheregrassdreams/muse-editor/text/input"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
-	"muse/nativeui/workbench/framework/blockcaps"
-	"muse/ui/scrollbar"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // tableCellDragState exists only for the lifetime of a pointer gesture.

@@ -3,8 +3,8 @@ package thumbnail
 import (
 	"testing"
 
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 // TestThumbnailEdgeIsACanonicalBucket: the store keys and decodes by an edge

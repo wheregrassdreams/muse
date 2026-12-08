@@ -2,8 +2,8 @@ package floattoolbar
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // A text chip carries danger in its wash rather than in its word. The theme's

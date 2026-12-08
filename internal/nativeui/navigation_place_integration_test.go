@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 )
 
 func TestHistoryRestoresSelectionNotCollapsed(t *testing.T) {

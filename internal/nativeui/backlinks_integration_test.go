@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	vaultlinksapp "muse/vault"
+	vaultlinksapp "github.com/wheregrassdreams/tarn/vault"
 )
 
 func TestActiveLinkIndexQueueClearsWhenVaultIsUnavailable(t *testing.T) {

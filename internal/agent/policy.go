@@ -1,6 +1,6 @@
 package agent
 
-import "muse/config"
+import "github.com/wheregrassdreams/tarn/internal/config"
 
 type ToolGroup string
 

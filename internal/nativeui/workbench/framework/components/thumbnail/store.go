@@ -26,9 +26,9 @@ import (
 	_ "image/jpeg"              // DecodeConfig for a JPEG thumbnail
 	_ "image/png"               // DecodeConfig for a PNG thumbnail
 
-	doctypes "muse/document/types"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 const (

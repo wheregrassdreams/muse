@@ -1,7 +1,7 @@
 package agent
 
 import (
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 	"testing"
 )
 

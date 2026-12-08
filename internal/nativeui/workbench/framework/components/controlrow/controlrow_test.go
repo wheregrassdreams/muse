@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // renderRow draws one row at the window's top-right and records the actions
@@ -44,11 +44,11 @@ func TestWidthIsTheChromeRow(t *testing.T) {
 func TestTheRowIs28At7WithA2Gap(t *testing.T) {
 	tt, _, _ := renderRow(t, Model{
 		Key: "row", Zoom: 1, Base: 1,
-		Trailing: &Trailing{Key: "close", Label: locales.ImageClosePreview(), Icon: icons.CloseMark()},
+		Trailing: &Trailing{Key: "close", Label: i18n.ImageClosePreview(), Icon: icons.CloseMark()},
 	})
 	controls := []string{
-		locales.ImageZoomOut(), locales.ImageResetZoom(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.ImageClosePreview(),
+		i18n.ImageZoomOut(), i18n.ImageResetZoom(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.ImageClosePreview(),
 	}
 	var previous ui.Rect
 	for i, label := range controls {
@@ -74,8 +74,8 @@ func TestZoomIsSpentAtTheLimits(t *testing.T) {
 		zoom  float32
 		spent string
 	}{
-		{"min", viewport.MinZoom, locales.ImageZoomOut()},
-		{"max", viewport.MaxZoom, locales.ImageZoomIn()},
+		{"min", viewport.MinZoom, i18n.ImageZoomOut()},
+		{"max", viewport.MaxZoom, i18n.ImageZoomIn()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tt, zooms, _ := renderRow(t, Model{Key: "row", Zoom: tc.zoom, Base: 1})
@@ -95,23 +95,23 @@ func TestZoomIsSpentAtTheLimits(t *testing.T) {
 func TestTheReadoutReturnsTo100AndTheTrailingActionRuns(t *testing.T) {
 	tt, zooms, counts := renderRow(t, Model{
 		Key: "row", Zoom: 1, Base: 0.5,
-		Trailing: &Trailing{Key: "close", Label: locales.ImageClosePreview(), Icon: icons.CloseMark()},
+		Trailing: &Trailing{Key: "close", Label: i18n.ImageClosePreview(), Icon: icons.CloseMark()},
 	})
-	if err := tt.Click(locales.ImageResetZoom()); err != nil {
+	if err := tt.Click(i18n.ImageResetZoom()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if len(*zooms) != 1 || !nearly((*zooms)[0], 2) {
 		t.Fatalf("readout emitted %v, want a ZoomBy 2 landing on 100%%", *zooms)
 	}
-	if err := tt.Click(locales.ImageClosePreview()); err != nil {
+	if err := tt.Click(i18n.ImageClosePreview()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if counts[1] != 1 {
 		t.Fatalf("the trailing action ran %d times, want 1", counts[1])
 	}
-	if err := tt.Click(locales.ImageFitWindow()); err != nil {
+	if err := tt.Click(i18n.ImageFitWindow()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -3,7 +3,7 @@ package nativeui
 import (
 	"runtime"
 
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 // editorFontFamily is the face the document is set in. The user's choice, when

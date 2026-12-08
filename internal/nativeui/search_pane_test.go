@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestWorkspaceSearchKeepsTheCaretFromTheShortcut is the pane's opening from
@@ -28,7 +28,7 @@ func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	if !a.workspaceSearch.InputFocused(ctx) {
 		t.Fatal("the pane opened without the query field's focus")
 	}
-	if _, hint := tt.Find(locales.SearchFieldPlaceholder()); hint {
+	if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
 		t.Fatalf("the hint is painted over the focused field: %q", tt.Texts())
 	}
 	tt.Type("n")

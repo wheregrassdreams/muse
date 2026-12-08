@@ -7,15 +7,15 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	documentsave "muse/document"
-	doctypes "muse/document/types"
-	"muse/locales"
-	"muse/nativeui/workbench/features/explorer"
-	library "muse/nativeui/workbench/features/library"
-	"muse/nativeui/workbench/features/sidebar"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/vault/files"
+	documentsave "github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/vault/files"
 )
 
 // renderSidebar projects the collection model and the vault's tree onto the
@@ -32,7 +32,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		vaultName, vaultPath = a.vaultShownName(), a.root
 	}
 	model := sidebar.ViewModel{
-		AppName:    "Muse",
+		AppName:    "Tarn",
 		VaultName:  vaultName,
 		VaultPath:  vaultPath,
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
@@ -49,11 +49,11 @@ func (a *App) renderSidebar(c *ui.Context) {
 		Rename:           a.rename,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
-		model.VaultName = "Muse"
+		model.VaultName = "Tarn"
 	}
-	model.Labels.Types = locales.CollectionTypes()
-	model.Labels.Folders = locales.SidebarFolders()
-	model.Labels.EmptyTree = locales.SidebarEmptyFolders()
+	model.Labels.Types = i18n.CollectionTypes()
+	model.Labels.Folders = i18n.SidebarFolders()
+	model.Labels.EmptyTree = i18n.SidebarEmptyFolders()
 
 	selectedNote := a.selectedTreeNote()
 	if selectedNote != "" {
@@ -240,7 +240,7 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 			Selected: selected != "" && relative == selected,
 			Icon:     a.treeIcon(row.Path, row.Directory),
 			ContextCommands: []sidebar.ContextCommand{
-				{ID: string(explorer.CommandChangeIcon), Label: locales.FilesChangeIcon(), Enabled: true},
+				{ID: string(explorer.CommandChangeIcon), Label: i18n.FilesChangeIcon(), Enabled: true},
 			},
 		}
 		if row.Directory {
@@ -388,7 +388,7 @@ func (a *App) assignNoteProperty(paths []string, key, value string) {
 			continue
 		}
 		if err := properties.SetProperty(a.root, absolute, key, value); err != nil {
-			a.notice(locales.NotePropertyFailed(err.Error()))
+			a.notice(i18n.NotePropertyFailed(err.Error()))
 			continue
 		}
 		changed = true

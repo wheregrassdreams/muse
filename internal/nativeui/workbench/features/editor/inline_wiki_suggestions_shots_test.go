@@ -18,11 +18,11 @@ import (
 // metadata row above the body and the tab strip's inset, because the reported
 // defect was read as "the caret is above the metadata line" — the two scenes
 // make "top of page" and "on the link's line" distinguishable by eye. It is
-// inert without MUSE_SHOT_DIR.
+// inert without TARN_SHOT_DIR.
 func TestWikiAcceptShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

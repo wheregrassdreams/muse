@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // renderSourceTokens keeps each piece byte-for-byte tied to the same source

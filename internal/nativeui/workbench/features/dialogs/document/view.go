@@ -4,10 +4,10 @@ package documentdialogs
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/document"
-	"muse/locales"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 type state struct {
@@ -80,14 +80,14 @@ const (
 // AddExportMenu contributes the common export submenu and emits the selected
 // format. File dialogs, conversion and writing remain with the caller.
 func AddExportMenu(menu *ui.Menu, dispatch func(ExportFormat)) {
-	menu.Submenu(locales.DocumentExport(), func(export *ui.Menu) {
-		if export.Item(locales.DocumentExportMarkdown()).Chosen() && dispatch != nil {
+	menu.Submenu(i18n.DocumentExport(), func(export *ui.Menu) {
+		if export.Item(i18n.DocumentExportMarkdown()).Chosen() && dispatch != nil {
 			dispatch(ExportMarkdown)
 		}
-		if export.Item(locales.DocumentExportHTML()).Chosen() && dispatch != nil {
+		if export.Item(i18n.DocumentExportHTML()).Chosen() && dispatch != nil {
 			dispatch(ExportHTML)
 		}
-		if export.Item(locales.DocumentExportPDF()).Chosen() && dispatch != nil {
+		if export.Item(i18n.DocumentExportPDF()).Chosen() && dispatch != nil {
 			dispatch(ExportPDF)
 		}
 	})
@@ -214,26 +214,26 @@ func RenderCoreMigration(c *ui.Context, handle *Handle, model MigrationModel, di
 	open := state.migrationOpen
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(560).MaxHeight(640).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, locales.CoreMigrationPreview()).FontWeight(700)
+			ui.Text(c, i18n.CoreMigrationPreview()).FontWeight(700)
 			switch {
 			case model.Loading:
-				ui.Text(c, locales.CoreMigrationIndexing()).Wrap()
+				ui.Text(c, i18n.CoreMigrationIndexing()).Wrap()
 			case model.Running:
-				ui.Text(c, locales.CoreMigrationApplying()).Wrap()
+				ui.Text(c, i18n.CoreMigrationApplying()).Wrap()
 			case !model.HasPlan:
-				ui.Text(c, locales.CoreMigrationNoPreview()).Wrap()
+				ui.Text(c, i18n.CoreMigrationNoPreview()).Wrap()
 			default:
 				ui.Text(c, model.Summary).Wrap()
 			}
 			ui.Row(c).Gap(8).Children(func() {
 				if !model.Loading && !model.Running && model.HasPlan && model.HasChanges {
-					if ui.Button(c, locales.CoreMigrationApply()).Clicked() {
+					if ui.Button(c, i18n.CoreMigrationApply()).Clicked() {
 						dispatch(Action{Kind: ApplyCoreMigration})
 					}
 				} else if !model.Loading && !model.Running && !model.HasChanges {
-					ui.Text(c, locales.CoreMigrationNoChanges()).TextColor(c.Theme().TextMuted)
+					ui.Text(c, i18n.CoreMigrationNoChanges()).TextColor(c.Theme().TextMuted)
 				}
-				if ui.Button(c, locales.CommonClose()).Clicked() {
+				if ui.Button(c, i18n.CommonClose()).Clicked() {
 					dispatch(Action{Kind: CloseCoreMigration})
 				}
 			})
@@ -251,15 +251,15 @@ func renderConflict(c *ui.Context, state *state, dispatch func(Action)) {
 	open := state.conflictOpen
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(440).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, locales.DocumentExternalChanged()).FontWeight(700)
-			ui.Text(c, locales.DocumentExternalChangedDetail()).Wrap()
-			if ui.Button(c, locales.CommonTryMerge()).Clicked() {
+			ui.Text(c, i18n.DocumentExternalChanged()).FontWeight(700)
+			ui.Text(c, i18n.DocumentExternalChangedDetail()).Wrap()
+			if ui.Button(c, i18n.CommonTryMerge()).Clicked() {
 				dispatch(Action{Kind: TryMerge})
 			}
-			if ui.Button(c, locales.CommonKeepCopy()).Clicked() {
+			if ui.Button(c, i18n.CommonKeepCopy()).Clicked() {
 				dispatch(Action{Kind: KeepCopy})
 			}
-			if ui.Button(c, locales.CommonReloadDisk()).Clicked() {
+			if ui.Button(c, i18n.CommonReloadDisk()).Clicked() {
 				dispatch(Action{Kind: ReloadDisk})
 			}
 		})
@@ -276,10 +276,10 @@ func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
 	open := state.recoveryOpen
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, locales.DocumentRecoveryTitle()).FontWeight(700)
-			ui.Text(c, locales.DocumentRecoveryDetail()).Wrap()
+			ui.Text(c, i18n.DocumentRecoveryTitle()).FontWeight(700)
+			ui.Text(c, i18n.DocumentRecoveryDetail()).Wrap()
 			if len(state.drafts) == 0 {
-				ui.Text(c, locales.DocumentRecoveryEmpty())
+				ui.Text(c, i18n.DocumentRecoveryEmpty())
 			}
 			scrollui.QuietScroll(c, &state.recoveryScroll, &state.recoveryIndicator).Height(300).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
@@ -291,7 +291,7 @@ func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
 					}
 				})
 			})
-			if ui.Button(c, locales.CommonClose()).Clicked() {
+			if ui.Button(c, i18n.CommonClose()).Clicked() {
 				dispatch(Action{Kind: CloseRecovery})
 			}
 		})
@@ -308,23 +308,23 @@ func renderHistory(c *ui.Context, state *state, dispatch func(Action)) {
 	open := state.historyOpen
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, locales.DocumentHistoryTitle()).FontWeight(700)
-			ui.Text(c, locales.DocumentHistoryDetail()).Wrap()
+			ui.Text(c, i18n.DocumentHistoryTitle()).FontWeight(700)
+			ui.Text(c, i18n.DocumentHistoryDetail()).Wrap()
 			if len(state.history) == 0 {
-				ui.Text(c, locales.DocumentHistoryEmpty())
+				ui.Text(c, i18n.DocumentHistoryEmpty())
 			}
 			scrollui.QuietScroll(c, &state.historyScroll, &state.historyIndicator).Height(300).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					for _, entry := range state.history {
 						id := entry.ID
-						label := locales.DocumentHistoryVersionLabel(entry.CreatedAt.Local(), shortRevision(string(entry.Revision)))
+						label := i18n.DocumentHistoryVersionLabel(entry.CreatedAt.Local(), shortRevision(string(entry.Revision)))
 						if ui.Button(c, label).Clicked() {
 							dispatch(Action{Kind: RestoreHistory, ID: id})
 						}
 					}
 				})
 			})
-			if ui.Button(c, locales.CommonClose()).Clicked() {
+			if ui.Button(c, i18n.CommonClose()).Clicked() {
 				dispatch(Action{Kind: CloseHistory})
 			}
 		})

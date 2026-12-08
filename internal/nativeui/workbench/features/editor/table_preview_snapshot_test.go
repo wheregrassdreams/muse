@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 const previewTableSource = "Before.\n\n" +
@@ -126,7 +126,7 @@ func TestTablePreviewActionOpensTheWholeTableFromTheHoverRow(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.tt.Move(h.e.colX+40, table.y+20-h.e.scroll.Y)
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorTablePreviewAction())
+	action, ok := h.tt.Find(i18n.EditorTablePreviewAction())
 	if !ok {
 		t.Fatalf("the table hover row has no preview action; texts=%v", h.tt.Texts())
 	}

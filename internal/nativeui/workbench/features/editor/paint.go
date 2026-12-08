@@ -10,21 +10,21 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 
-	"muse/locales"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
-	"muse/nativeui/workbench/features/editor/feedback"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/features/editor/textlayout"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	paragraphui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/paragraph"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/textlayout"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func missingImageMessage(src string) string {
 	src = strings.TrimSpace(src)
 	if src == "" || strings.HasPrefix(strings.ToLower(src), "data:") {
-		return locales.DocumentMissingImage()
+		return i18n.DocumentMissingImage()
 	}
-	return locales.DocumentMissingImageNamed(strings.ReplaceAll(src, "\\", "/"))
+	return i18n.DocumentMissingImageNamed(strings.ReplaceAll(src, "\\", "/"))
 }
 
 // paint draws the document: the leaves in view, the selection, what a
@@ -906,7 +906,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		e.addRenderOverlay(render.Overlay{Kind: render.FillOverlay, Bounds: r, Color: e.lk.border.Alpha(.35), Radius: 6}, false)
 		label := o.alt
 		if label == "" {
-			label = locales.EditorImageLoading()
+			label = i18n.EditorImageLoading()
 		}
 		sp := ui.Span{Text: label, Size: e.lk.size * 0.8, Color: e.lk.muted}
 		pad := e.lk.size * 0.8
@@ -920,7 +920,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 	// preview may still open it).
 	message := ""
 	if o.asset != nil && o.asset.TooLarge() {
-		message = locales.ImageTooLarge()
+		message = i18n.ImageTooLarge()
 	} else {
 		source := o.imageDest
 		if source == "" {

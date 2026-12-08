@@ -2,7 +2,7 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	render "muse/nativeui/workbench/features/editor/render"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 func (e *Editor) visibleRenderBlocks(resources *editorRenderResources) []render.Block {

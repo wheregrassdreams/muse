@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform"
-	vaultwatch "muse/vault/watch"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
 )
 
 type Event = vaultwatch.Event

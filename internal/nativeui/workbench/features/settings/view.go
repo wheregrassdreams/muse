@@ -5,8 +5,8 @@ package settings
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 )
 
 type Page uint8
@@ -171,9 +171,9 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 	var body ui.Element
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Width(164).Shrink(0).Padding(8, 8, 8, 10).Gap(3).Children(func() {
-			pageButton(c, locales.SettingsAppearance(), AppearancePage, state.page, dispatch)
-			pageButton(c, locales.SettingsEditor(), EditorPage, state.page, dispatch)
-			pageButton(c, locales.SettingsAI(), AssistantPage, state.page, dispatch)
+			pageButton(c, i18n.SettingsAppearance(), AppearancePage, state.page, dispatch)
+			pageButton(c, i18n.SettingsEditor(), EditorPage, state.page, dispatch)
+			pageButton(c, i18n.SettingsAI(), AssistantPage, state.page, dispatch)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Radius(12).Clip().Background(t.Background).Border(1, t.Border).Children(func() {
 			title := pageTitle(state.page)
@@ -181,7 +181,7 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 				BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 				ui.Text(c, title).FontSize(14).FontWeight(650)
 				ui.Spacer(c)
-				ui.Button(c, locales.CommonClose()).OnClick(func() { emit(dispatch, Action{Kind: Close}) })
+				ui.Button(c, i18n.CommonClose()).OnClick(func() { emit(dispatch, Action{Kind: Close}) })
 			})
 			content := func() {
 				ui.Column(c).FillWidth().Padding(16).Gap(16).Children(func() {
@@ -205,11 +205,11 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 func pageTitle(page Page) string {
 	switch page {
 	case EditorPage:
-		return locales.SettingsEditor()
+		return i18n.SettingsEditor()
 	case AssistantPage:
-		return locales.SettingsAI()
+		return i18n.SettingsAI()
 	default:
-		return locales.SettingsAppearance()
+		return i18n.SettingsAppearance()
 	}
 }
 
@@ -232,25 +232,25 @@ func pageButton(c *ui.Context, label string, page, selected Page, dispatch func(
 }
 
 func renderAppearance(c *ui.Context, model Appearance, dispatch func(Action)) {
-	group(c, locales.Language(), func() {
-		row(c, locales.SettingsLanguage(), locales.SettingsLanguageDetail(), func() {
-			languageOption(c, locales.LanguageSystem(), "", !model.LocaleConfigured || model.Locale == "", dispatch)
-			languageOption(c, locales.LanguageChinese(), "zh-Hans", model.LocaleConfigured && model.Locale == "zh-Hans", dispatch)
-			languageOption(c, locales.LanguageEnglish(), "en", model.LocaleConfigured && model.Locale == "en", dispatch)
+	group(c, i18n.Language(), func() {
+		row(c, i18n.SettingsLanguage(), i18n.SettingsLanguageDetail(), func() {
+			languageOption(c, i18n.LanguageSystem(), "", !model.LocaleConfigured || model.Locale == "", dispatch)
+			languageOption(c, i18n.LanguageChinese(), "zh-Hans", model.LocaleConfigured && model.Locale == "zh-Hans", dispatch)
+			languageOption(c, i18n.LanguageEnglish(), "en", model.LocaleConfigured && model.Locale == "en", dispatch)
 		})
 	})
-	group(c, locales.ThemeTitle(), func() {
-		row(c, locales.ThemeTitle(), locales.ThemeDescription(), func() {
-			themeOption(c, ThemeLight, locales.ThemeLight(), model.Theme, dispatch)
-			themeOption(c, ThemeDark, locales.ThemeDark(), model.Theme, dispatch)
-			themeOption(c, ThemeSystem, locales.ThemeSystem(), model.Theme, dispatch)
+	group(c, i18n.ThemeTitle(), func() {
+		row(c, i18n.ThemeTitle(), i18n.ThemeDescription(), func() {
+			themeOption(c, ThemeLight, i18n.ThemeLight(), model.Theme, dispatch)
+			themeOption(c, ThemeDark, i18n.ThemeDark(), model.Theme, dispatch)
+			themeOption(c, ThemeSystem, i18n.ThemeSystem(), model.Theme, dispatch)
 		})
 		divider(c)
-		row(c, locales.AccentColor(), "", func() {
+		row(c, i18n.AccentColor(), "", func() {
 			for _, option := range model.Accents {
 				option := option
 				selected := option.ID == model.AccentID
-				b := ui.ButtonBase(c).Size(30, 30).Radius(15).Padding(3).Label(locales.AccentNamed(option.Label))
+				b := ui.ButtonBase(c).Size(30, 30).Radius(15).Padding(3).Label(i18n.AccentNamed(option.Label))
 				if selected {
 					b.Border(2, c.Theme().Accent)
 				} else if b.Hovered() {
@@ -262,46 +262,46 @@ func renderAppearance(c *ui.Context, model Appearance, dispatch func(Action)) {
 			}
 		})
 		divider(c)
-		toggle(c, locales.MenuHeaderFade(), locales.SettingsHeaderFadeDetail(), model.HeaderFade, func(value bool) {
+		toggle(c, i18n.MenuHeaderFade(), i18n.SettingsHeaderFadeDetail(), model.HeaderFade, func(value bool) {
 			emit(dispatch, Action{Kind: HeaderFadeChanged, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.SettingsFlatEditor(), locales.SettingsFlatEditorDetail(), model.FlatEditor, func(value bool) {
+		toggle(c, i18n.SettingsFlatEditor(), i18n.SettingsFlatEditorDetail(), model.FlatEditor, func(value bool) {
 			emit(dispatch, Action{Kind: FlatEditorChanged, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.SettingsTabsInside(), locales.SettingsTabsInsideDetail(), model.TabsInside, func(value bool) {
+		toggle(c, i18n.SettingsTabsInside(), i18n.SettingsTabsInsideDetail(), model.TabsInside, func(value bool) {
 			emit(dispatch, Action{Kind: TabsInsideChanged, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.SettingsTabPreviewCard(), locales.SettingsTabPreviewCardDetail(), model.TabPreviewCard, func(value bool) {
+		toggle(c, i18n.SettingsTabPreviewCard(), i18n.SettingsTabPreviewCardDetail(), model.TabPreviewCard, func(value bool) {
 			emit(dispatch, Action{Kind: TabPreviewCardChanged, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.SettingsWindowBlur(), locales.SettingsWindowBlurDetail(), model.WindowBlur, func(value bool) {
+		toggle(c, i18n.SettingsWindowBlur(), i18n.SettingsWindowBlurDetail(), model.WindowBlur, func(value bool) {
 			emit(dispatch, Action{Kind: WindowBlurChanged, Enabled: value})
 		})
 		if model.WindowBlur {
-			sliderRow(c, locales.SettingsWindowOpacity(), locales.SettingsWindowOpacityDetail(), model.WindowOpacity, 0.2, 1, "%.1f", func(value float64) {
+			sliderRow(c, i18n.SettingsWindowOpacity(), i18n.SettingsWindowOpacityDetail(), model.WindowOpacity, 0.2, 1, "%.1f", func(value float64) {
 				emit(dispatch, Action{Kind: WindowOpacityChanged, Number: value})
 			})
 		}
 	})
-	group(c, locales.SettingsTypography(), func() {
-		toggle(c, locales.SettingsSmartTypography(), locales.SettingsSmartTypographyDetail(), model.SmartTypography, func(value bool) {
+	group(c, i18n.SettingsTypography(), func() {
+		toggle(c, i18n.SettingsSmartTypography(), i18n.SettingsSmartTypographyDetail(), model.SmartTypography, func(value bool) {
 			emit(dispatch, Action{Kind: SmartTypographyChanged, Enabled: value})
 		})
 		divider(c)
-		sliderRow(c, locales.SettingsFontSize(), locales.SettingsFontSizeDetail(), model.FontSize, 12, 22, "%.0fpx", func(value float64) {
+		sliderRow(c, i18n.SettingsFontSize(), i18n.SettingsFontSizeDetail(), model.FontSize, 12, 22, "%.0fpx", func(value float64) {
 			emit(dispatch, Action{Kind: FontSizeChanged, Number: value})
 		})
 		divider(c)
-		sliderRow(c, locales.SettingsLineHeight(), locales.SettingsLineHeightDetail(), model.LineHeight, 1.4, 2.2, "%.1f", func(value float64) {
+		sliderRow(c, i18n.SettingsLineHeight(), i18n.SettingsLineHeightDetail(), model.LineHeight, 1.4, 2.2, "%.1f", func(value float64) {
 			emit(dispatch, Action{Kind: LineHeightChanged, Number: value})
 		})
 	})
-	group(c, locales.SettingsNavigation(), func() {
-		toggle(c, locales.SettingsSmoothPageJumps(), locales.SettingsSmoothPageJumpsDetail(), model.SmoothPageJumps, func(value bool) {
+	group(c, i18n.SettingsNavigation(), func() {
+		toggle(c, i18n.SettingsSmoothPageJumps(), i18n.SettingsSmoothPageJumpsDetail(), model.SmoothPageJumps, func(value bool) {
 			emit(dispatch, Action{Kind: SmoothPageJumpsChanged, Enabled: value})
 		})
 	})
@@ -316,13 +316,13 @@ func themeOption(c *ui.Context, mode ThemeMode, label string, selected ThemeMode
 }
 
 func renderEditor(c *ui.Context, model Editor, dispatch func(Action)) {
-	group(c, locales.SettingsKeymap(), func() {
-		row(c, locales.SettingsKeymap(), locales.SettingsKeymapDetail(), func() {
+	group(c, i18n.SettingsKeymap(), func() {
+		row(c, i18n.SettingsKeymap(), i18n.SettingsKeymapDetail(), func() {
 			for _, option := range []struct{ mode, label string }{
-				{"default", locales.KeymapDefault()}, {"helix", locales.KeymapHelix()}, {"vim", locales.KeymapVim()},
+				{"default", i18n.KeymapDefault()}, {"helix", i18n.KeymapHelix()}, {"vim", i18n.KeymapVim()},
 			} {
 				option := option
-				optionButtonWithLabel(c, option.label, locales.SettingsKeymap()+"："+option.label, model.Keymap == option.mode, func() {
+				optionButtonWithLabel(c, option.label, i18n.SettingsKeymap()+"："+option.label, model.Keymap == option.mode, func() {
 					emit(dispatch, Action{Kind: KeymapChanged, Text: option.mode})
 				})
 			}
@@ -330,107 +330,107 @@ func renderEditor(c *ui.Context, model Editor, dispatch func(Action)) {
 	})
 	if model.Keymap == "vim" {
 		group(c, "Vim", func() {
-			row(c, locales.SettingsVimBlockWalk(), locales.SettingsVimBlockWalkDetail(), func() {
-				optionButton(c, locales.SettingsVimBlockWalkLines(), model.VimBlockWalk == BlockWalkLines, func() {
+			row(c, i18n.SettingsVimBlockWalk(), i18n.SettingsVimBlockWalkDetail(), func() {
+				optionButton(c, i18n.SettingsVimBlockWalkLines(), model.VimBlockWalk == BlockWalkLines, func() {
 					emit(dispatch, Action{Kind: VimBlockWalkChanged, Text: BlockWalkLines})
 				})
-				optionButton(c, locales.SettingsVimBlockWalkOneStop(), model.VimBlockWalk == BlockWalkOneStop, func() {
+				optionButton(c, i18n.SettingsVimBlockWalkOneStop(), model.VimBlockWalk == BlockWalkOneStop, func() {
 					emit(dispatch, Action{Kind: VimBlockWalkChanged, Text: BlockWalkOneStop})
 				})
 			})
 			divider(c)
-			toggle(c, locales.SettingsVimYankFlash(), locales.SettingsVimYankFlashDetail(), model.VimYankFlash, func(value bool) {
+			toggle(c, i18n.SettingsVimYankFlash(), i18n.SettingsVimYankFlashDetail(), model.VimYankFlash, func(value bool) {
 				emit(dispatch, Action{Kind: VimYankFlashChanged, Enabled: value})
 			})
 		})
 	}
-	group(c, locales.SettingsCursor(), func() {
-		toggle(c, locales.SettingsHideMouseCursor(), locales.SettingsHideMouseCursorDetail(), model.HideMouseCursor, func(value bool) {
+	group(c, i18n.SettingsCursor(), func() {
+		toggle(c, i18n.SettingsHideMouseCursor(), i18n.SettingsHideMouseCursorDetail(), model.HideMouseCursor, func(value bool) {
 			emit(dispatch, Action{Kind: HideMouseCursorChanged, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.SettingsCursorFade(), locales.SettingsCursorFadeDetail(), model.CursorFade, func(value bool) {
+		toggle(c, i18n.SettingsCursorFade(), i18n.SettingsCursorFadeDetail(), model.CursorFade, func(value bool) {
 			emit(dispatch, Action{Kind: CursorFadeChanged, Enabled: value})
 		})
 		if model.Keymap == "vim" || model.Keymap == "helix" {
 			divider(c)
-			toggle(c, locales.SettingsSmoothCursor(), locales.SettingsSmoothCursorDetail(), model.SmoothCursor, func(value bool) {
+			toggle(c, i18n.SettingsSmoothCursor(), i18n.SettingsSmoothCursorDetail(), model.SmoothCursor, func(value bool) {
 				emit(dispatch, Action{Kind: SmoothCursorChanged, Enabled: value})
 			})
 		}
 	})
-	group(c, locales.SettingsSearch(), func() {
-		toggle(c, locales.SettingsSearchMatchPulse(), locales.SettingsSearchMatchPulseDetail(), model.SearchMatchPulse, func(value bool) {
+	group(c, i18n.SettingsSearch(), func() {
+		toggle(c, i18n.SettingsSearchMatchPulse(), i18n.SettingsSearchMatchPulseDetail(), model.SearchMatchPulse, func(value bool) {
 			emit(dispatch, Action{Kind: SearchMatchPulseChanged, Enabled: value})
 		})
 	})
-	group(c, locales.SettingsEditorGroup(), func() {
-		toggle(c, locales.SettingsHeadingMarkerReveal(), locales.SettingsHeadingMarkerRevealDetail(), model.HeadingMarkerReveal, func(value bool) {
+	group(c, i18n.SettingsEditorGroup(), func() {
+		toggle(c, i18n.SettingsHeadingMarkerReveal(), i18n.SettingsHeadingMarkerRevealDetail(), model.HeadingMarkerReveal, func(value bool) {
 			emit(dispatch, Action{Kind: HeadingMarkerRevealChanged, Enabled: value})
 		})
 		divider(c)
-		informationRow(c, locales.SettingsSourceReveal(), locales.SettingsSourceRevealDetail())
+		informationRow(c, i18n.SettingsSourceReveal(), i18n.SettingsSourceRevealDetail())
 	})
-	group(c, locales.SettingsLinksGroup(), func() {
-		toggle(c, locales.SettingsWikilinks(), locales.SettingsWikilinksDetail(), model.Wikilinks, func(value bool) {
+	group(c, i18n.SettingsLinksGroup(), func() {
+		toggle(c, i18n.SettingsWikilinks(), i18n.SettingsWikilinksDetail(), model.Wikilinks, func(value bool) {
 			emit(dispatch, Action{Kind: WikilinksChanged, Enabled: value})
 		})
 	})
 }
 
 func renderAssistant(c *ui.Context, model Assistant, dispatch func(Action)) {
-	group(c, locales.AssistantGroup(), func() {
-		toggle(c, locales.AiAssistant(), locales.AiAssistantDetail(), model.Enabled, func(value bool) {
+	group(c, i18n.AssistantGroup(), func() {
+		toggle(c, i18n.AiAssistant(), i18n.AiAssistantDetail(), model.Enabled, func(value bool) {
 			emit(dispatch, Action{Kind: AssistantEnabledChanged, Enabled: value})
 		})
 	})
-	group(c, locales.AiService(), func() {
-		row(c, locales.AiService(), "", func() {
-			optionButton(c, locales.AiGateway(), model.Provider == "magpie", func() { emit(dispatch, Action{Kind: ProviderChanged, Text: "magpie"}) })
-			optionButton(c, locales.AiCustom(), model.Provider != "magpie", func() { emit(dispatch, Action{Kind: ProviderChanged, Text: "custom"}) })
+	group(c, i18n.AiService(), func() {
+		row(c, i18n.AiService(), "", func() {
+			optionButton(c, i18n.AiGateway(), model.Provider == "magpie", func() { emit(dispatch, Action{Kind: ProviderChanged, Text: "magpie"}) })
+			optionButton(c, i18n.AiCustom(), model.Provider != "magpie", func() { emit(dispatch, Action{Kind: ProviderChanged, Text: "custom"}) })
 		})
 		divider(c)
-		textField(c, locales.AiEndpoint(), locales.AiURLDetail(), model.BaseURL, "https://api.openai.com/v1", false, BaseURLChanged, dispatch)
+		textField(c, i18n.AiEndpoint(), i18n.AiURLDetail(), model.BaseURL, "https://api.openai.com/v1", false, BaseURLChanged, dispatch)
 		divider(c)
-		textField(c, locales.AiApiKey(), locales.AiKeyDetail(), model.APIKey, "sk-…", true, APIKeyChanged, dispatch)
+		textField(c, i18n.AiApiKey(), i18n.AiKeyDetail(), model.APIKey, "sk-…", true, APIKeyChanged, dispatch)
 		divider(c)
-		textField(c, locales.AiModel(), locales.AiModelDetail(), model.Model, "gpt-4.1", false, ModelChanged, dispatch)
+		textField(c, i18n.AiModel(), i18n.AiModelDetail(), model.Model, "gpt-4.1", false, ModelChanged, dispatch)
 		divider(c)
-		textAreaField(c, locales.AiSystemPrompt(), locales.AiSystemPromptDetail(), model.SystemPrompt, SystemPromptChanged, dispatch)
+		textAreaField(c, i18n.AiSystemPrompt(), i18n.AiSystemPromptDetail(), model.SystemPrompt, SystemPromptChanged, dispatch)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 3).Children(func() {
-			label := locales.AiFetchModels()
+			label := i18n.AiFetchModels()
 			if model.ModelsLoading {
-				label = locales.AiFetchModelsLoading()
+				label = i18n.AiFetchModelsLoading()
 			} else if len(model.AvailableModels) > 0 {
-				label = locales.AiRefreshModels()
+				label = i18n.AiRefreshModels()
 			}
 			ui.Button(c, label).OnClick(func() { emit(dispatch, Action{Kind: FetchModels}) })
 			if len(model.AvailableModels) > 0 {
-				ui.Text(c, locales.AiAvailableModels(len(model.AvailableModels))).FontSize(11).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.AiAvailableModels(len(model.AvailableModels))).FontSize(11).TextColor(c.Theme().TextMuted)
 			}
 			if model.ModelsError != "" {
 				ui.Text(c, model.ModelsError).FontSize(10.5).TextColor(c.Theme().Danger).Wrap()
 			}
 		})
 		ui.Row(c).Justify(ui.End).Children(func() {
-			ui.Button(c, locales.AiSaveModelSettings()).OnClick(func() { emit(dispatch, Action{Kind: SaveAssistant}) })
+			ui.Button(c, i18n.AiSaveModelSettings()).OnClick(func() { emit(dispatch, Action{Kind: SaveAssistant}) })
 		})
 	})
-	group(c, locales.AiAgentCapabilities(), func() {
-		toggle(c, locales.AiBrowseSearch(), locales.AiBrowseSearchDetail(), model.Capabilities.Browse, func(value bool) {
+	group(c, i18n.AiAgentCapabilities(), func() {
+		toggle(c, i18n.AiBrowseSearch(), i18n.AiBrowseSearchDetail(), model.Capabilities.Browse, func(value bool) {
 			emit(dispatch, Action{Kind: CapabilityChanged, Capability: BrowseCapability, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.AiEditDocuments(), locales.AiEditDocumentsDetail(), model.Capabilities.Edit, func(value bool) {
+		toggle(c, i18n.AiEditDocuments(), i18n.AiEditDocumentsDetail(), model.Capabilities.Edit, func(value bool) {
 			emit(dispatch, Action{Kind: CapabilityChanged, Capability: EditCapability, Enabled: value})
 		})
 		divider(c)
-		toggle(c, locales.AiManageFiles(), locales.AiManageFilesDetail(), model.Capabilities.Manage, func(value bool) {
+		toggle(c, i18n.AiManageFiles(), i18n.AiManageFilesDetail(), model.Capabilities.Manage, func(value bool) {
 			emit(dispatch, Action{Kind: CapabilityChanged, Capability: ManageCapability, Enabled: value})
 		})
 	})
 	if model.SettingsPath != "" {
-		ui.Text(c, locales.AiConfigLocation(model.SettingsPath)).FontSize(10.5).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
+		ui.Text(c, i18n.AiConfigLocation(model.SettingsPath)).FontSize(10.5).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
 	}
 	if model.CapabilitiesDetail != "" {
 		ui.Text(c, model.CapabilitiesDetail).FontSize(11.5).TextColor(c.Theme().TextMuted).Padding(0, 4).Wrap()
@@ -453,7 +453,7 @@ func textField(c *ui.Context, label, detail, value, placeholder string, password
 func textAreaField(c *ui.Context, label, detail, value string, kind ActionKind, dispatch func(Action)) {
 	row(c, label, detail, func() {
 		next := value
-		ui.TextAreaBase(c, &next).Width(250).Lines(2, 5).Placeholder(locales.AiSystemPromptPlaceholder())
+		ui.TextAreaBase(c, &next).Width(250).Lines(2, 5).Placeholder(i18n.AiSystemPromptPlaceholder())
 		if next != value {
 			emit(dispatch, Action{Kind: kind, Text: next})
 		}
@@ -493,7 +493,7 @@ func toggle(c *ui.Context, label, detail string, checked bool, changed func(bool
 			}
 		})
 		value := checked
-		if ui.Switch(c, &value).Label(locales.SettingsToggleStateLabel(label)).Changed() {
+		if ui.Switch(c, &value).Label(i18n.SettingsToggleStateLabel(label)).Changed() {
 			changed(value)
 		}
 	})

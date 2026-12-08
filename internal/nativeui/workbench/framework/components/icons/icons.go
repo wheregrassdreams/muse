@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
-	"muse/ui/iconlibrary"
+	"github.com/wheregrassdreams/tarn/internal/ui/iconlibrary"
 )
 
 var parsed sync.Map // map[string]*ui.SVG; catalog assets are immutable.

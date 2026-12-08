@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	notedate "muse/document/date"
-	"muse/locales"
+	notedate "github.com/wheregrassdreams/tarn/document/date"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // CanonicalKey maps accepted user spellings to the semantic property key.
@@ -124,28 +124,28 @@ func DocumentType(d Document) string {
 			}
 		}
 	}
-	return locales.PropertyDefaultNoteType()
+	return i18n.PropertyDefaultNoteType()
 }
 
 // DisplayValue formats presentation values derived from a parsed field.
 func DisplayValue(field Field) string {
 	value := strings.TrimSpace(field.Value)
 	if field.Kind == "structure" {
-		return locales.PropertyStructureSourceOnly()
+		return i18n.PropertyStructureSourceOnly()
 	}
 	switch CanonicalKey(field.Key) {
 	case "type":
 		if strings.EqualFold(value, "note") {
-			return locales.PropertyDefaultNoteType()
+			return i18n.PropertyDefaultNoteType()
 		}
 	case "status":
 		switch strings.ToLower(value) {
 		case "draft":
-			return locales.PropertyStatusDraft()
+			return i18n.PropertyStatusDraft()
 		case "done":
-			return locales.PropertyStatusDone()
+			return i18n.PropertyStatusDone()
 		case "in_progress":
-			return locales.PropertyStatusInProgress()
+			return i18n.PropertyStatusInProgress()
 		}
 	}
 	if field.Kind == "date" || IsDateKey(field.Key) {
@@ -170,9 +170,9 @@ func FormatDateValue(value string) string {
 	}
 	if precision == notedate.Date {
 		year, month, day := parsed.Date()
-		return locales.PropertyDate(time.Date(year, month, day, 0, 0, 0, 0, time.Local))
+		return i18n.PropertyDate(time.Date(year, month, day, 0, 0, 0, 0, time.Local))
 	}
-	return locales.PropertyDateTime(parsed.In(time.Local))
+	return i18n.PropertyDateTime(parsed.In(time.Local))
 }
 
 // SetProperty applies the editor's typed-property rules. Empty title removes
@@ -182,7 +182,7 @@ func FormatDateValue(value string) string {
 func SetProperty(source, key, value, kind string) (string, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return source, fmt.Errorf("%s", locales.FrontmatterKeyEmpty())
+		return source, fmt.Errorf("%s", i18n.FrontmatterKeyEmpty())
 	}
 	if strings.EqualFold(key, "title") && strings.TrimSpace(value) == "" {
 		return DeleteProperty(source, key)
@@ -213,7 +213,7 @@ func SetProperty(source, key, value, kind string) (string, error) {
 // override remains removable because it is not a core metadata field.
 func DeleteProperty(source, key string) (string, error) {
 	if IsCoreKey(key) {
-		return source, fmt.Errorf("%s", locales.PropertyCoreCannotDelete(key))
+		return source, fmt.Errorf("%s", i18n.PropertyCoreCannotDelete(key))
 	}
 	return Delete(source, key)
 }
@@ -232,14 +232,14 @@ func YAMLSource(source string) string {
 func ReplaceYAMLSource(source, draft string) (string, error) {
 	span := SpanOf(source)
 	if Opens(source) && !span.Has {
-		return source, fmt.Errorf("%s", locales.PropertyYAMLEndDelimiterMissing())
+		return source, fmt.Errorf("%s", i18n.PropertyYAMLEndDelimiterMissing())
 	}
 	doc := Parse(draft)
 	if doc.Err != nil || doc.End == 0 {
-		return source, fmt.Errorf("%s", locales.PropertyYAMLCompleteRequired())
+		return source, fmt.Errorf("%s", i18n.PropertyYAMLCompleteRequired())
 	}
 	if strings.TrimSpace(draft[doc.End:]) != "" {
-		return source, fmt.Errorf("%s", locales.PropertyYAMLOnly())
+		return source, fmt.Errorf("%s", i18n.PropertyYAMLOnly())
 	}
 	prefix := draft[:doc.End]
 	if !strings.HasSuffix(prefix, "\n") {

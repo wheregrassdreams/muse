@@ -205,11 +205,11 @@ func BenchmarkStressLargeDataImageBase64StreamValidation(b *testing.B) {
 
 func BenchmarkStressLargeDataImageOnlySource(b *testing.B) {
 	payloadBytes := 32 << 20
-	if raw := os.Getenv("MUSE_STRESS_BASE64_BYTES"); raw != "" {
+	if raw := os.Getenv("TARN_STRESS_BASE64_BYTES"); raw != "" {
 		var err error
 		payloadBytes, err = strconv.Atoi(raw)
 		if err != nil || payloadBytes <= 0 {
-			b.Fatalf("MUSE_STRESS_BASE64_BYTES must be a positive byte count, got %q", raw)
+			b.Fatalf("TARN_STRESS_BASE64_BYTES must be a positive byte count, got %q", raw)
 		}
 	}
 	_, src := stressBase64MarkdownFixture(b, payloadBytes)

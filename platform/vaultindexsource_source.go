@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 // VaultIndexSource is a filesystem-backed vault index source. It owns path resolution,

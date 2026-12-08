@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"muse/markdown/images"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestTheSamePictureConvergesOnTheLadder is the audit's "same source, 8+

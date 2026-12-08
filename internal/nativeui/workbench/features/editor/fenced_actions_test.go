@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestCodeFenceLanguageIsANamedChip: the language word is no longer a paint
@@ -23,7 +23,7 @@ func TestCodeFenceLanguageIsANamedChip(t *testing.T) {
 	if l == nil {
 		t.Fatal("the source made no code fence")
 	}
-	name := "go · " + locales.EditorSourceAction()
+	name := "go · " + i18n.EditorSourceAction()
 	rect, ok := h.tt.Find(name)
 	if !ok {
 		t.Fatalf("the language chip is missing by name %q; labels=%v", name, h.tt.Texts())

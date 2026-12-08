@@ -4,9 +4,9 @@ import (
 	"errors"
 	"io/fs"
 
-	vaultfileapp "muse/vault/files"
-	"muse/document"
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/events"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
 type WorkspaceMutationKind uint8

@@ -3,9 +3,9 @@ package plan
 import (
 	"testing"
 
-	"muse/document/types"
-	"muse/search/fields"
-	"muse/search/query"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/fields"
+	"github.com/wheregrassdreams/tarn/search/query"
 )
 
 func TestCompiledPlanMatchesMetadataAndRetainsText(t *testing.T) {

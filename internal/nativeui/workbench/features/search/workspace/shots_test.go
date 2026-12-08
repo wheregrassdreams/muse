@@ -1,7 +1,7 @@
 package workspace
 
 // TestSearchShots renders the surface's acceptance states at two device
-// pixels per DIP, in both appearances, when MUSE_SEARCH_SHOT_DIR is set. The
+// pixels per DIP, in both appearances, when TARN_SEARCH_SHOT_DIR is set. The
 // scenes are the ones a reviewer compares against the reference: the empty
 // pane, recent notes, a result list, keyboard selection on a middle row, a
 // long title, and a scrolled list. The footer is in every frame by design.
@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 type shotScene struct {
@@ -121,9 +121,9 @@ func shotRecents() []RecentItem {
 }
 
 func TestSearchShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SEARCH_SHOT_DIR")
+	dir := os.Getenv("TARN_SEARCH_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SEARCH_SHOT_DIR is unset; search shots are opt-in")
+		t.Skip("TARN_SEARCH_SHOT_DIR is unset; search shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

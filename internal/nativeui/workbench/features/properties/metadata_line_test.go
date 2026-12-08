@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestMetadataLineKeepsTheNotesOrder: the line's facts are drawn in the order a
@@ -19,7 +19,7 @@ func TestMetadataLineKeepsTheNotesOrder(t *testing.T) {
 	}, 420, 60)
 	tester.Frame()
 	texts := tester.Texts()
-	want := []string{"Project", "·", locales.PropertyBacklinkCount(2)}
+	want := []string{"Project", "·", i18n.PropertyBacklinkCount(2)}
 	at := 0
 	for _, text := range texts {
 		if at < len(want) && text == want[at] {

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestImageAssetAdaptsFeatureFrameToBitmap(t *testing.T) {

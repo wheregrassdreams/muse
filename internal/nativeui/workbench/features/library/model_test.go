@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	vaultindex "muse/vault/index"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 type fakeVault struct {

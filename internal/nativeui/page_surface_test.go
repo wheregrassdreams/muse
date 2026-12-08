@@ -13,9 +13,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // pageSurfaceRender draws a state at 2x and returns the tester and its image.
@@ -235,7 +235,7 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	if !ok {
 		t.Fatalf("no tab pill; texts=%q", tt.Texts())
 	}
-	back, ok := tt.Find(locales.ToolbarBack())
+	back, ok := tt.Find(i18n.ToolbarBack())
 	if !ok {
 		t.Fatalf("no document header; texts=%q", tt.Texts())
 	}

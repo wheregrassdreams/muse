@@ -11,7 +11,7 @@ import (
 )
 
 func TestOpeningChineseDocumentDoesNotLoadWordDictionary(t *testing.T) {
-	const childEnv = "MUSE_TEXTNAV_WARMUP_TEST_CHILD"
+	const childEnv = "TARN_TEXTNAV_WARMUP_TEST_CHILD"
 	if os.Getenv(childEnv) != "1" {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestOpeningChineseDocumentDoesNotLoadWordDictionary$")
 		cmd.Env = append(os.Environ(), childEnv+"=1")

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/agent"
+	"github.com/wheregrassdreams/tarn/internal/agent"
 )
 
 func TestResolveWithinRootSupportsMissingTargets(t *testing.T) {

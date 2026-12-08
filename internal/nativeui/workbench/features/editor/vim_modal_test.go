@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	inputadapter "muse/nativeui/workbench/features/editor/inputadapter"
+	inputadapter "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/inputadapter"
 )
 
 // modalKey preserves the older UI-oriented test helper while production modal

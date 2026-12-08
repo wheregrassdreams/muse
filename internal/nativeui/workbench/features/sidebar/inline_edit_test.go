@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestTypeRenameKeepsTheRowGeometry: the type row's box is the same before
@@ -132,7 +132,7 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
-	field, ok := tester.Access(locales.FilesRenameTitle())
+	field, ok := tester.Access(i18n.FilesRenameTitle())
 	if !ok || field.Value != "Roadmap" || !field.Focused {
 		t.Fatalf("rename field = %+v (present=%v), want a focused field holding Roadmap", field, ok)
 	}
@@ -141,7 +141,7 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 	tester.Key(ui.Cmd, ui.KeyA)
 	tester.Type("Atlas")
 	tester.Frame()
-	if field, ok := tester.Access(locales.FilesRenameTitle()); !ok || field.Value != "Atlas" {
+	if field, ok := tester.Access(i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
 		t.Fatalf("typing left %+v (present=%v), want Atlas (select-all was not applied)", field.Value, ok)
 	}
 	tester.Key(0, ui.KeyEnter)
@@ -183,14 +183,14 @@ func TestVaultRenameFieldEditsInPlace(t *testing.T) {
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
-	field, ok := tester.Access(locales.FilesRenameTitle())
+	field, ok := tester.Access(i18n.FilesRenameTitle())
 	if !ok || field.Value != "Notes" || !field.Focused {
 		t.Fatalf("vault field = %+v (present=%v), want a focused field holding Notes", field, ok)
 	}
 	tester.Key(ui.Cmd, ui.KeyA)
 	tester.Type("Atlas")
 	tester.Frame()
-	if field, ok := tester.Access(locales.FilesRenameTitle()); !ok || field.Value != "Atlas" {
+	if field, ok := tester.Access(i18n.FilesRenameTitle()); !ok || field.Value != "Atlas" {
 		t.Fatalf("typing left %+v (present=%v), want Atlas", field.Value, ok)
 	}
 	tester.Key(0, ui.KeyEnter)
@@ -239,9 +239,9 @@ func TestRenameMenusOpenTheRowInPlace(t *testing.T) {
 				t.Fatalf("right click %q: %v", tc.click, err)
 			}
 			tester.Frame()
-			item := locales.FilesRenameTitle()
+			item := i18n.FilesRenameTitle()
 			if tc.name == "type" {
-				item = locales.SidebarTypeRename()
+				item = i18n.SidebarTypeRename()
 			}
 			if err := tester.ChooseMenuItem(item); err != nil {
 				t.Fatalf("choose %q: %v; menu=%q", item, err, tester.Menu())

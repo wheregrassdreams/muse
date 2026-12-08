@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/nativeui/workbench/framework/components/floattoolbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
 )
 
 type testHost struct {

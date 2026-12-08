@@ -2,8 +2,8 @@ package noteeditor
 
 import (
 	layoutindex "github.com/wheregrassdreams/muse-editor/text/layout"
-	editorui "muse/nativeui/workbench/features/editor"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // editorSurfaceAdapter binds the reusable editor widget to the note editor's

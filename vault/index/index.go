@@ -13,10 +13,10 @@ import (
 	"strings"
 	"sync"
 
-	"muse/document"
-	"muse/document/types"
-	"muse/search"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // Document is an indexed Markdown file. Source and SearchText are snapshots;

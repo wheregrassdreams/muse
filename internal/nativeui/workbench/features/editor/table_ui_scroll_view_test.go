@@ -9,7 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func wideTableSource() string {
@@ -102,11 +102,11 @@ func TestTableScrollViewportKeepsGridTextAndColumnControlsAligned(t *testing.T) 
 	if _, ok := h.tt.Find("选择第 5 列"); !ok {
 		t.Fatal("hovering visible header did not expose its column handle")
 	}
-	menuRect, ok := h.tt.Find(locales.EditorTableCellAlignment(1, 5))
+	menuRect, ok := h.tt.Find(i18n.EditorTableCellAlignment(1, 5))
 	if !ok || menuRect.X < table.x || menuRect.X+menuRect.W > table.x+tableViewportWidth(table)+1 {
 		t.Fatalf("visible cell alignment control is missing or outside viewport: %+v", menuRect)
 	}
-	if err := h.tt.Click(locales.EditorTableCellAlignment(1, 5)); err != nil {
+	if err := h.tt.Click(i18n.EditorTableCellAlignment(1, 5)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.tt.ChooseMenuItem("居中（此列）"); err != nil {

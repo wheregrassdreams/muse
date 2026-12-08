@@ -5,8 +5,8 @@ import (
 	"time"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
-	"muse/nativeui/workbench/framework/dragghost"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
 )
 
 // Handle dragging owns reordering only. Text dragging and keyboard structure

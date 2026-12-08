@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	interactions "muse/nativeui/workbench/framework/interactions/commands"
+	interactions "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
 )
 
 func TestImagePreviewOwnsEscapeBeforeFileTreeActions(t *testing.T) {

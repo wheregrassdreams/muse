@@ -3,7 +3,7 @@ package media_test
 import (
 	"testing"
 
-	"muse/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 )
 
 func TestSizedImageDimensionsUsesIntrinsicRatioAndHTMLOverrides(t *testing.T) {

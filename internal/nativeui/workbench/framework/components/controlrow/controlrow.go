@@ -11,10 +11,10 @@ import (
 	"math"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -89,18 +89,18 @@ func Render(c *ui.Context, m Model) ui.Element {
 	row := ui.Row(c).Key(m.Key).Height(Size).Gap(Gap).AlignItems(ui.Center)
 	row.Children(func() {
 		Button(c, ButtonModel{
-			Key: m.Key + "-zoom-out", Icon: icons.Minus(), Label: locales.ImageZoomOut(),
+			Key: m.Key + "-zoom-out", Icon: icons.Minus(), Label: i18n.ImageZoomOut(),
 			Enabled: m.Zoom > minZoom,
 			Run:     func() { m.OnZoom(1 / ZoomStep) },
 		})
 		readout(c, m)
 		Button(c, ButtonModel{
-			Key: m.Key + "-zoom-in", Icon: icons.PlusMark(), Label: locales.ImageZoomIn(),
+			Key: m.Key + "-zoom-in", Icon: icons.PlusMark(), Label: i18n.ImageZoomIn(),
 			Enabled: m.Zoom < maxZoom,
 			Run:     func() { m.OnZoom(ZoomStep) },
 		})
 		Button(c, ButtonModel{
-			Key: m.Key + "-fit", Icon: icons.FitWindow(), Label: locales.ImageFitWindow(),
+			Key: m.Key + "-fit", Icon: icons.FitWindow(), Label: i18n.ImageFitWindow(),
 			Enabled: true, Run: m.OnReset,
 		})
 		if t := m.Trailing; t != nil {
@@ -147,7 +147,7 @@ func Button(c *ui.Context, m ButtonModel) ui.Element {
 // readout shows the effective zoom and takes a click back to 100%. Its slot is
 // fixed, so the row keeps its shape as the number changes.
 func readout(c *ui.Context, m Model) {
-	label := locales.ImageResetZoom()
+	label := i18n.ImageResetZoom()
 	slot := ui.ButtonBase(c).Key(m.Key + "-zoom").Width(ReadoutWidth).Height(Size).Shrink(0).
 		Padding(0).Radius(Radius).Justify(ui.End).AlignItems(ui.Center).
 		Label(label).Tooltip(label)

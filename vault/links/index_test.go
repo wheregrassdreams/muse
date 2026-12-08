@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"muse/platform"
-	vaultindex "muse/vault/index"
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 func TestResolutionAndDerivedBacklinks(t *testing.T) {

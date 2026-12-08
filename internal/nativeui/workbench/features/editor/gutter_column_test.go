@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
+	paragraphui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/paragraph"
 )
 
 // TestGutterColumnNumbers pins the one column's arithmetic: where it starts,

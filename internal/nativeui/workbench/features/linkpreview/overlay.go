@@ -5,11 +5,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	overlayui "muse/nativeui/workbench/framework/overlay"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 const (

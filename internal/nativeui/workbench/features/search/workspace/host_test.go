@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/document"
-	domainsearch "muse/search"
+	"github.com/wheregrassdreams/tarn/document"
+	domainsearch "github.com/wheregrassdreams/tarn/search"
 )
 
 type hostPort struct {

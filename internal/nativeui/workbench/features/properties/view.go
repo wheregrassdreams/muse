@@ -9,13 +9,13 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/reveal"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
-	"muse/nativeui/workbench/framework/overflowfade"
-	appearance "muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
+	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 type FieldKind uint8
@@ -175,7 +175,7 @@ func renderPanel(c *ui.Context, handle *state, model ViewModel, dispatch func(Ac
 	t := c.Theme()
 	title := model.Title
 	if title == "" {
-		title = locales.PropertyTitle()
+		title = i18n.PropertyTitle()
 	}
 	var body ui.Element
 	ui.Column(c).Key("properties-panel").Fill().Children(func() {
@@ -251,19 +251,19 @@ func RenderMetadataLine(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			if model.DocumentType != "" {
 				separator()
 			}
-			b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0).Label(locales.PropertyViewBacklinks())
+			b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0).Label(i18n.PropertyViewBacklinks())
 			b.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenBacklinks}) })
 			b.Children(func() {
-				ui.Text(c, locales.PropertyBacklinkCount(model.BacklinkCount)).FontSize(metadataTextSize).TextColor(quiet)
+				ui.Text(c, i18n.PropertyBacklinkCount(model.BacklinkCount)).FontSize(metadataTextSize).TextColor(quiet)
 			})
 		}
 		for i, field := range model.Summary {
 			separator()
 			if i >= 4 {
-				b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0, 5).Label(locales.PropertyMoreCount(model.MoreCount))
+				b := ui.ButtonBase(c).Height(metadataHitHeight).Padding(0, 5).Label(i18n.PropertyMoreCount(model.MoreCount))
 				b.OnClick(func() { dispatchAction(dispatch, Action{Kind: OpenPanel}) })
 				b.Children(func() {
-					ui.Text(c, locales.PropertyMoreCount(model.MoreCount)).FontSize(metadataTextSize).TextColor(quiet)
+					ui.Text(c, i18n.PropertyMoreCount(model.MoreCount)).FontSize(metadataTextSize).TextColor(quiet)
 				})
 				break
 			}
@@ -272,14 +272,14 @@ func RenderMetadataLine(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				if model.EditingKey == field.Key && model.EditingLocation == "summary" {
 					draft := model.Draft
 					input := ui.TextInput(c.Key("property-summary-edit-"+field.Key), &draft).MinWidth(150).MaxWidth(260).
-						Placeholder(locales.PropertyListPlaceholder()).Label(field.Label).AutoFocus().
+						Placeholder(i18n.PropertyListPlaceholder()).Label(field.Label).AutoFocus().
 						OnSubmit(func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) })
 					_ = input
 					if draft != model.Draft {
 						dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
 					}
 				} else {
-					b := ui.ButtonBase(c).Height(metadataHitHeight).MinWidth(0).MaxWidth(260).Padding(0, 1).Radius(5).Label(locales.PropertyEditLabel(field.Key))
+					b := ui.ButtonBase(c).Height(metadataHitHeight).MinWidth(0).MaxWidth(260).Padding(0, 1).Radius(5).Label(i18n.PropertyEditLabel(field.Key))
 					if b.Hovered() {
 						b.Background(t.SurfaceHover)
 					}
@@ -303,23 +303,23 @@ func renderHeader(c *ui.Context, model ViewModel, title string, dispatch func(Ac
 		ui.Text(c, title).FontSize(13).FontWeight(500).
 			TextColor(appearance.SidebarText(t.Dark)).SingleLine().Ellipsis("…").Grow(1)
 		if model.SourceMode {
-			propertyButton(c, locales.PropertyBackToProperties(), func() {
+			propertyButton(c, i18n.PropertyBackToProperties(), func() {
 				dispatchAction(dispatch, Action{Kind: ReturnToProperties})
 			})
 		} else if !model.Media {
 			typeButton := ui.ButtonBase(c).Height(28).Padding(0, 8).Gap(4).Radius(7).
-				Background(t.Surface).Label(locales.PropertyEditType())
+				Background(t.Surface).Label(i18n.PropertyEditType())
 			if typeButton.Hovered() {
 				typeButton.Background(t.SurfaceHover)
 			}
 			typeButton.OnClick(func() { dispatchAction(dispatch, Action{Kind: BeginEdit, FieldKey: "type"}) })
 			typeButton.Children(func() {
 				ui.Icon(c, componenticons.Type()).Size(rowIconSize, rowIconSize).TextColor(t.TextMuted)
-				ui.Text(c, locales.PropertyEditType()).FontSize(rowTextSize).FontWeight(500).TextColor(t.Text)
+				ui.Text(c, i18n.PropertyEditType()).FontSize(rowTextSize).FontWeight(500).TextColor(t.Text)
 			})
 		}
 		menu := ui.ButtonBase(c).Size(28, 28).Radius(7).Padding(0).
-			Label(locales.PropertyMenu()).Tooltip(locales.PropertyMenu())
+			Label(i18n.PropertyMenu()).Tooltip(i18n.PropertyMenu())
 		if menu.Hovered() {
 			menu.Background(t.SurfaceHover)
 		}
@@ -327,18 +327,18 @@ func renderHeader(c *ui.Context, model ViewModel, title string, dispatch func(Ac
 			// A media document has no frontmatter to add to, migrate or edit as
 			// YAML. The projection says so; the header does not inspect a path.
 			if !model.Media {
-				if m.Item(locales.PropertyAdd()).Chosen() {
+				if m.Item(i18n.PropertyAdd()).Chosen() {
 					dispatchAction(dispatch, Action{Kind: OpenAddForm})
 				}
-				if m.Item(locales.PropertyMigrationPreviewMenu()).Chosen() {
+				if m.Item(i18n.PropertyMigrationPreviewMenu()).Chosen() {
 					dispatchAction(dispatch, Action{Kind: OpenMigrationPreview})
 				}
-				if m.Item(locales.PropertyYAMLSource()).Chosen() {
+				if m.Item(i18n.PropertyYAMLSource()).Chosen() {
 					dispatchAction(dispatch, Action{Kind: OpenSource})
 				}
 				m.Separator()
 			}
-			if m.Item(locales.PropertyCloseSidebar()).Chosen() {
+			if m.Item(i18n.PropertyCloseSidebar()).Chosen() {
 				dispatchAction(dispatch, Action{Kind: ClosePanel})
 			}
 		})
@@ -374,7 +374,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Ele
 			if empty {
 				message := model.EmptyMessage
 				if message == "" {
-					message = locales.PropertyNoValue()
+					message = i18n.PropertyNoValue()
 				}
 				renderEmpty(c, t, message)
 			}
@@ -471,7 +471,7 @@ func renderPanelValue(c *ui.Context, field Field) {
 		return
 	}
 	if value == "" {
-		ui.Text(c, locales.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
+		ui.Text(c, i18n.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
 			TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 		return
 	}
@@ -489,7 +489,7 @@ func renderEditor(c *ui.Context, field Field, value string, dispatch func(Action
 			propertyChip(c, "false", func() {
 				dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "false"})
 			})
-			rowAction(c, t, componenticons.Close(), locales.CommonCancel(), false, func() {
+			rowAction(c, t, componenticons.Close(), i18n.CommonCancel(), false, func() {
 				dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key})
 			})
 		})
@@ -499,16 +499,16 @@ func renderEditor(c *ui.Context, field Field, value string, dispatch func(Action
 	ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 		input := ui.TextInput(c.Key("property-edit-"+field.Key), &draft).Grow(1).MinWidth(0).
 			Height(28).FontSize(rowTextSize).Padding(0, 4).BorderWidth(0).
-			Placeholder(locales.PropertyListPlaceholder()).Label(field.Label).AutoFocus().
+			Placeholder(i18n.PropertyListPlaceholder()).Label(field.Label).AutoFocus().
 			OnSubmit(func() { dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft}) })
 		_ = input
 		if draft != value {
 			dispatchAction(dispatch, Action{Kind: DraftChanged, FieldKey: field.Key, Value: draft})
 		}
-		rowAction(c, t, componenticons.Check(), locales.CommonSave(), false, func() {
+		rowAction(c, t, componenticons.Check(), i18n.CommonSave(), false, func() {
 			dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: draft})
 		})
-		rowAction(c, t, componenticons.Close(), locales.CommonCancel(), false, func() {
+		rowAction(c, t, componenticons.Close(), i18n.CommonCancel(), false, func() {
 			dispatchAction(dispatch, Action{Kind: CancelEdit, FieldKey: field.Key})
 		})
 	})
@@ -554,16 +554,16 @@ func renderFieldActions(c *ui.Context, field Field, dispatch func(Action), point
 // omitted for a pinned field, whose permanent quiet mark is its own control.
 func fieldActionButtons(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action), includePin bool) {
 	if includePin && field.CanPin {
-		label := locales.PropertyPin()
+		label := i18n.PropertyPin()
 		rowAction(c, t, componenticons.Pin(), label, false, func() {
 			dispatchAction(dispatch, Action{Kind: TogglePinned, FieldKey: field.Key})
 		})
 	}
 	if field.CanHide {
-		label := locales.PropertyHideFromSummary()
+		label := i18n.PropertyHideFromSummary()
 		glyph := componenticons.EyeOff()
 		if field.Hidden {
-			label = locales.PropertyShow()
+			label = i18n.PropertyShow()
 			glyph = componenticons.Eye()
 		}
 		rowAction(c, t, glyph, label, false, func() {
@@ -571,17 +571,17 @@ func fieldActionButtons(c *ui.Context, t *ui.Theme, field Field, dispatch func(A
 		})
 	}
 	if field.CanReorder && field.CanMoveUp {
-		rowAction(c, t, componenticons.ArrowUp(), locales.PropertyMoveUp(), false, func() {
+		rowAction(c, t, componenticons.ArrowUp(), i18n.PropertyMoveUp(), false, func() {
 			dispatchAction(dispatch, Action{Kind: MoveFieldUp, FieldKey: field.Key})
 		})
 	}
 	if field.CanReorder && field.CanMoveDown {
-		rowAction(c, t, componenticons.ArrowDown(), locales.PropertyMoveDown(), false, func() {
+		rowAction(c, t, componenticons.ArrowDown(), i18n.PropertyMoveDown(), false, func() {
 			dispatchAction(dispatch, Action{Kind: MoveFieldDown, FieldKey: field.Key})
 		})
 	}
 	if field.Removable {
-		rowAction(c, t, componenticons.Trash(), locales.PropertyDelete(), false, func() {
+		rowAction(c, t, componenticons.Trash(), i18n.PropertyDelete(), false, func() {
 			dispatchAction(dispatch, Action{Kind: DeleteField, FieldKey: field.Key})
 		})
 	}
@@ -591,7 +591,7 @@ func fieldActionButtons(c *ui.Context, t *ui.Theme, field Field, dispatch func(A
 // trailing edge, clickable to unpin, never a badge and never the accent.
 func pinnedControl(c *ui.Context, t *ui.Theme, field Field, dispatch func(Action)) {
 	pin := ui.ButtonBase(c).Size(actionSize, actionSize).Shrink(0).Padding(0).
-		Radius(actionRadius).Label(locales.PropertyUnpin()).Tooltip(locales.PropertyUnpin()).
+		Radius(actionRadius).Label(i18n.PropertyUnpin()).Tooltip(i18n.PropertyUnpin()).
 		Cursor(ui.CursorPointer)
 	if pin.Hovered() {
 		pin.Background(t.SurfaceHover)
@@ -694,7 +694,7 @@ func renderFieldValueSized(c *ui.Context, field Field, fontSize float32, valueCo
 		return
 	}
 	if value == "" {
-		value = locales.PropertyNoValue()
+		value = i18n.PropertyNoValue()
 	}
 	ui.Text(c, value).FillWidth().FontSize(fontSize).TextColor(valueColor).Wrap()
 }
@@ -716,7 +716,7 @@ func renderEmpty(c *ui.Context, t *ui.Theme, message string) {
 		ui.Icon(c, componenticons.Note()).Size(20, 20).TextColor(appearance.Eyebrow(t.Dark))
 		ui.Text(c, message).FontSize(13).FontWeight(600).TextColor(t.TextMuted).
 			TextAlign(ui.Center).Wrap()
-		ui.Text(c, locales.PropertyNoValue()).FontSize(captionSize).
+		ui.Text(c, i18n.PropertyNoValue()).FontSize(captionSize).
 			TextColor(appearance.Eyebrow(t.Dark)).TextAlign(ui.Center).Wrap()
 	})
 }
@@ -725,13 +725,13 @@ func renderEmpty(c *ui.Context, t *ui.Theme, message string) {
 // a list of 32 DIP rows (mark, name, folder, count), never a second card.
 func renderBacklinks(c *ui.Context, backlinks []Backlink, dispatch func(Action)) {
 	t := c.Theme()
-	sectionHeader(c, t, locales.VaultBacklinksTitle(), len(backlinks))
+	sectionHeader(c, t, i18n.VaultBacklinksTitle(), len(backlinks))
 	if len(backlinks) == 0 {
 		ui.Row(c).FillWidth().Height(rowHeight).Padding(0, rowPad).Gap(rowGap).
 			AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, componenticons.Link()).Size(rowIconSize, rowIconSize).Shrink(0).
 				TextColor(appearance.SidebarIconQuiet(t.Dark))
-			ui.Text(c, locales.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
+			ui.Text(c, i18n.PropertyNoValue()).FontSize(rowTextSize).FontWeight(400).
 				TextColor(t.TextMuted).SingleLine()
 		})
 		return
@@ -746,7 +746,7 @@ func renderBacklinks(c *ui.Context, backlinks []Backlink, dispatch func(Action))
 			row := ui.ButtonBase(c).Key("property-backlink-"+backlink.Path).FillWidth().
 				Height(rowHeight).Shrink(0).Radius(rowRadius).Padding(0, rowPad).
 				Gap(rowGap).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-				Label(locales.CorePropertyBacklinkLabel(backlink.Path))
+				Label(i18n.CorePropertyBacklinkLabel(backlink.Path))
 			if row.Hovered() {
 				row.Background(appearance.RowHover(t.SurfaceHover))
 			}
@@ -763,7 +763,7 @@ func renderBacklinks(c *ui.Context, backlinks []Backlink, dispatch func(Action))
 					ui.Spacer(c)
 				}
 				if backlink.Count > 1 {
-					ui.Text(c, locales.VaultBacklinkCountSuffix(backlink.Count)).FontSize(captionSize).
+					ui.Text(c, i18n.VaultBacklinkCountSuffix(backlink.Count)).FontSize(captionSize).
 						FontWeight(400).TextColor(t.TextMuted).Shrink(0).SingleLine()
 				}
 			})
@@ -773,9 +773,9 @@ func renderBacklinks(c *ui.Context, backlinks []Backlink, dispatch func(Action))
 
 func renderHiddenFields(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
-	label := locales.PropertyHidden()
+	label := i18n.PropertyHidden()
 	if model.HiddenOpen {
-		label = locales.PropertyShow()
+		label = i18n.PropertyShow()
 	}
 	count := len(model.HiddenFields) + len(model.SystemFields)
 	header := ui.ButtonBase(c).Key("property-hidden-toggle").FillWidth().Height(eyebrowRowHeight).
@@ -813,11 +813,11 @@ func renderHiddenFields(c *ui.Context, model ViewModel, dispatch func(Action)) {
 
 func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 	t := c.Theme()
-	sectionHeader(c, t, locales.PropertyAdd(), 0)
+	sectionHeader(c, t, i18n.PropertyAdd(), 0)
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		key, value := draft.Key, draft.Value
 		ui.TextInput(c.Key("property-add-key"), &key).FillWidth().Height(32).
-			Placeholder(locales.PropertyName()).Label(locales.PropertyName())
+			Placeholder(i18n.PropertyName()).Label(i18n.PropertyName())
 		kindLabel := fieldKindLabel(draft.Kind)
 		kind := ui.ButtonBase(c).Label(kindLabel).Height(28).Radius(7).Padding(0, 8)
 		if kind.Hovered() {
@@ -833,29 +833,29 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 		kind.Children(func() { ui.Text(c, kindLabel).FontSize(captionSize).TextColor(t.Text) })
 		if draft.Kind == Boolean {
 			ui.Row(c).Gap(4).Children(func() {
-				propertyButton(c, locales.PropertyAddFalse(), func() {
+				propertyButton(c, i18n.PropertyAddFalse(), func() {
 					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "false", Kind: draft.Kind}})
 				})
-				propertyButton(c, locales.PropertyAddTrue(), func() {
+				propertyButton(c, i18n.PropertyAddTrue(), func() {
 					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "true", Kind: draft.Kind}})
 				})
 			})
 		} else {
-			placeholder := locales.PropertyValuePlaceholder()
+			placeholder := i18n.PropertyValuePlaceholder()
 			if draft.Kind == List {
-				placeholder = locales.PropertyListValuePlaceholder()
+				placeholder = i18n.PropertyListValuePlaceholder()
 			} else if draft.Kind == Date {
-				placeholder = locales.PropertyDateValuePlaceholder()
+				placeholder = i18n.PropertyDateValuePlaceholder()
 			}
 			ui.TextInput(c.Key("property-add-value"), &value).FillWidth().Height(32).
-				Placeholder(placeholder).Label(locales.PropertyValue()).OnSubmit(func() {
+				Placeholder(placeholder).Label(i18n.PropertyValue()).OnSubmit(func() {
 				dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
 			})
 			ui.Row(c).Gap(4).Children(func() {
-				propertyButton(c, locales.CommonAdd(), func() {
+				propertyButton(c, i18n.CommonAdd(), func() {
 					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: value, Kind: draft.Kind}})
 				})
-				propertyButton(c, locales.CommonCancel(), func() {
+				propertyButton(c, i18n.CommonCancel(), func() {
 					dispatchAction(dispatch, Action{Kind: CloseAddForm})
 				})
 			})
@@ -870,15 +870,15 @@ func renderSourceEditor(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	t := c.Theme()
 	draft := model.SourceDraft
 	ui.Column(c).Fill().MinHeight(0).Padding(panelPad).Gap(8).Children(func() {
-		ui.Text(c, locales.PropertyYAMLDetail()).FillWidth().FontSize(captionSize).
+		ui.Text(c, i18n.PropertyYAMLDetail()).FillWidth().FontSize(captionSize).
 			TextColor(appearance.Eyebrow(t.Dark))
 		ui.TextArea(c.Key("properties-yaml-source"), &draft).Grow(1).MinHeight(120).FillWidth().
-			Font("monospace").Label(locales.PropertyYAMLSource())
+			Font("monospace").Label(i18n.PropertyYAMLSource())
 		if draft != model.SourceDraft {
 			dispatchAction(dispatch, Action{Kind: SourceDraftChanged, Value: draft})
 		}
 		ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-			propertyButton(c, locales.PropertyApplySource(), func() {
+			propertyButton(c, i18n.PropertyApplySource(), func() {
 				dispatchAction(dispatch, Action{Kind: ApplySource, Value: draft})
 			})
 		})
@@ -943,17 +943,17 @@ func fieldDisplay(field Field) string {
 func fieldKindLabel(kind FieldKind) string {
 	switch kind {
 	case List:
-		return locales.PropertyTypeList()
+		return i18n.PropertyTypeList()
 	case Boolean:
-		return locales.PropertyTypeBoolean()
+		return i18n.PropertyTypeBoolean()
 	case Number:
-		return locales.PropertyTypeNumber()
+		return i18n.PropertyTypeNumber()
 	case Date:
-		return locales.PropertyTypeDate()
+		return i18n.PropertyTypeDate()
 	case Structure:
-		return locales.PropertyTypeStructure()
+		return i18n.PropertyTypeStructure()
 	default:
-		return locales.PropertyTypeText()
+		return i18n.PropertyTypeText()
 	}
 }
 

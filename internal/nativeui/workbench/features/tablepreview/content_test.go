@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/preview"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 const (
@@ -76,15 +76,15 @@ func runPoint(content *Content, run preview.Run, fraction float32) (float32, flo
 
 func TestPreviewRendersTitleAndChromeLikeTheImagePreview(t *testing.T) {
 	tt, content, _ := renderTable(t, testSnapshot())
-	if !tt.HasText(locales.TablePreviewTitle()) {
+	if !tt.HasText(i18n.TablePreviewTitle()) {
 		t.Fatalf("preview texts = %q, want the localized title", tt.Texts())
 	}
 	if !tt.HasText("3 × 3") {
 		t.Fatalf("preview texts = %q, want the row × column subtitle", tt.Texts())
 	}
 	for _, label := range []string{
-		locales.ImageZoomOut(), locales.ImageResetZoom(), locales.ImageZoomIn(),
-		locales.ImageFitWindow(), locales.CommonClose(),
+		i18n.ImageZoomOut(), i18n.ImageResetZoom(), i18n.ImageZoomIn(),
+		i18n.ImageFitWindow(), i18n.CommonClose(),
 	} {
 		if _, ok := tt.Find(label); !ok {
 			t.Fatalf("shared chrome has no %q: %q", label, tt.Texts())
@@ -193,7 +193,7 @@ func TestDragAcrossCellsSelectsThemAndCopyIsTabAndNewlineShaped(t *testing.T) {
 
 	tt.RightClickAt(startX, startY)
 	tt.Frame()
-	if err := tt.ChooseMenuItem(locales.CommonCopyAction()); err != nil {
+	if err := tt.ChooseMenuItem(i18n.CommonCopyAction()); err != nil {
 		t.Fatalf("choose copy: %v", err)
 	}
 	tt.Frame()
@@ -260,7 +260,7 @@ func TestBackdropDragPansWithoutClosing(t *testing.T) {
 func TestToolbarZoomAndEscapeCloseWork(t *testing.T) {
 	tt, content, controls := renderTable(t, gridSnapshot())
 	before := content.view.Zoom
-	if err := tt.Click(locales.ImageZoomIn()); err != nil {
+	if err := tt.Click(i18n.ImageZoomIn()); err != nil {
 		t.Fatalf("click zoom in: %v", err)
 	}
 	tt.Frame()
@@ -290,7 +290,7 @@ func TestCloseReleasesAndStopsDrawing(t *testing.T) {
 		t.Fatal("closed content still reports selectable text")
 	}
 	tt.Frame()
-	if tt.HasText(locales.TablePreviewTitle()) {
+	if tt.HasText(i18n.TablePreviewTitle()) {
 		t.Fatal("a closed content still painted the preview")
 	}
 }

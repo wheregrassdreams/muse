@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	applicationagent "muse/agent"
+	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 )
 
 // ProviderClient adapts the feature-owned AI HTTP service to the application

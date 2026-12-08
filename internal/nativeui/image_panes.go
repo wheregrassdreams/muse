@@ -7,13 +7,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	"muse/markdown/images"
-	imagedocumentui "muse/nativeui/workbench/features/imagedocument"
-	hostingui "muse/nativeui/workbench/framework/hosting"
-	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	imagedocumentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
+	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // paneImage is one workspace pane showing an image document. The image is a
@@ -54,7 +54,7 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 		a.selectImageDocument(request.Path)
 	}
 	if !hasImage {
-		a.notice(locales.ImageDecodeError(filepath.Base(request.Path)))
+		a.notice(i18n.ImageDecodeError(filepath.Base(request.Path)))
 	}
 	a.invalidate()
 	return handle, nil
@@ -115,7 +115,7 @@ func (a *App) imageSurfaceOptions() imagedocumentui.SurfaceOptions {
 		// The line above the page is the note's component. It is projected from
 		// this pane's own path, not from the active document: a background
 		// picture pane must not wear the focused note's type or links.
-		DocumentType:  func() string { return locales.MediaDocumentType() },
+		DocumentType:  func() string { return i18n.MediaDocumentType() },
 		BacklinkCount: func(path string) int { return len(a.backlinkSourcesFor(path)) },
 		OnBacklinks:   a.openLinks,
 		OnOpenPreview: a.openImagePreview,

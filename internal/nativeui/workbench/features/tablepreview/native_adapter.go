@@ -1,7 +1,7 @@
 package tablepreview
 
 import (
-	hosting "muse/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // NativePorts are the toolkit/workbench capabilities required by the table

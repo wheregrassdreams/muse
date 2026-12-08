@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 func TestCardClickOpensNote(t *testing.T) {
@@ -210,11 +210,11 @@ func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
 		t.Fatalf("right click the card: %v", err)
 	}
 	tester.Frame()
-	want := []string{locales.CommonOpen(), locales.CommonRevealInSidebar(), locales.CommonCopyLink(), locales.DocumentCopyPathMenu(), "-", locales.CommonMoveToTrash()}
+	want := []string{i18n.CommonOpen(), i18n.CommonRevealInSidebar(), i18n.CommonCopyLink(), i18n.DocumentCopyPathMenu(), "-", i18n.CommonMoveToTrash()}
 	if got := tester.Menu(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	if err := tester.ChooseMenuItem(locales.DocumentCopyPathMenu()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.DocumentCopyPathMenu()); err != nil {
 		t.Fatalf("choose copy path: %v", err)
 	}
 	tester.Frame()
@@ -240,15 +240,15 @@ func TestCardMenuMovesNoteIntoFolder(t *testing.T) {
 	tester.Frame()
 	hasMoveTo := false
 	for _, item := range tester.Menu() {
-		if item == locales.CommonMoveTo() {
+		if item == i18n.CommonMoveTo() {
 			hasMoveTo = true
 		}
 	}
 	if !hasMoveTo {
-		t.Fatalf("menu has no %q: %q", locales.CommonMoveTo(), tester.Menu())
+		t.Fatalf("menu has no %q: %q", i18n.CommonMoveTo(), tester.Menu())
 	}
 	// The folder the note already sits in would change nothing.
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "notes"); err == nil ||
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "notes"); err == nil ||
 		!strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("the note's own parent was not disabled: %v", err)
 	}
@@ -258,7 +258,7 @@ func TestCardMenuMovesNoteIntoFolder(t *testing.T) {
 		t.Fatalf("right click the card again: %v", err)
 	}
 	tester.Frame()
-	if err := tester.ChooseMenuItem(locales.CommonMoveTo(), "Archive"); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveTo(), "Archive"); err != nil {
 		t.Fatalf("choose Archive: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()
@@ -286,10 +286,10 @@ func TestCardMenuTrashIsLastAndDispatchesTrash(t *testing.T) {
 	}
 	tester.Frame()
 	menu := tester.Menu()
-	if len(menu) == 0 || menu[len(menu)-1] != locales.CommonMoveToTrash() {
-		t.Fatalf("menu = %q, want %q last", menu, locales.CommonMoveToTrash())
+	if len(menu) == 0 || menu[len(menu)-1] != i18n.CommonMoveToTrash() {
+		t.Fatalf("menu = %q, want %q last", menu, i18n.CommonMoveToTrash())
 	}
-	if err := tester.ChooseMenuItem(locales.CommonMoveToTrash()); err != nil {
+	if err := tester.ChooseMenuItem(i18n.CommonMoveToTrash()); err != nil {
 		t.Fatalf("choose trash: %v; menu=%q", err, tester.Menu())
 	}
 	tester.Frame()

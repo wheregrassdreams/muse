@@ -3,7 +3,7 @@ package dnd
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // The drop-zone overlay is the drag design's rule for "a drag is over here",

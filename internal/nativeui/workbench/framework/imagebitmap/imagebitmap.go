@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 // budgetBytes bounds the pixels the shared bitmaps keep reachable. It is the

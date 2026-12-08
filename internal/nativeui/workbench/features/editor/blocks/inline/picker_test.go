@@ -10,9 +10,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // TestPickerGeometryIsTheFamilyNumbers pins the small member's measured values
@@ -206,7 +206,7 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 		Render(c, frame, func(a Action) { actions = append(actions, a) })
 	}, 900, 700, ui.TesterOptions{Dark: true})
 	tt.Frame()
-	if !tt.HasText(locales.EditorLinkSuggestionCreate("Rendering Notes")) {
+	if !tt.HasText(i18n.EditorLinkSuggestionCreate("Rendering Notes")) {
 		t.Fatalf("create row is missing: %q", tt.Texts())
 	}
 	bounds := frame.bounds

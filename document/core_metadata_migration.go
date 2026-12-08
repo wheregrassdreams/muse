@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"muse/document/frontmatter"
-	"muse/events"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/events"
 )
 
 // CoreMetadataCandidate is the indexed document input to a vault-wide metadata

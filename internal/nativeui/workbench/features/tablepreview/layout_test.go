@@ -7,7 +7,7 @@ import (
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
-	"muse/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 )
 
 func testFont() Font { return Font{Size: 15, LineHeight: 1.5} }

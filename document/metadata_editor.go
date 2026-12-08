@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 var ErrMetadataSourceUnavailable = errors.New("application/document: metadata source is unavailable")

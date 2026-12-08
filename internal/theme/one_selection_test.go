@@ -17,16 +17,16 @@ func TestNoSurfacePaintsItsOwnSelection(t *testing.T) {
 	// Spelled in parts so this guard does not match itself.
 	needle := strings.Join([]string{"107,", "147,", "255"}, " ")
 	var files []string
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
 		if entry.IsDir() {
-			if path == ".." {
+			if path == "../.." {
 				// The module root, whose name is the parent segment.
 				return nil
 			}
-			if name := entry.Name(); name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") {
+			if name := entry.Name(); name == "testdata" || name == "node_modules" || name == "tools" || strings.HasPrefix(name, ".") {
 				return filepath.SkipDir
 			}
 			return nil

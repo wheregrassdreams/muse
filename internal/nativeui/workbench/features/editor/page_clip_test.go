@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 var clipCanvas = color.RGBA{210, 214, 220, 255}
@@ -87,9 +87,9 @@ func TestPageClipKeepsAScrolledRowHandleInsideThePage(t *testing.T) {
 	if beforeX != x || page != beforePage {
 		t.Fatalf("the two scenes differ: handle x %v/%v page %+v/%+v", beforeX, x, beforePage, page)
 	}
-	if os.Getenv("MUSE_SHOTS") != "" {
+	if os.Getenv("TARN_SHOTS") != "" {
 		for name, tt := range map[string]*ui.Tester{"zlayers-row-handle-before": beforeTT, "zlayers-row-handle": afterTT} {
-			f, err := os.Create(filepath.Join(os.Getenv("MUSE_SHOTS"), name+".png"))
+			f, err := os.Create(filepath.Join(os.Getenv("TARN_SHOTS"), name+".png"))
 			if err != nil {
 				t.Fatal(err)
 			}

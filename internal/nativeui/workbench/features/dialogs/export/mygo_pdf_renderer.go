@@ -14,7 +14,7 @@ type MyGoPDFRenderer struct{}
 
 func (MyGoPDFRenderer) RenderPDF(ctx context.Context, document, baseURL string) ([]byte, error) {
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:  "Muse export",
+		Title:  "Tarn export",
 		URL:    "about:blank",
 		Width:  900,
 		Height: 1200,

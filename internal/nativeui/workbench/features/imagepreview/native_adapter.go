@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"muse/markdown/images"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // NativePorts are the toolkit/workbench capabilities required by the

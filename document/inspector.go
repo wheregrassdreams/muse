@@ -3,7 +3,7 @@ package document
 import (
 	"strings"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 // TextStatistics is a backend-neutral projection of text facts used by the

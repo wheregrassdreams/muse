@@ -1,9 +1,9 @@
 package nativeui
 
 import (
-	"muse/document"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/document"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // paneDocument is one open pane's persistence workflow. The pane's own

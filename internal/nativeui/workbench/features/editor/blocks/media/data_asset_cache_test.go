@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 // dataURLPNG builds an embedded PNG whose pixels vary per call, so this test's

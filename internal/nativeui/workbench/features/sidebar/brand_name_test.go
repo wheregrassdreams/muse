@@ -56,7 +56,7 @@ func TestBrandNameAt(t *testing.T) {
 func TestBrandNameMinReadableFitsAWordAndEllipsis(t *testing.T) {
 	var stem, ellipsis, label float32
 	tt := ui.NewTesterWith(func(c *ui.Context) {
-		stem, _ = c.MeasureText(0, ui.Span{Text: "muse", Size: 12, Weight: 500})
+		stem, _ = c.MeasureText(0, ui.Span{Text: "tarn", Size: 12, Weight: 500})
 		ellipsis, _ = c.MeasureText(0, ui.Span{Text: "…", Size: 12, Weight: 500})
 		label, _ = c.MeasureText(0, ui.Span{Text: "muse-lab", Size: 12, Weight: 500})
 	}, 10, 10, ui.TesterOptions{})

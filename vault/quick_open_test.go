@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	appvault "muse/vault"
-	"muse/platform"
-	vaultfiles "muse/vault/files"
-	vaultindex "muse/vault/index"
+	"github.com/wheregrassdreams/tarn/platform"
+	appvault "github.com/wheregrassdreams/tarn/vault"
+	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
+	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
 
 func TestQuickOpenBuildsPathTitleAndAliasCandidates(t *testing.T) {

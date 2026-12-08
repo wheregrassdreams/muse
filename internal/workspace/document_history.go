@@ -11,7 +11,9 @@ const MaxDocumentHistory = 100
 type Entry = Place
 
 // DocumentHistory is transient navigation history for one window's document
-//  One entry is a document the window showed; a tab switch is not a
+//
+//	One entry is a document the window showed; a tab switch is not a
+//
 // navigation. A new Push truncates the forward branch, as browser history
 // does, and the oldest entries fall off once the cap is reached.
 type DocumentHistory struct {

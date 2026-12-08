@@ -10,16 +10,16 @@ import (
 	"testing"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestBlockActionShots renders each block's action at two device pixels per
 // DIP in both appearances: the table, the picture, the code fence, the Mermaid
-// fence at rest and in source mode, and math. It is inert without MUSE_SHOT_DIR.
+// fence at rest and in source mode, and math. It is inert without TARN_SHOT_DIR.
 func TestBlockActionShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestBlockActionShots(t *testing.T) {
 	render(t, "block-code", "Before the fence.\n\n```go\nfunc add(a, b int) int {\n\treturn a + b\n}\n```\n\nAfter the fence.\n", nil)
 	render(t, "block-mermaid-rest", "Before the diagram.\n\n```mermaid\ngraph LR\n  A[Start] --> B[Parse]\n  B --> C[Draw]\n```\n\nAfter the diagram.\n", nil)
 	render(t, "block-mermaid-source", "Before the diagram.\n\n```mermaid\ngraph LR\n  A[Start] --> B[Parse]\n```\n\nAfter the diagram.\n", func(h *harness) {
-		label := "mermaid · " + locales.EditorSourceAction()
+		label := "mermaid · " + i18n.EditorSourceAction()
 		if r, ok := h.tt.Find(label); ok {
 			h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 			h.frame()

@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	vaultfileapp "muse/vault/files"
-	"muse/locales"
-	explorer "muse/nativeui/workbench/features/explorer"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 	"strings"
 )
 
@@ -39,7 +39,7 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 	tt.SetTitleBar(ui.TitleBar{Height: 73})
 	tt.Frame()
 	opts := a.editorOptions()
-	if opts.Placeholder != locales.DocumentStartWriting() || opts.Label != locales.DocumentDefaultLabel() || !opts.PreserveTypedLineBreaks {
+	if opts.Placeholder != i18n.DocumentStartWriting() || opts.Label != i18n.DocumentDefaultLabel() || !opts.PreserveTypedLineBreaks {
 		t.Fatalf("editor defaults = placeholder %q label %q preserve-breaks %v", opts.Placeholder, opts.Label, opts.PreserveTypedLineBreaks)
 	}
 	if got := a.noteEditor().PresentationCommands().Settings().TopInset; got != 73 {

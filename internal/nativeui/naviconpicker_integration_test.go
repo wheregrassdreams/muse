@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"muse/nativeui/workbench/features/naviconpicker"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 )
 
 func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
-	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "testdata", "vault-fixture"))
+	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
 	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
 	item := filepath.Join(a.root, "Home.md")
 	rightClickTreeRow(t, tt, "Home")

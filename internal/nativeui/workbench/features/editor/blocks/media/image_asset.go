@@ -2,8 +2,8 @@ package media
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
-	"muse/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 )
 
 // RefreshImageBitmap returns the renderer bitmap for an image asset's current

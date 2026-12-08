@@ -6,11 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	vaulticons "muse/vault/iconpreferences"
-	"muse/locales"
-	library "muse/nativeui/workbench/features/library"
-	naviconpicker "muse/nativeui/workbench/features/naviconpicker"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	naviconpicker "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 )
 
 // typeDisplayLabelPrefix namespaces a type's display label beside its icon in
@@ -233,7 +233,7 @@ func (a *App) commitTypeLabel(collectionID, label string) {
 		err = a.typeDisplay.setLabel(collectionID, label)
 	}
 	if err != nil {
-		a.notice(locales.CommonSettingSaveError(err.Error()))
+		a.notice(i18n.CommonSettingSaveError(err.Error()))
 	}
 }
 

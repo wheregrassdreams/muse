@@ -1,6 +1,6 @@
 package agent
 
-import "muse/config"
+import "github.com/wheregrassdreams/tarn/internal/config"
 
 // ToolSchemas builds the provider function definitions from the same policy
 // groups used for execution, so disabled capabilities are never advertised.

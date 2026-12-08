@@ -3,7 +3,7 @@ package editor
 import (
 	"testing"
 
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 func TestVirtualLayoutForMediumImageNoteLoadsImagesOnDemand(t *testing.T) {

@@ -1,6 +1,6 @@
 package editor
 
-import "muse/markdown/images"
+import "github.com/wheregrassdreams/tarn/internal/markdown/images"
 
 // LayoutMemorySnapshot reports editor-owned source and layout state without
 // exposing MyGo types or the renderer's decoded assets.

@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	documentapp "muse/document"
-	"muse/locales"
+	documentapp "github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // MigrationSource is the detached vault snapshot used to preview a metadata
@@ -64,7 +64,7 @@ func (h *MigrationHost) OpenPreview() {
 	source := h.ports.Source()
 	if !source.Ready {
 		if h.ports.Notify != nil {
-			h.ports.Notify(locales.VaultOpenFirst())
+			h.ports.Notify(i18n.VaultOpenFirst())
 		}
 		return
 	}
@@ -187,7 +187,7 @@ func (h *MigrationHost) apply() {
 				h.ports.Refresh(source, result.AppliedPaths)
 			}
 			if h.ports.Notify != nil {
-				h.ports.Notify(locales.CoreMigrationCompleted(len(result.AppliedPaths), result.Skipped))
+				h.ports.Notify(i18n.CoreMigrationCompleted(len(result.AppliedPaths), result.Skipped))
 			}
 			if h.ports.Applied != nil {
 				h.ports.Applied()
@@ -225,16 +225,16 @@ func migrationPreviewSummary(p *documentapp.CoreMetadataPlan) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(locales.CoreMigrationSummary(len(p.Changes)))
-	b.WriteString("\n\n" + locales.CoreMigrationCreationBreakdown(p.CreatedFromBirth, p.UnknownCreation, p.UpdatedFromMod))
+	b.WriteString(i18n.CoreMigrationSummary(len(p.Changes)))
+	b.WriteString("\n\n" + i18n.CoreMigrationCreationBreakdown(p.CreatedFromBirth, p.UnknownCreation, p.UpdatedFromMod))
 	if p.OpenDocument > 0 {
-		b.WriteString("\n" + locales.CoreMigrationOpenSkipped())
+		b.WriteString("\n" + i18n.CoreMigrationOpenSkipped())
 	}
 	if p.Invalid > 0 {
-		b.WriteString("\n" + locales.CoreMigrationInvalidCount(p.Invalid))
+		b.WriteString("\n" + i18n.CoreMigrationInvalidCount(p.Invalid))
 	}
 	if len(p.Samples) > 0 {
-		b.WriteString("\n\n" + locales.CoreMigrationExamples(strings.Join(p.Samples, "、")))
+		b.WriteString("\n\n" + i18n.CoreMigrationExamples(strings.Join(p.Samples, "、")))
 	}
 	return b.String()
 }

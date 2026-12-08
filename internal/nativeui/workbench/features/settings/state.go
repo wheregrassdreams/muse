@@ -2,8 +2,8 @@ package settings
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/wheelscope"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // state owns the settings panel's transient navigation and window state.

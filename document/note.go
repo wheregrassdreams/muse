@@ -6,8 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"muse/document/frontmatter"
-	"muse/document/types"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/types"
 )
 
 type Revision string

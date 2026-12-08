@@ -10,30 +10,30 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	appearance "muse/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 
-	applicationvault "muse/vault"
-	"muse/config"
-	doctypes "muse/document/types"
-	"muse/fonts"
-	"muse/locales"
-	"muse/markdown/images"
-	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
-	dialogsui "muse/nativeui/workbench/features/dialogs/export"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	propertypanel "muse/nativeui/workbench/features/properties"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/features/sidebar"
-	tabsui "muse/nativeui/workbench/features/tabs"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/overflowfade"
-	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/nativeui/workbench/framework/zlayers"
-	domainsearch "muse/search"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/internal/fonts"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	dialogsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/export"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	domainsearch "github.com/wheregrassdreams/tarn/search"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 
-	hostingui "muse/nativeui/workbench/framework/hosting"
-	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/workspace"
+	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // initializeWorkbench is the single composition point for feature surfaces.
@@ -152,7 +152,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	if a == nil || c == nil {
 		return
 	}
-	name := locales.DocumentUntitled()
+	name := i18n.DocumentUntitled()
 	if a.root != "" {
 		// The vault's own display name first, as the sidebar's brand row reads
 		// it; the folder's name when the vault has none.
@@ -164,26 +164,26 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		bar := c.TitleBar()
 		ui.Row(c).Height(titleBand).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
 			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
-				a.panelIcon(c, componenticons.AI(), locales.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
+				a.panelIcon(c, componenticons.AI(), i18n.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
 			}
 		})
 		ui.Row(c).Height(44).Shrink(0).Padding(0, 10).Gap(4).AlignItems(ui.Center).Children(func() {
-			space := ui.ButtonBase(c).Height(28).Padding(0, 4).Radius(6).Label(name).Tooltip(locales.WorkspaceLabel())
+			space := ui.ButtonBase(c).Height(28).Padding(0, 4).Radius(6).Label(name).Tooltip(i18n.WorkspaceLabel())
 			space.Menu(func(menu *ui.Menu) {
-				if menu.Item(locales.FilesOpenFolderMenu()).Chosen() {
+				if menu.Item(i18n.FilesOpenFolderMenu()).Chosen() {
 					a.openFolderDialog()
 				}
-				if menu.Item(locales.FilesOpenFileMenu()).Chosen() {
+				if menu.Item(i18n.FilesOpenFileMenu()).Chosen() {
 					a.openFileDialog()
 				}
 				menu.Separator()
-				if menu.Item(locales.MenuOutline()).Chosen() {
+				if menu.Item(i18n.MenuOutline()).Chosen() {
 					a.selectPanel(shellui.SurfaceOutline)
 				}
-				if menu.Item(locales.MenuSearchWorkspace()).Chosen() {
+				if menu.Item(i18n.MenuSearchWorkspace()).Chosen() {
 					a.openWorkspaceSearch()
 				}
-				if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled && menu.Item(locales.AiAssistant()).Chosen() {
+				if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled && menu.Item(i18n.AiAssistant()).Chosen() {
 					a.selectPanel(shellui.SurfaceAgent)
 				}
 			})
@@ -194,18 +194,18 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 				})
 			})
 			ui.Spacer(c)
-			a.panelIcon(c, componenticons.Search(), locales.MenuSearchWorkspace(), a.openWorkspaceSearch)
+			a.panelIcon(c, componenticons.Search(), i18n.MenuSearchWorkspace(), a.openWorkspaceSearch)
 			ui.Row(c).Height(28).Radius(8).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
-				a.panelIcon(c, componenticons.Edit(), locales.DocumentNew(), func() {
+				a.panelIcon(c, componenticons.Edit(), i18n.DocumentNew(), func() {
 					if a.root != "" {
 						a.newFileIn(a.root)
 					} else {
 						a.newDoc()
 					}
 				})
-				more := ui.ButtonBase(c).Size(20, 28).Padding(0).Label(locales.DocumentNewMenu()).Tooltip(locales.DocumentNewMenu())
+				more := ui.ButtonBase(c).Size(20, 28).Padding(0).Label(i18n.DocumentNewMenu()).Tooltip(i18n.DocumentNewMenu())
 				more.Menu(func(menu *ui.Menu) {
-					if menu.Item(locales.FilesNewFolderMenu()).Chosen() {
+					if menu.Item(i18n.FilesNewFolderMenu()).Chosen() {
 						a.newFolderIn(a.root)
 					}
 				})
@@ -214,7 +214,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 		})
 		if surface != shellui.SurfaceFiles {
 			ui.Row(c).Height(30).Shrink(0).Padding(0, 10).AlignItems(ui.Center).Children(func() {
-				a.panelIcon(c, componenticons.ChevronLeft(), locales.FilesBackToTree(), func() { a.selectPanel(shellui.SurfaceFiles) })
+				a.panelIcon(c, componenticons.ChevronLeft(), i18n.FilesBackToTree(), func() { a.selectPanel(shellui.SurfaceFiles) })
 			})
 		}
 		ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
@@ -223,7 +223,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 			}
 		})
 		ui.Row(c).Shrink(0).Padding(0, 8, 10, 8).Children(func() {
-			a.panelIconWithColor(c, componenticons.Settings(), locales.SettingsTitle(), a.openSettings, c.Theme().TextMuted)
+			a.panelIconWithColor(c, componenticons.Settings(), i18n.SettingsTitle(), a.openSettings, c.Theme().TextMuted)
 		})
 	})
 }
@@ -262,7 +262,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	if a.root != "" {
 		vaultName = filepath.Base(a.root)
 		if vaultName == "." || vaultName == string(filepath.Separator) {
-			vaultName = "Muse"
+			vaultName = "Tarn"
 		}
 	}
 	view := searchui.View{Availability: availability, CanChangeMode: true, VaultName: vaultName,
@@ -628,9 +628,9 @@ func activeInspectorTogglePlacement() shellui.InspectorTogglePlacement {
 // pattern as the left toggle's "Show/Hide Sidebar", not a second open marker.
 func (a *App) inspectorToggleHint() string {
 	if a.propertiesPanel != nil && a.propertiesPanel.IsOpen() {
-		return locales.PropertyHide()
+		return i18n.PropertyHide()
 	}
-	return locales.PropertyShowPanel()
+	return i18n.PropertyShowPanel()
 }
 
 // toggleInspector is the one action both placements dispatch. The properties
@@ -668,9 +668,9 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		mode, accent = uint8(appearance.Theme), appearance.AccentID
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
-	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), locales.AiSidebarShow()
+	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
 	if a.panelOpen {
-		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), locales.AiSidebarHide()
+		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
 	}
 	return shellui.Frame{
 		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
@@ -684,9 +684,9 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
-		PanelToggleLabel: locales.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
+		PanelToggleLabel: i18n.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		InspectorTogglePlacement: activeInspectorTogglePlacement(),
-		InspectorToggleLabel:     locales.PropertyPanelLabel(),
+		InspectorToggleLabel:     i18n.PropertyPanelLabel(),
 		InspectorToggleHint:      a.inspectorToggleHint(),
 		InspectorToggleIcon:      componenticons.PanelRightMark(),
 		InspectorWidth:           propertypanel.SheetWidth,
@@ -887,7 +887,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	}
 	label := path
 	if path == "" {
-		label = locales.DocumentUntitled()
+		label = i18n.DocumentUntitled()
 	} else if a.root != "" {
 		if relative, err := filepath.Rel(a.root, path); err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 			label = filepath.ToSlash(relative)
@@ -897,16 +897,16 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
 		mode = commands.ModalCommands().ModeLabel()
 	}
-	items := []string{locales.DocumentPathValue(label)}
+	items := []string{i18n.DocumentPathValue(label)}
 	// A picture has no characters or lines to count; only its path and its
 	// file's modification time are true of it.
 	if !a.imageDocumentOpen() {
 		chars := utf8.RuneCountInString(snapshot.Source)
 		lines := strings.Count(snapshot.Source, "\n") + 1
-		items = append(items, locales.DocumentCharacterLineCount(chars, lines))
+		items = append(items, i18n.DocumentCharacterLineCount(chars, lines))
 	}
 	if info, err := os.Stat(path); err == nil {
-		items = append(items, locales.DocumentModifiedAt(info.ModTime()))
+		items = append(items, i18n.DocumentModifiedAt(info.ModTime()))
 	}
 	model := noteeditor.HeaderModel{
 		Flat:       flat,
@@ -921,7 +921,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	if activeInspectorTogglePlacement() == shellui.InspectorTogglePageHeader {
 		model.InspectorToggle = func(c *ui.Context) {
 			shellui.RenderInspectorToggle(c, shellui.InspectorToggleOptions{
-				Label:   locales.PropertyPanelLabel(),
+				Label:   i18n.PropertyPanelLabel(),
 				Hint:    a.inspectorToggleHint(),
 				Icon:    componenticons.PanelRightMark(),
 				OnClick: a.toggleInspector,
@@ -987,7 +987,7 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderCopyPath:
 		if path := a.activeDocumentPath(); path != "" {
 			mygo.Clipboard.WriteText(path)
-			a.notice(locales.DocumentCopiedPath())
+			a.notice(i18n.DocumentCopiedPath())
 		}
 	}
 	a.invalidate()
@@ -1010,7 +1010,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		_, err = workflow.TryMergeExternalChanges()
 		closeConflict = err == nil
 		if err == nil {
-			a.notice(locales.DocumentExternalMerged())
+			a.notice(i18n.DocumentExternalMerged())
 		}
 	case documentdialogs.KeepCopy:
 		err = workflow.KeepCopy()
@@ -1019,7 +1019,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		err = workflow.ReloadDisk()
 		closeConflict = err == nil
 		if err == nil {
-			a.notice(locales.DocumentExternalLoaded())
+			a.notice(i18n.DocumentExternalLoaded())
 		}
 	}
 	if err != nil {

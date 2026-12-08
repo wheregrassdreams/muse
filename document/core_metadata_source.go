@@ -3,7 +3,6 @@ package document
 import (
 	"path/filepath"
 	"strings"
-
 )
 
 // CoreMetadataDocument is one detached indexed source used to build a

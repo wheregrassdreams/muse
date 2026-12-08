@@ -5,10 +5,10 @@ package shell
 // and whether the card composed at all. It is the measurement the flicker was
 // judged on, so it reads the same numbers before and after a fix.
 //
-// Run it with MUSE_INSPECTOR_MOTION_DIR set to also write the frames as PNGs
+// Run it with TARN_INSPECTOR_MOTION_DIR set to also write the frames as PNGs
 // and a per-frame CSV:
 //
-//	MUSE_INSPECTOR_MOTION_DIR=/tmp/muse-inspector-motion \
+//	TARN_INSPECTOR_MOTION_DIR=/tmp/muse-inspector-motion \
 //	  go test ./nativeui/workbench/framework/shell -run TestInspectorMotionFrames -v
 //
 // ReduceMotion is off here on purpose: the desktop's animation is the subject.
@@ -29,7 +29,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/framework/components/chrome"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/chrome"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a
@@ -140,7 +140,7 @@ func (b *inspectorMotionBench) sample(name string, step int, opening bool) bench
 	}
 	if img := b.tester.Image(); img != nil {
 		f.Ink = countInspectorInk(img)
-		if dir := os.Getenv("MUSE_INSPECTOR_MOTION_DIR"); dir != "" {
+		if dir := os.Getenv("TARN_INSPECTOR_MOTION_DIR"); dir != "" {
 			path := filepath.Join(dir, fmt.Sprintf("%s-%03d.png", name, step))
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				panic(err)
@@ -183,7 +183,7 @@ func (b *inspectorMotionBench) report(t *testing.T, name string, frames []benchF
 		t.Logf("%s step=%2d t=%4.0fms card=%v sheetX=%7.2f ink=%d",
 			name, f.Step, f.AtMS, f.CardSeen, f.SheetX, f.Ink)
 	}
-	dir := os.Getenv("MUSE_INSPECTOR_MOTION_DIR")
+	dir := os.Getenv("TARN_INSPECTOR_MOTION_DIR")
 	if dir == "" {
 		return
 	}

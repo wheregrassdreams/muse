@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
 )
 
 // previewBitmap is a 200x100 image: at 900x600 it shows at 100 %, centred at
@@ -166,7 +166,7 @@ func TestMissingImageBackdropClickStillDismisses(t *testing.T) {
 
 			// The chrome keeps its own input: the controls still zoom.
 			*actions = (*actions)[:0]
-			if err := tt.Click(locales.ImageZoomIn()); err != nil {
+			if err := tt.Click(i18n.ImageZoomIn()); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()

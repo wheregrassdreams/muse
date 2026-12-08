@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // memCache is a disk-free CacheStore for the component tests. The platform

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"muse/config"
+	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 type fakeStream struct {

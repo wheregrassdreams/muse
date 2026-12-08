@@ -2,8 +2,8 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	settingsui "muse/nativeui/workbench/features/settings"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +11,7 @@ import (
 )
 
 func TestEditorKeymapPersists(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if a.noteEditor().ModalCommands().Keymap() != "default" {
 		t.Fatal(a.noteEditor().ModalCommands().Keymap())
@@ -21,7 +21,7 @@ func TestEditorKeymapPersists(t *testing.T) {
 	if b.noteEditor().ModalCommands().Keymap() != "vim" {
 		t.Fatalf("restored %q", b.noteEditor().ModalCommands().Keymap())
 	}
-	if err := os.WriteFile(filepath.Join(os.Getenv("MUSE_CONFIG_DIR"), "editor.json"), []byte(`{"keymap":"unknown"}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(os.Getenv("TARN_CONFIG_DIR"), "editor.json"), []byte(`{"keymap":"unknown"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if got := newConfigTestApp().noteEditor().ModalCommands().Keymap(); got != "default" {
@@ -30,7 +30,7 @@ func TestEditorKeymapPersists(t *testing.T) {
 }
 
 func TestEditorKeymapSettingsUI(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -53,7 +53,7 @@ func TestEditorKeymapSettingsUI(t *testing.T) {
 }
 
 func TestSourceRevealPreferenceIsInformational(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -62,7 +62,7 @@ func TestSourceRevealPreferenceIsInformational(t *testing.T) {
 	if !tt.HasText("源码展开偏好") || !tt.HasText("当前策略暂不支持自定义") {
 		t.Fatal("settings page does not explain the current source reveal policy")
 	}
-	if _, err := os.Stat(filepath.Join(os.Getenv("MUSE_CONFIG_DIR"), "editor.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(os.Getenv("TARN_CONFIG_DIR"), "editor.json")); !os.IsNotExist(err) {
 		t.Fatalf("showing the informational row wrote editor settings: %v", err)
 	}
 }
@@ -78,9 +78,9 @@ func TestSmartTypographyDefaultsAndReload(t *testing.T) {
 		{name: "disabled", config: `{"keymap":"vim","smartTypography":false}`, want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+			t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 			if tc.config != "" {
-				if err := os.WriteFile(filepath.Join(os.Getenv("MUSE_CONFIG_DIR"), "editor.json"), []byte(tc.config), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(os.Getenv("TARN_CONFIG_DIR"), "editor.json"), []byte(tc.config), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -93,7 +93,7 @@ func TestSmartTypographyDefaultsAndReload(t *testing.T) {
 }
 
 func TestSmartTypographyAndKeymapSaveTogether(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.setEditorKeymap("vim")
 	a.setSmartTypography(false)
@@ -114,7 +114,7 @@ func TestSmartTypographyAndKeymapSaveTogether(t *testing.T) {
 }
 
 func TestSmartTypographySettingsToggle(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.AppearancePage)
@@ -141,7 +141,7 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 }
 
 func TestVimBlockWalkDefaultsToLinesAndPersists(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if got := a.vimBlockWalk(); got != settingsui.BlockWalkLines ||
 		a.noteEditor().PresentationCommands().Settings().VimBlockWalk != settingsui.BlockWalkLines {
@@ -162,7 +162,7 @@ func TestVimBlockWalkDefaultsToLinesAndPersists(t *testing.T) {
 }
 
 func TestHeadingMarkerRevealDefaultsOffAndPersists(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if a.headingMarkerReveal() || a.noteEditor().PresentationCommands().Settings().HeadingMarkerReveal {
 		t.Fatal("heading marker reveal preference should default off")
@@ -179,7 +179,7 @@ func TestHeadingMarkerRevealDefaultsOffAndPersists(t *testing.T) {
 }
 
 func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -197,7 +197,7 @@ func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
 }
 
 func TestVimBlockWalkSettingsToggle(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -224,7 +224,7 @@ func TestVimBlockWalkSettingsToggle(t *testing.T) {
 }
 
 func TestCursorSettingsDefaultOffAndPersist(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if a.cursorFade() || a.smoothCursor() || a.hideMouseCursor() || a.mouseCursorHidden || a.editorOptions().CursorFade || a.editorOptions().SmoothCursor {
 		t.Fatal("cursor effects should default off")
@@ -246,7 +246,7 @@ func TestCursorSettingsDefaultOffAndPersist(t *testing.T) {
 }
 
 func TestSearchMatchPulseSettingDefaultAndPersist(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if a.searchMatchPulse() || a.editorOptions().SearchMatchPulse || a.noteEditor().PresentationCommands().Settings().SearchMatchPulse {
 		t.Fatal("search match pulse should default off")
@@ -266,7 +266,7 @@ func TestSearchMatchPulseSettingDefaultAndPersist(t *testing.T) {
 }
 
 func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -284,7 +284,7 @@ func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
 }
 
 func TestVimYankFlashSettingDefaultAndPersist(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	if a.vimYankFlash() || a.editorOptions().VimYankFlash || a.noteEditor().PresentationCommands().Settings().VimYankFlash {
 		t.Fatal("Vim yank flash should default off")
@@ -305,7 +305,7 @@ func TestVimYankFlashSettingDefaultAndPersist(t *testing.T) {
 }
 
 func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)
@@ -333,7 +333,7 @@ func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
 }
 
 func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.setEditorKeymap("vim")
 	a.openSettings()
@@ -347,7 +347,7 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 	}{
 		{"光标淡入淡出开关", func() bool { return a.cursorFade() }, func() bool { return a.noteEditor().PresentationCommands().Settings().CursorFade }},
 		{"平滑光标开关", func() bool { return a.smoothCursor() }, func() bool { return a.noteEditor().PresentationCommands().Settings().SmoothCursor }},
-		{locales.SettingsHideMouseCursor(), func() bool { return a.hideMouseCursor() }, func() bool { return a.hideMouseCursor() }},
+		{i18n.SettingsHideMouseCursor(), func() bool { return a.hideMouseCursor() }, func() bool { return a.hideMouseCursor() }},
 	} {
 		if err := tt.Click(tc.label); err != nil {
 			t.Fatal(err)
@@ -360,7 +360,7 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 			(tc.label == "平滑光标开关" && (saved.SmoothCursor == nil || !*saved.SmoothCursor)) {
 			t.Fatalf("%s was not persisted", tc.label)
 		}
-		if tc.label == locales.SettingsHideMouseCursor() && (saved.HideMouseCursor == nil || !*saved.HideMouseCursor) {
+		if tc.label == i18n.SettingsHideMouseCursor() && (saved.HideMouseCursor == nil || !*saved.HideMouseCursor) {
 			t.Fatalf("%s was not persisted", tc.label)
 		}
 		tt.Frame()
@@ -368,7 +368,7 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 }
 
 func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.setHideMouseCursor(true)
 	tt := ui.NewTester(a.View, 1200, 800)
@@ -405,7 +405,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 }
 
 func TestEditorSettingsHideModeSpecificRows(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
 	a.settingsPanel.SetPage(settingsui.EditorPage)

@@ -6,14 +6,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	doctypes "muse/document/types"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	keycapui "muse/nativeui/workbench/framework/components/keycap"
-	"muse/nativeui/workbench/framework/components/scroll"
-	"muse/nativeui/workbench/framework/components/thumbnail"
-	"muse/nativeui/workbench/framework/wheelscope"
-	"muse/theme"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // LinkTargetState reports whether a wiki target resolves in the current vault
@@ -58,7 +58,7 @@ func Render(c *ui.Context, state Frame, dispatch func(Action)) {
 			Padding(picker.padding).Gap(0).Radius(picker.panelRadius).
 			Background(theme.Paper(t.Dark)).Border(picker.border, theme.PaperBorder(t.Dark)).
 			Shadow(0, 10, 28, -5, ui.RGBA(0, 0, 0, shadowAlpha(t.Dark))).
-			Opacity(alpha).Clip().Label(locales.EditorWikiLinkSuggestions())
+			Opacity(alpha).Clip().Label(i18n.EditorWikiLinkSuggestions())
 		panel.Children(func() {
 			inner = renderRows(c, state, rows, t, dispatch).Bounds()
 			if hintVisible(state.bounds.H, rows) {
@@ -134,7 +134,7 @@ func suggestionRow(c *ui.Context, state Frame, i int, item Suggestion, t *ui.The
 	row := ui.ButtonBase(c).Height(picker.rowH).FillWidth().Shrink(0).
 		Radius(picker.rowRadius).Padding(0, picker.rowPadX).Gap(picker.indicatorGap).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
-		Label(locales.EditorLinkSuggestionLabel(item.Target))
+		Label(i18n.EditorLinkSuggestionLabel(item.Target))
 	// Selection is the neutral row token, the same value the search pane's
 	// selected result uses. Hover moves the selection, so there is one
 	// highlight rather than a wash and a hover stacked on it. Accent stays
@@ -209,11 +209,11 @@ func createRow(c *ui.Context, state Frame, dispatch func(Action)) {
 		Radius(picker.rowRadius).Background(theme.RowSelected(c.Theme().Dark)).
 		Padding(0, picker.rowPadX, 0, picker.rowPadX+picker.indicatorSize+picker.indicatorGap).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).
-		Label(locales.EditorLinkSuggestionCreate(target))
+		Label(i18n.EditorLinkSuggestionCreate(target))
 	row.Children(func() {
 		// An action with no conventional icon is text, and the text says
 		// exactly what the press does (§24c).
-		ui.Text(c, locales.EditorLinkSuggestionCreate(target)).
+		ui.Text(c, i18n.EditorLinkSuggestionCreate(target)).
 			FontSize(picker.titleSize).FontWeight(picker.titleWeight).TextColor(c.Theme().Text).
 			SingleLine().Ellipsis("…")
 	})
@@ -241,13 +241,13 @@ func renderHints(c *ui.Context, t *ui.Theme) {
 		group(func() {
 			keycapui.Draw(c, "↑", t.Surface, t.TextMuted)
 			keycapui.Draw(c, "↓", t.Surface, t.TextMuted)
-		}, locales.EditorLinkSuggestionMove())
+		}, i18n.EditorLinkSuggestionMove())
 		group(func() {
 			keycapui.Draw(c, "↵", t.Surface, t.TextMuted)
-		}, locales.EditorLinkSuggestionInsert())
+		}, i18n.EditorLinkSuggestionInsert())
 		group(func() {
 			keycapui.Draw(c, "Esc", t.Surface, t.TextMuted)
-		}, locales.EditorLinkSuggestionClose())
+		}, i18n.EditorLinkSuggestionClose())
 	})
 }
 

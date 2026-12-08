@@ -6,7 +6,7 @@ import (
 	"errors"
 	"sync"
 
-	"muse/vault/links"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // LinkProjection is the narrow index view required to rebuild and refresh the

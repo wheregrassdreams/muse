@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"muse/nativeui/workbench/framework/dragghost"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
 )
 
 // previewFrame is one table at a fixed origin: four cells across, three rows

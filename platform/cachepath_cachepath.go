@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	// RootEnv overrides the complete Muse cache root. Tests should set this to
+	// RootEnv overrides the complete Tarn cache root. Tests should set this to
 	// a dedicated temporary directory so no test data reaches a user cache.
-	RootEnv = "MUSE_CACHE_DIR"
+	RootEnv = "TARN_CACHE_DIR"
 	appDir  = "muse"
 )
 

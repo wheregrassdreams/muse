@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/workbench/features/editor/feedback"
-	"muse/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // caretPaintAlphaAt paints a frame and returns the opacity the caret was

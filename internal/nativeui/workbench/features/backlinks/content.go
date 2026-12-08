@@ -3,9 +3,9 @@ package backlinks
 
 import (
 	"github.com/egoist/mygo/ui"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	"muse/vault/links"
+	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // ActionKind is one typed request from the surface to the host.

@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/picker"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 var (
@@ -82,9 +82,9 @@ func typeLabel(target string) string {
 	case strings.HasSuffix(lower, ".png"), strings.HasSuffix(lower, ".jpg"),
 		strings.HasSuffix(lower, ".jpeg"), strings.HasSuffix(lower, ".webp"),
 		strings.HasSuffix(lower, ".gif"), strings.HasSuffix(lower, ".svg"):
-		return locales.SearchTypeImage()
+		return i18n.SearchTypeImage()
 	default:
-		return locales.SearchTypeFile()
+		return i18n.SearchTypeFile()
 	}
 }
 

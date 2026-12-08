@@ -20,7 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/navigation"
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 func stressTester(e *Editor) *ui.Tester {
@@ -74,7 +74,7 @@ func stressImagesSized(dir string, count, width, height int) string {
 // asynchronous data-URL decoding, and retained source memory.
 func stressBase64MarkdownFixture(b *testing.B, payloadBytes int) (string, string) {
 	b.Helper()
-	if path := os.Getenv("MUSE_STRESS_BASE64_PATH"); path != "" {
+	if path := os.Getenv("TARN_STRESS_BASE64_PATH"); path != "" {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			b.Fatal(err)
@@ -258,7 +258,7 @@ func reportHeap(b *testing.B, baseline, peak uint64) {
 
 func writeStressHeapProfile(b *testing.B) {
 	b.Helper()
-	path := os.Getenv("MUSE_STRESS_HEAP_PROFILE")
+	path := os.Getenv("TARN_STRESS_HEAP_PROFILE")
 	if path == "" {
 		return
 	}
@@ -278,7 +278,7 @@ func writeStressHeapProfile(b *testing.B) {
 
 func writeStressGoroutineProfile(b *testing.B) {
 	b.Helper()
-	path := os.Getenv("MUSE_STRESS_GOROUTINE_PROFILE")
+	path := os.Getenv("TARN_STRESS_GOROUTINE_PROFILE")
 	if path == "" {
 		return
 	}
@@ -309,7 +309,7 @@ func BenchmarkStressFirstFrame(b *testing.B) {
 		{"math-diagram", stressContent("math-diagram", 300)},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
-			if os.Getenv("MUSE_STRESS_WARM_TEXTNAV") == "1" {
+			if os.Getenv("TARN_STRESS_WARM_TEXTNAV") == "1" {
 				if err := navigation.WarmUp(); err != nil {
 					b.Fatal(err)
 				}
@@ -328,7 +328,7 @@ func BenchmarkStressFirstFrame(b *testing.B) {
 				start := time.Now()
 				newStart := time.Now()
 				opts := Options{FontSize: 16}
-				if os.Getenv("MUSE_STRESS_DISABLE_SMART_TYPOGRAPHY") == "1" {
+				if os.Getenv("TARN_STRESS_DISABLE_SMART_TYPOGRAPHY") == "1" {
 					opts.DisableSmartTypography = true
 				}
 				e := New(tc.src, opts)
@@ -378,15 +378,15 @@ func BenchmarkStressFirstFrame(b *testing.B) {
 
 // BenchmarkStressBase64FirstFrame is intentionally run with -benchtime=1x:
 // one sample is prepared once on disk and reused, with no extra copies left
-// on disk. MUSE_STRESS_BASE64_BYTES can increase the payload for local stress
+// on disk. TARN_STRESS_BASE64_BYTES can increase the payload for local stress
 // runs; the default remains a 32 MiB pasted image.
 func BenchmarkStressBase64FirstFrame(b *testing.B) {
 	payloadBytes := 32 << 20
-	if raw := os.Getenv("MUSE_STRESS_BASE64_BYTES"); raw != "" {
+	if raw := os.Getenv("TARN_STRESS_BASE64_BYTES"); raw != "" {
 		var err error
 		payloadBytes, err = strconv.Atoi(raw)
 		if err != nil || payloadBytes <= 0 {
-			b.Fatalf("MUSE_STRESS_BASE64_BYTES must be a positive byte count, got %q", raw)
+			b.Fatalf("TARN_STRESS_BASE64_BYTES must be a positive byte count, got %q", raw)
 		}
 	}
 	baseline := heapBaseline()
@@ -530,7 +530,7 @@ func BenchmarkStressScrollFrames(b *testing.B) {
 // BenchmarkStressProseScrollFrames measures full-range scroll jumps through
 // a 10MiB note with many short paragraphs and editable blank lines.
 func BenchmarkStressProseScrollFrames(b *testing.B) {
-	if os.Getenv("MUSE_STRESS_WARM_TEXTNAV") == "1" {
+	if os.Getenv("TARN_STRESS_WARM_TEXTNAV") == "1" {
 		if err := navigation.WarmUp(); err != nil {
 			b.Fatal(err)
 		}

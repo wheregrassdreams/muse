@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestHostKeepsNavigationLocalAndRoutesTypedPreferenceRequests(t *testing.T) {
@@ -39,10 +39,10 @@ func TestHostRendersSnapshotAndRoutesViewActionsThroughPorts(t *testing.T) {
 	host.OpenAt(AppearancePage)
 	tester := ui.NewTester(func(c *ui.Context) { host.RenderDialog(c) }, 820, 620)
 	tester.Frame()
-	if !tester.HasText(locales.SettingsAppearance()) {
+	if !tester.HasText(i18n.SettingsAppearance()) {
 		t.Fatal("host did not render the feature-owned settings dialog")
 	}
-	if err := tester.Click(locales.ThemeDark()); err != nil {
+	if err := tester.Click(i18n.ThemeDark()); err != nil {
 		t.Fatal(err)
 	}
 	if len(received) != 1 || received[0].Kind != ThemeChanged || received[0].Theme != ThemeDark {

@@ -14,8 +14,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	vaultmigration "muse/vault/migration"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	vaultmigration "github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 const recoveryJournalID = "20260101T000000.000000000Z-recovery"
@@ -236,7 +236,7 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 	if a.noteEditor().Snapshot().Dirty {
 		t.Fatal("the reloaded note kept a dirty marker")
 	}
-	if !strings.Contains(a.status, locales.TypeRenameRecoveryRolledBack(1)) {
+	if !strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
 		t.Fatalf("notice = %q, want the rolled-back recovery", a.status)
 	}
 	waitDocument(t, tt, func() bool {
@@ -285,7 +285,7 @@ func TestTypeRenameRecoveryCompletesAPendingRegistryMove(t *testing.T) {
 	})
 
 	waitRecoveryFinished(t, tt, a)
-	if !strings.Contains(a.status, locales.TypeRenameRecoveryCompleted(1)) {
+	if !strings.Contains(a.status, i18n.TypeRenameRecoveryCompleted(1)) {
 		t.Fatalf("notice = %q, want the completed recovery", a.status)
 	}
 	for rel, source := range notes {
@@ -353,8 +353,8 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 	// This test app has no workspace repository, so startup reports that;
 	// only a recovery notice must be absent.
 	for _, notice := range []string{
-		locales.TypeRenameRecoveryCompleted(1),
-		locales.TypeRenameRecoveryRolledBack(1),
+		i18n.TypeRenameRecoveryCompleted(1),
+		i18n.TypeRenameRecoveryRolledBack(1),
 	} {
 		if strings.Contains(second.status, notice) {
 			t.Fatalf("the second startup reported %q", second.status)
@@ -395,12 +395,12 @@ func TestTypeRenameRecoveryPaintsWhileTheJournalIsUnresolved(t *testing.T) {
 	if len(tt.Texts()) == 0 {
 		t.Fatal("the frame painted nothing while recovery ran")
 	}
-	if strings.Contains(a.status, locales.TypeRenameRecoveryRolledBack(1)) {
+	if strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
 		t.Fatalf("the notice arrived before recovery finished: %q", a.status)
 	}
 	close(release)
 	waitRecoveryFinished(t, tt, a)
-	if !strings.Contains(a.status, locales.TypeRenameRecoveryRolledBack(1)) {
+	if !strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
 		t.Fatalf("notice = %q, want the rolled-back recovery", a.status)
 	}
 }
@@ -427,7 +427,7 @@ func TestTypeRenameRecoveryConflictLeavesTheJournalOpen(t *testing.T) {
 	if journal.State != vaultmigration.StateFailed || journal.Error == "" {
 		t.Fatalf("journal = %q (%q), want a non-terminal failure", journal.State, journal.Error)
 	}
-	want := locales.TypeRenameRecoveryJournalFailed(recoveryJournalID, journal.Error)
+	want := i18n.TypeRenameRecoveryJournalFailed(recoveryJournalID, journal.Error)
 	if a.status != want {
 		t.Fatalf("notice = %q, want %q", a.status, want)
 	}

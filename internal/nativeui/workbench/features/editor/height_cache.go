@@ -3,7 +3,7 @@ package editor
 import (
 	"hash/fnv"
 
-	"muse/internal/cache"
+	"github.com/wheregrassdreams/tarn/internal/cache"
 )
 
 // A block's height, once measured at a width, is remembered. The layout still

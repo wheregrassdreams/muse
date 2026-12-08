@@ -3,7 +3,7 @@ package editor
 import (
 	"fmt"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"path/filepath"
 	"strings"
 )
@@ -36,7 +36,7 @@ func (e *Editor) wikiNoteObject(target string, width float32) *object {
 	}
 	if containsEmbedPath(stack, path) {
 		return &object{
-			embedBlocked: locales.EditorCircularEmbedBlocked(filepath.Base(path)),
+			embedBlocked: i18n.EditorCircularEmbedBlocked(filepath.Base(path)),
 			w:            max(width, 80),
 			h:            e.lk.size * 2.4,
 			block:        true,

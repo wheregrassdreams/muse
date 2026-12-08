@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 func controllerOptions(manager *hosting.Manager) ControllerOptions {
@@ -86,7 +86,7 @@ func TestControllerCopiesTheSnapshotAndEscClosesTheHostedPreview(t *testing.T) {
 		manager.Render(c, hosting.HostID("main"), hosting.ModalOverlay)
 	}, tableWindowW, tableWindowH)
 	tester.Frame()
-	if !tester.HasText(locales.TablePreviewTitle()) {
+	if !tester.HasText(i18n.TablePreviewTitle()) {
 		t.Fatalf("hosted preview texts = %q", tester.Texts())
 	}
 	tester.Key(0, ui.KeyEscape)

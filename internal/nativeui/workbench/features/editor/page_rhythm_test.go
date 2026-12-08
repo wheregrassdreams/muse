@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	propertypanel "muse/nativeui/workbench/features/properties"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 // testChromeInset stands in for the app's editorHeaderH: the strip of window

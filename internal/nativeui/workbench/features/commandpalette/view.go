@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/search/quickopen"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/search/quickopen"
 )
 
 type CommandID string
@@ -147,13 +147,13 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			Shadow(0, 12, 32, -6, ui.RGBA(0, 0, 0, 0.28)).
 			Padding(10).Gap(8).Children(func() {
 			query := model.Query
-			ui.TextInput(c, &query).Placeholder(locales.CommandPalettePlaceholder()).Label(locales.CommandPaletteTitle()).
+			ui.TextInput(c, &query).Placeholder(i18n.CommandPalettePlaceholder()).Label(i18n.CommandPaletteTitle()).
 				AutoFocus().OnSubmit(func() { dispatchAction(dispatch, executeSelected(model.Commands, selected)) })
 			if query != model.Query {
 				dispatchAction(dispatch, Action{Kind: QueryChanged, Query: query})
 			}
 			if len(model.Commands) == 0 {
-				ui.Text(c, locales.CommandPaletteNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+				ui.Text(c, i18n.CommandPaletteNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
 				return
 			}
 			limit := min(len(model.Commands), 12)
@@ -178,7 +178,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				row.OnClick(func() { dispatchAction(dispatch, Action{Kind: Execute, ID: command.ID}) })
 			}
 			ui.Row(c).Height(18).Padding(0, 2).Children(func() {
-				ui.Text(c, locales.CommandPaletteCount(len(model.Commands))).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, i18n.CommandPaletteCount(len(model.Commands))).FontSize(10).TextColor(t.TextMuted)
 			})
 		})
 	})

@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	domain "muse/workspace"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	domain "github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 const MainHost hosting.HostID = "main"

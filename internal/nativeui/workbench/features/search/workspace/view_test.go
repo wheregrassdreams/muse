@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 func TestRenderRecentClickEmitsOpenRecent(t *testing.T) {
@@ -20,7 +20,7 @@ func TestRenderRecentClickEmitsOpenRecent(t *testing.T) {
 		render(c, &state, view, func(action Action) { actions = append(actions, action) })
 	}, 900, 700)
 	tester.Frame()
-	if !tester.HasText("Recent note") || !tester.HasText(locales.SearchSectionRecent()) {
+	if !tester.HasText("Recent note") || !tester.HasText(i18n.SearchSectionRecent()) {
 		t.Fatalf("recent view missing content: %q", tester.Texts())
 	}
 	if err := tester.Click("Recent note"); err != nil {
@@ -47,7 +47,7 @@ func TestRenderQueryModeAndResultActions(t *testing.T) {
 	if !tester.HasText("Target note") || !tester.HasText("Markdown") {
 		t.Fatalf("result view missing: %q", tester.Texts())
 	}
-	if err := tester.Click(locales.WorkspaceSearchLiteral()); err != nil {
+	if err := tester.Click(i18n.WorkspaceSearchLiteral()); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastAction(t, actions); got.Kind != ModeChanged || got.Mode != Literal {
@@ -98,10 +98,10 @@ func TestRenderAvailabilityAndModePresentation(t *testing.T) {
 	view := View{Availability: IndexBuilding}
 	tester := ui.NewTester(func(c *ui.Context) { render(c, &state, view, nil) }, 1200, 900)
 	tester.Frame()
-	if !tester.HasText(locales.VaultIndexBuilding()) {
+	if !tester.HasText(i18n.VaultIndexBuilding()) {
 		t.Fatalf("index building state missing: %q", tester.Texts())
 	}
-	if !tester.HasText(locales.SearchKeyNavigate()) || !tester.HasText(locales.SearchKeyClose()) {
+	if !tester.HasText(i18n.SearchKeyNavigate()) || !tester.HasText(i18n.SearchKeyClose()) {
 		t.Fatalf("keyboard help missing: %q", tester.Texts())
 	}
 }
@@ -462,7 +462,7 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 			if !st.inputFocus.Focused(ctx) {
 				t.Fatal("the query field does not hold the focus on the pane's first frame")
 			}
-			if _, hint := tt.Find(locales.SearchFieldPlaceholder()); hint {
+			if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
 				t.Fatalf("the hint is still painted over the focused field: %q", tt.Texts())
 			}
 			// The caret sits on the field's leading edge, above the empty
@@ -496,7 +496,7 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 			if !st.inputFocus.Focused(ctx) {
 				t.Fatal("the open animation moved the focus away from the field")
 			}
-			if _, hint := tt.Find(locales.SearchFieldPlaceholder()); hint {
+			if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
 				t.Fatalf("the hint came back while the field had the focus: %q", tt.Texts())
 			}
 		})

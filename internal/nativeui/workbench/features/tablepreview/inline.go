@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"muse/markdown"
+	"github.com/wheregrassdreams/tarn/internal/markdown"
 )
 
 // The preview's inline vocabulary reuses the editor's document parser rather

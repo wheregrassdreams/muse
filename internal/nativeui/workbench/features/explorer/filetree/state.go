@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // state owns transient file-tree presentation state. The catalog and all
@@ -141,11 +141,11 @@ const (
 func (d DragOperationDisplay) Label() string {
 	switch d.Kind {
 	case DragOperationMoveToFolder:
-		return locales.FilesMoveItemToFolder(d.TargetLabel)
+		return i18n.FilesMoveItemToFolder(d.TargetLabel)
 	case DragOperationMoveToTrash:
-		return locales.FilesMoveToTrash()
+		return i18n.FilesMoveToTrash()
 	case DragOperationInsertIntoEditor:
-		return locales.FilesInsertIntoEditor()
+		return i18n.FilesInsertIntoEditor()
 	default:
 		return ""
 	}

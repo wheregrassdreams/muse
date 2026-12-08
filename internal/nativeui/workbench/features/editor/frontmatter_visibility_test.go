@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"muse/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 // TestHiddenFrontmatterRendersLikeTheBodyAlone: hiding the metadata must leave

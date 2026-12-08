@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	pickerui "muse/nativeui/workbench/framework/components/picker"
-	"muse/theme"
-	"muse/vault/links"
+	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // TestSelectedBacklinkWearsTheRowToken pins the list to the app's one row

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // ink reports whether anything is painted inside r.
@@ -38,13 +38,13 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 	if tbl == nil {
 		t.Fatal("the source made no table")
 	}
-	if _, ok := h.tt.Find(locales.EditorSourceAction()); ok {
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
 		t.Fatal("the control is drawn before the pointer is on the block")
 	}
 	// The pointer on the block shows its tools.
 	h.tt.Move(h.e.colX+40, tbl.y+20-h.e.scroll.Y)
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the control is not drawn while the pointer is on the block; texts=%v", h.tt.Texts())
 	}
@@ -64,7 +64,7 @@ func TestASourceControlShowsABlockAsMarkdown(t *testing.T) {
 		}
 	}
 	// And back again, from the row that stays on the source view.
-	action, ok = h.tt.Find(locales.EditorSourceAction())
+	action, ok = h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatal("the source view has no source control")
 	}
@@ -96,7 +96,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 	if h.e.hoverBlock != tbl.lineStart {
 		t.Fatalf("hoverBlock = %d, want the table at %d", h.e.hoverBlock, tbl.lineStart)
 	}
-	action, ok := h.tt.Find(locales.EditorSourceAction())
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
 	if !ok {
 		t.Fatal("the control is not drawn while the pointer is on the block")
 	}
@@ -105,7 +105,7 @@ func TestTheControlGoesWithThePointer(t *testing.T) {
 	if h.e.hoverBlock != -1 {
 		t.Fatalf("hoverBlock = %d, want none", h.e.hoverBlock)
 	}
-	if _, ok := h.tt.Find(locales.EditorSourceAction()); ok {
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
 		t.Fatal("the control stayed after the pointer left the block")
 	}
 	if ink(h, action) {

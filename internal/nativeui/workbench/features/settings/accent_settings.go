@@ -1,25 +1,25 @@
 package settings
 
 import (
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // LocalizedAccentName projects the display label for an accent preset.
 func LocalizedAccentName(id string) string {
 	switch id {
 	case "orange":
-		return locales.AccentOrange()
+		return i18n.AccentOrange()
 	case "yellow":
-		return locales.AccentYellow()
+		return i18n.AccentYellow()
 	case "green":
-		return locales.AccentGreen()
+		return i18n.AccentGreen()
 	case "blue":
-		return locales.AccentBlue()
+		return i18n.AccentBlue()
 	case "purple":
-		return locales.AccentPurple()
+		return i18n.AccentPurple()
 	case "pink":
-		return locales.AccentPink()
+		return i18n.AccentPink()
 	default:
-		return locales.AccentRed()
+		return i18n.AccentRed()
 	}
 }

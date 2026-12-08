@@ -49,7 +49,7 @@ type TextEdit struct {
 type TextDocumentItem struct {
 	URI  string `json:"uri"`
 	Lang string `json:"languageId"`
- Ver  int    `json:"version"`
+	Ver  int    `json:"version"`
 	Text string `json:"text"`
 }
 type TextDocumentIdentifier struct {

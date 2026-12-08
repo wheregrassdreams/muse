@@ -10,16 +10,16 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/grip"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	scrollui "muse/nativeui/workbench/framework/components/scroll"
-	"muse/nativeui/workbench/framework/dnd"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/previewcard"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // Mode is the presentation of a collection's notes.
@@ -654,22 +654,22 @@ func listView(c *ui.Context, cards []Card, dark bool, moveFolders func() []strin
 // show the same note, so they offer the same ways into it.
 func cardMenu(b ui.Element, card Card, moveFolders func() []string, dispatch func(Action)) {
 	b.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.CommonOpen()).Chosen() {
+		if m.Item(i18n.CommonOpen()).Chosen() {
 			emit(dispatch, Action{Kind: OpenNote, Path: card.Path})
 		}
 		moveToMenu(m, card.Path, moveFolders, dispatch)
-		if m.Item(locales.CommonRevealInSidebar()).Chosen() {
+		if m.Item(i18n.CommonRevealInSidebar()).Chosen() {
 			emit(dispatch, Action{Kind: Reveal, Path: card.Path})
 		}
-		if m.Item(locales.CommonCopyLink()).Chosen() {
+		if m.Item(i18n.CommonCopyLink()).Chosen() {
 			emit(dispatch, Action{Kind: CopyLink, Path: card.Path, Label: card.Title})
 		}
-		if m.Item(locales.DocumentCopyPathMenu()).Chosen() {
+		if m.Item(i18n.DocumentCopyPathMenu()).Chosen() {
 			emit(dispatch, Action{Kind: CopyPath, Path: card.Path})
 		}
 		// The last item takes the card away, so nothing follows it.
 		m.Separator()
-		if m.Item(locales.CommonMoveToTrash()).Danger().Chosen() {
+		if m.Item(i18n.CommonMoveToTrash()).Danger().Chosen() {
 			emit(dispatch, Action{Kind: Trash, Path: card.Path})
 		}
 	})
@@ -708,11 +708,11 @@ func moveToMenu(m *ui.Menu, notePath string, moveFolders func() []string, dispat
 	if len(targets) == 0 {
 		return
 	}
-	m.Submenu(locales.CommonMoveTo(), func(sub *ui.Menu) {
+	m.Submenu(i18n.CommonMoveTo(), func(sub *ui.Menu) {
 		for _, target := range targets {
 			label := target
 			if target == "" {
-				label = locales.CommonVaultRoot()
+				label = i18n.CommonVaultRoot()
 			}
 			item := sub.Item(label).Disabled(target == parent)
 			if item.Chosen() && target != parent {

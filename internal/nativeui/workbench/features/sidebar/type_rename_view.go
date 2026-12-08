@@ -3,7 +3,7 @@ package sidebar
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TypeRenameEverywhereModel is the "rename this type everywhere" dialog's
@@ -67,24 +67,24 @@ func RenderTypeRenameEverywhere(c *ui.Context, model TypeRenameEverywhereModel, 
 	ui.Modal(c, &open, func() {
 		t := c.Theme()
 		ui.Column(c).Width(480).Padding(20).Gap(12).Background(t.Background).Radius(12).Children(func() {
-			ui.Text(c, locales.TypeRenameEverywhereTitle()).FontWeight(700)
+			ui.Text(c, i18n.TypeRenameEverywhereTitle()).FontWeight(700)
 			ui.Text(c, model.OldLabel).FontSize(12).TextColor(t.TextMuted)
 			switch {
 			case model.Checking:
-				ui.Text(c, locales.TypeRenameEverywhereChecking()).Wrap()
+				ui.Text(c, i18n.TypeRenameEverywhereChecking()).Wrap()
 			case model.Error != "":
 				ui.Text(c, model.Error).Wrap().TextColor(t.Danger)
 			case model.Running:
-				ui.Text(c, locales.TypeRenameEverywhereRunning()).Wrap()
+				ui.Text(c, i18n.TypeRenameEverywhereRunning()).Wrap()
 				ui.Text(c, typeRenameProgress(model)).FontSize(12).TextColor(t.TextMuted)
 			case model.Result != "":
 				ui.Text(c, model.Result).Wrap()
 			case model.Count == 0:
-				ui.Text(c, locales.TypeRenameEverywhereNoReferences()).Wrap()
+				ui.Text(c, i18n.TypeRenameEverywhereNoReferences()).Wrap()
 			default:
-				ui.Text(c, locales.TypeRenameEverywhereCount(model.Count)).Wrap()
+				ui.Text(c, i18n.TypeRenameEverywhereCount(model.Count)).Wrap()
 				draft := model.NewName
-				ui.TextInput(c.Key("type-rename-everywhere-field"), &draft).FillWidth().Label(locales.TypeRenameEverywhereNewName()).
+				ui.TextInput(c.Key("type-rename-everywhere-field"), &draft).FillWidth().Label(i18n.TypeRenameEverywhereNewName()).
 					Placeholder(model.OldLabel).AutoFocus().OnSubmit(func() {
 					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: draft})
 				})
@@ -97,24 +97,24 @@ func RenderTypeRenameEverywhere(c *ui.Context, model TypeRenameEverywhereModel, 
 				switch {
 				case model.Checking:
 				case model.Running:
-					if ui.Button(c, locales.TypeRenameEverywhereCancelRun()).Clicked() {
+					if ui.Button(c, i18n.TypeRenameEverywhereCancelRun()).Clicked() {
 						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereCancelRun})
 					}
 				case model.Error != "":
 				case model.Result != "":
-					if model.UndoAvailable && ui.Button(c, locales.TypeRenameUndo()).Clicked() {
+					if model.UndoAvailable && ui.Button(c, i18n.TypeRenameUndo()).Clicked() {
 						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereUndo})
 					}
 				case model.Count == 0:
-					if ui.Button(c, locales.TypeRenameEverywhereDisplayOnly()).Clicked() {
+					if ui.Button(c, i18n.TypeRenameEverywhereDisplayOnly()).Clicked() {
 						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDisplayOnly})
 					}
 				default:
-					if ui.Button(c, locales.TypeRenameEverywhereConfirm()).Clicked() {
+					if ui.Button(c, i18n.TypeRenameEverywhereConfirm()).Clicked() {
 						dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereConfirm, Name: model.NewName})
 					}
 				}
-				if !model.Running && ui.Button(c, locales.CommonClose()).Clicked() {
+				if !model.Running && ui.Button(c, i18n.CommonClose()).Clicked() {
 					dispatch(TypeRenameEverywhereAction{Kind: TypeRenameEverywhereDismiss})
 				}
 			})
@@ -126,5 +126,5 @@ func RenderTypeRenameEverywhere(c *ui.Context, model TypeRenameEverywhereModel, 
 }
 
 func typeRenameProgress(model TypeRenameEverywhereModel) string {
-	return locales.TypeRenameEverywhereProgress(model.Done, model.Total)
+	return i18n.TypeRenameEverywhereProgress(model.Done, model.Total)
 }

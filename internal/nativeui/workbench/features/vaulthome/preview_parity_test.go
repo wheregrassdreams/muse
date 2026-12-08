@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/nativeui/workbench/features/linkpreview"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 )
 
 // TestGridCardAndLinkPreviewShareTheirCard is the surfaces' contract: the
@@ -80,7 +80,7 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 
 	// The chrome that differs: the popover is placed beside its trigger and
 	// the card inside it starts at the popover's inset.
-	box, ok := popover.Find(locales.LinkPreviewTitle())
+	box, ok := popover.Find(i18n.LinkPreviewTitle())
 	if !ok {
 		t.Fatal("popover chrome is missing")
 	}

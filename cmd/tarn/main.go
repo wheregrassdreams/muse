@@ -10,9 +10,9 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"muse/app"
-	"muse/nativeui"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/boot"
+	"github.com/wheregrassdreams/tarn/internal/nativeui"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func main() {

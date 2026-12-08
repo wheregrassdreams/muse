@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/nativeui/internal/scrollcheck"
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 // TestPickerBarOnlyWhileScrolling pins the icon picker to the app's one

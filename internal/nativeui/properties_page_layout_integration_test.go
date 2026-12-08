@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/document/frontmatter"
-	"muse/locales"
-	propertypanel "muse/nativeui/workbench/features/properties"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 const referencePage = "---\ntitle: Legacy title kept in YAML\ntype: Note\ntags: [图形学]\ncreated: 2026-06-22T23:58:00+08:00\nmodified: 2026-11-12T11:05:00+08:00\ncreated_by: Zane\nlinks: internal-data\n---\n" +
@@ -27,7 +27,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+			t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 			a := New()
 			root := t.TempDir()
 			notePath := filepath.Join(root, "Bresenham.md")
@@ -56,7 +56,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Frame()
-			for _, value := range []string{locales.PropertyTitle(), locales.PropertyTypeFieldLabel(), locales.PropertyDefaultNoteType(), locales.PropertyViewBacklinks(), locales.PropertyTagsFieldLabel(), "图形学", locales.PropertyCreationDate()} {
+			for _, value := range []string{i18n.PropertyTitle(), i18n.PropertyTypeFieldLabel(), i18n.PropertyDefaultNoteType(), i18n.PropertyViewBacklinks(), i18n.PropertyTagsFieldLabel(), "图形学", i18n.PropertyCreationDate()} {
 				if !tt.HasText(value) {
 					t.Errorf("page inspector lost %q", value)
 				}
@@ -64,13 +64,13 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			if tt.HasText("Object type") || tt.HasText("Legacy title kept") || tt.HasText("created_by") || tt.HasText("internal-data") {
 				t.Fatal("page exposed retired title or omitted reference properties")
 			}
-			if tt.HasText(locales.PropertyModifiedDate()) || tt.HasText(locales.PropertyLastOpenedDate()) {
+			if tt.HasText(i18n.PropertyModifiedDate()) || tt.HasText(i18n.PropertyLastOpenedDate()) {
 				t.Fatal("secondary properties should start collapsed")
 			}
 			runtimeShot(t, tt, "reference-page-"+name)
 			a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHiddenSection})
 			tt.Frame()
-			if !tt.HasText(locales.PropertyModifiedDate()) || !tt.HasText(locales.PropertyLastOpenedDate()) {
+			if !tt.HasText(i18n.PropertyModifiedDate()) || !tt.HasText(i18n.PropertyLastOpenedDate()) {
 				t.Fatal("expanded section did not expose real document timestamps")
 			}
 			runtimeShot(t, tt, "reference-properties-expanded-"+name)
@@ -82,7 +82,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 }
 
 func TestReferenceInspectorTypeEditPreservesBodyAndUndo(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := New()
 	setDocumentPathForTest(a, "/tmp/note.md")
 	const src = "# Actual H1\n\nBody text.\n"

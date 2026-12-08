@@ -3,12 +3,12 @@ package preview
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/controlrow"
-	"muse/nativeui/workbench/framework/components/icons"
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/controlrow"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Render draws the full-window preview and emits typed actions for gestures,
@@ -44,7 +44,7 @@ func Render(c *ui.Context, m Model, dispatch func(Action)) {
 		root := ui.Box(c).Key(key).Absolute().Top(0).Left(0).Right(0).Bottom(0).
 			Background(scrim).Focusable().Focus().
 			ContextMenu(func(menu *ui.Menu) {
-				if menu.Item(locales.CommonCopyAction()).Chosen() {
+				if menu.Item(i18n.CommonCopyAction()).Chosen() {
 					if layer != nil && layer.Copy(c, m.Selection) {
 						return
 					}
@@ -210,7 +210,7 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 	} else {
 		status := m.Status
 		if status == "" && m.Loading {
-			status = locales.ImageLoading()
+			status = i18n.ImageLoading()
 		}
 		if status != "" {
 			ui.Text(c, status).Key(key + "-status").Absolute().
@@ -313,5 +313,5 @@ func (m Model) closeLabel() string {
 	if m.CloseLabel != "" {
 		return m.CloseLabel
 	}
-	return locales.ImageClosePreview()
+	return i18n.ImageClosePreview()
 }

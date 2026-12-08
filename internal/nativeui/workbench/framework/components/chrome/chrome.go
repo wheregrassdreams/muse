@@ -11,7 +11,7 @@ package chrome
 import (
 	"github.com/egoist/mygo/ui"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // Frame is the window frame's geometry as the chrome bands read it: the

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	iconlibrary "muse/ui/iconlibrary"
+	iconlibrary "github.com/wheregrassdreams/tarn/internal/ui/iconlibrary"
 )
 
 // strokeWeight draws icon at four times its natural size and measures the

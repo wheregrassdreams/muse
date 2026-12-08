@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-
 )
 
 func TestSwitchVaultClearsPreviousDocumentsAndPreservesSameVault(t *testing.T) {
@@ -374,4 +373,3 @@ func TestRemapDocumentsCarriesEveryPaneAndRejectsEscapes(t *testing.T) {
 		}
 	}
 }
-

@@ -3,7 +3,7 @@ package media
 import (
 	"testing"
 
-	"muse/markdown/images"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 
 // recordingHost records the display width a picture was requested for and

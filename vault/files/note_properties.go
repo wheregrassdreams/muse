@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	documentapp "muse/document"
-	"muse/document/frontmatter"
+	documentapp "github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
 // SessionSource is the reconcile port: the live metadata mutators of editing

@@ -1,4 +1,4 @@
-module muse
+module github.com/wheregrassdreams/tarn
 
 go 1.27.3
 

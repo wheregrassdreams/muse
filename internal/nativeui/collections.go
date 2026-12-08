@@ -6,14 +6,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	mdoc "muse/markdown"
-	library "muse/nativeui/workbench/features/library"
-	"muse/nativeui/workbench/features/linkpreview"
-	"muse/nativeui/workbench/features/sidebar"
-	"muse/nativeui/workbench/features/vaulthome"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	markdownui "muse/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 )
 
 // refreshLibrary rebuilds the collection-first projection only when the vault
@@ -237,13 +237,13 @@ func (a *App) filteredHomeNotes(key homeViewKey) []library.Note {
 func (a *App) collectionLabel(collection library.Collection) string {
 	switch collection.Kind {
 	case library.Inbox:
-		return locales.CollectionInbox()
+		return i18n.CollectionInbox()
 	case library.All:
-		return locales.CollectionAll()
+		return i18n.CollectionAll()
 	case library.Recent:
-		return locales.CollectionRecent()
+		return i18n.CollectionRecent()
 	case library.Archive:
-		return locales.CollectionArchive()
+		return i18n.CollectionArchive()
 	default:
 		return collection.Label
 	}

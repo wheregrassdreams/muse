@@ -2,7 +2,6 @@ package files
 
 import (
 	"path/filepath"
-
 )
 
 // CatalogChildren returns the cached immediate children for an absolute

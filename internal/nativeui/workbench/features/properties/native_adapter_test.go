@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestNativeHostProjectsDocumentAndPersistsFieldPreferences(t *testing.T) {

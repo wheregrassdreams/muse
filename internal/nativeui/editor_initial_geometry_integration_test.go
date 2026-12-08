@@ -8,7 +8,7 @@ import (
 )
 
 func TestFreshFixtureInitialCaretAlignsWithHeadingInAppView(t *testing.T) {
-	fixture := filepath.Join("..", "testdata", "vault-fixture")
+	fixture := filepath.Join("..", "..", "testdata", "vault-fixture")
 	source, err := os.ReadFile(filepath.Join(fixture, "Home.md"))
 	if err != nil {
 		t.Fatal(err)

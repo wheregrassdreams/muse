@@ -16,10 +16,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
 
-	editorui "muse/nativeui/workbench/features/editor"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	findreplaceui "muse/nativeui/workbench/features/search/findreplace"
-	shellui "muse/nativeui/workbench/framework/shell"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/findreplace"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // save() writes asynchronously on the UI queue; tests poll the file like a

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/markdown/images"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // heldFiles holds every read until released, so a test paints the frame a

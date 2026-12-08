@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"muse/nativeui/workbench/framework/components/viewport"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/nativeui/workbench/framework/preview"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func TestTypedActionsUpdatePreviewState(t *testing.T) {

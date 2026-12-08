@@ -3,7 +3,7 @@ package picker
 import (
 	"time"
 
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // The shell's frame, in DIP. docs/picker-preview-design.md §尺寸 is the

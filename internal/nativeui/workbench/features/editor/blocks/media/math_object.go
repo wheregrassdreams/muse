@@ -3,7 +3,7 @@ package media
 import (
 	"strings"
 
-	texmath "muse/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 )
 
 const mathScale = texmath.MathScale

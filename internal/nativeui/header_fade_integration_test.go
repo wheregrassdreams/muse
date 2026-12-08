@@ -10,18 +10,18 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "muse/nativeui/workbench/features/settings"
-	"muse/nativeui/workbench/framework/overflowfade"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 )
 
 // fadeDoc is long enough to scroll, and dense: a line of text sits under
 // the header whenever it scrolls.
 var fadeDoc = "## 顶部模糊\n\n" + strings.Repeat("这是一行很长的正文，写满整个宽度，用来观察滚动时头部下面的模糊与淡出。", 120)
 
-// fadeShot writes the window's image when MUSE_SHOTS says where.
+// fadeShot writes the window's image when TARN_SHOTS says where.
 func fadeShot(t *testing.T, img *image.RGBA, name string) {
 	t.Helper()
-	dir := os.Getenv("MUSE_SHOTS")
+	dir := os.Getenv("TARN_SHOTS")
 	if dir == "" {
 		return
 	}

@@ -10,12 +10,12 @@ import (
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
-	"muse/markdown/images"
-	texmath "muse/markdown/math"
-	inlineui "muse/nativeui/workbench/features/editor/blocks/inline"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	paragraphui "muse/nativeui/workbench/features/editor/blocks/paragraph"
-	"muse/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	paragraphui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/paragraph"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 )
 
 // A leaf shows as display text: the characters drawn, each piece of which

@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	texmath "muse/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 )
 
 type fallbackGlyph struct {

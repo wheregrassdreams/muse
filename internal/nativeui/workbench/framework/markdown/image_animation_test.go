@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // animatedGIFFixture writes a flat-colour animated GIF so a test can see the

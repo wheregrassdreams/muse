@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"muse/document/frontmatter"
-	"muse/vault/migration"
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/vault/migration"
 	"time"
 )
 
@@ -692,7 +692,7 @@ func TestPackageHasNoUIImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forbidden := []string{"muse/nativeui", "muse/ui"}
+	forbidden := []string{"github.com/wheregrassdreams/tarn/internal/nativeui", "github.com/wheregrassdreams/tarn/internal/ui"}
 	checked := 0
 	for _, pkg := range pkgs {
 		for name, file := range pkg.Files {
@@ -745,7 +745,7 @@ func TestJournalRoundTripAndIDs(t *testing.T) {
 }
 
 type testRenameOptions struct {
-	FS migration.FS
+	FS         migration.FS
 	Index      migration.Index
 	Registry   Registry
 	JournalDir string

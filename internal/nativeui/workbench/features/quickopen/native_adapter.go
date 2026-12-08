@@ -2,8 +2,8 @@ package quickopen
 
 import (
 	"github.com/egoist/mygo/ui"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
-	hosting "muse/nativeui/workbench/framework/hosting"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 )
 
 // NativePorts are the workbench capabilities needed to present Quick Open.

@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"path/filepath"
 
-	"muse/document"
-	"muse/document/types"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search"
 )
 
 // SearchSnapshot is the immutable, narrow projection needed by a full-text

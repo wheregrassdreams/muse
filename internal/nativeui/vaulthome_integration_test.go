@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestSwitchingWorkspaceClearsDocumentAndShowsVaultActions(t *testing.T) {
@@ -23,7 +23,7 @@ func TestSwitchingWorkspaceClearsDocumentAndShowsVaultActions(t *testing.T) {
 	}
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !tt.HasText(locales.CollectionNewNote()) || !tt.HasText(locales.CollectionOpenFile()) {
+	if !tt.HasText(i18n.CollectionNewNote()) || !tt.HasText(i18n.CollectionOpenFile()) {
 		t.Fatalf("vault landing actions missing: %q", tt.Texts())
 	}
 }

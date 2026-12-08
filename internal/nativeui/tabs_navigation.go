@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	doctypes "muse/document/types"
-	"muse/locales"
-	workspaceui "muse/nativeui/workbench/framework/workspace"
-	"muse/workspace"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // openNoteInTab is the user-facing "open a note" transition: an already open
@@ -361,7 +361,7 @@ func (a *App) tabTitle(tab workspace.Tab) string {
 		name := filepath.Base(path)
 		return strings.TrimSuffix(name, filepath.Ext(name))
 	}
-	return locales.DocumentUntitled()
+	return i18n.DocumentUntitled()
 }
 
 var _ = workspace.DefaultTabID

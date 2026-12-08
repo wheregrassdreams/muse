@@ -1,6 +1,6 @@
 {
   "i18n": {
-    "dir": "locales",
+    "dir": "internal/i18n",
     "source": "zh-Hans"
   }
 }

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	applicationvault "muse/vault"
-	migration "muse/vault/migration"
-	"muse/locales"
-	library "muse/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	migration "github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 // typeRenameUndoWindow bounds how long a recovered rename is offered by the
@@ -96,11 +96,11 @@ func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []app
 			pass.restored++
 		default:
 			pass.failed++
-			parts = append(parts, locales.TypeRenameRecoveryJournalFailed(result.ID, recoveryReason(result.Err)))
+			parts = append(parts, i18n.TypeRenameRecoveryJournalFailed(result.ID, recoveryReason(result.Err)))
 		}
 	}
 	if err != nil {
-		parts = append(parts, locales.TypeRenameRecoveryFailed(err.Error()))
+		parts = append(parts, i18n.TypeRenameRecoveryFailed(err.Error()))
 	}
 	if len(recovered) == 0 && err == nil {
 		return
@@ -119,7 +119,7 @@ func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []app
 	}
 	for _, result := range recovered {
 		if moveErr := a.finishRecoveredTypeDisplay(result); moveErr != nil {
-			parts = append(parts, locales.TypeRenameEverywhereRegistryFailed(moveErr.Error()))
+			parts = append(parts, i18n.TypeRenameEverywhereRegistryFailed(moveErr.Error()))
 		}
 	}
 	if text := typeRenameRecoveryText(pass.completed, pass.restored); text != "" {
@@ -168,11 +168,11 @@ func (a *App) finishRecoveredTypeDisplay(result applicationvault.TypeRenameRecov
 func typeRenameRecoveryText(completed, restored int) string {
 	switch {
 	case completed > 0 && restored > 0:
-		return locales.TypeRenameRecoveryMixed(completed, restored)
+		return i18n.TypeRenameRecoveryMixed(completed, restored)
 	case completed > 0:
-		return locales.TypeRenameRecoveryCompleted(completed)
+		return i18n.TypeRenameRecoveryCompleted(completed)
 	case restored > 0:
-		return locales.TypeRenameRecoveryRolledBack(restored)
+		return i18n.TypeRenameRecoveryRolledBack(restored)
 	default:
 		return ""
 	}

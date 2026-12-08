@@ -1,16 +1,16 @@
 #!/bin/sh
 # The standard local test entry point.
 #
-#   sh scripts/test.sh                          full suite; gofmt warning + build first
-#   sh scripts/test.sh ./nativeui/... -run Foo  focused tests; args go to go test
+#   sh scripts/test.sh                                   full suite; gofmt warning + build first
+#   sh scripts/test.sh ./internal/nativeui/... -run Foo  focused tests; args go to go test
 #
 # A full run also builds every package, so command packages are compiled too.
-# Every run writes a log under native/.mygo/test/<timestamp>-<worktree>/.
+# Every run writes a log under .mygo/test/<timestamp>-<worktree>/.
 # Useful environment:
-#   MUSE_TEST_JOBS=2        package parallelism (default 4; perf runs use 1)
-#   MUSE_TEST_SHOTS=1       write UI screenshots under the run directory
-#   MUSE_PERF=1             timing-sensitive tests; also forces -p 1
-#   MUSE_TEST_STRICT_FMT=1  fail a full run on gofmt drift
+#   TARN_TEST_JOBS=2        package parallelism (default 4; perf runs use 1)
+#   TARN_TEST_SHOTS=1       write UI screenshots under the run directory
+#   TARN_PERF=1             timing-sensitive tests; also forces -p 1
+#   TARN_TEST_STRICT_FMT=1  fail a full run on gofmt drift
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -30,10 +30,10 @@ branch=$(git -C "$muse_root" branch --show-current 2>/dev/null || true)
 commit=$(git -C "$muse_root" rev-parse --short HEAD 2>/dev/null || echo unknown)
 dirty=$(git -C "$muse_root" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 run_id="$(date '+%Y%m%d-%H%M%S')-$worktree"
-run_dir="$muse_root/native/.mygo/test/$run_id"
+run_dir="$muse_root/.mygo/test/$run_id"
 n=2
 while [ -e "$run_dir" ]; do
-  run_dir="$muse_root/native/.mygo/test/$run_id-$n"
+  run_dir="$muse_root/.mygo/test/$run_id-$n"
   n=$((n + 1))
 done
 mkdir -p "$run_dir"
@@ -87,7 +87,7 @@ check_format() {
   done < "$changed"
   rm -f "$changed"
   if [ "$needs_format" -eq 1 ]; then
-    if [ "${MUSE_TEST_STRICT_FMT:-0}" = 1 ]; then
+    if [ "${TARN_TEST_STRICT_FMT:-0}" = 1 ]; then
       say "gofmt: files need formatting"
       exit 1
     fi
@@ -97,8 +97,8 @@ check_format() {
 
 banner
 
-jobs=${MUSE_TEST_JOBS:-4}
-if [ "${MUSE_PERF:-0}" = 1 ]; then
+jobs=${TARN_TEST_JOBS:-4}
+if [ "${TARN_PERF:-0}" = 1 ]; then
   jobs=1
 fi
 
@@ -107,7 +107,7 @@ if [ "$#" -eq 0 ]; then
   check_format
   say "== build =="
   status=0
-  run sh scripts/go.sh build -C "$muse_root/native" ./... || status=$?
+  run sh scripts/go.sh build -C "$muse_root" ./... || status=$?
   if [ "$status" -ne 0 ]; then
     footer
     say "FAILED in build (exit $status)"
@@ -116,25 +116,25 @@ if [ "$#" -eq 0 ]; then
   set -- test ./... -count=1 -p "$jobs"
 else
   set -- test "$@"
-  if [ -n "${MUSE_TEST_JOBS:-}" ] || [ "${MUSE_PERF:-0}" = 1 ]; then
+  if [ -n "${TARN_TEST_JOBS:-}" ] || [ "${TARN_PERF:-0}" = 1 ]; then
     set -- "$@" -p "$jobs"
   fi
 fi
 
-if [ "${MUSE_TEST_SHOTS:-0}" = 1 ]; then
+if [ "${TARN_TEST_SHOTS:-0}" = 1 ]; then
   shots="$run_dir/shots"
   mkdir -p "$shots"
   export MDEDIT_SHOTS="$shots"
-  export MUSE_SHOTS="$shots"
-  export MUSE_UI_SHOTS="$shots"
+  export TARN_SHOTS="$shots"
+  export TARN_UI_SHOTS="$shots"
   export MISSING_IMAGE_SHOTS="$shots"
-  export MUSE_SIDEBAR_CAPTURE_DIR="$shots/sidebar"
-  export MUSE_IMAGE_HOVER_CAPTURE="$shots/image-hover.png"
+  export TARN_SIDEBAR_CAPTURE_DIR="$shots/sidebar"
+  export TARN_IMAGE_HOVER_CAPTURE="$shots/image-hover.png"
 fi
 
 say "command    $*"
 status=0
-run sh scripts/go.sh -C "$muse_root/native" "$@" || status=$?
+run sh scripts/go.sh -C "$muse_root" "$@" || status=$?
 footer
 if [ "$status" -ne 0 ]; then
   say "FAILED (exit $status)"

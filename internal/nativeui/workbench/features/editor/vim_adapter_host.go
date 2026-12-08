@@ -11,8 +11,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/muse-editor/text/navigation"
 	textvim "github.com/wheregrassdreams/muse-editor/text/vim"
-	tableui "muse/nativeui/workbench/features/editor/blocks/table"
-	"muse/nativeui/workbench/features/editor/inputadapter"
+	tableui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/table"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/inputadapter"
 )
 
 // editorVimController is a compatibility view for existing UI policy code.

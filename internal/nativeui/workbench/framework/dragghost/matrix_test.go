@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/dragghost"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
 )
 
 // TestTheGhostMatrix is the ghost framework's behavioural matrix: the kinds a

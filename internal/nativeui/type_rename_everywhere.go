@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	applicationvault "muse/vault"
-	vaultmigration "muse/vault/migration"
-	"muse/locales"
-	library "muse/nativeui/workbench/features/library"
-	"muse/nativeui/workbench/features/sidebar"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	"github.com/wheregrassdreams/tarn/platform"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	vaultmigration "github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 // typeRenameEverywhere is one "rename this type everywhere" operation: the
@@ -79,7 +79,7 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 		return
 	}
 	if a.root == "" || a.vault == nil || !a.vaultSnapshot.Ready {
-		a.notice(locales.VaultOpenFirst())
+		a.notice(i18n.VaultOpenFirst())
 		return
 	}
 	a.refreshLibrary()
@@ -152,22 +152,22 @@ func (a *App) confirmTypeRenameEverywhere(name string) {
 	name = strings.TrimSpace(name)
 	st.newName = name
 	if a.vault != st.session || a.root != st.root {
-		st.errText = locales.TypeRenameEverywhereVaultChanged()
+		st.errText = i18n.TypeRenameEverywhereVaultChanged()
 		a.invalidate()
 		return
 	}
 	switch {
 	case name == "":
-		st.errText = locales.TypeRenameEverywhereEmptyName()
+		st.errText = i18n.TypeRenameEverywhereEmptyName()
 		a.invalidate()
 		return
 	case name == st.oldValue:
-		st.errText = locales.TypeRenameEverywhereNoChange()
+		st.errText = i18n.TypeRenameEverywhereNoChange()
 		a.invalidate()
 		return
 	}
 	if dirty := a.dirtyOpenNote(st.paths); dirty != "" {
-		a.notice(locales.TypeRenameEverywhereDirtyOpenNote(filepath.Base(dirty)))
+		a.notice(i18n.TypeRenameEverywhereDirtyOpenNote(filepath.Base(dirty)))
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -197,7 +197,7 @@ func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywh
 				}
 				st.done, st.total = done, total
 				if total > 0 {
-					a.notice(locales.TypeRenameEverywhereProgress(done, total))
+					a.notice(i18n.TypeRenameEverywhereProgress(done, total))
 				}
 			})
 		})
@@ -246,12 +246,12 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 		registryMoved: registryErr == nil && a.typeDisplay != nil && a.vault == st.session,
 	}
 
-	completion := locales.TypeRenameEverywhereDone(len(migration.Files))
+	completion := i18n.TypeRenameEverywhereDone(len(migration.Files))
 	if len(edit.Skipped) > 0 {
-		completion += " " + locales.TypeRenameEverywhereSkipped(len(edit.Skipped), typeRenameSkipText(edit.Skipped))
+		completion += " " + i18n.TypeRenameEverywhereSkipped(len(edit.Skipped), typeRenameSkipText(edit.Skipped))
 	}
 	if registryErr != nil {
-		completion += " " + locales.TypeRenameEverywhereRegistryFailed(registryErr.Error())
+		completion += " " + i18n.TypeRenameEverywhereRegistryFailed(registryErr.Error())
 	}
 	st.result = completion
 	st.undoID = migration.ID
@@ -269,7 +269,7 @@ func (a *App) cancelTypeRenameEverywhereRun() {
 		return
 	}
 	a.typeRename.cancel()
-	a.notice(locales.TypeRenameEverywhereCanceling())
+	a.notice(i18n.TypeRenameEverywhereCanceling())
 }
 
 // closeTypeRenameEverywhere dismisses the dialog. A run in flight is not
@@ -404,7 +404,7 @@ func (a *App) refreshAfterTypeRename(session *applicationvault.Session, relPaths
 // file changed since; nothing is written in that case.
 func (a *App) undoTypeRename() {
 	if a == nil || a.typeRenameUndo == nil {
-		a.notice(locales.TypeRenameUndoUnavailable())
+		a.notice(i18n.TypeRenameUndoUnavailable())
 		return
 	}
 	last := *a.typeRenameUndo
@@ -416,10 +416,10 @@ func (a *App) undoTypeRename() {
 	session, root := a.vault, a.root
 	if session == nil {
 		a.typeRenameUndo = &last
-		a.notice(locales.TypeRenameUndoUnavailable())
+		a.notice(i18n.TypeRenameUndoUnavailable())
 		return
 	}
-	a.notice(locales.TypeRenameUndoing())
+	a.notice(i18n.TypeRenameUndoing())
 	go func() {
 		svc, err := a.typeRenameService(session, root)
 		var migration vaultmigration.Migration
@@ -435,16 +435,16 @@ func (a *App) undoTypeRename() {
 					st.undoID = last.id
 				}
 				if errors.Is(err, vaultmigration.ErrConflict) {
-					a.notice(locales.TypeRenameUndoConflict())
+					a.notice(i18n.TypeRenameUndoConflict())
 				} else {
-					a.notice(locales.TypeRenameUndoFailed(err.Error()))
+					a.notice(i18n.TypeRenameUndoFailed(err.Error()))
 				}
 				a.invalidate()
 				return
 			}
 			if last.registryMoved && a.typeDisplay != nil {
 				if registryErr := a.typeDisplay.migrateType(last.newCollectionID, last.oldCollectionID); registryErr != nil {
-					a.notice(locales.TypeRenameEverywhereRegistryFailed(registryErr.Error()))
+					a.notice(i18n.TypeRenameEverywhereRegistryFailed(registryErr.Error()))
 				}
 			}
 			paths := make([]string, len(migration.Files))
@@ -453,9 +453,9 @@ func (a *App) undoTypeRename() {
 			}
 			a.refreshAfterTypeRename(session, paths)
 			if st := a.typeRename; st != nil && st.undoID == "" {
-				st.result = locales.TypeRenameUndone(len(migration.Files))
+				st.result = i18n.TypeRenameUndone(len(migration.Files))
 			}
-			a.notice(locales.TypeRenameUndone(len(migration.Files)))
+			a.notice(i18n.TypeRenameUndone(len(migration.Files)))
 			a.invalidate()
 		})
 	}()
@@ -468,25 +468,25 @@ func typeRenameErrorText(err error) string {
 	case err == nil:
 		return ""
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return locales.TypeRenameEverywhereCanceled()
+		return i18n.TypeRenameEverywhereCanceled()
 	case errors.Is(err, vaultmigration.ErrUnsafeValue):
-		return locales.TypeRenameEverywhereUnsafeValue()
+		return i18n.TypeRenameEverywhereUnsafeValue()
 	case errors.Is(err, vaultmigration.ErrDuplicateKey):
 		var fileErr *vaultmigration.FileError
 		if errors.As(err, &fileErr) {
-			return locales.TypeRenameEverywhereDuplicateKey(fileErr.Path)
+			return i18n.TypeRenameEverywhereDuplicateKey(fileErr.Path)
 		}
-		return locales.TypeRenameEverywhereDuplicateKey("")
+		return i18n.TypeRenameEverywhereDuplicateKey("")
 	case errors.Is(err, vaultmigration.ErrConflict):
-		return locales.TypeRenameEverywhereConflict()
+		return i18n.TypeRenameEverywhereConflict()
 	case errors.Is(err, vaultmigration.ErrNoChange):
-		return locales.TypeRenameEverywhereNoChange()
+		return i18n.TypeRenameEverywhereNoChange()
 	case errors.Is(err, vaultmigration.ErrNoReferences):
-		return locales.TypeRenameEverywhereNoReferences()
+		return i18n.TypeRenameEverywhereNoReferences()
 	case errors.Is(err, vaultmigration.ErrInvalidSymbol):
-		return locales.TypeRenameEverywhereInvalidName()
+		return i18n.TypeRenameEverywhereInvalidName()
 	default:
-		return locales.TypeRenameEverywhereFailed(err.Error())
+		return i18n.TypeRenameEverywhereFailed(err.Error())
 	}
 }
 

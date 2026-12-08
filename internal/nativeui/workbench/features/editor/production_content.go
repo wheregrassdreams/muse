@@ -4,11 +4,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	"muse/nativeui/workbench/features/editor/navigationrail"
-	hosting "muse/nativeui/workbench/framework/hosting"
-	markdownui "muse/nativeui/workbench/framework/markdown"
-	"muse/nativeui/workbench/framework/zlayers"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
+	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
 const diagramPainterCacheLimit = 8

@@ -17,7 +17,7 @@ import (
 // the caret on the link's line, not at the document's first stop.
 func TestWikiAcceptSurvivesTheFirstSaveAndLandsTheCaret(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "vault")
-	if err := os.CopyFS(root, os.DirFS("../testdata/vault-fixture")); err != nil {
+	if err := os.CopyFS(root, os.DirFS("../../testdata/vault-fixture")); err != nil {
 		t.Fatal(err)
 	}
 	home := filepath.Join(root, "Home.md")

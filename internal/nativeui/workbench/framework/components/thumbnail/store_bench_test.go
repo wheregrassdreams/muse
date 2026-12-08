@@ -73,10 +73,10 @@ func BenchmarkWarmEncodedBlobDecode(b *testing.B) {
 }
 
 // TestMeasureThumbnailPaths is an opt-in report generator; ordinary test runs
-// skip it. MUSE_THUMB_MEASURE=1 go test ./... -run TestMeasureThumbnailPaths -v
+// skip it. TARN_THUMB_MEASURE=1 go test ./... -run TestMeasureThumbnailPaths -v
 func TestMeasureThumbnailPaths(t *testing.T) {
-	if os.Getenv("MUSE_THUMB_MEASURE") == "" {
-		t.Skip("set MUSE_THUMB_MEASURE=1 to run the storage measurements")
+	if os.Getenv("TARN_THUMB_MEASURE") == "" {
+		t.Skip("set TARN_THUMB_MEASURE=1 to run the storage measurements")
 	}
 	data := fixtureJPEG(t)
 	files := fixtureFiles{data: data}

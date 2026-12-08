@@ -13,14 +13,14 @@ import (
 	"strings"
 	"testing"
 
-	applicationvault "muse/vault"
-	"muse/config"
-	"muse/document"
-	doctypes "muse/document/types"
-	explorer "muse/nativeui/workbench/features/explorer"
-	settingsui "muse/nativeui/workbench/features/settings"
-	commands "muse/nativeui/workbench/framework/interactions/commands"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/config"
+	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	"github.com/wheregrassdreams/tarn/platform"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 // loadDoc replaces the active document's source, keeping the path the test

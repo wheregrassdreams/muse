@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	documentsave "muse/document"
-	"muse/fonts"
-	"muse/locales"
-	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	searchui "muse/nativeui/workbench/features/search/workspace"
-	"muse/nativeui/workbench/features/settings"
-	shellui "muse/nativeui/workbench/framework/shell"
+	documentsave "github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/fonts"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // Run is the native executable's compatibility entry. Runtime lifecycle and
@@ -26,7 +26,7 @@ func Run(deps Dependencies) error {
 	a := NewWithDependencies(deps)
 	closeGate := &shellui.CloseGate{}
 	runtime := shellui.NewRuntime(shellui.RuntimeOptions{
-		Name: "Muse", Title: "Muse", Width: 1200, Height: 800,
+		Name: "Tarn", Title: "Tarn", Width: 1200, Height: 800,
 		MinWidth: 720, MinHeight: 480, BackgroundColor: "light-dark(#f5f5f5, #1a1a1a)",
 		StateKey: "muse-native", Transparent: true, Vibrancy: mygo.VibrancyAcrylic,
 		TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 44,
@@ -71,7 +71,7 @@ func Run(deps Dependencies) error {
 			go func() {
 				result, err := mygo.Dialog.Message(mygo.MessageOptions{
 					Parent: a.win, Type: mygo.MessageQuestion, Title: "Unsaved changes",
-					Message: "Save changes before closing Muse?",
+					Message: "Save changes before closing Tarn?",
 					Buttons: []string{"Save", "Discard", "Cancel"}, DefaultButton: 0, CancelButton: 2,
 				})
 				if err != nil {
@@ -106,7 +106,7 @@ func Run(deps Dependencies) error {
 				go a.vault.Close()
 			}
 		},
-		CapturePath: os.Getenv("MUSE_CAPTURE"), CaptureDelay: shellui.CaptureDelayFromEnv(),
+		CapturePath: os.Getenv("TARN_CAPTURE"), CaptureDelay: shellui.CaptureDelayFromEnv(),
 	})
 	a.installWindowOpener(runtime)
 	return runtime.Run()
@@ -116,50 +116,50 @@ func (a *App) startupFromEnvironment() {
 	if a == nil {
 		return
 	}
-	switch os.Getenv("MUSE_THEME") {
+	switch os.Getenv("TARN_THEME") {
 	case "light":
 		mygo.Theme.SetSource(mygo.ThemeLight)
 	case "dark":
 		mygo.Theme.SetSource(mygo.ThemeDark)
 	}
-	if os.Getenv("MUSE_FLAT") == "1" {
+	if os.Getenv("TARN_FLAT") == "1" {
 		a.flat = true
 		a.flatForced = true
 		a.configureActiveNote(0)
 	}
-	if os.Getenv("MUSE_PANEL_CLOSED") == "1" {
+	if os.Getenv("TARN_PANEL_CLOSED") == "1" {
 		a.panelOpen, a.panelW = false, 0
 	}
-	if os.Getenv("MUSE_TABS_OUTSIDE") == "1" {
+	if os.Getenv("TARN_TABS_OUTSIDE") == "1" {
 		a.tabsInside = false
 		a.tabsForced = true
 		a.configureActiveNote(0)
 	}
-	if root := os.Getenv("MUSE_WORKSPACE"); root != "" {
+	if root := os.Getenv("TARN_WORKSPACE"); root != "" {
 		a.setWorkspace(root)
 	}
-	if path := os.Getenv("MUSE_OPEN"); path != "" {
+	if path := os.Getenv("TARN_OPEN"); path != "" {
 		a.openNoteInTab(path)
 	}
-	if os.Getenv("MUSE_HOME") == "1" {
+	if os.Getenv("TARN_HOME") == "1" {
 		a.homeVisible = true
 	}
-	if name := os.Getenv("MUSE_COLLECTION"); name != "" {
+	if name := os.Getenv("TARN_COLLECTION"); name != "" {
 		// The library snapshot is populated during the first render; set the
 		// target directly so the first home frame opens the requested tab.
 		a.activeCollection, a.homeVisible = name, true
 	}
-	if os.Getenv("MUSE_SETTINGS") == "1" && a.settingsPanel != nil {
+	if os.Getenv("TARN_SETTINGS") == "1" && a.settingsPanel != nil {
 		a.settingsPanel.OpenAt(settings.AppearancePage)
 	}
-	if offset, err := strconv.Atoi(os.Getenv("MUSE_SCROLL")); err == nil && offset >= 0 {
+	if offset, err := strconv.Atoi(os.Getenv("TARN_SCROLL")); err == nil && offset >= 0 {
 		if commands := a.noteEditor(); commands != nil {
 			commands.NavigationCommands().ScrollToOffset(offset)
 		}
 	}
 	// Scrolling demo pages happens after their first layout, which clamps the
 	// offset to the content it has then.
-	if offset, err := strconv.Atoi(os.Getenv("MUSE_HOME_SCROLL")); err == nil && offset >= 0 {
+	if offset, err := strconv.Atoi(os.Getenv("TARN_HOME_SCROLL")); err == nil && offset >= 0 {
 		home := float32(offset)
 		go func() {
 			// The first frames still lay the home out and may clamp the
@@ -173,7 +173,7 @@ func (a *App) startupFromEnvironment() {
 			}
 		}()
 	}
-	if offset, err := strconv.Atoi(os.Getenv("MUSE_SIDEBAR_SCROLL")); err == nil && offset >= 0 {
+	if offset, err := strconv.Atoi(os.Getenv("TARN_SIDEBAR_SCROLL")); err == nil && offset >= 0 {
 		sidebar := float32(offset)
 		time.AfterFunc(600*time.Millisecond, func() {
 			mygo.RunOnMain(func() {
@@ -182,14 +182,14 @@ func (a *App) startupFromEnvironment() {
 			})
 		})
 	}
-	switch os.Getenv("MUSE_PANEL") {
+	switch os.Getenv("TARN_PANEL") {
 	case "properties":
 		if a.propertiesPanel != nil {
 			a.propertiesPanel.Open()
 		}
 	case "vault-search":
 		a.openWorkspaceSearch()
-		if query := os.Getenv("MUSE_SEARCH_QUERY"); query != "" {
+		if query := os.Getenv("TARN_SEARCH_QUERY"); query != "" {
 			a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: query})
 		}
 	case "outline":
@@ -231,51 +231,51 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		}
 	}
 	paragraph := make([]*mygo.MenuItem, 0, 17)
-	for level, label := range []string{locales.ParagraphHeading1(), locales.ParagraphHeading2(), locales.ParagraphHeading3(), locales.ParagraphHeading4(), locales.ParagraphHeading5(), locales.ParagraphHeading6()} {
+	for level, label := range []string{i18n.ParagraphHeading1(), i18n.ParagraphHeading2(), i18n.ParagraphHeading3(), i18n.ParagraphHeading4(), i18n.ParagraphHeading5(), i18n.ParagraphHeading6()} {
 		level := level + 1
 		paragraph = append(paragraph, &mygo.MenuItem{Label: label, Click: click(edit(func(f noteeditor.FormattingCommands) { f.SetHeading(level) }))})
 	}
 	paragraph = append(paragraph,
-		&mygo.MenuItem{Label: locales.ParagraphBody(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.SetHeading(0) }))},
+		&mygo.MenuItem{Label: i18n.ParagraphBody(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.SetHeading(0) }))},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: locales.ParagraphQuote(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleQuote() }))},
-		&mygo.MenuItem{Label: locales.ParagraphOrderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("1.") }))},
-		&mygo.MenuItem{Label: locales.ParagraphUnorderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("-") }))},
-		&mygo.MenuItem{Label: locales.ParagraphTaskList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("- [ ]") }))},
+		&mygo.MenuItem{Label: i18n.ParagraphQuote(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleQuote() }))},
+		&mygo.MenuItem{Label: i18n.ParagraphOrderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("1.") }))},
+		&mygo.MenuItem{Label: i18n.ParagraphUnorderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("-") }))},
+		&mygo.MenuItem{Label: i18n.ParagraphTaskList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("- [ ]") }))},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: locales.ParagraphCodeBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertCodeBlock() }))},
-		&mygo.MenuItem{Label: locales.ParagraphMathBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertMathBlock() }))},
-		&mygo.MenuItem{Label: locales.ParagraphTable(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertTable(3, 3) }))},
-		&mygo.MenuItem{Label: locales.ParagraphRule(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertRule() }))},
+		&mygo.MenuItem{Label: i18n.ParagraphCodeBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertCodeBlock() }))},
+		&mygo.MenuItem{Label: i18n.ParagraphMathBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertMathBlock() }))},
+		&mygo.MenuItem{Label: i18n.ParagraphTable(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertTable(3, 3) }))},
+		&mygo.MenuItem{Label: i18n.ParagraphRule(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertRule() }))},
 	)
 	format := []*mygo.MenuItem{
-		{Label: locales.FormatBold(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleBold() }))},
-		{Label: locales.FormatItalic(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleItalic() }))},
-		{Label: locales.FormatUnderline(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleUnderline() }))},
-		{Label: locales.FormatStrike(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleStrike() }))},
-		{Label: locales.FormatInlineCode(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleCode() }))},
-		{Label: locales.FormatHighlight(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleHighlight() }))},
+		{Label: i18n.FormatBold(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleBold() }))},
+		{Label: i18n.FormatItalic(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleItalic() }))},
+		{Label: i18n.FormatUnderline(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleUnderline() }))},
+		{Label: i18n.FormatStrike(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleStrike() }))},
+		{Label: i18n.FormatInlineCode(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleCode() }))},
+		{Label: i18n.FormatHighlight(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleHighlight() }))},
 		mygo.Separator(),
-		{Label: locales.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
+		{Label: i18n.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
 	}
 	viewItems := []*mygo.MenuItem{
-		{Label: locales.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
-		{Label: locales.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
-		{Label: locales.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
-		{Label: locales.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
-		{Label: locales.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
-		{Label: locales.MenuHeaderFade(), Click: click(func() {
+		{Label: i18n.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
+		{Label: i18n.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
+		{Label: i18n.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
+		{Label: i18n.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
+		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
+		{Label: i18n.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
 			a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 		})},
 	}
 	viewItems = append(viewItems, mygo.Separator(),
-		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
+		&mygo.MenuItem{Label: i18n.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})
 	// Save and Save As write the note the editor holds. They are kept as state
 	// holders so the menu can hide them — and their key equivalents with them —
 	// while the shown document is a picture.
-	saveItem := &mygo.MenuItem{Label: locales.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)}
-	saveAsItem := &mygo.MenuItem{Label: locales.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
+	saveItem := &mygo.MenuItem{Label: i18n.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)}
+	saveAsItem := &mygo.MenuItem{Label: i18n.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
 		if a.documentSave != nil {
 			a.documentSave.RequestSaveAs()
 		}
@@ -283,22 +283,22 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 	a.noteOnlyMenuItems = []*mygo.MenuItem{saveItem, saveAsItem}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
-		{Label: locales.MenuFile(), Submenu: []*mygo.MenuItem{
-			{Label: locales.MenuNew(), Accelerator: "CmdOrCtrl+N", Click: click(a.newDoc)},
-			{Label: locales.MenuCommandPalette(), Accelerator: "CmdOrCtrl+P", Click: click(a.openCommandPalette)},
-			{Label: locales.MenuWorkspaceSearch(), Accelerator: "CmdOrCtrl+O", Click: click(a.openWorkspaceSearch)},
-			{Label: locales.MenuOpen(), Click: click(a.openFileDialog)},
-			{Label: locales.MenuOpenFolder(), Accelerator: "Shift+CmdOrCtrl+O", Click: click(a.openFolderDialog)},
+		{Label: i18n.MenuFile(), Submenu: []*mygo.MenuItem{
+			{Label: i18n.MenuNew(), Accelerator: "CmdOrCtrl+N", Click: click(a.newDoc)},
+			{Label: i18n.MenuCommandPalette(), Accelerator: "CmdOrCtrl+P", Click: click(a.openCommandPalette)},
+			{Label: i18n.MenuWorkspaceSearch(), Accelerator: "CmdOrCtrl+O", Click: click(a.openWorkspaceSearch)},
+			{Label: i18n.MenuOpen(), Click: click(a.openFileDialog)},
+			{Label: i18n.MenuOpenFolder(), Accelerator: "Shift+CmdOrCtrl+O", Click: click(a.openFolderDialog)},
 			mygo.Separator(),
 			saveItem,
 			saveAsItem,
-			{Label: locales.TypeRenameUndo(), Click: click(a.undoTypeRename)},
+			{Label: i18n.TypeRenameUndo(), Click: click(a.undoTypeRename)},
 			mygo.Separator(), {Role: mygo.RoleClose},
 		}},
 		{Role: mygo.RoleEditMenu},
-		{Label: locales.MenuParagraph(), Submenu: paragraph},
-		{Label: locales.MenuFormat(), Submenu: format},
-		{Label: locales.MenuView(), Submenu: viewItems},
+		{Label: i18n.MenuParagraph(), Submenu: paragraph},
+		{Label: i18n.MenuFormat(), Submenu: format},
+		{Label: i18n.MenuView(), Submenu: viewItems},
 		{Role: mygo.RoleWindowMenu},
 	}))
 }

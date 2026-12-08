@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // stableRect is one element of the shell chrome whose place the user learns:
@@ -116,7 +116,7 @@ func TestClickingNeverMovesTheShell(t *testing.T) {
 	// carries the collection's label, the same text as the sidebar row, which
 	// Find resolves to the sidebar row first, so the count stands in for the
 	// header's place here.
-	countLabel := locales.WorkspaceNoteCount(4)
+	countLabel := i18n.WorkspaceNoteCount(4)
 	overview := recordRects(t, tt, rectsWith(chrome, countLabel, "搜索这些笔记…", "New note")...)
 
 	// Clicking the header's title changes nothing at all.

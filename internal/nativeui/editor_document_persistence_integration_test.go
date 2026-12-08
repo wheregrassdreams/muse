@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 type countingDocumentRepository struct {

@@ -3,7 +3,6 @@ package files
 import (
 	"path/filepath"
 	"testing"
-
 )
 
 type fileCatalogFixture struct{ entries []Entry }

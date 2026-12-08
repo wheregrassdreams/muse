@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	commands "muse/nativeui/workbench/framework/interactions/commands"
-	"muse/nativeui/workbench/framework/interactions/context"
+	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/context"
 )
 
 // KeyStroke is a platform-neutral key identity and modifier bit set. Key is a

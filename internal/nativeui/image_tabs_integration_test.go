@@ -15,11 +15,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"muse/locales"
-	"muse/nativeui/workbench/features/imagedocument"
-	hostingui "muse/nativeui/workbench/framework/hosting"
-	"muse/platform"
-	"muse/workspace"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
+	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	"github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 // writeImageTabPicture writes a solid magenta PNG: the colour is unlike the
@@ -169,8 +169,8 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 		}},
 	}
 	repository := &imageTabWorkspaceRepository{state: state}
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	a := NewWithDependencies(Dependencies{
 		Workspace: repository, ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
@@ -357,10 +357,10 @@ func TestAnImageTabRendersInATornOutWindow(t *testing.T) {
 	}
 	// The torn-out media page is a document, not a viewer: its picture opens
 	// the overlay, and the zoom/fit controls are not on the page.
-	if !view.HasText(locales.ImageOpenPreview()) {
+	if !view.HasText(i18n.ImageOpenPreview()) {
 		t.Fatalf("the torn-out window has no media picture: %q", view.Texts())
 	}
-	for _, label := range []string{locales.ImageZoomOut(), locales.ImageZoomIn(), locales.ImageFitWindow()} {
+	for _, label := range []string{i18n.ImageZoomOut(), i18n.ImageZoomIn(), i18n.ImageFitWindow()} {
 		if view.HasText(label) {
 			t.Fatalf("the torn-out media page still shows the %q control", label)
 		}

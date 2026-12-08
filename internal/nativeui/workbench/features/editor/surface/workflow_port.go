@@ -1,7 +1,7 @@
 package noteeditor
 
 import (
-	"muse/document"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 type workflowEditingPort struct{ Commands }

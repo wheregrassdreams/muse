@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	doctypes "muse/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 )
 
 // Catalog is a deterministic, incrementally maintained inventory of regular

@@ -7,10 +7,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
-	"muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/framework/blockcaps"
-	"muse/nativeui/workbench/framework/imagebitmap"
-	"muse/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
 // The slot is the picture block's container: one column-wide recessed surface

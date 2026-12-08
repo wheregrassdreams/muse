@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	overlayui "muse/nativeui/workbench/framework/overlay"
+	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 )
 
 // Controller owns the transient state and view lifecycle for one link-preview

@@ -1,7 +1,7 @@
 package nativeui
 
 // TestImageTabPolishShots renders the three states this change is about, at
-// two device pixels per DIP in both appearances, when MUSE_SHOT_DIR is set:
+// two device pixels per DIP in both appearances, when TARN_SHOT_DIR is set:
 // an image tab's hover card, the strip's More menu on an image tab, and the
 // recent list with a picture in it. Inert otherwise, like TestShots.
 
@@ -14,9 +14,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "muse/workspace"
-	"muse/locales"
-	"muse/platform"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func shotTheme(a *App, tt *ui.Tester, dark bool) {
@@ -53,8 +53,8 @@ func writePolishShot(t *testing.T, dir, name string, tt *ui.Tester) {
 func polishShotApp(t *testing.T) (*App, string, string) {
 	t.Helper()
 	config := t.TempDir()
-	t.Setenv("MUSE_CONFIG_DIR", config)
-	t.Setenv("MUSE_CACHE_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", config)
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
 	root := filepath.Join(t.TempDir(), "vault")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -76,9 +76,9 @@ func polishShotApp(t *testing.T) (*App, string, string) {
 }
 
 func TestImageTabPolishShots(t *testing.T) {
-	dir := os.Getenv("MUSE_SHOT_DIR")
+	dir := os.Getenv("TARN_SHOT_DIR")
 	if dir == "" {
-		t.Skip("MUSE_SHOT_DIR is unset; visual shots are opt-in")
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestImageTabPolishShots(t *testing.T) {
 		tt.Move(880, 360)
 		tt.Advance(500 * time.Millisecond)
 		tt.Frame()
-		if err := tt.Click(locales.DocumentMore()); err != nil {
+		if err := tt.Click(i18n.DocumentMore()); err != nil {
 			t.Fatalf("%s: open the strip's More menu: %v", appearance, err)
 		}
 		tt.Frame()

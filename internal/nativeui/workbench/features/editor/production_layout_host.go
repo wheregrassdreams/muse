@@ -13,11 +13,11 @@ import (
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	media "muse/nativeui/workbench/features/editor/blocks/media"
-	render "muse/nativeui/workbench/features/editor/render"
-	"muse/nativeui/workbench/features/editor/textlayout"
-	"muse/theme"
-	"muse/ui/scrollbar"
+	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
+	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/textlayout"
+	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
 func uiMarkdownColor(c color.RGBA) ui.Color {

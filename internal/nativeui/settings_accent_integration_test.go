@@ -2,13 +2,13 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
-	settingsui "muse/nativeui/workbench/features/settings"
-	appearance "muse/theme"
+	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 	"testing"
 )
 
 func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.applyNativePreferences(a.loadNativePreferences())
 	if a.accentID() != "red" {
@@ -51,7 +51,7 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 }
 
 func TestAccentDocumentThemeScreenshots(t *testing.T) {
-	t.Setenv("MUSE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	const src = "# 这是一个标题\n\n一个很长的段落，用来检查换行与滚动：在很长很长的文本里，排版应当把每一行都摆对，光标应当能落在任意两字之间。再加一些标点，括号（圆括号）、【方括号】、「引号」，以及 an occasional English sentence.\n\n## 添加文字样式\n\n你可以为文本添加各种样式，包括：**粗体**、*斜体*、~~删除线~~、[链接](https://example.com)、`行内代码`、==高亮==、#标签，以及公式 $a^2+b^2=c^2$。\n\n> 普通引用。\n> 第二行。\n\n> [!NOTE] 提示\n> callout 的正文。\n\n| 项目 | 内容 |\n| --- | --- |\n| 表格 | 与正文协调 |"
 	for _, dark := range []bool{false, true} {
 		a := newConfigTestApp()

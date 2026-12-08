@@ -1,16 +1,16 @@
 package editor
 
 import (
-	"muse/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"muse/locales"
-	"muse/nativeui/workbench/framework/components/actionbutton"
-	"muse/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 )
 
 // wideDiagram is a Mermaid graph wider than the editor's column: pele lays a
@@ -57,12 +57,12 @@ func TestDiagramPreviewExportsNeutralSnapshotWithoutEditingDocument(t *testing.T
 	menu := h.tt.Menu()
 	found := false
 	for _, item := range menu {
-		found = found || item == locales.EditorDiagramPreviewAction()
+		found = found || item == i18n.EditorDiagramPreviewAction()
 	}
 	if !found {
 		t.Fatalf("diagram context menu = %#v, missing preview action", menu)
 	}
-	if err := h.tt.ChooseMenuItem(locales.EditorDiagramPreviewAction()); err != nil {
+	if err := h.tt.ChooseMenuItem(i18n.EditorDiagramPreviewAction()); err != nil {
 		t.Fatalf("choose diagram preview: %v", err)
 	}
 	if gotSource != strings.TrimSuffix(strings.TrimPrefix(wideDiagram, "```mermaid\n"), "\n```") {
@@ -88,14 +88,14 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	h.e.SetOptions(opts)
 	h.frame()
 	h.frame()
-	action, ok := h.tt.Find(locales.EditorDiagramPreviewAction())
+	action, ok := h.tt.Find(i18n.EditorDiagramPreviewAction())
 	if !ok {
 		t.Fatalf("the preview action is missing; labels=%v", h.tt.Texts())
 	}
 	// The mark is the row's second action: the mode chip owns the corner, the
 	// fullscreen mark sits one step to its left, and the row itself ends on the
 	// family anchor — the block's own top-right, inset 8.
-	mode, ok := h.tt.Find("mermaid · " + locales.EditorSourceAction())
+	mode, ok := h.tt.Find("mermaid · " + i18n.EditorSourceAction())
 	if !ok {
 		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
 	}
@@ -109,14 +109,14 @@ func TestDiagramPreviewIsAVisibleBlockAction(t *testing.T) {
 	if action.Y != h.e.elemRect.Y-h.e.scroll.Y+l.y+blockactions.DefaultPadding {
 		t.Fatalf("the row's top = %v, want the block's inset 8", action.Y)
 	}
-	info, ok := h.tt.Access(locales.EditorDiagramPreviewAction())
+	info, ok := h.tt.Access(i18n.EditorDiagramPreviewAction())
 	if !ok {
 		t.Fatal("the preview mark has no accessible name")
 	}
 	if !info.Focusable {
 		t.Fatal("the preview mark is not a Tab stop")
 	}
-	if info.Description != locales.EditorDiagramPreviewAction() {
+	if info.Description != i18n.EditorDiagramPreviewAction() {
 		t.Fatalf("preview tooltip = %q, want its name", info.Description)
 	}
 	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
@@ -277,7 +277,7 @@ func TestDiagramPans(t *testing.T) {
 func TestDiagramToggleSource(t *testing.T) {
 	h, _ := diagramHarness(t)
 	caret := h.e.Caret()
-	sourceName := "mermaid · " + locales.EditorSourceAction()
+	sourceName := "mermaid · " + i18n.EditorSourceAction()
 	source, ok := h.tt.Find(sourceName)
 	if !ok {
 		t.Fatalf("the mode chip is missing; labels=%v", h.tt.Texts())
@@ -301,7 +301,7 @@ func TestDiagramToggleSource(t *testing.T) {
 	if !strings.Contains(l.view.disp.text, "```") {
 		t.Fatalf("the source shows %q, without its fence", l.view.disp.text)
 	}
-	chartName := "mermaid · " + locales.EditorChartAction()
+	chartName := "mermaid · " + i18n.EditorChartAction()
 	chart, ok := h.tt.Find(chartName)
 	if !ok {
 		t.Fatalf("the chart chip is missing; labels=%v", h.tt.Texts())

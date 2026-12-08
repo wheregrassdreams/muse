@@ -3,7 +3,7 @@ package media
 import (
 	"testing"
 
-	texmath "muse/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 )
 
 func TestMathVisualBuildsFromNeutralRaster(t *testing.T) {

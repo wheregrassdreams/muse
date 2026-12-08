@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"time"
 
-	applicationvault "muse/vault"
-	"muse/search"
+	"github.com/wheregrassdreams/tarn/search"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 
 const WorkerArgument = "--muse-internal-vault-search-indexer"
