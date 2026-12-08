@@ -61,8 +61,8 @@ func (p *presenter) renderNode(
 	renderPane func(*ui.Context, hosting.HostID, hosting.PaneID),
 	dispatch func(Action),
 ) {
-	if node.Pane != nil {
-		paneID := node.Pane.ID
+	if pane, ok := node.Leaf(); ok {
+		paneID := pane.ID
 		paneContext := c.Key(paneUIKey{tab: tabID, pane: paneID})
 		ui.Box(paneContext).Grow(1).Fill().MinWidth(0).MinHeight(0).HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown && dispatch != nil {
@@ -72,10 +72,10 @@ func (p *presenter) renderNode(
 		}).Children(func() { renderPane(c, host, hosting.PaneID(paneID)) })
 		return
 	}
-	split := node.Split
-	if split == nil {
+	if !node.IsSplit() {
 		return
 	}
+	split := node.Split
 	// The durable workspace model is authoritative. The toolkit mutates this
 	// frame-local value while dragging and the typed action writes it back.
 	percent := float32(split.Ratio * 100)

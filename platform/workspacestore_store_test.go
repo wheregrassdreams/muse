@@ -103,6 +103,28 @@ func TestStoreRejectsDocumentOutsideVault(t *testing.T) {
 	}
 }
 
+func TestStoreRejectsVariantlessLayoutNodesWithoutPanicking(t *testing.T) {
+	vault := t.TempDir()
+	note := writeNote(t, vault, "Note.md")
+	empty := workspace.LayoutNode{}
+	state := workspace.State{
+		Version: 1, VaultPath: vault, ActiveTab: "main",
+		Tabs: []workspace.Tab{{ID: "main", ActivePaneID: "pane", Layout: workspace.Branch(workspace.Horizontal, 0.5,
+			workspace.Leaf(workspace.Pane{ID: "pane", Document: workspace.Document{Path: note}}),
+			empty,
+		)}},
+	}
+	if err := NewWorkspaceStore(filepath.Join(t.TempDir(), "workspace.json")).Save(state); err == nil {
+		t.Fatal("Save accepted a layout node without exactly one variant")
+	}
+	if _, ok := cleanNode(vault, empty); ok {
+		t.Fatal("cleanNode kept a layout node without exactly one variant")
+	}
+	if err := validateNodePaths(vault, empty); err == nil {
+		t.Fatal("validateNodePaths accepted a layout node without exactly one variant")
+	}
+}
+
 func writeNote(t *testing.T, root, name string) string {
 	t.Helper()
 	path := filepath.Join(root, name)

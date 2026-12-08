@@ -19,7 +19,7 @@ func TestSwitchVaultClearsPreviousDocumentsAndPreservesSameVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if same.VaultChanged || same.ResetWorkspace || same.Cause != VaultResetNone || same.ActiveDocumentPath != activePath || len(same.State.Tabs) != len(initial.Tabs) {
+	if same.ResetsWorkspace() || same.Cause != VaultResetNone || same.ActiveDocumentPath != activePath || len(same.State.Tabs) != len(initial.Tabs) {
 		t.Fatalf("same-vault plan = %+v", same)
 	}
 
@@ -28,7 +28,7 @@ func TestSwitchVaultClearsPreviousDocumentsAndPreservesSameVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !plan.VaultChanged || !plan.ResetWorkspace || plan.Cause != VaultResetRootChanged || plan.PreviousVaultPath != root || plan.VaultPath != newRoot || plan.DefaultTab.Decision != CreateBlankTab || plan.DefaultTab.TabID != DefaultTabID || plan.DefaultTab.PaneID != DefaultPaneID {
+	if !plan.ResetsWorkspace() || plan.Cause != VaultResetRootChanged || plan.PreviousVaultPath != root || plan.VaultPath != newRoot || plan.DefaultTab.Decision != CreateBlankTab || plan.DefaultTab.TabID != DefaultTabID || plan.DefaultTab.PaneID != DefaultPaneID {
 		t.Fatalf("vault switch plan = %+v", plan)
 	}
 	want := State{Version: 1, VaultPath: newRoot}
@@ -51,7 +51,7 @@ func TestSwitchVaultResetsSameRootWhenActiveDocumentIsExternal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.VaultChanged || !plan.ResetWorkspace || plan.Cause != VaultResetDocumentOutsideTarget || plan.ActiveDocumentPath != externalPath || len(plan.State.Tabs) != 0 {
+	if !plan.ResetsWorkspace() || plan.Cause != VaultResetDocumentOutsideTarget || plan.PreviousVaultPath != plan.VaultPath || plan.ActiveDocumentPath != externalPath || len(plan.State.Tabs) != 0 {
 		t.Fatalf("same-root external document plan=%+v", plan)
 	}
 }
@@ -68,7 +68,7 @@ func TestSwitchVaultDistinguishesRootChangeFromExternalDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !plan.VaultChanged || !plan.ResetWorkspace || plan.Cause != VaultResetRootAndDocumentOutsideTarget || plan.ActiveDocumentPath != externalPath {
+	if !plan.ResetsWorkspace() || plan.Cause != VaultResetRootAndDocumentOutsideTarget || plan.PreviousVaultPath == plan.VaultPath || plan.ActiveDocumentPath != externalPath {
 		t.Fatalf("cross-root external document plan=%+v", plan)
 	}
 }

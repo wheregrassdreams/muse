@@ -62,12 +62,14 @@ type VaultSwitchPlan struct {
 	PreviousVaultPath  string
 	VaultPath          string
 	ActiveDocumentPath string
-	VaultChanged       bool
-	ResetWorkspace     bool
 	Cause              VaultResetCause
 	State              State
 	DefaultTab         DefaultTabPlan
 }
+
+// ResetsWorkspace reports whether the switch replaces the live workspace. The
+// cause already carries that decision, so callers never set a second flag.
+func (p VaultSwitchPlan) ResetsWorkspace() bool { return p.Cause != VaultResetNone }
 
 type VaultResetCause uint8
 
@@ -157,20 +159,23 @@ func makeRestorePlan(state State) (RestorePlan, error) {
 }
 
 func keepOwnedLayout(root string, node LayoutNode) (LayoutNode, bool) {
-	if node.Pane != nil {
-		path := node.Pane.Document.Path
+	if pane, ok := node.Leaf(); ok {
+		path := pane.Document.Path
 		if !isOwnedDocumentPath(root, path) {
 			return LayoutNode{}, false
 		}
-		pane := *node.Pane
 		pane.Document.Path = filepath.Clean(path)
 		return Leaf(pane), true
 	}
-	first, firstOK := keepOwnedLayout(root, node.Split.First)
-	second, secondOK := keepOwnedLayout(root, node.Split.Next)
+	if !node.IsSplit() {
+		return LayoutNode{}, false
+	}
+	split := node.Split
+	first, firstOK := keepOwnedLayout(root, split.First)
+	second, secondOK := keepOwnedLayout(root, split.Next)
 	switch {
 	case firstOK && secondOK:
-		return Branch(node.Split.Axis, node.Split.Ratio, first, second), true
+		return Branch(split.Axis, split.Ratio, first, second), true
 	case firstOK:
 		return first, true
 	case secondOK:
@@ -225,8 +230,11 @@ func validateOwnedTab(root string, tab Tab) error {
 }
 
 func validateOwnedLayout(root string, node LayoutNode) error {
-	if node.Pane != nil {
-		return validateOwnedDocument(root, node.Pane.Document.Path)
+	if pane, ok := node.Leaf(); ok {
+		return validateOwnedDocument(root, pane.Document.Path)
+	}
+	if !node.IsSplit() {
+		return fmt.Errorf("%w: layout node must contain exactly one variant", ErrInvalidState)
 	}
 	if err := validateOwnedLayout(root, node.Split.First); err != nil {
 		return err

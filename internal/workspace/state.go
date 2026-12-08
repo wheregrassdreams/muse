@@ -36,6 +36,44 @@ type LayoutNode struct {
 	Split *Split `json:"split,omitempty"`
 }
 
+// IsLeaf reports whether n holds exactly the pane variant. A node with neither
+// variant, or with both, is invalid: it is neither a leaf nor a split, and
+// Validate rejects it instead of letting a traversal dereference nil.
+func (n LayoutNode) IsLeaf() bool { return n.Pane != nil && n.Split == nil }
+
+// IsSplit reports whether n holds exactly the split variant.
+func (n LayoutNode) IsSplit() bool { return n.Split != nil && n.Pane == nil }
+
+// Leaf returns the pane held by a leaf node. The returned pane is a copy, so
+// mutating it cannot change the persisted tree.
+func (n LayoutNode) Leaf() (Pane, bool) {
+	if !n.IsLeaf() {
+		return Pane{}, false
+	}
+	return *n.Pane, true
+}
+
+// isEmpty reports whether n carries neither variant. Only pane removal creates
+// it transiently, and Validate rejects it before it becomes durable.
+func (n LayoutNode) isEmpty() bool { return n.Pane == nil && n.Split == nil }
+
+// Walk visits every leaf pane in layout order: first, then next, depth first.
+// Invalid nodes contribute nothing, and a nil callback is ignored.
+func (n LayoutNode) Walk(fn func(Pane)) {
+	if fn == nil {
+		return
+	}
+	if n.IsLeaf() {
+		fn(*n.Pane)
+		return
+	}
+	if !n.IsSplit() {
+		return
+	}
+	n.Split.First.Walk(fn)
+	n.Split.Next.Walk(fn)
+}
+
 type Split struct {
 	Axis  Axis       `json:"axis"`
 	Ratio float64    `json:"ratio"`
@@ -53,19 +91,7 @@ type Tab struct {
 // not pointers into the persisted tree.
 func (t Tab) Panes() []Pane {
 	var panes []Pane
-	var visit func(LayoutNode)
-	visit = func(node LayoutNode) {
-		if node.Pane != nil {
-			panes = append(panes, *node.Pane)
-			return
-		}
-		if node.Split == nil {
-			return
-		}
-		visit(node.Split.First)
-		visit(node.Split.Next)
-	}
-	visit(t.Layout)
+	t.Layout.Walk(func(pane Pane) { panes = append(panes, pane) })
 	return panes
 }
 
@@ -99,10 +125,13 @@ func (s State) ActiveDocument() (Document, bool) {
 }
 
 func documentForPane(node LayoutNode, id PaneID) (Document, bool) {
-	if node.Pane != nil {
-		if node.Pane.ID == id {
-			return node.Pane.Document, true
+	if pane, ok := node.Leaf(); ok {
+		if pane.ID == id {
+			return pane.Document, true
 		}
+		return Document{}, false
+	}
+	if !node.IsSplit() {
 		return Document{}, false
 	}
 	if doc, ok := documentForPane(node.Split.First, id); ok {
@@ -112,10 +141,14 @@ func documentForPane(node LayoutNode, id PaneID) (Document, bool) {
 }
 
 func firstDocument(node LayoutNode) (Document, bool) {
-	if node.Pane != nil {
-		return node.Pane.Document, true
-	}
-	return firstDocument(node.Split.First)
+	var document Document
+	found := false
+	node.Walk(func(pane Pane) {
+		if !found {
+			document, found = pane.Document, true
+		}
+	})
+	return document, found
 }
 
 func (s State) Validate() error {
@@ -168,10 +201,10 @@ func validateNode(node LayoutNode, depth int, count *int, panes map[PaneID]struc
 	if depth > 16 {
 		return fmt.Errorf("%w: layout is too deep", ErrInvalidState)
 	}
-	if (node.Pane == nil) == (node.Split == nil) {
+	if !node.IsLeaf() && !node.IsSplit() {
 		return fmt.Errorf("%w: layout node must contain exactly one variant", ErrInvalidState)
 	}
-	if pane := node.Pane; pane != nil {
+	if pane, ok := node.Leaf(); ok {
 		if pane.ID == "" || pane.Document.Path == "" || pane.Document.CursorOffset < 0 {
 			return fmt.Errorf("%w: pane id, document path, or cursor offset is invalid", ErrInvalidState)
 		}

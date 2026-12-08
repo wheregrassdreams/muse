@@ -40,7 +40,7 @@ func (l *WorkspaceLifecycle) SwitchVault(root string) error {
 	if err != nil {
 		return err
 	}
-	if plan.ResetWorkspace {
+	if plan.ResetsWorkspace() {
 		if l.ports.CloseVault != nil {
 			l.ports.CloseVault()
 		}

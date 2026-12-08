@@ -80,3 +80,34 @@ func TestRenderRecursivelyRendersOnlyActiveTabPanes(t *testing.T) {
 		t.Fatalf("manager focused pane = %q, %v after click; want left", pane, ok)
 	}
 }
+
+func TestRenderSkipsLayoutNodesWithoutExactlyOneVariant(t *testing.T) {
+	pane := workspace.Pane{ID: "pane", Document: workspace.Document{Path: "/pane.md"}}
+	tests := map[string]workspace.LayoutNode{
+		"neither variant": {},
+		"both variants": {
+			Pane: &pane,
+			Split: &workspace.Split{Axis: workspace.Horizontal, Ratio: .5,
+				First: workspace.Leaf(pane), Next: workspace.Leaf(pane),
+			},
+		},
+	}
+	for name, layout := range tests {
+		t.Run(name, func(t *testing.T) {
+			state := workspace.State{
+				Version: 1, ActiveTab: "main",
+				Tabs: []workspace.Tab{{ID: "main", ActivePaneID: "pane", Layout: layout}},
+			}
+			rendered := false
+			tester := ui.NewTester(func(c *ui.Context) {
+				newPresenter().Render(c, state, "main", func(*ui.Context, hosting.HostID, hosting.PaneID) {
+					rendered = true
+				}, nil)
+			}, 400, 300)
+			tester.Frame()
+			if rendered {
+				t.Fatal("invalid layout node rendered a pane")
+			}
+		})
+	}
+}

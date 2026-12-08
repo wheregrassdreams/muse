@@ -145,8 +145,8 @@ func cleanMissingDocuments(state workspace.State) workspace.State {
 }
 
 func cleanNode(root string, node workspace.LayoutNode) (workspace.LayoutNode, bool) {
-	if node.Pane != nil {
-		path := node.Pane.Document.Path
+	if pane, ok := node.Leaf(); ok {
+		path := pane.Document.Path
 		if !filepath.IsAbs(path) || root == "" || !withinRoot(root, path) {
 			return workspace.LayoutNode{}, false
 		}
@@ -154,10 +154,14 @@ func cleanNode(root string, node workspace.LayoutNode) (workspace.LayoutNode, bo
 		if err != nil || !info.Mode().IsRegular() {
 			return workspace.LayoutNode{}, false
 		}
-		return node, true
+		return workspace.Leaf(pane), true
 	}
-	first, firstOK := cleanNode(root, node.Split.First)
-	next, nextOK := cleanNode(root, node.Split.Next)
+	if !node.IsSplit() {
+		return workspace.LayoutNode{}, false
+	}
+	split := node.Split
+	first, firstOK := cleanNode(root, split.First)
+	next, nextOK := cleanNode(root, split.Next)
 	if !firstOK && !nextOK {
 		return workspace.LayoutNode{}, false
 	}
@@ -167,24 +171,31 @@ func cleanNode(root string, node workspace.LayoutNode) (workspace.LayoutNode, bo
 	if !nextOK {
 		return first, true
 	}
-	return workspace.Branch(node.Split.Axis, node.Split.Ratio, first, next), true
+	return workspace.Branch(split.Axis, split.Ratio, first, next), true
 }
 
 func containsPane(node workspace.LayoutNode, id workspace.PaneID) bool {
 	if id == "" {
 		return false
 	}
-	if node.Pane != nil {
-		return node.Pane.ID == id
+	if pane, ok := node.Leaf(); ok {
+		return pane.ID == id
+	}
+	if !node.IsSplit() {
+		return false
 	}
 	return containsPane(node.Split.First, id) || containsPane(node.Split.Next, id)
 }
 
 func firstPane(node workspace.LayoutNode) workspace.PaneID {
-	if node.Pane != nil {
-		return node.Pane.ID
-	}
-	return firstPane(node.Split.First)
+	var id workspace.PaneID
+	found := false
+	node.Walk(func(pane workspace.Pane) {
+		if !found {
+			id, found = pane.ID, true
+		}
+	})
+	return id
 }
 
 func withinRoot(root, path string) bool {
@@ -213,8 +224,8 @@ func validateDocumentPaths(state workspace.State) error {
 }
 
 func validateNodePaths(root string, node workspace.LayoutNode) error {
-	if node.Pane != nil {
-		path := node.Pane.Document.Path
+	if pane, ok := node.Leaf(); ok {
+		path := pane.Document.Path
 		if !filepath.IsAbs(path) || !withinRoot(root, path) {
 			return fmt.Errorf("workspace: document path %q is outside vault %q", path, root)
 		}
@@ -223,6 +234,9 @@ func validateNodePaths(root string, node workspace.LayoutNode) error {
 			return fmt.Errorf("workspace: document %q is unavailable", path)
 		}
 		return nil
+	}
+	if !node.IsSplit() {
+		return fmt.Errorf("%w: layout node must contain exactly one variant", workspace.ErrInvalidState)
 	}
 	if err := validateNodePaths(root, node.Split.First); err != nil {
 		return err

@@ -115,7 +115,7 @@ func (s *Session) SwitchVault(path, activeDocumentPath string) (VaultSwitchPlan,
 	s.recentTabs = nil
 	return VaultSwitchPlan{
 		PreviousVaultPath: previous, VaultPath: target, ActiveDocumentPath: activePath,
-		VaultChanged: vaultChanged, ResetWorkspace: true, Cause: cause,
+		Cause: cause,
 		State: state, DefaultTab: DefaultTabPlan{Decision: CreateBlankTab, TabID: DefaultTabID, PaneID: DefaultPaneID},
 	}, nil
 }
@@ -220,8 +220,8 @@ func (s *Session) RemapDocuments(remap func(string) string) (State, []DocumentRe
 	moved := make([]DocumentRelocation, 0, 2)
 	var visit func(*LayoutNode, TabID) error
 	visit = func(node *LayoutNode, tabID TabID) error {
-		if node.Pane != nil {
-			from := node.Pane.Document.Path
+		if pane, ok := node.Leaf(); ok {
+			from := pane.Document.Path
 			to := remap(from)
 			if strings.TrimSpace(to) == "" || !filepath.IsAbs(to) {
 				return ErrDocumentOutsideVault
@@ -234,10 +234,10 @@ func (s *Session) RemapDocuments(remap func(string) string) (State, []DocumentRe
 				return err
 			}
 			node.Pane.Document.Path = to
-			moved = append(moved, DocumentRelocation{TabID: tabID, PaneID: node.Pane.ID, From: from, To: to})
+			moved = append(moved, DocumentRelocation{TabID: tabID, PaneID: pane.ID, From: from, To: to})
 			return nil
 		}
-		if node.Split == nil {
+		if !node.IsSplit() {
 			return ErrUnknownPane
 		}
 		if err := visit(&node.Split.First, tabID); err != nil {
@@ -677,42 +677,48 @@ func containsPane(node LayoutNode, id PaneID) bool {
 	if id == "" {
 		return false
 	}
-	if node.Pane != nil {
-		return node.Pane.ID == id
+	if pane, ok := node.Leaf(); ok {
+		return pane.ID == id
+	}
+	if !node.IsSplit() {
+		return false
 	}
 	return containsPane(node.Split.First, id) || containsPane(node.Split.Next, id)
 }
 
 func firstPane(node LayoutNode) (PaneID, bool) {
-	if node.Pane != nil {
-		return node.Pane.ID, true
-	}
-	if pane, ok := firstPane(node.Split.First); ok {
-		return pane, true
-	}
-	return firstPane(node.Split.Next)
+	var id PaneID
+	found := false
+	node.Walk(func(pane Pane) {
+		if !found {
+			id, found = pane.ID, true
+		}
+	})
+	return id, found
 }
 
 func paneCount(node LayoutNode) int {
-	if node.Pane != nil {
-		return 1
-	}
-	return paneCount(node.Split.First) + paneCount(node.Split.Next)
+	count := 0
+	node.Walk(func(Pane) { count++ })
+	return count
 }
 
 func updatePane(node *LayoutNode, id PaneID, update func(*Pane)) bool {
-	if node.Pane != nil {
-		if node.Pane.ID != id {
+	if pane, ok := node.Leaf(); ok {
+		if pane.ID != id {
 			return false
 		}
 		update(node.Pane)
 		return true
 	}
+	if !node.IsSplit() {
+		return false
+	}
 	return updatePane(&node.Split.First, id, update) || updatePane(&node.Split.Next, id, update)
 }
 
 func setSplitRatio(node *LayoutNode, nodePath string, ratio float64) bool {
-	if node.Split == nil {
+	if !node.IsSplit() {
 		return false
 	}
 	if nodePath == "root" {
@@ -739,21 +745,21 @@ func setSplitRatio(node *LayoutNode, nodePath string, ratio float64) bool {
 }
 
 func removePane(node *LayoutNode, id PaneID) bool {
-	if node.Split == nil {
-		if node.Pane != nil && node.Pane.ID == id {
+	if !node.IsSplit() {
+		if pane, ok := node.Leaf(); ok && pane.ID == id {
 			*node = LayoutNode{}
 			return true
 		}
 		return false
 	}
 	if removePane(&node.Split.First, id) {
-		if node.Split.First.Pane == nil && node.Split.First.Split == nil {
+		if node.Split.First.isEmpty() {
 			*node = cloneNode(node.Split.Next)
 		}
 		return true
 	}
 	if removePane(&node.Split.Next, id) {
-		if node.Split.Next.Pane == nil && node.Split.Next.Split == nil {
+		if node.Split.Next.isEmpty() {
 			*node = cloneNode(node.Split.First)
 		}
 		return true
@@ -776,11 +782,10 @@ func cloneTab(tab Tab) Tab {
 }
 
 func cloneNode(node LayoutNode) LayoutNode {
-	if node.Pane != nil {
-		pane := *node.Pane
+	if pane, ok := node.Leaf(); ok {
 		return Leaf(pane)
 	}
-	if node.Split == nil {
+	if !node.IsSplit() {
 		return LayoutNode{}
 	}
 	return Branch(node.Split.Axis, node.Split.Ratio, cloneNode(node.Split.First), cloneNode(node.Split.Next))
