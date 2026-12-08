@@ -322,7 +322,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] API 审计落地（`docs/api-audit-20261209.md`）：现在修 P0 路径契约、P1 `Result.Changed` 合并、`Record.Metadata` 去解析与低风险死面；P5 收 Session 子端口/backlinks/workspace/Runtime；P6 收 DocID/Revision、platform 重边、Lookup 状态、公共包 internal 依赖与签名。
 - [ ] 公共包内部依赖清零：`vault/document/search/platform` 不 import `internal/*`；`internal/events` 改端口/回调，frontmatter 的 i18n 错误改 typed error（本地化留在 UI）；`check-architecture.sh` 用 `go list` 强制这些边与 3c-6 的 `document !→ muse-editor` 规则
 - [ ] 实现细节包降级：评估 `document/frontmatter` → `document/internal/frontmatter`、`vault/index` → `vault/internal/index`（外部确实无消费者后）；`check-architecture.sh` 同时禁止 UI import 这两个实现包
-- [ ] 路径谓词收口：`document/types` 增加 `Classify(path) (Class, bool)`，一次给出 `Type/Category/Surface/Parser/Ext`；UI 按 `Category` 选 glyph/预览/索引，不再为 video/audio/pdf 新增 `IsVideoPath/IsAudioPath/IsPDFPath`。保留 `IsMarkdownPath`（可开为笔记，含无扩展名）与 `IsMarkdownDocumentPath`（已存在文件）的语义区分；旧 `IsXxxPath` 逐步改为薄委托。
+- [ ] 路径谓词收口（充血模型）：`document/types` 增加 `ForPath(path) *Type`，永远返回对象——未注册/二进制返回只读空对象 `Unknown`；`Type` 上提供语义方法 `Is(categories...)`、`IsMedia()`、`CanEdit()`、`PreviewKind()`、`IndexesText()`、`IsUnknown()`。调用方不再写扩展名 switch，也不再为 video/audio/pdf 新增 `IsXxxPath`；UI 只把语义策略映射成 glyph/视图。保留 `IsMarkdownPath`（可开为笔记，含无扩展名）与 `IsMarkdownDocumentPath`（已存在文件）的语义区分；旧 `IsXxxPath` 逐步改为薄委托。`Unknown` 不可变、方法 nil-safe；目录/空路径由调用方先判定，不混进文件类型。
 - [ ] 单次解析入口收敛：让 `Record`/`Snapshot` 之一承载 `Metadata+Properties+Body`，repository/index/inspector 共享一次 Parse；先测量仓库读路径与编辑器打开的分配成本，再决定是把 `Properties` 并入 `Record`，还是保留 `InspectDocument` 作为唯一 UI 快照入口（不要两边都 Parse）
 - [ ] check-architecture.sh 重写：上述依赖方向 + 禁入边
 - [ ] docs/architecture.md 重写对齐新结构
