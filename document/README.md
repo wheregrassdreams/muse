@@ -3,14 +3,21 @@
 
 Durable note identity, source, properties, and revisions; it owns no editor or rendering state.
 
+## Use
+```go
+rec := document.NewRecord(path, source, document.RevisionOf(source))
+snap := document.InspectProperties(source)
+props := document.ProjectProperties(snap.Properties, nil)
+fmt.Println(rec.Path, props.Visible, snap.Valid)
+```
 ## Public surface
-- `Record` / `RevisionOf` / `PropertySet` / `Property` — durable source and ordered typed properties.
-- `InspectProperties` / `ProjectProperties` — read-only property snapshots and presentation policy.
-- `Session` / `Saver` / `MetadataEditor` — autosave, conflict recovery, and source-port edits.
+- `Record` / `RevisionOf` — path identity, source, and disk fingerprint.
+- `PropertySet` / `Property` — ordered typed properties with YAML hidden.
+- `InspectProperties` / `ProjectProperties` / `Session` — snapshots, policy, save lifecycle.
 ## Depends on
-- `types` (schema, field catalog, metadata) and `frontmatter` internally; `internal/events` for saves.
-- Must not import UI, editor, or rendering packages; persistence enters via `Repository` and `RecoveryRepository`.
+- `types` and internal `frontmatter`; `internal/events` for save events; persistence via `Repository` ports.
+- Must not import UI, editor, or rendering packages.
 ## Invariants
 - Path is identity: a move is delete plus create.
-- Frontmatter/YAML never crosses the public boundary; callers see `PropertySet`.
-- A save checks the expected disk revision and writes recovery before the durable source.
+- Frontmatter never crosses the public boundary; callers see `PropertySet`.
+- A save checks the expected revision and writes recovery before the durable source.

@@ -3,14 +3,21 @@
 
 Fs-backed note system: one session coordinates a vault's index, catalogue, link graph, search, and watcher.
 
+## Use
+```go
+deps := vault.SessionDependencies{NewIndex: newIndex, NewCatalog: newCatalog, NewWatcher: newWatcher}
+sess, err := vault.NewSession(root, deps) // factories are platform adapters wired by internal/boot
+doc, ok := sess.Document("Notes/alpha.md")
+fmt.Println(doc.Title, doc.Properties.List("tags"), doc.Body())
+```
 ## Public surface
-- `Document` — the public note entity (type, properties, source, links, revision).
-- `NewSession` / `Session` — `Snapshot`, `Query`, `Refresh`, `Paths`, `Document`, `Backlinks`.
-- `SessionDependencies` / `LinkGraph` — injected ports and derived link resolution.
+- `Document` — public note entity: type, properties, source, links, revision.
+- `NewSession` / `Session` — snapshot, query, refresh, paths, document, backlinks.
+- `SessionDependencies` / `LinkGraph` — port injection and derived link resolution.
 ## Depends on
-- `document`, `search`, and `index`/`files`/`links`/`watch`/`migration` (`registry` is planned).
-- FS only through injected ports; `platform` adapters come from `internal/boot`; no MyGo/app/editor imports.
+- `document`, `search`, and `index`/`files`/`links`/`watch`/`migration` (`registry` planned).
+- FS only through injected ports; no MyGo/app/editor imports.
 ## Invariants
-- The index owns parsed snapshots; `Session` coordinates and never reads files itself.
-- `Document` is detached: no index record or mutable session state escapes.
-- Frontmatter/YAML stays internal; callers consume `PropertySet`; results are latest-state only.
+- The index owns parsed snapshots; `Session` coordinates and never reads files.
+- `Document` is detached; no index record or mutable session state escapes.
+- Frontmatter stays internal; results are latest-state only.

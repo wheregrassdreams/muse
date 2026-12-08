@@ -3,14 +3,20 @@
 
 Portable editing-session state: open documents, tab/pane layout, navigation history, places, and recents.
 
+## Use
+```go
+sess, err := workspace.NewSession(repo, initial) // repo implements workspace.Repository
+state := sess.Snapshot()
+plan, err := sess.Restore(state)
+```
 ## Public surface
-- `State` / `Tab` / `Pane` / `LayoutNode` — the durable, validated layout snapshot.
-- `NewSession` / `Session` — focus, tab/pane mutations, `Snapshot`, `Restore`, `SwitchVault`.
-- `DocumentHistory` / `Place` / `PlaceCache` / `RecentItems` — history, carets, scroll, folds, and recents.
+- `State` / `Tab` / `Pane` / `LayoutNode` — the validated layout snapshot.
+- `NewSession` / `Session` — focus, tab/pane mutations, `Snapshot`, `Restore`.
+- `DocumentHistory` / `Place` / `PlaceCache` / `RecentItems` — navigation and places.
 ## Depends on
 - `document/types` for document kind and `internal/events` for restore events.
-- Must not own document source, editor buffers, widgets, or rendered pane contents; no UI/editor imports.
+- Must not own document source, editor buffers, or rendered pane contents; no UI/editor imports.
 ## Invariants
-- A layout node has exactly one variant: `Pane` or `Split`; paths are absolute and validated.
-- History is transient and truncates forward on push; places are rebuildable cache.
-- Aggregating these into one `WindowSession` API is planned (P5), not implemented.
+- A layout node has exactly one variant: `Pane` or `Split`.
+- Paths are absolute and validated before persistence.
+- `WindowSession` aggregation is planned (P5), not implemented; history is transient.

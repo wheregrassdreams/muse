@@ -3,14 +3,20 @@
 
 Persistent full-text index, backend-neutral query language, metadata filters, and ranking.
 
+## Use
+```go
+idx, err := search.OpenWithStorage(store) // store implements search.Persistence
+hits, err := idx.SearchQuery(ctx, "tag:work", 20, search.QueryOptions{})
+for _, hit := range hits { fmt.Println(hit.Path, hit.Snippet) }
+```
 ## Public surface
-- `Doc` / `Hit` / `Index` — corpus snapshots, source ranges, and the persistent index.
-- `OpenWithStorage` / `Index.SearchQuery` — persistence and backend entry points.
-- `query.Parse` / `fields.Registry` / `plan.Compile` — typed filters and reusable metadata plans.
+- `Doc` / `Hit` / `Index` — corpus snapshots, source ranges, persistent index.
+- `OpenWithStorage` / `Index.SearchQuery` — persistence and query entry points.
+- `query.Parse` / `fields.Registry` / `plan.Compile` — typed filters and plans.
 ## Depends on
-- `document/types` metadata, `document/date`, and the `query`/`fields`/`plan`/`rank` subpackages.
-- Must not import `vault`; callers push snapshots through `Corpus`/`Reconcile`; FS only via `Persistence`.
+- `document/types`, `document/date`, and the `query`/`fields`/`plan`/`rank` subpackages.
+- Must not import `vault`; FS only through `Persistence`.
 ## Invariants
-- Search never discovers documents; corpus enumeration belongs to the caller.
-- `Doc.ID` is stable across path changes; `Revision` identifies the snapshot.
-- Manifest, dirty-marker, and lock policy live in the shared layer, not in a backend.
+- Search never discovers documents; callers own corpus enumeration.
+- `Doc.ID` is stable; `Revision` identifies the snapshot.
+- Manifest and lock/recovery policy live in the shared layer, not backends.
