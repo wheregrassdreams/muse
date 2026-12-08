@@ -252,7 +252,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 | P0 #1 路径契约 | **现在（3c-7）** | `appCoreMetadataSource.Paths()` 转绝对 + 真 session 回归测试 | 低 |
 | P1 #3 `Result` 丢 `Changed` | **现在（3c-7）** | 覆盖未读结果时合并 Changed/Full + 两次刷新回归测试 | 低 |
 | P1 #9 `Record.Metadata` 死字段 | **现在（3c-7）** | 构造不解析；元数据归 `InspectDocument` | 低 |
-| P1 #4 死方法 | **现在（3c-7）** | 删 `Entry/WatchFile/Outgoing/ApplyActiveDocument` 等零生产调用；子端口拆分留 P5 | 低 |
+| P1 #4 Session 面 | P5 | 按消费面拆 `Docs/Links/Files/Search`；不删 `Entry/WatchFile`（端口能力）与 `ApplyActiveDocument`（workflow 生产调用） | 中 |
 | P1 #10 `Ready()` | **现在（3c-7）** | additive 就绪 channel；`Lookup` 状态化留 P6 | 低 |
 | P1 #5 backlinks 面板状态 | P5 | 改 `Links(path) LinkView` 纯查询，面板自持 open | 中 |
 | P1 #8 workspace 双 owner | P5 前置 | Session 收纯状态机，持久化只留 Restorer | 低 |
@@ -266,7 +266,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 | P2 platform 命名/失败契约 | P6 | 与 #6 同批 | 低 |
 | P2 fields.Match clone | P6/性能批 | 去 Clone 与重复校验 | 低 |
 
-**3c-7 完成标准**：build/vet 绿；`vault`/`document`/`nativeui` 定向测试绿；全量 UI 失败集 ⊆ 基线（6 包/49 用例，新增 0）；审计文档中标注“现在”的 5 项全部勾掉。
+**3c-7 完成标准**：build/vet 绿；`vault`/`document`/`nativeui` 定向测试绿；全量 UI 失败集 ⊆ 基线（6 包/49 用例，新增 0）；本轮只做 P0 #1（已完成）、P1 #3 `Result.Changed`、P1 #9 `Record.Metadata`、P1 #10 `Ready()`；#4 的删方法已复核撤回，拆端口留 P5。
 
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
