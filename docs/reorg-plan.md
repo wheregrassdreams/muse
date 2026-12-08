@@ -268,6 +268,32 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 **3c-7 完成标准**：build/vet 绿；`vault`/`document`/`nativeui` 定向测试绿；全量 UI 失败集 ⊆ 基线（6 包/49 用例，新增 0）；本轮只做 P0 #1（已完成）、P1 #3 `Result.Changed`、P1 #9 `Record.Metadata`、P1 #10 `Ready()`；#4 的删方法已复核撤回，拆端口留 P5。
 
+### P3f 代码健康巡检排期（2026-12-09，来源 docs/code-health-audit-20261209.md）
+
+与 P3e 不重复；只收“功能雷同/面条代码”新发现。
+
+| 巡检项 | 阶段 | 动作 | 风险 |
+|---|---|---|---|
+| #1 Quick Open / 命令面板同卡 | **下一批** | 抽 `framework/components/palette` 壳，两个 feature 只做 row 投影 | 低 |
+| #2 文件种类判定 4 份 | **下一批** | 删 backlinks/search/properties 的本地扩展名 switch，统一 `document/types` + 一个 `filekind` | 低 |
+| #3 `After(16ms)` 帧循环 | 下一批/性能批 | 动画站点换 `motion.Frame`→`AnimationFrame`；settle/debounce 保留 After | 低-中 |
+| #5 workspace Persist 错误 | 下一批 | `App.persistWorkspace` 统一过滤 `ErrUnavailable` + notice | 低 |
+| #4 图片文档双 owner | P5 | `openImageDocument` 走 pane，删 legacy controller；抽 paneSurface | 中 |
+| #6 路径相对/包含 9 份 | P6（并入 RelPath） | `Rel(root,path)` + `DisplayRel`，UI 只调这两个 | 低 |
+| #7 inline style 两套 19 布尔 | P5（编辑器收敛） | 以 `render.InlineStyle` 为唯一值，唯一 to/from + round-trip 测试 | 低 |
+| #8 属性 kind 三套枚举 | P5 | UI 直接用 `document.PropertyKind`，删 FieldKind/PropertyValueKind | 低-中 |
+| #9 表格列宽 fit 两套 | P5/P6 | 抽 `tablelayout.Fit` 共用溢出策略 | 低-中 |
+| #10 指示器弹簧/续帧 | P5（motion 收口） | `motion.Tick` + `scroll.IndicatorFrame` | 低 |
+| #11 App 179 字段两条装配 | P5/P6 | `applyDependencies` 共用；构造器拆三段；勿一次搬 | 中 |
+| #12 文档 modal 4 bool | 下一批 | `modalKind` enum + Open 清前值 | 低 |
+| #13 横向滚轮两份 | 下一批 | `scroll.HorizontalWheel` 共用 | 低 |
+| #14 tabs 菜单 ID 三处 | 下一批 | `MenuAction` enum + 一张表 | 低 |
+| #15 渲染链 10–13 位置参数 | P5 | 每条链一个 view struct，先做最长的 2 条 | 低 |
+
+面条函数：`tabs.Render`(318)、`sidebar.treeRow`(238)、`App.NewWithDependencies`(317)、`render.ProjectHTMLBlock`(188)、`Editor.layoutDoc`(309) 暂不在本轮动；P5 动 tabs/editor 时顺路拆，App 装配随 P6 Runtime 收口一起。
+
+**建议顺序**：#2 → #1 → #5 → #13/#14/#12（小 PR），#3 单独按视觉验证排；其余随 P5/P6。
+
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
 - [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
