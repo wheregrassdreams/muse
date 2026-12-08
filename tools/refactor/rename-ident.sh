@@ -109,7 +109,10 @@ case "$STRATEGY" in
     ;;
   gopls)
     [ -z "$DRIVER" ] && DRIVER="$HERE/bin/rename-driver"
-    [ -x "$DRIVER" ] || DRIVER=$(GOBIN="$HERE/bin" CGO_ENABLED=0 go build -o "$HERE/bin/rename-driver" "$HERE/cmd/rename-driver" && echo "$HERE/bin/rename-driver")
+    if [ ! -x "$DRIVER" ]; then
+      (cd "$HERE" && CGO_ENABLED=0 GOFLAGS= GOWORK=off go build -o bin/rename-driver cmd/rename-driver/main.go)
+      DRIVER="$HERE/bin/rename-driver"
+    fi
     if [ -n "$LIST" ]; then
       $DRIVER -root "$MDIR" -list "$LIST" $([ $APPLY = 1 ] && echo -apply) $([ $CHECKBUILD = 0 ] && echo -v)
     else
@@ -127,11 +130,19 @@ case "$STRATEGY" in
   gorename)
     [ -n "$GORENAME" ] || GORENAME="$HERE/bin/gorename"
     [ -x "$GORENAME" ] || { echo "gorename not found at $GORENAME (see README install)" >&2; exit 2; }
+    # NOTE: measured unreliable on this tree (see README): it missed
+    # cross-package references for render.Snapshot. Kept for comparison.
+    byteoff() { awk -v line="$2" -v col="$3" 'NR<line{t+=length($0)+1} NR==line{t+=col-1} END{print t}' "$1"; }
+    do_gorename() {
+      F=$1; L=$2; C=$3; N=$4
+      OFF=$(byteoff "$F" "$L" "$C")
+      echo "-- $F:$L:$C -> $N (byte $OFF)"
+      (cd "$MDIR" && CGO_ENABLED=0 "$GORENAME" -offset "\"$F\":#$OFF" -to "$N" $([ $APPLY != 1 ] && echo -d)) || echo "   gorename FAILED"
+    }
     if [ -n "$LIST" ]; then
       while IFS=: read -r F L C N; do
         case "$F" in ''|'#'*) continue ;; esac
-        echo "-- $F:$L:$C -> $N"
-        (cd "$MDIR" && CGO_ENABLED=0 "$GORENAME" -offset "\"$F\":$L:$C" -to "$N" $([ $APPLY != 1 ] && echo -d)) || echo "   gorename FAILED"
+        do_gorename "$F" "$L" "$C" "$N"
       done < "$LIST"
     else
       [ $FIND = 1 ] || { echo "gorename: pass --find or --list" >&2; exit 2; }
@@ -141,7 +152,7 @@ case "$STRATEGY" in
       F=$(echo "$POS" | cut -d: -f1)
       L=$(echo "$POS" | cut -d: -f2)
       COL=$(awk -v line="$L" 'NR==line { match($0, "\\<'"$OLD"'\\>"); print RSTART }' "$F")
-      cd "$MDIR" && CGO_ENABLED=0 "$GORENAME" -offset "\"$F\":$L:$C" -to "$NEW" $([ $APPLY != 1 ] && echo -d)
+      do_gorename "$F" "$L" "$COL" "$NEW"
     fi
     ;;
   *) echo "unknown strategy $STRATEGY" >&2; exit 2 ;;

@@ -186,7 +186,8 @@ func applyEdits(fes fileEdits, dry bool, diff bool) error {
 		return lines[l] + ch // ASCII assumption, documented
 	}
 	out := data
-	for i := len(fes.edits) - 1; i >= 0; i-- {
+	// edits must be applied highest offset first so earlier positions stay valid
+	for i := 0; i < len(fes.edits); i++ {
 		e := fes.edits[i]
 		s, ePos := pos(e.Range.Start.Line, e.Range.Start.Character), pos(e.Range.End.Line, e.Range.End.Character)
 		if s > len(out) || ePos > len(out) || s > ePos {
@@ -334,6 +335,12 @@ func main() {
 		nfiles, neds := 0, 0
 		for _, u := range uris {
 			eds := byURI[u]
+			if *verbose && !*apply {
+				for _, e := range eds {
+					fmt.Fprintf(os.Stderr, "  edit %s %d:%d-%d:%d %q\n", fromURI(u),
+						e.Range.Start.Line, e.Range.Start.Character, e.Range.End.Line, e.Range.End.Character, e.NewText)
+				}
+			}
 			// sort by start descending (stable), apply
 			sort.Slice(eds, func(a, b int) bool {
 				sa, sb := eds[a].Range.Start, eds[b].Range.Start

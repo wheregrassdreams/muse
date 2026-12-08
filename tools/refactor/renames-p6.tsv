@@ -1,0 +1,19 @@
+# renames-p6.tsv — planned identifier renames from docs/reorg-plan.md decision 14.
+# Content only; nothing here has been executed.
+# Counts measured with bin/count-idents (every *ast.Ident = one sed hit) on
+# native/ at baseline 6c2cf0c3. "risky" = occurrences sed cannot distinguish
+# from the intended identifier: method names, struct fields, literal keys,
+# selector suffixes, receivers, labels.
+# Strategy: sed = only when the word names the same concept at every
+# occurrence AND nothing outside the repo shares the namespace;
+# gopls = cmd/rename-driver via tools/refactor/rename-ident.sh --strategy gopls.
+# old	new	where	occurrences	risky	decls	found	strategy	risk-note
+Quiet	Muted	scrollcheck + 2 call sites	2	2	1 func (scrollcheck.Quiet)	unique word	sed safe	benign; sed also rewrites 2 prose comments (wanted here)
+Corridor	HoverZone	engine (muse-editor) or already renamed	0	0	0	0 occurrences in this repo	gopls if imported	nothing to do in this module; verify against engine module before planning
+Eyebrow	SectionLabel	ui/style tokens	29	28	0 (2 fields + 3 keys + 22 sels + 1 plain)	styles/scale tables	sed acceptable	same concept everywhere (style row token); sed renames fields+keys consistently; gofmt -w after
+Band	TitleBar	window chrome	12	12	0 (2 fields + 2 keys + 8 sels)	no type decls	sed acceptable	same concept everywhere; no colliding meaning found
+Ghost	DragImage	drag ghost	5	5	0 (1 field + 4 sels)	small, single concept	sed acceptable	low blast radius; verify no engine-side Ghost
+Place	Position	workspaceapp/noteeditor (3 distinct types!)	119	66	3 type decls + 2 funcs + 4 methods	3 DIFFERENT Place types	sed UNSAFE	3 unrelated Place types need 3 target names; method .Place() and field decls collide; use gopls per decl
+Snapshot	per-package names (7+ planned)	application/agent, application/vault, dialogs/document, editor/ime, editor/navigationrail, editor/render, editor/surface, features/library, linkpreview, outline, search/findreplace, tablepreview, framework/diagnostics, framework/interactions/context	797	611	14 top-level `type Snapshot` decls (17 incl. locals) + 27 methods + 12 fields + 13 keys	plan says 7, repo has 14 — recount before executing	sed UNSAFE / gofmt -r UNSAFE	collapses 14 types into 1 name; breaks engine refs (3 measured errors in blocks/table); field decls + .Snapshot() methods + keys all share the word; gopls per decl (measured: 5 renames in 2.4s, one clean diff, build green)
+Session	per-package names	application/agent, application/document, application/vault, editor/session, hosting	666	460	8 type decls + 13 keys + 4 fields + 443 sels	wide concept collision	sed UNSAFE	Session means 5+ different things; 69 Host-style keys; gopls per decl after packages are merged (P5)
+Host	per-use names (context-specific: pane host, settings host, …)	nativeui features + application	321	121	16 type decls + 3 fields + 69 literal keys + 49 sels	highest key collision rate	sed UNSAFE	69 composite-literal keys named Host; decide per-package target names first; gopls per decl
