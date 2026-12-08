@@ -915,11 +915,10 @@ func fieldGlyph(field Field) *ui.SVG {
 // backlinkGlyph is a backlink's leading mark. The document registry owns the
 // classification; a backlink is a file, so no folder case is asked here.
 func backlinkGlyph(target string) *ui.SVG {
-	kind := doctypes.TypeOfPath(target)
 	switch {
 	case doctypes.IsImagePath(target):
 		return componenticons.Image()
-	case kind != nil && kind.Parser == doctypes.MarkdownParser:
+	case doctypes.IsMarkdownDocumentPath(target):
 		return componenticons.Note()
 	default:
 		return componenticons.File()

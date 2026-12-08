@@ -59,7 +59,6 @@ func splitVaultPath(label string) (name, dir string) {
 // everything else. The document registry decides what a path is; this package
 // only maps that answer to a glyph.
 func glyphFor(target string) *ui.SVG {
-	kind := doctypes.TypeOfPath(target)
 	switch {
 	// A directory target is "dir/" and has no extension: the registry's
 	// extensionless note rule would call it Markdown, so folders are asked
@@ -68,7 +67,7 @@ func glyphFor(target string) *ui.SVG {
 		return componenticons.Folder()
 	case doctypes.IsImagePath(target):
 		return componenticons.Image()
-	case kind != nil && kind.Parser == doctypes.MarkdownParser:
+	case doctypes.IsMarkdownDocumentPath(target):
 		return componenticons.Note()
 	default:
 		return componenticons.File()
@@ -78,13 +77,12 @@ func glyphFor(target string) *ui.SVG {
 // typeLabel names the selected note's kind above its path. Markdown is the
 // literal the search pane already uses for the corpus it indexes.
 func typeLabel(target string) string {
-	kind := doctypes.TypeOfPath(target)
 	switch {
 	case strings.HasSuffix(target, "/"):
 		return i18n.SearchTypeFile()
 	case doctypes.IsImagePath(target):
 		return i18n.SearchTypeImage()
-	case kind != nil && kind.Parser == doctypes.MarkdownParser:
+	case doctypes.IsMarkdownDocumentPath(target):
 		return "Markdown"
 	default:
 		return i18n.SearchTypeFile()

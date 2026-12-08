@@ -319,6 +319,15 @@ func IsMarkdownPath(path string) bool {
 	return err == nil && t.Parser == MarkdownParser
 }
 
+// IsMarkdownDocumentPath reports whether an existing path has a registered
+// Markdown extension. Unlike IsMarkdownPath it does not treat an extensionless
+// path as Markdown: callers that classify an existing file (icons, backlinks,
+// drag-and-drop) must keep README, a directory, or an unknown name a file.
+func IsMarkdownDocumentPath(path string) bool {
+	t := TypeOfPath(path)
+	return t != nil && t.Parser == MarkdownParser
+}
+
 // TypeOfPath resolves a path to its registered type, or nil when the path is
 // a known-binary format no type claims. It applies the plain-text fallback for
 // unknown but text-shaped extensions, exactly as Lookup does.

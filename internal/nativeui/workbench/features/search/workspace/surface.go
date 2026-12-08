@@ -170,7 +170,7 @@ func typeGlyph(path string) *ui.SVG {
 	switch {
 	case doctypes.IsImagePath(path):
 		return componenticons.Image()
-	case isMarkdownFile(path):
+	case doctypes.IsMarkdownDocumentPath(path):
 		return componenticons.Note()
 	default:
 		return componenticons.File()
@@ -181,20 +181,11 @@ func typeCaption(path string) string {
 	switch {
 	case doctypes.IsImagePath(path):
 		return i18n.SearchTypeImage()
-	case isMarkdownFile(path):
+	case doctypes.IsMarkdownDocumentPath(path):
 		return "Markdown"
 	default:
 		return i18n.SearchTypeFile()
 	}
-}
-
-// isMarkdownFile asks the registry for the path's type rather than matching
-// suffixes here. TypeOfPath applies the plain-text fallback, so an unknown or
-// extensionless row is a file, while a registered Markdown extension (including
-// .mdx, .mdown and .mkd) is a note.
-func isMarkdownFile(path string) bool {
-	kind := doctypes.TypeOfPath(path)
-	return kind != nil && kind.Parser == doctypes.MarkdownParser
 }
 
 // scopeOf is the first folder a result sits in, "" for the vault root. It is

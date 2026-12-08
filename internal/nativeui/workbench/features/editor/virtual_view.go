@@ -87,8 +87,7 @@ func (e *Editor) dropVaultItem(item dragdrop.VaultItem) {
 // list; TypeOfPath keeps an unknown or extensionless file a plain text file,
 // which cannot resolve as a wiki link.
 func isMarkdownVaultItem(path string) bool {
-	kind := doctypes.TypeOfPath(path)
-	return kind != nil && kind.Parser == doctypes.MarkdownParser
+	return doctypes.IsMarkdownDocumentPath(path)
 }
 
 // laid is what the last layout was made of: the layout is done again only
