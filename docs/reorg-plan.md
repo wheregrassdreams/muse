@@ -294,6 +294,25 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 **建议顺序**：#2 → #1 → #5 → #13/#14/#12（小 PR），#3 单独按视觉验证排；其余随 P5/P6。
 
+### P3g 充血模型巡检排期（2026-12-09，来源 docs/rich-model-audit-20261209.md）
+
+| 巡检项 | 阶段 | 动作 | 风险 |
+|---|---|---|---|
+| #1 EditingSnapshot 草稿哨兵 | **下一批** | 加 `IsDraft/Destination`，替换 8 处 `Path==""` 与 3 份错误文案 | 低 |
+| #3 library `Note.Class()/Belongs()` | **下一批（21-3 前）** | 7 处 `Archived||IsQuery` 合一，防 `type: Type` 漏进集合 | 低 |
+| #4 SessionState payload 指针化 | P5 前置 | `SavePhase + *SaveRequest/*Record`，去掉两对 bool | 中低 |
+| #2 LayoutNode 变体方法 | P5（workspace 聚合） | `IsLeaf/IsSplit/Leaf/Walk`，消除 22 处 nil 组合 | 中 |
+| #5 Collection.Kind 表现表 | 下一批/搭车 | UI 一张 `collectionFace` 表，domain 只出 Kind | 低 |
+| #6 LinkDestination 自身链接 | 搭车 | `SelfReference/FollowsCurrent`，先加方法不改 enum | 低-中 |
+| #7 Type.Surface 重推 | P6 | 并入 `Type` 方法集：`OpensMedia/TabMark` | 低 |
+| #8 Property 能力布尔 | 搭车 | `PropertyCaps{Edit,Remove,Pin,Hide,Reorder}` 由对象算 | 低 |
+| #9 Snapshot 可导航/搜索状态 | 搭车 | `CanNavigate()/SearchStatus()` | 低 |
+| #10 KindUnknown 即 structure | 搭车 | `Property.IsStructure()` | 低 |
+| #11 Valid+Error | P6 | `ParseErr() error` 或 Outcome | 低 |
+| #12 VaultSwitchPlan 派生 | P5 | 删 `VaultChanged`，`ResetsWorkspace()` | 低 |
+
+**建议顺序**：#1 → #3 → #4（三件都杀一类漂移，且 #4 是 P5 前置）；#2 留给 P5；#5/#6/#8/#9/#10 可搭下一批小 PR；#7/#11 并入 P6。
+
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
 - [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
