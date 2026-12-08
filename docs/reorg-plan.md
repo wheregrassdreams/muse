@@ -117,6 +117,23 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - **偏差（events）**：`native/events`（94 行泛型 `Dispatcher[T]`，零外部依赖，3 处实例化中 2 处为 workspace 事件）保持独立不并入 `document`。
 - **验收**：`CGO_ENABLED=0 go build ./...` 绿，`CGO_ENABLED=0 go vet ./...` 干净；所有领域包测试全绿（`platform` 仅含基线已知的 `TestSettingsDefaultsRoundTripAndPrivatePermissions`，`vault/files` 仅含基线已知的 `TestFileUseCasesOwnCatalogPathResolution` panic，零新增失败）。
 
+### P3b module 到仓库根 + 更名 tarn（纯机械，用 tools/refactor）
+- [ ] 目录归位（纯移动，不改内容）：`native/{vault,document,search,platform}` → 根（公共包）；`native/nativeui` → `internal/nativeui`（结构原样，P4/P5 再拆）；`native/app`（装配）→ `internal/boot`；`native/{config,workspace,agent,events,copy,markdown,theme,typography,fonts}` → `internal/*`；`native/ui`（iconlibrary+scrollbar 子包）→ `internal/ui`；`native/locales` → `internal/i18n`（目录+包名，需同步 mygo.json 与 generate.sh）；`native/cmd/muse-native` → `cmd/tarn`；go.mod/go.sum/mygo.json 到根；testdata → 根；删过期的 native/README.md
+- [ ] module 名 `muse` → `github.com/wheregrassdreams/tarn`（rename-module.sh，实测 1590 处/643 文件）；go.work `use .`；`.mygo` 镜像目录随迁并更新 replace 路径；tools/*/go.mod 的 replace 同步
+- [ ] `MUSE_*` → `TARN_*`（脚本 sed，先 git grep 列清单）；`muse-vault-item` → `tarn-vault-item`；代码内用户可见品牌串 "Muse" → "Tarn"（窗口标题/菜单；**用户数据目录 Muse 不动**，迁移待确认；resources/website 品牌资产延后）
+- [ ] scripts/（common/go/dev/test/build/generate/play）与 release.yml、package.json 的 `native/` 路径更新；check-architecture.sh 留待 P6 重写，仅注记
+- [ ] 验收：开始前自测全量记录失败集为基线；完成后 build/vet 绿、失败集 ⊆ 自测基线；残留检查：`git grep 'muse/'` 于 *.go 为 0、tracked 文件 `MUSE_` 为 0（除刻意保留的数据目录串）
+
+### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
+- [ ] **实体命名（待 owner 最终确认，默认 Document）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）；备选 `vault.Object`（Anytype 风，若未来数据库/书签等要做成一等对象则选它）；gopls 可随时切换。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体
+- [ ] document：`PropertySet` 类型模型（Text/Date/Number/List/Select/Checkbox）+ 系统内置字段（title/type/created/modified 由系统维护，不进用户 schema）
+- [ ] document/types：共享字段目录（全局字段定义一次，类型按引用挑选——组合而非继承）；schema 来源做成可注入端口（vault 独立使用时默认 document/types 注册表）
+- [ ] vault：`Document` 实体 API（Type/Title/Properties/Body/Links/Dates），属性读写内部经 frontmatter，UI 零 YAML
+- [ ] properties feature 改绑实体 API，删 `document/frontmatter` import；linkpreview/library 的 ad-hoc frontmatter 剥离删除
+- [ ] 渲染分层规则进契约：只有 editor/surface 与 findreplace 接触正文源码；peek/home/linkpreview 消费渲染视图
+- [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
+- [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
+
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
 - [ ] 4b 删死代码包（focus/overlay/commands 旧实现）；dragghost.Snap 移回编辑器
