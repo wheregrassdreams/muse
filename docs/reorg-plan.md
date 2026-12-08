@@ -298,18 +298,18 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 | 巡检项 | 阶段 | 动作 | 风险 |
 |---|---|---|---|
-| #1 EditingSnapshot 草稿哨兵 | **下一批** | 加 `IsDraft/Destination`，替换 8 处 `Path==""` 与 3 份错误文案 | 低 |
-| #3 library `Note.Class()/Belongs()` | **下一批（21-3 前）** | 7 处 `Archived||IsQuery` 合一，防 `type: Type` 漏进集合 | 低 |
-| #4 SessionState payload 指针化 | P5 前置 | `SavePhase + *SaveRequest/*Record`，去掉两对 bool | 中低 |
-| #2 LayoutNode 变体方法 | P5（workspace 聚合） | `IsLeaf/IsSplit/Leaf/Walk`，消除 22 处 nil 组合 | 中 |
-| #5 Collection.Kind 表现表 | 下一批/搭车 | UI 一张 `collectionFace` 表，domain 只出 Kind | 低 |
-| #6 LinkDestination 自身链接 | 搭车 | `SelfReference/FollowsCurrent`，先加方法不改 enum | 低-中 |
-| #7 Type.Surface 重推 | P6 | 并入 `Type` 方法集：`OpensMedia/TabMark` | 低 |
-| #8 Property 能力布尔 | 搭车 | `PropertyCaps{Edit,Remove,Pin,Hide,Reorder}` 由对象算 | 低 |
-| #9 Snapshot 可导航/搜索状态 | 搭车 | `CanNavigate()/SearchStatus()` | 低 |
-| #10 KindUnknown 即 structure | 搭车 | `Property.IsStructure()` | 低 |
-| #11 Valid+Error | P6 | `ParseErr() error` 或 Outcome | 低 |
-| #12 VaultSwitchPlan 派生 | P5 | 删 `VaultChanged`，`ResetsWorkspace()` | 低 |
+| #1 EditingSnapshot 草稿哨兵 ✅ | 已完成 | `IsDraft/Destination` + 共享 sentinel（`2cd91983`） | 低 |
+| #3 library `Note.Class()/Belongs()` ✅ | 已完成 | 7 处合一 + System 类（`b185b0c0`） | 低 |
+| #4 SessionState payload 指针化 ✅ | 已完成 | `SavePhase + 指针`，镜像 bool 已删（`2cd91983`/`013f7b1b`） | 中低 |
+| #2 LayoutNode 变体方法 ✅ | 已完成 | `IsLeaf/IsSplit/Leaf/Walk`，25 处收口（`06309d23`） | 中 |
+| #5 Collection.Kind 表现表 ✅ | 已完成 | `collectionFace` 表（`b185b0c0`） | 低 |
+| #6 LinkDestination 自身链接 ✅ | 已完成 | `SelfReference/FollowsCurrent/ClearsPendingWiki`（`41c5a9fc`） | 低-中 |
+| #7 Type.Surface 重推 ✅ | 已完成 | 3 处改 `IsMedia()` + tab facts（`a3b79e8c`） | 低 |
+| #8 Property 能力布尔 ✅ | 已完成 | `Property.Caps`（`a3b79e8c`） | 低 |
+| #9 Snapshot 可导航/搜索状态 ✅ | 已完成 | `CanNavigate/SearchStatus`（`41c5a9fc`） | 低 |
+| #10 KindUnknown 即 structure ✅ | 已完成 | `Property.IsStructure()`（`a3b79e8c`） | 低 |
+| #11 Valid+Error ✅ | 已完成 | `PropertiesSnapshot.ParseErr()`（`a3b79e8c`） | 低 |
+| #12 VaultSwitchPlan 派生 ✅ | 已完成 | 删 `VaultChanged`，`ResetsWorkspace()`（`06309d23`） | 低 |
 
 **建议顺序**：#1 → #3 → #4（三件都杀一类漂移，且 #4 是 P5 前置）；#2 留给 P5；#5/#6/#8/#9/#10 可搭下一批小 PR；#7/#11 并入 P6。
 
