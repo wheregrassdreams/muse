@@ -19,7 +19,8 @@
 13. 编辑器包结构：根 + `render`、`textlayout`、`ime`、`surface`、`navigationrail`、`blocks/{table,media,inline}`；`feedback`/`navigation`/`inputadapter`/`paragraph` 并回根；`blockcaps`、`floattoolbar`、`blockactions`、`dragghost` 从 framework 移入编辑器；`copy` 并入编辑器；只有 `surface` 可以 import 应用层。
 14. 标识符改名（工具批量做）：Host、Snapshot、Session、Place→Position、Quiet→Muted、Band→TitleBar、Eyebrow→SectionLabel、Ghost→DragImage、Corridor→HoverZone。实测修正（tools/refactor/renames-p6.tsv）：Snapshot 实为 14 个顶层声明（逐包定名）；Place 是 3 个不同类型（逐个 gopls 改）；Host 有 69 个复合字面量键；Band/Ghost/Eyebrow 是字段级词、sed 可改；Corridor 本仓库无出现；Quiet 2 处 sed 可改。策略：sed 仅限 Quiet/Eyebrow/Band/Ghost；Snapshot/Place/Session/Host 一律 gopls（tools/refactor/rename-ident.sh --strategy gopls，含 LSP 批量驱动 cmd/rename-driver）；gorename 实测漏跨包引用，弃用；引擎侧限定引用（如 tablemodel.Snapshot）必须排除在 sed 范围外（实测 3 处编译错误）。
 15. `check-architecture.sh` 整体重写为依赖方向检查（go list 实现）。
-16. **业务模型化原则（owner，2026-12-08）**：上层业务只接触业务实体和渲染视图——app 不处理源码与 fs；vault 把文件抽象成业务模型（Note：类型/标题/带类型属性/正文/链接），frontmatter 与 YAML 只存在于 document/vault 内部，UI 零感知（properties 绑定 PropertySet 实体，不解析 YAML）；正文源码只有 editor 与 findreplace 允许接触，peek/home/linkpreview 等只读展示一律消费渲染视图（editor 页面快照或只读渲染管线）；editor/渲染引擎是文本层（源码↔渲染的唯一主人）。**布局信号**：vault/document/search/platform 为公共包（外部可导入，vault=完整可独立使用的基于 fs 的笔记系统，不带编辑壳），其余全部 internal/；vault 经自身端口用 fs，cmd 装配时注入 platform 适配器。
+16. **业务模型化原则（owner，2026-12-08）**：上层业务只接触业务实体和渲染视图——app 不处理源码与 fs；vault 把文件抽象成业务模型（Document：类型/标题/带类型属性/正文/链接），frontmatter 与 YAML 只存在于 document/vault 内部，UI 零感知（properties 绑定 PropertySet 实体，不解析 YAML）；正文源码只有 editor 与 findreplace 允许接触，peek/home/linkpreview 等只读展示一律消费渲染视图（editor 页面快照或只读渲染管线）；editor/渲染引擎是文本层（源码↔渲染的唯一主人）。**布局信号**：vault/document/search/platform 为公共包（外部可导入，vault=完整可独立使用的基于 fs 的笔记系统，不带编辑壳），其余全部 internal/；vault 经自身端口用 fs，cmd 装配时注入 platform 适配器。
+17. **实体与类型命名（owner，2026-12-08）**：通用实体 `vault.Document`；`Note` 是默认 Type（富文本 markdown），不是实体名；image/audio/video 是各自独立的 Type，不设 Media 父类型；`Type.Category`（text/image/audio/video/data）为扁平粗分类，驱动图标/预览/索引；共享属性走字段库（组合）；类型继承这类成熟产品都不做的复杂功能明确不上。
 
 ## 目标结构
 
@@ -77,6 +78,26 @@ P1 事实记录（2026-12-08）：
 - go.mod/go.sum 未动。
 - 结果：`CGO_ENABLED=0 go build ./...` 一次通过（本机无 gcc，MyGo 纯 go 实现成立）；`CGO_ENABLED=0 go vet ./...` 干净；smoke 包全绿（zlayers、motion、search 5 包、blocks/table 共 8 包，headless）。
 - 全量 `CGO_ENABLED=0 go test ./...`（约 9 分钟）：108 包 ok，17 包 FAIL。失败归因：多数因本机缺 libgobject-2.0.so.0（MyGo 回退 "text will not show"，文字塑形/几何断言失败）——环境限制，非本分支问题；真实失败两个：`application/vault/files` 的 TestFileUseCasesOwnCatalogPathResolution panic（比较不可比较类型，测试代码 bug）；`nativeui` 的 TestE2ETableCmdEnterAddsRow（插入静默返回 false，行被原位覆盖）——该失败在 c767d88f 提交时即存在（测试与 dispatch 代码自该提交零改动），为基线事实，留待后续阶段处理。
+- **headless 测试修复（2026-12-08）**：
+  - 根因与机制：本机实为 WSL2 **NixOS 25.11**（无 `/usr/lib` 与 `/etc/ld.so.cache`）。MyGo Linux 文字引擎（`internal/text/pango_linux.go`）经 `purego.Dlopen` 必需加载 `libgobject-2.0.so.0`、`libpango-1.0.so.0`、`libglib-2.0.so.0`、`libpangocairo-1.0.so.0`、`libcairo.so.2`，可选加载 `libharfbuzz.so.0`、`libpangoft2-1.0.so.0`、`libfontconfig.so.1`（headless 渲染不依赖 GTK3）。全部 `.so` 与 fontconfig 配置（`/etc/fonts/fonts.conf`，含 DejaVu Sans / YaHei / SimHei）已在 `/nix/store` 就绪，仅因 `LD_LIBRARY_PATH` 未包含而触发 `text will not show` 回退。
+  - 修复方式（Mode B / 非侵入包装）：新增 `tools/headless/{test.sh,README.md,.gitignore}`。`sh tools/headless/test.sh [args]` 在 Linux/NixOS 下通过 `ldd` 从 `/nix/store/*-pango-*/lib/libpangocairo-1.0.so.0` 自动推导同 ABI 闭包目录写入 `LD_LIBRARY_PATH`（仅含 MyGo 探测库，不污染 glibc；兼容非 NixOS `libs-root/` 本地解包与系统安装，并兼容 P3 前后 `go.mod` 位置）。
+  - 验证结果（P3a 合并后 112 包基线，经 `sh tools/headless/test.sh -count=1 ./...`）：`text will not show` 警告由 **2100 → 0**；16 个对照目标包中失败用例数由 **148 → 107**（46 个文字塑形/几何用例转绿；`sidebar`、`framework/previewcard` 整包转绿；`framework/markdown` 3 个塑形失败全清仅余 1 个色值断言；`vaulthome` 卡片渲染转绿仅余 2 个 alloc 性能门）。
+  - **新预期失败基线（14 个确定性失败包 + 1 个并发时序抖动包）**：经真实塑形验证，P1 误归为 libgobject 的多数剩余失败实为 **非环境问题**（macOS `Cmd`/CoreText 假定、过时色值/布局常量、性能门或真实 bug）：
+    1. `vault/files`（原 `application/vault/files`，已知 bug：`TestFileUseCasesOwnCatalogPathResolution` panic）
+    2. `nativeui`（10 失败：含已知 `TestE2ETableCmdEnterAddsRow`、高度/淡出/悬停预览/多窗与中文 locale 文本断言）
+    3. `nativeui/workbench/features/editor`（72 失败，较无库 93 减 21：大量为 Linux 下 `ui.Cmd=Ctrl` 与 macOS `ModMeta` / Vim `Ctrl+V` 冲突，另有真实塑形新暴露 2 项 `TestInlineMathSessionSourceStyle/invalid_TeX`、`TestVirtualScrollNeverReshapesLaidOutText`）
+    4. `nativeui/workbench/features/editor/inputadapter`（1 失败：Linux `ui.Cmd` 映射到 Ctrl 而非 `ModMeta`）
+    5. `nativeui/workbench/features/editor/surface`（1 失败：`TestSaveActionsCommitSaveAsThroughApplicationWorkflow`）
+    6. `nativeui/workbench/features/editor/textlayout`（3 失败：Pango/DejaVu 度量与 fastlane/胶水断言差异，含新暴露 `TestFastLanePaintsIdentically/latin-justified`）
+    7. `nativeui/workbench/features/imagedocument`（1 失败：`TestImagePageStartsWhereANoteStarts` 43.00 vs 44.34）
+    8. `nativeui/workbench/features/naviconpicker`（**真实塑形新暴露** 1 失败：`TestWheelOverTheIconPickerStaysInThePicker`，有真实文字高度后滚轮坐标未命中网格）
+    9. `nativeui/workbench/features/tabs`（6 失败，原 7 减 1：布局常量 36/24、12/0、420/374）
+    10. `nativeui/workbench/features/vaulthome`（2 失败，原 4 减 2：`TestHomeScrollAllocations{,AtScale}` 9980 allocs/frame）
+    11. `nativeui/workbench/framework/markdown`（1 失败，原 4 减 3：色值断言 `TestBearTypographyAccentAndNeutralCode`）
+    12. `nativeui/workbench/framework/shell`（4 失败：布局/alpha 常量断言，与塑形无关）
+    13. `platform`（原 `platform/filesystem/configstore`，1 失败：默认配置字段断言）
+    14. `theme`（2 失败：对比度与暗色正文色值断言，与塑形无关）
+    - 另：`nativeui/workbench/features/editor/blocks/media`（`TestDataImageAssetsDoesNotRetainSettleReusedPixels`）全量高负载下偶发时序失败，单独运行 `ok`（非环境问题）。
 
 ### P2 清障与工具倒转 ✅（2026-12-08，未提交）
 - [x] 删死代码（决策 11 清单）。grep 实证后的出入：
@@ -125,7 +146,8 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - [ ] 验收：开始前自测全量记录失败集为基线；完成后 build/vet 绿、失败集 ⊆ 自测基线；残留检查：`git grep 'muse/'` 于 *.go 为 0、tracked 文件 `MUSE_` 为 0（除刻意保留的数据目录串）
 
 ### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
-- [ ] **实体命名（待 owner 最终确认，默认 Document）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）；备选 `vault.Object`（Anytype 风，若未来数据库/书签等要做成一等对象则选它）；gopls 可随时切换。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体
+- [x] **实体命名（owner 已定，2026-12-08）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体
+- [ ] **媒体类型区分（owner 问询，2026-12-08 定）**：不设 "Media" 父类型——image/audio/video 各自是独立 Type（各有 schema、图标、预览面）；共享属性（如 duration、source）走共享字段库；`Type` 上加一个扁平的 Category 粗分类（text/image/audio/video/data），只用于驱动默认图标、预览策略（缩略图/波形/播放器）、索引行为（二进制不进全文索引），不构成层次。公共 API（vault/document）不出现 media 一词；"media" 仅留在实现层（editor/blocks/media 渲染分组，P5 时评估是否拆 blocks/image + blocks/math）。框架已带 mp3/ogg/flac/aac 解码与视频组件，未来加音频/视频 Type 是注册类型+字段+预览面的产品工作，模型无需重构
 - [ ] document：`PropertySet` 类型模型（Text/Date/Number/List/Select/Checkbox）+ 系统内置字段（title/type/created/modified 由系统维护，不进用户 schema）
 - [ ] document/types：共享字段目录（全局字段定义一次，类型按引用挑选——组合而非继承）；schema 来源做成可注入端口（vault 独立使用时默认 document/types 注册表）
 - [ ] vault：`Document` 实体 API（Type/Title/Properties/Body/Links/Dates），属性读写内部经 frontmatter，UI 零 YAML
