@@ -1,11 +1,11 @@
 package workspace
 
 import (
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
@@ -163,14 +163,14 @@ func footerKeys(c *ui.Context, t *ui.Theme) {
 }
 
 // typeGlyph is the row's mark when no thumbnail is available: the file type
-// the result actually is. Search only indexes Markdown today, so the note
-// glyph is the common case; the image and file marks keep the slot honest if
-// a wider corpus arrives.
+// the result actually is, as the document registry classifies it. Search only
+// indexes Markdown today, so the note glyph is the common case; the image and
+// file marks keep the slot honest if a wider corpus arrives.
 func typeGlyph(path string) *ui.SVG {
 	switch {
-	case IsImagePath(path):
+	case doctypes.IsImagePath(path):
 		return componenticons.Image()
-	case isMarkdownPath(path):
+	case isMarkdownFile(path):
 		return componenticons.Note()
 	default:
 		return componenticons.File()
@@ -179,32 +179,22 @@ func typeGlyph(path string) *ui.SVG {
 
 func typeCaption(path string) string {
 	switch {
-	case IsImagePath(path):
+	case doctypes.IsImagePath(path):
 		return i18n.SearchTypeImage()
-	case isMarkdownPath(path):
+	case isMarkdownFile(path):
 		return "Markdown"
 	default:
 		return i18n.SearchTypeFile()
 	}
 }
 
-func isMarkdownPath(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".markdown", ".mdx", ".mdown", ".mkd":
-		return true
-	}
-	return false
-}
-
-// IsImagePath reports whether a path is a picture the row may show in its
-// media slot. The host uses it to decide whether to ask the thumbnail store;
-// a picture without a ready thumbnail keeps the Image glyph.
-func IsImagePath(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".heic", ".avif", ".tif", ".tiff":
-		return true
-	}
-	return false
+// isMarkdownFile asks the registry for the path's type rather than matching
+// suffixes here. TypeOfPath applies the plain-text fallback, so an unknown or
+// extensionless row is a file, while a registered Markdown extension (including
+// .mdx, .mdown and .mkd) is a note.
+func isMarkdownFile(path string) bool {
+	kind := doctypes.TypeOfPath(path)
+	return kind != nil && kind.Parser == doctypes.MarkdownParser
 }
 
 // scopeOf is the first folder a result sits in, "" for the vault root. It is

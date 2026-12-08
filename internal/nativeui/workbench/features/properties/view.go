@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
@@ -911,14 +912,14 @@ func fieldGlyph(field Field) *ui.SVG {
 	}
 }
 
+// backlinkGlyph is a backlink's leading mark. The document registry owns the
+// classification; a backlink is a file, so no folder case is asked here.
 func backlinkGlyph(target string) *ui.SVG {
-	lower := strings.ToLower(target)
+	kind := doctypes.TypeOfPath(target)
 	switch {
-	case strings.HasSuffix(lower, ".png"), strings.HasSuffix(lower, ".jpg"),
-		strings.HasSuffix(lower, ".jpeg"), strings.HasSuffix(lower, ".webp"),
-		strings.HasSuffix(lower, ".gif"), strings.HasSuffix(lower, ".svg"):
+	case doctypes.IsImagePath(target):
 		return componenticons.Image()
-	case strings.HasSuffix(lower, ".md"), strings.HasSuffix(lower, ".markdown"):
+	case kind != nil && kind.Parser == doctypes.MarkdownParser:
 		return componenticons.Note()
 	default:
 		return componenticons.File()

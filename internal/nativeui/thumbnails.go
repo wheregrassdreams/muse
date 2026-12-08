@@ -3,6 +3,7 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 )
@@ -53,7 +54,7 @@ func (a *App) thumbnailForSize(path string, size float32) *ui.Bitmap {
 // A nil answer (still loading, undecodable, or a vector such as SVG, which the
 // store keeps as an icon) leaves the row's Image glyph in place.
 func (a *App) searchThumbnail(path string) *ui.Bitmap {
-	if !searchui.IsImagePath(path) {
+	if !doctypes.IsImagePath(path) {
 		return nil
 	}
 	return a.thumbnailForSize(path, searchui.SlotSize)

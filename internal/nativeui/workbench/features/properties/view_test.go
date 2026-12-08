@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/theme"
 )
 
@@ -449,4 +450,34 @@ func colorDistance(a, b ui.Color) int {
 		return v
 	}
 	return d(a.R, b.R) + d(a.G, b.G) + d(a.B, b.B)
+}
+
+// TestBacklinkGlyphClassifiesWithTheDocumentRegistry pins the inspector's
+// backlink mark to the document registry rather than a local list. The formats
+// the old six-extension switch missed (.bmp/.tif/.tiff/.ico/.heif) now draw the
+// image mark; extensionless and unknown paths stay files.
+func TestBacklinkGlyphClassifiesWithTheDocumentRegistry(t *testing.T) {
+	cases := []struct {
+		target string
+		glyph  *ui.SVG
+		name   string
+	}{
+		{"Index.md", componenticons.Note(), "note"},
+		{"Index.mdx", componenticons.Note(), "note"},
+		{"Index.mdown", componenticons.Note(), "note"},
+		{"Index.mkd", componenticons.Note(), "note"},
+		{"assets/photo.png", componenticons.Image(), "image"},
+		{"assets/scan.bmp", componenticons.Image(), "image"},
+		{"assets/scan.tif", componenticons.Image(), "image"},
+		{"assets/scan.tiff", componenticons.Image(), "image"},
+		{"assets/icon.ico", componenticons.Image(), "image"},
+		{"assets/photo.heif", componenticons.Image(), "image"},
+		{"README", componenticons.File(), "file"},
+		{"notes/report.pdf", componenticons.File(), "file"},
+	}
+	for _, tc := range cases {
+		if got := backlinkGlyph(tc.target); got != tc.glyph {
+			t.Errorf("backlinkGlyph(%q) is not the %s glyph", tc.target, tc.name)
+		}
+	}
 }

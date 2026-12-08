@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 )
 
@@ -554,5 +555,39 @@ func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	tt.Frame()
 	if got := st.queryValue(); got != "b" {
 		t.Fatalf("typing after a fresh reopen landed %q", got)
+	}
+}
+
+// TestTypeGlyphAndCaptionClassifyWithTheDocumentRegistry pins a result row's
+// fallback mark and caption to the document registry. The old local image list
+// missed .ico and .heif, so those rows never asked for a thumbnail; the old
+// Markdown switch agreed with the registry but kept a second copy of the list.
+func TestTypeGlyphAndCaptionClassifyWithTheDocumentRegistry(t *testing.T) {
+	cases := []struct {
+		path    string
+		glyph   *ui.SVG
+		name    string
+		caption string
+	}{
+		{"notes/one.md", componenticons.Note(), "note", "Markdown"},
+		{"notes/one.mdx", componenticons.Note(), "note", "Markdown"},
+		{"notes/one.mdown", componenticons.Note(), "note", "Markdown"},
+		{"notes/one.mkd", componenticons.Note(), "note", "Markdown"},
+		{"assets/photo.png", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.bmp", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.tif", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.tiff", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/icon.ico", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/photo.heif", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"README", componenticons.File(), "file", i18n.SearchTypeFile()},
+		{"notes/report.pdf", componenticons.File(), "file", i18n.SearchTypeFile()},
+	}
+	for _, tc := range cases {
+		if got := typeGlyph(tc.path); got != tc.glyph {
+			t.Errorf("typeGlyph(%q) is not the %s glyph", tc.path, tc.name)
+		}
+		if got := typeCaption(tc.path); got != tc.caption {
+			t.Errorf("typeCaption(%q) = %q, want %q", tc.path, got, tc.caption)
+		}
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/vault/links"
@@ -239,5 +241,42 @@ func TestNarrowRowKeepsTheMatchAndTheAction(t *testing.T) {
 	tester.Frame()
 	if opened != "alpha/source.md" {
 		t.Fatalf("narrow 打开 opened %q", opened)
+	}
+}
+
+// TestTypeLabelAndGlyphClassifyWithTheDocumentRegistry pins the four kinds the
+// popup draws. The document registry owns the extension question; this package
+// maps its answer to a glyph and a word. The table keeps the formats the local
+// switch used to miss (.bmp/.tif/.tiff/.ico/.heif) beside the Markdown
+// spellings the registry already claimed, and keeps an extensionless target a
+// file rather than the registry's note-surface default.
+func TestTypeLabelAndGlyphClassifyWithTheDocumentRegistry(t *testing.T) {
+	cases := []struct {
+		target string
+		glyph  *ui.SVG
+		name   string
+		label  string
+	}{
+		{"alpha/one.md", componenticons.Note(), "note", "Markdown"},
+		{"alpha/one.mdx", componenticons.Note(), "note", "Markdown"},
+		{"alpha/one.mdown", componenticons.Note(), "note", "Markdown"},
+		{"alpha/one.mkd", componenticons.Note(), "note", "Markdown"},
+		{"assets/photo.png", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.bmp", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.tif", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/scan.tiff", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/icon.ico", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"assets/photo.heif", componenticons.Image(), "image", i18n.SearchTypeImage()},
+		{"README", componenticons.File(), "file", i18n.SearchTypeFile()},
+		{"notes/report.pdf", componenticons.File(), "file", i18n.SearchTypeFile()},
+		{"Projects/Atlas/", componenticons.Folder(), "folder", i18n.SearchTypeFile()},
+	}
+	for _, tc := range cases {
+		if got := glyphFor(tc.target); got != tc.glyph {
+			t.Errorf("glyphFor(%q) is not the %s glyph", tc.target, tc.name)
+		}
+		if got := typeLabel(tc.target); got != tc.label {
+			t.Errorf("typeLabel(%q) = %q, want %q", tc.target, got, tc.label)
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
@@ -55,18 +56,20 @@ func splitVaultPath(label string) (name, dir string) {
 
 // glyphFor is the target's own glyph, as the tree draws it: a note for
 // Markdown, an image for pictures, a folder for folders, and a plain file for
-// everything else.
+// everything else. The document registry decides what a path is; this package
+// only maps that answer to a glyph.
 func glyphFor(target string) *ui.SVG {
-	lower := strings.ToLower(target)
+	kind := doctypes.TypeOfPath(target)
 	switch {
-	case strings.HasSuffix(lower, ".md"), strings.HasSuffix(lower, ".markdown"):
-		return componenticons.Note()
-	case strings.HasSuffix(lower, ".png"), strings.HasSuffix(lower, ".jpg"),
-		strings.HasSuffix(lower, ".jpeg"), strings.HasSuffix(lower, ".webp"),
-		strings.HasSuffix(lower, ".gif"), strings.HasSuffix(lower, ".svg"):
-		return componenticons.Image()
+	// A directory target is "dir/" and has no extension: the registry's
+	// extensionless note rule would call it Markdown, so folders are asked
+	// first.
 	case strings.HasSuffix(target, "/"):
 		return componenticons.Folder()
+	case doctypes.IsImagePath(target):
+		return componenticons.Image()
+	case kind != nil && kind.Parser == doctypes.MarkdownParser:
+		return componenticons.Note()
 	default:
 		return componenticons.File()
 	}
@@ -75,14 +78,14 @@ func glyphFor(target string) *ui.SVG {
 // typeLabel names the selected note's kind above its path. Markdown is the
 // literal the search pane already uses for the corpus it indexes.
 func typeLabel(target string) string {
-	lower := strings.ToLower(target)
+	kind := doctypes.TypeOfPath(target)
 	switch {
-	case strings.HasSuffix(lower, ".md"), strings.HasSuffix(lower, ".markdown"):
-		return "Markdown"
-	case strings.HasSuffix(lower, ".png"), strings.HasSuffix(lower, ".jpg"),
-		strings.HasSuffix(lower, ".jpeg"), strings.HasSuffix(lower, ".webp"),
-		strings.HasSuffix(lower, ".gif"), strings.HasSuffix(lower, ".svg"):
+	case strings.HasSuffix(target, "/"):
+		return i18n.SearchTypeFile()
+	case doctypes.IsImagePath(target):
 		return i18n.SearchTypeImage()
+	case kind != nil && kind.Parser == doctypes.MarkdownParser:
+		return "Markdown"
 	default:
 		return i18n.SearchTypeFile()
 	}
