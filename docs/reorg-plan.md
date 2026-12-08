@@ -313,6 +313,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 **建议顺序**：#1 → #3 → #4（三件都杀一类漂移，且 #4 是 P5 前置）；#2 留给 P5；#5/#6/#8/#9/#10 可搭下一批小 PR；#7/#11 并入 P6。
 
+**删除预算（2026-12-09）**：每个“收口/合并”PR 的生产代码净增必须 ≤ 0（统计口径：`git diff --numstat` 排除 `_test.go`、`docs/`、生成的 `catalog_gen.go`、`testdata/`）；测试不计入预算，但同一行为只保留一份 fixture/表驱动。迁移完成即删旧 API（谓词、bool、字段、wrapper），不允许“新 API 加了、旧实现还留着”跨阶段常驻。新增能力（如 query Type、exporter）单独标注，不套此预算。
+
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
 - [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
