@@ -39,7 +39,7 @@ func testModel() ViewModel {
 			{Path: "Journal/Day one.md", Title: "Day one", Depth: 1},
 		},
 		Labels: Labels{
-			Types: "Types", Folders: "Folders", EmptyTree: "No folders yet",
+			Types: "Types", Queries: "Queries", Folders: "Folders", EmptyTree: "No folders yet",
 			Search: "Search", New: "New", NewMenu: "New menu",
 			SwitchVault: "Switch vault", Settings: "Settings", AI: "AI",
 			NewNote: "New note", NewFolder: "New folder",
@@ -322,6 +322,76 @@ func TestCollapsedSectionsHideTheirRows(t *testing.T) {
 	}
 	if !tester.HasText("Folders") {
 		t.Fatal("a collapsed section lost its label")
+	}
+}
+
+// A query row sits with the other collections, after the built-in rows and
+// before the types: selecting it is the same intent a collection row emits.
+func TestQueriesSectionDispatchesSelection(t *testing.T) {
+	model := testModel()
+	model.Queries = []Collection{
+		{ID: "query:Queries/Work.md", Label: "Work"},
+		{ID: "query:Queries/Projects.md", Label: "Projects", Selected: true},
+	}
+	tester, actions := render(t, model, false)
+
+	inbox, ok := tester.Find("Inbox")
+	if !ok {
+		t.Fatalf("the collections section is missing; texts=%v", tester.Texts())
+	}
+	work, ok := tester.Find("Work")
+	if !ok {
+		t.Fatalf("the query row is missing; texts=%v", tester.Texts())
+	}
+	if !tester.HasText("Queries") {
+		t.Fatal("the queries section has no label")
+	}
+	types, ok := tester.Find("Types")
+	if !ok {
+		t.Fatal("the types section is missing")
+	}
+	if !(inbox.Y < work.Y && work.Y < types.Y) {
+		t.Fatalf("query row at y=%.1f is not between collections (%.1f) and types (%.1f)", work.Y, inbox.Y, types.Y)
+	}
+	click(t, tester, "Work")
+	want := []Action{{Kind: SelectCollection, CollectionID: "query:Queries/Work.md"}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
+	}
+}
+
+func TestCollapsedQueriesSectionHidesItsRows(t *testing.T) {
+	model := testModel()
+	model.Queries = []Collection{{ID: "query:Queries/Work.md", Label: "Work"}}
+	model.QueriesCollapsed = true
+	tester, _ := render(t, model, false)
+	if tester.HasText("Work") {
+		t.Fatal("a collapsed queries section still lists its rows")
+	}
+	if !tester.HasText("Queries") {
+		t.Fatal("a collapsed queries section lost its label")
+	}
+}
+
+func TestQueriesEyebrowTogglesTheSection(t *testing.T) {
+	model := testModel()
+	model.Queries = []Collection{{ID: "query:Queries/Work.md", Label: "Work"}}
+	model.Labels.Collapse = "Collapse"
+	model.Labels.Expand = "Expand"
+	tester, actions := render(t, model, false)
+
+	label, ok := tester.Find("Queries")
+	if !ok {
+		t.Fatal("the queries label is missing")
+	}
+	tester.Move(label.X+label.W/2, label.Y+label.H/2)
+	tester.Frame()
+	if err := tester.Click("Queries: Collapse"); err != nil {
+		t.Fatalf("collapse the queries section: %v", err)
+	}
+	want := []Action{{Kind: ToggleQueries}}
+	if !reflect.DeepEqual(*actions, want) {
+		t.Fatalf("actions = %+v, want %+v", *actions, want)
 	}
 }
 

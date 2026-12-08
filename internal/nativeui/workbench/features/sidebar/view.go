@@ -82,6 +82,7 @@ type ViewModel struct {
 	VaultPath   string
 	ShowAI      bool
 	Collections []Collection
+	Queries     []Collection
 	Types       []Collection
 	// Tree is the vault's visible file rows, already ordered and indented.
 	Tree []TreeRow
@@ -110,9 +111,10 @@ type ViewModel struct {
 	// ScrollBar is the bar's press in flight, owned by the host so a thumb
 	// dragged between frames keeps its grab. A nil one paints but cannot drag.
 	ScrollBar *BarDrag
-	// TypesCollapsed and FoldersCollapsed fold a section's rows away behind
-	// its label; the label and its controls stay.
+	// TypesCollapsed, QueriesCollapsed and FoldersCollapsed fold a section's
+	// rows away behind its label; the label and its controls stay.
 	TypesCollapsed   bool
+	QueriesCollapsed bool
 	FoldersCollapsed bool
 	// TreeReflow slides the tree rows a drop pushed aside. The host owns it,
 	// so the rows keep their places between frames.
@@ -154,6 +156,7 @@ type DropState struct {
 // DefaultLabels, so a host only overrides what it wants to change.
 type Labels struct {
 	Types       string
+	Queries     string
 	Folders     string
 	EmptyTree   string
 	Search      string
@@ -186,6 +189,7 @@ type Labels struct {
 func DefaultLabels() Labels {
 	return Labels{
 		Types:                "Types",
+		Queries:              i18n.SidebarQueries(),
 		Folders:              "Folders",
 		EmptyTree:            "No folders yet",
 		Search:               i18n.MenuSearchWorkspace(),
@@ -211,6 +215,7 @@ func DefaultLabels() Labels {
 func (l Labels) withDefaults() Labels {
 	d := DefaultLabels()
 	l.Types = or(l.Types, d.Types)
+	l.Queries = or(l.Queries, d.Queries)
 	l.Folders = or(l.Folders, d.Folders)
 	l.EmptyTree = or(l.EmptyTree, d.EmptyTree)
 	l.Search = or(l.Search, d.Search)
@@ -269,6 +274,8 @@ const (
 	OpenFile
 	// ToggleOutline shows or hides the outline panel.
 	ToggleOutline
+	// ToggleQueries folds the queries section's rows away behind its label.
+	ToggleQueries
 	// ToggleTypes folds the types section's rows away behind its label.
 	ToggleTypes
 	// ToggleFolders folds the folders section's rows away behind its label.
@@ -540,6 +547,17 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		body.Children(func() {
 			collectionRows(c, model.Collections, dispatch)
+			if len(model.Queries) > 0 {
+				sectionGap(c)
+				eyebrow(c, labels.Queries, eyebrowControls{
+					collapseLabel: labels.Collapse, expandLabel: labels.Expand,
+					collapsed: model.QueriesCollapsed,
+					onToggle:  func() { emit(dispatch, Action{Kind: ToggleQueries}) },
+				})
+				if !model.QueriesCollapsed {
+					collectionRows(c, model.Queries, dispatch)
+				}
+			}
 			if len(model.Types) > 0 {
 				sectionGap(c)
 				eyebrow(c, labels.Types, eyebrowControls{
@@ -1029,6 +1047,9 @@ func typeRenameRow(c *ui.Context, row Collection, rename *RenameEdit, labels Lab
 func collectionIcon(collection Collection) *ui.SVG {
 	if collection.Icon != nil {
 		return collection.Icon
+	}
+	if strings.HasPrefix(collection.ID, "query:") {
+		return icons.Search()
 	}
 	switch collection.ID {
 	case "inbox":

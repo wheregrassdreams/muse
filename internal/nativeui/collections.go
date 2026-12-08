@@ -244,6 +244,9 @@ func (a *App) collectionLabel(collection library.Collection) string {
 		return i18n.CollectionRecent()
 	case library.Archive:
 		return i18n.CollectionArchive()
+	case library.Query:
+		// A query is named by the document that defines it.
+		return collection.Label
 	default:
 		return collection.Label
 	}
@@ -261,6 +264,8 @@ func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
 		return componenticons.Archive()
 	case library.Type:
 		return componenticons.File()
+	case library.Query:
+		return componenticons.Search()
 	default:
 		if a.navIconPicker != nil && collection.Folder != "" {
 			if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {

@@ -1,17 +1,27 @@
 // Package library derives a collection-first projection of a vault: notes,
-// the four system collections, and one collection per top-level folder.
+// the four system collections, one collection per top-level folder, and one
+// query collection per query document.
 //
-// It deliberately depends only on stdlib and the vault contract so that it
-// stays a pure, cache-friendly model. UI packages localise labels and render
-// the returned values; this package never imports the app or MyGo UI.
+// A document whose frontmatter says "type: query" defines a collection from
+// its own properties: "query" is the expression, "sort" its order and "limit"
+// how many results it keeps. The expression is parsed and matched with the
+// search package's grammar, so a query document filters the same metadata the
+// workspace index does. UI packages localise labels and render the returned
+// values; this package never imports the app or MyGo UI.
 package library
 
 import (
+	"fmt"
+	"math"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/search/fields"
+	searchquery "github.com/wheregrassdreams/tarn/search/query"
 	"github.com/wheregrassdreams/tarn/vault"
 )
 
@@ -32,10 +42,14 @@ const (
 	// Type holds non-archived notes whose frontmatter names the type,
 	// "Note" for one that names none.
 	Type
+	// Query holds the notes a query document's expression matches. Query
+	// documents themselves are never members.
+	Query
 )
 
 // Collection IDs. Folder collection IDs are "folder:" plus the folder name,
-// and type collection IDs "type:" plus the type in lower case.
+// type collection IDs "type:" plus the type in lower case, and query
+// collection IDs "query:" plus the query document's path.
 const (
 	IDInbox   = "inbox"
 	IDAll     = "all"
@@ -45,10 +59,12 @@ const (
 	// typeID prefixes a type collection's ID.
 	typeID   = "type:"
 	folderID = "folder:"
+	queryID  = "query:"
 )
 
 // Note is one vault document projected for list and grid views. Values are
-// immutable after Build returns; Tags is a private copy of the index tags.
+// immutable after Build returns; Tags and Metadata are private copies of the
+// document's metadata.
 type Note struct {
 	// Path is the vault-relative slash path.
 	Path string
@@ -60,10 +76,17 @@ type Note struct {
 	Folder string
 	// Type is the document type metadata.
 	Type string
+	// Metadata is the document's search metadata: type, tags, aliases and
+	// timestamps, in the shape the search field matchers consume.
+	Metadata types.Metadata
 	// Tags is a copy of the document tags.
 	Tags []string
 	// Archived reports the document's archived frontmatter state.
 	Archived bool
+	// IsQuery reports whether the document defines a query collection. A
+	// query note is not a member of Inbox, All, Recent, Archive, a folder or
+	// a type; it appears only in Snapshot.Queries.
+	IsQuery bool
 }
 
 // TypeCollectionID is the collection ID a frontmatter type projects to. The
@@ -84,7 +107,13 @@ type Collection struct {
 	Kind      Kind
 	// Folder is the top-level folder name for Folder collections.
 	Folder string
-	Notes  []int
+	// Query is the authored expression of a Query collection.
+	Query string
+	// QueryError is why a Query collection has no results: a malformed
+	// expression, an unknown field or an invalid limit. It is empty for every
+	// other collection and for a query that ran.
+	QueryError string
+	Notes      []int
 }
 
 // Snapshot is an immutable projection of a vault at one revision.
@@ -95,6 +124,8 @@ type Snapshot struct {
 	// Types holds one collection per note type in the frontmatter, "Note"
 	// for notes that name none, sorted by label.
 	Types []Collection
+	// Queries holds one collection per query document, sorted by label.
+	Queries []Collection
 }
 
 // VaultPort is the narrow vault capability the library model needs. Paths
@@ -107,8 +138,9 @@ type VaultPort interface {
 // Build projects a vault into notes and collections. Only Markdown paths are
 // considered, paths are deduplicated, and paths without an indexed document are
 // skipped. recentPaths is ordered most-recent-first; archived notes are omitted
-// from every collection except Archive, and folder collections exist for every
-// top-level folder that has any note.
+// from every collection except Archive, folder collections exist for every
+// top-level folder that has any non-query note, and query documents project to
+// Snapshot.Queries instead of any other collection.
 func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	snapshot := Snapshot{Root: root}
 	var paths []string
@@ -116,6 +148,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		paths = vault.Paths()
 	}
 	seen := make(map[string]struct{}, len(paths))
+	queryProperties := make(map[string]types.PropertySet)
 	for _, p := range paths {
 		if p == "" || !strings.EqualFold(path.Ext(p), ".md") {
 			continue
@@ -128,15 +161,35 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		if !ok {
 			continue
 		}
+		noteType := doc.Type
+		if noteType == "" {
+			noteType = types.DefaultNoteType
+		}
+		// Authored tags and aliases stay private copies: the snapshot must not
+		// change when the vault's property set does.
+		tags := doc.Properties.List("tags")
+		aliases := doc.Properties.List("aliases")
+		isQuery := strings.EqualFold(string(noteType), string(types.QueryType))
 		snapshot.Notes = append(snapshot.Notes, Note{
-			Path:     p,
-			Title:    doc.Title,
-			Body:     doc.Body(),
-			Folder:   topFolder(p),
-			Type:     string(doc.Type),
-			Tags:     doc.Properties.List("tags"),
+			Path:   p,
+			Title:  doc.Title,
+			Body:   doc.Body(),
+			Folder: topFolder(p),
+			Type:   string(noteType),
+			Metadata: types.Metadata{
+				Type:      noteType,
+				CreatedAt: doc.CreatedAt,
+				UpdatedAt: doc.UpdatedAt,
+				Aliases:   aliases,
+				Tags:      append([]string(nil), tags...),
+			},
+			Tags:     append([]string(nil), tags...),
 			Archived: doc.Archived,
+			IsQuery:  isQuery,
 		})
+		if isQuery {
+			queryProperties[p] = doc.Properties.Clone()
+		}
 	}
 	sort.Slice(snapshot.Notes, func(i, j int) bool {
 		a, b := strings.ToLower(snapshot.Notes[i].Title), strings.ToLower(snapshot.Notes[j].Title)
@@ -156,6 +209,9 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	recent := Collection{ID: IDRecent, Label: "Recent", Kind: Recent}
 	archive := Collection{ID: IDArchive, Label: "Archive", Kind: Archive}
 	for i, note := range snapshot.Notes {
+		if note.IsQuery {
+			continue
+		}
 		if note.Archived {
 			archive.Notes = append(archive.Notes, i)
 			continue
@@ -166,13 +222,15 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		}
 	}
 	seenRecent := make(map[string]struct{}, len(recentPaths))
+	recentRank := make(map[string]int, len(recentPaths))
 	for _, p := range recentPaths {
 		if _, duplicate := seenRecent[p]; duplicate {
 			continue
 		}
 		seenRecent[p] = struct{}{}
+		recentRank[p] = len(recentRank)
 		i, ok := byPath[p]
-		if !ok || snapshot.Notes[i].Archived {
+		if !ok || snapshot.Notes[i].Archived || snapshot.Notes[i].IsQuery {
 			continue
 		}
 		recent.Notes = append(recent.Notes, i)
@@ -181,7 +239,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 
 	folders := make(map[string]struct{})
 	for _, note := range snapshot.Notes {
-		if note.Folder != "" {
+		if note.Folder != "" && !note.IsQuery {
 			folders[note.Folder] = struct{}{}
 		}
 	}
@@ -193,7 +251,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 
 	folderNotes := make(map[string][]int, len(names))
 	for i, note := range snapshot.Notes {
-		if note.Folder == "" || note.Archived {
+		if note.Folder == "" || note.Archived || note.IsQuery {
 			continue
 		}
 		folderNotes[note.Folder] = append(folderNotes[note.Folder], i)
@@ -209,11 +267,12 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	}
 
 	// Types come from the frontmatter, not from the folders: "type: Note" is
-	// the one every note has unless it says otherwise.
+	// the one every note has unless it says otherwise. Query documents name a
+	// type too, but it is not a grouping of notes; it only defines a query.
 	typeNotes := make(map[string][]int)
 	labels := make(map[string]string)
 	for i, note := range snapshot.Notes {
-		if note.Archived {
+		if note.Archived || note.IsQuery {
 			continue
 		}
 		key := strings.ToLower(strings.TrimSpace(note.Type))
@@ -239,10 +298,170 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		}
 		snapshot.Types = append(snapshot.Types, collection)
 	}
+
+	// Queries are evaluated last: they read the immutable note projection, and
+	// one broken expression must not disturb another collection.
+	for _, note := range snapshot.Notes {
+		if !note.IsQuery {
+			continue
+		}
+		snapshot.Queries = append(snapshot.Queries, buildQueryCollection(
+			note, queryProperties[note.Path], snapshot.Notes, recentRank,
+		))
+	}
+	sort.Slice(snapshot.Queries, func(i, j int) bool {
+		a, b := snapshot.Queries[i], snapshot.Queries[j]
+		x, y := strings.ToLower(a.Label), strings.ToLower(b.Label)
+		if x != y {
+			return x < y
+		}
+		return a.ID < b.ID
+	})
 	return snapshot
 }
 
-// Collection returns the collection with the given ID, a type's included.
+// buildQueryCollection applies one query document to the note projection.
+// Failures are reported on the collection instead of aborting the projection:
+// a malformed expression or an unknown field leaves that query empty while
+// every other collection stays intact.
+func buildQueryCollection(note Note, properties types.PropertySet, notes []Note, recentRank map[string]int) Collection {
+	collection := Collection{ID: queryID + note.Path, Label: note.Title, Kind: Query}
+	collection.Query = propertyText(properties, "query")
+	ast, err := searchquery.Parse(collection.Query)
+	if err != nil {
+		collection.QueryError = err.Error()
+		return collection
+	}
+	limit, err := queryLimit(properties)
+	if err != nil {
+		collection.QueryError = err.Error()
+		return collection
+	}
+	registry := fields.NewDefaults()
+	// Validate the filters before looking at notes: an unknown field or a bad
+	// date must be reported even when no note happens to match free text.
+	for _, filter := range ast.Filters {
+		if _, filterErr := registry.Match(types.Metadata{}, filter); filterErr != nil {
+			collection.QueryError = filterErr.Error()
+			return collection
+		}
+	}
+	matches := make([]int, 0)
+	for i := range notes {
+		candidate := &notes[i]
+		if candidate.IsQuery || candidate.Archived {
+			continue
+		}
+		if !queryTextMatches(ast.Text, *candidate) {
+			continue
+		}
+		matched := true
+		for _, filter := range ast.Filters {
+			ok, matchErr := registry.Match(candidate.Metadata, filter)
+			if matchErr != nil {
+				collection.QueryError = matchErr.Error()
+				collection.Notes = nil
+				return collection
+			}
+			if !ok {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			matches = append(matches, i)
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(propertyText(properties, "sort")), "recent") {
+		// The note projection is already in title order, so a stable sort by
+		// recency keeps that order for notes the recent list does not know.
+		sort.SliceStable(matches, func(i, j int) bool {
+			a, aKnown := recentRank[notes[matches[i]].Path]
+			b, bKnown := recentRank[notes[matches[j]].Path]
+			switch {
+			case aKnown && bKnown:
+				return a < b
+			case aKnown != bKnown:
+				return aKnown
+			default:
+				return false
+			}
+		})
+	}
+	if limit > 0 && len(matches) > limit {
+		matches = matches[:limit]
+	}
+	collection.Notes = matches
+	return collection
+}
+
+// queryTextMatches keeps a note whose title or body contains every free-text
+// term, case-insensitively. Typed filters are applied separately.
+func queryTextMatches(text string, note Note) bool {
+	text = strings.ToLower(strings.TrimSpace(text))
+	if text == "" {
+		return true
+	}
+	haystack := strings.ToLower(note.Title) + "\n" + strings.ToLower(note.Body)
+	for _, term := range strings.Fields(text) {
+		if !strings.Contains(haystack, term) {
+			return false
+		}
+	}
+	return true
+}
+
+// queryLimit reads the collection's limit. A missing, zero or negative limit
+// means unlimited; an authored value that is not a whole number is an error.
+func queryLimit(properties types.PropertySet) (int, error) {
+	property, ok := propertyByKey(properties, "limit")
+	if !ok {
+		return 0, nil
+	}
+	raw := strings.TrimSpace(property.Text)
+	if raw == "" {
+		if property.Kind != types.KindNumber {
+			return 0, nil
+		}
+		if math.Trunc(property.Number) != property.Number {
+			return 0, fmt.Errorf("query: limit must be a whole number, got %v", property.Number)
+		}
+		return int(property.Number), nil
+	}
+	limit, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("query: invalid limit %q", raw)
+	}
+	return limit, nil
+}
+
+// propertyByKey resolves a property case-insensitively. The set stores the
+// authored key spelling, and a query author may write "Query" or "LIMIT".
+func propertyByKey(properties types.PropertySet, key string) (types.Property, bool) {
+	for _, property := range properties.All() {
+		if strings.EqualFold(strings.TrimSpace(property.Key), key) {
+			return property, true
+		}
+	}
+	return types.Property{}, false
+}
+
+// propertyText returns an authored scalar value. List-valued properties have no
+// single authored text, so they are left empty rather than comma-joined: a
+// query expression or a sort name is one value, not a list.
+func propertyText(properties types.PropertySet, key string) string {
+	property, ok := propertyByKey(properties, key)
+	if !ok || property.Kind == types.KindList {
+		return ""
+	}
+	if property.Text != "" {
+		return property.Text
+	}
+	return property.DisplayValue()
+}
+
+// Collection returns the collection with the given ID, a type's or a query's
+// included.
 func (s Snapshot) Collection(id string) (Collection, bool) {
 	for _, collection := range s.Collections {
 		if collection.ID == id {
@@ -254,12 +473,17 @@ func (s Snapshot) Collection(id string) (Collection, bool) {
 			return collection, true
 		}
 	}
+	for _, collection := range s.Queries {
+		if collection.ID == id {
+			return collection, true
+		}
+	}
 	return Collection{}, false
 }
 
 // NotesFor returns the notes of a collection in collection order. Unknown IDs
-// return nil. Note values share their Tags with the snapshot and should be
-// treated as immutable.
+// return nil. Note values share their Tags and Metadata with the snapshot and
+// should be treated as immutable.
 func (s Snapshot) NotesFor(collectionID string) []Note {
 	collection, ok := s.Collection(collectionID)
 	if !ok {

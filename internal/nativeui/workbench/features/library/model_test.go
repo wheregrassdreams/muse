@@ -2,6 +2,8 @@ package library
 
 import (
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -318,4 +320,235 @@ func tagsProperty(tags ...string) types.PropertySet {
 	var set types.PropertySet
 	set.Set(types.Property{Key: "tags", Kind: types.KindList, List: append([]string(nil), tags...)})
 	return set
+}
+
+// queryDoc builds a query document as the vault projects it: an ordinary
+// Markdown note whose type is "query" and whose properties hold the
+// expression and, optionally, its order and size.
+func queryDoc(title, expression string, extra ...types.Property) vault.Document {
+	var properties types.PropertySet
+	properties.Set(types.Property{Key: "query", Kind: types.KindText, Text: expression})
+	for _, property := range extra {
+		properties.Set(property)
+	}
+	return vault.Document{
+		Title: title, Source: "# " + title + "\n", Type: types.QueryType,
+		Properties: properties,
+	}
+}
+
+func sortProperty(order string) types.Property {
+	return types.Property{Key: "sort", Kind: types.KindSelect, Text: order}
+}
+
+func limitProperty(limit int) types.Property {
+	return types.Property{Key: "limit", Kind: types.KindNumber, Number: float64(limit), Text: strconv.Itoa(limit)}
+}
+
+func limitText(text string) types.Property {
+	return types.Property{Key: "limit", Kind: types.KindText, Text: text}
+}
+
+// queryTestVault is a small vault whose query documents exercise free text,
+// type, tag, date, recent order, limit and failure.
+func queryTestVault() *fakeVault {
+	alpha := note("Alpha", "# Alpha\nalpha body\n", "project", "work")
+	alpha.CreatedAt = "2026-01-01"
+	alpha.Properties.Set(types.Property{Key: "aliases", Kind: types.KindList, List: []string{"A"}})
+	beta := note("Beta", "# Beta\nbeta body\n", "project", "work")
+	beta.CreatedAt = "2026-02-15"
+	gamma := note("Gamma", "# Gamma\ngamma body\n", "project", "work")
+	gamma.CreatedAt = "2026-02-20"
+	trip := note("Trip Notes", "# Trip Notes\nroadmap and notes\n", "note", "travel")
+	trip.CreatedAt = "2026-03-01"
+	inbox := note("Inbox", "# Inbox\nmisc\n", "note")
+	inbox.CreatedAt = "2025-12-01"
+	zeta := note("Zeta", "# Zeta\narchived work\n", "note", "work")
+	zeta.Archived = true
+	// Authored property keys and values are matched case-insensitively.
+	caps := vault.Document{Title: "Caps", Source: "# Caps\n", Type: types.QueryType}
+	caps.Properties.Set(types.Property{Key: "Query", Kind: types.KindText, Text: "tag:work"})
+	caps.Properties.Set(types.Property{Key: "SORT", Kind: types.KindSelect, Text: "RECENT"})
+	caps.Properties.Set(types.Property{Key: "LIMIT", Kind: types.KindNumber, Number: 1, Text: "1"})
+	return &fakeVault{
+		paths: []string{
+			"Projects/Alpha.md", "Projects/Beta.md", "Projects/Gamma.md",
+			"Journal/Trip.md", "Inbox.md", "Old/Zeta.md",
+			"Queries/Work.md", "Queries/Work One.md", "Queries/Projects.md",
+			"Queries/Roadmap.md", "Queries/Created.md", "Queries/Everything.md",
+			"Queries/Broken.md", "Queries/Unknown.md", "Queries/Bad Limit.md",
+			"Queries/Zero.md", "Queries/Caps.md",
+		},
+		docs: map[string]vault.Document{
+			"Projects/Alpha.md": alpha,
+			"Projects/Beta.md":  beta,
+			"Projects/Gamma.md": gamma,
+			"Journal/Trip.md":   trip,
+			"Inbox.md":          inbox,
+			"Old/Zeta.md":       zeta,
+			"Queries/Work.md":   queryDoc("Work", "tag:work", sortProperty("recent")),
+			"Queries/Work One.md": queryDoc("Work One", "tag:work",
+				sortProperty("recent"), limitProperty(1)),
+			"Queries/Projects.md":   queryDoc("Projects", "type=project"),
+			"Queries/Roadmap.md":    queryDoc("Roadmap", "roadmap"),
+			"Queries/Created.md":    queryDoc("Created", "created>=2026-02-01"),
+			"Queries/Everything.md": queryDoc("Everything", ""),
+			"Queries/Broken.md":     queryDoc("Broken", `tag:"unfinished`),
+			"Queries/Unknown.md":    queryDoc("Unknown", "bogus:x"),
+			"Queries/Bad Limit.md":  queryDoc("Bad Limit", "tag:work", limitText("many")),
+			"Queries/Zero.md":       queryDoc("Zero", "tag:work", limitProperty(-5)),
+			"Queries/Caps.md":       caps,
+		},
+	}
+}
+
+func queryResults(t *testing.T, snapshot Snapshot, label string) []string {
+	t.Helper()
+	for _, collection := range snapshot.Queries {
+		if collection.Label == label {
+			return notePaths(snapshot.NotesFor(collection.ID))
+		}
+	}
+	t.Fatalf("query %q not found in %#v", label, collectionIDs(snapshot.Queries))
+	return nil
+}
+
+func TestBuildQueryCollections(t *testing.T) {
+	snapshot := Build("/vault", queryTestVault(), []string{
+		"Projects/Beta.md", "Projects/Alpha.md", "Journal/Trip.md",
+	})
+
+	// Query documents sort by title, not by folder or expression.
+	wantOrder := []string{"Bad Limit", "Broken", "Caps", "Created", "Everything", "Projects", "Roadmap", "Unknown", "Work", "Work One", "Zero"}
+	var labels []string
+	for _, collection := range snapshot.Queries {
+		labels = append(labels, collection.Label)
+		if collection.Kind != Query {
+			t.Errorf("query %q Kind = %v, want Query", collection.ID, collection.Kind)
+		}
+		if !strings.HasPrefix(collection.ID, "query:") || strings.TrimPrefix(collection.ID, "query:") == "" {
+			t.Errorf("query %q has an unstable ID %q", collection.Label, collection.ID)
+		}
+	}
+	if !reflect.DeepEqual(labels, wantOrder) {
+		t.Fatalf("query labels = %#v, want %#v", labels, wantOrder)
+	}
+
+	cases := map[string][]string{
+		"Work":       {"Projects/Beta.md", "Projects/Alpha.md", "Projects/Gamma.md"},
+		"Work One":   {"Projects/Beta.md"},
+		"Caps":       {"Projects/Beta.md"},
+		"Projects":   {"Projects/Alpha.md", "Projects/Beta.md", "Projects/Gamma.md"},
+		"Roadmap":    {"Journal/Trip.md"},
+		"Created":    {"Projects/Beta.md", "Projects/Gamma.md", "Journal/Trip.md"},
+		"Everything": {"Projects/Alpha.md", "Projects/Beta.md", "Projects/Gamma.md", "Inbox.md", "Journal/Trip.md"},
+		"Zero":       {"Projects/Alpha.md", "Projects/Beta.md", "Projects/Gamma.md"},
+	}
+	for label, want := range cases {
+		if got := queryResults(t, snapshot, label); !reflect.DeepEqual(got, want) {
+			t.Errorf("query %q = %#v, want %#v", label, got, want)
+		}
+	}
+
+	// One broken document does not take the other queries with it.
+	for _, label := range []string{"Broken", "Unknown", "Bad Limit"} {
+		collection, ok := queryCollection(snapshot, label)
+		if !ok {
+			t.Fatalf("query %q missing", label)
+		}
+		if collection.QueryError == "" {
+			t.Errorf("query %q has no error", label)
+		}
+		if len(collection.Notes) != 0 {
+			t.Errorf("query %q notes = %v, want none", label, collection.Notes)
+		}
+	}
+
+	// The expression is kept as authored so the UI can show what failed.
+	broken, _ := queryCollection(snapshot, "Broken")
+	if broken.Query != `tag:"unfinished` {
+		t.Fatalf("broken query expression = %q", broken.Query)
+	}
+	projects, _ := queryCollection(snapshot, "Projects")
+	if projects.Query != "type=project" || projects.QueryError != "" {
+		t.Fatalf("projects query = %#v", projects)
+	}
+	if collection, ok := snapshot.Collection(projects.ID); !ok || collection.ID != projects.ID {
+		t.Fatalf("Collection(%q) = %#v, %v", projects.ID, collection, ok)
+	}
+}
+
+// queryCollection resolves one query collection by its label.
+func queryCollection(snapshot Snapshot, label string) (Collection, bool) {
+	for _, collection := range snapshot.Queries {
+		if collection.Label == label {
+			return collection, true
+		}
+	}
+	return Collection{}, false
+}
+
+func TestQueryDocumentsLeaveFoldersTypesAndAll(t *testing.T) {
+	snapshot := Build("", queryTestVault(), nil)
+
+	if got := notePaths(snapshot.NotesFor(IDAll)); !reflect.DeepEqual(got,
+		[]string{"Projects/Alpha.md", "Projects/Beta.md", "Projects/Gamma.md", "Inbox.md", "Journal/Trip.md"}) {
+		t.Fatalf("All notes includes a query document or an archived note: %#v", got)
+	}
+	if got := notePaths(snapshot.NotesFor(IDArchive)); !reflect.DeepEqual(got, []string{"Old/Zeta.md"}) {
+		t.Fatalf("Archive = %#v, want only the archived note", got)
+	}
+	if got := notePaths(snapshot.NotesFor(IDInbox)); !reflect.DeepEqual(got, []string{"Inbox.md"}) {
+		t.Fatalf("Inbox = %#v", got)
+	}
+
+	for _, collection := range snapshot.Types {
+		if collection.ID == "type:query" {
+			t.Fatal("query documents became a type collection")
+		}
+		for _, i := range collection.Notes {
+			if snapshot.Notes[i].IsQuery {
+				t.Fatalf("query document %q joined %q", snapshot.Notes[i].Path, collection.ID)
+			}
+		}
+	}
+	for _, collection := range snapshot.Collections {
+		if collection.ID == "folder:Queries" {
+			t.Fatal("query documents created a folder collection")
+		}
+	}
+	for _, note := range snapshot.Notes {
+		if note.IsQuery && !strings.HasPrefix(note.Path, "Queries/") {
+			t.Fatalf("note %q is a query but not under Queries", note.Path)
+		}
+	}
+	// Query documents stay in the projection: the tree can still open them in
+	// the editor even though they are not members of any other collection.
+	if !findNote(t, snapshot, "Queries/Work.md").IsQuery {
+		t.Fatal("the query document left the note projection")
+	}
+}
+
+func TestQueryNoteMetadataIsFilled(t *testing.T) {
+	vault := queryTestVault()
+	snapshot := Build("", vault, nil)
+	alpha := findNote(t, snapshot, "Projects/Alpha.md")
+	if alpha.Metadata.Type != "project" || alpha.Metadata.CreatedAt != "2026-01-01" {
+		t.Fatalf("alpha metadata = %#v", alpha.Metadata)
+	}
+	if !reflect.DeepEqual(alpha.Metadata.Tags, []string{"work"}) ||
+		!reflect.DeepEqual(alpha.Metadata.Aliases, []string{"A"}) {
+		t.Fatalf("alpha metadata tags/aliases = %#v", alpha.Metadata)
+	}
+	work := findNote(t, snapshot, "Queries/Work.md")
+	if !work.IsQuery || work.Metadata.Type != types.QueryType {
+		t.Fatalf("query note = %#v", work)
+	}
+	// Metadata is a private copy, like Tags.
+	doc := vault.docs["Projects/Alpha.md"]
+	doc.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: []string{"mutated"}})
+	vault.docs["Projects/Alpha.md"] = doc
+	if tags := findNote(t, snapshot, "Projects/Alpha.md").Metadata.Tags; !reflect.DeepEqual(tags, []string{"work"}) {
+		t.Fatalf("snapshot metadata aliased vault tags: %#v", tags)
+	}
 }

@@ -270,9 +270,10 @@ type App struct {
 	sidebarScrollIndicator scrollbar.Indicator
 	// sidebarBarDrag is the list bar's press in flight.
 	sidebarBarDrag sidebar.BarDrag
-	// typesCollapsed and foldersCollapsed fold a sidebar section's rows away
-	// behind its label, as Craft's folder heading does.
+	// typesCollapsed, queriesCollapsed and foldersCollapsed fold a sidebar
+	// section's rows away behind its label, as Craft's folder heading does.
 	typesCollapsed   bool
+	queriesCollapsed bool
 	foldersCollapsed bool
 	// sidebarReflow slides the tree rows that a drop, an open folder or a
 	// removed note pushed aside.

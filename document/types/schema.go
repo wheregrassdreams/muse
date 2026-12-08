@@ -53,6 +53,11 @@ func NewFieldCatalog() *FieldCatalog {
 		{Key: "aliases", Kind: KindList, Multiple: true},
 		{Key: "status", Kind: KindText},
 		{Key: "date", Kind: KindDate},
+		// A query document defines a collection: "query" is the expression,
+		// "sort" its order, and "limit" how many results it keeps.
+		{Key: "query", Kind: KindText},
+		{Key: "sort", Kind: KindSelect},
+		{Key: "limit", Kind: KindNumber},
 	} {
 		catalog.Register(field)
 	}

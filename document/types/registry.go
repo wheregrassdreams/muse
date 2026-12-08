@@ -112,6 +112,19 @@ func NewRegistry() *Registry {
 		Icon:     "wiki-note",
 	})
 
+	// Query is a note whose frontmatter holds a search expression. It claims no
+	// extension: a query document is an ordinary Markdown note, and the type is
+	// only how the collection model recognises it.
+	r.Register(&Type{
+		ID:       "query",
+		Name:     "Query",
+		Category: CategoryText,
+		Parser:   MarkdownParser,
+		Editable: true,
+		Surface:  NoteSurface,
+		Icon:     "search",
+	})
+
 	// Media is the document type for files whose page is their own content.
 	// Pictures are the first member; the ID is deliberately broader than the
 	// current surface so video and audio can join without renaming the type.

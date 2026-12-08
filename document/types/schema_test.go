@@ -67,6 +67,9 @@ func TestFieldCatalogBuiltinsInRegistrationOrder(t *testing.T) {
 		{Key: "aliases", Kind: KindList, Multiple: true},
 		{Key: "status", Kind: KindText},
 		{Key: "date", Kind: KindDate},
+		{Key: "query", Kind: KindText},
+		{Key: "sort", Kind: KindSelect},
+		{Key: "limit", Kind: KindNumber},
 	}
 	catalog := NewFieldCatalog()
 	if got := catalog.Fields(); !slices.Equal(got, want) {
@@ -120,29 +123,51 @@ func TestDefaultSchemaUsesBuiltInsWhenDependenciesAreNil(t *testing.T) {
 	if !ok || tags.Kind != KindList || !tags.Multiple {
 		t.Errorf("Field(tags) = %+v, %v; want a multiple list field", tags, ok)
 	}
-	if fields := schema.Fields(); len(fields) != 8 || fields[0].Key != FieldTitle {
-		t.Errorf("Fields() = %+v, want the eight built-in definitions in order", fields)
+	if fields := schema.Fields(); len(fields) != 11 || fields[0].Key != FieldTitle {
+		t.Errorf("Fields() = %+v, want the eleven built-in definitions in order", fields)
 	}
 }
 
 func TestDefaultSchemaAcceptsInjectedRegistryAndCatalog(t *testing.T) {
 	registry := NewRegistry()
-	registry.Register(&Type{ID: "query", Name: "Query", Category: CategoryData})
+	registry.Register(&Type{ID: "query", Name: "Custom Query", Category: CategoryData})
 	catalog := NewFieldCatalog()
-	catalog.Register(FieldDefinition{Key: "query", Kind: KindText})
+	catalog.Register(FieldDefinition{Key: "rating", Kind: KindNumber})
 
 	schema := NewSchema(registry, catalog)
 	typ, ok := schema.Type("query")
-	if !ok || typ.Category != CategoryData {
+	if !ok || typ.Name != "Custom Query" || typ.Category != CategoryData {
 		t.Errorf("Type(query) = %+v, %v; want the injected type", typ, ok)
 	}
+	if field, ok := schema.Field("rating"); !ok || field.Kind != KindNumber {
+		t.Errorf("Field(rating) = %+v, %v; want the injected field", field, ok)
+	}
 	if field, ok := schema.Field("query"); !ok || field.Kind != KindText {
-		t.Errorf("Field(query) = %+v, %v; want the injected field", field, ok)
+		t.Errorf("Field(query) = %+v, %v; want the built-in query field", field, ok)
 	}
 	if _, ok := schema.Field("tags"); !ok {
 		t.Error("injected catalog lost the built-in tags field")
 	}
-	if len(schema.Fields()) != 9 {
-		t.Errorf("Fields() len = %d, want 9 (eight built-ins plus query)", len(schema.Fields()))
+	if len(schema.Fields()) != 12 {
+		t.Errorf("Fields() len = %d, want 12 (eleven built-ins plus rating)", len(schema.Fields()))
+	}
+}
+
+func TestBuiltInQueryTypeClaimsNoExtension(t *testing.T) {
+	registry := NewRegistry()
+	typ, ok := registry.ByID("query")
+	if !ok || typ == nil {
+		t.Fatal("ByID(query) not found")
+	}
+	if typ.Name != "Query" || typ.Category != CategoryText || typ.Parser != MarkdownParser ||
+		!typ.Editable || typ.Surface != NoteSurface || typ.Icon != "search" {
+		t.Fatalf("query type = %+v", typ)
+	}
+	if len(typ.Extensions) != 0 {
+		t.Fatalf("query type claims extensions %v, want none", typ.Extensions)
+	}
+	// The query type must not change how Markdown files resolve.
+	if md, ok := registry.Lookup(".md"); !ok || md.ID != "markdown" {
+		t.Fatalf(".md -> %+v, %v; the query type changed extension resolution", md, ok)
 	}
 }

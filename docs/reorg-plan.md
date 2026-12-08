@@ -181,7 +181,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
   - 残留检查：`git grep -n '"muse/' -- '*.go'` = 0；代码/脚本/CI 中 `MUSE_` = 0；`*.go` 中 `muse-vault-item` = 0（文档/CHANGELOG 中的历史记录未动）
 
 ### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
-执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML ✅ → 3c-4 query Type 集合收敛 → 3c-5 核心子系统 README ✅（每个 16 行，含 WIP 行）→ 3c-6 边界清理（exporter 独立 / display 归位 / facts 合流）。
+执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML ✅ → 3c-4 query Type 集合收敛 ✅ → 3c-5 核心子系统 README ✅（每个 16 行，含 WIP 行）→ 3c-6 边界清理（exporter 独立 / display 归位 / facts 合流）。
 - [x] **3c-1 命名让位与模型基座**：`frontmatter.Document → Parsed`、`search.Document → Doc`（gopls）；`document/types` 新增 PropertyKind/Property/PropertySet（Text/Date/Number/List/Select/Checkbox；structure 保为 KindUnknown 行）、系统字段、Category、FieldDefinition/FieldCatalog、Schema 端口与默认实现；`document` 别名再导出；`frontmatter.Parsed.Properties()` 解析一次产出 PropertySet
 - [x] **实体命名（owner 已定，2026-12-08）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体（3c-2 执行）
 - [ ] **媒体类型区分（3c-1 已落 Category 字段；Type 细分随媒体产品面再做）**：不设 "Media" 父类型——image/audio/video 各自是独立 Type（各有 schema、图标、预览面）；共享属性（如 duration、source）走共享字段库；`Type.Category`（text/image/audio/video/data）只用于驱动默认图标、预览策略（缩略图/波形/播放器）、索引行为（二进制不进全文索引），不构成层次。公共 API（vault/document）不出现 media 一词；"media" 仅留在实现层（editor/blocks/media 渲染分组，P5 时评估是否拆 blocks/image + blocks/math）。框架已带 mp3/ogg/flac/aac 解码与视频组件，未来加音频/视频 Type 是注册类型+字段+预览面的产品工作，模型无需重构
@@ -190,7 +190,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
 - [x] **vault：`Document` 实体 API（3c-2）**（Type/Title/Properties/Body/Links/Dates），属性读写内部经 frontmatter，UI 零 YAML；`vault/index.Record` 退为存储记录，`Session.Document` 负责投影；`document.Note → Record` 让出实体名
 - [x] **properties feature 改绑实体 API（3c-3）**，删 `document/frontmatter` import；linkpreview/library 的 ad-hoc frontmatter 剥离删除
 - [x] **渲染分层规则进契约（3c-3）**：只有 editor/surface 与 findreplace 接触正文源码；peek/home/linkpreview 消费渲染视图
-- [ ] **集合收敛（决策 18，3c-4）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
+- [x] **集合收敛（决策 18，3c-4）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
 - [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
 - [x] **3c-5 核心子系统 README（owner 2026-12-08）**：`vault/`、`document/`、`search/`、`platform/`、`internal/boot/`、`internal/workspace/` 各一个 10–16 行 README（职责/公共面/依赖边界/不变量），让模块看起来是独立高内聚自洽的子系统；不写长文、不复制计划。已落 `vault`/`document`/`search`/`platform`/`internal/boot`/`internal/workspace` 六份，各 16 行，统一含一行 WIP 状态
 - [ ] **3c-6 模块边界清理（owner 2026-12-08）**：
@@ -226,6 +226,13 @@ P3c 事实记录（3c-3，2026-12-08，未提交）：
 - 3c-3b（UI 改绑）：properties 的 ProjectionInput 改 `document.PropertyProjection`，Field 映射 `document.Property`（Kind→FieldKind、Editable/Core 能力、List tags 原样拷贝）；adapter 用 InspectProperties/ProjectProperties；app.go 用 DocumentTitle/ValidFrontmatter；library 在 3c-2 已改实体。删除 `frontmatter/inspector.go` 及 `HasField/CoreFields/DocumentType/DisplayValue/IsDateKey/FormatDateValue`；`internal/nativeui` 的 frontmatter import 只剩 `features/editor/**` 4 个文件（渲染/编辑器层白名单），properties/library/linkpreview 为 0。
 - 行为保真：Number/Checkbox 的作者原文（`1.50`/`TRUE`）保留在 `Property.Text`，UI Value/DisplayValue 优先用它，避免编辑保存把原文规范化；List tags 不再按逗号拆分（YAML 项含逗号保持一项）；adapter 目前仍调用 InspectProperties + InspectDocumentProperties（facts）导致源码二次解析，留作后续优化。
 - 验收：gofmt/build/vet 绿；定向 document/properties/library 全绿；全量 `./internal/nativeui/...` 49 失败 / 6 包，与 3611fa8f 基线逐用例一致（新增 0、缺失 0）。
+
+P3c 事实记录（3c-4，2026-12-08，未提交）：
+- 模型：`types.QueryType = "query"`；registry 注册无扩展名 query Type（CategoryText/Markdown/NoteSurface/Icon search，不劫持 .md）；字段目录加 `query`(Text)/`sort`(Select)/`limit`(Number)。
+- library：Note 增 Metadata(Type/Tags/Aliases/CreatedAt/UpdatedAt) 与 IsQuery；Kind Query、Snapshot.Queries、Collection.Query/QueryError；query 文档从 Inbox/All/Recent/Archive/Folder/Types 全部排除，只进 Queries；表达式用 `search/query.Parse` + `fields.NewDefaults` 对 Metadata 匹配，自由文本对 Title/Body 全 term 包含；sort=title|recent（recentPaths 顺序，未知值回退 title），limit<=0 不限；解析/未知字段/坏日期/坏 limit 记 QueryError 且不影响其他集合。
+- UX（owner 选“复用集合主页”）：侧栏新增 Queries 区（Collections 后、Types 前，可折叠），选中 query 行复用现有集合主页卡片网格；不新增独立页面/路由；query 文档仍是普通 markdown，留在文件树可进编辑器。i18n 加 SidebarQueries（en/zh-Hans）并重新生成 catalog。
+- 取舍记录：query 结果默认排除 archived（Metadata 无 archived，暂不能在表达式里显式纳入）；缺失 query 属性=匹配全部非归档非 query 笔记；QueryError 已入模型但未加新 UI 文案，空结果复用 CollectionEmpty；query Type 的 Icon 目前只作注册信息，侧栏行按 ID 前缀用 Search 图标。
+- 验收：gofmt/build/vet 绿；document/search/library/sidebar 定向全绿；新增 query 端到端集成测试；全量 `./internal/nativeui/...` 49 失败/6 包，与 c46a04b0 基线逐用例一致（新增 0）；frontmatter import 仍只 editor/**。
 
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图

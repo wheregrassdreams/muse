@@ -4,7 +4,13 @@ package types
 
 type NoteType string
 
-const DefaultNoteType NoteType = "note"
+const (
+	DefaultNoteType NoteType = "note"
+	// QueryType names a document whose frontmatter holds a search expression.
+	// Its collection is the expression's result rather than a folder or a
+	// frontmatter type grouping.
+	QueryType NoteType = "query"
+)
 
 // Metadata preserves authored frontmatter values. Search owns how these values
 // are interpreted in queries; this package only defines their shape.

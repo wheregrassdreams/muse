@@ -42,6 +42,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		ScrollIndicator:  &a.sidebarScrollIndicator,
 		ScrollBar:        &a.sidebarBarDrag,
 		TypesCollapsed:   a.typesCollapsed,
+		QueriesCollapsed: a.queriesCollapsed,
 		FoldersCollapsed: a.foldersCollapsed,
 		TreeReflow:       &a.sidebarReflow,
 		Drop:             &a.sidebarDrop,
@@ -81,6 +82,14 @@ func (a *App) renderSidebar(c *ui.Context) {
 			ID: collection.ID, Label: a.collectionLabel(collection),
 			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
 			Count: count,
+		})
+	}
+	for _, collection := range a.librarySnapshot.Queries {
+		// A query row is named by its document's title and carries the query
+		// mark; its ID is the same collection ID selection uses.
+		model.Queries = append(model.Queries, sidebar.Collection{
+			ID: collection.ID, Label: a.collectionLabel(collection),
+			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
 		})
 	}
 	for _, collection := range a.librarySnapshot.Types {
@@ -149,6 +158,9 @@ func (a *App) renderSidebar(c *ui.Context) {
 			a.assignNoteProperty([]string{action.Path}, "type", value)
 		case sidebar.Trash:
 			a.trashVaultItem(action.Path)
+		case sidebar.ToggleQueries:
+			a.queriesCollapsed = !a.queriesCollapsed
+			a.invalidate()
 		case sidebar.ToggleTypes:
 			a.typesCollapsed = !a.typesCollapsed
 			a.invalidate()

@@ -941,6 +941,10 @@ func CollectionArchive() string { return Catalog.Format(i18n.Locale(), "collecti
 // in the language the app shows.
 func CollectionTypes() string { return Catalog.Format(i18n.Locale(), "collectionTypes", nil) }
 
+// SidebarQueries says "查询"
+// in the language the app shows.
+func SidebarQueries() string { return Catalog.Format(i18n.Locale(), "sidebarQueries", nil) }
+
 // SidebarFolders says "文件夹"
 // in the language the app shows.
 func SidebarFolders() string { return Catalog.Format(i18n.Locale(), "sidebarFolders", nil) }
