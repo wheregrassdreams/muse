@@ -55,6 +55,33 @@ type LinkDestination struct {
 	Offset int
 }
 
+// SelfReference reports whether the destination names no note path and so can
+// only address the note the click came from. Resolved note destinations carry
+// a vault-relative path; an empty one is the degenerately encoded
+// self-reference the navigation policy must treat as "stay in this note".
+func (d LinkDestination) SelfReference() bool {
+	return d.Kind == LinkDestinationNote && d.Path == ""
+}
+
+// FollowsCurrent reports whether a note destination resolves to the document
+// at current. The destination path is joined to root exactly as navigation
+// does, so callers do not have to repeat the path policy. Destinations
+// without a note path never follow the current document.
+func (d LinkDestination) FollowsCurrent(root, current string) bool {
+	if d.Kind != LinkDestinationNote || d.Path == "" || current == "" {
+		return false
+	}
+	target := filepath.Join(root, filepath.FromSlash(d.Path))
+	return filepath.Clean(target) == filepath.Clean(current)
+}
+
+// ClearsPendingWiki reports whether routing this destination supersedes a
+// wiki target that is still waiting for the index. Only another pending wiki
+// target keeps the queue slot.
+func (d LinkDestination) ClearsPendingWiki() bool {
+	return d.Kind != LinkDestinationPending
+}
+
 type WikiPreviewNote struct {
 	Title  string
 	Path   string
@@ -92,7 +119,7 @@ func (u *LinkNavigation) ResolveClick(session LinkNavigationSession, currentPath
 		if image, ok := u.ResolveWikiImage(session, currentPath, target.Value); ok {
 			return LinkDestination{Kind: LinkDestinationImage, Path: image}
 		}
-		if session == nil || !session.Snapshot().Ready {
+		if session == nil || !session.Snapshot().CanNavigate() {
 			return LinkDestination{Kind: LinkDestinationPending, Value: target.Value}
 		}
 		location, ok := resolveNote(session, currentPath, target.Value)
@@ -124,7 +151,7 @@ func (u *LinkNavigation) ResolveClick(session LinkNavigationSession, currentPath
 }
 
 func (u *LinkNavigation) ResolveWikiImage(session LinkNavigationSession, currentPath, target string) (string, bool) {
-	if u == nil || session == nil || !session.Snapshot().Ready {
+	if u == nil || session == nil || !session.Snapshot().CanNavigate() {
 		return "", false
 	}
 	path, ok := session.ResolveImageTarget(currentPath, target)
@@ -137,7 +164,7 @@ func (u *LinkNavigation) ResolveWikiImage(session LinkNavigationSession, current
 }
 
 func (u *LinkNavigation) ResolveWikiEmbed(session LinkNavigationSession, currentPath, target string) (WikiEmbed, bool) {
-	if session == nil || !session.Snapshot().Ready {
+	if session == nil || !session.Snapshot().CanNavigate() {
 		return WikiEmbed{}, false
 	}
 	location, ok := resolveNote(session, currentPath, target)
@@ -156,7 +183,7 @@ func (u *LinkNavigation) ResolveWikiPreview(session LinkNavigationSession, curre
 		return WikiPreviewNote{}, false
 	}
 	snapshot := session.Snapshot()
-	if !snapshot.Ready || snapshot.Root == "" {
+	if !snapshot.CanNavigate() {
 		return WikiPreviewNote{}, false
 	}
 	location, ok := resolveNote(session, currentPath, target)
@@ -171,7 +198,7 @@ func (u *LinkNavigation) ResolveWikiPreview(session LinkNavigationSession, curre
 }
 
 func (u *LinkNavigation) WikiLinkValidity(session LinkNavigationSession, currentPath, target string) LinkValidity {
-	if session == nil || !session.Snapshot().Ready {
+	if session == nil || !session.Snapshot().CanNavigate() {
 		return LinkUnknown
 	}
 	if _, ok := resolveNote(session, currentPath, target); ok {
@@ -200,7 +227,7 @@ func resolveNote(session LinkNavigationSession, currentPath, target string) (vau
 		return vaultlinks.Location{}, false
 	}
 	snapshot := session.Snapshot()
-	if !snapshot.Ready || snapshot.Root == "" {
+	if !snapshot.CanNavigate() {
 		return vaultlinks.Location{}, false
 	}
 	current := ""

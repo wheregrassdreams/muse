@@ -87,6 +87,48 @@ type Snapshot struct {
 	Error           string
 }
 
+// CanNavigate reports whether the session has the state vault-relative
+// navigation needs: a ready index and a known vault root. Link resolution,
+// wiki previews and embeds, image targets, and link validity share this
+// predicate so they cannot disagree about when navigation exists.
+func (s Snapshot) CanNavigate() bool {
+	return s.Ready && s.Root != ""
+}
+
+// SearchStatus is the named search state derived from Ready, SearchAvailable,
+// Search.Error, and Search.Busy.
+type SearchStatus uint8
+
+const (
+	// SearchUnavailable means there is no ready vault with a search index, so
+	// queries cannot run.
+	SearchUnavailable SearchStatus = iota
+	// SearchAvailable means queries can run and the last one finished clean.
+	SearchAvailable
+	// SearchBusy means a query is in flight.
+	SearchBusy
+	// SearchFailed means search is available but the last query reported an
+	// error.
+	SearchFailed
+)
+
+// SearchStatus reports the user-visible search state of the snapshot. A
+// startup failure (no search index) stays SearchUnavailable and keeps its
+// message in Search.Error; a failure of an available index is SearchFailed.
+func (s Snapshot) SearchStatus() SearchStatus {
+	if !s.Ready || !s.SearchAvailable {
+		return SearchUnavailable
+	}
+	switch {
+	case s.Search.Error != "":
+		return SearchFailed
+	case s.Search.Busy:
+		return SearchBusy
+	default:
+		return SearchAvailable
+	}
+}
+
 type ResultKind uint8
 
 const (

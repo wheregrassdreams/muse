@@ -138,3 +138,85 @@ func TestLinkNavigationRejectsWikiResolutionOutsideVault(t *testing.T) {
 		t.Fatalf("outside-vault link resolved unexpectedly: %+v", got)
 	}
 }
+
+func TestLinkDestinationSelfReference(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		dest LinkDestination
+		want bool
+	}{
+		{"note without path", LinkDestination{Kind: LinkDestinationNote}, true},
+		{"note with path", LinkDestination{Kind: LinkDestinationNote, Path: "notes/other.md"}, false},
+		{"heading without path", LinkDestination{Kind: LinkDestinationHeading, Value: "intro"}, false},
+		{"pending wiki", LinkDestination{Kind: LinkDestinationPending, Value: "Target"}, false},
+		{"image", LinkDestination{Kind: LinkDestinationImage, Path: "assets/image.png"}, false},
+		{"zero value", LinkDestination{}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.dest.SelfReference(); got != test.want {
+				t.Fatalf("SelfReference() = %v, want %v for %+v", got, test.want, test.dest)
+			}
+		})
+	}
+}
+
+func TestLinkDestinationFollowsCurrent(t *testing.T) {
+	root := t.TempDir()
+	current := filepath.Join(root, "notes", "here.md")
+	for _, test := range []struct {
+		name string
+		dest LinkDestination
+		want bool
+	}{
+		{"same document", LinkDestination{Kind: LinkDestinationNote, Path: "notes/here.md"}, true},
+		{"same document with dot segments", LinkDestination{Kind: LinkDestinationNote, Path: "notes/../notes/here.md"}, true},
+		{"other document", LinkDestination{Kind: LinkDestinationNote, Path: "notes/other.md"}, false},
+		{"outside the vault", LinkDestination{Kind: LinkDestinationNote, Path: "../outside.md"}, false},
+		{"empty path", LinkDestination{Kind: LinkDestinationNote}, false},
+		{"not a note", LinkDestination{Kind: LinkDestinationFile, Path: "notes/here.md"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.dest.FollowsCurrent(root, current); got != test.want {
+				t.Fatalf("FollowsCurrent() = %v, want %v for %+v", got, test.want, test.dest)
+			}
+		})
+	}
+	if (LinkDestination{Kind: LinkDestinationNote, Path: "notes/here.md"}).FollowsCurrent(root, "") {
+		t.Fatal("FollowsCurrent() followed an empty current document")
+	}
+}
+
+// TestLinkNavigationRootlessSnapshotIsNotNavigable pins the shared
+// CanNavigate predicate across every link-navigation entry point: a snapshot
+// can be Ready while the vault root is unknown, and no resolver may treat the
+// target as navigable in that state.
+func TestLinkNavigationRootlessSnapshotIsNotNavigable(t *testing.T) {
+	root := t.TempDir()
+	session := &fakeLinkNavigationSession{
+		snapshot: Snapshot{Ready: true},
+		links:    map[string]vaultlinks.Location{"Target": {Path: "notes/target.md"}},
+		images:   map[string]string{"image.png": filepath.Join(root, "assets", "image.png")},
+		content:  map[string]string{"notes/target.md": "# Target\n"},
+	}
+	navigation := NewLinkNavigation(nil, nil)
+	current := filepath.Join(root, "here.md")
+
+	if got := navigation.ResolveClick(session, current, "wiki:Target"); got.Kind != LinkDestinationPending {
+		t.Fatalf("ResolveClick() = %+v, want pending for a rootless snapshot", got)
+	}
+	if path, ok := navigation.ResolveWikiImage(session, current, "image.png"); ok || path != "" {
+		t.Fatalf("ResolveWikiImage() = %q, %v, want no image", path, ok)
+	}
+	if embed, ok := navigation.ResolveWikiEmbed(session, current, "Target"); ok || embed != (WikiEmbed{}) {
+		t.Fatalf("ResolveWikiEmbed() = %+v, %v, want no embed", embed, ok)
+	}
+	if preview, ok := navigation.ResolveWikiPreview(session, current, "Target"); ok || preview != (WikiPreviewNote{}) {
+		t.Fatalf("ResolveWikiPreview() = %+v, %v, want no preview", preview, ok)
+	}
+	if got := navigation.WikiLinkValidity(session, current, "Target"); got != LinkUnknown {
+		t.Fatalf("WikiLinkValidity() = %v, want unknown", got)
+	}
+	if _, ok := resolveNote(session, current, "Target"); ok {
+		t.Fatal("resolveNote() resolved against a rootless snapshot")
+	}
+}

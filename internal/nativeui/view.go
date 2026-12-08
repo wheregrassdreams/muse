@@ -251,10 +251,11 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	if a == nil || a.workspaceSearch == nil {
 		return
 	}
+	searchStatus := a.vaultSnapshot.SearchStatus()
 	availability := searchui.VaultRequired
 	if a.vault != nil {
 		availability = searchui.IndexBuilding
-		if a.vaultSnapshot.Ready && a.vaultSnapshot.SearchAvailable {
+		if searchStatus != applicationvault.SearchUnavailable {
 			availability = searchui.Ready
 		}
 	}
@@ -282,7 +283,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision,
 				Thumbnail: a.searchThumbnail(fullPath)})
 		}
-		view.Busy = a.vaultSnapshot.Search.Busy
+		view.Busy = searchStatus == applicationvault.SearchBusy
 	}
 	if a.vault != nil && a.workspaceSearch.IsOpen() {
 		wait, _ := a.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.vault), a.workspaceSearchInput(), c.Now())

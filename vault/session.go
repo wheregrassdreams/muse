@@ -532,7 +532,7 @@ func (s *Session) ResolveImageTarget(currentPath, target string) (string, bool) 
 		return "", false
 	}
 	snapshot := s.Snapshot()
-	if !snapshot.Ready || snapshot.Root == "" {
+	if !snapshot.CanNavigate() {
 		return "", false
 	}
 	current := ""

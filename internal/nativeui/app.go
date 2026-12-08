@@ -3079,7 +3079,9 @@ func (a *App) linkNavigates(href string) bool {
 	case applicationvault.LinkDestinationIgnored:
 		return false
 	case applicationvault.LinkDestinationNote:
-		if destination.Path == "" {
+		if destination.SelfReference() {
+			// No document path means the destination cannot name another
+			// document, so routing leaves the current note in place.
 			return true
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(href, "wiki:"))
@@ -3090,8 +3092,7 @@ func (a *App) linkNavigates(href string) bool {
 		if root == "" {
 			root = a.vaultSnapshot.Root
 		}
-		full := filepath.Join(root, filepath.FromSlash(destination.Path))
-		return filepath.Clean(full) != filepath.Clean(a.documentPath())
+		return !destination.FollowsCurrent(root, a.documentPath())
 	default:
 		return true
 	}
@@ -3108,7 +3109,9 @@ func (a *App) openLink(href string) {
 }
 
 func (a *App) routeLinkDestination(destination applicationvault.LinkDestination) {
-	if destination.Kind != applicationvault.LinkDestinationPending {
+	// A pending target is the only destination that keeps the slot: routing
+	// anything else means the index answered or the click moved elsewhere.
+	if destination.ClearsPendingWiki() {
 		a.pendingWiki = ""
 	}
 	switch destination.Kind {
@@ -3130,7 +3133,6 @@ func (a *App) routeLinkDestination(destination applicationvault.LinkDestination)
 	case applicationvault.LinkDestinationFile:
 		a.requestOpen(destination.Path)
 	case applicationvault.LinkDestinationImage:
-		a.pendingWiki = ""
 		a.openImagePreview(destination.Path)
 	case applicationvault.LinkDestinationExternal:
 		a.launchExternal(destination.Value)
