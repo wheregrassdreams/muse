@@ -552,3 +552,158 @@ func TestQueryNoteMetadataIsFilled(t *testing.T) {
 		t.Fatalf("snapshot metadata aliased vault tags: %#v", tags)
 	}
 }
+
+func TestClassifyNoteType(t *testing.T) {
+	cases := []struct {
+		raw  types.NoteType
+		want NoteClass
+	}{
+		{"", ClassOrdinary},
+		{"note", ClassOrdinary},
+		{"project", ClassOrdinary},
+		{"query", ClassQuery},
+		{"Query", ClassQuery},
+		{" query ", ClassQuery},
+		{"type", ClassSystem},
+		{"TYPE", ClassSystem},
+	}
+	for _, tc := range cases {
+		if got := classifyNoteType(tc.raw); got != tc.want {
+			t.Errorf("classifyNoteType(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
+// TestNoteClassAndBelongs is the membership matrix: every class against every
+// collection Kind. An ordinary note follows archive, folder and type keys; a
+// query or system document belongs nowhere.
+func TestNoteClassAndBelongs(t *testing.T) {
+	notes := map[string]Note{
+		"ordinary": {
+			Path: "Projects/Alpha.md", Title: "Alpha", Type: "project",
+			Folder: "Projects", class: ClassOrdinary,
+		},
+		"root": {
+			Path: "Inbox.md", Title: "Inbox", Type: "project",
+			class: ClassOrdinary,
+		},
+		"archived": {
+			Path: "Projects/Old.md", Title: "Old", Type: "project",
+			Folder: "Projects", Archived: true, class: ClassOrdinary,
+		},
+		"query": {
+			Path: "Queries/Work.md", Title: "Work", Type: string(types.QueryType),
+			Folder: "Queries", IsQuery: true, class: ClassQuery,
+		},
+		"system": {
+			Path: "Types/Project.md", Title: "Project", Type: string(SystemType),
+			Folder: "Types", class: ClassSystem,
+		},
+	}
+	wantClasses := map[string]NoteClass{
+		"ordinary": ClassOrdinary,
+		"root":     ClassOrdinary,
+		"archived": ClassOrdinary,
+		"query":    ClassQuery,
+		"system":   ClassSystem,
+	}
+	for name, want := range wantClasses {
+		if got := notes[name].Class(); got != want {
+			t.Errorf("%s Class() = %v, want %v", name, got, want)
+		}
+	}
+
+	collections := map[string]Collection{
+		"inbox":   {ID: IDInbox, Kind: Inbox},
+		"all":     {ID: IDAll, Kind: All},
+		"recent":  {ID: IDRecent, Kind: Recent},
+		"archive": {ID: IDArchive, Kind: Archive},
+		"folder":  {ID: "folder:Projects", Kind: Folder, Folder: "Projects"},
+		"type":    {ID: TypeCollectionID("project"), Kind: Type},
+		"query":   {ID: "query:Queries/Work.md", Kind: Query},
+	}
+	never := map[string]bool{
+		"inbox": false, "all": false, "recent": false, "archive": false,
+		"folder": false, "type": false, "query": false,
+	}
+	want := map[string]map[string]bool{
+		"ordinary": {
+			"inbox": false, "all": true, "recent": true, "archive": false,
+			"folder": true, "type": true, "query": false,
+		},
+		"root": {
+			"inbox": true, "all": true, "recent": true, "archive": false,
+			"folder": false, "type": true, "query": false,
+		},
+		"archived": {
+			"inbox": false, "all": false, "recent": false, "archive": true,
+			"folder": false, "type": false, "query": false,
+		},
+		"query":  never,
+		"system": never,
+	}
+	for noteName, note := range notes {
+		for collectionName, collection := range collections {
+			if got := note.Belongs(collection); got != want[noteName][collectionName] {
+				t.Errorf("%s.Belongs(%s) = %v, want %v", noteName, collectionName, got, want[noteName][collectionName])
+			}
+		}
+	}
+}
+
+// A future System document (decision 21-3's type declaration) is projected and
+// openable, but no ordinary collection may claim it. The test constructs the
+// class directly so the exclusion holds even before Build learns every system
+// type.
+func TestSystemDocumentsStayOutOfOrdinaryCollections(t *testing.T) {
+	system := Note{
+		Path: "Types/Project.md", Title: "Project", Type: string(SystemType),
+		Folder: "Types", class: ClassSystem,
+	}
+	for _, kind := range []Kind{Inbox, All, Recent, Archive, Folder, Type, Query} {
+		collection := Collection{Kind: kind}
+		if kind == Folder {
+			collection.Folder = system.Folder
+		}
+		if kind == Type {
+			collection.ID = TypeCollectionID(system.Type)
+		}
+		if system.Belongs(collection) {
+			t.Errorf("a System note belongs to Kind %d", kind)
+		}
+	}
+
+	vault := &fakeVault{
+		paths: []string{"Inbox.md", "Projects/Alpha.md", "Types/Project.md"},
+		docs: map[string]vault.Document{
+			"Inbox.md":          note("Inbox", "# Inbox\n", "note"),
+			"Projects/Alpha.md": note("Alpha", "# Alpha\n", "project"),
+			"Types/Project.md":  {Title: "Project", Source: "# Project\n", Type: SystemType},
+		},
+	}
+	snapshot := Build("", vault, []string{"Types/Project.md", "Projects/Alpha.md"})
+	projected := findNote(t, snapshot, "Types/Project.md")
+	if projected.Class() != ClassSystem || projected.IsQuery {
+		t.Fatalf("system note = %#v", projected)
+	}
+	if _, ok := snapshot.Collection("folder:Types"); ok {
+		t.Fatal("the system document created a folder collection")
+	}
+	if _, ok := snapshot.Collection("type:type"); ok {
+		t.Fatal("the system document created a type collection")
+	}
+	for _, collection := range snapshot.Collections {
+		for _, i := range collection.Notes {
+			if snapshot.Notes[i].Path == projected.Path {
+				t.Errorf("the system document joined %q", collection.ID)
+			}
+		}
+	}
+	for _, collection := range snapshot.Types {
+		for _, i := range collection.Notes {
+			if snapshot.Notes[i].Path == projected.Path {
+				t.Errorf("the system document joined %q", collection.ID)
+			}
+		}
+	}
+}

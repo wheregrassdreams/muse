@@ -62,6 +62,32 @@ const (
 	queryID  = "query:"
 )
 
+// NoteClass is how a document participates in the collection model. Build
+// decides a document's class once from its frontmatter type; collection
+// membership then follows from Class and Belongs instead of repeating the
+// "archived or query" combination at every call site.
+type NoteClass uint8
+
+// The constants carry the Class prefix because Query already names a
+// collection Kind in this package.
+const (
+	// ClassOrdinary notes belong to the ordinary collections.
+	ClassOrdinary NoteClass = iota
+	// ClassQuery documents define a query collection of their own and belong
+	// to no ordinary collection.
+	ClassQuery
+	// ClassSystem documents describe the vault itself, such as the type
+	// declaration decision 21-3 will introduce, and belong to no ordinary
+	// collection.
+	ClassSystem
+)
+
+// SystemType is the frontmatter type decision 21-3 reserves for a document
+// that declares a note type. It describes the vault rather than its content,
+// so it is projected as a System note: still openable from the tree, but not a
+// member of Inbox, All, Recent, a folder or a type.
+const SystemType types.NoteType = "type"
+
 // Note is one vault document projected for list and grid views. Values are
 // immutable after Build returns; Tags and Metadata are private copies of the
 // document's metadata.
@@ -83,10 +109,41 @@ type Note struct {
 	Tags []string
 	// Archived reports the document's archived frontmatter state.
 	Archived bool
-	// IsQuery reports whether the document defines a query collection. A
-	// query note is not a member of Inbox, All, Recent, Archive, a folder or
-	// a type; it appears only in Snapshot.Queries.
+	// IsQuery reports whether the document defines a query collection. It is
+	// kept for callers that predate Class; Build sets it from the class.
 	IsQuery bool
+	// class is the classification Build derived from the document type. It is
+	// unexported because Class is the read accessor and Go does not allow a
+	// field and a method with the same name.
+	class NoteClass
+}
+
+// Class reports how the document participates in the collection model.
+func (n Note) Class() NoteClass { return n.class }
+
+// Belongs reports whether the note is a member of c under the ordinary
+// collection rules. A query or system document belongs to no ordinary
+// collection, and an archived note belongs only to Archive. Folder and Type
+// membership also compare the collection's key. Query collections are filled
+// by evaluating their expression, so Belongs reports false for that Kind.
+func (n Note) Belongs(c Collection) bool {
+	if n.Class() != ClassOrdinary {
+		return false
+	}
+	switch c.Kind {
+	case Archive:
+		return n.Archived
+	case Inbox:
+		return !n.Archived && n.Folder == ""
+	case All, Recent:
+		return !n.Archived
+	case Folder:
+		return !n.Archived && c.Folder != "" && n.Folder == c.Folder
+	case Type:
+		return !n.Archived && c.ID != "" && TypeCollectionID(n.Type) == c.ID
+	default:
+		return false
+	}
 }
 
 // TypeCollectionID is the collection ID a frontmatter type projects to. The
@@ -98,6 +155,20 @@ func TypeCollectionID(name string) string {
 		key = "note"
 	}
 	return typeID + key
+}
+
+// classifyNoteType is the one place a frontmatter type becomes a class. A new
+// document kind is added here, and every collection rule follows through
+// Class and Belongs without another predicate to keep in step.
+func classifyNoteType(noteType types.NoteType) NoteClass {
+	switch {
+	case strings.EqualFold(strings.TrimSpace(string(noteType)), string(types.QueryType)):
+		return ClassQuery
+	case strings.EqualFold(strings.TrimSpace(string(noteType)), string(SystemType)):
+		return ClassSystem
+	default:
+		return ClassOrdinary
+	}
 }
 
 // Collection is a named group of notes. Notes holds indices into
@@ -169,7 +240,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		// change when the vault's property set does.
 		tags := doc.Properties.List("tags")
 		aliases := doc.Properties.List("aliases")
-		isQuery := strings.EqualFold(string(noteType), string(types.QueryType))
+		class := classifyNoteType(noteType)
 		snapshot.Notes = append(snapshot.Notes, Note{
 			Path:   p,
 			Title:  doc.Title,
@@ -185,9 +256,10 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 			},
 			Tags:     append([]string(nil), tags...),
 			Archived: doc.Archived,
-			IsQuery:  isQuery,
+			IsQuery:  class == ClassQuery,
+			class:    class,
 		})
-		if isQuery {
+		if class == ClassQuery {
 			queryProperties[p] = doc.Properties.Clone()
 		}
 	}
@@ -209,16 +281,14 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	recent := Collection{ID: IDRecent, Label: "Recent", Kind: Recent}
 	archive := Collection{ID: IDArchive, Label: "Archive", Kind: Archive}
 	for i, note := range snapshot.Notes {
-		if note.IsQuery {
-			continue
+		if note.Belongs(all) {
+			all.Notes = append(all.Notes, i)
 		}
-		if note.Archived {
-			archive.Notes = append(archive.Notes, i)
-			continue
-		}
-		all.Notes = append(all.Notes, i)
-		if note.Folder == "" {
+		if note.Belongs(inbox) {
 			inbox.Notes = append(inbox.Notes, i)
+		}
+		if note.Belongs(archive) {
+			archive.Notes = append(archive.Notes, i)
 		}
 	}
 	seenRecent := make(map[string]struct{}, len(recentPaths))
@@ -230,7 +300,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		seenRecent[p] = struct{}{}
 		recentRank[p] = len(recentRank)
 		i, ok := byPath[p]
-		if !ok || snapshot.Notes[i].Archived || snapshot.Notes[i].IsQuery {
+		if !ok || !snapshot.Notes[i].Belongs(recent) {
 			continue
 		}
 		recent.Notes = append(recent.Notes, i)
@@ -239,7 +309,9 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 
 	folders := make(map[string]struct{})
 	for _, note := range snapshot.Notes {
-		if note.Folder != "" && !note.IsQuery {
+		// A system or query document describes the vault, not a folder's
+		// notes, so it creates no folder collection.
+		if note.Folder != "" && note.Class() == ClassOrdinary {
 			folders[note.Folder] = struct{}{}
 		}
 	}
@@ -251,7 +323,8 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 
 	folderNotes := make(map[string][]int, len(names))
 	for i, note := range snapshot.Notes {
-		if note.Folder == "" || note.Archived || note.IsQuery {
+		folder := Collection{Kind: Folder, Folder: note.Folder}
+		if !note.Belongs(folder) {
 			continue
 		}
 		folderNotes[note.Folder] = append(folderNotes[note.Folder], i)
@@ -272,12 +345,12 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	typeNotes := make(map[string][]int)
 	labels := make(map[string]string)
 	for i, note := range snapshot.Notes {
-		if note.Archived || note.IsQuery {
-			continue
-		}
 		key := strings.ToLower(strings.TrimSpace(note.Type))
 		if key == "" {
 			key = "note"
+		}
+		if !note.Belongs(Collection{ID: typeID + key, Kind: Type}) {
+			continue
 		}
 		if _, ok := labels[key]; !ok {
 			labels[key] = titleType(note.Type)
@@ -302,7 +375,7 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 	// Queries are evaluated last: they read the immutable note projection, and
 	// one broken expression must not disturb another collection.
 	for _, note := range snapshot.Notes {
-		if !note.IsQuery {
+		if note.Class() != ClassQuery {
 			continue
 		}
 		snapshot.Queries = append(snapshot.Queries, buildQueryCollection(
@@ -349,7 +422,10 @@ func buildQueryCollection(note Note, properties types.PropertySet, notes []Note,
 	matches := make([]int, 0)
 	for i := range notes {
 		candidate := &notes[i]
-		if candidate.IsQuery || candidate.Archived {
+		// All is exactly the ordinary, unarchived membership rule a query
+		// searches: query and system documents define collections, they are
+		// not candidates for one.
+		if !candidate.Belongs(Collection{Kind: All}) {
 			continue
 		}
 		if !queryTextMatches(ast.Text, *candidate) {

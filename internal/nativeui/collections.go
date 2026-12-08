@@ -116,10 +116,15 @@ func (a *App) activeDirectory() string {
 	if a == nil {
 		return ""
 	}
-	if collection, ok := a.activeCollectionModel(); ok && collection.Kind == library.Folder && collection.Folder != "" {
-		return filepath.Join(a.root, collection.Folder)
+	collection, ok := a.activeCollectionModel()
+	if !ok {
+		return a.root
 	}
-	return a.root
+	face := collectionFaceFor(collection.Kind)
+	if !face.folderScoped || collection.Folder == "" {
+		return a.root
+	}
+	return filepath.Join(a.root, collection.Folder)
 }
 
 // homeViewKey identifies one projection of the overview's cards: the
@@ -234,46 +239,91 @@ func (a *App) filteredHomeNotes(key homeViewKey) []library.Note {
 	return notes
 }
 
-func (a *App) collectionLabel(collection library.Collection) string {
-	switch collection.Kind {
-	case library.Inbox:
-		return i18n.CollectionInbox()
-	case library.All:
-		return i18n.CollectionAll()
-	case library.Recent:
-		return i18n.CollectionRecent()
-	case library.Archive:
-		return i18n.CollectionArchive()
-	case library.Query:
-		// A query is named by the document that defines it.
-		return collection.Label
-	default:
-		return collection.Label
+// collectionFace is the UI policy for one collection Kind: how it is named
+// and drawn, whether the sidebar lists it, whether it carries a note count,
+// and whether a new note made from it belongs inside its folder. The face
+// lives in nativeui, not in library, because copy and icons are presentation.
+type collectionFace struct {
+	label        func(library.Collection) string
+	icon         func(*App, library.Collection) *ui.SVG
+	inSidebar    bool
+	counted      bool
+	folderScoped bool
+}
+
+// collectionFaces is the one place a Kind's presentation is decided: a new
+// Kind is added here rather than to five switches.
+var collectionFaces = map[library.Kind]collectionFace{
+	library.Inbox: {
+		label: func(library.Collection) string { return i18n.CollectionInbox() },
+		icon:  staticCollectionIcon(componenticons.Inbox), inSidebar: true, counted: true,
+	},
+	library.All: {
+		label: func(library.Collection) string { return i18n.CollectionAll() },
+		icon:  staticCollectionIcon(componenticons.AllNotes), inSidebar: true, counted: true,
+	},
+	library.Recent: {
+		label: func(library.Collection) string { return i18n.CollectionRecent() },
+		icon:  staticCollectionIcon(componenticons.Clock), inSidebar: true,
+	},
+	library.Archive: {
+		label: func(library.Collection) string { return i18n.CollectionArchive() },
+		icon:  staticCollectionIcon(componenticons.Archive), inSidebar: true,
+	},
+	library.Folder: {
+		label: plainCollectionLabel, icon: folderCollectionIcon,
+		inSidebar: false, folderScoped: true,
+	},
+	library.Type: {
+		label: plainCollectionLabel,
+		icon:  staticCollectionIcon(componenticons.File), inSidebar: true,
+	},
+	library.Query: {
+		label: plainCollectionLabel,
+		icon:  staticCollectionIcon(componenticons.Search), inSidebar: true,
+	},
+}
+
+// defaultCollectionFace keeps an unregistered Kind readable and listed, drawn
+// as a folder and uncounted, matching the switches this table replaced.
+var defaultCollectionFace = collectionFace{
+	label: plainCollectionLabel, icon: folderCollectionIcon, inSidebar: true,
+}
+
+// collectionFaceFor resolves a Kind's policy, falling back to the plain face
+// so a Kind the table does not know still renders.
+func collectionFaceFor(kind library.Kind) collectionFace {
+	if face, ok := collectionFaces[kind]; ok {
+		return face
 	}
+	return defaultCollectionFace
+}
+
+// plainCollectionLabel is the authored label a folder, type or query carries.
+func plainCollectionLabel(collection library.Collection) string { return collection.Label }
+
+// staticCollectionIcon adapts a fixed glyph to a face's icon policy.
+func staticCollectionIcon(icon func() *ui.SVG) func(*App, library.Collection) *ui.SVG {
+	return func(*App, library.Collection) *ui.SVG { return icon() }
+}
+
+// folderCollectionIcon is a folder collection's navigation icon, which is
+// per-path policy rather than a fixed glyph.
+func folderCollectionIcon(a *App, collection library.Collection) *ui.SVG {
+	if a != nil && a.navIconPicker != nil && collection.Folder != "" {
+		if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {
+			return icon
+		}
+	}
+	return componenticons.Folder()
+}
+
+func (a *App) collectionLabel(collection library.Collection) string {
+	return collectionFaceFor(collection.Kind).label(collection)
 }
 
 func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
-	switch collection.Kind {
-	case library.Inbox:
-		return componenticons.Inbox()
-	case library.All:
-		return componenticons.AllNotes()
-	case library.Recent:
-		return componenticons.Clock()
-	case library.Archive:
-		return componenticons.Archive()
-	case library.Type:
-		return componenticons.File()
-	case library.Query:
-		return componenticons.Search()
-	default:
-		if a.navIconPicker != nil && collection.Folder != "" {
-			if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {
-				return icon
-			}
-		}
-		return componenticons.Folder()
-	}
+	return collectionFaceFor(collection.Kind).icon(a, collection)
 }
 
 func (a *App) noteIcon(note library.Note) *ui.SVG {

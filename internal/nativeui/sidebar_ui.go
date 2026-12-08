@@ -11,7 +11,6 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
-	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
@@ -65,17 +64,17 @@ func (a *App) renderSidebar(c *ui.Context) {
 		pickerPath = a.navIconPicker.Snapshot().Path
 	}
 	for _, collection := range a.librarySnapshot.Collections {
-		if collection.Kind == library.Folder {
+		face := collectionFaceFor(collection.Kind)
+		if !face.inSidebar {
 			// Folders are a way through the vault, not types of note; the
 			// sidebar lists types under their own heading.
 			continue
 		}
-		// Inbox and All notes carry how much they hold; the other collections
-		// stay bare, because a number on Recent or Archive says nothing a
-		// glance at the list does not.
+		// A counted collection carries how much it holds; the other rows stay
+		// bare, because a number on Recent or Archive says nothing a glance at
+		// the list does not.
 		count := 0
-		switch collection.Kind {
-		case library.Inbox, library.All:
+		if face.counted {
 			count = len(collection.Notes)
 		}
 		model.Collections = append(model.Collections, sidebar.Collection{
