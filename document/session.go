@@ -53,14 +53,6 @@ type SessionState struct {
 	InFlight *SaveRequest
 	Deferred *Record
 
-	// Saving, HasInFlight and HasDeferred are derived mirrors for adapters
-	// written before Phase existed. Snapshot fills them from Phase and the
-	// payload pointers; setting them on a SessionState has no effect on the
-	// session.
-	Saving      bool
-	HasInFlight bool
-	HasDeferred bool
-
 	DraftKey     string
 	ConflictPath string
 }
@@ -77,7 +69,6 @@ const (
 // Consistent reports whether Phase and its payloads form a state the session
 // can actually produce: a claimed write implies InFlight, a deferred note
 // implies a non-idle phase, and SaveDeferring never coexists with InFlight.
-// Legacy mirrors are derived by Snapshot and are not part of this check.
 func (s SessionState) Consistent() bool {
 	switch s.Phase {
 	case SaveIdle:
@@ -91,8 +82,14 @@ func (s SessionState) Consistent() bool {
 	}
 }
 
-// clone copies the payloads so a snapshot never aliases live session state,
-// then derives the legacy mirrors from the authoritative phase.
+// IsSaving reports whether a claimed write is currently in flight.
+func (s SessionState) IsSaving() bool { return s.Phase == SaveInFlight }
+
+// IsDeferring reports whether a completed write left a disk observation that
+// is waiting to be taken by the workflow.
+func (s SessionState) IsDeferring() bool { return s.Phase == SaveDeferring }
+
+// clone copies the payloads so a snapshot never aliases live session state.
 func (s SessionState) clone() SessionState {
 	if s.InFlight != nil {
 		request := *s.InFlight
@@ -102,9 +99,6 @@ func (s SessionState) clone() SessionState {
 		note := *s.Deferred
 		s.Deferred = &note
 	}
-	s.Saving = s.Phase == SaveInFlight
-	s.HasInFlight = s.InFlight != nil
-	s.HasDeferred = s.Deferred != nil
 	return s
 }
 

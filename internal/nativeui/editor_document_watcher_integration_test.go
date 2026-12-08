@@ -68,7 +68,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	if !strings.Contains(inFlight, "updated_at:") || !strings.HasSuffix(inFlight, "first internal edit") {
 		t.Fatalf("in-flight save omitted system metadata or user edit: %q", inFlight)
 	}
-	if !a.noteEditor().PersistenceState().Saving {
+	if !a.noteEditor().PersistenceState().IsSaving() {
 		t.Fatal("save was not held in flight")
 	}
 
@@ -82,7 +82,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	// Hold one such observation behind the active save and verify completion
 	// accepts the write, drains the invalidation, then rereads the repository.
 	a.reconcileExternalNote(document.NewRecord(path, "stale watcher snapshot", document.RevisionOf("stale watcher snapshot")))
-	if !a.noteEditor().PersistenceState().HasDeferred {
+	if a.noteEditor().PersistenceState().Deferred == nil {
 		t.Fatal("non-matching watcher snapshot was not deferred during the in-flight save")
 	}
 	a.notice("sentinel")
@@ -109,7 +109,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	}
 	waitDocument(t, tester, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && !state.HasDeferred && state.Revision == event.Revision && a.noteEditor().Source() == "second internal edit" && a.documentDirty()
+		return !state.IsSaving() && !state.IsDeferring() && state.Revision == event.Revision && a.noteEditor().Source() == "second internal edit" && a.documentDirty()
 	})
 	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documents.IsConflictOpen() {
 		t.Fatalf("completion of internal save opened a conflict: state=%+v", a.noteEditor().PersistenceState())

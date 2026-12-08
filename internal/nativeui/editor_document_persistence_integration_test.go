@@ -31,7 +31,7 @@ func TestAutosavePersistsEditAndTimestampInOneWrite(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tester, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero() && !a.noteEditor().Snapshot().Dirty
+		return !state.IsSaving() && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero() && !a.noteEditor().Snapshot().Dirty
 	})
 	if got := repository.saves.Load(); got != 1 {
 		t.Fatalf("durable save count = %d, want exactly one", got)

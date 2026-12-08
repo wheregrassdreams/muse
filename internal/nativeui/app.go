@@ -2612,7 +2612,7 @@ func (a *App) linkIndexTick(c *ui.Context) {
 	// is what the vault represents. Overlaying the buffer here would replace
 	// the revision the save is about to acknowledge; the pending ticket is
 	// applied once the write completes.
-	if commands := a.noteEditor(); commands != nil && commands.PersistenceState().Saving {
+	if commands := a.noteEditor(); commands != nil && commands.PersistenceState().IsSaving() {
 		return
 	}
 	ticket, remaining, ready := a.activeLinkIndex.Take(time.Now())

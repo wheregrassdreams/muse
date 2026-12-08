@@ -35,14 +35,13 @@ type EditingSnapshot struct {
 	Dirty      bool
 	// InFlight is the claimed write, or nil when nothing is in flight.
 	InFlight *SaveRequest
-	// Saving and HasInFlight mirror InFlight for adapters that predate the
-	// payload pointer. Document code reads InFlight directly.
-	Saving      bool
-	HasInFlight bool
 }
 
 // IsDraft reports whether the snapshot has no durable destination yet.
 func (s EditingSnapshot) IsDraft() bool { return s.Path == "" }
+
+// IsSaving reports whether the snapshot carries a claimed write.
+func (s EditingSnapshot) IsSaving() bool { return s.InFlight != nil }
 
 // Destination returns the durable path for this snapshot. Drafts must be
 // saved as a new document first; ErrDocumentNotSaved wraps ErrSaveAsRequired

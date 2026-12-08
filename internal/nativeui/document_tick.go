@@ -54,7 +54,7 @@ func panePersistenceActive(commands noteeditor.Commands) bool {
 		return false
 	}
 	state := commands.PersistenceState()
-	return state.Saving || state.HasDeferred || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero()
+	return state.Phase != document.SaveIdle || !state.AutosaveDue.IsZero() || !state.MetadataDue.IsZero()
 }
 
 // drainPaneResults applies every completed write already queued for one pane.

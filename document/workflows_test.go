@@ -32,9 +32,6 @@ func (e *workflowEditing) InvalidatePendingSave(key string) (SaveResult, bool, e
 	e.state.Phase = SaveIdle
 	e.state.InFlight = nil
 	e.state.Deferred = nil
-	e.state.Saving = false
-	e.state.HasInFlight = false
-	e.state.HasDeferred = false
 	e.state.AutosaveDue = time.Time{}
 	e.state.MetadataDue = time.Time{}
 	e.state.ConflictPath = ""
@@ -326,13 +323,23 @@ func TestUnsavedOperationsShareDocumentNotSavedSentinel(t *testing.T) {
 	}
 }
 
+func TestEditingSnapshotIsSavingTracksInFlightPayload(t *testing.T) {
+	request := SaveRequest{Path: "notes/a.md"}
+	if (EditingSnapshot{}).IsSaving() {
+		t.Fatal("snapshot without an in-flight request reported saving")
+	}
+	if !(EditingSnapshot{InFlight: &request}).IsSaving() {
+		t.Fatal("snapshot with an in-flight request did not report saving")
+	}
+}
+
 func TestReconcileExternalUsesInFlightPayload(t *testing.T) {
 	path := "notes/a.md"
 	request := SaveRequest{Path: path, Source: "in-flight source"}
 	editing := &workflowEditing{
 		snapshot: EditingSnapshot{
 			Path: path, Dirty: true, BaseSource: "base", DiskSource: "in-flight source",
-			Saving: true, InFlight: &request, HasInFlight: true,
+			InFlight: &request,
 		},
 	}
 	workflow := SessionWorkflows{

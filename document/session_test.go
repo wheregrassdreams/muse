@@ -459,8 +459,8 @@ func TestSessionStatePhaseTracksInFlightAndDeferredPayload(t *testing.T) {
 	if state.Phase != document.SaveInFlight || state.InFlight == nil || *state.InFlight != request || !state.Consistent() {
 		t.Fatalf("in-flight state = %+v, want request %+v", state, request)
 	}
-	if !state.Saving || !state.HasInFlight || state.HasDeferred {
-		t.Fatalf("in-flight derived mirrors = %+v", state)
+	if !state.IsSaving() || state.IsDeferring() {
+		t.Fatalf("in-flight phase predicates = %+v", state)
 	}
 	// A snapshot must not alias the session's claimed request.
 	state.InFlight.Source = "mutated"
@@ -507,8 +507,8 @@ func TestSessionStatePhaseTracksInFlightAndDeferredPayload(t *testing.T) {
 	if state.Phase != document.SaveDeferring || state.InFlight != nil || state.Deferred == nil || !state.Consistent() {
 		t.Fatalf("deferring state = %+v", state)
 	}
-	if state.Saving || state.HasInFlight || !state.HasDeferred {
-		t.Fatalf("deferring derived mirrors = %+v", state)
+	if state.IsSaving() || !state.IsDeferring() {
+		t.Fatalf("deferring phase predicates = %+v", state)
 	}
 
 	note, ok := session.TakeDeferredExternal()
@@ -518,6 +518,31 @@ func TestSessionStatePhaseTracksInFlightAndDeferredPayload(t *testing.T) {
 	state = session.Snapshot()
 	if state.Phase != document.SaveIdle || state.InFlight != nil || state.Deferred != nil || !state.Consistent() {
 		t.Fatalf("idle state after taking the deferred note = %+v", state)
+	}
+}
+
+func TestSessionStatePhasePredicates(t *testing.T) {
+	request := document.SaveRequest{Path: "notes/a.md"}
+	note := document.NewRecord("notes/a.md", "disk", document.RevisionOf("disk"))
+	tests := []struct {
+		name      string
+		state     document.SessionState
+		saving    bool
+		deferring bool
+	}{
+		{name: "idle", state: document.SessionState{}},
+		{name: "in flight", state: document.SessionState{Phase: document.SaveInFlight, InFlight: &request}, saving: true},
+		{name: "deferring", state: document.SessionState{Phase: document.SaveDeferring, Deferred: &note}, deferring: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.state.IsSaving(); got != test.saving {
+				t.Fatalf("IsSaving() = %t, want %t for %+v", got, test.saving, test.state)
+			}
+			if got := test.state.IsDeferring(); got != test.deferring {
+				t.Fatalf("IsDeferring() = %t, want %t for %+v", got, test.deferring, test.state)
+			}
+		})
 	}
 }
 

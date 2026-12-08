@@ -49,7 +49,7 @@ func TestWikiAcceptSurvivesTheFirstSaveAndLandsTheCaret(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero()
 	})
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)

@@ -33,7 +33,7 @@ func TestFM003SavingIsIdempotent(t *testing.T) {
 				expireAutosave(a)
 				waitDocument(t, tt, func() bool {
 					state := a.noteEditor().PersistenceState()
-					return !state.Saving && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero() && !a.noteEditor().Snapshot().Dirty
+					return !state.IsSaving() && state.AutosaveDue.IsZero() && state.MetadataDue.IsZero() && !a.noteEditor().Snapshot().Dirty
 				})
 				data, err := os.ReadFile(path)
 				if err != nil {

@@ -281,7 +281,7 @@ func TestBackgroundPaneDeletionIsMarkedBeforeFocus(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := second.PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 	if _, err := os.Stat(secondPath); !os.IsNotExist(err) {
 		t.Fatal("autosave recreated an externally deleted background file")
@@ -341,7 +341,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := second.PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 	if data, err := os.ReadFile(secondPath); err != nil || string(data) != external {
 		t.Fatalf("autosave overwrote the external edit: %q (%v)", data, err)
@@ -372,7 +372,7 @@ func TestUntitledPaneDraftIsRecoveredPerPane(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := second.PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 
 	restarted := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})

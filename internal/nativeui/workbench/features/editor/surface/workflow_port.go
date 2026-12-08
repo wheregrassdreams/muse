@@ -20,7 +20,7 @@ func (p workflowEditingPort) Snapshot() document.EditingSnapshot {
 	return document.EditingSnapshot{
 		Path: snapshot.Path, Source: snapshot.Source, DiskSource: snapshot.DiskSource,
 		BaseSource: state.BaseSource, Revision: snapshot.Revision, Dirty: snapshot.Dirty,
-		Saving: state.Saving, InFlight: state.InFlight, HasInFlight: state.HasInFlight,
+		InFlight: state.InFlight,
 	}
 }
 

@@ -500,7 +500,7 @@ func TestUntitledDraftSurvivesRecreatingApp(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	waitDocument(t, tt, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 	b := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	drafts, err := b.noteEditor().ListDrafts()
@@ -679,7 +679,7 @@ func TestPausedAutosaveKeepsBaseline(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 	if a.noteEditor().PersistenceState().Revision != revision || !a.noteEditor().Snapshot().Dirty {
 		t.Fatal("paused save changed baseline/dirty state")
@@ -752,7 +752,7 @@ func TestBacklinkUIAndExternalDeletion(t *testing.T) {
 	expireAutosave(a)
 	waitDocument(t, tt, func() bool {
 		state := a.noteEditor().PersistenceState()
-		return !state.Saving && state.AutosaveDue.IsZero()
+		return !state.IsSaving() && state.AutosaveDue.IsZero()
 	})
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("autosave recreated externally deleted file")

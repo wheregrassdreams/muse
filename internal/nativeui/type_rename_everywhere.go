@@ -361,7 +361,7 @@ func (a *App) dirtyOpenNote(relPaths []string) string {
 		if snapshot.Path == "" || !wanted[filepath.Clean(snapshot.Path)] {
 			continue
 		}
-		if snapshot.Dirty || pane.content.PersistenceState().Saving {
+		if snapshot.Dirty || pane.content.PersistenceState().IsSaving() {
 			return snapshot.Path
 		}
 	}
