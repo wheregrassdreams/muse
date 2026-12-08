@@ -14,7 +14,7 @@ newIndex, err := rt.NewVaultIndex(root) // inject into vault.NewSession
 - `Runtime` — injectable capabilities, including `NewVaultIndex`, `NewVaultCatalog`, and `NewWatcher`.
 - `Runtime.RebuildVaultSearchIndex` / `Close` / `ConfigureRuntimeGCPolicy` — lifecycle and headless entry points.
 ## Depends on
-- `platform`, `vault`, `document`, `internal/workspace`, `internal/config`, and `internal/agent`.
+- `platform`, `vault`, `document`, `internal/exporter`, `internal/workspace`, `internal/config`, and `internal/agent`.
 - Holds no business rules or presentation; entry points call the ports it exposes.
 ## Invariants
 - The only place platform adapters are bound to vault/document ports.
