@@ -181,7 +181,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
   - 残留检查：`git grep -n '"muse/' -- '*.go'` = 0；代码/脚本/CI 中 `MUSE_` = 0；`*.go` 中 `muse-vault-item` = 0（文档/CHANGELOG 中的历史记录未动）
 
 ### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
-执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML ✅ → 3c-4 query Type 集合收敛 ✅ → 3c-5 核心子系统 README ✅（每个 16 行，含 WIP 行）→ 3c-6 边界清理（exporter 独立 / display 归位 / facts 合流）。
+执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML ✅ → 3c-4 query Type 集合收敛 ✅ → 3c-5 核心子系统 README ✅（每个 16 行，含 WIP 行）→ 3c-6 边界清理（exporter 独立 / display 归位 / facts 合流）✅。
 - [x] **3c-1 命名让位与模型基座**：`frontmatter.Document → Parsed`、`search.Document → Doc`（gopls）；`document/types` 新增 PropertyKind/Property/PropertySet（Text/Date/Number/List/Select/Checkbox；structure 保为 KindUnknown 行）、系统字段、Category、FieldDefinition/FieldCatalog、Schema 端口与默认实现；`document` 别名再导出；`frontmatter.Parsed.Properties()` 解析一次产出 PropertySet
 - [x] **实体命名（owner 已定，2026-12-08）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体（3c-2 执行）
 - [ ] **媒体类型区分（3c-1 已落 Category 字段；Type 细分随媒体产品面再做）**：不设 "Media" 父类型——image/audio/video 各自是独立 Type（各有 schema、图标、预览面）；共享属性（如 duration、source）走共享字段库；`Type.Category`（text/image/audio/video/data）只用于驱动默认图标、预览策略（缩略图/波形/播放器）、索引行为（二进制不进全文索引），不构成层次。公共 API（vault/document）不出现 media 一词；"media" 仅留在实现层（editor/blocks/media 渲染分组，P5 时评估是否拆 blocks/image + blocks/math）。框架已带 mp3/ogg/flac/aac 解码与视频组件，未来加音频/视频 Type 是注册类型+字段+预览面的产品工作，模型无需重构
@@ -193,14 +193,15 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
 - [x] **集合收敛（决策 18，3c-4）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
 - [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
 - [x] **3c-5 核心子系统 README（owner 2026-12-08）**：`vault/`、`document/`、`search/`、`platform/`、`internal/boot/`、`internal/workspace/` 各一个 10–16 行 README（职责/公共面/依赖边界/不变量），让模块看起来是独立高内聚自洽的子系统；不写长文、不复制计划。已落 `vault`/`document`/`search`/`platform`/`internal/boot`/`internal/workspace` 六份，各 16 行，统一含一行 WIP 状态
-- [ ] **3c-6 模块边界清理（owner 2026-12-08）**：
-  - [ ] 新建 `internal/exporter`（名词包）：`Request{Document document.Record; Format; BaseURL; Language}`、`Prepare(ctx, req, renderers...)`；拥有 `Format`、`PDFRenderer`/`Writer` 端口、`FileBaseURL`/`ExportBaseName`、HTML 模板；依赖 `document` + `muse-editor/markdown/render`；测试从 `document/export_test.go` 迁入。
-  - [ ] `document/export.go` 整体删除；`internal/nativeui` 与 dialogs 的导出接线改调 `exporter`；`document` 不再 import `muse-editor/*`。
-  - [ ] 展示格式化归位：`DisplayPropertyValue`/`IsDateProperty`/`FormatDateValue` 从 `document` 移到 properties feature（或 `internal/display`，若第二个消费者出现）；`document` 只保留 `types.Property.DisplayValue()` 这种无 i18n 的中性格式；相关测试随迁。
-  - [ ] `InspectDocument(source, path, metadataReader) DocumentSnapshot`：一次解析产出 `Properties/YAMLSource/Valid/Error/Facts/Body`；删 `InspectDocumentProperties` 对 `frontmatter.Parsed` 的暴露；properties adapter 只调一次，去掉二次解析。
-  - [ ] 守卫：`grep -rl 'muse-editor' document/` 为 0；`document` 公共面不出现 `frontmatter`/YAML 类型；脚本先查这几条，P6 再扩成 go list 全量规则。
-  - [ ] 验收：build/vet 绿；document/properties/exporter 测试全绿；`./internal/nativeui/...` 失败集 ⊆ 基线（6 包/49 用例，新增 0）；导出产物（md/html/pdf fake）与迁移前逐字节一致。
+- [x] **3c-6 模块边界清理（owner 2026-12-08）**：
+  - [x] 新建 `internal/exporter`（名词包）：`Request{Document document.Record; Format; BaseURL; Language}`、`Prepare(ctx, req, renderers...)`；拥有 `Format`、`PDFRenderer`/`Writer` 端口、`FileBaseURL`/`ExportBaseName`、HTML 模板；依赖 `document` + `muse-editor/markdown/render`；测试从 `document/export_test.go` 迁入。
+  - [x] `document/export.go` 整体删除；`internal/nativeui` 与 dialogs 的导出接线改调 `exporter`；`document` 不再 import `muse-editor/*`。
+  - [x] 展示格式化归位：`DisplayPropertyValue`/`IsDateProperty`/`FormatDateValue` 从 `document` 移到 properties feature（或 `internal/display`，若第二个消费者出现）；`document` 只保留 `types.Property.DisplayValue()` 这种无 i18n 的中性格式；相关测试随迁。
+  - [x] `InspectDocument(source, path, metadataReader) DocumentSnapshot`：一次解析产出 `Properties/YAMLSource/Valid/Error/Facts/Body`；删 `InspectDocumentProperties` 对 `frontmatter.Parsed` 的暴露；properties adapter 只调一次，去掉二次解析。
+  - [x] 守卫：`grep -rl 'muse-editor' document/` 为 0；`document` 公共面不出现 `frontmatter`/YAML 类型；脚本先查这几条，P6 再扩成 go list 全量规则。
+  - [x] 验收：build/vet 绿；document/properties/exporter 测试全绿；`./internal/nativeui/...` 失败集 ⊆ 基线（6 包/49 用例，新增 0）；导出产物（md/html/pdf fake）与迁移前逐字节一致。
   - 设计补充（地道的做法）：`exporter.Request` 直接持有 `document.Record`（Path+Source），document 侧**不新增导出端口**；只有 exporter 自己的 `PDFRenderer`/`Writer` 端口，由 app/platform 注入。HTML 模板、`Format`、`FileBaseURL`、`ExportBaseName` 原样搬迁，先搬测试做 md/html/pdf(fake) 逐字节 golden，再改接线，保证零视觉/字节回归。`internal/exporter/README.md` 同样 10–16 行 + 一行 WIP。
+  - `document/README.md` 的 Use 改成两个任务型示例：属性面板用 `InspectDocument` 一次解析；持久记录用 `NewRecord`，**不要**把 `NewRecord` + `InspectProperties` 串在同一路径（会双解析）。README 的 Public surface 同步补 `InspectDocument/Facts/Body`。
   - `document/doc.go` 补 5–8 行包合同：owns（Record/PropertySet/Revision/持久化用例）与 does-not-own（编辑缓冲区/渲染/本地化/导出格式），给 godoc 读者一个边界声明；README 保留用法示例。
   - 命名与位置：`internal/exporter` 而非 `export`（动词不是包）；dialogs 只保留 UI 枚举/请求展示，映射在 app 完成；`document` 不 re-export exporter 类型。
 - [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
@@ -234,6 +235,14 @@ P3c 事实记录（3c-4，2026-12-08，未提交）：
 - 取舍记录：query 结果默认排除 archived（Metadata 无 archived，暂不能在表达式里显式纳入）；缺失 query 属性=匹配全部非归档非 query 笔记；QueryError 已入模型但未加新 UI 文案，空结果复用 CollectionEmpty；query Type 的 Icon 目前只作注册信息，侧栏行按 ID 前缀用 Search 图标。
 - 验收：gofmt/build/vet 绿；document/search/library/sidebar 定向全绿；新增 query 端到端集成测试；全量 `./internal/nativeui/...` 49 失败/6 包，与 c46a04b0 基线逐用例一致（新增 0）；frontmatter import 仍只 editor/**。
 
+P3c 事实记录（3c-6，2026-12-09，未提交）：
+- exporter 独立：新增 `internal/exporter`（`Format/Request{Document document.Record;...}/PrepareExport/PDFRenderer/Writer/FileBaseURL/ExportBaseName` + HTML 模板），HTML 模板与 golden 从 `document` 整字节搬迁；document 删除 `export.go`/`export_test.go`；app/boot 改 `exporter.Writer/Format`，platform 不再持有 document 断言（boot 赋值处编译期匹配）。
+- document 去 engine 依赖：`document/types` 自带 imageExtensions 副本 + test-only parity test（import 引擎 inline，`reflect.DeepEqual` 锁集合/顺序）；生产 `.go` 中 `muse-editor` 为 0，`document/export` 不再是隐式渲染入口。
+- 展示归位：`DisplayPropertyValue/IsDateProperty/FormatDateValue` → `properties/display.go`（unexported），document 删除 `property_display.go`；document 公共面不再 import `internal/i18n` 做展示（frontmatter 的错误文案仍待 P6 typed error）。
+- 一次解析：`PropertiesSnapshot` 增 `Body/Facts`，新增 `InspectDocument(source,path,MetadataReader)` 一次 Parse；删 `InspectDocumentProperties`/`DocumentInspectorSnapshot`，不再暴露 `frontmatter.Parsed`；properties adapter 只调一次。`InspectProperties` 保留为属性-only 入口（内部走 InspectDocument）。
+- 合同与示例：`document/doc.go` 8 行 owns/does-not-own；README Use 改为两个任务型示例（面板用 InspectDocument；持久记录用 NewRecord），并明确“不要串 NewRecord+InspectProperties（会双解析）”。
+- 验收：gofmt/build/vet 绿；document/exporter/properties 定向全绿；全量 `./internal/nativeui/...` 49 失败/6 包与基线逐用例一致（新增/缺失 0）；md/html golden 与迁移前整字节一致，PDF fake 收到的 HTML 与 HTML 导出一致。
+
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
 - [ ] 吸收 `vault/type_registry.go`（`.muse/symbols.json` → `.muse/registry.json`，读旧写新一次性升级）；`type_rename` 改为 registry 操作 + migration 计划（行为不变）
@@ -260,6 +269,7 @@ P3c 事实记录（3c-4，2026-12-08，未提交）：
 - [ ] 决策 14 的批量改名（gopls/gorename，工具由 tools/refactor 提供）
 - [ ] 公共包内部依赖清零：`vault/document/search/platform` 不 import `internal/*`；`internal/events` 改端口/回调，frontmatter 的 i18n 错误改 typed error（本地化留在 UI）；`check-architecture.sh` 用 `go list` 强制这些边与 3c-6 的 `document !→ muse-editor` 规则
 - [ ] 实现细节包降级：评估 `document/frontmatter` → `document/internal/frontmatter`、`vault/index` → `vault/internal/index`（外部确实无消费者后）；`check-architecture.sh` 同时禁止 UI import 这两个实现包
+- [ ] 单次解析入口收敛：让 `Record`/`Snapshot` 之一承载 `Metadata+Properties+Body`，repository/index/inspector 共享一次 Parse；先测量仓库读路径与编辑器打开的分配成本，再决定是把 `Properties` 并入 `Record`，还是保留 `InspectDocument` 作为唯一 UI 快照入口（不要两边都 Parse）
 - [ ] check-architecture.sh 重写：上述依赖方向 + 禁入边
 - [ ] docs/architecture.md 重写对齐新结构
 - [ ] 验收：脚本 0 失败

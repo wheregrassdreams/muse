@@ -6,17 +6,34 @@ import (
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
-func TestInspectDocumentPropertiesReturnsDetachedFrontmatterAndBodyFacts(t *testing.T) {
+func TestInspectDocumentReturnsPropertiesBodyAndFactsFromOneParse(t *testing.T) {
 	const source = "---\ntags: [work, notes]\n---\n# Heading\n\nbody words\n"
-	snapshot := InspectDocumentProperties(source, "/vault/note.md", nil)
-	if snapshot.Frontmatter.Err != nil || len(snapshot.Frontmatter.Fields) != 1 {
-		t.Fatalf("frontmatter snapshot = %+v", snapshot.Frontmatter)
+	snapshot := InspectDocument(source, "/vault/note.md", nil)
+	if !snapshot.Valid || snapshot.Error != "" {
+		t.Fatalf("snapshot = %+v, want valid", snapshot)
+	}
+	if got, want := snapshot.Properties.Keys(), []string{"tags"}; len(got) != len(want) || got[0] != want[0] {
+		t.Fatalf("property keys = %v, want %v", got, want)
+	}
+	if snapshot.Body != "# Heading\n\nbody words\n" {
+		t.Fatalf("body = %q", snapshot.Body)
 	}
 	if snapshot.Facts.BodyWords != 4 {
 		t.Fatalf("body words = %d, want 4", snapshot.Facts.BodyWords)
 	}
 	if snapshot.YAMLSource != "---\ntags: [work, notes]\n---\n" {
 		t.Fatalf("YAML source = %q", snapshot.YAMLSource)
+	}
+}
+
+func TestInspectDocumentKeepsTheWholeSourceWhenFrontmatterIsBad(t *testing.T) {
+	const source = "---\nfoo: [unclosed\n---\nbody\n"
+	snapshot := InspectDocument(source, "/vault/note.md", nil)
+	if snapshot.Valid {
+		t.Fatal("bad YAML reported as valid")
+	}
+	if snapshot.Body != source {
+		t.Fatalf("body = %q, want the whole source", snapshot.Body)
 	}
 }
 

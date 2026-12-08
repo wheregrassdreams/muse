@@ -197,7 +197,7 @@ func projectField(property document.Property, preference FieldPreference) Field 
 	core := document.IsCoreProperty(property.Key)
 	projected := Field{
 		Key: property.Key, Label: propertyLabel(property.Key), Value: authoredValue(property),
-		DisplayValue: document.DisplayPropertyValue(property), Kind: fieldKind(property.Kind),
+		DisplayValue: displayPropertyValue(property), Kind: fieldKind(property.Kind),
 		Editable: property.Editable, Removable: property.Editable && !core,
 		Pinned: preference.Pinned, Hidden: preference.Hidden,
 		CanPin: property.Editable, CanHide: property.Editable,

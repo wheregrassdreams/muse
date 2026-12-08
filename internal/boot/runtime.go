@@ -12,6 +12,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/internal/exporter"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -33,7 +34,7 @@ type Runtime struct {
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
 	Documents                 document.Repository
-	DocumentExportWriter      document.ExportWriter
+	DocumentExportWriter      exporter.Writer
 	DocumentMetadata          document.MetadataReader
 	Recovery                  document.RecoveryRepository
 	History                   document.HistoryRepository

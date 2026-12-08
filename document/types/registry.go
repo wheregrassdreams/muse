@@ -13,8 +13,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 )
 
 // Parser identifies a parsing strategy without coupling the registry to a
@@ -132,7 +130,7 @@ func NewRegistry() *Registry {
 		ID:          "media",
 		Name:        "Media",
 		Category:    CategoryImage,
-		Extensions:  inlineblock.ImageExtensions(),
+		Extensions:  ImageExtensions(),
 		Editable:    false,
 		Surface:     MediaSurface,
 		Icon:        "wiki-image",
@@ -262,17 +260,40 @@ var binaryExts = map[string]bool{
 	".db": true, ".sqlite": true, ".class": true, ".o": true, ".a": true,
 }
 
+// imageExtensions mirrors the engine list (the formats the renderer draws as
+// pictures): PNG, JPEG, GIF, WebP, BMP, and SVG through the canvas rasterizer,
+// plus the ones the vault treats as image documents though no decoder is
+// registered yet (TIFF, ICO, AVIF, HEIC, HEIF). It is copied here so document
+// production code stays free of the engine; parity test enforces it. The
+// document registry and the drop writers share this list, so an embed always
+// draws the picture a drop named.
+var imageExtensions = []string{
+	".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
+	".tif", ".tiff", ".ico", ".avif", ".heic", ".heif",
+	".svg",
+}
+
 // IsImagePath reports whether a path is one the app treats as an image: it is
 // shown in the tree, opened by the image viewer, and embedded as a picture when
-// dropped. The list lives in the engine, which decides what an embed draws:
-// asking it here keeps a drop and its render in agreement. Decoding is
-// narrower than this classification: markdown/images rasterises PNG, JPEG, GIF,
-// BMP, WebP and SVG only, so an .ico, .tif/.tiff, .avif, .heic or .heif card
-// shows the image document's decode-failure state.
-func IsImagePath(path string) bool { return inlineblock.IsImageName(path) }
+// dropped. Decoding is narrower than this classification: markdown/images
+// rasterises PNG, JPEG, GIF, BMP, WebP and SVG only, so an .ico, .tif/.tiff,
+// .avif, .heic or .heif card shows the image document's decode-failure state.
+func IsImagePath(path string) bool { return isImageFileName(path) }
 
 // ImageExtensions returns the extensions the renderer draws as images.
-func ImageExtensions() []string { return inlineblock.ImageExtensions() }
+func ImageExtensions() []string { return append([]string(nil), imageExtensions...) }
+
+// isImageFileName classifies a wiki-embed target by extension. Resolution and
+// loading are owned by the host.
+func isImageFileName(target string) bool {
+	ext := strings.ToLower(filepath.Ext(target))
+	for _, candidate := range imageExtensions {
+		if ext == candidate {
+			return true
+		}
+	}
+	return false
+}
 
 var builtins = NewRegistry()
 

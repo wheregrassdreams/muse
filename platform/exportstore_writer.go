@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-
-	documentapp "github.com/wheregrassdreams/tarn/document"
 )
 
 type ExportWriter struct{}
@@ -21,5 +19,3 @@ func (ExportWriter) WriteExport(ctx context.Context, path string, data []byte) e
 	}
 	return os.WriteFile(path, data, 0o644)
 }
-
-var _ documentapp.ExportWriter = ExportWriter{}

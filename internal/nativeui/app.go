@@ -32,6 +32,7 @@ import (
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/internal/exporter"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
@@ -98,7 +99,7 @@ type App struct {
 	documentRepository         document.Repository
 	documentRecovery           document.RecoveryRepository
 	documentHistory            document.HistoryRepository
-	documentExportWriter       document.ExportWriter
+	documentExportWriter       exporter.Writer
 	metadataReader             document.MetadataReader
 	documentEvents             *events.Dispatcher[document.DocumentSaved]
 	documentSubscription       *events.Subscription
@@ -405,7 +406,7 @@ type Dependencies struct {
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
 	Documents                 document.Repository
-	DocumentExportWriter      document.ExportWriter
+	DocumentExportWriter      exporter.Writer
 	DocumentMetadata          document.MetadataReader
 	Recovery                  document.RecoveryRepository
 	History                   document.HistoryRepository
@@ -548,7 +549,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Spec: func(format dialogsui.ExportFormat, doc dialogsui.ExportDocument) dialogsui.ExportSpec {
 			appFormat := applicationExportFormat(format)
-			baseName := document.ExportBaseName(doc.Title, doc.SourcePath)
+			baseName := exporter.ExportBaseName(doc.Title, doc.SourcePath)
 			if baseName == i18n.DocumentUntitled() {
 				baseName = "Untitled"
 			}
@@ -564,9 +565,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Prepare: func(ctx context.Context, request dialogsui.ExportRequest) ([]byte, error) {
 			appFormat := applicationExportFormat(request.Format)
-			return document.PrepareExport(ctx, document.ExportRequest{
-				Format: appFormat, Title: request.Title, Source: request.Source,
-				BaseURL: document.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
+			return exporter.PrepareExport(ctx, exporter.Request{
+				Document: document.Record{Path: request.SourcePath, Source: request.Source},
+				Format:   appFormat, Title: request.Title,
+				BaseURL: exporter.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
 			}, dialogsui.MyGoPDFRenderer{})
 		},
 		Write: func(ctx context.Context, path string, data []byte) error {
@@ -1943,14 +1945,14 @@ func appPropertyValueKind(kind propertypanel.FieldKind) document.PropertyValueKi
 	}
 }
 
-func applicationExportFormat(format dialogsui.ExportFormat) document.ExportFormat {
+func applicationExportFormat(format dialogsui.ExportFormat) exporter.Format {
 	switch format {
 	case dialogsui.ExportHTML:
-		return document.ExportHTML
+		return exporter.ExportHTML
 	case dialogsui.ExportPDF:
-		return document.ExportPDF
+		return exporter.ExportPDF
 	default:
-		return document.ExportMarkdown
+		return exporter.ExportMarkdown
 	}
 }
 

@@ -104,7 +104,7 @@ func TestReferenceInspectorTypeEditPreservesBodyAndUndo(t *testing.T) {
 	tt.Frame()
 	properties := document.InspectProperties(a.noteEditor().Source()).Properties
 	typeProperty, ok := properties.Get("type")
-	if !ok || document.DisplayPropertyValue(typeProperty) != "Article" || !strings.HasSuffix(a.noteEditor().Source(), src) {
+	if !ok || strings.TrimSpace(typeProperty.Text) != "Article" || !strings.HasSuffix(a.noteEditor().Source(), src) {
 		t.Fatalf("type edit damaged document: %q", a.noteEditor().Source())
 	}
 	if !a.noteEditor().Undo() || a.noteEditor().Source() != src {

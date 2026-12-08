@@ -65,10 +65,11 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	}
 	projection.Kind = NoteDocument
 
-	// InspectProperties owns the UI-facing property snapshot. The inspector
-	// snapshot contributes the detached body and file facts the system rows
-	// show; neither leak the YAML representation into this feature.
-	snapshot := documentapp.InspectProperties(source)
+	// InspectDocument owns the UI-facing property snapshot. One parse supplies
+	// the authored properties, the detached body, and the file facts the
+	// system rows show; none of them leak the YAML representation into this
+	// feature.
+	snapshot := documentapp.InspectDocument(source, path, a.ports.Metadata)
 	projection.YAMLSource = snapshot.YAMLSource
 	projection.FrontmatterValid = snapshot.Valid
 	input := ProjectionInput{Title: i18n.PropertyTitle(), Preferences: preferences}
@@ -84,7 +85,7 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	input.DocumentType = documentType(snapshot.Properties)
 	input.Projection = documentapp.ProjectProperties(snapshot.Properties, storedPreferences)
 	input.Projection.Summary = metadataHeaderFields(input.Projection.Summary, storedPreferences)
-	input.System = systemProperties(path, documentapp.InspectDocumentProperties(source, path, a.ports.Metadata).Facts)
+	input.System = systemProperties(path, snapshot.Facts)
 	if !hasProperty(snapshot.Properties, "last_opened") {
 		input.LastOpened = i18n.PropertyDateTime(time.Now())
 	}
@@ -151,7 +152,7 @@ func documentType(properties documentapp.PropertySet) string {
 		if documentapp.CanonicalPropertyKey(property.Key) != "type" || property.Kind == documentapp.KindUnknown {
 			continue
 		}
-		if value := documentapp.DisplayPropertyValue(property); strings.TrimSpace(value) != "" {
+		if value := displayPropertyValue(property); strings.TrimSpace(value) != "" {
 			return value
 		}
 	}

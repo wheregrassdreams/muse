@@ -8,23 +8,41 @@ import (
 
 // PropertiesSnapshot is the read-only data facts for the properties panel.
 // Properties is empty when the source has no frontmatter or the frontmatter is
-// malformed; Error carries the same message the panel previously showed.
+// malformed; Error carries the same message the panel previously showed. Body
+// is the source after the frontmatter block, and Facts are the detached text
+// and file facts the system rows render.
 type PropertiesSnapshot struct {
 	Properties PropertySet
 	YAMLSource string
 	Valid      bool
 	Error      string
+	Body       string
+	Facts      InspectorSnapshot
 }
 
-// InspectProperties parses a source into the UI-facing property model. It
-// centralizes parsing and the authored YAML block so panel composition only
-// maps this snapshot.
+// InspectProperties parses a source into the UI-facing property model without
+// reading file metadata. It is the property-only entry point; callers that also
+// need the body and file facts use InspectDocument so the source parses once.
 func InspectProperties(source string) PropertiesSnapshot {
+	return InspectDocument(source, "", nil)
+}
+
+// InspectDocument centralizes source parsing and metadata reads for document
+// inspection. One frontmatter parse supplies the authored properties, the
+// authored YAML block, the body after the frontmatter, and the detached facts
+// the properties panel and status rows show.
+func InspectDocument(source, path string, reader MetadataReader) PropertiesSnapshot {
 	parsed := frontmatter.Parse(source)
+	body := source
+	if parsed.Err == nil && parsed.End > 0 && parsed.End <= len(body) {
+		body = body[parsed.End:]
+	}
 	snapshot := PropertiesSnapshot{
 		Properties: parsed.Properties(),
 		YAMLSource: frontmatter.YAMLSource(source),
 		Valid:      parsed.Err == nil,
+		Body:       body,
+		Facts:      Inspect(source, body, path, reader),
 	}
 	if parsed.Err != nil {
 		snapshot.Error = parsed.Err.Error()
@@ -76,30 +94,9 @@ type InspectorSnapshot struct {
 	HasMetadata bool
 }
 
-// DocumentInspectorSnapshot combines the parsed frontmatter projection and
-// detached file facts needed by the properties feature. It is a read-only
-// application snapshot; callers supply the source and metadata port.
-type DocumentInspectorSnapshot struct {
-	Frontmatter frontmatter.Parsed
-	Facts       InspectorSnapshot
-	YAMLSource  string
-}
-
-// InspectDocumentProperties centralizes source parsing and metadata reads for
-// document inspection so UI composition code only maps a detached snapshot.
-func InspectDocumentProperties(source, path string, reader MetadataReader) DocumentInspectorSnapshot {
-	parsed := frontmatter.Parse(source)
-	body := source
-	if parsed.Err == nil && parsed.End > 0 && parsed.End <= len(body) {
-		body = body[parsed.End:]
-	}
-	return DocumentInspectorSnapshot{
-		Frontmatter: parsed,
-		Facts:       Inspect(source, body, path, reader),
-		YAMLSource:  frontmatter.YAMLSource(source),
-	}
-}
-
+// Inspect collects the detached text and file facts for a document from an
+// already-separated body. Callers that also need properties use
+// InspectDocument, which parses once and supplies the body.
 func Inspect(source, bodySource, path string, reader MetadataReader) InspectorSnapshot {
 	snapshot := InspectorSnapshot{
 		Text:      AnalyzeText(source),

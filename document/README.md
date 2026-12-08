@@ -4,16 +4,23 @@
 Durable note identity, source, properties, and revisions; it owns no editor or rendering state.
 
 ## Use
+Properties panel: one parse supplies properties, body, and file facts.
+```go
+snap := document.InspectDocument(source, path, metadataReader)
+props := document.ProjectProperties(snap.Properties, nil)
+fmt.Println(props.Visible, snap.Body, snap.Facts.BodyWords)
+```
+Durable record for the save lifecycle:
 ```go
 rec := document.NewRecord(path, source, document.RevisionOf(source))
-snap := document.InspectProperties(source)
-props := document.ProjectProperties(snap.Properties, nil)
-fmt.Println(rec.Path, props.Visible, snap.Valid)
+fmt.Println(rec.Path, rec.Revision)
 ```
+Do not chain `NewRecord` and `InspectProperties` on the same source; each parses.
 ## Public surface
 - `Record` / `RevisionOf` — path identity, source, and disk fingerprint.
 - `PropertySet` / `Property` — ordered typed properties with YAML hidden.
-- `InspectProperties` / `ProjectProperties` / `Session` — snapshots, policy, save lifecycle.
+- `InspectDocument` / `PropertiesSnapshot` (`Body`, `Facts`) / `ProjectProperties` / `Session` — one-parse snapshots, policy, save lifecycle.
+- `InspectProperties` — property-only snapshot when metadata facts are not needed.
 ## Depends on
 - `types` and internal `frontmatter`; `internal/events` for save events; persistence via `Repository` ports.
 - Must not import UI, editor, or rendering packages.

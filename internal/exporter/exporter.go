@@ -1,4 +1,7 @@
-package document
+// Package exporter turns one durable document into export artifact bytes. It
+// owns the export formats, the HTML shell, artifact naming, and the PDF/writer
+// ports; the composition root supplies the platform adapters.
+package exporter
 
 import (
 	"context"
@@ -9,34 +12,41 @@ import (
 	"strings"
 
 	"github.com/wheregrassdreams/muse-editor/markdown/render"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
-type ExportFormat uint8
+// Format is one artifact shape the exporter can produce.
+type Format uint8
 
 const (
-	ExportMarkdown ExportFormat = iota
+	ExportMarkdown Format = iota
 	ExportHTML
 	ExportPDF
 )
 
-type ExportRequest struct {
-	Format   ExportFormat
+// Request is a detached document snapshot plus the presentation choices for
+// one export. An empty Title falls back to the document's own title.
+type Request struct {
+	Document document.Record
+	Format   Format
 	Title    string
-	Source   string
 	BaseURL  string
 	Language string
 }
 
+// PDFRenderer converts a prepared HTML document into PDF bytes. Rendering is a
+// platform capability; the use case receives it through this port.
 type PDFRenderer interface {
 	RenderPDF(context.Context, string, string) ([]byte, error)
 }
 
-// ExportWriter persists an artifact at the path selected by the presentation.
-type ExportWriter interface {
+// Writer persists an artifact at the path selected by the presentation.
+type Writer interface {
 	WriteExport(context.Context, string, []byte) error
 }
 
-func (f ExportFormat) Extension() string {
+// Extension is the file suffix for the format.
+func (f Format) Extension() string {
 	switch f {
 	case ExportHTML:
 		return "html"
@@ -47,30 +57,31 @@ func (f ExportFormat) Extension() string {
 	}
 }
 
-// PrepareExport produces the bytes for one export format. PDF conversion is a
-// presentation/runtime capability; the use case supplies it through a port.
-func PrepareExport(ctx context.Context, req ExportRequest, pdf PDFRenderer) ([]byte, error) {
+// PrepareExport produces the bytes for one export format. Markdown is the
+// source verbatim, HTML renders through the Markdown engine, and PDF extends
+// the HTML path through the renderer port.
+func PrepareExport(ctx context.Context, req Request, pdf PDFRenderer) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	switch req.Format {
 	case ExportMarkdown:
-		return []byte(req.Source), nil
+		return []byte(req.Document.Source), nil
 	case ExportHTML, ExportPDF:
 		doc := htmlDocument(req)
 		if req.Format == ExportHTML {
 			return []byte(doc), nil
 		}
 		if pdf == nil {
-			return nil, fmt.Errorf("document: PDF renderer is unavailable")
+			return nil, fmt.Errorf("exporter: PDF renderer is unavailable")
 		}
 		return pdf.RenderPDF(ctx, doc, req.BaseURL)
 	default:
-		return nil, fmt.Errorf("document: unsupported export format %d", req.Format)
+		return nil, fmt.Errorf("exporter: unsupported export format %d", req.Format)
 	}
 }
 
-func htmlDocument(req ExportRequest) string {
+func htmlDocument(req Request) string {
 	base := ""
 	if req.BaseURL != "" {
 		base = `<base href="` + html.EscapeString(req.BaseURL) + `">`
@@ -79,13 +90,16 @@ func htmlDocument(req ExportRequest) string {
 	if language == "" {
 		language = "en"
 	}
-	title := html.EscapeString(req.Title)
+	title := req.Title
+	if title == "" {
+		title = document.DocumentTitle(req.Document.Source, req.Document.Path)
+	}
 	return `<!doctype html>
 <html lang="` + language + `">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>` + title + `</title>
+<title>` + html.EscapeString(title) + `</title>
 ` + base + `
 <style>
 :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #242424; background: #fff; }
@@ -102,7 +116,7 @@ hr { border: 0; border-top: 1px solid #ccc; }
 </style>
 </head>
 <body>
-` + render.ExportHTML(req.Source) + `
+` + render.ExportHTML(req.Document.Source) + `
 </body>
 </html>`
 }
@@ -119,6 +133,8 @@ func FileBaseURL(sourcePath string) string {
 	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(dir) + "/"}).String()
 }
 
+// ExportBaseName derives the artifact name from the document path, falling
+// back to the title and finally to "Untitled".
 func ExportBaseName(name, sourcePath string) string {
 	base := strings.TrimSuffix(name, filepath.Ext(name))
 	if sourcePath != "" {

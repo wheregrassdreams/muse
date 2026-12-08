@@ -1,5 +1,3 @@
-// Package document owns durable note identity, source, metadata, and revision
-// semantics. It deliberately has no dependency on editor state or rendering.
 package document
 
 import (
