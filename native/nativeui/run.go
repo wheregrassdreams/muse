@@ -8,14 +8,12 @@ import (
 
 	"github.com/egoist/mygo"
 	documentsave "muse/application/document"
-	"muse/fontlab"
 	"muse/fonts"
 	"muse/locales"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/settings"
 	shellui "muse/nativeui/workbench/framework/shell"
-	"muse/stylelab"
 )
 
 // Run is the native executable's compatibility entry. Runtime lifecycle and
@@ -23,10 +21,8 @@ import (
 // composition and startup automation.
 func Run(deps Dependencies) error {
 	// The document face has to be in the engine before the first window asks
-	// it for text metrics. The lab's candidates join it on the same terms, and
-	// only when this launch asked for the comparison.
+	// it for text metrics.
 	fonts.Register()
-	fontlab.Register()
 	a := NewWithDependencies(deps)
 	closeGate := &shellui.CloseGate{}
 	runtime := shellui.NewRuntime(shellui.RuntimeOptions{
@@ -46,9 +42,6 @@ func Run(deps Dependencies) error {
 		InstallMenu: a.installNativeMenu,
 		OnReady: func() {
 			a.startupFromEnvironment()
-			// A lab build is a comparison harness: the panel is the point of
-			// it, so it comes up with the window instead of behind a menu.
-			a.openStyleLabWindow()
 		},
 
 		OnThemeUpdated:  a.invalidate,
@@ -275,13 +268,6 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 			enabled := !a.headerFadeEnabled()
 			a.settingsPanel.Dispatch(settings.Action{Kind: settings.HeaderFadeChanged, Enabled: enabled})
 		})},
-	}
-	if stylelab.Enabled() {
-		// Development-only, so it is not in the localized menu: the lab is the
-		// only place the entry exists. The font rows register into the same
-		// panel, so this is the one window a lab build opens.
-		viewItems = append(viewItems, mygo.Separator(),
-			&mygo.MenuItem{Label: "Style Lab", Accelerator: "CmdOrCtrl+Alt+S", Click: click(a.toggleStyleLabWindow)})
 	}
 	viewItems = append(viewItems, mygo.Separator(),
 		&mygo.MenuItem{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: click(a.openSettings)})

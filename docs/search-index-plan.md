@@ -2,11 +2,11 @@
 
 本文记录第一轮 Bleve 隔离验证及当时的接入边界。用户随后授权实验接受 CGO，并改为接入 Anytype 的 Tantivy 绑定；当前构建和实现说明见 [tantivy-search.md](tantivy-search.md)。下文无 CGO 闸门及后续 Bleve 优化建议属于历史阶段，不再是当前选型要求。
 
-Bleve 实验位于 `experiments/searchprobe/`，使用独立 Go module，保留用于对照，不作为产品依赖。
+Bleve 实验位于 `tools/searchprobe/`，使用独立 Go module，保留用于对照，不作为产品依赖。
 
 ## 首轮结论（2026-11-10）
 
-已实现固定 Bleve v2.5.7 的实验、逐文档持久快照、更新删除/重开、每次查询独立的 buffer 覆盖、CJK 普通检索及保留 UTF-8 字节位置的字面量扫描。命令、原始输出与完整限制见 [实验说明](../experiments/searchprobe/README.md)。
+已实现固定 Bleve v2.5.7 的实验、逐文档持久快照、更新删除/重开、每次查询独立的 buffer 覆盖、CJK 普通检索及保留 UTF-8 字节位置的字面量扫描。命令、原始输出与完整限制见 [实验说明](../tools/searchprobe/README.md)。
 
 Apple M3，1 万篇各 2KiB 的中英混合合成语料，单次热采样：普通稀疏/无命中约 0.12/0.11ms，普通常见词约 6.3ms；构建并关闭约 1.96s，单篇持久更新约 210ms，重开并关闭约 182ms。独立 CLI 运行索引文件约 242MB，约为正文的 11.8 倍，构建累计分配约 2.3GB。累计分配不是 RSS，也不是峰值；后台合并会干扰单次采样。
 

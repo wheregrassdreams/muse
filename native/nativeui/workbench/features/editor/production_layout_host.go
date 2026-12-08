@@ -13,7 +13,6 @@ import (
 
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
-	"muse/fontlab"
 	media "muse/nativeui/workbench/features/editor/blocks/media"
 	render "muse/nativeui/workbench/features/editor/render"
 	"muse/nativeui/workbench/features/editor/textlayout"
@@ -105,12 +104,12 @@ func (e *Editor) setLook(t *ui.Theme) {
 	if lk.mono == "" {
 		lk.mono = "monospace"
 	}
-	// The heading face and the text weights are lab-only overrides: empty or
-	// zero keeps the look every window had before the lab existed.
-	lk.headingFont = fontlab.HeadingFamily()
-	lk.bodyWeight = fontlab.DocumentWeight()
-	lk.monoWeight = fontlab.CodeWeight()
-	lk.headingW12, lk.headingW36 = fontlab.HeadingWeights()
+	// The heading face and the text weights are saved-choice overrides: empty
+	// or zero keeps the look the shipped type has.
+	lk.headingFont = e.opts.HeadingFont
+	lk.bodyWeight = e.opts.BodyWeight
+	lk.monoWeight = e.opts.MonoWeight
+	lk.headingW12, lk.headingW36 = e.opts.HeadingWeightH12, e.opts.HeadingWeightH36
 	markdownColors := theme.MarkdownColors(t.Dark)
 	lk.text = uiMarkdownColor(markdownColors.Body)
 	lk.heading = uiMarkdownColor(markdownColors.Heading)

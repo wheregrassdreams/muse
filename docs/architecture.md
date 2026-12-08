@@ -70,8 +70,6 @@ Commands and keybindings may reference the same pure rule so menus, enablement, 
 native/
 ├── app/                           # composition root and module lifetime
 ├── cmd/muse-native/               # thin executable entry point
-├── cmd/mdshot/                    # Markdown rendering inspection utility
-├── cmd/searchbench/               # search benchmark utility
 ├── application/                   # cross-module user use cases
 │   ├── agent/                     # agent session and tool workflows
 │   ├── document/                  # open/save/export note workflows

@@ -249,7 +249,7 @@ MUSE_FRAME_INSET_DIR=/tmp/frame-shots-after MUSE_SEARCH_BACKEND=bleve \
 Base images: `go.work`/`native/go.work` are untracked, so a plain
 `git archive 1f62d0b4` checkout needs them copied in; then copy
 `native/nativeui/frame_inset_shots_test.go` into the base tree and run the same
-command. `scripts/shots.sh` can do the worktree wiring, but this scene file is
+command. `tools/shots/shots.sh` can do the worktree wiring, but this scene file is
 the frame-specific one (the stock shots use tabs-inside).
 
 Pixel comparison: `GOWORK=off go build -o /tmp/shotsdiff ./scripts/shotsdiff.go`

@@ -3,7 +3,9 @@
 package configstore
 
 import (
+	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
@@ -47,12 +49,71 @@ func (s *Store) AssistantSettingsLocation() string { return filepath.Join(s.root
 func (s *Store) LoadPreferences() (config.Preferences, error) {
 	data, err := s.read("settings.json")
 	if errors.Is(err, os.ErrNotExist) {
-		return config.DefaultPreferences(), nil
+		return s.migrateLegacyFont(config.DefaultPreferences()), nil
 	}
 	if err != nil {
 		return config.DefaultPreferences(), err
 	}
-	return config.DecodePreferences(data)
+	preferences, err := config.DecodePreferences(data)
+	if err != nil {
+		return config.DefaultPreferences(), err
+	}
+	return s.migrateLegacyFont(preferences), nil
+}
+
+// migrateLegacyFont carries the retired style lab's face choices into the
+// font preference, once. A profile upgraded from a lab build holds them in
+// fontlab.json next to settings.json; a profile that already has a font
+// section (or never ran the lab) is left untouched. The legacy file is
+// removed after a successful seed so it cannot resurrect stale choices over
+// a later explicit "back to the system fonts".
+func (s *Store) migrateLegacyFont(preferences config.Preferences) config.Preferences {
+	if !preferences.Font.IsZero() {
+		return preferences
+	}
+	data, err := s.read("fontlab.json")
+	if err != nil {
+		return preferences
+	}
+	var legacy struct {
+		Document config.FontChoice `json:"document"`
+		Heading  config.FontChoice `json:"heading"`
+		Code     config.FontChoice `json:"code"`
+		Chrome   config.FontChoice `json:"chrome"`
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil {
+		return preferences
+	}
+	// A slot migrates only when it names a face: the lab's own defaults for
+	// an empty download folder carry no choice, and a weight without a family
+	// only ever belonged to a face the lab registered itself.
+	seeded := config.Font{}
+	if legacy.Document.Family != "" {
+		seeded.Document = legacy.Document
+	}
+	if legacy.Heading.Family != "" {
+		seeded.Heading = legacy.Heading
+	}
+	if legacy.Code.Family != "" {
+		seeded.Code = legacy.Code
+	}
+	if legacy.Chrome.Family != "" {
+		seeded.Chrome = legacy.Chrome
+	}
+	if seeded.IsZero() {
+		return preferences
+	}
+	preferences.Font = config.NormalizeFont(seeded)
+	if err := s.SavePreferences(preferences); err != nil {
+		// The in-memory value still applies to this launch; the next one
+		// retries the migration while the legacy file is still around.
+		log.Printf("configstore: cannot persist migrated font choices: %v", err)
+		return preferences
+	}
+	if err := os.Remove(filepath.Join(s.root, "fontlab.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("configstore: cannot remove migrated fontlab.json: %v", err)
+	}
+	return preferences
 }
 
 func (s *Store) SavePreferences(value config.Preferences) error {

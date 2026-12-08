@@ -162,50 +162,14 @@ const (
 // semantic colors instead of hard-coded hex values so light and dark mode
 // stay in step. The neutral greys deliberately avoid the warm/beige cast the
 // first pass picked up from the prototype's wallpaper.
-// canvasShift and paperShift are the two surfaces a style pass judges
-// separately: the window's own base behind everything, and the page the text
-// sits on. Zero leaves both exactly as they are.
-var canvasShift, paperShift float32
-
-// SetCanvasShift moves the window's base toward white (positive) or black
-// (negative). The page and the chrome band are untouched: they are their own
-// layers, and moving them with the base would flatten the window.
-func SetCanvasShift(v float32) { canvasShift = clampShift(v) }
-
-// SetPaperShift moves the page the editor draws on, independently of the
-// window behind it.
-func SetPaperShift(v float32) { paperShift = clampShift(v) }
-
-func clampShift(v float32) float32 {
-	if v < -0.6 {
-		return -0.6
-	}
-	if v > 0.6 {
-		return 0.6
-	}
-	return v
-}
-
-// shifted applies one move to one surface colour.
-func shifted(c ui.Color, shift float32) ui.Color {
-	if shift == 0 {
-		return c
-	}
-	target, t := ui.RGB(0, 0, 0), -shift
-	if shift > 0 {
-		target, t = ui.RGB(255, 255, 255), shift
-	}
-	return c.Mix(target, t).Alpha(float32(c.A) / 255)
-}
-
 func Canvas(dark bool) ui.Color {
 	if dark {
 		// The window's base reads as a dark room, not a black one. Only the base
 		// lifts: the paper above it is already a layer of its own, and brightening
 		// that would wash the page the content sits on.
-		return shifted(ui.Hex("#1e1e1e"), canvasShift)
+		return ui.Hex("#1e1e1e")
 	}
-	return shifted(ui.Hex("#e5e5e5"), canvasShift)
+	return ui.Hex("#e5e5e5")
 }
 
 // Chrome is the separate tab-strip surface used above a flush editor. It is
@@ -220,9 +184,9 @@ func Chrome(dark bool) ui.Color {
 
 func Paper(dark bool) ui.Color {
 	if dark {
-		return shifted(ui.Hex("#202020"), paperShift)
+		return ui.Hex("#202020")
 	}
-	return shifted(ui.Hex("#fbfbfb"), paperShift)
+	return ui.Hex("#fbfbfb")
 }
 
 // Slot is the recessed surface a block sits in when it holds something other

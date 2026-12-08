@@ -119,9 +119,17 @@ type Options struct {
 	// Font and MonoFont are the families of text and of code: the
 	// theme's font and the system's monospaced one when empty.
 	Font, MonoFont string
+	// HeadingFont overrides the heading scale's family; empty keeps the
+	// body's. BodyWeight and MonoWeight override the body's and code's text
+	// weight; zero keeps the shared typography defaults. The app fills them
+	// from the saved font choices, so a change reaches leaves that are
+	// already laid out.
+	HeadingFont            string
+	BodyWeight, MonoWeight int
 	// HeadingWeightH12 and HeadingWeightH36 override the heading scale's two
-	// weights. Zero keeps the shared typography defaults; the font lab sets
-	// them so a weight change reaches leaves that are already laid out.
+	// weights. Zero keeps the shared typography defaults; a saved heading
+	// choice sets them so a weight change reaches leaves that are already
+	// laid out.
 	HeadingWeightH12, HeadingWeightH36 int
 	// MaxWidth caps the column of text (820 when 0); PadX is the least room
 	// beside it.

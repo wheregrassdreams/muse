@@ -10,19 +10,17 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"muse/stylelab"
 	appearance "muse/theme"
 
 	applicationvault "muse/application/vault"
+	"muse/config"
 	doctypes "muse/document/types"
-	"muse/fontlab"
 	"muse/fonts"
 	"muse/locales"
 	"muse/markdown/images"
 	documentdialogs "muse/nativeui/workbench/features/dialogs/document"
 	dialogsui "muse/nativeui/workbench/features/dialogs/export"
 	noteeditor "muse/nativeui/workbench/features/editor/surface"
-	"muse/nativeui/workbench/features/explorer"
 	propertypanel "muse/nativeui/workbench/features/properties"
 	searchui "muse/nativeui/workbench/features/search/workspace"
 	"muse/nativeui/workbench/features/sidebar"
@@ -493,7 +491,6 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if session == nil {
 		a.fitPanelWidth(c)
 	}
-	stylelab.ResetBoxes()
 	// The strip fills the join while it draws; the editor surface reads it
 	// later in this same frame. A window that draws no joined strip leaves it
 	// empty rather than inheriting the last frame's.
@@ -504,7 +501,6 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	zlayers.Begin(c)
 	defer zlayers.End()
 	a.workbenchFor(session).Render(c)
-	a.renderGuides(c)
 	// A history restore waits for the target's pane to be laid out; the frame
 	// that did that is the one that can place the caret and scroll. While no
 	// restore is pending this is a single check.
@@ -696,18 +692,27 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		InspectorWidth:           propertypanel.SheetWidth,
 		ThemeMode:                mode, AccentID: accent,
 		WindowBlur: windowBlur, WindowOpacity: windowOpacity,
-		Font: chromeFont(),
+		Font: chromeFont(a.fontChoice()),
 	}
 }
 
-// chromeFont is the face the workbench chrome is set in: the lab's pick when a
-// lab build chose one, else the document face the app ships, so the sidebar,
-// the tabs and the menus speak the same type as the page.
-func chromeFont() string {
-	if face := fontlab.ChromeFamily(); face != "" {
+// chromeFont is the face the workbench chrome is set in: the user's pick when
+// one is saved, else the document face the app ships, so the sidebar, the
+// tabs and the menus speak the same type as the page.
+func chromeFont(font config.Font) string {
+	if face := font.Chrome.Family; face != "" {
 		return face
 	}
 	return fonts.Family
+}
+
+// fontChoice is the app-wide type preference: which family and weight each
+// slot draws in. Zero values keep the shipped type.
+func (a *App) fontChoice() config.Font {
+	if a == nil || a.settingsPanel == nil {
+		return config.Font{}
+	}
+	return a.settingsPanel.Runtime().Font
 }
 
 func (a *App) shellSurface() shellui.Surface {
@@ -1031,65 +1036,6 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	}
 	a.invalidate()
-}
-
-func (a *App) renderFilesSurface(c *ui.Context) {
-	if a.fileTreeState == nil {
-		return
-	}
-	useCases := a.vaultFileUseCases()
-	var dragPreview *explorer.DragSnapshot
-	if item := a.treeDragItem; item.Path != "" {
-		displayID := item.Path
-		if relative, err := filepath.Rel(a.root, item.Path); err == nil {
-			displayID = filepath.ToSlash(relative)
-		}
-		icon := componenticons.File()
-		if item.Directory {
-			icon = componenticons.Folder()
-		}
-		if a.navIconPicker != nil {
-			if custom := a.navIconPicker.IconForPath(item.Path, item.Directory); custom != nil {
-				icon = custom
-			}
-		}
-		dragPreview = &explorer.DragSnapshot{
-			ItemName: filepath.Base(item.Path), DisplayID: displayID, Directory: item.Directory,
-			ItemIcon: icon, FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted,
-		}
-	}
-	explorer.RenderSurface(c, explorer.SurfacePorts{CatalogPanelPorts: explorer.CatalogPanelPorts{
-		Root: a.root, ActivePath: a.activeDocumentPath(), Controller: a.fileTreeState,
-		Loading:     a.vault == nil || !a.vaultSnapshot.Ready,
-		LoadError:   a.vaultSnapshot.CatalogError,
-		Revision:    a.vaultSnapshot.FilesRevision,
-		DragPreview: dragPreview,
-		Drag: explorer.DragPort{
-			Make: func(path string, selected []string) explorer.DragItem {
-				return explorer.DragItem{Path: path, Name: filepath.Base(path),
-					Directory: useCases.IsCatalogDirectory(a.vault, path), Paths: append([]string(nil), selected...)}
-			},
-			IDs: func(item explorer.DragItem) []string {
-				if len(item.Paths) > 0 {
-					return append([]string(nil), item.Paths...)
-				}
-				if item.Path == "" {
-					return nil
-				}
-				return []string{item.Path}
-			},
-		},
-		Focus: &a.treeFocusHandle, OnAction: a.routeExplorerAction,
-		Children:    a.catalogChildren,
-		VisibleFile: doctypes.IsVisibleWorkspacePath,
-		IsDirectory: func(path string) bool { return useCases.IsCatalogDirectory(a.vault, path) },
-		Icon: func(path string, directory bool) *ui.SVG {
-			if a.navIconPicker != nil {
-				return a.navIconPicker.IconForPath(path, directory)
-			}
-			return nil
-		},
-	}, OnNewDocument: a.newDoc, OnOpenFile: a.openFileDialog, OnOpenFolder: a.openFolderDialog})
 }
 
 // renderOverlays draws the app-wide floating surfaces over the first window's

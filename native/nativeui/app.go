@@ -40,7 +40,6 @@ import (
 	"muse/document/frontmatter"
 	doctypes "muse/document/types"
 	"muse/events"
-	"muse/fontlab"
 	"muse/locales"
 	mdoc "muse/markdown"
 	"muse/markdown/images"
@@ -163,7 +162,6 @@ type App struct {
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
 	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	styleLabWindow     *mygo.Window
 	windows            *hostingui.Manager
 	workspaceSession   *workspaceapp.Session
 	workspaceHost      *workspaceui.Host
@@ -986,20 +984,26 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 			}
 		},
 	}
-	// A lab run sets the document and code faces; a normal launch leaves them
-	// empty so the theme's font keeps driving the editor.
-	if fontlab.Enabled() {
-		options.Font = editorFontFamily()
-		options.MonoFont = editorMonoFamily()
-		// The heading weights ride in the options so a change is a real
-		// option change, and the leaves laid out with the old weights are
-		// dropped instead of the frame keeping them.
-		options.HeadingWeightH12, options.HeadingWeightH36 = fontlab.HeadingWeights()
-	}
+	// A saved font choice leads the document and code faces; a launch without
+	// one leaves them empty so the theme's font keeps driving the editor.
 	if a == nil || a.settingsPanel == nil {
 		return options
 	}
 	runtime := a.settingsPanel.Runtime()
+	if family := runtime.Font.Document.Family; family != "" {
+		options.Font = editorFontFamily(runtime.Font)
+	}
+	if family := runtime.Font.Code.Family; family != "" {
+		options.MonoFont = editorMonoFamily(runtime.Font)
+	}
+	// The heading weights ride in the options so a change is a real option
+	// change, and the leaves laid out with the old weights are dropped instead
+	// of the frame keeping them. The chosen weight is what H3 to H6 take, and
+	// H1 and H2 one step above it, matching the shipped 700 and 600 when the
+	// default 600 is selected.
+	if weight := runtime.Font.Heading.Weight; weight > 0 {
+		options.HeadingWeightH12, options.HeadingWeightH36 = min(weight+100, 900), weight
+	}
 	options.FontSize = float32(runtime.Appearance.FontSize)
 	options.LineHeight = float32(runtime.Appearance.LineHeight)
 	options.DisableSmartTypography = !runtime.Appearance.SmartTypography
@@ -3174,8 +3178,11 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 // preview continues the page's type instead of shrinking to a card's.
 func (a *App) tablePreviewFont() tablepreviewui.Font {
 	family := ""
-	if fontlab.Enabled() {
-		family = editorFontFamily()
+	if a != nil && a.settingsPanel != nil {
+		font := a.settingsPanel.Runtime().Font
+		if font.Document.Family != "" {
+			family = editorFontFamily(font)
+		}
 	}
 	return tablepreviewui.Font{Family: family, Size: a.editorBodySize(), LineHeight: a.editorBodyLineHeight()}
 }

@@ -1,6 +1,7 @@
 package configstore
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -100,5 +101,67 @@ func TestMalformedPropertyFileIsNotSilentlyOverwritten(t *testing.T) {
 	}
 	if err := store.SaveDocumentPropertyPreferences("note.md", config.DocumentPropertyPreferences{}); err == nil {
 		t.Fatal("expected malformed property file to be reported")
+	}
+}
+
+func TestLegacyFontlabChoicesMigrateOnceIntoPreferences(t *testing.T) {
+	root := t.TempDir()
+	store := NewAt(root)
+	legacy := `{
+	  "document": {"family": "MiSans", "weight": 400},
+	  "heading": {"family": "MiSans", "weight": 600},
+	  "code": {"family": "JetBrains Mono", "weight": 400},
+	  "chrome": {"family": "", "weight": 400}
+	}`
+	if err := os.WriteFile(filepath.Join(root, "fontlab.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.LoadPreferences()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := config.Font{
+		Document: config.FontChoice{Family: "MiSans", Weight: 400},
+		Heading:  config.FontChoice{Family: "MiSans", Weight: 600},
+		Code:     config.FontChoice{Family: "JetBrains Mono", Weight: 400},
+	}
+	if got.Font != want {
+		t.Fatalf("migrated font = %+v, want %+v", got.Font, want)
+	}
+	// The legacy file is gone, so the seed cannot come back over a later
+	// explicit "back to the system fonts".
+	if _, err := os.Stat(filepath.Join(root, "fontlab.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("fontlab.json stat = %v, want not exist", err)
+	}
+	again, err := store.LoadPreferences()
+	if err != nil || again.Font != want {
+		t.Fatalf("persisted font = %+v, %v; want %+v", again.Font, err, want)
+	}
+	// A profile that already chose keeps its own values untouched.
+	again.Font = config.Font{}
+	if err := store.SavePreferences(again); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := store.LoadPreferences()
+	if err != nil || !cleared.Font.IsZero() {
+		t.Fatalf("cleared font = %+v, %v; want zero", cleared.Font, err)
+	}
+}
+
+func TestEmptyLegacyFontlabFileMigratesNothing(t *testing.T) {
+	root := t.TempDir()
+	store := NewAt(root)
+	if err := os.WriteFile(filepath.Join(root, "fontlab.json"), []byte(`{"document":{"family":"","weight":400}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.LoadPreferences()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Font.IsZero() {
+		t.Fatalf("font = %+v, want zero", got.Font)
+	}
+	if _, err := os.Stat(filepath.Join(root, "fontlab.json")); err != nil {
+		t.Fatalf("fontlab.json should stay when nothing migrated: %v", err)
 	}
 }

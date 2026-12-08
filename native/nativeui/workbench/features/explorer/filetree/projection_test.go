@@ -4,9 +4,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-
-	"github.com/egoist/mygo/ui"
-	"muse/locales"
 )
 
 func TestProjectChildrenFiltersAndOrdersCatalogEntries(t *testing.T) {
@@ -65,38 +62,5 @@ func TestProjectChildrenRejectsEscapingCatalogPaths(t *testing.T) {
 	want := []string{filepath.Join("/vault", "safe.md")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ProjectChildren() = %v, want %v", got, want)
-	}
-}
-
-func TestRenderDragProjectionShowsMultiSelectionAndOperation(t *testing.T) {
-	model := DragProjection{
-		ItemName: "a.md", ItemKind: File,
-		SelectedCount: 3, SelectedFilesOnly: true,
-		OperationKind:  DragOperationMoveToTrash,
-		OperationLabel: (DragOperationDisplay{Kind: DragOperationMoveToTrash}).Label(),
-	}
-	state := newState()
-	tester := treeDragTester(t, &Handle{state: state}, "notes/a.md", func(c *ui.Context) {
-		RenderDragProjection(c, &Handle{state: state}, model)
-	})
-	if !tester.HasText(locales.TreeDragProjectionLabel("notes/a.md")) {
-		t.Fatalf("drag card label missing: %v", tester.Texts())
-	}
-	if !tester.HasText(locales.FilesSelectedFileCount(3)) {
-		t.Fatalf("selected file count missing: %v", tester.Texts())
-	}
-	if !tester.HasText(locales.TreeDragProjectionOperationLabel("notes/a.md")) {
-		t.Fatalf("operation label missing: %v", tester.Texts())
-	}
-}
-
-func TestRenderDragProjectionOmitsInactiveCard(t *testing.T) {
-	state := newState()
-	tester := ui.NewTester(func(c *ui.Context) {
-		RenderDragProjection(c, &Handle{state: state}, DragProjection{ItemName: "note.md"})
-	}, 480, 240)
-	tester.Frame()
-	if tester.HasText(locales.TreeDragProjectionLabel("note.md")) {
-		t.Fatalf("inactive drag projection rendered: %v", tester.Texts())
 	}
 }

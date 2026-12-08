@@ -119,7 +119,7 @@ Measured on 2026-12-02 at `9c28417` (124 non-`cmd/` packages):
 - **`go test ./nativeui/workbench/features/tabs/` passes**, so a test binary
   resolves and links.
 - **`go build ./...` still fails at link time for `cmd/muse-native` and
-  `cmd/searchbench`** with `ld: library not found for -lresolv`, because a bare
+  `tools/searchbench`** with `ld: library not found for -lresolv`, because a bare
   `go` picked up the Nix `clang` without the macOS SDK. This is pre-existing and
   environmental: the same two errors appear on the tree before the engine was
   published, and they disappear with `CC=/usr/bin/clang

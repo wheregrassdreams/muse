@@ -23,7 +23,6 @@ import (
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/stylelab"
 	"muse/theme"
 	"muse/ui/scrollbar"
 )
@@ -1108,11 +1107,10 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 		iconInk = theme.SidebarIconActive(dark)
 		labelWeight = 500
 	}
-	var iconEl, textEl ui.Element
 	row.Children(func() {
-		iconEl = ui.Icon(c, icon).Size(14, 14).TextColor(iconInk)
+		ui.Icon(c, icon).Size(14, 14).TextColor(iconInk)
 		ui.Column(c).FillWidth().MinWidth(0).Children(func() {
-			textEl = ui.Text(c, label).FontSize(12.5).FontWeight(labelWeight).
+			ui.Text(c, label).FontSize(12.5).FontWeight(labelWeight).
 				TextColor(labelInk).SingleLine().Ellipsis("…")
 		})
 		if opts.Count > 0 {
@@ -1127,88 +1125,12 @@ func navRow(c *ui.Context, icon *ui.SVG, label string, selected bool, onClick fu
 			dnd.DropOverlay(p, box, rowRadius, dark)
 		})
 	}
-	if stylelab.Enabled() {
-		// The row audits as three boxes: the container, the icon's square and
-		// the label's run. The bounds are the previous frame's, which is what a
-		// guide should show anyway — the box that was actually drawn.
-		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "row " + label, Rect: row.Bounds(), Container: true})
-		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "icon", Rect: iconEl.Bounds()})
-		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupSidebar, Name: "text", Rect: textEl.Bounds()})
-	}
 	return row
 }
 
-// Zen's folder morph: 300 ms on a sharp ease-out, back and front leaning
-// opposite ways. The duration is Zen's own, longer than the 200 ms a row
-// takes to unfold, so the mark finishes after the list has settled.
-var folderOpenAnimation = ui.Animation{
-	Duration: 300 * time.Millisecond,
-	Ease:     ui.CubicBezier(0.42, 0, 0, 1),
-}
-
-const (
-	// folderMark is the artwork's optical size. Zen draws the mark in a 28 px
-	// box; at 22 DIP the folder's ink is 14.3 DIP wide, a fifth over the 11.7
-	// DIP ink of the set's folder glyph and half again a note's 9.3, so it
-	// reads as the row's container without filling the 32 DIP row the way
-	// Zen's 28 does. The row still reserves folderSlot, so labels and the icon
-	// column keep their places.
-	folderMark = 22
-	// folderSlot is the flow width every row's icon reserves: the 14 DIP the
-	// other marks take.
-	folderSlot = 14
-)
-
-// drawFolderIcon is the row's mark. A folder in the lab's Zen set animates
-// between its two layers the way Zen's tab-group folder does: the same artwork
-// skewed apart, so the icon opens with the row instead of swapping glyphs.
+// drawFolderIcon is the row's mark.
 func drawFolderIcon(c *ui.Context, line ui.Element, row TreeRow, tint ui.Color) {
-	if row.Directory && icons.ZenFolderBack() != nil {
-		target := float32(0)
-		if row.Expanded {
-			target = 1
-		}
-		k := line.AnimateTo("folder-open", target, folderOpenAnimation)
-		// The mark keeps the row's ink, so a folder sits in the sidebar's
-		// hierarchy rather than becoming a second accent beside it.
-		drawFolderMark(c, k, tint)
-		return
-	}
 	ui.Icon(c, rowIcon(row)).Size(14, 14).Shrink(0).TextColor(tint)
-}
-
-// drawFolderMark paints the two layers at progress k, 0 closed and 1 open.
-//
-// Zen's translations are in the SVG's own units, so they scale with the mark:
-// at 22/27 of a DIP per unit, the back's -4 moves -3.26 DIP and the front's 8
-// moves +6.52. The transform origin is the viewBox's top-left, as it is for
-// Zen's paths inside the SVG, not the element's centre: the scale and skew turn
-// about the folder's upper-left corner, which is what makes the open pose lean
-// out to the left the way the reference does.
-func drawFolderMark(c *ui.Context, k float32, tint ui.Color) {
-	size := float32(folderMark)
-	unit := size / 27
-	// The artwork has 5.625 units of empty field around it; nudge the larger
-	// box so its ink starts where the 14 DIP folder glyph's ink does.
-	left := size*5.625/27 - folderSlot*2.0/24
-	top := (folderSlot - size) / 2
-	box := ui.Box(c).Size(folderSlot, folderSlot).Shrink(0)
-	box.Children(func() {
-		// The two layers sit on top of each other, each as large as the mark;
-		// a box would otherwise stack them in flow.
-		back := ui.Image(c, icons.ZenFolderBack()).Absolute().
-			Left(-left).Top(top).Size(size, size).TextColor(tint)
-		back.Transform(ui.Scaling(1-0.15*k, 1-0.15*k).
-			Then(ui.Translation(-4*unit*k, 2*unit*k)).
-			Then(ui.Skewing(16*k, 0))).
-			TransformOrigin(0, 0)
-		front := ui.Image(c, icons.ZenFolderFront()).Absolute().
-			Left(-left).Top(top).Size(size, size).TextColor(tint)
-		front.Transform(ui.Scaling(1-0.15*k, 1-0.15*k).
-			Then(ui.Translation(8*unit*k, 2*unit*k)).
-			Then(ui.Skewing(-16*k, 0))).
-			TransformOrigin(0, 0)
-	})
 }
 
 // treeRows draws the vault's visible rows: folders carry a chevron and their

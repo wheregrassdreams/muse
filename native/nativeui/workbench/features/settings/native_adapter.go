@@ -42,6 +42,9 @@ type RuntimeSettings struct {
 	Appearance Appearance
 	Editor     Editor
 	AIEnabled  bool
+	// Font is the persisted type choice: which family and weight each slot
+	// draws in. Zero values keep the shipped platform chains and weights.
+	Font config.Font
 }
 
 // NativeAdapter owns the persisted settings workflow and its MyGo effects.
@@ -105,6 +108,7 @@ func (a *NativeAdapter) Runtime() RuntimeSettings {
 			SmoothPageJumps: a.preferences.SmoothPageJumps,
 		},
 		Editor: editorSettings, AIEnabled: a.preferences.AIEnabled,
+		Font: a.preferences.Font,
 	}
 }
 

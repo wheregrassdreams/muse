@@ -21,12 +21,12 @@ Muse 使用本地持久索引；首次初始化、文件变化及退出时机由
 
 ## 独立资源基准
 
-命令 `native/cmd/searchbench` 生成固定 2 KiB、UTF-8 中英混合的合成文档。默认 1,000 篇，`-n 10000` 生成 10,000 篇；`-n 0` 建立空索引，用作 native RSS 基线。命令依次测量首次 Open、全量 Reconcile、Close/Open、无变化 Reconcile、单篇更新、常见词/稀有词/无命中/中文单字/中文双字和 Literal 查询。更新检查会确认新 token 命中且旧 token 消失。
+命令 `tools/searchbench` 生成固定 2 KiB、UTF-8 中英混合的合成文档。默认 1,000 篇，`-n 10000` 生成 10,000 篇；`-n 0` 建立空索引，用作 native RSS 基线。命令依次测量首次 Open、全量 Reconcile、Close/Open、无变化 Reconcile、单篇更新、常见词/稀有词/无命中/中文单字/中文双字和 Literal 查询。更新检查会确认新 token 命中且旧 token 消失。
 
 先构建一次，再按顺序运行各规模；不要并行启动大规模基准：
 
 ```sh
-./scripts/go.sh -C native build -o /tmp/muse-searchbench ./cmd/searchbench
+CGO_ENABLED=0 go -C tools/searchbench build -o /tmp/muse-searchbench .
 /usr/bin/time -l /tmp/muse-searchbench -n 0 -output /tmp/searchbench-empty.json -hold 10s
 /usr/bin/time -l /tmp/muse-searchbench -n 1000 -output /tmp/searchbench-1k.json -hold 10s
 /usr/bin/time -l /tmp/muse-searchbench -n 10000 -output /tmp/searchbench-10k.json -hold 10s

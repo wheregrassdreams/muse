@@ -11,10 +11,7 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"muse/locales"
-	"muse/markdown/images"
 	"muse/nativeui/workbench/features/explorer/filetree"
-	componenticons "muse/nativeui/workbench/framework/components/icons"
 	"muse/nativeui/workbench/framework/interactions/commands"
 	"muse/nativeui/workbench/framework/interactions/dragdrop"
 	"muse/nativeui/workbench/framework/interactions/keybindings"
@@ -75,10 +72,8 @@ type (
 	DropHoverState       = filetree.DropHoverState
 	DropTargetRange      = filetree.DropTargetRange
 	Entry                = filetree.Entry
-	ImagePreview         = filetree.ImagePreview
 	KeyCommand           = filetree.KeyCommand
 	KeyOperation         = filetree.KeyOperation
-	NativeDropPort       = filetree.NativeDropPort
 	TreeBindingArgs      = filetree.TreeBindingArgs
 	TreeBinding          = filetree.TreeBinding
 	StandardTreeBindings = filetree.StandardTreeBindings
@@ -178,50 +173,6 @@ func HandleAction(action Action, ports ActionPorts) bool {
 	return true
 }
 
-// RenderTrashDropTarget renders Explorer's recoverable-trash affordance and
-// returns a typed trash intent. Confirmation and mutation remain application
-// responsibilities supplied by the host router.
-func RenderTrashDropTarget(c *ui.Context, controller *Controller, onAction func(Action)) {
-	if controller == nil {
-		return
-	}
-	t := c.Theme()
-	trash := ui.Box(c).Absolute().Left(10).Right(10).Bottom(48).Height(64).
-		Key("tree-trash-drop-target").Label(locales.TreeTrashDropTarget()).Radius(12).
-		Background(t.Background.Alpha(0.04)).Border(1, t.Border.Alpha(0.30)).BorderStyle(ui.BorderDashed).
-		Padding(0, 12).AlignItems(ui.Center).Justify(ui.Center)
-	_, over := ui.DragOver[DragItem](trash)
-	if over {
-		controller.SetDragOperationDisplay(DragOperationDisplay{Kind: DragOperationMoveToTrash})
-		trash.Background(ui.RGBA(128, 66, 72, 0.10)).BorderColor(t.Border.Alpha(0.48))
-	}
-	if dropped, ok := ui.Drop[DragItem](trash); ok {
-		action := controller.TrashAction(dropped)
-		if onAction != nil && len(action.ItemIDs) > 0 {
-			onAction(action)
-		}
-	}
-	trash.Children(func() {
-		ui.Column(c).Width(110).FillHeight().AlignItems(ui.Center).Justify(ui.Center).Gap(4).
-			Label(locales.TreeTrashHintColumn()).Children(func() {
-			glyph := componenticons.Trash()
-			iconColor := t.TextMuted.Alpha(0.18)
-			labelColor := t.TextMuted.Alpha(0.23)
-			if over {
-				glyph = componenticons.TrashOpen()
-				iconColor = ui.Hex("#d98b92").Alpha(0.72)
-				labelColor = t.Text.Alpha(0.68)
-			}
-			trashGlyph := ui.Icon(c, glyph).Size(18, 18).TextColor(iconColor)
-			if over {
-				trashGlyph.Label(locales.TreeTrashHoverIcon())
-			} else {
-				ui.Text(c, locales.FilesMoveToTrash()).Label(locales.TreeTrashHint()).FontSize(12).TextColor(labelColor)
-			}
-		})
-	})
-}
-
 // TrashAction resolves a dropped row to the selected group when the row is
 // already selected; otherwise only that row is included.
 func (c *Controller) TrashAction(item DragItem) Action {
@@ -233,13 +184,6 @@ func (c *Controller) TrashAction(item DragItem) Action {
 		paths = nil
 	}
 	return Action{Kind: TrashEntries, ItemIDs: paths, Payload: item}
-}
-
-type PanelResult struct {
-	NativeOffer    *transfer.Offer
-	PopoverAnchor  ui.Element
-	Focused        bool
-	FocusRequested bool
 }
 
 const (
@@ -278,116 +222,6 @@ const (
 	CatalogFile      = filetree.CatalogFile
 	CatalogDirectory = filetree.CatalogDirectory
 )
-
-// PanelCapabilities are the small UI services Explorer needs from its host.
-// They describe rendering abilities; they do not expose an application object.
-type PanelSnapshot struct {
-	Entries              []EntrySnapshot
-	ActivePath           string
-	PopoverAnchorID      string
-	EmptyMessage         string
-	EmptyActionLabel     string
-	EmptyActions         []Command
-	Recent               []RecentItem
-	RootLabel            string
-	RootCanDrop          bool
-	NativeDrop           NativeDropPort
-	Drag                 *DragSnapshot
-	FocusRequested       bool
-	NativeHandoffPending bool
-}
-
-// EntrySnapshot contains detached catalog and visual facts for one tree row.
-type EntrySnapshot struct {
-	Row         Row
-	Icon        *ui.SVG
-	IconTint    ui.Color
-	Previewable bool
-}
-
-// DragSnapshot contains detached display facts for the currently dragged row.
-type DragSnapshot struct {
-	ItemName  string
-	DisplayID string
-	Directory bool
-	ItemIcon  *ui.SVG
-	FileIcon  *ui.SVG
-	IconTint  ui.Color
-	ImagePath string
-}
-
-type PanelCapabilities struct {
-	Focus           *ui.Handle
-	KeyInput        func(ui.InputEvent) bool
-	Drag            DragPort
-	OnAction        func(Action)
-	ImageCacheStore images.CacheStore
-	LocalFiles      images.LocalFiles
-	OnImageLoad     func()
-	IsDirectory     func(string) bool
-}
-
-// RenderPanel renders a snapshot of the vault tree and reports typed user
-// actions through the host capability. Catalog access and policy stay outside
-// this package.
-func (controller *Controller) RenderPanel(c *ui.Context, snapshot PanelSnapshot, caps PanelCapabilities) PanelResult {
-	state := controller.handle()
-	if state == nil {
-		return PanelResult{}
-	}
-	entries := make([]filetree.ModelEntryInput, len(snapshot.Entries))
-	for i, entry := range snapshot.Entries {
-		entries[i] = filetree.ModelEntryInput{Row: entry.Row, Icon: entry.Icon, IconTint: entry.IconTint, Previewable: entry.Previewable}
-	}
-	model := filetree.ModelInput{
-		Entries: entries, ActiveID: snapshot.ActivePath, PopoverAnchorID: snapshot.PopoverAnchorID,
-		EmptyMessage: snapshot.EmptyMessage, EmptyActionLabel: snapshot.EmptyActionLabel,
-		EmptyActions: append([]Command(nil), snapshot.EmptyActions...),
-		Recent:       append([]RecentItem(nil), snapshot.Recent...), RootLabel: snapshot.RootLabel,
-		RootCanDrop: snapshot.RootCanDrop, NativeDrop: snapshot.NativeDrop,
-	}
-	rows := make([]Row, len(snapshot.Entries))
-	for i, entry := range snapshot.Entries {
-		rows[i] = entry.Row
-	}
-	projection := filetree.DragProjection{}
-	if drag := snapshot.Drag; drag != nil {
-		projection = filetree.BuildDragProjection(state, rows, filetree.DragProjectionInput{
-			ItemName: drag.ItemName, DisplayID: drag.DisplayID, ItemDirectory: drag.Directory,
-			ItemIcon: drag.ItemIcon, FileIcon: drag.FileIcon, IconTint: drag.IconTint,
-			ImagePath: drag.ImagePath, ImageCacheStore: caps.ImageCacheStore,
-			LocalFiles: caps.LocalFiles, OnImageLoad: caps.OnImageLoad, IsDirectory: caps.IsDirectory,
-		})
-	}
-	result := filetree.RenderPanel(c, state, filetree.PanelInput[DragItem]{
-		Model: model, Drag: filetree.DragPort[DragItem]{Make: caps.Drag.Make, IDs: caps.Drag.IDs}, DragProjection: projection,
-		Focus: caps.Focus, FocusRequested: snapshot.FocusRequested,
-		NativeHandoffPending: snapshot.NativeHandoffPending, KeyInput: caps.KeyInput,
-		Dispatch: func(action filetree.Action[DragItem]) {
-			if caps.OnAction != nil {
-				translated := Action{
-					Kind: ActionKind(action.Kind), ID: action.ID, Index: action.Index,
-					CommandID: CommandID(action.CommandID), ItemIDs: action.ItemIDs,
-					Payload: action.Payload, Modifiers: action.Modifiers, Offer: action.Offer,
-					Drop: action.Drop, Paths: action.Paths, Bounds: action.Bounds,
-					Recent: action.Recent,
-				}
-				if action.Kind == filetree.InvokeCommand || action.Kind == filetree.InvokeContextCommand {
-					switch CommandID(action.CommandID) {
-					case CommandCreateFile:
-						translated.Kind = CreateFile
-						translated.Directory = state.CreateTarget(snapshot.RootLabel, action.ID, caps.IsDirectory != nil && caps.IsDirectory(action.ID))
-					case CommandCreateFolder:
-						translated.Kind = CreateFolder
-						translated.Directory = state.CreateTarget(snapshot.RootLabel, action.ID, caps.IsDirectory != nil && caps.IsDirectory(action.ID))
-					}
-				}
-				caps.OnAction(translated)
-			}
-		},
-	})
-	return PanelResult{NativeOffer: result.NativeOffer, PopoverAnchor: result.PopoverAnchor, Focused: result.Focused, FocusRequested: result.FocusRequested}
-}
 
 // HandleKey maps a panel keystroke to a typed Explorer command. The caller
 // supplies the active keymap and routes any returned workbench action.
@@ -506,10 +340,6 @@ func BuildRows(controller *Controller, root string, catalog CatalogPort) []Row {
 
 func ProjectChildren(root string, children []CatalogEntry, visible func(string) bool) []string {
 	return filetree.ProjectChildren(root, children, visible)
-}
-
-func RenderImagePreview(c *ui.Context, preview ImagePreview) bool {
-	return filetree.RenderImagePreview(c, preview)
 }
 
 func KeyCommandForAction(id commands.ActionID, args TreeBindingArgs, paths []string) (KeyCommand, bool) {

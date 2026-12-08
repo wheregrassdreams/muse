@@ -74,14 +74,16 @@ P1 事实记录（2026-12-08）：
 - 结果：`CGO_ENABLED=0 go build ./...` 一次通过（本机无 gcc，MyGo 纯 go 实现成立）；`CGO_ENABLED=0 go vet ./...` 干净；smoke 包全绿（zlayers、motion、search 5 包、blocks/table 共 8 包，headless）。
 - 全量 `CGO_ENABLED=0 go test ./...`（约 9 分钟）：108 包 ok，17 包 FAIL。失败归因：多数因本机缺 libgobject-2.0.so.0（MyGo 回退 "text will not show"，文字塑形/几何断言失败）——环境限制，非本分支问题；真实失败两个：`application/vault/files` 的 TestFileUseCasesOwnCatalogPathResolution panic（比较不可比较类型，测试代码 bug）；`nativeui` 的 TestE2ETableCmdEnterAddsRow（插入静默返回 false，行被原位覆盖）——该失败在 c767d88f 提交时即存在（测试与 dispatch 代码自该提交零改动），为基线事实，留待后续阶段处理。
 
-### P2 清障与工具倒转
-- [ ] 删死代码（决策 11 清单）
-- [ ] 字体族/字重进 settings（config 结构体 + 迁移现有 fontlab.json 值）
-- [ ] 删 TabStyle/TabClose/IconSet 分支（features/tabs/view.go 12 处、icons 2 处、sidebar ZenFolder 3 处）——保留默认形态
-- [ ] 删每帧 ResetBoxes、SetCanvasShift/SetPaperShift、stylelab.Enabled 窗口菜单项、run.go 无条件开 lab 窗口
-- [ ] stylelab/fontlab 搬 tools/，合并 configDir/notify/renderHeader/closeButton
-- [ ] mdshot、searchbench、experiments/searchprobe、shots → tools/
-- [ ] 验收：不带 tag 的 `go build ./...` 与全部测试通过；删除 tools/ 目录后（模拟）仍能构建
+### P2 清障与工具倒转 ✅（2026-12-08，未提交）
+- [x] 删死代码（决策 11 清单）。grep 实证后的出入：
+  - 已删：`interactions/focus`（零引用，含测试）；`features/notepreview`（零引用）；`native/vaulthome.test`（33 MB）；`explorer/filetree` 视图层（panel.go/model.go/image_preview.go + view.go 只留值类型；projection.go 只留目录投影；连带删 explorer/catalog_panel.go、api.go 的 RenderPanel/快照类型/RenderTrashDropTarget、nativeui/view.go 的 renderFilesSurface 及其测试——该链唯一入口 renderFilesSurface 仅被一个测试调用，sidebar 走的是 state 控制器路径不受影响）。审计名单里的 filetree/rows.go 实为活代码（sidebar_ui.go:217 经 Controller.Rows 调 BuildRows），未删。
+  - **未删（偏差）**：`framework/overlay`。审计称仅 linkpreview/overlay.go 一个文件在用；实测 linkpreview 的 controller/view/overlay + 三个测试文件与 nativeui/app.go（Anchor 类型）都在 import，是活代码。保留。
+- [x] 字体族/字重进 settings。`config.Font{Document,Heading,Code,Chrome}FontChoice{Family,Weight}`，零值=未选择=平台链+typography 默认（与原 !fontlab stub 完全一致）；权重规整到 0/300..900。迁移在 configstore.LoadPreferences：settings.json 无 font 段且目录下有 fontlab.json → 只迁移有 family 的 slot、原子写回 settings.json、删 fontlab.json（一次性，避免日后再把显式"系统字体"覆盖回旧值）。生产读取点全部切换：editor_font.go（参数化 config.Font）、app.go configureActiveNote/tablePreviewFont、view.go chromeFont(a.fontChoice())、settings RuntimeSettings.Font；editor 侧 fontlab 覆盖改为 Options 新字段 HeadingFont/BodyWeight/MonoWeight。迁移行为有单元测试。
+- [x] 删 TabStyle/TabClose/IconSet 分支——保留 stub 默认（Resident/Solid/Lucide）。tabs/view.go 全部分支（joined/tinted/glass 涂装、hover 关闭、RegisterBox）；icons.go 两处 Solar 分支 + solar.go/zenfolder.go 及其 stub（Zen 双层文件夹动画 drawFolderMark 一并删除）；sidebar RegisterBox 三处。icons/zen/ SVG 资产目录无任何 Go 引用，未在本阶段处理（记录待办）。
+- [x] 删每帧 ResetBoxes（view.go）、guides.go+guides_off.go 整体删除、SetCanvasShift/SetPaperShift + canvasShift/paperShift/shifted（theme/chrome.go 回到纯常量）、styleslab_window.go + styleLabWindow 字段 + run.go "Style Lab" 菜单项与 OnReady 开窗。
+- [x] stylelab/fontlab 搬 tools/stylelab（单一程序）：own go.mod（`module tools/stylelab`，`replace muse => ../../native` + 两条本地镜像 replace——**不采用 go.work use 方案**，这样 `mv tools` 后 go.work 不需要改，native 构建从不依赖 tools/）；faces.go+fonts/ embed（fetch.sh 随迁，路径已改）；旧 configDir/readState/save 重复 helper 由 configstore 取代；renderHeader/closeButton 合并进 panel.go。工具把四行选择写进 settings.json 的 font 段（muse/config + configstore），产品下次启动读取。旧 stylelab 开关（icon/tab/guides/canvas/paper）无产品读者，未搬。
+- [x] mdshot、searchbench（各自 go.mod，同 replace 模式）、experiments/searchprobe（自带 go.mod，git mv）、shots.sh+shotsdiff.go → tools/shots/（内部路径已更新；nativeui/shots_test.go 位置未动）。scripts/build-fontlab.sh 删除（用法并入 tools/stylelab/README.md）；dev.sh 去 stylelab 默认 tag；play.sh 去 --stylelab/--plain 与 lab 挂载；go.sh 本就没有默认 lab tag。相关文档路径（architecture/building/tantivy-search/search-index-plan/frame-inset）已同步。
+- [x] 验收：`CGO_ENABLED=0 go build ./...` 绿；`go vet ./...` 干净；全量 `go test ./...` 失败包集合 ⊆ 基线（基线 16 包，P1 记录 17 含 quickopen，本次运行 quickopen 未失败）；`grep -rn 'muse/stylelab\|muse/fontlab' native --include='*.go'` 排除 .mygo 后 0 命中；TabStyle/TabClose()/IconSet()/ResetBoxes/SetCanvasShift 0 命中；`mv tools /tmp && go build ./...` 通过（tools 可整体丢弃）。
 
 ### P3 module 到仓库根 + 更名 tarn
 - [ ] module 根上移：go.mod 到根，`module github.com/wheregrassdreams/tarn`

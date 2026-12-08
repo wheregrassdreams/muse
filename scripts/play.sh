@@ -7,12 +7,6 @@
 #   sh scripts/play.sh --once       build, open it once, stop with the window
 #   sh scripts/play.sh --windows    cross-build Muse.exe and `open` that, for
 #                                   the Windows side of a VM (same watch loop)
-#   sh scripts/play.sh --stylelab   build with the Style Lab mounted (fonts,
-#                                   icons and tab close in one panel); combine
-#                                   it with --windows for the comparison exe
-#
-# --stylelab builds into the same output path as a plain run, so the two
-# builds replace each other rather than sitting side by side.
 #
 # A rebuild is a new binary, so the window closes and opens again; the window
 # keeps its place (window-state.json), so the note comes back where it was.
@@ -43,21 +37,12 @@ mode=watch
 # target=native builds for this host; target=windows cross-builds the exe the
 # VM runs. MUSE_PLAY_TARGET is the same switch without the flag.
 target=${MUSE_PLAY_TARGET:-native}
-# This branch is the style lab, so the panel is mounted unless --plain asks for
-# a shipped feature set.
-plain=0
 for arg in "$@"; do
   case "$arg" in
     --windows) target=windows ;;
     --build-only|--once) mode=$arg ;;
-    --plain) plain=1 ;;
   esac
 done
-# go.sh reads MUSE_TAGS from the environment to add -tags stylelab.
-if [ "$plain" -eq 0 ]; then
-  MUSE_TAGS=${MUSE_TAGS:+$MUSE_TAGS,}stylelab,fontlab
-fi
-export MUSE_TAGS="${MUSE_TAGS:-}"
 
 # A fresh copy for every launch: the fixture vault is fixed test input, not a
 # note library to keep. Edits made in it are gone when the window opens again.

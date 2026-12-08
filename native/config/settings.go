@@ -34,6 +34,51 @@ type Preferences struct {
 	TabPreviewCard   *bool  `json:"tabPreviewCard,omitempty"`
 	Locale           string `json:"locale,omitempty"`
 	LocaleConfigured bool   `json:"localeConfigured,omitempty"`
+	// Font holds the app-wide type choices (the style lab writes them). Zero
+	// values mean "not chosen": the shipped platform chains and weights apply.
+	Font Font `json:"font"`
+}
+
+// FontChoice is one type slot's persisted choice. An empty Family keeps that
+// slot's platform font chain; a zero Weight keeps the shared typography's.
+type FontChoice struct {
+	Family string `json:"family,omitempty"`
+	Weight int    `json:"weight,omitempty"`
+}
+
+// Font is what each kind of text is drawn in. The slots mirror the reading
+// surfaces: the note body, the heading scale, code and inline code, and the
+// window chrome. The defaults are the zero values, so a profile that never
+// chose a face reads exactly like a build before the setting existed.
+type Font struct {
+	Document FontChoice `json:"document"`
+	Heading  FontChoice `json:"heading"`
+	Code     FontChoice `json:"code"`
+	Chrome   FontChoice `json:"chrome"`
+}
+
+// DefaultFont is the shipped type: nothing overridden.
+func DefaultFont() Font { return Font{} }
+
+// IsZero reports that no slot carries a choice.
+func (f Font) IsZero() bool { return f == Font{} }
+
+// NormalizeFont repairs weights that the writers never produce. Zero keeps
+// the typography's default; anything else must sit in the range a face
+// actually ships (the lab's cycle runs 300 to 800, headings step to 900).
+func NormalizeFont(f Font) Font {
+	f.Document.Weight = normalizeFontWeight(f.Document.Weight)
+	f.Heading.Weight = normalizeFontWeight(f.Heading.Weight)
+	f.Code.Weight = normalizeFontWeight(f.Code.Weight)
+	f.Chrome.Weight = normalizeFontWeight(f.Chrome.Weight)
+	return f
+}
+
+func normalizeFontWeight(w int) int {
+	if w <= 0 || w > 900 {
+		return 0
+	}
+	return w
 }
 
 // EditorSettings contains persisted editor options. Pointer booleans preserve
@@ -129,6 +174,7 @@ func NormalizePreferences(p Preferences) Preferences {
 	if p.WindowOpacity < 0.2 || p.WindowOpacity > 1 {
 		p.WindowOpacity = 0.7
 	}
+	p.Font = NormalizeFont(p.Font)
 	return p
 }
 

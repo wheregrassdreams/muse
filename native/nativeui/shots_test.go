@@ -4,7 +4,7 @@ package nativeui
 // change can be looked at beside the revision it came from instead of being
 // argued about from the description. It is inert without MUSE_SHOT_DIR, which
 // keeps it out of every ordinary test run; the tool that sets it lives in
-// scripts/shots.sh.
+// tools/shots/shots.sh.
 //
 // Every scene uses the same 1400×900 window, the same synthetic note, the same
 // throwaway vault and the same fixed theme, with reduced motion and the

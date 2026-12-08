@@ -3,10 +3,6 @@
 # keeps permission grants (files and folders, screen recording) across
 # rebuilds.
 set -eu
-# This branch is the style lab: the panel and the spacing guides live behind
-# the stylelab tag, so a dev run here carries it unless asked otherwise.
-MUSE_TAGS="${MUSE_TAGS-stylelab}"
-export MUSE_TAGS
 # This branch iterates on looks, not on the search engine: build without cgo and
 # take the pure-Go search backend, which keeps a rebuild to pure compilation.
 # The SDK stamp in common.sh is what gives the window macOS 27's chrome — only

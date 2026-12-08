@@ -15,7 +15,6 @@ import (
 	"muse/nativeui/workbench/framework/components/thumbnail"
 	"muse/nativeui/workbench/framework/dnd"
 	"muse/nativeui/workbench/framework/overflowfade"
-	"muse/stylelab"
 	"muse/theme"
 )
 
@@ -295,23 +294,13 @@ const (
 	minTrailing float32 = 8
 )
 
-// tabMinWidthFor is the pill's floor under the selected close treatment.
-func tabMinWidthFor() float32 {
-	if stylelab.TabClose() == stylelab.Hover {
-		return hoverTabMinWidth
-	}
-	return tabMinWidth
-}
+// tabMinWidthFor is the pill's floor under the shipped close treatment: the
+// resident close takes a slot in the pill's flow.
+func tabMinWidthFor() float32 { return tabMinWidth }
 
-// tabPadEndFor is the pill's trailing padding under the selected close
-// treatment: the resident close takes a slot, while the hover close floats
-// over the label's own trailing air.
-func tabPadEndFor() float32 {
-	if stylelab.TabClose() == stylelab.Hover {
-		return hoverTabPadEnd
-	}
-	return tabPadEnd
-}
+// tabPadEndFor is the pill's trailing padding under the shipped close
+// treatment: the resident close takes a slot.
+func tabPadEndFor() float32 { return tabPadEnd }
 
 // homeLabel names the Home button. The locale catalog has no key for it yet.
 const homeLabel = "Home"
@@ -1006,7 +995,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 	// paint. It belongs there rather than in this bar: a bar sibling paints
 	// before the card, and an overlay would paint over the page's content.
 	chosenLifted := dragged >= 0 && dragged < len(model.Tabs) && model.Tabs[dragged].Active
-	if stylelab.TabStyle() == stylelab.Joined && !chosenLifted && joined != nil && model.Join != nil {
+	if !chosenLifted && joined != nil && model.Join != nil {
 		j := model.Join
 		j.Pill, j.Clip, j.Room = joined.pill, joined.clip, viewport
 		j.Inset = joined.inset
@@ -1053,19 +1042,11 @@ func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
 	// One read for the strip: the treatment does not change between tabs in a
 	// frame, and the formula below must use the same one for every pill.
-	hover := stylelab.TabClose() == stylelab.Hover
 	for i, tab := range tabs {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
-		// as wide as a clean one.
-		w := measureText(c, tab.Title) + tabPadX + tabPadEndFor() + tabIcon
-		if hover {
-			// The close is not part of the pill: it lies over the title's
-			// trailing end while the pill is hovered, so a resting tab pays no
-			// width for a control that is not there.
-			w += tabInnerGap
-		} else {
-			w += 2*tabInnerGap + tabClose
-		}
+		// as wide as a clean one. The resident close takes its slot in the
+		// pill's flow.
+		w := measureText(c, tab.Title) + tabPadX + tabPadEndFor() + tabIcon + 2*tabInnerGap + tabClose
 		widths[i] = min(max(w, tabMinWidthFor()), tabMaxWidth)
 	}
 	return widths
@@ -1187,12 +1168,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// The joined paint belongs to the styles that sit on the bar: on the
 	// paper itself (Inline) the quiet grey pill is the chosen one in every
 	// paint, so the page surface would change what the layout means.
-	joined := tab.Active && !lifted && model.Style != Inline && stylelab.TabStyle() == stylelab.Joined
-	if stylelab.Enabled() {
-		// The overlay audits real edges, so the pill registers the box it is
-		// actually drawn at this frame rather than a token.
-		stylelab.RegisterBox(stylelab.Box{Group: stylelab.GroupTabs, Name: "pill " + tab.ID, Rect: b.Bounds()})
-	}
+	joined := false
 	// A press narrows the pill's paint, never its box: the strip's layout is
 	// the same whether a tab is being pressed or resting, so no neighbour
 	// moves while the finger is down.
@@ -1232,20 +1208,6 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	case tab.Active && joined:
 		// The page's own surface, so the tab and the card below are one piece.
 		bg = theme.Paper(dark)
-	case tab.Active && stylelab.TabStyle() == stylelab.Tinted:
-		// Dia tints the chosen tab with the page's own colour; we take the
-		// window accent, which is the colour the reader already reads as "this
-		// one". A wash, not a fill: the title stays the brightest thing.
-		bg = c.Theme().Accent.Alpha(0.22)
-	case tab.Active && stylelab.TabStyle() == stylelab.Glass:
-		// The Dia-style chosen tab: a translucent wash over the strip, a
-		// hairline that reads thinner than a pixel, and a soft lift. It is a
-		// pane of glass on the bar rather than a sheet of paper on it.
-		if dark {
-			bg = ui.RGBA(255, 255, 255, 0.10)
-		} else {
-			bg = ui.RGBA(0, 0, 0, 0.05)
-		}
 	case tab.Active:
 		bg = theme.Paper(dark)
 	case model.Style == Chrome:
@@ -1296,23 +1258,6 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			} else {
 				layer = layer.Bottom(0).Radius(radius...).Background(bg)
 			}
-			if tab.Active && stylelab.TabStyle() == stylelab.Tinted {
-				layer = layer.Border(1, c.Theme().Accent.Alpha(0.35)).
-					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
-			}
-			if tab.Active && stylelab.TabStyle() == stylelab.Glass {
-				// A hairline and a shadow do the thickness an opaque fill would:
-				// the border is a fraction of a DIP of ink, the shadow lifts the
-				// pane off the bar without drawing an edge. Softness is a wide,
-				// weak shadow and a border that barely carries ink.
-				if dark {
-					layer = layer.Border(1, ui.RGBA(255, 255, 255, 0.06)).
-						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.30))
-				} else {
-					layer = layer.Border(1, ui.RGBA(0, 0, 0, 0.04)).
-						Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.07))
-				}
-			}
 			if lifted {
 				// A pill in the hand wears the card's own outline and lift: the
 				// filled box alone would still read as a patch of the bar.
@@ -1337,8 +1282,6 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			iconTint := theme.SidebarIconQuiet(dark)
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
-			} else if stylelab.TabStyle() == stylelab.Glass || stylelab.TabStyle() == stylelab.Tinted || stylelab.TabStyle() == stylelab.Joined {
-				iconTint = theme.TabIconQuiet(dark)
 			}
 			thumbnail.Draw(c, thumbnail.Request{
 				Bitmap: tab.Thumbnail, Size: tabIcon, Tint: iconTint,
@@ -1350,37 +1293,8 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			switch {
 			case tab.Active, hovered:
 				title.TextColor(theme.SidebarText(dark))
-			case stylelab.TabStyle() == stylelab.Glass, stylelab.TabStyle() == stylelab.Tinted, stylelab.TabStyle() == stylelab.Joined:
-				// On a glass bar the dim step sits too far from the chosen tab:
-				// Dia keeps an unselected title readable and lets the pane do
-				// the marking. Half a step up, not a whole one.
-				title.TextColor(theme.SidebarTextQuiet(dark))
 			default:
 				title.TextColor(theme.SidebarIcon(dark))
-			}
-			if stylelab.TabClose() == stylelab.Hover {
-				// The trailing end dissolves instead of being cut, the way a
-				// scroll edge hands its content to the surface behind it. Only
-				// the last DIPs go: the close or the unsaved dot is what needs
-				// the quiet field, and the rest of the title keeps its ink.
-				titleWidth := width - tabPadX - tabPadEndFor() - tabIcon - tabInnerGap
-				if hovered || tab.Dirty {
-					title = overflowfade.ScrollEdge{
-						Edges:     overflowfade.Edges{Right: true},
-						Treatment: overflowfade.Dissolve,
-						Reach:     tabFadeReach,
-					}.Apply(title, ui.Rect{W: titleWidth, H: height})
-				}
-				switch {
-				case hovered:
-					// The close lies over the dissolved end: it takes no room,
-					// so nothing shifts, and the label does not lose a
-					// character.
-					hoverCloseButton(c, tab, dark, height, dispatch)
-				case tab.Dirty:
-					dirtyMark(c, dark, height)
-				}
-				return
 			}
 			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
@@ -1419,45 +1333,6 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 		}
 		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
 	})
-}
-
-// hoverCloseButton is the hover variant's close target. It exists only while
-// the pill is hovered, and it lies over the title rather than beside it: the
-// label's end has already dissolved into the pill, so the × lands on that
-// quiet field and no neighbour moves when it appears.
-func hoverCloseButton(c *ui.Context, tab Tab, dark bool, height float32, dispatch func(Action)) {
-	// The target sits the same distance from the pill's right edge as from its
-	// top and bottom, so it reads as held by the pill rather than pushed
-	// against one side.
-	inset := (height - tabClose) / 2
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Padding(0).Radius(tabClose / 2).
-		Absolute().Right(inset).Top(inset).
-		Label(closeLabel(tab.Title)).Tooltip(locales.CommonClose())
-	b.ZIndex(2)
-	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
-	}
-	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
-	b.Children(func() {
-		tint := theme.SidebarIconQuiet(dark)
-		if b.Hovered() {
-			tint = theme.SidebarIcon(dark)
-		}
-		ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
-	})
-}
-
-// dirtyMark is the unsaved marker on a tab at rest in the hover variant. It is
-// the only thing a resting pill spends room on, and only when there is
-// something to say; the close takes its place while the pointer is in the
-// pill.
-func dirtyMark(c *ui.Context, dark bool, height float32) {
-	// The dot keeps the ×'s centre, so the two never look like different
-	// targets in the same place.
-	inset := (height - tabDot) / 2
-	ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).
-		Background(theme.SidebarIconQuiet(dark)).
-		Absolute().Right(inset).Top(inset).ZIndex(2)
 }
 
 // closeLabel keeps each close button addressable by its tab's title.
