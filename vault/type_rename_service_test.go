@@ -10,18 +10,18 @@ import (
 	"strings"
 	"testing"
 
-	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	documenttypes "github.com/wheregrassdreams/tarn/document/types"
 	vaultmigration "github.com/wheregrassdreams/tarn/vault/migration"
 )
 
 type fakeVault struct {
 	paths []string
-	docs  map[string]vaultindex.Document
+	docs  map[string]Document
 }
 
 func (v fakeVault) Paths() []string { return append([]string(nil), v.paths...) }
 
-func (v fakeVault) Document(path string) (vaultindex.Document, bool) {
+func (v fakeVault) Document(path string) (Document, bool) {
 	doc, ok := v.docs[path]
 	return doc, ok
 }
@@ -40,9 +40,9 @@ func newAdapter(t *testing.T, files map[string]string, types map[string]string) 
 		}
 		paths = append(paths, name)
 	}
-	docs := make(map[string]vaultindex.Document, len(types))
+	docs := make(map[string]Document, len(types))
 	for path, typ := range types {
-		docs[path] = vaultindex.Document{Path: path, Type: typ}
+		docs[path] = Document{Path: path, Type: documenttypes.NoteType(typ)}
 	}
 	svc, err := NewTypeRenameService(TypeRenameOptions{Root: root, Vault: fakeVault{paths: paths, docs: docs}})
 	if err != nil {
@@ -213,9 +213,9 @@ func TestAdapterWriteFailureRollsBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	docs := map[string]vaultindex.Document{}
+	docs := map[string]Document{}
 	for path, typ := range types {
-		docs[path] = vaultindex.Document{Path: path, Type: typ}
+		docs[path] = Document{Path: path, Type: documenttypes.NoteType(typ)}
 	}
 	svc, err := NewTypeRenameService(TypeRenameOptions{Root: root, Vault: fakeVault{paths: []string{"a.md", "b.md"}, docs: docs},
 		Write: func(path string, data []byte) error {

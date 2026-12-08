@@ -17,10 +17,10 @@ type IndexPort interface {
 	Rebuild() error
 	Revision() uint64
 	Update(path string) error
-	ParseSnapshot(path, source string) (vaultindex.Document, error)
-	ApplySnapshot(vaultindex.Document)
+	ParseSnapshot(path, source string) (vaultindex.Record, error)
+	ApplySnapshot(vaultindex.Record)
 	Remove(path string)
-	Document(path string) (vaultindex.Document, bool)
+	Document(path string) (vaultindex.Record, bool)
 	NoteContent(path string) (title, source string, ok bool)
 	SearchDocuments() []search.Doc
 	LinkSnapshot() []vaultlinks.Document
@@ -108,7 +108,7 @@ type Result struct {
 	Literal  bool
 	Changed  []string
 	Full     bool
-	Document *vaultindex.Document
+	Document *vaultindex.Record
 	Err      error
 	Elapsed  time.Duration
 	Snapshot Snapshot

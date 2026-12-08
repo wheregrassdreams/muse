@@ -34,9 +34,9 @@ func (e *saveActionsEditing) Relocate(path string, revision document.Revision, s
 	e.snapshot.Path, e.snapshot.Revision, e.snapshot.DiskSource = path, revision, source
 	return nil
 }
-func (*saveActionsEditing) DeferExternal(document.Note) bool { return false }
-func (*saveActionsEditing) TakeDeferredExternal() (document.Note, bool) {
-	return document.Note{}, false
+func (*saveActionsEditing) DeferExternal(document.Record) bool { return false }
+func (*saveActionsEditing) TakeDeferredExternal() (document.Record, bool) {
+	return document.Record{}, false
 }
 func (*saveActionsEditing) ReplaceUser(string) error       { return nil }
 func (*saveActionsEditing) ReplaceSystem(string) error     { return nil }

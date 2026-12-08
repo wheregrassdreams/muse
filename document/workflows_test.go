@@ -16,7 +16,7 @@ type workflowEditing struct {
 	draftKeys   []string
 	deleted     []string
 	conflict    string
-	external    Note
+	external    Record
 	hasExternal bool
 	completed   SaveResult
 	committed   bool
@@ -56,13 +56,13 @@ func (e *workflowEditing) Relocate(path string, revision Revision, source string
 	e.state.Generation++
 	return nil
 }
-func (e *workflowEditing) DeferExternal(note Note) bool {
+func (e *workflowEditing) DeferExternal(note Record) bool {
 	e.external, e.hasExternal = note, true
 	return true
 }
-func (e *workflowEditing) TakeDeferredExternal() (Note, bool) {
+func (e *workflowEditing) TakeDeferredExternal() (Record, bool) {
 	note, ok := e.external, e.hasExternal
-	e.external, e.hasExternal = Note{}, false
+	e.external, e.hasExternal = Record{}, false
 	return note, ok
 }
 func (e *workflowEditing) ReplaceUser(source string) error {
@@ -152,7 +152,7 @@ func TestDiscardReportsAlreadyCommittedCurrentBufferAsSaved(t *testing.T) {
 		state:    SessionState{Generation: 5, DraftKey: path},
 		completed: SaveResult{
 			Request: SaveRequest{Path: path, Source: source},
-			Note:    NewNote(path, source, RevisionOf(source)),
+			Note:    NewRecord(path, source, RevisionOf(source)),
 		},
 		committed: true,
 	}
@@ -213,11 +213,11 @@ func TestDiscardTransitionClearsRecoveryAndPersistenceState(t *testing.T) {
 }
 
 type workflowReadRepository struct {
-	note Note
+	note Record
 	err  error
 }
 
-func (r workflowReadRepository) Read(string) (Note, error) { return r.note, r.err }
+func (r workflowReadRepository) Read(string) (Record, error) { return r.note, r.err }
 func (r workflowReadRepository) Save(string, string, Revision) (Revision, error) {
 	return "", nil
 }
@@ -228,7 +228,7 @@ func TestReconcileCurrentRereadsRepositoryAndMarksMissing(t *testing.T) {
 	editing := &workflowEditing{snapshot: EditingSnapshot{Path: path, BaseSource: "old", Source: "old", DiskSource: "old"}}
 	workflow := SessionWorkflows{
 		Editing:    editing,
-		Repository: workflowReadRepository{note: NewNote(path, "new on disk", RevisionOf("new on disk"))},
+		Repository: workflowReadRepository{note: NewRecord(path, "new on disk", RevisionOf("new on disk"))},
 		Replace: func(path, source string, dirty bool) error {
 			editing.snapshot.Path = path
 			editing.snapshot.Source, editing.snapshot.DiskSource = source, source

@@ -25,5 +25,5 @@ func (p workflowEditingPort) Snapshot() document.EditingSnapshot {
 }
 
 func (p workflowEditingPort) Relocate(path string, revision document.Revision, source string) error {
-	return p.Commands.Relocate(document.NewNote(path, source, revision))
+	return p.Commands.Relocate(document.NewRecord(path, source, revision))
 }

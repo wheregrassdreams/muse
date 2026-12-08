@@ -1,8 +1,8 @@
 // Package library derives a collection-first projection of a vault: notes,
 // the four system collections, and one collection per top-level folder.
 //
-// It deliberately depends only on stdlib and the vault index contract so that
-// it stays a pure, cache-friendly model. UI packages localise labels and render
+// It deliberately depends only on stdlib and the vault contract so that it
+// stays a pure, cache-friendly model. UI packages localise labels and render
 // the returned values; this package never imports the app or MyGo UI.
 package library
 
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	"github.com/wheregrassdreams/tarn/vault"
 )
 
 // Kind identifies the shape of a collection.
@@ -98,10 +98,10 @@ type Snapshot struct {
 }
 
 // VaultPort is the narrow vault capability the library model needs. Paths
-// returns vault-relative slash paths and Document returns indexed documents.
+// returns vault-relative slash paths and Document returns public entities.
 type VaultPort interface {
 	Paths() []string
-	Document(path string) (vaultindex.Document, bool)
+	Document(path string) (vault.Document, bool)
 }
 
 // Build projects a vault into notes and collections. Only Markdown paths are
@@ -131,10 +131,10 @@ func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
 		snapshot.Notes = append(snapshot.Notes, Note{
 			Path:     p,
 			Title:    doc.Title,
-			Body:     stripFrontmatter(doc.Source),
+			Body:     doc.Body(),
 			Folder:   topFolder(p),
-			Type:     doc.Type,
-			Tags:     append([]string(nil), doc.Tags...),
+			Type:     string(doc.Type),
+			Tags:     doc.Properties.List("tags"),
 			Archived: doc.Archived,
 		})
 	}
@@ -307,33 +307,4 @@ func lessFolder(a, b string) bool {
 		return x < y
 	}
 	return a < b
-}
-
-// stripFrontmatter removes one leading YAML frontmatter block. The remaining
-// body is preserved byte for byte; malformed or unterminated frontmatter is
-// left untouched.
-func stripFrontmatter(source string) string {
-	if !strings.HasPrefix(source, "---\n") && !strings.HasPrefix(source, "---\r\n") {
-		return source
-	}
-	for at := strings.IndexByte(source, '\n') + 1; at < len(source); {
-		end := strings.IndexByte(source[at:], '\n')
-		if end < 0 {
-			end = len(source)
-		} else {
-			end += at
-		}
-		line := strings.TrimSpace(strings.TrimSuffix(source[at:end], "\r"))
-		if line == "---" || line == "..." {
-			if end < len(source) {
-				return source[end+1:]
-			}
-			return ""
-		}
-		if end == len(source) {
-			break
-		}
-		at = end + 1
-	}
-	return source
 }

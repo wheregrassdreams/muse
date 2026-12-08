@@ -19,9 +19,9 @@ import (
 	"github.com/wheregrassdreams/tarn/vault/links"
 )
 
-// Document is an indexed Markdown file. Source and SearchText are snapshots;
+// Record is an indexed Markdown file. Source and SearchText are snapshots;
 // callers must treat their contents as immutable.
-type Document struct {
+type Record struct {
 	Path, Title, Source, SearchText string
 	// BodyStart is the first byte after the frontmatter (0 when there is
 	// none). SearchText keeps source offsets, so a hit before it is not body.
@@ -29,6 +29,9 @@ type Document struct {
 	Revision                   document.Revision
 	Type, CreatedAt, UpdatedAt string
 	Aliases, Tags              []string
+	// Properties is the parsed frontmatter property projection. Parsing
+	// happens once at index time; consumers never re-read YAML.
+	Properties document.PropertySet
 	// Archived reports a frontmatter `archived` (or legacy `archive`) field
 	// whose value is an explicit truthy scalar.
 	Archived bool
@@ -40,7 +43,7 @@ type Document struct {
 // Metadata returns the stable document value projection used by search and
 // other consumers. The index keeps these fields in its compact flat storage
 // representation to avoid an extra object per indexed note.
-func (d *Document) Metadata() types.Metadata {
+func (d *Record) Metadata() types.Metadata {
 	if d == nil {
 		return types.Metadata{}
 	}
@@ -61,7 +64,7 @@ type Index struct {
 	pathsMu  sync.Mutex
 	source   Source
 	root     string
-	docs     map[string]*Document
+	docs     map[string]*Record
 	paths    []string
 	revision uint64
 }
@@ -88,7 +91,7 @@ func (i *Index) pathsLocked() []string {
 }
 
 // New creates an index backed by a read-only file source.
-func New(source Source) *Index { return &Index{source: source, docs: make(map[string]*Document)} }
+func New(source Source) *Index { return &Index{source: source, docs: make(map[string]*Record)} }
 
 // Rebuild inventories Markdown recursively, independently of any UI tree.
 // Hidden directories and symlinked directories are skipped.
@@ -100,7 +103,7 @@ func (i *Index) Rebuild() error {
 	if err != nil {
 		return err
 	}
-	next := make(map[string]*Document)
+	next := make(map[string]*Record)
 	err = i.source.Walk(func(entry Entry) error {
 		rel, err := validateEntryPath(entry.Path)
 		if err != nil {
@@ -169,24 +172,24 @@ func (i *Index) Update(path string) error {
 }
 
 // ParseSnapshot parses source without reading or changing the Markdown file.
-func (i *Index) ParseSnapshot(path, source string) (Document, error) {
+func (i *Index) ParseSnapshot(path, source string) (Record, error) {
 	_, rel, err := i.workspacePath(path)
 	if err != nil {
-		return Document{}, err
+		return Record{}, err
 	}
 	if !isMarkdown(rel) {
-		return Document{}, fmt.Errorf("vault/index: unsupported file type: %s", rel)
+		return Record{}, fmt.Errorf("vault/index: unsupported file type: %s", rel)
 	}
 	return *parseDocument(rel, source), nil
 }
 
 // ApplySnapshot replaces one document with a parsed source snapshot. Callers
 // should pass confirmed disk content; editor buffers belong in query overlays.
-func (i *Index) ApplySnapshot(d Document) {
+func (i *Index) ApplySnapshot(d Record) {
 	copy := cloneDocument(d)
 	i.mu.Lock()
 	if i.docs == nil {
-		i.docs = make(map[string]*Document)
+		i.docs = make(map[string]*Record)
 	}
 	previous := i.docs[copy.Path]
 	if copy.Revision == "" && previous != nil && previous.Source == copy.Source {
@@ -205,7 +208,7 @@ func (i *Index) ApplySnapshot(d Document) {
 // Revision returns the index-owned snapshot revision. It advances whenever
 // Rebuild replaces the workspace snapshot, ApplySnapshot changes a document,
 // or Remove deletes at least one document. Applying a byte-for-byte identical
-// parsed Document is a no-op and does not advance the revision.
+// parsed Record is a no-op and does not advance the revision.
 func (i *Index) Revision() uint64 {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
@@ -238,35 +241,36 @@ func (i *Index) NoteContent(path string) (title, source string, ok bool) {
 }
 
 // Snapshot returns copies of all indexed documents in path order.
-func (i *Index) Snapshot() []Document {
+func (i *Index) Snapshot() []Record {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
 	paths := i.pathsLocked()
-	out := make([]Document, 0, len(paths))
+	out := make([]Record, 0, len(paths))
 	for _, path := range paths {
 		out = append(out, cloneDocument(*i.docs[path]))
 	}
 	return out
 }
 
-// Document returns a copy of one indexed document.
-func (i *Index) Document(path string) (Document, bool) {
+// Document returns a copy of one indexed record.
+func (i *Index) Document(path string) (Record, bool) {
 	_, rel, err := i.workspacePath(path)
 	if err != nil {
-		return Document{}, false
+		return Record{}, false
 	}
 	i.mu.RLock()
 	d, ok := i.docs[rel]
 	if !ok {
 		i.mu.RUnlock()
-		return Document{}, false
+		return Record{}, false
 	}
 	copy := cloneDocument(*d)
 	i.mu.RUnlock()
 	return copy, true
 }
 
-func cloneDocument(d Document) Document {
+func cloneDocument(d Record) Record {
+	d.Properties = d.Properties.Clone()
 	d.Aliases = append([]string(nil), d.Aliases...)
 	d.Tags = append([]string(nil), d.Tags...)
 	d.Headings = append([]links.Heading(nil), d.Headings...)
@@ -425,7 +429,7 @@ func (i *Index) workspacePath(path string) (string, string, error) {
 	}
 	return abs, filepath.ToSlash(rel), nil
 }
-func sortedPaths(m map[string]*Document) []string {
+func sortedPaths(m map[string]*Record) []string {
 	p := make([]string, 0, len(m))
 	for k := range m {
 		p = append(p, k)

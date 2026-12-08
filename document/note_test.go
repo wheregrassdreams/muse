@@ -6,7 +6,7 @@ import (
 
 func TestNoteRevisionTracksSourceAndMetadataDoesNotAliasInput(t *testing.T) {
 	source := "---\ntype: research\ntags: [work]\n---\nfirst"
-	note := NewNote("notes/work.md", source, "disk-r1")
+	note := NewRecord("notes/work.md", source, "disk-r1")
 	initial := note.Revision
 	if note.Metadata.Tags[0] != "work" {
 		t.Fatalf("metadata was not parsed from source: %#v", note.Metadata.Tags)
@@ -21,7 +21,7 @@ func TestNoteRevisionTracksSourceAndMetadataDoesNotAliasInput(t *testing.T) {
 }
 
 func TestNoteUsesPathAsCurrentIdentity(t *testing.T) {
-	note := NewNote("", "draft", "")
+	note := NewRecord("", "draft", "")
 	if note.Path != "" || note.Source != "draft" {
 		t.Fatalf("untitled note = %#v", note)
 	}

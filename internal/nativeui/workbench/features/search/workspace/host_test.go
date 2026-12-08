@@ -24,9 +24,9 @@ func (p *hostPort) Query(input domainsearch.QueryInput) (uint64, error) {
 func (p *hostPort) ResolveHitPath(path string) (string, error) { return "/vault/" + path, nil }
 func (p *hostPort) Refresh(string) error                       { return nil }
 
-type hostRepository struct{ note document.Note }
+type hostRepository struct{ note document.Record }
 
-func (r hostRepository) Read(string) (document.Note, error) { return r.note, nil }
+func (r hostRepository) Read(string) (document.Record, error) { return r.note, nil }
 func (r hostRepository) Save(string, string, document.Revision) (document.Revision, error) {
 	return "", nil
 }
@@ -101,7 +101,7 @@ func TestHostStaleNavigationReturnsRequeryThenTypedIntent(t *testing.T) {
 	host := NewHost(nil)
 	input := InputSnapshot{Query: "needle", ActivePath: "/vault/current.md", ActiveRevision: "active", ActiveSource: "large document source"}
 	hit := domainsearch.Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old")), Start: 2, End: 7}
-	repo := hostRepository{note: document.NewNote("/vault/notes/a.md", "new", document.RevisionOf("new"))}
+	repo := hostRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}
 	stale := host.Navigate(port, repo, input, hit, input.ActivePath, document.Revision("active"), now)
 	if stale.Kind != OutcomeResultsUpdated {
 		t.Fatalf("stale navigation outcome=%+v", stale)

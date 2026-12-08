@@ -367,13 +367,14 @@ func (s *Session) CloseLinks() error {
 	return nil
 }
 
-// Document returns a detached index projection for one vault-relative path.
-func (s *Session) Document(path string) (vaultindex.Document, bool) {
+// Document returns the detached public entity for one vault-relative path.
+// The index record stays internal: this method owns the projection boundary.
+func (s *Session) Document(path string) (Document, bool) {
 	if s == nil {
-		return vaultindex.Document{}, false
+		return Document{}, false
 	}
 	if !s.beginOperation() {
-		return vaultindex.Document{}, false
+		return Document{}, false
 	}
 	defer s.endOperation()
 	s.mu.RLock()
@@ -381,13 +382,13 @@ func (s *Session) Document(path string) (vaultindex.Document, bool) {
 	closed := s.closed
 	s.mu.RUnlock()
 	if closed || index == nil {
-		return vaultindex.Document{}, false
+		return Document{}, false
 	}
-	doc, ok := index.Document(path)
+	record, ok := index.Document(path)
 	if !ok {
-		return vaultindex.Document{}, false
+		return Document{}, false
 	}
-	return cloneIndexDocument(doc), true
+	return documentFromRecord(record), true
 }
 
 // NoteContent returns the title and source snapshot for a vault-relative note.
@@ -478,7 +479,7 @@ func (s *Session) WikiSuggestions() []vaultlinks.Suggestion {
 		if !ok {
 			continue
 		}
-		documents = append(documents, vaultlinks.Document{Path: rel, Title: doc.Title, Aliases: doc.Metadata().Aliases})
+		documents = append(documents, vaultlinks.Document{Path: rel, Title: doc.Title, Aliases: doc.Properties.List("aliases")})
 	}
 	items := vaultlinks.WikiSuggestions(documents, s.ImagePaths())
 	s.mu.Lock()
@@ -1210,7 +1211,8 @@ func cloneHits(in []search.Hit) []search.Hit { return append([]search.Hit(nil), 
 
 func cloneLinks(in []vaultlinks.Link) []vaultlinks.Link { return append([]vaultlinks.Link(nil), in...) }
 
-func cloneIndexDocument(in vaultindex.Document) vaultindex.Document {
+func cloneIndexDocument(in vaultindex.Record) vaultindex.Record {
+	in.Properties = in.Properties.Clone()
 	in.Aliases = append([]string(nil), in.Aliases...)
 	in.Tags = append([]string(nil), in.Tags...)
 	in.Headings = append([]vaultlinks.Heading(nil), in.Headings...)
@@ -1219,7 +1221,7 @@ func cloneIndexDocument(in vaultindex.Document) vaultindex.Document {
 	return in
 }
 
-func searchDocument(doc vaultindex.Document) search.Doc {
+func searchDocument(doc vaultindex.Record) search.Doc {
 	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata()}
 }
 

@@ -5,23 +5,31 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
+	"github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/vault"
 )
 
 type fakeVault struct {
 	paths []string
-	docs  map[string]vaultindex.Document
+	docs  map[string]vault.Document
 }
 
 func (f *fakeVault) Paths() []string { return f.paths }
 
-func (f *fakeVault) Document(path string) (vaultindex.Document, bool) {
+func (f *fakeVault) Document(path string) (vault.Document, bool) {
 	doc, ok := f.docs[path]
 	return doc, ok
 }
 
-func note(title, source, typ string) vaultindex.Document {
-	return vaultindex.Document{Title: title, Source: source, Type: typ}
+// note builds the projected entity the library consumes: Source is already the
+// body, and tags live in the property set exactly as the vault session
+// projects them.
+func note(title, source, typ string, tags ...string) vault.Document {
+	doc := vault.Document{Title: title, Source: source, Type: types.NoteType(typ)}
+	if len(tags) > 0 {
+		doc.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: append([]string(nil), tags...)})
+	}
+	return doc
 }
 
 func testVault() *fakeVault {
@@ -42,41 +50,41 @@ func testVault() *fakeVault {
 			"photo.png",
 			"",
 		},
-		docs: map[string]vaultindex.Document{
+		docs: map[string]vault.Document{
 			"Inbox.md": note("Inbox", "# Inbox\nRoot body\n", "note"),
 			"Zeta.md": {
-				Title:    "Zeta",
-				Source:   "---\ntype: note\ntags: [old, done]\narchived: true\n---\n# Zeta\nArchived body\n",
-				Type:     "note",
-				Tags:     []string{"old", "done"},
-				Archived: true,
+				Title:      "Zeta",
+				Source:     "# Zeta\nArchived body\n",
+				Type:       types.DefaultNoteType,
+				Properties: tagsProperty("old", "done"),
+				Archived:   true,
 			},
 			"Notes.MD": note("Notes With Caps", "# Notes With Caps\nUppercase extension\n", "note"),
 			"Projects/Alpha.md": {
-				Title:  "Alpha",
-				Source: "---\ntitle: Alpha\ntype: project\ntags:\n  - work\n  - urgent\narchived: false\n---\n# Alpha\nAlpha body\n",
-				Type:   "project",
-				Tags:   []string{"work", "urgent"},
+				Title:      "Alpha",
+				Source:     "# Alpha\nAlpha body\n",
+				Type:       "project",
+				Properties: tagsProperty("work", "urgent"),
 			},
-			"Projects/Beta.md": note("beta project", "---\ntype: project\n---\n# beta project\nBeta body\n", "project"),
+			"Projects/Beta.md": note("beta project", "# beta project\nBeta body\n", "project"),
 			"Projects/Gamma.md": {
 				Title:    "Gamma",
-				Source:   "---\narchive: true\n---\n# Gamma\nGamma body\n",
-				Type:     "note",
+				Source:   "# Gamma\nGamma body\n",
+				Type:     types.DefaultNoteType,
 				Archived: true,
 			},
-			"Projects/Sub/Deep.md": note("Deep", "---\ntype: note\n---\n# Deep\nDeep body\n", "note"),
+			"Projects/Sub/Deep.md": note("Deep", "# Deep\nDeep body\n", "note"),
 			"Journal/Trip.md":      note("Trip Notes", "# Trip Notes\nTrip body\n", "note"),
 			"Journal/Old.md": {
 				Title:    "Old Journal",
-				Source:   "---\narchived: 1\n---\n# Old Journal\nOld body\n",
-				Type:     "note",
+				Source:   "# Old Journal\nOld body\n",
+				Type:     types.DefaultNoteType,
 				Archived: true,
 			},
 			"ArchiveOnly/Solo.md": {
 				Title:    "Solo",
-				Source:   "---\narchived: yes\n---\n# Solo\nSolo body\n",
-				Type:     "note",
+				Source:   "# Solo\nSolo body\n",
+				Type:     types.DefaultNoteType,
 				Archived: true,
 			},
 		},
@@ -202,7 +210,7 @@ func TestBuildProjection(t *testing.T) {
 
 	// Build copies tags; later mutations of the vault must not leak in.
 	doc := vault.docs["Projects/Alpha.md"]
-	doc.Tags[0] = "mutated"
+	doc.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: []string{"mutated", "urgent"}})
 	vault.docs["Projects/Alpha.md"] = doc
 	if tags := findNote(t, snapshot, "Projects/Alpha.md").Tags; tags[0] != "work" {
 		t.Fatalf("snapshot tags aliased vault tags: %#v", tags)
@@ -215,7 +223,7 @@ func TestBuildKeepsNonASCIITypeLabelsIntact(t *testing.T) {
 	const long = "项目计划记录与统计报告汇编归档资料长期保存"
 	vault := &fakeVault{
 		paths: []string{"record.md", "stats.md", "plan.md"},
-		docs: map[string]vaultindex.Document{
+		docs: map[string]vault.Document{
 			"record.md": note("Record", "---\ntype: 记录\n---\n", "记录"),
 			"stats.md":  note("Stats", "---\ntype: 统计\n---\n", "统计"),
 			"plan.md":   note("Plan", "---\ntype: "+long+"\n---\n", long),
@@ -278,7 +286,7 @@ func TestCollectionHelpers(t *testing.T) {
 func TestBuildSortsTitlesCaseInsensitivelyThenByPath(t *testing.T) {
 	vault := &fakeVault{
 		paths: []string{"b.md", "a.md", "c.md"},
-		docs: map[string]vaultindex.Document{
+		docs: map[string]vault.Document{
 			"a.md": note("Same", "# Same\n", "note"),
 			"b.md": note("same", "---\ntype: note\n---\n# Same\n", "note"),
 			"c.md": note("Alpha", "# Alpha\n", "note"),
@@ -306,24 +314,8 @@ func TestBuildWithoutVault(t *testing.T) {
 	}
 }
 
-func TestStripFrontmatter(t *testing.T) {
-	tests := []struct {
-		name, source, want string
-	}{
-		{"no frontmatter", "# Note\nBody\n", "# Note\nBody\n"},
-		{"block removed", "---\ntitle: x\ntags: [a]\n---\nBody\n", "Body\n"},
-		{"crlf block removed", "---\r\ntitle: x\r\n---\r\nBody\r\n", "Body\r\n"},
-		{"dots terminator", "---\ntitle: x\n...\nBody\n", "Body\n"},
-		{"empty block", "---\n---\nBody\n", "Body\n"},
-		{"no trailing newline", "---\ntitle: x\n---", ""},
-		{"unterminated", "---\ntitle: x\nBody\n", "---\ntitle: x\nBody\n"},
-		{"leading blank line", "\n---\ntitle: x\n---\nBody\n", "\n---\ntitle: x\n---\nBody\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := stripFrontmatter(tt.source); got != tt.want {
-				t.Fatalf("stripFrontmatter(%q) = %q, want %q", tt.source, got, tt.want)
-			}
-		})
-	}
+func tagsProperty(tags ...string) types.PropertySet {
+	var set types.PropertySet
+	set.Set(types.Property{Key: "tags", Kind: types.KindList, List: append([]string(nil), tags...)})
+	return set
 }

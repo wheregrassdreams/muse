@@ -49,17 +49,17 @@ var _ document.HistoryRepository = (*DocumentStore)(nil)
 func NewDocumentStore(dir string) *DocumentStore { return &DocumentStore{dir: dir} }
 
 // Read returns a document and its current on-disk revision.
-func (s *DocumentStore) Read(path string) (document.Note, error) {
+func (s *DocumentStore) Read(path string) (document.Record, error) {
 	full, err := filepath.Abs(filepath.Clean(path))
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	data, err := os.ReadFile(full)
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	text := string(data)
-	return document.NewNote(path, text, document.RevisionOf(text)), nil
+	return document.NewRecord(path, text, document.RevisionOf(text)), nil
 }
 
 // Save atomically writes text only if the current disk revision equals
@@ -210,25 +210,25 @@ func (s *DocumentStore) ListHistory(path string) ([]document.HistoryEntry, error
 }
 
 // ReadHistory reads a saved version by original path and history ID.
-func (s *DocumentStore) ReadHistory(path, id string) (document.Note, error) {
+func (s *DocumentStore) ReadHistory(path, id string) (document.Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !validID(id) {
-		return document.Note{}, os.ErrNotExist
+		return document.Record{}, os.ErrNotExist
 	}
 	dir, canonical, err := s.historyDir(path)
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	var item historyRecord
 	err = readJSON(filepath.Join(dir, id+".json"), &item)
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	if item.ID != id || documentStoreCanonicalPath(item.Path) != canonical || revisionOf(item.Text) != item.Revision {
-		return document.Note{}, errors.New("invalid history record")
+		return document.Record{}, errors.New("invalid history record")
 	}
-	return document.NewNote(item.Path, item.Text, document.Revision(item.Revision)), nil
+	return document.NewRecord(item.Path, item.Text, document.Revision(item.Revision)), nil
 }
 
 // DeleteHistory removes one saved version. A missing ID returns os.ErrNotExist.

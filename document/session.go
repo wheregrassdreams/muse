@@ -47,7 +47,7 @@ type SessionState struct {
 	Saving           bool
 	InFlight         SaveRequest
 	HasInFlight      bool
-	DeferredExternal Note
+	DeferredExternal Record
 	HasDeferred      bool
 	DraftKey         string
 	ConflictPath     string
@@ -64,7 +64,7 @@ type SaveRequest struct {
 
 type SaveResult struct {
 	Request SaveRequest
-	Note    Note
+	Note    Record
 	Err     error
 }
 
@@ -118,7 +118,7 @@ func (s *Session) Snapshot() SessionState {
 // DeferExternal retains the newest disk observation while a save is in
 // flight. The workflow applies it only after the exact submitted write has
 // been acknowledged or rejected.
-func (s *Session) DeferExternal(note Note) bool {
+func (s *Session) DeferExternal(note Record) bool {
 	if s == nil || note.Path == "" {
 		return false
 	}
@@ -139,17 +139,17 @@ func (s *Session) DeferExternal(note Note) bool {
 }
 
 // TakeDeferredExternal returns a disk observation once no save is in flight.
-func (s *Session) TakeDeferredExternal() (Note, bool) {
+func (s *Session) TakeDeferredExternal() (Record, bool) {
 	if s == nil {
-		return Note{}, false
+		return Record{}, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || s.state.Saving || !s.state.HasDeferred {
-		return Note{}, false
+		return Record{}, false
 	}
 	note := s.state.DeferredExternal
-	s.state.DeferredExternal = Note{}
+	s.state.DeferredExternal = Record{}
 	s.state.HasDeferred = false
 	return note, true
 }
@@ -172,7 +172,7 @@ func (s *Session) Close() {
 	s.state.Saving = false
 	s.state.InFlight = SaveRequest{}
 	s.state.HasInFlight = false
-	s.state.DeferredExternal = Note{}
+	s.state.DeferredExternal = Record{}
 	s.state.HasDeferred = false
 	s.state.AutosaveDue = time.Time{}
 	s.state.MetadataDue = time.Time{}
@@ -211,7 +211,7 @@ func (s *Session) StartSave(request SaveRequest) {
 }
 
 // Load reads a durable note through the configured repository.
-func (s *Session) Load(path string) (Note, error) {
+func (s *Session) Load(path string) (Record, error) {
 	if s == nil {
 		return Read(nil, path)
 	}
@@ -221,9 +221,9 @@ func (s *Session) Load(path string) (Note, error) {
 // Read performs a read-only document request through the configured
 // repository. It is also used by presentation actions that must inspect disk
 // state before deciding whether to replace or merge an open buffer.
-func Read(repository Repository, path string) (Note, error) {
+func Read(repository Repository, path string) (Record, error) {
 	if repository == nil {
-		return Note{}, errors.New("document repository is not configured")
+		return Record{}, errors.New("document repository is not configured")
 	}
 	return repository.Read(path)
 }
@@ -289,9 +289,9 @@ func (s *Session) ListHistory(path string) ([]HistoryEntry, error) {
 	return s.history.ListHistory(path)
 }
 
-func (s *Session) ReadHistory(path, id string) (Note, error) {
+func (s *Session) ReadHistory(path, id string) (Record, error) {
 	if s == nil || s.history == nil {
-		return Note{}, errors.New("document history repository is not configured")
+		return Record{}, errors.New("document history repository is not configured")
 	}
 	return s.history.ReadHistory(path, id)
 }
@@ -309,7 +309,7 @@ func (s *Session) Open(path, source string) {
 	s.state.Saving = false
 	s.state.InFlight = SaveRequest{}
 	s.state.HasInFlight = false
-	s.state.DeferredExternal = Note{}
+	s.state.DeferredExternal = Record{}
 	s.state.HasDeferred = false
 	if path == "" {
 		s.state.DraftKey = newDraftKey()
@@ -420,7 +420,7 @@ func (s *Session) Save(request SaveRequest) SaveResult {
 	if s.token.Load() != request.Generation {
 		return SaveResult{Request: request}
 	}
-	var note Note
+	var note Record
 	var err error
 	if request.Path != "" && !request.Conflict {
 		note, err = s.saver.Save(request.Key, request.Path, request.Source, request.Expected)
@@ -453,7 +453,7 @@ func (s *Session) InvalidatePendingSave(draftKey string) (SaveResult, bool, erro
 	s.state.Saving = false
 	s.state.InFlight = SaveRequest{}
 	s.state.HasInFlight = false
-	s.state.DeferredExternal = Note{}
+	s.state.DeferredExternal = Record{}
 	s.state.HasDeferred = false
 	s.state.AutosaveDue = time.Time{}
 	s.state.MetadataDue = time.Time{}
@@ -469,12 +469,12 @@ func (s *Session) InvalidatePendingSave(draftKey string) (SaveResult, bool, erro
 }
 
 // SaveNow serializes an explicit save with any autosave already in flight.
-func (s *Session) SaveNow(key, path, source string, expected Revision) (Note, error) {
+func (s *Session) SaveNow(key, path, source string, expected Revision) (Record, error) {
 	if s == nil || s.saver == nil {
-		return Note{}, errors.New("document saver is not configured")
+		return Record{}, errors.New("document saver is not configured")
 	}
 	if key != "" && s.recovery == nil {
-		return Note{}, errors.New("document recovery repository is not configured")
+		return Record{}, errors.New("document recovery repository is not configured")
 	}
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
@@ -482,7 +482,7 @@ func (s *Session) SaveNow(key, path, source string, expected Revision) (Note, er
 	closed := s.closed
 	s.mu.Unlock()
 	if closed {
-		return Note{}, errors.New("document session is closed")
+		return Record{}, errors.New("document session is closed")
 	}
 	note, err := s.saver.Save(key, path, source, expected)
 	if errors.Is(err, ErrConflict) {

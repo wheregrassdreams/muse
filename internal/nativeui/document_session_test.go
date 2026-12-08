@@ -48,10 +48,10 @@ func openTestDocument(t *testing.T, a *App, path string) {
 }
 
 func openTestSource(t *testing.T, a *App, source string) {
-	openTestNote(t, a, document.NewNote("", source, document.RevisionOf(source)))
+	openTestNote(t, a, document.NewRecord("", source, document.RevisionOf(source)))
 }
 
-func openTestNote(t *testing.T, a *App, note document.Note) {
+func openTestNote(t *testing.T, a *App, note document.Record) {
 	t.Helper()
 	commands := a.noteEditor()
 	if commands == nil {
@@ -546,7 +546,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	if doc, ok := a.vault.Document("note.md"); !ok || doc.Source != "original" {
 		t.Fatalf("editor buffer leaked into persistent metadata snapshot: %#v", doc)
 	}
-	openTestNote(t, a, document.NewNote(path, "original", document.RevisionOf("original")))
+	openTestNote(t, a, document.NewRecord(path, "original", document.RevisionOf("original")))
 	target := filepath.Join(filepath.Dir(path), "target.md")
 	if err := os.WriteFile(target, []byte("---\naliases: [Second]\n---\n# Section\n\nneedle-unique-abc\n"), 0644); err != nil {
 		t.Fatal(err)

@@ -36,7 +36,7 @@ func (p *workflowPort) Refresh(path string) error {
 }
 
 type workflowRepository struct {
-	note  document.Note
+	note  document.Record
 	err   error
 	reads int
 }
@@ -52,7 +52,7 @@ func mustScheduleQuery(t *testing.T, workflow *Workflow, port *workflowPort, inp
 	}
 }
 
-func (r *workflowRepository) Read(string) (document.Note, error) {
+func (r *workflowRepository) Read(string) (document.Record, error) {
 	r.reads++
 	return r.note, r.err
 }
@@ -112,7 +112,7 @@ func TestWorkflowQueryIdentityIncludesLiteralAndActiveDocumentOverlay(t *testing
 
 func TestWorkflowNavigationRevalidatesAndAcceptsRefreshedHit(t *testing.T) {
 	port, workflow, now := newWorkflowFixture(SearchState{Cost: time.Millisecond})
-	repository := &workflowRepository{note: document.NewNote("/vault/notes/a.md", "new", document.RevisionOf("new"))}
+	repository := &workflowRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}
 	input := QueryInput{Text: "needle", Literal: true}
 	mustScheduleQuery(t, workflow, port, input, now)
 	old := Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old")), Start: 1}
@@ -154,7 +154,7 @@ func TestWorkflowNavigationShortCircuitsCurrentDocumentAndReportsMissing(t *test
 
 func TestWorkflowNavigationRejectsEscapingPathAndCancelsObsoletePendingHit(t *testing.T) {
 	port, workflow, _ := newWorkflowFixture(SearchState{Cost: time.Millisecond})
-	repository := &workflowRepository{note: document.NewNote("/vault/notes/a.md", "new", document.RevisionOf("new"))}
+	repository := &workflowRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}
 	input := QueryInput{Text: "needle", Literal: true, ActiveRevision: "active-rev"}
 	outside := Hit{Path: "../outside.md", Revision: "old"}
 	if outcome := workflow.Navigate(port, repository, input, outside, "", "", time.Now()); outcome.Err == nil || repository.reads != 0 {

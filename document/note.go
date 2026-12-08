@@ -12,24 +12,24 @@ import (
 
 type Revision string
 
-// Note is the durable path-identified note record. This repository does not
+// Record is the durable path-identified note record. This repository does not
 // persist a separate stable note ID: moving a note changes its identity and is
 // represented as delete plus create. Path may be blank for an untitled note.
-// Source is an immutable Go string, so copying a Note does not copy a large
+// Source is an immutable Go string, so copying a Record does not copy a large
 // Markdown buffer.
-type Note struct {
+type Record struct {
 	Path     string
 	Source   string
 	Metadata types.Metadata
 	Revision Revision
 }
 
-func NewNote(path, source string, revision Revision) Note {
+func NewRecord(path, source string, revision Revision) Record {
 	metadata := frontmatter.Parse(source).Metadata()
-	return Note{Path: path, Source: source, Metadata: metadata, Revision: revision}
+	return Record{Path: path, Source: source, Metadata: metadata, Revision: revision}
 }
 
-func (n Note) DirtyComparedTo(saved Revision) bool { return n.Revision != saved }
+func (n Record) DirtyComparedTo(saved Revision) bool { return n.Revision != saved }
 
 // RevisionOf computes a disk-conflict fingerprint. Call it at load/save or
 // confirmed external-change boundaries, never for each editor transaction.

@@ -44,8 +44,8 @@ type EditingPort interface {
 	DestinationRevision(path string, expected Revision) (Revision, error)
 	Rebase(path string, revision Revision, source string) bool
 	Relocate(path string, revision Revision, source string) error
-	DeferExternal(note Note) bool
-	TakeDeferredExternal() (Note, bool)
+	DeferExternal(note Record) bool
+	TakeDeferredExternal() (Record, bool)
 	ReplaceUser(source string) error
 	ReplaceSystem(source string) error
 	ClearAutosave()
@@ -166,7 +166,7 @@ func (w SessionWorkflows) CompleteSave(result SaveResult) bool {
 
 // Open reads and validates a note before the presentation replaces its active
 // editing session.
-func (w SessionWorkflows) Open(path string) (Note, error) {
+func (w SessionWorkflows) Open(path string) (Record, error) {
 	return OpenDocument(w.Repository, path)
 }
 
@@ -316,13 +316,13 @@ func (w SessionWorkflows) ListDrafts() ([]Draft, error) {
 // OpenDocument reads a persisted document and rejects non-text sources before
 // they reach an editor session. File-type presentation decisions remain with
 // the caller.
-func OpenDocument(repository Repository, path string) (Note, error) {
+func OpenDocument(repository Repository, path string) (Record, error) {
 	note, err := Read(repository, path)
 	if err != nil {
-		return Note{}, err
+		return Record{}, err
 	}
 	if !isTextSource(note.Source) {
-		return Note{}, ErrNotText
+		return Record{}, ErrNotText
 	}
 	return note, nil
 }
@@ -518,7 +518,7 @@ func (w SessionWorkflows) TryMergeExternalChanges() (MergeOutcome, error) {
 // ReconcileExternal applies an indexed external revision to the active note.
 // Dirty buffers are merged only when edits are disjoint and no save is in
 // flight. Conflicts preserve a recovery draft before returning to the caller.
-func (w SessionWorkflows) ReconcileExternal(external Note) (ExternalChangeOutcome, error) {
+func (w SessionWorkflows) ReconcileExternal(external Record) (ExternalChangeOutcome, error) {
 	if w.Editing == nil || w.Replace == nil {
 		return ExternalChangeNoop, ErrWorkflowUnavailable
 	}

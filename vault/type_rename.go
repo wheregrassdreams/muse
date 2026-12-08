@@ -19,7 +19,6 @@ import (
 	"strings"
 	"time"
 
-	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 	"github.com/wheregrassdreams/tarn/vault/migration"
 )
 
@@ -31,7 +30,7 @@ import (
 // its own.
 type TypeRenameVault interface {
 	Paths() []string
-	Document(path string) (vaultindex.Document, bool)
+	Document(path string) (Document, bool)
 }
 
 type TypeRenameOptions struct {
@@ -190,7 +189,7 @@ func (i vaultIndex) Type(p string) string {
 	if !ok {
 		return ""
 	}
-	return doc.Type
+	return string(doc.Type)
 }
 
 // vaultFS is the engine's migration.FS over the vault directory. Note paths are given

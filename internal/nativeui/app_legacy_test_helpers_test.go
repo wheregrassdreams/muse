@@ -30,7 +30,7 @@ func (a *App) loadDoc(src string) {
 	if a == nil || commands == nil {
 		return
 	}
-	_ = commands.Open(document.NewNote(a.documentPath(), src, document.RevisionOf(src)), 0)
+	_ = commands.Open(document.NewRecord(a.documentPath(), src, document.RevisionOf(src)), 0)
 	a.homeVisible = false
 	a.invalidate()
 }
@@ -46,7 +46,7 @@ func (a *App) applyOpen(path, src string) {
 	if a == nil || commands == nil {
 		return
 	}
-	_ = commands.Open(document.NewNote(path, src, document.RevisionOf(src)), 0)
+	_ = commands.Open(document.NewRecord(path, src, document.RevisionOf(src)), 0)
 	a.homeVisible = false
 	a.selectedPath = path
 	a.invalidate()
@@ -59,7 +59,7 @@ func setDocumentPathForTest(a *App, path string) {
 	if a == nil || commands == nil {
 		return
 	}
-	_ = commands.Relocate(document.NewNote(path, commands.Source(), document.RevisionOf(commands.Source())))
+	_ = commands.Relocate(document.NewRecord(path, commands.Source(), document.RevisionOf(commands.Source())))
 }
 
 func (a *App) documentDirty() bool { return a.documentSnapshot().Dirty }
@@ -123,7 +123,7 @@ func newAppWithDocumentPorts(t *testing.T) *App {
 // reconcileExternalNote applies a snapshot the filesystem watcher observed.
 // The application document workflow owns the revision policy and the
 // defer/merge/conflict outcome.
-func (a *App) reconcileExternalNote(note document.Note) {
+func (a *App) reconcileExternalNote(note document.Record) {
 	if a == nil || a.noteEditor() == nil || note.Path == "" {
 		return
 	}

@@ -208,3 +208,41 @@ func TestSystemFieldClassification(t *testing.T) {
 		t.Errorf("system field spellings changed: %q %q %q %q", FieldTitle, FieldType, FieldCreatedAt, FieldUpdatedAt)
 	}
 }
+
+func TestPropertySetListReadsCaseInsensitiveAndCopies(t *testing.T) {
+	var set PropertySet
+	set.Set(Property{Key: "Tags", Kind: KindList, List: []string{"work", "urgent"}})
+	set.Set(Property{Key: "aliases", Kind: KindText, Text: "One, Two ,, Three"})
+
+	if got, want := set.List("tags"), []string{"work", "urgent"}; !slices.Equal(got, want) {
+		t.Fatalf("List(tags) = %v, want %v", got, want)
+	}
+	got := set.List("TAGS")
+	got[0] = "mutated"
+	if values := set.List("tags"); values[0] != "work" {
+		t.Fatalf("List returned an aliased list: %v", values)
+	}
+	if got, want := set.List("aliases"), []string{"One", "Two", "Three"}; !slices.Equal(got, want) {
+		t.Fatalf("List(aliases) = %v, want %v", got, want)
+	}
+	if got := set.List("missing"); got != nil {
+		t.Fatalf("List(missing) = %v, want nil", got)
+	}
+	var empty PropertySet
+	if got := empty.List("tags"); got != nil {
+		t.Fatalf("zero List(tags) = %v, want nil", got)
+	}
+}
+
+func TestPropertySetListFallsBackToDisplayValue(t *testing.T) {
+	var set PropertySet
+	set.Set(Property{Key: "done", Kind: KindCheckbox, Bool: true})
+	set.Set(Property{Key: "count", Kind: KindNumber, Number: 3})
+
+	if got, want := set.List("done"), []string{"true"}; !slices.Equal(got, want) {
+		t.Fatalf("List(done) = %v, want %v", got, want)
+	}
+	if got, want := set.List("count"), []string{"3"}; !slices.Equal(got, want) {
+		t.Fatalf("List(count) = %v, want %v", got, want)
+	}
+}

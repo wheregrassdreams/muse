@@ -136,7 +136,7 @@ func TestSessionAcceptsSaveCompletionWhenBufferAdvancedInFlight(t *testing.T) {
 
 	result := document.SaveResult{
 		Request: request,
-		Note:    document.NewNote(path, request.Source, document.RevisionOf(request.Source)),
+		Note:    document.NewRecord(path, request.Source, document.RevisionOf(request.Source)),
 	}
 	if !session.CompleteSave(result, path) {
 		t.Fatal("matching save completion was rejected after the buffer advanced")
@@ -420,7 +420,7 @@ func TestUpdateManagedTimestampPreservesCoreMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := document.NewNote("note.md", updated, document.RevisionOf(updated)).Metadata
+	metadata := document.NewRecord("note.md", updated, document.RevisionOf(updated)).Metadata
 	if metadata.Type == "" || metadata.UpdatedAt == "" || metadata.UpdatedAt != now.Format(time.RFC3339Nano) {
 		t.Fatalf("updated metadata = %+v", metadata)
 	}

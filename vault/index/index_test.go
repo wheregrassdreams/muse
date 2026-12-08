@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/wheregrassdreams/tarn/document/types"
 )
 
 func writeNote(t *testing.T, root, name, text string) {
@@ -168,20 +170,28 @@ func TestSnapshotCopiesAndApplySnapshot(t *testing.T) {
 	root := t.TempDir()
 	writeNote(t, root, "a.md", "disk source")
 	idx := testIndex(t, root)
-	d, err := idx.ParseSnapshot("a.md", "---\naliases: [Live]\n---\nnew source")
+	d, err := idx.ParseSnapshot("a.md", "---\naliases: [Live]\ntags: [work]\n---\nnew source")
 	if err != nil {
 		t.Fatal(err)
 	}
 	idx.ApplySnapshot(d)
 	d.Aliases[0] = "mutated input"
+	d.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: []string{"mutated input"}})
 	got, ok := idx.Document("a.md")
 	if !ok || got.Source == "" || got.Aliases[0] != "Live" {
 		t.Fatalf("stored snapshot = %#v, %v", got, ok)
 	}
+	if tags := got.Properties.List("tags"); len(tags) != 1 || tags[0] != "work" {
+		t.Fatalf("stored properties aliased input: %v", tags)
+	}
 	got.Aliases[0] = "mutated output"
+	got.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: []string{"mutated output"}})
 	all := idx.Snapshot()
-	if len(all) != 1 || all[0].Aliases[0] != "Live" || all[0].Source != "---\naliases: [Live]\n---\nnew source" {
+	if len(all) != 1 || all[0].Aliases[0] != "Live" || all[0].Source != "---\naliases: [Live]\ntags: [work]\n---\nnew source" {
 		t.Fatalf("snapshot copy = %#v", all)
+	}
+	if tags := all[0].Properties.List("tags"); len(tags) != 1 || tags[0] != "work" {
+		t.Fatalf("snapshot properties aliased output: %v", tags)
 	}
 	disk, err := os.ReadFile(filepath.Join(root, "a.md"))
 	if err != nil || string(disk) != "disk source" {

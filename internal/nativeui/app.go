@@ -872,7 +872,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 			return a.openImagePane(request)
 		}
 	}
-	note := document.NewNote("", "", document.RevisionOf(""))
+	note := document.NewRecord("", "", document.RevisionOf(""))
 	if request.Path != "" {
 		if a.documentRepository == nil {
 			return hostingui.Handle{}, errors.New("nativeui: document repository is unavailable")
@@ -1295,7 +1295,7 @@ func (a *App) newDoc() {
 			return
 		}
 	}
-	if err := commands.Open(document.NewNote("", "", document.RevisionOf("")), 0); err != nil {
+	if err := commands.Open(document.NewRecord("", "", document.RevisionOf("")), 0); err != nil {
 		a.notice(err.Error())
 		return
 	}

@@ -111,7 +111,7 @@ func (a *App) replacePaneDocument(commands noteeditor.Commands, path, source str
 	if commands == nil {
 		return document.ErrWorkflowUnavailable
 	}
-	if err := commands.Open(document.NewNote(path, source, document.RevisionOf(source)), 0); err != nil {
+	if err := commands.Open(document.NewRecord(path, source, document.RevisionOf(source)), 0); err != nil {
 		return err
 	}
 	if dirty {

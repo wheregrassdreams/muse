@@ -12,9 +12,10 @@ import (
 
 var blockRE = regexp.MustCompile(`\^([A-Za-z0-9_-]+)\s*$`)
 
-func parseDocument(path, source string) *Document {
-	d := &Document{Path: cleanPath(path), Source: source, Type: string(types.DefaultNoteType)}
+func parseDocument(path, source string) *Record {
+	d := &Record{Path: cleanPath(path), Source: source, Type: string(types.DefaultNoteType)}
 	metadata := frontmatter.Parse(source)
+	d.Properties = metadata.Properties()
 	if metadata.Err == nil {
 		for _, field := range metadata.Fields {
 			switch field.Key {

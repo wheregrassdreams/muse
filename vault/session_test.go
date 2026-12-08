@@ -448,3 +448,35 @@ func TestSessionCloseWaitsForInFlightPublicOperation(t *testing.T) {
 		t.Fatal("Close did not finish after public operation")
 	}
 }
+
+func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
+	root := t.TempDir()
+	source := "---\ntype: project\ntags: [work, urgent]\ncreated_at: 2026-01-02\nupdated_at: 2026-02-03\narchived: true\n---\n# Note\n\nBody\n"
+	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	watcher := newSessionTestWatcher()
+	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+
+	doc, ok := session.Document("note.md")
+	if !ok {
+		t.Fatal("note.md not projected")
+	}
+	if doc.Type != "project" || doc.Title != "Note" || !doc.Archived {
+		t.Fatalf("document = %+v", doc)
+	}
+	if doc.CreatedAt != "2026-01-02" || doc.UpdatedAt != "2026-02-03" || doc.Revision == "" {
+		t.Fatalf("document lifecycle = %+v", doc)
+	}
+	if got, want := doc.Properties.List("tags"), []string{"work", "urgent"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Properties.List(tags) = %v, want %v", got, want)
+	}
+	if got, want := doc.Body(), "# Note\n\nBody\n"; got != want {
+		t.Fatalf("Body() = %q, want %q", got, want)
+	}
+}

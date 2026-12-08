@@ -175,6 +175,41 @@ func (s *PropertySet) Keys() []string {
 	return append([]string(nil), s.keys...)
 }
 
+// List returns the values of one property, matching its key
+// case-insensitively. A list-kind property returns a copy of its authored
+// items; any other kind splits the authored text on commas, which is how
+// legacy scalar tags and aliases were written. A missing key returns nil.
+func (s *PropertySet) List(key string) []string {
+	if s == nil || len(s.keys) == 0 {
+		return nil
+	}
+	want := strings.TrimSpace(key)
+	for _, existing := range s.keys {
+		if !strings.EqualFold(strings.TrimSpace(existing), want) {
+			continue
+		}
+		property, ok := s.values[existing]
+		if !ok {
+			return nil
+		}
+		if property.Kind == KindList {
+			return append([]string{}, property.List...)
+		}
+		value := property.Text
+		if value == "" {
+			value = property.DisplayValue()
+		}
+		var values []string
+		for _, item := range strings.Split(value, ",") {
+			if item = strings.TrimSpace(item); item != "" {
+				values = append(values, item)
+			}
+		}
+		return values
+	}
+	return nil
+}
+
 // All returns every property in insertion order. Lists are copied so the
 // caller cannot mutate the set through the result.
 func (s *PropertySet) All() []Property {

@@ -21,7 +21,7 @@ type NativeEditorOptions struct {
 // editor to the feature's generic content contract.
 func NewNativeContent(
 	paneID workspace.PaneID,
-	note document.Note,
+	note document.Record,
 	cursorOffset int,
 	dependencies Dependencies,
 	options NativeEditorOptions,

@@ -8,7 +8,7 @@ import (
 // Repository is the persistence port owned by the document module. Adapters
 // must compare the expected revision before replacing source.
 type Repository interface {
-	Read(path string) (Note, error)
+	Read(path string) (Record, error)
 	Save(path, source string, expected Revision) (Revision, error)
 }
 
@@ -35,7 +35,7 @@ type RecoveryRepository interface {
 
 type HistoryRepository interface {
 	ListHistory(path string) ([]HistoryEntry, error)
-	ReadHistory(path, id string) (Note, error)
+	ReadHistory(path, id string) (Record, error)
 	DeleteHistory(path, id string) error
 }
 

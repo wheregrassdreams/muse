@@ -120,7 +120,7 @@ func TestContentOwnsEditorAndDocumentLifecycle(t *testing.T) {
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
 	var actions []Action
-	content, err := NewContent("pane-a", document.NewNote(path, diskSource, document.RevisionOf(diskSource)), 5, Dependencies{
+	content, err := NewContent("pane-a", document.NewRecord(path, diskSource, document.RevisionOf(diskSource)), 5, Dependencies{
 		Documents: store, Recovery: store, History: store,
 	}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
 		hosted = &testSurface{session: session, options: options}
@@ -171,7 +171,7 @@ func TestContentOwnsEditorAndDocumentLifecycle(t *testing.T) {
 }
 
 func TestHostedVimInsertSurvivesACommittedCharacter(t *testing.T) {
-	content, err := NewNativeContent("pane-vim", document.NewNote("", "abc", document.RevisionOf("abc")), 0,
+	content, err := NewNativeContent("pane-vim", document.NewRecord("", "abc", document.RevisionOf("abc")), 0,
 		Dependencies{}, NativeEditorOptions{}, func(Action) {})
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestOpenPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testing.T) {
 	source := "---\ntype: note\ntags: []\n---\n\n# Body\ntext\n"
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
-	content, err := NewContent("pane-frontmatter", document.NewNote("note.md", source, document.RevisionOf(source)), 0, Dependencies{
+	content, err := NewContent("pane-frontmatter", document.NewRecord("note.md", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
 	}, func(session *editor.Session, _ SurfaceOptions) hosting.Content {
 		hosted = &testSurface{session: session}
@@ -212,7 +212,7 @@ func TestOpenPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testing.T) {
 	}
 	t.Cleanup(content.Close)
 	hosted.Configure(PresentationSettings{HideFrontmatter: true})
-	if err := content.Open(document.NewNote("note.md", source, document.RevisionOf(source)), 0); err != nil {
+	if err := content.Open(document.NewRecord("note.md", source, document.RevisionOf(source)), 0); err != nil {
 		t.Fatal(err)
 	}
 	want := strings.Index(source, "# Body")
@@ -228,7 +228,7 @@ func TestNewContentPlacesCaretAtFirstVisibleLineAfterHiddenFrontmatter(t *testin
 	source := "---\ntype: note\ntags: []\n---\n\n# Body\ntext\n"
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	var hosted *testSurface
-	content, err := NewContent("pane-frontmatter", document.NewNote("note.md", source, document.RevisionOf(source)), 0, Dependencies{
+	content, err := NewContent("pane-frontmatter", document.NewRecord("note.md", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
 	}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
 		hosted = &testSurface{session: session, options: options, presentation: PresentationSettings{HideFrontmatter: true}}
@@ -264,7 +264,7 @@ func TestNewNativeContentPlacesDefaultCaretAtFirstEditableText(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			content, err := NewNativeContent("pane-initial-caret", document.NewNote("note.md", tc.source, document.RevisionOf(tc.source)), 0,
+			content, err := NewNativeContent("pane-initial-caret", document.NewRecord("note.md", tc.source, document.RevisionOf(tc.source)), 0,
 				Dependencies{}, NativeEditorOptions{Editor: tc.opts}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -324,7 +324,7 @@ func TestNewContentRefusesABinaryDocument(t *testing.T) {
 	// panic building spans from them.
 	source := "GIF89a\x00\x01\xff\xfe"
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	_, err := NewContent("pane-binary", document.NewNote("image.gif", source, document.RevisionOf(source)), 0, Dependencies{
+	_, err := NewContent("pane-binary", document.NewRecord("image.gif", source, document.RevisionOf(source)), 0, Dependencies{
 		Documents: store, Recovery: store, History: store,
 	}, func(session *editor.Session, options SurfaceOptions) hosting.Content {
 		t.Fatal("a binary document reached the surface factory")

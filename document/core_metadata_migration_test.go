@@ -22,12 +22,12 @@ func (m migrationMetadata) ReadMetadata(path string) (FileMetadata, error) {
 
 type migrationRepository struct{ sources map[string]string }
 
-func (r *migrationRepository) Read(path string) (Note, error) {
+func (r *migrationRepository) Read(path string) (Record, error) {
 	source, ok := r.sources[path]
 	if !ok {
-		return Note{}, errors.New("not found")
+		return Record{}, errors.New("not found")
 	}
-	return NewNote(path, source, RevisionOf(source)), nil
+	return NewRecord(path, source, RevisionOf(source)), nil
 }
 
 func (r *migrationRepository) Save(path, source string, expected Revision) (Revision, error) {

@@ -47,7 +47,7 @@ type Parsed struct {
 	offset     int
 }
 
-// Metadata projects the core semantic values retained by document.Note. Query
+// Metadata projects the core semantic values retained by document.Record. Query
 // interpretation remains the responsibility of the search module.
 func (d Parsed) Metadata() types.Metadata {
 	metadata := types.Metadata{Type: types.DefaultNoteType}

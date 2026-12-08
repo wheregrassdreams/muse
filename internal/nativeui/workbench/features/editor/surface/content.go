@@ -292,21 +292,21 @@ type Commands interface {
 	ListDrafts() ([]document.Draft, error)
 	ReadDraft(key string) (document.Draft, error)
 	ListHistory(path string) ([]document.HistoryEntry, error)
-	ReadHistory(path, id string) (document.Note, error)
+	ReadHistory(path, id string) (document.Record, error)
 	DestinationRevision(path string, expected document.Revision) (document.Revision, error)
 	DeleteDraft(path string) error
 	ReplaceUser(source string) error
 	ReplaceSystem(source string) error
 	MarkDirty()
-	Open(note document.Note, cursorOffset int) error
-	Relocate(note document.Note) error
-	SaveNow(path string, expected document.Revision) (document.Note, error)
-	SaveExact(path, source string, expected document.Revision) (document.Note, error)
+	Open(note document.Record, cursorOffset int) error
+	Relocate(note document.Record) error
+	SaveNow(path string, expected document.Revision) (document.Record, error)
+	SaveExact(path, source string, expected document.Revision) (document.Record, error)
 	PreserveDraft() (string, error)
 	SetConflict(path string)
 	Rebase(path string, revision document.Revision, source string) bool
-	DeferExternal(note document.Note) bool
-	TakeDeferredExternal() (document.Note, bool)
+	DeferExternal(note document.Record) bool
+	TakeDeferredExternal() (document.Record, bool)
 	ClearAutosave()
 	ClearMetadataDeadline()
 }
@@ -451,7 +451,7 @@ func (c *Content) Replace(start, end int, value string) error {
 // note.Source is the disk source; CRLF is normalized only inside the editor.
 func NewContent(
 	paneID workspace.PaneID,
-	note document.Note,
+	note document.Record,
 	cursorOffset int,
 	dependencies Dependencies,
 	factory SurfaceFactory,
@@ -464,7 +464,7 @@ func NewContent(
 		return nil, ErrSurfaceUnavailable
 	}
 	if note.Revision == "" {
-		note = document.NewNote(note.Path, note.Source, document.RevisionOf(note.Source))
+		note = document.NewRecord(note.Path, note.Source, document.RevisionOf(note.Source))
 	}
 	source, crlf := normalizeDiskSource(note.Source)
 	if !utf8.ValidString(source) {
@@ -537,7 +537,7 @@ func NewUntitled(
 	factory SurfaceFactory,
 	onAction func(Action),
 ) (*Content, error) {
-	return NewContent(paneID, document.NewNote("", source, document.RevisionOf(source)), 0, dependencies, factory, onAction)
+	return NewContent(paneID, document.NewRecord("", source, document.RevisionOf(source)), 0, dependencies, factory, onAction)
 }
 
 func (c *Content) Render(ctx *ui.Context) {
@@ -612,9 +612,9 @@ func (c *Content) ListHistory(path string) ([]document.HistoryEntry, error) {
 	return c.document.ListHistory(path)
 }
 
-func (c *Content) ReadHistory(path, id string) (document.Note, error) {
+func (c *Content) ReadHistory(path, id string) (document.Record, error) {
 	if err := c.ensureOpen(); err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	return c.document.ReadHistory(path, id)
 }
@@ -731,7 +731,7 @@ func (c *Content) ReplaceSystem(source string) error {
 	return nil
 }
 
-func (c *Content) Open(note document.Note, cursorOffset int) error {
+func (c *Content) Open(note document.Record, cursorOffset int) error {
 	if err := c.ensureOpen(); err != nil {
 		return err
 	}
@@ -787,7 +787,7 @@ func initialVisibleOffset(source string, requested int, surface hosting.Content)
 // keeping its active buffer and selection. If the destination differs from
 // the saved source, the current buffer remains a dirty draft against the new
 // destination baseline.
-func (c *Content) Relocate(note document.Note) error {
+func (c *Content) Relocate(note document.Record) error {
 	if err := c.ensureOpen(); err != nil {
 		return err
 	}
@@ -849,9 +849,9 @@ func (c *Content) CompleteSave(result document.SaveResult) bool {
 	return current
 }
 
-func (c *Content) SaveNow(path string, expected document.Revision) (document.Note, error) {
+func (c *Content) SaveNow(path string, expected document.Revision) (document.Record, error) {
 	if err := c.ensureOpen(); err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	snapshot := c.Snapshot()
 	if path == "" {
@@ -865,12 +865,12 @@ func (c *Content) SaveNow(path string, expected document.Revision) (document.Not
 		var err error
 		expected, err = c.document.DestinationRevision(path, snapshot.Path, expected)
 		if err != nil {
-			return document.Note{}, err
+			return document.Record{}, err
 		}
 	}
 	note, err := c.document.SaveNow(key, path, snapshot.DiskSource, expected)
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	if path != snapshot.Path {
 		c.document.Open(path, snapshot.DiskSource)
@@ -882,9 +882,9 @@ func (c *Content) SaveNow(path string, expected document.Revision) (document.Not
 // SaveExact persists an application-captured source through the session save
 // gate without changing the active document identity. Save As writes its
 // prepared snapshot through this method, then relocates the editor after.
-func (c *Content) SaveExact(path, source string, expected document.Revision) (document.Note, error) {
+func (c *Content) SaveExact(path, source string, expected document.Revision) (document.Record, error) {
 	if c == nil || c.document == nil {
-		return document.Note{}, ErrContentClosed
+		return document.Record{}, ErrContentClosed
 	}
 	state := c.document.Snapshot()
 	if path == "" {
@@ -896,7 +896,7 @@ func (c *Content) SaveExact(path, source string, expected document.Revision) (do
 	}
 	note, err := c.document.SaveNow(key, path, source, expected)
 	if err != nil {
-		return document.Note{}, err
+		return document.Record{}, err
 	}
 	return note, nil
 }
@@ -929,13 +929,13 @@ func (c *Content) Rebase(path string, revision document.Revision, source string)
 	return true
 }
 
-func (c *Content) DeferExternal(note document.Note) bool {
+func (c *Content) DeferExternal(note document.Record) bool {
 	return c != nil && !c.closed && c.document.DeferExternal(note)
 }
 
-func (c *Content) TakeDeferredExternal() (document.Note, bool) {
+func (c *Content) TakeDeferredExternal() (document.Record, bool) {
 	if c == nil || c.closed {
-		return document.Note{}, false
+		return document.Record{}, false
 	}
 	return c.document.TakeDeferredExternal()
 }

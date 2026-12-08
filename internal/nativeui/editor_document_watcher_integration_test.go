@@ -81,7 +81,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	// A watcher snapshot can be stale by the time its event is reconciled.
 	// Hold one such observation behind the active save and verify completion
 	// accepts the write, drains the invalidation, then rereads the repository.
-	a.reconcileExternalNote(document.NewNote(path, "stale watcher snapshot", document.RevisionOf("stale watcher snapshot")))
+	a.reconcileExternalNote(document.NewRecord(path, "stale watcher snapshot", document.RevisionOf("stale watcher snapshot")))
 	if !a.noteEditor().PersistenceState().HasDeferred {
 		t.Fatal("non-matching watcher snapshot was not deferred during the in-flight save")
 	}

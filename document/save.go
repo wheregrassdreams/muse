@@ -18,20 +18,20 @@ func NewSaver(repository Repository, recovery RecoveryRepository, dispatcher *ev
 
 // Save preserves a recovery copy before replacing the durable source. A failed
 // revision check leaves the draft available and publishes no saved event.
-func (s *Saver) Save(key, path, source string, expected Revision) (Note, error) {
+func (s *Saver) Save(key, path, source string, expected Revision) (Record, error) {
 	if key != "" {
 		if err := s.recovery.WriteDraft(key, path, source); err != nil {
-			return Note{}, err
+			return Record{}, err
 		}
 	}
 	revision, err := s.repository.Save(path, source, expected)
 	if err != nil {
-		return Note{}, err
+		return Record{}, err
 	}
 	if key != "" {
 		_ = s.recovery.DeleteDraft(key)
 	}
-	note := NewNote(path, source, revision)
+	note := NewRecord(path, source, revision)
 	s.dispatcher.Publish(DocumentSaved{Path: note.Path, Revision: note.Revision})
 	return note, nil
 }
