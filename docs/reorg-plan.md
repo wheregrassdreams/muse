@@ -179,7 +179,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
   - 残留检查：`git grep -n '"muse/' -- '*.go'` = 0；代码/脚本/CI 中 `MUSE_` = 0；`*.go` 中 `muse-vault-item` = 0（文档/CHANGELOG 中的历史记录未动）
 
 ### P3c 业务模型化（决策 16 落地；在 P4 前做，因为要动 features/{properties,linkpreview,library} 的 import，先于大搬迁可少动一遍）
-执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML → 3c-4 query Type 集合收敛。
+执行切片（2026-12-08 owner 确认全做，含 query Type）：3c-1 命名让位+模型基座 ✅ → 3c-2 vault.Document 实体 ✅ → 3c-3 面板/库/预览脱 YAML → 3c-4 query Type 集合收敛 → 3c-5 核心子系统 README ✅（每个 16 行，含 WIP 行）。
 - [x] **3c-1 命名让位与模型基座**：`frontmatter.Document → Parsed`、`search.Document → Doc`（gopls）；`document/types` 新增 PropertyKind/Property/PropertySet（Text/Date/Number/List/Select/Checkbox；structure 保为 KindUnknown 行）、系统字段、Category、FieldDefinition/FieldCatalog、Schema 端口与默认实现；`document` 别名再导出；`frontmatter.Parsed.Properties()` 解析一次产出 PropertySet
 - [x] **实体命名（owner 已定，2026-12-08）**：通用实体 = `vault.Document`，`Note` 降级为默认 Type 的名字（富文本 markdown）。机械冲突处理：`frontmatter.Document` → `frontmatter.Parsed`；`search.Document` → `search.Doc`；`vault/index.Document` 并入实体（3c-2 执行）
 - [ ] **媒体类型区分（3c-1 已落 Category 字段；Type 细分随媒体产品面再做）**：不设 "Media" 父类型——image/audio/video 各自是独立 Type（各有 schema、图标、预览面）；共享属性（如 duration、source）走共享字段库；`Type.Category`（text/image/audio/video/data）只用于驱动默认图标、预览策略（缩略图/波形/播放器）、索引行为（二进制不进全文索引），不构成层次。公共 API（vault/document）不出现 media 一词；"media" 仅留在实现层（editor/blocks/media 渲染分组，P5 时评估是否拆 blocks/image + blocks/math）。框架已带 mp3/ogg/flac/aac 解码与视频组件，未来加音频/视频 Type 是注册类型+字段+预览面的产品工作，模型无需重构
@@ -190,6 +190,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
 - [ ] **渲染分层规则进契约（3c-3）**：只有 editor/surface 与 findreplace 接触正文源码；peek/home/linkpreview 消费渲染视图
 - [ ] **集合收敛（决策 18，3c-4）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
 - [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
+- [x] **3c-5 核心子系统 README（owner 2026-12-08）**：`vault/`、`document/`、`search/`、`platform/`、`internal/boot/`、`internal/workspace/` 各一个 10–16 行 README（职责/公共面/依赖边界/不变量），让模块看起来是独立高内聚自洽的子系统；不写长文、不复制计划。已落 `vault`/`document`/`search`/`platform`/`internal/boot`/`internal/workspace` 六份，各 16 行，统一含一行 WIP 状态
 - [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
 
 P3c 事实记录（3c-1，2026-12-08，未提交）：
@@ -204,6 +205,9 @@ P3c 事实记录（3c-2，2026-12-08，未提交）：
 - 实体：`vault/document.go` 新增 `Document{Path,Title,Type,Properties,Source,Links,CreatedAt,UpdatedAt,Archived,Revision,bodyStart}`；`Body()` 无 frontmatter/越界回退整段 Source；`documentFromRecord` 投影并深拷贝 Properties/Links，空 Type 落 `note`；`Session.Document(path) (vault.Document, bool)`，`IndexPort` 保持 `Record`。
 - 消费方：library `VaultPort` 改 `vault.Document`，`Body()`/`Properties.List("tags")` 取代自带 `stripFrontmatter` 与 `Tags` 字段读取；`vault/type_rename.go` 改用实体；app/tabs 的 Title/Source/Revision 调用点兼容。重复的列表提取收敛为 `document/types.PropertySet.List(key)`（大小写不敏感、List 拷贝、逗号回退），vault 与 library 共用。
 - 验收：gofmt/build/vet 绿；`vaultindex.Document`、`document.Note`、`stripFrontmatter` 均 0 残留；指定套件仅两个基线失败（`vault/files` uncomparable fixture panic、`platform` settings 断言）；`./internal/nativeui/...` 失败集与 91fd6eda 基线逐用例一致（6 包/49 用例，新增 0；加上 theme/platform/vault/files 即全量 9 包/73 用例）。
+
+P3c 事实记录（3c-5，2026-12-08，未提交）：
+- 文档先行：`vault`/`document`/`search`/`platform`/`internal/boot`/`internal/workspace` 各一份 16 行 README，统一含一行 WIP 状态与指向本计划的链接；内容只写职责/公共面/依赖边界/不变量，不复制计划、不写未来才有的包（`internal/editor`、`internal/app` 未创建）。
 
 ### P3d vault 注册表子系统（决策 22；P3c 落地后做）
 - [ ] `vault/registry`（名词子模块）：三层来源合并（内置代码注册表 + `.muse/registry.json` 持久声明 + 未来 21-3 文档式类型），对外一个有效注册表视图
