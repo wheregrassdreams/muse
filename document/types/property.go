@@ -77,6 +77,11 @@ type Property struct {
 	Number float64
 	Bool   bool
 	List   []string
+	// Editable reports whether the authored representation can be rewritten
+	// without losing comments, anchors, or structure. It is presentation
+	// policy copied from the parsed frontmatter field; managed keys remain
+	// read-only in property projections.
+	Editable bool
 }
 
 // DisplayValue renders the value a read-only surface shows. Formatting that
@@ -106,8 +111,8 @@ func (p Property) Clone() Property {
 // PropertySet is the UI's only property entity: YAML exists below it in
 // document/frontmatter and vault, never above it. The zero value is ready to
 // use. Keys keep insertion order, and setting an existing key replaces its
-// value in place. Keys are stored verbatim; canonical spelling (created vs
-// created_at) remains frontmatter's concern until the registry owns it.
+// value in place. Keys are stored verbatim; CanonicalPropertyKey owns the
+// semantic spelling shared by projection, editing, and summary policy.
 type PropertySet struct {
 	keys   []string
 	values map[string]Property
@@ -255,10 +260,82 @@ const (
 
 // IsSystemField reports whether key names a system field. Only the canonical
 // spellings count; legacy aliases such as "created" are canonicalised by
-// document/frontmatter, which remains the one owner of that mapping.
+// CanonicalPropertyKey, which is the one owner of that mapping.
 func IsSystemField(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
 	case FieldTitle, FieldType, FieldCreatedAt, FieldUpdatedAt:
+		return true
+	default:
+		return false
+	}
+}
+
+// CanonicalPropertyKey maps accepted user spellings to the semantic property
+// key. The authored key itself is preserved when updating existing
+// frontmatter; projection and summary policy compare canonical keys so legacy
+// spellings behave consistently.
+func CanonicalPropertyKey(key string) string {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "type":
+		return "type"
+	case "tags":
+		return "tags"
+	case "created", "created_at", "creation date":
+		return "created_at"
+	case "updated", "modified", "modified_at", "last_modified", "last modified date":
+		return "updated_at"
+	case "last_opened", "last opened date":
+		return "last_opened"
+	case "status":
+		return "status"
+	case "aliases":
+		return "aliases"
+	case "date":
+		return "date"
+	default:
+		return strings.ToLower(strings.TrimSpace(key))
+	}
+}
+
+// IsCoreProperty reports properties with schema-managed deletion and edit
+// behavior. Core properties are always projected, even when the source is
+// missing them.
+func IsCoreProperty(key string) bool {
+	switch CanonicalPropertyKey(key) {
+	case "type", "tags", "aliases", "created_at", "updated_at":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsManagedProperty reports timestamps maintained by document lifecycle
+// operations. They are projected but never editable through the property UI.
+func IsManagedProperty(key string) bool {
+	switch CanonicalPropertyKey(key) {
+	case "created_at", "updated_at":
+		return true
+	default:
+		return false
+	}
+}
+
+// OmitFromSummary lists metadata keys that remain available in YAML but are
+// intentionally not rendered in the compact document header.
+func OmitFromSummary(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "title", "created by", "created_by", "createdby", "last modified by", "modified_by", "links":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsSecondaryProperty groups infrequently used timestamps in the collapsed
+// hidden section while retaining their authored frontmatter values.
+func IsSecondaryProperty(key string) bool {
+	switch CanonicalPropertyKey(key) {
+	case "updated_at", "last_opened":
 		return true
 	default:
 		return false

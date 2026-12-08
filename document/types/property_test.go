@@ -173,6 +173,100 @@ func TestPropertySetCopiesListsOnSetGetAndAll(t *testing.T) {
 	}
 }
 
+func TestPropertyEditableSurvivesCloneAndSet(t *testing.T) {
+	original := Property{Key: "tags", Kind: KindList, List: []string{"one", "two"}, Editable: true}
+	clone := original.Clone()
+	if !clone.Editable {
+		t.Error("Property.Clone dropped Editable")
+	}
+	clone.List[0] = "changed"
+	if original.List[0] != "one" {
+		t.Errorf("Property.Clone aliased the list: %v", original.List)
+	}
+
+	var set PropertySet
+	set.Set(original)
+	original.List[0] = "outside"
+	stored, ok := set.Get("tags")
+	if !ok || !stored.Editable || !slices.Equal(stored.List, []string{"one", "two"}) {
+		t.Fatalf("set did not retain Editability and list contents: %+v, %v", stored, ok)
+	}
+	all := set.All()
+	if len(all) != 1 || !all[0].Editable {
+		t.Fatalf("All() lost Editable: %+v", all)
+	}
+	setClone := set.Clone()
+	cloned, _ := setClone.Get("tags")
+	if !cloned.Editable {
+		t.Fatal("PropertySet.Clone lost Editable")
+	}
+}
+
+func TestCanonicalPropertyKeyMapsLegacySpellings(t *testing.T) {
+	cases := map[string]string{
+		"Type":               "type",
+		" tags ":             "tags",
+		"created":            "created_at",
+		" Created ":          "created_at",
+		"creation date":      "created_at",
+		"updated":            "updated_at",
+		"modified":           "updated_at",
+		"modified_at":        "updated_at",
+		"last_modified":      "updated_at",
+		"last modified date": "updated_at",
+		"last_opened":        "last_opened",
+		"last opened date":   "last_opened",
+		"Status":             "status",
+		"Aliases":            "aliases",
+		"date":               "date",
+		" Custom Key ":       "custom key",
+	}
+	for input, want := range cases {
+		if got := CanonicalPropertyKey(input); got != want {
+			t.Errorf("CanonicalPropertyKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestPropertyKeyClassification(t *testing.T) {
+	for _, key := range []string{"type", "Tags", "aliases", "created", " Created ", "updated", "last modified date"} {
+		if !IsCoreProperty(key) {
+			t.Errorf("IsCoreProperty(%q) = false, want true", key)
+		}
+	}
+	for _, key := range []string{"status", "date", "last_opened", "custom", ""} {
+		if IsCoreProperty(key) {
+			t.Errorf("IsCoreProperty(%q) = true, want false", key)
+		}
+	}
+	for _, key := range []string{"created_at", "created", "creation date", "updated", "last modified date"} {
+		if !IsManagedProperty(key) {
+			t.Errorf("IsManagedProperty(%q) = false, want true", key)
+		}
+	}
+	for _, key := range []string{"type", "tags", "last_opened", "status"} {
+		if IsManagedProperty(key) {
+			t.Errorf("IsManagedProperty(%q) = true, want false", key)
+		}
+	}
+	for _, key := range []string{"title", "created by", "created_by", "createdby", "last modified by", "modified_by", "links"} {
+		if !OmitFromSummary(key) {
+			t.Errorf("OmitFromSummary(%q) = false, want true", key)
+		}
+	}
+	if OmitFromSummary("tags") {
+		t.Error("OmitFromSummary(tags) = true, want false")
+	}
+	for _, key := range []string{"updated", "updated_at", "last_opened", "last opened date"} {
+		if !IsSecondaryProperty(key) {
+			t.Errorf("IsSecondaryProperty(%q) = false, want true", key)
+		}
+	}
+	if IsSecondaryProperty("tags") {
+		t.Error("IsSecondaryProperty(tags) = true, want false")
+	}
+}
+
 func TestPropertyDisplayValue(t *testing.T) {
 	cases := []struct {
 		property Property

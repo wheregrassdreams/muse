@@ -1,6 +1,10 @@
 package document
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/wheregrassdreams/tarn/document/frontmatter"
+)
 
 func TestInspectDocumentPropertiesReturnsDetachedFrontmatterAndBodyFacts(t *testing.T) {
 	const source = "---\ntags: [work, notes]\n---\n# Heading\n\nbody words\n"
@@ -13,5 +17,76 @@ func TestInspectDocumentPropertiesReturnsDetachedFrontmatterAndBodyFacts(t *test
 	}
 	if snapshot.YAMLSource != "---\ntags: [work, notes]\n---\n" {
 		t.Fatalf("YAML source = %q", snapshot.YAMLSource)
+	}
+}
+
+func TestInspectPropertiesParsesAuthoredProperties(t *testing.T) {
+	const source = "---\ntype: note\ntags: [work, notes]\nstatus: draft\n---\n# Heading\n"
+	snapshot := InspectProperties(source)
+	if !snapshot.Valid || snapshot.Error != "" {
+		t.Fatalf("snapshot = %+v, want valid", snapshot)
+	}
+	if snapshot.YAMLSource != "---\ntype: note\ntags: [work, notes]\nstatus: draft\n---\n" {
+		t.Errorf("YAML source = %q", snapshot.YAMLSource)
+	}
+	if got, want := snapshot.Properties.Keys(), []string{"type", "tags", "status"}; len(got) != len(want) {
+		t.Fatalf("property keys = %v, want %v", got, want)
+	}
+	tags, ok := snapshot.Properties.Get("tags")
+	if !ok || tags.Kind != KindList || len(tags.List) != 2 || !tags.Editable {
+		t.Errorf("tags = %+v, want an editable list", tags)
+	}
+}
+
+func TestInspectPropertiesReportsBadYAML(t *testing.T) {
+	const source = "---\nfoo: [unclosed\n---\nbody\n"
+	snapshot := InspectProperties(source)
+	if snapshot.Valid {
+		t.Fatal("bad YAML reported as valid")
+	}
+	if snapshot.Properties.Len() != 0 {
+		t.Errorf("bad YAML properties = %v, want empty", snapshot.Properties.Keys())
+	}
+	if want := frontmatter.Parse(source).Err.Error(); snapshot.Error != want {
+		t.Errorf("error = %q, want the panel's current message %q", snapshot.Error, want)
+	}
+}
+
+func TestInspectPropertiesWithoutFrontmatter(t *testing.T) {
+	for _, source := range []string{"body only\n", "---\n---\nbody\n"} {
+		snapshot := InspectProperties(source)
+		if !snapshot.Valid || snapshot.Error != "" {
+			t.Errorf("InspectProperties(%q) = %+v, want valid", source, snapshot)
+		}
+		if snapshot.Properties.Len() != 0 {
+			t.Errorf("InspectProperties(%q) properties = %v, want empty", source, snapshot.Properties.Keys())
+		}
+		if snapshot.YAMLSource != "---\n---\n" {
+			t.Errorf("InspectProperties(%q) YAML source = %q", source, snapshot.YAMLSource)
+		}
+	}
+}
+
+func TestValidFrontmatter(t *testing.T) {
+	cases := map[string]bool{
+		"---\ntags: [one]\n---\nbody\n": true,
+		"body only\n":                   true,
+		"---\n---\nbody\n":              true,
+		"---\nfoo: [unclosed\n---\n":    false,
+		"---\ntags: [one]\nbody\n":      false,
+	}
+	for source, want := range cases {
+		if got := ValidFrontmatter(source); got != want {
+			t.Errorf("ValidFrontmatter(%q) = %v, want %v", source, got, want)
+		}
+	}
+}
+
+func TestDocumentTitleUsesBodyH1ThenFileName(t *testing.T) {
+	if got := DocumentTitle("---\ntitle: Legacy\n---\n# Canonical title\n", "/vault/note.md"); got != "Canonical title" {
+		t.Errorf("DocumentTitle with H1 = %q", got)
+	}
+	if got := DocumentTitle("body only\n", "/vault/note.md"); got != "note" {
+		t.Errorf("DocumentTitle fallback = %q, want note", got)
 	}
 }

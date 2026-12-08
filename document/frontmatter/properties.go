@@ -6,73 +6,37 @@ import (
 	"time"
 
 	notedate "github.com/wheregrassdreams/tarn/document/date"
+	"github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // CanonicalKey maps accepted user spellings to the semantic property key.
 // The authored key itself is preserved when updating existing frontmatter.
+// Key semantics live in document/types so projection and editing share one
+// definition without a reverse import.
 func CanonicalKey(key string) string {
-	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "type":
-		return "type"
-	case "tags":
-		return "tags"
-	case "created", "created_at", "creation date":
-		return "created_at"
-	case "updated", "modified", "modified_at", "last_modified", "last modified date":
-		return "updated_at"
-	case "last_opened", "last opened date":
-		return "last_opened"
-	case "status":
-		return "status"
-	case "aliases":
-		return "aliases"
-	case "date":
-		return "date"
-	default:
-		return strings.ToLower(strings.TrimSpace(key))
-	}
+	return types.CanonicalPropertyKey(key)
 }
 
 // IsCoreKey reports fields with schema-managed deletion and edit behavior.
 func IsCoreKey(key string) bool {
-	switch CanonicalKey(key) {
-	case "type", "tags", "aliases", "created_at", "updated_at":
-		return true
-	default:
-		return false
-	}
+	return types.IsCoreProperty(key)
 }
 
 func IsManagedKey(key string) bool {
-	switch CanonicalKey(key) {
-	case "created_at", "updated_at":
-		return true
-	default:
-		return false
-	}
+	return types.IsManagedProperty(key)
 }
 
 // OmitFromPropertySummary lists metadata keys that remain available in YAML
 // but are intentionally not rendered in the compact document header.
 func OmitFromPropertySummary(key string) bool {
-	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "title", "created by", "created_by", "createdby", "last modified by", "modified_by", "links":
-		return true
-	default:
-		return false
-	}
+	return types.OmitFromSummary(key)
 }
 
 // IsSecondaryProperty groups infrequently used timestamps in the collapsed
 // hidden section while retaining their authored frontmatter values.
 func IsSecondaryProperty(key string) bool {
-	switch CanonicalKey(key) {
-	case "updated_at", "last_opened":
-		return true
-	default:
-		return false
-	}
+	return types.IsSecondaryProperty(key)
 }
 
 // HasField tests semantic identity so legacy spellings behave consistently.

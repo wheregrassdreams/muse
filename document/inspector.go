@@ -6,6 +6,44 @@ import (
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
 )
 
+// PropertiesSnapshot is the read-only data facts for the properties panel.
+// Properties is empty when the source has no frontmatter or the frontmatter is
+// malformed; Error carries the same message the panel previously showed.
+type PropertiesSnapshot struct {
+	Properties PropertySet
+	YAMLSource string
+	Valid      bool
+	Error      string
+}
+
+// InspectProperties parses a source into the UI-facing property model. It
+// centralizes parsing and the authored YAML block so panel composition only
+// maps this snapshot.
+func InspectProperties(source string) PropertiesSnapshot {
+	parsed := frontmatter.Parse(source)
+	snapshot := PropertiesSnapshot{
+		Properties: parsed.Properties(),
+		YAMLSource: frontmatter.YAMLSource(source),
+		Valid:      parsed.Err == nil,
+	}
+	if parsed.Err != nil {
+		snapshot.Error = parsed.Err.Error()
+	}
+	return snapshot
+}
+
+// ValidFrontmatter reports whether the source's frontmatter parses without an
+// error. A document without a frontmatter block is valid.
+func ValidFrontmatter(source string) bool {
+	return frontmatter.Parse(source).Err == nil
+}
+
+// DocumentTitle derives the display title from the first body H1, falling back
+// to the file name.
+func DocumentTitle(source, path string) string {
+	return frontmatter.Title(source, path)
+}
+
 // TextStatistics is a backend-neutral projection of text facts used by the
 // status bar and document inspector.
 type TextStatistics struct {

@@ -21,7 +21,7 @@ func (d Parsed) Properties() types.PropertySet {
 	}
 	for i, field := range d.Fields {
 		kind := types.ParsePropertyKind(field.Kind)
-		property := types.Property{Key: field.Key, Kind: kind}
+		property := types.Property{Key: field.Key, Kind: kind, Editable: field.Editable}
 		switch kind {
 		case types.KindList:
 			property.List = d.listValue(i, field)

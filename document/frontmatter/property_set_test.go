@@ -116,6 +116,53 @@ func TestPropertiesSupportsSelectAndManuallyConstructedLists(t *testing.T) {
 	}
 }
 
+func TestPropertiesCarriesFieldEditability(t *testing.T) {
+	const source = `---
+title: Hello
+tags: [one, two]
+nested:
+  key: value
+---
+body
+`
+	properties := Parse(source).Properties()
+	for _, key := range []string{"title", "tags"} {
+		property, ok := properties.Get(key)
+		if !ok || !property.Editable {
+			t.Errorf("%s = %+v, %v; want editable", key, property, ok)
+		}
+	}
+	nested, ok := properties.Get("nested")
+	if !ok || nested.Editable {
+		t.Errorf("nested = %+v, %v; want non-editable structure", nested, ok)
+	}
+}
+
+func TestKeyPolicyDelegatesToDocumentTypes(t *testing.T) {
+	spellings := []string{
+		"type", "tags", "created", "Created At", "creation date", "updated",
+		"modified", "last modified date", "last_opened", "last opened date",
+		"status", "aliases", "date", "custom", "", "  Mixed Case  ",
+	}
+	for _, key := range spellings {
+		if got, want := CanonicalKey(key), types.CanonicalPropertyKey(key); got != want {
+			t.Errorf("CanonicalKey(%q) = %q, want %q", key, got, want)
+		}
+		if got, want := IsCoreKey(key), types.IsCoreProperty(key); got != want {
+			t.Errorf("IsCoreKey(%q) = %v, want %v", key, got, want)
+		}
+		if got, want := IsManagedKey(key), types.IsManagedProperty(key); got != want {
+			t.Errorf("IsManagedKey(%q) = %v, want %v", key, got, want)
+		}
+		if got, want := OmitFromPropertySummary(key), types.OmitFromSummary(key); got != want {
+			t.Errorf("OmitFromPropertySummary(%q) = %v, want %v", key, got, want)
+		}
+		if got, want := IsSecondaryProperty(key), types.IsSecondaryProperty(key); got != want {
+			t.Errorf("IsSecondaryProperty(%q) = %v, want %v", key, got, want)
+		}
+	}
+}
+
 func TestPropertiesOfBadYAMLIsEmpty(t *testing.T) {
 	parsed := Parse("---\nfoo: [unclosed\n---\nbody\n")
 	if parsed.Err == nil {
