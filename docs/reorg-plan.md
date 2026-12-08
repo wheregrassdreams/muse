@@ -204,7 +204,7 @@ P3b 事实记录（2026-12-08，纯机械搬家 + 更名，未提交）：
   - `document/README.md` 的 Use 改成两个任务型示例：属性面板用 `InspectDocument` 一次解析；持久记录用 `NewRecord`，**不要**把 `NewRecord` + `InspectProperties` 串在同一路径（会双解析）。README 的 Public surface 同步补 `InspectDocument/Facts/Body`。
   - `document/doc.go` 补 5–8 行包合同：owns（Record/PropertySet/Revision/持久化用例）与 does-not-own（编辑缓冲区/渲染/本地化/导出格式），给 godoc 读者一个边界声明；README 保留用法示例。
   - 命名与位置：`internal/exporter` 而非 `export`（动词不是包）；dialogs 只保留 UI 枚举/请求展示，映射在 app 完成；`document` 不 re-export exporter 类型。
-- [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
+- [x] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析（3c-3/3c-6 后实测仅 `features/editor/**` 4 文件）
 
 P3c 事实记录（3c-1，2026-12-08，未提交）：
 - 环境切换：本机为 macOS arm64（go1.27.3），与 P1-P3b 的 Linux/WSL2 记录不同。全量 `CGO_ENABLED=0 go test -count=1 ./...` 基线 = **91 ok / 9 失败包 / 73 失败用例**：`internal/nativeui`、`editor`、`editor/surface`、`tabs`、`framework/markdown`、`framework/shell`、`theme`、`platform`、`vault/files`（Linux 记录里的 `imagedocument`/`naviconpicker`/`vaulthome`/`inputadapter` 在本机通过）。后续以"失败包集 ⊆ 本基线"验收。
