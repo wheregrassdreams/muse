@@ -21,6 +21,9 @@
 15. `check-architecture.sh` 整体重写为依赖方向检查（go list 实现）。
 16. **业务模型化原则（owner，2026-12-08）**：上层业务只接触业务实体和渲染视图——app 不处理源码与 fs；vault 把文件抽象成业务模型（Document：类型/标题/带类型属性/正文/链接），frontmatter 与 YAML 只存在于 document/vault 内部，UI 零感知（properties 绑定 PropertySet 实体，不解析 YAML）；正文源码只有 editor 与 findreplace 允许接触，peek/home/linkpreview 等只读展示一律消费渲染视图（editor 页面快照或只读渲染管线）；editor/渲染引擎是文本层（源码↔渲染的唯一主人）。**布局信号**：vault/document/search/platform 为公共包（外部可导入，vault=完整可独立使用的基于 fs 的笔记系统，不带编辑壳），其余全部 internal/；vault 经自身端口用 fs，cmd 装配时注入 platform 适配器。
 17. **实体与类型命名（owner，2026-12-08）**：通用实体 `vault.Document`；`Note` 是默认 Type（富文本 markdown），不是实体名；image/audio/video 是各自独立的 Type，不设 Media 父类型；`Type.Category`（text/image/audio/video/data）为扁平粗分类，驱动图标/预览/索引；共享属性走字段库（组合）；类型继承这类成熟产品都不做的复杂功能明确不上。
+18. **集合收敛为单一 `query` Type（owner，2026-12-08）**：不建静态 collection——手动/层级归类归 folder（fs 既有概念），跨维度圈定走"成员属性 + query"；Notion 无静态集合（只有数据库+属性）是最强先例。名字取 `query` 而非 `view`：view 携带布局语义（Notion/Linear 的 view=过滤+布局），我们存的是一条可执行查询，字面对应 `search/query.Parse` 语法（Logseq 同名先例）。未来布局（网格/看板）作为 query 文档的属性，不提前占 view 一词。
+19. **编辑器长轨（owner，2026-12-08）**：P5 先在 UI 内把选区/命令各统一到一套（无论如何要做）；之后以独立渐进轨道向引擎收敛——CodeMirror 式 State/View 边界：引擎（`text.Session` 扩展）拥有文档状态/事务/选区/命令注册表/位置代数，UI 退为纯视图（视口、块视图工厂、输入翻译、手势、反馈）。不变式：UI 不持有编辑状态副本。取向：文本优先（源码即文档，块作锚点 widget），不做模型优先（markdown 无损往返是研究级难题，ArcMD 的 5,279 行 markdown.go 是代价样本）。
+20. **本地优先路线（owner，2026-12-08）**：c→b→a 三步——(c) 仅实时协作会话（文件仍纯 markdown）；(b) **日志兼容**：运行时状态仍是引擎 session，每个事务双写一条 Yjs update 按文档落盘，多设备合并=更新日志并集回放收敛（git 传输，CRDT 顺序无关）——落地即获得"git 合并永不丢字"；(a) CRDT 即状态，挂决策 19 的引擎边界定案之后。(b) 的库选定 **reearth/ygo**：纯 Go 零 FFI（CGO_ENABLED=0 原样成立，优于 yffi/purego 方案）、CI 对 yjs@13.6.30 fixture 逐字节兼容验证、V1/V2 全覆盖、MIT、v1.x API 稳定；实现时注意其三个已知约束：Transact 闭包内禁读（死锁）、Transact 不随 panic 回滚（先校验后写入）、Y.Text 按 UTF-16 索引（与引擎偏移一致，对账一次即可）。
 
 ## 目标结构
 
@@ -153,6 +156,7 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - [ ] vault：`Document` 实体 API（Type/Title/Properties/Body/Links/Dates），属性读写内部经 frontmatter，UI 零 YAML
 - [ ] properties feature 改绑实体 API，删 `document/frontmatter` import；linkpreview/library 的 ad-hoc frontmatter 剥离删除
 - [ ] 渲染分层规则进契约：只有 editor/surface 与 findreplace 接触正文源码；peek/home/linkpreview 消费渲染视图
+- [ ] **集合收敛（决策 18）**：只设一个 Type `query`，不建静态 collection；library/collections UI 改为渲染 query 文档，主页集合区= query 列表；查询条件存在 query 文档属性里（`search/query.Parse` 语法字符串或结构化条件属性）
 - [ ] **明确不做（延后）**：类型继承（Media←Image 类）；触发条件=出现真实类型家族时，做单亲继承+加载期扁平化+显式覆盖。模板（类型预填值）在继承之前考虑
 - [ ] 验收：`git grep -l 'frontmatter' nativeui --include='*.go'` 仅剩白名单（editor/surface、find）；properties 无 YAML 解析
 
@@ -165,6 +169,9 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - [ ] nativeui 根、framework、features（除 editor）git mv 进 internal/app，前缀化命名
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一
+- [ ] **workspace 会话聚合**：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 API = OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；抽走根包约 30-40 个 feature 字段（Place×3 的编辑器副本在此一并统一）
+- [ ] **document 生命周期状态机**：Draft→Dirty→Saving→Synced/Conflict/NeedsMigration/Recovered 显式状态；自动保存（document_tick）、关闭门卫、冲突/迁移对话框全部绑状态，不绑标志位
+- [ ] 小对齐：`[[…]]` 语法解析收敛到 vault/links 一处（editor/copy 消费）；Type→页面注册表（note→editor，image/table/diagram→viewer，未来 audio/video→player，配 Category）；agent 工具改调 vault 公共 API（vault 独立可用的活验证）；UI document_tick 改订阅领域事件
 - [ ] 验收：构建+测试绿；截图对比（shots.sh）控件组迁移前后
 
 ### P6 标识符改名 + 契约重写
@@ -172,6 +179,11 @@ P3a 事实记录（2026-12-08，领域层收拢，未提交）：
 - [ ] check-architecture.sh 重写：上述依赖方向 + 禁入边
 - [ ] docs/architecture.md 重写对齐新结构
 - [ ] 验收：脚本 0 失败
+
+## 长轨（P6 之后，独立渐进，不阻塞重组）
+- **编辑器收敛（决策 19）**：按块推进——选区 → 命令注册表 → 表格 → vim——每收敛一块，UI 删一块对应实现，测试绿了才合；终态 UI 侧只剩视口/块视图/输入翻译/手势/反馈，5 套选区→1、6 条命令→1、12 个 revision 计数器→引擎唯一修订号
+- **本地优先（决策 20）**：(c) 实时会话 → (b) 日志兼容（reearth/ygo 双写，git 合并永不丢字）→ (a) CRDT 即状态
+- 竞品观察：Tolaria（BlockNote/ProseMirror + Yjs + git 同步，另有 IronCalc 表格 WASM、tldraw 白板）；ArcMD 自研模型优先编辑器的代价样本
 
 ## 约定
 - 子代理只在 `/home/zane/Workspace/code/projects/muse-reorg-tarn` 内工作；不 commit（主会话验证后提交）、不 push。
