@@ -275,7 +275,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 | 巡检项 | 阶段 | 动作 | 风险 |
 |---|---|---|---|
 | #1 Quick Open / 命令面板同卡 | **下一批** | 抽 `framework/components/palette` 壳，两个 feature 只做 row 投影 | 低 |
-| #2 文件种类判定 4 份 | **下一批** | 删 backlinks/search/properties 的本地扩展名 switch，统一 `document/types` + 一个 `filekind` | 低 |
+| #2 文件种类判定 4 份 ✅ | 已完成 | 删 backlinks/search/properties/thumbnails 的本地扩展名判定，统一 `document/types`（`2a94718f`） | 低 |
 | #3 `After(16ms)` 帧循环 | 下一批/性能批 | 动画站点换 `motion.Frame`→`AnimationFrame`；settle/debounce 保留 After | 低-中 |
 | #5 workspace Persist 错误 | 下一批 | `App.persistWorkspace` 统一过滤 `ErrUnavailable` + notice | 低 |
 | #4 图片文档双 owner | P5 | `openImageDocument` 走 pane，删 legacy controller；抽 paneSurface | 中 |

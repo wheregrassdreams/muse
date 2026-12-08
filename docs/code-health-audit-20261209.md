@@ -13,11 +13,11 @@
 - 收口：新 `framework/components/palette`（scrim/card/input/rows/footer 纯壳），两个 feature 只做 row 投影；或给 picker 加 `Query` 与 `Row.Highlight` 后复用。
 - 收益/风险：删 110–140 行，统一键盘/选区/scrim；低风险（两 view 有测试）。
 
-### 2. 文件种类判定在 UI 层复制 4 份，扩展名集合已漂移
+### 2. 文件种类判定在 UI 层复制 4 份，扩展名集合已漂移（已修）
 - 位置：权威 `document/types/registry.go:270/281`；副本 `features/backlinks/quote.go:59/77`（6 个扩展名）、`features/search/workspace/surface.go:169-202`（11 个，缺 `.ico/.heif`）、`features/properties/view.go:914`（6 个）。
 - 已漂移：`.bmp/.tif/.tiff/.ico/.heif` 在 document 层是图片，在 backlinks/properties 落 File 图标；search 的 `IsImagePath` 缺 `.ico/.heif`，这些行永远不请求缩略图；“Markdown” 硬编码，image/file 走 i18n。
 - 收口：删本地分类器，统一 `document/types.IsImagePath/IsMarkdownPath/TypeOfPath`；UI 只留一个 `filekind`（glyph + label key）。
-- 收益/风险：删 70–90 行，修 7 种格式的错图标/缩略图；低风险。
+- 收益/风险：删 70–90 行，修 7 种格式的错图标/缩略图；低风险。已修（`2a94718f`）：backlinks/properties/search surface/thumbnails 统一走 `document/types`。
 
 ### 3. 23 处 `c.After(16ms)` 手写帧循环，绕过 `AnimationFrame`
 - 位置：17 处直接 `c.After(16*time.Millisecond)`（`features/sidebar/view.go:540`、`features/tabs/view.go:625`、`features/vaulthome/view.go:378`、`editor/virtual_view.go:620` 等），另有 6 个命名常量（`outline/view.go:73`、`editor/navigationrail/tokens.go:129`、`editor/link_hover.go:14`、`table/selection_ui.go:26`、`tabs_preview.go:27`、`feedback/policy.go:70`）。全仓只有 `framework/shell/app_layout.go:353` 用 `AnimationFrame`。
