@@ -249,11 +249,11 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 | 审计项 | 阶段 | 动作 | 风险 |
 |---|---|---|---|
-| P0 #1 路径契约 | **现在（3c-7）** | `appCoreMetadataSource.Paths()` 转绝对 + 真 session 回归测试 | 低 |
-| P1 #3 `Result` 丢 `Changed` | **现在（3c-7）** | 覆盖未读结果时合并 Changed/Full + 两次刷新回归测试 | 低 |
-| P1 #9 `Record.Metadata` 死字段 | **现在（3c-7）** | 构造不解析；元数据归 `InspectDocument` | 低 |
+| P0 #1 路径契约 ✅ | 已完成 | `appCoreMetadataSource.Paths()` 转绝对 + 真 session 回归测试（`08dbb3af`） | 低 |
+| P1 #3 `Result` 丢 `Changed` ✅ | 已完成 | 覆盖时合并 Changed/Full，poll 按信号协调（`58621846`） | 低 |
+| P1 #9 `Record.Metadata` 死字段 ✅ | 已完成 | Record 构造不解析；元数据归 `InspectDocument`（`3544a3da`） | 低 |
 | P1 #4 Session 面 | P5 | 按消费面拆 `Docs/Links/Files/Search`；不删 `Entry/WatchFile`（端口能力）与 `ApplyActiveDocument`（workflow 生产调用） | 中 |
-| P1 #10 `Ready()` | **现在（3c-7）** | additive 就绪 channel；`Lookup` 状态化留 P6 | 低 |
+| P1 #10 `Ready()` ✅ | 已完成 | additive 就绪 channel（`58621846`）；`Lookup` 状态化留 P6 | 低 |
 | P1 #5 backlinks 面板状态 | P5 | 改 `Links(path) LinkView` 纯查询，面板自持 open | 中 |
 | P1 #8 workspace 双 owner | P5 前置 | Session 收纯状态机，持久化只留 Restorer | 低 |
 | P1 #7 boot Runtime | P5 前置 / P6 | `RuntimeOptions` + 分组 Runtime + `DesktopDeps()` | 低-中 |
