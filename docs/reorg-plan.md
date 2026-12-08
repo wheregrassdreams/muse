@@ -304,8 +304,9 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
+- [ ] 4a′ MyGo 官方组件逐项评估：`AnimationFrame`/`Modal`/`Scroll`/`List`/`Menu` 等，若当前 MyGo 版本提供且能保持视觉/行为/性能，则替换自建；否则保留 `internal/ui` 薄封装。**不做 wholesale 替换**，每项单独合入。
 - [ ] 4b 删死代码包（focus/overlay/commands 旧实现）；dragghost.Snap 移回编辑器
-- [ ] 验收：构建+测试绿；`ui` 包只 import MyGo（脚本检查）
+- [ ] 验收：构建+测试绿；`ui` 包只 import MyGo（脚本检查）；每个合并/替换组做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 组件的项补行为测试
 
 ### P5 app 扁平化 + 编辑器归位
 - [ ] nativeui 根、framework、features（除 editor）git mv 进 internal/app，前缀化命名
@@ -314,7 +315,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] **workspace 会话聚合**：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 API = OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；抽走根包约 30-40 个 feature 字段（Place×3 的编辑器副本在此一并统一）
 - [ ] **document 生命周期状态机**：Draft→Dirty→Saving→Synced/Conflict/NeedsMigration/Recovered 显式状态；自动保存（document_tick）、关闭门卫、冲突/迁移对话框全部绑状态，不绑标志位
 - [ ] 小对齐：`[[…]]` 语法解析收敛到 vault/links 一处（editor/copy 消费）；Type→页面注册表（note→editor，image/table/diagram→viewer，未来 audio/video→player，配 Category）；agent 工具改调 vault 公共 API（vault 独立可用的活验证）；UI document_tick 改订阅领域事件
-- [ ] 验收：构建+测试绿；截图对比（shots.sh）控件组迁移前后
+- [ ] 验收：构建+测试绿；每个控件组合并/替换做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 官方组件的项补行为测试与键盘/焦点回归
 
 ### P6 标识符改名 + 契约重写
 - [ ] 决策 14 的批量改名（gopls/gorename，工具由 tools/refactor 提供）
