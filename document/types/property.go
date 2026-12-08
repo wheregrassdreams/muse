@@ -101,6 +101,38 @@ func (p Property) DisplayValue() string {
 	return p.Text
 }
 
+// IsStructure reports the modeled form of an authored mapping or alias.
+// KindUnknown is the only structure signal the property model keeps; callers
+// that need to skip or surface a structure share this predicate rather than
+// repeating the kind comparison.
+func (p Property) IsStructure() bool {
+	return p.Kind == KindUnknown
+}
+
+// PropertyCaps is the capability set the property UI derives from one
+// property. Keeping the expressions here means presentation surfaces consume
+// one answer instead of recombining Editable with core-property policy.
+type PropertyCaps struct {
+	Edit, Remove, Pin, Hide, Reorder bool
+}
+
+// Caps reports what the property UI may do with this property. The catalog is
+// reserved for future relation and field-definition policy; today the built-in
+// rules below apply whether it is nil or populated. A structure is not
+// special-cased: whether it can be edited is already carried by Editable, and
+// structures are never core keys.
+func (p Property) Caps(catalog *FieldCatalog) PropertyCaps {
+	edit := p.Editable
+	structural := edit && !IsCoreProperty(p.Key)
+	return PropertyCaps{
+		Edit:    edit,
+		Remove:  structural,
+		Pin:     edit,
+		Hide:    edit,
+		Reorder: structural,
+	}
+}
+
 // Clone returns a copy whose list can be mutated independently.
 func (p Property) Clone() Property {
 	if p.List != nil {

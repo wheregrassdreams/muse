@@ -54,7 +54,7 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	// The registered type decides the projector. A picture is not “a note that
 	// failed the Markdown test”; it is the media surface, and its facts are
 	// filesystem facts rather than frontmatter.
-	if tp := types.TypeOfPath(path); tp != nil && tp.Surface == types.MediaSurface {
+	if tp := types.TypeOfPath(path); tp.IsMedia() {
 		return a.projectMedia(path)
 	}
 	markdown := types.IsMarkdownPath(path)
@@ -71,10 +71,12 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 	// feature.
 	snapshot := documentapp.InspectDocument(source, path, a.ports.Metadata)
 	projection.YAMLSource = snapshot.YAMLSource
+	// FrontmatterValid stays for surfaces that only ask whether the source
+	// parsed; the error is the single answer for why it did not.
 	projection.FrontmatterValid = snapshot.Valid
 	input := ProjectionInput{Title: i18n.PropertyTitle(), Preferences: preferences}
-	if !snapshot.Valid {
-		input.Error = snapshot.Error
+	if err := snapshot.ParseErr(); err != nil {
+		input.Error = err.Error()
 		projection.Model = ProjectViewModel(input)
 		return projection
 	}
@@ -149,7 +151,7 @@ func metadataHeaderFields(fields []documentapp.Property, preferences map[string]
 // the default note type when the document does not carry a flat value.
 func documentType(properties documentapp.PropertySet) string {
 	for _, property := range properties.All() {
-		if documentapp.CanonicalPropertyKey(property.Key) != "type" || property.Kind == documentapp.KindUnknown {
+		if documentapp.CanonicalPropertyKey(property.Key) != "type" || property.IsStructure() {
 			continue
 		}
 		if value := displayPropertyValue(property); strings.TrimSpace(value) != "" {

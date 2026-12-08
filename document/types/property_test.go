@@ -50,6 +50,55 @@ func TestParsePropertyKindMapsFrontmatterSpellings(t *testing.T) {
 	}
 }
 
+func TestPropertyCapsDeriveFromEditableAndCore(t *testing.T) {
+	cases := []struct {
+		name     string
+		property Property
+		want     PropertyCaps
+	}{
+		{
+			"editable user property",
+			Property{Key: "status", Kind: KindText, Editable: true},
+			PropertyCaps{Edit: true, Remove: true, Pin: true, Hide: true, Reorder: true},
+		},
+		{
+			"editable core property",
+			Property{Key: "tags", Kind: KindList, Editable: true},
+			PropertyCaps{Edit: true, Pin: true, Hide: true},
+		},
+		{
+			"managed property",
+			Property{Key: "created_at", Kind: KindDate, Editable: false},
+			PropertyCaps{},
+		},
+		{
+			"structure",
+			Property{Key: "config", Kind: KindUnknown, Editable: false},
+			PropertyCaps{},
+		},
+	}
+	// The catalog is reserved for relation and field-definition policy; nil
+	// and the built-in catalog must answer the current rules identically.
+	for _, catalog := range []*FieldCatalog{nil, NewFieldCatalog()} {
+		for _, tc := range cases {
+			if got := tc.property.Caps(catalog); got != tc.want {
+				t.Errorf("%s Caps() = %+v, want %+v (catalog nil=%v)", tc.name, got, tc.want, catalog == nil)
+			}
+		}
+	}
+}
+
+func TestPropertyIsStructure(t *testing.T) {
+	if !(Property{Kind: KindUnknown}).IsStructure() {
+		t.Error("KindUnknown did not report a structure")
+	}
+	for _, kind := range []PropertyKind{KindText, KindDate, KindNumber, KindList, KindSelect, KindCheckbox} {
+		if (Property{Kind: kind}).IsStructure() {
+			t.Errorf("Property{Kind: %v}.IsStructure() = true, want false", kind)
+		}
+	}
+}
+
 func TestPropertySetKeepsInsertionOrderAndOverwritesInPlace(t *testing.T) {
 	var set PropertySet
 	set.Set(Property{Key: "b", Kind: KindText, Text: "one"})

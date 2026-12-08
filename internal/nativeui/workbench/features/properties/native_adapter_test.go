@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	documentapp "github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 
@@ -32,5 +33,28 @@ func TestNativeHostProjectsDocumentAndPersistsFieldPreferences(t *testing.T) {
 	host.Dispatch(Action{Kind: TogglePinned, FieldKey: "tags"})
 	if !host.Preference("tags").Pinned {
 		t.Fatal("native host did not retain the pinned-field preference")
+	}
+}
+
+func TestNativeHostKeepsTheSnapshotParseErrorText(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bad.md")
+	source := "---\nfoo: [unclosed\n---\nbody\n"
+	host := NewNativeHost(NativePorts{
+		Configuration: platform.NewConfigStoreAt(t.TempDir()),
+		CurrentPath:   func() string { return path },
+		Document:      func() (string, string) { return path, source },
+	})
+	host.Open()
+	model := host.ViewModel()
+
+	want := documentapp.InspectProperties(source).ParseErr()
+	if want == nil {
+		t.Fatal("fixture should fail frontmatter parsing")
+	}
+	if model.Error != want.Error() {
+		t.Fatalf("model error = %q, want the snapshot error %q", model.Error, want.Error())
+	}
+	if len(model.Fields) != 0 {
+		t.Errorf("failed projection produced fields: %+v", model.Fields)
 	}
 }

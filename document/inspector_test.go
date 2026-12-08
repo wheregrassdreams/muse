@@ -99,6 +99,30 @@ func TestValidFrontmatter(t *testing.T) {
 	}
 }
 
+func TestPropertiesSnapshotParseErr(t *testing.T) {
+	valid := InspectProperties("---\ntags: [one]\n---\nbody\n")
+	if err := valid.ParseErr(); err != nil {
+		t.Errorf("valid snapshot ParseErr() = %v, want nil", err)
+	}
+
+	invalid := InspectProperties("---\nfoo: [unclosed\n---\nbody\n")
+	if invalid.Valid || invalid.Error == "" {
+		t.Fatalf("invalid snapshot = %+v, want Valid=false and an error message", invalid)
+	}
+	if err := invalid.ParseErr(); err == nil || err.Error() != invalid.Error {
+		t.Errorf("invalid snapshot ParseErr() = %v, want %q", err, invalid.Error)
+	}
+
+	empty := PropertiesSnapshot{}
+	if empty.Valid {
+		t.Fatal("zero snapshot reported as valid")
+	}
+	err := empty.ParseErr()
+	if err == nil || err.Error() == "" {
+		t.Errorf("empty-error snapshot ParseErr() = %v, want a generic non-empty error", err)
+	}
+}
+
 func TestDocumentTitleUsesBodyH1ThenFileName(t *testing.T) {
 	if got := DocumentTitle("---\ntitle: Legacy\n---\n# Canonical title\n", "/vault/note.md"); got != "Canonical title" {
 		t.Errorf("DocumentTitle with H1 = %q", got)

@@ -14,7 +14,7 @@ import (
 // status get their localized labels, and a structure keeps the source-only
 // marker because it has no lossless flat representation.
 func displayPropertyValue(property document.Property) string {
-	if property.Kind == document.KindUnknown {
+	if property.IsStructure() {
 		return i18n.PropertyStructureSourceOnly()
 	}
 	value := strings.TrimSpace(displayPropertyText(property))

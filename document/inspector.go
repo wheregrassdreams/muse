@@ -1,6 +1,7 @@
 package document
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
@@ -18,6 +19,21 @@ type PropertiesSnapshot struct {
 	Error      string
 	Body       string
 	Facts      InspectorSnapshot
+}
+
+// ParseErr reports why the source's frontmatter did not parse. A valid
+// snapshot returns nil, so callers can branch on the error instead of keeping
+// Valid and Error in sync. An invalid snapshot with no message still returns a
+// non-nil error: that state previously could not distinguish itself from a
+// valid one.
+func (s PropertiesSnapshot) ParseErr() error {
+	if s.Valid {
+		return nil
+	}
+	if strings.TrimSpace(s.Error) == "" {
+		return errors.New("invalid frontmatter")
+	}
+	return errors.New(s.Error)
 }
 
 // InspectProperties parses a source into the UI-facing property model without

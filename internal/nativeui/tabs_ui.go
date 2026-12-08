@@ -86,14 +86,12 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			}
 		}
 		var thumb *ui.Bitmap
-		typeID := ""
-		isImage := path != "" && doctypes.IsImagePath(path)
-		if absolute != "" {
-			if tp := doctypes.TypeOfPath(absolute); tp != nil {
-				typeID = tp.ID
-				isImage = tp.Surface == doctypes.MediaSurface
-			}
-		}
+		// The registered type answers both questions: its ID labels the tab,
+		// and IsMedia says whether the body is the file's own content rather
+		// than the editor's. The strip must not re-derive that from the
+		// surface field, or a type that changes how it opens would still draw
+		// an image tab.
+		typeID, isImage := tabTypeFacts(absolute)
 		if isImage {
 			thumb = a.thumbnailFor(absolute)
 		}
@@ -180,6 +178,21 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	a.updateTabPress(c)
 	a.updateTabPreview(c)
 	ui.Overlay(c, func() { a.renderTabPreview(c) })
+}
+
+// tabTypeFacts resolves what the strip draws about a tab's document: the
+// registered type's ID and whether its body opens on the media surface. A path
+// no type claims has no type and is not media; IsMedia owns the answer so the
+// strip cannot drift from the surface the composition root opens.
+func tabTypeFacts(absolute string) (typeID string, isImage bool) {
+	if absolute == "" {
+		return "", false
+	}
+	tp := doctypes.TypeOfPath(absolute)
+	if tp == nil {
+		return "", false
+	}
+	return tp.ID, tp.IsMedia()
 }
 
 // tabMoreItems is the strip's document menu. Save and export belong to a note

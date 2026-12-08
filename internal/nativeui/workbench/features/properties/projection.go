@@ -194,14 +194,14 @@ func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
 }
 
 func projectField(property document.Property, preference FieldPreference) Field {
-	core := document.IsCoreProperty(property.Key)
+	caps := property.Caps(nil)
 	projected := Field{
 		Key: property.Key, Label: propertyLabel(property.Key), Value: authoredValue(property),
 		DisplayValue: displayPropertyValue(property), Kind: fieldKind(property.Kind),
-		Editable: property.Editable, Removable: property.Editable && !core,
+		Editable: caps.Edit, Removable: caps.Remove,
 		Pinned: preference.Pinned, Hidden: preference.Hidden,
-		CanPin: property.Editable, CanHide: property.Editable,
-		CanReorder: property.Editable && !core,
+		CanPin: caps.Pin, CanHide: caps.Hide,
+		CanReorder: caps.Reorder,
 	}
 	if property.Kind == document.KindList {
 		projected.Tags = append(projected.Tags, property.List...)

@@ -244,6 +244,10 @@ func (h *Host) Dispatch(action Action) {
 	switch action.Kind {
 	case BeginEdit:
 		field, ok := h.field(action.FieldKey)
+		// field.Editable is the projected document.Property.Caps().Edit bit;
+		// the field model intentionally carries no Caps struct, so the edit
+		// gate stays on the one capability it needs. Pin is not a substitute:
+		// a read-only managed value may be pinned but never rewritten.
 		if !ok || !field.Editable {
 			return
 		}

@@ -870,7 +870,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	// registry which surface the type opens in, and the media surface renders
 	// the tab body. The note editor never sees the file's bytes.
 	if request.Path != "" {
-		if tp := doctypes.TypeOfPath(request.Path); tp != nil && tp.Surface == doctypes.MediaSurface {
+		if tp := doctypes.TypeOfPath(request.Path); tp.IsMedia() {
 			return a.openImagePane(request)
 		}
 	}
