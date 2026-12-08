@@ -1983,18 +1983,58 @@ func (a *App) coreMigrationSource() documentdialogs.MigrationSource {
 	}
 }
 
+// coreMetadataSession is the narrow index port appCoreMetadataSource needs.
+// *applicationvault.Session satisfies it; the interface exists so the
+// absolute-path adapter can be exercised without a live vault.
+type coreMetadataSession interface {
+	Paths() []string
+	Document(path string) (applicationvault.Document, bool)
+}
+
+// appCoreMetadataSource adapts the vault session to document.CoreMetadataSource.
+// Paths translates the session's vault-relative catalog into absolute paths, as
+// the document port contract requires; ReadDocument keeps accepting the
+// vault-relative paths that CollectCoreMetadataCandidates derives from them.
 type appCoreMetadataSource struct {
-	session *applicationvault.Session
+	session coreMetadataSession
 	root    string
 }
 
 func (s appCoreMetadataSource) RootPath() string { return s.root }
 
+// Paths returns absolute paths, joining vault-relative session entries onto the
+// absolute vault root. Entries that are already absolute are kept as-is and
+// duplicates are dropped. An empty or relative root yields no paths: the
+// absolute-path contract cannot be honoured without a root that is independent
+// of the process working directory.
 func (s appCoreMetadataSource) Paths() []string {
-	if s.session == nil {
+	if s.session == nil || s.root == "" || !filepath.IsAbs(s.root) {
 		return nil
 	}
-	return s.session.Paths()
+	relative := s.session.Paths()
+	if len(relative) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(relative))
+	seen := make(map[string]struct{}, len(relative))
+	for _, path := range relative {
+		if path == "" {
+			continue
+		}
+		absolute := path
+		if !filepath.IsAbs(absolute) {
+			absolute = filepath.Join(s.root, path)
+		}
+		if _, ok := seen[absolute]; ok {
+			continue
+		}
+		seen[absolute] = struct{}{}
+		paths = append(paths, absolute)
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	return paths
 }
 
 func (s appCoreMetadataSource) ReadDocument(relativePath string) (document.CoreMetadataDocument, bool) {
