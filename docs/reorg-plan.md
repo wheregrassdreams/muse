@@ -277,7 +277,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 | #1 Quick Open / 命令面板同卡 ✅ | 已完成 | `framework/components/palette` 壳；feature 净 −28 行，壳+测试新增（`b1ed2b7a`） | 低 |
 | #2 文件种类判定 4 份 ✅ | 已完成 | 删 backlinks/search/properties/thumbnails 的本地扩展名判定，统一 `document/types`（`2a94718f`） | 低 |
 | #3 `After(16ms)` 帧循环 ✅ | 已完成 | 23 个动画调用点改 `motion.Frame`；布局/测量保留 After（`37934e03`） | 低-中 |
-| #5 workspace Persist 错误 | 下一批 | `App.persistWorkspace` 统一过滤 `ErrUnavailable` + notice | 低 |
+| #5 workspace Persist 错误 ✅ | 已完成 | `App.persistWorkspace` 统一过滤 `ErrUnavailable` + notice | 低 |
 | #4 图片文档双 owner | P5 | `openImageDocument` 走 pane，删 legacy controller；抽 paneSurface | 中 |
 | #6 路径相对/包含 9 份 | P6（并入 RelPath） | `Rel(root,path)` + `DisplayRel`，UI 只调这两个 | 低 |
 | #7 inline style 两套 19 布尔 | P5（编辑器收敛） | 以 `render.InlineStyle` 为唯一值，唯一 to/from + round-trip 测试 | 低 |
@@ -325,6 +325,9 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
+  - [x] 4a-1 `internal/nativeui/workbench/framework/motion` → `internal/ui/motion`；`internal/theme` → `internal/ui/theme`；`framework/overflowfade` → `internal/ui/edgefade`（包名 edgefade）。153 文件纯 import/路径；全量 UI 失败集仍 49/6 包（`9f256e5b`）。
+  - [ ] 4a-2 icons/widgets 小件（actionbutton/grip/keycap/controlrow/blockactions/reveal/list/palette/picker）→ `internal/ui/{icons,widgets}`
+  - [ ] 4a-3 popup/drag/scroll/image/markdown/preview/commands/panes 余项
 - [ ] 4a′ MyGo 官方组件逐项评估：`AnimationFrame`/`Modal`/`Scroll`/`List`/`Menu` 等，若当前 MyGo 版本提供且能保持视觉/行为/性能，则替换自建；否则保留 `internal/ui` 薄封装。**不做 wholesale 替换**，每项单独合入。
 - [ ] 4b 删死代码包（focus/overlay/commands 旧实现）；dragghost.Snap 移回编辑器
 - [ ] 验收：构建+测试绿；`ui` 包只 import MyGo（脚本检查）；每个合并/替换组做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 组件的项补行为测试
