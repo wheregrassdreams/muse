@@ -6,7 +6,7 @@ package quickopen
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/palette"
 )
 
 type Row struct {
@@ -68,61 +68,47 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		dispatch(Action{Kind: Dismiss})
 		return
 	}
+	count := 0
+	if model.Rows != nil {
+		count = model.Rows.Len()
+	}
 	t := c.Theme()
-	ui.Box(c).Fill().Background(ui.RGBA(0, 0, 0, 0.32)).Children(func() {
-		ui.Column(c).Width(560).Margin(110, ui.Auto, 0, ui.Auto).Radius(12).
-			Background(t.Background).Border(1, t.Border).
-			Shadow(0, 12, 32, -6, ui.RGBA(0, 0, 0, 0.28)).
-			Padding(10).Gap(8).Children(func() {
-			before := model.State.Query
-			query := before
-			ui.TextInput(c, &query).Placeholder(i18n.QuickOpenPlaceholder()).Label(i18n.QuickOpenTitle()).
-				AutoFocus().OnSubmit(func() { dispatch(Action{Kind: OpenSelection, Index: model.State.Selected}) }).
-				OnTextKey(func(k ui.TextKey) bool {
-					if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || model.Rows == nil || model.Rows.Len() == 0 {
-						return false
-					}
-					step := 1
-					if k.Key == ui.KeyP {
-						step = -1
-					}
-					index := max(0, min(model.State.Selected+step, model.Rows.Len()-1))
-					dispatch(Action{Kind: MoveSelection, Index: index})
-					return true
-				})
-			if query != before {
-				dispatch(Action{Kind: QueryChanged, Query: query})
+	palette.Render(c, palette.Shell{
+		Query:       model.State.Query,
+		Placeholder: i18n.QuickOpenPlaceholder(),
+		Label:       i18n.QuickOpenTitle(),
+		CountText:   i18n.QuickOpenCount(count),
+		EmptyText:   i18n.QuickOpenNoMatch(),
+		RowCount:    count,
+		Limit:       12,
+		Selected:    model.State.Selected,
+		RowHeight:   42,
+		RowGap:      9,
+		OnQuery:     func(query string) { dispatch(Action{Kind: QueryChanged, Query: query}) },
+		OnSubmit: func() {
+			dispatch(Action{Kind: OpenSelection, Index: model.State.Selected})
+		},
+		OnTextKey: func(k ui.TextKey) bool {
+			if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || count == 0 {
+				return false
 			}
-			if model.Rows == nil || model.Rows.Len() == 0 {
-				ui.Text(c, i18n.QuickOpenNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-				return
+			step := 1
+			if k.Key == ui.KeyP {
+				step = -1
 			}
-			selected := max(0, min(model.State.Selected, model.Rows.Len()-1))
-			limit := min(model.Rows.Len(), 12)
-			for index := 0; index < limit; index++ {
-				row := model.Rows.At(index)
-				rowIndex := index
-				item := ui.Row(c).Height(42).Radius(6).Padding(0, 10).Gap(9).
-					AlignItems(ui.Center).Cursor(ui.CursorPointer)
-				switch {
-				case rowIndex == selected:
-					item.Background(theme.RowSelected(t.Dark))
-				case item.Hovered():
-					item.Background(theme.RowHover(t.SurfaceHover))
-				}
-				item.Children(func() {
-					ui.Icon(c, model.FileIcon).Size(13, 13).TextColor(model.IconTint)
-					ui.Column(c).FillWidth().Gap(1).Children(func() {
-						highlight(c, row.Title, row.TitleMatches, t.Text, t.Accent, 12.5)
-						highlight(c, row.PathText, row.PathMatches, t.TextMuted, t.Accent, 10.5)
-					})
-				})
-				item.OnClick(func() { dispatch(Action{Kind: OpenSelection, Index: rowIndex}) })
-			}
-			ui.Row(c).Height(18).Padding(0, 2).Children(func() {
-				ui.Text(c, i18n.QuickOpenCount(model.Rows.Len())).FontSize(10).TextColor(t.TextMuted)
+			index := max(0, min(model.State.Selected+step, count-1))
+			dispatch(Action{Kind: MoveSelection, Index: index})
+			return true
+		},
+		OnRowClick: func(index int) { dispatch(Action{Kind: OpenSelection, Index: index}) },
+		Row: func(c *ui.Context, index int, _ bool) {
+			row := model.Rows.At(index)
+			ui.Icon(c, model.FileIcon).Size(13, 13).TextColor(model.IconTint)
+			ui.Column(c).FillWidth().Gap(1).Children(func() {
+				highlight(c, row.Title, row.TitleMatches, t.Text, t.Accent, 12.5)
+				highlight(c, row.PathText, row.PathMatches, t.TextMuted, t.Accent, 10.5)
 			})
-		})
+		},
 	})
 }
 

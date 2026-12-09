@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/palette"
 	"github.com/wheregrassdreams/tarn/search/quickopen"
 )
 
@@ -141,46 +141,32 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 	}
 	t := c.Theme()
-	ui.Box(c).Fill().Background(ui.RGBA(0, 0, 0, 0.32)).Children(func() {
-		ui.Column(c).Width(560).Margin(110, ui.Auto, 0, ui.Auto).Radius(12).
-			Background(t.Background).Border(1, t.Border).
-			Shadow(0, 12, 32, -6, ui.RGBA(0, 0, 0, 0.28)).
-			Padding(10).Gap(8).Children(func() {
-			query := model.Query
-			ui.TextInput(c, &query).Placeholder(i18n.CommandPalettePlaceholder()).Label(i18n.CommandPaletteTitle()).
-				AutoFocus().OnSubmit(func() { dispatchAction(dispatch, executeSelected(model.Commands, selected)) })
-			if query != model.Query {
-				dispatchAction(dispatch, Action{Kind: QueryChanged, Query: query})
+	palette.Render(c, palette.Shell{
+		Query:       model.Query,
+		Placeholder: i18n.CommandPalettePlaceholder(),
+		Label:       i18n.CommandPaletteTitle(),
+		CountText:   i18n.CommandPaletteCount(len(model.Commands)),
+		EmptyText:   i18n.CommandPaletteNoMatch(),
+		RowCount:    len(model.Commands),
+		Limit:       12,
+		Selected:    selected,
+		RowHeight:   30,
+		RowGap:      8,
+		OnQuery: func(query string) {
+			dispatchAction(dispatch, Action{Kind: QueryChanged, Query: query})
+		},
+		OnSubmit: func() { dispatchAction(dispatch, executeSelected(model.Commands, selected)) },
+		OnRowClick: func(index int) {
+			dispatchAction(dispatch, Action{Kind: Execute, ID: model.Commands[index].ID})
+		},
+		Row: func(c *ui.Context, index int, _ bool) {
+			command := model.Commands[index]
+			ui.Text(c, command.Name).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…")
+			if command.Hint != "" {
+				ui.Spacer(c)
+				ui.Text(c, command.Hint).FontSize(10.5).TextColor(t.TextMuted)
 			}
-			if len(model.Commands) == 0 {
-				ui.Text(c, i18n.CommandPaletteNoMatch()).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-				return
-			}
-			limit := min(len(model.Commands), 12)
-			for i := 0; i < limit; i++ {
-				command := model.Commands[i]
-				i := i
-				row := ui.Row(c).Height(30).Radius(6).Padding(0, 10).Gap(8).
-					AlignItems(ui.Center).Cursor(ui.CursorPointer)
-				switch {
-				case i == selected:
-					row.Background(theme.RowSelected(t.Dark))
-				case row.Hovered():
-					row.Background(theme.RowHover(t.SurfaceHover))
-				}
-				row.Children(func() {
-					ui.Text(c, command.Name).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…")
-					if command.Hint != "" {
-						ui.Spacer(c)
-						ui.Text(c, command.Hint).FontSize(10.5).TextColor(t.TextMuted)
-					}
-				})
-				row.OnClick(func() { dispatchAction(dispatch, Action{Kind: Execute, ID: command.ID}) })
-			}
-			ui.Row(c).Height(18).Padding(0, 2).Children(func() {
-				ui.Text(c, i18n.CommandPaletteCount(len(model.Commands))).FontSize(10).TextColor(t.TextMuted)
-			})
-		})
+		},
 	})
 }
 
