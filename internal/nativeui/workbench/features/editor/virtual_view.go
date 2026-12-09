@@ -27,6 +27,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/pageshell"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
@@ -613,11 +614,9 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// their geometry and are reshaped by the glow key alone.
 		e.leavesLaid = false
 	}
-	if e.linkGlowAnimating() {
-		c.After(linkHoverFrame)
-	}
+	motion.Frame(c, e.linkGlowAnimating())
 	if e.railFlash.armed || (!e.railFlash.at.IsZero() && railFlashAlpha(e.frameClock.Sub(e.railFlash.at)) > 0) {
-		c.After(16 * time.Millisecond)
+		motion.Frame(c, true)
 	}
 	e.services = c.Services()
 	e.focused = e.handle.Focused(c)
@@ -708,9 +707,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 	var scrollbarAnimating bool
 	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y, e.viewH, h, showBar)
-	if scrollbarAnimating {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, scrollbarAnimating)
 	root := ui.Column(c).Fill()
 	root.Children(func() {
 		// page is the scrolling viewport: a dropped item lands on the page,
@@ -837,9 +834,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			px, py, _ := sc.PointerPosition()
 			e.pointerX, e.pointerY = px, py+e.scroll.Y
 		}
-		if e.autoScroll() {
-			c.After(16 * time.Millisecond)
-		}
+		motion.Frame(c, e.autoScroll())
 		// The image and table under the pointer carry the shared block action
 		// row at their top-right. It is built before the table's chrome, so a
 		// menu the table opens still sits above it.
@@ -869,10 +864,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		tableUI.SelectionHandles(c, b, tablePointer, tableFrame, e.lk.size, e.lk.accent, e.lk.dark)
 		e.wikiSuggestionsView(c, b)
 		if _, active := e.searchMatchPulse(c.Now()); active {
-			c.After(16 * time.Millisecond)
+			motion.Frame(c, true)
 		}
 		if _, active := e.vimYankFlashOpacity(c.Now()); active {
-			c.After(16 * time.Millisecond)
+			motion.Frame(c, true)
 		}
 		if e.focused && !e.smoothCursorOverlayEnabled() {
 			// The caret asks for its next opacity change; its rest clock says

@@ -168,7 +168,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			st.at, st.vel, st.stepped = st.target, ui.Rect{}, now
 		}
 		if st.shown {
-			c.After(tabPreviewFrame)
+			motion.Frame(c, true)
 		} else {
 			c.After(tabPreviewDwell - now.Sub(st.opened))
 		}
@@ -186,7 +186,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 		if now.Before(st.closing) {
 			c.After(tabPreviewFrame)
 		} else if now.Sub(st.closing) < tabPreviewOut {
-			c.After(tabPreviewFrame) // the fade-out is still drawing
+			motion.Frame(c, true) // the fade-out is still drawing
 		} else {
 			st.resetKeepMute()
 		}
@@ -350,7 +350,7 @@ func (a *App) updateTabPress(c *ui.Context) {
 			a.tabHold = tabPressState{id: held, at: now}
 		}
 		a.tabPress = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabHold.at))}
-		c.After(tabPreviewFrame)
+		motion.Frame(c, true)
 		return
 	}
 	if a.tabPress.ID == "" {
@@ -361,7 +361,7 @@ func (a *App) updateTabPress(c *ui.Context) {
 	}
 	if scale, live := pressRelease(now.Sub(a.tabHold.released)); live {
 		a.tabPress.ScaleX = scale
-		c.After(tabPreviewFrame)
+		motion.Frame(c, true)
 		return
 	}
 	a.tabPress, a.tabHold = tabs.Press{}, tabPressState{}

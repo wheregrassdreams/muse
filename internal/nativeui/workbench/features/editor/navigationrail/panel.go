@@ -165,20 +165,22 @@ func (s *state) openAnchor(frame Frame) float32 {
 	return s.Rect.Y + s.Ys[i]
 }
 
-// panelWait is how long until the surface's next frame: the box spring's or
-// the ink tween's cadence while either is moving, or the dwell/grace deadline.
-func (s *state) panelWait(now time.Time) time.Duration {
+// panelWait is how long until the surface's next frame for a reason other
+// than motion: the dwell or grace deadline. While the box spring or the ink
+// tween is moving, moving is true and the next frame comes from the display
+// instead of a clock.
+func (s *state) panelWait(now time.Time) (wait time.Duration, moving bool) {
 	p := &s.Panel
-	if !p.Open.Landed() || !p.Fade.Done(now) {
-		return tickFrame
+	if s.Anim || !p.Open.Landed() || !p.Fade.Done(now) {
+		return 0, true
 	}
 	switch {
 	case p.On && !p.LeftSince.IsZero():
-		return max(PanelGrace-now.Sub(p.LeftSince), 0) + time.Millisecond
+		return max(PanelGrace-now.Sub(p.LeftSince), 0) + time.Millisecond, false
 	case !p.On && !p.HoverSince.IsZero():
-		return max(PanelDwell-now.Sub(p.HoverSince), 0) + time.Millisecond
+		return max(PanelDwell-now.Sub(p.HoverSince), 0) + time.Millisecond, false
 	}
-	return 0
+	return 0, false
 }
 
 // drawPanel paints the open list. Its right edge is the rail column's right

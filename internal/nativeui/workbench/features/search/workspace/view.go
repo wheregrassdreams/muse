@@ -4,12 +4,12 @@ package workspace
 
 import (
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/theme"
@@ -172,9 +172,7 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 	if enterPressed && !submitted {
 		dispatchOpenSelection(state, view, items, dispatch)
 	}
-	if state.visible && !reduce && (state.closing || p < 1) {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, state.visible && !reduce && (state.closing || p < 1))
 }
 
 func divider(c *ui.Context, t *ui.Theme) {

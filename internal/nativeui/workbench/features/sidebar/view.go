@@ -22,6 +22,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -1181,9 +1182,7 @@ func treeRows(c *ui.Context, rows []TreeRow, rename *RenameEdit, reflow *dnd.Ref
 	ui.Column(c).FillWidth().Gap(0).Children(func() {
 		renderTreeRuns(c, rows, 0, 0, now, rename, reflow, drop, moveFolders, labels, dispatch)
 	})
-	if reflow != nil && reflow.Moving() {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, reflow != nil && reflow.Moving())
 }
 
 // renderTreeRuns renders the run of rows at childDepth and deeper, nesting an

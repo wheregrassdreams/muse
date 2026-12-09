@@ -7,11 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The link lift is short enough to read as a response, not an animation. The
-// frame step is the editor's own clock while it moves.
+// The link lift is short enough to read as a response, not an animation.
 const (
 	linkHoverDuration = 150 * time.Millisecond
-	linkHoverFrame    = 16 * time.Millisecond
 	// externalMarkInkAlpha keeps the external mark subordinate to the label
 	// while the 2.0 stroke still carries at 0.75 em.
 	externalMarkInkAlpha = 0.85

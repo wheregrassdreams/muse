@@ -2,13 +2,13 @@ package tableui
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 )
 
 // The axis toolbar is the floating toolbar family's first member: the long
@@ -62,9 +62,7 @@ func (c Component) AxisToolbar(ctx *ui.Context, viewport ui.Rect, frame Frame, d
 		drawn.Rect, drawn.Veil, drawn.Open = rect, veil, shown
 		floattoolbar.Render(ctx, drawn)
 	}
-	if moving {
-		ctx.After(16 * time.Millisecond)
-	}
+	motion.Frame(ctx, moving)
 }
 
 // selAxis reports whether an axis is a row or column selection — the shapes

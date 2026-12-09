@@ -288,6 +288,9 @@ func TestTheDropPreviewPaintsItsGap(t *testing.T) {
 	closed := h.tt.Image().RGBAAt(pixelX, pixelY)
 
 	h.tt.Advance(linkDropDwell + linkDropOpenFor)
+	// Advance stops at the last display refresh before its end; the frame
+	// that lands on the deadline is the one that shows the gap fully open.
+	h.tt.Frame()
 	if open := h.e.linkPreview.open; open != 1 {
 		t.Fatalf("the gap did not open: %v", open)
 	}

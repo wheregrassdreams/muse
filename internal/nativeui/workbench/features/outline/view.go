@@ -68,9 +68,6 @@ const (
 	// shorter like the attachment's bright middle tick. Everything else —
 	// ink, hover, right edge — stays the same.
 	TickActiveLengthDelta = float32(-4)
-
-	// tickFrame is the animation cadence while a tick spring is moving.
-	tickFrame = 16 * time.Millisecond
 )
 
 // Heading is a presentation row projected from the document's heading data.
@@ -316,7 +313,5 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 		Treatment: overflowfade.Dissolve,
 		Reach:     overflowfade.SmallReach,
 	})
-	if moving {
-		c.After(tickFrame)
-	}
+	motion.Frame(c, moving)
 }

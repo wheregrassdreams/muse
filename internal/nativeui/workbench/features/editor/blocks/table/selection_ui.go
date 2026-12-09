@@ -10,6 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
 )
@@ -23,7 +24,6 @@ const (
 	// so the dots read as the mark's content, not as a second appearance.
 	handleOpen    = 120 * time.Millisecond
 	handleClose   = 180 * time.Millisecond
-	handleFrame   = 16 * time.Millisecond
 	handlePlateAt = 0.2
 	handleGripAt  = 0.55
 )
@@ -177,9 +177,7 @@ func (c Component) selectionHandle(ctx *ui.Context, viewport ui.Rect, pointer ui
 		grow := handleGrow(since, from, target, now)
 		// Only a mark that is on its way somewhere asks for the next frame; a
 		// strip at rest and a settled plate draw their one frame and stop.
-		if target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0 {
-			ctx.After(handleFrame)
-		}
+		motion.Frame(ctx, target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
 		el.Draw(func(p *ui.Painter, r ui.Rect) {
 			// The mark is the strip's own colour: what grows is the accent
 			// line, so the plate it becomes stays accent and only the dots
@@ -233,7 +231,9 @@ func visibleHandle(r, viewport ui.Rect) bool {
 
 func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Point, item Table, drag DragPreview, scrollY float32, scopeID uint64, dark bool) {
 	x, y := viewport.X+item.Bounds.X, viewport.Y+item.Bounds.Y-scrollY
-	ctx.After(16 * time.Millisecond)
+	// The carried band follows the hand and its landing bar is a spring, so
+	// the drag asks for display frames while it is in flight.
+	motion.Frame(ctx, true)
 	zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 		ui.Box(ctx.Key(tableHandleKey{scopeID, item.LineStart, drag.Axis, drag.Index})).Absolute().Left(viewport.X).Top(viewport.Y).Width(viewport.W).Height(viewport.H).
 			HandleInput(func(event ui.InputEvent) bool {

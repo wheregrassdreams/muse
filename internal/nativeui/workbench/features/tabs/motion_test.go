@@ -662,7 +662,12 @@ func TestAnActivationMidRevealKeepsTheRevealVelocity(t *testing.T) {
 		model.Tabs[i].Active = i == len(model.Tabs)-1
 	}
 	tester.Frame()
-	tester.Advance(48 * time.Millisecond)
+	// Three display frames at the tester's 60 Hz refresh: the reveal must be
+	// travelling, and the strip must have passed the middle tab's place. The
+	// frame after Advance settles the clock on the tester's end time, so the
+	// retarget below is compared on a frame that advances no time.
+	tester.Advance(50 * time.Millisecond)
+	tester.Frame()
 	w := model.Motion.window(ctx)
 	if !w.revealRunning || w.reveal.Velocity <= 0 {
 		t.Fatalf("the reveal is not travelling: running=%v velocity=%.1f", w.revealRunning, w.reveal.Velocity)

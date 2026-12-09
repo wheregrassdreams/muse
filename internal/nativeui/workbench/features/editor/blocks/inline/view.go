@@ -12,6 +12,7 @@ import (
 	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 )
@@ -42,10 +43,8 @@ func Render(c *ui.Context, state Frame, dispatch func(Action)) {
 	now := c.Now()
 	reduce := c.Preferences().ReduceMotion
 	alpha := pickerOpacity(now.Sub(state.opened), reduce)
-	if !reduce && alpha < 1 {
-		// A fade needs frames until it lands. Once at 1 it asks for none.
-		c.After(16 * time.Millisecond)
-	}
+	// A fade needs frames until it lands. Once at 1 it asks for none.
+	motion.Frame(c, !reduce && alpha < 1)
 
 	var scroll *ui.ScrollState
 	if state.runtime != nil {

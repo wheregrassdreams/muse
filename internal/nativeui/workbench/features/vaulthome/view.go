@@ -17,6 +17,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -485,9 +486,7 @@ func gridView(c *ui.Context, cards []Card, dark bool, state *GridState, pageW fl
 			}
 		})
 	})
-	if moving {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, moving)
 }
 
 // gridSheet keeps a card's room in the column flow without building it.

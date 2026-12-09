@@ -7,6 +7,7 @@ import (
 	table "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 )
 
@@ -206,9 +207,7 @@ func (c Component) boundaryPair(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 			grow := handleGrow(since, from, target, now)
 			// The strip's own pacing: a mark on its way somewhere asks for
 			// the next frame; one at rest draws its one frame and stops.
-			if target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0 {
-				ctx.After(handleFrame)
-			}
+			motion.Frame(ctx, target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
 			el.Draw(func(p *ui.Painter, r ui.Rect) {
 				cx, cy := r.X+r.W/2, r.Y+r.H/2
 				// The dot and the button are the same mark at two sizes:
@@ -301,9 +300,7 @@ func (c Component) boundaryCornerButton(ctx *ui.Context, viewport ui.Rect, frame
 		key := boundaryCornerPhaseKey(frame.ScopeID, item.LineStart)
 		since, from := c.host.HandlePhase(key, target, now)
 		grow := handleGrow(since, from, target, now)
-		if target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0 {
-			ctx.After(handleFrame)
-		}
+		motion.Frame(ctx, target == HandleExpanded && grow < 1 || target == HandleRest && grow > 0)
 		// The painter sits under the halves' input: it draws, they take
 		// the presses.
 		ui.Box(ctx.Key(boundaryCornerPaintKey{frame.ScopeID, item.LineStart})).Absolute().

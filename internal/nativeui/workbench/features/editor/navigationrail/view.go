@@ -145,13 +145,11 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 			s.drawPanel(ctx, bounds, frame, panel, jump, now)
 		}
 	})
-	// Ask for the earliest frame anyone is waiting on: the panel's dwell or
-	// grace deadline, the springs' cadence while they move, or the slow poll
-	// that keeps the card under a still pointer.
-	wait := s.panelWait(now)
-	if s.Anim && (wait <= 0 || tickFrame < wait) {
-		wait = tickFrame
-	}
+	// Ask for the earliest frame anyone is waiting on: a display frame while
+	// the panel's springs or the ticks move, or the panel's dwell or grace
+	// deadline.
+	wait, moving := s.panelWait(now)
+	motion.Frame(ctx, moving)
 	if wait > 0 {
 		ctx.After(wait)
 	}

@@ -124,7 +124,4 @@ const (
 	PanelVeilFloor = float32(0.55)
 	PanelFadeIn    = 140 * time.Millisecond
 	PanelFadeOut   = 120 * time.Millisecond
-
-	// tickFrame is the animation cadence while any tick spring is moving.
-	tickFrame = 16 * time.Millisecond
 )

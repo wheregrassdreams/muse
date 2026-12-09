@@ -12,6 +12,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/linkfmt"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 )
 
 // A dropped link goes through three states, the way a text caret does:
@@ -198,9 +199,7 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	}
 	open := min(1, float32(rested)/float32(linkDropOpenFor))
 	e.linkPreview.open = 1 - (1-open)*(1-open)
-	if open < 1 {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, open < 1)
 }
 
 // linkDropText is what dropping item writes, in the vault's own link shape or

@@ -14,6 +14,7 @@ import (
 	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/theme"
 )
@@ -621,9 +622,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	// A tween, a tab growing in and a tab shrinking out all need the frames
 	// that carry them on.
-	if model.Motion != nil && model.Motion.moving(c) {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, model.Motion != nil && model.Motion.moving(c))
 }
 
 // flowLayout gives each pill its place while a drag is in flight. The strip
@@ -1006,9 +1005,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 		}
 		j.Valid = true
 	}
-	if model.Drag != nil && model.Drag.Reflow.Moving() {
-		c.After(16 * time.Millisecond)
-	}
+	motion.Frame(c, model.Drag != nil && model.Drag.Reflow.Moving())
 	return extra
 }
 
