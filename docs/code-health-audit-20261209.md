@@ -6,12 +6,12 @@
 
 ## P1：高重复 / 高维护成本，适合先收
 
-### 1. Quick Open 与命令面板是同一张卡的两份拷贝
+### 1. Quick Open 与命令面板是同一张卡的两份拷贝（已修）
 - 位置：`features/quickopen/view.go:72`、`features/commandpalette/view.go:144`、`framework/components/picker/picker.go:240`。
 - 形状：scrim 0.32 → 560 宽卡片 → 输入框 → 固定行高列表 → 计数 footer；↑↓/Enter/Esc 一套选择语义。
 - 已漂移：行高 42 vs 30；选择夹取三套（quickopen `max/min`、commandpalette 夹取、workspace search 环绕）；quickopen 直接 dispatch，commandpalette 有 nil 保护；picker 只服务 backlinks，没有 query/highlight 槽。
 - 收口：新 `framework/components/palette`（scrim/card/input/rows/footer 纯壳），两个 feature 只做 row 投影；或给 picker 加 `Query` 与 `Row.Highlight` 后复用。
-- 收益/风险：删 110–140 行，统一键盘/选区/scrim；低风险（两 view 有测试）。
+- 收益/风险：统一键盘/选区/scrim；实际 feature 净 −28 行，新增 `palette` 壳 140 行 + 测试（`b1ed2b7a`）。LOC 不是净减，但重复测量/颜色/卡片结构只剩一份。
 
 ### 2. 文件种类判定在 UI 层复制 4 份，扩展名集合已漂移（已修）
 - 位置：权威 `document/types/registry.go:270/281`；副本 `features/backlinks/quote.go:59/77`（6 个扩展名）、`features/search/workspace/surface.go:169-202`（11 个，缺 `.ico/.heif`）、`features/properties/view.go:914`（6 个）。
@@ -25,10 +25,10 @@
 - 收口：`framework/motion.Frame(c, moving)` 包装 `c.AnimationFrame()`；动画站点换过去，`After` 只保留给 settle/debounce/时钟。
 - 收益/风险：120/144Hz 动画不再被 16ms 截断；低-中风险（逐站点视觉验证）。
 
-### 5. workspace 持久化错误被吞掉 10 处
+### 5. workspace 持久化错误被吞掉 10 处（已修）
 - 位置：`tabs_navigation.go:173/253/296/304`、`tabs_ui.go:147`、`tab_relocation.go:30`、`app.go:742/1307` 都是 `_ = Persist(...)`；唯一正确处理在 `app.go:1448`；退出路径 `run.go:94` 是 best-effort。
 - 收口：`App.persistWorkspace(state)` 私有方法：过滤 `workspace.ErrUnavailable`，其余 notice 一次；用户操作全走它，退出显式 best-effort。
-- 收益/风险：10 处策略收成 1 处，布局保存失败可见；约 20 行；低风险。
+- 收益/风险：10 处策略收成 1 处，布局保存失败可见；生产净增 0（`25b8c08f`）。
 
 ## P2：值得排期，但不要和 P5 抢道
 
