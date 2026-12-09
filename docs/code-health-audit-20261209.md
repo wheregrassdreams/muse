@@ -19,7 +19,7 @@
 - 收口：删本地分类器，统一 `document/types.IsImagePath/IsMarkdownPath/TypeOfPath`；UI 只留一个 `filekind`（glyph + label key）。
 - 收益/风险：删 70–90 行，修 7 种格式的错图标/缩略图；低风险。已修（`2a94718f`/`20f7f40d`/`11a9c10b`）：backlinks/properties/search surface/thumbnails/editor drop 统一走 `document/types`；新增 `IsMarkdownDocumentPath` 区分“已存在文件是否 Markdown”与 `IsMarkdownPath` 的“无扩展名可开为笔记”语义。
 
-### 3. 23 处 `c.After(16ms)` 手写帧循环，绕过 `AnimationFrame`
+### 3. 23 处 `c.After(16ms)` 手写帧循环，绕过 `AnimationFrame`（已修）
 - 位置：17 处直接 `c.After(16*time.Millisecond)`（`features/sidebar/view.go:540`、`features/tabs/view.go:625`、`features/vaulthome/view.go:378`、`editor/virtual_view.go:620` 等），另有 6 个命名常量（`outline/view.go:73`、`editor/navigationrail/tokens.go:129`、`editor/link_hover.go:14`、`table/selection_ui.go:26`、`tabs_preview.go:27`、`feedback/policy.go:70`）。全仓只有 `framework/shell/app_layout.go:353` 用 `AnimationFrame`。
 - 已漂移：一部分是“等布局一帧”，一部分是真动画续帧，`feedback` 需要动态 nextFrame；不能 sed。
 - 收口：`framework/motion.Frame(c, moving)` 包装 `c.AnimationFrame()`；动画站点换过去，`After` 只保留给 settle/debounce/时钟。

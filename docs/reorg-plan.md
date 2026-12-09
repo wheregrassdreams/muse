@@ -276,7 +276,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 |---|---|---|---|
 | #1 Quick Open / 命令面板同卡 ✅ | 已完成 | `framework/components/palette` 壳；feature 净 −28 行，壳+测试新增（`b1ed2b7a`） | 低 |
 | #2 文件种类判定 4 份 ✅ | 已完成 | 删 backlinks/search/properties/thumbnails 的本地扩展名判定，统一 `document/types`（`2a94718f`） | 低 |
-| #3 `After(16ms)` 帧循环 | 下一批/性能批 | 动画站点换 `motion.Frame`→`AnimationFrame`；settle/debounce 保留 After | 低-中 |
+| #3 `After(16ms)` 帧循环 ✅ | 已完成 | 23 个动画调用点改 `motion.Frame`；布局/测量保留 After（`37934e03`） | 低-中 |
 | #5 workspace Persist 错误 | 下一批 | `App.persistWorkspace` 统一过滤 `ErrUnavailable` + notice | 低 |
 | #4 图片文档双 owner | P5 | `openImageDocument` 走 pane，删 legacy controller；抽 paneSurface | 中 |
 | #6 路径相对/包含 9 份 | P6（并入 RelPath） | `Rel(root,path)` + `DisplayRel`，UI 只调这两个 | 低 |
