@@ -736,10 +736,9 @@ func NewWithDependencies(deps Dependencies) *App {
 			if a.workspaceSession == nil {
 				return
 			}
-			plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()})
-			if err == nil {
+			if plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()}); err == nil {
 				a.workspaceState, a.activePane = plan.State, plan.PaneID
-				_ = a.workspaceRestorer.Persist(plan.State)
+				a.persistWorkspace(plan.State)
 			}
 		},
 		SelectPath:  func(path string) { a.selectedPath = path },
@@ -1304,7 +1303,7 @@ func (a *App) newDoc() {
 	if a.workspaceSession != nil {
 		if plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
 			a.workspaceState, a.activePane = plan.State, plan.PaneID
-			_ = a.workspaceRestorer.Persist(plan.State)
+			a.persistWorkspace(plan.State)
 		}
 	}
 	a.selectedPath = ""
@@ -1445,9 +1444,7 @@ func (a *App) openInFocusedPane(path string) {
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	if err := a.workspaceRestorer.Persist(plan.State); err != nil && !errors.Is(err, workspace.ErrUnavailable) {
-		a.notice(err.Error())
-	}
+	a.persistWorkspace(plan.State)
 	a.invalidate()
 }
 
@@ -3236,4 +3233,11 @@ func (a *App) closeTablePreview() {
 
 func (a *App) tablePreviewOpen() bool {
 	return a != nil && a.tablePreview != nil && a.tablePreview.IsOpen()
+}
+
+// persistWorkspace records state, ignoring the expected ErrUnavailable and showing other errors once.
+func (a *App) persistWorkspace(state workspace.State) {
+	if err := a.workspaceRestorer.Persist(state); err != nil && !errors.Is(err, workspace.ErrUnavailable) && err.Error() != a.status {
+		a.notice(err.Error())
+	}
 }

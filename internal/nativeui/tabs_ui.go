@@ -141,9 +141,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 				return
 			}
 			a.workspaceState = a.workspaceSession.Snapshot()
-			if a.workspaceRestorer != nil {
-				_ = a.workspaceRestorer.Persist(a.workspaceState)
-			}
+			a.persistWorkspace(a.workspaceState)
 			a.invalidate()
 		case tabs.OpenPath:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {

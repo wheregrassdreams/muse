@@ -170,7 +170,7 @@ func (a *App) createTabForPath(path string) {
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	_ = a.workspaceRestorer.Persist(a.workspaceState)
+	a.persistWorkspace(a.workspaceState)
 	a.invalidate()
 }
 
@@ -250,7 +250,7 @@ func (a *App) restoreActiveTab() {
 	a.selectedPath = a.activeDocumentPath()
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	_ = a.workspaceRestorer.Persist(a.workspaceState)
+	a.persistWorkspace(a.workspaceState)
 	a.invalidate()
 }
 
@@ -293,7 +293,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 			a.activePane = ""
 			a.selectedPath = ""
 			a.homeVisible = true
-			_ = a.workspaceRestorer.Persist(a.workspaceState)
+			a.persistWorkspace(a.workspaceState)
 			a.invalidate()
 			return
 		}
@@ -301,7 +301,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 		return
 	}
 	a.workspaceState = a.workspaceSession.Snapshot()
-	_ = a.workspaceRestorer.Persist(a.workspaceState)
+	a.persistWorkspace(a.workspaceState)
 	a.invalidate()
 }
 

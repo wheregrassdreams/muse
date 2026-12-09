@@ -26,9 +26,7 @@ func (a *App) relocateTabDocuments(move vaultfileapp.FileMove) bool {
 			for _, relocation := range relocations {
 				a.relocatePaneDocument(relocation)
 			}
-			if a.workspaceRestorer != nil {
-				_ = a.workspaceRestorer.Persist(state)
-			}
+			a.persistWorkspace(state)
 			moved = true
 		}
 	}

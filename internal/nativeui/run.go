@@ -91,7 +91,7 @@ func Run(deps Dependencies) error {
 		OnWindowClose: func() {
 			a.persistPlacesNow()
 			if a.workspaceSession != nil {
-				a.workspaceRestorer.Persist(a.workspaceSession.Snapshot())
+				_ = a.workspaceRestorer.Persist(a.workspaceSession.Snapshot()) // exit is best-effort
 			}
 		},
 		OnWillQuit: func(*mygo.QuitEvent) {
