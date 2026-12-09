@@ -12,9 +12,9 @@ import (
 	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // LinkTargetState reports whether a wiki target resolves in the current vault

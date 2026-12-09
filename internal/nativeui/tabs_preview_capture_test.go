@@ -13,7 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 type captureFiles struct{}

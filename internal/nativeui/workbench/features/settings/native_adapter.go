@@ -7,7 +7,7 @@ import (
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // AssistantSettingsPort is the narrow feature API used by settings to edit

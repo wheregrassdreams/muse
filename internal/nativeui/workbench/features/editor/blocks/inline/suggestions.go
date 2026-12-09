@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
-	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const SuggestionLimit = 8

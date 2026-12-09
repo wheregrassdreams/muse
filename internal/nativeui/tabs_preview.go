@@ -8,8 +8,8 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
@@ -60,7 +60,7 @@ type tabPreviewState struct {
 	mutedSeen time.Time
 
 	// target is the rect the hovered pill reports; at is the card's own rect,
-	// driven by the house spring (workbench/framework/motion) so the frame
+	// driven by the house spring (internal/ui/motion) so the frame
 	// follows the pointer from the first frame and keeps its momentum when a
 	// new pill moves the target. vel is that momentum in DIP/s per axis, and
 	// stepped is the last time the spring advanced, so a step integrates the

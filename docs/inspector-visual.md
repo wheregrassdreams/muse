@@ -212,7 +212,7 @@ Numbers:
 | tag token 14/r16 | 22-DIP r6 chips, 11/500, `t.Surface` (the mode-chip rank, quieter than a filter chip) |
 | linked-notes label + 15 text | eyebrow `Linked Notes` + count 11/400; 32-DIP rows: 14 icon, 12.5 name, 11 path, 11 count, `RowHover` |
 | empty card 72/r18 | 20 glyph + 13/600 line + 11 eyebrow hint |
-| hand-rolled scrollbar | `scroll.QuietScroll`, `overflowfade.Attach(..., theme.Paper(dark), SmallReach)` |
+| hand-rolled scrollbar | `scroll.QuietScroll`, `edgefade.Attach(..., theme.Paper(dark), SmallReach)` |
 | `#f7f7f7` / `#2d2d30` | `theme.Paper` (the card); no second surface |
 
 Edit in place (§24b): the row keeps its 32 height, icon, label and value

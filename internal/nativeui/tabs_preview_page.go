@@ -10,7 +10,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

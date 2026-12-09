@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // writePicture writes a flat-colour PNG of the given size and returns its

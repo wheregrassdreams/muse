@@ -185,7 +185,7 @@ func (t *tableContent) Plate(rect ui.Rect) (preview.Plate, bool) {
 
 ## 4. Overflow fades
 
-`Policy.Fades=true` 且内容超出 canvas 时，组件复用 `overflowfade.Show`，按 `Frame.OverflowEdges`
+`Policy.Fades=true` 且内容超出 canvas 时，组件复用 `edgefade.Show`，按 `Frame.OverflowEdges`
 在四条边画与 scrim 同色的淡出。图片默认关闭，保持现有像素。
 
 ## 5. Mermaid 适配骨架（下一波，不在本任务实现）
@@ -254,7 +254,7 @@ func (s *Content) applyPreview(a preview.Action) {
 }
 ```
 
-Mermaid 原来自己实现、迁移后应删除：toolbar、controlrow、缩放/平移状态、`overflowfade`、双击复位、
+Mermaid 原来自己实现、迁移后应删除：toolbar、controlrow、缩放/平移状态、`edgefade`、双击复位、
 键盘映射、clip。它们都在共享组件里。
 
 ## 6. 表格适配（已实现）

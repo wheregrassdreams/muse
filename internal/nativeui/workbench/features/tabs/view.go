@@ -14,9 +14,9 @@ import (
 	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // dropGapProbe names the gap the strip shows while a pill is out of the flow.
@@ -586,10 +586,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 						c.After(16 * time.Millisecond)
 					} else {
 						overflow := contentWidth+extra-model.Scroll.X > room.W+0.5
-						left, right := overflowfade.Cut(model.Scroll.X, model.Scroll.MaxX, overflow)
-						scroll = overflowfade.ScrollEdge{
-							Edges:     overflowfade.Edges{Left: left, Right: right},
-							Treatment: overflowfade.Dissolve,
+						left, right := edgefade.Cut(model.Scroll.X, model.Scroll.MaxX, overflow)
+						scroll = edgefade.ScrollEdge{
+							Edges:     edgefade.Edges{Left: left, Right: right},
+							Treatment: edgefade.Dissolve,
 							Reach:     tabEdgeReach,
 						}.Apply(scroll, room)
 					}

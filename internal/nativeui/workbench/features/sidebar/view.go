@@ -22,10 +22,10 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Collection is one clickable organisational row: a built-in collection or a
@@ -533,17 +533,17 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// It is a mask, not a painted tint: the sidebar is transparent, so
 			// any tint would add light to the window material behind it. The
 			// container's own bar paints after the mask, so it stays clear.
-			top, bottom := overflowfade.Cut(model.Scroll.Y, model.Scroll.MaxY, model.Scroll.MaxY > 0.5)
+			top, bottom := edgefade.Cut(model.Scroll.Y, model.Scroll.MaxY, model.Scroll.MaxY > 0.5)
 			viewport := model.Scroll.Bounds(c)
 			if viewport.H <= 0 {
 				// The container has not committed a box yet; ask for the frame
 				// that measures it, so the mask lands on the next pass.
 				c.After(16 * time.Millisecond)
 			}
-			body = overflowfade.ScrollEdge{
-				Edges:     overflowfade.Edges{Top: top, Bottom: bottom},
-				Treatment: overflowfade.Dissolve,
-				Reach:     overflowfade.SmallReach,
+			body = edgefade.ScrollEdge{
+				Edges:     edgefade.Edges{Top: top, Bottom: bottom},
+				Treatment: edgefade.Dissolve,
+				Reach:     edgefade.SmallReach,
 			}.Apply(body, viewport)
 		}
 		body.Children(func() {

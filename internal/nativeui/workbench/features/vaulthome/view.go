@@ -17,10 +17,10 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Mode is the presentation of a collection's notes.

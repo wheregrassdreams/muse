@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // renderRow draws one row at the window's top-right and records the actions

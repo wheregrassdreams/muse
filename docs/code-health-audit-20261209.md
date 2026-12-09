@@ -22,7 +22,7 @@
 ### 3. 23 处 `c.After(16ms)` 手写帧循环，绕过 `AnimationFrame`（已修）
 - 位置：17 处直接 `c.After(16*time.Millisecond)`（`features/sidebar/view.go:540`、`features/tabs/view.go:625`、`features/vaulthome/view.go:378`、`editor/virtual_view.go:620` 等），另有 6 个命名常量（`outline/view.go:73`、`editor/navigationrail/tokens.go:129`、`editor/link_hover.go:14`、`table/selection_ui.go:26`、`tabs_preview.go:27`、`feedback/policy.go:70`）。全仓只有 `framework/shell/app_layout.go:353` 用 `AnimationFrame`。
 - 已漂移：一部分是“等布局一帧”，一部分是真动画续帧，`feedback` 需要动态 nextFrame；不能 sed。
-- 收口：`framework/motion.Frame(c, moving)` 包装 `c.AnimationFrame()`；动画站点换过去，`After` 只保留给 settle/debounce/时钟。
+- 收口：`ui/motion.Frame(c, moving)` 包装 `c.AnimationFrame()`；动画站点换过去，`After` 只保留给 settle/debounce/时钟。
 - 收益/风险：120/144Hz 动画不再被 16ms 截断；低-中风险（逐站点视觉验证）。
 
 ### 5. workspace 持久化错误被吞掉 10 处（已修）
@@ -65,7 +65,7 @@
 ### 10. 刻度/滚动指示器弹簧与续帧各写一套，ink 模型分叉
 - 位置：`outline/view.go:165`（单通道 alpha）vs `editor/navigationrail/view.go:304`（4 通道 RGB+A）；指示器续帧 7 处（sidebar/search/findreplace/previewcard/agent/editor/quiet_scroll）。
 - 已漂移：`Visible` 调用次数、`Remaining` 算法、frame 常量各写；fade/ink 不一致。
-- 收口：`framework/motion.Tick`（统一 4 通道）+ `components/scroll.IndicatorFrame(c, ind, x, y) bool`。
+- 收口：`ui/motion.Tick`（统一 4 通道）+ `components/scroll.IndicatorFrame(c, ind, x, y) bool`。
 - 收益/风险：删约 70 行，减少“指示器不消失/不续帧”；低风险。
 
 ## P3：观察 / 大改前先拆小步

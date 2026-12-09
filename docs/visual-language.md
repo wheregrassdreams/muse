@@ -14,7 +14,7 @@ with the numbers and with the places that already disagree.
 `ui/redesign-20261128`, with that day's in-flight preview/link-preview/markdown/
 sidebar/tabs work). Because that tree was moving while this was written,
 citations name **functions**, not line numbers. The code's number is the number;
-where prose elsewhere says otherwise, the entry's `Divergence` says so. One owner cited below, `framework/overflowfade`, is part
+where prose elsewhere says otherwise, the entry's `Divergence` says so. One owner cited below, `internal/ui/edgefade`, is part
 of that in-flight work (§5); if it is not in your checkout, the same rule is
 still implemented by hand in `previewcard.scrollEdges`, `header_fade.go` and the
 sidebar's `Render`.
@@ -311,10 +311,10 @@ with input.
 
 **Form** —
 
-- the shared rule is `overflowfade.Cut(offset, max, overflows)` with a 0.5 DIP
+- the shared rule is `edgefade.Cut(offset, max, overflows)` with a 0.5 DIP
   settle tolerance; a surface that fits and has been measured (`max` 0) gets no
   edge at all, and each edge is tested independently.
-- a translucent surface dissolves: `overflowfade.ScrollEdge{Treatment:
+- a translucent surface dissolves: `edgefade.ScrollEdge{Treatment:
   Dissolve}.Apply(el, viewport)` masks the element's own alpha with a linear
   gradient — clear at the cut edge, full one reach in — so the rows fade and the
   material behind them is what the band shows. No colour is painted. The
@@ -356,10 +356,10 @@ with input.
 - every edge is visual only: no strip or mask takes input. A mask clips nothing
   of the element's input and the strips are `IgnoreInput(true)` / pass-through.
 
-**Where** — `native/nativeui/workbench/framework/overflowfade/overflowfade.go`:
+**Where** — `internal/ui/edgefade/overflowfade.go`:
 `Cut`, `ScrollEdge` (`Dissolve`, `Blur`), `Treatment`, `Fade`, `Show`, `Paint`,
 `Attach`, `Cover`, `SmallReach`, `BarKeepOut`; and
-`overflowfade/blur.go`: `FadeCache`, `FadeReach`, `FadeRamp`, `paintBlur` (the
+`edgefade/blur.go`: `FadeCache`, `FadeReach`, `FadeRamp`, `paintBlur` (the
 shared owner);
 `native/nativeui/workbench/features/sidebar/view.go:Render` (`ScrollEdge`,
 reach 14, applied to the scroll body);
@@ -1093,7 +1093,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 - **"Enter/exit 180 ms" is 180 in, 170 out**, and the one-stop slide is the same
   170 as the exit (it is one motion).
 - **The springs share a token; the durations still do not.** The house spring
-  (response, damping, substep, settle) is `workbench/framework/motion` (§23)
+  (response, damping, substep, settle) is `internal/ui/motion` (§23)
   and drives the tab preview card, the strip's reveal and the rail's card.
   Every *duration* above is still a package constant: the home's 240 ms move
   and the list's 180 ms reflow are the same "rows close ranks" semantic at two
@@ -1420,7 +1420,7 @@ scroll container: its glide belongs to the toolkit's `ScrollState.ScrollTo`
 **Form** — the house spring is `x'' = −ω²(x − target) − 2ζωx'`, integrated
 semi-implicitly (velocity first, then position) on the time that really passed,
 in steps of at most 4 ms. Tokens live in
-`native/nativeui/workbench/framework/motion/motion.go`:
+`internal/ui/motion/motion.go`:
 
 | Token | Value | What it decides |
 | --- | --- | --- |
@@ -1458,13 +1458,13 @@ speed jumps at the retarget; the spring's retarget writes only the target.
 | outline rail card | `Step` at 22 % of the remainder per 16 ms frame: a 42 DIP crossing took **336 ms** to 0.25 DIP and snapped at **544 ms**; at 120 Hz it moved twice as fast | spring: **176 ms** to 0.25 DIP, exact at **224 ms**, the same at any frame rate; it opens on the heading instead of sliding from the strip's middle |
 | drag reflow | 180 ms on `dnd`'s own copy of the cubic ease-out, a private move struct and curve | `motion.Tween` on `ui.EaseOut`: 87.5 % at 90 ms, exact at 180 ms; a second place restarts from where the row shows, as before |
 
-**Where** — `native/nativeui/workbench/framework/motion/motion.go` (tokens,
+**Where** — `internal/ui/motion/motion.go` (tokens,
 `Spring`, `Vec2Spring`, `RectSpring`) and `tween.go` (`Tween`);
 `native/nativeui/tabs_preview.go:slideTabPreview`;
 `workbench/features/tabs/motion.go:reveal` and `settle`;
 `workbench/framework/dnd/reflow.go:Slide` (the reflow tween);
 `workbench/features/editor/navigationrail/view.go:Draw`. Tests:
-`framework/motion/spring_test.go` (the table above, retarget, 60/120 Hz,
+`ui/motion/spring_test.go` (the table above, retarget, 60/120 Hz,
 hitch, extreme dt), `framework/dnd/reflow_test.go` (the 180 ms arrival and its
 retarget), `tabs/motion_test.go:TestAnActivationMidRevealKeepsTheRevealVelocity`,
 `navigationrail/card_motion_test.go`, and the card's `TestTabPreviewSpring*`
@@ -1832,7 +1832,7 @@ that entry's `Divergence`:
 | 17 | 150 ms fades, 180/180 enter/exit | 120 ms fades; 180 in, 170 out |
 
 The other nine matched. The tree moved while this was written (the shared
-`overflowfade` package, the table's horizontal fade and the mermaid view
+`edgefade` package, the table's horizontal fade and the mermaid view
 transform all landed during the pass); they are folded in above, and §5's
 reach table is the part most likely to grow next.
 
@@ -1869,14 +1869,14 @@ What this catalogue cannot pin down yet, in the order it is likely to bite:
    should follow the caret into a table — is not decided.
 3. **The mermaid diagram's zoom state.** A view transform is landing
    (`mermaidpreview/mermaidview.go`: zoom 1 at rest, clamped to 0.25–4, pan
-   follows the pointer, edges read by `overflowfade`), but it is new and not in
+   follows the pointer, edges read by `edgefade`), but it is new and not in
    this catalogue: the resting chrome (zoom readout? reset?) and the ink it
    wears are not recorded, and the diagram is the one block whose "fits the card"
    rule is a scale rather than a crop.
 4. **The popover's own paper.** Radius 14 + `PaperBorder` + one shadow (§1) is a
    fourth card chrome. Reconciling it with `DressCard` changes the hover preview's
    weight, so it needs its own decision.
-5. **The overflow-fade numbers.** The shared `overflowfade` package now owns the
+5. **The overflow-fade numbers.** The shared `edgefade` package now owns the
    *rule* (§5), but six reaches and three keep-outs remain per surface, and the
    set is growing as surfaces join. Whether a card, a strip, a table column and a
    sidebar should share a reach is open.

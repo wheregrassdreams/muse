@@ -7,8 +7,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/controlrow"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Render draws the full-window preview and emits typed actions for gestures,
@@ -235,9 +235,9 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 	}
 
 	if m.policy().Fades && m.Content != nil && frame.Rect.W > 0 && frame.Rect.H > 0 {
-		if edges := frame.OverflowEdges(); edges != (overflowfade.Edges{}) {
+		if edges := frame.OverflowEdges(); edges != (edgefade.Edges{}) {
 			canvasBox().Key(key + "-fade").Children(func() {
-				overflowfade.Show(c, ui.Rect{}, overflowfade.Fade{
+				edgefade.Show(c, ui.Rect{}, edgefade.Fade{
 					Edges: edges,
 					Reach: 26,
 					Tint:  m.scrim(),

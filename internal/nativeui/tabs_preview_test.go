@@ -16,7 +16,7 @@ import (
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

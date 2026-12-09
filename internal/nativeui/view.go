@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/config"
@@ -25,9 +25,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 
@@ -820,19 +820,19 @@ func (a *App) editorEdge(c *ui.Context, page ui.Rect, scrollY float32) {
 // editorScrollEdge is the page's cut-edge treatment, or false when the setting
 // keeps it off. It is split out so a render of the page's edge and the editor
 // use one config, not two.
-func (a *App) editorScrollEdge(scrollY float32) (overflowfade.ScrollEdge, bool) {
+func (a *App) editorScrollEdge(scrollY float32) (edgefade.ScrollEdge, bool) {
 	if a == nil || !a.headerFadeEnabled() {
-		return overflowfade.ScrollEdge{}, false
+		return edgefade.ScrollEdge{}, false
 	}
-	return overflowfade.ScrollEdge{
-		Edges:     overflowfade.Edges{Top: true},
-		Treatment: overflowfade.Blur,
-		Reach:     overflowfade.FadeReach,
+	return edgefade.ScrollEdge{
+		Edges:     edgefade.Edges{Top: true},
+		Treatment: edgefade.Blur,
+		Reach:     edgefade.FadeReach,
 		Header:    editorHeaderH,
 		ScrollY:   scrollY,
 		// The page paints its own scrollbar inside the strip's box, so the
 		// strip stops short of the bar's right-edge band.
-		KeepOut: overflowfade.BarKeepOut,
+		KeepOut: edgefade.BarKeepOut,
 		Cache:   &a.headerFadeCache,
 		// The page's edge is the outermost layer of the document, so it is
 		// painted in the overlay stack above the blocks' chrome; its clip

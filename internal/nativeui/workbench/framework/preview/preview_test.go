@@ -10,8 +10,8 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const (
@@ -560,7 +560,7 @@ func TestOverflowEdgesFollowTheFrame(t *testing.T) {
 	}
 	fitting := Model{Open: true, Content: &fakeContent{w: 200, h: 100}, Zoom: 1, BaseZoom: 1,
 		Policy: Policy{NoFit: true}}.Frame(testWindowW, testWindowH)
-	if got := fitting.OverflowEdges(); got != (overflowfade.Edges{}) {
+	if got := fitting.OverflowEdges(); got != (edgefade.Edges{}) {
 		t.Fatalf("a fitting content faded: %+v", got)
 	}
 }

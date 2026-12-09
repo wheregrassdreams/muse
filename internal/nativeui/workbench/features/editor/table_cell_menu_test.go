@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // differingClusters groups the pixels of area that differ from base, so a test

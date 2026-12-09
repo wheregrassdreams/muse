@@ -10,8 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Density is a card's body leading and its paragraph gap, as multiples of

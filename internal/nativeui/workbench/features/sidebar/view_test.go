@@ -12,8 +12,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func testModel() ViewModel {
@@ -1520,7 +1520,7 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			if body.H <= 0 {
 				t.Fatalf("the sidebar's scroll box was not measured: %+v", body)
 			}
-			band := float32(overflowfade.SmallReach)
+			band := float32(edgefade.SmallReach)
 			bandTop := body.Y + body.H - band
 			bandMid := bandTop + band/2
 

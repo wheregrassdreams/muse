@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
 
 // The axis toolbar is the floating toolbar family's first member: the long

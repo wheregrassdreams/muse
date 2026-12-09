@@ -11,7 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 // fadeDoc is long enough to scroll, and dense: a line of text sits under
@@ -185,10 +185,10 @@ func TestHeaderFadeScrollsUnderTheHeader(t *testing.T) {
 		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
 
-	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+overflowfade.FadeReach)); d < 8 {
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+edgefade.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
-	below := int(editorHeaderH+overflowfade.FadeReach) + 10
+	below := int(editorHeaderH+edgefade.FadeReach) + 10
 	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
 		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
@@ -306,10 +306,10 @@ func TestHeaderFadeDark(t *testing.T) {
 	if a.editorOptions().Edge == nil {
 		t.Fatal("the open pane lost its edge: the setting would need a reopen to reach it")
 	}
-	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+overflowfade.FadeReach)); d < 8 {
+	if d := bandDiff(plain, faded, fadeProbeRect, 0, int(editorHeaderH+edgefade.FadeReach)); d < 8 {
 		t.Fatalf("the strip paints nothing over the header: mean difference %v", d)
 	}
-	below := int(editorHeaderH+overflowfade.FadeReach) + 10
+	below := int(editorHeaderH+edgefade.FadeReach) + 10
 	if p, q := bandOf(plain, fadeProbeRect, below), bandOf(faded, fadeProbeRect, below); p != q {
 		t.Fatalf("the strip shows below the fade at y=%d: %+v against %+v", below, p, q)
 	}
@@ -495,7 +495,7 @@ func TestTheEditorTopStripBlursThePage(t *testing.T) {
 	}
 	// Past its own depth the page is untouched, and the page's scrollbar keeps
 	// its own colour where the strip stops short of it.
-	if got, want := blurred.RGBAAt(100, int(overflowfade.FadeReach)+int(editorHeaderH)+2), plain.RGBAAt(100, int(overflowfade.FadeReach)+int(editorHeaderH)+2); got != want {
+	if got, want := blurred.RGBAAt(100, int(edgefade.FadeReach)+int(editorHeaderH)+2), plain.RGBAAt(100, int(edgefade.FadeReach)+int(editorHeaderH)+2); got != want {
 		t.Fatalf("the strip reached past its band: %v against %v", got, want)
 	}
 	if got := blurred.RGBAAt(194, 20); got.R != ink.R || got.G != ink.G || got.B != ink.B {

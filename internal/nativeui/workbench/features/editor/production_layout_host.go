@@ -16,8 +16,8 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/textlayout"
-	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func uiMarkdownColor(c color.RGBA) ui.Color {

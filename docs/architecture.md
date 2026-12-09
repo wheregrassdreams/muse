@@ -120,8 +120,10 @@ native/
 │   └── diagrams/
 ├── agent/                         # provider-neutral conversation and tool value model
 ├── config/                        # serialized settings, defaults and migration
-├── theme/                         # runtime palette and visual tokens
-├── ui/                            # reusable UI primitives
+├── ui/                            # reusable UI infrastructure
+│   ├── theme/                     # runtime palette and visual tokens
+│   ├── motion/                    # house spring, tween and animation frame helpers
+│   ├── edgefade/                  # scroll edge fade and blur strips
 │   ├── scrollbar/
 │   └── iconlibrary/
 ├── nativeui/                      # thin NativeUI facade; no feature policy or duplicate feature state

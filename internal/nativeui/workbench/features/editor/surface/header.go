@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // chromeInset is the chrome grid's horizontal inset: the tab strip's

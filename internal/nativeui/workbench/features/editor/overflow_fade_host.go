@@ -2,8 +2,8 @@ package editor
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // blockFadeReach is a shallow band over a block: a code line's or a picture
@@ -31,7 +31,7 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		if vp.W <= 0 || content <= vp.W+0.5 {
 			continue
 		}
-		left, right := overflowfade.Cut(l.horizontal.Offset, content-vp.W, true)
+		left, right := edgefade.Cut(l.horizontal.Offset, content-vp.W, true)
 		if !left && !right {
 			continue
 		}
@@ -55,8 +55,8 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 		} else if l.kind == kCode {
 			tint = e.lk.panel.Over(tint)
 		}
-		fade := overflowfade.Fade{
-			Edges: overflowfade.Edges{Left: left, Right: right},
+		fade := edgefade.Fade{
+			Edges: edgefade.Edges{Left: left, Right: right},
 			Reach: blockFadeReach,
 			Tint:  tint,
 		}
@@ -67,7 +67,7 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 			fade.Clip, fade.ClipRadius = e.blockContainerClip(l, box)
 		}
 		ui.Overlay(c, func() {
-			overflowfade.Show(c, box, fade)
+			edgefade.Show(c, box, fade)
 		})
 	}
 }

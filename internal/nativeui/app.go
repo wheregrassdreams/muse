@@ -71,11 +71,11 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
 	keybindings "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/keybindings"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
@@ -298,10 +298,10 @@ type App struct {
 	homeFilterReady bool
 	homeFilterNotes []library.Note
 	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
-	// 淡出，而不是被头部的边缘切断（见 overflowfade/blur.go）。关掉就
+	// 淡出，而不是被头部的边缘切断（见 edgefade/blur.go）。关掉就
 	// 退回一块不透明的头部底色。
 	// The component cache retains its shader resources for this window lifetime.
-	headerFadeCache overflowfade.FadeCache
+	headerFadeCache edgefade.FadeCache
 	themeApplied    int
 
 	// context panel

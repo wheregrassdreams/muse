@@ -24,9 +24,9 @@ import (
 	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Header is the card's eyebrow band: the surface's name and, when the surface
@@ -338,7 +338,7 @@ func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selecte
 				}
 			})
 		})
-		overflowfade.Attach(list, &state.List, theme.Paper(dark), overflowfade.SmallReach)
+		edgefade.Attach(list, &state.List, theme.Paper(dark), edgefade.SmallReach)
 	})
 }
 

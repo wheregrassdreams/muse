@@ -9,10 +9,10 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 type Mode uint8
@@ -535,7 +535,7 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 		})
 	}).FillWidth().Grow(1).MinHeight(0).Gap(0).Padding(0, surface.rowInset).
 		TrackScroll(&state.scroll).Scrollbars(showScrollbar).KeepScrollbars(showScrollbar)
-	return overflowfade.Attach(list, &state.scroll, paneFill(t.Dark), overflowfade.SmallReach)
+	return edgefade.Attach(list, &state.scroll, paneFill(t.Dark), edgefade.SmallReach)
 }
 
 func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {

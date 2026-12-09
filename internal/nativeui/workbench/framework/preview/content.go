@@ -3,7 +3,7 @@ package preview
 import (
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 // Content is the pluggable payload of a preview. Its Size is intrinsic, in
@@ -67,9 +67,9 @@ func (f Frame) WindowRect(r ui.Rect) ui.Rect {
 
 // OverflowEdges reports the sides the content continues past. The image
 // viewer does not fade them; the diagram viewer does.
-func (f Frame) OverflowEdges() overflowfade.Edges {
+func (f Frame) OverflowEdges() edgefade.Edges {
 	const settled float32 = 0.5
-	return overflowfade.Edges{
+	return edgefade.Edges{
 		Top:    f.Rect.Y < f.Canvas.Y-settled,
 		Bottom: f.Rect.Y+f.Rect.H > f.Canvas.Y+f.Canvas.H+settled,
 		Left:   f.Rect.X < f.Canvas.X-settled,

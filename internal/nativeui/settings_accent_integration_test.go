@@ -3,7 +3,7 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"testing"
 )
 

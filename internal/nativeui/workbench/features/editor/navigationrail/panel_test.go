@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const (

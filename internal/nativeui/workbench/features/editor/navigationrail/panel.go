@@ -11,8 +11,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Panel is what only the host can supply: every heading's display title, and

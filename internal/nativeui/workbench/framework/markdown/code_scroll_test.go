@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 // TestCodeEdgesFollowTheScrollState: the fence's fade comes from its own
@@ -23,13 +23,13 @@ func TestCodeEdgesFollowTheScrollState(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			edges := codeEdges(&ui.ScrollState{X: tc.x, MaxX: tc.max})
-			want := overflowfade.Edges{Left: tc.left, Right: tc.right}
+			want := edgefade.Edges{Left: tc.left, Right: tc.right}
 			if edges != want {
 				t.Fatalf("edges = %+v, want %+v", edges, want)
 			}
 		})
 	}
-	if got := codeEdges(nil); got != (overflowfade.Edges{}) {
+	if got := codeEdges(nil); got != (edgefade.Edges{}) {
 		t.Fatalf("a fence with no state faded: %+v", got)
 	}
 }

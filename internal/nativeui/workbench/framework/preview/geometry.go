@@ -5,7 +5,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/controlrow"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const (

@@ -16,7 +16,7 @@ package actionbutton
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Shape is the corner of a button: a squircle for a generic action, a circle

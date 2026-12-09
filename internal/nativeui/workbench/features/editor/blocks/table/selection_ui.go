@@ -10,9 +10,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
-	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const (

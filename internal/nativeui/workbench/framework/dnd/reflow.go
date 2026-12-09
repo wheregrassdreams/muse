@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
 
 // reflowDuration is how long a row takes to slide to the place a list just

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func TestGeometryIsTheDesignsWidthsAndThreshold(t *testing.T) {

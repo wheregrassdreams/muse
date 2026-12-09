@@ -1,4 +1,4 @@
-package overflowfade
+package edgefade
 
 import (
 	"image/color"

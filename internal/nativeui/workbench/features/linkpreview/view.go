@@ -16,8 +16,8 @@ import (
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
-	"github.com/wheregrassdreams/tarn/internal/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 type Kind uint8

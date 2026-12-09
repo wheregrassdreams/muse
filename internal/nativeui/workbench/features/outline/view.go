@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/motion"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -309,9 +309,9 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 	}).Grow(1).Padding(0, 8).Gap(0).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
 	// The outline sits in the sidebar panel, which is the window material when
 	// the shell is translucent: the rows dissolve rather than take a tint.
-	list = overflowfade.AttachEdge(c, list, &s.scroll, overflowfade.ScrollEdge{
-		Treatment: overflowfade.Dissolve,
-		Reach:     overflowfade.SmallReach,
+	list = edgefade.AttachEdge(c, list, &s.scroll, edgefade.ScrollEdge{
+		Treatment: edgefade.Dissolve,
+		Reach:     edgefade.SmallReach,
 	})
 	motion.Frame(c, moving)
 }

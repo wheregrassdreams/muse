@@ -9,7 +9,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
 	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Content hosts one table preview. It owns the detached snapshot, the

@@ -18,7 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // frameProbe is one reading of the frame: where the outermost surface on each

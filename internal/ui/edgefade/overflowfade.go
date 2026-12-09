@@ -1,4 +1,4 @@
-// Package overflowfade draws the one signal every scrolling surface uses:
+// Package edgefade draws the one signal every scrolling surface uses:
 // content continues past an edge, so the surface thins there and whatever sits
 // under it fades out. It is the shared spelling of a rule the preview card,
 // the header, the sidebar and the tab strip each used to hand-tune: a fade on
@@ -10,7 +10,7 @@
 // colour to the material behind it. A tint (Fade) is left only for a surface
 // that is provably opaque, where the tint can equal what is actually painted
 // behind the band.
-package overflowfade
+package edgefade
 
 import (
 	"time"

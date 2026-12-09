@@ -14,9 +14,9 @@ import (
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
 	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 type FieldKind uint8
@@ -400,7 +400,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Ele
 			}
 		})
 	})
-	return overflowfade.Attach(panel, scroll, appearance.Paper(t.Dark), overflowfade.SmallReach)
+	return edgefade.Attach(panel, scroll, appearance.Paper(t.Dark), edgefade.SmallReach)
 }
 
 // sectionHeader is the eyebrow row that names a group: 10.5/650 quiet ink in

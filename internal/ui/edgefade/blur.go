@@ -1,4 +1,4 @@
-package overflowfade
+package edgefade
 
 import (
 	"github.com/egoist/mygo/ui"

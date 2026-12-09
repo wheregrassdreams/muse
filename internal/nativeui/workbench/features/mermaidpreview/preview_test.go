@@ -9,8 +9,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 const (
@@ -350,7 +350,7 @@ func TestMermaidFadesFollowTheFrame(t *testing.T) {
 	}
 
 	frame := model.Frame(mermaidWindowW, mermaidWindowH)
-	if edges := frame.OverflowEdges(); edges != (overflowfade.Edges{}) {
+	if edges := frame.OverflowEdges(); edges != (edgefade.Edges{}) {
 		t.Fatalf("the opened diagram already overflows: %+v", edges)
 	}
 

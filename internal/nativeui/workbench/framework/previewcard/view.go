@@ -6,9 +6,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 const (
@@ -464,13 +464,13 @@ func (m ViewModel) scrollEdges(c *ui.Context, offset, maxOffset float32, overflo
 	if m.Scroll.EdgeFade <= 0 {
 		return
 	}
-	top, bottom := overflowfade.Cut(offset, maxOffset, overflow)
+	top, bottom := edgefade.Cut(offset, maxOffset, overflow)
 	top = top && m.Scroll.Enabled
 	if !top && !bottom {
 		return
 	}
-	overflowfade.Show(c, ui.Rect{}, overflowfade.Fade{
-		Edges:   overflowfade.Edges{Top: top, Bottom: bottom},
+	edgefade.Show(c, ui.Rect{}, edgefade.Fade{
+		Edges:   edgefade.Edges{Top: top, Bottom: bottom},
 		Reach:   m.Scroll.EdgeFade,
 		Tint:    theme.Paper(m.Dark),
 		KeepOut: fadeBarBand,

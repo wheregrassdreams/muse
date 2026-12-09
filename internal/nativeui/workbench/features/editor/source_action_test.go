@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // TestTableSourceActionIsTheSharedButton: a table's source control is the

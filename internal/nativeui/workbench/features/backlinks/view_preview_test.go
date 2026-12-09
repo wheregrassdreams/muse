@@ -10,7 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/vault/links"
 )
 

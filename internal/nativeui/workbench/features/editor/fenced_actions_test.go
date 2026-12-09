@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // TestCodeFenceLanguageIsANamedChip: the language word is no longer a paint

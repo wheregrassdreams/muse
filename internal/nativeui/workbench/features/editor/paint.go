@@ -16,7 +16,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
 	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/textlayout"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 func missingImageMessage(src string) string {

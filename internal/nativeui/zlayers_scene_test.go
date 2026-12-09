@@ -9,8 +9,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 // zSceneGeometry is the one cluster the scene draws: a page's top edge, a
@@ -29,7 +29,7 @@ var zScenePaper = ui.RGB(247, 244, 238)
 // zScene draws the four layers in the window's document-chrome layer, in the
 // same order the editor builds them. ladder false is the old order: the page
 // edge is painted on the page itself, so every block overlay lands above it.
-func zScene(c *ui.Context, edge overflowfade.ScrollEdge, ladder bool) {
+func zScene(c *ui.Context, edge edgefade.ScrollEdge, ladder bool) {
 	zlayers.Begin(c)
 	defer zlayers.End()
 	if ladder {
@@ -66,8 +66,8 @@ func zScene(c *ui.Context, edge overflowfade.ScrollEdge, ladder bool) {
 		Visible: true,
 	})
 	zlayers.Build(c, zlayers.BlockScrollEdge, func() {
-		overflowfade.Show(c, zSceneBlock, overflowfade.Fade{
-			Edges: overflowfade.Edges{Right: true},
+		edgefade.Show(c, zSceneBlock, edgefade.Fade{
+			Edges: edgefade.Edges{Right: true},
 			Reach: zSceneBlock.W,
 			Tint:  ui.RGBA(192, 66, 48, 0.85),
 		})
@@ -175,7 +175,7 @@ var zClipPage = ui.Rect{X: 40, Y: 120, W: 520, H: 240}
 // a row of its ink are above the page's top edge, plus a block toolbar at the
 // page's top corner. clipped false is the old behaviour: the rungs are
 // siblings of the page with no page clip, so the mark paints into the strip.
-func zClipScene(c *ui.Context, edge overflowfade.ScrollEdge, clipped bool) {
+func zClipScene(c *ui.Context, edge edgefade.ScrollEdge, clipped bool) {
 	zlayers.Begin(c)
 	defer zlayers.End()
 	if clipped {
@@ -226,8 +226,8 @@ func zClipScene(c *ui.Context, edge overflowfade.ScrollEdge, clipped bool) {
 	})
 	// A table's cut edge, from above the page to below it.
 	zlayers.Build(c, zlayers.BlockScrollEdge, func() {
-		overflowfade.Show(c, ui.Rect{X: 480, Y: 80, W: 40, H: 300}, overflowfade.Fade{
-			Edges: overflowfade.Edges{Right: true},
+		edgefade.Show(c, ui.Rect{X: 480, Y: 80, W: 40, H: 300}, edgefade.Fade{
+			Edges: edgefade.Edges{Right: true},
 			Reach: 40,
 			Tint:  ui.RGBA(192, 66, 48, 0.85),
 		})

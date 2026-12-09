@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 // TestHeaderFadeBandProfile pins the band's shape: crisp content at the top
@@ -83,7 +83,7 @@ func TestHeaderFadeBandProfile(t *testing.T) {
 		return worst
 	}
 
-	band := int(editorHeaderH + overflowfade.FadeReach)
+	band := int(editorHeaderH + edgefade.FadeReach)
 	if got := maxDiff(4); got < 30 {
 		t.Fatalf("the band is not measurable at the top: max difference %d", got)
 	}

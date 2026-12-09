@@ -18,7 +18,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // testBitmap is a picture a page can lay out: any opaque bitmap has a size,

@@ -10,7 +10,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 const (
@@ -545,7 +545,7 @@ func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter 
 	// DrawOver runs after the lines, so the fade covers them; there is no bar
 	// to keep clear (an unwrapped fence hides it).
 	scroller.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
-		overflowfade.Paint(p, bounds, overflowfade.Fade{
+		edgefade.Paint(p, bounds, edgefade.Fade{
 			Edges: codeEdges(state),
 			Reach: codeFadeReach,
 			// The panel is a translucent wash over the page; the fade wants
@@ -593,13 +593,13 @@ const codeFadeReach float32 = 16
 
 // codeEdges is the fence's overflow signal from its scroll state: both sides
 // while the lines run past, neither once the reader reaches an end.
-func codeEdges(state *ui.ScrollState) overflowfade.Edges {
+func codeEdges(state *ui.ScrollState) edgefade.Edges {
 	if state == nil {
-		return overflowfade.Edges{}
+		return edgefade.Edges{}
 	}
-	left, right := overflowfade.Cut(state.X, state.MaxX, state.MaxX > 0.5)
-	top, bottom := overflowfade.Cut(state.Y, state.MaxY, state.MaxY > 0.5)
-	return overflowfade.Edges{Top: top, Bottom: bottom, Left: left, Right: right}
+	left, right := edgefade.Cut(state.X, state.MaxX, state.MaxX > 0.5)
+	top, bottom := edgefade.Cut(state.Y, state.MaxY, state.MaxY > 0.5)
+	return edgefade.Edges{Top: top, Bottom: bottom, Left: left, Right: right}
 }
 
 func renderList(c *ui.Context, b mdrender.Block, depth int, s rstyle) {

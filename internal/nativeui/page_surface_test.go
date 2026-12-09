@@ -15,7 +15,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // pageSurfaceRender draws a state at 2x and returns the tester and its image.

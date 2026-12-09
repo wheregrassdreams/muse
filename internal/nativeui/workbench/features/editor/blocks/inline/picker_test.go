@@ -12,7 +12,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // TestPickerGeometryIsTheFamilyNumbers pins the small member's measured values

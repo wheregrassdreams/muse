@@ -8,7 +8,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/config"
 	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // The window's own frame is fixed: the card's four rows are all it shows, so

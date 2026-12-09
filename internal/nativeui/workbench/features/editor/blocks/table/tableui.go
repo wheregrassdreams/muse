@@ -13,9 +13,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
-	tabletheme "github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // Host supplies a borrowed visible frame and applies typed table actions.
@@ -174,7 +174,7 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 		}
 		contentW := table.Columns[len(table.Columns)-1]
 		overflow := contentW > table.Viewport.W+0.5
-		left, right := overflowfade.Cut(table.HorizontalOffset, contentW-table.Viewport.W, overflow)
+		left, right := edgefade.Cut(table.HorizontalOffset, contentW-table.Viewport.W, overflow)
 		if !left && !right {
 			continue
 		}
@@ -185,8 +185,8 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 			continue
 		}
 		box := ui.Rect{X: viewport.X + table.Bounds.X, Y: top, W: table.Viewport.W, H: bottom - top}
-		fade := overflowfade.Fade{
-			Edges: overflowfade.Edges{Left: left, Right: right},
+		fade := edgefade.Fade{
+			Edges: edgefade.Edges{Left: left, Right: right},
 			Reach: tableFadeReach,
 			Tint:  tabletheme.Paper(dark),
 		}
@@ -194,7 +194,7 @@ func (c Component) OverflowFade(ctx *ui.Context, viewport ui.Rect, frame Frame, 
 		// keeps the border and the rounded corners on the cut side.
 		fade.Clip, fade.ClipRadius = render.ContentClip(box, render.TableRadius, render.TableBorder)
 		zlayers.Build(ctx, zlayers.BlockScrollEdge, func() {
-			overflowfade.Show(ctx, box, fade)
+			edgefade.Show(ctx, box, fade)
 		})
 	}
 }

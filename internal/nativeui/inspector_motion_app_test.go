@@ -28,7 +28,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
-	appearance "github.com/wheregrassdreams/tarn/internal/theme"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // inspectorHeaderLabel is the properties panel's title: composed only while

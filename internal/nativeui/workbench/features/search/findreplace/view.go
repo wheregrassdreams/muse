@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/findreplace"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overflowfade"
+	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
 func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
@@ -74,9 +74,9 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 		}).Grow(1).Gap(1).TrackScroll(&state.scroll).Scrollbars(showScrollbar)
 		// The list is a sidebar surface: the panel behind it is the window
 		// material when the shell is translucent, so the matches dissolve.
-		list = overflowfade.AttachEdge(c, list, &state.scroll, overflowfade.ScrollEdge{
-			Treatment: overflowfade.Dissolve,
-			Reach:     overflowfade.SmallReach,
+		list = edgefade.AttachEdge(c, list, &state.scroll, edgefade.ScrollEdge{
+			Treatment: edgefade.Dissolve,
+			Reach:     edgefade.SmallReach,
 		})
 	})
 }

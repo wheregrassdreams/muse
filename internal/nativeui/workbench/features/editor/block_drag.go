@@ -11,7 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
-	"github.com/wheregrassdreams/tarn/internal/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
 // A block is dragged by the grip in its gutter: a press holds it, a drag
