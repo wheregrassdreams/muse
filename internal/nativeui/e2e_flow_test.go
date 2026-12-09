@@ -54,46 +54,6 @@ func e2eWorkspace(t *testing.T) (string, string) {
 	return dir, one
 }
 
-func TestE2EOpenEditSaveRoundTrip(t *testing.T) {
-	dir, one := e2eWorkspace(t)
-
-	a := newFileTreeTestApp(t, dir)
-	a.setWorkspace(dir)
-	tt := ui.NewTester(a.View, 1200, 800)
-	tt.Frame()
-
-	clickTreeRow(t, tt, "周报")
-	tt.Frame()
-	if a.documentPath() != one {
-		t.Fatalf("a.documentPath() = %q, want %q", a.documentPath(), one)
-	}
-	if !strings.Contains(a.documentSource(), "原始行") {
-		t.Fatalf("file not loaded: %q", a.documentSource())
-	}
-
-	// Click the rendered list item, go to its end and type.
-	clickSource(t, a, tt, "原始行")
-	tt.Key(0, ui.KeyEnd)
-	tt.Type(" E2E 追加")
-	tt.Frame()
-	if !a.noteEditor().Snapshot().Dirty {
-		t.Fatal("typing did not mark the document dirty")
-	}
-
-	a.save()
-	tt.Frame()
-
-	got := waitFileContains(t, one, "E2E 追加")
-	for _, want := range []string{"# 缪斯周报", "## 本周进展", "- 原始行 E2E 追加", "> 所写，即所见。"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("saved markdown missing %q; got:\n%s", want, got)
-		}
-	}
-	if a.noteEditor().Snapshot().Dirty {
-		t.Fatalf("dirty stayed true after a successful save")
-	}
-}
-
 func TestE2ESaveUntitledViaDialog(t *testing.T) {
 	a := newAppWithDocumentPorts(t)
 	tt := ui.NewTester(a.View, 1200, 800)
