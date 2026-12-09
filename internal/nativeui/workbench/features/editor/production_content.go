@@ -8,7 +8,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
 	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 const diagramPainterCacheLimit = 8

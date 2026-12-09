@@ -8,11 +8,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	keycapui "github.com/wheregrassdreams/tarn/internal/ui/widgets/keycap"
 )

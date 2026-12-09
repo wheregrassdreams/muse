@@ -7,9 +7,9 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

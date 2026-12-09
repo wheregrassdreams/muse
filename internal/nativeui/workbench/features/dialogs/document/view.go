@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 

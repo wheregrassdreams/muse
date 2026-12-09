@@ -5,7 +5,7 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 )
 
 // thumbnailStore is the sidebar's and the tabs' one thumbnail cache. It is

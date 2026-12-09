@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 const (

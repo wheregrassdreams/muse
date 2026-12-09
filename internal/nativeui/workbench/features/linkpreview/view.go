@@ -12,10 +12,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )

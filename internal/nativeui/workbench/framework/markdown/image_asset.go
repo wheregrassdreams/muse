@@ -9,7 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 )
 
 // ImageAsset adapts a feature-owned neutral image Asset to MyGo's Bitmap.

@@ -128,6 +128,12 @@ native/
 │   ├── edgefade/                  # scroll edge fade and blur strips
 │   ├── scrollbar/
 │   ├── iconlibrary/
+│   ├── scroll/                    # QuietScroll policy; viewport holds the scroll content transform
+│   │   └── viewport/
+│   ├── image/                     # image presentation pipeline: one renderer bitmap per picture
+│   │   ├── imagebitmap/
+│   │   └── thumbnail/
+│   ├── zlayers/                   # page/overlay z-order and clipping bands
 │   └── widgets/                   # actionbutton, blockactions, controlrow, grip, keycap, picker, reveal
 ├── nativeui/                      # thin NativeUI facade; no feature policy or duplicate feature state
 │   ├── app.go                     # sole UI assembly entrypoint and typed cross-feature action router
@@ -144,11 +150,11 @@ native/
 │       │   │   ├── keybindings/   # platform-neutral key strokes and sequence matching
 │       │   │   └── dragdrop/      # cross-feature drag values and native transfer adapters
 │       │   ├── markdown/          # reusable MyGo Markdown and media presentation
-│       │   ├── imagebitmap/       # one renderer bitmap per decoded picture, shared by surfaces
 │       │   ├── diagnostics/       # opt-in runtime and resource diagnostics
 │       │   └── components/        # low-level, cross-feature visual primitives
-│       │       ├── icons/
-│       │       └── scroll/
+│       │       ├── chrome/
+│       │       ├── floattoolbar/
+│       │       └── mathvisual/
 │       └── features/              # first-party feature-owned UI modules
 │           ├── editor/            # note editor surface and its UI-specific subsystems
 │           ├── explorer/          # file tree and vault navigation feature
@@ -214,7 +220,7 @@ nativeui/editor/
 
 The role is not to force every feature into the same subdirectory template. The invariant is ownership: a feature keeps its state, UI, commands, and feature-only adapters together; a narrow API is added when needed. Shared workbench code may define host contracts, but it may not import feature implementations.
 
-Directory levels follow one classification axis and a balanced responsibility distribution. At the `workbench` level, the two peers are `framework/` and `features/`: shared NativeUI infrastructure versus complete user-facing features. `framework/` groups complete cross-feature infrastructure systems such as shell lifecycle, pane hosting, workspace projection, interaction handling, shared Markdown rendering, diagnostics, and primitives. Within either group, siblings must remain complete responsibilities at that layer; do not split one small implementation part beside broad neighboring systems, or leave one sibling as an umbrella while its peers are concrete members. Different code volume and internal depth are acceptable when the responsibility boundary is coherent. `framework/interactions/` groups independently useful interaction systems; drag payload values and native transfer conversion are one cohesive `interactions/dragdrop` capability. Markdown rendering is a single complete `framework/markdown` system rather than a one-child `rendering/` category. `framework/components/` groups focused visual primitives such as `scroll` and `viewport`; it contains no leaf implementation beside its child packages. Likewise, `features/dialogs/` groups the peer `document` and `export` dialog systems. Keep implementation parts under their owning capability, and split them only when there is a real dependency boundary or independent reason to change. Explorer's `filetree` is an Explorer-owned subsystem, not a generic framework package.
+Directory levels follow one classification axis and a balanced responsibility distribution. At the `workbench` level, the two peers are `framework/` and `features/`: shared NativeUI infrastructure versus complete user-facing features. `framework/` groups complete cross-feature infrastructure systems such as shell lifecycle, pane hosting, workspace projection, interaction handling, shared Markdown rendering, diagnostics, and primitives. Within either group, siblings must remain complete responsibilities at that layer; do not split one small implementation part beside broad neighboring systems, or leave one sibling as an umbrella while its peers are concrete members. Different code volume and internal depth are acceptable when the responsibility boundary is coherent. `framework/interactions/` groups independently useful interaction systems; drag payload values and native transfer conversion are one cohesive `interactions/dragdrop` capability. Markdown rendering is a single complete `framework/markdown` system rather than a one-child `rendering/` category. `framework/components/` groups focused visual primitives such as `chrome`, `floattoolbar`, and `mathvisual`; it contains no leaf implementation beside its child packages. Likewise, `features/dialogs/` groups the peer `document` and `export` dialog systems. Keep implementation parts under their owning capability, and split them only when there is a real dependency boundary or independent reason to change. Explorer's `filetree` is an Explorer-owned subsystem, not a generic framework package.
 
 The immediate `workbench/` children are two peers whose ownership axis is shared UI infrastructure versus complete product features:
 
@@ -229,7 +235,6 @@ Within `framework/`, these are peer infrastructure systems with non-overlapping 
 |---|---|---|
 | `framework/interactions/` | Cross-feature input, commands, focus, context, keybindings, and drag/drop | Shared user interaction mechanics belong together; feature handlers remain with features |
 | `framework/markdown/` | Reusable Markdown drawing consumed by multiple features | Shared presentation is separate from each feature's interaction and lifecycle |
-| `framework/imagebitmap/` | The single MyGo bitmap per decoded image asset, shared by the editor and preview surfaces | Renderer-resource lifetime is neither a feature's nor the decode pipeline's: it is the seam between them |
 | `framework/shell/` | App chrome, event pumping, and toolkit lifecycle | Owns application-frame presentation and runtime, not feature policy |
 | `framework/workspace/` | MyGo presentation of tabs/splits and hosted pane slots | Owns layout projection, not durable layout policy or host lifecycle |
 | `framework/hosting/` | Generic live pane/window host contract and lifecycle | Owns stable host handles and placement across features |

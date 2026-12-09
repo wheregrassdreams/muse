@@ -22,7 +22,7 @@
 
 实现位置：
 
-- `native/nativeui/workbench/framework/imagebitmap/imagebitmap.go`（`TargetWidth`：DPI × canonical ladder）
+- `internal/ui/image/imagebitmap/imagebitmap.go`（`TargetWidth`：DPI × canonical ladder）
 - `native/markdown/images/display_width.go`（`DisplayWidthBucket`：唯一宽度阶梯）
 - `native/nativeui/workbench/framework/previewcard/card.go`（`ViewModel.DecodeWidth` / `ContentWidthAt` / `imageTargetWidth`）
 - `native/nativeui/workbench/features/vaulthome/view.go`（`cardImageDecodeWidth`）

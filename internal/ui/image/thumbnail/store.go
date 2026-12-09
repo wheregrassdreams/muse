@@ -28,7 +28,7 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 )
 
 const (

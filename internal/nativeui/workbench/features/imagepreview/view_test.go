@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

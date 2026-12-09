@@ -15,7 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"

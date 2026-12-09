@@ -20,10 +20,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	keycapui "github.com/wheregrassdreams/tarn/internal/ui/widgets/keycap"

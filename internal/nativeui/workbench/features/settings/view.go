@@ -6,7 +6,7 @@ package settings
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
+	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 )
 
 type Page uint8

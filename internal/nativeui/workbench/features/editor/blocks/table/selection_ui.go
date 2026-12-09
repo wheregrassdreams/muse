@@ -9,10 +9,10 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dragghost"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 const (

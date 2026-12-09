@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 )
 
 // TestWindowScaleFeedsTheDecodePolicy: the shell is the one place a frame

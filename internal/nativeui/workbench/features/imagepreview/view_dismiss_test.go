@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 )
 
 // previewBitmap is a 200x100 image: at 900x600 it shows at 100 %, centred at

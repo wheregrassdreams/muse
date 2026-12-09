@@ -5,7 +5,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 // Viewport is an editor-local rectangle in logical pixels.

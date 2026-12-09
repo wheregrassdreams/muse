@@ -9,7 +9,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/blockcaps"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

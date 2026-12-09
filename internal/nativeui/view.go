@@ -25,9 +25,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 

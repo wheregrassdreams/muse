@@ -4,10 +4,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/viewport"
 	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 )
 
 // mermaidToolbarHeight is the title row's band above the canvas; the shared

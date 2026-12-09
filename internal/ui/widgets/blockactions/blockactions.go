@@ -7,9 +7,9 @@ package blockactions
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
+	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 
 const (

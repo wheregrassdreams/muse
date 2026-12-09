@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 )
 
 // TestAssistantAndHoverCardDecodeImagesAtTheirDrawWidth pins the two surfaces

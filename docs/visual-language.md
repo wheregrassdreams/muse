@@ -1514,7 +1514,7 @@ the sampling table, so the change is deliberate.
 - 消失：位移停止后经过 `scrollbar.Indicator` 的窗口（约 700 ms，见 `muse/ui/scrollbar`）；
 - **不因焦点出现**：点进行列表不画条；键移动选择若引起滚动，则按"位移"处理，会出现；
 - **不改变布局**：条的通道是预留的，出现时不挤压内容——否则每次滚动都会让文字重排一次。
-- 唯一实现：`workbench/framework/components/scroll.QuietScroll(...)`，不要再手写 `Scrollbars(true)`。
+- 唯一实现：`internal/ui/scroll.QuietScroll(...)`，不要再手写 `Scrollbars(true)`。
 
 ## 24b. 就地编辑 / Edit in place
 
@@ -1734,7 +1734,7 @@ the sampling table, so the change is deliberate.
 （`size / 4.67`），边上一条 0.5 DIP 的发丝线（`PaperBorder`）；像素未就绪或解码失败时
 才退回原来的字形。SVG 与 PDF 不缩略：一张图或一页纸不是照片，而且为每一行
 栅格化正是字形替你省下的成本。实现只有一处：
-`native/nativeui/workbench/framework/components/thumbnail`，尺寸是参数。
+`internal/ui/image/thumbnail`，尺寸是参数。
 
 ### 线宽与尺寸 / Stroke against size
 
