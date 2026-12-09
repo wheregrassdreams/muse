@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 )
 
 var ErrHostUnavailable = errors.New("image document: window host is unavailable")

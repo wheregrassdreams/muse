@@ -27,7 +27,7 @@
   两者都在 UI 线程上跑完整个解析/布局，期间没有首帧。
 - **每一帧都重画全部内容**：表格 `draw` 遍历所有行、所有列、所有单元格、所有换行，并逐行重新
   shape（`tablepreview/render.go:30-38,45-72`）；Mermaid `draw` 对每个标签重新 `MeasureText` +
-  `RichText`（`framework/markdown/sketch.go:53-71`）。
+  `RichText`（`internal/ui/markdown/sketch.go:53-71`）。
 - **缩放没有缓存层级**：表格在任意缩放下重排全部文字（`tablepreview/render.go:59-67`，设计如此但无窗口）；
   Mermaid 每个新的像素尺寸桶都要重新 `ParseSVG` + 全图栅格化（`sketch.go:50,81,86`）。
 - **大图内存没有上限**：栅格字节数是 `16·w·h·zoom²`（2× density，推算）。400 节点链式流程图
@@ -73,7 +73,7 @@
 所以“构建一次”已经成立；问题在**绘制**。
 
 `diagramContent.Draw` 把 `frame.Rect`（NoFit，100% 固有尺寸，`mermaidpreview/content.go:73-107`）交给
-`sketchDiagram.draw`（`framework/markdown/sketch.go:38-72`）：先算 `scale=min(r.W/w,r.H/h)`，再以 `scale×2` 的像素尺寸
+`sketchDiagram.draw`（`internal/ui/markdown/sketch.go:38-72`）：先算 `scale=min(r.W/w,r.H/h)`，再以 `scale×2` 的像素尺寸
 调用 `shapeBitmap`；后者在**每个新的尺寸桶**上重新 `canvas.ParseSVG` 并全图 `rasterizer.Draw`
 （`:81,86`），桶缓存上限约 8 个且满了整表清空（`:91-93`），缓存键只有 `(w,h)`，不含主题
 （`:75`，主题切换后可能复用旧色）。标签则每帧重新量、重新画（`:53-71`），平移也不可免。

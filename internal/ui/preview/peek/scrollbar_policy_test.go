@@ -1,4 +1,4 @@
-package previewcard
+package peek
 
 import (
 	"image"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
+	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 

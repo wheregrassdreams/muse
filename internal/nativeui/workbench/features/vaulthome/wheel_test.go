@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // TestWheelOverCardScrolls checks that a wheel over a note card scrolls the

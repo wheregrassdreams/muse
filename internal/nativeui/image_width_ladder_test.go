@@ -7,9 +7,9 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -45,7 +45,7 @@ func TestTheSamePictureConvergesOnTheLadder(t *testing.T) {
 	// The home card decodes at its family cap, not the live column: a reflow
 	// between 186 and 210 DIP must not change the decode key.
 	cardWidth := float32(212) // vaulthome.gridCardStretchCap
-	cardContent := previewcard.ContentWidthAt(cardWidth, previewcard.GridSurface)
+	cardContent := peek.ContentWidthAt(cardWidth, peek.GridSurface)
 
 	type surface struct {
 		name string

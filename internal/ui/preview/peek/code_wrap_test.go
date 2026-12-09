@@ -1,11 +1,11 @@
-package previewcard
+package peek
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // TestCardGivesEachUnwrappedFenceItsOwnScrollState: the code-wrap preference

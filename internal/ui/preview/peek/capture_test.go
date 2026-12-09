@@ -1,4 +1,4 @@
-package previewcard
+package peek
 
 import (
 	"image"
@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -17,7 +17,7 @@ import (
 // appearances, with the expand control resting and under the pointer:
 //
 //	PREVIEW_BUTTON_CAPTURE=/tmp/preview-button \
-//	  go test ./nativeui/workbench/framework/previewcard/ -run TestCaptureExpandControl
+//	  go test ./internal/ui/preview/peek/ -run TestCaptureExpandControl
 func TestCaptureExpandControl(t *testing.T) {
 	out := os.Getenv("PREVIEW_BUTTON_CAPTURE")
 	if out == "" {

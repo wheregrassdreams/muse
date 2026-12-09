@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // eyebrowNote is a note with a leading H1, so the card's title is the heading
@@ -130,13 +130,13 @@ func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 	// The card the grid paints is the paper card. Reading the surface from
 	// the model the estimate uses cannot hide a bare estimate: the two must
 	// be the same card.
-	model.Surface = previewcard.GridSurface
-	var geom previewcard.Geometry
+	model.Surface = peek.GridSurface
+	var geom peek.Geometry
 	var got float32
 	model.Geometry = &geom
-	model.Measure = func(l previewcard.Layout) { got = l.Card.H }
+	model.Measure = func(l peek.Layout) { got = l.Card.H }
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { previewcard.Render(c, model) })
+		ui.Column(c).Width(width).Children(func() { peek.Render(c, model) })
 	}, int(width)+40, 1200)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -181,7 +181,7 @@ func TestCardReservationMatchesTheDrawnPaper(t *testing.T) {
 				// The reservation is measured on the card's own paper. A
 				// model without the surface is a different card, which is
 				// exactly the bug this test exists for.
-				if model := cardPreview(card, width); model.Surface != previewcard.GridSurface {
+				if model := cardPreview(card, width); model.Surface != peek.GridSurface {
 					t.Fatalf("%s: the estimate model's surface is %+v, not the grid's paper", name, model.Surface)
 				}
 				reserved := cardHeight(card, width)

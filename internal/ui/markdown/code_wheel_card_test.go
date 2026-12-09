@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // TestFenceInAHoverCardLeavesTheWheelToTheCard: the hover card's viewport
@@ -20,17 +20,17 @@ func TestFenceInAHoverCardLeavesTheWheelToTheCard(t *testing.T) {
 	fenceLine := strings.Repeat("M", 400)
 	doc := markdownui.Parse("```\n" + fenceLine + "\n```\n\n" + strings.Repeat("Prose under the fence.\n\n", 40))
 
-	var geom previewcard.Geometry
+	var geom peek.Geometry
 	card := &ui.ScrollState{}
-	model := previewcard.ViewModel{
+	model := peek.ViewModel{
 		Body: doc, Width: 240, Height: 200, MaxHeight: 200,
-		Density: previewcard.CardDensity, Images: previewcard.CardImages,
-		Surface: previewcard.GridSurface, Geometry: &geom, CodeNoWrap: true,
-		Scroll: previewcard.Scroll{Enabled: true, State: card},
+		Density: peek.CardDensity, Images: peek.CardImages,
+		Surface: peek.GridSurface, Geometry: &geom, CodeNoWrap: true,
+		Scroll: peek.Scroll{Enabled: true, State: card},
 	}
 	var atX, atY float32
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { previewcard.Render(c, model) })
+		ui.Column(c).Width(240).Children(func() { peek.Render(c, model) })
 		if r := geom.Blocks[0].Bounds(c); r.W > 0 {
 			atX, atY = r.X+r.W/2, r.Y+r.H/2
 		}

@@ -11,7 +11,7 @@ import (
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 )
 
 func TestProductionEditorContentHostsVirtualizedEditorAndClosesOnce(t *testing.T) {

@@ -3,7 +3,7 @@ package media
 import (
 	"github.com/egoist/mygo/ui"
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/mathvisual"
+	"github.com/wheregrassdreams/tarn/internal/ui/mathvisual"
 )
 
 type MathVisual = mathvisual.Visual

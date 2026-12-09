@@ -10,8 +10,8 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 )
 
 type missingImageFiles struct{}

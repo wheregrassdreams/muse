@@ -1,4 +1,4 @@
-package previewcard
+package peek
 
 import (
 	"image/png"
@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // floatingFixture builds a page with a card over it, its own scroll state

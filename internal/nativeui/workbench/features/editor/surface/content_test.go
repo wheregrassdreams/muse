@@ -12,7 +12,7 @@ import (
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
 	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 )

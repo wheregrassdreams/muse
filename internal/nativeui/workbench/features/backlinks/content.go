@@ -3,7 +3,7 @@ package backlinks
 
 import (
 	"github.com/egoist/mygo/ui"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"
 )

@@ -528,7 +528,7 @@ muse/nativeui/workbench/features/editor/blocks/table
 muse/nativeui/workbench/features/editor/surface
 muse/nativeui/workbench/features/tabs
 muse/nativeui/workbench/features/vaulthome
-muse/nativeui/workbench/framework/markdown
+muse/internal/ui/markdown
 muse/nativeui/workbench/framework/shell
 muse/platform/filesystem/configstore
 muse/theme

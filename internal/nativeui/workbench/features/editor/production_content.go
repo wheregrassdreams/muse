@@ -6,8 +6,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/navigationrail"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
 

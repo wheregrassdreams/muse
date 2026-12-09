@@ -17,7 +17,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
-	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 )

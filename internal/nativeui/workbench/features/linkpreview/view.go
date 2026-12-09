@@ -12,10 +12,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -33,7 +33,7 @@ type state struct {
 	// Anchor is the document place the preview was opened on. The rect is
 	// derived from it again every frame: a popover that kept the rect it
 	// opened with would hang where the page used to be.
-	Anchor         overlayui.Anchor
+	Anchor         popup.Anchor
 	Entered        time.Time
 	LeaveAt        time.Time
 	OverlayHovered bool
@@ -44,13 +44,13 @@ type state struct {
 	// so its reading position and measured blocks survive between frames.
 	scroll    ui.ScrollState
 	indicator scrollbar.Indicator
-	geometry  previewcard.Geometry
+	geometry  peek.Geometry
 }
 
 // Hover updates the active link and preserves its dwell timer while the same
 // link remains under the pointer. A re-hover after the page scrolled carries
 // the range the link is at now, never the rect it had when it was last seen.
-func (s *state) Hover(target string, anchor overlayui.Anchor, now time.Time, leaveDelay time.Duration) {
+func (s *state) Hover(target string, anchor popup.Anchor, now time.Time, leaveDelay time.Duration) {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		if s.Target != "" && s.LeaveAt.IsZero() {
@@ -165,7 +165,7 @@ type ViewModel struct {
 	// scroll-only bar state the card draws from, never a hover bar.
 	Scroll    *ui.ScrollState
 	Indicator *scrollbar.Indicator
-	Geometry  *previewcard.Geometry
+	Geometry  *peek.Geometry
 }
 
 type ActionKind uint8
@@ -249,17 +249,17 @@ func renderImage(c *ui.Context, model ViewModel, t *ui.Theme) {
 // preview reads as a continuation of the page rather than a miniature, and
 // it may scroll in place.
 func renderMarkdown(c *ui.Context, model ViewModel, t *ui.Theme, box ui.Rect, dispatch func(Action)) {
-	previewcard.Render(c, markdownPreviewModel(model, box, t.Dark, dispatch))
+	peek.Render(c, markdownPreviewModel(model, box, t.Dark, dispatch))
 }
 
 // markdownPreviewModel is the shared card as the popover configures it. It
 // is separate so a test can hold the card's body size against the editor's.
-func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func(Action)) previewcard.ViewModel {
+func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func(Action)) peek.ViewModel {
 	// The popover's border is its own hairline; the card starts inside it,
 	// so the note's content box is the grid's at the same width.
 	width := max(box.W-2, 0)
 	height := max(box.H-2, 0)
-	return previewcard.ViewModel{
+	return peek.ViewModel{
 		// The card opens on the note itself: no eyebrow line above the title,
 		// so the title takes the reading pad's top edge and a note with a
 		// leading H1 is not introduced by a folder label.
@@ -272,14 +272,14 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 		// named once from the body rather than multiplied from a scale.
 		TypeRamp: popoverRamp(model.MarkdownOptions.BodyFontSize),
 		Width:    width, Height: height,
-		MaxHeight: max(height-2*previewcard.DefaultCardPadding, 0),
-		Density:   previewcard.CardDensity, Images: previewcard.CardImages,
+		MaxHeight: max(height-2*peek.DefaultCardPadding, 0),
+		Density:   peek.CardDensity, Images: peek.CardImages,
 		// The popover's box is the paper; the card is its content, from the
 		// small card padding inwards.
-		CardPadding:     previewcard.DefaultCardPadding,
+		CardPadding:     peek.DefaultCardPadding,
 		ContentPaddingX: popoverReadPadX,
 		ContentPaddingY: popoverReadPadY,
-		Scroll: previewcard.Scroll{
+		Scroll: peek.Scroll{
 			Enabled: true, Scrollbar: true, EdgeFade: 22,
 			State: model.Scroll, Indicator: model.Indicator,
 			// The popover floats over the page: a wheel anywhere on it is
@@ -308,13 +308,13 @@ func markdownPreviewModel(model ViewModel, box ui.Rect, dark bool, dispatch func
 // popoverRamp is the preview's own type scale from the document's body size.
 // Without a known body size — a host that only says a width — it is zero, and
 // the card keeps its width-derived miniature, as the grid does.
-func popoverRamp(editorBody float32) previewcard.TypeRamp {
+func popoverRamp(editorBody float32) peek.TypeRamp {
 	if editorBody <= 0 {
-		return previewcard.TypeRamp{}
+		return peek.TypeRamp{}
 	}
 	body := editorBody * popoverBodyRatio
 	meta := body * popoverMetaRatio
-	return previewcard.TypeRamp{
+	return peek.TypeRamp{
 		Body:  body,
 		Title: body * popoverTitleRatio,
 		Meta:  meta, Footer: meta,

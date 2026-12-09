@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // estimateDocs are the note shapes whose proportions the card height has to
@@ -45,7 +45,7 @@ func TestCardHeightHasASheetShape(t *testing.T) {
 }
 
 // cardModel is the card the grid draws, at a column width.
-func cardModel(card Card, width float32) previewcard.ViewModel {
+func cardModel(card Card, width float32) peek.ViewModel {
 	return cardPreview(card, width)
 }
 
@@ -53,7 +53,7 @@ func TestCardHeightComesFromThePreviewMetrics(t *testing.T) {
 	for name, doc := range estimateDocs(t) {
 		for _, width := range []float32{180, 240, 330, 460} {
 			card := Card{Path: name + ".md", Title: name, Doc: doc}
-			want := min(max(previewcard.EstimateHeight(cardModel(card, width)), width*1.15), width/cardA4)
+			want := min(max(peek.EstimateHeight(cardModel(card, width)), width*1.15), width/cardA4)
 			got := cardHeight(card, width)
 			if abs32(got-want) > 0.01 {
 				t.Fatalf("%s at %.0f: card height %.1f, the card estimate says %.1f", name, width, got, want)
@@ -67,12 +67,12 @@ func TestCardHeightComesFromThePreviewMetrics(t *testing.T) {
 func previewHeight(t *testing.T, card Card, width float32) float32 {
 	t.Helper()
 	model := cardModel(card, width)
-	var geom previewcard.Geometry
+	var geom peek.Geometry
 	var got float32
 	model.Geometry = &geom
-	model.Measure = func(l previewcard.Layout) { got = l.Card.H }
+	model.Measure = func(l peek.Layout) { got = l.Card.H }
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { previewcard.Render(c, model) })
+		ui.Column(c).Width(width).Children(func() { peek.Render(c, model) })
 	}, int(width)+40, 1600)
 	for i := 0; i < 3; i++ {
 		tester.Frame()

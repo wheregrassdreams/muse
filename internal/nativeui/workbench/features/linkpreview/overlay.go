@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/markdown"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -27,7 +27,7 @@ type Snapshot struct {
 	Target string
 	// Anchor is the document place the preview is attached to; the rect it
 	// covers changes with the page, so only the anchor is kept.
-	Anchor         overlayui.Anchor
+	Anchor         popup.Anchor
 	Entered        time.Time
 	LeaveAt        time.Time
 	OverlayHovered bool
@@ -48,7 +48,7 @@ func (h handle) Snapshot() Snapshot {
 	}
 }
 
-func (h handle) Hover(target string, anchor overlayui.Anchor, now time.Time) {
+func (h handle) Hover(target string, anchor popup.Anchor, now time.Time) {
 	if h.state != nil {
 		h.state.Hover(target, anchor, now, LeaveDelay)
 	}
@@ -119,7 +119,7 @@ type Ports struct {
 	// ResolveAnchor turns the preview's document anchor into the rect it
 	// covers this frame. False means it is not on screen, and the preview
 	// dismisses: there is no rect from an earlier frame to fall back to.
-	ResolveAnchor overlayui.Resolver
+	ResolveAnchor popup.Resolver
 	// ContentPane is the rect the floating preview must stay inside: the
 	// window's content pane, after the sidebar and the panel. A preview has
 	// no window fallback — it may never cover the sidebar — so a host that
@@ -240,7 +240,7 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 	})
 }
 
-func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *previewcard.Geometry, dispatch func(Action)) {
+func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *peek.Geometry, dispatch func(Action)) {
 	Render(c, ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
 		Anchor: anchor, Viewport: viewport, Width: popoverWidth, Height: popoverHeight, OverlayHovered: overlayHovered,

@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"

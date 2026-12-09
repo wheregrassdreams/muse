@@ -2,7 +2,7 @@
 
 ## Boundary
 
-`nativeui/workbench/framework/hosting` owns live window, pane, and overlay placement, focus order,
+`internal/ui/panes/hosting` owns live window, pane, and overlay placement, focus order,
 modal exclusivity, and lifecycle. A feature surface owns its typed state,
 rendering, decoding, and feature actions. `App` asks the manager to open,
 close, focus, or place a surface and retains only an opaque handle plus a
@@ -125,7 +125,7 @@ feature-specific state.
 
 ```mermaid
 flowchart LR
-    App[nativeui App] --> Manager[nativeui/workbench/framework/hosting Manager]
+    App[nativeui App] --> Manager[internal/ui/panes/hosting Manager]
     App --> Factory[feature surface constructor]
     Factory --> Surface[typed feature Content and session]
     Manager --> Surface

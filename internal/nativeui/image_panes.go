@@ -11,8 +11,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	imagedocumentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
-	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

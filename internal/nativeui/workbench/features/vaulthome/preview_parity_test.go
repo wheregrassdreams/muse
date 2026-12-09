@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // TestGridCardAndLinkPreviewShareTheirCard is the surfaces' contract: the
@@ -99,11 +99,11 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	// Each surface insets the note from its own edge; the popover spends
 	// more on the sides by design (24 DIP against the grid's width-derived
 	// 18 here), while the scrollbar sits in the card padding on both.
-	gridPad := gridRects[0].X - gridCard.X - previewcard.Inset(previewcard.GridSurface)
-	if want := previewcard.ContentPaddingFor(cardW); abs32(gridPad-want) > 0.5 {
+	gridPad := gridRects[0].X - gridCard.X - peek.Inset(peek.GridSurface)
+	if want := peek.ContentPaddingFor(cardW); abs32(gridPad-want) > 0.5 {
 		t.Fatalf("grid note starts %.1f DIPs inside the card, want %.1f", gridPad, want)
 	}
-	popPad := popRects[0].X - box.X - 1 - previewcard.DefaultCardPadding
+	popPad := popRects[0].X - box.X - 1 - peek.DefaultCardPadding
 	if abs32(popPad-24) > 0.5 {
 		t.Fatalf("popover note starts %.1f DIPs inside the card, want 24", popPad)
 	}

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // TestFenceInACardStacksItsLines: a card draws its fences with the page's
@@ -22,14 +22,14 @@ func TestFenceInACardStacksItsLines(t *testing.T) {
 	b.WriteString("```\n")
 	doc := markdownui.Parse(b.String())
 
-	var geom previewcard.Geometry
-	model := previewcard.ViewModel{
+	var geom peek.Geometry
+	model := peek.ViewModel{
 		Body: doc, Width: 320, Height: 800, MaxHeight: 800,
-		Density: previewcard.CardDensity, Images: previewcard.CardImages,
-		Surface: previewcard.GridSurface, Geometry: &geom, CodeNoWrap: true,
+		Density: peek.CardDensity, Images: peek.CardImages,
+		Surface: peek.GridSurface, Geometry: &geom, CodeNoWrap: true,
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(320).Children(func() { previewcard.Render(c, model) })
+		ui.Column(c).Width(320).Children(func() { peek.Render(c, model) })
 	}, 400, 880)
 	for range 4 {
 		tester.Frame()

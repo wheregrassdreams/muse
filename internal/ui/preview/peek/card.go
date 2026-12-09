@@ -4,12 +4,12 @@
 // reading padding inside it — so the scrollbar and the scroll edge sit in the
 // card's own gutter on every surface. It is a pure renderer: the host owns
 // the scroll position, the geometry it is measured with, and every action.
-package previewcard
+package peek
 
 import (
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )

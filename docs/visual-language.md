@@ -104,8 +104,8 @@ popover).
 
 **Where** — `native/theme/chrome.go:DressCard` (the owner: fill + `CardBorder` +
 both shadows), `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
-(editor card, radius 10), `native/nativeui/workbench/framework/previewcard/view.go:surface`
-(every paper card; `theme.DressCard(...).Clip()`), `native/nativeui/workbench/framework/previewcard/card.go:GridSurface`
+(editor card, radius 10), `internal/ui/preview/peek/view.go:surface`
+(every paper card; `theme.DressCard(...).Clip()`), `internal/ui/preview/peek/card.go:GridSurface`
 (radius 14), `native/nativeui/workbench/features/vaulthome/view.go:noteCard`
 (grid), `native/nativeui/workbench/features/vaulthome/view.go:noteRow` (list,
 radius 12).
@@ -368,7 +368,7 @@ reach 14, applied to the scroll body);
 `native/nativeui/nativeui/view.go:App.editorEdge` (the editor's top strip,
 `Treatment: Blur`, header 44, reach 20 at `FadeReach`, keep-out 12, applied
 through the editor's `Edge` hook);
-`native/nativeui/workbench/framework/previewcard/view.go:scrollEdges` (opaque
+`internal/ui/preview/peek/view.go:scrollEdges` (opaque
 cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 `native/nativeui/workbench/features/editor/blocks/table/tableui.go:OverflowFade`
 (a wide table's columns, reach 16, tinted over the page);
@@ -718,8 +718,8 @@ beside a row (that is quiet ink, §10), not for a toolbar label.
 
 **Where** — `native/nativeui/workbench/features/sidebar/view.go:eyebrow`,
 `eyebrowButton`, `eyebrowHeight`; `native/nativeui/workbench/features/backlinks/view.go:eyebrow`
-and `context` (the source label); `native/nativeui/workbench/framework/previewcard/view.go:contentElement`
-(the popover's context line); `native/nativeui/workbench/framework/previewcard/card.go:metaSize`,
+and `context` (the source label); `internal/ui/preview/peek/view.go:contentElement`
+(the popover's context line); `internal/ui/preview/peek/card.go:metaSize`,
 `ramp`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`.
 
 **Divergence** —
@@ -775,9 +775,9 @@ or diagram labels, which carry their own scales.
 
 **Where** — `render.StyleHeading` in the `muse-editor` module
 (`markdown/render/typography.go`, ratios `2.5, 1.7, 1.35, 1.15, 1.05, 1`), used
-by `native/nativeui/workbench/framework/markdown/typography.go:HeadingSize`;
-`native/nativeui/workbench/framework/markdown/metrics.go:CardHeadings`,
-`PreviewMetrics.HeadingSize`; `native/nativeui/workbench/framework/previewcard/card.go:ramp`,
+by `internal/ui/markdown/typography.go:HeadingSize`;
+`internal/ui/markdown/metrics.go:CardHeadings`,
+`PreviewMetrics.HeadingSize`; `internal/ui/preview/peek/card.go:ramp`,
 `titleSize`, `bodyFontSize`, `metaSize`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`
 and its `popover*Ratio` constants; `native/nativeui/workbench/features/vaulthome/view.go:noteRow`.
 
@@ -825,10 +825,10 @@ them moves the scrollbar whenever someone wants more air.
   ≈ **17** per side; the popover spends 4 + 24 = **28** horizontally and 4 + 18 =
   **22** vertically.
 
-**Where** — `native/nativeui/workbench/framework/previewcard/card.go`:
+**Where** — `internal/ui/preview/peek/card.go`:
 `DefaultCardPadding`, `DefaultContentPadding`, `minContentPadding`,
 `contentPadRatio`, `ContentPaddingFor`, `pads`, `Inset`, `viewportInset`;
-`native/nativeui/workbench/framework/previewcard/view.go`: `contentElement`,
+`internal/ui/preview/peek/view.go`: `contentElement`,
 `contentPads`, the `ScrollbarInsets` call;
 `native/nativeui/workbench/features/linkpreview/view.go`: `popoverReadPadX/Y`;
 `native/nativeui/workbench/features/vaulthome/view.go:cardPadding`.
@@ -1129,9 +1129,9 @@ live agent stream whose shape is unknown.
 - no spinner, no shimmer, no pulse. The bars are static; the only motion is the
   content arriving.
 
-**Where** — `native/nativeui/workbench/framework/previewcard/view.go:textSkeleton`
-and its call in `contentElement`; `native/nativeui/workbench/framework/previewcard/card.go:preparing`;
-`native/nativeui/workbench/framework/markdown/view.go:drawImageSkeleton` and its
+**Where** — `internal/ui/preview/peek/view.go:textSkeleton`
+and its call in `contentElement`; `internal/ui/preview/peek/card.go:preparing`;
+`internal/ui/markdown/view.go:drawImageSkeleton` and its
 call site in the image block; `native/nativeui/workbench/features/linkpreview/view.go:markdownPreviewModel`
 (`Preparing: model.Document == nil`).
 
@@ -1199,7 +1199,7 @@ preview card, which draws the rendered note.
   furniture of every construct is one colour.
 
 **Where** — `native/theme/markdown.go:MarkdownColors` (`Marker`);
-`native/nativeui/workbench/framework/markdown/typography.go:MarkdownMarkerColor`,
+`internal/ui/markdown/typography.go:MarkdownMarkerColor`,
 `InlineLinkColorFor`; `native/nativeui/workbench/features/editor/display_projection.go`:
 `wiki`, `link`, `imageSourceLine`, `wikiImageSource`, `image`, `codeMarker`;
 `native/nativeui/workbench/features/editor/production_layout_host.go` (fence
@@ -1259,7 +1259,7 @@ do not move with the text.
   found, so the popover is placed against the link's rect at that moment, not
   the rect the link had when the popover first opened.
 
-**Where** — `native/nativeui/workbench/framework/overlay/anchor.go`:
+**Where** — `internal/ui/popup/anchor.go`:
 `Anchor`, `Resolver`, `Anchor.Rect`;
 `native/nativeui/workbench/features/editor/anchor_host.go:RangeRect` (document
 range → window rect through the current layout, false when off screen);
@@ -1272,7 +1272,7 @@ range → window rect through the current layout, false when off screen);
 Tests: `native/nativeui/linkpreview_anchor_integration_test.go` (the rect at
 scroll 0, following a 200 DIP scroll, dismissing when the link leaves, the
 re-hover after a scroll, a different link after a scroll),
-`native/nativeui/workbench/framework/overlay/anchor_test.go`.
+`internal/ui/popup/anchor_test.go`.
 
 **Divergence** —
 

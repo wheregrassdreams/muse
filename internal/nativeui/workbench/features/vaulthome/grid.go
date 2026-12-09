@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
 // GridState keeps the collection grid between frames: the layout it last
@@ -293,7 +293,7 @@ func cardHeight(card Card, width float32) float32 {
 	// The preview card measures itself, paper included: the window inset,
 	// the reading padding, its chrome and its blocks, stopped at the tallest
 	// a sheet's viewport may be.
-	h := previewcard.EstimateHeight(cardPreview(card, width))
+	h := peek.EstimateHeight(cardPreview(card, width))
 	return min(max(h, width*1.15), width/cardA4)
 }
 

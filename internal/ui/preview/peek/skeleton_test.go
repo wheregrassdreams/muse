@@ -1,4 +1,4 @@
-package previewcard
+package peek
 
 import (
 	"image"
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // heldFiles holds every read until released, so a test paints the frame a

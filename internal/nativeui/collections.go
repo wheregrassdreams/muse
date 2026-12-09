@@ -12,8 +12,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // refreshLibrary rebuilds the collection-first projection only when the vault

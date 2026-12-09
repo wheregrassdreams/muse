@@ -12,10 +12,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/internal/scrollcheck"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
+	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -42,7 +42,7 @@ func TestClearReleasesImagePreviewResources(t *testing.T) {
 	}
 
 	previewState = state{Target: "Attachments/photo.png", imagePath: "/vault/Attachments/photo.png", imageAsset: &markdownui.ImageAsset{}, imageBitmap: &ui.Bitmap{}}
-	previewState.Hover("Projects/Target", overlayui.Anchor{Note: "Source.md", From: 1, To: 2}, time.Now(), time.Second)
+	previewState.Hover("Projects/Target", popup.Anchor{Note: "Source.md", From: 1, To: 2}, time.Now(), time.Second)
 	if previewState.ImagePath() != "" || previewState.HasImageAsset() || previewState.ImageBitmap() != nil {
 		t.Fatalf("changing hover target retained previous image resources: %+v", previewState)
 	}
@@ -276,7 +276,7 @@ func TestMarkdownPreviewTypeRampGolden(t *testing.T) {
 			{"title", card.TitleSize(), tc.title},
 			{"meta", card.MetaSize(), tc.meta},
 			{"footer", card.FooterSize(), tc.meta},
-			{"pitch", card.BodySize() * previewcard.CardDensity.LineHeight, tc.pitch},
+			{"pitch", card.BodySize() * peek.CardDensity.LineHeight, tc.pitch},
 			{"H1", card.HeadingSize(1), tc.heading1},
 			{"H2", card.HeadingSize(2), tc.heading2},
 			{"H3", card.HeadingSize(3), tc.heading3},
@@ -324,12 +324,12 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 // closes once the pointer is far to its side, and keeps its leave grace.
 func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 	anchor := ui.Rect{X: 560, Y: 220, W: 140, H: 20}
-	trigger := overlayui.Anchor{Note: "Target.md", From: 0, To: 6}
+	trigger := popup.Anchor{Note: "Target.md", From: 0, To: 6}
 	controller := NewController(ControllerOptions{Ports: Ports{
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return anchor, true },
+		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return anchor, true },
 		ContentPane:   func() ui.Rect { return ui.Rect{W: 1280, H: 860} },
 	}})
 	controller.Hover("Target", trigger)
@@ -347,7 +347,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 
 	// The pointer leaves the link; the card stays drawn through the grace,
 	// so it can be crossed to.
-	controller.Hover("", overlayui.Anchor{})
+	controller.Hover("", popup.Anchor{})
 	tester.Frame()
 	if !controller.IsOpen() || !tester.HasText("Preview body") {
 		t.Fatal("the preview vanished when the pointer left the trigger")
@@ -430,7 +430,7 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	const viewW, viewH = 1280.0, 860.0
 	var indicator scrollbar.Indicator
 	scroll := &ui.ScrollState{}
-	geometry := &previewcard.Geometry{}
+	geometry := &peek.Geometry{}
 	model := ViewModel{
 		Kind: Markdown, Title: "Target note", Path: "folder/target.md",
 		Viewport: ui.Rect{W: viewW, H: viewH}, Anchor: ui.Rect{X: 300, Y: 200, W: 160, H: 22},
@@ -600,10 +600,10 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
+		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
 		ContentPane:   func() ui.Rect { return pane },
 	}})
-	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
+	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
@@ -627,9 +627,9 @@ func TestPreviewNeedsAContentPane(t *testing.T) {
 		ResolveNote: func(target string) (NoteTarget, bool) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
-		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
+		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
 	}})
-	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
+	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)

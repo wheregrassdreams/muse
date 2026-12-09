@@ -1,4 +1,4 @@
-package overlay
+package popup
 
 import (
 	"testing"

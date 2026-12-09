@@ -1,6 +1,6 @@
 // Package overlay holds the one geometry rule every floating surface shares:
 // it is attached to a place in the document, not to a place on the screen.
-package overlay
+package popup
 
 import "github.com/egoist/mygo/ui"
 

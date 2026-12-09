@@ -19,7 +19,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

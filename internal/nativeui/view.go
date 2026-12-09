@@ -31,8 +31,8 @@ import (
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 
-	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

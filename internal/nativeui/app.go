@@ -63,8 +63,6 @@ import (
 	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/diagnostics"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	keybindings "github.com/wheregrassdreams/tarn/internal/ui/commands/keybindings"
@@ -74,13 +72,15 @@ import (
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
-	hostingui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
@@ -2904,9 +2904,9 @@ func (a *App) hoverWikiLinkAt(target string, from, to int) {
 		return
 	}
 	target = strings.TrimSpace(target)
-	anchor := overlayui.Anchor{}
+	anchor := popup.Anchor{}
 	if target != "" {
-		anchor = overlayui.Anchor{Note: a.previewAnchorNote(), From: from, To: to}
+		anchor = popup.Anchor{Note: a.previewAnchorNote(), From: from, To: to}
 	}
 	a.linkPreview.Hover(target, anchor)
 	a.invalidate()
@@ -3034,7 +3034,7 @@ func (a *App) resolveWikiPreviewNote(target string) (linkpreview.NoteTarget, boo
 // covers this frame, through the editor's current layout. A note that is no
 // longer the one on screen has no rect: the preview dismisses rather than
 // keeping the place it opened at.
-func (a *App) resolvePreviewAnchor(anchor overlayui.Anchor) (ui.Rect, bool) {
+func (a *App) resolvePreviewAnchor(anchor popup.Anchor) (ui.Rect, bool) {
 	if a == nil || a.homeVisible || anchor.Note == "" || anchor.Note != a.previewAnchorNote() {
 		return ui.Rect{}, false
 	}

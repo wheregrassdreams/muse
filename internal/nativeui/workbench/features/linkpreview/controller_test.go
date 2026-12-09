@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 )
 
 func TestControllerOwnsHoverLifecycle(t *testing.T) {
@@ -14,7 +14,7 @@ func TestControllerOwnsHoverLifecycle(t *testing.T) {
 		t.Fatal("new controller is open")
 	}
 
-	anchor := overlayui.Anchor{Note: "Source.md", From: 30, To: 50}
+	anchor := popup.Anchor{Note: "Source.md", From: 30, To: 50}
 	controller.Hover("Notes/Target#Section", anchor)
 	snapshot := controller.Snapshot()
 	if !controller.IsOpen() || snapshot.Target != "Notes/Target#Section" || snapshot.Anchor != anchor {
@@ -41,9 +41,9 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 			return NoteTarget{Title: "Target", Path: "Notes/Target.md", Source: "Preview body"}, true
 		},
 		ContentPane:   func() ui.Rect { return ui.Rect{W: 800, H: 600} },
-		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 20, W: 60, H: 18}, true },
+		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 20, W: 60, H: 18}, true },
 	}})
-	controller.Hover("Notes/Target", overlayui.Anchor{Note: "Source.md", From: 20, To: 32})
+	controller.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 20, To: 32})
 
 	tester := ui.NewTester(func(context *ui.Context) {
 		controller.Render(context)
@@ -72,9 +72,9 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 			return NoteTarget{Title: "Target", Path: "Target.md", Source: "Preview body"}, target == "Target"
 		},
 		ContentPane:   func() ui.Rect { return ui.Rect{W: 240, H: 160} },
-		ResolveAnchor: func(overlayui.Anchor) (ui.Rect, bool) { return ui.Rect{X: 0, Y: 0, W: 60, H: 18}, true },
+		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 0, Y: 0, W: 60, H: 18}, true },
 	}})
-	controller.Hover("Target", overlayui.Anchor{Note: "Target.md", From: 0, To: 6})
+	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
 	tester := ui.NewTester(func(context *ui.Context) {
 		controller.Render(context)
 	}, 240, 160)

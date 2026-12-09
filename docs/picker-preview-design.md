@@ -65,7 +65,7 @@ Family
 
 | 已有 | 用途 | 是否复用 |
 | --- | --- | --- |
-| `framework/previewcard` | tab 悬停预览（页面快照） | **不复用**：那是"整页的缩略"，这是"一条的内容" |
+| `internal/ui/preview/peek` | tab 悬停预览（页面快照） | **不复用**：那是"整页的缩略"，这是"一条的内容" |
 | `features/linkpreview` | 链接悬停卡 | **不复用**：那是单条浮卡，没有列表 |
 | `internal/ui/widgets/keycap` | 键位提示 | 复用 |
 | `features/backlinks` 的现有渲染 | — | **取代**：由 picker + 预览槽重建 |

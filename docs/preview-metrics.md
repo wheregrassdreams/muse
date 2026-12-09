@@ -1,7 +1,7 @@
 # Preview metrics: one size model for every block
 
 A note in the overview and in the wiki-link hover is drawn by
-`features/notepreview` through `framework/markdown`. Before this change each
+`features/notepreview` through `internal/ui/markdown`. Before this change each
 block inside it decided its own size, and only body text listened to the card:
 a table kept the editor's column floor, an image was capped at a card-scale
 box regardless of the card's width, display math was always typeset at 18
@@ -42,7 +42,7 @@ only as tall as its character guess. The dark variants show the same shapes.
 
 ## The model
 
-`framework/markdown/metrics.go` defines one `PreviewMetrics` value and every
+`internal/ui/markdown/metrics.go` defines one `PreviewMetrics` value and every
 block renderer reads it:
 
 ```go
@@ -225,7 +225,7 @@ Capture sizes are 240/330/460 + 80 DIPs of margin; the overview is 1200 × 900.
 
 ## Tests
 
-- `framework/markdown/metrics_test.go`: scale bounds and base multiplier;
+- `internal/ui/markdown/metrics_test.go`: scale bounds and base multiplier;
   `fitColumns` sums to the available width and respects the floor; no block
   paints past the content box at 140/200/290/420; a six-column table's last
   column is *laid out* inside the content box (this test fails on the old

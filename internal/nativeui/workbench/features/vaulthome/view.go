@@ -11,12 +11,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -194,7 +194,7 @@ const (
 // cardPadding is the whole inset from a card's edge to its text: the small
 // card padding (where the scrollbar lives, plus the paper hairline) and the
 // reading padding inside the viewport.
-var cardPadding = previewcard.Inset(previewcard.GridSurface) + previewcard.DefaultContentPadding
+var cardPadding = peek.Inset(peek.GridSurface) + peek.DefaultContentPadding
 
 // Render draws the collection home: a fixed header with the collection's
 // title, count, new-note control and search, then a scrolling body of cards
@@ -556,16 +556,16 @@ func cardAspectFor(card Card) float32 {
 // padding and the hairline sit inside every card the grid reserves room for.
 // The estimate pays for them, so a long note's sheet is as tall as the one
 // the card paints instead of clipping at a room the bare model measured.
-func cardPreview(card Card, width float32) previewcard.ViewModel {
-	m := previewcard.ViewModel{
+func cardPreview(card Card, width float32) peek.ViewModel {
+	m := peek.ViewModel{
 		Title: card.Title, Body: card.Doc,
-		Width: width, Density: previewcard.CardDensity, Images: previewcard.CardImages,
-		Surface: previewcard.GridSurface,
+		Width: width, Density: peek.CardDensity, Images: peek.CardImages,
+		Surface: peek.GridSurface,
 	}
 	if width > 0 {
 		// MaxHeight is the viewport, so the paper's inset comes off the
 		// sheet before the note is measured.
-		m.MaxHeight = width/cardA4 - 2*previewcard.Inset(previewcard.GridSurface)
+		m.MaxHeight = width/cardA4 - 2*peek.Inset(peek.GridSurface)
 		// Pictures decode for the widest card the family can draw, not for
 		// this card's live column: a settled resize reflows the columns (186
 		// DIP at a 6-column band, 209 at 4), and a decode keyed to the live
@@ -586,7 +586,7 @@ func cardPreview(card Card, width float32) previewcard.ViewModel {
 // its 192-pixel decode when the band grows to 209, and a 2x window asks for
 // the same size at 384.
 func cardImageDecodeWidth() int {
-	return imagebitmap.TargetWidth(previewcard.ContentWidthAt(gridCardStretchCap, previewcard.GridSurface))
+	return imagebitmap.TargetWidth(peek.ContentWidthAt(gridCardStretchCap, peek.GridSurface))
 }
 
 // noteCard is one whole-note button rendered as a miniature of the note: the
@@ -607,7 +607,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 	// A card shows a picture of its note, not a page of its own: the
 	// viewport clips but never scrolls, so the wheel turns the overview
 	// and a click on the note opens it like a click on the margin.
-	opts.Scroll = previewcard.Scroll{EdgeFade: cardFade}
+	opts.Scroll = peek.Scroll{EdgeFade: cardFade}
 	opts.OnClick = func() { emit(dispatch, Action{Kind: OpenNote, Path: card.Path}) }
 	if width <= 0 && height > 0 {
 		opts.MaxHeight = height
@@ -620,7 +620,7 @@ func noteCard(c *ui.Context, card Card, dark bool, width, height float32, moveFo
 		opts.AspectRatio = cardA4
 		opts.MaxHeight = previewUnmeasuredHeight
 	}
-	b := previewcard.Render(c, opts)
+	b := peek.Render(c, opts)
 	// The card is the note: it can be dragged onto the tab strip, into a
 	// folder, or anywhere else a zone takes notes.
 	b = dnd.Carries(b, dnd.Item{Kind: dnd.Note, ID: card.Path, Label: card.Title}, "overview")

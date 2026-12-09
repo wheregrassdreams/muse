@@ -2,7 +2,7 @@ package imagepreview
 
 import (
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 )
 
 // ControllerOptions are the application capabilities used by the preview.

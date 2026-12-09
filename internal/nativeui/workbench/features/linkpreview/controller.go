@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	overlayui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/overlay"
+	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 )
 
 // Controller owns the transient state and view lifecycle for one link-preview
@@ -20,7 +20,7 @@ type Controller struct {
 // controller implementation or owning its transient hover state.
 type Host interface {
 	Snapshot() Snapshot
-	Hover(target string, anchor overlayui.Anchor)
+	Hover(target string, anchor popup.Anchor)
 	Clear()
 	IsOpen() bool
 	Render(context *ui.Context)
@@ -43,7 +43,7 @@ func (c *Controller) Snapshot() Snapshot {
 	return c.handle.Snapshot()
 }
 
-func (c *Controller) Hover(target string, anchor overlayui.Anchor) {
+func (c *Controller) Hover(target string, anchor popup.Anchor) {
 	if c != nil {
 		c.handle.Hover(target, anchor, time.Now())
 	}

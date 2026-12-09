@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/workspace"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

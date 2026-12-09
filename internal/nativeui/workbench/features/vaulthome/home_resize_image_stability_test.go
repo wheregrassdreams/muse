@@ -12,9 +12,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/previewcard"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 
@@ -147,7 +147,7 @@ func settleHomeResize(t *testing.T, p *homeResizePage) *image.RGBA {
 // window from 1512 to 1200 reflows the columns (186-DIP cards become 209), and
 // the pictures must not be thrown away for it. Card pictures decode for one
 // width per card family — the content box of a card at the grid's stretch cap
-// (previewcard.ContentWidthAt, then the shared ladder) — so the reflow's first
+// (peek.ContentWidthAt, then the shared ladder) — so the reflow's first
 // request is the cache key the frames before it already used:
 //
 //   - every frame keeps at least half the baseline picture ink (no skeleton,
@@ -178,7 +178,7 @@ func TestHomeResizeKeepsCardImages(t *testing.T) {
 			_, missesBefore := images.CacheHitStats()
 			startW := p.grid.CardWidth()
 			decodeW := cardImageDecodeWidth()
-			drawnW := float32(previewcard.ContentWidthAt(startW, previewcard.GridSurface))
+			drawnW := float32(peek.ContentWidthAt(startW, peek.GridSurface))
 			if float32(decodeW) < drawnW*scale {
 				t.Fatalf("a %.1f DIP card draws %.0f px but its family decodes %d", startW, drawnW*scale, decodeW)
 			}
@@ -235,7 +235,7 @@ func TestHomeResizeKeepsCardImages(t *testing.T) {
 					t.Fatalf("card %d's document was replaced across the reflow", i)
 				}
 			}
-			wide := float32(previewcard.ContentWidthAt(settledW, previewcard.GridSurface))
+			wide := float32(peek.ContentWidthAt(settledW, peek.GridSurface))
 			overhead := 100 * (float64(decodeW)/(float64(wide)*float64(scale)) - 1)
 			t.Logf("reflow: card %.1f DIP, ink %d -> %d, decode %d px (%+.1f%% width over the widest drawn box), misses %d -> 0 new",
 				settledW, baseInk, afterInk, decodeW, overhead, missesBefore)

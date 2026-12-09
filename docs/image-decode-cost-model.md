@@ -24,7 +24,7 @@
 
 - `internal/ui/image/imagebitmap/imagebitmap.go`（`TargetWidth`：DPI × canonical ladder）
 - `native/markdown/images/display_width.go`（`DisplayWidthBucket`：唯一宽度阶梯）
-- `native/nativeui/workbench/framework/previewcard/card.go`（`ViewModel.DecodeWidth` / `ContentWidthAt` / `imageTargetWidth`）
+- `internal/ui/preview/peek/card.go`（`ViewModel.DecodeWidth` / `ContentWidthAt` / `imageTargetWidth`）
 - `native/nativeui/workbench/features/vaulthome/view.go`（`cardImageDecodeWidth`）
 - `native/nativeui/workbench/features/editor/media_assets_host.go`（`editorMediaHost.DecodeWidth`）
 

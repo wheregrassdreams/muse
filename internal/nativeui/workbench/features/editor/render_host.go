@@ -5,7 +5,7 @@ import (
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
-	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // editorRenderResources is a frame-scoped set of visible assets. It stores
