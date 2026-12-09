@@ -1,4 +1,4 @@
-package preview
+package viewer
 
 import (
 	"github.com/egoist/mygo/ui"

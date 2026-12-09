@@ -10,7 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

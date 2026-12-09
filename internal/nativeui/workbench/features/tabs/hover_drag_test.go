@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

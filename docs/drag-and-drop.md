@@ -21,7 +21,7 @@ drag means, which is what this package adds.
 
 ## The vocabulary
 
-`native/nativeui/workbench/framework/dnd`
+`internal/ui/drag/dnd`
 
 ```
 Kind     what a thing is: Note, File, Folder, Tab

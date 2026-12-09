@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/context"
+	"github.com/wheregrassdreams/tarn/internal/ui/commands/context"
 )
 
 func TestActionDispatcherChecksContextAndDispatches(t *testing.T) {

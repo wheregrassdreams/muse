@@ -18,7 +18,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/config"
 	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
 	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
-	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )

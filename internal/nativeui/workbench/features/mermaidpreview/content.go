@@ -6,7 +6,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 )
 
@@ -21,8 +21,8 @@ const (
 	mermaidMaxZoom float32 = 4
 )
 
-// Content hosts one diagram preview. It owns the diagram snapshot and the view
-// transform; the shared framework/preview component owns the overlay, the
+// Content hosts one diagram viewer. It owns the diagram snapshot and the view
+// transform; the shared internal/ui/preview/viewer component owns the overlay, the
 // scrim, the chrome row, gestures, fades and clipping.
 type Content struct {
 	source   string
@@ -55,14 +55,14 @@ func NewContent(source string, model diagrams.Result, onClose func()) *Content {
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 
 // Render draws the preview through the shared full-window viewer. The adapter
-// supplies the vector diagram and its 100 % transform; framework/preview owns
+// supplies the vector diagram and its 100 % transform; the viewer package owns
 // the chrome and the interaction rules.
 func (s *Content) Render(c *ui.Context) {
 	if s == nil || s.closed {
 		return
 	}
 	windowW, windowH := c.Size()
-	preview.Render(c, s.previewModel(windowW, windowH), func(action preview.Action) {
+	viewer.Render(c, s.previewModel(windowW, windowH), func(action viewer.Action) {
 		s.apply(c, action, windowW, windowH)
 	})
 }
@@ -70,8 +70,8 @@ func (s *Content) Render(c *ui.Context) {
 // previewModel is the shared viewer's state for one frame. Mermaid frames the
 // diagram at its intrinsic size (NoFit) below a 48 DIP title band, keeps the
 // dark scrim, and asks for the gestures the diagram preview has always had.
-func (s *Content) previewModel(windowW, windowH float32) preview.Model {
-	return preview.Model{
+func (s *Content) previewModel(windowW, windowH float32) viewer.Model {
+	return viewer.Model{
 		Open:  true,
 		Key:   "mermaid-preview",
 		Title: "Mermaid preview",
@@ -85,15 +85,15 @@ func (s *Content) previewModel(windowW, windowH float32) preview.Model {
 
 		// The diagram sits on the viewer's near-black sheet, and its fades
 		// take the same tint.
-		Scrim:      preview.DefaultScrim,
+		Scrim:      viewer.DefaultScrim,
 		CloseLabel: i18n.CommonClose(),
 		Viewport: ui.Rect{
 			X: 0, Y: mermaidToolbarHeight,
 			W: windowW, H: max(windowH-mermaidToolbarHeight, 0),
 		},
-		Policy: preview.Policy{
+		Policy: viewer.Policy{
 			Band:             mermaidToolbarHeight,
-			Wheel:            preview.WheelModifierZooms,
+			Wheel:            viewer.WheelModifierZooms,
 			NoFit:            true,
 			Keyboard:         true,
 			DoubleClickReset: true,
@@ -110,7 +110,7 @@ func (s *Content) previewModel(windowW, windowH float32) preview.Model {
 // vectorContent adapts the parsed diagram to the shared viewer: an intrinsic
 // size, a vector painter, no selectable text and no opaque plate (the diagram
 // keeps the preview's dark scrim as its backdrop).
-func (s *Content) vectorContent() preview.Content {
+func (s *Content) vectorContent() viewer.Content {
 	if s.model.Width <= 0 || s.model.Height <= 0 {
 		return nil
 	}
@@ -131,7 +131,7 @@ func (d diagramContent) Size() (float32, float32) { return d.width, d.height }
 // Draw paints the diagram into the frame's window rectangle. The diagram is
 // vector work scaled by the rectangle, so zooming stays crisp instead of
 // resampling a snapshot.
-func (d diagramContent) Draw(c *ui.Context, frame preview.Frame) {
+func (d diagramContent) Draw(c *ui.Context, frame viewer.Frame) {
 	if d.width <= 0 || d.height <= 0 || frame.Painter == nil ||
 		frame.Rect.W <= 0 || frame.Rect.H <= 0 {
 		return
@@ -143,39 +143,39 @@ func (d diagramContent) Draw(c *ui.Context, frame preview.Frame) {
 	d.diagram.Draw(frame.Painter, frame.Rect, theme)
 }
 
-func (d diagramContent) Selectable() *preview.TextLayer { return nil }
+func (d diagramContent) Selectable() *viewer.TextLayer { return nil }
 
-func (d diagramContent) Plate(ui.Rect) (preview.Plate, bool) { return preview.Plate{}, false }
+func (d diagramContent) Plate(ui.Rect) (viewer.Plate, bool) { return viewer.Plate{}, false }
 
 // apply maps the shared viewer's typed actions back onto the adapter's view
 // state. It is the only place Mermaid state changes.
-func (s *Content) apply(c *ui.Context, action preview.Action, windowW, windowH float32) {
+func (s *Content) apply(c *ui.Context, action viewer.Action, windowW, windowH float32) {
 	switch action.Kind {
-	case preview.Close:
+	case viewer.Close:
 		if s.controls != nil {
 			s.controls.CloseSelf()
 		}
 		return
-	case preview.Copy:
+	case viewer.Copy:
 		if c != nil && s.source != "" {
 			c.WriteClipboard(s.source)
 		}
-	case preview.ZoomBy:
+	case viewer.ZoomBy:
 		s.zoomBy(action.Scale, action.AtPointer, action.PointerX, action.PointerY, windowW, windowH)
-	case preview.PanBy:
+	case viewer.PanBy:
 		s.view.PanBy(action.DX, action.DY)
-	case preview.BeginDrag:
+	case viewer.BeginDrag:
 		// A press starts a gesture; the BeginDrag a pan sends while dragging
 		// only moves its origin and leaves the press alone.
 		if !s.view.Dragging {
 			s.pressX, s.pressY, s.pressOnContent = action.PointerX, action.PointerY, action.OnContent
 		}
 		s.view.BeginDrag(action.PointerX, action.PointerY)
-	case preview.EndDrag:
+	case viewer.EndDrag:
 		s.view.EndDrag()
-	case preview.ResetView:
+	case viewer.ResetView:
 		s.view.Reset()
-	case preview.SetBaseZoom:
+	case viewer.SetBaseZoom:
 		// NoFit content keeps its intrinsic 100 % base; the viewer does not
 		// emit this, but ignoring it keeps the adapter exhaustive.
 	}
@@ -206,7 +206,7 @@ func (s *Content) zoomBy(scale float32, atPointer bool, pointerX, pointerY, wind
 		pointerY = frame.Canvas.Y + frame.Canvas.H/2
 	}
 	anchorX, anchorY := frame.ContentPoint(pointerX, pointerY)
-	centred := preview.FittedRect(s.model.Width, s.model.Height, next, 1, 0, 0, frame.Canvas)
+	centred := viewer.FittedRect(s.model.Width, s.model.Height, next, 1, 0, 0, frame.Canvas)
 	nextScale := centred.W / s.model.Width
 	s.view.Zoom = next
 	s.view.X = pointerX - centred.X - anchorX*nextScale
@@ -232,4 +232,4 @@ func (s *Content) Blurred() {}
 var _ hosting.Content = (*Content)(nil)
 var _ hosting.Bindable = (*Content)(nil)
 var _ hosting.FocusLifecycle = (*Content)(nil)
-var _ preview.Content = diagramContent{}
+var _ viewer.Content = diagramContent{}

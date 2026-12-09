@@ -1,6 +1,6 @@
-# 全窗口预览组件（framework/preview）
+# 全窗口预览组件（internal/ui/preview/viewer）
 
-`native/nativeui/workbench/framework/preview` 是从图片全局预览中拆出的公共全窗口查看器。
+`internal/ui/preview/viewer`（包名 `viewer`）是从图片全局预览中拆出的公共全窗口查看器。
 它只负责**画一帧**和**发出用户意图**，不持有生命周期、不加载资源、不拥有宿主窗口。
 
 - 宿主、生命周期、加载调度：仍留在各 feature 包（`imagepreview`、`mermaidpreview`、`tablepreview`）。

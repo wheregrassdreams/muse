@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 	"github.com/wheregrassdreams/tarn/platform"
 )
@@ -88,7 +88,7 @@ func TestZoomTargetWidthUpgradesPastOneToOne(t *testing.T) {
 	if got := zoomTargetWidth(bw, bh, winW, winH, 1, 6000); got != 0 {
 		t.Fatalf("fit zoom requested width %d, want no upgrade", got)
 	}
-	base := preview.FitScale(bw, bh, winW, winH)
+	base := viewer.FitScale(bw, bh, winW, winH)
 	want := imagebitmap.TargetWidth(bw * base * 2)
 	if got := zoomTargetWidth(bw, bh, winW, winH, 2, 6000); got != want {
 		t.Fatalf("2x zoom width = %d, want %d", got, want)

@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 

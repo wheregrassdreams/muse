@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	"github.com/wheregrassdreams/tarn/internal/ui/commands"
 )
 
 func TestControllersOwnIndependentPresentationState(t *testing.T) {

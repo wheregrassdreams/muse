@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

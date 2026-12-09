@@ -6,7 +6,7 @@
 //
 // It owns no editor state. The editor hands it a detached Snapshot through
 // Options.OnTablePreview; the app hosts it behind hosting.ModalOverlay, and
-// framework/preview supplies the scrim, chrome, gestures and selection.
+// internal/ui/preview/viewer supplies the scrim, chrome, gestures and selection.
 package tablepreview
 
 import (

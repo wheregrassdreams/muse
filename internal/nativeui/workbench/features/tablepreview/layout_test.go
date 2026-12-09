@@ -7,7 +7,7 @@ import (
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 )
 
 func testFont() Font { return Font{Size: 15, LineHeight: 1.5} }
@@ -127,7 +127,7 @@ func TestLayoutRunsFollowRowThenColumnAndCopyAsATable(t *testing.T) {
 		}
 	}
 	last := len(runs) - 1
-	sel := preview.Selection{Active: true, Anchor: preview.Caret{Run: 0}, Focus: preview.Caret{Run: last, Offset: runeLen(runs[last].Text)}}
+	sel := viewer.Selection{Active: true, Anchor: viewer.Caret{Run: 0}, Focus: viewer.Caret{Run: last, Offset: runeLen(runs[last].Text)}}
 	const want = "Name\tValue\tNotes\nalpha\t1\tfirst\nbravo\t22\tsecond"
 	if got := lay.layer.SelectedText(sel); got != want {
 		t.Fatalf("selected table = %q, want %q", got, want)

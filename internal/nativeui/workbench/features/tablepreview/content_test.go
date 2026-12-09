@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -63,12 +63,12 @@ func closeColor(a, b ui.Color) bool {
 	return diff(a.R, b.R) <= 2 && diff(a.G, b.G) <= 2 && diff(a.B, b.B) <= 2
 }
 
-func tableFrame(content *Content) preview.Frame {
+func tableFrame(content *Content) viewer.Frame {
 	return content.previewModel().Frame(tableWindowW, tableWindowH)
 }
 
 // runPoint is the window point at the left/middle/right of a content-local run.
-func runPoint(content *Content, run preview.Run, fraction float32) (float32, float32) {
+func runPoint(content *Content, run viewer.Run, fraction float32) (float32, float32) {
 	frame := tableFrame(content)
 	return frame.Rect.X + (run.Rect.X+run.Rect.W*fraction)*frame.Scale,
 		frame.Rect.Y + (run.Rect.Y+run.Rect.H/2)*frame.Scale
@@ -205,7 +205,7 @@ func TestDragAcrossCellsSelectsThemAndCopyIsTabAndNewlineShaped(t *testing.T) {
 func TestSelectionRunsStayHittableAfterZoom(t *testing.T) {
 	tt, content, _ := renderTable(t, gridSnapshot())
 	content.view.Zoom = 2
-	content.selection = preview.Selection{}
+	content.selection = viewer.Selection{}
 	tt.Frame()
 	frame := tableFrame(content)
 	if !nearly(frame.Scale, 2) {

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/context"
+	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
+	"github.com/wheregrassdreams/tarn/internal/ui/commands/context"
 )
 
 func TestKeySequenceMatcherSingleAndCustomSequence(t *testing.T) {

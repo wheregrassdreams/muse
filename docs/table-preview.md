@@ -1,7 +1,7 @@
 # 表格全局预览（features/tablepreview）
 
 表格全局预览把编辑器里的一整张 Markdown 表格放到共享的全窗口查看器
-（`framework/preview`）里只读显示。页面上的表格本身是透明的（只有网格线和文字），
+（`internal/ui/preview/viewer`）里只读显示。页面上的表格本身是透明的（只有网格线和文字），
 所以预览必须额外画一层**不透明的纸面 plate**，否则 88% 黑幕会从表格的空白格和行间漏出来。
 
 - 入口：编辑器表格 hover chrome 上的“预览表格”按钮（`Options.OnTablePreview`）。

@@ -1,6 +1,6 @@
 package keybindings
 
-import "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+import "github.com/wheregrassdreams/tarn/internal/ui/commands"
 
 // Modifier bits used by platform-neutral bindings. Primary means the host's
 // standard command modifier (Cmd on macOS, Ctrl elsewhere); the UI adapter

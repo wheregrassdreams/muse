@@ -11,8 +11,8 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/linkfmt"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

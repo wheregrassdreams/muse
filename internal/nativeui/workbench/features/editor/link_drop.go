@@ -9,8 +9,8 @@ import (
 
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/linkfmt"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 )

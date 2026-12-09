@@ -11,8 +11,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	markdownui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/viewport"
 )
 
@@ -38,7 +38,7 @@ type Action struct {
 	DX, DY             float32
 	PointerX, PointerY float32
 	// OnImage marks a BeginDrag press that started on the image rather than
-	// on the dimmed backdrop. A press elsewhere may dismiss the preview.
+	// on the dimmed backdrop. A press elsewhere may dismiss the viewer.
 	OnImage bool
 }
 
@@ -170,7 +170,7 @@ func zoomTargetWidth(bw, bh, winW, winH, zoom float32, intrinsicW int) int {
 	if bw <= 0 || bh <= 0 || winW <= 0 || winH <= 0 {
 		return 0
 	}
-	base := preview.FitScale(bw, bh, winW, winH)
+	base := viewer.FitScale(bw, bh, winW, winH)
 	if base <= 0 || base*zoom*imagebitmap.DeviceScale() <= 1 {
 		return 0
 	}
@@ -247,7 +247,7 @@ func (s *state) Apply(action Action) {
 // image adapter owns the title, the loading and missing status, and the copy
 // fallback; the shared component owns the overlay, gestures and chrome.
 func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
-	model := preview.Model{
+	model := viewer.Model{
 		Open: vm.Open, Key: "image-preview",
 		Title: titleName(vm), Subtitle: parentFolder(vm.Source), TitleTooltip: vm.Source,
 		Source:   vm.Source,
@@ -269,7 +269,7 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 			model.Status = markdownui.MissingImageMessage(vm.Label)
 		}
 	}
-	preview.Render(c, model, func(action preview.Action) {
+	viewer.Render(c, model, func(action viewer.Action) {
 		if dispatch == nil {
 			return
 		}
@@ -279,33 +279,33 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 	})
 }
 
-func bitmapContent(bmp *ui.Bitmap) preview.Content {
+func bitmapContent(bmp *ui.Bitmap) viewer.Content {
 	if bmp == nil {
 		return nil
 	}
-	return preview.NewBitmapContent(bmp)
+	return viewer.NewBitmapContent(bmp)
 }
 
 // imageAction maps the shared viewer's typed actions onto the image preview's
 // retained API. Selection actions have no image meaning and are dropped.
-func imageAction(action preview.Action) (Action, bool) {
+func imageAction(action viewer.Action) (Action, bool) {
 	var kind ActionKind
 	switch action.Kind {
-	case preview.Close:
+	case viewer.Close:
 		kind = Close
-	case preview.Copy:
+	case viewer.Copy:
 		kind = Copy
-	case preview.ZoomBy:
+	case viewer.ZoomBy:
 		kind = ZoomBy
-	case preview.PanBy:
+	case viewer.PanBy:
 		kind = PanBy
-	case preview.BeginDrag:
+	case viewer.BeginDrag:
 		kind = BeginDrag
-	case preview.EndDrag:
+	case viewer.EndDrag:
 		kind = EndDrag
-	case preview.ResetView:
+	case viewer.ResetView:
 		kind = ResetView
-	case preview.SetBaseZoom:
+	case viewer.SetBaseZoom:
 		kind = SetBaseZoom
 	default:
 		return Action{}, false
@@ -323,7 +323,7 @@ func imageRect(vm ViewModel, vw, vh float32) ui.Rect {
 		return ui.Rect{}
 	}
 	bw, bh := ui.ImageSize(vm.Bitmap)
-	return preview.FittedRect(bw, bh, vm.Zoom, imageBaseZoom(vm, vw, vh), vm.X, vm.Y, ui.Rect{W: vw, H: vh})
+	return viewer.FittedRect(bw, bh, vm.Zoom, imageBaseZoom(vm, vw, vh), vm.X, vm.Y, ui.Rect{W: vw, H: vh})
 }
 
 // imageBaseZoom is the scale that fits the bitmap in the viewer at 100 %.
@@ -335,11 +335,11 @@ func imageBaseZoom(vm ViewModel, vw, vh float32) float32 {
 	if bw <= 0 || bh <= 0 {
 		return 0
 	}
-	return preview.FitScale(bw, bh, vw, vh)
+	return viewer.FitScale(bw, bh, vw, vh)
 }
 
 func imageInitialScale(bw, bh, vw, vh float32) float32 {
-	return preview.InitialScale(bw, bh, vw, vh)
+	return viewer.InitialScale(bw, bh, vw, vh)
 }
 
 // titleName is the file's name for the title line. The shell's label is often

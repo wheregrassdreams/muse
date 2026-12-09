@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	commands "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/commands"
+	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 )
 
 func TestDesktopTreeBindingsUseTypedActionsAndArguments(t *testing.T) {

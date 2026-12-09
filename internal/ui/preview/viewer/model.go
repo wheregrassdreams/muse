@@ -8,7 +8,7 @@
 // vector content draws itself through Content, an opaque plate is available
 // for transparent content, and a TextLayer makes runs of text selectable
 // without reflowing the content.
-package preview
+package viewer
 
 import "github.com/egoist/mygo/ui"
 

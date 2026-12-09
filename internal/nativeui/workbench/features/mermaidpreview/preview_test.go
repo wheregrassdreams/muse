@@ -9,8 +9,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 )
 
 const (
@@ -96,7 +96,7 @@ func TestMermaidPreviewRendersThroughTheSharedViewer(t *testing.T) {
 	if m.Key != "mermaid-preview" || m.Title != "Mermaid preview" {
 		t.Fatalf("model key/title = %q/%q", m.Key, m.Title)
 	}
-	if !m.Policy.NoFit || m.Policy.Wheel != preview.WheelModifierZooms ||
+	if !m.Policy.NoFit || m.Policy.Wheel != viewer.WheelModifierZooms ||
 		!m.Policy.Keyboard || !m.Policy.DoubleClickReset || !m.Policy.Fades ||
 		m.Policy.KeepOpenOnBackdrop {
 		t.Fatalf("adapter policy = %+v", m.Policy)
@@ -242,8 +242,8 @@ func TestMermaidZoomAnchorsFollowTheAction(t *testing.T) {
 	content := testContent(t)
 	frame := content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	anchorX, anchorY := frame.ContentPoint(300, 200)
-	content.apply(nil, preview.Action{
-		Kind: preview.ZoomBy, Scale: 2, PointerX: 300, PointerY: 200, AtPointer: true,
+	content.apply(nil, viewer.Action{
+		Kind: viewer.ZoomBy, Scale: 2, PointerX: 300, PointerY: 200, AtPointer: true,
 	}, mermaidWindowW, mermaidWindowH)
 	if !nearly(content.view.Zoom, 2) {
 		t.Fatalf("pointer zoom left zoom at %v, want 2", content.view.Zoom)
@@ -258,7 +258,7 @@ func TestMermaidZoomAnchorsFollowTheAction(t *testing.T) {
 	centreX := frame.Canvas.X + frame.Canvas.W/2
 	centreY := frame.Canvas.Y + frame.Canvas.H/2
 	anchorX, anchorY = frame.ContentPoint(centreX, centreY)
-	content.apply(nil, preview.Action{Kind: preview.ZoomBy, Scale: 2}, mermaidWindowW, mermaidWindowH)
+	content.apply(nil, viewer.Action{Kind: viewer.ZoomBy, Scale: 2}, mermaidWindowW, mermaidWindowH)
 	after = content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	if x, y := after.ContentPoint(centreX, centreY); !nearly(x, anchorX) || !nearly(y, anchorY) {
 		t.Fatalf("the toolbar zoom moved the centre point from (%v,%v) to (%v,%v)", anchorX, anchorY, x, y)
@@ -382,56 +382,56 @@ func TestMermaidCopyFallsBackToTheSource(t *testing.T) {
 }
 
 // bitmapAdapter drives the image preview's model and content through the same
-// shared viewer: preview.NewBitmapContent is the exact content adapter
+// shared viewer: viewer.NewBitmapContent is the exact content adapter
 // imagepreview.Render supplies, and the model below is the one it builds. The
 // imagepreview package itself is owned elsewhere and mid-change, so the parity
 // script talks to the shared component rather than importing that feature.
 type bitmapAdapter struct {
-	vm      preview.Model
-	actions []preview.Action
+	vm      viewer.Model
+	actions []viewer.Action
 	closed  int
 }
 
 func newBitmapAdapter() *bitmapAdapter {
-	return &bitmapAdapter{vm: preview.Model{
+	return &bitmapAdapter{vm: viewer.Model{
 		Open:       true,
 		Key:        "image-preview",
 		Title:      "diagram.png",
-		Content:    preview.NewBitmapContent(ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 200, 100)))),
+		Content:    viewer.NewBitmapContent(ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 200, 100)))),
 		Zoom:       1,
 		BaseZoom:   1,
 		CloseLabel: i18n.ImageClosePreview(),
 	}}
 }
 
-func (a *bitmapAdapter) apply(action preview.Action) {
+func (a *bitmapAdapter) apply(action viewer.Action) {
 	a.actions = append(a.actions, action)
 	switch action.Kind {
-	case preview.Close:
+	case viewer.Close:
 		a.closed++
-	case preview.ZoomBy:
+	case viewer.ZoomBy:
 		if action.Scale > 0 {
 			a.vm.Zoom = a.vm.ClampZoom(a.vm.Zoom * action.Scale)
 		}
-	case preview.PanBy:
+	case viewer.PanBy:
 		a.vm.X, a.vm.Y = a.vm.X+action.DX, a.vm.Y+action.DY
-	case preview.BeginDrag:
+	case viewer.BeginDrag:
 		if !a.vm.Dragging {
 			a.vm.PressX, a.vm.PressY, a.vm.PressOnContent = action.PointerX, action.PointerY, action.OnContent
 		}
 		a.vm.Dragging, a.vm.DragX, a.vm.DragY = true, action.PointerX, action.PointerY
-	case preview.EndDrag:
+	case viewer.EndDrag:
 		a.vm.Dragging = false
-	case preview.ResetView:
+	case viewer.ResetView:
 		a.vm.Zoom, a.vm.X, a.vm.Y = 1, 0, 0
-	case preview.SetBaseZoom:
+	case viewer.SetBaseZoom:
 		a.vm.BaseZoom = action.Scale
 	}
 }
 
-func (a *bitmapAdapter) last() preview.Action {
+func (a *bitmapAdapter) last() viewer.Action {
 	if len(a.actions) == 0 {
-		return preview.Action{}
+		return viewer.Action{}
 	}
 	return a.actions[len(a.actions)-1]
 }
@@ -440,7 +440,7 @@ func renderBitmap(t *testing.T) (*ui.Tester, *bitmapAdapter) {
 	t.Helper()
 	adapter := newBitmapAdapter()
 	tt := ui.NewTester(func(c *ui.Context) {
-		preview.Render(c, adapter.vm, func(action preview.Action) {
+		viewer.Render(c, adapter.vm, func(action viewer.Action) {
 			adapter.apply(action)
 			c.Invalidate()
 		})
@@ -454,7 +454,7 @@ func renderBitmap(t *testing.T) (*ui.Tester, *bitmapAdapter) {
 // TestMermaidAndBitmapPreviewShareTheViewerScript is the migration's guard:
 // the same interaction script against the Mermaid adapter and the image
 // preview's shared model lands on the same chrome boxes and the same action
-// semantics, because both render through framework/preview.
+// semantics, because both render through framework/viewer.
 func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 	mtt, mermaid, mermaidControls := renderMermaid(t)
 	btt, bitmap := renderBitmap(t)
@@ -507,7 +507,7 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 	if mermaid.view.Zoom != 1 || mermaid.view.X != 0 || mermaid.view.Y != 0 {
 		t.Fatalf("Mermaid fit left %+v", mermaid.view)
 	}
-	if bitmap.last().Kind != preview.ResetView || !nearly(bitmap.vm.Zoom, 1) {
+	if bitmap.last().Kind != viewer.ResetView || !nearly(bitmap.vm.Zoom, 1) {
 		t.Fatalf("bitmap fit emitted %+v, view %+v", bitmap.last(), bitmap.vm)
 	}
 
@@ -536,7 +536,7 @@ func TestMermaidAndBitmapPreviewShareTheViewerScript(t *testing.T) {
 	if mermaidControls.closeCount != 1 {
 		t.Fatalf("Mermaid Escape closed %d times", mermaidControls.closeCount)
 	}
-	if bitmap.closed != 1 || bitmap.last().Kind != preview.Close {
+	if bitmap.closed != 1 || bitmap.last().Kind != viewer.Close {
 		t.Fatalf("bitmap Escape closed %d times, last action %+v", bitmap.closed, bitmap.last())
 	}
 }

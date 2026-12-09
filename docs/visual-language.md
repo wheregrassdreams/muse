@@ -1081,7 +1081,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 `native/nativeui/workbench/features/editor/vimhost.go` (`vimImageEnterDuration`,
 `vimBlockExitDuration`, `easeOutCubic`); `native/nativeui/workbench/features/editor/virtual_view.go`
 (`revealDuration`); `internal/ui/widgets/grip/grip.go`
-(`InkMotion`, `BarMotion`); `native/nativeui/workbench/framework/dnd/reflow.go`
+(`InkMotion`, `BarMotion`); `internal/ui/drag/dnd/reflow.go`
 (`reflowDuration`); `native/nativeui/workbench/features/vaulthome/grid.go`
 (`gridMoveDuration`).
 
@@ -1462,10 +1462,10 @@ speed jumps at the retarget; the spring's retarget writes only the target.
 `Spring`, `Vec2Spring`, `RectSpring`) and `tween.go` (`Tween`);
 `native/nativeui/tabs_preview.go:slideTabPreview`;
 `workbench/features/tabs/motion.go:reveal` and `settle`;
-`workbench/framework/dnd/reflow.go:Slide` (the reflow tween);
+`internal/ui/drag/dnd/reflow.go:Slide` (the reflow tween);
 `workbench/features/editor/navigationrail/view.go:Draw`. Tests:
 `ui/motion/spring_test.go` (the table above, retarget, 60/120 Hz,
-hitch, extreme dt), `framework/dnd/reflow_test.go` (the 180 ms arrival and its
+hitch, extreme dt), `internal/ui/drag/dnd/reflow_test.go` (the 180 ms arrival and its
 retarget), `tabs/motion_test.go:TestAnActivationMidRevealKeepsTheRevealVelocity`,
 `navigationrail/card_motion_test.go`, and the card's `TestTabPreviewSpring*`
 suite.
@@ -1670,7 +1670,7 @@ the sampling table, so the change is deliberate.
 
 **Form** — 判断依据是搬运值的**来源**（`Carried.From`），不是本地的拖拽状态：拖起的第一帧，本地状态常常还没跟上（会话尚未 Track），用它守卫就会亮一帧再取消。来源相同 → 不画任何到达指示；落点语义仍由各自的缝/插入逻辑表达。
 
-**Where** — `framework/dnd.Over`（来源窥视）；`features/tabs/view.go` 的条带落点带条件。测试：`dnd_test.go`。
+**Where** — `dnd.Over` (`internal/ui/drag/dnd`)（来源窥视）；`features/tabs/view.go` 的条带落点带条件。测试：`dnd_test.go`。
 
 **Divergence** — 回家投放仍然可以**改变位置**（tab 回栏落在缝里是重排）：无操作指的是**指示**，不是结果——结果由家族自己的落点语言给。
 

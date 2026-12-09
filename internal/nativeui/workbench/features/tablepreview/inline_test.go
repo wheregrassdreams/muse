@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/markdown"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -34,12 +34,12 @@ func shapedWidth(t *testing.T, lay *tableLayout, cell tableCell, line cellLine) 
 	return w
 }
 
-func selectAll(layer *preview.TextLayer) preview.Selection {
+func selectAll(layer *viewer.TextLayer) viewer.Selection {
 	last := layer.Runs[len(layer.Runs)-1]
-	return preview.Selection{
+	return viewer.Selection{
 		Active: true,
-		Anchor: preview.Caret{Run: 0},
-		Focus:  preview.Caret{Run: len(layer.Runs) - 1, Offset: runeLen(last.Text)},
+		Anchor: viewer.Caret{Run: 0},
+		Focus:  viewer.Caret{Run: len(layer.Runs) - 1, Offset: runeLen(last.Text)},
 	}
 }
 
@@ -278,10 +278,10 @@ func TestSelectionCopyAcrossStyledCellsIsPlainText(t *testing.T) {
 
 	// A selection that begins and ends inside differently styled runs must
 	// still slice the displayed characters, not the marker source.
-	partial := preview.Selection{
+	partial := viewer.Selection{
 		Active: true,
-		Anchor: preview.Caret{Run: 0, Offset: 2},
-		Focus:  preview.Caret{Run: 2, Offset: 3},
+		Anchor: viewer.Caret{Run: 0, Offset: 2},
+		Focus:  viewer.Caret{Run: 2, Offset: 3},
 	}
 	if got, want := lay.layer.SelectedText(partial), "pha\tBeta\nGam"; got != want {
 		t.Fatalf("partial copy = %q, want %q", got, want)
@@ -297,10 +297,10 @@ func TestWrappedStyledLinesCopyOnce(t *testing.T) {
 		t.Fatalf("styled cell fitted on %d line, want wrapping", len(cell.lines))
 	}
 	last := lay.layer.Runs[len(lay.layer.Runs)-1]
-	sel := preview.Selection{
+	sel := viewer.Selection{
 		Active: true,
-		Anchor: preview.Caret{Run: 0},
-		Focus:  preview.Caret{Run: len(lay.layer.Runs) - 1, Offset: runeLen(last.Text)},
+		Anchor: viewer.Caret{Run: 0},
+		Focus:  viewer.Caret{Run: len(lay.layer.Runs) - 1, Offset: runeLen(last.Text)},
 	}
 	got := lay.layer.SelectedText(sel)
 	want := plainText(source)

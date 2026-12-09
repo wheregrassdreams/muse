@@ -7,7 +7,7 @@ import (
 
 	"github.com/wheregrassdreams/muse-editor/markdown/inline"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/dnd"
+	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
 
 func TestLinkWritesTheVaultsOwnLinks(t *testing.T) {

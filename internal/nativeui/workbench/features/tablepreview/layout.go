@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/preview"
+	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
 )
 
 // Layout constants mirror the editor's block table: the same cell padding as
@@ -86,7 +86,7 @@ type tableLayout struct {
 	rows    []float32 // row heights
 	rowY    []float32 // leading edges, len(rows)+1
 	cells   []tableCell
-	layer   *preview.TextLayer
+	layer   *viewer.TextLayer
 
 	// paintLine, when set, observes each line the renderer emits and the
 	// window box it paints it in. Tests use it to prove a cell is drawn once
@@ -121,7 +121,7 @@ func newTableLayout(snapshot Snapshot, font Font) *tableLayout {
 	rows, cols := len(snapshot.Cells), snapshot.Columns()
 	lay.colX = []float32{0}
 	lay.rowY = []float32{0}
-	lay.layer = &preview.TextLayer{Separator: "\t"}
+	lay.layer = &viewer.TextLayer{Separator: "\t"}
 	if rows == 0 || cols == 0 {
 		return lay
 	}
@@ -214,7 +214,7 @@ func newTableLayout(snapshot Snapshot, font Font) *tableLayout {
 			}
 			lay.cells = append(lay.cells, cell)
 			for _, line := range cell.lines {
-				lay.layer.Runs = append(lay.layer.Runs, preview.Run{
+				lay.layer.Runs = append(lay.layer.Runs, viewer.Run{
 					Rect: line.rect, Text: line.text, Row: r + 1, Cell: c + 1,
 				})
 			}

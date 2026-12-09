@@ -75,7 +75,7 @@ app 侧替代方案是包一层 `hovered(el, c)` 并改 63 个 `Hovered()` 调�
 `hoverLook` 缓存仍会在拖拽中重算。
 
 **5｜`Context.Drag()`（C）。** 唯一跨 surface 的「有没有拖拽在飞」查询：垃圾桶在侧栏，拖拽来自标签条、
-文件树、编辑器，各 surface 自己的 `dnd.Session`（`nativeui/workbench/framework/dnd/session.go`）互相看不见。
+文件树、编辑器，各 surface 自己的 `dnd.Session`（`internal/ui/drag/dnd/session.go`）互相看不见。
 新增一个只读方法约 20 行。注意实测发现 **app 的测试没钉住这个行为**：`sidebar/trash_visibility_test.go`
 把拖拽停在垃圾桶上，`over` 已经让它显示，所以把 `c.Drag()` stub 成 false 后该测试仍通过。真正的回归是
 「拖拽在别处时垃圾桶隐藏」，目前没有测试覆盖——迁移时应该补一个。
