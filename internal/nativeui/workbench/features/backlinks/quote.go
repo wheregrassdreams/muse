@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 )
 
 var (

@@ -87,7 +87,7 @@ native/
 ├── agent/             AI client and tool workflows
 ├── config/            application settings and theme configuration
 ├── events/            typed, instance-scoped application events
-└── ui/                shared native UI infrastructure: theme, motion, edge fades, scrollbars
+└── ui/                shared native UI infrastructure: theme, icons, widgets, palette, motion, edge fades, scrollbars
 ```
 
 ## Known limits

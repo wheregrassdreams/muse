@@ -22,14 +22,14 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/feedback"
 	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/interactions/dragdrop"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/pageshell"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 )
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged

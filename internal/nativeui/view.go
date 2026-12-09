@@ -24,10 +24,10 @@ import (
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 

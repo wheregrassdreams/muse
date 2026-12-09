@@ -7,10 +7,10 @@
 ## P1：高重复 / 高维护成本，适合先收
 
 ### 1. Quick Open 与命令面板是同一张卡的两份拷贝（已修）
-- 位置：`features/quickopen/view.go:72`、`features/commandpalette/view.go:144`、`framework/components/picker/picker.go:240`。
+- 位置：`features/quickopen/view.go:72`、`features/commandpalette/view.go:144`、`internal/ui/widgets/picker/picker.go:240`。
 - 形状：scrim 0.32 → 560 宽卡片 → 输入框 → 固定行高列表 → 计数 footer；↑↓/Enter/Esc 一套选择语义。
 - 已漂移：行高 42 vs 30；选择夹取三套（quickopen `max/min`、commandpalette 夹取、workspace search 环绕）；quickopen 直接 dispatch，commandpalette 有 nil 保护；picker 只服务 backlinks，没有 query/highlight 槽。
-- 收口：新 `framework/components/palette`（scrim/card/input/rows/footer 纯壳），两个 feature 只做 row 投影；或给 picker 加 `Query` 与 `Row.Highlight` 后复用。
+- 收口：新 `internal/ui/palette`（scrim/card/input/rows/footer 纯壳），两个 feature 只做 row 投影；或给 picker 加 `Query` 与 `Row.Highlight` 后复用。
 - 收益/风险：统一键盘/选区/scrim；实际 feature 净 −28 行，新增 `palette` 壳 140 行 + 测试（`b1ed2b7a`）。LOC 不是净减，但重复测量/颜色/卡片结构只剩一份。
 
 ### 2. 文件种类判定在 UI 层复制 4 份，扩展名集合已漂移（已修）

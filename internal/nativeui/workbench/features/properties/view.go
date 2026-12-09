@@ -11,12 +11,12 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
 	scrollui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
 )
 
 type FieldKind uint8

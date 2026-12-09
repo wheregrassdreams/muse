@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	icons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	icons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 )
 
 func redBitmap(t *testing.T) *ui.Bitmap {

@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	table "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
+	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
 

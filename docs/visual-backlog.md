@@ -13,7 +13,7 @@
 | picker 行高 | 大 56 / 小 40 / 单行 32 分散三处 | 同上 |
 | picker 内距与行圆角 | backlinks 外壳已具名（`picker/metrics.go` 6/6），仍非 `theme` token | `lab/picker-small` |
 | 面板淡入 | `120ms` 无 token | 同上 |
-| 键位提示（keycap） | 已抽成 `components/keycap`，但尺寸/墨色无 token | 同上 |
+| 键位提示（keycap） | 已抽成 `internal/ui/widgets/keycap`，但尺寸/墨色无 token | 同上 |
 | 动作行高度 | 44 DIP + 分隔线；backlinks 外壳已具名，属性/搜索仍各写 | `docs/inspector-visual.md` §8 |
 | 标签 chip | 22/r6 无 token | 同上 |
 | 计数（行尾数字） | 11/400 无 token | 同上 |

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"
 )
 

@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 )
 
 // zSceneGeometry is the one cluster the scene draws: a page's top edge, a

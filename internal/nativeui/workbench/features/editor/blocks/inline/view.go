@@ -8,13 +8,13 @@ import (
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	keycapui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/keycap"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/scroll"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/wheelscope"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	keycapui "github.com/wheregrassdreams/tarn/internal/ui/widgets/keycap"
 )
 
 // LinkTargetState reports whether a wiki target resolves in the current vault

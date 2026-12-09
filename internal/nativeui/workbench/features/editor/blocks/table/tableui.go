@@ -11,11 +11,11 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	render "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/floattoolbar"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/reveal"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/zlayers"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
+	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
 )
 
 // Host supplies a borrowed visible frame and applies typed table actions.

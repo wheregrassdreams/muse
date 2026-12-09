@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/iconlibrary"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 )
 
 // Preferences is the narrow persistence port for vault-relative item paths.
@@ -215,7 +215,7 @@ func (c *Host) notify(notice Notice) {
 }
 
 // SearchOptions adapts the shared catalog to view-ready options. SVG lookup is
-// delegated to workbench/framework/components/icons, which owns the single parsed-SVG cache.
+// delegated to internal/ui/icons, which owns the single parsed-SVG cache.
 func SearchOptions(query string) []Option {
 	icons := iconlibrary.Search(strings.TrimSpace(query))
 	options := make([]Option, 0, len(icons))

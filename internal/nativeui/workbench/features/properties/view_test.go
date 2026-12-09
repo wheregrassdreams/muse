@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/chrome"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/grip"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/imagebitmap"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 )
 
 // The panel toggle wears the tabs' 36 DIP block, centred on the title band's

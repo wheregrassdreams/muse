@@ -442,7 +442,7 @@ reorder (its own 3–4 DIP preview), not for a drag over another surface.
   live and has no dwell. The carried block is simultaneously covered by the page
   at 0.55, so the bar and the pale copy say "from here, to there" together.
 
-**Where** — `native/nativeui/workbench/framework/components/grip/grip.go`:
+**Where** — `internal/ui/widgets/grip/grip.go`:
 `BarThickness`, `BarMotion`, `Bar`; `native/nativeui/workbench/features/editor/block_drag.go`:
 `blockDragBarView`, `blockDragBar`, `boundaryBar`.
 
@@ -552,7 +552,7 @@ the text), not when a block's own handles occupy that strip.
 - a block's grip stays above the drag fade (`ZIndex(1)`), so it does not
   disappear under the page while it is being used.
 
-**Where** — `native/nativeui/workbench/framework/components/grip/grip.go`:
+**Where** — `internal/ui/widgets/grip/grip.go`:
 `DotSize`, `DotStep`, `IconBox`, `Alpha`, `Grip`, `GripScaled`, `Ink`;
 `native/nativeui/workbench/features/editor/block_drag.go:blockGripView`,
 `blockGripRect`; `native/nativeui/workbench/features/editor/blocks/table/selection_ui.go:selectionHandle`.
@@ -998,19 +998,19 @@ too small to hold the row, and never as a solid toolbar.
 
 **Where** —
 
-- `native/nativeui/workbench/framework/components/actionbutton`:
+- `internal/ui/widgets/actionbutton`:
   `DefaultSize` 24, `IconSize` 14, `RadiusDivisor` 4, `FillOpacity`,
   `MediaFillOpacity` / `MediaInkOpacity` / `MediaBorderOpacity`, `Selected*`,
   `Danger*`, `Render`, `RenderChip`, `ChipWidth`;
   tests `TestTheRankIsTwentyFourAtSix`,
   `TestTheMarkIsTheRegisteredGlyphAtFourteen`,
   `TestTheMediaPlateKeepsTheGlyphAboveTheFloor`.
-- `components/blockactions`: `DefaultPadding` 8, `Gap` 4, `Width`, `Render`;
+- `internal/ui/widgets/blockactions`: `DefaultPadding` 8, `Gap` 4, `Width`, `Render`;
   test `TestActionsSitInOneRightAlignedRow`, `TestATextChipSitsInTheSameRow`.
 - call sites: `features/editor/virtual_view.go` — `imageActionsView` (media
   plate), `tableSourceActionsView` (paper), `fencedActionsView` (the language
   chip and Mermaid's mode + fullscreen), `mathActionsView` (the source mark).
-- the viewer row is a *different* rank, §14's chrome: `components/controlrow`
+- the viewer row is a *different* rank, §14's chrome: `internal/ui/widgets/controlrow`
   at 28 / r7 / 16 at 2.0 / gap 2 / readout 40 at 13, worn by the image page, the
   image preview and the diagram preview.
 - editor tests: `TestEveryBlockActionIsOneRank`,
@@ -1080,7 +1080,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 **Where** — `native/nativeui/workbench/framework/shell/app_layout.go` (panel);
 `native/nativeui/workbench/features/editor/vimhost.go` (`vimImageEnterDuration`,
 `vimBlockExitDuration`, `easeOutCubic`); `native/nativeui/workbench/features/editor/virtual_view.go`
-(`revealDuration`); `native/nativeui/workbench/framework/components/grip/grip.go`
+(`revealDuration`); `internal/ui/widgets/grip/grip.go`
 (`InkMotion`, `BarMotion`); `native/nativeui/workbench/framework/dnd/reflow.go`
 (`reflowDuration`); `native/nativeui/workbench/features/vaulthome/grid.go`
 (`gridMoveDuration`).
@@ -1579,7 +1579,7 @@ the sampling table, so the change is deliberate.
 | 标签栏 | 关闭 ×（选中/悬停时更亮） |
 | 行内图标位 | 图片行的缩略图（就绪前是图标） |
 
-唯一实现：`workbench/framework/components/reveal`（`reveal.Shown(pointerInside, focusInside)` + `reveal.Control`）。
+唯一实现：`internal/ui/widgets/reveal`（`reveal.Shown(pointerInside, focusInside)` + `reveal.Control`）。
 
 ## 纪律
 
@@ -1720,7 +1720,7 @@ the sampling table, so the change is deliberate.
 
 **图标不自绘，除非确实没有可用的；字体字形和 emoji 不算图标。**
 
-1. 先用现有集合：Solar 线性（`native/nativeui/workbench/framework/components/icons/solar.go`）、Lucide
+1. 先用现有集合：Solar 线性（`internal/ui/icons` 注册表）、Lucide
    （目录表），以及我们已经拥有的 Nucleo 语汇标记。加一个 id 到表里，而不是在调用点画路径。
 2. 一个集合里有同义项就用同义项，不要为「更像」而手画——手画的图形没有网格、没有统一的线宽与圆角，
    在 14–16 DIP 下最先露出破绽。

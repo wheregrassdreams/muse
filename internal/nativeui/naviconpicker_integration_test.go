@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 )
 
 func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {

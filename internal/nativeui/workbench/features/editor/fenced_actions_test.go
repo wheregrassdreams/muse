@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 )
 
 // TestCodeFenceLanguageIsANamedChip: the language word is no longer a paint

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 )
 
 type memoryPreferences struct {

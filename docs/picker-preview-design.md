@@ -67,7 +67,7 @@ Family
 | --- | --- | --- |
 | `framework/previewcard` | tab 悬停预览（页面快照） | **不复用**：那是"整页的缩略"，这是"一条的内容" |
 | `features/linkpreview` | 链接悬停卡 | **不复用**：那是单条浮卡，没有列表 |
-| `framework/components/keycap` | 键位提示 | 复用 |
+| `internal/ui/widgets/keycap` | 键位提示 | 复用 |
 | `features/backlinks` 的现有渲染 | — | **取代**：由 picker + 预览槽重建 |
 
 ## 迁移顺序
@@ -76,7 +76,7 @@ Family
 2. 搜索面板改用它（同一外壳、无预览槽），此时两处行语言与预览槽共用一套常量；
 3. 小 picker 保持 `inline` 的专用几何（它贴着光标、无 header），但**行**从同一组件取。
 
-## token（2026-12-06 已由实现定案，`framework/components/picker/metrics.go`）
+## token（2026-12-06 已由实现定案，`internal/ui/widgets/picker/metrics.go`）
 
 | 元素 | 值（DIP） |
 | --- | --- |

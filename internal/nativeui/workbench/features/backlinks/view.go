@@ -3,8 +3,8 @@ package backlinks
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
-	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 )
 
 // backdropAlpha is the sheet's scrim. There is no backdrop token in the

@@ -12,8 +12,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
-	componenticons "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
 	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/vault/files"
 )
 

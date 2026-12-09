@@ -121,11 +121,14 @@ native/
 ├── agent/                         # provider-neutral conversation and tool value model
 ├── config/                        # serialized settings, defaults and migration
 ├── ui/                            # reusable UI infrastructure
+│   ├── icons/                     # registered glyph catalogue and SVG rendering
+│   ├── palette/                   # shared quick-open / command card shell
 │   ├── theme/                     # runtime palette and visual tokens
 │   ├── motion/                    # house spring, tween and animation frame helpers
 │   ├── edgefade/                  # scroll edge fade and blur strips
 │   ├── scrollbar/
-│   └── iconlibrary/
+│   ├── iconlibrary/
+│   └── widgets/                   # actionbutton, blockactions, controlrow, grip, keycap, picker, reveal
 ├── nativeui/                      # thin NativeUI facade; no feature policy or duplicate feature state
 │   ├── app.go                     # sole UI assembly entrypoint and typed cross-feature action router
 │   ├── run.go                     # thin public desktop entrypoint delegating to nativeui/shell runtime
@@ -211,7 +214,7 @@ nativeui/editor/
 
 The role is not to force every feature into the same subdirectory template. The invariant is ownership: a feature keeps its state, UI, commands, and feature-only adapters together; a narrow API is added when needed. Shared workbench code may define host contracts, but it may not import feature implementations.
 
-Directory levels follow one classification axis and a balanced responsibility distribution. At the `workbench` level, the two peers are `framework/` and `features/`: shared NativeUI infrastructure versus complete user-facing features. `framework/` groups complete cross-feature infrastructure systems such as shell lifecycle, pane hosting, workspace projection, interaction handling, shared Markdown rendering, diagnostics, and primitives. Within either group, siblings must remain complete responsibilities at that layer; do not split one small implementation part beside broad neighboring systems, or leave one sibling as an umbrella while its peers are concrete members. Different code volume and internal depth are acceptable when the responsibility boundary is coherent. `framework/interactions/` groups independently useful interaction systems; drag payload values and native transfer conversion are one cohesive `interactions/dragdrop` capability. Markdown rendering is a single complete `framework/markdown` system rather than a one-child `rendering/` category. `framework/components/` groups focused visual primitives such as `icons` and `scroll`; it contains no leaf implementation beside its child packages. Likewise, `features/dialogs/` groups the peer `document` and `export` dialog systems. Keep implementation parts under their owning capability, and split them only when there is a real dependency boundary or independent reason to change. Explorer's `filetree` is an Explorer-owned subsystem, not a generic framework package.
+Directory levels follow one classification axis and a balanced responsibility distribution. At the `workbench` level, the two peers are `framework/` and `features/`: shared NativeUI infrastructure versus complete user-facing features. `framework/` groups complete cross-feature infrastructure systems such as shell lifecycle, pane hosting, workspace projection, interaction handling, shared Markdown rendering, diagnostics, and primitives. Within either group, siblings must remain complete responsibilities at that layer; do not split one small implementation part beside broad neighboring systems, or leave one sibling as an umbrella while its peers are concrete members. Different code volume and internal depth are acceptable when the responsibility boundary is coherent. `framework/interactions/` groups independently useful interaction systems; drag payload values and native transfer conversion are one cohesive `interactions/dragdrop` capability. Markdown rendering is a single complete `framework/markdown` system rather than a one-child `rendering/` category. `framework/components/` groups focused visual primitives such as `scroll` and `viewport`; it contains no leaf implementation beside its child packages. Likewise, `features/dialogs/` groups the peer `document` and `export` dialog systems. Keep implementation parts under their owning capability, and split them only when there is a real dependency boundary or independent reason to change. Explorer's `filetree` is an Explorer-owned subsystem, not a generic framework package.
 
 The immediate `workbench/` children are two peers whose ownership axis is shared UI infrastructure versus complete product features:
 

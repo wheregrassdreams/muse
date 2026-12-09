@@ -326,8 +326,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 ### P4 建 internal/ui（先纯移动，后合并）
 - [ ] 4a 纯移动：theme, icons, widgets(actionbutton/grip/keycap/controlrow/blockactions/reveal/list), popup(定位7+停留3+scrim4+菜单3+页面裁剪盒), motion(+Clock), drag(dnd+dragdrop+dragghost几何), scroll(QuietScroll+scrollbar+wheelscope+viewport), edgefade(overflowfade 原样), image(imagebitmap+thumbnail+加载门面), markdown, preview/peek(previewcard 更名), preview/viewer(+controlrow), commands(keybindings 多键序列), panes(workspace+hosting 窗格部分)
   - [x] 4a-1 `internal/nativeui/workbench/framework/motion` → `internal/ui/motion`；`internal/theme` → `internal/ui/theme`；`framework/overflowfade` → `internal/ui/edgefade`（包名 edgefade）。153 文件纯 import/路径；全量 UI 失败集仍 49/6 包（`9f256e5b`）。
-  - [ ] 4a-2 icons/widgets 小件（actionbutton/grip/keycap/controlrow/blockactions/reveal/list/palette/picker）→ `internal/ui/{icons,widgets}`
-  - [ ] 4a-3 popup/drag/scroll/image/markdown/preview/commands/panes 余项
+  - [x] 4a-2 icons/widgets 小件（actionbutton/grip/keycap/controlrow/blockactions/reveal/list/palette/picker）→ `internal/ui/{icons,widgets}`。9 个目录纯 `move-pkg.sh` 移动、包名不变（icons/palette 归 `internal/ui`，其余归 `internal/ui/widgets`）；dry-run 引用合计 91 处/91 文件。**临时反向边 3 条（无环、非 app/editor 耦合）**：`ui/widgets/controlrow → nativeui/components/viewport`、`ui/widgets/blockactions → nativeui/zlayers`、`ui/widgets/picker → nativeui/components/{scroll,thumbnail}`。
+  - [ ] 4a-3 popup/drag/scroll/image/markdown/preview/commands/panes 余项。**前置**：先把 `components/{viewport,scroll,thumbnail}` 与 `framework/zlayers` 移进 `internal/ui`（或与 4a-2 的三条临时边同批），清掉 `ui → nativeui` 反向依赖，P4 验收“`ui` 只 import MyGo”才成立。
 - [ ] 4a′ MyGo 官方组件逐项评估：`AnimationFrame`/`Modal`/`Scroll`/`List`/`Menu` 等，若当前 MyGo 版本提供且能保持视觉/行为/性能，则替换自建；否则保留 `internal/ui` 薄封装。**不做 wholesale 替换**，每项单独合入。
 - [ ] 4b 删死代码包（focus/overlay/commands 旧实现）；dragghost.Snap 移回编辑器
 - [ ] 验收：构建+测试绿；`ui` 包只 import MyGo（脚本检查）；每个合并/替换组做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 组件的项补行为测试

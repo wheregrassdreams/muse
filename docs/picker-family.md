@@ -55,7 +55,7 @@
 | 图标 | 14，stroke 2.0，居中（四周 5） | 图标来自 `wiki-note` / `wiki-image` 注册表；描边值在注册表里 |
 | 选中洗底 | `theme.RowSelected(dark)`（中性） | 有 |
 | 悬停 | 移动选中，同一洗底 | 无第二套 token |
-| 底部提示行 | 28（keycap 20） | `components/keycap.Height` 20；行高无 token |
+| 底部提示行 | 28（keycap 20） | `internal/ui/widgets/keycap.Height` 20；行高无 token |
 | 锚点间距 | 4（行框下方/上方） | `picker.anchorGap`，无共享 token |
 | 面板最小高度 | 54 = 边线 1×2 + 内距 6×2 + 一行 40（提示行可省） | `picker.minPanelHeight`，无共享 token |
 | 提示行丢弃 | 面板高度被压到 `固定 + 行数×40` 以下时 | `hintVisible`，无 token |
@@ -186,7 +186,7 @@ if height < natural:
 2. **边缘夹紧与放置策略**：左沿对齐、先变矮、最小面板例外都写在 `inline.Bounds` 里，仍是局部实现；其他悬浮面板没有接进来，`minPanelHeight`、提示行丢弃也还只是 picker 的数；
 3. **阴影阶梯**：两档值仍写在各面板里，没有 `theme.Lift` / `theme.Shadow`；
 4. **picker 行高**（大 56 / 小 40 / 单行 32）：大尺寸在 `search/workspace/surface.go`，小尺寸在 `blocks/inline/suggestions.go`，仍是两份数；
-5. ~~键位提示与 keycap 没有组件~~：`components/keycap` 已建立（20 高、r4、10.5/600），搜索面板底栏也改用它；但底栏行高（搜索 40 / 补全 28）仍各自写；
+5. ~~键位提示与 keycap 没有组件~~：`internal/ui/widgets/keycap` 已建立（20 高、r4、10.5/600），搜索面板底栏也改用它；但底栏行高（搜索 40 / 补全 28）仍各自写；
 6. **动作行高度**（44）与分隔线间距，属性面板、搜索面板、backlinks 各自写数；
 7. **指示物 rank**（24 / r6 / 14@2.0）：picker 与 block action 是同一个数，但没有共享 token；picker 先写在自己的 metrics 里；
 8. **窗口夹紧内距**：`WindowEdgeInset + 4` 里的画布内距 4 是 shell 的 `CanvasInset`，没有共享；面板各自拼。

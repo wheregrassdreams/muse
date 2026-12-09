@@ -3,8 +3,8 @@ package backlinks
 
 import (
 	"github.com/egoist/mygo/ui"
-	pickerui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/picker"
 	hosting "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/hosting"
+	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"
 )
 

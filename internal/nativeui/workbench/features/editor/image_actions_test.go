@@ -15,9 +15,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 )
 
 // flatPicture writes a 160×80 flat-colour PNG into a fresh folder and returns

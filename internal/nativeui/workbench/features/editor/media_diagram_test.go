@@ -9,8 +9,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/actionbutton"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/blockactions"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 )
 
 // wideDiagram is a Mermaid graph wider than the editor's column: pele lays a
