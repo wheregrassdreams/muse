@@ -49,7 +49,7 @@ id, comments.
 ### move-pkg.sh
 
 ```
-tools/refactor/move-pkg.sh native/nativeui/internal/scrollcheck native/nativeui/internal/scrollchecktmp
+tools/refactor/move-pkg.sh internal/testutil/scrollcheck internal/testutil/scrollchecktmp
 tools/refactor/move-pkg.sh --apply --pkgname scrollchecktmp OLD NEW   # + package clause & qualifiers
 ```
 
