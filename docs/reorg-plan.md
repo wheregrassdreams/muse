@@ -349,7 +349,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 ### P6 标识符改名 + 契约重写
 - [ ] 决策 14 的批量改名（gopls/gorename，工具由 tools/refactor 提供）
 - [ ] API 审计落地（`docs/api-audit-20261209.md`）：现在修 P0 路径契约、P1 `Result.Changed` 合并、`Record.Metadata` 去解析与低风险死面；P5 收 Session 子端口/backlinks/workspace/Runtime；P6 收 DocID/Revision、platform 重边、Lookup 状态、公共包 internal 依赖与签名。
-- [ ] 测试分层契约：单元/组件测试留包内（可访问 unexported）；真正 e2e 放 `e2e/`（package e2e_test，`//go:build e2e`，CI 单独 `-tags=e2e -p 1`）；需要 App 内部状态的用 `internal/nativeui/apptest` harness，禁止为测试导出生产内部符号；先试点搬 `e2e_flow_test.go`，测时间/flake 后再批量。
+- [x] 测试分层契约：单元/组件测试留包内（可访问 unexported）；真正 e2e 放 `e2e/`（package e2e_test，`//go:build e2e`，CI 单独 `-tags=e2e -p 1`）；需要 App 内部状态的用 `internal/nativeui/apptest` harness，禁止为测试导出生产内部符号。试点已落 `e2e/vault_flow_test.go`（真实临时 vault：index/catalog/search/query/repository save/refresh/close）+ `scripts/e2e.sh`（`f0989f70`）；默认 `go test ./...` 不跑 e2e。`internal/nativeui/e2e_flow_test.go` 依赖 App 私有 helper，需先做 apptest harness，留 P5 再搬。
 - [ ] 公共包内部依赖清零：`vault/document/search/platform` 不 import `internal/*`；`internal/events` 改端口/回调，frontmatter 的 i18n 错误改 typed error（本地化留在 UI）；`check-architecture.sh` 用 `go list` 强制这些边与 3c-6 的 `document !→ muse-editor` 规则
 - [ ] 实现细节包降级：评估 `document/frontmatter` → `document/internal/frontmatter`、`vault/index` → `vault/internal/index`（外部确实无消费者后）；`check-architecture.sh` 同时禁止 UI import 这两个实现包
 - [ ] 路径谓词收口（充血模型）：`document/types` 增加 `ForPath(path) *Type`，永远返回对象——未注册/二进制返回只读空对象 `Unknown`；`Type` 上提供语义方法 `Is(categories...)`、`IsMedia()`、`CanEdit()`、`PreviewKind()`、`IndexesText()`、`IsUnknown()`。调用方不再写扩展名 switch，也不再为 video/audio/pdf 新增 `IsXxxPath`；UI 只把语义策略映射成 glyph/视图。保留 `IsMarkdownPath`（可开为笔记，含无扩展名）与 `IsMarkdownDocumentPath`（已存在文件）的语义区分；旧 `IsXxxPath` 逐步改为薄委托。`Unknown` 不可变、方法 nil-safe；目录/空路径由调用方先判定，不混进文件类型。
