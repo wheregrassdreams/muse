@@ -146,11 +146,11 @@ func TestPlaceCacheSurvivesRestart(t *testing.T) {
 
 	// The first app is still alive; stop its vault before a second watcher
 	// opens the same root.
-	if first.vault != nil {
-		if err := first.vault.Close(); err != nil {
+	if first.workspace.vault != nil {
+		if err := first.workspace.vault.Close(); err != nil {
 			t.Fatal(err)
 		}
-		first.vault = nil
+		first.workspace.vault = nil
 	}
 
 	second, tt2 := placesFixture(t, cache, t.TempDir(), root, note)
@@ -223,11 +223,11 @@ func TestTwoVaultsDoNotSharePlaces(t *testing.T) {
 	waitDocument(t, tt, func() bool { return first.documentPath() == noteA })
 	placeEditor(t, first, tt, first.noteEditor, 70, 260)
 	first.persistPlacesNow()
-	if first.vault != nil {
-		if err := first.vault.Close(); err != nil {
+	if first.workspace.vault != nil {
+		if err := first.workspace.vault.Close(); err != nil {
 			t.Fatal(err)
 		}
-		first.vault = nil
+		first.workspace.vault = nil
 	}
 
 	second, tt2 := placesFixture(t, cache, configB, rootB, noteB)

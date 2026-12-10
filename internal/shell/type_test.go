@@ -761,8 +761,8 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 	if state := readRecoveryJournal(t, root).State; state != vaultmigration.StateRolledBack {
 		t.Fatalf("journal state after the first startup = %q, want rolled-back", state)
 	}
-	_ = first.vault.Close()
-	first.vault = nil
+	_ = first.workspace.vault.Close()
+	first.workspace.vault = nil
 
 	second, secondTester := typeRenameRecoveryFixture(t, root, nil, nil)
 	waitRecoveryFinished(t, secondTester, second)
