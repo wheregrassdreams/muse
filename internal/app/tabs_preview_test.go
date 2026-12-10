@@ -3,6 +3,8 @@ package app
 import (
 	"image"
 	"image/color"
+	"image/png"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -18,6 +20,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
+
+// ---- Card rendering and pixel expectations ----
 
 // The palette the pixel tests expect, spelled from theme.Paper and the mat's
 // own fill. A miniature's page is paper; everything around it is the mat.
@@ -1413,4 +1417,281 @@ func TestTabPreviewSnapshotFromTheLivePane(t *testing.T) {
 	if got := tabPreviewSnapshotBuilds; got != before {
 		t.Fatalf("a cache hit repainted the page: %d frames", got-before)
 	}
+}
+
+// ---- Capture fixtures ----
+
+type captureFiles struct{}
+
+func (captureFiles) Stat(path string) (fs.FileInfo, error) { return os.Stat(path) }
+func (captureFiles) ReadFile(path string) ([]byte, error)  { return os.ReadFile(path) }
+func (captureFiles) EvalSymlinks(path string) (string, error) {
+	return filepath.EvalSymlinks(path)
+}
+
+// TestCaptureTabPreviewSnapshot writes the card beside the real page, at 2x
+// and in both appearances, for a table note, a picture note and a long note
+// scrolled halfway:
+//
+//	TAB_PREVIEW_CAPTURE=/tmp/tab-preview go test ./nativeui/ -run TestCaptureTabPreviewSnapshot
+func TestCaptureTabPreviewSnapshot(t *testing.T) {
+	out := os.Getenv("TAB_PREVIEW_CAPTURE")
+	if out == "" {
+		t.Skip("set TAB_PREVIEW_CAPTURE to a directory to write captures")
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	table := "# Table note\n\nA paragraph above the table, long enough to wrap on the page's own column and show its real line breaks.\n\n| head | second | third |\n| --- | --- | --- |\n| alpha | beta | gamma |\n| delta | epsilon | zeta |\n| eta | theta | iota |\n\nA closing paragraph after the table.\n"
+	long := tabScrollNote("LONG")
+	dir := t.TempDir()
+	photo := filepath.Join(dir, "photo.png")
+	writeCaptureImage(t, photo)
+	picture := "# Picture note\n\nA line before the picture.\n\n![a magenta field](photo.png)\n\nA line after the picture.\n"
+	for _, tc := range []struct {
+		name   string
+		src    string
+		scroll float32
+		base   string
+	}{
+		{"table", table, 0, ""},
+		{"picture", picture, 0, dir},
+		{"long", long, 1800, ""},
+	} {
+		for _, dark := range []bool{false, true} {
+			appearance := "light"
+			if dark {
+				appearance = "dark"
+			}
+			writePageAndCard(t, filepath.Join(out, tc.name+"-"+appearance+".png"), tc.src, tc.scroll, tc.base, dark)
+		}
+	}
+}
+
+// writePageAndCard renders the real page on the left and the snapshot card on
+// the right at the same scroll, so the two can be compared line for line.
+func writePageAndCard(t *testing.T, path, src string, scroll float32, base string, dark bool) {
+	t.Helper()
+	const pageW, pageH = 720, 900
+	innerW, innerH := tabPreviewInnerSize(tabPreviewWidth)
+	cardAt := ui.Rect{X: pageW + 30, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
+	st := &tabPreviewState{}
+	e := editorui.New(src, editorui.Options{
+		FontSize: 16, LineHeight: 1.62,
+		MaxWidth: tabTestPageColumn, PadX: 10,
+		BaseDir: base, AssetRoot: base, ImageLocalFiles: captureFiles{},
+	})
+	// Warm the page so an asynchronous picture decode has landed before the
+	// card is captured.
+	warm := ui.NewTester(func(c *ui.Context) { e.View(c) }, pageW, pageH)
+	warm.SetDark(dark)
+	for i := 0; i < 20; i++ {
+		warm.Frame()
+		warm.Advance(10 * time.Millisecond)
+		time.Sleep(2 * time.Millisecond)
+	}
+	if scroll > 0 {
+		if !e.RestorePosition(0, scroll) {
+			t.Fatalf("the page cannot scroll to %.0f", scroll)
+		}
+		// The page may clamp or round the offset: the card must be captured at
+		// where the page actually is, or the pair is not the same place.
+		scroll = e.ScrollY()
+	}
+	cv := ui.NewCanvas(int(innerW)*2, int(innerH)*2)
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Row(c).Fill().Background(theme.Canvas(dark)).Children(func() {
+			ui.Box(c).Width(pageW).Height(pageH).Clip().Background(theme.Paper(dark)).Children(func() {
+				e.View(c)
+			})
+			ui.Box(c).Width(cardAt.W + 2*cardAt.X).Height(pageH).Children(func() {
+				renderTabPreviewCard(c, st, dark, 1, cardAt, func(p *ui.Painter) {
+					if st.snapshot.pending == nil && st.snapshot.canvas == nil {
+						st.snapshot.pending = &tabPreviewSnapshotKey{
+							width: innerW, height: innerH, scroll: scroll,
+							dark: dark, column: tabTestPageColumn, rev: "capture",
+						}
+					}
+					if st.snapshot.canvas == nil {
+						st.snapshot.canvas = cv
+						if !e.DrawPreview(p, p.Theme(), scroll, tabTestPageColumn, cv) {
+							t.Error("DrawPreview drew nothing")
+						}
+						st.snapshot.key = *st.snapshot.pending
+						st.snapshot.key.scale = p.Scale()
+						st.snapshot.pageW = tabTestPageColumn
+						st.snapshot.pending = nil
+					}
+				})
+			})
+		})
+	}, int(pageW+2*cardAt.X+cardAt.W), int(pageH), ui.TesterOptions{Dark: dark})
+	tt.SetScale(2)
+	tt.Frame()
+	tt.Frame()
+	writePNG(t, path, tt.Image())
+}
+
+func writeCaptureImage(t *testing.T, path string) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 320, 200))
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 320; x++ {
+			img.SetRGBA(x, y, color.RGBA{210, 20, 160, 255})
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writePNG(t *testing.T, path string, img *image.RGBA) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ---- Snapshot cost ----
+
+// TestTabPreviewSnapshotCost is the snapshot's budget, measured on the real
+// path rather than estimated: what the opening frame pays (a cold page layout
+// plus one canvas paint), what a warm miss costs, what a hit costs, and the
+// pixels the cache holds.
+//
+// The numbers are logged, not asserted against a wall-clock threshold: a CI
+// machine is not this machine. What is asserted is the shape — a hit never
+// paints the page, the canvas is the card's pixels at the display scale, and
+// the cache stays inside its bound.
+func TestTabPreviewSnapshotCost(t *testing.T) {
+	const innerW, innerH = 267, 212
+	src := tabScrollNote("COST")
+	a, root := windowTestApp(t, map[string]string{
+		"alpha-note.md": src,
+		"beta-note.md":  tabScrollNote("BETA"),
+	})
+	e := a.newTabPreviewPage("alpha-note.md", tabScrollNote("COST"))
+	if e == nil {
+		t.Fatal("no page editor for the cost fixture")
+	}
+	st := &tabPreviewState{snapshot: tabPreviewSnapshot{detached: e}}
+	key := func(scroll float32) *tabPreviewSnapshotKey {
+		return &tabPreviewSnapshotKey{
+			tabID: "alpha", path: "alpha-note.md", rev: "cost", scroll: scroll,
+			width: innerW, height: innerH, font: "sans-serif", column: 700,
+		}
+	}
+	// One tester for every measurement: its constructor draws a frame of its
+	// own, and that warm-up must not be timed as a capture.
+	draws := 0
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+			draws++
+			a.captureTabPreview(p, st)
+		})
+	}, innerW, innerH)
+	frame := func() (time.Duration, int) {
+		before := draws
+		start := time.Now()
+		tt.Frame()
+		return time.Since(start), draws - before
+	}
+	schedule := func(scroll float32) {
+		st.snapshot.pending = key(scroll)
+	}
+
+	// The frame the card opens on: the page has never been laid out and the
+	// canvas does not exist yet.
+	schedule(0)
+	openCost, openFrames := frame()
+	firstCapture := st.snapshot.lastCapture
+	if st.snapshot.canvas == nil {
+		t.Fatal("the opening frame drew no canvas")
+	}
+	if cw, ch := st.snapshot.canvas.Size(); cw != innerW || ch != innerH {
+		t.Fatalf("canvas = %dx%d, want the card's %dx%d at 1x", cw, ch, innerW, innerH)
+	}
+
+	// A warm miss: the same page, scrolled. The layout exists; only the band
+	// and the canvas paint are new.
+	schedule(1600)
+	missCost, missFrames := frame()
+	warmCapture := st.snapshot.lastCapture
+	if st.snapshot.key.scroll != 1600 {
+		t.Fatalf("the warm miss left the key at %.0f", st.snapshot.key.scroll)
+	}
+
+	// A hit: no pending key, so the page is not touched at all.
+	builds := tabPreviewSnapshotBuilds
+	hitTotal := time.Duration(0)
+	const hits = 20
+	for i := 0; i < hits; i++ {
+		cost, _ := frame()
+		hitTotal += cost
+	}
+	if tabPreviewSnapshotBuilds != builds {
+		t.Fatalf("a hit painted the page %d times", tabPreviewSnapshotBuilds-builds)
+	}
+
+	// Cache size: one canvas for the card, and the bound holds when more tabs
+	// are captured.
+	oneCanvas := a.tabPreviewSnapshots.bytes()
+	if oneCanvas != innerW*innerH*4 {
+		t.Fatalf("cache holds %d bytes for one canvas, want %d", oneCanvas, innerW*innerH*4)
+	}
+	entries := a.tabPreviewSnapshots.len()
+	for i := 0; i < tabPreviewSnapshotLimit+2; i++ {
+		other := &tabPreviewState{snapshot: tabPreviewSnapshot{detached: a.newTabPreviewPage(
+			"beta-note.md", tabScrollNote("BETA"))}}
+		other.snapshot.pending = &tabPreviewSnapshotKey{
+			tabID: workspace.TabID(string(rune('a' + i))), path: "beta-note.md",
+			rev: "cost", scroll: 0, width: innerW, height: innerH, column: 700,
+		}
+		tt := ui.NewTester(func(c *ui.Context) {
+			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, other) })
+		}, innerW, innerH)
+		tt.Frame()
+	}
+	if got := a.tabPreviewSnapshots.len(); got > tabPreviewSnapshotLimit {
+		t.Fatalf("cache grew to %d entries, limit %d", got, tabPreviewSnapshotLimit)
+	}
+	if got := a.tabPreviewSnapshots.bytes(); got > tabPreviewSnapshotLimit*innerW*innerH*4 {
+		t.Fatalf("cache holds %d bytes, over the %d-entry bound", got, tabPreviewSnapshotLimit)
+	}
+
+	// The shipped case is a retina card: the canvas is the card at 2x, and
+	// the text rasterizes at the size it shows.
+	retina := &tabPreviewState{snapshot: tabPreviewSnapshot{
+		detached: a.newTabPreviewPage("alpha-note.md", src)}}
+	retinaTT := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, retina) })
+	}, innerW, innerH)
+	retinaTT.SetScale(2)
+	retinaTT.Frame()
+	retina.snapshot.pending = key(0)
+	start := time.Now()
+	retinaTT.Frame()
+	retinaCost := time.Since(start)
+	retinaCapture := retina.snapshot.lastCapture
+	rcw, rch := retina.snapshot.canvas.Size()
+	if rcw != innerW*2 || rch != innerH*2 {
+		t.Fatalf("the 2x canvas = %dx%d, want %dx%d", rcw, rch, innerW*2, innerH*2)
+	}
+
+	t.Logf("tab preview snapshot: open frame %v over %d frames (capture %v), warm miss frame %v over %d frames (capture %v), hit frame %v, canvas %dx%d = %d KB, cache %d entries <= %d = %d KB, 2x capture %v (frame %v, %d KB), fixture %s",
+		openCost, openFrames, firstCapture, missCost, missFrames, warmCapture, hitTotal/hits,
+		innerW, innerH, oneCanvas/1024,
+		entries, tabPreviewSnapshotLimit, tabPreviewSnapshotLimit*innerW*innerH*4/1024,
+		retinaCapture, retinaCost, rcw*rch*4/1024,
+		root)
 }
