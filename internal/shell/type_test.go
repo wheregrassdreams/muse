@@ -775,8 +775,8 @@ func TestTypeRenameRecoveryIsSilentOnTheSecondStartup(t *testing.T) {
 		i18n.TypeRenameRecoveryCompleted(1),
 		i18n.TypeRenameRecoveryRolledBack(1),
 	} {
-		if strings.Contains(second.status, notice) {
-			t.Fatalf("the second startup reported %q", second.status)
+		if strings.Contains(second.statusLine.text, notice) {
+			t.Fatalf("the second startup reported %q", second.statusLine.text)
 		}
 	}
 	if state := readRecoveryJournal(t, root).State; state != vaultmigration.StateRolledBack {
