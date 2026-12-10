@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/app/library"
+	"github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 

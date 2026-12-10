@@ -6,10 +6,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	library "github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/internal/app/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
+	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"

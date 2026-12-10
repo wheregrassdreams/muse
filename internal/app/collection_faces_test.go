@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	library "github.com/wheregrassdreams/tarn/internal/app/library"
+	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 

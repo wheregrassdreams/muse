@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/application/library"
 )
 
 // overviewApp is a bare application with a fixed library projection: enough
