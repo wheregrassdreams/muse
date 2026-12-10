@@ -93,6 +93,25 @@ e2e/
 
 `internal/app` 与 `internal/app/<feature>` 是迁移中的旧名，最终由 `internal/shell` 取代；不要求一次性搬完。
 
+## 5.1 适配层要薄
+
+适配层（`internal/shell`、`internal/shell/editor`、`internal/app` 迁移期代码、平台回调）只做四件事：
+
+1. **类型映射**：application 的 typed action/结果 ↔ MyGo 事件/视图模型；
+2. **输入路由**：把点击、键盘、滚轮、窗口事件翻译成 application 用例调用；
+3. **调度**：`onMain`、`invalidate`、异步结果回到窗口；
+4. **投影**：把用例结果装进 view model，不在这里做业务判断。
+
+禁止：
+
+- 适配层持有业务状态副本（窗口/标签/文档的真相在 core/application）；
+- 在适配层写保存/恢复/关闭/重命名策略；
+- 解析 frontmatter、路径、属性或做领域校验；
+- 重复 application 已经做过的分支；
+- 为“方便”在 adapter 新增 public API 或 App 字段。
+
+验收时看两点：**功能/外观不变**；**adapter 的 diff 只包含映射/路由/调度/投影**。如果一段逻辑能在 application 单测里测，就不应留在 adapter。
+
 ## 6. 排期
 
 每个阶段都可独立构建、可回滚；不合并“搬家”和“改逻辑”。
