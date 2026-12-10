@@ -339,6 +339,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 
 ### P5 app 扁平化 + 编辑器归位
 - [ ] nativeui 根、framework、features（除 editor）git mv 进 internal/app，前缀化命名
+  - [x] P5c-1 根包并入：`internal/nativeui/*.go`（128 文件，含 e2e harness）→ `internal/app/`，包名 `nativeui`→`app`；`framework/diagnostics` → `internal/app/diagnostics`；`cmd/tarn`、`e2e/*`、`vault/type_rename_test.go` 的 import/qualifier 更新；`internal/nativeui` 目录删除。135 文件（`e41f5236`）；`go build/vet`、`sh scripts/e2e.sh`（11/11）绿；`go test ./internal/app/...` 为既有基线失败。
+  - [ ] P5c-2 扁平化：把 `internal/app` 子包（sidebar/shell/features/...）合并为单一扁平包，文件按 `window_/tabs_/sidebar_/...` 前缀命名；这是 P5 剩余最大的一步。
   - [x] P5a 首批：`features/sidebar` → `internal/app/sidebar`；`framework/components/chrome` → `internal/app/chrome`；`framework/shell` → `internal/app/shell`。47 文件纯移动（`ad18e6bd`）；`internal/app` 内依赖闭合，无 `internal/app → internal/nativeui` 边；shell 既有 4 个布局基线失败不变。
   - [x] P5b-1 独立 features：`agent/backlinks/commandpalette/library/linkpreview/mermaidpreview/naviconpicker/outline/quickopen/settings/tablepreview/vaulthome` → `internal/app/<name>`；131 文件（`5a8477c0`）。`go list ./internal/app/...` 无 `internal/nativeui` 边。
   - [x] P5b-2a editor 归位：`framework/pageshell` → `internal/ui/pageshell`；`features/editor` 整树 → `internal/editor`（根 + render/textlayout/ime/surface/navigationrail/navigation/feedback/inputadapter/blocks/...）；`blockcaps`/`floattoolbar`/`dragghost`/`linkfmt` → `internal/editor/*`。438 文件（`a7f087b3`）；`internal/editor` 生产代码无 `internal/nativeui` 边（仅 `page_rhythm_test.go` 一条 test-only edge 到 properties，P5b-2b 清）。顺带修 `tools/refactor/move-pkg.sh` 支持 `PKG`/`PKG_test` 双测试包。
