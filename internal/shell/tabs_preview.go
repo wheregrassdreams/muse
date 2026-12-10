@@ -866,7 +866,7 @@ func (a *App) refreshTabPreviewPicture(picture tabPreviewPicture, path string, w
 	if picture.path == path && picture.asset != nil {
 		return picture
 	}
-	if a == nil || a.imageLocalFiles == nil || path == "" {
+	if a == nil || a.storage.imageFiles == nil || path == "" {
 		return tabPreviewPicture{path: path}
 	}
 	absolute, ok := a.absoluteVaultPath(path)
@@ -874,8 +874,8 @@ func (a *App) refreshTabPreviewPicture(picture tabPreviewPicture, path string, w
 		return tabPreviewPicture{path: path}
 	}
 	asset := images.Load(absolute, images.LoadOptions{
-		Source:      images.SourceOptions{LocalFiles: a.imageLocalFiles},
-		Store:       a.imageCacheStore,
+		Source:      images.SourceOptions{LocalFiles: a.storage.imageFiles},
+		Store:       a.storage.imageCache,
 		TargetWidth: imagebitmap.TargetWidth(width),
 		// The card draws one still frame, so it must not retain an animation.
 		StillOnly: true,

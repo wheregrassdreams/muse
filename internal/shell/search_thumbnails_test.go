@@ -35,9 +35,9 @@ func TestSearchRowsAskTheThumbnailStoreOnlyForImages(t *testing.T) {
 
 	a := New()
 	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
-	a.imageLocalFiles = platform.NewLocalImageFiles()
+	a.storage.imageFiles = platform.NewLocalImageFiles()
 	a.setWorkspace(root)
-	if err := a.recentItems.Add(home, false); err != nil {
+	if err := a.storage.recents.Add(home, false); err != nil {
 		t.Fatal(err)
 	}
 	store := a.thumbnailStore()

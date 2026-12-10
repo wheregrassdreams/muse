@@ -15,17 +15,17 @@ import (
 // supplies a persistent cache, encoded blobs survive launches and evictions;
 // without one the store remains memory-only exactly as before.
 func (a *App) thumbnailStore() *thumbnail.Store {
-	if a == nil || a.imageLocalFiles == nil {
+	if a == nil || a.storage.imageFiles == nil {
 		return nil
 	}
-	if a.thumbnails == nil {
-		a.thumbnails = thumbnail.NewStore(thumbnail.Options{
-			Files:   a.imageLocalFiles,
-			Cache:   a.thumbnailCache,
+	if a.storage.thumbnails == nil {
+		a.storage.thumbnails = thumbnail.NewStore(thumbnail.Options{
+			Files:   a.storage.imageFiles,
+			Cache:   a.storage.thumbnailCache,
 			OnReady: a.invalidate,
 		})
 	}
-	return a.thumbnails
+	return a.storage.thumbnails
 }
 
 // thumbnailFor is the host's lookup at the sidebar's and the tabs' 14 DIP

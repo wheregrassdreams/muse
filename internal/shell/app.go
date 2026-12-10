@@ -88,7 +88,6 @@ var openDialog = mygo.Dialog.Open
 
 // App is the window's state: everything the view reads and the actions write.
 type App struct {
-	configRepository          config.Repository
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
@@ -97,15 +96,8 @@ type App struct {
 	vaultSearchReconciler      applicationvault.SearchReconciler
 	newVaultIndex              applicationvault.IndexFactory
 	newVaultCatalog            applicationvault.CatalogFactory
-	fileOperations             vaultfiles.FileOperationPort
 	// noteProps caches the reconcile backend; it depends only on the
 	// fileOperations port and the session registry, both app-lifetime.
-	noteProps           *vaultfiles.NoteProperties
-	imageCacheStore     images.CacheStore
-	imageLocalFiles     images.LocalFiles
-	thumbnailCache      thumbnail.CacheStore
-	thumbnails          *thumbnail.Store
-	temporaryImageStore document.TemporaryImageStore
 	openExternal        func(string) error
 	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
 	workspaceRestorer   *workspace.Restorer
@@ -117,6 +109,7 @@ type App struct {
 	indexedOffset       int
 	windowing windowState
 	workspace workspaceState
+	storage storageState
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
@@ -180,13 +173,11 @@ type App struct {
 	panelState panelState
 
 	// workspace
-	recentItems *workspace.RecentItems
 	// mainMu 在 headless 下把 onMain 和渲染帧串起来：没有窗口事件循环
 	// 时 onMain 就地执行，后台 Agent 会与测试的帧同时改编辑器和 AI
 	// 状态；有窗口时 onMain 本来就在帧的线程上，锁空转。
 	mainMu           sync.Mutex
 	root             string
-	directoryCatalog *vaultfiles.DirectoryCatalog
 	fileTreeState    *explorer.Controller
 	outlinePanel     *outlineui.Handle
 	findReplace      *findreplaceui.Host
@@ -254,7 +245,7 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 		return
 	}
 	if replace || deps.Configuration != nil {
-		a.configRepository = deps.Configuration
+		a.storage.config = deps.Configuration
 	}
 	if replace || deps.AssistantSettingsLocation != "" {
 		a.assistantSettingsLocation = deps.AssistantSettingsLocation
@@ -290,22 +281,22 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 		a.newVaultCatalog = deps.NewVaultCatalog
 	}
 	if replace || deps.FileOperations != nil {
-		a.fileOperations = deps.FileOperations
+		a.storage.fileOperations = deps.FileOperations
 	}
 	if replace || deps.RecentItems != nil {
-		a.recentItems = deps.RecentItems
+		a.storage.recents = deps.RecentItems
 	}
 	if replace || deps.ImageCacheStore != nil {
-		a.imageCacheStore = deps.ImageCacheStore
+		a.storage.imageCache = deps.ImageCacheStore
 	}
 	if replace || deps.ImageLocalFiles != nil {
-		a.imageLocalFiles = deps.ImageLocalFiles
+		a.storage.imageFiles = deps.ImageLocalFiles
 	}
 	if replace || deps.ThumbnailCache != nil {
-		a.thumbnailCache = deps.ThumbnailCache
+		a.storage.thumbnailCache = deps.ThumbnailCache
 	}
 	if replace || deps.TemporaryImages != nil {
-		a.temporaryImageStore = deps.TemporaryImages
+		a.storage.temporaryImages = deps.TemporaryImages
 	}
 	if replace || deps.NewAgentWorkspace != nil {
 		a.agentState.newWorkspace = deps.NewAgentWorkspace
@@ -352,12 +343,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		home:             homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
 		library:          libraryState{activeCollection: library.IDRecent},
 		previewDocs:      make(map[string]*mdoc.Doc),
-		directoryCatalog: vaultfiles.NewDirectoryCatalog(),
 		pendingRestores:  make(map[workspace.PaneID]historyRestore),
 		fileTreeState:    explorer.NewController(),
 		outlinePanel:     outlineui.NewHandle(),
 		workspaceSearch:  searchui.NewHost(nil),
 		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
+		storage:          storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:        workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:        windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
 		documents:        documentPorts{},
@@ -422,7 +413,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.agentState.mutations = applicationagent.NewWorkspaceMutationService(
 		a.documents.repository, a.documents.recovery, a.documents.events,
 		func(root string) *vaultfiles.FileUseCases {
-			return vaultfiles.NewFileUseCases(root, a.fileOperations, a.catalogIsDirectory)
+			return vaultfiles.NewFileUseCases(root, a.storage.fileOperations, a.catalogIsDirectory)
 		}, a.agentState.events,
 	)
 	a.agentState.subscription = a.agentState.events.Subscribe(a.handleAgentWorkspaceMutation)
@@ -524,7 +515,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		}
 	})
 	a.surfaces.imagePreview = imagepreviewui.NewNativeHost(imagepreviewui.NativePorts{
-		Windows: a.windowing.windows, ImageCache: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+		Windows: a.windowing.windows, ImageCache: a.storage.imageCache, LocalFiles: a.storage.imageFiles,
 		DocumentDir: a.docDir,
 		CopyImage: func(source string) {
 			if editor := a.noteEditor(); editor != nil {
@@ -678,7 +669,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			old := a.workspace.vault
 			a.workspace.vault = nil
 			a.workspace.vaultSnapshot = applicationvault.Snapshot{}
-			a.directoryCatalog.CloseSession(old)
+			a.storage.directoryCatalog.CloseSession(old)
 			go old.Close()
 		},
 		SetRoot: func(root string) {
@@ -690,7 +681,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// A workspace switch drops the previous document, so the new vault
 			// opens on its collection landing instead of a blank editor.
 			a.home.visible = true
-			a.directoryCatalog.Invalidate()
+			a.storage.directoryCatalog.Invalidate()
 			a.panelState.panel, a.panelState.panelOpen = shellui.SurfaceFiles, true
 		},
 		Persist: a.workspaceRestorer.Persist,
@@ -844,7 +835,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		PreserveTypedLineBreaks: true,
 		Placeholder:             i18n.DocumentStartWriting(),
 		Label:                   i18n.DocumentDefaultLabel(),
-		ImageCacheStore:         a.imageCacheStore, ImageLocalFiles: a.imageLocalFiles,
+		ImageCacheStore:         a.storage.imageCache, ImageLocalFiles: a.storage.imageFiles,
 		Invalidate: a.invalidate, OnLink: a.openLink, LinkNavigates: a.linkNavigates,
 		ResolveImage:                a.resolveVaultImage,
 		WikiLinkSuggestions:         a.wikiLinkSuggestions,
@@ -1443,17 +1434,17 @@ func (a *App) saveEditorImage(data []byte, ext string) (string, error) {
 	}
 	directory := a.docDir()
 	if directory == "" {
-		if a.temporaryImageStore == nil {
+		if a.storage.temporaryImages == nil {
 			return "", errors.New("temporary image store is unavailable")
 		}
-		path, err := a.temporaryImageStore.SaveTemporaryImage(data, ext)
+		path, err := a.storage.temporaryImages.SaveTemporaryImage(data, ext)
 		return filepath.ToSlash(path), err
 	}
 	root := a.root
 	useCases := a.vaultFileUseCases()
 	if _, ok := a.vaultRelativePath(directory); !ok {
 		root = directory
-		useCases = vaultfiles.NewFileUseCases(root, a.fileOperations, nil)
+		useCases = vaultfiles.NewFileUseCases(root, a.storage.fileOperations, nil)
 	}
 	path, err := useCases.CreateAttachment(vaultfiles.CreateAttachmentCommand{
 		Directory: filepath.Join(directory, "assets"),
@@ -1511,7 +1502,7 @@ func (a *App) SetDependencies(deps Dependencies) {
 	// made with, so replacing either starts a new derived cache. Construction
 	// starts from nil and needs no reset.
 	if deps.ImageLocalFiles != nil || deps.ThumbnailCache != nil {
-		a.thumbnails = nil
+		a.storage.thumbnails = nil
 	}
 	a.invalidate()
 }
@@ -1901,10 +1892,10 @@ func newAssistantHost(app *App) *agentui.Host {
 			InsertAtStart:     app.insertAIContentAtStart,
 			InsertAtEnd:       app.insertAIContent,
 			SaveSettings: func(settings config.AssistantSettings) error {
-				if app.configRepository == nil {
+				if app.storage.config == nil {
 					return applicationagent.ErrUnavailable
 				}
-				return app.configRepository.SaveAssistantSettings(settings)
+				return app.storage.config.SaveAssistantSettings(settings)
 			},
 			RunOnMain: mygo.RunOnMain,
 			SetDefaultModel: func(model string) {
@@ -1962,8 +1953,8 @@ func assistantMarkdownOptions(app *App, width float32) markdownui.Options {
 	return markdownui.Options{
 		BodyFontSize: 12.5, SoftBreaksAsSpaces: true, ContentWidth: width,
 		ImageTargetWidth: imagebitmap.TargetWidth(width),
-		BaseDir:          app.docDir(), AssetRoot: app.root, LocalFiles: app.imageLocalFiles,
-		ImageCacheStore: app.imageCacheStore, OnImagePreview: app.openImagePreview,
+		BaseDir:          app.docDir(), AssetRoot: app.root, LocalFiles: app.storage.imageFiles,
+		ImageCacheStore: app.storage.imageCache, OnImagePreview: app.openImagePreview,
 		Padding: 0, IndentStep: 14,
 	}
 }
@@ -2026,8 +2017,8 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 		return
 	}
 	a.onMain(func() {
-		if a.directoryCatalog != nil {
-			a.directoryCatalog.Invalidate()
+		if a.storage.directoryCatalog != nil {
+			a.storage.directoryCatalog.Invalidate()
 		}
 		if a.fileTreeState != nil {
 			a.fileTreeState.InvalidateRows()
@@ -2092,8 +2083,8 @@ func newImageDocumentController(a *App) *imagepageui.Controller {
 		Placement: func() hostingui.Placement {
 			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
 		},
-		Cache:   func() images.CacheStore { return a.imageCacheStore },
-		Files:   func() images.LocalFiles { return a.imageLocalFiles },
+		Cache:   func() images.CacheStore { return a.storage.imageCache },
+		Files:   func() images.LocalFiles { return a.storage.imageFiles },
 		Surface: a.imageSurfaceOptions(),
 		OnSelectedPath: func(path string) {
 			a.selectImageDocument(path)
@@ -2231,8 +2222,8 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 			a.invalidate()
 		},
 		Invalidate: func() {
-			if a.directoryCatalog != nil {
-				a.directoryCatalog.Invalidate()
+			if a.storage.directoryCatalog != nil {
+				a.storage.directoryCatalog.Invalidate()
 			}
 			if a.fileTreeState != nil {
 				a.fileTreeState.InvalidateRows()
@@ -2273,8 +2264,8 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 		a.notice(i18n.CommonImportFailed(err.Error()))
 		return
 	}
-	if a.directoryCatalog != nil {
-		a.directoryCatalog.Invalidate()
+	if a.storage.directoryCatalog != nil {
+		a.storage.directoryCatalog.Invalidate()
 	}
 	if a.fileTreeState != nil {
 		a.fileTreeState.InvalidateRows()
@@ -2336,8 +2327,8 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 			}
 			a.closeTabsUnder(move.Source)
 		} else {
-			if a.recentItems != nil {
-				_ = a.recentItems.Add(move.Target, false)
+			if a.storage.recents != nil {
+				_ = a.storage.recents.Add(move.Target, false)
 			}
 			a.relocateTabDocuments(move)
 		}
@@ -2346,8 +2337,8 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 			_ = a.workspace.vault.Refresh(move.Source, move.Target)
 		}
 	}
-	if a.directoryCatalog != nil {
-		a.directoryCatalog.Invalidate()
+	if a.storage.directoryCatalog != nil {
+		a.storage.directoryCatalog.Invalidate()
 	}
 	if a.fileTreeState != nil {
 		a.fileTreeState.InvalidateRows()
@@ -2529,11 +2520,11 @@ func (a *App) vaultFileUseCases() *vaultfiles.FileUseCases {
 	if a == nil {
 		return vaultfiles.NewFileUseCases("", nil, nil)
 	}
-	return vaultfiles.NewFileUseCases(a.root, a.fileOperations, func(path string) bool {
-		if a.fileOperations == nil {
+	return vaultfiles.NewFileUseCases(a.root, a.storage.fileOperations, func(path string) bool {
+		if a.storage.fileOperations == nil {
 			return false
 		}
-		kind, err := a.fileOperations.Kind(path)
+		kind, err := a.storage.fileOperations.Kind(path)
 		return err == nil && kind == vaultfiles.EntryDirectory
 	})
 }
@@ -2598,7 +2589,7 @@ func (a *App) memoryDiagnosticsSnapshot() Snapshot {
 // linkNavigation composes the application use case with the active vault's
 // file-kind capability. It owns target policy; App only enacts its result.
 func (a *App) linkNavigation() *applicationvault.LinkNavigation {
-	return applicationvault.NewLinkNavigation(a.fileOperations, a.imageLocalFiles)
+	return applicationvault.NewLinkNavigation(a.storage.fileOperations, a.storage.imageFiles)
 }
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
@@ -2618,7 +2609,7 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 			// The hover card draws a 280-DIP thumbnail; the shared display
 			// density is all it can show, so the source's full plane never
 			// reaches the GPU for a picture the card shrinks anyway.
-			return markdownui.LoadImageAssetForDisplay(path, "", imagebitmap.TargetWidth(280), a.imageLocalFiles, a.imageCacheStore, nil, a.invalidate)
+			return markdownui.LoadImageAssetForDisplay(path, "", imagebitmap.TargetWidth(280), a.storage.imageFiles, a.storage.imageCache, nil, a.invalidate)
 		},
 		ResolveAnchor: a.resolvePreviewAnchor,
 		// A preview is bounded by the editor's pane, not the window: it must not
@@ -2639,14 +2630,14 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 				// The card draws its body in contentWidth DIPs; decode for that
 				// box instead of the source's full plane.
 				ImageTargetWidth: imagebitmap.TargetWidth(contentWidth),
-				ImageCacheStore:  a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+				ImageCacheStore:  a.storage.imageCache, LocalFiles: a.storage.imageFiles,
 				ResolveImage: func(src, base, root string) string {
-					return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.imageLocalFiles)
+					return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.storage.imageFiles)
 				},
 				OnAsync: a.invalidate,
 				OnImagePreview: func(src string) {
 					base := filepath.Join(note.Root, filepath.Dir(note.Path))
-					resolved := a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, note.Root, a.imageLocalFiles)
+					resolved := a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, note.Root, a.storage.imageFiles)
 					if resolved != "" {
 						a.openImagePreview(resolved)
 					}
@@ -2774,7 +2765,7 @@ func (a *App) resolveWikiImageTargetFrom(currentPath, target string) string {
 }
 
 func (a *App) resolveVaultImage(src, base, root string) string {
-	return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.imageLocalFiles)
+	return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.storage.imageFiles)
 }
 
 func (a *App) resolveWikiEmbed(currentPath, target string) (path, source string, ok bool) {
@@ -3070,4 +3061,18 @@ type workspaceState struct {
 	state              workspace.State
 	activePane         workspace.PaneID
 	paneDocuments      map[workspace.PaneID]*paneDocument
+}
+
+
+type storageState struct {
+	config         config.Repository
+	fileOperations vaultfiles.FileOperationPort
+	noteProps      *vaultfiles.NoteProperties
+	imageCache     images.CacheStore
+	imageFiles     images.LocalFiles
+	thumbnailCache thumbnail.CacheStore
+	thumbnails     *thumbnail.Store
+	temporaryImages document.TemporaryImageStore
+	recents        *workspace.RecentItems
+	directoryCatalog *vaultfiles.DirectoryCatalog
 }

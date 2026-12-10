@@ -12,7 +12,7 @@ import (
 )
 
 func vaultRowsForIntegration(a *App, root string) []explorer.Row {
-	files := vaultfiles.NewFileUseCases(root, a.fileOperations, nil)
+	files := vaultfiles.NewFileUseCases(root, a.storage.fileOperations, nil)
 	return a.fileTreeState.Rows(root, explorer.CatalogPort{
 		Pending:  a.workspace.vault == nil || !a.workspace.vaultSnapshot.CatalogReady || filepath.Clean(a.workspace.vaultSnapshot.Root) != filepath.Clean(root),
 		Revision: a.workspace.vaultSnapshot.FilesRevision,
@@ -20,7 +20,7 @@ func vaultRowsForIntegration(a *App, root string) []explorer.Row {
 			if a.workspace.vault == nil || !a.workspace.vaultSnapshot.CatalogReady || filepath.Clean(a.workspace.vaultSnapshot.Root) != filepath.Clean(root) {
 				return nil
 			}
-			entries := files.CatalogChildren(a.workspace.vault, a.directoryCatalog, directory, vaultfiles.CatalogVersion{
+			entries := files.CatalogChildren(a.workspace.vault, a.storage.directoryCatalog, directory, vaultfiles.CatalogVersion{
 				Ready: a.workspace.vaultSnapshot.CatalogReady, Revision: a.workspace.vaultSnapshot.FilesRevision,
 			})
 			children := make([]explorer.CatalogEntry, 0, len(entries))

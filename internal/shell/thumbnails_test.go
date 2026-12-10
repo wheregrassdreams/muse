@@ -89,7 +89,7 @@ func TestTheAppCachesOneThumbnailPerImagePath(t *testing.T) {
 	}
 
 	a := New()
-	a.imageLocalFiles = platform.NewLocalImageFiles()
+	a.storage.imageFiles = platform.NewLocalImageFiles()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if a.thumbnailFor(path) != nil {

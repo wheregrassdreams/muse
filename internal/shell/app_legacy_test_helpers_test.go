@@ -142,7 +142,7 @@ func (a *App) closeVaultSessionNow() {
 	old := a.workspace.vault
 	a.workspace.vault = nil
 	a.workspace.vaultSnapshot = applicationvault.Snapshot{}
-	a.directoryCatalog.CloseSession(old)
+	a.storage.directoryCatalog.CloseSession(old)
 	_ = old.Close()
 }
 
@@ -155,10 +155,10 @@ func (a *App) focusPanel(panel commands.PanelID) {
 }
 
 func (a *App) loadEditorSettings() config.EditorSettings {
-	if a.configRepository == nil {
+	if a.storage.config == nil {
 		return config.DefaultEditorSettings()
 	}
-	settings, err := a.configRepository.LoadEditorSettings()
+	settings, err := a.storage.config.LoadEditorSettings()
 	if err != nil {
 		return config.DefaultEditorSettings()
 	}
@@ -166,10 +166,10 @@ func (a *App) loadEditorSettings() config.EditorSettings {
 }
 
 func (a *App) loadNativePreferences() config.Preferences {
-	if a.configRepository == nil {
+	if a.storage.config == nil {
 		return config.DefaultPreferences()
 	}
-	preferences, err := a.configRepository.LoadPreferences()
+	preferences, err := a.storage.config.LoadPreferences()
 	if err != nil {
 		return config.DefaultPreferences()
 	}

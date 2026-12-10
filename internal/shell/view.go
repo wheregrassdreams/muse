@@ -332,10 +332,10 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 // renderWorkspaceSearch runs only while the pane is open or still leaving, so
 // the store is asked for row pictures only while the pane is visible.
 func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
-	if a == nil || a.recentItems == nil {
+	if a == nil || a.storage.recents == nil {
 		return nil
 	}
-	entries := a.recentItems.LiveDocuments(a.root, 8)
+	entries := a.storage.recents.LiveDocuments(a.root, 8)
 	items := make([]searchui.RecentItem, 0, len(entries))
 	for _, entry := range entries {
 		items = append(items, searchui.RecentItem{
@@ -398,8 +398,8 @@ func (a *App) applyVaultResult(result applicationvault.Result) bool {
 		images.InvalidateLocalMetadata()
 		// The tree's thumbnails are keyed by content, so the next frame
 		// re-stats them and decodes only what actually changed.
-		if a.thumbnails != nil {
-			a.thumbnails.Invalidate()
+		if a.storage.thumbnails != nil {
+			a.storage.thumbnails.Invalidate()
 		}
 		a.reconcileRefreshedDocuments(result)
 	}
@@ -592,8 +592,8 @@ func (a *App) ensureVaultSession() {
 	}
 	a.workspace.vault = session
 	a.workspace.vaultSnapshot = session.Snapshot()
-	if a.directoryCatalog != nil {
-		a.directoryCatalog.Invalidate()
+	if a.storage.directoryCatalog != nil {
+		a.storage.directoryCatalog.Invalidate()
 	}
 	if a.surfaces.quickOpen != nil {
 		a.surfaces.quickOpen.SetVault(session)

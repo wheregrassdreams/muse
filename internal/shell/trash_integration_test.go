@@ -137,7 +137,7 @@ func TestTrashDropMovesANoteAndClosesItsTab(t *testing.T) {
 	// The watcher is not part of this harness, so report the new file to the
 	// vault the way it would.
 	_ = a.workspace.vault.Refresh(source)
-	a.directoryCatalog.Invalidate()
+	a.storage.directoryCatalog.Invalidate()
 	a.fileTreeState.InvalidateRows()
 	waitSidebarRow(t, tt, "note", true)
 	dragRowToTrash(t, tt, "note")

@@ -191,8 +191,8 @@ func TestThumbnailShots(t *testing.T) {
 	// next frames show exactly the icons the app drew before thumbnails. A
 	// decode that cannot finish would hold the shared decode queue instead.
 	hold := func() {
-		a.thumbnails = thumbnail.NewStore(thumbnail.Options{
-			Files: a.imageLocalFiles,
+		a.storage.thumbnails = thumbnail.NewStore(thumbnail.Options{
+			Files: a.storage.imageFiles,
 			Decode: func(string, int) (image.Image, error) {
 				return nil, errors.New("held")
 			},
@@ -252,7 +252,7 @@ func TestThumbnailShots(t *testing.T) {
 	fallbackDark := shot("thumbs-sidebar-dark-fallback")
 	shot("thumbs-tabs-dark-fallback")
 
-	a.thumbnails = nil
+	a.storage.thumbnails = nil
 	waitThumbs()
 	tt.Frame()
 	shot("thumbs-sidebar-dark")
@@ -264,7 +264,7 @@ func TestThumbnailShots(t *testing.T) {
 	tt.Frame()
 	shot("thumbs-sidebar-light-fallback")
 
-	a.thumbnails = nil
+	a.storage.thumbnails = nil
 	waitThumbs()
 	tt.Frame()
 	shot("thumbs-sidebar-light")
@@ -288,7 +288,7 @@ func TestThumbnailShots(t *testing.T) {
 		tt.Frame()
 		tt.Frame()
 		loading := shot("image-tabs-loading-" + appearance)
-		a.thumbnails = nil
+		a.storage.thumbnails = nil
 		waitThumbs()
 		tt.Frame()
 		switch appearance {

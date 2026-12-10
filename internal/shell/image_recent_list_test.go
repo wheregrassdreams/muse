@@ -39,7 +39,7 @@ func TestTheRecentListShowsAnOpenedPicture(t *testing.T) {
 	// The decision must be whole: the picture is recorded and the same recent
 	// list shows it. It is not stored and then hidden.
 	recorded := false
-	for _, entry := range a.recentItems.Entries() {
+	for _, entry := range a.storage.recents.Entries() {
 		recorded = recorded || entry.Path == picture
 	}
 	if !recorded {

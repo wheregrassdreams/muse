@@ -34,10 +34,10 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
 	surface := a.imageSurfaceOptions()
-	surface.LocalFiles = a.imageLocalFiles
+	surface.LocalFiles = a.storage.imageFiles
 	var content *imagepageui.Content
 	surface.OnClose = func() { a.releasePaneImage(request.PaneID, content) }
-	content, hasImage := imagepageui.NewContent(request.Path, a.imageCacheStore, surface)
+	content, hasImage := imagepageui.NewContent(request.Path, a.storage.imageCache, surface)
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})

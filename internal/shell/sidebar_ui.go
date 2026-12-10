@@ -327,7 +327,7 @@ func (a *App) toggleSidebarFolder(relative string) {
 // vocabulary of its rows.
 func (a *App) catalogChildren(directory string) []explorer.CatalogEntry {
 	useCases := a.vaultFileUseCases()
-	entries := useCases.CatalogChildren(a.workspace.vault, a.directoryCatalog, directory, files.CatalogVersion{
+	entries := useCases.CatalogChildren(a.workspace.vault, a.storage.directoryCatalog, directory, files.CatalogVersion{
 		Ready: a.workspace.vaultSnapshot.CatalogReady, Revision: a.workspace.vaultSnapshot.FilesRevision,
 	})
 	result := make([]explorer.CatalogEntry, len(entries))
@@ -372,10 +372,10 @@ func (a *App) absoluteVaultPath(relative string) (string, bool) {
 // through that session's own source and an unopened note through the vault
 // store. No caller decides between the two.
 func (a *App) noteProperties() *files.NoteProperties {
-	if a.noteProps == nil && a.fileOperations != nil {
-		a.noteProps = files.NewNoteProperties(a.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
+	if a.storage.noteProps == nil && a.storage.fileOperations != nil {
+		a.storage.noteProps = files.NewNoteProperties(a.storage.fileOperations, notePropertiesSessions(a.metadataEditorsFor))
 	}
-	return a.noteProps
+	return a.storage.noteProps
 }
 
 type notePropertiesSessions func(string) []documentsave.MetadataSource

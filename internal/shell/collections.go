@@ -67,10 +67,10 @@ func (a *App) refreshLibrary() {
 // "Recent"). Pictures are recent documents too, but they are shown by the
 // search pane's recent list rather than projected as note cards here.
 func (a *App) libraryRecentPaths() []string {
-	if a == nil || a.recentItems == nil {
+	if a == nil || a.storage.recents == nil {
 		return nil
 	}
-	entries := a.recentItems.LiveNotes(a.root, 8)
+	entries := a.storage.recents.LiveNotes(a.root, 8)
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		if relative, ok := a.vaultRelativePath(entry.Path); ok {
@@ -81,10 +81,10 @@ func (a *App) libraryRecentPaths() []string {
 }
 
 func (a *App) markRecent(path string) {
-	if a == nil || a.recentItems == nil || strings.TrimSpace(path) == "" {
+	if a == nil || a.storage.recents == nil || strings.TrimSpace(path) == "" {
 		return
 	}
-	_ = a.recentItems.Add(path, false)
+	_ = a.storage.recents.Add(path, false)
 }
 
 // selectCollection is the navigation entry point for the collection-first
@@ -388,7 +388,7 @@ func (a *App) previewOptions(note library.Note) markdownui.Options {
 	}
 	return markdownui.Options{
 		BodyFontSize: 11.5, Padding: 0.01, BaseDir: base, AssetRoot: a.root,
-		ImageCacheStore: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+		ImageCacheStore: a.storage.imageCache, LocalFiles: a.storage.imageFiles,
 		ResolveImage: a.resolveVaultImage, OnAsync: a.invalidate,
 	}
 }
