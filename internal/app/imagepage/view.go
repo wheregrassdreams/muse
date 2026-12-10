@@ -1,8 +1,8 @@
-// Package imagedocument renders a read-only media document: the page says what
-// the document is, and a click on the picture hands the close look to the
-// image preview overlay. Zoom, pan and fit are the overlay's job, not the
-// page's.
-package imagedocument
+// Package imagepage renders an image as a read-only page in a workspace tab:
+// the page says what the document is, and a click on the picture hands the
+// close look to the imagepreview overlay. Zoom, pan and fit are the overlay's
+// job, not the page's.
+package imagepage
 
 import (
 	"github.com/egoist/mygo/ui"

@@ -1,8 +1,9 @@
-// Package tablepreview renders one Markdown table in the shared full-window
-// viewer: an opaque paper plate under the transparent table, a read-only
-// grid whose cells keep their inline Markdown styling, and text selection
-// whose copy is the displayed plain text as tab-separated cells and
-// newline-separated rows.
+// Package tablepreview hosts the table feature's preview. It renders one
+// Markdown table through the generic full-window shell in
+// internal/ui/preview/viewer: an opaque paper plate under the transparent
+// table, a read-only grid whose cells keep their inline Markdown styling, and
+// text selection whose copy is the displayed plain text as tab-separated cells
+// and newline-separated rows.
 //
 // It owns no editor state. The editor hands it a detached Snapshot through
 // Options.OnTablePreview; the app hosts it behind hosting.ModalOverlay, and

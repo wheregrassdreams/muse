@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	imagedocumentui "github.com/wheregrassdreams/tarn/internal/app/imagedocument"
+	imagepageui "github.com/wheregrassdreams/tarn/internal/app/imagepage"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -22,7 +22,7 @@ import (
 // surface cannot release the one that replaced it.
 type paneImage struct {
 	path    string
-	content *imagedocumentui.Content
+	content *imagepageui.Content
 }
 
 // openImagePane creates the image document surface for one workspace pane.
@@ -35,9 +35,9 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	}
 	surface := a.imageSurfaceOptions()
 	surface.LocalFiles = a.imageLocalFiles
-	var content *imagedocumentui.Content
+	var content *imagepageui.Content
 	surface.OnClose = func() { a.releasePaneImage(request.PaneID, content) }
-	content, hasImage := imagedocumentui.NewContent(request.Path, a.imageCacheStore, surface)
+	content, hasImage := imagepageui.NewContent(request.Path, a.imageCacheStore, surface)
 	handle, err := a.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
@@ -63,7 +63,7 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 // releasePaneImage forgets one pane's image surface when it closes. The
 // identity check keeps a replaced surface from releasing its successor, which
 // the window host opens before it closes the old content.
-func (a *App) releasePaneImage(pane workspace.PaneID, content *imagedocumentui.Content) {
+func (a *App) releasePaneImage(pane workspace.PaneID, content *imagepageui.Content) {
 	if a == nil || a.imagePanes == nil {
 		return
 	}
@@ -106,8 +106,8 @@ func (a *App) selectImageDocument(path string) {
 // imageSurfaceOptions is the surface the media document draws in either home:
 // the focused-pane viewer and a media tab share the header, metadata line,
 // backlinks, preview and copy actions, so only the placement differs.
-func (a *App) imageSurfaceOptions() imagedocumentui.SurfaceOptions {
-	return imagedocumentui.SurfaceOptions{
+func (a *App) imageSurfaceOptions() imagepageui.SurfaceOptions {
+	return imagepageui.SurfaceOptions{
 		Header:       func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
 		HeaderHeight: func(c *ui.Context) float32 { return a.headerH(c) },
 		HeaderFloats: func() bool { return a.flat },

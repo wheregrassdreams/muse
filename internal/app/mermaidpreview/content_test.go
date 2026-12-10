@@ -1,4 +1,4 @@
-package app
+package mermaidpreview
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 
 func TestNewContentSnapshotsDiagramLabels(t *testing.T) {
 	model := diagrams.Result{Width: 20, Height: 10, Shapes: "<svg/>", Labels: []diagrams.Label{{Text: "before"}}}
-	content := NewMermaidContent("flowchart TD", model, nil)
+	content := NewContent("flowchart TD", model, nil)
 	model.Labels[0].Text = "mutated"
 	if got := content.model.Labels[0].Text; got != "before" {
 		t.Fatalf("surface retained caller label storage: %q", got)

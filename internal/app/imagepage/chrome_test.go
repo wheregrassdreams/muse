@@ -1,4 +1,4 @@
-package imagedocument
+package imagepage
 
 // The media page wears the page chrome a note page wears: the note's metadata
 // component on the page column and line, the same page top, and the same page

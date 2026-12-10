@@ -2,7 +2,7 @@ package app
 
 // The image page's chrome is the note page's chrome: its metadata line stands
 // on the note's column and line, and its controls end on the document header's
-// column. These are the integration checks; the imagedocument package pins the
+// column. These are the integration checks; the imagepage package pins the
 // component and the control geometry.
 
 import (

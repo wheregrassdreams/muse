@@ -15,7 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/app/imagedocument"
+	"github.com/wheregrassdreams/tarn/internal/app/imagepage"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
@@ -89,7 +89,7 @@ func isImageContent(t *testing.T, a *App, pane workspace.PaneID) bool {
 	}
 	isImage := false
 	err := a.windows.WithContent(handle, func(content hostingui.Content) error {
-		_, isImage = content.(*imagedocument.Content)
+		_, isImage = content.(*imagepage.Content)
 		return nil
 	})
 	if err != nil {

@@ -1,3 +1,7 @@
+// Package imagepreview hosts the image feature's full-screen preview. The
+// feature owns the picture's view state and implements hosting.Content; the
+// generic shell — scrim, chrome, gestures, fades and clipping — is
+// internal/ui/preview/viewer.
 package imagepreview
 
 import (

@@ -1,4 +1,4 @@
-package imagedocument
+package imagepage
 
 import (
 	"github.com/egoist/mygo/ui"

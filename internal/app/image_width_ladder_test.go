@@ -26,7 +26,7 @@ import (
 //	link image hover           280 DIP  (app.go linkPreviewPorts)
 //	tab hover preview          285 DIP  (tabPreviewCardWidth)
 //	editor page                696 DIP  (theme.PageColumn)
-//	image document             696 DIP  (the page tier, imagedocument.Open)
+//	image document             696 DIP  (the page tier, imagepage.Open)
 //	preview overlay            1432 DIP (window less preview.FitScale's 80)
 //
 // Before the ladder every surface handed its own device pixels to the loader:

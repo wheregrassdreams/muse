@@ -37,10 +37,11 @@ import (
 	dialogsui "github.com/wheregrassdreams/tarn/internal/app/dialogs/export"
 	filedialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/files"
 	explorer "github.com/wheregrassdreams/tarn/internal/app/explorer"
-	imagedocumentui "github.com/wheregrassdreams/tarn/internal/app/imagedocument"
+	imagepageui "github.com/wheregrassdreams/tarn/internal/app/imagepage"
 	imagepreviewui "github.com/wheregrassdreams/tarn/internal/app/imagepreview"
 	library "github.com/wheregrassdreams/tarn/internal/app/library"
 	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/app/mermaidpreview"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/app/naviconpicker"
 	outlineui "github.com/wheregrassdreams/tarn/internal/app/outline"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
@@ -175,7 +176,7 @@ type App struct {
 	// imageDocument is the focused-pane viewer an external caller can still
 	// ask for (the assistant's "open this image" effect). An image note opened
 	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
-	imageDocument *imagedocumentui.Controller
+	imageDocument *imagepageui.Controller
 	imagePanes    map[workspace.PaneID]*paneImage
 	// mediaSizes caches a media document's intrinsic size by path. The
 	// properties sheet asks once per frame while it is open; a header read per
@@ -2308,8 +2309,8 @@ func (a *App) quickOpenOpen() bool {
 	return a != nil && a.quickOpen != nil && a.quickOpen.IsOpen()
 }
 
-func newImageDocumentController(a *App) *imagedocumentui.Controller {
-	return imagedocumentui.NewController(imagedocumentui.Ports{
+func newImageDocumentController(a *App) *imagepageui.Controller {
+	return imagepageui.NewController(imagepageui.Ports{
 		Host: a.windows,
 		Placement: func() hostingui.Placement {
 			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
@@ -3170,7 +3171,7 @@ func (a *App) openMermaidPreview(source string, result diagrams.Result) {
 		_ = a.windows.Close(a.mermaidPreviewHandle)
 		a.mermaidPreviewHandle = hostingui.Handle{}
 	}
-	content := NewMermaidContent(source, result, func() {
+	content := mermaidpreview.NewContent(source, result, func() {
 		a.mermaidPreviewHandle = hostingui.Handle{}
 		a.invalidate()
 	})
