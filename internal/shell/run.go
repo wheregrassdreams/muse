@@ -49,11 +49,11 @@ func Run(deps Dependencies) error {
 			commands := a.noteEditor()
 			return commands != nil && commands.Snapshot().Dirty
 		},
-		IsBusy: func() bool { return a.busy },
+		IsBusy: func() bool { return a.statusLine.busy },
 		CloseDecision: func() shellui.CloseDecision {
 			commands := a.noteEditor()
 			dirty := commands != nil && commands.Snapshot().Dirty
-			return closeGate.Request(dirty, a.busy)
+			return closeGate.Request(dirty, a.statusLine.busy)
 		},
 		CompleteClose: closeGate.Finish,
 		SaveBeforeClose: func() error {

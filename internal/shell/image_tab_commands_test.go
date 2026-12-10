@@ -133,10 +133,10 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	}
 
 	// The keyboard path that remains is silent: no workflow failure notice.
-	a.status = ""
+	a.statusLine.text = ""
 	a.save()
-	if a.status != "" {
-		t.Fatalf("Cmd+S on an image tab reported %q", a.status)
+	if a.statusLine.text != "" {
+		t.Fatalf("Cmd+S on an image tab reported %q", a.statusLine.text)
 	}
 
 	// New is not a note-only command: from a picture tab it opens a note tab

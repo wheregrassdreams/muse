@@ -23,10 +23,10 @@ func (r *workspacePersistTestRepository) Save(workspace.State) error     { retur
 // no repository, and that expected absence must not reach the status line.
 func TestWorkspacePersistIgnoresUnavailable(t *testing.T) {
 	a := New()
-	a.status = "unchanged"
+	a.statusLine.text = "unchanged"
 	a.persistWorkspace(a.workspaceState)
-	if a.status != "unchanged" {
-		t.Fatalf("ErrUnavailable was shown: %q", a.status)
+	if a.statusLine.text != "unchanged" {
+		t.Fatalf("ErrUnavailable was shown: %q", a.statusLine.text)
 	}
 }
 
@@ -36,16 +36,16 @@ func TestWorkspacePersistReportsRealErrorOnce(t *testing.T) {
 	a := New()
 	boom := errors.New("workspace disk is full")
 	a.workspaceRestorer = workspace.NewRestorer(&workspacePersistTestRepository{err: boom}, nil)
-	a.status = ""
+	a.statusLine.text = ""
 
 	a.persistWorkspace(a.workspaceState)
-	if a.status != boom.Error() {
-		t.Fatalf("status = %q, want %q", a.status, boom.Error())
+	if a.statusLine.text != boom.Error() {
+		t.Fatalf("status = %q, want %q", a.statusLine.text, boom.Error())
 	}
 
-	a.statusAt = time.Time{}
+	a.statusLine.at = time.Time{}
 	a.persistWorkspace(a.workspaceState)
-	if !a.statusAt.IsZero() {
+	if !a.statusLine.at.IsZero() {
 		t.Fatal("the same workspace error was notified twice in a row")
 	}
 }
@@ -71,11 +71,11 @@ func TestTabOperationReportsWorkspacePersistFailure(t *testing.T) {
 		t.Fatalf("create background tab: %v", err)
 	}
 	a.workspaceState = a.workspaceSession.Snapshot()
-	a.status = ""
+	a.statusLine.text = ""
 
 	a.closeTab(tabID)
-	if a.status != boom.Error() {
-		t.Fatalf("status after closing a tab = %q, want %q", a.status, boom.Error())
+	if a.statusLine.text != boom.Error() {
+		t.Fatalf("status after closing a tab = %q, want %q", a.statusLine.text, boom.Error())
 	}
 }
 

@@ -399,8 +399,8 @@ func TestSettingsPersistenceFailureIsVisible(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", badConfigDir)
 	a := newConfigTestApp()
 	a.setAIEnabled(true)
-	if !strings.Contains(a.status, "保存设置失败") {
-		t.Fatalf("status = %q, want visible preference write error", a.status)
+	if !strings.Contains(a.statusLine.text, "保存设置失败") {
+		t.Fatalf("status = %q, want visible preference write error", a.statusLine.text)
 	}
 }
 

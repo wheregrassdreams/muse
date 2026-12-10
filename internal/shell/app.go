@@ -258,12 +258,8 @@ type App struct {
 
 	// outline rows
 
-	// status line
-	status   string
-	statusAt time.Time
-
-	// blocking dialog guard: one native dialog at a time, never on the UI thread
-	busy bool
+	// status line and blocking-dialog guard
+	statusLine statusLine
 
 	// inline rename dialog
 }
@@ -438,7 +434,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 	})
 	a.fileDialogs = filedialogs.NewHost(filedialogs.Ports{
-		Busy: func() bool { return a.busy },
+		Busy: func() bool { return a.statusLine.busy },
 		Choose: func(_ context.Context, request filedialogs.Request) ([]string, error) {
 			options := mygo.OpenDialogOptions{Parent: a.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
 			if request.Kind == filedialogs.SelectFile && request.FilterName != "" {
@@ -456,12 +452,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		Start: func() {
 			// Dialog actions already run on the UI callback path; re-entering
 			// onMain here deadlocks headless serialization during App.View.
-			a.busy = true
+			a.statusLine.busy = true
 			a.invalidate()
 		},
 		Finish: func(callback func()) {
 			a.onMain(func() {
-				a.busy = false
+				a.statusLine.busy = false
 				if callback != nil {
 					callback()
 				}
@@ -485,7 +481,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.agentWorkspaceSubscription = a.agentWorkspaceEvents.Subscribe(a.handleAgentWorkspaceMutation)
 	a.assistant = newAssistantHost(a)
 	a.exportHost = dialogsui.NewExportHost(dialogsui.ExportPorts{
-		Busy:              func() bool { return a.busy },
+		Busy:              func() bool { return a.statusLine.busy },
 		ImageDocumentOpen: a.imageDocumentOpen,
 		Document: func() dialogsui.ExportDocument {
 			path, source := a.documentPath(), a.documentSource()
@@ -522,12 +518,12 @@ func NewWithDependencies(deps Dependencies) *App {
 			return a.documents.exportWriter.WriteExport(ctx, path, data)
 		},
 		StartBusy: func() {
-			a.busy = true
+			a.statusLine.busy = true
 			a.invalidate()
 		},
 		Finish: func(callback func()) {
 			a.onMain(func() {
-				a.busy = false
+				a.statusLine.busy = false
 				if callback != nil {
 					callback()
 				}
@@ -1627,8 +1623,8 @@ func (a *App) notice(message string) {
 	if a == nil || message == "" {
 		return
 	}
-	a.status = message
-	a.statusAt = time.Now()
+	a.statusLine.text = message
+	a.statusLine.at = time.Now()
 	a.invalidate()
 }
 
@@ -3040,7 +3036,14 @@ func (a *App) tablePreviewOpen() bool {
 
 // persistWorkspace records state, ignoring the expected ErrUnavailable and showing other errors once.
 func (a *App) persistWorkspace(state workspace.State) {
-	if err := a.workspaceRestorer.Persist(state); err != nil && !errors.Is(err, workspace.ErrUnavailable) && err.Error() != a.status {
+	if err := a.workspaceRestorer.Persist(state); err != nil && !errors.Is(err, workspace.ErrUnavailable) && err.Error() != a.statusLine.text {
 		a.notice(err.Error())
 	}
+}
+
+
+type statusLine struct {
+	text string
+	at   time.Time
+	busy bool
 }

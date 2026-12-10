@@ -44,7 +44,7 @@ func TestOpenFileDialogReturnsImmediately(t *testing.T) {
 	if a.documentPath() != file {
 		t.Fatalf("path = %q, want %q", a.documentPath(), file)
 	}
-	if a.busy {
+	if a.statusLine.busy {
 		t.Fatal("busy stayed set")
 	}
 }
@@ -72,13 +72,13 @@ func TestOpenFolderDialogReturnsImmediately(t *testing.T) {
 		t.Fatal("openFolderDialog blocked")
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && (a.root != dir || a.busy) {
+	for time.Now().Before(deadline) && (a.root != dir || a.statusLine.busy) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if a.root != dir {
 		t.Fatalf("root = %q, want %q", a.root, dir)
 	}
-	if a.busy {
+	if a.statusLine.busy {
 		t.Fatal("busy stayed set")
 	}
 }
@@ -122,10 +122,10 @@ func TestFilesEmptyStateOpensFileOrFolderFromOneButton(t *testing.T) {
 		t.Fatalf("choose folder: %v", err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && (a.root != dir || a.busy) {
+	for time.Now().Before(deadline) && (a.root != dir || a.statusLine.busy) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.root != dir || a.busy {
-		t.Fatalf("root = %q busy=%v, want %q", a.root, a.busy, dir)
+	if a.root != dir || a.statusLine.busy {
+		t.Fatalf("root = %q busy=%v, want %q", a.root, a.statusLine.busy, dir)
 	}
 }

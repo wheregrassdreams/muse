@@ -926,7 +926,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		PanelWidth: a.panelState.panelW, HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
 		HasNext:       a.activeHistory() != nil && a.activeHistory().CanMove(1),
-		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.status,
+		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.statusLine.text,
 		Dirty: snapshot.Dirty, Properties: a.propertiesPanel != nil && a.propertiesPanel.Enabled(),
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
 		InfoItems: items, HasFile: path != "",

@@ -348,8 +348,8 @@ func TestTypeRenameEverywhereRefusesDirtyOpenNote(t *testing.T) {
 
 	openTypeRenameDialog(t, a, "type:project")
 	a.confirmTypeRenameEverywhere("Travail")
-	if !strings.Contains(a.status, i18n.TypeRenameEverywhereDirtyOpenNote("alpha.md")) {
-		t.Fatalf("notice = %q, want the dirty-open-note refusal", a.status)
+	if !strings.Contains(a.statusLine.text, i18n.TypeRenameEverywhereDirtyOpenNote("alpha.md")) {
+		t.Fatalf("notice = %q, want the dirty-open-note refusal", a.statusLine.text)
 	}
 	if got := readFileString(t, alpha); got != before {
 		t.Fatalf("a refused rename wrote the note:\n%s", got)
@@ -655,8 +655,8 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 	if a.noteEditor().Snapshot().Dirty {
 		t.Fatal("the reloaded note kept a dirty marker")
 	}
-	if !strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
-		t.Fatalf("notice = %q, want the rolled-back recovery", a.status)
+	if !strings.Contains(a.statusLine.text, i18n.TypeRenameRecoveryRolledBack(1)) {
+		t.Fatalf("notice = %q, want the rolled-back recovery", a.statusLine.text)
 	}
 	waitDocument(t, tt, func() bool {
 		_, old := a.library.snapshot.Collection("type:project")
@@ -704,8 +704,8 @@ func TestTypeRenameRecoveryCompletesAPendingRegistryMove(t *testing.T) {
 	})
 
 	waitRecoveryFinished(t, tt, a)
-	if !strings.Contains(a.status, i18n.TypeRenameRecoveryCompleted(1)) {
-		t.Fatalf("notice = %q, want the completed recovery", a.status)
+	if !strings.Contains(a.statusLine.text, i18n.TypeRenameRecoveryCompleted(1)) {
+		t.Fatalf("notice = %q, want the completed recovery", a.statusLine.text)
 	}
 	for rel, source := range notes {
 		if got := readFileString(t, filepath.Join(root, filepath.FromSlash(rel))); got != renamedRecoveryNote(source) {
@@ -814,13 +814,13 @@ func TestTypeRenameRecoveryPaintsWhileTheJournalIsUnresolved(t *testing.T) {
 	if len(tt.Texts()) == 0 {
 		t.Fatal("the frame painted nothing while recovery ran")
 	}
-	if strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
-		t.Fatalf("the notice arrived before recovery finished: %q", a.status)
+	if strings.Contains(a.statusLine.text, i18n.TypeRenameRecoveryRolledBack(1)) {
+		t.Fatalf("the notice arrived before recovery finished: %q", a.statusLine.text)
 	}
 	close(release)
 	waitRecoveryFinished(t, tt, a)
-	if !strings.Contains(a.status, i18n.TypeRenameRecoveryRolledBack(1)) {
-		t.Fatalf("notice = %q, want the rolled-back recovery", a.status)
+	if !strings.Contains(a.statusLine.text, i18n.TypeRenameRecoveryRolledBack(1)) {
+		t.Fatalf("notice = %q, want the rolled-back recovery", a.statusLine.text)
 	}
 }
 
@@ -847,8 +847,8 @@ func TestTypeRenameRecoveryConflictLeavesTheJournalOpen(t *testing.T) {
 		t.Fatalf("journal = %q (%q), want a non-terminal failure", journal.State, journal.Error)
 	}
 	want := i18n.TypeRenameRecoveryJournalFailed(recoveryJournalID, journal.Error)
-	if a.status != want {
-		t.Fatalf("notice = %q, want %q", a.status, want)
+	if a.statusLine.text != want {
+		t.Fatalf("notice = %q, want %q", a.statusLine.text, want)
 	}
 	if got := readFileString(t, filepath.Join(root, "beta.md")); got != external {
 		t.Fatalf("the file edited outside was overwritten:\n%s", got)

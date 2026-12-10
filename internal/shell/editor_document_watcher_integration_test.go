@@ -93,8 +93,8 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
 		t.Fatalf("Muse's in-flight save was surfaced as an external conflict: state=%+v", a.noteEditor().PersistenceState())
 	}
-	if a.status != "sentinel" {
-		t.Fatalf("Muse's in-flight save emitted an external-change notice: %q", a.status)
+	if a.statusLine.text != "sentinel" {
+		t.Fatalf("Muse's in-flight save emitted an external-change notice: %q", a.statusLine.text)
 	}
 
 	blocking.unblock()
