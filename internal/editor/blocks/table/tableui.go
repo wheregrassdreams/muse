@@ -227,10 +227,10 @@ type Frame struct {
 // DragPreview is the value-only presentation of an active handle drag. The
 // editor host owns the session and revision checks; tableui only paints it.
 type DragPreview struct {
-	// Ghost is the carried band's own pixels, taken once by the host, and the
+	// DragImage is the carried band's own pixels, taken once by the host, and the
 	// size they show at. It rides beside the pointer, as a block drag's does.
-	Ghost          *ui.Canvas
-	GhostW, GhostH float32
+	DragImage          *ui.Canvas
+	DragW, DragH float32
 	LineStart      int
 	Axis           tablemodel.Axis
 	First, Last    int

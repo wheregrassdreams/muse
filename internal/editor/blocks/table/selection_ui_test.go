@@ -202,7 +202,7 @@ func bandGhostOrigin(viewport ui.Rect, pointer Point, item Table, drag DragPrevi
 		grabX, grabY = dx, dy
 	}
 	p := dragghost.ToWin(dragghost.DocPoint{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y}, scrollY)
-	box := dragghost.Carried{Box: ui.Rect{W: drag.GhostW, H: drag.GhostH}}.
+	box := dragghost.Carried{Box: ui.Rect{W: drag.DragW, H: drag.DragH}}.
 		Place(p, dragghost.Point{X: -grabX, Y: -grabY}, viewport, dragghost.PolicyFor(dragghost.TableBand))
 	return box.X, box.Y
 }
@@ -296,7 +296,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	// fits-clamp used to pin at 246.88.
 	tall := DragPreview{
 		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
-		GhostW: 273.33, GhostH: 445.12, StartX: 140, StartY: 40, Moving: true,
+		DragW: 273.33, DragH: 445.12, StartX: 140, StartY: 40, Moving: true,
 	}
 	for _, tc := range []struct {
 		name              string
@@ -313,14 +313,14 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 			// grabY is 0: the press was at the band's top edge.
 			if math.Abs(float64(gy-tc.pointerY)) > 0.5 {
 				t.Fatalf("tall column ghost gy = %v, want the pointer's window y %v (scroll %v); the old clamp said %v",
-					gy, tc.pointerY, tc.scrollY, viewport.Y+viewport.H-tall.GhostH-8)
+					gy, tc.pointerY, tc.scrollY, viewport.Y+viewport.H-tall.DragH-8)
 			}
 			if gx != 300 {
 				t.Fatalf("tall column ghost gx = %v, want 300", gx)
 			}
-			if gy+tall.GhostH <= viewport.Y+viewport.H {
+			if gy+tall.DragH <= viewport.Y+viewport.H {
 				t.Fatalf("tall column ghost bottom = %v, want it allowed past the viewport bottom %v",
-					gy+tall.GhostH, viewport.Y+viewport.H)
+					gy+tall.DragH, viewport.Y+viewport.H)
 			}
 		})
 	}
@@ -329,7 +329,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	// pulled it up to 589.28 so its bottom stayed in the viewport.
 	small := DragPreview{
 		LineStart: 3, Axis: tablemodel.Columns, First: 0, Last: 0,
-		GhostW: 100, GhostH: 102.72, StartX: 140, StartY: 40, Moving: true,
+		DragW: 100, DragH: 102.72, StartX: 140, StartY: 40, Moving: true,
 	}
 	gx, gy := bandGhostOrigin(viewport, Point{X: 300, Y: 600}, item, small, 0)
 	if math.Abs(float64(gy-600)) > 0.5 || gx != 300 {
@@ -340,7 +340,7 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	// pointer instead of sitting at the viewport's left edge.
 	row := DragPreview{
 		LineStart: 3, Axis: tablemodel.Rows, First: 0, Last: 0,
-		GhostW: 900, GhostH: 40, StartX: 40, StartY: 80, Moving: true,
+		DragW: 900, DragH: 40, StartX: 40, StartY: 80, Moving: true,
 	}
 	gx, gy = bandGhostOrigin(viewport, Point{X: 700, Y: 250}, item, row, 0)
 	if gx != 800 {
@@ -349,8 +349,8 @@ func TestDraggedGhostOriginFollowsThePointerAtEveryBandSize(t *testing.T) {
 	if math.Abs(float64(gy-210)) > 0.5 {
 		t.Fatalf("wide row ghost gy = %v, want the pointer's 250 less its grab y 40", gy)
 	}
-	if gx+row.GhostW <= viewport.X+viewport.W {
+	if gx+row.DragW <= viewport.X+viewport.W {
 		t.Fatalf("wide row ghost right = %v, want it allowed past the viewport right %v",
-			gx+row.GhostW, viewport.X+viewport.W)
+			gx+row.DragW, viewport.X+viewport.W)
 	}
 }

@@ -267,16 +267,16 @@ func (c Component) paintHandleDrag(ctx *ui.Context, viewport ui.Rect, pointer Po
 		// does: the pixels are the host's, the place is the framework's. The
 		// pointer arrives in document space, so it passes through ToWin — the
 		// scroll comes off there and nowhere else — and Place owns the grab.
-		if drag.Ghost != nil && drag.GhostW > 0 && drag.GhostH > 0 {
+		if drag.DragImage != nil && drag.DragW > 0 && drag.DragH > 0 {
 			grabX, grabY := handleGhostOffsetX, handleGhostOffsetY
 			if dx, dy, ok := dragGrabOffset(item, drag); ok {
 				grabX, grabY = dx, dy
 			}
 			p := dragghost.ToWin(dragghost.DocPoint{X: viewport.X + pointer.X, Y: viewport.Y + pointer.Y}, scrollY)
-			carried := dragghost.Carried{Box: ui.Rect{W: drag.GhostW, H: drag.GhostH}, Raster: drag.Ghost}
+			carried := dragghost.Carried{Box: ui.Rect{W: drag.DragW, H: drag.DragH}, Raster: drag.DragImage}
 			box := carried.Place(p, dragghost.Point{X: -grabX, Y: -grabY}, viewport,
 				dragghost.PolicyFor(dragghost.TableBand))
-			ghost, gw, gh := drag.Ghost, box.W, box.H
+			ghost, gw, gh := drag.DragImage, box.W, box.H
 			zlayers.Build(ctx, zlayers.BlockDecoration, func() {
 				ui.Box(ctx.Key(tableGhostKey{scopeID, item.LineStart})).Absolute().Left(box.X).Top(box.Y).
 					Width(gw).Height(gh).Opacity(handleGhostAlpha).IgnoreInput(true).
