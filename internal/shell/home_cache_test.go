@@ -25,7 +25,7 @@ func overviewApp(t *testing.T) *App {
 	}
 	a.activeCollection = library.IDAll
 	a.libraryFilesRevision, a.libraryIndexRevision = 7, 11
-	a.homeMode = int(vaulthome.Grid)
+	a.home.mode = int(vaulthome.Grid)
 	return a
 }
 
@@ -51,7 +51,7 @@ func TestOverviewCardsAreCachedByRevision(t *testing.T) {
 		t.Fatal("the frame did not reuse the card slice")
 	}
 
-	a.homeSearch = "alpha"
+	a.home.search = "alpha"
 	filtered, count3, revision3 := a.homeCardList()
 	if revision3 == revision {
 		t.Fatal("a search did not change the card revision")
@@ -65,17 +65,17 @@ func TestOverviewCardsAreCachedByRevision(t *testing.T) {
 
 	// A growing query narrows the previous result; a broken one starts from
 	// the whole collection again.
-	a.homeSearch = "alph"
+	a.home.search = "alph"
 	if _, count5, _ := a.homeCardList(); count5 != 2 {
-		t.Fatalf("prefix %q matched %d notes, want 2", a.homeSearch, count5)
+		t.Fatalf("prefix %q matched %d notes, want 2", a.home.search, count5)
 	}
-	a.homeSearch = "alphab"
+	a.home.search = "alphab"
 	if _, count6, _ := a.homeCardList(); count6 != 0 {
-		t.Fatalf("prefix %q matched %d notes, want 0", a.homeSearch, count6)
+		t.Fatalf("prefix %q matched %d notes, want 0", a.home.search, count6)
 	}
 
 	// A new vault revision re-projects even with the same query.
-	a.homeSearch = ""
+	a.home.search = ""
 	_, _, before := a.homeCardList()
 	a.libraryIndexRevision++
 	if _, _, after := a.homeCardList(); after == before {
@@ -88,7 +88,7 @@ func TestOverviewCardsAreCachedByRevision(t *testing.T) {
 // scans for itself.
 func TestOverviewSearchFilterIsCached(t *testing.T) {
 	a := overviewApp(t)
-	a.homeSearch = "alpha"
+	a.home.search = "alpha"
 	first := a.activeCollectionNotes()
 	if len(first) != 2 {
 		t.Fatalf("search matched %d notes, want 2", len(first))
@@ -96,12 +96,12 @@ func TestOverviewSearchFilterIsCached(t *testing.T) {
 	if second := a.activeCollectionNotes(); len(second) != len(first) || &second[0] != &first[0] {
 		t.Fatal("the same query rescanned the collection")
 	}
-	a.homeSearch = "three"
+	a.home.search = "three"
 	third := a.activeCollectionNotes()
 	if len(third) != 1 || third[0].Path != "c.md" {
 		t.Fatalf("new query matched %+v", third)
 	}
-	a.homeSearch = "  ALPHA "
+	a.home.search = "  ALPHA "
 	if fourth := a.activeCollectionNotes(); len(fourth) != 2 {
 		t.Fatalf("the query's case or padding changed the match: %+v", fourth)
 	}

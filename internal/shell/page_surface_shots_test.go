@@ -67,7 +67,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		tt := ui.NewTester(a.View, 800, 600)
 		tt.Frame()
 		a.activeCollection = ""
-		a.homeVisible = true
+		a.home.visible = true
 		return a
 	case "vault-empty-collection":
 		a, _ := pageSurfaceVault(t, "vault-empty-collection", nil)
@@ -123,8 +123,8 @@ func pageSurfaceState(t *testing.T, which string) *App {
 			t.Fatalf("clicking the collection row: %v", err)
 		}
 		tt.Frame()
-		if !a.homeVisible {
-			t.Fatal("the collection click did not set homeVisible")
+		if !a.home.visible {
+			t.Fatal("the collection click did not set home.visible")
 		}
 		return a
 	}
@@ -200,7 +200,7 @@ func pageSurfaceVault(t *testing.T, name string, notes map[string]string) (*App,
 	}
 	a := newFileTreeTestApp(t, root)
 	pageSurfaceImageDeps(t, a)
-	a.homeVisible = true
+	a.home.visible = true
 	a.activeCollection = library.IDAll
 	return a, root
 }

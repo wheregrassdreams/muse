@@ -34,10 +34,10 @@ func homeCanvasFixture(t *testing.T) (*App, *ui.Tester, *[]paneFrame) {
 	frames := &[]paneFrame{}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.View(c)
-		if a.homeVisible {
+		if a.home.visible {
 			*frames = append(*frames, paneFrame{
 				paneX: a.panelState.paneRect.X, paneW: a.panelState.paneRect.W,
-				panelW: a.panelState.panelW, cardW: a.homeGrid.CardWidth(),
+				panelW: a.panelState.panelW, cardW: a.home.grid.CardWidth(),
 			})
 		}
 	}, 1200, 800)
@@ -85,7 +85,7 @@ func assertPaneSized(t *testing.T, step string, frames []paneFrame) {
 // painted, on the first frame and after — never across the window.
 func TestHomeCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 	a, tt, frames := homeCanvasFixture(t)
-	if a.homeVisible {
+	if a.home.visible {
 		t.Fatal("the fixture must open on a note")
 	}
 	*frames = nil
@@ -136,7 +136,7 @@ func TestHomeCanvasStaysPaneSizedAcrossATabLoop(t *testing.T) {
 		tt.ClickAt(tab.X+10, tab.Y+tab.H/2)
 		tt.Frame()
 		tt.Frame()
-		if a.homeVisible {
+		if a.home.visible {
 			t.Fatalf("round %d: clicking the tab left the overview up", round)
 		}
 	}

@@ -141,12 +141,12 @@ func (a *App) startupFromEnvironment() {
 		a.openNoteInTab(path)
 	}
 	if os.Getenv("TARN_HOME") == "1" {
-		a.homeVisible = true
+		a.home.visible = true
 	}
 	if name := os.Getenv("TARN_COLLECTION"); name != "" {
 		// The library snapshot is populated during the first render; set the
 		// target directly so the first home frame opens the requested tab.
-		a.activeCollection, a.homeVisible = name, true
+		a.activeCollection, a.home.visible = name, true
 	}
 	if os.Getenv("TARN_SETTINGS") == "1" && a.settingsPanel != nil {
 		a.settingsPanel.OpenAt(AppearancePage)
@@ -166,7 +166,7 @@ func (a *App) startupFromEnvironment() {
 			for i := 0; i < 10; i++ {
 				time.Sleep(300 * time.Millisecond)
 				mygo.RunOnMain(func() {
-					a.homeScroll.Y = home
+					a.home.scroll.Y = home
 					a.invalidate()
 				})
 			}

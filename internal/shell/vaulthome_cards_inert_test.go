@@ -28,13 +28,13 @@ func TestHomeCardPreviewIsInert(t *testing.T) {
 		t.Fatalf("no Atlas Overview card; texts: %v", tt.Texts())
 	}
 	// A wheel over the preview turns the overview.
-	before := a.homeScroll.Y
+	before := a.home.scroll.Y
 	tt.Move(card.X+card.W/2, card.Y+150)
 	tt.Frame()
 	tt.Wheel(card.X+card.W/2, card.Y+150, 0, 120)
 	tt.Advance(200 * time.Millisecond)
 	tt.Frame()
-	if got := a.homeScroll.Y; got <= before {
+	if got := a.home.scroll.Y; got <= before {
 		t.Fatalf("a wheel over a card scrolled nothing: the page's scroll %v -> %v", before, got)
 	}
 

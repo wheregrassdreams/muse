@@ -30,7 +30,7 @@ func (a *App) loadDoc(src string) {
 		return
 	}
 	_ = commands.Open(document.NewRecord(a.documentPath(), src, document.RevisionOf(src)), 0)
-	a.homeVisible = false
+	a.home.visible = false
 	a.invalidate()
 }
 
@@ -46,7 +46,7 @@ func (a *App) applyOpen(path, src string) {
 		return
 	}
 	_ = commands.Open(document.NewRecord(path, src, document.RevisionOf(src)), 0)
-	a.homeVisible = false
+	a.home.visible = false
 	a.selectedPath = path
 	a.invalidate()
 }
@@ -115,7 +115,7 @@ func newAppWithDocumentPorts(t *testing.T) *App {
 	t.Helper()
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
-	a.homeVisible = false
+	a.home.visible = false
 	return a
 }
 

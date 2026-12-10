@@ -183,7 +183,7 @@ const (
 // dresses it. There is deliberately no second predicate for the chrome to
 // drift away from: the shell reads Page for the layout, and passes that same
 // value to the canvas renderer, which switches on it instead of re-reading
-// homeVisible, root or the image document.
+// home.visible, root or the image document.
 type PageKind uint8
 
 const (

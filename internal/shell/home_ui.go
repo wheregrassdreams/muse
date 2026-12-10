@@ -20,7 +20,7 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 	collection, _ := a.activeCollectionModel()
 	cards, count, revision := a.homeCardList()
 	mode := vaulthome.Grid
-	if a.homeMode == int(vaulthome.List) {
+	if a.home.mode == int(vaulthome.List) {
 		mode = vaulthome.List
 	}
 	// The page is named the way the type's sidebar row is: a renamed type
@@ -39,8 +39,8 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		// instead of measuring its own page, which is zero until the first
 		// frame has been laid out.
 		Width: max(pane.W-2*homePageMargin, 0),
-		Mode:  mode, Search: a.homeSearch, Scroll: &a.homeScroll, ScrollIndicator: &a.homeScrollIndicator,
-		Grid:              &a.homeGrid,
+		Mode:  mode, Search: a.home.search, Scroll: &a.home.scroll, ScrollIndicator: &a.home.scrollIndicator,
+		Grid:              &a.home.grid,
 		ScrollEdge:        a.headerFadeEnabled(),
 		SearchPlaceholder: i18n.CollectionSearchPlaceholder(),
 		Cards:             cards,
@@ -69,15 +69,15 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 		case vaulthome.Trash:
 			a.trashVaultItem(action.Path)
 		case vaulthome.SetGrid:
-			a.homeMode = int(vaulthome.Grid)
+			a.home.mode = int(vaulthome.Grid)
 			a.invalidate()
 		case vaulthome.SetList:
-			a.homeMode = int(vaulthome.List)
+			a.home.mode = int(vaulthome.List)
 			a.invalidate()
 		case vaulthome.SearchChanged:
-			a.homeSearch = action.Query
-			a.homeScroll = ui.ScrollState{}
-			a.homeGrid = vaulthome.GridState{}
+			a.home.search = action.Query
+			a.home.scroll = ui.ScrollState{}
+			a.home.grid = vaulthome.GridState{}
 			a.invalidate()
 		case vaulthome.NewNote:
 			if a.root != "" {

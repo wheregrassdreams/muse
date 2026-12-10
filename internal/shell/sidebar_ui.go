@@ -207,7 +207,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 // tab keeps its row selected exactly as a note tab does, instead of dropping
 // the selection because an editor path does not exist.
 func (a *App) selectedTreeNote() string {
-	if a == nil || a.homeVisible {
+	if a == nil || a.home.visible {
 		return ""
 	}
 	relative, ok := a.vaultRelativePath(a.activeDocumentPath())

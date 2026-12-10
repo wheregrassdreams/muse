@@ -96,7 +96,7 @@ func NewE2EUntitledApp(t testing.TB) *E2EApp {
 	t.Helper()
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
-	a.homeVisible = false
+	a.home.visible = false
 	return &E2EApp{App: a}
 }
 

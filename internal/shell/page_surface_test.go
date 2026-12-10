@@ -150,7 +150,7 @@ func TestOverviewCanvasStaysCardless(t *testing.T) {
 // canvas. The image is content, so the page stays an editor page.
 func TestImageOnACollectionKeepsItsCard(t *testing.T) {
 	a := pageSurfaceState(t, "image-open-collection")
-	if !a.homeVisible {
+	if !a.home.visible {
 		t.Fatal("the fixture did not land on a collection")
 	}
 	if !a.imageDocumentOpen() {

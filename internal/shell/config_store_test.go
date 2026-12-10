@@ -12,6 +12,6 @@ func newConfigTestApp() *App {
 	})
 	// These tests exercise editor-side controls; a new app otherwise opens on
 	// the collection home instead of a note.
-	app.homeVisible = false
+	app.home.visible = false
 	return app
 }

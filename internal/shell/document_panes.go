@@ -121,7 +121,7 @@ func (a *App) replacePaneDocument(commands noteeditor.Commands, path, source str
 		a.invalidate()
 		return nil
 	}
-	a.homeVisible = false
+	a.home.visible = false
 	a.selectedPath = path
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()

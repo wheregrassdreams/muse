@@ -30,7 +30,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	if a == nil || c == nil {
 		return
 	}
-	home := a.homeVisible && session == nil
+	home := a.home.visible && session == nil
 	flat := a.panelState.flat && !home
 	strip := flat && !a.panelState.tabsInside
 	mode := tabs.Card
@@ -328,7 +328,7 @@ func (a *App) openNoteInTab(path string) {
 	// The note being left is still the shown one: remember its caret and
 	// scroll before the target replaces it.
 	a.captureNavigationPosition()
-	a.homeVisible = false
+	a.home.visible = false
 	a.markRecent(path)
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
@@ -362,7 +362,7 @@ func (a *App) openImageInTab(path string) {
 		return
 	}
 	a.captureNavigationPosition()
-	a.homeVisible = false
+	a.home.visible = false
 	a.markRecent(path)
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
@@ -460,7 +460,7 @@ func (a *App) createTabForPath(path string) {
 		return
 	}
 	a.selectedPath = path
-	a.homeVisible = false
+	a.home.visible = false
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
@@ -472,7 +472,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 	if a == nil || a.workspaceSession == nil {
 		return
 	}
-	a.homeVisible = false
+	a.home.visible = false
 	if a.workspaceState.ActiveTab == tabID {
 		if pane := activeTabPane(a.workspaceState, tabID); pane != "" && a.workspaceHost != nil {
 			if handle := a.workspaceHost.PaneHandle(pane); !handle.IsZero() {
@@ -518,7 +518,7 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 	if a == nil || a.workspaceSession == nil {
 		return
 	}
-	a.homeVisible = false
+	a.home.visible = false
 	if a.workspaceState.ActiveTab == tabID && paneID != "" && a.workspaceHost != nil {
 		if handle := a.workspaceHost.PaneHandle(paneID); !handle.IsZero() {
 			if a.windows != nil {
@@ -626,7 +626,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 			a.workspaceState = a.workspaceSession.Snapshot()
 			a.activePane = ""
 			a.selectedPath = ""
-			a.homeVisible = true
+			a.home.visible = true
 			a.persistWorkspace(a.workspaceState)
 			a.invalidate()
 			return

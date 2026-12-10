@@ -183,7 +183,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 	if title := a.tabTitle(tab); title != "photo" {
 		t.Fatalf("restored image tab title = %q, want photo", title)
 	}
-	if a.homeVisible {
+	if a.home.visible {
 		t.Fatal("the restored image tab was hidden behind the collection home")
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {

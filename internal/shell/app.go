@@ -223,9 +223,8 @@ type App struct {
 	placesDirty     bool
 	placesDirtyAt   time.Time
 	pendingRestores map[workspace.PaneID]historyRestore
-	// homeVisible shows the active collection's overview instead of the
-	// editor. Tabs stay alive behind it; selecting a tab returns to the note.
-	homeVisible bool
+	// home owns the collection overview's state.
+	home homeState
 	// collection-first sidebar state
 	librarySnapshot      library.Snapshot
 	libraryRoot          string
@@ -234,11 +233,6 @@ type App struct {
 	libraryRecentKey     string
 	libraryReady         bool
 	activeCollection     string
-	homeSearch           string
-	homeMode             int
-	homeScroll           ui.ScrollState
-	homeScrollIndicator  scrollbar.Indicator
-	homeGrid             vaulthome.GridState
 	tabsScroll           ui.ScrollState
 	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
 	// the gap where it would land.
@@ -279,20 +273,6 @@ type App struct {
 	// drop can reach a folder inside a closed one.
 	sidebarDrop sidebar.DropState
 	previewDocs map[string]*mdoc.Doc
-	homeCards   map[homeCardKey]vaulthome.Card
-	// homeView is the card slice the overview draws, rebuilt only when the
-	// collection, the vault revision, the search text or the mode changes.
-	homeViewKey      homeViewKey
-	homeViewReady    bool
-	homeViewCards    []vaulthome.Card
-	homeViewCount    int
-	homeViewRevision uint64
-	// homeFilter is the search-filtered note list the view is built from; it
-	// is reused as the query grows, so typing does not rescan the collection
-	// from scratch for every keystroke.
-	homeFilterKey   homeFilterKey
-	homeFilterReady bool
-	homeFilterNotes []library.Note
 	// panelState owns the context panel and page-layout state.
 	panelState panelState
 
@@ -475,10 +455,9 @@ func NewWithDependencies(deps Dependencies) *App {
 			themeApplied: -1,
 		},
 		focusedPanel:     commands.PanelIDEditor,
-		homeVisible:      true,
+		home:             homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
 		activeCollection: library.IDRecent,
 		previewDocs:      make(map[string]*mdoc.Doc),
-		homeCards:        make(map[homeCardKey]vaulthome.Card),
 		directoryCatalog: vaultfiles.NewDirectoryCatalog(),
 		primary:          &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},
 		pendingRestores:  make(map[workspace.PaneID]historyRestore),
@@ -816,7 +795,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			a.places, a.placeRoot, a.placesDirty = nil, "", false
 			// A workspace switch drops the previous document, so the new vault
 			// opens on its collection landing instead of a blank editor.
-			a.homeVisible = true
+			a.home.visible = true
 			a.directoryCatalog.Invalidate()
 			a.panelState.panel, a.panelState.panelOpen = shellui.SurfaceFiles, true
 		},
@@ -833,7 +812,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	// A restored image tab is a document the window shows too: staying on the
 	// landing grid would hide the picture the session asked to restore.
 	if a.documentPath() != "" || a.documentSource() != "" || a.imageDocumentOpen() {
-		a.homeVisible = false
+		a.home.visible = false
 	}
 	a.configureActiveNote(0)
 }
@@ -1322,7 +1301,7 @@ func (a *App) newDoc() {
 		}
 	}
 	a.selectedPath = ""
-	a.homeVisible = false
+	a.home.visible = false
 	a.invalidate()
 }
 
@@ -1427,7 +1406,7 @@ func (a *App) requestOpen(path string) {
 	}
 	// Record the outgoing document's place before its pane is replaced.
 	a.captureNavigationPosition()
-	a.homeVisible = false
+	a.home.visible = false
 	a.markRecent(path)
 	a.openInFocusedPane(path)
 }
@@ -2914,7 +2893,7 @@ func (a *App) resolveWikiEmbed(currentPath, target string) (path, source string,
 // longer the one on screen has no rect: the preview dismisses rather than
 // keeping the place it opened at.
 func (a *App) resolvePreviewAnchor(anchor popup.Anchor) (ui.Rect, bool) {
-	if a == nil || a.homeVisible || anchor.Note == "" || anchor.Note != a.previewAnchorNote() {
+	if a == nil || a.home.visible || anchor.Note == "" || anchor.Note != a.previewAnchorNote() {
 		return ui.Rect{}, false
 	}
 	e := a.noteEditor()

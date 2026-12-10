@@ -602,18 +602,18 @@ func (a *App) ensureVaultSession() {
 
 // pageSurface decides the page area once per frame. The shell reads it to
 // dress the page and hands the same value to the canvas, which switches on it;
-// no other code may choose a card from homeVisible, root or the image
+// no other code may choose a card from home.visible, root or the image
 // document. The overview is the only cardless kind, and it needs a vault to
 // land on. An image document is content, not an overview: while one is showing
 // the page stays an editor page even when a collection click has just set
-// homeVisible, which is the state that used to leave the viewer full-bleed on
+// home.visible, which is the state that used to leave the viewer full-bleed on
 // the home canvas.
 func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
 	if a == nil {
 		return shellui.PageSurface{}
 	}
 	page := shellui.PageSurface{Flat: a.panelState.flat}
-	if session == nil && a.root != "" && a.homeVisible && !a.imageDocumentOpen() {
+	if session == nil && a.root != "" && a.home.visible && !a.imageDocumentOpen() {
 		page.Kind = shellui.PageHome
 	}
 	return page
@@ -775,7 +775,7 @@ func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, page shellui.PageS
 	a.panelState.drawnPage = page
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
-	// re-decided here from homeVisible and root, which is how the chrome and
+	// re-decided here from home.visible and root, which is how the chrome and
 	// the content drifted apart before.
 	if page.Kind == shellui.PageHome {
 		a.renderCollectionHome(c, pane)
