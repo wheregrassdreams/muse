@@ -29,7 +29,7 @@ sh tools/headless/test.sh
 
 # Specific packages or go test flags
 sh tools/headless/test.sh -count=1 ./internal/app/sidebar
-sh tools/headless/test.sh -v -run TestHeaderFade ./nativeui
+sh tools/headless/test.sh -v -run TestHeaderFade ./internal/app
 
 # Print resolved MOD_DIR / LD_LIBRARY_PATH / FONTCONFIG_PATH to stderr
 HEADLESS_VERBOSE=1 sh tools/headless/test.sh ./internal/app/sidebar

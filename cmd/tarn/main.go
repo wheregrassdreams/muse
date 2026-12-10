@@ -10,25 +10,25 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/wheregrassdreams/tarn/internal/boot"
-	"github.com/wheregrassdreams/tarn/internal/nativeui"
+	"github.com/wheregrassdreams/tarn/internal/app"
+	boot "github.com/wheregrassdreams/tarn/internal/boot"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == platform.WorkerArgument {
-		if err := app.RebuildVaultSearchIndex(os.Args[2]); err != nil {
+		if err := boot.RebuildVaultSearchIndex(os.Args[2]); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
-	app.ConfigureRuntimeGCPolicy()
-	runtime, err := app.NewRuntime(mygo.Shell.TrashItem)
+	boot.ConfigureRuntimeGCPolicy()
+	runtime, err := boot.NewRuntime(mygo.Shell.TrashItem)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer runtime.Close()
-	if err := nativeui.Run(nativeui.Dependencies{
+	if err := app.Run(app.Dependencies{
 		Configuration:             runtime.Configuration,
 		AssistantSettingsLocation: runtime.AssistantSettingsLocation,
 		AssistantProvider:         runtime.AssistantProvider,

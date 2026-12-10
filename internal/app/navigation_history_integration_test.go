@@ -1,0 +1,220 @@
+package app
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+)
+
+// siblingNote returns the absolute path of a fixture note beside the one the
+// fixture opened, the way the sidebar hands a tree row to openNoteInTab.
+func siblingNote(t *testing.T, note, name string) string {
+	t.Helper()
+	return filepath.Join(filepath.Dir(note), name)
+}
+
+// TestHistoryArrowsNavigateSidebarOpenedNotes mirrors the owner's report:
+// open one note, open another from the sidebar, then ask the strip (flat,
+// tabs on the paper) or the editor header (flat, tabs in the chrome strip) to
+// go back. The arrows must be enabled once the second note is shown and must
+// actually move between the two documents.
+func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
+	layouts := []struct {
+		name       string
+		flat       bool
+		tabsInside bool
+	}{
+		{name: "flat strip", flat: true, tabsInside: true},
+		{name: "flat header", flat: true, tabsInside: false},
+	}
+	for _, layout := range layouts {
+		t.Run(layout.name, func(t *testing.T) {
+			a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
+			noteB := siblingNote(t, noteA, "B.md")
+			a.flat, a.tabsInside = layout.flat, layout.tabsInside
+			tt.Frame()
+
+			// A fresh window has nowhere to go: the arrows must be disabled,
+			// and clicking one must not move the document.
+			if a.navigationHistory.CanMove(-1) || a.navigationHistory.CanMove(1) {
+				t.Fatalf("fresh history can move: %v", a.navigationHistory.Paths())
+			}
+			_ = tt.Click(i18n.ToolbarBack())
+			tt.Frame()
+			if got := a.documentPath(); got != noteA {
+				t.Fatalf("disabled back moved to %q, want %q", got, noteA)
+			}
+
+			a.openNoteInTab(noteB)
+			waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+			tt.Frame()
+			if !a.navigationHistory.CanMove(-1) {
+				t.Fatalf("history after opening two notes cannot go back: %v", a.navigationHistory.Paths())
+			}
+
+			if err := tt.Click(i18n.ToolbarBack()); err != nil {
+				t.Fatalf("click back: %v", err)
+			}
+			waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
+			if a.navigationHistory.CanMove(-1) {
+				t.Fatalf("back at the first entry should be disabled: %v", a.navigationHistory.Paths())
+			}
+			if !a.navigationHistory.CanMove(1) {
+				t.Fatalf("back did not leave a forward entry: %v", a.navigationHistory.Paths())
+			}
+
+			if err := tt.Click(i18n.ToolbarForward()); err != nil {
+				t.Fatalf("click forward: %v", err)
+			}
+			waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+			if a.navigationHistory.CanMove(1) {
+				t.Fatalf("forward at the last entry should be disabled: %v", a.navigationHistory.Paths())
+			}
+			// A disabled arrow is drawn, but it must not dispatch.
+			_ = tt.Click(i18n.ToolbarForward())
+			tt.Frame()
+			if got := a.documentPath(); got != noteB {
+				t.Fatalf("disabled forward moved to %q, want %q", got, noteB)
+			}
+		})
+	}
+}
+
+func TestHistoryTruncatesForwardBranchOnNewNavigation(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{
+		"B.md": "# B\n",
+		"C.md": "# C\n",
+		"D.md": "# D\n",
+	})
+	root := filepath.Dir(noteA)
+	noteB := filepath.Join(root, "B.md")
+	noteC := filepath.Join(root, "C.md")
+	noteD := filepath.Join(root, "D.md")
+	a.openNoteInTab(noteB)
+	a.openNoteInTab(noteC)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteC })
+
+	a.navigateDocumentHistory(-1)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+	a.navigateDocumentHistory(-1)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
+	if !a.navigationHistory.CanMove(1) {
+		t.Fatalf("two steps back lost the forward branch: %v", a.navigationHistory.Paths())
+	}
+
+	a.openNoteInTab(noteD)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteD })
+	if a.navigationHistory.CanMove(1) {
+		t.Fatalf("a new navigation kept the forward branch: %v", a.navigationHistory.Paths())
+	}
+	if got := a.navigationHistory.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteD {
+		t.Fatalf("history after back-back then a new note = %v, want [%s %s]", got, noteA, noteD)
+	}
+}
+
+func TestHistoryRecordsARepeatedOpenOnce(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
+	noteB := siblingNote(t, noteA, "B.md")
+	a.openNoteInTab(noteB)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+	a.openNoteInTab(noteB)
+	tt.Frame()
+	if got := a.navigationHistory.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+		t.Fatalf("opening the same note twice = %v, want [%s %s]", got, noteA, noteB)
+	}
+}
+
+func TestClosedTabHistoryEntryReopensAsATab(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
+	noteB := siblingNote(t, noteA, "B.md")
+	a.openNoteInTab(noteB)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+	tabB, _, ok := a.tabForPath(noteB)
+	if !ok {
+		t.Fatal("the note opened from the sidebar has no tab")
+	}
+	a.closeTab(tabB)
+	waitDocument(t, tt, func() bool { return a.documentPath() != noteB })
+
+	a.navigateDocumentHistory(-1)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
+	a.navigateDocumentHistory(1)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+	if _, _, live := a.tabForPath(noteB); !live {
+		t.Fatalf("forward to a closed tab did not reopen it: history %v", a.navigationHistory.Paths())
+	}
+	if len(a.workspaceState.Tabs) != 2 {
+		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.workspaceState.Tabs))
+	}
+}
+
+func TestTabSwitchIsNotANavigation(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
+	noteB := siblingNote(t, noteA, "B.md")
+	a.openNoteInTab(noteB)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+
+	tabA, _, ok := a.tabForPath(noteA)
+	if !ok {
+		t.Fatal("the first note has no tab")
+	}
+	a.activateTab(tabA)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
+	if got := a.navigationHistory.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+		t.Fatalf("a tab switch recorded a history entry: %v", got)
+	}
+	if current, ok := a.navigationHistory.Current(); !ok || current != noteB {
+		t.Fatalf("a tab switch moved the history cursor to %q (ok=%v), want %q", current, ok, noteB)
+	}
+}
+
+func TestHistoryIsPerWindow(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{
+		"B.md": "# B\n",
+		"C.md": "# C\n",
+	})
+	root := filepath.Dir(noteA)
+	noteB := filepath.Join(root, "B.md")
+	noteC := filepath.Join(root, "C.md")
+	a.openNoteInTab(noteB)
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+
+	tabB, _, ok := a.tabForPath(noteB)
+	if !ok {
+		t.Fatal("the second note has no tab to tear out")
+	}
+	a.openTabWindow(tabB, noteB)
+	if len(a.sessions) != 1 {
+		t.Fatalf("opened %d sessions, want 1", len(a.sessions))
+	}
+	session := a.sessions[0]
+	if got, ok := a.historyFor(session).Current(); !ok || got != noteB {
+		t.Fatalf("new window history starts at %q (ok=%v), want its shown note %q", got, ok, noteB)
+	}
+
+	a.withSession(session, func() { a.recordNavigation(noteC) })
+	if got := a.historyFor(session).Paths(); len(got) != 2 || got[0] != noteB || got[1] != noteC {
+		t.Fatalf("second window history = %v, want [%s %s]", got, noteB, noteC)
+	}
+	if got := a.navigationHistory.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+		t.Fatalf("first window history was changed by the second: %v", got)
+	}
+	if !a.historyFor(session).CanMove(-1) || a.navigationHistory != a.historyFor(nil) {
+		t.Fatal("windows do not keep independent histories")
+	}
+}
+
+func TestWikiLinkClickRecordsOneHistoryEntry(t *testing.T) {
+	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
+	noteB := siblingNote(t, noteA, "B.md")
+	waitDocument(t, tt, func() bool {
+		_, ok := a.vault.Document("B.md")
+		return ok
+	})
+	a.openLink("wiki:B")
+	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
+	if got := a.navigationHistory.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+		t.Fatalf("a link click recorded %v, want exactly [%s %s]", got, noteA, noteB)
+	}
+}

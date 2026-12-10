@@ -1,0 +1,505 @@
+package app
+
+import (
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/platform"
+)
+
+func TestNativeShellRendersMarkdown(t *testing.T) {
+	a := New()
+	if err := a.noteEditor().ReplaceUser("# 标题\n\n正文 **加粗**。\n\n- 一\n- 二\n"); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	tt.Frame()
+	headings := a.noteEditor().NavigationCommands().Headings()
+	if len(headings) != 1 || headings[0].Text != "标题" {
+		t.Fatalf("headings = %+v", headings)
+	}
+	// The document is drawn by the editor: each of its blocks has a place
+	// on the surface.
+	for _, want := range []string{"标题", "正文", "加粗", "一", "二"} {
+		off := strings.Index(a.documentSource(), want)
+		if _, _, ok := a.noteEditor().NavigationCommands().WindowPoint(off); !ok {
+			t.Fatalf("%q has no place in the editor", want)
+		}
+	}
+}
+
+func TestVimEscapeReachesEditorWhenNoHostedModalIsOpen(t *testing.T) {
+	a := New()
+	if err := a.noteEditor().ReplaceUser("# Start\n"); err != nil {
+		t.Fatal(err)
+	}
+	a.noteEditor().ModalCommands().SetKeymap("vim")
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	a.noteEditor().FocusCommands().Focus()
+	tt.Frame()
+	tt.Type("i")
+	tt.Frame()
+	if got := a.noteEditor().ModalCommands().ModeLabel(); !strings.Contains(strings.ToLower(got), "insert") {
+		t.Fatalf("Vim did not enter insert mode: %q", got)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if got := a.noteEditor().ModalCommands().ModeLabel(); !strings.Contains(strings.ToLower(got), "normal") {
+		t.Fatalf("Escape was swallowed by the workbench: mode=%q", got)
+	}
+}
+
+func TestBlankLineSpaceSurvivesRealPaneNavigation(t *testing.T) {
+	a := New()
+	if err := a.noteEditor().ReplaceUser("alpha\n\nbeta"); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	note := a.noteEditor()
+	note.FocusCommands().Focus()
+	tt.Frame()
+	nav := note.NavigationCommands()
+	nav.Select(len("alpha\n"), len("alpha\n"))
+	tt.Type(" ")
+	tt.Frame()
+	want := "alpha\n \nbeta"
+	if got := note.Source(); got != want {
+		t.Fatalf("source after typing on blank line = %q, want %q", got, want)
+	}
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyUp)
+	tt.Frame()
+	if got := note.Source(); got != want {
+		t.Fatalf("source after moving away and back = %q, want %q", got, want)
+	}
+	if _, _, ok := nav.WindowPoint(len("alpha\n")); !ok {
+		t.Fatal("blank-line source position lost its display geometry after navigation")
+	}
+}
+
+func TestWorkspaceSearchModalFocusAndEscape(t *testing.T) {
+	a := New()
+	tt := ui.NewTester(a.View, 1200, 800)
+	a.openWorkspaceSearch()
+	tt.Frame()
+	if !a.workspaceSearch.IsOpen() {
+		t.Fatal("workspace search modal did not open")
+	}
+	tt.Type("needle")
+	tt.Frame()
+	if a.workspaceSearch.Query() != "needle" {
+		t.Fatalf("autofocused search input got %q", a.workspaceSearch.Query())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.workspaceSearch.IsOpen() {
+		t.Fatal("Escape did not close workspace search")
+	}
+}
+
+func TestWorkspaceSearchClosesOnBackdropClick(t *testing.T) {
+	a := New()
+	a.openWorkspaceSearch()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+
+	// Clicking inside the dialog keeps it open and continues to target the
+	// search input. A press on the dimmed area closes it.
+	tt.ClickAt(400, 120)
+	tt.Frame()
+	if !a.workspaceSearch.IsOpen() {
+		t.Fatal("clicking inside the search dialog closed it")
+	}
+	tt.ClickAt(20, 20)
+	tt.Frame()
+	if a.workspaceSearch.IsOpen() {
+		t.Fatal("clicking outside the search dialog did not close it")
+	}
+}
+
+func TestOpenDialogsRenderIndependentlyOfKeyboardOwnership(t *testing.T) {
+	a := New()
+	a.openSettings()
+	a.openWorkspaceSearch()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	if !tt.HasText("设置") || !tt.HasText("搜索笔记库") {
+		t.Fatalf("one open dialog was hidden by another: %q", tt.Texts())
+	}
+	if !a.settingsPanel.IsOpen() || !a.workspaceSearch.IsOpen() {
+		t.Fatalf("rendering changed dialog state: settings=%v search=%v", a.settingsPanel.IsOpen(), a.workspaceSearch.IsOpen())
+	}
+}
+
+func TestCmdOOpensWorkspaceQuickSearch(t *testing.T) {
+	a := New()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyO)
+	tt.Frame()
+	if !a.workspaceSearch.IsOpen() || a.quickOpenOpen() {
+		t.Fatalf("Cmd+O should open workspace quick search: workspaceSearch=%v quickOpen=%v", a.workspaceSearch.IsOpen(), a.quickOpenOpen())
+	}
+	if !tt.HasText("搜索笔记库") {
+		t.Fatalf("Cmd+O opened the wrong panel: %q", tt.Texts())
+	}
+}
+
+func TestWorkspaceSearchEmacsNavigationAndVaultRelativePaths(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("TARN_CONFIG_DIR", config)
+	root := t.TempDir()
+	nested := filepath.Join(root, "Projects", "Atlas")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(root, "Home.md")
+	rendering := filepath.Join(nested, "Rendering Notes.md")
+	for path, content := range map[string]string{home: "# Home\n", rendering: "# Rendering Notes\n"} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := New()
+	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
+	a.setWorkspace(root)
+	if err := a.recentItems.Add(rendering, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.recentItems.Add(home, false); err != nil {
+		t.Fatal(err)
+	}
+	a.openWorkspaceSearch()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	fadeShot(t, tt.Image(), "workspace-search-relative-paths")
+
+	text := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(text, root) {
+		t.Fatalf("recent path included the vault root: %q", text)
+	}
+	if !strings.Contains(text, "Projects/Atlas/Rendering Notes.md") {
+		t.Fatalf("nested recent path lost its folder hierarchy: %q", text)
+	}
+	if a.workspaceSearch.Selection() != 0 {
+		t.Fatalf("initial selection = %d, want 0", a.workspaceSearch.Selection())
+	}
+	tt.Key(ui.Ctrl, ui.KeyN)
+	tt.Frame()
+	if a.workspaceSearch.Selection() != 1 {
+		t.Fatalf("Ctrl+N selection = %d, want 1", a.workspaceSearch.Selection())
+	}
+	tt.Key(ui.Ctrl, ui.KeyP)
+	tt.Frame()
+	if a.workspaceSearch.Selection() != 0 {
+		t.Fatalf("Ctrl+P selection = %d, want 0", a.workspaceSearch.Selection())
+	}
+}
+
+func TestSidebarMagnifierOpensWorkspaceSearch(t *testing.T) {
+	a := New()
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("搜索笔记库"); err != nil {
+		t.Fatalf("click sidebar search icon: %v", err)
+	}
+	tt.Frame()
+	if !a.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
+		t.Fatal("sidebar magnifier did not open the workspace search modal")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.workspaceSearch.IsOpen() {
+		t.Fatal("Escape did not dismiss the modal opened from the sidebar")
+	}
+}
+
+func TestOpenWorkspaceAndFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "one.md"), []byte("# One\n\nFirst.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "two.md"), []byte("# Two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newFileTreeTestApp(t, dir)
+	a.setWorkspace(dir)
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	if !tt.HasText("one") {
+		t.Fatalf("file tree missing one.md; texts = %q", tt.Texts())
+	}
+	clickTreeRow(t, tt, "one")
+	if a.documentPath() != filepath.Join(dir, "one.md") {
+		t.Fatalf("opened %q, want one.md", a.documentPath())
+	}
+	if a.documentSource() != "# One\n\nFirst.\n" {
+		t.Fatalf("source = %q", a.documentSource())
+	}
+}
+
+// TestSidebarModulesInsetFromWindowEdge: the views this sidebar can show sit
+// on a quiet row of its own, inset from the window's edge, with the settings
+// of the app at the sidebar's foot.
+func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		width int
+	}{{"wide", 1200}, {"narrow", 900}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New()
+			a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
+			tt := ui.NewTester(a.View, tc.width, 800)
+			tt.Frame()
+			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
+				r, ok := tt.Find(label)
+				if !ok {
+					t.Fatalf("module %q missing", label)
+				}
+				if r.X < 7 {
+					t.Fatalf("%q starts at x=%.1f, want it inset from the window's edge", label, r.X)
+				}
+				if right := r.X + r.W; right > a.panelWidth {
+					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelWidth)
+				}
+			}
+			if _, ok := tt.Find("设置"); !ok {
+				t.Fatal("no settings control at the sidebar's foot")
+			}
+		})
+	}
+}
+
+// TestSidebarOpensAtAShareOfTheWindow: the panel's opening width follows the
+// window it opens in. A fixed 268 read as a third of a restored 900-wide
+// window, where a fifth keeps the note list in proportion.
+func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		window int
+		want   float32
+	}{
+		{"wide window keeps its full width", 1200, 264},
+		{"narrow window gets a narrower sidebar", 900, 216},
+		{"a very narrow window still holds the brand row", 600, 216},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New()
+			ui.NewTester(a.View, tc.window, 700).Frame()
+			if a.panelWidth != tc.want {
+				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelWidth, tc.window, tc.want)
+			}
+		})
+	}
+}
+
+func TestSidebarDefaultHidesAIAndFollowsSystemInHeadless(t *testing.T) {
+	captureDir := os.Getenv("TARN_SIDEBAR_CAPTURE_DIR")
+	for _, tc := range []struct {
+		name string
+		dark bool
+	}{{"light", false}, {"dark", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New()
+			tt := ui.NewTesterWith(a.View, 1200, 800, ui.TesterOptions{Dark: tc.dark})
+			tt.Frame()
+			if tt.HasText("AI 助手") {
+				t.Fatal("AI is visible while disabled")
+			}
+			iconRect, ok := tt.Find("设置")
+			if !ok {
+				t.Fatal("sidebar settings icon is missing")
+			}
+			img := tt.Image()
+			background := img.RGBAAt(100, 400)
+			// The sidebar is no longer a flat panel of its own: it shows the
+			// window's material (theme.Canvas) so the redesign's sidebar and
+			// canvas read as one surface. Sample the window background above
+			// the card; the panel must be that same surface, light or dark.
+			bounds := img.Bounds()
+			chrome := img.RGBAAt(bounds.Dx()-10, 5)
+			if got := colorDistance(background, chrome); got > 2 {
+				t.Fatalf("sidebar does not share the window's material: distance %.1f", got)
+			}
+			// And that shared surface still follows the system: a light theme
+			// must read light, a dark theme dark.
+			if l := iconLuminance(background); !tc.dark && l < 0.2 {
+				t.Fatalf("light sidebar reads dark: luminance %.2f", l)
+			} else if tc.dark && l > 0.1 {
+				t.Fatalf("dark sidebar reads light: luminance %.2f", l)
+			}
+			iconPixels := 0
+			for y := int(iconRect.Y); y < int(iconRect.Y+iconRect.H); y++ {
+				for x := int(iconRect.X); x < int(iconRect.X+iconRect.W); x++ {
+					if colorDistance(img.At(x, y), background) > 18 {
+						iconPixels++
+					}
+				}
+			}
+			if iconPixels < 3 {
+				t.Fatalf("sidebar settings icon has only %d pixels distinct from its background", iconPixels)
+			}
+			if captureDir != "" {
+				if err := os.MkdirAll(captureDir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				f, err := os.Create(filepath.Join(captureDir, tc.name+".png"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := png.Encode(f, img); err != nil {
+					f.Close()
+					t.Fatal(err)
+				}
+				if err := f.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func colorDistance(a, b color.Color) float64 {
+	ar, ag, ab, _ := a.RGBA()
+	br, bg, bb, _ := b.RGBA()
+	dr, dg, db := float64(int64(ar)-int64(br))/257, float64(int64(ag)-int64(bg))/257, float64(int64(ab)-int64(bb))/257
+	return (dr*dr + dg*dg + db*db) / 3
+}
+
+func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
+	a := New()
+	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	if !a.panelOpen {
+		t.Fatal("panel should start open")
+	}
+	if err := tt.Click("AI 助手"); err != nil {
+		t.Fatalf("click AI: %v", err)
+	}
+	tt.Frame()
+	// The active module is a view switch now: a second click (or a
+	// double-click) must not hide the panel.
+	tt.Advance(time.Second)
+	if err := tt.Click("AI 助手"); err != nil {
+		t.Fatalf("click AI again: %v", err)
+	}
+	tt.Frame()
+	if !a.panelOpen {
+		t.Fatal("clicking the active rail icon collapsed the panel")
+	}
+	// The one sidebar toggle folds the panel away.
+	tt.Advance(time.Second)
+	if err := tt.Click("侧栏"); err != nil {
+		t.Fatalf("collapse: %v", err)
+	}
+	tt.Frame()
+	if a.panelOpen {
+		t.Fatal("the header icon did not collapse the panel")
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click("侧栏"); err != nil {
+		t.Fatalf("reopen through the sidebar toggle: %v", err)
+	}
+	tt.Frame()
+	if !a.panelOpen {
+		t.Fatal("the sidebar toggle did not reopen the panel")
+	}
+}
+
+func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
+	a := New()
+	a.flat = true
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	edge, ok := tt.Find("调整面板宽度")
+	if !ok {
+		t.Fatal("sidebar resize handle is missing")
+	}
+	// The panel opens at 22% of a 1200 window (264), folds below 120 DIPs and
+	// will not resize under 152. Drag to pointer positions, which the handle
+	// translates to panel widths: the handle's centre sits at width-6, so the
+	// glyph under the pointer follows the drag one-for-one.
+	x, y := edge.X+edge.W/2, edge.Y+edge.H/2
+	tt.Press(x, y)
+	tt.Frame()
+	for _, delta := range []float32{-8, -16, -24, -32, -40, -48} {
+		tt.Move(x+delta, y)
+		tt.Frame()
+	}
+	if !a.panelOpen {
+		t.Fatal("slow drag collapsed the sidebar before crossing the fold threshold")
+	}
+	// Above the fold threshold the panel is open and already at its floor.
+	tt.Move(130, y)
+	tt.Frame()
+	if !a.panelOpen || a.panelWidth != 152 {
+		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelOpen, a.panelWidth)
+	}
+	// Below the fold threshold the panel folds away.
+	tt.Move(100, y)
+	tt.Frame()
+	tt.Frame()
+	if a.panelOpen {
+		t.Fatal("slow drag did not collapse the sidebar after crossing the fold threshold")
+	}
+	// Reverse before the handle: the open threshold reopens the panel at its
+	// floor, not at the pointer, so the catch-up below still has to run.
+	tt.Move(140, y)
+	tt.Frame()
+	tt.Frame()
+	if !a.panelOpen {
+		t.Fatal("reverse drag did not reopen the sidebar")
+	}
+	width := a.panelWidth
+	if width != 152 {
+		t.Fatalf("reopened width = %v, want the 152 floor rather than the pointer", width)
+	}
+	tt.Move(width-4, y) // pointer is still left of the target edge
+	tt.Frame()
+	if a.panelWidth != width {
+		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelWidth, width)
+	}
+	tt.Move(width+6, y) // pointer reaches the panel edge
+	tt.Frame()
+	if a.panelWidth != width {
+		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelWidth, width)
+	}
+	tt.Move(width+26, y)
+	tt.Frame()
+	if a.panelWidth <= width {
+		t.Fatalf("drag did not resume resizing after catch-up: width=%v start=%v", a.panelWidth, width)
+	}
+	tt.Release(width+26, y)
+	tt.Frame()
+}
+
+func TestDarkThemeRenders(t *testing.T) {
+	a := New()
+	if err := a.noteEditor().ReplaceUser("# 标题\n\n正文。\n\n```go\nx := 1\n```\n"); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.SetDark(true)
+	tt.Frame()
+	tt.Frame()
+	if _, _, ok := a.noteEditor().NavigationCommands().WindowPoint(strings.Index(a.documentSource(), "正文")); !ok {
+		t.Fatal("the document is not laid out in the dark theme")
+	}
+}

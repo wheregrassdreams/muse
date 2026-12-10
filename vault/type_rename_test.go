@@ -692,7 +692,7 @@ func TestPackageHasNoUIImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forbidden := []string{"github.com/wheregrassdreams/tarn/internal/nativeui", "github.com/wheregrassdreams/tarn/internal/ui"}
+	forbidden := []string{"github.com/wheregrassdreams/tarn/internal/app", "github.com/wheregrassdreams/tarn/internal/ui"}
 	checked := 0
 	for _, pkg := range pkgs {
 		for name, file := range pkg.Files {
