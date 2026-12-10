@@ -69,7 +69,7 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 
 	temporaryRoot := filepath.Join(t.TempDir(), "temporary-images")
 	temporaryApp := NewWithDependencies(Dependencies{TemporaryImages: platform.NewTemporaryImageStoreAt(temporaryRoot)})
-	t.Cleanup(func() { temporaryApp.windows.CloseAll() })
+	t.Cleanup(func() { temporaryApp.windowing.windows.CloseAll() })
 	temporaryPath, err := temporaryApp.editorOptions().SaveImage([]byte("temporary"), ".png")
 	if err != nil {
 		t.Fatal(err)
