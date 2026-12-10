@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	searchui "github.com/wheregrassdreams/tarn/internal/app/search/workspace"
+	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 )
 

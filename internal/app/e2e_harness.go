@@ -22,10 +22,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/document"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/app/search/findreplace"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultcatalog "github.com/wheregrassdreams/tarn/vault/files"

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	workspaceSearch "github.com/wheregrassdreams/tarn/internal/app/search/workspace"
+	workspaceSearch "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 	"github.com/wheregrassdreams/tarn/search"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
@@ -51,7 +51,7 @@ func (r quickOpenTestReconciler) Reconcile(ctx context.Context, root string, cur
 }
 
 func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "testdata", "vault-fixture"))
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "testdata", "vault-fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}
