@@ -340,7 +340,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 ### P5 app 扁平化 + 编辑器归位
 - [ ] nativeui 根、framework、features（除 editor）git mv 进 internal/app，前缀化命名
   - [x] P5a 首批：`features/sidebar` → `internal/app/sidebar`；`framework/components/chrome` → `internal/app/chrome`；`framework/shell` → `internal/app/shell`。47 文件纯移动（`ad18e6bd`）；`internal/app` 内依赖闭合，无 `internal/app → internal/nativeui` 边；shell 既有 4 个布局基线失败不变。
-  - [ ] P5b 其余 features（agent/backlinks/.../tabs/vaulthome）与 framework 余项；然后扁平化 app 根。
+  - [x] P5b-1 独立 features：`agent/backlinks/commandpalette/library/linkpreview/mermaidpreview/naviconpicker/outline/quickopen/settings/tablepreview/vaulthome` → `internal/app/<name>`；131 文件（`5a8477c0`）。`go list ./internal/app/...` 无 `internal/nativeui` 边。
+  - [ ] P5b-2 依赖 editor 的 features（properties/search/tabs/dialogs/explorer/imagedocument/imagepreview）与 framework 余项；然后扁平化 app 根。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一
 - [ ] **workspace 会话聚合**：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 API = OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；抽走根包约 30-40 个 feature 字段（Place×3 的编辑器副本在此一并统一）
