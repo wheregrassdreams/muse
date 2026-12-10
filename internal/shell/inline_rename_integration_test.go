@@ -67,8 +67,8 @@ func TestSidebarNoteRenameInPlace(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Old.md")); !os.IsNotExist(err) {
 		t.Fatalf("Old.md still exists (err=%v)", err)
 	}
-	if app.rename != nil {
-		t.Fatalf("rename still open after Enter: %+v", app.rename)
+	if app.renameState.inline != nil {
+		t.Fatalf("rename still open after Enter: %+v", app.renameState.inline)
 	}
 	if !tester.HasText("New") {
 		t.Fatalf("sidebar does not show New: %q", tester.Texts())
@@ -115,8 +115,8 @@ func TestRenameEscapeLeavesTheName(t *testing.T) {
 	tester.Frame()
 	tester.Key(0, ui.KeyEscape)
 	tester.Frame()
-	if app.rename != nil {
-		t.Fatalf("rename still open after Escape: %+v", app.rename)
+	if app.renameState.inline != nil {
+		t.Fatalf("rename still open after Escape: %+v", app.renameState.inline)
 	}
 	if _, err := os.Stat(filepath.Join(root, "Old.md")); err != nil {
 		t.Fatalf("Escape renamed the note: %v", err)
@@ -138,8 +138,8 @@ func TestRenameEmptyNameKeepsThePreviousOne(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Old.md")); err != nil {
 		t.Fatalf("Old.md was renamed by an empty name: %v", err)
 	}
-	if app.rename != nil {
-		t.Fatalf("rename still open: %+v", app.rename)
+	if app.renameState.inline != nil {
+		t.Fatalf("rename still open: %+v", app.renameState.inline)
 	}
 }
 
@@ -165,8 +165,8 @@ func TestRenameRejectsAPathSeparator(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Old.md")); err != nil {
 		t.Fatalf("Old.md moved after a refused name: %v", err)
 	}
-	if app.rename != nil {
-		t.Fatalf("rename still open: %+v", app.rename)
+	if app.renameState.inline != nil {
+		t.Fatalf("rename still open: %+v", app.renameState.inline)
 	}
 }
 
@@ -194,8 +194,8 @@ func TestVaultRenameIsInPlaceAndDisplayOnly(t *testing.T) {
 	if _, err := os.Stat(root); err != nil {
 		t.Fatalf("the vault folder moved: %v", err)
 	}
-	if app.typeDisplay == nil || app.typeDisplay.vaultLabel() != "Study" {
-		t.Fatalf("the display name was not stored: %+v", app.typeDisplay)
+	if app.renameState.display == nil || app.renameState.display.vaultLabel() != "Study" {
+		t.Fatalf("the display name was not stored: %+v", app.renameState.display)
 	}
 	if !tester.HasText("Study") {
 		t.Fatalf("brand row does not show Study: %q", tester.Texts())
@@ -206,24 +206,24 @@ func TestVaultRenameIsInPlaceAndDisplayOnly(t *testing.T) {
 // the label it showed, as every rename path now does.
 func TestTypeRenameEmptyKeepsTheDisplayLabel(t *testing.T) {
 	app, _, _ := typeDisplayFixture(t)
-	if app.typeDisplay == nil {
+	if app.renameState.display == nil {
 		t.Fatal("type display store is not wired")
 	}
 	app.beginTypeRename("project")
 	app.commitRename("")
-	if got := app.typeDisplay.label("project"); got != "" {
+	if got := app.renameState.display.label("project"); got != "" {
 		// With no override the row still shows the library label; what matters
 		// is that no override was invented.
 		t.Fatalf("an empty rename stored %q", got)
 	}
 	app.beginTypeRename("project")
 	app.commitRename("Bets")
-	if got := app.typeDisplay.label("project"); got != "Bets" {
+	if got := app.renameState.display.label("project"); got != "Bets" {
 		t.Fatalf("display label = %q, want Bets", got)
 	}
 	app.beginTypeRename("project")
 	app.commitRename("")
-	if got := app.typeDisplay.label("project"); got != "Bets" {
+	if got := app.renameState.display.label("project"); got != "Bets" {
 		t.Fatalf("empty commit replaced the previous name with %q", got)
 	}
 }

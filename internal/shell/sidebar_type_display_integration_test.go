@@ -136,7 +136,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	if err := tester.Click(option); err != nil {
 		t.Fatalf("choose the bookmark icon: %v", err)
 	}
-	if got := app.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := app.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("stored type icon = %q, want bookmark", got)
 	}
 	collection, found := app.library.snapshot.Collection("type:project")
@@ -162,7 +162,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.wireNavIcons(restarted)
-	if got := app.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := app.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("the restarted store read type icon %q, want bookmark", got)
 	}
 	if afterRestart := typeIconInk(tester, "Project"); !bytes.Equal(chosen, afterRestart) {
@@ -203,7 +203,7 @@ func TestTypeRowRenameChangesTheLabelNotTheType(t *testing.T) {
 	if !tester.HasText("Bets") || tester.HasText("Project") {
 		t.Fatalf("the row did not take the new label; texts=%q", tester.Texts())
 	}
-	if got := app.typeDisplay.label("type:project"); got != "Bets" {
+	if got := app.renameState.display.label("type:project"); got != "Bets" {
 		t.Fatalf("stored display label = %q, want Bets", got)
 	}
 	collection, found := app.library.snapshot.Collection("type:project")
@@ -248,7 +248,7 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 	if tester.HasText("Nope") || !tester.HasText("Project") {
 		t.Fatalf("Escape left the draft or hid the label; texts=%q", tester.Texts())
 	}
-	if got := app.typeDisplay.label("type:project"); got != "" {
+	if got := app.renameState.display.label("type:project"); got != "" {
 		t.Fatalf("Escape stored a display label: %q", got)
 	}
 
@@ -263,7 +263,7 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 	if !tester.HasText("Project") {
 		t.Fatalf("an empty rename did not revert to the type's label; texts=%q", tester.Texts())
 	}
-	if got := app.typeDisplay.label("type:project"); got != "" {
+	if got := app.renameState.display.label("type:project"); got != "" {
 		t.Fatalf("an empty rename stored a display label: %q", got)
 	}
 }
@@ -274,7 +274,7 @@ func TestTypeRowRenameEscAndEmptyRevert(t *testing.T) {
 // library's label on both.
 func TestRenamedTypeShowsItsLabelOnItsHomePage(t *testing.T) {
 	app, tester, _ := typeDisplayFixture(t)
-	if err := app.typeDisplay.setLabel("type:project", "Bets"); err != nil {
+	if err := app.renameState.display.setLabel("type:project", "Bets"); err != nil {
 		t.Fatalf("store the display label: %v", err)
 	}
 	app.selectCollection("type:project")
@@ -296,7 +296,7 @@ func TestRenamedTypeShowsItsLabelOnItsHomePage(t *testing.T) {
 	}
 
 	// Dropping the override falls back to the library label, in both places.
-	if err := app.typeDisplay.clearLabel("type:project"); err != nil {
+	if err := app.renameState.display.clearLabel("type:project"); err != nil {
 		t.Fatalf("clear the display label: %v", err)
 	}
 	tester.Frame()
