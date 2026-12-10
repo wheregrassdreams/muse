@@ -57,10 +57,10 @@ func Run(deps Dependencies) error {
 		},
 		CompleteClose: closeGate.Finish,
 		SaveBeforeClose: func() error {
-			if a.documentSave == nil {
+			if a.documents.save == nil {
 				return documentsave.ErrWorkflowUnavailable
 			}
-			err := a.documentSave.SaveCurrent()
+			err := a.documents.save.SaveCurrent()
 			if err != nil {
 				a.notice(fmt.Sprintf("Save failed: %v", err))
 			}
@@ -275,8 +275,8 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 	// while the shown document is a picture.
 	saveItem := &mygo.MenuItem{Label: i18n.MenuSave(), Accelerator: "CmdOrCtrl+S", Click: click(a.save)}
 	saveAsItem := &mygo.MenuItem{Label: i18n.MenuSaveAs(), Accelerator: "Shift+CmdOrCtrl+S", Click: click(func() {
-		if a.documentSave != nil {
-			a.documentSave.RequestSaveAs()
+		if a.documents.save != nil {
+			a.documents.save.RequestSaveAs()
 		}
 	})}
 	a.noteOnlyMenuItems = []*mygo.MenuItem{saveItem, saveAsItem}

@@ -263,7 +263,7 @@ func TestBackgroundPaneDeletionIsMarkedBeforeFocus(t *testing.T) {
 	if state := second.PersistenceState(); state.ConflictPath != secondPath {
 		t.Fatalf("deleted background pane was not marked: conflict=%q want=%q", state.ConflictPath, secondPath)
 	}
-	if a.documents.IsConflictOpen() {
+	if a.documentDialogs.IsConflictOpen() {
 		t.Fatal("a background deletion interrupted the focused pane with a dialog")
 	}
 	if got := a.focusedPane(); got != firstPane {
@@ -272,7 +272,7 @@ func TestBackgroundPaneDeletionIsMarkedBeforeFocus(t *testing.T) {
 
 	a.activateTabPane(a.workspaceState.ActiveTab, secondPane)
 	tt.Frame()
-	if !a.documents.IsConflictOpen() {
+	if !a.documentDialogs.IsConflictOpen() {
 		t.Fatal("deletion conflict did not surface when the pane was focused")
 	}
 	if err := second.ReplaceUser("local after deletion"); err != nil {
@@ -321,7 +321,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 	if state := second.PersistenceState(); state.ConflictPath != secondPath {
 		t.Fatalf("background pane was not marked: conflict=%q want=%q", state.ConflictPath, secondPath)
 	}
-	if a.documents.IsConflictOpen() {
+	if a.documentDialogs.IsConflictOpen() {
 		t.Fatal("a background conflict interrupted the focused pane with a dialog")
 	}
 	if got := a.focusedPane(); got != firstPane {
@@ -335,7 +335,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 	// dialog appears then, exactly as for the focused pane.
 	a.activateTabPane(a.workspaceState.ActiveTab, secondPane)
 	tt.Frame()
-	if !a.documents.IsConflictOpen() {
+	if !a.documentDialogs.IsConflictOpen() {
 		t.Fatal("conflict did not surface when the background pane was focused")
 	}
 	expireAutosave(a)

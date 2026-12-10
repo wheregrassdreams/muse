@@ -80,7 +80,7 @@ func (a *App) paneIsFocused(pane workspace.PaneID) bool {
 // a background save or reconciliation can never edit the focused buffer.
 func (a *App) paneWorkflow(commands noteeditor.Commands) document.SessionWorkflows {
 	workflow := document.SessionWorkflows{
-		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
+		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 		Editing: noteeditor.WorkflowEditingPort(commands),
 		Save: func(path, source string, expected document.Revision) error {
 			if commands == nil {

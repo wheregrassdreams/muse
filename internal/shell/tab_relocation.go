@@ -35,13 +35,13 @@ func (a *App) relocateTabDocuments(move vaultfileapp.FileMove) bool {
 	// the editor follows it by the path it already holds. A pane the remap
 	// above carried now shows the target and is not matched here.
 	for _, open := range a.paneDocuments {
-		if open == nil || open.content == nil || a.documentRepository == nil {
+		if open == nil || open.content == nil || a.documents.repository == nil {
 			continue
 		}
 		if filepath.Clean(open.content.Snapshot().Path) != filepath.Clean(move.Source) {
 			continue
 		}
-		note, err := a.documentRepository.Read(move.Target)
+		note, err := a.documents.repository.Read(move.Target)
 		if err != nil {
 			continue
 		}
@@ -72,10 +72,10 @@ func (a *App) relocatePaneDocument(relocation workspaceapp.DocumentRelocation) {
 		return
 	}
 	open := a.paneDocuments[relocation.PaneID]
-	if open == nil || open.content == nil || a.documentRepository == nil {
+	if open == nil || open.content == nil || a.documents.repository == nil {
 		return
 	}
-	note, err := a.documentRepository.Read(relocation.To)
+	note, err := a.documents.repository.Read(relocation.To)
 	if err != nil {
 		return
 	}

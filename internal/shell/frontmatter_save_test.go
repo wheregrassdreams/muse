@@ -76,14 +76,14 @@ func TestFM003SavingIsIdempotent(t *testing.T) {
 			}
 
 			// Saving with nothing to do is byte-identical.
-			if err := a.documentSave.SaveCurrent(); err != nil {
+			if err := a.documents.save.SaveCurrent(); err != nil {
 				t.Fatal(err)
 			}
 			before, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := a.documentSave.SaveCurrent(); err != nil {
+			if err := a.documents.save.SaveCurrent(); err != nil {
 				t.Fatal(err)
 			}
 			after, err := os.ReadFile(path)

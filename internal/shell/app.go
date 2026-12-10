@@ -91,13 +91,8 @@ type App struct {
 	configRepository           config.Repository
 	assistantSettingsLocation  string
 	newWatcher                 func(root string) (applicationvault.WatcherPort, error)
-	documentRepository         document.Repository
-	documentRecovery           document.RecoveryRepository
-	documentHistory            document.HistoryRepository
-	documentsService           *applicationdocuments.Service
-	documentExportWriter       exporter.Writer
-	metadataReader             document.MetadataReader
-	documentEvents             *events.Dispatcher[document.DocumentSaved]
+	// documents owns the document ports, application service and dispatcher.
+	documents                  documentPorts
 	agentWorkspaceMutations    *applicationagent.WorkspaceMutationService
 	agentWorkspaceEvents       *events.Dispatcher[applicationagent.WorkspaceMutation]
 	agentWorkspaceSubscription *events.Subscription
@@ -116,7 +111,7 @@ type App struct {
 	openExternal        func(string) error
 	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
 	workspaceRestorer   *workspace.Restorer
-	documents           *documentdialogs.Handle
+	documentDialogs     *documentdialogs.Handle
 	migrationHost       *documentdialogs.MigrationHost
 	exportMenu          *dialogsui.ExportController
 	exportHost          *dialogsui.ExportHost
@@ -182,7 +177,6 @@ type App struct {
 	// properties sheet asks once per frame while it is open; a header read per
 	// frame would be a file read per frame.
 	mediaSizes           sync.Map
-	documentSave         *noteeditor.SaveActions
 	quickOpen            *quickopenui.Controller
 	mermaidPreviewHandle hostingui.Handle
 	backlinksHandle      hostingui.Handle
@@ -325,22 +319,22 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 		a.newWatcher = deps.NewWatcher
 	}
 	if replace || deps.Documents != nil {
-		a.documentRepository = deps.Documents
+		a.documents.repository = deps.Documents
 	}
 	if replace || deps.Recovery != nil {
-		a.documentRecovery = deps.Recovery
+		a.documents.recovery = deps.Recovery
 	}
 	if replace || deps.History != nil {
-		a.documentHistory = deps.History
+		a.documents.history = deps.History
 	}
 	if replace || deps.DocumentExportWriter != nil {
-		a.documentExportWriter = deps.DocumentExportWriter
+		a.documents.exportWriter = deps.DocumentExportWriter
 	}
 	if replace || deps.DocumentMetadata != nil {
-		a.metadataReader = deps.DocumentMetadata
+		a.documents.metadata = deps.DocumentMetadata
 	}
 	if replace || deps.DocumentEvents != nil {
-		a.documentEvents = deps.DocumentEvents
+		a.documents.events = deps.DocumentEvents
 	}
 	if replace || deps.VaultSearchReconciler != nil {
 		a.vaultSearchReconciler = deps.VaultSearchReconciler
@@ -429,8 +423,8 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the
 	// errors a feature surface presents.
-	a.documentsService = applicationdocuments.New(applicationdocuments.Ports{
-		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
+	a.documents.service = applicationdocuments.New(applicationdocuments.Ports{
+		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 	})
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
@@ -476,13 +470,13 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnFile:   func(path string) { a.openNoteInTab(path) },
 		OnFolder: func(path string) { a.setWorkspace(path) },
 		OnSave: func(path string) {
-			if a.documentSave != nil {
-				a.documentSave.CommitSaveAs(path)
+			if a.documents.save != nil {
+				a.documents.save.CommitSaveAs(path)
 			}
 		},
 	})
 	a.agentWorkspaceMutations = applicationagent.NewWorkspaceMutationService(
-		a.documentRepository, a.documentRecovery, a.documentEvents,
+		a.documents.repository, a.documents.recovery, a.documents.events,
 		func(root string) *vaultfiles.FileUseCases {
 			return vaultfiles.NewFileUseCases(root, a.fileOperations, a.catalogIsDirectory)
 		}, a.agentWorkspaceEvents,
@@ -521,10 +515,10 @@ func NewWithDependencies(deps Dependencies) *App {
 			}, dialogsui.MyGoPDFRenderer{})
 		},
 		Write: func(ctx context.Context, path string, data []byte) error {
-			if a.documentExportWriter == nil {
+			if a.documents.exportWriter == nil {
 				return errors.New("document export writer is unavailable")
 			}
-			return a.documentExportWriter.WriteExport(ctx, path, data)
+			return a.documents.exportWriter.WriteExport(ctx, path, data)
 		},
 		StartBusy: func() {
 			a.busy = true
@@ -547,17 +541,17 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.exportMenu = dialogsui.NewExportController(func(action dialogsui.ExportAction) {
 		a.exportHost.Select(action.Format)
 	})
-	a.migrationHost = documentdialogs.NewMigrationHost(a.documents, documentdialogs.MigrationPorts{
+	a.migrationHost = documentdialogs.NewMigrationHost(a.documentDialogs, documentdialogs.MigrationPorts{
 		Source: a.coreMigrationSource,
 		IsCurrent: func(source documentdialogs.MigrationSource) bool {
 			return a.vault != nil && coreMigrationToken(a.vault) == source.Token
 		},
 		Preview: func(root, openPath string, candidates []document.CoreMetadataCandidate) (document.CoreMetadataPlan, error) {
-			migration := document.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
+			migration := document.NewCoreMetadataMigration(a.documents.metadata, a.documents.repository, a.documents.recovery, a.documents.events)
 			return migration.Preview(root, openPath, candidates)
 		},
 		Apply: func(plan document.CoreMetadataPlan, openPath string) (document.CoreMetadataApplyResult, error) {
-			migration := document.NewCoreMetadataMigration(a.metadataReader, a.documentRepository, a.documentRecovery, a.documentEvents)
+			migration := document.NewCoreMetadataMigration(a.documents.metadata, a.documents.repository, a.documents.recovery, a.documents.events)
 			return migration.Apply(plan, openPath)
 		},
 		Refresh: func(source documentdialogs.MigrationSource, paths []string) {
@@ -645,7 +639,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 			return a.documentPath(), a.documentSource()
 		},
-		Metadata:        a.metadataReader,
+		Metadata:        a.documents.metadata,
 		MediaDimensions: a.mediaDimensions,
 		Backlinks: func(string) []propertypanel.BacklinkSource {
 			sources := a.currentBacklinkSources()
@@ -668,7 +662,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	})
 	a.linkPreview = linkpreview.NewController(linkpreview.ControllerOptions{Ports: a.linkPreviewPorts()})
 	a.initializeWorkspace(deps.Workspace)
-	a.documentSave = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{
+	a.documents.save = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{
 		Workflows:    a.documentWorkflows,
 		CurrentPath:  a.documentPath,
 		UntitledName: i18n.DocumentUntitled,
@@ -825,10 +819,10 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	}
 	note := document.NewRecord("", "", document.RevisionOf(""))
 	if request.Path != "" {
-		if a.documentsService == nil {
+		if a.documents.service == nil {
 			return hostingui.Handle{}, errors.New("nativeui: document repository is unavailable")
 		}
-		loaded, err := a.documentsService.Open(request.Path)
+		loaded, err := a.documents.service.Open(request.Path)
 		if err != nil {
 			return hostingui.Handle{}, err
 		}
@@ -837,8 +831,8 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	var owner *noteeditor.Content
 	content, err := noteeditor.NewNativeContent(request.PaneID, note, request.CursorOffset,
 		noteeditor.Dependencies{
-			Documents: a.documentRepository, Recovery: a.documentRecovery,
-			History: a.documentHistory, Events: a.documentEvents,
+			Documents: a.documents.repository, Recovery: a.documents.recovery,
+			History: a.documents.history, Events: a.documents.events,
 		}, noteeditor.NativeEditorOptions{Editor: a.editorOptionsFor(note.Path, note.Source)}, func(action noteeditor.Action) {
 			switch action.Kind {
 			case noteeditor.DocumentChanged:
@@ -1214,7 +1208,7 @@ func (a *App) documentWorkflows() document.SessionWorkflows {
 }
 
 func (a *App) save() {
-	if a == nil || a.documentSave == nil {
+	if a == nil || a.documents.save == nil {
 		return
 	}
 	// Save belongs to a note the editor holds. A picture tab has no editor, so
@@ -1223,7 +1217,7 @@ func (a *App) save() {
 	if a.noteEditor() == nil {
 		return
 	}
-	a.documentSave.Save()
+	a.documents.save.Save()
 }
 
 func (a *App) newDoc() {
@@ -1326,10 +1320,10 @@ func (a *App) vaultRelativePath(path string) (string, bool) {
 // presentation, or a text extension holding binary bytes (a renamed or
 // corrupt file that would otherwise be loaded as if it were text).
 func (a *App) validateTextSource(path string) error {
-	if a.documentsService == nil {
+	if a.documents.service == nil {
 		return nil
 	}
-	if _, err := a.documentsService.Open(path); err != nil {
+	if _, err := a.documents.service.Open(path); err != nil {
 		switch {
 		case errors.Is(err, applicationdocuments.ErrUnsupported):
 			return errors.New(i18n.FilesUnsupportedType(filepath.Base(path)))
@@ -1560,8 +1554,8 @@ func (a *App) SetDependencies(deps Dependencies) {
 	a.applyDependencies(deps, false)
 	// The service captured the ports it was built with, so a replaced
 	// repository must never stay behind in the old one.
-	a.documentsService = applicationdocuments.New(applicationdocuments.Ports{
-		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
+	a.documents.service = applicationdocuments.New(applicationdocuments.Ports{
+		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 	})
 	// NavIcons rebuilds the picker host rather than storing a port, so its
 	// side effect stays at this call site. Places is inside the shared helper
@@ -1766,8 +1760,8 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	case commandpalette.DocumentSave:
 		a.save()
 	case commandpalette.DocumentSaveAs:
-		if a.documentSave != nil {
-			a.documentSave.RequestSaveAs()
+		if a.documents.save != nil {
+			a.documents.save.RequestSaveAs()
 		}
 	case commandpalette.WorkspaceSearch, commandpalette.WorkspaceSearchAll:
 		a.openWorkspaceSearch()

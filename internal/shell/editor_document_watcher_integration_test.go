@@ -37,15 +37,15 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	dispatcher := events.New[document.DocumentSaved]()
 	saved := make(chan document.DocumentSaved, 2)
 	dispatcher.Subscribe(func(event document.DocumentSaved) { saved <- event })
-	a.documentEvents = dispatcher
-	baseRepository := a.documentRepository
+	a.documents.events = dispatcher
+	baseRepository := a.documents.repository
 	blocking := &blockingInternalSaveRepository{
 		Repository: baseRepository,
 		path:       path,
 		entered:    make(chan string, 1),
 		release:    make(chan struct{}),
 	}
-	a.SetDependencies(Dependencies{Documents: blocking, Recovery: a.documentRecovery, History: a.documentHistory})
+	a.SetDependencies(Dependencies{Documents: blocking, Recovery: a.documents.recovery, History: a.documents.history})
 	// Reopen so the active pane publishes through the dispatcher and saves
 	// through the blocking repository.
 	a.openPathNow(path)
@@ -90,7 +90,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		indexed, ok := a.vault.Document("note.md")
 		return ok && indexed.Source == inFlight && a.vaultSnapshot.IndexRevision != beforeIndexRevision
 	})
-	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documents.IsConflictOpen() {
+	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
 		t.Fatalf("Muse's in-flight save was surfaced as an external conflict: state=%+v", a.noteEditor().PersistenceState())
 	}
 	if a.status != "sentinel" {
@@ -111,7 +111,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		state := a.noteEditor().PersistenceState()
 		return !state.IsSaving() && !state.IsDeferring() && state.Revision == event.Revision && a.noteEditor().Source() == "second internal edit" && a.documentDirty()
 	})
-	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documents.IsConflictOpen() {
+	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
 		t.Fatalf("completion of internal save opened a conflict: state=%+v", a.noteEditor().PersistenceState())
 	}
 }

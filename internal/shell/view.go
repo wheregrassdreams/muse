@@ -309,7 +309,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			}
 			a.openNoteInTab(action.Recent.Path)
 		case searchui.OpenResult:
-			outcome := a.workspaceSearch.Navigate(port, a.documentRepository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
+			outcome := a.workspaceSearch.Navigate(port, a.documents.repository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
 			if outcome.Err != nil {
 				a.notice(outcome.Err.Error())
 			} else if outcome.Kind == searchui.OutcomeNavigate {
@@ -953,8 +953,8 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderOpenImagePreview:
 		a.openImagePreview(a.imageDocumentPath())
 	case noteeditor.HeaderSave:
-		if a.documentSave != nil {
-			a.documentSave.Save()
+		if a.documents.save != nil {
+			a.documents.save.Save()
 		}
 	case noteeditor.HeaderOpenProperties:
 		if a.propertiesPanel != nil {
@@ -982,13 +982,13 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 	case noteeditor.HeaderOpenHistory:
 		if commands := a.noteEditor(); commands != nil {
 			if entries, err := commands.ListHistory(a.documentPath()); err == nil {
-				a.documents.OpenHistory(a.documentPath(), entries)
+				a.documentDialogs.OpenHistory(a.documentPath(), entries)
 			}
 		}
 	case noteeditor.HeaderOpenRecovery:
 		if commands := a.noteEditor(); commands != nil {
 			if drafts, err := commands.ListDrafts(); err == nil {
-				a.documents.OpenRecovery(drafts)
+				a.documentDialogs.OpenRecovery(drafts)
 			}
 		}
 	case noteeditor.HeaderOpenBacklinks:
@@ -1007,10 +1007,10 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 }
 
 func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
-	if a == nil || a.documents == nil {
+	if a == nil || a.documentDialogs == nil {
 		return
 	}
-	a.documents.Apply(action)
+	a.documentDialogs.Apply(action)
 	workflow := a.documentWorkflows()
 	var err error
 	closeConflict := false
@@ -1018,7 +1018,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 	case documentdialogs.RestoreDraft:
 		err = workflow.RestoreDraft(action.Key)
 	case documentdialogs.RestoreHistory:
-		err = workflow.RestoreHistory(a.documents.HistoryPath(), action.ID)
+		err = workflow.RestoreHistory(a.documentDialogs.HistoryPath(), action.ID)
 	case documentdialogs.TryMerge:
 		_, err = workflow.TryMergeExternalChanges()
 		closeConflict = err == nil
@@ -1046,7 +1046,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		}
 	}
 	if closeConflict {
-		a.documents.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+		a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	}
 	a.invalidate()
 }
@@ -1073,8 +1073,8 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.typeRename != nil && a.typeRename.open {
 		sidebar.RenderTypeRenameEverywhere(c, a.typeRenameModel(), a.dispatchTypeRenameEverywhere)
 	}
-	if a.documents != nil {
-		documentdialogs.Render(c, a.documents, a.dispatchDocumentAction)
+	if a.documentDialogs != nil {
+		documentdialogs.Render(c, a.documentDialogs, a.dispatchDocumentAction)
 	}
 	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
 		a.settingsPanel.RenderDialog(c)
