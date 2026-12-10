@@ -381,7 +381,7 @@ func emptyNotice(c *ui.Context, glyph *ui.SVG, text string) {
 	ui.Row(c).FillWidth().Shrink(0).Padding(10, 8).Gap(8).
 		AlignItems(ui.Center).Children(func() {
 		if glyph != nil {
-			ui.Icon(c, glyph).Size(16, 16).TextColor(theme.Eyebrow(t.Dark))
+			ui.Icon(c, glyph).Size(16, 16).TextColor(theme.SectionLabel(t.Dark))
 		}
 		ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted).Wrap()
 	})
@@ -465,7 +465,7 @@ func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
 
 func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
-		Eyebrow: i18n.VaultLinksToHere(),
+		SectionLabel: i18n.VaultLinksToHere(),
 		Count:   len(model.Incoming),
 	}
 	if !model.Ready {
@@ -506,7 +506,7 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 
 func outgoingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
-		Eyebrow: i18n.VaultOutgoingLinks(),
+		SectionLabel: i18n.VaultOutgoingLinks(),
 		Count:   len(model.Outgoing),
 		// Links in this note are actions, not candidates: the selection and
 		// the preview belong to the incoming list.

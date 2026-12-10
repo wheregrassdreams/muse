@@ -284,7 +284,7 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 	}
 }
 
-func TestEyebrowShowsItsControlsOnHover(t *testing.T) {
+func TestSectionLabelShowsItsControlsOnHover(t *testing.T) {
 	model := testModel()
 	model.Labels.Collapse = "Collapse"
 	model.Labels.Expand = "Expand"
@@ -373,7 +373,7 @@ func TestCollapsedQueriesSectionHidesItsRows(t *testing.T) {
 	}
 }
 
-func TestQueriesEyebrowTogglesTheSection(t *testing.T) {
+func TestQueriesSectionLabelTogglesTheSection(t *testing.T) {
 	model := testModel()
 	model.Queries = []Collection{{ID: "query:Queries/Work.md", Label: "Work"}}
 	model.Labels.Collapse = "Collapse"

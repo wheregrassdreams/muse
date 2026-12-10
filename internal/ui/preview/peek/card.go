@@ -298,9 +298,9 @@ type Layout struct {
 
 // ViewModel is one card.
 type ViewModel struct {
-	// Eyebrow is the quiet meta line above the title; Title is the fallback
+	// SectionLabel is the quiet meta line above the title; Title is the fallback
 	// title for a note that does not open with its own H1.
-	Eyebrow, Title string
+	SectionLabel, Title string
 	// Body is the note. Markdown is the renderer's environment (BaseDir,
 	// ResolveImage, caches); the card owns the layout options.
 	Body     *markdownui.Doc
@@ -618,7 +618,7 @@ func HasLeadingH1(doc *markdownui.Doc) bool {
 func chromeHeight(m ViewModel, metrics markdownui.PreviewMetrics) float32 {
 	r := m.ramp(metrics)
 	h := float32(0)
-	if m.Eyebrow != "" {
+	if m.SectionLabel != "" {
 		h += r.Meta*1.2 + eyebrowGap
 	}
 	if !HasLeadingH1(m.Body) && m.Title != "" {

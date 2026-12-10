@@ -259,7 +259,7 @@ func renderToolbar(c *ui.Context, m Model, key string, width float32, emit func(
 				TextColor(ui.RGB(255, 255, 255)).Label(m.Title).Tooltip(m.TitleTooltip)
 			if m.Subtitle != "" && titleWidth >= folderRoom {
 				ui.Text(c, m.Subtitle).Key(key + "-folder").SingleLine().Ellipsis("…").
-					FontSize(11).TextColor(theme.Eyebrow(true))
+					FontSize(11).TextColor(theme.SectionLabel(true))
 			}
 		})
 	}

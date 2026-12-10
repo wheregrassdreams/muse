@@ -857,16 +857,16 @@ func TestPanelWearsTheCardAndRowTokens(t *testing.T) {
 	}
 }
 
-// TestSectionLabelsUseTheEyebrow pins the section rank: 10.5 DIP at 650 in
-// theme.Eyebrow, not the 14 DIP muted body text the old cards used.
-func TestSectionLabelsUseTheEyebrow(t *testing.T) {
+// TestSectionLabelsUseTheSectionLabel pins the section rank: 10.5 DIP at 650 in
+// theme.SectionLabel, not the 14 DIP muted body text the old cards used.
+func TestSectionLabelsUseTheSectionLabel(t *testing.T) {
 	if eyebrowTextSize != 10.5 || eyebrowWeight != 650 {
 		t.Fatalf("eyebrow = %v/%v, want 10.5/650", eyebrowTextSize, eyebrowWeight)
 	}
 	if eyebrowRowHeight != 28 {
 		t.Fatalf("eyebrow row = %v, want 28", eyebrowRowHeight)
 	}
-	if appearance.Eyebrow(false) == appearance.Eyebrow(true) {
+	if appearance.SectionLabel(false) == appearance.SectionLabel(true) {
 		t.Fatal("the eyebrow token does not follow the appearance")
 	}
 }

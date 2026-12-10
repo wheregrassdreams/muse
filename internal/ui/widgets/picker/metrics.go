@@ -54,9 +54,9 @@ const (
 	SectionHeight float32 = 28
 	// SectionGap is the air between two groups.
 	SectionGap float32 = 8
-	// EyebrowSize and EyebrowWeight are the group eyebrow's rank.
-	EyebrowSize   float32 = 10.5
-	EyebrowWeight int     = 650
+	// SectionLabelSize and SectionLabelWeight are the group eyebrow's rank.
+	SectionLabelSize   float32 = 10.5
+	SectionLabelWeight int     = 650
 
 	// RowHeight is a candidate row: the family's 40, which is also the
 	// small member's row, not the search pane's two-line 56.

@@ -61,7 +61,7 @@ type Row struct {
 
 // Section is one group of candidates: an eyebrow, its count, and its rows.
 type Section struct {
-	Eyebrow string
+	SectionLabel string
 	Count   int
 	Rows    []Row
 	// Static marks rows that are actions, not candidates (backlinks' Links
@@ -284,8 +284,8 @@ func renderHeader(c *ui.Context, header Header, dark bool) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().Shrink(0).Height(HeaderHeight).
 		Padding(0, HeaderPadding).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, header.Title).FontSize(EyebrowSize).FontWeight(EyebrowWeight).
-			TextColor(theme.Eyebrow(dark)).SingleLine().Ellipsis("…").Grow(1)
+		ui.Text(c, header.Title).FontSize(SectionLabelSize).FontWeight(SectionLabelWeight).
+			TextColor(theme.SectionLabel(dark)).SingleLine().Ellipsis("…").Grow(1)
 		if header.OnClose == nil {
 			return
 		}
@@ -345,8 +345,8 @@ func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selecte
 func sectionHeader(c *ui.Context, section Section, dark bool) {
 	ui.Row(c).FillWidth().Shrink(0).Height(SectionHeight).
 		Padding(0, RowPadX).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, section.Eyebrow).FontSize(EyebrowSize).FontWeight(EyebrowWeight).
-			TextColor(theme.Eyebrow(dark)).SingleLine().Ellipsis("…").Grow(1)
+		ui.Text(c, section.SectionLabel).FontSize(SectionLabelSize).FontWeight(SectionLabelWeight).
+			TextColor(theme.SectionLabel(dark)).SingleLine().Ellipsis("…").Grow(1)
 		if section.Count > 0 {
 			ui.Text(c, strconv.Itoa(section.Count)).FontSize(CaptionSize).
 				FontWeight(CountWeight).TextColor(c.Theme().TextMuted).Shrink(0)

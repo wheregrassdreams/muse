@@ -274,7 +274,7 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 				ui.Row(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).
 					AlignItems(ui.Center).Gap(0).IgnoreInput(true).Children(func() {
 					ui.Text(c, i18n.SearchFieldPlaceholder()).FontSize(15).TextColor(t.Text).SingleLine()
-					ui.Text(c, " · "+i18n.SearchFieldHint()).FontSize(15).TextColor(theme.Eyebrow(t.Dark)).SingleLine()
+					ui.Text(c, " · "+i18n.SearchFieldHint()).FontSize(15).TextColor(theme.SectionLabel(t.Dark)).SingleLine()
 				})
 			}
 		})
@@ -447,7 +447,7 @@ func renderSectionHeader(c *ui.Context, state *state, view View, count int, rece
 		case view.Busy:
 			left = i18n.VaultSearching()
 		}
-		ui.Text(c, left).FontSize(10.5).FontWeight(650).TextColor(theme.Eyebrow(t.Dark)).
+		ui.Text(c, left).FontSize(10.5).FontWeight(650).TextColor(theme.SectionLabel(t.Dark)).
 			SingleLine().Ellipsis("…")
 		ui.Spacer(c)
 		renderSort(c, state, recent, t)
@@ -598,13 +598,13 @@ func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {
 func renderNotice(c *ui.Context, t *ui.Theme, title, hint string) {
 	ui.Column(c).FillWidth().Grow(1).MinHeight(0).AlignItems(ui.Center).Justify(ui.Center).
 		Gap(6).Padding(0, 24).Children(func() {
-		ui.Icon(c, componenticons.Search()).Size(22, 22).TextColor(theme.Eyebrow(t.Dark))
+		ui.Icon(c, componenticons.Search()).Size(22, 22).TextColor(theme.SectionLabel(t.Dark))
 		if title != "" {
 			ui.Text(c, title).FontSize(13).FontWeight(600).TextColor(t.TextMuted).
 				TextAlign(ui.Center).SingleLine().Ellipsis("…")
 		}
 		if hint != "" {
-			ui.Text(c, hint).FontSize(11).TextColor(theme.Eyebrow(t.Dark)).TextAlign(ui.Center).
+			ui.Text(c, hint).FontSize(11).TextColor(theme.SectionLabel(t.Dark)).TextAlign(ui.Center).
 				Wrap().MaxWidth(380)
 		}
 	})

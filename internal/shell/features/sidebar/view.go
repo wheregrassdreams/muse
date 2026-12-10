@@ -1877,7 +1877,7 @@ func eyebrow(c *ui.Context, label string, controls eyebrowControls) {
 	}
 	row.Children(func() {
 		ui.Text(c, label).FontSize(10.5).FontWeight(650).
-			TextColor(theme.Eyebrow(dark)).SingleLine().Ellipsis("…").Grow(1)
+			TextColor(theme.SectionLabel(dark)).SingleLine().Ellipsis("…").Grow(1)
 		if controls.onNew != nil {
 			eyebrowButton(c, label, icons.Plus(), controls.newLabel, shown, controls.onNew)
 		}

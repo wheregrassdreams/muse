@@ -295,9 +295,9 @@ func (m ViewModel) contentElement(c *ui.Context, geom *Geometry, metrics markdow
 		}
 	}
 	content.Children(func() {
-		if m.Eyebrow != "" {
-			ui.Text(c, m.Eyebrow).FontSize(ramp.Meta).FontWeight(600).
-				LineHeight(1.2).TextColor(theme.Eyebrow(m.Dark)).SingleLine().Ellipsis("…")
+		if m.SectionLabel != "" {
+			ui.Text(c, m.SectionLabel).FontSize(ramp.Meta).FontWeight(600).
+				LineHeight(1.2).TextColor(theme.SectionLabel(m.Dark)).SingleLine().Ellipsis("…")
 			ui.Box(c).Height(eyebrowGap)
 		}
 		if !HasLeadingH1(m.Body) && m.Title != "" {

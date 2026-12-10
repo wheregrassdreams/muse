@@ -151,7 +151,7 @@ const (
 	// not push the value to two different columns.
 	labelColumnWidth float32 = 72
 	// eyebrowTextSize and eyebrowWeight are §11's eyebrow, not a local
-	// heading: 10.5 DIP at 650 in theme.Eyebrow.
+	// heading: 10.5 DIP at 650 in theme.SectionLabel.
 	eyebrowTextSize float32 = 10.5
 	eyebrowWeight   int     = 650
 )
@@ -396,7 +396,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Ele
 func sectionHeader(c *ui.Context, t *ui.Theme, label string, count int) {
 	ui.Row(c).FillWidth().Shrink(0).Height(eyebrowRowHeight).Padding(0, rowPad).
 		AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.Eyebrow(t.Dark)).
+		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.SectionLabel(t.Dark)).
 			SingleLine().Ellipsis("…").Grow(1)
 		if count > 0 {
 			ui.Text(c, strconv.Itoa(count)).FontSize(captionSize).FontWeight(400).
@@ -702,11 +702,11 @@ func editorMutedColor(dark bool) ui.Color {
 func renderEmpty(c *ui.Context, t *ui.Theme, message string) {
 	ui.Column(c).FillWidth().MinHeight(160).AlignItems(ui.Center).Justify(ui.Center).
 		Gap(6).Padding(24).Children(func() {
-		ui.Icon(c, componenticons.Note()).Size(20, 20).TextColor(appearance.Eyebrow(t.Dark))
+		ui.Icon(c, componenticons.Note()).Size(20, 20).TextColor(appearance.SectionLabel(t.Dark))
 		ui.Text(c, message).FontSize(13).FontWeight(600).TextColor(t.TextMuted).
 			TextAlign(ui.Center).Wrap()
 		ui.Text(c, i18n.PropertyNoValue()).FontSize(captionSize).
-			TextColor(appearance.Eyebrow(t.Dark)).TextAlign(ui.Center).Wrap()
+			TextColor(appearance.SectionLabel(t.Dark)).TextAlign(ui.Center).Wrap()
 	})
 }
 
@@ -780,7 +780,7 @@ func renderHiddenFields(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		ui.Icon(c, glyph).Size(rowIconSize, rowIconSize).Shrink(0).
 			TextColor(appearance.SidebarIconQuiet(t.Dark))
-		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.Eyebrow(t.Dark)).
+		ui.Text(c, label).FontSize(eyebrowTextSize).FontWeight(eyebrowWeight).TextColor(appearance.SectionLabel(t.Dark)).
 			SingleLine().Grow(1)
 		if count > 0 {
 			ui.Text(c, strconv.Itoa(count)).FontSize(captionSize).FontWeight(400).
@@ -860,7 +860,7 @@ func renderSourceEditor(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	draft := model.SourceDraft
 	ui.Column(c).Fill().MinHeight(0).Padding(panelPad).Gap(8).Children(func() {
 		ui.Text(c, i18n.PropertyYAMLDetail()).FillWidth().FontSize(captionSize).
-			TextColor(appearance.Eyebrow(t.Dark))
+			TextColor(appearance.SectionLabel(t.Dark))
 		ui.TextArea(c.Key("properties-yaml-source"), &draft).Grow(1).MinHeight(120).FillWidth().
 			Font("monospace").Label(i18n.PropertyYAMLSource())
 		if draft != model.SourceDraft {

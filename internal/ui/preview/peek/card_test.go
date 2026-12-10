@@ -897,7 +897,7 @@ func TestCardDrawsTheRampItIsGiven(t *testing.T) {
 // host named.
 func TestEstimateHeightReadsTheRamp(t *testing.T) {
 	model := ViewModel{
-		Eyebrow: "folder", Title: "Note", Footer: "foot",
+		SectionLabel: "folder", Title: "Note", Footer: "foot",
 		Width: 300, Surface: Surface{}, CardPadding: 3, ContentPaddingX: 18, ContentPaddingY: 18,
 		TypeRamp: TypeRamp{Body: 14.4, Title: 20.16, Meta: 10.368, Footer: 10.368},
 	}

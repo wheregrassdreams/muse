@@ -411,10 +411,10 @@ func TextMuted(dark bool) ui.Color {
 	return ui.Hex("#65656f")
 }
 
-// Eyebrow is the ink of a small label. It is text, so it clears 4.5:1 on the
+// SectionLabel is the ink of a small label. It is text, so it clears 4.5:1 on the
 // band it labels: 42% black was 2.9:1 and unreadable at 10.5 DIP, and 56% is
 // 4.6:1 while staying a rank under the quiet icon ink.
-func Eyebrow(dark bool) ui.Color {
+func SectionLabel(dark bool) ui.Color {
 	if dark {
 		return ui.RGBA(255, 255, 255, 0.50)
 	}

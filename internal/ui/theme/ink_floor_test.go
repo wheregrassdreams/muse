@@ -22,7 +22,7 @@ func TestInkFloors(t *testing.T) {
 				name string
 				bg   ui.Color
 			}{{"canvas", canvas}, {"paper", paper}} {
-				if got := contrast(composite(Eyebrow(dark), ground.bg), ground.bg); got < 4.5 {
+				if got := contrast(composite(SectionLabel(dark), ground.bg), ground.bg); got < 4.5 {
 					t.Errorf("eyebrow on %s = %.2f:1, want at least 4.5:1", ground.name, got)
 				}
 			}

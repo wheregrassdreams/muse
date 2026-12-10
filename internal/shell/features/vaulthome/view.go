@@ -343,7 +343,7 @@ func searchField(c *ui.Context, model ViewModel, dark bool, dispatch func(Action
 			ui.Icon(c, componenticons.Search()).Size(15, 15).TextColor(theme.SidebarIcon(dark))
 			field := ui.TextInputBase(c, &query).Grow(1).FontSize(13).
 				TextColor(theme.SidebarText(dark)).Label(label)
-			field.Placeholder(model.SearchPlaceholder).PlaceholderColor(theme.Eyebrow(dark))
+			field.Placeholder(model.SearchPlaceholder).PlaceholderColor(theme.SectionLabel(dark))
 			if query != model.Search {
 				emit(dispatch, Action{Kind: SearchChanged, Query: query})
 			}
