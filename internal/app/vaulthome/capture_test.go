@@ -21,7 +21,7 @@ import (
 // plus the collection overview itself:
 //
 //	PREVIEW_METRICS_CAPTURE=../../../../docs/images/preview-metrics/after \
-//	  go test ./nativeui/workbench/features/vaulthome/ -run TestCapturePreviewMetrics
+//	  go test ./internal/app/vaulthome/ -run TestCapturePreviewMetrics
 func TestCapturePreviewMetrics(t *testing.T) {
 	out := os.Getenv("PREVIEW_METRICS_CAPTURE")
 	if out == "" {
