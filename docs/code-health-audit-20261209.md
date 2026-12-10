@@ -74,15 +74,15 @@
 - `app.go:95`（179 字段）、`:436 NewWithDependencies`（317 行）、`:1608 SetDependencies`（84 行，13 个测试文件调用，生产零调用）；测试覆盖“先 New 再 Set”，生产走另一条，可能各自绿。
 - 收口：`applyDependencies(deps, replace)` 共用；构造器拆 `coreFields/featureHosts/portAdapters`；最终删或只调共用函数。不要一次搬 179 字段。
 
-### 12. 文档对话框用 4 个 bool 表示互斥 modal
+### 12. 文档对话框用 4 个 bool 表示互斥 modal（已修）
 - `features/dialogs/document/view.go:13`（conflict/recovery/history/migrationOpen）、`:106 ModalOpen`（OR）、`:191 Render` 依次画；Open 不清其它位。
 - 收口：`modalKind` enum + `Open(kind)` 清前值，Render switch；payload 保留。
 
-### 13. 横向滚轮接管复制两份
+### 13. 横向滚轮接管复制两份（待修）
 - `framework/markdown/view.go:564 scrollFence` 与 `features/tabs/view.go:1059 scrollStrip`；只有 tabs 多 `motion.stop(c)`。
 - 收口：`components/scroll.HorizontalWheel(ev, state) (handled bool)`，调用方自理 motion.stop。
 
-### 14. 标签页菜单 ID 字符串在 3 个列表维护
+### 14. 标签页菜单 ID 字符串在 3 个列表维护（已修）
 - `tabs_ui.go:180/213/222`；`tabs.MenuItem.ID string`。
 - 收口：`tabs.MenuAction` typed enum + 一张 `{ID,Label,NoteOnly,Run}` 表，builder 过滤与 dispatch 都读表。
 

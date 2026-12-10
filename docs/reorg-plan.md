@@ -353,6 +353,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
   - [ ] P5d-2 WindowSession 聚合（下一步）：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；App 抽走约 30-40 个 feature 字段。
   - [x] P5e 高内聚大文件试点：`internal/app/backlinks` 的 4 个生产文件（content/quote/snippet/view，569 行）合并为 `backlinks.go`（567 行，含 12 行导航注释；38 个顶层声明逐块一致，逻辑/符号不变）。测试文件保持独立；文件从 10 降到 7。轻量验收：build/vet、`go test ./internal/app/backlinks`、根包定向 `Backlink|History|Navigation` 全绿（`97f1240b`）。结论：单一 feature 内“完整可读”成立，不做跨 feature 合并。第二个试点 `quickopen`：5 个生产文件 455 行 → `quickopen.go` 458 行（`10342a44`），测试独立，`go test ./internal/app/quickopen` 绿。第三个试点 `tablepreview`：7 个生产文件 1346 行 → `tablepreview.go` 1335 行（`f9019a59`），测试独立，`go test ./internal/app/tablepreview` 绿。`outline` 已是单文件，无需合并。500–1300 行区间内的单 feature 大文件可读性成立；再大就按 render/layout 拆两个文件。
   - [x] P5f 预览命名统一：`imagedocument` → `imagepage`（`--pkgname imagepage`）；`mermaidpreview` 从 app 根恢复为 `internal/app/mermaidpreview`（`Content`/`NewContent`）；`tablepreview`/`imagepreview` 保持；`viewer` 只留给通用查看器。16 文件（`1076e964`）；build/vet、4 个 preview 包测试、e2e 11/11 绿。
+  - [x] P5g 分散实现收拢：文档对话框 4 bool → `modalKind`（互斥、Open 清前值、Render switch）；标签 More 菜单三处 ID 字符串 → `tabMenuAction` + 一张表（渲染/过滤/dispatch 同源）。7 文件（`1d7d1547`）；build/vet、dialogs 包测试绿；tabs 仅既有 6 条基线失败。
   - [ ] 扁平化 app 根（窗口/标签/侧栏/检查器/框架前缀化）。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一
