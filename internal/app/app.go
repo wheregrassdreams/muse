@@ -53,6 +53,7 @@ import (
 	tablepreviewui "github.com/wheregrassdreams/tarn/internal/app/tablepreview"
 	tabsui "github.com/wheregrassdreams/tarn/internal/app/tabs"
 	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
+	applicationdocuments "github.com/wheregrassdreams/tarn/internal/application/documents"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
@@ -98,6 +99,7 @@ type App struct {
 	documentRepository         document.Repository
 	documentRecovery           document.RecoveryRepository
 	documentHistory            document.HistoryRepository
+	documentsService           *applicationdocuments.Service
 	documentExportWriter       exporter.Writer
 	metadataReader             document.MetadataReader
 	documentEvents             *events.Dispatcher[document.DocumentSaved]
@@ -555,6 +557,11 @@ func NewWithDependencies(deps Dependencies) *App {
 		imagePanes:           make(map[workspace.PaneID]*paneImage),
 	}
 	a.applyDependencies(deps, true)
+	// The document facade owns the read-side use cases; App localizes the
+	// errors a feature surface presents.
+	a.documentsService = applicationdocuments.New(applicationdocuments.Ports{
+		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
+	})
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
 		Ports: findreplaceui.Ports{
@@ -948,10 +955,10 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	}
 	note := document.NewRecord("", "", document.RevisionOf(""))
 	if request.Path != "" {
-		if a.documentRepository == nil {
+		if a.documentsService == nil {
 			return hostingui.Handle{}, errors.New("nativeui: document repository is unavailable")
 		}
-		loaded, err := a.documentRepository.Read(request.Path)
+		loaded, err := a.documentsService.Open(request.Path)
 		if err != nil {
 			return hostingui.Handle{}, err
 		}
@@ -1449,17 +1456,18 @@ func (a *App) vaultRelativePath(path string) (string, bool) {
 // presentation, or a text extension holding binary bytes (a renamed or
 // corrupt file that would otherwise be loaded as if it were text).
 func (a *App) validateTextSource(path string) error {
-	if !doctypes.IsEditablePath(path) {
-		return errors.New(i18n.FilesUnsupportedType(filepath.Base(path)))
-	}
-	if a.documentRepository == nil {
+	if a.documentsService == nil {
 		return nil
 	}
-	if _, err := document.OpenDocument(a.documentRepository, path); err != nil {
-		if errors.Is(err, document.ErrNotText) {
+	if _, err := a.documentsService.Open(path); err != nil {
+		switch {
+		case errors.Is(err, applicationdocuments.ErrUnsupported):
+			return errors.New(i18n.FilesUnsupportedType(filepath.Base(path)))
+		case errors.Is(err, document.ErrNotText):
 			return errors.New(i18n.DocumentNotTextWithName(filepath.Base(path)))
+		default:
+			return err
 		}
-		return err
 	}
 	return nil
 }
@@ -1680,6 +1688,11 @@ func (a *App) SetDependencies(deps Dependencies) {
 		return
 	}
 	a.applyDependencies(deps, false)
+	// The service captured the ports it was built with, so a replaced
+	// repository must never stay behind in the old one.
+	a.documentsService = applicationdocuments.New(applicationdocuments.Ports{
+		Repository: a.documentRepository, Recovery: a.documentRecovery, History: a.documentHistory,
+	})
 	// NavIcons rebuilds the picker host rather than storing a port, so its
 	// side effect stays at this call site. Places is inside the shared helper
 	// because replacement must drop the old vault's place cache.
