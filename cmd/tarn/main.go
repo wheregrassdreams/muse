@@ -10,8 +10,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/wheregrassdreams/tarn/internal/app"
 	boot "github.com/wheregrassdreams/tarn/internal/boot"
+	"github.com/wheregrassdreams/tarn/internal/shell"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 
@@ -28,7 +28,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer runtime.Close()
-	if err := app.Run(app.Dependencies{
+	if err := shell.Run(shell.Dependencies{
 		Configuration:             runtime.Configuration,
 		AssistantSettingsLocation: runtime.AssistantSettingsLocation,
 		OpenExternal:              runtime.OpenExternal,

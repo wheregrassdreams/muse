@@ -4,7 +4,7 @@ package e2e_test
 
 // UI end-to-end flow over the real App view, driven by the headless UI tester:
 // open a file from the workspace tree, edit it in the editor, save, and verify
-// the bytes that reach disk. It uses the e2e-tagged app.E2EApp harness for
+// the bytes that reach disk. It uses the e2e-tagged shell.E2EApp harness for
 // assembly only; the scenario itself goes through the public view and commands.
 
 import (
@@ -15,7 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/app"
+	"github.com/wheregrassdreams/tarn/internal/shell"
 )
 
 func TestE2EOpenEditSaveRoundTrip(t *testing.T) {
@@ -26,7 +26,7 @@ func TestE2EOpenEditSaveRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e2eApp := app.NewE2EApp(t, dir)
+	e2eApp := shell.NewE2EApp(t, dir)
 	e2eApp.SetWorkspace(dir)
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
@@ -52,7 +52,7 @@ func TestE2EOpenEditSaveRoundTrip(t *testing.T) {
 	e2eApp.Save()
 	tt.Frame()
 
-	got := app.WaitFileContains(t, one, "E2E 追加")
+	got := shell.WaitFileContains(t, one, "E2E 追加")
 	for _, want := range []string{"# 缪斯周报", "## 本周进展", "- 原始行 E2E 追加", "> 所写，即所见。"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("saved markdown missing %q; got:\n%s", want, got)

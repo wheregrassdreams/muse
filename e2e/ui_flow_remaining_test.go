@@ -5,7 +5,7 @@ package e2e_test
 // Remaining UI end-to-end flows migrated from the in-package app-package suite.
 // Each scenario still drives the shipped App view through the headless UI
 // tester and observes documents, disk, caret, and editor selections exactly as
-// a user would; the e2e-tagged app.E2EApp adapter supplies assembly and
+// a user would; the e2e-tagged shell.E2EApp adapter supplies assembly and
 // the few seams (save dialog, find/replace host) that tests have to inject.
 
 import (
@@ -17,8 +17,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/app"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/app/search/findreplace"
+	"github.com/wheregrassdreams/tarn/internal/shell"
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
 )
 
 func e2eWorkspace(t *testing.T) (string, string) {
@@ -33,7 +33,7 @@ func e2eWorkspace(t *testing.T) (string, string) {
 }
 
 func TestE2ESaveUntitledViaDialog(t *testing.T) {
-	e2eApp := app.NewE2EUntitledApp(t)
+	e2eApp := shell.NewE2EUntitledApp(t)
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
 	tt.Frame()
@@ -57,7 +57,7 @@ func TestE2ESaveUntitledViaDialog(t *testing.T) {
 	e2eApp.Save()
 	tt.Frame()
 
-	b := []byte(app.WaitFileContains(t, target, "E2E 已验证"))
+	b := []byte(shell.WaitFileContains(t, target, "E2E 已验证"))
 	if !strings.Contains(string(b), "# E2E 已验证\n正文") {
 		t.Fatalf("saved doc missing typed text; got:\n%s", b)
 	}
@@ -77,7 +77,7 @@ func TestE2ESwitchFilesKeepsSavedState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e2eApp := app.NewE2EApp(t, dir)
+	e2eApp := shell.NewE2EApp(t, dir)
 	e2eApp.SetWorkspace(dir)
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
@@ -89,7 +89,7 @@ func TestE2ESwitchFilesKeepsSavedState(t *testing.T) {
 	tt.Type(" 已保存再切走")
 	tt.Frame()
 	e2eApp.Save()
-	app.WaitFileContains(t, one, "已保存再切走")
+	shell.WaitFileContains(t, one, "已保存再切走")
 	if e2eApp.NoteEditor().Snapshot().Dirty {
 		t.Fatal("dirty after save")
 	}
@@ -115,7 +115,7 @@ func TestE2ETableCmdEnterAddsRow(t *testing.T) {
 	if err := os.WriteFile(one, []byte("| a | b |\n| --- | --- |\n| 1 | 2 |\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e2eApp := app.NewE2EApp(t, dir)
+	e2eApp := shell.NewE2EApp(t, dir)
 	e2eApp.SetWorkspace(dir)
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
@@ -127,7 +127,7 @@ func TestE2ETableCmdEnterAddsRow(t *testing.T) {
 	tt.Type("新行")
 	tt.Frame()
 	e2eApp.Save()
-	got := app.WaitFileContains(t, one, "新行")
+	got := shell.WaitFileContains(t, one, "新行")
 	if !strings.Contains(got, "新行") {
 		t.Fatalf("saved table missing the new row; got:\n%s", got)
 	}
@@ -150,7 +150,7 @@ func TestE2EWindowsLineEndingsRoundTrip(t *testing.T) {
 	if err := os.WriteFile(one, []byte("# 标题\r\n\r\n正文\r\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e2eApp := app.NewE2EApp(t, dir)
+	e2eApp := shell.NewE2EApp(t, dir)
 	e2eApp.SetWorkspace(dir)
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
@@ -164,14 +164,14 @@ func TestE2EWindowsLineEndingsRoundTrip(t *testing.T) {
 	tt.Type("。")
 	tt.Frame()
 	e2eApp.Save()
-	got := app.WaitFileContains(t, one, "正文。")
+	got := shell.WaitFileContains(t, one, "正文。")
 	if !strings.HasSuffix(got, "# 标题\r\n\r\n正文。\r\n") {
 		t.Fatalf("saved body did not preserve Windows line endings: %q", got)
 	}
 }
 
 func TestOutlineClickMovesCaret(t *testing.T) {
-	e2eApp := app.NewE2EBareApp()
+	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "# 一\n\n正文\n\n## 二\n\n更多\n")
 	e2eApp.ToggleOutline()
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
@@ -186,7 +186,7 @@ func TestOutlineClickMovesCaret(t *testing.T) {
 }
 
 func TestFindReplaceSelectsMatch(t *testing.T) {
-	e2eApp := app.NewE2EBareApp()
+	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "第一段 Muse\n\n第二段 muse 结束\n")
 	find := e2eApp.NewFindReplaceHost(t)
 	find.Apply(findreplaceui.Action{Kind: findreplaceui.QueryChanged, Query: "muse"})
@@ -200,7 +200,7 @@ func TestFindReplaceSelectsMatch(t *testing.T) {
 }
 
 func TestAIEditIsUndoable(t *testing.T) {
-	e2eApp := app.NewE2EBareApp()
+	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "原文。\n")
 	tt := ui.NewTester(e2eApp.View, 1200, 800)
 	tt.Frame()
@@ -219,7 +219,7 @@ func TestAIEditIsUndoable(t *testing.T) {
 }
 
 func TestCodeFilesOpenAsCode(t *testing.T) {
-	e2eApp := app.NewE2EBareApp()
+	e2eApp := shell.NewE2EBareApp()
 	if e2eApp.CodeLanguageFor("a.md") != "" || e2eApp.CodeLanguageFor("README") != "" {
 		t.Fatal("Markdown files open as code")
 	}
@@ -229,7 +229,7 @@ func TestCodeFilesOpenAsCode(t *testing.T) {
 }
 
 func TestSearchReplace(t *testing.T) {
-	e2eApp := app.NewE2EBareApp()
+	e2eApp := shell.NewE2EBareApp()
 	e2eApp.LoadSource(t, "cat and cat and Cat\n")
 	find := e2eApp.NewFindReplaceHost(t)
 	find.Apply(findreplaceui.Action{Kind: findreplaceui.QueryChanged, Query: "cat"})
