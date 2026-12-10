@@ -65,7 +65,7 @@ func polishShotApp(t *testing.T) (*App, string, string) {
 		t.Fatal(err)
 	}
 	a := newFileTreeTestApp(t, root)
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		RecentItems:     workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json"))),
 		ImageLocalFiles: platform.NewLocalImageFiles(),
 	})

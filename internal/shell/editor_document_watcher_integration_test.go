@@ -45,7 +45,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		entered:    make(chan string, 1),
 		release:    make(chan struct{}),
 	}
-	a.SetDependencies(Dependencies{Documents: blocking, Recovery: a.documents.recovery, History: a.documents.history})
+	a.setDependencies(Dependencies{Documents: blocking, Recovery: a.documents.recovery, History: a.documents.history})
 	// Reopen so the active pane publishes through the dispatcher and saves
 	// through the blocking repository.
 	a.openPathNow(path)

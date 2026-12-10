@@ -143,7 +143,7 @@ func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := New()
-	a.SetDependencies(Dependencies{NavIcons: &memoryNavIconRepository{values: make(map[string]map[string]string)}})
+	a.setDependencies(Dependencies{NavIcons: &memoryNavIconRepository{values: make(map[string]map[string]string)}})
 	withDocumentPorts(t, a)
 	openTestDocument(t, a, path)
 	if err := a.noteEditor().ReplaceUser("local line one\nline two\nline three\n"); err != nil {
@@ -184,7 +184,7 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 		source:     "line one\nline two\nconcurrent line three\n",
 	}
 	a := New()
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		Documents: repository, Recovery: store, History: store,
 		NavIcons: &memoryNavIconRepository{values: make(map[string]map[string]string)},
 	})
@@ -329,7 +329,7 @@ func configureVaultPorts(t *testing.T, a *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		DocumentMetadata:      platform.NewFileMetadataReader(),
 		ImageCacheStore:       imageCache,
 		ImageLocalFiles:       platform.NewLocalImageFiles(),
@@ -512,7 +512,7 @@ func TestUntitledDraftSurvivesRecreatingApp(t *testing.T) {
 func withDocumentPorts(t *testing.T, a *App) {
 	t.Helper()
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	a.SetDependencies(Dependencies{Documents: store, Recovery: store, History: store})
+	a.setDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 }
 
 func expireAutosave(a *App) {

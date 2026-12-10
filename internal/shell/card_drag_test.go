@@ -40,7 +40,7 @@ func TestACardDraggedIntoAFolderShrinksItsCopyAndFadesItsSlot(t *testing.T) {
 	a, tt, _ := runtimeFixtureAt(t, root, filepath.Join(root, "Home.md"))
 	// The drop's mover: real file operations over the fixture vault, with
 	// trash-clean renames like the other fixtures use.
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		FileOperations: vaultfilesapp.NewFileOperations(platform.NewVaultFileSystem(func(path string) error {
 			return os.RemoveAll(path)
 		})),

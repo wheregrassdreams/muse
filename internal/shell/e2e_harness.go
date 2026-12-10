@@ -50,7 +50,7 @@ func NewE2EApp(t testing.TB, root string) *E2EApp {
 		return os.RemoveAll(path)
 	}))
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		Documents: store, Recovery: store, History: store,
 		FileOperations: fileOps, ImageLocalFiles: platform.NewLocalImageFiles(),
 		NewVaultIndex: func(root string) (applicationvault.IndexPort, error) {

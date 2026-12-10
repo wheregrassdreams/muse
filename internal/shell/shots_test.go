@@ -153,7 +153,7 @@ func TestShots(t *testing.T) {
 	configureVaultPorts(t, a)
 	// The inline-edit scenes rename a note, so the shot app needs the file
 	// operations a window has: a commit would otherwise fail off screen.
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		FileOperations: vaultfileapp.NewFileOperations(platform.NewVaultFileSystem(func(path string) error {
 			return os.RemoveAll(path)
 		})),

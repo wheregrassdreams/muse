@@ -172,7 +172,7 @@ func TestWorkspaceSearchEmacsNavigationAndVaultRelativePaths(t *testing.T) {
 		}
 	}
 	a := New()
-	a.SetDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
+	a.setDependencies(Dependencies{RecentItems: workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json")))})
 	a.setWorkspace(root)
 	if err := a.storage.recents.Add(rendering, false); err != nil {
 		t.Fatal(err)

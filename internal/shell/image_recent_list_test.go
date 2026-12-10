@@ -28,7 +28,7 @@ func TestTheRecentListShowsAnOpenedPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := New()
-	a.SetDependencies(Dependencies{
+	a.setDependencies(Dependencies{
 		RecentItems:     workspaceapp.NewRecentItems(platform.NewRecentStore(filepath.Join(config, "recent.json"))),
 		ImageLocalFiles: platform.NewLocalImageFiles(),
 	})

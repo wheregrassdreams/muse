@@ -230,7 +230,7 @@ func New() *App { return NewWithDependencies(Dependencies{}) }
 // applyDependencies installs the injected capability ports shared by both
 // assembly paths. The constructor starts from zero values, so replace=true
 // assigns every field, including nil, and no stale capability can survive a
-// rebuild. SetDependencies keeps what it does not receive, so replace=false
+// rebuild. setDependencies keeps what it does not receive, so replace=false
 // only assigns non-nil values.
 func (a *App) applyDependencies(deps Dependencies, replace bool) {
 	if a == nil {
@@ -1466,11 +1466,11 @@ func (a *App) openDroppedDocuments(paths []string) {
 	}
 }
 
-// SetDependencies exists for in-process NativeUI fixtures that need to replace
+// setDependencies exists for in-process NativeUI fixtures that need to replace
 // a single injected capability after constructing an otherwise headless App.
 // Production startup uses NewWithDependencies so construction observes one
 // complete dependency set.
-func (a *App) SetDependencies(deps Dependencies) {
+func (a *App) setDependencies(deps Dependencies) {
 	if a == nil {
 		return
 	}

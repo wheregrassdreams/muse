@@ -211,7 +211,7 @@ func pageSurfaceImageDeps(t *testing.T, a *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.SetDependencies(Dependencies{ImageCacheStore: cache, ImageLocalFiles: platform.NewLocalImageFiles()})
+	a.setDependencies(Dependencies{ImageCacheStore: cache, ImageLocalFiles: platform.NewLocalImageFiles()})
 }
 
 func pageSurfaceBody() string {

@@ -126,7 +126,7 @@ func TestMediaPageShots(t *testing.T) {
 }
 
 // newMediaShotApp builds one vault and one window for an appearance. It hands
-// the image capabilities to NewWithDependencies rather than SetDependencies:
+// the image capabilities to NewWithDependencies rather than setDependencies:
 // the preview overlay is built with the app and would otherwise be unable to
 // decode the picture.
 func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
