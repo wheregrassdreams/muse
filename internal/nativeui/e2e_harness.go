@@ -18,9 +18,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/document"
+	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/findreplace"
+	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultcatalog "github.com/wheregrassdreams/tarn/vault/files"
@@ -84,6 +89,21 @@ func NewE2EApp(t testing.TB, root string) *E2EApp {
 	return &E2EApp{App: a}
 }
 
+// NewE2EUntitledApp builds the bare app an untitled note lives in, with the
+// document store its save workflow needs. It is the e2e peer of the
+// in-package fixture that saves a new document through the dialog.
+func NewE2EUntitledApp(t testing.TB) *E2EApp {
+	t.Helper()
+	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
+	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
+	a.homeVisible = false
+	return &E2EApp{App: a}
+}
+
+// NewE2EBareApp builds the app on an empty untitled document without injected
+// repositories, for scenarios that only drive the editor and its features.
+func NewE2EBareApp() *E2EApp { return &E2EApp{App: New()} }
+
 // SetWorkspace points the app at root and opens the vault's file tree.
 func (a *E2EApp) SetWorkspace(root string) { a.setWorkspace(root) }
 
@@ -99,6 +119,48 @@ func (a *E2EApp) NoteEditor() noteeditor.Commands { return a.noteEditor() }
 // Save runs the document save workflow, which writes asynchronously on the UI
 // queue; tests observe the result through WaitFileContains.
 func (a *E2EApp) Save() { a.save() }
+
+// StubSaveDialog makes the platform save panel return path for the rest of the
+// test, and restores the real seam on cleanup.
+func (a *E2EApp) StubSaveDialog(t testing.TB, path string) {
+	t.Helper()
+	old := saveDialog
+	saveDialog = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
+	t.Cleanup(func() { saveDialog = old })
+}
+
+// LoadSource replaces the active document's content with source and leaves it
+// clean, as opening a new unsaved note does.
+func (a *E2EApp) LoadSource(t testing.TB, source string) {
+	t.Helper()
+	commands := a.noteEditor()
+	if commands == nil {
+		t.Fatal("note editor commands are unavailable")
+	}
+	if err := commands.Open(document.NewRecord("", source, document.RevisionOf(source)), 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ToggleOutline shows or folds the outline panel.
+func (a *E2EApp) ToggleOutline() { a.togglePanel(shellui.SurfaceOutline) }
+
+// NewFindReplaceHost binds a find/replace panel to the focused editor through
+// the shipped editor port.
+func (a *E2EApp) NewFindReplaceHost(t testing.TB) *findreplaceui.Host {
+	t.Helper()
+	return findreplaceui.NewHost(findreplaceui.Options{
+		Handle: findreplaceui.NewHandle(),
+		Ports: findreplaceui.Ports{Editor: findreplaceui.NewEditorAdapter(
+			func() noteeditor.Commands { return a.noteEditor() },
+			func(err error) { t.Errorf("find/replace: %v", err) },
+		)},
+	})
+}
+
+// CodeLanguageFor reports the syntax language a path opens with: empty means
+// the rich Markdown surface, "text" a plain byte-preserving code surface.
+func (a *E2EApp) CodeLanguageFor(path string) string { return editorui.CodeLanguageFor(path) }
 
 // ClickTreeRow clicks the file tree row labelled label.
 func (a *E2EApp) ClickTreeRow(t testing.TB, tt *ui.Tester, label string) {
