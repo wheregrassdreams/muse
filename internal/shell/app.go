@@ -65,7 +65,6 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
-	keybindings "github.com/wheregrassdreams/tarn/internal/ui/commands/keybindings"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -103,7 +102,6 @@ type App struct {
 	documentExportWriter       exporter.Writer
 	metadataReader             document.MetadataReader
 	documentEvents             *events.Dispatcher[document.DocumentSaved]
-	documentSubscription       *events.Subscription
 	agentWorkspaceMutations    *applicationagent.WorkspaceMutationService
 	agentWorkspaceEvents       *events.Dispatcher[applicationagent.WorkspaceMutation]
 	agentWorkspaceSubscription *events.Subscription
@@ -122,7 +120,6 @@ type App struct {
 	openExternal          func(string) error
 	workspaceEvents       *events.Dispatcher[workspace.WorkspaceRestored]
 	workspaceRestorer     *workspace.Restorer
-	workspaceSubscription *events.Subscription
 	documents             *documentdialogs.Handle
 	migrationHost         *documentdialogs.MigrationHost
 	exportMenu            *dialogsui.ExportController
@@ -134,7 +131,6 @@ type App struct {
 	workspaceSearch       *searchui.Host
 	indexedPath           string
 	indexedOffset         int
-	indexedRevision       string
 	win                   *mygo.Window
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
@@ -344,11 +340,6 @@ type App struct {
 	// panelNarrow 记录这次拖动已经越过了收起的阈值。
 	// After edge-triggered opening, resize waits for the held pointer to
 	// catch the final handle position rather than following its initial delta.
-	panelAwaitHandle bool
-	panelDragging    bool
-	panelGripHeld    bool
-	panelTransition  bool
-	panelDirect      bool
 	panelDrag        float32
 	panelNarrow      bool
 
@@ -362,18 +353,10 @@ type App struct {
 	directoryCatalog        *vaultfiles.DirectoryCatalog
 	fileTreeState           *explorer.Controller
 	treeDragItem            dragdrop.VaultItem
-	treeNativeHandoff       bool
-	nativeDropHandled       bool
-	treeNativeDropSuggested transfer.Operation
 	outlinePanel            *outlineui.Handle
 	findReplace             *findreplaceui.Host
 	selectedPath            string
 	focusedPanel            commands.PanelID
-	treeFocusHandle         ui.Handle
-	treeFocusRequested      bool
-	panelKeySequences       *keybindings.KeySequenceMatcher
-	treeHelpOpen            bool
-	panelActions            *commands.ActionDispatcher
 	lastPanelAction         commands.ActionID
 	propertiesPanel         *propertypanel.Host
 
@@ -400,9 +383,6 @@ type App struct {
 	busy bool
 
 	// inline rename dialog
-	renameOpen  bool
-	renamePath  string
-	renameValue string
 }
 
 // Dependencies are concrete persistence ports selected by the composition
