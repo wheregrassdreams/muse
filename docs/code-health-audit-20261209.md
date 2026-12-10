@@ -90,8 +90,8 @@
 - `tabs/view.go:910 stripPills`（13 参）、`:1132 tabView`（11 参 3 bool）、`sidebar/view.go:1195 renderTreeRuns`（11）、`linkpreview/overlay.go:243`（12）、`table/selection_ui.go:113`（12）、`vaulthome/view.go:358 gridView`（10）。
 - 收口：每条链一个 view struct（`tabPillView/treeRowView/gridView`），字段命名 + 一次填充；保持纯函数。
 
-### 16. `AssistantProvider` / `AssistantStream` 是 dead dependency
-- `Dependencies` 仍暴露这两个字段，`internal/app` 内无消费者；只有 `internal/boot/runtime.go` 与 `cmd/tarn/main.go` 填充。属于装配面死字段，建议随 #11 一起删或接上真实消费者。
+### 16. `AssistantProvider` / `AssistantStream` 是 dead dependency（已修）
+- `Dependencies`、`boot.Runtime`、`cmd` 已删除这两个字段；同时删掉无人构造的 `appAssistantModelProvider`，以及零引用包 `internal/editor/session`。`b7c7297d`。
 
 ## 最像面条代码的 5 个函数
 
