@@ -31,8 +31,6 @@ func main() {
 	if err := app.Run(app.Dependencies{
 		Configuration:             runtime.Configuration,
 		AssistantSettingsLocation: runtime.AssistantSettingsLocation,
-		AssistantProvider:         runtime.AssistantProvider,
-		AssistantStream:           runtime.AssistantStream,
 		OpenExternal:              runtime.OpenExternal,
 		Workspace:                 runtime.Workspace,
 		WorkspaceEvents:           runtime.WorkspaceEvents,

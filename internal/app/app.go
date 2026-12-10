@@ -402,8 +402,6 @@ type App struct {
 type Dependencies struct {
 	Configuration             config.Repository
 	AssistantSettingsLocation string
-	AssistantProvider         applicationagent.ProviderManagement
-	AssistantStream           applicationagent.StreamClient
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
 	Documents                 document.Repository
@@ -2180,17 +2178,6 @@ func assistantMarkdownOptions(app *App, width float32) markdownui.Options {
 		ImageCacheStore: app.imageCacheStore, OnImagePreview: app.openImagePreview,
 		Padding: 0, IndentStep: 14,
 	}
-}
-
-type appAssistantModelProvider struct {
-	provider applicationagent.ProviderManagement
-}
-
-func (p appAssistantModelProvider) ListModels(ctx context.Context, credentials applicationagent.ProviderCredentials) (applicationagent.ProviderModelList, error) {
-	if p.provider == nil {
-		return applicationagent.ProviderModelList{}, applicationagent.ErrUnavailable
-	}
-	return p.provider.ListModels(ctx, credentials)
 }
 
 // assistantWorkspaceAdapter binds the application-owned mutation workflow to

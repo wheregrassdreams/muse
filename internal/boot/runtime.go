@@ -28,8 +28,6 @@ import (
 type Runtime struct {
 	Configuration             config.Repository
 	AssistantSettingsLocation string
-	AssistantProvider         agent.ProviderManagement
-	AssistantStream           agent.StreamClient
 	OpenExternal              func(string) error
 	Workspace                 workspace.Repository
 	WorkspaceEvents           *events.Dispatcher[workspace.WorkspaceRestored]
@@ -93,14 +91,10 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 	documentMetadata := platform.NewFileMetadataReader()
 	workspaceEvents := events.New[workspace.WorkspaceRestored]()
 	documentEvents := events.New[document.DocumentSaved]()
-	assistantProvider := platform.NewProvider()
-	assistantStream := platform.NewProviderClient(assistantProvider)
 	searchWorker := platform.NewVaultSearchReconciler(searchStore, newVaultIndex)
 	return &Runtime{
 		Configuration:             configuration,
 		AssistantSettingsLocation: configuration.AssistantSettingsLocation(),
-		AssistantProvider:         assistantProvider,
-		AssistantStream:           assistantStream,
 		OpenExternal:              platform.OpenExternal,
 		Workspace:                 platform.NewWorkspaceStore(platform.DefaultWorkspaceStorePath()),
 		WorkspaceEvents:           workspaceEvents,
