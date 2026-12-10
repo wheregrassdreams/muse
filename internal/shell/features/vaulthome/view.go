@@ -223,7 +223,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		}
 		var body ui.Element
 		if model.ScrollIndicator != nil {
-			body = scrollui.QuietScroll(c, model.Scroll, model.ScrollIndicator)
+			body = scrollui.MutedScroll(c, model.Scroll, model.ScrollIndicator)
 		} else {
 			body = ui.Scroll(c).TrackScroll(model.Scroll).Scrollbars(false)
 		}

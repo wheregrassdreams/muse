@@ -355,7 +355,7 @@ func renderContent(c *ui.Context, model ViewModel, dispatch func(Action)) ui.Ele
 	if indicator == nil {
 		indicator = &fallbackIndicator
 	}
-	panel := scrollui.QuietScroll(c, scroll, indicator).Fill().Children(func() {
+	panel := scrollui.MutedScroll(c, scroll, indicator).Fill().Children(func() {
 		ui.Column(c).FillWidth().Padding(panelPadTop, panelPad, panelPadBottom, panelPad).
 			Gap(sectionGap).Children(func() {
 			empty := len(model.Fields) == 0 && len(model.HiddenFields) == 0 &&

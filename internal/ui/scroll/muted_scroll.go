@@ -5,7 +5,7 @@ import (
 	scrollbar "github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
-func QuietScroll(c *ui.Context, state *ui.ScrollState, indicator *scrollbar.Indicator) ui.Element {
+func MutedScroll(c *ui.Context, state *ui.ScrollState, indicator *scrollbar.Indicator) ui.Element {
 	show := indicator.Visible(c.Now(), state.X, state.Y)
 	if show {
 		c.After(indicator.Remaining(c.Now()))

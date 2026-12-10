@@ -99,7 +99,7 @@ func renderRows(c *ui.Context, state Frame, rows int, t *ui.Theme, dispatch func
 	if runtime == nil {
 		return ui.Element{}
 	}
-	scroller := scroll.QuietScroll(c, &runtime.scroll, &runtime.indicator)
+	scroller := scroll.MutedScroll(c, &runtime.scroll, &runtime.indicator)
 	scroller.Height(height).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Gap(0).Children(func() {
 			if state.CreateTarget() != "" {

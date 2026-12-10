@@ -453,7 +453,7 @@ func render(c *ui.Context, controller *controller, model ViewModel, dispatch fun
 					}
 				})
 			}
-			body = scrollui.QuietScroll(c, &state.scroll, &state.indicator).Grow(1)
+			body = scrollui.MutedScroll(c, &state.scroll, &state.indicator).Grow(1)
 			body.Children(content)
 		})
 	})

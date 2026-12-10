@@ -307,7 +307,7 @@ func renderHeader(c *ui.Context, header Header, dark bool) {
 // first and last row, and the overflow fade that says the list continues.
 func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selected int, dark bool) {
 	ui.Column(c).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Children(func() {
-		list := scroll.QuietScroll(c, &state.List, &state.ListBar).
+		list := scroll.MutedScroll(c, &state.List, &state.ListBar).
 			FillWidth().Grow(1).MinHeight(0)
 		list.Children(func() {
 			ui.Column(c).FillWidth().Padding(PanelPadding).Children(func() {
@@ -440,7 +440,7 @@ func previewColumn(c *ui.Context, card PreviewCard, empty string, state *State, 
 			})
 			return
 		}
-		body := scroll.QuietScroll(c, &state.Preview, &state.PreviewBar).
+		body := scroll.MutedScroll(c, &state.Preview, &state.PreviewBar).
 			FillWidth().Grow(1).MinHeight(0)
 		body.Children(func() {
 			ui.Column(c).FillWidth().Padding(PreviewPadding).Children(func() {

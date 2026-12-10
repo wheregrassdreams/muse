@@ -93,7 +93,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// the pointer. Without an indicator there is no bar, never the
 		// toolkit's hover one.
 		if model.ScrollIndicator != nil {
-			scroller = scrollui.QuietScroll(c, scroll, model.ScrollIndicator)
+			scroller = scrollui.MutedScroll(c, scroll, model.ScrollIndicator)
 		} else {
 			scroller = ui.Scroll(c).TrackScroll(scroll).Scrollbars(false)
 		}
