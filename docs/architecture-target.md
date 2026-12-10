@@ -1,0 +1,157 @@
+# 目标架构：分层模块化单体（2026-12-11）
+
+本文是 tarn 的目标架构与迁移排期，取代“按 feature 散包”的默认生长方式。
+原则：**先分层，再分用例；feature 是视图，不是边界。**
+
+## 1. 为什么改
+
+当前 `internal/app` 根包 + 22 个 feature 子包能工作，但边界是“按功能”长的：
+
+- `App` 约 179 个字段，窗口/标签/文档/预览/搜索的状态都挂在同一个对象上；
+- feature 子包混合了 state、use case、view、平台适配，跨 feature 只能互相 import；
+- tabs 之类功能被拆成“根 host + 子包 view”，没有一个稳定的应用层；
+- 新增多 pane 时，`activePane`、单 pane 快捷路径会把假设扩散到 UI。
+
+目标不是“更小的包”，而是**依赖方向稳定、状态归属唯一、视图可替换**。
+
+## 2. 分层
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│ internal/boot            composition root（唯一知道全部实现） │
+├─────────────────────────────────────────────────────────────┤
+│ internal/shell           App / 窗口 / 菜单 / feature views   │
+│   features/*             只画、只发 typed intent              │
+│   editor/*               编辑器视图适配                       │
+├─────────────────────────────────────────────────────────────┤
+│ internal/application     用例服务 + 窄端口（不 import MyGo）  │
+│   window/ documents/ library/ preview/ search/ ports          │
+├─────────────────────────────────────────────────────────────┤
+│ internal/core            纯状态与规则（不 import UI/平台）     │
+│   workspace/                                                 │
+├─────────────────────────────────────────────────────────────┤
+│ document/ vault/ search/ platform/   公共领域与适配器         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+- **core**：标签、窗格、布局树、历史、Place、策略（如 `MaxPanes`）。纯 Go，不碰文件、不碰 MyGo。
+- **application**：用例。打开/保存/关闭文档、切换标签、前进后退、查询、预览。定义端口，不实现平台。
+- **shell**：把 application 的用例接到 MyGo 视图与输入；feature 包只保留 view/geometry/motion 和 typed intent。
+- **editor**：文本引擎（源码 ↔ 渲染）与编辑器视图最终分开；只有 shell/editor 可以 import shell。
+- **boot**：唯一装配所有具体实现的地方。
+
+## 3. 依赖规则
+
+| 层 | 可以 import | 禁止 import |
+|---|---|---|
+| `document` / `vault` / `search` | 彼此、标准库 | `internal/*` |
+| `platform` | 公共领域、标准库、系统库 | `internal/*`（后续用端口外移重边） |
+| `internal/core` | 公共领域、标准库 | `internal/ui`、`internal/shell`、`internal/application`、MyGo |
+| `internal/application` | `internal/core`、公共领域、标准库 | MyGo、`internal/ui`、`internal/shell`、`internal/editor` |
+| `internal/ui` | MyGo、`document/types`（仅类型） | `internal/application`、`internal/shell`、`internal/core` |
+| `internal/shell` | application、core、ui、editor、公共领域 | 反向被上述层 import |
+| `internal/editor` | 公共领域、ui（视图层）、标准库 | `internal/shell`、`internal/application` |
+| `internal/boot` | 全部 | — |
+| `e2e` | 公共包、`internal/app` 的 e2e harness | 生产内部实现 |
+
+`scripts/check-architecture.sh` 最终用 `go list -deps` 强制这些边；本阶段先落规则和 core 移动。
+
+## 4. 多 pane：现在支持，产品单 pane
+
+未来产品会做多 pane，但当前 UI 只展示一个 pane。架构必须**先支持 N pane**：
+
+- `core/workspace.Tab` 永远持有 `LayoutNode` 树（leaf/split），不引入“单 pane”字段；
+- `application/window` 提供 `SplitPane/ClosePane/FocusPane` 用例，策略由 `Policy{MaxPanes int}` 控制；
+- 当前 `Policy.MaxPanes = 1`：Split 返回 typed `ErrPaneLimit`，UI 不显示分屏入口；
+- 所有 pane 操作以 `PaneID` 为参数，禁止用 `activePane` 代替目标 pane；
+- 多 pane 的布局/几何/持久化测试保留；产品级单 pane 只影响命令可见性与策略，不影响 core/application 的形态；
+- 打开第二个 pane 时只需要把 `MaxPanes` 调大并接上视图，不改 core/application 的接口。
+
+## 5. 目标目录
+
+```text
+document/  vault/  search/  platform/        # 公共领域 + 适配器
+internal/
+  core/
+    workspace/        # Tab/Pane/Layout/History/Place/Policy
+  application/
+    window/           # WindowService: 标签/窗格/历史/Place/recents
+    documents/        # DocumentService: 打开/保存/关闭/改名/恢复
+    library/          # 集合/查询投影
+    preview/          # preview/peek/viewer 编排
+    search/           # 查询会话
+    ports/            # 跨用例的窄接口（可选）
+  ui/                 # design system（MyGo）
+  shell/              # App/窗口/菜单
+    features/         # sidebar/tabs/... 仅视图
+    editor/           # 编辑器视图适配
+  editor/             # 文本引擎（逐步从 shell/editor 分离）
+  boot/               # composition root
+  testutil/
+e2e/
+```
+
+`internal/app` 与 `internal/app/<feature>` 是迁移中的旧名，最终由 `internal/shell` 取代；不要求一次性搬完。
+
+## 6. 排期
+
+每个阶段都可独立构建、可回滚；不合并“搬家”和“改逻辑”。
+
+### P6.0 架构基线（本次）
+- 落本文 + 更新 `docs/reorg-plan.md` 排期；
+- `internal/workspace` → `internal/core/workspace`（纯移动）；
+- `scripts/check-architecture.sh` 增加分层规则骨架（先检查 core 不 import UI/MyGo、application 不 import UI/MyGo）。
+- 验收：`go build ./...`、`go vet ./...`、workspace 包测试、`check-architecture.sh` 绿。
+
+### P6.1 WindowService（多 pane 预留）
+- 新建 `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）、`Service`（Open/Focus/Close/Split/Back/Forward/Record）；
+- `Policy{MaxPanes:1}` + typed `ErrPaneLimit`；
+- `internal/app` 的 `windowSession` 只保留 MyGo 窗口/Workbench 字段，逻辑委托给 `window.Session`；
+- 验收：多 pane 布局单测、导航历史单测、e2e 11/11。
+
+### P6.2 DocumentService
+- 新建 `internal/application/documents`：Open/Save/SaveAs/Close/Rename/Recover 用例与端口；
+- App 的 document workflow 只做适配；`document.Repository` 仍是存储端口；
+- 验收：保存/恢复/改名定向测试 + e2e。
+
+### P6.3 Library / Preview / Search
+- `application/library`：集合/查询投影，不再由 UI 子包持有；
+- `application/preview`：peek/viewer/table/mermaid/image 的打开/关闭/策略；
+- `application/search`：查询会话与结果状态；
+- feature 包退为 view-only（`properties`、`sidebar`、`tabs` 等开始只依赖 ui + typed model）。
+- 验收：各 feature 包无 state/use case，build/vet + 定向测试。
+
+### P6.4 Shell 收口
+- `internal/app` 根 → `internal/shell`；
+- `internal/app/<feature>` → `internal/shell/features/<feature>`（仅视图）；
+- 根包只保留 App/WindowHost/Menu/Input 适配；
+- 验收：`shell → application` 单向；无 feature 反向 import；UI 截图对比。
+
+### P6.5 Editor 分层
+- `internal/editor` 保留文本引擎（session/render measurement/commands）；
+- 视图适配迁到 `internal/shell/editor`；
+- `blockcaps/floattoolbar/dragghost/linkfmt` 归编辑器；
+- 验收：编辑器定向测试、e2e、无 `editor → shell`。
+
+### P6.6 App 瘦身 / WindowSession
+- `App` ≤ 40 字段：只留 shell 级状态与 application 服务引用；
+- `WindowSession` 聚合窗口的 tab/pane/history/Place/recents；
+- 删除 `SetDependencies`（测试统一 `NewWithDependencies`）；
+- 验收：字段清单、build/vet、全量轻测试、e2e。
+
+### P6.7 契约重写（原 P6）
+- 公共包 internal 依赖清零、check-architecture 全量、identifier 改名、doc 对齐。
+
+## 7. 非目标
+
+- **不做全局模型优先**：Markdown 源码仍是真相；块内结构化模型只做局部投影（决策 19/24）。
+- **不做 Kero 式 daemon**：当前是单进程 App；窗口/会话状态进程内持久化，不引入独立 daemon。
+- **不做微服务/插件总线**：分层模块化单体，端口足够；不为未来多 pane 提前抽象消息总线。
+- **不追求 LOC 下降**：以边界、可读性、可测试性为验收；合并/搬家的净 LOC 只作参考。
+
+## 8. 验收口径
+
+- 每阶段：`go build ./...` + `go vet ./...` + 目标包/定向测试；重测试由 owner 指定。
+- 视图搬家：`tools/shots` 截图对比，或至少 e2e 11/11。
+- 依赖：`scripts/check-architecture.sh` 对分层规则 0 失败。
+- 文档：`docs/architecture.md` 与本文件保持一致；历史 audit 不改。

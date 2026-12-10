@@ -371,6 +371,18 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] 小对齐：`[[…]]` 语法解析收敛到 vault/links 一处（editor/copy 消费）；Type→页面注册表（note→editor，image/table/diagram→viewer，未来 audio/video→player，配 Category）；agent 工具改调 vault 公共 API（vault 独立可用的活验证）；UI document_tick 改订阅领域事件
 - [ ] 验收：构建+测试绿；每个控件组合并/替换做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 官方组件的项补行为测试与键盘/焦点回归
 
+### P6 架构分层（2026-12-11，详见 docs/architecture-target.md）
+- 目标：core（纯状态/多 pane 预留）→ application（用例+端口，不碰 MyGo）→ shell（App/窗口/feature 视图）→ ui/editor；feature 包退为 view-only。
+- 多 pane：core 永远持 LayoutNode 树；application 提供 Split/Close/Focus；当前 `Policy{MaxPanes:1}` 只开单 pane，未来调大策略即可，不改接口。
+- [ ] P6.0 基线：落 `docs/architecture-target.md`；`internal/workspace` → `internal/core/workspace`；check-architecture 加分层规则骨架。
+- [ ] P6.1 `internal/application/window`：Session（tab/pane/history/place）+ Service + `MaxPanes` 策略；App 的 windowSession 只留 MyGo 字段。
+- [ ] P6.2 `internal/application/documents`：Open/Save/SaveAs/Close/Rename/Recover 用例与端口。
+- [ ] P6.3 `internal/application/{library,preview,search}`；feature 包退为 view-only。
+- [ ] P6.4 `internal/app` 根 → `internal/shell`；feature 子包 → `shell/features`（仅视图）。
+- [ ] P6.5 editor 分层：引擎留 `internal/editor`，视图适配 → `shell/editor`。
+- [ ] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。
+- [ ] P6.7 契约重写（公共包 internal 清零、check-architecture 全量、identifier 改名、doc 对齐）。
+
 ### P6 标识符改名 + 契约重写
 - [ ] 决策 14 的批量改名（gopls/gorename，工具由 tools/refactor 提供）
 - [ ] API 审计落地（`docs/api-audit-20261209.md`）：现在修 P0 路径契约、P1 `Result.Changed` 合并、`Record.Metadata` 去解析与低风险死面；P5 收 Session 子端口/backlinks/workspace/Runtime；P6 收 DocID/Revision、platform 重边、Lookup 状态、公共包 internal 依赖与签名。
