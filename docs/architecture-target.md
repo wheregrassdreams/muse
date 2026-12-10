@@ -129,10 +129,11 @@ e2e/
 - Place 由 `History` 条目持有；recents 保持 workspace 级（per-window 复制无意义）；
 - 验收：window/core 单测、定向 app、e2e 11/11、layering 绿。
 
-### P6.2 DocumentService
-- 新建 `internal/application/documents`：Open/Save/SaveAs/Close/Rename/Recover 用例与端口；
-- App 的 document workflow 只做适配；`document.Repository` 仍是存储端口；
-- 验收：保存/恢复/改名定向测试 + e2e。
+### P6.2 DocumentService — 已完成
+- `internal/application/documents` 提供 UI 侧只读门面：`Open/Editable/Drafts/History/ReadHistory`；
+- Save/SaveAs/Autosave/Recover/Conflict 的业务已在 `document.SessionWorkflows`（公共 document 模块的 application 逻辑；editor/surface 也复用它，故不搬进 internal，避免 editor→application 反向依赖）；
+- App 只做端口映射：`paneWorkflow` 把 editor Commands 映射成 `Editing/Save/Replace`，`documents.Service` 负责读取与类型校验；SaveAs 仍由 editor SaveActions 调度；
+- 验收：documents 单测、保存/恢复定向测试、e2e 11/11、layering 绿。
 
 ### P6.3 Library / Preview / Search
 - `application/library`：集合/查询投影，不再由 UI 子包持有；
