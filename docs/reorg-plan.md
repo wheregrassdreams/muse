@@ -384,7 +384,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] P6.7 契约重写（公共包 internal 清零、check-architecture 全量、identifier 改名、doc 对齐）。
 
 ### P6 标识符改名 + 契约重写
-- [ ] 决策 14 的批量改名（gopls/gorename，工具由 tools/refactor 提供）
+- [~] 决策 14 的批量改名：`QuietScroll→MutedScroll`（`59168f55`）、`Eyebrow→SectionLabel`（`5994ef73`）已完成；Host/Snapshot/Place/Session 需 gopls 逐包定名。
 - [ ] API 审计落地（`docs/api-audit-20261209.md`）：现在修 P0 路径契约、P1 `Result.Changed` 合并、`Record.Metadata` 去解析与低风险死面；P5 收 Session 子端口/backlinks/workspace/Runtime；P6 收 DocID/Revision、platform 重边、Lookup 状态、公共包 internal 依赖与签名。
 - [x] 测试分层契约：单元/组件测试留包内（可访问 unexported）；真正 e2e 放 `e2e/`（package e2e_test，`//go:build e2e`，CI 单独 `-tags=e2e -p 1`）；需要 App 内部状态的用 `internal/nativeui/apptest` harness，禁止为测试导出生产内部符号。试点已落 `e2e/vault_flow_test.go`（真实临时 vault：index/catalog/search/query/repository save/refresh/close）+ `scripts/e2e.sh`（`f0989f70`）；默认 `go test ./...` 不跑 e2e。**UI harness 已验证**：`internal/nativeui/e2e_harness.go`（`//go:build e2e`，`E2EApp` 用私有字段但只在 e2e tag 编译，默认 build/vet 不可见）驱动首条 `TestE2EOpenEditSaveRoundTrip` 迁到 `e2e/ui_open_edit_save_test.go`（`7ad47eba`）；`sh scripts/e2e.sh` 两条 e2e 全绿。`internal/nativeui/e2e_flow_test.go` 剩余 9 条已整批迁入 `e2e/ui_flow_remaining_test.go`（`922734d9`），原文件删除；harness 增 `NewE2EUntitledApp/NewE2EBareApp/StubSaveDialog/LoadSource/ToggleOutline/NewFindReplaceHost/CodeLanguageFor`，仍只在 e2e tag 编译。`sh scripts/e2e.sh -v` **11/11 PASS**；nativeui 基线/迁移后失败集均 48 条且完全一致（迁走用例不再出现，新增 0）。e2e 拆分完成，CI 接线留 P6。
 - [ ] 公共包内部依赖清零：`vault/document/search/platform` 不 import `internal/*`；`internal/events` 改端口/回调，frontmatter 的 i18n 错误改 typed error（本地化留在 UI）；`check-architecture.sh` 用 `go list` 强制这些边与 3c-6 的 `document !→ muse-editor` 规则
