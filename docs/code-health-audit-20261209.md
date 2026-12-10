@@ -78,7 +78,7 @@
 - `features/dialogs/document/view.go:13`（conflict/recovery/history/migrationOpen）、`:106 ModalOpen`（OR）、`:191 Render` 依次画；Open 不清其它位。
 - 收口：`modalKind` enum + `Open(kind)` 清前值，Render switch；payload 保留。
 
-### 13. 横向滚轮接管复制两份（待修）
+### 13. 横向滚轮接管复制两份（已修）
 - `framework/markdown/view.go:564 scrollFence` 与 `features/tabs/view.go:1059 scrollStrip`；只有 tabs 多 `motion.stop(c)`。
 - 收口：`components/scroll.HorizontalWheel(ev, state) (handled bool)`，调用方自理 motion.stop。
 
