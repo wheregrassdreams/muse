@@ -1,0 +1,458 @@
+// Package quickopen renders the Quick Open palette. Search ranking and file
+// catalog construction are provided by its caller; this package owns only
+// presentation and input translation.
+//
+// The whole feature lives here: the palette's row and view-model contract, the
+// controller that owns the hosted surface lifecycle, the content that keeps
+// query and selection private to the transient overlay, the vault-backed
+// candidate source, and the workbench adapter that assembles them.
+package quickopen
+
+import (
+	"errors"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/internal/i18n"
+	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	"github.com/wheregrassdreams/tarn/internal/ui/palette"
+	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	searchquickopen "github.com/wheregrassdreams/tarn/search/quickopen"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+)
+
+// The palette contract and the narrow capabilities it needs: the row shape a
+// candidate source supplies, the revision that invalidates it, the typed
+// actions the view dispatches, and the two host interfaces the feature talks
+// through.
+
+type Row struct {
+	Path, Title               string
+	PathText                  string
+	TitleMatches, PathMatches []int
+}
+
+type Rows interface {
+	Len() int
+	At(int) Row
+}
+
+// Revision describes changes to the candidate catalog independent of the
+// current query. The controller refreshes its row projection when either the
+// query or this revision changes.
+type Revision struct {
+	Catalog uint64
+	Index   uint64
+}
+
+// CandidateSource supplies pre-ranked rows from the application/search
+// layers. Quick Open owns query presentation and selection, not matching.
+type CandidateSource interface {
+	Rows(query string) Rows
+	Revision() Revision
+}
+
+type ViewModel struct {
+	State    state
+	Rows     Rows
+	FileIcon *ui.SVG
+	IconTint ui.Color
+}
+
+type state struct {
+	Open     bool
+	Query    string
+	Selected int
+}
+
+type ActionKind uint8
+
+const (
+	QueryChanged ActionKind = iota + 1
+	MoveSelection
+	OpenSelection
+	Dismiss
+)
+
+type Action struct {
+	Kind  ActionKind
+	Query string
+	Index int
+}
+
+// WindowHost is the narrow hosted-window capability used by Quick Open. The
+// application supplies its workbench manager; this feature owns the content
+// lifecycle and placement request but not the manager implementation.
+type WindowHost interface {
+	Open(hosting.Content, hosting.Placement) (hosting.Handle, error)
+	Close(hosting.Handle) error
+	Contains(hosting.Handle) bool
+}
+
+// VaultQuickOpen is the narrow application capability Quick Open needs. The
+// vault owns candidate construction and matching; this feature adapts its
+// ranked value results to the palette's row contract.
+type VaultQuickOpen interface {
+	QuickOpen(string) []searchquickopen.Match
+	Snapshot() applicationvault.Snapshot
+}
+
+// Controller and its options: the hosted surface lifecycle, driven by the
+// workbench's window manager.
+
+var ErrWindowHostUnavailable = errors.New("quick open window host is unavailable")
+
+// ControllerOptions contains feature inputs and application callbacks. Rows
+// are already ranked by the candidate source; this package never implements
+// a second matcher.
+type ControllerOptions struct {
+	Candidates CandidateSource
+	FileIcon   *ui.SVG
+	IconTint   func(*ui.Theme) ui.Color
+	Windows    WindowHost
+	Placement  hosting.Placement
+	OnOpen     func(path string)
+	OnClose    func()
+}
+
+// Controller owns Quick Open's hosted surface lifecycle. It does not retain
+// App or any application/domain object.
+type Controller struct {
+	options ControllerOptions
+	handle  hosting.Handle
+	content *Content
+}
+
+// SetVault replaces the live vault behind this controller's candidate source.
+// Workspace changes keep the same overlay host while switching candidate data.
+func (c *Controller) SetVault(vault VaultQuickOpen) {
+	if c == nil {
+		return
+	}
+	source, ok := c.options.Candidates.(*VaultCandidates)
+	if ok && source != nil {
+		source.SetVault(vault)
+	}
+}
+
+func NewController(options ControllerOptions) *Controller {
+	return &Controller{options: options}
+}
+
+func (c *Controller) Open() error {
+	if c == nil || c.options.Windows == nil {
+		return ErrWindowHostUnavailable
+	}
+	if c.content != nil {
+		if err := c.Close(); err != nil {
+			return err
+		}
+	}
+	opened := false
+	var content *Content
+	content = NewContent(SurfaceOptions{
+		Candidates: c.options.Candidates,
+		FileIcon:   c.options.FileIcon,
+		IconTint:   c.options.IconTint,
+		OnOpen:     c.options.OnOpen,
+		OnClose: func() {
+			if c.content == content {
+				c.content = nil
+				c.handle = hosting.Handle{}
+			}
+			if opened && c.options.OnClose != nil {
+				c.options.OnClose()
+			}
+		},
+	})
+	handle, err := c.options.Windows.Open(content, c.options.Placement)
+	if err != nil {
+		content.Close()
+		return err
+	}
+	opened = true
+	c.content = content
+	c.handle = handle
+	return nil
+}
+
+func (c *Controller) Close() error {
+	if c == nil || c.content == nil {
+		return nil
+	}
+	if c.options.Windows != nil && !c.handle.IsZero() && c.options.Windows.Contains(c.handle) {
+		return c.options.Windows.Close(c.handle)
+	}
+	c.content.Close()
+	return nil
+}
+
+func (c *Controller) IsOpen() bool {
+	return c != nil && c.options.Windows != nil && !c.handle.IsZero() && c.options.Windows.Contains(c.handle)
+}
+
+// Content: the transient surface itself. It keeps query and selection private,
+// projects ranked candidates into rows, and forwards typed actions.
+
+type SurfaceOptions struct {
+	Candidates CandidateSource
+	FileIcon   *ui.SVG
+	IconTint   func(*ui.Theme) ui.Color
+	OnOpen     func(path string)
+	OnClose    func()
+}
+
+// Content keeps query and selection private to the transient Quick Open
+// surface. Candidate construction and ranking remain with the caller.
+type Content struct {
+	state    state
+	options  SurfaceOptions
+	controls hosting.Controls
+	closed   bool
+	rows     Rows
+	rowsKey  Revision
+	rowsFor  string
+	hasRows  bool
+}
+
+func NewContent(options SurfaceOptions) *Content {
+	return &Content{state: state{Open: true}, options: options}
+}
+
+func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
+
+func (s *Content) Render(c *ui.Context) {
+	if s == nil || s.closed {
+		return
+	}
+	rowsKey := Revision{}
+	if s.options.Candidates != nil {
+		rowsKey = s.options.Candidates.Revision()
+	}
+	if !s.hasRows || s.rowsFor != s.state.Query || s.rowsKey != rowsKey {
+		s.rowsFor, s.rowsKey, s.hasRows = s.state.Query, rowsKey, true
+		s.rows = nil
+		if s.options.Candidates != nil {
+			s.rows = s.options.Candidates.Rows(s.state.Query)
+		}
+	}
+	rows := s.rows
+	tint := ui.Color{}
+	if s.options.IconTint != nil {
+		tint = s.options.IconTint(c.Theme())
+	}
+	Render(c, ViewModel{State: s.state, Rows: rows, FileIcon: s.options.FileIcon, IconTint: tint}, func(action Action) {
+		switch action.Kind {
+		case QueryChanged:
+			s.state.Query = action.Query
+			s.state.Selected = 0
+		case MoveSelection:
+			s.state.Selected = action.Index
+		case OpenSelection:
+			if rows != nil && action.Index >= 0 && action.Index < rows.Len() && s.options.OnOpen != nil {
+				if s.controls != nil {
+					s.controls.CloseSelf()
+				}
+				s.options.OnOpen(rows.At(action.Index).Path)
+			}
+		case Dismiss:
+			if s.controls != nil {
+				s.controls.CloseSelf()
+			}
+		}
+	})
+}
+
+func (s *Content) Close() {
+	if s == nil || s.closed {
+		return
+	}
+	s.closed = true
+	s.state = state{}
+	s.rows = nil
+	s.hasRows = false
+	if s.options.OnClose != nil {
+		s.options.OnClose()
+	}
+}
+
+func (s *Content) Focused() {}
+func (s *Content) Blurred() {}
+
+var _ hosting.Content = (*Content)(nil)
+var _ hosting.Bindable = (*Content)(nil)
+var _ hosting.FocusLifecycle = (*Content)(nil)
+
+// Vault candidates: a live candidate source over the application vault. It can
+// swap the vault behind it when the workspace changes.
+
+// VaultCandidates is a live candidate source whose session can be replaced
+// when the active vault changes. It retains no NativeUI root or view state.
+type VaultCandidates struct {
+	mu    sync.RWMutex
+	vault VaultQuickOpen
+}
+
+func NewVaultCandidates(vault VaultQuickOpen) *VaultCandidates {
+	return &VaultCandidates{vault: vault}
+}
+
+func (s *VaultCandidates) SetVault(vault VaultQuickOpen) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.vault = vault
+	s.mu.Unlock()
+}
+
+func (s *VaultCandidates) Rows(query string) Rows {
+	vault := s.currentVault()
+	if vault == nil {
+		return vaultRows(nil)
+	}
+	snapshot := vault.Snapshot()
+	if !snapshot.Ready {
+		return vaultRows(nil)
+	}
+	matches := vault.QuickOpen(query)
+	rows := make(vaultRows, 0, len(matches))
+	for _, match := range matches {
+		rows = append(rows, Row{
+			Path: match.Path, Title: match.Title, PathText: match.PathText,
+			TitleMatches: append([]int(nil), match.TitleMatches...),
+			PathMatches:  append([]int(nil), match.PathMatches...),
+		})
+	}
+	return rows
+}
+
+func (s *VaultCandidates) Revision() Revision {
+	vault := s.currentVault()
+	if vault == nil {
+		return Revision{}
+	}
+	snapshot := vault.Snapshot()
+	return Revision{Catalog: snapshot.FilesRevision, Index: snapshot.IndexRevision}
+}
+
+func (s *VaultCandidates) currentVault() VaultQuickOpen {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	vault := s.vault
+	s.mu.RUnlock()
+	return vault
+}
+
+type vaultRows []Row
+
+func (rows vaultRows) Len() int     { return len(rows) }
+func (rows vaultRows) At(i int) Row { return rows[i] }
+
+var _ CandidateSource = (*VaultCandidates)(nil)
+
+// Native adapter: the workbench-facing constructor that wires vault
+// candidates, the shared file icon, and modal overlay placement.
+
+// NativePorts are the workbench capabilities needed to present Quick Open.
+// Vault candidate construction, shared icon choice and overlay placement are
+// adapted here so the composition root only routes a selected path.
+type NativePorts struct {
+	Vault   VaultQuickOpen
+	Windows WindowHost
+	OnOpen  func(path string)
+	OnClose func()
+}
+
+func NewNativeHost(ports NativePorts) *Controller {
+	return NewController(ControllerOptions{
+		Candidates: NewVaultCandidates(ports.Vault),
+		FileIcon:   componenticons.File(),
+		IconTint:   func(theme *ui.Theme) ui.Color { return theme.TextMuted },
+		Windows:    ports.Windows,
+		Placement:  hosting.Placement{Host: "main", Layer: hosting.ModalOverlay},
+		OnOpen:     ports.OnOpen,
+		OnClose:    ports.OnClose,
+	})
+}
+
+// View: rows rendered through the shared palette shell, plus the run-based
+// highlight that washes matched characters.
+
+func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
+	if c.Shortcut(0, ui.KeyEscape) {
+		dispatch(Action{Kind: Dismiss})
+		return
+	}
+	count := 0
+	if model.Rows != nil {
+		count = model.Rows.Len()
+	}
+	t := c.Theme()
+	palette.Render(c, palette.Shell{
+		Query:       model.State.Query,
+		Placeholder: i18n.QuickOpenPlaceholder(),
+		Label:       i18n.QuickOpenTitle(),
+		CountText:   i18n.QuickOpenCount(count),
+		EmptyText:   i18n.QuickOpenNoMatch(),
+		RowCount:    count,
+		Limit:       12,
+		Selected:    model.State.Selected,
+		RowHeight:   42,
+		RowGap:      9,
+		OnQuery:     func(query string) { dispatch(Action{Kind: QueryChanged, Query: query}) },
+		OnSubmit: func() {
+			dispatch(Action{Kind: OpenSelection, Index: model.State.Selected})
+		},
+		OnTextKey: func(k ui.TextKey) bool {
+			if k.Mods != ui.Ctrl || (k.Key != ui.KeyN && k.Key != ui.KeyP) || count == 0 {
+				return false
+			}
+			step := 1
+			if k.Key == ui.KeyP {
+				step = -1
+			}
+			index := max(0, min(model.State.Selected+step, count-1))
+			dispatch(Action{Kind: MoveSelection, Index: index})
+			return true
+		},
+		OnRowClick: func(index int) { dispatch(Action{Kind: OpenSelection, Index: index}) },
+		Row: func(c *ui.Context, index int, _ bool) {
+			row := model.Rows.At(index)
+			ui.Icon(c, model.FileIcon).Size(13, 13).TextColor(model.IconTint)
+			ui.Column(c).FillWidth().Gap(1).Children(func() {
+				highlight(c, row.Title, row.TitleMatches, t.Text, t.Accent, 12.5)
+				highlight(c, row.PathText, row.PathMatches, t.TextMuted, t.Accent, 10.5)
+			})
+		},
+	})
+}
+
+func highlight(c *ui.Context, text string, matches []int, color, accent ui.Color, size float32) ui.Element {
+	runes := []rune(text)
+	if len(matches) == 0 {
+		return ui.RichText(c, ui.Span{Text: text}).FontSize(size).TextColor(color).SingleLine().Ellipsis("…")
+	}
+	spans := make([]ui.Span, 0, len(matches)*2+1)
+	start := 0
+	for i := 0; i < len(matches); {
+		first := matches[i]
+		if first > start {
+			spans = append(spans, ui.Span{Text: string(runes[start:first])})
+		}
+		end := first + 1
+		i++
+		for i < len(matches) && matches[i] == end {
+			end++
+			i++
+		}
+		spans = append(spans, ui.Span{Text: string(runes[first:end]), Color: accent, Background: ui.RGBA(accent.R, accent.G, accent.B, 0.18), Radius: 2})
+		start = end
+	}
+	if start < len(runes) {
+		spans = append(spans, ui.Span{Text: string(runes[start:])})
+	}
+	return ui.RichText(c, spans...).FontSize(size).TextColor(color).SingleLine().Ellipsis("…")
+}
