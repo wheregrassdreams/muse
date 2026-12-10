@@ -45,10 +45,10 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 		content.Close()
 		return hostingui.Handle{}, err
 	}
-	if a.imagePanes == nil {
-		a.imagePanes = make(map[workspace.PaneID]*paneImage)
+	if a.surfaces.imagePanes == nil {
+		a.surfaces.imagePanes = make(map[workspace.PaneID]*paneImage)
 	}
-	a.imagePanes[request.PaneID] = &paneImage{path: request.Path, content: content}
+	a.surfaces.imagePanes[request.PaneID] = &paneImage{path: request.Path, content: content}
 	if request.Focused {
 		a.activePane = request.PaneID
 		a.selectImageDocument(request.Path)
@@ -64,23 +64,23 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 // identity check keeps a replaced surface from releasing its successor, which
 // the window host opens before it closes the old content.
 func (a *App) releasePaneImage(pane workspace.PaneID, content *imagepageui.Content) {
-	if a == nil || a.imagePanes == nil {
+	if a == nil || a.surfaces.imagePanes == nil {
 		return
 	}
-	open := a.imagePanes[pane]
+	open := a.surfaces.imagePanes[pane]
 	if open == nil || (content != nil && open.content != content) {
 		return
 	}
-	delete(a.imagePanes, pane)
+	delete(a.surfaces.imagePanes, pane)
 	a.invalidate()
 }
 
 // imagePanePath is the image one live pane shows, or "" for a note pane.
 func (a *App) imagePanePath(pane workspace.PaneID) string {
-	if a == nil || a.imagePanes == nil {
+	if a == nil || a.surfaces.imagePanes == nil {
 		return ""
 	}
-	open := a.imagePanes[pane]
+	open := a.surfaces.imagePanes[pane]
 	if open == nil || open.content == nil || open.content.IsClosed() {
 		return ""
 	}
@@ -192,7 +192,7 @@ func (a *App) mediaDimensions(path string) (int, int, bool) {
 	if a == nil || path == "" {
 		return 0, 0, false
 	}
-	if cached, ok := a.mediaSizes.Load(path); ok {
+	if cached, ok := a.surfaces.mediaSizes.Load(path); ok {
 		size := cached.(mediaSize)
 		return size.width, size.height, size.ok
 	}
@@ -202,7 +202,7 @@ func (a *App) mediaDimensions(path string) (int, int, bool) {
 			size.width, size.height, size.ok = point.X, point.Y, true
 		}
 	}
-	a.mediaSizes.Store(path, size)
+	a.surfaces.mediaSizes.Store(path, size)
 	return size.width, size.height, size.ok
 }
 

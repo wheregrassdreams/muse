@@ -324,7 +324,7 @@ func TestTheFocusedPaneImagePathStillReachesTheController(t *testing.T) {
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("focused-pane image open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
 	}
-	if a.imageDocument.Handle().IsZero() {
+	if a.surfaces.imageDocument.Handle().IsZero() {
 		t.Fatal("the focused-pane image content has no host handle")
 	}
 }

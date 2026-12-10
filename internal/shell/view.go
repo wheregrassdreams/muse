@@ -445,8 +445,8 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 			a.invalidate()
 		}
 	}
-	if a.navIconPicker != nil && a.navIconPicker.IsOpen() && c.Shortcut(0, ui.KeyEscape) {
-		a.navIconPicker.Close()
+	if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() && c.Shortcut(0, ui.KeyEscape) {
+		a.surfaces.navIconPicker.Close()
 	}
 	if a.propertiesPanel != nil &&
 		(a.propertiesPanel.EditingKey() != "" || a.propertiesPanel.IsSourceMode()) &&
@@ -557,7 +557,7 @@ func (a *App) hasModalKeyboardOwner() bool {
 	return a != nil && ((a.windows != nil && a.windows.HasModal()) ||
 		(a.workspaceSearch != nil && a.workspaceSearch.IsOpen()) ||
 		(a.propertiesPanel != nil && (a.propertiesPanel.EditingKey() != "" || a.propertiesPanel.IsSourceMode())) ||
-		(a.navIconPicker != nil && a.navIconPicker.IsOpen()))
+		(a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen()))
 }
 
 // ensureVaultSession restores the vault catalog and watcher that back the
@@ -595,8 +595,8 @@ func (a *App) ensureVaultSession() {
 	if a.directoryCatalog != nil {
 		a.directoryCatalog.Invalidate()
 	}
-	if a.quickOpen != nil {
-		a.quickOpen.SetVault(session)
+	if a.surfaces.quickOpen != nil {
+		a.surfaces.quickOpen.SetVault(session)
 	}
 }
 
@@ -1083,8 +1083,8 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 		a.windows.Render(c, workspaceui.MainHost, hostingui.Overlay)
 		a.windows.Render(c, workspaceui.MainHost, hostingui.ModalOverlay)
 	}
-	if a.linkPreview != nil {
-		a.linkPreview.Render(c)
+	if a.surfaces.linkPreview != nil {
+		a.surfaces.linkPreview.Render(c)
 	}
 	a.renderNavIconPicker(c)
 }
@@ -1093,10 +1093,10 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 // bottom of the window it shifts up to stay whole, rather than flipping to the
 // top edge and leaving its list away from the row.
 func (a *App) renderNavIconPicker(c *ui.Context) {
-	if a == nil || a.navIconPicker == nil || !a.navIconPicker.IsOpen() || !a.navIconAnchor.Valid() {
+	if a == nil || a.surfaces.navIconPicker == nil || !a.surfaces.navIconPicker.IsOpen() || !a.surfaces.navIconAnchor.Valid() {
 		return
 	}
-	bounds := a.navIconAnchor.Bounds()
+	bounds := a.surfaces.navIconAnchor.Bounds()
 	_, height := c.Size()
 	const pickerHeight = float32(444)
 	top := bounds.Y + bounds.H + 4
@@ -1104,5 +1104,5 @@ func (a *App) renderNavIconPicker(c *ui.Context) {
 		top = height - pickerHeight - 4
 	}
 	anchor := ui.Box(c).Key("nav-icon-picker-anchor").Absolute().Left(bounds.X).Top(top).Size(1, 1)
-	a.navIconPicker.RenderPopover(c, anchor)
+	a.surfaces.navIconPicker.RenderPopover(c, anchor)
 }

@@ -60,7 +60,7 @@ func openTypeIconPicker(t *testing.T, app *App, tester *ui.Tester, row string) {
 	}
 	for i := 0; i < 100; i++ {
 		tester.Frame()
-		if !app.navIconPicker.Snapshot().Loading {
+		if !app.surfaces.navIconPicker.Snapshot().Loading {
 			return
 		}
 		time.Sleep(time.Millisecond)
@@ -109,7 +109,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	}
 
 	openTypeIconPicker(t, app, tester, "Project")
-	snapshot := app.navIconPicker.Snapshot()
+	snapshot := app.surfaces.navIconPicker.Snapshot()
 	if snapshot.Path != "type:project" || snapshot.Title != "Project" {
 		t.Fatalf("picker edits %q (%q), want the type's own store key and label", snapshot.Path, snapshot.Title)
 	}
@@ -120,7 +120,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	var option string
 	for i := 0; i < 100; i++ {
 		tester.Frame()
-		if current := app.navIconPicker.Snapshot(); !current.Loading {
+		if current := app.surfaces.navIconPicker.Snapshot(); !current.Loading {
 			for _, result := range current.Results {
 				if result.ID == "bookmark" {
 					option = result.Label
@@ -131,7 +131,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	if option == "" {
-		t.Fatalf("the picker has no bookmark option: results=%d", len(app.navIconPicker.Snapshot().Results))
+		t.Fatalf("the picker has no bookmark option: results=%d", len(app.surfaces.navIconPicker.Snapshot().Results))
 	}
 	if err := tester.Click(option); err != nil {
 		t.Fatalf("choose the bookmark icon: %v", err)

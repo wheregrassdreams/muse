@@ -66,7 +66,7 @@ func (a *App) relocatePaneDocument(relocation workspaceapp.DocumentRelocation) {
 	if a == nil {
 		return
 	}
-	if open := a.imagePanes[relocation.PaneID]; open != nil {
+	if open := a.surfaces.imagePanes[relocation.PaneID]; open != nil {
 		open.path = relocation.To
 		open.content.Relocate(relocation.To)
 		return

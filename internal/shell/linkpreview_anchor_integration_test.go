@@ -239,7 +239,7 @@ func TestWikiHoverPreviewDismissesWhenItsLinkLeavesTheViewport(t *testing.T) {
 	if card, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatalf("popover %+v stayed after its link scrolled out at %.1f", card, nav.ScrollY())
 	}
-	if target := a.linkPreview.Snapshot().Target; target != "" {
+	if target := a.surfaces.linkPreview.Snapshot().Target; target != "" {
 		t.Fatalf("preview state kept %q after its link scrolled out", target)
 	}
 }

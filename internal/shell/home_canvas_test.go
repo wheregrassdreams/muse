@@ -200,8 +200,8 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	if after, ok := tt.Find(i18n.LinkPreviewTitle()); ok {
 		t.Fatalf("the preview hung over the overview after its note left: %v", after)
 	}
-	if a.linkPreview.Snapshot().Target != "" {
-		t.Fatalf("the preview stayed open without an anchor: %+v", a.linkPreview.Snapshot())
+	if a.surfaces.linkPreview.Snapshot().Target != "" {
+		t.Fatalf("the preview stayed open without an anchor: %+v", a.surfaces.linkPreview.Snapshot())
 	}
 	if before.W >= a.panelState.paneRect.W-1 {
 		t.Fatalf("the preview took the pane's width: %.1f of %.1f", before.W, a.panelState.paneRect.W)

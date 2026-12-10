@@ -21,7 +21,7 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	var loading bool
 	for i := 0; i < 100; i++ {
 		tt.Frame()
-		snapshot := a.navIconPicker.Snapshot()
+		snapshot := a.surfaces.navIconPicker.Snapshot()
 		matches, loading = snapshot.Results, snapshot.Loading
 		if !loading {
 			break
@@ -37,17 +37,17 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	nearRect, nearOK := tt.Find("Align End Horizontal")
 	pickerTitle, titleOK := tt.Find("选择图标")
 	if !nearOK || !titleOK || nearRect.Y < pickerTitle.Y+60 || nearRect.Y > pickerTitle.Y+400 {
-		t.Fatalf("icons disappeared after a short scroll: row=%+v title=%+v scroll=%+v texts=%q", nearRect, pickerTitle, a.navIconPicker.Snapshot().Scroll, tt.Texts())
+		t.Fatalf("icons disappeared after a short scroll: row=%+v title=%+v scroll=%+v texts=%q", nearRect, pickerTitle, a.surfaces.navIconPicker.Snapshot().Scroll, tt.Texts())
 	}
 	runtimeShot(t, tt, "nav-icon-picker-scroll-short")
 	tt.Scroll(150, 500, 0, 3000)
 	tt.Frame()
-	if a.navIconPicker.Snapshot().Scroll.Y < 3000 {
-		t.Fatalf("icon list did not scroll to its middle: y=%v", a.navIconPicker.Snapshot().Scroll.Y)
+	if a.surfaces.navIconPicker.Snapshot().Scroll.Y < 3000 {
+		t.Fatalf("icon list did not scroll to its middle: y=%v", a.surfaces.navIconPicker.Snapshot().Scroll.Y)
 	}
 	middleRect, middleOK := tt.Find("Book Type")
 	if !middleOK || !titleOK || middleRect.Y < pickerTitle.Y+60 || middleRect.Y > pickerTitle.Y+400 {
-		t.Fatalf("middle virtual row is outside the visible picker viewport: row=%+v title=%+v scroll=%+v texts=%q", middleRect, pickerTitle, a.navIconPicker.Snapshot().Scroll, tt.Texts())
+		t.Fatalf("middle virtual row is outside the visible picker viewport: row=%+v title=%+v scroll=%+v texts=%q", middleRect, pickerTitle, a.surfaces.navIconPicker.Snapshot().Scroll, tt.Texts())
 	}
 	runtimeShot(t, tt, "nav-icon-picker-scroll-middle")
 	tt.Scroll(150, 500, 0, 30000)
@@ -62,7 +62,7 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	tt.Type("bookmark")
 	for i := 0; i < 100; i++ {
 		tt.Frame()
-		snapshot := a.navIconPicker.Snapshot()
+		snapshot := a.surfaces.navIconPicker.Snapshot()
 		matches, loading = snapshot.Results, snapshot.Loading
 		if !loading && len(matches) > 0 {
 			break
@@ -80,10 +80,10 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 		t.Fatalf("choose bookmark icon: %v", err)
 	}
 	bookmarked, _ := componenticons.Lookup("bookmark")
-	if a.navIconPicker.IsOpen() || a.navIconPicker.IconID(item) != "bookmark" || a.navIconPicker.IconForPath(item, false) != bookmarked {
-		t.Fatalf("tree icon was not applied: picker=%v ID=%q", a.navIconPicker.IsOpen(), a.navIconPicker.IconID(item))
+	if a.surfaces.navIconPicker.IsOpen() || a.surfaces.navIconPicker.IconID(item) != "bookmark" || a.surfaces.navIconPicker.IconForPath(item, false) != bookmarked {
+		t.Fatalf("tree icon was not applied: picker=%v ID=%q", a.surfaces.navIconPicker.IsOpen(), a.surfaces.navIconPicker.IconID(item))
 	}
-	if got := a.navIconPicker.IconID(item); got != "bookmark" {
+	if got := a.surfaces.navIconPicker.IconID(item); got != "bookmark" {
 		t.Fatalf("persisted icon key lookup = %q", got)
 	}
 	runtimeShot(t, tt, "nav-tree-custom-icon")
@@ -95,10 +95,10 @@ func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	if err := tt.Click("恢复默认图标"); err != nil {
 		t.Fatalf("reset icon in picker: %v", err)
 	}
-	if a.navIconPicker.IsOpen() || a.navIconPicker.IconID(item) != "" || a.navIconPicker.IconForPath(item, false) != componenticons.File() {
-		t.Fatalf("reset-to-default did not restore file icon: picker=%v ID=%q", a.navIconPicker.IsOpen(), a.navIconPicker.IconID(item))
+	if a.surfaces.navIconPicker.IsOpen() || a.surfaces.navIconPicker.IconID(item) != "" || a.surfaces.navIconPicker.IconForPath(item, false) != componenticons.File() {
+		t.Fatalf("reset-to-default did not restore file icon: picker=%v ID=%q", a.surfaces.navIconPicker.IsOpen(), a.surfaces.navIconPicker.IconID(item))
 	}
-	if got := a.navIconPicker.IconID(item); got != "" {
+	if got := a.surfaces.navIconPicker.IconID(item); got != "" {
 		t.Fatalf("reset to default left a custom icon: %q", got)
 	}
 }

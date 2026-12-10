@@ -310,8 +310,8 @@ func staticCollectionIcon(icon func() *ui.SVG) func(*App, library.Collection) *u
 // folderCollectionIcon is a folder collection's navigation icon, which is
 // per-path policy rather than a fixed glyph.
 func folderCollectionIcon(a *App, collection library.Collection) *ui.SVG {
-	if a != nil && a.navIconPicker != nil && collection.Folder != "" {
-		if icon := a.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {
+	if a != nil && a.surfaces.navIconPicker != nil && collection.Folder != "" {
+		if icon := a.surfaces.navIconPicker.IconForPath(filepath.Join(a.root, collection.Folder), true); icon != nil {
 			return icon
 		}
 	}
@@ -327,11 +327,11 @@ func (a *App) collectionIcon(collection library.Collection) *ui.SVG {
 }
 
 func (a *App) noteIcon(note library.Note) *ui.SVG {
-	if a == nil || a.navIconPicker == nil || note.Path == "" {
+	if a == nil || a.surfaces.navIconPicker == nil || note.Path == "" {
 		return componenticons.Note()
 	}
 	absolute := filepath.Join(a.root, filepath.FromSlash(note.Path))
-	if id := a.navIconPicker.IconID(absolute); id != "" {
+	if id := a.surfaces.navIconPicker.IconID(absolute); id != "" {
 		if icon, ok := componenticons.Lookup(id); ok {
 			return icon
 		}

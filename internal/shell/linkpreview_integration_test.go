@@ -62,7 +62,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 	// overlap must belong to the modal, not activate the obscured preview.
 	tt.Move(940, 600)
 	tt.Frame()
-	if tt.HasText("This hover preview must stay below the search dialog") || a.linkPreview.Snapshot().OverlayHovered {
+	if tt.HasText("This hover preview must stay below the search dialog") || a.surfaces.linkPreview.Snapshot().OverlayHovered {
 		t.Fatal("hover preview stayed visible or received the pointer above the search dialog")
 	}
 	runtimeShot(t, tt, "workspace-search-over-link-preview")
@@ -88,15 +88,15 @@ func TestWikiPreviewClosesAfterScrolledExit(t *testing.T) {
 	tt.Frame()
 	tt.Scroll(card.X+card.W/2, card.Y+card.H/2, 0, 90)
 	tt.Frame()
-	if !tt.HasText("链接预览") || !a.linkPreview.Snapshot().LeaveAt.IsZero() || !a.linkPreview.Snapshot().OverlayHovered {
-		t.Fatalf("scrolling inside preview lost its hover grace: state=%+v text=%q", a.linkPreview.Snapshot(), tt.Texts())
+	if !tt.HasText("链接预览") || !a.surfaces.linkPreview.Snapshot().LeaveAt.IsZero() || !a.surfaces.linkPreview.Snapshot().OverlayHovered {
+		t.Fatalf("scrolling inside preview lost its hover grace: state=%+v text=%q", a.surfaces.linkPreview.Snapshot(), tt.Texts())
 	}
 	tt.Move(0, 0)
 	tt.Frame()
 	time.Sleep(linkpreview.LeaveDelay + time.Millisecond)
 	tt.Frame()
-	if tt.HasText("链接预览") || a.linkPreview.Snapshot().Target != "" {
-		t.Fatalf("preview did not close after pointer left: state=%+v text=%q", a.linkPreview.Snapshot(), tt.Texts())
+	if tt.HasText("链接预览") || a.surfaces.linkPreview.Snapshot().Target != "" {
+		t.Fatalf("preview did not close after pointer left: state=%+v text=%q", a.surfaces.linkPreview.Snapshot(), tt.Texts())
 	}
 }
 
@@ -170,7 +170,7 @@ func TestWikiPreviewUsesActualHoveredLinkBounds(t *testing.T) {
 	runtimeShot(t, tt, "wiki-preview-actual-link-before")
 	tt.Move(x, y)
 	tt.Frame()
-	preview := a.linkPreview.Snapshot()
+	preview := a.surfaces.linkPreview.Snapshot()
 	if preview.Target != "Projects/Atlas/Overview" || !preview.Anchor.Valid() {
 		t.Fatalf("actual pointer hover did not report the link anchor: preview=%+v moved=(%.1f,%.1f) source=%q texts=%q", preview, x, y, a.noteEditor().Source(), tt.Texts())
 	}
@@ -331,8 +331,8 @@ func TestFixtureEmbeddedNoteRendersReadOnlyWithoutLinkPreview(t *testing.T) {
 	if a.noteEditor().Source() != hostSource || a.documentDirty() {
 		t.Fatalf("read-only embedded content changed host source or dirty state: dirty=%v", a.documentDirty())
 	}
-	if a.linkPreview.Snapshot().Target != "" {
-		t.Fatalf("embedded note opened a wiki hover preview for %q", a.linkPreview.Snapshot().Target)
+	if a.surfaces.linkPreview.Snapshot().Target != "" {
+		t.Fatalf("embedded note opened a wiki hover preview for %q", a.surfaces.linkPreview.Snapshot().Target)
 	}
 }
 
@@ -383,15 +383,15 @@ func TestWikiImageHoverShowsThumbnailBeforeFullPreviewClick(t *testing.T) {
 	a.hoverWikiLink("Attachments/diagram.png", 120, 80)
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	tt.Frame()
-	if a.linkPreview.Snapshot().ImageBitmap == nil || !tt.HasText("diagram.png") {
-		t.Fatalf("wiki image hover thumbnail missing: image=%v text=%q", a.linkPreview.Snapshot().ImageBitmap != nil, tt.Texts())
+	if a.surfaces.linkPreview.Snapshot().ImageBitmap == nil || !tt.HasText("diagram.png") {
+		t.Fatalf("wiki image hover thumbnail missing: image=%v text=%q", a.surfaces.linkPreview.Snapshot().ImageBitmap != nil, tt.Texts())
 	}
 	runtimeShot(t, tt, "wiki-image-hover-thumbnail")
 	a.openLink("wiki:Attachments/diagram.png")
-	if !a.imagePreviewOpen() || a.linkPreview.Snapshot().Target != "" {
-		t.Fatalf("image click did not replace thumbnail with full preview: preview=%v hover=%+v", a.imagePreviewOpen(), a.linkPreview.Snapshot())
+	if !a.imagePreviewOpen() || a.surfaces.linkPreview.Snapshot().Target != "" {
+		t.Fatalf("image click did not replace thumbnail with full preview: preview=%v hover=%+v", a.imagePreviewOpen(), a.surfaces.linkPreview.Snapshot())
 	}
-	if a.linkPreview.Snapshot().ImagePath != "" || a.linkPreview.Snapshot().HasImageAsset || a.linkPreview.Snapshot().ImageBitmap != nil {
+	if a.surfaces.linkPreview.Snapshot().ImagePath != "" || a.surfaces.linkPreview.Snapshot().HasImageAsset || a.surfaces.linkPreview.Snapshot().ImageBitmap != nil {
 		t.Fatal("opening the full image preview retained hover thumbnail resources")
 	}
 }
@@ -405,13 +405,13 @@ func TestWikiAnimatedImageHoverAdvancesThumbnailFrames(t *testing.T) {
 	a.hoverWikiLink("Attachments/animation.gif", 120, 80)
 	time.Sleep(linkpreview.DwellDelay + 30*time.Millisecond)
 	deadline := time.Now().Add(2 * time.Second)
-	for a.linkPreview.Snapshot().ImageBitmap == nil && time.Now().Before(deadline) {
+	for a.surfaces.linkPreview.Snapshot().ImageBitmap == nil && time.Now().Before(deadline) {
 		tt.Frame()
 		time.Sleep(10 * time.Millisecond)
 	}
 	tt.Frame()
-	if !a.linkPreview.Snapshot().HasImageAsset || a.linkPreview.Snapshot().ImageBitmap == nil {
-		t.Fatalf("GIF thumbnail asset did not load: image=%v target=%q", a.linkPreview.Snapshot().ImageBitmap != nil, a.linkPreview.Snapshot().Target)
+	if !a.surfaces.linkPreview.Snapshot().HasImageAsset || a.surfaces.linkPreview.Snapshot().ImageBitmap == nil {
+		t.Fatalf("GIF thumbnail asset did not load: image=%v target=%q", a.surfaces.linkPreview.Snapshot().ImageBitmap != nil, a.surfaces.linkPreview.Snapshot().Target)
 	}
 	runtimeShot(t, tt, "wiki-gif-hover-thumbnail")
 	first := append([]byte(nil), tt.Image().Pix...)

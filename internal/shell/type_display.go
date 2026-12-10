@@ -175,7 +175,7 @@ func (a *App) wireNavIcons(repository vaulticons.NavigationIconRepository) {
 			a.renameState.display = newTypeDisplay(store, func() string { return a.root })
 		}
 	}
-	a.navIconPicker = naviconpicker.NewNativeHost(naviconpicker.NativePorts{
+	a.surfaces.navIconPicker = naviconpicker.NewNativeHost(naviconpicker.NativePorts{
 		Repository: repository, Store: store,
 		VaultRoot:    func() string { return a.root },
 		RelativePath: func(path string) (string, bool) { return a.vaultRelativePath(path) },
@@ -249,10 +249,10 @@ func (a *App) typeShownLabelWithoutOverride(collectionID string) string {
 // type's collection ID is its key in the icon store, and its shown label names
 // the entry in the picker's header.
 func (a *App) openTypeIconPicker(collectionID string) {
-	if a == nil || a.navIconPicker == nil || collectionID == "" {
+	if a == nil || a.surfaces.navIconPicker == nil || collectionID == "" {
 		return
 	}
-	if a.navIconPicker.OpenItem(collectionID, a.typeShownLabel(collectionID)) {
+	if a.surfaces.navIconPicker.OpenItem(collectionID, a.typeShownLabel(collectionID)) {
 		a.renameState.inline = nil
 		a.invalidate()
 	}

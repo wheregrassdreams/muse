@@ -43,7 +43,7 @@ func TestFM002ImageDocumentClearsTheNotesHiddenFrontmatter(t *testing.T) {
 	// app.go:2442); the note behind the image is the one configured.
 	a.configureActiveNote(0)
 	tt.Frame()
-	a.imageDocument.Close()
+	a.surfaces.imageDocument.Close()
 	tt.Frame()
 	tt.Frame()
 
@@ -121,7 +121,7 @@ func TestFM002HideSurvivesTheImageInBothOrders(t *testing.T) {
 				a.openImageDocument(image, true)
 				tt.Frame()
 				a.configureActiveNote(0)
-				a.imageDocument.Close()
+				a.surfaces.imageDocument.Close()
 				tt.Frame()
 			},
 		},

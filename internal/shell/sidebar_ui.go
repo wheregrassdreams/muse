@@ -23,7 +23,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	if a == nil || c == nil {
 		return
 	}
-	a.navIconAnchor = ui.Element{}
+	a.surfaces.navIconAnchor = ui.Element{}
 	// An empty vault has no folder name: filepath.Base("") is ".", which is not
 	// a name and not a path either.
 	vaultName, vaultPath := "", ""
@@ -60,8 +60,8 @@ func (a *App) renderSidebar(c *ui.Context) {
 		a.revealSidebarNote(selectedNote)
 	}
 	pickerPath := ""
-	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
-		pickerPath = a.navIconPicker.Snapshot().Path
+	if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() {
+		pickerPath = a.surfaces.navIconPicker.Snapshot().Path
 	}
 	for _, collection := range a.library.snapshot.Collections {
 		face := collectionFaceFor(collection.Kind)
@@ -100,7 +100,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		// so the row the picker belongs to is found the same way a tree row's
 		// is: by the path the open picker holds.
 		if pickerPath != "" && pickerPath == collection.ID {
-			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
+			projected.Anchor = func(line ui.Element) { a.surfaces.navIconAnchor = line }
 		}
 		model.Types = append(model.Types, projected)
 	}
@@ -232,8 +232,8 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 	})
 	result := make([]sidebar.TreeRow, 0, len(rows))
 	pickerPath := ""
-	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
-		pickerPath = a.navIconPicker.Snapshot().Path
+	if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() {
+		pickerPath = a.surfaces.navIconPicker.Snapshot().Path
 	}
 	for _, row := range rows {
 		relative, ok := a.vaultRelativePath(row.Path)
@@ -262,7 +262,7 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 			projected.Thumbnail = a.thumbnailFor(row.Path)
 		}
 		if pickerPath != "" && pickerPath == relative {
-			projected.Anchor = func(line ui.Element) { a.navIconAnchor = line }
+			projected.Anchor = func(line ui.Element) { a.surfaces.navIconAnchor = line }
 		}
 		result = append(result, projected)
 	}
@@ -344,8 +344,8 @@ func (a *App) catalogChildren(directory string) []explorer.CatalogEntry {
 // treeIcon is the tree's own icon: a chosen one when the folder or file has
 // it, a note for Markdown, a plain page for anything else.
 func (a *App) treeIcon(path string, directory bool) *ui.SVG {
-	if a.navIconPicker != nil {
-		if id := a.navIconPicker.IconID(path); id != "" {
+	if a.surfaces.navIconPicker != nil {
+		if id := a.surfaces.navIconPicker.IconID(path); id != "" {
 			if icon, ok := componenticons.Lookup(id); ok {
 				return icon
 			}

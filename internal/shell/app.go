@@ -164,23 +164,8 @@ type App struct {
 	// A pane's content creates it and that content's close releases it, so a
 	// workflow never outlives the pane it saves.
 	paneDocuments map[workspace.PaneID]*paneDocument
-	imagePreview  imagepreviewui.Host
-	tablePreview  tablepreviewui.Host
-	// imageDocument is the focused-pane viewer an external caller can still
-	// ask for (the assistant's "open this image" effect). An image note opened
-	// by the user is an ordinary tab, and imagePanes owns those pane surfaces.
-	imageDocument *imagepageui.Controller
-	imagePanes    map[workspace.PaneID]*paneImage
-	// mediaSizes caches a media document's intrinsic size by path. The
-	// properties sheet asks once per frame while it is open; a header read per
-	// frame would be a file read per frame.
-	mediaSizes           sync.Map
-	quickOpen            *quickopenui.Controller
-	mermaidPreviewHandle hostingui.Handle
-	backlinksHandle      hostingui.Handle
-	linkPreview          linkpreview.Host
-	navIconPicker        *naviconpicker.Host
-	navIconAnchor        ui.Element
+	// surfaceState owns the hosted preview/overlay controllers and their handles.
+	surfaces surfaceState
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
 	// type rows; rename is the one row being renamed in place, nil when none
 	// is.
@@ -399,7 +384,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		documents:        documentPorts{},
 		documentDialogs:  documentdialogs.NewHandle(),
 		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
-		imagePanes:       make(map[workspace.PaneID]*paneImage),
+		surfaces:         surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 	}
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the
@@ -560,7 +545,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 		}
 	})
-	a.imagePreview = imagepreviewui.NewNativeHost(imagepreviewui.NativePorts{
+	a.surfaces.imagePreview = imagepreviewui.NewNativeHost(imagepreviewui.NativePorts{
 		Windows: a.windows, ImageCache: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 		DocumentDir: a.docDir,
 		CopyImage: func(source string) {
@@ -571,13 +556,13 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnMain: a.onMain, Invalidate: a.invalidate,
 		OnError: func(err error) { a.notice(err.Error()) },
 	})
-	a.tablePreview = tablepreviewui.NewNativeHost(tablepreviewui.NativePorts{
+	a.surfaces.tablePreview = tablepreviewui.NewNativeHost(tablepreviewui.NativePorts{
 		Windows:    a.windows,
 		Font:       a.tablePreviewFont,
 		Invalidate: a.invalidate,
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
-	a.imageDocument = newImageDocumentController(a)
+	a.surfaces.imageDocument = newImageDocumentController(a)
 	a.settingsPanel = NewNativeHost(NativePorts{
 		Configuration: deps.Configuration,
 		Assistant:     a.agentState.host,
@@ -633,7 +618,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		Route: a.routePropertyWorkflow, Invalidate: a.invalidate,
 	})
 	a.wireNavIcons(deps.NavIcons)
-	a.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
+	a.surfaces.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
 		Vault: a.vault, Windows: a.windows,
 		OnOpen: func(path string) {
 			a.sidebar.selectedPath = path
@@ -641,7 +626,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		OnClose: a.invalidate,
 	})
-	a.linkPreview = linkpreview.NewController(linkpreview.ControllerOptions{Ports: a.linkPreviewPorts()})
+	a.surfaces.linkPreview = linkpreview.NewController(linkpreview.ControllerOptions{Ports: a.linkPreviewPorts()})
 	a.initializeWorkspace(deps.Workspace)
 	a.documents.save = noteeditor.NewSaveActions(noteeditor.SaveActionPorts{
 		Workflows:    a.documentWorkflows,
@@ -2104,23 +2089,23 @@ func (a *App) openQuickOpen() {
 		a.openFileDialog()
 		return
 	}
-	if a.quickOpen == nil {
+	if a.surfaces.quickOpen == nil {
 		a.notice(quickopenui.ErrWindowHostUnavailable.Error())
 		return
 	}
-	if err := a.quickOpen.Open(); err != nil {
+	if err := a.surfaces.quickOpen.Open(); err != nil {
 		a.notice(err.Error())
 	}
 }
 
 func (a *App) closeQuickOpen() {
-	if a != nil && a.quickOpen != nil {
-		_ = a.quickOpen.Close()
+	if a != nil && a.surfaces.quickOpen != nil {
+		_ = a.surfaces.quickOpen.Close()
 	}
 }
 
 func (a *App) quickOpenOpen() bool {
-	return a != nil && a.quickOpen != nil && a.quickOpen.IsOpen()
+	return a != nil && a.surfaces.quickOpen != nil && a.surfaces.quickOpen.IsOpen()
 }
 
 func newImageDocumentController(a *App) *imagepageui.Controller {
@@ -2150,7 +2135,7 @@ func newImageDocumentController(a *App) *imagepageui.Controller {
 }
 
 func (a *App) openImageDocument(path string, record bool) {
-	if path == "" || a.imageDocument == nil {
+	if path == "" || a.surfaces.imageDocument == nil {
 		return
 	}
 	// The image document takes the pane next, so the note still showing keeps
@@ -2158,7 +2143,7 @@ func (a *App) openImageDocument(path string, record bool) {
 	if record {
 		a.captureNavigationPosition()
 	}
-	_ = a.imageDocument.Open(path, record)
+	_ = a.surfaces.imageDocument.Open(path, record)
 }
 
 // imageDocumentOpen reports whether the window being drawn shows a picture.
@@ -2177,7 +2162,7 @@ func (a *App) imageDocumentOpen() bool {
 func (a *App) focusedPaneImageOpen() bool {
 	// The focused-pane viewer belongs to the first window: a torn-out window
 	// shows its own tab's pane.
-	return a.viewing == nil && a.imageDocument != nil && a.imageDocument.IsOpen()
+	return a.viewing == nil && a.surfaces.imageDocument != nil && a.surfaces.imageDocument.IsOpen()
 }
 
 func (a *App) imageDocumentPath() string {
@@ -2193,7 +2178,7 @@ func (a *App) imageDocumentPath() string {
 	if path, ok := a.activeHistory().Current(); ok && doctypes.IsImagePath(path) {
 		return path
 	}
-	if path := a.imageDocument.Path(); path != "" {
+	if path := a.surfaces.imageDocument.Path(); path != "" {
 		return path
 	}
 	return a.sidebar.selectedPath
@@ -2281,10 +2266,10 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 
 // openNavIconPicker opens the navigation-icon picker for one tree row.
 func (a *App) openNavIconPicker(path string) {
-	if a == nil || a.navIconPicker == nil || path == "" {
+	if a == nil || a.surfaces.navIconPicker == nil || path == "" {
 		return
 	}
-	if a.navIconPicker.Open(path) {
+	if a.surfaces.navIconPicker.Open(path) {
 		a.invalidate()
 	}
 }
@@ -2479,11 +2464,11 @@ func (a *App) openLinks() {
 	if a.windows == nil {
 		return
 	}
-	if a.windows.Contains(a.backlinksHandle) {
-		_ = a.windows.Focus(a.backlinksHandle)
+	if a.windows.Contains(a.surfaces.backlinksHandle) {
+		_ = a.windows.Focus(a.surfaces.backlinksHandle)
 		return
 	}
-	a.backlinksHandle = hostingui.Handle{}
+	a.surfaces.backlinksHandle = hostingui.Handle{}
 	path := a.documentPath()
 	if a.imageDocumentOpen() && a.imageDocumentPath() != "" {
 		path = a.imageDocumentPath()
@@ -2534,7 +2519,7 @@ func (a *App) openLinks() {
 			if a.vault == session {
 				a.vaultSnapshot = session.Snapshot()
 			}
-			a.backlinksHandle = hostingui.Handle{}
+			a.surfaces.backlinksHandle = hostingui.Handle{}
 			a.invalidate()
 		},
 	})
@@ -2544,7 +2529,7 @@ func (a *App) openLinks() {
 		return
 	}
 	a.vaultSnapshot = session.Snapshot()
-	a.backlinksHandle = handle
+	a.surfaces.backlinksHandle = handle
 	a.invalidate()
 }
 
@@ -2552,8 +2537,8 @@ func (a *App) closeLinks() {
 	if a == nil {
 		return
 	}
-	if a.windows != nil && a.windows.Contains(a.backlinksHandle) {
-		_ = a.windows.Close(a.backlinksHandle)
+	if a.windows != nil && a.windows.Contains(a.surfaces.backlinksHandle) {
+		_ = a.windows.Close(a.surfaces.backlinksHandle)
 		return
 	}
 	if a.vault != nil {
@@ -2709,7 +2694,7 @@ func (a *App) hoverWikiLink(target string, x, y float32) {
 // hoverWikiLinkAt opens a preview on a link's document range. The range is
 // the anchor; the screen rect is derived from it on every frame.
 func (a *App) hoverWikiLinkAt(target string, from, to int) {
-	if a == nil || a.linkPreview == nil {
+	if a == nil || a.surfaces.linkPreview == nil {
 		return
 	}
 	target = strings.TrimSpace(target)
@@ -2717,7 +2702,7 @@ func (a *App) hoverWikiLinkAt(target string, from, to int) {
 	if target != "" {
 		anchor = popup.Anchor{Note: a.previewAnchorNote(), From: from, To: to}
 	}
-	a.linkPreview.Hover(target, anchor)
+	a.surfaces.linkPreview.Hover(target, anchor)
 	a.invalidate()
 }
 
@@ -2938,16 +2923,16 @@ func (a *App) launchExternal(target string) {
 
 // openWiki opens a `[[wiki link]]` by its target (see resolveWiki).
 func (a *App) openWiki(target string) {
-	a.linkPreview.Clear()
+	a.surfaces.linkPreview.Clear()
 	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.vault, a.documentPath(), "wiki:"+target))
 }
 
 func (a *App) openImagePreview(source string) {
-	if a != nil && a.imagePreview != nil {
-		if a.linkPreview != nil {
-			a.linkPreview.Clear()
+	if a != nil && a.surfaces.imagePreview != nil {
+		if a.surfaces.linkPreview != nil {
+			a.surfaces.linkPreview.Clear()
 		}
-		_ = a.imagePreview.Open(source)
+		_ = a.surfaces.imagePreview.Open(source)
 	}
 }
 
@@ -2955,12 +2940,12 @@ func (a *App) openMermaidPreview(source string, result diagrams.Result) {
 	if a == nil || a.windows == nil {
 		return
 	}
-	if !a.mermaidPreviewHandle.IsZero() {
-		_ = a.windows.Close(a.mermaidPreviewHandle)
-		a.mermaidPreviewHandle = hostingui.Handle{}
+	if !a.surfaces.mermaidHandle.IsZero() {
+		_ = a.windows.Close(a.surfaces.mermaidHandle)
+		a.surfaces.mermaidHandle = hostingui.Handle{}
 	}
 	content := mermaidpreview.NewContent(source, result, func() {
-		a.mermaidPreviewHandle = hostingui.Handle{}
+		a.surfaces.mermaidHandle = hostingui.Handle{}
 		a.invalidate()
 	})
 	handle, err := a.windows.Open(content, hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay})
@@ -2969,31 +2954,31 @@ func (a *App) openMermaidPreview(source string, result diagrams.Result) {
 		a.notice(err.Error())
 		return
 	}
-	a.mermaidPreviewHandle = handle
+	a.surfaces.mermaidHandle = handle
 	a.invalidate()
 }
 
 func (a *App) closeImagePreview() {
-	if a != nil && a.imagePreview != nil {
-		a.imagePreview.Close()
+	if a != nil && a.surfaces.imagePreview != nil {
+		a.surfaces.imagePreview.Close()
 	}
 }
 
 func (a *App) imagePreviewOpen() bool {
-	return a != nil && a.imagePreview != nil && a.imagePreview.IsOpen()
+	return a != nil && a.surfaces.imagePreview != nil && a.surfaces.imagePreview.IsOpen()
 }
 
 // openTablePreview opens the whole-table preview from the editor's detached
 // snapshot. Table alignment types cross the seam unchanged; the preview copies
 // the cells again, so later edits cannot reach it.
 func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
-	if a == nil || a.tablePreview == nil {
+	if a == nil || a.surfaces.tablePreview == nil {
 		return
 	}
-	if a.linkPreview != nil {
-		a.linkPreview.Clear()
+	if a.surfaces.linkPreview != nil {
+		a.surfaces.linkPreview.Clear()
 	}
-	err := a.tablePreview.Open(tablepreviewui.Snapshot{
+	err := a.surfaces.tablePreview.Open(tablepreviewui.Snapshot{
 		Cells: snapshot.Cells, Alignments: snapshot.Alignments, HeaderRows: snapshot.HeaderRows,
 	})
 	if err != nil {
@@ -3015,7 +3000,7 @@ func (a *App) tablePreviewFont() tablepreviewui.Font {
 }
 
 func (a *App) tablePreviewOpen() bool {
-	return a != nil && a.tablePreview != nil && a.tablePreview.IsOpen()
+	return a != nil && a.surfaces.tablePreview != nil && a.surfaces.tablePreview.IsOpen()
 }
 
 // persistWorkspace records state, ignoring the expected ErrUnavailable and showing other errors once.
@@ -3056,4 +3041,19 @@ type agentState struct {
 	subscription *events.Subscription
 	host         *agentui.Host
 	newWorkspace func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
+}
+
+
+type surfaceState struct {
+	imagePreview  imagepreviewui.Host
+	tablePreview  tablepreviewui.Host
+	imageDocument *imagepageui.Controller
+	imagePanes    map[workspace.PaneID]*paneImage
+	mediaSizes    sync.Map
+	quickOpen     *quickopenui.Controller
+	mermaidHandle hostingui.Handle
+	backlinksHandle hostingui.Handle
+	linkPreview   linkpreview.Host
+	navIconPicker *naviconpicker.Host
+	navIconAnchor ui.Element
 }
