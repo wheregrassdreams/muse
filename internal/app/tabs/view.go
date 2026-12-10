@@ -16,6 +16,7 @@ import (
 	icons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
+	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
@@ -1053,21 +1054,13 @@ func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 // strip has no vertical room to give, and a mouse wheel has only DY, so a
 // plain notch moves the strip the way it can move. While the strip can still
 // go somewhere it takes the event, which keeps the document behind it still.
+// The rule the strip shares with a code fence is scroll.HorizontalWheelTarget;
+// the strip differs only at its end, where it keeps the notch.
 func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui.Context) bool {
 	// With nowhere to go the wheel stays the page's: a strip that fits must
 	// not swallow the gesture that scrolls the note behind it.
-	if ev.Kind != ui.InputScroll || scroll == nil || scroll.MaxX <= 0 {
-		return false
-	}
-	dx := ev.DX
-	switch {
-	case ev.Precise && dx == 0:
-		// A trackpad's vertical gesture is the page's, not the strip's.
-		return false
-	case dx == 0:
-		dx = ev.DY
-	}
-	if dx == 0 {
+	x, ok := scrollui.HorizontalWheelTarget(ev, scroll)
+	if !ok {
 		return false
 	}
 	// The hand takes over from the reveal tween: the strip goes where the
@@ -1075,7 +1068,9 @@ func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui
 	if motion != nil {
 		motion.stop(c)
 	}
-	scroll.X = max(0, min(scroll.X+dx, scroll.MaxX))
+	// The strip keeps the notch at its end, where the fence passes it on:
+	// it sits over the page, and the note behind it must not drift.
+	scroll.X = x
 	return true
 }
 

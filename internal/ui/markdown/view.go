@@ -11,6 +11,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 )
 
 const (
@@ -560,25 +561,15 @@ func renderUnwrappedCode(c *ui.Context, b mdrender.Block, s rstyle, highlighter 
 // and a mouse wheel has only DY, so a plain notch moves the lines the way they
 // can move. A trackpad's vertical gesture already reads as the page's, and so
 // does a notch the fence cannot follow: at its end, the wheel belongs to the
-// page again rather than to a fence with nowhere to go.
+// page again rather than to a fence with nowhere to go. The rule the two share
+// is scroll.HorizontalWheelTarget; only the end differs, and the fence lets go.
 func scrollFence(ev ui.InputEvent, scroll *ui.ScrollState) bool {
 	// With nowhere to go the wheel stays the page's: a fence whose lines fit
 	// must not swallow the gesture that scrolls the note around it.
-	if ev.Kind != ui.InputScroll || scroll == nil || scroll.MaxX <= 0 {
+	x, ok := scrollui.HorizontalWheelTarget(ev, scroll)
+	if !ok {
 		return false
 	}
-	dx := ev.DX
-	switch {
-	case ev.Precise && dx == 0:
-		// A trackpad's vertical gesture is the page's, not the fence's.
-		return false
-	case dx == 0:
-		dx = ev.DY
-	}
-	if dx == 0 {
-		return false
-	}
-	x := max(0, min(scroll.X+dx, scroll.MaxX))
 	if x == scroll.X {
 		// At the end: pass the notch on, or the page would stand still.
 		return false
