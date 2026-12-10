@@ -117,17 +117,14 @@ type App struct {
 	workspaceSearch     *searchui.Host
 	indexedPath         string
 	indexedOffset       int
-	win                 *mygo.Window
+	windowing windowState
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
 	// workspace's active tab rather than a stored tab.
-	primary *windowSession
 	// sessions are the extra windows, each a view of the shared workspace.
 	// viewing is the session whose frame is being built; nil for the first
 	// window, which follows the workspace's active tab.
-	sessions []*windowSession
-	viewing  *windowSession
 	// noteOnlyMenuItems are the native File menu's commands a picture tab must
 	// not offer: Save and Save As. They are kept as state holders so the menu
 	// can hide and restore them as the shown document changes.
@@ -137,15 +134,11 @@ type App struct {
 	// focusedSession is the session whose window has the keyboard; app-wide
 	// commands (menus, shortcuts) act on its document. nil is the first window,
 	// which the workspace's own focus already names.
-	focusedSession *windowSession
 	// openWindow is the toolkit seam that gives a session a window. Run
 	// installs the shell's factory; the headless toolkit has no application
 	// to open windows in, so the seam stays nil until then.
-	openWindow func(*windowSession) *mygo.Window
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
-	openToolWindow   func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	windows          *hostingui.Manager
 	workspaceSession *workspace.Session
 	// windowService applies a window's focus, tab activation, split and pane
 	// close to the shared workspace and keeps that window's session in step.
@@ -369,12 +362,12 @@ func NewWithDependencies(deps Dependencies) *App {
 		library:          libraryState{activeCollection: library.IDRecent},
 		previewDocs:      make(map[string]*mdoc.Doc),
 		directoryCatalog: vaultfiles.NewDirectoryCatalog(),
-		primary:          &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},
 		pendingRestores:  make(map[workspace.PaneID]historyRestore),
 		fileTreeState:    explorer.NewController(),
 		outlinePanel:     outlineui.NewHandle(),
 		workspaceSearch:  searchui.NewHost(nil),
 		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
+		windowing:        windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
 		documents:        documentPorts{},
 		dialogs:          dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
 		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
@@ -399,14 +392,14 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.dialogs.fileDialogs = filedialogs.NewHost(filedialogs.Ports{
 		Busy: func() bool { return a.statusLine.busy },
 		Choose: func(_ context.Context, request filedialogs.Request) ([]string, error) {
-			options := mygo.OpenDialogOptions{Parent: a.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
+			options := mygo.OpenDialogOptions{Parent: a.windowing.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
 			if request.Kind == filedialogs.SelectFile && request.FilterName != "" {
 				options.Filters = []mygo.FileFilter{{Name: request.FilterName, Extensions: append([]string(nil), request.Extensions...)}}
 			}
 			return openDialog(options)
 		},
 		ChooseSave: func(_ context.Context, request filedialogs.Request) (string, error) {
-			options := mygo.SaveDialogOptions{Parent: a.win, Title: request.Title, DefaultPath: request.DefaultPath}
+			options := mygo.SaveDialogOptions{Parent: a.windowing.win, Title: request.Title, DefaultPath: request.DefaultPath}
 			if request.FilterName != "" {
 				options.Filters = []mygo.FileFilter{{Name: request.FilterName, Extensions: append([]string(nil), request.Extensions...)}}
 			}
@@ -462,7 +455,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		ChoosePath: func(_ context.Context, spec dialogsui.ExportSpec) (string, error) {
 			return saveDialog(mygo.SaveDialogOptions{
-				Parent: a.win, Title: spec.Label, DefaultPath: spec.DefaultName,
+				Parent: a.windowing.win, Title: spec.Label, DefaultPath: spec.DefaultName,
 				Filters: []mygo.FileFilter{{Name: spec.Label, Extensions: []string{spec.Extension}}},
 			})
 		},
@@ -532,7 +525,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 		},
 	})
-	a.windows = hostingui.NewManager(func() {
+	a.windowing.windows = hostingui.NewManager(func() {
 		if commands := a.noteEditor(); commands != nil {
 			if focus := commands.FocusCommands(); focus != nil {
 				focus.Focus()
@@ -540,7 +533,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		}
 	})
 	a.surfaces.imagePreview = imagepreviewui.NewNativeHost(imagepreviewui.NativePorts{
-		Windows: a.windows, ImageCache: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
+		Windows: a.windowing.windows, ImageCache: a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 		DocumentDir: a.docDir,
 		CopyImage: func(source string) {
 			if editor := a.noteEditor(); editor != nil {
@@ -551,7 +544,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnError: func(err error) { a.notice(err.Error()) },
 	})
 	a.surfaces.tablePreview = tablepreviewui.NewNativeHost(tablepreviewui.NativePorts{
-		Windows:    a.windows,
+		Windows:    a.windowing.windows,
 		Font:       a.tablePreviewFont,
 		Invalidate: a.invalidate,
 		OnError:    func(err error) { a.notice(err.Error()) },
@@ -613,7 +606,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	})
 	a.wireNavIcons(deps.NavIcons)
 	a.surfaces.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
-		Vault: a.vault, Windows: a.windows,
+		Vault: a.vault, Windows: a.windowing.windows,
 		OnOpen: func(path string) {
 			a.sidebar.selectedPath = path
 			a.openNoteInTab(path)
@@ -683,7 +676,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		a.root = restoredRoot
 	}
 	a.workspaceHost = workspaceui.NewHost(workspaceui.Ports{
-		Windows: a.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
+		Windows: a.windowing.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
 	})
 	a.workspaceLifecycle = shellui.NewWorkspaceLifecycle(shellui.WorkspaceLifecyclePorts{
 		Session: session, Restore: a.workspaceHost, CurrentDocument: a.documentPath,
@@ -766,7 +759,7 @@ func dedupeRestoredTabs(state workspace.State) workspace.State {
 // openWorkspacePane translates one application restore descriptor into a
 // feature-owned note surface and a generic window slot.
 func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
-	if a == nil || a.windows == nil {
+	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
 	// A media document is a document of its own: the composition root asks the
@@ -813,7 +806,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 	if modal := content.ModalCommands(); modal != nil && a.settingsPanel != nil {
 		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
 	}
-	handle, err := a.windows.Open(content, hostingui.Placement{
+	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
 	if err != nil {
@@ -983,17 +976,17 @@ func (a *App) editorBodyLineHeight() float32 {
 // on the UI owner thread. The generic window manager remains the owner of the
 // live handle and does not expose renderer state to App.
 func (a *App) noteEditor() noteeditor.Commands {
-	if a.viewing != nil {
-		return a.noteEditorFor(a.viewing)
+	if a.windowing.viewing != nil {
+		return a.noteEditorFor(a.windowing.viewing)
 	}
-	return a.noteEditorFor(a.focusedSession)
+	return a.noteEditorFor(a.windowing.focused)
 }
 
 // noteEditorFor resolves a window's editor: the pane its session shows, or the
 // workspace's focused pane for the first window. A second window therefore
 // reads, saves and styles its own document while the vault and tabs stay one.
 func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
-	if a == nil || a.workspaceHost == nil || a.windows == nil {
+	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
 		return nil
 	}
 	pane := a.workspaceHost.FocusedPane(a.activePane)
@@ -1002,7 +995,7 @@ func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
 	}
 	handle := a.workspaceHost.PaneHandle(pane)
 	var commands noteeditor.Commands
-	_ = noteeditor.WithCommands(a.windows, handle, func(value noteeditor.Commands) error {
+	_ = noteeditor.WithCommands(a.windowing.windows, handle, func(value noteeditor.Commands) error {
 		commands = value
 		return nil
 	})
@@ -1098,8 +1091,8 @@ func (a *App) openWorkspaceSearch() {
 	// focus requests would then land in a background window: it would take
 	// element focus, but no caret would blink and keys would go to the key
 	// window. Make the pane's own window key before it asks for the field.
-	if a.win != nil && !a.win.IsDestroyed() {
-		a.win.Focus()
+	if a.windowing.win != nil && !a.windowing.win.IsDestroyed() {
+		a.windowing.win.Focus()
 	}
 	a.invalidate()
 }
@@ -1539,10 +1532,10 @@ func (a *App) attachWindow(w *mygo.Window) {
 	if a == nil || w == nil {
 		return
 	}
-	a.win = w
+	a.windowing.win = w
 	// The first window taking the keyboard takes the app-wide commands back
 	// from whichever torn-out window held them.
-	w.OnFocus(func() { a.focusedSession = nil })
+	w.OnFocus(func() { a.windowing.focused = nil })
 }
 
 // windowInvalidate asks a live window for a frame; a test replaces it to see
@@ -1555,10 +1548,10 @@ func (a *App) invalidate() {
 	if a == nil {
 		return
 	}
-	if a.win != nil && !a.win.IsDestroyed() {
-		windowInvalidate(a.win)
+	if a.windowing.win != nil && !a.windowing.win.IsDestroyed() {
+		windowInvalidate(a.windowing.win)
 	}
-	for _, session := range a.sessions {
+	for _, session := range a.windowing.sessions {
 		if session.win != nil && !session.win.IsDestroyed() {
 			windowInvalidate(session.win)
 		}
@@ -1571,7 +1564,7 @@ func (a *App) onMain(fn func()) {
 	if a == nil || fn == nil {
 		return
 	}
-	if a.win != nil {
+	if a.windowing.win != nil {
 		mygo.RunOnMain(fn)
 		return
 	}
@@ -2104,7 +2097,7 @@ func (a *App) quickOpenOpen() bool {
 
 func newImageDocumentController(a *App) *imagepageui.Controller {
 	return imagepageui.NewController(imagepageui.Ports{
-		Host: a.windows,
+		Host: a.windowing.windows,
 		Placement: func() hostingui.Placement {
 			return hostingui.Placement{Host: "main", Pane: hostingui.PaneID(a.focusedPane()), Layer: hostingui.PaneContent}
 		},
@@ -2156,7 +2149,7 @@ func (a *App) imageDocumentOpen() bool {
 func (a *App) focusedPaneImageOpen() bool {
 	// The focused-pane viewer belongs to the first window: a torn-out window
 	// shows its own tab's pane.
-	return a.viewing == nil && a.surfaces.imageDocument != nil && a.surfaces.imageDocument.IsOpen()
+	return a.windowing.viewing == nil && a.surfaces.imageDocument != nil && a.surfaces.imageDocument.IsOpen()
 }
 
 func (a *App) imageDocumentPath() string {
@@ -2455,11 +2448,11 @@ func (a *App) openLinks() {
 		a.pendingLinks = true
 		return
 	}
-	if a.windows == nil {
+	if a.windowing.windows == nil {
 		return
 	}
-	if a.windows.Contains(a.surfaces.backlinksHandle) {
-		_ = a.windows.Focus(a.surfaces.backlinksHandle)
+	if a.windowing.windows.Contains(a.surfaces.backlinksHandle) {
+		_ = a.windowing.windows.Focus(a.surfaces.backlinksHandle)
 		return
 	}
 	a.surfaces.backlinksHandle = hostingui.Handle{}
@@ -2517,7 +2510,7 @@ func (a *App) openLinks() {
 			a.invalidate()
 		},
 	})
-	handle, err := a.windows.Open(content, hostingui.Placement{Host: "main", Layer: hostingui.ModalOverlay})
+	handle, err := a.windowing.windows.Open(content, hostingui.Placement{Host: "main", Layer: hostingui.ModalOverlay})
 	if err != nil {
 		_ = session.CloseLinks()
 		return
@@ -2531,8 +2524,8 @@ func (a *App) closeLinks() {
 	if a == nil {
 		return
 	}
-	if a.windows != nil && a.windows.Contains(a.surfaces.backlinksHandle) {
-		_ = a.windows.Close(a.surfaces.backlinksHandle)
+	if a.windowing.windows != nil && a.windowing.windows.Contains(a.surfaces.backlinksHandle) {
+		_ = a.windowing.windows.Close(a.surfaces.backlinksHandle)
 		return
 	}
 	if a.vault != nil {
@@ -2931,18 +2924,18 @@ func (a *App) openImagePreview(source string) {
 }
 
 func (a *App) openMermaidPreview(source string, result diagrams.Result) {
-	if a == nil || a.windows == nil {
+	if a == nil || a.windowing.windows == nil {
 		return
 	}
 	if !a.surfaces.mermaidHandle.IsZero() {
-		_ = a.windows.Close(a.surfaces.mermaidHandle)
+		_ = a.windowing.windows.Close(a.surfaces.mermaidHandle)
 		a.surfaces.mermaidHandle = hostingui.Handle{}
 	}
 	content := mermaidpreview.NewContent(source, result, func() {
 		a.surfaces.mermaidHandle = hostingui.Handle{}
 		a.invalidate()
 	})
-	handle, err := a.windows.Open(content, hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay})
+	handle, err := a.windowing.windows.Open(content, hostingui.Placement{Host: workspaceui.MainHost, Layer: hostingui.Overlay})
 	if err != nil {
 		content.Close()
 		a.notice(err.Error())
@@ -3060,4 +3053,16 @@ type dialogState struct {
 	exportHost      *dialogsui.ExportHost
 	commandPalette  *commandpalette.Host
 	fileDialogs     *filedialogs.Host
+}
+
+
+type windowState struct {
+	win           *mygo.Window
+	primary       *windowSession
+	sessions      []*windowSession
+	viewing       *windowSession
+	focused       *windowSession
+	openWindow    func(*windowSession) *mygo.Window
+	openToolWindow func(func(*ui.Context), string, int, int, func()) *mygo.Window
+	windows       *hostingui.Manager
 }

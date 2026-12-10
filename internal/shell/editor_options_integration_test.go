@@ -34,7 +34,7 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 		t.Fatalf("initial note path = %q, want %q", a.documentPath(), note)
 	}
 	tt := ui.NewTester(a.View, 1200, 800)
-	t.Cleanup(func() { a.windows.CloseAll() })
+	t.Cleanup(func() { a.windowing.windows.CloseAll() })
 
 	tt.SetTitleBar(ui.TitleBar{Height: 73})
 	tt.Frame()

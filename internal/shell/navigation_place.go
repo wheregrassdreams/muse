@@ -197,7 +197,7 @@ func (a *App) persistPlacesNow() {
 // captureAllPlaces records the place of every live note pane. A pane whose
 // content is gone or shows another document is skipped.
 func (a *App) captureAllPlaces() {
-	if a == nil || a.workspaceHost == nil || a.windows == nil {
+	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
 		return
 	}
 	for _, tab := range a.workspaceState.Tabs {
@@ -211,7 +211,7 @@ func (a *App) captureAllPlaces() {
 // the focused pane. Closing a tab uses this for every pane in the tab,
 // including background ones whose editor state is still live.
 func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Place, bool) {
-	if a == nil || a.workspaceHost == nil || a.windows == nil {
+	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
 		return workspace.Place{}, false
 	}
 	handle := a.workspaceHost.PaneHandle(pane)
@@ -220,7 +220,7 @@ func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Place, bool)
 	}
 	var place workspace.Place
 	found := false
-	_ = noteeditor.WithCommands(a.windows, handle, func(commands noteeditor.Commands) error {
+	_ = noteeditor.WithCommands(a.windowing.windows, handle, func(commands noteeditor.Commands) error {
 		captured, ok := placeOfCommands(commands)
 		if !ok {
 			return nil

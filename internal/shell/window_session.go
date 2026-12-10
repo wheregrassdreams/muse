@@ -42,13 +42,13 @@ func (a *App) installWindowOpener(runtime *shellui.Runtime) {
 	if a == nil || runtime == nil {
 		return
 	}
-	a.openToolWindow = runtime.OpenToolWindow
-	a.openWindow = func(session *windowSession) *mygo.Window {
+	a.windowing.openToolWindow = runtime.OpenToolWindow
+	a.windowing.openWindow = func(session *windowSession) *mygo.Window {
 		window := runtime.OpenAuxiliaryWindow(a.viewFor(session), a.windowTitle(session), func() {
 			a.endWindowSession(session)
 		})
 		if window != nil {
-			window.OnFocus(func() { a.focusedSession = session })
+			window.OnFocus(func() { a.windowing.focused = session })
 		}
 		return window
 	}
@@ -73,10 +73,10 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 		applicationwindow.ID(tab.ID), tab.ID, tab.ActivePaneID, false,
 	)}
 	session.Record(panePath(tab, tab.ActivePaneID))
-	if a.openWindow != nil {
-		session.win = a.openWindow(session)
+	if a.windowing.openWindow != nil {
+		session.win = a.windowing.openWindow(session)
 	}
-	a.sessions = append(a.sessions, session)
+	a.windowing.sessions = append(a.windowing.sessions, session)
 	if session.win == nil {
 		// The toolkit has no window to give (a headless app, a stopped event
 		// loop): the session is still what a window would show, and the tab
@@ -86,7 +86,7 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 	}
 	// A new window comes up focused: app-wide commands (Cmd+S, the menus)
 	// act on its note from here on.
-	a.focusedSession = session
+	a.windowing.focused = session
 	a.titleWindow(session)
 }
 
@@ -141,8 +141,8 @@ func (a *App) ensureTabPane(tab workspace.Tab) error {
 	if _, err := a.workspaceHost.OpenPane(workspaceui.PaneRequest{TabID: tab.ID, PaneID: pane, Path: path}); err != nil {
 		return err
 	}
-	if !previous.IsZero() && a.windows != nil {
-		a.windows.Focus(previous)
+	if !previous.IsZero() && a.windowing.windows != nil {
+		a.windowing.windows.Focus(previous)
 	}
 	return nil
 }
@@ -223,12 +223,12 @@ func (a *App) endWindowSession(session *windowSession) {
 	if a == nil || session == nil {
 		return
 	}
-	if a.focusedSession == session {
-		a.focusedSession = nil
+	if a.windowing.focused == session {
+		a.windowing.focused = nil
 	}
-	for i, open := range a.sessions {
+	for i, open := range a.windowing.sessions {
 		if open == session {
-			a.sessions = append(a.sessions[:i], a.sessions[i+1:]...)
+			a.windowing.sessions = append(a.windowing.sessions[:i], a.windowing.sessions[i+1:]...)
 			return
 		}
 	}
@@ -261,7 +261,7 @@ func (a *App) windowOf(session *windowSession) *mygo.Window {
 	if session != nil && session.win != nil {
 		return session.win
 	}
-	return a.win
+	return a.windowing.win
 }
 
 // withSession routes work that belongs to a window's document — saving,
@@ -275,9 +275,9 @@ func (a *App) withSession(session *windowSession, fn func()) {
 		}
 		return
 	}
-	previous := a.viewing
-	a.viewing = session
-	defer func() { a.viewing = previous }()
+	previous := a.windowing.viewing
+	a.windowing.viewing = session
+	defer func() { a.windowing.viewing = previous }()
 	fn()
 }
 

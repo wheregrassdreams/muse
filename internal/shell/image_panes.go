@@ -30,7 +30,7 @@ type paneImage struct {
 // only names a path, and the same viewer the focused-pane image used renders
 // the pane body, zoom and pan included.
 func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, error) {
-	if a == nil || a.windows == nil {
+	if a == nil || a.windowing.windows == nil {
 		return hostingui.Handle{}, errors.New("nativeui: workspace window host is unavailable")
 	}
 	surface := a.imageSurfaceOptions()
@@ -38,7 +38,7 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	var content *imagepageui.Content
 	surface.OnClose = func() { a.releasePaneImage(request.PaneID, content) }
 	content, hasImage := imagepageui.NewContent(request.Path, a.imageCacheStore, surface)
-	handle, err := a.windows.Open(content, hostingui.Placement{
+	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
 	})
 	if err != nil {
@@ -149,8 +149,8 @@ func (a *App) activeViewPane() workspace.PaneID {
 	if a == nil {
 		return ""
 	}
-	if a.viewing != nil && a.viewing.Pane != "" {
-		return a.viewing.Pane
+	if a.windowing.viewing != nil && a.windowing.viewing.Pane != "" {
+		return a.windowing.viewing.Pane
 	}
 	return a.focusedPane()
 }

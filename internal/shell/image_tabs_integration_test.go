@@ -89,7 +89,7 @@ func isImageContent(t *testing.T, a *App, pane workspace.PaneID) bool {
 		return false
 	}
 	isImage := false
-	err := a.windows.WithContent(handle, func(content hostingui.Content) error {
+	err := a.windowing.windows.WithContent(handle, func(content hostingui.Content) error {
 		_, isImage = content.(*imagepage.Content)
 		return nil
 	})

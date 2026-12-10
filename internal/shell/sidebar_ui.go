@@ -423,7 +423,7 @@ func (a *App) metadataEditorsFor(absPath string) []documentsave.MetadataSource {
 	target := filepath.Clean(absPath)
 	seen := map[*windowSession]bool{}
 	var owners []documentsave.MetadataSource
-	sessions := append([]*windowSession{a.viewing, a.focusedSession}, a.sessions...)
+	sessions := append([]*windowSession{a.windowing.viewing, a.windowing.focused}, a.windowing.sessions...)
 	for _, session := range sessions {
 		if session == nil || seen[session] {
 			continue

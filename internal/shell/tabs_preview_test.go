@@ -908,7 +908,7 @@ func tabPaneCommands(t *testing.T, a *App, tabID workspace.TabID, fn func(noteed
 	if handle.IsZero() {
 		t.Fatalf("tab %q has no live pane", tabID)
 	}
-	if err := noteeditor.WithCommands(a.windows, handle, func(commands noteeditor.Commands) error {
+	if err := noteeditor.WithCommands(a.windowing.windows, handle, func(commands noteeditor.Commands) error {
 		fn(commands)
 		return nil
 	}); err != nil {

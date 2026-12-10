@@ -21,7 +21,7 @@ import (
 // renderTabsBar projects the durable workspace tabs onto the frame's strip.
 // Card mode keeps the document header inside the card; flat mode moves
 // history, info and the document menu into this strip.
-func (a *App) renderTabsBar(c *ui.Context) { a.renderTabsBarFor(c, a.viewing) }
+func (a *App) renderTabsBar(c *ui.Context) { a.renderTabsBarFor(c, a.windowing.viewing) }
 
 // renderTabsBarFor draws the strip a window shows. The tabs are the shared
 // workspace's, but the active one is the window's own: a torn-out note keeps
@@ -476,8 +476,8 @@ func (a *App) activateTab(tabID workspace.TabID) {
 	if a.workspaceState.ActiveTab == tabID {
 		if pane := activeTabPane(a.workspaceState, tabID); pane != "" && a.workspaceHost != nil {
 			if handle := a.workspaceHost.PaneHandle(pane); !handle.IsZero() {
-				if a.windows != nil {
-					a.windows.Focus(handle)
+				if a.windowing.windows != nil {
+					a.windowing.windows.Focus(handle)
 				}
 				a.sidebar.selectedPath = a.activeDocumentPath()
 				a.invalidate()
@@ -511,7 +511,7 @@ func (a *App) frameSession() *windowSession {
 	if a == nil {
 		return nil
 	}
-	return a.viewing
+	return a.windowing.viewing
 }
 
 func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
@@ -521,8 +521,8 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 	a.home.visible = false
 	if a.workspaceState.ActiveTab == tabID && paneID != "" && a.workspaceHost != nil {
 		if handle := a.workspaceHost.PaneHandle(paneID); !handle.IsZero() {
-			if a.windows != nil {
-				a.windows.Focus(handle)
+			if a.windowing.windows != nil {
+				a.windowing.windows.Focus(handle)
 			}
 			a.sidebar.selectedPath = a.activeDocumentPath()
 			a.invalidate()

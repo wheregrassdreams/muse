@@ -24,7 +24,7 @@ func paneCommands(t *testing.T, a *App, pane workspace.PaneID) noteeditor.Comman
 		t.Fatalf("pane %q has no live surface", pane)
 	}
 	var commands noteeditor.Commands
-	if err := noteeditor.WithCommands(a.windows, handle, func(value noteeditor.Commands) error {
+	if err := noteeditor.WithCommands(a.windowing.windows, handle, func(value noteeditor.Commands) error {
 		commands = value
 		return nil
 	}); err != nil {

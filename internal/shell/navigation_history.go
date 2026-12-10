@@ -23,8 +23,8 @@ func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
 	if session != nil {
 		return session.History
 	}
-	if a.primary != nil {
-		return a.primary.History
+	if a.windowing.primary != nil {
+		return a.windowing.primary.History
 	}
 	return nil
 }
@@ -34,7 +34,7 @@ func (a *App) activeHistory() *workspace.DocumentHistory {
 	if a == nil {
 		return nil
 	}
-	return a.historyFor(a.viewing)
+	return a.historyFor(a.windowing.viewing)
 }
 
 // recordNavigation records one document the active window is now showing.
@@ -216,6 +216,6 @@ func (a *App) navigateDocumentHistory(delta int) {
 	// A freshly opened one finishes in applyPendingRestore once laid out.
 	if pane, ok := a.paneForDocument(target.Path); ok {
 		a.requestPositionRestore(pane, target.Path, target.Entry)
-		a.applyPendingRestore(a.viewing)
+		a.applyPendingRestore(a.windowing.viewing)
 	}
 }

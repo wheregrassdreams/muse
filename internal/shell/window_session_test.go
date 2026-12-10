@@ -36,7 +36,7 @@ func windowTestApp(t *testing.T, notes map[string]string) (*App, string) {
 // open windows in, so the test watches the sessions the app asks for.
 func recordWindows(a *App) *[]*windowSession {
 	opened := &[]*windowSession{}
-	a.openWindow = func(session *windowSession) *mygo.Window {
+	a.windowing.openWindow = func(session *windowSession) *mygo.Window {
 		*opened = append(*opened, session)
 		return nil
 	}
@@ -107,8 +107,8 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 	if title := a.windowTitle(session); title != "Alpha" {
 		t.Fatalf("the window title = %q, want Alpha", title)
 	}
-	if len(a.sessions) != 1 || a.sessions[0] != session {
-		t.Fatalf("the opened session is not tracked: %+v", a.sessions)
+	if len(a.windowing.sessions) != 1 || a.windowing.sessions[0] != session {
+		t.Fatalf("the opened session is not tracked: %+v", a.windowing.sessions)
 	}
 
 	// The pill stays in the strip and its tab stays in the shared workspace:
@@ -267,11 +267,11 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 		t.Fatalf("rendering a second window changed the shared tabs: %d, want %d", got, tabsBefore)
 	}
 	// The window with the keyboard answers app-wide commands with its note.
-	a.focusedSession = alphaWindow
+	a.windowing.focused = alphaWindow
 	if got := a.documentPath(); got != alphaPath {
 		t.Fatalf("the keyboard window reads %q, want %q", got, alphaPath)
 	}
-	a.focusedSession = nil
+	a.windowing.focused = nil
 }
 
 // TestClosingOneWindowLeavesTheOtherAlone: a window's close ends its session
@@ -300,13 +300,13 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 		t.Fatalf("opening a second window created a tab: %d tabs", got)
 	}
 
-	a.focusedSession = first
+	a.windowing.focused = first
 	a.closeSessionWindow(first)
-	if a.focusedSession != nil {
+	if a.windowing.focused != nil {
 		t.Fatal("closing the keyboard window kept it as the command target")
 	}
-	if len(a.sessions) != 1 || a.sessions[0] != second {
-		t.Fatalf("closing one window left %+v, want only the second", a.sessions)
+	if len(a.windowing.sessions) != 1 || a.windowing.sessions[0] != second {
+		t.Fatalf("closing one window left %+v, want only the second", a.windowing.sessions)
 	}
 	if _, ok := a.tabByID(betaTab); !ok {
 		t.Fatal("closing a window closed the tab it showed")
@@ -320,10 +320,10 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 
 	// The same note opens in a fresh window again.
 	a.openTabWindow(betaTab, "")
-	if len(*opened) != 3 || len(a.sessions) != 2 {
-		t.Fatalf("reopening asked for %d windows and kept %d, want 3 and 2", len(*opened), len(a.sessions))
+	if len(*opened) != 3 || len(a.windowing.sessions) != 2 {
+		t.Fatalf("reopening asked for %d windows and kept %d, want 3 and 2", len(*opened), len(a.windowing.sessions))
 	}
-	for _, session := range a.sessions {
+	for _, session := range a.windowing.sessions {
 		if session.Tab != betaTab {
 			t.Fatalf("a window drifted to tab %q, want %q", session.Tab, betaTab)
 		}
@@ -346,8 +346,8 @@ func TestAWindowClosesWhenItsTabLeavesTheWorkspace(t *testing.T) {
 	opened := recordWindows(a)
 	a.openTabWindow(betaTab, "")
 	session := (*opened)[0]
-	if len(a.sessions) != 1 {
-		t.Fatalf("the window was not tracked: %+v", a.sessions)
+	if len(a.windowing.sessions) != 1 {
+		t.Fatalf("the window was not tracked: %+v", a.windowing.sessions)
 	}
 
 	// The mover (a trash, a rename) closes the tab of the shared workspace; the
@@ -355,8 +355,8 @@ func TestAWindowClosesWhenItsTabLeavesTheWorkspace(t *testing.T) {
 	a.closeTab(betaTab)
 	view := ui.NewTester(a.viewFor(session), 900, 700)
 	view.Frame()
-	if len(a.sessions) != 0 {
-		t.Fatalf("a window whose tab was closed kept its session: %+v", a.sessions)
+	if len(a.windowing.sessions) != 0 {
+		t.Fatalf("a window whose tab was closed kept its session: %+v", a.windowing.sessions)
 	}
 	if len(a.workspaceState.Tabs) != 0 {
 		t.Fatalf("the closed tab is still in the workspace: %+v", a.workspaceState.Tabs)

@@ -429,19 +429,19 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	a.mainMu.Lock()
 	defer a.mainMu.Unlock()
 	// The frame's session is the window's one source: the workbench ports were
-	// built for it. a.viewing stays set for the app's document commands while
+	// built for it. a.windowing.viewing stays set for the app's document commands while
 	// this frame builds, and is restored before any other window draws.
-	previous := a.viewing
-	a.viewing = session
-	defer func() { a.viewing = previous }()
+	previous := a.windowing.viewing
+	a.windowing.viewing = session
+	defer func() { a.windowing.viewing = previous }()
 	// The menu bar belongs to the app, so it follows the document the keyboard
 	// acts on rather than the window whose frame happens to be building.
 	a.syncNativeNoteCommands()
 	if !a.windowHasContent(session) {
 		return
 	}
-	if a.windows != nil && a.windows.HasModal() && c.Shortcut(0, ui.KeyEscape) {
-		if a.windows.HandleEscape() {
+	if a.windowing.windows != nil && a.windowing.windows.HasModal() && c.Shortcut(0, ui.KeyEscape) {
+		if a.windowing.windows.HandleEscape() {
 			a.invalidate()
 		}
 	}
@@ -530,7 +530,7 @@ func (a *App) tickWindow(session *windowSession) bool {
 	if session == nil {
 		return true
 	}
-	return a.win == nil || a.win.IsDestroyed()
+	return a.windowing.win == nil || a.windowing.win.IsDestroyed()
 }
 
 // tickSharedState advances everything the app owns rather than one window.
@@ -554,7 +554,7 @@ func (a *App) tickSharedState(c *ui.Context) {
 }
 
 func (a *App) hasModalKeyboardOwner() bool {
-	return a != nil && ((a.windows != nil && a.windows.HasModal()) ||
+	return a != nil && ((a.windowing.windows != nil && a.windowing.windows.HasModal()) ||
 		(a.workspaceSearch != nil && a.workspaceSearch.IsOpen()) ||
 		(a.propertiesPanel != nil && (a.propertiesPanel.EditingKey() != "" || a.propertiesPanel.IsSourceMode())) ||
 		(a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen()))
@@ -855,7 +855,7 @@ func (a *App) editorSurfaceTint(c *ui.Context) ui.Color {
 }
 
 func (a *App) renderEditorHeader(c *ui.Context, flat bool) {
-	a.renderEditorHeaderFor(c, flat, a.viewing)
+	a.renderEditorHeaderFor(c, flat, a.windowing.viewing)
 }
 
 // renderEditorHeaderFor draws the document header for the window whose session
@@ -1079,9 +1079,9 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
 		a.settingsPanel.RenderDialog(c)
 	}
-	if a.windows != nil {
-		a.windows.Render(c, workspaceui.MainHost, hostingui.Overlay)
-		a.windows.Render(c, workspaceui.MainHost, hostingui.ModalOverlay)
+	if a.windowing.windows != nil {
+		a.windowing.windows.Render(c, workspaceui.MainHost, hostingui.Overlay)
+		a.windowing.windows.Render(c, workspaceui.MainHost, hostingui.ModalOverlay)
 	}
 	if a.surfaces.linkPreview != nil {
 		a.surfaces.linkPreview.Render(c)

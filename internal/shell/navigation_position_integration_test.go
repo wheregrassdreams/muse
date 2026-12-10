@@ -270,10 +270,10 @@ func TestHistoryPositionsArePerWindow(t *testing.T) {
 		t.Fatal("the second note has no tab to tear out")
 	}
 	a.openTabWindow(tabB, noteB)
-	if len(a.sessions) != 1 {
-		t.Fatalf("opened %d sessions, want 1", len(a.sessions))
+	if len(a.windowing.sessions) != 1 {
+		t.Fatalf("opened %d sessions, want 1", len(a.windowing.sessions))
 	}
-	session := a.sessions[0]
+	session := a.windowing.sessions[0]
 
 	// The second window leaves B at a different place than the first will.
 	a.withSession(session, func() {
@@ -284,7 +284,7 @@ func TestHistoryPositionsArePerWindow(t *testing.T) {
 	if got := a.historyFor(session).Entries(); len(got) != 2 || got[0].Path != noteB || got[0].Caret != 10 || got[0].Scroll != 100 || got[1].Path != noteC {
 		t.Fatalf("second window entries = %+v, want B at 10/100 then C", got)
 	}
-	if got := a.primary.History.Entries(); len(got) != 3 || got[1].Path != noteLong || got[1].Caret != 50 || got[1].Scroll != 300 || got[2].Path != noteB || got[2].Caret != 0 || got[2].Scroll != 0 {
+	if got := a.windowing.primary.History.Entries(); len(got) != 3 || got[1].Path != noteLong || got[1].Caret != 50 || got[1].Scroll != 300 || got[2].Path != noteB || got[2].Caret != 0 || got[2].Scroll != 0 {
 		t.Fatalf("first window entries = %+v, want Long at 50/300 and B untouched", got)
 	}
 

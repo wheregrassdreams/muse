@@ -69,7 +69,7 @@ func Run(deps Dependencies) error {
 		ConfirmClose: func(done func(shellui.CloseResolution)) {
 			go func() {
 				result, err := mygo.Dialog.Message(mygo.MessageOptions{
-					Parent: a.win, Type: mygo.MessageQuestion, Title: "Unsaved changes",
+					Parent: a.windowing.win, Type: mygo.MessageQuestion, Title: "Unsaved changes",
 					Message: "Save changes before closing Tarn?",
 					Buttons: []string{"Save", "Discard", "Cancel"}, DefaultButton: 0, CancelButton: 2,
 				})
@@ -330,8 +330,8 @@ func (a *App) shownDocumentIsImage() bool {
 	if a == nil {
 		return false
 	}
-	if a.focusedSession != nil && a.focusedSession.Pane != "" {
-		return a.imagePanePath(a.focusedSession.Pane) != ""
+	if a.windowing.focused != nil && a.windowing.focused.Pane != "" {
+		return a.imagePanePath(a.windowing.focused.Pane) != ""
 	}
 	if a.imagePanePath(a.focusedPane()) != "" {
 		return true
