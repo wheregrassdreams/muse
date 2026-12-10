@@ -431,59 +431,126 @@ type Dependencies struct {
 // New returns the app on an empty untitled document, with the panel on files.
 func New() *App { return NewWithDependencies(Dependencies{}) }
 
+// applyDependencies installs the injected capability ports shared by both
+// assembly paths. The constructor starts from zero values, so replace=true
+// assigns every field, including nil, and no stale capability can survive a
+// rebuild. SetDependencies keeps what it does not receive, so replace=false
+// only assigns non-nil values.
+func (a *App) applyDependencies(deps Dependencies, replace bool) {
+	if a == nil {
+		return
+	}
+	if replace || deps.Configuration != nil {
+		a.configRepository = deps.Configuration
+	}
+	if replace || deps.AssistantSettingsLocation != "" {
+		a.assistantSettingsLocation = deps.AssistantSettingsLocation
+	}
+	if replace || deps.NewWatcher != nil {
+		a.newWatcher = deps.NewWatcher
+	}
+	if replace || deps.Documents != nil {
+		a.documentRepository = deps.Documents
+	}
+	if replace || deps.Recovery != nil {
+		a.documentRecovery = deps.Recovery
+	}
+	if replace || deps.History != nil {
+		a.documentHistory = deps.History
+	}
+	if replace || deps.DocumentExportWriter != nil {
+		a.documentExportWriter = deps.DocumentExportWriter
+	}
+	if replace || deps.DocumentMetadata != nil {
+		a.metadataReader = deps.DocumentMetadata
+	}
+	if replace || deps.DocumentEvents != nil {
+		a.documentEvents = deps.DocumentEvents
+	}
+	if replace || deps.VaultSearchReconciler != nil {
+		a.vaultSearchReconciler = deps.VaultSearchReconciler
+	}
+	if replace || deps.NewVaultIndex != nil {
+		a.newVaultIndex = deps.NewVaultIndex
+	}
+	if replace || deps.NewVaultCatalog != nil {
+		a.newVaultCatalog = deps.NewVaultCatalog
+	}
+	if replace || deps.FileOperations != nil {
+		a.fileOperations = deps.FileOperations
+	}
+	if replace || deps.RecentItems != nil {
+		a.recentItems = deps.RecentItems
+	}
+	if replace || deps.ImageCacheStore != nil {
+		a.imageCacheStore = deps.ImageCacheStore
+	}
+	if replace || deps.ImageLocalFiles != nil {
+		a.imageLocalFiles = deps.ImageLocalFiles
+	}
+	if replace || deps.ThumbnailCache != nil {
+		a.thumbnailCache = deps.ThumbnailCache
+	}
+	if replace || deps.TemporaryImages != nil {
+		a.temporaryImageStore = deps.TemporaryImages
+	}
+	if replace || deps.NewAgentWorkspace != nil {
+		a.newAgentWorkspace = deps.NewAgentWorkspace
+	}
+	if replace || deps.OpenExternal != nil {
+		a.openExternal = deps.OpenExternal
+	}
+	if replace || deps.WorkspaceEvents != nil {
+		a.workspaceEvents = deps.WorkspaceEvents
+	}
+	// The restorer is the workspace port's only consumer. Construction always
+	// builds one (even with a nil repository); replacement only happens when a
+	// workspace repository is supplied.
+	if replace || deps.Workspace != nil {
+		a.workspaceRestorer = workspace.NewRestorer(deps.Workspace, deps.WorkspaceEvents)
+	}
+	// Places differs by path: construction assigns the repository directly,
+	// while replacement must drop the old vault's loaded place cache. The
+	// side effect therefore lives here, keyed on replace, rather than in a
+	// plain field assignment.
+	if replace {
+		a.placeRepository = deps.Places
+	} else if deps.Places != nil {
+		a.setPlaceRepository(deps.Places)
+	}
+}
+
 // NewWithDependencies is the NativeUI composition constructor. Persistence,
 // repository, and platform capabilities are injected before any feature host
 // or workspace restoration lifecycle is created.
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
-		configRepository:          deps.Configuration,
-		assistantSettingsLocation: deps.AssistantSettingsLocation,
-		agentWorkspaceEvents:      events.New[applicationagent.WorkspaceMutation](),
-		newWatcher:                deps.NewWatcher,
-		documentRepository:        deps.Documents,
-		documentRecovery:          deps.Recovery,
-		documentHistory:           deps.History,
-		documentExportWriter:      deps.DocumentExportWriter,
-		metadataReader:            deps.DocumentMetadata,
-		documentEvents:            deps.DocumentEvents,
-		vaultSearchReconciler:     deps.VaultSearchReconciler,
-		newVaultIndex:             deps.NewVaultIndex,
-		newVaultCatalog:           deps.NewVaultCatalog,
-		fileOperations:            deps.FileOperations,
-		placeRepository:           deps.Places,
-		imageCacheStore:           deps.ImageCacheStore,
-		imageLocalFiles:           deps.ImageLocalFiles,
-		thumbnailCache:            deps.ThumbnailCache,
-		temporaryImageStore:       deps.TemporaryImages,
-		openExternal:              deps.OpenExternal,
-		workspaceEvents:           deps.WorkspaceEvents,
-		workspaceRestorer:         workspace.NewRestorer(deps.Workspace, deps.WorkspaceEvents),
-		recentItems:               deps.RecentItems,
-		newAgentWorkspace:         deps.NewAgentWorkspace,
-		panel:                     shellui.SurfaceFiles,
-		focusedPanel:              commands.PanelIDEditor,
-		panelOpen:                 true,
-		flat:                      false,
-		tabsInside:                true,
-		panelWidth:                panelWidthCeiling,
-		panelW:                    156,
-		homeVisible:               true,
-		activeCollection:          library.IDRecent,
-		previewDocs:               make(map[string]*mdoc.Doc),
-		homeCards:                 make(map[homeCardKey]vaulthome.Card),
-		themeApplied:              -1,
-		directoryCatalog:          vaultfiles.NewDirectoryCatalog(),
-		primary:                   &windowSession{primary: true, history: workspace.NewDocumentHistory()},
-		pendingRestores:           make(map[workspace.PaneID]historyRestore),
-		fileTreeState:             explorer.NewController(),
-		outlinePanel:              outlineui.NewHandle(),
-		workspaceSearch:           searchui.NewHost(nil),
-		commandPalette:            commandpalette.NewHost(),
-		activeLinkIndex:           &applicationvault.ActiveLinkIndex{},
-		documents:                 documentdialogs.NewHandle(),
-		paneDocuments:             make(map[workspace.PaneID]*paneDocument),
-		imagePanes:                make(map[workspace.PaneID]*paneImage),
+		agentWorkspaceEvents: events.New[applicationagent.WorkspaceMutation](),
+		panel:                shellui.SurfaceFiles,
+		focusedPanel:         commands.PanelIDEditor,
+		panelOpen:            true,
+		flat:                 false,
+		tabsInside:           true,
+		panelWidth:           panelWidthCeiling,
+		panelW:               156,
+		homeVisible:          true,
+		activeCollection:     library.IDRecent,
+		previewDocs:          make(map[string]*mdoc.Doc),
+		homeCards:            make(map[homeCardKey]vaulthome.Card),
+		themeApplied:         -1,
+		directoryCatalog:     vaultfiles.NewDirectoryCatalog(),
+		primary:              &windowSession{primary: true, history: workspace.NewDocumentHistory()},
+		pendingRestores:      make(map[workspace.PaneID]historyRestore),
+		fileTreeState:        explorer.NewController(),
+		outlinePanel:         outlineui.NewHandle(),
+		workspaceSearch:      searchui.NewHost(nil),
+		commandPalette:       commandpalette.NewHost(),
+		activeLinkIndex:      &applicationvault.ActiveLinkIndex{},
+		documents:            documentdialogs.NewHandle(),
+		paneDocuments:        make(map[workspace.PaneID]*paneDocument),
+		imagePanes:           make(map[workspace.PaneID]*paneImage),
 	}
+	a.applyDependencies(deps, true)
 	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
 		Ports: findreplaceui.Ports{
@@ -1607,83 +1674,18 @@ func (a *App) SetDependencies(deps Dependencies) {
 	if a == nil {
 		return
 	}
-	if deps.Configuration != nil {
-		a.configRepository = deps.Configuration
-	}
-	if deps.AssistantSettingsLocation != "" {
-		a.assistantSettingsLocation = deps.AssistantSettingsLocation
-	}
-	if deps.NewWatcher != nil {
-		a.newWatcher = deps.NewWatcher
-	}
-	if deps.Documents != nil {
-		a.documentRepository = deps.Documents
-	}
-	if deps.DocumentExportWriter != nil {
-		a.documentExportWriter = deps.DocumentExportWriter
-	}
-	if deps.DocumentMetadata != nil {
-		a.metadataReader = deps.DocumentMetadata
-	}
-	if deps.Recovery != nil {
-		a.documentRecovery = deps.Recovery
-	}
-	if deps.History != nil {
-		a.documentHistory = deps.History
-	}
-	if deps.DocumentEvents != nil {
-		a.documentEvents = deps.DocumentEvents
-	}
-	if deps.VaultSearchReconciler != nil {
-		a.vaultSearchReconciler = deps.VaultSearchReconciler
-	}
-	if deps.NewVaultIndex != nil {
-		a.newVaultIndex = deps.NewVaultIndex
-	}
-	if deps.NewVaultCatalog != nil {
-		a.newVaultCatalog = deps.NewVaultCatalog
-	}
-	if deps.FileOperations != nil {
-		a.fileOperations = deps.FileOperations
-	}
-	if deps.RecentItems != nil {
-		a.recentItems = deps.RecentItems
-	}
+	a.applyDependencies(deps, false)
+	// NavIcons rebuilds the picker host rather than storing a port, so its
+	// side effect stays at this call site. Places is inside the shared helper
+	// because replacement must drop the old vault's place cache.
 	if deps.NavIcons != nil {
 		a.wireNavIcons(deps.NavIcons)
 	}
-	if deps.Places != nil {
-		a.setPlaceRepository(deps.Places)
-	}
-	if deps.ImageCacheStore != nil {
-		a.imageCacheStore = deps.ImageCacheStore
-	}
-	if deps.ImageLocalFiles != nil {
-		a.imageLocalFiles = deps.ImageLocalFiles
-		// Thumbnails read through the capability they were made with; a new
-		// filesystem port starts a new cache.
+	// Thumbnails read through the filesystem and store capabilities they were
+	// made with, so replacing either starts a new derived cache. Construction
+	// starts from nil and needs no reset.
+	if deps.ImageLocalFiles != nil || deps.ThumbnailCache != nil {
 		a.thumbnails = nil
-	}
-	if deps.ThumbnailCache != nil {
-		// The cache is part of the store's configuration, so a new namespace
-		// must rebuild the store rather than keep writing to the old one.
-		a.thumbnailCache = deps.ThumbnailCache
-		a.thumbnails = nil
-	}
-	if deps.TemporaryImages != nil {
-		a.temporaryImageStore = deps.TemporaryImages
-	}
-	if deps.NewAgentWorkspace != nil {
-		a.newAgentWorkspace = deps.NewAgentWorkspace
-	}
-	if deps.OpenExternal != nil {
-		a.openExternal = deps.OpenExternal
-	}
-	if deps.Workspace != nil {
-		a.workspaceRestorer = workspace.NewRestorer(deps.Workspace, deps.WorkspaceEvents)
-	}
-	if deps.WorkspaceEvents != nil {
-		a.workspaceEvents = deps.WorkspaceEvents
 	}
 	a.invalidate()
 }
