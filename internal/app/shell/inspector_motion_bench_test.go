@@ -9,7 +9,7 @@ package shell
 // and a per-frame CSV:
 //
 //	TARN_INSPECTOR_MOTION_DIR=/tmp/muse-inspector-motion \
-//	  go test ./nativeui/workbench/framework/shell -run TestInspectorMotionFrames -v
+//	  go test ./internal/app/shell -run TestInspectorMotionFrames -v
 //
 // ReduceMotion is off here on purpose: the desktop's animation is the subject.
 // The feature stand-in draws whenever the sheet composes it, which is the
@@ -29,7 +29,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/chrome"
+	"github.com/wheregrassdreams/tarn/internal/app/chrome"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a

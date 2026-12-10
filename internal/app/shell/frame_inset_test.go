@@ -17,7 +17,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

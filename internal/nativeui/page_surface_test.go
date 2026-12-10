@@ -13,8 +13,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

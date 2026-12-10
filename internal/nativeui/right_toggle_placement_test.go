@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
+	"github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // TestInspectorTogglePlacementFlip: the one constant in view.go really moves

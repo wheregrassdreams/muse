@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	"github.com/wheregrassdreams/tarn/internal/app/shell"
 )
 
 func TestRightToggleShots(t *testing.T) {

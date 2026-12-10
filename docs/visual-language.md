@@ -103,7 +103,7 @@ popover).
   sit inside the drawn hairline.
 
 **Where** — `native/theme/chrome.go:DressCard` (the owner: fill + `CardBorder` +
-both shadows), `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
+both shadows), `internal/app/shell/app_layout.go:renderCanvas`
 (editor card, radius 10), `internal/ui/preview/peek/view.go:surface`
 (every paper card; `theme.DressCard(...).Clip()`), `internal/ui/preview/peek/card.go:GridSurface`
 (radius 14), `native/nativeui/workbench/features/vaulthome/view.go:noteCard`
@@ -225,7 +225,7 @@ card, a home chip);
 `imageSlotSelectionFill` / `imageSlotSelectionBorder` / `imageSlotSelectionWidth`,
 `paintSlotSurface`, `paintSlotOutline`, `paintPictureSlot`, `paintTableSourceSlot`;
 `native/nativeui/workbench/features/editor/block_drag.go:blockSelected`;
-`native/nativeui/workbench/features/sidebar/view.go:navRow`, `treeRow`,
+`internal/app/sidebar/view.go:navRow`, `treeRow`,
 `typeRenameRow`, `hoverFill`;
 `native/nativeui/workbench/features/quickopen/view.go:Render`;
 `native/nativeui/workbench/features/commandpalette/view.go:Render`;
@@ -273,12 +273,12 @@ metrics. Icon buttons are the exception that proves the rule: they lift their
 translucent fill.
 
 **Where** — `native/theme/chrome.go:RowHover`, `rowHoverFade` (the weight);
-`native/nativeui/workbench/features/sidebar/view.go:hoverFill` and its callers
+`internal/app/sidebar/view.go:hoverFill` and its callers
 `brandRow`, `iconButton`, `navRow`, `treeRow`, `eyebrow`;
 `native/nativeui/workbench/features/quickopen/view.go:Render`,
 `commandpalette/view.go:Render`, `backlinks/view.go:row`,
 `search/workspace/view.go:renderResultRow` (the lists);
-`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme`
+`internal/app/shell/app_layout.go:applyTheme`
 (the `SurfaceHover` values).
 
 **Divergence** —
@@ -361,7 +361,7 @@ with input.
 `Attach`, `Cover`, `SmallReach`, `BarKeepOut`; and
 `edgefade/blur.go`: `FadeCache`, `FadeReach`, `FadeRamp`, `paintBlur` (the
 shared owner);
-`native/nativeui/workbench/features/sidebar/view.go:Render` (`ScrollEdge`,
+`internal/app/sidebar/view.go:Render` (`ScrollEdge`,
 reach 14, applied to the scroll body);
 `native/nativeui/workbench/features/tabs/view.go:Render` (the strip's sides,
 `Edges{Left, Right}`, reach 10);
@@ -663,9 +663,9 @@ what a reader compares is two glyphs side by side, or two words side by side.
 **Where** — `native/theme/chrome.go`: `SidebarIcon`, `SidebarIconQuiet`,
 `SidebarText`, `TextMuted`, `Eyebrow`, `Divider`;
 `native/theme/markdown.go:MarkdownColors`;
-`native/nativeui/workbench/framework/shell/app_layout.go:applyTheme` (which sets
+`internal/app/shell/app_layout.go:applyTheme` (which sets
 `TextMuted` from `theme.TextMuted`);
-`native/nativeui/workbench/features/sidebar/view_test.go:TestQuietGlyphsStayReadable`;
+`internal/app/sidebar/view_test.go:TestQuietGlyphsStayReadable`;
 `native/theme/ink_floor_test.go:TestInkFloors`.
 
 **Divergence** —
@@ -716,7 +716,7 @@ beside a row (that is quiet ink, §10), not for a toolbar label.
   product's case is not a typographic device here, and no call site sets
   tracking. The eyebrow's quietness is carried by size, weight and ink only.
 
-**Where** — `native/nativeui/workbench/features/sidebar/view.go:eyebrow`,
+**Where** — `internal/app/sidebar/view.go:eyebrow`,
 `eyebrowButton`, `eyebrowHeight`; `native/nativeui/workbench/features/backlinks/view.go:eyebrow`
 and `context` (the source label); `internal/ui/preview/peek/view.go:contentElement`
 (the popover's context line); `internal/ui/preview/peek/card.go:metaSize`,
@@ -886,8 +886,8 @@ the paper, §1) and not for a hover wash (§4).
 **Where** — `native/theme/chrome.go`: `Canvas`, `Chrome`, `Paper`, `PaperBorder`,
 `CardBorder`, `Divider`, `ChromeBand`; `sidebar/view.go:brandRowHeight`,
 `tabs/view.go:barHeight`, `nativeui/legacy_canvas_geometry.go:editorHeaderH`
-and `titleBand` all reference the band; `native/nativeui/workbench/framework/shell/app_layout.go:renderCanvas`
-and `applyTheme`; `native/nativeui/workbench/features/sidebar/view.go:divider`,
+and `titleBand` all reference the band; `internal/app/shell/app_layout.go:renderCanvas`
+and `applyTheme`; `internal/app/sidebar/view.go:divider`,
 `dividerInset`, `dividerFade`.
 
 **Divergence** —
@@ -939,7 +939,7 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 - eyebrow pill: height **28**, radius **6**, appears only while the pointer is in
   it; its two 20 DIP controls keep their 5-radius squares inside it.
 
-**Where** — `native/nativeui/workbench/features/sidebar/view.go:brandRow`
+**Where** — `internal/app/sidebar/view.go:brandRow`
 (`brandPillH`, `brandPillPadH`), `navRow`, `treeRow`, `eyebrow`;
 `native/nativeui/workbench/features/tabs/view.go:tabView` (`tabHeight`,
 `tabRadius`).
@@ -1077,7 +1077,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 - the insertion bar is eager (§6) and the page fade is instant; both answer
   "where", and neither is allowed a dwell.
 
-**Where** — `native/nativeui/workbench/framework/shell/app_layout.go` (panel);
+**Where** — `internal/app/shell/app_layout.go` (panel);
 `native/nativeui/workbench/features/editor/vimhost.go` (`vimImageEnterDuration`,
 `vimBlockExitDuration`, `easeOutCubic`); `native/nativeui/workbench/features/editor/virtual_view.go`
 (`revealDuration`); `internal/ui/widgets/grip/grip.go`

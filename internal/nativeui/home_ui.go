@@ -3,9 +3,9 @@ package nativeui
 import (
 	"github.com/egoist/mygo/ui"
 
+	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
-	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 )
 
 // homePageMargin is the overview page's side margin, either side of the grid.

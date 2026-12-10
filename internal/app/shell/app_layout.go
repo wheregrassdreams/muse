@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/components/chrome"
+	"github.com/wheregrassdreams/tarn/internal/app/chrome"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"

@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 )
 
 // The sidebar renames in place: the row that names something turns its own

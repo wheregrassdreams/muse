@@ -6,11 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"

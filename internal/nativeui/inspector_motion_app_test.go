@@ -26,8 +26,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
-	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

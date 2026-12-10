@@ -13,6 +13,8 @@ import (
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
+	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
@@ -22,9 +24,7 @@ import (
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
-	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"

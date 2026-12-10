@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/sidebar"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultmigration "github.com/wheregrassdreams/tarn/vault/migration"

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	shellui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/framework/shell"
+	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 )
 
 // TestTheRailPanelsActionShowsTheOutline: the rail's panel hands its action to
