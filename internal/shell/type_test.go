@@ -149,8 +149,8 @@ func waitTypeRenameState(t *testing.T, a *App, ready func(*typeRenameEverywhere)
 		var found *typeRenameEverywhere
 		// Reading through onMain keeps the check off the worker's writes.
 		a.onMain(func() {
-			if ready(a.typeRename) {
-				found = a.typeRename
+			if ready(a.renameState.everywhere) {
+				found = a.renameState.everywhere
 			}
 		})
 		if found != nil {
@@ -183,7 +183,7 @@ func readFileString(t *testing.T, path string) string {
 // entries move with the type.
 func TestTypeRenameEverywhereRewritesOnlyTheTypeValue(t *testing.T) {
 	a, _, root := typeRenameFixture(t)
-	store := a.typeDisplay.store
+	store := a.renameState.display.store
 	if err := store.Set(root, "type:project", "bookmark"); err != nil {
 		t.Fatal(err)
 	}
@@ -222,19 +222,19 @@ func TestTypeRenameEverywhereRewritesOnlyTheTypeValue(t *testing.T) {
 		t.Fatalf("an unrelated note changed: %q", body)
 	}
 
-	if got := a.typeDisplay.iconID("type:travail"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:travail"); got != "bookmark" {
 		t.Fatalf("new type icon = %q, want bookmark", got)
 	}
-	if got := a.typeDisplay.label("type:travail"); got != "Projects" {
+	if got := a.renameState.display.label("type:travail"); got != "Projects" {
 		t.Fatalf("new type label = %q, want Projects", got)
 	}
-	if got := a.typeDisplay.iconID("type:project"); got != "" {
+	if got := a.renameState.display.iconID("type:project"); got != "" {
 		t.Fatalf("old type icon survived: %q", got)
 	}
-	if got := a.typeDisplay.label("type:project"); got != "" {
+	if got := a.renameState.display.label("type:project"); got != "" {
 		t.Fatalf("old type label survived: %q", got)
 	}
-	if a.typeRenameUndo == nil || a.typeRenameUndo.id == "" {
+	if a.renameState.undo == nil || a.renameState.undo.id == "" {
 		t.Fatal("a successful rename left no undo handle")
 	}
 }
@@ -243,7 +243,7 @@ func TestTypeRenameEverywhereRewritesOnlyTheTypeValue(t *testing.T) {
 // on the second note rolls the first one back and leaves the registry alone.
 func TestTypeRenameEverywhereRollbackRestoresTheVault(t *testing.T) {
 	a, _, root := typeRenameFixture(t)
-	store := a.typeDisplay.store
+	store := a.renameState.display.store
 	if err := store.Set(root, "type:project", "bookmark"); err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestTypeRenameEverywhereRollbackRestoresTheVault(t *testing.T) {
 		before[rel] = readFileString(t, filepath.Join(root, filepath.FromSlash(rel)))
 	}
 
-	a.typeRenameWrite = func(path string, data []byte) error {
+	a.renameState.write = func(path string, data []byte) error {
 		if filepath.Base(path) == "beta.md" {
 			return errors.New("injected write failure")
 		}
@@ -278,13 +278,13 @@ func TestTypeRenameEverywhereRollbackRestoresTheVault(t *testing.T) {
 			t.Fatalf("%s was not restored after rollback:\n%s", rel, got)
 		}
 	}
-	if got := a.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("rollback moved the type icon: %q", got)
 	}
-	if got := a.typeDisplay.label("type:project"); got != "Projects" {
+	if got := a.renameState.display.label("type:project"); got != "Projects" {
 		t.Fatalf("rollback moved the type label: %q", got)
 	}
-	if a.typeRenameUndo != nil {
+	if a.renameState.undo != nil {
 		t.Fatal("a rolled-back rename left an undo handle")
 	}
 }
@@ -293,7 +293,7 @@ func TestTypeRenameEverywhereRollbackRestoresTheVault(t *testing.T) {
 // run, including the display entries.
 func TestTypeRenameEverywhereUndoRestoresFilesAndRegistry(t *testing.T) {
 	a, _, root := typeRenameFixture(t)
-	store := a.typeDisplay.store
+	store := a.renameState.display.store
 	if err := store.Set(root, "type:project", "bookmark"); err != nil {
 		t.Fatal(err)
 	}
@@ -319,13 +319,13 @@ func TestTypeRenameEverywhereUndoRestoresFilesAndRegistry(t *testing.T) {
 			t.Fatalf("%s was not restored by undo:\n%s", rel, got)
 		}
 	}
-	if got := a.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("undo did not restore the type icon: %q", got)
 	}
-	if got := a.typeDisplay.label("type:project"); got != "Projects" {
+	if got := a.renameState.display.label("type:project"); got != "Projects" {
 		t.Fatalf("undo did not restore the type label: %q", got)
 	}
-	if got := a.typeDisplay.iconID("type:travail"); got != "" {
+	if got := a.renameState.display.iconID("type:travail"); got != "" {
 		t.Fatalf("undo left the new type icon: %q", got)
 	}
 }
@@ -365,7 +365,7 @@ func TestTypeRenameEverywhereRefusesDirtyOpenNote(t *testing.T) {
 // boolean, so the engine refuses the plan and writes nothing.
 func TestTypeRenameEverywhereRefusesUnsafeYAMLValue(t *testing.T) {
 	a, _, root := typeRenameFixture(t)
-	store := a.typeDisplay.store
+	store := a.renameState.display.store
 	if err := store.Set(root, "type:project", "bookmark"); err != nil {
 		t.Fatal(err)
 	}
@@ -385,10 +385,10 @@ func TestTypeRenameEverywhereRefusesUnsafeYAMLValue(t *testing.T) {
 			t.Fatalf("%s was written despite an unsafe value:\n%s", rel, got)
 		}
 	}
-	if got := a.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("an unsafe rename moved the registry: %q", got)
 	}
-	if a.typeRenameUndo != nil {
+	if a.renameState.undo != nil {
 		t.Fatal("a refused rename left an undo handle")
 	}
 }
@@ -559,7 +559,7 @@ func typeRenameRecoveryFixture(t *testing.T, root string, seam func(), setup fun
 	a := New()
 	configureVaultPorts(t, a)
 	withDocumentPorts(t, a)
-	a.typeRenameRecoverSeam = seam
+	a.renameState.recoverSeam = seam
 	if setup != nil {
 		setup(a)
 	}
@@ -578,14 +578,14 @@ func typeRenameRecoveryFixture(t *testing.T, root string, seam func(), setup fun
 // pass is by then held before it has touched the vault.
 func waitRecoveryStarted(t *testing.T, tt *ui.Tester, a *App) *typeRenameRecovery {
 	t.Helper()
-	waitDocument(t, tt, func() bool { return a.typeRenameRecover != nil })
-	return a.typeRenameRecover
+	waitDocument(t, tt, func() bool { return a.renameState.recover != nil })
+	return a.renameState.recover
 }
 
 func recoveryFinished(a *App) bool {
 	finished := false
 	a.onMain(func() {
-		finished = a.typeRenameRecover != nil && a.typeRenameRecover.done
+		finished = a.renameState.recover != nil && a.renameState.recover.done
 	})
 	return finished
 }
@@ -593,17 +593,17 @@ func recoveryFinished(a *App) bool {
 func recoveryRunning(a *App) bool {
 	running := false
 	a.onMain(func() {
-		running = a.typeRenameRecover != nil && a.typeRenameRecover.running
+		running = a.renameState.recover != nil && a.renameState.recover.running
 	})
 	return running
 }
 
 func recoveryCounts(a *App) (completed, restored, failed int) {
 	a.onMain(func() {
-		if a.typeRenameRecover == nil {
+		if a.renameState.recover == nil {
 			return
 		}
-		completed, restored, failed = a.typeRenameRecover.completed, a.typeRenameRecover.restored, a.typeRenameRecover.failed
+		completed, restored, failed = a.renameState.recover.completed, a.renameState.recover.restored, a.renameState.recover.failed
 	})
 	return completed, restored, failed
 }
@@ -629,10 +629,10 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 	release := make(chan struct{})
 	a, tt := typeRenameRecoveryFixture(t, root, func() { close(blocked); <-release }, func(a *App) {
 		// The display entries still sit under the type's old collection ID.
-		if err := a.typeDisplay.store.Set(root, "type:project", "bookmark"); err != nil {
+		if err := a.renameState.display.store.Set(root, "type:project", "bookmark"); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.typeDisplay.store.Set(root, "type-label:type:project", "Projects"); err != nil {
+		if err := a.renameState.display.store.Set(root, "type-label:type:project", "Projects"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -664,16 +664,16 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 		return old && !renamed
 	})
 	// A restore never moved the display registry, so it stays where it was.
-	if got := a.typeDisplay.iconID("type:project"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("the restore moved the type icon: %q", got)
 	}
-	if got := a.typeDisplay.label("type:project"); got != "Projects" {
+	if got := a.renameState.display.label("type:project"); got != "Projects" {
 		t.Fatalf("the restore moved the type label: %q", got)
 	}
-	if got := a.typeDisplay.iconID("type:travail"); got != "" {
+	if got := a.renameState.display.iconID("type:travail"); got != "" {
 		t.Fatalf("the restore created a new type icon: %q", got)
 	}
-	if got := a.typeDisplay.label("type:travail"); got != "" {
+	if got := a.renameState.display.label("type:travail"); got != "" {
 		t.Fatalf("the restore created a new type label: %q", got)
 	}
 	if completed, restored, failed := recoveryCounts(a); completed != 0 || restored != 1 || failed != 0 {
@@ -695,10 +695,10 @@ func TestTypeRenameRecoveryCompletesAPendingRegistryMove(t *testing.T) {
 		writeRecoveryNote(t, root, rel, renamedRecoveryNote(notes[rel]))
 	}
 	a, tt := typeRenameRecoveryFixture(t, root, nil, func(a *App) {
-		if err := a.typeDisplay.store.Set(root, "type:project", "bookmark"); err != nil {
+		if err := a.renameState.display.store.Set(root, "type:project", "bookmark"); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.typeDisplay.store.Set(root, "type-label:type:project", "Projects"); err != nil {
+		if err := a.renameState.display.store.Set(root, "type-label:type:project", "Projects"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -712,31 +712,31 @@ func TestTypeRenameRecoveryCompletesAPendingRegistryMove(t *testing.T) {
 			t.Fatalf("%s was not completed:\n%s", rel, got)
 		}
 	}
-	if got := a.typeDisplay.iconID("type:travail"); got != "bookmark" {
+	if got := a.renameState.display.iconID("type:travail"); got != "bookmark" {
 		t.Fatalf("the recovered rename left the icon under the old ID: %q", got)
 	}
-	if got := a.typeDisplay.label("type:travail"); got != "Projects" {
+	if got := a.renameState.display.label("type:travail"); got != "Projects" {
 		t.Fatalf("the recovered rename left the label under the old ID: %q", got)
 	}
-	if got := a.typeDisplay.iconID("type:project"); got != "" {
+	if got := a.renameState.display.iconID("type:project"); got != "" {
 		t.Fatalf("the recovered rename kept the old icon: %q", got)
 	}
-	if got := a.typeDisplay.label("type:project"); got != "" {
+	if got := a.renameState.display.label("type:project"); got != "" {
 		t.Fatalf("the recovered rename kept the old label: %q", got)
 	}
-	if a.typeRenameUndo == nil || a.typeRenameUndo.id != recoveryJournalID {
-		t.Fatalf("the recovered rename left no undo handle: %#v", a.typeRenameUndo)
+	if a.renameState.undo == nil || a.renameState.undo.id != recoveryJournalID {
+		t.Fatalf("the recovered rename left no undo handle: %#v", a.renameState.undo)
 	}
 
 	a.undoTypeRename()
 	waitDocument(t, tt, func() bool {
 		return readFileString(t, filepath.Join(root, "alpha.md")) == notes["alpha.md"] &&
-			a.typeDisplay.iconID("type:project") == "bookmark"
+			a.renameState.display.iconID("type:project") == "bookmark"
 	})
-	if got := a.typeDisplay.label("type:project"); got != "Projects" {
+	if got := a.renameState.display.label("type:project"); got != "Projects" {
 		t.Fatalf("undo did not restore the old label: %q", got)
 	}
-	if got := a.typeDisplay.iconID("type:travail"); got != "" {
+	if got := a.renameState.display.iconID("type:travail"); got != "" {
 		t.Fatalf("undo left the new icon: %q", got)
 	}
 }

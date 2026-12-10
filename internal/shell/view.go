@@ -1070,7 +1070,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.migrationHost != nil {
 		a.migrationHost.Render(c)
 	}
-	if a.typeRename != nil && a.typeRename.open {
+	if a.renameState.everywhere != nil && a.renameState.everywhere.open {
 		sidebar.RenderTypeRenameEverywhere(c, a.typeRenameModel(), a.dispatchTypeRenameEverywhere)
 	}
 	if a.documentDialogs != nil {

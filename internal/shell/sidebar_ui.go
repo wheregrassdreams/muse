@@ -46,7 +46,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		TreeReflow:       &a.sidebar.reflow,
 		Drop:             &a.sidebar.drop,
 		MoveFolders:      a.moveVaultFolders,
-		Rename:           a.rename,
+		Rename:           a.renameState.inline,
 	}
 	if model.VaultName == "." || model.VaultName == string(filepath.Separator) {
 		model.VaultName = "Tarn"

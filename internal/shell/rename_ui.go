@@ -23,7 +23,7 @@ func (a *App) beginTypeRename(collectionID string) {
 	if a == nil || collectionID == "" {
 		return
 	}
-	a.rename = &sidebar.RenameEdit{
+	a.renameState.inline = &sidebar.RenameEdit{
 		Kind: sidebar.RenameKindType, ID: collectionID,
 		Draft: a.typeShownLabel(collectionID),
 	}
@@ -40,7 +40,7 @@ func (a *App) beginTreeRename(relative string) {
 	if doctypes.IsMarkdownPath(relative) {
 		title = strings.TrimSuffix(title, filepath.Ext(title))
 	}
-	a.rename = &sidebar.RenameEdit{
+	a.renameState.inline = &sidebar.RenameEdit{
 		Kind: sidebar.RenameKindTree, ID: relative,
 		Draft: title,
 	}
@@ -52,7 +52,7 @@ func (a *App) beginVaultRename() {
 	if a == nil || a.root == "" {
 		return
 	}
-	a.rename = &sidebar.RenameEdit{
+	a.renameState.inline = &sidebar.RenameEdit{
 		Kind: sidebar.RenameKindVault, Draft: a.vaultShownName(),
 	}
 	a.invalidate()
@@ -61,10 +61,10 @@ func (a *App) beginVaultRename() {
 // updateRenameDraft keeps what the row's field holds, so the next frame shows
 // the same text.
 func (a *App) updateRenameDraft(draft string) {
-	if a == nil || a.rename == nil {
+	if a == nil || a.renameState.inline == nil {
 		return
 	}
-	a.rename.Draft = draft
+	a.renameState.inline.Draft = draft
 	a.invalidate()
 }
 
@@ -72,11 +72,11 @@ func (a *App) updateRenameDraft(draft string) {
 // had: the field falls back rather than accepting a name no row can show.
 // Enter, a click away and the host's own commands all come through here.
 func (a *App) commitRename(label string) {
-	if a == nil || a.rename == nil {
+	if a == nil || a.renameState.inline == nil {
 		return
 	}
-	edit := a.rename
-	a.rename = nil
+	edit := a.renameState.inline
+	a.renameState.inline = nil
 	label = strings.TrimSpace(label)
 	if label == "" {
 		a.invalidate()
@@ -98,7 +98,7 @@ func (a *App) cancelRename() {
 	if a == nil {
 		return
 	}
-	a.rename = nil
+	a.renameState.inline = nil
 	a.invalidate()
 }
 
@@ -139,15 +139,15 @@ func (a *App) commitTreeRename(relative, name string) {
 // a path segment: the vault's folder keeps its place on disk, and the store
 // keeps the name for this vault across restarts.
 func (a *App) commitVaultRename(label string) {
-	if a == nil || a.root == "" || a.typeDisplay == nil {
+	if a == nil || a.root == "" || a.renameState.display == nil {
 		return
 	}
 	base := filepath.Base(a.root)
 	var err error
 	if label == base {
-		err = a.typeDisplay.clearVaultLabel()
+		err = a.renameState.display.clearVaultLabel()
 	} else {
-		err = a.typeDisplay.setVaultLabel(label)
+		err = a.renameState.display.setVaultLabel(label)
 	}
 	if err != nil {
 		a.notice(i18n.CommonSettingSaveError(err.Error()))
@@ -160,8 +160,8 @@ func (a *App) vaultShownName() string {
 	if a == nil || a.root == "" {
 		return ""
 	}
-	if a.typeDisplay != nil {
-		if label := a.typeDisplay.vaultLabel(); label != "" {
+	if a.renameState.display != nil {
+		if label := a.renameState.display.vaultLabel(); label != "" {
 			return label
 		}
 	}

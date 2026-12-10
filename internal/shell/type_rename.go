@@ -63,7 +63,7 @@ type lastTypeRename struct {
 // opened on. The session and root are captured by the caller so the worker
 // never reads mutable App fields.
 func (a *App) typeRenameService(session *applicationvault.Session, root string) (*applicationvault.TypeRenameService, error) {
-	write := a.typeRenameWrite
+	write := a.renameState.write
 	if write == nil {
 		write = func(p string, data []byte) error {
 			_, err := platform.WriteAtomic(p, ".muse-rename-*.tmp", data, 0o644)
@@ -95,7 +95,7 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 		oldValue: a.typeFrontmatterValue(collection), count: -1,
 		session: a.vault, root: a.root,
 	}
-	a.typeRename = st
+	a.renameState.everywhere = st
 	if st.oldValue == "" {
 		// A type named by no note has nothing to rewrite; the dialog still
 		// offers the display-only rename.
@@ -116,7 +116,7 @@ func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
 		locations, err = svc.References(vaultmigration.Symbol{Kind: vaultmigration.Type, Name: st.oldValue})
 	}
 	a.onMain(func() {
-		if a.typeRename != st {
+		if a.renameState.everywhere != st {
 			return
 		}
 		st.checking = false
@@ -136,10 +136,10 @@ func (a *App) scanTypeRenameReferences(st *typeRenameEverywhere) {
 
 // updateTypeRenameEverywhereDraft keeps the typed name across frames.
 func (a *App) updateTypeRenameEverywhereDraft(name string) {
-	if a == nil || a.typeRename == nil || !a.typeRename.open {
+	if a == nil || a.renameState.everywhere == nil || !a.renameState.everywhere.open {
 		return
 	}
-	a.typeRename.newName = name
+	a.renameState.everywhere.newName = name
 	a.invalidate()
 }
 
@@ -148,7 +148,7 @@ func (a *App) updateTypeRenameEverywhereDraft(name string) {
 // saving for the user would hide the change. Everything else is planned and
 // applied off the UI thread.
 func (a *App) confirmTypeRenameEverywhere(name string) {
-	st := a.typeRename
+	st := a.renameState.everywhere
 	if a == nil || st == nil || !st.open || st.checking || st.running || st.count <= 0 {
 		return
 	}
@@ -195,7 +195,7 @@ func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywh
 	if err == nil {
 		migration, err = svc.Apply(ctx, edit, func(done, total int) {
 			a.onMain(func() {
-				if a.typeRename != st {
+				if a.renameState.everywhere != st {
 					return
 				}
 				st.done, st.total = done, total
@@ -214,7 +214,7 @@ func (a *App) runTypeRenameEverywhere(ctx context.Context, st *typeRenameEverywh
 // apply, moves the display registry and asks the vault to re-index the files.
 // A rollback reaches here with an error, so the registry is untouched.
 func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmigration.WorkspaceEdit, migration vaultmigration.Migration, err error) {
-	if a == nil || a.typeRename != st {
+	if a == nil || a.renameState.everywhere != st {
 		return
 	}
 	if st.cancel != nil {
@@ -236,17 +236,17 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 	registryErr := error(nil)
 	// A vault switch while the worker ran means the display store now belongs
 	// to another vault; leave it alone and report the rename's file result.
-	if a.vault == st.session && a.typeDisplay != nil {
-		registryErr = a.typeDisplay.migrateType(oldID, newID)
+	if a.vault == st.session && a.renameState.display != nil {
+		registryErr = a.renameState.display.migrateType(oldID, newID)
 	}
 	paths := make([]string, len(migration.Files))
 	for i, file := range migration.Files {
 		paths[i] = file.Path
 	}
 	a.refreshAfterTypeRename(st.session, paths)
-	a.typeRenameUndo = &lastTypeRename{
+	a.renameState.undo = &lastTypeRename{
 		id: migration.ID, oldCollectionID: oldID, newCollectionID: newID,
-		registryMoved: registryErr == nil && a.typeDisplay != nil && a.vault == st.session,
+		registryMoved: registryErr == nil && a.renameState.display != nil && a.vault == st.session,
 	}
 
 	completion := i18n.TypeRenameEverywhereDone(len(migration.Files))
@@ -268,23 +268,23 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 // cancelTypeRenameEverywhereRun asks the engine to stop; its rollback restores
 // every file already written before the cancelled result arrives.
 func (a *App) cancelTypeRenameEverywhereRun() {
-	if a == nil || a.typeRename == nil || !a.typeRename.running || a.typeRename.cancel == nil {
+	if a == nil || a.renameState.everywhere == nil || !a.renameState.everywhere.running || a.renameState.everywhere.cancel == nil {
 		return
 	}
-	a.typeRename.cancel()
+	a.renameState.everywhere.cancel()
 	a.notice(i18n.TypeRenameEverywhereCanceling())
 }
 
 // closeTypeRenameEverywhere dismisses the dialog. A run in flight is not
 // cancelled here: its cancel button is the explicit way to stop it.
 func (a *App) closeTypeRenameEverywhere() {
-	if a == nil || a.typeRename == nil {
+	if a == nil || a.renameState.everywhere == nil {
 		return
 	}
-	if a.typeRename.running {
+	if a.renameState.everywhere.running {
 		return
 	}
-	a.typeRename = nil
+	a.renameState.everywhere = nil
 	a.invalidate()
 }
 
@@ -300,11 +300,11 @@ func (a *App) dispatchTypeRenameEverywhere(action sidebar.TypeRenameEverywhereAc
 	case sidebar.TypeRenameEverywhereCancelRun:
 		a.cancelTypeRenameEverywhereRun()
 	case sidebar.TypeRenameEverywhereDisplayOnly:
-		if a.typeRename == nil {
+		if a.renameState.everywhere == nil {
 			return
 		}
-		collectionID := a.typeRename.collectionID
-		a.typeRename = nil
+		collectionID := a.renameState.everywhere.collectionID
+		a.renameState.everywhere = nil
 		a.beginTypeRename(collectionID)
 	case sidebar.TypeRenameEverywhereUndo:
 		a.undoTypeRename()
@@ -313,7 +313,7 @@ func (a *App) dispatchTypeRenameEverywhere(action sidebar.TypeRenameEverywhereAc
 
 // typeRenameModel projects the dialog state for the view.
 func (a *App) typeRenameModel() sidebar.TypeRenameEverywhereModel {
-	st := a.typeRename
+	st := a.renameState.everywhere
 	if st == nil {
 		return sidebar.TypeRenameEverywhereModel{}
 	}
@@ -321,7 +321,7 @@ func (a *App) typeRenameModel() sidebar.TypeRenameEverywhereModel {
 		Open: st.open, OldLabel: st.oldLabel, NewName: st.newName,
 		Checking: st.checking, Count: st.count, Running: st.running,
 		Done: st.done, Total: st.total, Error: st.errText, Result: st.result,
-		UndoAvailable: st.undoID != "" && a.typeRenameUndo != nil && a.typeRenameUndo.id == st.undoID,
+		UndoAvailable: st.undoID != "" && a.renameState.undo != nil && a.renameState.undo.id == st.undoID,
 	}
 }
 
@@ -406,19 +406,19 @@ func (a *App) refreshAfterTypeRename(session *applicationvault.Session, relPaths
 // display entries when they moved. The engine refuses with ErrConflict if any
 // file changed since; nothing is written in that case.
 func (a *App) undoTypeRename() {
-	if a == nil || a.typeRenameUndo == nil {
+	if a == nil || a.renameState.undo == nil {
 		a.notice(i18n.TypeRenameUndoUnavailable())
 		return
 	}
-	last := *a.typeRenameUndo
-	a.typeRenameUndo = nil
-	if st := a.typeRename; st != nil && st.undoID == last.id {
+	last := *a.renameState.undo
+	a.renameState.undo = nil
+	if st := a.renameState.everywhere; st != nil && st.undoID == last.id {
 		st.undoID = ""
 		st.errText = ""
 	}
 	session, root := a.vault, a.root
 	if session == nil {
-		a.typeRenameUndo = &last
+		a.renameState.undo = &last
 		a.notice(i18n.TypeRenameUndoUnavailable())
 		return
 	}
@@ -431,10 +431,10 @@ func (a *App) undoTypeRename() {
 		}
 		a.onMain(func() {
 			if err != nil {
-				if a.typeRenameUndo == nil {
-					a.typeRenameUndo = &last
+				if a.renameState.undo == nil {
+					a.renameState.undo = &last
 				}
-				if st := a.typeRename; st != nil {
+				if st := a.renameState.everywhere; st != nil {
 					st.undoID = last.id
 				}
 				if errors.Is(err, vaultmigration.ErrConflict) {
@@ -445,8 +445,8 @@ func (a *App) undoTypeRename() {
 				a.invalidate()
 				return
 			}
-			if last.registryMoved && a.typeDisplay != nil {
-				if registryErr := a.typeDisplay.migrateType(last.newCollectionID, last.oldCollectionID); registryErr != nil {
+			if last.registryMoved && a.renameState.display != nil {
+				if registryErr := a.renameState.display.migrateType(last.newCollectionID, last.oldCollectionID); registryErr != nil {
 					a.notice(i18n.TypeRenameEverywhereRegistryFailed(registryErr.Error()))
 				}
 			}
@@ -455,7 +455,7 @@ func (a *App) undoTypeRename() {
 				paths[i] = file.Path
 			}
 			a.refreshAfterTypeRename(session, paths)
-			if st := a.typeRename; st != nil && st.undoID == "" {
+			if st := a.renameState.everywhere; st != nil && st.undoID == "" {
 				st.result = i18n.TypeRenameUndone(len(migration.Files))
 			}
 			a.notice(i18n.TypeRenameUndone(len(migration.Files)))
@@ -548,7 +548,7 @@ func (a *App) startTypeRenameRecovery() {
 		return
 	}
 	session := a.vault
-	if pass := a.typeRenameRecover; pass != nil && pass.session == session {
+	if pass := a.renameState.recover; pass != nil && pass.session == session {
 		return
 	}
 	root := a.root
@@ -559,14 +559,14 @@ func (a *App) startTypeRenameRecovery() {
 		return
 	}
 	pass := &typeRenameRecovery{session: session, root: root, running: true}
-	a.typeRenameRecover = pass
+	a.renameState.recover = pass
 	go a.recoverTypeRenameJournals(pass)
 }
 
 // recoverTypeRenameJournals resolves the journals on a worker goroutine. The
 // seam is a test's only access to that goroutine: production leaves it nil.
 func (a *App) recoverTypeRenameJournals(pass *typeRenameRecovery) {
-	if seam := a.typeRenameRecoverSeam; seam != nil {
+	if seam := a.renameState.recoverSeam; seam != nil {
 		seam()
 	}
 	svc, err := a.typeRenameService(pass.session, pass.root)
@@ -582,7 +582,7 @@ func (a *App) recoverTypeRenameJournals(pass *typeRenameRecovery) {
 // failure is a notice, never a dialog: a broken journal must not hold the app
 // closed.
 func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []applicationvault.TypeRenameRecovery, err error) {
-	if a == nil || a.typeRenameRecover != pass {
+	if a == nil || a.renameState.recover != pass {
 		return
 	}
 	pass.running, pass.done = false, true
@@ -653,15 +653,15 @@ func (a *App) finishRecoveredTypeDisplay(result applicationvault.TypeRenameRecov
 	}
 	var moveErr error
 	moved := false
-	if a.typeDisplay != nil {
-		pending := a.typeDisplay.iconID(oldID) != "" || a.typeDisplay.label(oldID) != ""
-		moveErr = a.typeDisplay.migrateType(oldID, newID)
+	if a.renameState.display != nil {
+		pending := a.renameState.display.iconID(oldID) != "" || a.renameState.display.label(oldID) != ""
+		moveErr = a.renameState.display.migrateType(oldID, newID)
 		// A failed move left the pair under the old ID on purpose, so undo
 		// must not try to move it back later.
 		moved = pending && moveErr == nil
 	}
 	if time.Since(result.CreatedAt) <= typeRenameUndoWindow {
-		a.typeRenameUndo = &lastTypeRename{
+		a.renameState.undo = &lastTypeRename{
 			id: result.ID, oldCollectionID: oldID, newCollectionID: newID,
 			oldValue: result.Symbol.Name, newValue: result.NewName,
 			registryMoved: moved,

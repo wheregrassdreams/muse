@@ -172,7 +172,7 @@ func (a *App) wireNavIcons(repository vaulticons.NavigationIconRepository) {
 	if repository != nil {
 		if created, err := vaulticons.NewIconPreferences(repository); err == nil {
 			store = created
-			a.typeDisplay = newTypeDisplay(store, func() string { return a.root })
+			a.renameState.display = newTypeDisplay(store, func() string { return a.root })
 		}
 	}
 	a.navIconPicker = naviconpicker.NewNativeHost(naviconpicker.NativePorts{
@@ -187,8 +187,8 @@ func (a *App) wireNavIcons(repository vaulticons.NavigationIconRepository) {
 // chose, or the label the library gave the type. The sidebar's type row and
 // the type's own home page both read it, so a rename reads the same in both.
 func (a *App) typeLabel(collection library.Collection) string {
-	if a.typeDisplay != nil {
-		if display := a.typeDisplay.label(collection.ID); display != "" {
+	if a.renameState.display != nil {
+		if display := a.renameState.display.label(collection.ID); display != "" {
 			return display
 		}
 	}
@@ -197,8 +197,8 @@ func (a *App) typeLabel(collection library.Collection) string {
 
 // typeRowIcon is the icon chosen for the type, or its own default.
 func (a *App) typeRowIcon(collection library.Collection) *ui.SVG {
-	if a.typeDisplay != nil {
-		if id := a.typeDisplay.iconID(collection.ID); id != "" {
+	if a.renameState.display != nil {
+		if id := a.renameState.display.iconID(collection.ID); id != "" {
 			if icon, ok := componenticons.Lookup(id); ok {
 				return icon
 			}
@@ -213,8 +213,8 @@ func (a *App) typeShownLabel(collectionID string) string {
 	if collection, ok := a.library.snapshot.Collection(collectionID); ok {
 		return a.typeLabel(collection)
 	}
-	if a.typeDisplay != nil {
-		return a.typeDisplay.label(collectionID)
+	if a.renameState.display != nil {
+		return a.renameState.display.label(collectionID)
 	}
 	return ""
 }
@@ -223,14 +223,14 @@ func (a *App) typeShownLabel(collectionID string) string {
 // type's own label drops the override, so the row falls back to the type's
 // value. No note is written either way.
 func (a *App) commitTypeLabel(collectionID, label string) {
-	if a == nil || collectionID == "" || a.typeDisplay == nil {
+	if a == nil || collectionID == "" || a.renameState.display == nil {
 		return
 	}
 	var err error
 	if label == "" || label == a.typeShownLabelWithoutOverride(collectionID) {
-		err = a.typeDisplay.clearLabel(collectionID)
+		err = a.renameState.display.clearLabel(collectionID)
 	} else {
-		err = a.typeDisplay.setLabel(collectionID, label)
+		err = a.renameState.display.setLabel(collectionID, label)
 	}
 	if err != nil {
 		a.notice(i18n.CommonSettingSaveError(err.Error()))
@@ -253,7 +253,7 @@ func (a *App) openTypeIconPicker(collectionID string) {
 		return
 	}
 	if a.navIconPicker.OpenItem(collectionID, a.typeShownLabel(collectionID)) {
-		a.rename = nil
+		a.renameState.inline = nil
 		a.invalidate()
 	}
 }

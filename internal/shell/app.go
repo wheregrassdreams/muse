@@ -186,19 +186,8 @@ type App struct {
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
 	// type rows; rename is the one row being renamed in place, nil when none
 	// is.
-	typeDisplay *typeDisplay
-	rename      *sidebar.RenameEdit
-	// typeRename is the vault-wide type rename dialog, and typeRenameUndo the
-	// last successful run it can reverse. typeRenameWrite is a test seam for
-	// the vault write; nil uses the platform's atomic writer.
-	typeRename      *typeRenameEverywhere
-	typeRenameUndo  *lastTypeRename
-	typeRenameWrite func(path string, data []byte) error
-	// typeRenameRecover is the startup pass that finishes or restores a
-	// journal an interrupted rename left; typeRenameRecoverSeam is a test
-	// seam that holds that pass open across frames.
-	typeRenameRecover     *typeRenameRecovery
-	typeRenameRecoverSeam func()
+	// renameState owns the entry point and the vault-wide type rename workflow.
+	renameState renameState
 
 	// commandpalette owns its transient query, selection, and open state.
 	commandPalette *commandpalette.Host
@@ -1723,7 +1712,7 @@ func (a *App) paletteCatalog() []commandpalette.Command {
 			return command.ID == commandpalette.DocumentSave || command.ID == commandpalette.DocumentSaveAs
 		})
 	}
-	if a.typeRenameUndo != nil {
+	if a.renameState.undo != nil {
 		commands = append(commands, commandpalette.Command{ID: commandpalette.UndoTypeRename, Name: i18n.TypeRenameUndo()})
 	}
 	return commands
@@ -3051,4 +3040,15 @@ type statusLine struct {
 type cursorState struct {
 	hidden bool
 	until  time.Time
+}
+
+
+type renameState struct {
+	display     *typeDisplay
+	inline      *sidebar.RenameEdit
+	everywhere  *typeRenameEverywhere
+	undo        *lastTypeRename
+	write       func(path string, data []byte) error
+	recover     *typeRenameRecovery
+	recoverSeam func()
 }

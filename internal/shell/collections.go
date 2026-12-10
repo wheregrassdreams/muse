@@ -55,9 +55,9 @@ func (a *App) refreshLibrary() {
 	}
 	// A rename does not outlive the type it edits: a snapshot without it has
 	// no row to hold the field.
-	if a.rename != nil && a.rename.Kind == sidebar.RenameKindType {
-		if _, ok := a.library.snapshot.Collection(a.rename.ID); !ok {
-			a.rename = nil
+	if a.renameState.inline != nil && a.renameState.inline.Kind == sidebar.RenameKindType {
+		if _, ok := a.library.snapshot.Collection(a.renameState.inline.ID); !ok {
+			a.renameState.inline = nil
 		}
 	}
 }
