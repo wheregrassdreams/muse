@@ -73,12 +73,12 @@ func TestMediaPageShots(t *testing.T) {
 			setTheme(appearance.dark)
 
 			// The properties sheet over the note.
-			a.propertiesPanel.Open()
+			a.features.properties.Open()
 			settle(3)
 			tt.Move(4, 4)
 			tt.Frame()
 			shot(t, tt, "media-note-properties-"+appearance.name)
-			a.propertiesPanel.Close()
+			a.features.properties.Close()
 			settle(2)
 
 			// The properties sheet over the picture.
@@ -86,14 +86,14 @@ func TestMediaPageShots(t *testing.T) {
 			settle(2)
 			tt.Advance(time.Second)
 			settle(4)
-			a.propertiesPanel.Open()
+			a.features.properties.Open()
 			settle(3)
 			tt.Move(4, 4)
 			tt.Frame()
 			shot(t, tt, "media-picture-properties-"+appearance.name)
 			shotCrop(t, tt, "media-picture-properties-"+appearance.name+"-pane",
 				image.Rect(1030*shotScale, 28*shotScale, 1400*shotScale, 900*shotScale))
-			a.propertiesPanel.Close()
+			a.features.properties.Close()
 			settle(2)
 
 			// The overlay, over the single media page: all the view controls

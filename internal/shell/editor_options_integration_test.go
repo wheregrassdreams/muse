@@ -58,7 +58,7 @@ func TestEditorOptionsKeepProductionCapabilitiesAndFrameInsets(t *testing.T) {
 		t.Fatalf("saved editor image = %q, bytes=%q err=%v", imagePath, image, err)
 	}
 	opts.OnVaultItemDragOver()
-	if got := a.fileTreeState.DragOperationDisplay().Kind; got != explorer.DragOperationInsertIntoEditor {
+	if got := a.features.fileTree.DragOperationDisplay().Kind; got != explorer.DragOperationInsertIntoEditor {
 		t.Fatalf("tree drag-over operation = %v", got)
 	}
 	opts.OnDropFiles([]string{imageFile, target})

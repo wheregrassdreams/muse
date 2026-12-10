@@ -10,7 +10,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	a, tt, _ := runtimeFixtureWithNotes(t, map[string]string{
 		"Source.md": "first [[note]] and later [[note]]",
 	})
-	a.propertiesPanel.Open()
+	a.features.properties.Open()
 	// The sheet slides in the panel's own way, so the clock moves past the
 	// motion before the tree is read or clicked in.
 	tt.Frame()
@@ -38,7 +38,7 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	}
 	// Keep the original target selected while checking live index updates below.
 	setDocumentPathForTest(a, targetPath)
-	a.propertiesPanel.Open()
+	a.features.properties.Open()
 	tt.Frame()
 
 	if err := a.workspace.vault.ApplyActiveDocument(filepath.Join(a.root, "Source.md"), "link changed to [[another-note]]"); err != nil {

@@ -31,7 +31,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.propertiesPanel.IsOpen() {
+	if !a.features.properties.IsOpen() {
 		t.Fatal("Info did not open right property sidebar")
 	}
 	if a.panelState.panel != beforePanel || a.panelState.panelOpen != beforeOpen {
@@ -54,7 +54,7 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	caret := a.noteEditor().NavigationCommands().Caret()
-	if err := a.propertiesPanel.SetProperty("title", "Manual title"); err != nil {
+	if err := a.features.properties.SetProperty("title", "Manual title"); err != nil {
 		t.Fatal(err)
 	}
 	if document.DocumentTitle(a.noteEditor().Source(), a.documentPath()) != "default-name" || a.documentPath() != "/tmp/default-name.md" {
@@ -63,13 +63,13 @@ func TestPropertyTitleOverrideUndoAndUserFields(t *testing.T) {
 	if !a.noteEditor().Undo() || a.noteEditor().Source() != src || a.noteEditor().NavigationCommands().Caret() != caret {
 		t.Fatal("property edit did not undo with original body caret")
 	}
-	if err := a.propertiesPanel.SetProperty("path", "new user value"); err != nil {
+	if err := a.features.properties.SetProperty("path", "new user value"); err != nil {
 		t.Fatal("user YAML property incorrectly treated as system metadata", err)
 	}
-	if err := a.propertiesPanel.SetProperty("title", "Override"); err != nil {
+	if err := a.features.properties.SetProperty("title", "Override"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.propertiesPanel.DeleteProperty("title"); err != nil {
+	if err := a.features.properties.DeleteProperty("title"); err != nil {
 		t.Fatal(err)
 	}
 	if document.DocumentTitle(a.noteEditor().Source(), a.documentPath()) != "default-name" {
@@ -102,13 +102,13 @@ func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
 	if !tt.HasText("编辑属性 tags") {
 		t.Fatalf("tags missing from the summary: %q", tt.Texts())
 	}
-	a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.TogglePinned, FieldKey: "status"})
+	a.features.properties.Dispatch(propertypanel.Action{Kind: propertypanel.TogglePinned, FieldKey: "status"})
 	tt.Frame()
 	if err := tt.Click("编辑属性 status"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.propertiesPanel.IsOpen() {
+	if a.features.properties.IsOpen() {
 		t.Fatal("summary edit opened full form")
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
@@ -129,8 +129,8 @@ func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
 	tt.Type("Cancelled")
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.propertiesPanel.EditingKey() != "" || a.noteEditor().Source() != saved {
-		t.Fatalf("Escape did not cancel metadata editing: key=%q source=%q want=%q", a.propertiesPanel.EditingKey(), a.noteEditor().Source(), saved)
+	if a.features.properties.EditingKey() != "" || a.noteEditor().Source() != saved {
+		t.Fatalf("Escape did not cancel metadata editing: key=%q source=%q want=%q", a.features.properties.EditingKey(), a.noteEditor().Source(), saved)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestDocumentUsesBodyH1AndPreservesLegacyTitle(t *testing.T) {
 	if got := a.noteEditor().NavigationCommands().Headings(); len(got) != 1 || got[0].Text != "Body H1" {
 		t.Fatalf("body H1 was changed: %+v", got)
 	}
-	a.propertiesPanel.Open()
+	a.features.properties.Open()
 	// The sheet slides in the panel's own way, so the clock moves past the
 	// motion before the tree is read.
 	tt.Frame()
@@ -173,8 +173,8 @@ func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
 	setDocumentPathForTest(a, "/tmp/preferences-note.md")
 	src := "---\ntags: [one]\nstatus: draft\n---\nBody\n"
 	a.loadDoc(src)
-	a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHidden, FieldKey: "tags"})
-	a.propertiesPanel.MoveProperty("status", -1)
+	a.features.properties.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHidden, FieldKey: "tags"})
+	a.features.properties.MoveProperty("status", -1)
 	if a.noteEditor().Source() != src {
 		t.Fatal("display preferences changed YAML")
 	}
@@ -199,14 +199,14 @@ func TestPropertyYAMLSourceCannotOverwriteBody(t *testing.T) {
 	a := newConfigTestApp()
 	setDocumentPathForTest(a, "/tmp/source.md")
 	a.loadDoc("---\ntitle: Old\n---\n# Keep body\n")
-	if err := a.propertiesPanel.ApplyYAMLSource("---\ntitle: New\n---"); err != nil {
+	if err := a.features.properties.ApplyYAMLSource("---\ntitle: New\n---"); err != nil {
 		t.Fatal(err)
 	}
 	want := "---\ntitle: New\n---\n# Keep body\n"
 	if a.noteEditor().Source() != want {
 		t.Fatalf("YAML source merged incorrectly: %q", a.noteEditor().Source())
 	}
-	if err := a.propertiesPanel.ApplyYAMLSource("---\ntitle: Bad\n---\nreplacing body"); err == nil {
+	if err := a.features.properties.ApplyYAMLSource("---\ntitle: Bad\n---\nreplacing body"); err == nil {
 		t.Fatal("source form accepted body content")
 	}
 	if a.noteEditor().Source() != want {

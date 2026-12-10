@@ -151,7 +151,7 @@ func (a *App) focusPanel(panel commands.PanelID) {
 	if a == nil {
 		return
 	}
-	a.focusedPanel = panel
+	a.features.focusedPanel = panel
 }
 
 func (a *App) loadEditorSettings() config.EditorSettings {
@@ -179,14 +179,14 @@ func (a *App) loadNativePreferences() config.Preferences {
 // applyNativePreferences re-reads persisted preferences into the settings
 // host, which projects them to the shell and the active note.
 func (a *App) applyNativePreferences(config.Preferences) {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return
 	}
-	_ = a.settingsPanel.Load()
+	_ = a.features.settings.Load()
 }
 
 func (a *App) setEditorKeymap(keymap string) {
-	a.settingsPanel.Dispatch(Action{Kind: KeymapChanged, Text: keymap})
+	a.features.settings.Dispatch(Action{Kind: KeymapChanged, Text: keymap})
 	// The settings host persists the choice and asks the editor to adopt it;
 	// tests that continue on the same frame set it on the live modal port too.
 	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
@@ -195,93 +195,93 @@ func (a *App) setEditorKeymap(keymap string) {
 }
 
 func (a *App) setSmartTypography(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: SmartTypographyChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: SmartTypographyChanged, Enabled: enabled})
 }
 
 func (a *App) setVimBlockWalk(walk string) {
-	a.settingsPanel.Dispatch(Action{Kind: VimBlockWalkChanged, Text: walk})
+	a.features.settings.Dispatch(Action{Kind: VimBlockWalkChanged, Text: walk})
 }
 
 func (a *App) setHeadingMarkerReveal(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: HeadingMarkerRevealChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: HeadingMarkerRevealChanged, Enabled: enabled})
 }
 
 func (a *App) setCursorFade(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: CursorFadeChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: CursorFadeChanged, Enabled: enabled})
 }
 
 func (a *App) setSmoothCursor(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: SmoothCursorChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: SmoothCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setHideMouseCursor(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: HideMouseCursorChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: HideMouseCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setSearchMatchPulse(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: SearchMatchPulseChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: SearchMatchPulseChanged, Enabled: enabled})
 }
 
 func (a *App) setVimYankFlash(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: VimYankFlashChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: VimYankFlashChanged, Enabled: enabled})
 }
 
 func (a *App) setThemeMode(theme ThemeMode) {
-	a.settingsPanel.Dispatch(Action{Kind: ThemeChanged, Theme: theme})
+	a.features.settings.Dispatch(Action{Kind: ThemeChanged, Theme: theme})
 }
 
 func (a *App) setAIEnabled(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: enabled})
 }
 
 func (a *App) themeMode() ThemeMode {
-	return a.settingsPanel.Runtime().Appearance.Theme
+	return a.features.settings.Runtime().Appearance.Theme
 }
 
 func (a *App) accentID() string {
-	return a.settingsPanel.Runtime().Appearance.AccentID
+	return a.features.settings.Runtime().Appearance.AccentID
 }
 
 func (a *App) dark() bool {
-	return a.settingsPanel.Runtime().Appearance.Theme == ThemeDark
+	return a.features.settings.Runtime().Appearance.Theme == ThemeDark
 }
 
-func (a *App) aiEnabled() bool { return a.settingsPanel.Runtime().AIEnabled }
+func (a *App) aiEnabled() bool { return a.features.settings.Runtime().AIEnabled }
 
 func (a *App) setHeaderFade(enabled bool) {
-	a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
+	a.features.settings.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
 }
 
-func (a *App) headerFade() bool { return a.settingsPanel.Runtime().Appearance.HeaderFade }
+func (a *App) headerFade() bool { return a.features.settings.Runtime().Appearance.HeaderFade }
 
-func (a *App) smoothPageJumps() bool { return a.settingsPanel.Runtime().Appearance.SmoothPageJumps }
+func (a *App) smoothPageJumps() bool { return a.features.settings.Runtime().Appearance.SmoothPageJumps }
 
 // smartTypography reports the editor's effective preference: an unset value
 // means enabled, which the settings host projects as DisableSmartTypography.
 func (a *App) smartTypography() bool { return !a.editorOptions().DisableSmartTypography }
 
-func (a *App) cursorFade() bool { return a.settingsPanel.Runtime().Editor.CursorFade }
+func (a *App) cursorFade() bool { return a.features.settings.Runtime().Editor.CursorFade }
 
-func (a *App) smoothCursor() bool { return a.settingsPanel.Runtime().Editor.SmoothCursor }
+func (a *App) smoothCursor() bool { return a.features.settings.Runtime().Editor.SmoothCursor }
 
 func (a *App) hideMouseCursor() bool {
-	return a.settingsPanel.Runtime().Editor.HideMouseCursor
+	return a.features.settings.Runtime().Editor.HideMouseCursor
 }
 
 func (a *App) vimBlockWalk() string {
-	return a.settingsPanel.Runtime().Editor.VimBlockWalk
+	return a.features.settings.Runtime().Editor.VimBlockWalk
 }
 
 func (a *App) headingMarkerReveal() bool {
-	return a.settingsPanel.Runtime().Editor.HeadingMarkerReveal
+	return a.features.settings.Runtime().Editor.HeadingMarkerReveal
 }
 
 func (a *App) searchMatchPulse() bool {
-	return a.settingsPanel.Runtime().Editor.SearchMatchPulse
+	return a.features.settings.Runtime().Editor.SearchMatchPulse
 }
 
 func (a *App) vimYankFlash() bool {
-	return a.settingsPanel.Runtime().Editor.VimYankFlash
+	return a.features.settings.Runtime().Editor.VimYankFlash
 }
 
 const (

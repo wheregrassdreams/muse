@@ -85,7 +85,7 @@ func TestRightToggleShots(t *testing.T) {
 				for _, open := range []struct {
 					name   string
 					toggle func()
-				}{{"closed", a.propertiesPanel.Close}, {"open", a.propertiesPanel.Open}} {
+				}{{"closed", a.features.properties.Close}, {"open", a.features.properties.Open}} {
 					open.toggle()
 					for i := 0; i < 3; i++ {
 						tt.Frame()
@@ -100,7 +100,7 @@ func TestRightToggleShots(t *testing.T) {
 					shot("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-over")
 					crop("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-over-band")
 				}
-				a.propertiesPanel.Close()
+				a.features.properties.Close()
 			})
 		}
 	}

@@ -32,7 +32,7 @@ func TestEditorKeymapSettingsUI(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("按键模式：Vim"); err != nil {
@@ -55,7 +55,7 @@ func TestSourceRevealPreferenceIsInformational(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("源码展开偏好") || !tt.HasText("当前策略暂不支持自定义") {
@@ -116,8 +116,8 @@ func TestSmartTypographySettingsToggle(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(AppearancePage)
-	a.settingsPanel.SetScrollOffset(600)
+	a.features.settings.SetPage(AppearancePage)
+	a.features.settings.SetScrollOffset(600)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("智能排版") {
@@ -181,7 +181,7 @@ func TestHeadingMarkerRevealSettingsToggleThroughEditorPage(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("标题标记按空格展开开关"); err != nil {
@@ -199,7 +199,7 @@ func TestVimBlockWalkSettingsToggle(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	a.setEditorKeymap("vim")
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
@@ -268,7 +268,7 @@ func TestSearchMatchPulseSettingToggleThroughEditorPage(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("搜索命中轻微动效开关"); err != nil {
@@ -307,7 +307,7 @@ func TestVimYankFlashSettingsToggleAndVisibility(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	standard := ui.NewTester(a.View, 1200, 800)
 	standard.Frame()
 	if standard.HasText("Vim 复制选区闪显") {
@@ -336,7 +336,7 @@ func TestCursorSettingsToggleThroughEditorPage(t *testing.T) {
 	a := newConfigTestApp()
 	a.setEditorKeymap("vim")
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	for _, tc := range []struct {
@@ -407,7 +407,7 @@ func TestEditorSettingsHideModeSpecificRows(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(EditorPage)
+	a.features.settings.SetPage(EditorPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if tt.HasText("块内导航") || tt.HasText("平滑光标") {

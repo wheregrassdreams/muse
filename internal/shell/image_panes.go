@@ -95,8 +95,8 @@ func (a *App) selectImageDocument(path string) {
 	if a == nil {
 		return
 	}
-	if a.propertiesPanel != nil {
-		a.propertiesPanel.CancelEdit()
+	if a.features.properties != nil {
+		a.features.properties.CancelEdit()
 	}
 	if path != "" {
 		a.sidebar.selectedPath = path

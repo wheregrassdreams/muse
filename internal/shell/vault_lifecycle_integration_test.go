@@ -13,7 +13,7 @@ import (
 
 func vaultRowsForIntegration(a *App, root string) []explorer.Row {
 	files := vaultfiles.NewFileUseCases(root, a.storage.fileOperations, nil)
-	return a.fileTreeState.Rows(root, explorer.CatalogPort{
+	return a.features.fileTree.Rows(root, explorer.CatalogPort{
 		Pending:  a.workspace.vault == nil || !a.workspace.vaultSnapshot.CatalogReady || filepath.Clean(a.workspace.vaultSnapshot.Root) != filepath.Clean(root),
 		Revision: a.workspace.vaultSnapshot.FilesRevision,
 		Children: func(directory string) []explorer.CatalogEntry {

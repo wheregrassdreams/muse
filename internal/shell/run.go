@@ -148,8 +148,8 @@ func (a *App) startupFromEnvironment() {
 		// target directly so the first home frame opens the requested tab.
 		a.library.activeCollection, a.home.visible = name, true
 	}
-	if os.Getenv("TARN_SETTINGS") == "1" && a.settingsPanel != nil {
-		a.settingsPanel.OpenAt(AppearancePage)
+	if os.Getenv("TARN_SETTINGS") == "1" && a.features.settings != nil {
+		a.features.settings.OpenAt(AppearancePage)
 	}
 	if offset, err := strconv.Atoi(os.Getenv("TARN_SCROLL")); err == nil && offset >= 0 {
 		if commands := a.noteEditor(); commands != nil {
@@ -183,13 +183,13 @@ func (a *App) startupFromEnvironment() {
 	}
 	switch os.Getenv("TARN_PANEL") {
 	case "properties":
-		if a.propertiesPanel != nil {
-			a.propertiesPanel.Open()
+		if a.features.properties != nil {
+			a.features.properties.Open()
 		}
 	case "vault-search":
 		a.openWorkspaceSearch()
 		if query := os.Getenv("TARN_SEARCH_QUERY"); query != "" {
-			a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: query})
+			a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: query})
 		}
 	case "outline":
 		a.togglePanel(shellui.SurfaceOutline)
@@ -265,7 +265,7 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.panelState.flat = !a.panelState.flat; a.configureActiveNote(0) })},
 		{Label: i18n.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
-			a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
+			a.features.settings.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
 		})},
 	}
 	viewItems = append(viewItems, mygo.Separator(),

@@ -524,7 +524,7 @@ func refreshVaultSearchForTest(t *testing.T, a *App, tt *ui.Tester) {
 	if a.workspace.vault == nil {
 		t.Fatal("vault search is unavailable")
 	}
-	query, literal := a.workspaceSearch.Query(), a.workspaceSearch.Mode() == searchui.Literal
+	query, literal := a.features.workspaceSearch.Query(), a.features.workspaceSearch.Mode() == searchui.Literal
 	if _, err := a.workspace.vault.Query(query, literal, a.documentPath(), a.documentSource()); err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +549,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "Second#Section"); return ok })
 	a.togglePanel(shellui.SurfaceSearch)
 	a.openWorkspaceSearch()
-	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
+	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	if err := tt.Click("字面量"); err != nil {
@@ -566,11 +566,11 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	hit := a.workspace.vaultSnapshot.Search.Hits[0]
 	commands := a.noteEditor()
 	input := searchui.InputSnapshot{
-		Query: a.workspaceSearch.Query(), Literal: a.workspaceSearch.Mode() == searchui.Literal,
+		Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == searchui.Literal,
 		ActivePath: a.documentPath(), ActiveRevision: string(commands.PersistenceState().Revision),
 		ActiveSource: commands.Source(),
 	}
-	searchHost := a.workspaceSearch
+	searchHost := a.features.workspaceSearch
 	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.workspace.vault), a.documents.repository, input, hit,
 		a.documentPath(), commands.PersistenceState().Revision, time.Now())
 	if outcome.Kind != searchui.OutcomeNavigate {
@@ -596,7 +596,7 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		return ok
 	})
 	a.openWorkspaceSearch()
-	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
+	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	if got := a.workspace.vaultSnapshot.Search.Hits[0].Path; got != "Projects/Atlas/Overview.md" {
@@ -615,10 +615,10 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		doc, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok && strings.Contains(doc.Source, "vaultfixturedeepsearchupdated")
 	})
-	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
+	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
-	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
+	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
 
@@ -629,7 +629,7 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return !ok
 	})
-	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
+	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
 	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
 }

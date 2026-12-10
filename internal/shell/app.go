@@ -104,12 +104,12 @@ type App struct {
 	dialogs dialogState
 	pendingLinks        bool
 	pendingWiki         string
-	workspaceSearch     *searchui.Host
 	indexedPath         string
 	indexedOffset       int
 	windowing windowState
 	workspace workspaceState
 	storage storageState
+	features featureHosts
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
@@ -178,19 +178,11 @@ type App struct {
 	// 状态；有窗口时 onMain 本来就在帧的线程上，锁空转。
 	mainMu           sync.Mutex
 	root             string
-	fileTreeState    *explorer.Controller
-	outlinePanel     *outlineui.Handle
-	findReplace      *findreplaceui.Host
-	focusedPanel     commands.PanelID
-	lastPanelAction  commands.ActionID
-	propertiesPanel  *propertypanel.Host
 
 	// The active note pane is the sole owner of document identity, source,
 	// line-ending policy, selection, and persistence state.
-	activeLinkIndex *applicationvault.ActiveLinkIndex
 
 	// settings
-	settingsPanel          *Host
 	cursor cursorState
 
 	// AI
@@ -339,15 +331,11 @@ func NewWithDependencies(deps Dependencies) *App {
 			panelW:       156,
 			themeApplied: -1,
 		},
-		focusedPanel:     commands.PanelIDEditor,
 		home:             homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
 		library:          libraryState{activeCollection: library.IDRecent},
 		previewDocs:      make(map[string]*mdoc.Doc),
 		pendingRestores:  make(map[workspace.PaneID]historyRestore),
-		fileTreeState:    explorer.NewController(),
-		outlinePanel:     outlineui.NewHandle(),
-		workspaceSearch:  searchui.NewHost(nil),
-		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
+		features:         featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewHost(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
 		storage:          storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:        workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:        windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
@@ -361,7 +349,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.documents.service = applicationdocuments.New(applicationdocuments.Ports{
 		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 	})
-	a.findReplace = findreplaceui.NewHost(findreplaceui.Options{
+	a.features.findReplace = findreplaceui.NewHost(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
 		Ports: findreplaceui.Ports{
 			Editor: findreplaceui.NewEditorAdapter(
@@ -532,7 +520,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
 	a.surfaces.imageDocument = newImageDocumentController(a)
-	a.settingsPanel = NewNativeHost(NativePorts{
+	a.features.settings = NewNativeHost(NativePorts{
 		Configuration: deps.Configuration,
 		Assistant:     a.agentState.host,
 		SettingsPath:  deps.AssistantSettingsLocation,
@@ -559,10 +547,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Notify: a.notice, Invalidate: a.invalidate,
 	})
-	if err := a.settingsPanel.Load(); err != nil {
+	if err := a.features.settings.Load(); err != nil {
 		a.notice(i18n.CommonSettingSaveError(err.Error()))
 	}
-	a.propertiesPanel = propertypanel.NewNativeHost(propertypanel.NativePorts{
+	a.features.properties = propertypanel.NewNativeHost(propertypanel.NativePorts{
 		Configuration: deps.Configuration,
 		CurrentPath:   a.activeDocumentPath,
 		Document: func() (string, string) {
@@ -771,8 +759,8 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		}, noteeditor.NativeEditorOptions{Editor: a.editorOptionsFor(note.Path, note.Source)}, func(action noteeditor.Action) {
 			switch action.Kind {
 			case noteeditor.DocumentChanged:
-				if a.activeLinkIndex != nil {
-					a.activeLinkIndex.ScheduleDocument(action.Snapshot.Path, action.Snapshot.DiskSource, time.Now())
+				if a.features.activeLinks != nil {
+					a.features.activeLinks.ScheduleDocument(action.Snapshot.Path, action.Snapshot.DiskSource, time.Now())
 				}
 			case noteeditor.ContentClosed:
 				// Disposal stops this pane's workflow. The identity check keeps
@@ -785,8 +773,8 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		return hostingui.Handle{}, err
 	}
 	owner = content
-	if modal := content.ModalCommands(); modal != nil && a.settingsPanel != nil {
-		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
+	if modal := content.ModalCommands(); modal != nil && a.features.settings != nil {
+		modal.SetKeymap(a.features.settings.Runtime().Editor.Keymap)
 	}
 	handle, err := a.windowing.windows.Open(content, hostingui.Placement{
 		Host: workspaceui.MainHost, Pane: hostingui.PaneID(request.PaneID), Layer: hostingui.PaneContent,
@@ -854,17 +842,17 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		SaveImage:                   a.saveEditorImage,
 		OnDropFiles:                 a.openDroppedDocuments,
 		OnVaultItemDragOver: func() {
-			if a.fileTreeState != nil {
-				a.fileTreeState.SetDragOperationDisplay(explorer.DragOperationDisplay{Kind: explorer.DragOperationInsertIntoEditor})
+			if a.features.fileTree != nil {
+				a.features.fileTree.SetDragOperationDisplay(explorer.DragOperationDisplay{Kind: explorer.DragOperationInsertIntoEditor})
 			}
 		},
 	}
 	// A saved font choice leads the document and code faces; a launch without
 	// one leaves them empty so the theme's font keeps driving the editor.
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return options
 	}
-	runtime := a.settingsPanel.Runtime()
+	runtime := a.features.settings.Runtime()
 	if family := runtime.Font.Document.Family; family != "" {
 		options.Font = editorFontFamily(runtime.Font)
 	}
@@ -910,8 +898,8 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	// made: toggling the header fade changes the open note at once, and
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
-	if markdown && a.propertiesPanel != nil {
-		options.Header = func(c *ui.Context) { a.propertiesPanel.RenderSummary(c) }
+	if markdown && a.features.properties != nil {
+		options.Header = func(c *ui.Context) { a.features.properties.RenderSummary(c) }
 		// The editor reserves the metadata row's height before the row has
 		// drawn once, so it is only claimed when there is a row to claim it:
 		// an empty row that gives its height back lifts the page a frame late.
@@ -919,13 +907,13 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		// only for that one; another pane's summary row arrives when it is
 		// configured on activation.
 		if a.documentPath() == path {
-			if facts := a.propertiesPanel.PageFacts(); facts.Markdown && facts.SummaryRow {
+			if facts := a.features.properties.PageFacts(); facts.Markdown && facts.SummaryRow {
 				options.HeaderHeight = propertypanel.MetadataRowHeight
 			}
 		}
 		// Visibility belongs to this document: its own frontmatter and the
 		// source-mode preference. Nothing about another surface can clear it.
-		options.HideFrontmatter = !a.propertiesPanel.IsSourceMode() && document.ValidFrontmatter(source)
+		options.HideFrontmatter = !a.features.properties.IsSourceMode() && document.ValidFrontmatter(source)
 	}
 	return options
 }
@@ -933,10 +921,10 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 // editorBodySize is the note's own body size, the editor's lk.size: a hover
 // preview continues the page's type instead of shrinking to a card's.
 func (a *App) editorBodySize() float32 {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return 15
 	}
-	if size := float32(a.settingsPanel.Runtime().Appearance.FontSize); size > 0 {
+	if size := float32(a.features.settings.Runtime().Appearance.FontSize); size > 0 {
 		return size
 	}
 	return 15
@@ -945,10 +933,10 @@ func (a *App) editorBodySize() float32 {
 // editorBodyLineHeight is the body's line height, the editor's lk.lh, so a
 // surface that continues the page's type keeps its leading.
 func (a *App) editorBodyLineHeight() float32 {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return 1.5
 	}
-	if line := float32(a.settingsPanel.Runtime().Appearance.LineHeight); line > 0 {
+	if line := float32(a.features.settings.Runtime().Appearance.LineHeight); line > 0 {
 		return line
 	}
 	return 1.5
@@ -1056,7 +1044,7 @@ func (a *App) setWorkspace(root string) {
 }
 
 func (a *App) openWorkspaceSearch() {
-	if a == nil || a.workspaceSearch == nil {
+	if a == nil || a.features.workspaceSearch == nil {
 		return
 	}
 	a.closeQuickOpen()
@@ -1066,8 +1054,8 @@ func (a *App) openWorkspaceSearch() {
 	if a.root == "" && a.activeDocumentPath() != "" {
 		a.root = filepath.Dir(a.activeDocumentPath())
 	}
-	a.workspaceSearch.Reset()
-	a.workspaceSearch.Open()
+	a.features.workspaceSearch.Reset()
+	a.features.workspaceSearch.Open()
 	// The pane is drawn in this app's first window, but a shortcut can arrive
 	// while another Muse window is key (the style lab is one). The field's
 	// focus requests would then land in a background window: it would take
@@ -1329,7 +1317,7 @@ func (a *App) openInFocusedPane(path string) {
 }
 
 func (a *App) configureActiveNote(_ int) {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return
 	}
 	commands := a.noteEditor()
@@ -1340,7 +1328,7 @@ func (a *App) configureActiveNote(_ int) {
 	settings := a.editorOptionsFor(snapshot.Path, snapshot.Source)
 	current := commands.PresentationCommands().Settings()
 	if modal := commands.ModalCommands(); modal != nil {
-		modal.SetKeymap(a.settingsPanel.Runtime().Editor.Keymap)
+		modal.SetKeymap(a.features.settings.Runtime().Editor.Keymap)
 	}
 	current.FontSize, current.LineHeight = settings.FontSize, settings.LineHeight
 	current.Font, current.MonoFont = settings.Font, settings.MonoFont
@@ -1384,10 +1372,10 @@ func (a *App) editorLinkContextFor(path string) string {
 // hideMouseCursorPreference reports whether the user asked for the pointer to
 // hide while typing. The transient hidden state lives in cursor.hidden.
 func (a *App) hideMouseCursorPreference() bool {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return false
 	}
-	return a.settingsPanel.Runtime().Editor.HideMouseCursor
+	return a.features.settings.Runtime().Editor.HideMouseCursor
 }
 
 // editorTopTrim is how much of the reserved strip is given back to the page.
@@ -1567,8 +1555,8 @@ func (a *App) notice(message string) {
 }
 
 func (a *App) openSettings() {
-	if a != nil && a.settingsPanel != nil {
-		a.settingsPanel.OpenAt(AppearancePage)
+	if a != nil && a.features.settings != nil {
+		a.features.settings.OpenAt(AppearancePage)
 		a.invalidate()
 	}
 }
@@ -1616,7 +1604,7 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 	case propertypanel.NavigateBacklinks:
 		a.openLinks()
 	case propertypanel.OpenInspector:
-		a.propertiesPanel.Open()
+		a.features.properties.Open()
 	case propertypanel.OpenMigration:
 		if a.dialogs.migrationHost != nil {
 			a.dialogs.migrationHost.OpenPreview()
@@ -1656,7 +1644,7 @@ func (a *App) openCommandPalette() {
 // image tab removes them from the list rather than showing a command that
 // cannot run.
 func (a *App) paletteCatalog() []commandpalette.Command {
-	commands := commandpalette.Catalog(a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled)
+	commands := commandpalette.Catalog(a.features.settings != nil && a.features.settings.Runtime().AIEnabled)
 	if a.imageDocumentOpen() {
 		commands = slices.DeleteFunc(commands, func(command commandpalette.Command) bool {
 			return command.ID == commandpalette.DocumentSave || command.ID == commandpalette.DocumentSaveAs
@@ -1707,9 +1695,9 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	case commandpalette.WorkspaceOpenFolder:
 		a.openFolderDialog()
 	case commandpalette.WorkspaceNewFile:
-		a.newFileIn(a.fileTreeState.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
+		a.newFileIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.WorkspaceNewFolder:
-		a.newFolderIn(a.fileTreeState.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
+		a.newFolderIn(a.features.fileTree.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.PanelFiles:
 		a.togglePanel(shellui.SurfaceFiles)
 	case commandpalette.PanelOutline:
@@ -1886,7 +1874,7 @@ func newAssistantHost(app *App) *agentui.Host {
 				doc := mdoc.Parse(source)
 				markdownui.BlocksView(c, doc.Blocks, assistantMarkdownOptions(app, width))
 			},
-			OpenSettings:      func() { app.settingsPanel.OpenAt(AssistantPage) },
+			OpenSettings:      func() { app.features.settings.OpenAt(AssistantPage) },
 			OpenImageDocument: func(path string) { app.openImageDocument(path, true) },
 			OpenDocument:      app.requestOpen,
 			InsertAtStart:     app.insertAIContentAtStart,
@@ -2020,8 +2008,8 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 		if a.storage.directoryCatalog != nil {
 			a.storage.directoryCatalog.Invalidate()
 		}
-		if a.fileTreeState != nil {
-			a.fileTreeState.InvalidateRows()
+		if a.features.fileTree != nil {
+			a.features.fileTree.InvalidateRows()
 		}
 		switch mutation.Kind {
 		case applicationagent.WorkspaceDocumentMoved:
@@ -2225,8 +2213,8 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 			if a.storage.directoryCatalog != nil {
 				a.storage.directoryCatalog.Invalidate()
 			}
-			if a.fileTreeState != nil {
-				a.fileTreeState.InvalidateRows()
+			if a.features.fileTree != nil {
+				a.features.fileTree.InvalidateRows()
 			}
 			a.invalidate()
 		},
@@ -2267,8 +2255,8 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 	if a.storage.directoryCatalog != nil {
 		a.storage.directoryCatalog.Invalidate()
 	}
-	if a.fileTreeState != nil {
-		a.fileTreeState.InvalidateRows()
+	if a.features.fileTree != nil {
+		a.features.fileTree.InvalidateRows()
 	}
 	a.invalidate()
 }
@@ -2314,8 +2302,8 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 	}
 	for _, move := range moves {
 		remap := func(path string) string { return remapMovedPath(path, move) }
-		if a.fileTreeState != nil {
-			a.fileTreeState.RemapIDs(remap)
+		if a.features.fileTree != nil {
+			a.features.fileTree.RemapIDs(remap)
 		}
 		selected := remap(a.sidebar.selectedPath)
 		// A document that left the vault's own tree — outside it, or in its
@@ -2340,8 +2328,8 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 	if a.storage.directoryCatalog != nil {
 		a.storage.directoryCatalog.Invalidate()
 	}
-	if a.fileTreeState != nil {
-		a.fileTreeState.InvalidateRows()
+	if a.features.fileTree != nil {
+		a.features.fileTree.InvalidateRows()
 	}
 }
 
@@ -2354,18 +2342,18 @@ func remapMovedPath(path string, move vaultfiles.FileMove) string {
 }
 
 func (a *App) queueLinkIndexSnapshot() {
-	if a == nil || a.activeLinkIndex == nil {
+	if a == nil || a.features.activeLinks == nil {
 		return
 	}
 	if a.workspace.vault == nil {
-		a.activeLinkIndex.Clear()
+		a.features.activeLinks.Clear()
 		return
 	}
-	a.activeLinkIndex.ScheduleDocument(a.documentPath(), a.diskSource(), time.Now())
+	a.features.activeLinks.ScheduleDocument(a.documentPath(), a.diskSource(), time.Now())
 }
 
 func (a *App) linkIndexTick(c *ui.Context) {
-	if a == nil || a.activeLinkIndex == nil || a.workspace.vault == nil {
+	if a == nil || a.features.activeLinks == nil || a.workspace.vault == nil {
 		return
 	}
 	// While a write is in flight the durable revision, not the newer buffer,
@@ -2375,7 +2363,7 @@ func (a *App) linkIndexTick(c *ui.Context) {
 	if commands := a.noteEditor(); commands != nil && commands.PersistenceState().IsSaving() {
 		return
 	}
-	ticket, remaining, ready := a.activeLinkIndex.Take(time.Now())
+	ticket, remaining, ready := a.features.activeLinks.Take(time.Now())
 	if remaining > 0 {
 		if c != nil {
 			c.After(remaining)
@@ -2387,12 +2375,12 @@ func (a *App) linkIndexTick(c *ui.Context) {
 	}
 	session := a.workspace.vault
 	go func() {
-		result := a.activeLinkIndex.Apply(ticket, session)
+		result := a.features.activeLinks.Apply(ticket, session)
 		a.onMain(func() {
 			if a.workspace.vault != session {
 				return
 			}
-			snapshot, accepted := a.activeLinkIndex.Accept(result, a.documentPath(), a.diskSource())
+			snapshot, accepted := a.features.activeLinks.Accept(result, a.documentPath(), a.diskSource())
 			if !accepted {
 				return
 			}
@@ -2541,7 +2529,7 @@ func (a *App) outlineView(c *ui.Context) {
 	for _, heading := range parsed {
 		headings = append(headings, outlineui.Heading{Level: heading.Level, Text: heading.Text, Offset: heading.Offset})
 	}
-	a.outlinePanel.RenderSnapshot(c, outlineui.Snapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
+	a.features.outline.RenderSnapshot(c, outlineui.Snapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
 		if action.Kind != outlineui.SelectHeading {
 			return
 		}
@@ -2594,7 +2582,7 @@ func (a *App) linkNavigation() *applicationvault.LinkNavigation {
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
 	return linkpreview.Ports{
-		Suppressed: func() bool { return a.imagePreviewOpen() || a.tablePreviewOpen() || a.workspaceSearch.IsOpen() },
+		Suppressed: func() bool { return a.imagePreviewOpen() || a.tablePreviewOpen() || a.features.workspaceSearch.IsOpen() },
 		ResolveImage: func(target string) (string, bool) {
 			return a.linkNavigation().ResolveWikiImage(a.workspace.vault, a.documentPath(), target)
 		},
@@ -2959,8 +2947,8 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 // preview continues the page's type instead of shrinking to a card's.
 func (a *App) tablePreviewFont() tablepreviewui.Font {
 	family := ""
-	if a != nil && a.settingsPanel != nil {
-		font := a.settingsPanel.Runtime().Font
+	if a != nil && a.features.settings != nil {
+		font := a.features.settings.Runtime().Font
 		if font.Document.Family != "" {
 			family = editorFontFamily(font)
 		}
@@ -3075,4 +3063,17 @@ type storageState struct {
 	temporaryImages document.TemporaryImageStore
 	recents        *workspace.RecentItems
 	directoryCatalog *vaultfiles.DirectoryCatalog
+}
+
+
+type featureHosts struct {
+	workspaceSearch *searchui.Host
+	fileTree        *explorer.Controller
+	outline         *outlineui.Handle
+	findReplace     *findreplaceui.Host
+	focusedPanel    commands.PanelID
+	lastPanelAction commands.ActionID
+	properties      *propertypanel.Host
+	activeLinks     *applicationvault.ActiveLinkIndex
+	settings        *Host
 }

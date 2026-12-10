@@ -146,7 +146,7 @@ func TestShots(t *testing.T) {
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
-	a.settingsPanel.Dispatch(Action{Kind: AccentChanged, AccentID: "purple"})
+	a.features.settings.Dispatch(Action{Kind: AccentChanged, AccentID: "purple"})
 	if got := a.workbenchFrame(nil).AccentID; got != "purple" {
 		t.Fatalf("shot accent = %q, want the app palette's purple", got)
 	}
@@ -327,14 +327,14 @@ func TestShots(t *testing.T) {
 		scrollTo(0)
 
 		openNote(atlasPath)
-		a.propertiesPanel.Open()
+		a.features.properties.Open()
 		a.invalidate()
 		tt.Frame()
 		tt.Frame()
 		// One pinned field beside the unpinned ones: the quiet pin is state,
 		// so it stays at rest while the rest of the row's controls wait.
 		if appearance == "dark" {
-			a.propertiesPanel.Dispatch(propertypanel.Action{
+			a.features.properties.Dispatch(propertypanel.Action{
 				Kind: propertypanel.TogglePinned, FieldKey: "aliases",
 			})
 			a.invalidate()
@@ -360,7 +360,7 @@ func TestShots(t *testing.T) {
 		openNote(emptyPath)
 		// Reopening clears a preference-load error the headless fixture can
 		// report while the panel stays open across a note switch.
-		a.propertiesPanel.Open()
+		a.features.properties.Open()
 		a.invalidate()
 		tt.Frame()
 		tt.Frame()
@@ -370,7 +370,7 @@ func TestShots(t *testing.T) {
 
 		// The popup is its own surface: the pane behind it would only compete
 		// for the frame, so the inspector is closed before the card opens.
-		a.propertiesPanel.Close()
+		a.features.properties.Close()
 		a.invalidate()
 		tt.Frame()
 

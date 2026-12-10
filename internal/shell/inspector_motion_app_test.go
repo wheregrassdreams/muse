@@ -56,7 +56,7 @@ func TestInspectorMotionFrames(t *testing.T) {
 	// reduced, which would land every frame on the target at once.
 	tt.SetPreferences(ui.Preferences{})
 
-	a.propertiesPanel.Close()
+	a.features.properties.Close()
 	for i := 0; i < 3; i++ {
 		tt.Frame()
 	}
@@ -68,13 +68,13 @@ func TestInspectorMotionFrames(t *testing.T) {
 	full := shellui.PaneSeam/2 + propertypanel.SheetWidth + appearance.CanvasInset + appearance.FrameInsets().Right
 	openSheetX := inspectorMotionWidth - full
 
-	openSamples := measureInspectorMotion(t, "open", tt, func() { a.propertiesPanel.Open() })
+	openSamples := measureInspectorMotion(t, "open", tt, func() { a.features.properties.Open() })
 	settled := openSamples[len(openSamples)-1]
 	if !settled.Found {
 		t.Fatal("the inspector's header never composed after opening")
 	}
 	cardInset := settled.Header - openSheetX
-	closeSamples := measureInspectorMotion(t, "close", tt, func() { a.propertiesPanel.Close() })
+	closeSamples := measureInspectorMotion(t, "close", tt, func() { a.features.properties.Close() })
 
 	logInspectorSamples(t, "open", openSamples, cardInset)
 	logInspectorSamples(t, "close", closeSamples, cardInset)

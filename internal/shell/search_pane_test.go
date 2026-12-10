@@ -22,10 +22,10 @@ func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyO)
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() {
+	if !a.features.workspaceSearch.IsOpen() {
 		t.Fatal("the workspace search shortcut did not open the pane")
 	}
-	if !a.workspaceSearch.InputFocused(ctx) {
+	if !a.features.workspaceSearch.InputFocused(ctx) {
 		t.Fatal("the pane opened without the query field's focus")
 	}
 	if _, hint := tt.Find(i18n.SearchFieldPlaceholder()); hint {
@@ -33,14 +33,14 @@ func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	}
 	tt.Type("n")
 	tt.Frame()
-	if got := a.workspaceSearch.Query(); got != "n" {
+	if got := a.features.workspaceSearch.Query(); got != "n" {
 		t.Fatalf("the first character did not reach the query: %q", got)
 	}
 	// The open is 180 ms; 40 ms in, the paint transform has moved but the
 	// keyboard must still belong to the field.
 	tt.Advance(40 * time.Millisecond)
 	tt.Frame()
-	if !a.workspaceSearch.InputFocused(ctx) {
+	if !a.features.workspaceSearch.InputFocused(ctx) {
 		t.Fatal("the open animation took the focus away from the query field")
 	}
 }

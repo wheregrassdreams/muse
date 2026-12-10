@@ -93,17 +93,17 @@ func TestWorkspaceSearchModalFocusAndEscape(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	a.openWorkspaceSearch()
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() {
+	if !a.features.workspaceSearch.IsOpen() {
 		t.Fatal("workspace search modal did not open")
 	}
 	tt.Type("needle")
 	tt.Frame()
-	if a.workspaceSearch.Query() != "needle" {
-		t.Fatalf("autofocused search input got %q", a.workspaceSearch.Query())
+	if a.features.workspaceSearch.Query() != "needle" {
+		t.Fatalf("autofocused search input got %q", a.features.workspaceSearch.Query())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.workspaceSearch.IsOpen() {
+	if a.features.workspaceSearch.IsOpen() {
 		t.Fatal("Escape did not close workspace search")
 	}
 }
@@ -118,12 +118,12 @@ func TestWorkspaceSearchClosesOnBackdropClick(t *testing.T) {
 	// search input. A press on the dimmed area closes it.
 	tt.ClickAt(400, 120)
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() {
+	if !a.features.workspaceSearch.IsOpen() {
 		t.Fatal("clicking inside the search dialog closed it")
 	}
 	tt.ClickAt(20, 20)
 	tt.Frame()
-	if a.workspaceSearch.IsOpen() {
+	if a.features.workspaceSearch.IsOpen() {
 		t.Fatal("clicking outside the search dialog did not close it")
 	}
 }
@@ -137,8 +137,8 @@ func TestOpenDialogsRenderIndependentlyOfKeyboardOwnership(t *testing.T) {
 	if !tt.HasText("设置") || !tt.HasText("搜索笔记库") {
 		t.Fatalf("one open dialog was hidden by another: %q", tt.Texts())
 	}
-	if !a.settingsPanel.IsOpen() || !a.workspaceSearch.IsOpen() {
-		t.Fatalf("rendering changed dialog state: settings=%v search=%v", a.settingsPanel.IsOpen(), a.workspaceSearch.IsOpen())
+	if !a.features.settings.IsOpen() || !a.features.workspaceSearch.IsOpen() {
+		t.Fatalf("rendering changed dialog state: settings=%v search=%v", a.features.settings.IsOpen(), a.features.workspaceSearch.IsOpen())
 	}
 }
 
@@ -148,8 +148,8 @@ func TestCmdOOpensWorkspaceQuickSearch(t *testing.T) {
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyO)
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() || a.quickOpenOpen() {
-		t.Fatalf("Cmd+O should open workspace quick search: workspaceSearch=%v quickOpen=%v", a.workspaceSearch.IsOpen(), a.quickOpenOpen())
+	if !a.features.workspaceSearch.IsOpen() || a.quickOpenOpen() {
+		t.Fatalf("Cmd+O should open workspace quick search: workspaceSearch=%v quickOpen=%v", a.features.workspaceSearch.IsOpen(), a.quickOpenOpen())
 	}
 	if !tt.HasText("搜索笔记库") {
 		t.Fatalf("Cmd+O opened the wrong panel: %q", tt.Texts())
@@ -192,18 +192,18 @@ func TestWorkspaceSearchEmacsNavigationAndVaultRelativePaths(t *testing.T) {
 	if !strings.Contains(text, "Projects/Atlas/Rendering Notes.md") {
 		t.Fatalf("nested recent path lost its folder hierarchy: %q", text)
 	}
-	if a.workspaceSearch.Selection() != 0 {
-		t.Fatalf("initial selection = %d, want 0", a.workspaceSearch.Selection())
+	if a.features.workspaceSearch.Selection() != 0 {
+		t.Fatalf("initial selection = %d, want 0", a.features.workspaceSearch.Selection())
 	}
 	tt.Key(ui.Ctrl, ui.KeyN)
 	tt.Frame()
-	if a.workspaceSearch.Selection() != 1 {
-		t.Fatalf("Ctrl+N selection = %d, want 1", a.workspaceSearch.Selection())
+	if a.features.workspaceSearch.Selection() != 1 {
+		t.Fatalf("Ctrl+N selection = %d, want 1", a.features.workspaceSearch.Selection())
 	}
 	tt.Key(ui.Ctrl, ui.KeyP)
 	tt.Frame()
-	if a.workspaceSearch.Selection() != 0 {
-		t.Fatalf("Ctrl+P selection = %d, want 0", a.workspaceSearch.Selection())
+	if a.features.workspaceSearch.Selection() != 0 {
+		t.Fatalf("Ctrl+P selection = %d, want 0", a.features.workspaceSearch.Selection())
 	}
 }
 
@@ -215,12 +215,12 @@ func TestSidebarMagnifierOpensWorkspaceSearch(t *testing.T) {
 		t.Fatalf("click sidebar search icon: %v", err)
 	}
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
+	if !a.features.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
 		t.Fatal("sidebar magnifier did not open the workspace search modal")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.workspaceSearch.IsOpen() {
+	if a.features.workspaceSearch.IsOpen() {
 		t.Fatal("Escape did not dismiss the modal opened from the sidebar")
 	}
 }
@@ -263,7 +263,7 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 	}{{"wide", 1200}, {"narrow", 900}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
-			a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
+			a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 			tt := ui.NewTester(a.View, tc.width, 800)
 			tt.Frame()
 			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
@@ -383,7 +383,7 @@ func colorDistance(a, b color.Color) float64 {
 
 func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 	a := New()
-	a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
+	a.features.settings.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !a.panelState.panelOpen {

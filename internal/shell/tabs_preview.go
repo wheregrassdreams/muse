@@ -94,10 +94,10 @@ type tabPreviewState struct {
 // tabPreviewCardEnabled is the user's choice of hover affordance: the page
 // miniature, or the pill's tooltip. The card is the default.
 func (a *App) tabPreviewCardEnabled() bool {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return true
 	}
-	return a.settingsPanel.Runtime().Appearance.TabPreviewCard
+	return a.features.settings.Runtime().Appearance.TabPreviewCard
 }
 
 // updateTabPreview advances the dwell, the slide and the leave grace from the

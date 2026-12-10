@@ -54,7 +54,7 @@ func TestWorkspaceSearchModalCoversWikiPreview(t *testing.T) {
 	time.Sleep(linkpreview.DwellDelay + 20*time.Millisecond)
 	a.openWorkspaceSearch()
 	tt.Frame()
-	if !a.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
+	if !a.features.workspaceSearch.IsOpen() || !tt.HasText("搜索笔记库") {
 		t.Fatal("workspace search did not open over the hover preview")
 	}
 

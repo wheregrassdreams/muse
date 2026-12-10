@@ -142,7 +142,7 @@ func TestNotePageFirstFrameKeepsTheDefaultTypeRow(t *testing.T) {
 func TestNotePageWithBrokenFrontmatterClaimsNoRow(t *testing.T) {
 	const source = "---\ntitle: [unclosed\n---\n\n# Heading One\n\nParagraph one.\n\n## Heading Two\n\nParagraph two.\n"
 	a, tt := openFirstFrameNote(t, source, true, true)
-	if facts := a.propertiesPanel.PageFacts(); facts.SummaryRow {
+	if facts := a.features.properties.PageFacts(); facts.SummaryRow {
 		t.Fatal("a document with broken frontmatter reports a metadata row")
 	}
 	frames := make([]notePageFrame, 0, 3)

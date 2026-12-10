@@ -56,7 +56,7 @@ func TestSidebarTreeRowsCountDirectChildren(t *testing.T) {
 	}
 
 	// The subfolder's own note belongs to it, not to the folder above.
-	a.fileTreeState.SetExpanded(filepath.Join(root, "Projects"), true)
+	a.features.fileTree.SetExpanded(filepath.Join(root, "Projects"), true)
 	rows = counts()
 	if got, want := rows["Projects/Nested"], 1; got != want {
 		t.Fatalf("Nested shows %d, want %d", got, want)

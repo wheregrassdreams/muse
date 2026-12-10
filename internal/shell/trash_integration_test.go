@@ -138,7 +138,7 @@ func TestTrashDropMovesANoteAndClosesItsTab(t *testing.T) {
 	// vault the way it would.
 	_ = a.workspace.vault.Refresh(source)
 	a.storage.directoryCatalog.Invalidate()
-	a.fileTreeState.InvalidateRows()
+	a.features.fileTree.InvalidateRows()
 	waitSidebarRow(t, tt, "note", true)
 	dragRowToTrash(t, tt, "note")
 	if _, err := os.Stat(filepath.Join(root, ".trash", "note 2.md")); err != nil {

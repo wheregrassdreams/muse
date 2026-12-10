@@ -34,7 +34,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		AppName:    "Tarn",
 		VaultName:  vaultName,
 		VaultPath:  vaultPath,
-		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
+		ShowAI:     a.features.settings != nil && a.features.settings.Runtime().AIEnabled,
 		Width:      a.panelState.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebar.scroll,
@@ -221,10 +221,10 @@ func (a *App) selectedTreeNote() string {
 // explorer controller owns expansion and the row cache; the sidebar only draws
 // what it is given.
 func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
-	if a == nil || a.root == "" || a.fileTreeState == nil {
+	if a == nil || a.root == "" || a.features.fileTree == nil {
 		return nil
 	}
-	rows := a.fileTreeState.Rows(a.root, explorer.CatalogPort{
+	rows := a.features.fileTree.Rows(a.root, explorer.CatalogPort{
 		Children:    a.catalogChildren,
 		VisibleFile: doctypes.IsVisibleWorkspacePath,
 		Pending:     a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready,
@@ -247,7 +247,7 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 		}
 		projected := sidebar.TreeRow{
 			Path: relative, Title: title, Depth: row.Depth,
-			Directory: row.Directory, Expanded: a.fileTreeState.IsExpanded(row.Path),
+			Directory: row.Directory, Expanded: a.features.fileTree.IsExpanded(row.Path),
 			Selected: selected != "" && relative == selected,
 			Icon:     a.treeIcon(row.Path, row.Directory),
 			ContextCommands: []sidebar.ContextCommand{
@@ -284,13 +284,13 @@ func (a *App) directChildCount(directory string) int {
 // closes afterwards stays closed: the reveal only runs when the document
 // changes.
 func (a *App) revealSidebarNote(relative string) {
-	if a == nil || a.fileTreeState == nil || relative == "" || a.panelState.treeRevealedFor == relative {
+	if a == nil || a.features.fileTree == nil || relative == "" || a.panelState.treeRevealedFor == relative {
 		return
 	}
 	a.panelState.treeRevealedFor = relative
 	for dir := path.Dir(relative); dir != "." && dir != "/" && dir != ""; dir = path.Dir(dir) {
 		if absolute, ok := a.absoluteVaultPath(dir); ok {
-			a.fileTreeState.SetExpanded(absolute, true)
+			a.features.fileTree.SetExpanded(absolute, true)
 		}
 	}
 }
@@ -299,27 +299,27 @@ func (a *App) revealSidebarNote(relative string) {
 // expandSidebarFolder opens one closed folder for good, as a drag resting on
 // it does: the tree keeps it open afterwards, so the next drop needs no wait.
 func (a *App) expandSidebarFolder(relative string) {
-	if a == nil || a.fileTreeState == nil {
+	if a == nil || a.features.fileTree == nil {
 		return
 	}
 	absolute, ok := a.absoluteVaultPath(relative)
 	if !ok {
 		return
 	}
-	a.fileTreeState.SetExpanded(absolute, true)
+	a.features.fileTree.SetExpanded(absolute, true)
 	a.sidebar.drop = sidebar.DropState{}
 	a.invalidate()
 }
 
 func (a *App) toggleSidebarFolder(relative string) {
-	if a == nil || a.fileTreeState == nil {
+	if a == nil || a.features.fileTree == nil {
 		return
 	}
 	absolute, ok := a.absoluteVaultPath(relative)
 	if !ok {
 		return
 	}
-	a.fileTreeState.SetExpanded(absolute, !a.fileTreeState.IsExpanded(absolute))
+	a.features.fileTree.SetExpanded(absolute, !a.features.fileTree.IsExpanded(absolute))
 	a.invalidate()
 }
 

@@ -189,7 +189,7 @@ func (a *App) copyVaultLink(relative, label string) {
 		kind = dnd.File
 	}
 	format := linkfmt.Markdown
-	if a.settingsPanel == nil || a.settingsPanel.Runtime().Editor.Wikilinks {
+	if a.features.settings == nil || a.features.settings.Runtime().Editor.Wikilinks {
 		format = linkfmt.Wiki
 	}
 	// A Markdown link is written from the note being edited; without one,

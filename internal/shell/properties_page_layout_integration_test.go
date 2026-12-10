@@ -52,7 +52,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			// last-opened property below.
 			a.panelState.panelOpen, a.panelState.panelW = false, 0
 			waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready && a.documentSource() == referencePage })
-			a.propertiesPanel.Open()
+			a.features.properties.Open()
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Frame()
@@ -68,7 +68,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 				t.Fatal("secondary properties should start collapsed")
 			}
 			runtimeShot(t, tt, "reference-page-"+name)
-			a.propertiesPanel.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHiddenSection})
+			a.features.properties.Dispatch(propertypanel.Action{Kind: propertypanel.ToggleHiddenSection})
 			tt.Frame()
 			if !tt.HasText(i18n.PropertyModifiedDate()) || !tt.HasText(i18n.PropertyLastOpenedDate()) {
 				t.Fatal("expanded section did not expose real document timestamps")
@@ -87,7 +87,7 @@ func TestReferenceInspectorTypeEditPreservesBodyAndUndo(t *testing.T) {
 	setDocumentPathForTest(a, "/tmp/note.md")
 	const src = "# Actual H1\n\nBody text.\n"
 	a.loadDoc(src)
-	a.propertiesPanel.Open()
+	a.features.properties.Open()
 	tt := ui.NewTester(a.View, 1200, 800)
 	// The sheet slides in the panel's own way, so the clock moves past the
 	// motion before the header is clicked in.

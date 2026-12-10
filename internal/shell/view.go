@@ -66,7 +66,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		Surfaces: map[shellui.Surface]shellui.SurfaceRenderer{
 			shellui.SurfaceFiles:   func(c *ui.Context) { a.renderSidebar(c) },
 			shellui.SurfaceOutline: func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceOutline, a.outlineView) },
-			shellui.SurfaceSearch:  func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceSearch, a.findReplace.Render) },
+			shellui.SurfaceSearch:  func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceSearch, a.features.findReplace.Render) },
 			shellui.SurfaceAgent: func(c *ui.Context) {
 				a.renderPanelSurface(c, shellui.SurfaceAgent, func(c *ui.Context) { a.agentState.host.Render(c) })
 			},
@@ -85,8 +85,8 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			a.tabs.join.Paint(surface, pageInset, page, radius)
 		},
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
-		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
-		InspectorOpen:      func() bool { return a.propertiesPanel != nil && a.propertiesPanel.IsOpen() },
+		RenderInspector:    func(c *ui.Context) { a.features.properties.RenderSidebar(c) },
+		InspectorOpen:      func() bool { return a.features.properties != nil && a.features.properties.IsOpen() },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
 		PanelWidth:         func(width float32) { a.panelState.panelW = width },
 		Actions: shellui.ActionPorts{
@@ -163,7 +163,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	ui.Column(c).Width(a.panelState.panelWidth).FillHeight().Children(func() {
 		bar := c.TitleBar()
 		ui.Row(c).Height(titleBand).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
-			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
+			if a.features.settings != nil && a.features.settings.Runtime().AIEnabled {
 				a.panelIcon(c, componenticons.AI(), i18n.AiAssistant(), func() { a.selectPanel(shellui.SurfaceAgent) })
 			}
 		})
@@ -183,7 +183,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 				if menu.Item(i18n.MenuSearchWorkspace()).Chosen() {
 					a.openWorkspaceSearch()
 				}
-				if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled && menu.Item(i18n.AiAssistant()).Chosen() {
+				if a.features.settings != nil && a.features.settings.Runtime().AIEnabled && menu.Item(i18n.AiAssistant()).Chosen() {
 					a.selectPanel(shellui.SurfaceAgent)
 				}
 			})
@@ -248,7 +248,7 @@ func (a *App) panelIconWithColor(c *ui.Context, icon *ui.SVG, label string, fn f
 }
 
 func (a *App) renderWorkspaceSearch(c *ui.Context) {
-	if a == nil || a.workspaceSearch == nil {
+	if a == nil || a.features.workspaceSearch == nil {
 		return
 	}
 	searchStatus := a.workspace.vaultSnapshot.SearchStatus()
@@ -272,7 +272,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 		view.Error = a.workspace.vaultSnapshot.Search.Error
 	}
 	view.Recent = a.workspaceSearchRecentItems()
-	if availability == searchui.Ready && strings.TrimSpace(a.workspaceSearch.Query()) != "" {
+	if availability == searchui.Ready && strings.TrimSpace(a.features.workspaceSearch.Query()) != "" {
 		for _, hit := range a.workspace.vaultSnapshot.Search.Hits {
 			fullPath, err := searchui.NewVaultSearchPort(a.workspace.vault).ResolveHitPath(hit.Path)
 			if err != nil {
@@ -285,8 +285,8 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 		}
 		view.Busy = searchStatus == applicationvault.SearchBusy
 	}
-	if a.workspace.vault != nil && a.workspaceSearch.IsOpen() {
-		wait, _ := a.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
+	if a.workspace.vault != nil && a.features.workspaceSearch.IsOpen() {
+		wait, _ := a.features.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
 		if wait > 0 {
 			c.After(wait)
 		}
@@ -294,26 +294,26 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			c.After(50 * time.Millisecond)
 		}
 	}
-	a.workspaceSearch.Render(c, view, func(action searchui.Action) {
+	a.features.workspaceSearch.Render(c, view, func(action searchui.Action) {
 		port, input := searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput()
 		switch action.Kind {
 		case searchui.Dismiss:
 			if a.workspace.vault != nil {
-				_ = a.workspaceSearch.CloseSearch(port, input)
+				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			} else {
-				a.workspaceSearch.ClosePanel()
+				a.features.workspaceSearch.ClosePanel()
 			}
 		case searchui.OpenRecent:
 			if a.workspace.vault != nil {
-				_ = a.workspaceSearch.CloseSearch(port, input)
+				_ = a.features.workspaceSearch.CloseSearch(port, input)
 			}
 			a.openNoteInTab(action.Recent.Path)
 		case searchui.OpenResult:
-			outcome := a.workspaceSearch.Navigate(port, a.documents.repository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
+			outcome := a.features.workspaceSearch.Navigate(port, a.documents.repository, input, searchHit(action.Result), a.documentPath(), a.documentSnapshot().Revision, c.Now())
 			if outcome.Err != nil {
 				a.notice(outcome.Err.Error())
 			} else if outcome.Kind == searchui.OutcomeNavigate {
-				_ = a.workspaceSearch.CloseSearch(port, input)
+				_ = a.features.workspaceSearch.CloseSearch(port, input)
 				a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
 			}
 		}
@@ -352,7 +352,7 @@ func searchHit(result searchui.Result) domainsearch.Hit {
 
 func (a *App) workspaceSearchInput() searchui.InputSnapshot {
 	snapshot := a.documentSnapshot()
-	return searchui.InputSnapshot{Query: a.workspaceSearch.Query(), Literal: a.workspaceSearch.Mode() == searchui.Literal,
+	return searchui.InputSnapshot{Query: a.features.workspaceSearch.Query(), Literal: a.features.workspaceSearch.Mode() == searchui.Literal,
 		ActivePath: snapshot.Path, ActiveRevision: string(snapshot.Revision), ActiveSource: snapshot.Source}
 }
 
@@ -408,7 +408,7 @@ func (a *App) applyVaultResult(result applicationvault.Result) bool {
 		// snapshot has to reach the live editor.
 		a.configureActiveNote(0)
 	}
-	outcome := a.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
+	outcome := a.features.workspaceSearch.Complete(searchui.ResultSnapshotFromVault(result))
 	if outcome.Kind == searchui.OutcomeNavigate {
 		a.navigateIndexed(outcome.Hit.Path, outcome.Hit.Start)
 	}
@@ -448,15 +448,15 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	if a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen() && c.Shortcut(0, ui.KeyEscape) {
 		a.surfaces.navIconPicker.Close()
 	}
-	if a.propertiesPanel != nil &&
-		(a.propertiesPanel.EditingKey() != "" || a.propertiesPanel.IsSourceMode()) &&
+	if a.features.properties != nil &&
+		(a.features.properties.EditingKey() != "" || a.features.properties.IsSourceMode()) &&
 		c.Shortcut(0, ui.KeyEscape) {
 		switch {
-		case a.propertiesPanel.EditingKey() != "":
-			a.propertiesPanel.CancelEdit()
+		case a.features.properties.EditingKey() != "":
+			a.features.properties.CancelEdit()
 			a.invalidate()
-		case a.propertiesPanel.IsSourceMode():
-			a.propertiesPanel.ReturnToProperties()
+		case a.features.properties.IsSourceMode():
+			a.features.properties.ReturnToProperties()
 			a.invalidate()
 		}
 	}
@@ -555,8 +555,8 @@ func (a *App) tickSharedState(c *ui.Context) {
 
 func (a *App) hasModalKeyboardOwner() bool {
 	return a != nil && ((a.windowing.windows != nil && a.windowing.windows.HasModal()) ||
-		(a.workspaceSearch != nil && a.workspaceSearch.IsOpen()) ||
-		(a.propertiesPanel != nil && (a.propertiesPanel.EditingKey() != "" || a.propertiesPanel.IsSourceMode())) ||
+		(a.features.workspaceSearch != nil && a.features.workspaceSearch.IsOpen()) ||
+		(a.features.properties != nil && (a.features.properties.EditingKey() != "" || a.features.properties.IsSourceMode())) ||
 		(a.surfaces.navIconPicker != nil && a.surfaces.navIconPicker.IsOpen()))
 }
 
@@ -640,7 +640,7 @@ func activeInspectorTogglePlacement() shellui.InspectorTogglePlacement {
 // inspectorToggleHint is the tooltip that carries the sheet's state: the same
 // pattern as the left toggle's "Show/Hide Sidebar", not a second open marker.
 func (a *App) inspectorToggleHint() string {
-	if a.propertiesPanel != nil && a.propertiesPanel.IsOpen() {
+	if a.features.properties != nil && a.features.properties.IsOpen() {
 		return i18n.PropertyHide()
 	}
 	return i18n.PropertyShowPanel()
@@ -650,13 +650,13 @@ func (a *App) inspectorToggleHint() string {
 // host owns the open state; opening also re-projects the active document, and
 // closing leaves the feature's drafts untouched, as its own Close does.
 func (a *App) toggleInspector() {
-	if a == nil || a.propertiesPanel == nil {
+	if a == nil || a.features.properties == nil {
 		return
 	}
-	if a.propertiesPanel.IsOpen() {
-		a.propertiesPanel.Close()
+	if a.features.properties.IsOpen() {
+		a.features.properties.Close()
 	} else {
-		a.propertiesPanel.Open()
+		a.features.properties.Open()
 	}
 	a.invalidate()
 }
@@ -676,8 +676,8 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 	}
 	mode, accent := uint8(0), "red"
 	windowBlur, windowOpacity := false, float32(0.7)
-	if a.settingsPanel != nil {
-		appearance := a.settingsPanel.Runtime().Appearance
+	if a.features.settings != nil {
+		appearance := a.features.settings.Runtime().Appearance
 		mode, accent = uint8(appearance.Theme), appearance.AccentID
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
@@ -722,10 +722,10 @@ func chromeFont(font config.Font) string {
 // fontChoice is the app-wide type preference: which family and weight each
 // slot draws in. Zero values keep the shipped type.
 func (a *App) fontChoice() config.Font {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return config.Font{}
 	}
-	return a.settingsPanel.Runtime().Font
+	return a.features.settings.Runtime().Font
 }
 
 func (a *App) shellSurface() shellui.Surface {
@@ -842,10 +842,10 @@ func (a *App) editorScrollEdge(scrollY float32) (edgefade.ScrollEdge, bool) {
 }
 
 func (a *App) headerFadeEnabled() bool {
-	if a == nil || a.settingsPanel == nil {
+	if a == nil || a.features.settings == nil {
 		return false
 	}
-	return a.settingsPanel.Runtime().Appearance.HeaderFade
+	return a.features.settings.Runtime().Appearance.HeaderFade
 }
 
 func (a *App) editorSurfaceTint(c *ui.Context) ui.Color {
@@ -927,7 +927,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
 		HasNext:       a.activeHistory() != nil && a.activeHistory().CanMove(1),
 		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.statusLine.text,
-		Dirty: snapshot.Dirty, Properties: a.propertiesPanel != nil && a.propertiesPanel.Enabled(),
+		Dirty: snapshot.Dirty, Properties: a.features.properties != nil && a.features.properties.Enabled(),
 		CanExport: path != "" && !a.imageDocumentOpen() && doctypes.IsMarkdownPath(path),
 		InfoItems: items, HasFile: path != "",
 	}
@@ -957,8 +957,8 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 			a.documents.save.Save()
 		}
 	case noteeditor.HeaderOpenProperties:
-		if a.propertiesPanel != nil {
-			a.propertiesPanel.Open()
+		if a.features.properties != nil {
+			a.features.properties.Open()
 			a.invalidate()
 		}
 	case noteeditor.HeaderToggleInspector:
@@ -1064,7 +1064,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.dialogs.commandPalette != nil {
 		a.dialogs.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
-	if a.workspaceSearch != nil && (a.workspaceSearch.IsOpen() || a.workspaceSearch.Visible()) {
+	if a.features.workspaceSearch != nil && (a.features.workspaceSearch.IsOpen() || a.features.workspaceSearch.Visible()) {
 		a.renderWorkspaceSearch(c)
 	}
 	if a.dialogs.migrationHost != nil {
@@ -1076,8 +1076,8 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	if a.dialogs.documentDialogs != nil {
 		documentdialogs.Render(c, a.dialogs.documentDialogs, a.dispatchDocumentAction)
 	}
-	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
-		a.settingsPanel.RenderDialog(c)
+	if a.features.settings != nil && a.features.settings.IsOpen() {
+		a.features.settings.RenderDialog(c)
 	}
 	if a.windowing.windows != nil {
 		a.windowing.windows.Render(c, workspaceui.MainHost, hostingui.Overlay)

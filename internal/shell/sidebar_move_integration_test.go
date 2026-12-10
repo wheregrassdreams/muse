@@ -91,7 +91,7 @@ func TestSidebarMoveToMovesAFolderAndKeepsItsExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newFileTreeTestApp(t, root)
-	a.fileTreeState.SetExpanded(source, true)
+	a.features.fileTree.SetExpanded(source, true)
 
 	tt := ui.NewTester(a.renderSidebar, 320, 640)
 	tt.Frame()
@@ -108,10 +108,10 @@ func TestSidebarMoveToMovesAFolderAndKeepsItsExpansion(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(moved, "Child", "note.md")); err != nil {
 		t.Fatalf("the folder did not reach %q: %v", moved, err)
 	}
-	if !a.fileTreeState.IsExpanded(moved) {
+	if !a.features.fileTree.IsExpanded(moved) {
 		t.Fatalf("the moved folder is not expanded at %q", moved)
 	}
-	if a.fileTreeState.IsExpanded(source) {
+	if a.features.fileTree.IsExpanded(source) {
 		t.Fatalf("the expansion stayed at the old path %q", source)
 	}
 }

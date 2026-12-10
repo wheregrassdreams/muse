@@ -304,7 +304,7 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", configDir)
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(AssistantPage)
+	a.features.settings.SetPage(AssistantPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if a.aiEnabled() {

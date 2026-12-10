@@ -71,7 +71,7 @@ func frameInsetApp(t *testing.T, scene string) (*App, string) {
 		a.panelState.flatForced = true
 	}
 	if scene == "inspector-tabs-outside" {
-		a.propertiesPanel.Open()
+		a.features.properties.Open()
 	}
 	return a, root
 }

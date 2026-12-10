@@ -41,7 +41,7 @@ func TestMediaDocumentOpensAsMediaTypeAndSharesTheNoteFrame(t *testing.T) {
 	if got := a.documentTypeID(); got != "media" {
 		t.Fatalf("the open document's type = %q, want media", got)
 	}
-	if got := a.propertiesPanel.ViewModel().DocumentType; got != i18n.MediaDocumentType() {
+	if got := a.features.properties.ViewModel().DocumentType; got != i18n.MediaDocumentType() {
 		t.Fatalf("metadata type = %q, want %q", got, i18n.MediaDocumentType())
 	}
 
@@ -135,7 +135,7 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 	}
 	picture := writeImageTabPicture(t, root, "pic.png")
 	a, tt, _ := runtimeFixtureAt(t, root, notePath)
-	a.propertiesPanel.Open()
+	a.features.properties.Open()
 	// The sheet slides in the panel's own way, so the clock moves past the
 	// motion before the tree is read.
 	tt.Frame()
@@ -149,7 +149,7 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
-	model := a.propertiesPanel.ViewModel()
+	model := a.features.properties.ViewModel()
 	if !model.Media || model.Title != i18n.MediaDocumentType() {
 		t.Fatalf("media panel model = media=%v title=%q", model.Media, model.Title)
 	}
@@ -172,20 +172,20 @@ func TestMediaPropertiesShowMediaNotNoteFields(t *testing.T) {
 
 	// Switching back re-projects the same open sheet, and the panel stays
 	// open across the switch.
-	if !a.propertiesPanel.IsOpen() {
+	if !a.features.properties.IsOpen() {
 		t.Fatal("the media projection closed the properties sheet")
 	}
 	a.requestOpen(notePath)
 	for range 3 {
 		tt.Frame()
 	}
-	if !a.propertiesPanel.IsOpen() {
+	if !a.features.properties.IsOpen() {
 		t.Fatal("returning to the note closed the properties sheet")
 	}
 	if !tt.HasText(i18n.PropertyTagsFieldLabel()) {
 		t.Fatalf("the note sheet did not return; texts=%v", tt.Texts())
 	}
-	if got := a.propertiesPanel.ViewModel().Media; got {
+	if got := a.features.properties.ViewModel().Media; got {
 		t.Fatal("the note projection is still marked media")
 	}
 }

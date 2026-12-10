@@ -867,7 +867,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning the card off while it is open closes it on the next frame.
-	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: false})
+	a.features.settings.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: false})
 	tt.Frame()
 	if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
 		t.Fatalf("the card survived its setting being turned off: shown=%v tab=%q", a.tabs.preview.shown, a.tabs.preview.tabID)
@@ -887,7 +887,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning it back on brings the card back and takes the tooltip away.
-	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: true})
+	a.features.settings.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: true})
 	tt.Frame() // a live window would be invalidated by the setting
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabs.preview.shown {

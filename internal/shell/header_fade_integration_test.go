@@ -371,7 +371,7 @@ func TestHeaderFadeReduceTransparency(t *testing.T) {
 func TestHeaderFadeSetting(t *testing.T) {
 	a := New()
 	a.openSettings()
-	a.settingsPanel.SetPage(AppearancePage)
+	a.features.settings.SetPage(AppearancePage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	fadeShot(t, tt.Image(), "header-fade-setting")
@@ -405,7 +405,7 @@ func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
 	}
 	a.openSettings()
 	toggle := func(on bool) {
-		a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: on})
+		a.features.settings.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: on})
 		tt.Frame()
 		tt.Frame()
 	}

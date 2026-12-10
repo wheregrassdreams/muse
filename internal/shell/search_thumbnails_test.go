@@ -77,10 +77,10 @@ func TestSearchRowsAskTheThumbnailStoreOnlyForImages(t *testing.T) {
 	}
 	// The pane is drawn while closing too, so the view is still built during
 	// the fade; once Visible() is false nothing asks.
-	a.workspaceSearch.ClosePanel()
+	a.features.workspaceSearch.ClosePanel()
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
-	if a.workspaceSearch.Visible() {
+	if a.features.workspaceSearch.Visible() {
 		t.Fatal("the pane is still on screen after its close")
 	}
 }
