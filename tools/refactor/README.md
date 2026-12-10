@@ -18,7 +18,7 @@ the real tree in read-only diff mode.
 | tool | what it does | phase |
 |---|---|---|
 | `rename-module.sh OLD NEW` | rewrite module path in go.mod module line, replace directives, go.work, and every `"OLD/..."` import | P3 |
-| `move-pkg.sh [--pkgname N] OLD NEW` | `git mv` a package dir, rewrite import paths (incl. sub-packages and self-refs), optionally rewrite `package` clause + qualifiers, with alias preservation and collision refusal | P3/P4/P5 |
+| `move-pkg.sh [--pkgname N] OLD NEW` | `git mv` a package dir, rewrite import paths (incl. sub-packages and self-refs), optionally rewrite `package` clause + qualifiers, with alias preservation and collision refusal; supports a `PKG` + `PKG_test` directory | P3/P4/P5 |
 | `rename-ident.sh --strategy sed\|gofmt\|gopls\|gorename OLD NEW` | identifier rename, 4 strategies, dry-run default | P6 |
 | `renames-p6.tsv` | plan decision-14 rename table with measured counts and risk class | P6 |
 | `cmd/rename-driver` | gopls LSP driver: single rename or `file:line:col:newname` batch list; prints diffs or applies | P6 |
@@ -72,7 +72,7 @@ dominated by build+vet (~3 s warm, ~7 s cold), not by rewriting.
 ```
 tools/refactor/rename-ident.sh --strategy sed Quiet Muted
 tools/refactor/rename-ident.sh --apply --strategy sed --check-build Quiet Muted
-tools/refactor/rename-ident.sh --strategy gopls --find --scope native/nativeui/workbench/features/editor/render Snapshot View
+tools/refactor/rename-ident.sh --strategy gopls --find --scope internal/editor/render Snapshot View
 tools/refactor/rename-ident.sh --strategy gopls --apply --check-build --list renames.txt   # file:line:col:newname lines
 ```
 
