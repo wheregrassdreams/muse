@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/events"
 	"github.com/wheregrassdreams/tarn/internal/agent"
-	"github.com/wheregrassdreams/tarn/internal/events"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )

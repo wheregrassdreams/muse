@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
-	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/events"
 )
 
 const (

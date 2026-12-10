@@ -3,7 +3,7 @@
 package document
 
 import (
-	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/events"
 )
 
 type Saver struct {

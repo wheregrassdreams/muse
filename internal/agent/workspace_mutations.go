@@ -5,7 +5,7 @@ import (
 	"io/fs"
 
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/events"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 

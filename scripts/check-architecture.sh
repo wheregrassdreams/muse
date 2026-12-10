@@ -15,4 +15,4 @@ if [ -n "$violations" ]; then
     echo "$violations" >&2
     exit 1
 fi
-echo "architecture: ok (known public->internal exceptions: platform/workspace, document/events, frontmatter/i18n, vault/markdown-images)"
+echo "architecture: ok (known public->internal exceptions: platform/workspace, frontmatter/i18n, vault/markdown-images)"

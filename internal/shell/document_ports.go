@@ -2,8 +2,8 @@ package shell
 
 import (
 	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/events"
 	applicationdocuments "github.com/wheregrassdreams/tarn/internal/application/documents"
-	"github.com/wheregrassdreams/tarn/internal/events"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 )

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/internal/events"
+	"github.com/wheregrassdreams/tarn/events"
 )
 
 type blockingInternalSaveRepository struct {
