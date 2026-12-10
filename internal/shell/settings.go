@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/i18n"
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/config"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"

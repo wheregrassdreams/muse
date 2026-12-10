@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	icons "github.com/wheregrassdreams/tarn/internal/ui/icons"

@@ -1,6 +1,6 @@
 package commandpalette
 
-import "github.com/wheregrassdreams/tarn/internal/i18n"
+import "github.com/wheregrassdreams/tarn/i18n"
 
 const (
 	DocumentNew         CommandID = "document.new"

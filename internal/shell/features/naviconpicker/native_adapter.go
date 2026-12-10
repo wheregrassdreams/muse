@@ -3,7 +3,7 @@ package naviconpicker
 import (
 	"errors"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 )
 

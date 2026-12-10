@@ -20,7 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"

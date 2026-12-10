@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 func TestMediaDocumentOpensAsMediaTypeAndSharesTheNoteFrame(t *testing.T) {

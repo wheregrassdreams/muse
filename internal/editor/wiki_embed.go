@@ -3,7 +3,7 @@ package editor
 import (
 	"fmt"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"path/filepath"
 	"strings"
 )

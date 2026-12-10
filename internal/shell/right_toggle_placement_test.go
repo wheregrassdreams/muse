@@ -3,7 +3,7 @@ package shell
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 )
 

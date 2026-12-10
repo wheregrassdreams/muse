@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/transfer"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // capabilityValue reports whether the typed accessor agrees with the bitmask.

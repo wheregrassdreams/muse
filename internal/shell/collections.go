@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"

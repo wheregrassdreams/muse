@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // TestCollectionFaceForEveryKind pins the presentation table: every Kind has

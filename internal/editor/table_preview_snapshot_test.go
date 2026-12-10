@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 const previewTableSource = "Before.\n\n" +

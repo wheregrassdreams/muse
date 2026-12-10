@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	tabletheme "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

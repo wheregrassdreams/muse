@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // writeQueryFixture writes a vault with one query document. Alpha is the only

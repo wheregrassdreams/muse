@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"

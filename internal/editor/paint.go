@@ -10,12 +10,12 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

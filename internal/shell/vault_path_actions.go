@@ -9,9 +9,9 @@ import (
 	"github.com/egoist/mygo"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/editor/linkfmt"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )

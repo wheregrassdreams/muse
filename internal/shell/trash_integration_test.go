@@ -9,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // trashTargetRect finds the sidebar's footer target. Its accessible label is

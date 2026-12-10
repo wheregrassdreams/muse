@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func hasFormat(data transfer.Data, format transfer.Format) bool {

@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 // CanonicalKey maps accepted user spellings to the semantic property key.

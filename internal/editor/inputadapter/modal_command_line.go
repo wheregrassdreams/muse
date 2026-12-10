@@ -2,7 +2,7 @@ package inputadapter
 
 import (
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

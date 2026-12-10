@@ -13,9 +13,9 @@ import (
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"

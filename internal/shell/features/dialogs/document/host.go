@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	documentapp "github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 // MigrationSource is the detached vault snapshot used to preview a metadata

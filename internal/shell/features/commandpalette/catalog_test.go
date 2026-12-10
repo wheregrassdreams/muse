@@ -3,7 +3,7 @@ package commandpalette
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 func TestCatalogAddsAssistantOnlyWhenAvailable(t *testing.T) {

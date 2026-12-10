@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"

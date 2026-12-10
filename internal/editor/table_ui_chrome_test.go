@@ -8,8 +8,8 @@ import (
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
+	"github.com/wheregrassdreams/tarn/i18n"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 func TestCellAlignmentMenuTargetsDisplayedColumnAndKeepsTextSelection(t *testing.T) {

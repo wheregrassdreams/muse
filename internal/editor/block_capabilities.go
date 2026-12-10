@@ -8,8 +8,8 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // The editor's kinds, as the capability registry names them. They are strings

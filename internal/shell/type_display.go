@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"

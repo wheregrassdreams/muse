@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/transfer"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 
+	"github.com/wheregrassdreams/tarn/i18n"
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
 // The clipboard path: a selection is asked for its block's copyable flavours,

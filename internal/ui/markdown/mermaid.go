@@ -3,7 +3,7 @@ package markdown
 import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 // mermaidGraph is the MyGo painter adapter for the backend-neutral flowchart

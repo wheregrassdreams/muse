@@ -3,7 +3,7 @@ package markdown
 import (
 	"strings"
 
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 )
 

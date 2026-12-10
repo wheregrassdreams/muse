@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/i18n"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 

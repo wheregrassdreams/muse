@@ -2,7 +2,7 @@ package markdown
 
 import (
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 // adaptStateDiagram attaches the backend-neutral state graph to the native

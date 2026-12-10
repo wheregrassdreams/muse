@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/transfer"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 )
 
 func TestCopyImageObjectPastesAsVaultRelativeInternalEmbed(t *testing.T) {

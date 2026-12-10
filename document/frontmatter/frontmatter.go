@@ -29,7 +29,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/document/date"
 	"github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 
 	"gopkg.in/yaml.v3"
 )

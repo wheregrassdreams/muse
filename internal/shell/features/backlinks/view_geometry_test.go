@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/i18n"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"
