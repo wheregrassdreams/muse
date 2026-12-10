@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 )
 
 func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {

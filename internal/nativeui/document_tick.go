@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/document"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )
 

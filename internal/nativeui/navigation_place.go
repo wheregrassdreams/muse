@@ -3,7 +3,7 @@ package nativeui
 import (
 	"time"
 
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 

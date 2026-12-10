@@ -15,8 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/app/commandpalette"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 )
 
 // tabMoreMenu renders just the strip and returns the items its More button

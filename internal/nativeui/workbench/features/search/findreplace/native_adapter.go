@@ -2,7 +2,7 @@ package findreplace
 
 import (
 	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 )
 
 // NewEditorAdapter binds find/replace to whichever editor is active when an

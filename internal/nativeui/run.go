@@ -10,9 +10,9 @@ import (
 	documentsave "github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/internal/app/settings"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
 )
 

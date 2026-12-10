@@ -23,8 +23,8 @@ import (
 
 	"github.com/wheregrassdreams/tarn/document"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
-	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	editorui "github.com/wheregrassdreams/tarn/internal/editor"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/findreplace"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"

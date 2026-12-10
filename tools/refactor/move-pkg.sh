@@ -59,11 +59,19 @@ NEW_BASE=$(basename "$NEW_DIR")
 OLD_MP=${OLD_DIR#"$DIR"/}
 NEW_MP=${NEW_DIR#"$DIR"/}
 
-# current package clause(s) in the moved dir
-PKGS=$(grep -h '^package ' "$OLD_DIR"/*.go 2>/dev/null | sort -u | awk '{print $2}' | sort -u)
-NPKGS=$(echo "$PKGS" | wc -l)
+# current package clause(s) in the moved dir: exactly one production package
+# in the non-test files. *_test.go may declare that package or its external
+# test package PKG_test; a package-clause rename follows both.
+PROD_GO=$(find "$OLD_DIR" -maxdepth 1 -name '*.go' ! -name '*_test.go' | sort)
+PKGS=$(grep -h '^package ' $PROD_GO 2>/dev/null | awk '{print $2}' | sort -u)
+NPKGS=$(echo "$PKGS" | wc -l | tr -d ' ')
 [ "$NPKGS" = 1 ] || { echo "refusing: $OLD_DIR holds multiple packages: $PKGS" >&2; exit 2; }
 PKG=$(echo "$PKGS" | head -1)
+TESTPKGS=$(grep -h '^package ' "$OLD_DIR"/*_test.go 2>/dev/null | awk '{print $2}' | sort -u)
+for TP in $TESTPKGS; do
+  [ "$TP" = "$PKG" ] || [ "$TP" = "${PKG}_test" ] || {
+    echo "refusing: $OLD_DIR test package $TP is neither $PKG nor ${PKG}_test" >&2; exit 2; }
+done
 
 WANT_PKG=$PKG
 if [ -n "$PKGNAME" ]; then WANT_PKG=$PKGNAME; fi
@@ -127,7 +135,9 @@ for f in $(git ls-files '*go.mod' '*go.work'); do
 done
 
 if [ $DO_PKG = 1 ]; then
-  find "$NEW_DIR" -name '*.go' -exec sed -i -E "s@^package ${PKG}\$@package ${WANT_PKG}@" {} +
+  find "$NEW_DIR" -name '*.go' -exec sed -i -E \
+    -e "s@^package ${PKG}\$@package ${WANT_PKG}@" \
+    -e "s@^package ${PKG}_test\$@package ${WANT_PKG}_test@" {} +
   if [ -n "$REF_APPLY" ]; then
     # rewrite qualifiers X. -> WANT. except in files that import OLD_DIR with an alias
     for f in $REF_APPLY; do

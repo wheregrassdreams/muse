@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
+	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

@@ -13,8 +13,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
-	editorui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
+	editorui "github.com/wheregrassdreams/tarn/internal/editor"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/workspace"

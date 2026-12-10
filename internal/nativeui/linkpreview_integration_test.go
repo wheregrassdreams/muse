@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
-	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
+	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
