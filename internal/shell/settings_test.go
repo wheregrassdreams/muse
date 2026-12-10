@@ -53,7 +53,7 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 	if restarted.accentID() != "blue" || restarted.themeMode() != themeDark || !restarted.aiEnabled() {
 		t.Fatal("settings overwrote one another")
 	}
-	restarted.settingsPanel.Dispatch(Action{Kind: AccentChanged, AccentID: "unknown"})
+	restarted.features.settings.Dispatch(Action{Kind: AccentChanged, AccentID: "unknown"})
 	if restarted.accentID() != "red" {
 		t.Fatal("invalid saved accent should fall back to red")
 	}

@@ -182,11 +182,11 @@ func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
 	setDocumentPathForTest(b, a.documentPath())
 	b.loadDoc(src)
 	properties := document.InspectProperties(b.noteEditor().Source()).Properties
-	if !b.propertiesPanel.Preference("tags").Hidden {
+	if !b.features.properties.Preference("tags").Hidden {
 		t.Fatal("hidden preference not restored on document open")
 	}
 	preferences := make(map[string]document.PropertyPreference)
-	for key, preference := range b.propertiesPanel.Preferences() {
+	for key, preference := range b.features.properties.Preferences() {
 		preferences[key] = document.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
 	projection := document.ProjectProperties(properties, preferences)
