@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
+	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
 )
 
 // paneFrame is one build of the first window while an overview is on screen:

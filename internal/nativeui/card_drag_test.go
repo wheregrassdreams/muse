@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfilesapp "github.com/wheregrassdreams/tarn/vault/files"
 )

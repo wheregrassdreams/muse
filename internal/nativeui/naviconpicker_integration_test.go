@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
+	"github.com/wheregrassdreams/tarn/internal/app/naviconpicker"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 )
 

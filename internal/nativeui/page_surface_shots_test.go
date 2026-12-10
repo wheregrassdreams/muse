@@ -24,7 +24,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
+	"github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

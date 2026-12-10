@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 )

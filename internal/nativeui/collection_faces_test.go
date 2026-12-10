@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	library "github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
 )
 
 // TestCollectionFaceForEveryKind pins the presentation table: every Kind has

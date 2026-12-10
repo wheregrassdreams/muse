@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
+	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 )
 
 func TestSettingsDialog(t *testing.T) {

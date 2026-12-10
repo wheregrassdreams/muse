@@ -8,12 +8,12 @@ import (
 
 	"github.com/egoist/mygo"
 	documentsave "github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/app/settings"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/surface"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 )
 
 // Run is the native executable's compatibility entry. Runtime lifecycle and

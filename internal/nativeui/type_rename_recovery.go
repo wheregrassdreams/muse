@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
+	library "github.com/wheregrassdreams/tarn/internal/app/library"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	migration "github.com/wheregrassdreams/tarn/vault/migration"
 )

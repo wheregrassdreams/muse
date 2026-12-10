@@ -51,7 +51,7 @@ func (r quickOpenTestReconciler) Reconcile(ctx context.Context, root string, cur
 }
 
 func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "testdata", "vault-fixture"))
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", "testdata", "vault-fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}

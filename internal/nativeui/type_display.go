@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	library "github.com/wheregrassdreams/tarn/internal/app/library"
+	naviconpicker "github.com/wheregrassdreams/tarn/internal/app/naviconpicker"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	library "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
-	naviconpicker "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/naviconpicker"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 )

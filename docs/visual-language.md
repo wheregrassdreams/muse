@@ -106,13 +106,13 @@ popover).
 both shadows), `internal/app/shell/app_layout.go:renderCanvas`
 (editor card, radius 10), `internal/ui/preview/peek/view.go:surface`
 (every paper card; `theme.DressCard(...).Clip()`), `internal/ui/preview/peek/card.go:GridSurface`
-(radius 14), `native/nativeui/workbench/features/vaulthome/view.go:noteCard`
-(grid), `native/nativeui/workbench/features/vaulthome/view.go:noteRow` (list,
+(radius 14), `internal/app/vaulthome/view.go:noteCard`
+(grid), `internal/app/vaulthome/view.go:noteRow` (list,
 radius 12).
 
 **Divergence** —
 
-- **The hover popover is not this paper.** `native/nativeui/workbench/features/linkpreview/view.go:Render`
+- **The hover popover is not this paper.** `internal/app/linkpreview/view.go:Render`
   builds its own box: radius 14, `theme.Paper`, but `theme.PaperBorder`
   (7 % / 9 %, i.e. *louder* than the card's 5 %), and a single
   `(0, 12, 30, -6)` shadow at 22 % instead of the two-shadow dress. The card it
@@ -227,9 +227,9 @@ card, a home chip);
 `native/nativeui/workbench/features/editor/block_drag.go:blockSelected`;
 `internal/app/sidebar/view.go:navRow`, `treeRow`,
 `typeRenameRow`, `hoverFill`;
-`native/nativeui/workbench/features/quickopen/view.go:Render`;
-`native/nativeui/workbench/features/commandpalette/view.go:Render`;
-`native/nativeui/workbench/features/backlinks/view.go:row`, `context` (the band
+`internal/app/quickopen/view.go:Render`;
+`internal/app/commandpalette/view.go:Render`;
+`internal/app/backlinks/view.go:row`, `context` (the band
 on the linked line — the accent at 14 % / 20 %, not a selection);
 `native/nativeui/workbench/features/search/workspace/view.go:renderResultRow`.
 Guards: `quickopen:TestSelectedRowWearsTheRowToken`,
@@ -275,7 +275,7 @@ translucent fill.
 **Where** — `native/theme/chrome.go:RowHover`, `rowHoverFade` (the weight);
 `internal/app/sidebar/view.go:hoverFill` and its callers
 `brandRow`, `iconButton`, `navRow`, `treeRow`, `eyebrow`;
-`native/nativeui/workbench/features/quickopen/view.go:Render`,
+`internal/app/quickopen/view.go:Render`,
 `commandpalette/view.go:Render`, `backlinks/view.go:row`,
 `search/workspace/view.go:renderResultRow` (the lists);
 `internal/app/shell/app_layout.go:applyTheme`
@@ -372,11 +372,11 @@ through the editor's `Edge` hook);
 cards, `Tint: theme.Paper`, `KeepOut: fadeBarBand`);
 `native/nativeui/workbench/features/editor/blocks/table/tableui.go:OverflowFade`
 (a wide table's columns, reach 16, tinted over the page);
-`native/nativeui/workbench/features/outline/view.go:render` and
+`internal/app/outline/view.go:render` and
 `features/search/findreplace/view.go:Render` (`AttachEdge`, `SmallReach`: lists
 inside the sidebar panel, which is the window material when the shell is
 translucent);
-`native/nativeui/workbench/features/backlinks/view.go:Render` and
+`internal/app/backlinks/view.go:Render` and
 `features/search/workspace/view.go:renderBody`/`renderList` (`Attach`,
 `SmallReach`, the sheet's own `theme.Paper` fill);
 
@@ -717,10 +717,10 @@ beside a row (that is quiet ink, §10), not for a toolbar label.
   tracking. The eyebrow's quietness is carried by size, weight and ink only.
 
 **Where** — `internal/app/sidebar/view.go:eyebrow`,
-`eyebrowButton`, `eyebrowHeight`; `native/nativeui/workbench/features/backlinks/view.go:eyebrow`
+`eyebrowButton`, `eyebrowHeight`; `internal/app/backlinks/view.go:eyebrow`
 and `context` (the source label); `internal/ui/preview/peek/view.go:contentElement`
 (the popover's context line); `internal/ui/preview/peek/card.go:metaSize`,
-`ramp`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`.
+`ramp`; `internal/app/linkpreview/view.go:popoverRamp`.
 
 **Divergence** —
 
@@ -778,8 +778,8 @@ or diagram labels, which carry their own scales.
 by `internal/ui/markdown/typography.go:HeadingSize`;
 `internal/ui/markdown/metrics.go:CardHeadings`,
 `PreviewMetrics.HeadingSize`; `internal/ui/preview/peek/card.go:ramp`,
-`titleSize`, `bodyFontSize`, `metaSize`; `native/nativeui/workbench/features/linkpreview/view.go:popoverRamp`
-and its `popover*Ratio` constants; `native/nativeui/workbench/features/vaulthome/view.go:noteRow`.
+`titleSize`, `bodyFontSize`, `metaSize`; `internal/app/linkpreview/view.go:popoverRamp`
+and its `popover*Ratio` constants; `internal/app/vaulthome/view.go:noteRow`.
 
 **Divergence** —
 
@@ -830,8 +830,8 @@ them moves the scrollbar whenever someone wants more air.
 `contentPadRatio`, `ContentPaddingFor`, `pads`, `Inset`, `viewportInset`;
 `internal/ui/preview/peek/view.go`: `contentElement`,
 `contentPads`, the `ScrollbarInsets` call;
-`native/nativeui/workbench/features/linkpreview/view.go`: `popoverReadPadX/Y`;
-`native/nativeui/workbench/features/vaulthome/view.go:cardPadding`.
+`internal/app/linkpreview/view.go`: `popoverReadPadX/Y`;
+`internal/app/vaulthome/view.go:cardPadding`.
 
 **Divergence** —
 
@@ -1082,7 +1082,7 @@ drag follows the pointer 1:1), not for scroll inertia, not for the caret's blink
 `vimBlockExitDuration`, `easeOutCubic`); `native/nativeui/workbench/features/editor/virtual_view.go`
 (`revealDuration`); `internal/ui/widgets/grip/grip.go`
 (`InkMotion`, `BarMotion`); `internal/ui/drag/dnd/reflow.go`
-(`reflowDuration`); `native/nativeui/workbench/features/vaulthome/grid.go`
+(`reflowDuration`); `internal/app/vaulthome/grid.go`
 (`gridMoveDuration`).
 
 **Divergence** —
@@ -1132,7 +1132,7 @@ live agent stream whose shape is unknown.
 **Where** — `internal/ui/preview/peek/view.go:textSkeleton`
 and its call in `contentElement`; `internal/ui/preview/peek/card.go:preparing`;
 `internal/ui/markdown/view.go:drawImageSkeleton` and its
-call site in the image block; `native/nativeui/workbench/features/linkpreview/view.go:markdownPreviewModel`
+call site in the image block; `internal/app/linkpreview/view.go:markdownPreviewModel`
 (`Preparing: model.Document == nil`).
 
 **Divergence** —
@@ -1264,7 +1264,7 @@ do not move with the text.
 `native/nativeui/workbench/features/editor/anchor_host.go:RangeRect` (document
 range → window rect through the current layout, false when off screen);
 `native/nativeui/app.go:resolvePreviewAnchor` (the note owns the offsets);
-`native/nativeui/workbench/features/linkpreview/overlay.go:RenderActive`
+`internal/app/linkpreview/overlay.go:RenderActive`
 (dismisses on a false resolution);
 `native/nativeui/workbench/features/editor/virtual_view.go:imageActionsView`,
 `tableSourceActionsView` (document box + this frame's scroll, every frame).

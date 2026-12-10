@@ -3,8 +3,8 @@ package nativeui
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/library"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/vaulthome"
+	"github.com/wheregrassdreams/tarn/internal/app/library"
+	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
 )
 
 // overviewApp is a bare application with a fixed library projection: enough

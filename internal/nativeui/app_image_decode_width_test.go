@@ -3,7 +3,7 @@ package nativeui
 import (
 	"testing"
 
-	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 )
 

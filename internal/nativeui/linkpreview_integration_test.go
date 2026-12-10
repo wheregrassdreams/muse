@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
 	inlineui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/editor/blocks/inline"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 

@@ -17,8 +17,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	agentui "github.com/wheregrassdreams/tarn/internal/app/agent"
 	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
-	agentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/agent"
 	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )

@@ -26,9 +26,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
-	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"

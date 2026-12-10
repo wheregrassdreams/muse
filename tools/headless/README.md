@@ -28,11 +28,11 @@ On **NixOS** (such as this WSL2 NixOS 25.11 host), there is no global `/usr/lib`
 sh tools/headless/test.sh
 
 # Specific packages or go test flags
-sh tools/headless/test.sh -count=1 ./nativeui/workbench/features/sidebar
+sh tools/headless/test.sh -count=1 ./internal/app/sidebar
 sh tools/headless/test.sh -v -run TestHeaderFade ./nativeui
 
 # Print resolved MOD_DIR / LD_LIBRARY_PATH / FONTCONFIG_PATH to stderr
-HEADLESS_VERBOSE=1 sh tools/headless/test.sh ./nativeui/workbench/features/sidebar
+HEADLESS_VERBOSE=1 sh tools/headless/test.sh ./internal/app/sidebar
 ```
 
 `test.sh` automatically supports both the pre-P3 (`native/go.mod`) and post-P3 (repo-root `go.mod`) module layouts.

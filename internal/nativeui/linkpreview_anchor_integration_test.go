@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	linkpreview "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/linkpreview"
 )
 
 // The popover's own size, as the preview places it. The type rule lives with

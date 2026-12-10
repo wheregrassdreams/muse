@@ -2,8 +2,8 @@ package nativeui
 
 import (
 	"github.com/egoist/mygo/ui"
+	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	settingsui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/settings"
 	"os"
 	"path/filepath"
 	"testing"
