@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	imagedocumentui "github.com/wheregrassdreams/tarn/internal/app/imagedocument"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	imagedocumentui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/imagedocument"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/workspace"

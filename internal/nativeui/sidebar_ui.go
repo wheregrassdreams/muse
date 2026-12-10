@@ -9,10 +9,10 @@ import (
 
 	documentsave "github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/internal/app/explorer"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/vault/files"
 )

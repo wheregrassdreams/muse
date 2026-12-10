@@ -7,9 +7,9 @@ package imagedocument
 import (
 	"github.com/egoist/mygo/ui"
 
+	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/pageshell"

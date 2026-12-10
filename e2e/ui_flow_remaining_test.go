@@ -17,8 +17,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	findreplaceui "github.com/wheregrassdreams/tarn/internal/app/search/findreplace"
 	"github.com/wheregrassdreams/tarn/internal/nativeui"
-	findreplaceui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/findreplace"
 )
 
 func e2eWorkspace(t *testing.T) (string, string) {

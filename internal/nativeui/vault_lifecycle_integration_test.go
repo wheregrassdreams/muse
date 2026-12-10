@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
+	explorer "github.com/wheregrassdreams/tarn/internal/app/explorer"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 )

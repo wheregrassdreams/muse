@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {

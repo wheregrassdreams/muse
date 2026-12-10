@@ -231,7 +231,7 @@ card, a home chip);
 `internal/app/commandpalette/view.go:Render`;
 `internal/app/backlinks/view.go:row`, `context` (the band
 on the linked line — the accent at 14 % / 20 %, not a selection);
-`native/nativeui/workbench/features/search/workspace/view.go:renderResultRow`.
+`internal/app/search/workspace/view.go:renderResultRow`.
 Guards: `quickopen:TestSelectedRowWearsTheRowToken`,
 `commandpalette:TestSelectedCommandWearsTheRowToken`,
 `backlinks:TestSelectedBacklinkWearsTheRowToken`,
@@ -363,7 +363,7 @@ with input.
 shared owner);
 `internal/app/sidebar/view.go:Render` (`ScrollEdge`,
 reach 14, applied to the scroll body);
-`native/nativeui/workbench/features/tabs/view.go:Render` (the strip's sides,
+`internal/app/tabs/view.go:Render` (the strip's sides,
 `Edges{Left, Right}`, reach 10);
 `native/nativeui/nativeui/view.go:App.editorEdge` (the editor's top strip,
 `Treatment: Blur`, header 44, reach 20 at `FadeReach`, keep-out 12, applied
@@ -941,7 +941,7 @@ not for a card (it lifts, §1), not for a row that is selected (§3).
 
 **Where** — `internal/app/sidebar/view.go:brandRow`
 (`brandPillH`, `brandPillPadH`), `navRow`, `treeRow`, `eyebrow`;
-`native/nativeui/workbench/features/tabs/view.go:tabView` (`tabHeight`,
+`internal/app/tabs/view.go:tabView` (`tabHeight`,
 `tabRadius`).
 
 **Divergence** —
@@ -1277,7 +1277,7 @@ re-hover after a scroll, a different link after a scroll),
 **Divergence** —
 
 - **The explorer's file-tree image preview still takes a rect.**
-  `native/nativeui/workbench/features/explorer/filetree/image_preview.go:
+  `internal/app/explorer/filetree/image_preview.go:
   RenderImagePreview` takes `ImagePreview.Anchor ui.Rect`, so a caller can hand
   it a stale one by construction. Nothing calls it today; the type is the work
   left, not a live bug.
@@ -1365,7 +1365,7 @@ nothing shows at all while a card is disabled.
 
 **Where** — `native/nativeui/tabs_preview.go` (dwell, slide, live-pane read,
 setting); `native/nativeui/tabs_preview_page.go` (mat, miniature, page cache);
-`native/nativeui/tabs_ui.go` and `workbench/features/tabs/view.go:HideTooltip`;
+`native/nativeui/tabs_ui.go` and `internal/app/tabs/view.go:HideTooltip`;
 settings: `config/settings.go:Preferences.TabPreviewCard`,
 `workbench/features/settings/view.go`, `native_adapter.go`.
 
@@ -1461,7 +1461,7 @@ speed jumps at the retarget; the spring's retarget writes only the target.
 **Where** — `internal/ui/motion/motion.go` (tokens,
 `Spring`, `Vec2Spring`, `RectSpring`) and `tween.go` (`Tween`);
 `native/nativeui/tabs_preview.go:slideTabPreview`;
-`workbench/features/tabs/motion.go:reveal` and `settle`;
+`internal/app/tabs/motion.go:reveal` and `settle`;
 `internal/ui/drag/dnd/reflow.go:Slide` (the reflow tween);
 `workbench/features/editor/navigationrail/view.go:Draw`. Tests:
 `ui/motion/spring_test.go` (the table above, retarget, 60/120 Hz,

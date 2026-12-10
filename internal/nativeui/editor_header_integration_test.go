@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 func TestEditorHeaderPropertiesAvailability(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/document"
 )
 
 type ExportFormat = documentdialogs.ExportFormat

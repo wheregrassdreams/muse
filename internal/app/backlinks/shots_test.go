@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/app/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
 	"github.com/wheregrassdreams/tarn/vault/links"

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	searchui "github.com/wheregrassdreams/tarn/internal/app/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
-	searchui "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"

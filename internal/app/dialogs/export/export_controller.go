@@ -6,7 +6,7 @@ package exportdialogs
 import (
 	"github.com/egoist/mygo/ui"
 
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/document"
 )
 
 // ExportAction is the user's request to export the current document. The

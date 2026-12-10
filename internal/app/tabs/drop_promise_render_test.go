@@ -15,7 +15,7 @@ import (
 // logs the order each place promises. It is opt-in so a normal test run paints
 // nothing on disk.
 //
-//	TAB_ORDER_SHOTS=1 go test ./nativeui/workbench/features/tabs -run RenderDropPromise
+//	TAB_ORDER_SHOTS=1 go test ./internal/app/tabs -run RenderDropPromise
 func TestRenderDropPromiseFrames(t *testing.T) {
 	if os.Getenv("TAB_ORDER_SHOTS") == "" {
 		t.Skip("set TAB_ORDER_SHOTS=1 to write the frames")

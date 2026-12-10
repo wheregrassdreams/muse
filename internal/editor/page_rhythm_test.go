@@ -6,37 +6,43 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 )
 
 // testChromeInset stands in for the app's editorHeaderH: the strip of window
 // chrome the note scrolls under.
 const testChromeInset float32 = 44
 
-// pageRhythm is a note with the workbench's real metadata row above it.
+// testMetadataRowHeight mirrors the properties row above a note. The fixture
+// below only needs its height (properties' own tests pin the row's contents);
+// importing the properties host here would point the editor's tests back into
+// the app layer.
+const testMetadataRowHeight float32 = 24
+
+// pageRhythm is a note with the workbench's metadata row above it.
 type pageRhythm struct {
 	h   *harness
 	row ui.Rect
 }
 
-// newPageRhythm runs a note in a frame with a document header drawn by the
-// properties host. An empty model draws no row at all.
-func newPageRhythm(t *testing.T, src string, model propertypanel.ViewModel) *pageRhythm {
+// newPageRhythm runs a note in a frame with a metadata row header. Without
+// metadata the header draws no row at all, exactly as the properties host
+// does for a note with no type, backlinks or summary.
+func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
 	t.Helper()
-	host := propertypanel.NewHost(propertypanel.Ports{
-		Project: func(map[string]propertypanel.FieldPreference) propertypanel.Projection {
-			return propertypanel.Projection{Markdown: true, Model: model}
-		},
-	})
 	h := newHarness(t, src)
 	var headerRow ui.Handle
 	var row ui.Rect
 	opts := h.e.Options()
 	opts.TopInset = testChromeInset
-	opts.HeaderHeight = propertypanel.MetadataRowHeight
+	opts.HeaderHeight = testMetadataRowHeight
 	opts.Header = func(c *ui.Context) {
 		row = headerRow.Bounds(c)
-		ui.Column(c).Bind(&headerRow).Children(func() { host.RenderSummary(c) })
+		ui.Column(c).Bind(&headerRow).Children(func() {
+			if !withMetadata {
+				return
+			}
+			ui.Row(c).Height(testMetadataRowHeight).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center)
+		})
 	}
 	h.e.SetOptions(opts)
 	for i := 0; i < 3; i++ {
@@ -82,16 +88,12 @@ func (p *pageRhythm) leafWhere(match func(*leaf) bool) *leaf {
 // TestPageStartsAtTheInset: the page's first ink, the metadata row, sits the
 // page inset below the chrome it scrolls under — not a fifth of a window.
 func TestPageStartsAtTheInset(t *testing.T) {
-	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", propertypanel.ViewModel{
-		DocumentType:  "note",
-		BacklinkCount: 2,
-		Summary:       []propertypanel.Field{{Key: "status", Label: "Status", DisplayValue: "Draft", Editable: true}},
-	})
+	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", true)
 	if got := p.rowTop() - p.pageInsetTop(); math.Abs(float64(got)) > 2 {
 		t.Fatalf("metadata row starts %.1f DIP from the page inset, want within 2 (row top %.1f, inset %.1f)", got, p.rowTop(), p.pageInsetTop())
 	}
-	if p.row.H != propertypanel.MetadataRowHeight {
-		t.Fatalf("metadata row is %.1f high, want %v", p.row.H, propertypanel.MetadataRowHeight)
+	if p.row.H != testMetadataRowHeight {
+		t.Fatalf("metadata row is %.1f high, want %v", p.row.H, testMetadataRowHeight)
 	}
 }
 
@@ -99,11 +101,7 @@ func TestPageStartsAtTheInset(t *testing.T) {
 // the title starts metadataToTitle below the row, the body titleToBody below
 // the title, with the title's own top margin dropped.
 func TestPageRhythm(t *testing.T) {
-	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", propertypanel.ViewModel{
-		DocumentType:  "note",
-		BacklinkCount: 2,
-		Summary:       []propertypanel.Field{{Key: "status", Label: "Status", DisplayValue: "Draft", Editable: true}},
-	})
+	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", true)
 	title, body := p.title(), p.body()
 	if title == nil || body == nil {
 		t.Fatalf("the fixture has no title or body: %d leaves", len(p.h.e.leaves))
@@ -122,7 +120,7 @@ func TestPageRhythm(t *testing.T) {
 // TestPageWithoutMetadataStartsAtTheInset: a note with no type, backlinks or
 // summary shows no row and starts with its title at the same page inset.
 func TestPageWithoutMetadataStartsAtTheInset(t *testing.T) {
-	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", propertypanel.ViewModel{})
+	p := newPageRhythm(t, "# The title\n\nBody paragraph here.\n", false)
 	if p.row.H != 0 {
 		t.Fatalf("an empty metadata model drew a %.1f high row", p.row.H)
 	}
@@ -142,7 +140,7 @@ func TestDeepScrollKeepsThePageRhythm(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		src += "A paragraph that gives the page room to scroll.\n\n"
 	}
-	p := newPageRhythm(t, src, propertypanel.ViewModel{DocumentType: "note", BacklinkCount: 2})
+	p := newPageRhythm(t, src, true)
 	title, body := p.title(), p.body()
 	titleY, bodyY := title.y, body.y
 	rowBottom := p.rowBottom()

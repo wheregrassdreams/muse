@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	explorer "github.com/wheregrassdreams/tarn/internal/app/explorer"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	explorer "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/explorer"
 	"github.com/wheregrassdreams/tarn/platform"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 	"strings"

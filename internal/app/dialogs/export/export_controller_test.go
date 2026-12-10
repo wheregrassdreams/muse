@@ -3,7 +3,7 @@ package exportdialogs
 import (
 	"testing"
 
-	documentdialogs "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/dialogs/document"
+	documentdialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/document"
 )
 
 func TestExportControllerDispatchesSelectedFormat(t *testing.T) {

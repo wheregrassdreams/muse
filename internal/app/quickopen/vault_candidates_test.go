@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	workspaceSearch "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/search/workspace"
+	workspaceSearch "github.com/wheregrassdreams/tarn/internal/app/search/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 	"github.com/wheregrassdreams/tarn/search"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"

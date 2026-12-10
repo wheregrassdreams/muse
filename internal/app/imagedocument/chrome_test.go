@@ -16,8 +16,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/nativeui/workbench/features/properties"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
