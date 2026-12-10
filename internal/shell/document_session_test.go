@@ -153,7 +153,7 @@ func TestTryMergeExternalChangesSavesNonOverlappingEdits(t *testing.T) {
 	if err := os.WriteFile(path, []byte(external), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
 	outcome, err := a.documentWorkflows().TryMergeExternalChanges()
 	if err != nil || outcome != document.MergeSaved {
 		t.Fatal("non-overlapping edits were not merged")
@@ -196,7 +196,7 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 	if err := os.WriteFile(path, []byte(external), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
 	if outcome, err := a.documentWorkflows().TryMergeExternalChanges(); err == nil || outcome == document.MergeSaved {
 		t.Fatal("merge unexpectedly overwrote a concurrent disk change")
 	}
@@ -205,8 +205,8 @@ func TestTryMergeExternalChangesPreservesDirtyBufferWhenDiskChangesAgain(t *test
 		t.Fatal(err)
 	}
 	buffer := a.documentSource()
-	if string(disk) != repository.source || !strings.Contains(buffer, "local line one") || !strings.Contains(buffer, "external line three") || !a.noteEditor().Snapshot().Dirty || !a.documentDialogs.IsConflictOpen() {
-		t.Fatalf("concurrent conflict lost data: disk=%q buffer=%q dirty=%v conflict=%v", disk, buffer, a.noteEditor().Snapshot().Dirty, a.documentDialogs.IsConflictOpen())
+	if string(disk) != repository.source || !strings.Contains(buffer, "local line one") || !strings.Contains(buffer, "external line three") || !a.noteEditor().Snapshot().Dirty || !a.dialogs.documentDialogs.IsConflictOpen() {
+		t.Fatalf("concurrent conflict lost data: disk=%q buffer=%q dirty=%v conflict=%v", disk, buffer, a.noteEditor().Snapshot().Dirty, a.dialogs.documentDialogs.IsConflictOpen())
 	}
 	if state := a.noteEditor().PersistenceState(); state.Revision != document.RevisionOf(external) || state.BaseSource != external {
 		t.Fatalf("merge race did not retain the last observed disk baseline: %#v", state)
@@ -436,7 +436,7 @@ func TestAutosaveDoesNotOverwriteExternalChange(t *testing.T) {
 	if err != nil || !hasDocumentBody(draft.Text, "my unsaved edits") {
 		t.Fatalf("recovery %v %v", draft, err)
 	}
-	a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	a.save()
 	data, _ = os.ReadFile(path)
 	if string(data) != "external content" {
@@ -484,7 +484,7 @@ func TestExternalReconciliationReadsRepositoryAcrossIndexGap(t *testing.T) {
 	if got := a.documentSource(); got != externalSource {
 		t.Fatalf("active buffer after repository reconciliation = %q, want %q", got, externalSource)
 	}
-	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
+	if a.noteEditor().PersistenceState().ConflictPath != "" || a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatalf("existing file was reported as missing: state=%+v", a.noteEditor().PersistenceState())
 	}
 }
@@ -648,10 +648,10 @@ func TestHistoryRestoreDoesNotOverwriteOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.documentDialogs.OpenHistory(path, historyEntries)
+	a.dialogs.documentDialogs.OpenHistory(path, historyEntries)
 	tt.Frame()
 	runtimeShot(t, tt, "document-history")
-	history := a.documentDialogs.HistoryEntries()
+	history := a.dialogs.documentDialogs.HistoryEntries()
 	if len(history) == 0 {
 		t.Fatal("history list is empty")
 	}
@@ -745,7 +745,7 @@ func TestBacklinkUIAndExternalDeletion(t *testing.T) {
 	if a.noteEditor().PersistenceState().ConflictPath != path {
 		t.Fatalf("external deletion was not surfaced: conflict=%q current=%q vault=%+v", a.noteEditor().PersistenceState().ConflictPath, a.documentPath(), a.vault.Snapshot())
 	}
-	a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	if err := a.noteEditor().ReplaceUser("keep after deletion"); err != nil {
 		t.Fatal(err)
 	}

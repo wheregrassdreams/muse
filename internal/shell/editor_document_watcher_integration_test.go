@@ -90,7 +90,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		indexed, ok := a.vault.Document("note.md")
 		return ok && indexed.Source == inFlight && a.vaultSnapshot.IndexRevision != beforeIndexRevision
 	})
-	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
+	if a.noteEditor().PersistenceState().ConflictPath != "" || a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatalf("Muse's in-flight save was surfaced as an external conflict: state=%+v", a.noteEditor().PersistenceState())
 	}
 	if a.statusLine.text != "sentinel" {
@@ -111,7 +111,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 		state := a.noteEditor().PersistenceState()
 		return !state.IsSaving() && !state.IsDeferring() && state.Revision == event.Revision && a.noteEditor().Source() == "second internal edit" && a.documentDirty()
 	})
-	if a.noteEditor().PersistenceState().ConflictPath != "" || a.documentDialogs.IsConflictOpen() {
+	if a.noteEditor().PersistenceState().ConflictPath != "" || a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatalf("completion of internal save opened a conflict: state=%+v", a.noteEditor().PersistenceState())
 	}
 }

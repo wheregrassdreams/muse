@@ -968,27 +968,27 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 			mygo.Shell.ShowItemInFolder(path)
 		}
 	case noteeditor.HeaderExportMarkdown:
-		if a.exportHost != nil {
-			a.exportHost.Select(dialogsui.ExportMarkdown)
+		if a.dialogs.exportHost != nil {
+			a.dialogs.exportHost.Select(dialogsui.ExportMarkdown)
 		}
 	case noteeditor.HeaderExportHTML:
-		if a.exportHost != nil {
-			a.exportHost.Select(dialogsui.ExportHTML)
+		if a.dialogs.exportHost != nil {
+			a.dialogs.exportHost.Select(dialogsui.ExportHTML)
 		}
 	case noteeditor.HeaderExportPDF:
-		if a.exportHost != nil {
-			a.exportHost.Select(dialogsui.ExportPDF)
+		if a.dialogs.exportHost != nil {
+			a.dialogs.exportHost.Select(dialogsui.ExportPDF)
 		}
 	case noteeditor.HeaderOpenHistory:
 		if commands := a.noteEditor(); commands != nil {
 			if entries, err := commands.ListHistory(a.documentPath()); err == nil {
-				a.documentDialogs.OpenHistory(a.documentPath(), entries)
+				a.dialogs.documentDialogs.OpenHistory(a.documentPath(), entries)
 			}
 		}
 	case noteeditor.HeaderOpenRecovery:
 		if commands := a.noteEditor(); commands != nil {
 			if drafts, err := commands.ListDrafts(); err == nil {
-				a.documentDialogs.OpenRecovery(drafts)
+				a.dialogs.documentDialogs.OpenRecovery(drafts)
 			}
 		}
 	case noteeditor.HeaderOpenBacklinks:
@@ -1007,10 +1007,10 @@ func (a *App) dispatchEditorHeader(action noteeditor.HeaderAction) {
 }
 
 func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
-	if a == nil || a.documentDialogs == nil {
+	if a == nil || a.dialogs.documentDialogs == nil {
 		return
 	}
-	a.documentDialogs.Apply(action)
+	a.dialogs.documentDialogs.Apply(action)
 	workflow := a.documentWorkflows()
 	var err error
 	closeConflict := false
@@ -1018,7 +1018,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 	case documentdialogs.RestoreDraft:
 		err = workflow.RestoreDraft(action.Key)
 	case documentdialogs.RestoreHistory:
-		err = workflow.RestoreHistory(a.documentDialogs.HistoryPath(), action.ID)
+		err = workflow.RestoreHistory(a.dialogs.documentDialogs.HistoryPath(), action.ID)
 	case documentdialogs.TryMerge:
 		_, err = workflow.TryMergeExternalChanges()
 		closeConflict = err == nil
@@ -1046,7 +1046,7 @@ func (a *App) dispatchDocumentAction(action documentdialogs.Action) {
 		}
 	}
 	if closeConflict {
-		a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
+		a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	}
 	a.invalidate()
 }
@@ -1061,20 +1061,20 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	// The overlay pass draws against the frame's own pane: a preview left over
 	// from a note canvas anchors inside the pane that is on screen now.
 	a.panelState.overlayPane = pane
-	if a.commandPalette != nil {
-		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
+	if a.dialogs.commandPalette != nil {
+		a.dialogs.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
 	if a.workspaceSearch != nil && (a.workspaceSearch.IsOpen() || a.workspaceSearch.Visible()) {
 		a.renderWorkspaceSearch(c)
 	}
-	if a.migrationHost != nil {
-		a.migrationHost.Render(c)
+	if a.dialogs.migrationHost != nil {
+		a.dialogs.migrationHost.Render(c)
 	}
 	if a.renameState.everywhere != nil && a.renameState.everywhere.open {
 		sidebar.RenderTypeRenameEverywhere(c, a.typeRenameModel(), a.dispatchTypeRenameEverywhere)
 	}
-	if a.documentDialogs != nil {
-		documentdialogs.Render(c, a.documentDialogs, a.dispatchDocumentAction)
+	if a.dialogs.documentDialogs != nil {
+		documentdialogs.Render(c, a.dialogs.documentDialogs, a.dispatchDocumentAction)
 	}
 	if a.settingsPanel != nil && a.settingsPanel.IsOpen() {
 		a.settingsPanel.RenderDialog(c)

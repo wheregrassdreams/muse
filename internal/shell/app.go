@@ -109,10 +109,7 @@ type App struct {
 	openExternal        func(string) error
 	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
 	workspaceRestorer   *workspace.Restorer
-	documentDialogs     *documentdialogs.Handle
-	migrationHost       *documentdialogs.MigrationHost
-	exportMenu          *dialogsui.ExportController
-	exportHost          *dialogsui.ExportHost
+	dialogs dialogState
 	vault               *applicationvault.Session
 	vaultSnapshot       applicationvault.Snapshot
 	pendingLinks        bool
@@ -173,8 +170,6 @@ type App struct {
 	renameState renameState
 
 	// commandpalette owns its transient query, selection, and open state.
-	commandPalette *commandpalette.Host
-	fileDialogs    *filedialogs.Host
 
 	// placeRepository persists each vault's note places; placeRoot is the
 	// vault whose cache is loaded, and places is that cache. Pending restores
@@ -379,10 +374,9 @@ func NewWithDependencies(deps Dependencies) *App {
 		fileTreeState:    explorer.NewController(),
 		outlinePanel:     outlineui.NewHandle(),
 		workspaceSearch:  searchui.NewHost(nil),
-		commandPalette:   commandpalette.NewHost(),
 		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
 		documents:        documentPorts{},
-		documentDialogs:  documentdialogs.NewHandle(),
+		dialogs:          dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
 		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
 		surfaces:         surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 	}
@@ -402,7 +396,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			Invalidate: a.invalidate,
 		},
 	})
-	a.fileDialogs = filedialogs.NewHost(filedialogs.Ports{
+	a.dialogs.fileDialogs = filedialogs.NewHost(filedialogs.Ports{
 		Busy: func() bool { return a.statusLine.busy },
 		Choose: func(_ context.Context, request filedialogs.Request) ([]string, error) {
 			options := mygo.OpenDialogOptions{Parent: a.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
@@ -449,7 +443,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	)
 	a.agentState.subscription = a.agentState.events.Subscribe(a.handleAgentWorkspaceMutation)
 	a.agentState.host = newAssistantHost(a)
-	a.exportHost = dialogsui.NewExportHost(dialogsui.ExportPorts{
+	a.dialogs.exportHost = dialogsui.NewExportHost(dialogsui.ExportPorts{
 		Busy:              func() bool { return a.statusLine.busy },
 		ImageDocumentOpen: a.imageDocumentOpen,
 		Document: func() dialogsui.ExportDocument {
@@ -504,10 +498,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		SavedMessage:     i18n.DocumentExported,
 		SaveErrorMessage: func(err error) string { return i18n.CommonSaveError(err.Error()) },
 	})
-	a.exportMenu = dialogsui.NewExportController(func(action dialogsui.ExportAction) {
-		a.exportHost.Select(action.Format)
+	a.dialogs.exportMenu = dialogsui.NewExportController(func(action dialogsui.ExportAction) {
+		a.dialogs.exportHost.Select(action.Format)
 	})
-	a.migrationHost = documentdialogs.NewMigrationHost(a.documentDialogs, documentdialogs.MigrationPorts{
+	a.dialogs.migrationHost = documentdialogs.NewMigrationHost(a.dialogs.documentDialogs, documentdialogs.MigrationPorts{
 		Source: a.coreMigrationSource,
 		IsCurrent: func(source documentdialogs.MigrationSource) bool {
 			return a.vault != nil && coreMigrationToken(a.vault) == source.Token
@@ -633,10 +627,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		CurrentPath:  a.documentPath,
 		UntitledName: i18n.DocumentUntitled,
 		RequestSaveAs: func(defaultPath string) {
-			if a.fileDialogs == nil {
+			if a.dialogs.fileDialogs == nil {
 				return
 			}
-			a.fileDialogs.SaveFile(filedialogs.Request{
+			a.dialogs.fileDialogs.SaveFile(filedialogs.Request{
 				Title: i18n.CommonSaveFile(), DefaultPath: defaultPath,
 				FilterName: i18n.CommonTextFiles(), Extensions: doctypes.EditableExtensions(),
 			})
@@ -1053,23 +1047,23 @@ func (a *App) focusedPane() workspace.PaneID {
 }
 
 func (a *App) openFileDialog() {
-	if a == nil || a.fileDialogs == nil {
+	if a == nil || a.dialogs.fileDialogs == nil {
 		return
 	}
 	// Opening one file does not need a vault: the picked file's folder becomes
 	// the workspace once the note is open, which is how a first document is
 	// opened from the landing screen.
-	a.fileDialogs.OpenFile(filedialogs.Request{
+	a.dialogs.fileDialogs.OpenFile(filedialogs.Request{
 		Title: i18n.CommonDialogFileTitle(), FilterName: i18n.CommonDialogOpenFileFilter(),
 		Extensions: append(doctypes.EditableExtensions(), doctypes.ImageExtensions()...),
 	})
 }
 
 func (a *App) openFolderDialog() {
-	if a == nil || a.fileDialogs == nil {
+	if a == nil || a.dialogs.fileDialogs == nil {
 		return
 	}
-	a.fileDialogs.OpenFolder(filedialogs.Request{Title: i18n.CommonDialogFolderTitle()})
+	a.dialogs.fileDialogs.OpenFolder(filedialogs.Request{Title: i18n.CommonDialogFolderTitle()})
 }
 
 func (a *App) setWorkspace(root string) {
@@ -1091,8 +1085,8 @@ func (a *App) openWorkspaceSearch() {
 		return
 	}
 	a.closeQuickOpen()
-	if a.commandPalette != nil {
-		a.commandPalette.Close()
+	if a.dialogs.commandPalette != nil {
+		a.dialogs.commandPalette.Close()
 	}
 	if a.root == "" && a.activeDocumentPath() != "" {
 		a.root = filepath.Dir(a.activeDocumentPath())
@@ -1649,8 +1643,8 @@ func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error
 	case propertypanel.OpenInspector:
 		a.propertiesPanel.Open()
 	case propertypanel.OpenMigration:
-		if a.migrationHost != nil {
-			a.migrationHost.OpenPreview()
+		if a.dialogs.migrationHost != nil {
+			a.dialogs.migrationHost.OpenPreview()
 		}
 	}
 	return nil
@@ -1675,10 +1669,10 @@ func (a *App) backlinkSourcesFor(path string) []vaultlinks.BacklinkSource {
 }
 
 func (a *App) openCommandPalette() {
-	if a == nil || a.commandPalette == nil {
+	if a == nil || a.dialogs.commandPalette == nil {
 		return
 	}
-	a.commandPalette.Open(a.paletteCatalog())
+	a.dialogs.commandPalette.Open(a.paletteCatalog())
 	a.invalidate()
 }
 
@@ -1700,10 +1694,10 @@ func (a *App) paletteCatalog() []commandpalette.Command {
 }
 
 func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
-	if a == nil || a.commandPalette == nil {
+	if a == nil || a.dialogs.commandPalette == nil {
 		return
 	}
-	routed := a.commandPalette.Apply(action)
+	routed := a.dialogs.commandPalette.Apply(action)
 	switch routed.Kind {
 	case commandpalette.Execute:
 		a.runPaletteCommand(routed.ID)
@@ -1890,8 +1884,8 @@ func coreMigrationToken(session *applicationvault.Session) string {
 
 // renderCoreMetadataMigration is called by the shell's overlay composition.
 func (a *App) renderCoreMetadataMigration(c *ui.Context) {
-	if a != nil && a.migrationHost != nil {
-		a.migrationHost.Render(c)
+	if a != nil && a.dialogs.migrationHost != nil {
+		a.dialogs.migrationHost.Render(c)
 	}
 }
 
@@ -3056,4 +3050,14 @@ type surfaceState struct {
 	linkPreview   linkpreview.Host
 	navIconPicker *naviconpicker.Host
 	navIconAnchor ui.Element
+}
+
+
+type dialogState struct {
+	documentDialogs *documentdialogs.Handle
+	migrationHost   *documentdialogs.MigrationHost
+	exportMenu      *dialogsui.ExportController
+	exportHost      *dialogsui.ExportHost
+	commandPalette  *commandpalette.Host
+	fileDialogs     *filedialogs.Host
 }

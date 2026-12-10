@@ -132,7 +132,7 @@ func (a *App) surfacePaneConflict(pane *paneDocument, path, text string) {
 		return
 	}
 	pane.surfacedConflict = path
-	a.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
+	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.OpenConflict})
 	if text == "" {
 		text = i18n.DocumentExternalChangedAutosavePaused()
 	}
