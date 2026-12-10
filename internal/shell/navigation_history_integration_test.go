@@ -32,7 +32,7 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 		t.Run(layout.name, func(t *testing.T) {
 			a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
 			noteB := siblingNote(t, noteA, "B.md")
-			a.flat, a.tabsInside = layout.flat, layout.tabsInside
+			a.panelState.flat, a.panelState.tabsInside = layout.flat, layout.tabsInside
 			tt.Frame()
 
 			// A fresh window has nowhere to go: the arrows must be disabled,

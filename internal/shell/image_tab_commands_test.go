@@ -63,7 +63,7 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 	if !ok {
 		t.Fatal("the image has no tab")
 	}
-	a.flat, a.tabsInside = true, true
+	a.panelState.flat, a.panelState.tabsInside = true, true
 
 	banned := []string{
 		i18n.MenuSave(), i18n.DocumentExportMarkdown(),

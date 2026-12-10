@@ -122,16 +122,16 @@ func (a *App) startupFromEnvironment() {
 		mygo.Theme.SetSource(mygo.ThemeDark)
 	}
 	if os.Getenv("TARN_FLAT") == "1" {
-		a.flat = true
-		a.flatForced = true
+		a.panelState.flat = true
+		a.panelState.flatForced = true
 		a.configureActiveNote(0)
 	}
 	if os.Getenv("TARN_PANEL_CLOSED") == "1" {
-		a.panelOpen, a.panelW = false, 0
+		a.panelState.panelOpen, a.panelState.panelW = false, 0
 	}
 	if os.Getenv("TARN_TABS_OUTSIDE") == "1" {
-		a.tabsInside = false
-		a.tabsForced = true
+		a.panelState.tabsInside = false
+		a.panelState.tabsForced = true
 		a.configureActiveNote(0)
 	}
 	if root := os.Getenv("TARN_WORKSPACE"); root != "" {
@@ -198,7 +198,7 @@ func (a *App) startupFromEnvironment() {
 	case "ai":
 		a.togglePanel(shellui.SurfaceAgent)
 	case "closed":
-		a.panelOpen, a.panelW = false, 0
+		a.panelState.panelOpen, a.panelState.panelW = false, 0
 	}
 	a.invalidate()
 }
@@ -262,7 +262,7 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 		{Label: i18n.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},
 		{Label: i18n.MenuFindDocument(), Accelerator: "CmdOrCtrl+F", Click: click(func() { a.togglePanel(shellui.SurfaceSearch) })},
 		{Label: i18n.MenuSearchWorkspace(), Accelerator: "CmdOrCtrl+Shift+F", Click: click(a.openWorkspaceSearch)},
-		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.flat = !a.flat; a.configureActiveNote(0) })},
+		{Label: i18n.MenuFlatStyle(), Click: click(func() { a.panelState.flat = !a.panelState.flat; a.configureActiveNote(0) })},
 		{Label: i18n.MenuHeaderFade(), Click: click(func() {
 			enabled := !a.headerFadeEnabled()
 			a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})

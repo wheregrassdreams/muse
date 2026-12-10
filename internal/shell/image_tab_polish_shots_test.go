@@ -126,7 +126,7 @@ func TestImageTabPolishShots(t *testing.T) {
 	// the document ones remain.
 	moreShot := func(dark bool, appearance string) {
 		a.activateTab(tabByPath(t, a, "Sunset.png"))
-		a.flat, a.tabsInside = true, true
+		a.panelState.flat, a.panelState.tabsInside = true, true
 		tt := strip()
 		shotTheme(a, tt, dark)
 		// Let the hover card that the previous shot opened finish leaving, so

@@ -45,12 +45,12 @@ func pageSurfaceRender(t *testing.T, a *App, dark bool) (*ui.Tester, *image.RGBA
 // pageCardCorner is the card's outer top-left in DIPs: the page starts one
 // outline inside the card, and the card's own tab row sits above the page.
 func pageCardCorner(a *App) (x, y float32) {
-	return a.paneRect.X - theme.CardBorderWidth, a.paneRect.Y - shellui.TabsHeight - theme.CardBorderWidth
+	return a.panelState.paneRect.X - theme.CardBorderWidth, a.panelState.paneRect.Y - shellui.TabsHeight - theme.CardBorderWidth
 }
 
 func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
 	t.Helper()
-	p := a.paneRect
+	p := a.panelState.paneRect
 	if p.W <= 0 || p.H <= 0 {
 		t.Fatalf("no page pane was laid out: %+v", p)
 	}
@@ -90,7 +90,7 @@ func assertPageIsACard(t *testing.T, a *App, img *image.RGBA) {
 
 func assertPageIsCanvas(t *testing.T, a *App, img *image.RGBA) {
 	t.Helper()
-	p := a.paneRect
+	p := a.panelState.paneRect
 	if p.W <= 0 || p.H <= 0 {
 		t.Fatalf("no page pane was laid out: %+v", p)
 	}
@@ -194,8 +194,8 @@ func TestChromeAndContentAgreeOnEveryPageSurface(t *testing.T) {
 			if frame.Page.Flat {
 				t.Fatalf("chrome page = %+v, want the card style (the fixture is not flat)", frame.Page)
 			}
-			if a.drawnPage != frame.Page {
-				t.Fatalf("chrome page = %+v, content page = %+v", frame.Page, a.drawnPage)
+			if a.panelState.drawnPage != frame.Page {
+				t.Fatalf("chrome page = %+v, content page = %+v", frame.Page, a.panelState.drawnPage)
 			}
 			if tc.kind == shellui.PageEditor {
 				assertPageIsACard(t, a, img)
@@ -219,18 +219,18 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	})
 	// One panel width for every frame here, so the only x difference is the
 	// page's own inset.
-	a.panelWidth, a.panelW, a.panelFitted = 268, 268, true
+	a.panelState.panelWidth, a.panelState.panelW, a.panelState.panelFitted = 268, 268, true
 	tt := ui.NewTesterWith(a.View, 1400, 900, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
 	})
 	tt.Frame()
 	tt.Frame()
-	homePane := a.paneRect
+	homePane := a.panelState.paneRect
 
 	a.openNoteInTab(filepath.Join(root, "Pill.md"))
 	tt.Frame()
 	tt.Frame()
-	cardPane := a.paneRect
+	cardPane := a.panelState.paneRect
 	tab, ok := tt.Find("Tab Alpha")
 	if !ok {
 		t.Fatalf("no tab pill; texts=%q", tt.Texts())
@@ -262,11 +262,11 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 	// same panel width: it inherits the card's column instead of the home
 	// canvas's plus a correction.
 	blank := pageSurfaceState(t, "no-vault")
-	blank.panelWidth, blank.panelW, blank.panelFitted = 268, 268, true
+	blank.panelState.panelWidth, blank.panelState.panelW, blank.panelState.panelFitted = 268, 268, true
 	pageSurfaceRender(t, blank, true)
-	if blank.paneRect.X != cardPane.X {
+	if blank.panelState.paneRect.X != cardPane.X {
 		t.Fatalf("no-vault page x = %.1f, note page x = %.1f; both are editor pages and must share the column",
-			blank.paneRect.X, cardPane.X)
+			blank.panelState.paneRect.X, cardPane.X)
 	}
 }
 
@@ -275,12 +275,12 @@ func TestThePageColumnKeepsTheChromeOnOneLine(t *testing.T) {
 // dressing.
 func TestFlatIsADressingNotAKind(t *testing.T) {
 	noVault := pageSurfaceState(t, "no-vault")
-	noVault.flat = true
+	noVault.panelState.flat = true
 	if got := noVault.pageSurface(nil); got.Kind != shellui.PageEditor || !got.Flat {
 		t.Fatalf("flat no-vault page = %+v, want editor + flat", got)
 	}
 	overview := pageSurfaceState(t, "vault-collection")
-	overview.flat = true
+	overview.panelState.flat = true
 	if got := overview.pageSurface(nil); got.Kind != shellui.PageHome || !got.Flat {
 		t.Fatalf("flat overview page = %+v, want home + flat", got)
 	}

@@ -102,7 +102,7 @@ func previewCard(t *testing.T, tt *ui.Tester) ui.Rect {
 // wantPlaced is the rect Place must put the popover in for this frame's link
 // rect: the placement rule, resolved from the anchor the overlay holds now.
 func wantPlaced(a *App, link ui.Rect) ui.Rect {
-	return linkpreview.Place(a.overlayPane, link, previewWidth, previewHeight)
+	return linkpreview.Place(a.panelState.overlayPane, link, previewWidth, previewHeight)
 }
 
 // pagePoint is a point in the document's left margin: the wheel there scrolls
@@ -123,7 +123,7 @@ func TestWikiHoverPreviewSitsOnItsLink(t *testing.T) {
 
 	card := previewCard(t, tt)
 	if want := wantPlaced(a, link); card != want {
-		t.Fatalf("popover %+v, want %+v (link %+v, pane %+v)", card, want, link, a.overlayPane)
+		t.Fatalf("popover %+v, want %+v (link %+v, pane %+v)", card, want, link, a.panelState.overlayPane)
 	}
 	if card.Y < link.Y+link.H && card.Y+card.H > link.Y {
 		t.Fatalf("popover %+v covers its own link %+v", card, link)
@@ -200,7 +200,7 @@ func TestWikiHoverPreviewReHoverAfterScrollUsesTheCurrentRect(t *testing.T) {
 	}
 	// Leave, then come back to the link where it is now: the next hover must
 	// open on the link's current rect, not the one the popover still shows.
-	tt.Move(now.X+now.W/2, a.overlayPane.Y+8)
+	tt.Move(now.X+now.W/2, a.panelState.overlayPane.Y+8)
 	tt.Frame()
 	hoverLink(t, tt, now)
 	time.Sleep(linkpreview.DwellDelay + 40*time.Millisecond)

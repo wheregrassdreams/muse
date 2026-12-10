@@ -274,8 +274,8 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 				if r.X < 7 {
 					t.Fatalf("%q starts at x=%.1f, want it inset from the window's edge", label, r.X)
 				}
-				if right := r.X + r.W; right > a.panelWidth {
-					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelWidth)
+				if right := r.X + r.W; right > a.panelState.panelWidth {
+					t.Fatalf("%q ends at x=%.1f, past the sidebar's width %.0f", label, right, a.panelState.panelWidth)
 				}
 			}
 			if _, ok := tt.Find("设置"); !ok {
@@ -301,8 +301,8 @@ func TestSidebarOpensAtAShareOfTheWindow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
 			ui.NewTester(a.View, tc.window, 700).Frame()
-			if a.panelWidth != tc.want {
-				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelWidth, tc.window, tc.want)
+			if a.panelState.panelWidth != tc.want {
+				t.Fatalf("sidebar opens at %.0f for a %d window, want %.0f", a.panelState.panelWidth, tc.window, tc.want)
 			}
 		})
 	}
@@ -386,7 +386,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 	a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if !a.panelOpen {
+	if !a.panelState.panelOpen {
 		t.Fatal("panel should start open")
 	}
 	if err := tt.Click("AI 助手"); err != nil {
@@ -400,7 +400,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("click AI again: %v", err)
 	}
 	tt.Frame()
-	if !a.panelOpen {
+	if !a.panelState.panelOpen {
 		t.Fatal("clicking the active rail icon collapsed the panel")
 	}
 	// The one sidebar toggle folds the panel away.
@@ -409,7 +409,7 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("collapse: %v", err)
 	}
 	tt.Frame()
-	if a.panelOpen {
+	if a.panelState.panelOpen {
 		t.Fatal("the header icon did not collapse the panel")
 	}
 	tt.Advance(time.Second)
@@ -417,14 +417,14 @@ func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 		t.Fatalf("reopen through the sidebar toggle: %v", err)
 	}
 	tt.Frame()
-	if !a.panelOpen {
+	if !a.panelState.panelOpen {
 		t.Fatal("the sidebar toggle did not reopen the panel")
 	}
 }
 
 func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	a := New()
-	a.flat = true
+	a.panelState.flat = true
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	edge, ok := tt.Find("调整面板宽度")
@@ -442,20 +442,20 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 		tt.Move(x+delta, y)
 		tt.Frame()
 	}
-	if !a.panelOpen {
+	if !a.panelState.panelOpen {
 		t.Fatal("slow drag collapsed the sidebar before crossing the fold threshold")
 	}
 	// Above the fold threshold the panel is open and already at its floor.
 	tt.Move(130, y)
 	tt.Frame()
-	if !a.panelOpen || a.panelWidth != 152 {
-		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelOpen, a.panelWidth)
+	if !a.panelState.panelOpen || a.panelState.panelWidth != 152 {
+		t.Fatalf("drag above the fold: open=%v width=%v, want open at the 152 floor", a.panelState.panelOpen, a.panelState.panelWidth)
 	}
 	// Below the fold threshold the panel folds away.
 	tt.Move(100, y)
 	tt.Frame()
 	tt.Frame()
-	if a.panelOpen {
+	if a.panelState.panelOpen {
 		t.Fatal("slow drag did not collapse the sidebar after crossing the fold threshold")
 	}
 	// Reverse before the handle: the open threshold reopens the panel at its
@@ -463,27 +463,27 @@ func TestSidebarHandleSlowDragAndReverseCatchUp(t *testing.T) {
 	tt.Move(140, y)
 	tt.Frame()
 	tt.Frame()
-	if !a.panelOpen {
+	if !a.panelState.panelOpen {
 		t.Fatal("reverse drag did not reopen the sidebar")
 	}
-	width := a.panelWidth
+	width := a.panelState.panelWidth
 	if width != 152 {
 		t.Fatalf("reopened width = %v, want the 152 floor rather than the pointer", width)
 	}
 	tt.Move(width-4, y) // pointer is still left of the target edge
 	tt.Frame()
-	if a.panelWidth != width {
-		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelWidth, width)
+	if a.panelState.panelWidth != width {
+		t.Fatalf("handle catch-up changed width early: width=%v want=%v", a.panelState.panelWidth, width)
 	}
 	tt.Move(width+6, y) // pointer reaches the panel edge
 	tt.Frame()
-	if a.panelWidth != width {
-		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelWidth, width)
+	if a.panelState.panelWidth != width {
+		t.Fatalf("catching the grip changed width: width=%v want=%v", a.panelState.panelWidth, width)
 	}
 	tt.Move(width+26, y)
 	tt.Frame()
-	if a.panelWidth <= width {
-		t.Fatalf("drag did not resume resizing after catch-up: width=%v start=%v", a.panelWidth, width)
+	if a.panelState.panelWidth <= width {
+		t.Fatalf("drag did not resume resizing after catch-up: width=%v start=%v", a.panelState.panelWidth, width)
 	}
 	tt.Release(width+26, y)
 	tt.Frame()

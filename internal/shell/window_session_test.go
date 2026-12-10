@@ -153,7 +153,7 @@ func TestTheSourceWindowKeepsShowingTheTornOutNote(t *testing.T) {
 		t.Fatalf("the window shows pane %q, want the note's own %q", session.Pane, betaPane)
 	}
 
-	a.flat, a.tabsInside = true, false
+	a.panelState.flat, a.panelState.tabsInside = true, false
 	source := ui.NewTester(a.View, 900, 700)
 	source.Frame()
 	torn := ui.NewTester(a.viewFor(session), 900, 700)
@@ -240,7 +240,7 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 	// The flat chrome shows the document path in each window's header, which
 	// is what tells the two windows apart on screen: the editor's own text is
 	// painted, not labelled for the accessibility tree.
-	a.flat, a.tabsInside = true, false
+	a.panelState.flat, a.panelState.tabsInside = true, false
 	tabsBefore := len(a.workspaceState.Tabs)
 	betaView := ui.NewTester(a.viewFor(betaWindow), 900, 700)
 	betaView.Frame()
@@ -311,7 +311,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 	if _, ok := a.tabByID(betaTab); !ok {
 		t.Fatal("closing a window closed the tab it showed")
 	}
-	a.flat, a.tabsInside = true, false
+	a.panelState.flat, a.panelState.tabsInside = true, false
 	view := ui.NewTester(a.viewFor(second), 900, 700)
 	view.Frame()
 	if !view.HasText("Beta.md") {

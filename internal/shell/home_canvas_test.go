@@ -36,8 +36,8 @@ func homeCanvasFixture(t *testing.T) (*App, *ui.Tester, *[]paneFrame) {
 		a.View(c)
 		if a.homeVisible {
 			*frames = append(*frames, paneFrame{
-				paneX: a.paneRect.X, paneW: a.paneRect.W,
-				panelW: a.panelW, cardW: a.homeGrid.CardWidth(),
+				paneX: a.panelState.paneRect.X, paneW: a.panelState.paneRect.W,
+				panelW: a.panelState.panelW, cardW: a.homeGrid.CardWidth(),
 			})
 		}
 	}, 1200, 800)
@@ -94,18 +94,18 @@ func TestHomeCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 
 	// The shell's own rect, not a guess: the overview starts where the sidebar
 	// ends, and the grid's column stays inside it.
-	if a.paneRect.X < a.panelW-1 {
-		t.Fatalf("overview canvas x = %.1f, sidebar edge = %.1f", a.paneRect.X, a.panelW)
+	if a.panelState.paneRect.X < a.panelState.panelW-1 {
+		t.Fatalf("overview canvas x = %.1f, sidebar edge = %.1f", a.panelState.paneRect.X, a.panelState.panelW)
 	}
 	card, ok := tt.Find("Card Alpha")
 	if !ok {
 		t.Fatalf("no Card Alpha card; texts=%q", tt.Texts())
 	}
-	if card.X < a.panelW-1 {
-		t.Fatalf("the card starts at x=%.1f, over the sidebar (%.1f)", card.X, a.panelW)
+	if card.X < a.panelState.panelW-1 {
+		t.Fatalf("the card starts at x=%.1f, over the sidebar (%.1f)", card.X, a.panelState.panelW)
 	}
-	if card.W <= 0 || card.W > a.paneRect.W/2 {
-		t.Fatalf("the card is %.1f wide in a %.1f-wide pane, not a grid column", card.W, a.paneRect.W)
+	if card.W <= 0 || card.W > a.panelState.paneRect.W/2 {
+		t.Fatalf("the card is %.1f wide in a %.1f-wide pane, not a grid column", card.W, a.panelState.paneRect.W)
 	}
 	// The tab strip and the sidebar still paint around it.
 	if _, ok := tt.Find("Card Beta"); !ok {
@@ -165,8 +165,8 @@ func TestTornOutWindowKeepsTheSourceHomePaneSized(t *testing.T) {
 	*frames = nil
 	openOverview(t, tt)
 	assertPaneSized(t, "overview with a torn-out window", *frames)
-	if a.paneRect.X < a.panelW-1 {
-		t.Fatalf("the torn-out window moved the first window's canvas to x=%.1f", a.paneRect.X)
+	if a.panelState.paneRect.X < a.panelState.panelW-1 {
+		t.Fatalf("the torn-out window moved the first window's canvas to x=%.1f", a.panelState.paneRect.X)
 	}
 }
 
@@ -203,8 +203,8 @@ func TestHoverPreviewClosesWithTheCanvasItWasAnchoredTo(t *testing.T) {
 	if a.linkPreview.Snapshot().Target != "" {
 		t.Fatalf("the preview stayed open without an anchor: %+v", a.linkPreview.Snapshot())
 	}
-	if before.W >= a.paneRect.W-1 {
-		t.Fatalf("the preview took the pane's width: %.1f of %.1f", before.W, a.paneRect.W)
+	if before.W >= a.panelState.paneRect.W-1 {
+		t.Fatalf("the preview took the pane's width: %.1f of %.1f", before.W, a.panelState.paneRect.W)
 	}
 }
 

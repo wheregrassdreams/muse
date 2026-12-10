@@ -30,7 +30,7 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 	// while the tree is the panel showing: a stale answer from a panel
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
-	if a.panelOpen && a.panel == shellui.SurfaceFiles {
+	if a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceFiles {
 		folderDrop = a.sidebarDrop.OverPath
 	}
 	model := vaulthome.ViewModel{

@@ -5,7 +5,7 @@ package shell
 // commit it came from. It is inert without TARN_PAGE_SURFACE_DIR, like TestShots.
 //
 // The file deliberately uses nothing newer than the app's own state and
-// a.paneRect, so the same file runs at the base commit (lab/inset-scale) and on
+// a.panelState.paneRect, so the same file runs at the base commit (lab/inset-scale) and on
 // lab/editor-card: the before and after images are produced by the same code.
 //
 // The vault roots are fixed paths under /tmp rather than t.TempDir(): the
@@ -156,12 +156,12 @@ func capturePageSurface(t *testing.T, dir, name string, a *App, dark bool) {
 		t.Fatal(err)
 	}
 	writeShot(t, dir, name, shotBackground(img))
-	center := pageSurfacePixel(img, a.paneRect.X+a.paneRect.W/2, a.paneRect.Y+a.paneRect.H/2)
-	edge := pageSurfacePixel(img, a.paneRect.X-1, a.paneRect.Y+100)
-	outside := pageSurfacePixel(img, a.paneRect.X-2, a.paneRect.Y+100)
-	paper := pageSurfacePixel(img, a.paneRect.X+2, a.paneRect.Y+100)
+	center := pageSurfacePixel(img, a.panelState.paneRect.X+a.panelState.paneRect.W/2, a.panelState.paneRect.Y+a.panelState.paneRect.H/2)
+	edge := pageSurfacePixel(img, a.panelState.paneRect.X-1, a.panelState.paneRect.Y+100)
+	outside := pageSurfacePixel(img, a.panelState.paneRect.X-2, a.panelState.paneRect.Y+100)
+	paper := pageSurfacePixel(img, a.panelState.paneRect.X+2, a.panelState.paneRect.Y+100)
 	t.Logf("%s: pane=%+.0f+%.0f center=%v edge=%v outside=%v paper=%v",
-		name, a.paneRect.X, a.paneRect.W, center, edge, outside, paper)
+		name, a.panelState.paneRect.X, a.panelState.paneRect.W, center, edge, outside, paper)
 }
 
 func pageSurfacePixel(img *image.RGBA, x, y float32) color.RGBA {

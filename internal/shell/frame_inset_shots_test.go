@@ -57,18 +57,18 @@ func frameInsetApp(t *testing.T, scene string) (*App, string) {
 		"Alpha.md": "# Alpha\n\n" + frameInsetBody,
 		"Beta.md":  "# Beta\n\nA second note.\n",
 	})
-	a.tabsInside = false
-	a.tabsForced = true
+	a.panelState.tabsInside = false
+	a.panelState.tabsForced = true
 	switch scene {
 	case "editor-tabs-outside", "seam", "inspector-tabs-outside", "flat-tabs-outside":
 		a.openNoteInTab(filepath.Join(root, "Alpha.md"))
 	}
 	switch scene {
 	case "editor-tabs-inside":
-		a.tabsInside = true
+		a.panelState.tabsInside = true
 	case "flat-tabs-outside":
-		a.flat = true
-		a.flatForced = true
+		a.panelState.flat = true
+		a.panelState.flatForced = true
 	}
 	if scene == "inspector-tabs-outside" {
 		a.propertiesPanel.Open()

@@ -39,7 +39,7 @@ func fadeShot(t *testing.T, img *image.RGBA, name string) {
 func fadeApp(t *testing.T, scroll int) (*App, *ui.Tester, ui.Rect) {
 	t.Helper()
 	a := New()
-	a.flat = true
+	a.panelState.flat = true
 	a.loadDoc(fadeDoc)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
@@ -276,7 +276,7 @@ func TestHeaderFadeKeepsTheDocument(t *testing.T) {
 // header is out of focus, and the document is untouched where the fade ends.
 func TestHeaderFadeDark(t *testing.T) {
 	a := New()
-	a.flat = true
+	a.panelState.flat = true
 	a.setThemeMode(themeDark)
 	a.loadDoc(fadeDoc)
 	tt := ui.NewTester(a.View, 1000, 700)

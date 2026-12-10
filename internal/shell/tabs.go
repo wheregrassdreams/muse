@@ -31,8 +31,8 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		return
 	}
 	home := a.homeVisible && session == nil
-	flat := a.flat && !home
-	strip := flat && !a.tabsInside
+	flat := a.panelState.flat && !home
+	strip := flat && !a.panelState.tabsInside
 	mode := tabs.Card
 	style := tabs.Floating
 	switch {
@@ -40,7 +40,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		mode, style = tabs.Strip, tabs.Chrome
 	case flat:
 		mode, style = tabs.Flat, tabs.Inline
-	case a.tabsInside:
+	case a.panelState.tabsInside:
 		style = tabs.Inline
 	}
 	activeID := a.workspaceState.ActiveTab
@@ -56,10 +56,10 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		Mode: mode, Style: style, HomeActive: home,
 		// Style experiment: the strip is tabs only. Home stays a rail
 		// destination, so the pill no longer takes the first slot.
-		ShowHome: false, ShowHistory: flat && a.tabsInside,
+		ShowHome: false, ShowHistory: flat && a.panelState.tabsInside,
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
-		ShowInfo:   flat && a.tabsInside, ShowMore: flat && a.tabsInside,
+		ShowInfo:   flat && a.panelState.tabsInside, ShowMore: flat && a.panelState.tabsInside,
 		Scroll: &a.tabsScroll,
 		Drag:   &a.tabsDrag,
 		// The strip's own motion memory rides with the reorder state, which
@@ -109,7 +109,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 			Path:   path, Type: typeID, Image: isImage, Thumbnail: thumb,
 		})
 	}
-	if flat && a.tabsInside {
+	if flat && a.panelState.tabsInside {
 		model.MoreItems = a.tabMoreItems(activeID)
 	}
 	// The strip fills Hover and Pressed while it draws; clear them whole, so a

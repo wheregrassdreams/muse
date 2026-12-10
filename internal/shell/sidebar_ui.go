@@ -35,7 +35,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		VaultName:  vaultName,
 		VaultPath:  vaultPath,
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
-		Width:      a.panelWidth,
+		Width:      a.panelState.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
 		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
 		ScrollIndicator:  &a.sidebarScrollIndicator,
@@ -284,10 +284,10 @@ func (a *App) directChildCount(directory string) int {
 // closes afterwards stays closed: the reveal only runs when the document
 // changes.
 func (a *App) revealSidebarNote(relative string) {
-	if a == nil || a.fileTreeState == nil || relative == "" || a.treeRevealedFor == relative {
+	if a == nil || a.fileTreeState == nil || relative == "" || a.panelState.treeRevealedFor == relative {
 		return
 	}
-	a.treeRevealedFor = relative
+	a.panelState.treeRevealedFor = relative
 	for dir := path.Dir(relative); dir != "." && dir != "/" && dir != ""; dir = path.Dir(dir) {
 		if absolute, ok := a.absoluteVaultPath(dir); ok {
 			a.fileTreeState.SetExpanded(absolute, true)

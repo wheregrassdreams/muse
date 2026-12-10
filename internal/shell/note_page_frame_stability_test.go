@@ -179,7 +179,7 @@ func openFirstFrameNote(t *testing.T, source string, flat, inbound bool) (*App, 
 	}
 	configureVaultPorts(t, a)
 	withDocumentPorts(t, a)
-	a.flat = flat
+	a.panelState.flat = flat
 	tt := ui.NewTester(a.View, 1200, 800)
 	a.setWorkspace(root)
 	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })

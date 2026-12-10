@@ -39,7 +39,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			}
 			configureVaultPorts(t, a)
 			withDocumentPorts(t, a)
-			a.flat = true
+			a.panelState.flat = true
 			a.setThemeMode(themeLight)
 			if dark {
 				a.setThemeMode(themeDark)
@@ -50,7 +50,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			// Switching a vault opens the Files panel; close it so the sidebar's
 			// "最近打开" collection row cannot be mistaken for the inspector's
 			// last-opened property below.
-			a.panelOpen, a.panelW = false, 0
+			a.panelState.panelOpen, a.panelState.panelW = false, 0
 			waitDocument(t, tt, func() bool { return a.vaultSnapshot.Ready && a.documentSource() == referencePage })
 			a.propertiesPanel.Open()
 			tt.Frame()

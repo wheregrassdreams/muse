@@ -20,7 +20,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	tt.Frame()
-	beforePanel, beforeOpen := a.panel, a.panelOpen
+	beforePanel, beforeOpen := a.panelState.panel, a.panelState.panelOpen
 	// The floating card reveals its header only while the pointer is over the
 	// top strip, so park it there before clicking Info.
 	if ed, ok := tt.Find("文档"); ok {
@@ -34,7 +34,7 @@ func TestPropertiesInspectorKeepsFileSidebarAndSource(t *testing.T) {
 	if !a.propertiesPanel.IsOpen() {
 		t.Fatal("Info did not open right property sidebar")
 	}
-	if a.panel != beforePanel || a.panelOpen != beforeOpen {
+	if a.panelState.panel != beforePanel || a.panelState.panelOpen != beforeOpen {
 		t.Fatal("opening properties replaced the left file sidebar")
 	}
 	if a.noteEditor().Source() != src {

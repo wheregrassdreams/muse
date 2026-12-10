@@ -31,14 +31,14 @@ func (a *App) headerH(c *ui.Context) float32 {
 // canvasLeft follows the card as the context panel opens and closes, while
 // reserving the traffic-light inset when the panel is folded.
 func (a *App) canvasLeft(c *ui.Context) float32 {
-	if a == nil || a.flat {
+	if a == nil || a.panelState.flat {
 		return 0
 	}
 	left := float32(canvasPadding)
-	if a.panelWidth <= 0 || c == nil {
+	if a.panelState.panelWidth <= 0 || c == nil {
 		return left
 	}
-	openness := a.panelW / a.panelWidth
+	openness := a.panelState.panelW / a.panelState.panelWidth
 	if openness > 1 {
 		openness = 1
 	}

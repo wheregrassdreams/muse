@@ -26,8 +26,8 @@ func TestTheRailPanelsActionShowsTheOutline(t *testing.T) {
 		t.Fatal("the outline reads as open before anything asked for it")
 	}
 	options.OpenOutlineInSidebar()
-	if !a.panelOpen || a.panel != shellui.SurfaceOutline {
-		t.Fatalf("the action left the sidebar at surface %v open=%v, want the outline", a.panel, a.panelOpen)
+	if !a.panelState.panelOpen || a.panelState.panel != shellui.SurfaceOutline {
+		t.Fatalf("the action left the sidebar at surface %v open=%v, want the outline", a.panelState.panel, a.panelState.panelOpen)
 	}
 	if !options.OutlineInSidebar() {
 		t.Fatal("the outline is in the sidebar but the action row still offers it")

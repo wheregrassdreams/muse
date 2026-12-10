@@ -108,9 +108,9 @@ func (a *App) selectImageDocument(path string) {
 // backlinks, preview and copy actions, so only the placement differs.
 func (a *App) imageSurfaceOptions() imagepageui.SurfaceOptions {
 	return imagepageui.SurfaceOptions{
-		Header:       func(c *ui.Context) { a.renderEditorHeader(c, a.flat) },
+		Header:       func(c *ui.Context) { a.renderEditorHeader(c, a.panelState.flat) },
 		HeaderHeight: func(c *ui.Context) float32 { return a.headerH(c) },
-		HeaderFloats: func() bool { return a.flat },
+		HeaderFloats: func() bool { return a.panelState.flat },
 		PageTopInset: func(c *ui.Context) float32 { return a.pageTopInset(c) },
 		// The line above the page is the note's component. It is projected from
 		// this pane's own path, not from the active document: a background

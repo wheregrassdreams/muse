@@ -14,13 +14,13 @@ import (
 func pageRingPane(t *testing.T, tabsInside bool) ui.Rect {
 	t.Helper()
 	a := New()
-	a.tabsInside = tabsInside
+	a.panelState.tabsInside = tabsInside
 	a.setHeaderFade(true)
 	a.loadDoc(fadeDoc)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	tt.Frame()
-	pane := a.paneRect
+	pane := a.panelState.paneRect
 	if pane.W <= 0 || pane.H <= 0 {
 		t.Fatalf("no page pane was laid out for tabsInside=%v: %+v", tabsInside, pane)
 	}

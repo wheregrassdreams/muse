@@ -67,7 +67,6 @@ import (
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
-	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -111,27 +110,27 @@ type App struct {
 	fileOperations             vaultfiles.FileOperationPort
 	// noteProps caches the reconcile backend; it depends only on the
 	// fileOperations port and the session registry, both app-lifetime.
-	noteProps             *vaultfiles.NoteProperties
-	imageCacheStore       images.CacheStore
-	imageLocalFiles       images.LocalFiles
-	thumbnailCache        thumbnail.CacheStore
-	thumbnails            *thumbnail.Store
-	temporaryImageStore   document.TemporaryImageStore
-	openExternal          func(string) error
-	workspaceEvents       *events.Dispatcher[workspace.WorkspaceRestored]
-	workspaceRestorer     *workspace.Restorer
-	documents             *documentdialogs.Handle
-	migrationHost         *documentdialogs.MigrationHost
-	exportMenu            *dialogsui.ExportController
-	exportHost            *dialogsui.ExportHost
-	vault                 *applicationvault.Session
-	vaultSnapshot         applicationvault.Snapshot
-	pendingLinks          bool
-	pendingWiki           string
-	workspaceSearch       *searchui.Host
-	indexedPath           string
-	indexedOffset         int
-	win                   *mygo.Window
+	noteProps           *vaultfiles.NoteProperties
+	imageCacheStore     images.CacheStore
+	imageLocalFiles     images.LocalFiles
+	thumbnailCache      thumbnail.CacheStore
+	thumbnails          *thumbnail.Store
+	temporaryImageStore document.TemporaryImageStore
+	openExternal        func(string) error
+	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
+	workspaceRestorer   *workspace.Restorer
+	documents           *documentdialogs.Handle
+	migrationHost       *documentdialogs.MigrationHost
+	exportMenu          *dialogsui.ExportController
+	exportHost          *dialogsui.ExportHost
+	vault               *applicationvault.Session
+	vaultSnapshot       applicationvault.Snapshot
+	pendingLinks        bool
+	pendingWiki         string
+	workspaceSearch     *searchui.Host
+	indexedPath         string
+	indexedOffset       int
+	win                 *mygo.Window
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
@@ -224,14 +223,6 @@ type App struct {
 	placesDirty     bool
 	placesDirtyAt   time.Time
 	pendingRestores map[workspace.PaneID]historyRestore
-	// flat 是"Anytype 那种扁平"：编辑器不再是一张浮起的卡片，没有描边、
-	// 没有圆角、没有投影，和窗口同色，页面直接铺满。关掉就是现在的卡片。
-	flat       bool
-	flatForced bool
-	// tabsInside keeps the tab strip on the editor surface. When false the
-	// strip is a separate chrome bar above the editor.
-	tabsInside bool
-	tabsForced bool
 	// homeVisible shows the active collection's overview instead of the
 	// editor. Tabs stay alive behind it; selecting a tab returns to the note.
 	homeVisible bool
@@ -302,63 +293,25 @@ type App struct {
 	homeFilterKey   homeFilterKey
 	homeFilterReady bool
 	homeFilterNotes []library.Note
-	// headerFade 让扁平风格下的头部浮在文档上：页面滚到它下面时模糊、
-	// 淡出，而不是被头部的边缘切断（见 edgefade/blur.go）。关掉就
-	// 退回一块不透明的头部底色。
-	// The component cache retains its shader resources for this window lifetime.
-	headerFadeCache edgefade.FadeCache
-	themeApplied    int
-
-	// context panel
-	panel      shellui.Surface
-	panelOpen  bool
-	panelWidth float32
-	// panelW is the animated width the last frame drew, 0 when collapsed.
-	// The canvas reads it instead of panelOpen so it moves with the slide
-	// instead of jumping at the ends.
-	panelW float32
-	// paneRect is the content pane the last first-window frame laid its canvas
-	// out in. The shell measures it; nothing derives a canvas from the window.
-	paneRect ui.Rect
-	// drawnPage is the page surface the canvas actually drew in the last
-	// frame: the value the shell handed down, not a second decision. Layout
-	// tests read it to prove the chrome and the content saw one value.
-	drawnPage shellui.PageSurface
-	// overlayPane is the same pane as the overlay pass saw it. A floating
-	// preview anchored to a note that has just been replaced by the overview
-	// is placed against it, not against the editor's old insets.
-	overlayPane ui.Rect
-	// panelFitted records that the sidebar took its opening width from the
-	// window's first frame; a later resize leaves the user's width alone.
-	panelFitted bool
-	// treeRevealedFor is the vault-relative note the sidebar tree last opened
-	// its folders for.
-	treeRevealedFor string
-	// panelPrevTarget 是上一帧的宽度目标，用来识别「开着切换模块」。
-	panelPrevTarget float32
-	// panelDrag 累计一次边缘拖动，拖动期间面板宽度逐帧跟手；
-	// panelNarrow 记录这次拖动已经越过了收起的阈值。
-	// After edge-triggered opening, resize waits for the held pointer to
-	// catch the final handle position rather than following its initial delta.
-	panelDrag        float32
-	panelNarrow      bool
+	// panelState owns the context panel and page-layout state.
+	panelState panelState
 
 	// workspace
 	recentItems *workspace.RecentItems
 	// mainMu 在 headless 下把 onMain 和渲染帧串起来：没有窗口事件循环
 	// 时 onMain 就地执行，后台 Agent 会与测试的帧同时改编辑器和 AI
 	// 状态；有窗口时 onMain 本来就在帧的线程上，锁空转。
-	mainMu                  sync.Mutex
-	root                    string
-	directoryCatalog        *vaultfiles.DirectoryCatalog
-	fileTreeState           *explorer.Controller
-	treeDragItem            dragdrop.VaultItem
-	outlinePanel            *outlineui.Handle
-	findReplace             *findreplaceui.Host
-	selectedPath            string
-	focusedPanel            commands.PanelID
-	lastPanelAction         commands.ActionID
-	propertiesPanel         *propertypanel.Host
+	mainMu           sync.Mutex
+	root             string
+	directoryCatalog *vaultfiles.DirectoryCatalog
+	fileTreeState    *explorer.Controller
+	treeDragItem     dragdrop.VaultItem
+	outlinePanel     *outlineui.Handle
+	findReplace      *findreplaceui.Host
+	selectedPath     string
+	focusedPanel     commands.PanelID
+	lastPanelAction  commands.ActionID
+	propertiesPanel  *propertypanel.Host
 
 	// The active note pane is the sole owner of document identity, source,
 	// line-ending policy, selection, and persistence state.
@@ -512,29 +465,31 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
 		agentWorkspaceEvents: events.New[applicationagent.WorkspaceMutation](),
-		panel:                shellui.SurfaceFiles,
-		focusedPanel:         commands.PanelIDEditor,
-		panelOpen:            true,
-		flat:                 false,
-		tabsInside:           true,
-		panelWidth:           panelWidthCeiling,
-		panelW:               156,
-		homeVisible:          true,
-		activeCollection:     library.IDRecent,
-		previewDocs:          make(map[string]*mdoc.Doc),
-		homeCards:            make(map[homeCardKey]vaulthome.Card),
-		themeApplied:         -1,
-		directoryCatalog:     vaultfiles.NewDirectoryCatalog(),
-		primary:              &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},
-		pendingRestores:      make(map[workspace.PaneID]historyRestore),
-		fileTreeState:        explorer.NewController(),
-		outlinePanel:         outlineui.NewHandle(),
-		workspaceSearch:      searchui.NewHost(nil),
-		commandPalette:       commandpalette.NewHost(),
-		activeLinkIndex:      &applicationvault.ActiveLinkIndex{},
-		documents:            documentdialogs.NewHandle(),
-		paneDocuments:        make(map[workspace.PaneID]*paneDocument),
-		imagePanes:           make(map[workspace.PaneID]*paneImage),
+		panelState: panelState{
+			panel:        shellui.SurfaceFiles,
+			panelOpen:    true,
+			flat:         false,
+			tabsInside:   true,
+			panelWidth:   panelWidthCeiling,
+			panelW:       156,
+			themeApplied: -1,
+		},
+		focusedPanel:     commands.PanelIDEditor,
+		homeVisible:      true,
+		activeCollection: library.IDRecent,
+		previewDocs:      make(map[string]*mdoc.Doc),
+		homeCards:        make(map[homeCardKey]vaulthome.Card),
+		directoryCatalog: vaultfiles.NewDirectoryCatalog(),
+		primary:          &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},
+		pendingRestores:  make(map[workspace.PaneID]historyRestore),
+		fileTreeState:    explorer.NewController(),
+		outlinePanel:     outlineui.NewHandle(),
+		workspaceSearch:  searchui.NewHost(nil),
+		commandPalette:   commandpalette.NewHost(),
+		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
+		documents:        documentdialogs.NewHandle(),
+		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
+		imagePanes:       make(map[workspace.PaneID]*paneImage),
 	}
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the
@@ -725,17 +680,17 @@ func NewWithDependencies(deps Dependencies) *App {
 			a.invalidate()
 		},
 		ApplyLayout: func(flat, tabsInside bool) {
-			if !a.flatForced {
-				a.flat = flat
+			if !a.panelState.flatForced {
+				a.panelState.flat = flat
 			}
-			if !a.tabsForced {
-				a.tabsInside = tabsInside
+			if !a.panelState.tabsForced {
+				a.panelState.tabsInside = tabsInside
 			}
 			a.configureActiveNote(0)
 			a.invalidate()
 		},
 		ApplyTheme: func(ThemeMode) {
-			a.themeApplied = -1
+			a.panelState.themeApplied = -1
 			a.invalidate()
 		},
 		Notify: a.notice, Invalidate: a.invalidate,
@@ -863,7 +818,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// opens on its collection landing instead of a blank editor.
 			a.homeVisible = true
 			a.directoryCatalog.Invalidate()
-			a.panel, a.panelOpen = shellui.SurfaceFiles, true
+			a.panelState.panel, a.panelState.panelOpen = shellui.SurfaceFiles, true
 		},
 		Persist: a.workspaceRestorer.Persist,
 	})
@@ -1027,7 +982,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 		ResolveWikiEmbed:            a.resolveWikiEmbed,
 		ResolveWikiLink:             a.resolveWikiLinkStyle,
 		OnImagePreview:              a.openImagePreview,
-		OutlineInSidebar:            func() bool { return a.panelOpen && a.panel == shellui.SurfaceOutline },
+		OutlineInSidebar:            func() bool { return a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceOutline },
 		OpenOutlineInSidebar:        func() { a.selectPanel(shellui.SurfaceOutline) },
 		OnDiagramPreview:            a.openMermaidPreview,
 		OnTablePreview:              a.openTablePreview,
@@ -1267,14 +1222,14 @@ func (a *App) selectPanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	if a.panelOpen && a.panel == surface {
+	if a.panelState.panelOpen && a.panelState.panel == surface {
 		return
 	}
-	a.panel, a.panelOpen = surface, true
-	if a.panelWidth <= 0 {
-		a.panelWidth = 156
+	a.panelState.panel, a.panelState.panelOpen = surface, true
+	if a.panelState.panelWidth <= 0 {
+		a.panelState.panelWidth = 156
 	}
-	a.panelW = a.panelWidth
+	a.panelState.panelW = a.panelState.panelWidth
 	a.invalidate()
 }
 
@@ -1284,15 +1239,15 @@ func (a *App) togglePanel(surface shellui.Surface) {
 	if a == nil {
 		return
 	}
-	if a.panelOpen && a.panel == surface {
-		a.panelOpen = false
-		a.panelW = 0
+	if a.panelState.panelOpen && a.panelState.panel == surface {
+		a.panelState.panelOpen = false
+		a.panelState.panelW = 0
 	} else {
-		a.panel, a.panelOpen = surface, true
-		if a.panelWidth <= 0 {
-			a.panelWidth = 156
+		a.panelState.panel, a.panelState.panelOpen = surface, true
+		if a.panelState.panelWidth <= 0 {
+			a.panelState.panelWidth = 156
 		}
-		a.panelW = a.panelWidth
+		a.panelState.panelW = a.panelState.panelWidth
 	}
 	a.invalidate()
 }
@@ -2796,7 +2751,7 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 		// A preview is bounded by the editor's pane, not the window: it must not
 		// sit over the sidebar, and the pane is also the room the above/below
 		// choice counts.
-		ContentPane: func() ui.Rect { return a.overlayPane },
+		ContentPane: func() ui.Rect { return a.panelState.overlayPane },
 		OpenNote: func(path string) {
 			// The preview names the note vault-relative; a tab opens the
 			// absolute file the vault resolves.

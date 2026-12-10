@@ -216,7 +216,7 @@ func (a *App) revealInSidebar(relative string) {
 	if a == nil || relative == "" {
 		return
 	}
-	a.treeRevealedFor = ""
+	a.panelState.treeRevealedFor = ""
 	a.revealSidebarNote(relative)
 	a.invalidate()
 }

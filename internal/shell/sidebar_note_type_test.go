@@ -74,7 +74,7 @@ func TestLongChineseTypeLabelTruncatesWithoutReplacementCharacters(t *testing.T)
 	if natural := float32(utf8.RuneCountInString(typ)) * 13; rect.W >= natural {
 		t.Fatalf("label box is %.1f wide, want it clipped below its natural %.1f", rect.W, natural)
 	}
-	if rect.X+rect.W > a.panelWidth {
-		t.Fatalf("label ends at %.1f, past the sidebar's width %.0f", rect.X+rect.W, a.panelWidth)
+	if rect.X+rect.W > a.panelState.panelWidth {
+		t.Fatalf("label ends at %.1f, past the sidebar's width %.0f", rect.X+rect.W, a.panelState.panelWidth)
 	}
 }

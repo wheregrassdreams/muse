@@ -56,7 +56,7 @@ func TestTabCloseShots(t *testing.T) {
 		})
 		// The strip above the card, as the app ships it: the joined style needs
 		// the page's own top edge to bridge to.
-		a.tabsInside, a.flat = false, false
+		a.panelState.tabsInside, a.panelState.flat = false, false
 		tt := ui.NewTesterWith(a.View, width, height, ui.TesterOptions{Dark: dark})
 		tt.SetScale(scale)
 		tt.Frame()

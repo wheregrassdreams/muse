@@ -76,7 +76,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		// feature content size itself to the whole window.
 		RenderCanvas: func(c *ui.Context, pane ui.Rect, page shellui.PageSurface) {
 			if session == nil {
-				a.paneRect = pane
+				a.panelState.paneRect = pane
 			}
 			a.renderEditorCanvas(c, pane, page, session)
 		},
@@ -88,22 +88,22 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
 		InspectorOpen:      func() bool { return a.propertiesPanel != nil && a.propertiesPanel.IsOpen() },
 		RenderOverlays:     func(c *ui.Context, pane ui.Rect) { a.renderOverlays(c, pane, session) },
-		PanelWidth:         func(width float32) { a.panelW = width },
+		PanelWidth:         func(width float32) { a.panelState.panelW = width },
 		Actions: shellui.ActionPorts{
 			SelectSurface: func(surface shellui.Surface) { a.selectPanel(surface) },
 			TogglePanel: func(open bool, width float32, surface shellui.Surface) {
-				a.panel, a.panelOpen, a.panelWidth = surface, open, width
+				a.panelState.panel, a.panelState.panelOpen, a.panelState.panelWidth = surface, open, width
 				if open {
-					a.panelW = width
+					a.panelState.panelW = width
 				} else {
-					a.panelW = 0
+					a.panelState.panelW = 0
 				}
 				a.invalidate()
 			},
 			Geometry: func(open bool, width float32, surface shellui.Surface) {
-				a.panel, a.panelOpen, a.panelWidth, a.panelW = surface, open, width, width
+				a.panelState.panel, a.panelState.panelOpen, a.panelState.panelWidth, a.panelState.panelW = surface, open, width, width
 				if !open {
-					a.panelW = 0
+					a.panelState.panelW = 0
 				}
 				a.invalidate()
 			},
@@ -135,15 +135,15 @@ func initialPanelWidth(window float32) float32 {
 // fitPanelWidth gives the panel its opening width from the first frame's
 // window, so a narrow restored window does not open with a wide sidebar.
 func (a *App) fitPanelWidth(c *ui.Context) {
-	if a == nil || a.panelFitted || c == nil {
+	if a == nil || a.panelState.panelFitted || c == nil {
 		return
 	}
 	width, _ := c.Size()
 	if width <= 0 {
 		return
 	}
-	a.panelWidth = initialPanelWidth(width)
-	a.panelFitted = true
+	a.panelState.panelWidth = initialPanelWidth(width)
+	a.panelState.panelFitted = true
 }
 
 // renderPanelSurface restores the shared workspace header and footer that
@@ -160,7 +160,7 @@ func (a *App) renderPanelSurface(c *ui.Context, surface shellui.Surface, render 
 	} else if path := a.activeDocumentPath(); path != "" {
 		name = filepath.Base(filepath.Dir(path))
 	}
-	ui.Column(c).Width(a.panelWidth).FillHeight().Children(func() {
+	ui.Column(c).Width(a.panelState.panelWidth).FillHeight().Children(func() {
 		bar := c.TitleBar()
 		ui.Row(c).Height(titleBand).Shrink(0).Padding(0, 8, 0, max(float32(34), bar.Left+34)).DragWindow().Children(func() {
 			if a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled {
@@ -612,7 +612,7 @@ func (a *App) pageSurface(session *windowSession) shellui.PageSurface {
 	if a == nil {
 		return shellui.PageSurface{}
 	}
-	page := shellui.PageSurface{Flat: a.flat}
+	page := shellui.PageSurface{Flat: a.panelState.flat}
 	if session == nil && a.root != "" && a.homeVisible && !a.imageDocumentOpen() {
 		page.Kind = shellui.PageHome
 	}
@@ -670,7 +670,7 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		return shellui.Frame{}
 	}
 	page := a.pageSurface(session)
-	panelWidth := a.panelWidth
+	panelWidth := a.panelState.panelWidth
 	if panelWidth <= 0 {
 		panelWidth = panelWidthCeiling
 	}
@@ -682,18 +682,18 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		windowBlur, windowOpacity = appearance.WindowBlur, float32(appearance.WindowOpacity)
 	}
 	toggleIcon, toggleTooltip := componenticons.PanelLeftOpen(), i18n.AiSidebarShow()
-	if a.panelOpen {
+	if a.panelState.panelOpen {
 		toggleIcon, toggleTooltip = componenticons.PanelLeftClose(), i18n.AiSidebarHide()
 	}
 	return shellui.Frame{
-		PanelOpen: a.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
+		PanelOpen: a.panelState.panelOpen, PanelWidth: panelWidth, PanelMinWidth: 152,
 		PanelMaxWidth: 440, PanelFoldAt: 120, PanelOpenAt: 36,
 		PanelResizeTop: 88,
 		// One value, dressed by the shell and switched on by the canvas: the
 		// overview is the only cardless kind, and it still draws the strip on
 		// the editor's line because the flat dressing travels with it.
 		Page:        page,
-		TabsOutside: !a.tabsInside,
+		TabsOutside: !a.panelState.tabsInside,
 		Surface:     a.shellSurface(),
 		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
 		CursorUntil:      a.mouseCursorHiddenUntil,
@@ -732,7 +732,7 @@ func (a *App) shellSurface() shellui.Surface {
 	if a == nil {
 		return shellui.SurfaceFiles
 	}
-	return a.panel
+	return a.panelState.panel
 }
 
 // renderWorkspace projects the workspace into a window. The first window
@@ -772,7 +772,7 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 // the content pane the shell laid the canvas out in; the home grid takes its
 // width from it so it never has to guess a width of its own.
 func (a *App) renderEditorCanvas(c *ui.Context, pane ui.Rect, page shellui.PageSurface, session *windowSession) {
-	a.drawnPage = page
+	a.panelState.drawnPage = page
 	// The page value is the only answer to "overview or editor?" on this
 	// frame. The overview is drawn when that value says home; it is not
 	// re-decided here from homeVisible and root, which is how the chrome and
@@ -833,7 +833,7 @@ func (a *App) editorScrollEdge(scrollY float32) (edgefade.ScrollEdge, bool) {
 		// The page paints its own scrollbar inside the strip's box, so the
 		// strip stops short of the bar's right-edge band.
 		KeepOut: edgefade.BarKeepOut,
-		Cache:   &a.headerFadeCache,
+		Cache:   &a.panelState.headerFadeCache,
 		// The page's edge is the outermost layer of the document, so it is
 		// painted in the overlay stack above the blocks' chrome; its clip
 		// keeps the card's rounded top corners at the page's own radius.
@@ -923,7 +923,7 @@ func (a *App) editorHeaderModel(c *ui.Context, flat bool) noteeditor.HeaderModel
 	}
 	model := noteeditor.HeaderModel{
 		Flat:       flat,
-		PanelWidth: a.panelW, HeaderHeight: titleBand,
+		PanelWidth: a.panelState.panelW, HeaderHeight: titleBand,
 		Path: label, HasPrevious: a.activeHistory() != nil && a.activeHistory().CanMove(-1),
 		HasNext:       a.activeHistory() != nil && a.activeHistory().CanMove(1),
 		ImageDocument: a.imageDocumentOpen(), Mode: mode, Status: a.status,
@@ -1060,7 +1060,7 @@ func (a *App) renderOverlays(c *ui.Context, pane ui.Rect, session *windowSession
 	}
 	// The overlay pass draws against the frame's own pane: a preview left over
 	// from a note canvas anchors inside the pane that is on screen now.
-	a.overlayPane = pane
+	a.panelState.overlayPane = pane
 	if a.commandPalette != nil {
 		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
