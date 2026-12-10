@@ -14,7 +14,7 @@ func TestActiveLinkIndexQueueClearsWhenVaultIsUnavailable(t *testing.T) {
 		t.Fatal("fixture did not schedule Markdown source")
 	}
 
-	app := &App{activeLinkIndex: index}
+	app := &App{features: featureHosts{activeLinks: index}}
 	app.queueLinkIndexSnapshot()
 	if _, remaining, ready := index.Take(now.Add(time.Hour)); ready || remaining != 0 {
 		t.Fatalf("unavailable vault left link indexing pending: ready=%v remaining=%v", ready, remaining)

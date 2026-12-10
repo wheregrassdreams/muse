@@ -23,7 +23,7 @@ func TestEditorHeaderPropertiesAvailability(t *testing.T) {
 					return propertypanel.Projection{Markdown: test.markdown}
 				},
 			})
-			app := &App{propertiesPanel: panel}
+			app := &App{features: featureHosts{properties: panel}}
 			var model noteeditor.HeaderModel
 			tester := ui.NewTester(func(ctx *ui.Context) {
 				model = app.editorHeaderModel(ctx, false)
