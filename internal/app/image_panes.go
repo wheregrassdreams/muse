@@ -149,8 +149,8 @@ func (a *App) activeViewPane() workspace.PaneID {
 	if a == nil {
 		return ""
 	}
-	if a.viewing != nil && a.viewing.pane != "" {
-		return a.viewing.pane
+	if a.viewing != nil && a.viewing.Pane != "" {
+		return a.viewing.Pane
 	}
 	return a.focusedPane()
 }

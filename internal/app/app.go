@@ -53,6 +53,7 @@ import (
 	tablepreviewui "github.com/wheregrassdreams/tarn/internal/app/tablepreview"
 	tabsui "github.com/wheregrassdreams/tarn/internal/app/tabs"
 	"github.com/wheregrassdreams/tarn/internal/app/vaulthome"
+	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
@@ -159,9 +160,14 @@ type App struct {
 	openWindow func(*windowSession) *mygo.Window
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
-	openToolWindow     func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	windows            *hostingui.Manager
-	workspaceSession   *workspace.Session
+	openToolWindow   func(func(*ui.Context), string, int, int, func()) *mygo.Window
+	windows          *hostingui.Manager
+	workspaceSession *workspace.Session
+	// windowService applies a window's focus, tab activation, split and pane
+	// close to the shared workspace and keeps that window's session in step.
+	// The app passes the session it wants updated; the service owns the
+	// transitions and the single-pane policy.
+	windowService      *applicationwindow.Service
 	workspaceHost      *workspaceui.Host
 	workbench          *shellui.WorkbenchHost
 	workspaceLifecycle *shellui.WorkspaceLifecycle
@@ -537,7 +543,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		homeCards:            make(map[homeCardKey]vaulthome.Card),
 		themeApplied:         -1,
 		directoryCatalog:     vaultfiles.NewDirectoryCatalog(),
-		primary:              &windowSession{primary: true, history: workspace.NewDocumentHistory()},
+		primary:              &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},
 		pendingRestores:      make(map[workspace.PaneID]historyRestore),
 		fileTreeState:        explorer.NewController(),
 		outlinePanel:         outlineui.NewHandle(),
@@ -840,6 +846,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		panic(err)
 	}
 	a.workspaceSession = session
+	a.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
 	a.workspaceState = session.Snapshot()
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
 		a.root = restoredRoot
@@ -1159,8 +1166,8 @@ func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
 		return nil
 	}
 	pane := a.workspaceHost.FocusedPane(a.activePane)
-	if session != nil && session.pane != "" {
-		pane = session.pane
+	if session != nil && session.Pane != "" {
+		pane = session.Pane
 	}
 	handle := a.workspaceHost.PaneHandle(pane)
 	var commands noteeditor.Commands

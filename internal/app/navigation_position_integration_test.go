@@ -284,7 +284,7 @@ func TestHistoryPositionsArePerWindow(t *testing.T) {
 	if got := a.historyFor(session).Entries(); len(got) != 2 || got[0].Path != noteB || got[0].Caret != 10 || got[0].Scroll != 100 || got[1].Path != noteC {
 		t.Fatalf("second window entries = %+v, want B at 10/100 then C", got)
 	}
-	if got := a.primary.history.Entries(); len(got) != 3 || got[1].Path != noteLong || got[1].Caret != 50 || got[1].Scroll != 300 || got[2].Path != noteB || got[2].Caret != 0 || got[2].Scroll != 0 {
+	if got := a.primary.History.Entries(); len(got) != 3 || got[1].Path != noteLong || got[1].Caret != 50 || got[1].Scroll != 300 || got[2].Path != noteB || got[2].Caret != 0 || got[2].Scroll != 0 {
 		t.Fatalf("first window entries = %+v, want Long at 50/300 and B untouched", got)
 	}
 

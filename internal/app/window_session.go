@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
+	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 )
@@ -14,21 +15,18 @@ import (
 // windowSession is what a window is looking at. The workspace is shared; a
 // window only remembers which pane and tab it shows, so tearing a tab out is
 // a second view of the same vault rather than a second application.
+//
+// The logical state — the tab and pane it focuses, its navigation history and
+// whether it is the first window — lives in applicationwindow.Session, which
+// owns those transitions. This adapter adds the two things only the toolkit
+// knows: the MyGo window and the workbench that composes its frame.
 type windowSession struct {
-	// primary marks the first window's session. The first window follows the
-	// shared workspace's active tab, so its pane and tab fields stay empty for
-	// now; the flag lets later migrations tell the two kinds of session apart.
-	primary bool
-	win     *mygo.Window
-	pane    workspace.PaneID
-	tab     workspace.TabID
+	*applicationwindow.Session
+	win *mygo.Window
 	// workbench is this window's frame composer. It is built once and keeps
 	// its ports on this session, so one window's chrome and canvas are never
 	// composed from another window's state.
 	workbench *shellui.WorkbenchHost
-	// history belongs to this window alone. It starts on the note the window
-	// was torn out with, so back has nowhere to go until the user navigates.
-	history *workspace.DocumentHistory
 }
 
 // viewFor returns the window's view: the one workbench over the shared app,
@@ -71,8 +69,10 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 		a.notice(err.Error())
 		return
 	}
-	session := &windowSession{pane: tab.ActivePaneID, tab: tab.ID, history: workspace.NewDocumentHistory()}
-	session.history.Push(panePath(tab, tab.ActivePaneID))
+	session := &windowSession{Session: applicationwindow.NewSession(
+		applicationwindow.ID(tab.ID), tab.ID, tab.ActivePaneID, false,
+	)}
+	session.Record(panePath(tab, tab.ActivePaneID))
 	if a.openWindow != nil {
 		session.win = a.openWindow(session)
 	}
@@ -169,15 +169,15 @@ func panePath(tab workspace.Tab, pane workspace.PaneID) string {
 // shared workspace re-splits. false means the tab is gone and the window has
 // nothing left to show.
 func (a *App) sessionTab(session *windowSession) (workspace.Tab, bool) {
-	if session == nil || session.tab == "" {
+	if session == nil || session.Tab == "" {
 		return workspace.Tab{}, false
 	}
-	tab, ok := a.tabByID(session.tab)
+	tab, ok := a.tabByID(session.Tab)
 	if !ok {
 		return workspace.Tab{}, false
 	}
-	if session.pane == "" || !paneInTab(tab, session.pane) {
-		session.pane = tab.ActivePaneID
+	if session.Pane == "" || !paneInTab(tab, session.Pane) {
+		session.Pane = tab.ActivePaneID
 	}
 	return tab, true
 }
@@ -212,7 +212,7 @@ func (a *App) showSessionTab(session *windowSession, tabID workspace.TabID) {
 		a.notice(err.Error())
 		return
 	}
-	session.tab, session.pane = tab.ID, tab.ActivePaneID
+	session.Attach(tab.ID, tab.ActivePaneID)
 	a.titleWindow(session)
 	a.invalidate()
 }
@@ -286,7 +286,7 @@ func (a *App) windowTitle(session *windowSession) string {
 	if session == nil {
 		return ""
 	}
-	if tab, ok := a.tabByID(session.tab); ok {
+	if tab, ok := a.tabByID(session.Tab); ok {
 		return a.tabTitle(tab)
 	}
 	return ""

@@ -37,8 +37,8 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 
 			// A fresh window has nowhere to go: the arrows must be disabled,
 			// and clicking one must not move the document.
-			if a.primary.history.CanMove(-1) || a.primary.history.CanMove(1) {
-				t.Fatalf("fresh history can move: %v", a.primary.history.Paths())
+			if a.primary.History.CanMove(-1) || a.primary.History.CanMove(1) {
+				t.Fatalf("fresh history can move: %v", a.primary.History.Paths())
 			}
 			_ = tt.Click(i18n.ToolbarBack())
 			tt.Frame()
@@ -49,27 +49,27 @@ func TestHistoryArrowsNavigateSidebarOpenedNotes(t *testing.T) {
 			a.openNoteInTab(noteB)
 			waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
 			tt.Frame()
-			if !a.primary.history.CanMove(-1) {
-				t.Fatalf("history after opening two notes cannot go back: %v", a.primary.history.Paths())
+			if !a.primary.History.CanMove(-1) {
+				t.Fatalf("history after opening two notes cannot go back: %v", a.primary.History.Paths())
 			}
 
 			if err := tt.Click(i18n.ToolbarBack()); err != nil {
 				t.Fatalf("click back: %v", err)
 			}
 			waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
-			if a.primary.history.CanMove(-1) {
-				t.Fatalf("back at the first entry should be disabled: %v", a.primary.history.Paths())
+			if a.primary.History.CanMove(-1) {
+				t.Fatalf("back at the first entry should be disabled: %v", a.primary.History.Paths())
 			}
-			if !a.primary.history.CanMove(1) {
-				t.Fatalf("back did not leave a forward entry: %v", a.primary.history.Paths())
+			if !a.primary.History.CanMove(1) {
+				t.Fatalf("back did not leave a forward entry: %v", a.primary.History.Paths())
 			}
 
 			if err := tt.Click(i18n.ToolbarForward()); err != nil {
 				t.Fatalf("click forward: %v", err)
 			}
 			waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
-			if a.primary.history.CanMove(1) {
-				t.Fatalf("forward at the last entry should be disabled: %v", a.primary.history.Paths())
+			if a.primary.History.CanMove(1) {
+				t.Fatalf("forward at the last entry should be disabled: %v", a.primary.History.Paths())
 			}
 			// A disabled arrow is drawn, but it must not dispatch.
 			_ = tt.Click(i18n.ToolbarForward())
@@ -99,16 +99,16 @@ func TestHistoryTruncatesForwardBranchOnNewNavigation(t *testing.T) {
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
 	a.navigateDocumentHistory(-1)
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
-	if !a.primary.history.CanMove(1) {
-		t.Fatalf("two steps back lost the forward branch: %v", a.primary.history.Paths())
+	if !a.primary.History.CanMove(1) {
+		t.Fatalf("two steps back lost the forward branch: %v", a.primary.History.Paths())
 	}
 
 	a.openNoteInTab(noteD)
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteD })
-	if a.primary.history.CanMove(1) {
-		t.Fatalf("a new navigation kept the forward branch: %v", a.primary.history.Paths())
+	if a.primary.History.CanMove(1) {
+		t.Fatalf("a new navigation kept the forward branch: %v", a.primary.History.Paths())
 	}
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteD {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteD {
 		t.Fatalf("history after back-back then a new note = %v, want [%s %s]", got, noteA, noteD)
 	}
 }
@@ -120,7 +120,7 @@ func TestHistoryRecordsARepeatedOpenOnce(t *testing.T) {
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
 	a.openNoteInTab(noteB)
 	tt.Frame()
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("opening the same note twice = %v, want [%s %s]", got, noteA, noteB)
 	}
 }
@@ -142,7 +142,7 @@ func TestClosedTabHistoryEntryReopensAsATab(t *testing.T) {
 	a.navigateDocumentHistory(1)
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
 	if _, _, live := a.tabForPath(noteB); !live {
-		t.Fatalf("forward to a closed tab did not reopen it: history %v", a.primary.history.Paths())
+		t.Fatalf("forward to a closed tab did not reopen it: history %v", a.primary.History.Paths())
 	}
 	if len(a.workspaceState.Tabs) != 2 {
 		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.workspaceState.Tabs))
@@ -161,10 +161,10 @@ func TestTabSwitchIsNotANavigation(t *testing.T) {
 	}
 	a.activateTab(tabA)
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteA })
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("a tab switch recorded a history entry: %v", got)
 	}
-	if current, ok := a.primary.history.Current(); !ok || current != noteB {
+	if current, ok := a.primary.History.Current(); !ok || current != noteB {
 		t.Fatalf("a tab switch moved the history cursor to %q (ok=%v), want %q", current, ok, noteB)
 	}
 }
@@ -197,10 +197,10 @@ func TestHistoryIsPerWindow(t *testing.T) {
 	if got := a.historyFor(session).Paths(); len(got) != 2 || got[0] != noteB || got[1] != noteC {
 		t.Fatalf("second window history = %v, want [%s %s]", got, noteB, noteC)
 	}
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("first window history was changed by the second: %v", got)
 	}
-	if !a.historyFor(session).CanMove(-1) || a.primary.history != a.historyFor(nil) {
+	if !a.historyFor(session).CanMove(-1) || a.primary.History != a.historyFor(nil) {
 		t.Fatal("windows do not keep independent histories")
 	}
 }
@@ -215,16 +215,16 @@ func TestPrimaryWindowHistoryBelongsToThePrimarySession(t *testing.T) {
 	})
 	noteB := siblingNote(t, noteA, "B.md")
 	noteC := siblingNote(t, noteA, "C.md")
-	if a.primary == nil || !a.primary.primary {
+	if a.primary == nil || !a.primary.Primary {
 		t.Fatalf("the first window has no primary session: %+v", a.primary)
 	}
-	if got := a.historyFor(nil); got != a.primary.history {
+	if got := a.historyFor(nil); got != a.primary.History {
 		t.Fatal("the first window's history is not the primary session's")
 	}
 
 	a.openNoteInTab(noteB)
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("the first window's history = %v, want [%s %s]", got, noteA, noteB)
 	}
 
@@ -237,15 +237,15 @@ func TestPrimaryWindowHistoryBelongsToThePrimarySession(t *testing.T) {
 		t.Fatalf("opened %d sessions, want 1", len(a.sessions))
 	}
 	session := a.sessions[0]
-	if session.history == a.primary.history {
+	if session.History == a.primary.History {
 		t.Fatal("a torn-out window shares the first window's history")
 	}
 
 	a.withSession(session, func() { a.recordNavigation(noteC) })
-	if got := session.history.Paths(); len(got) != 2 || got[0] != noteB || got[1] != noteC {
+	if got := session.History.Paths(); len(got) != 2 || got[0] != noteB || got[1] != noteC {
 		t.Fatalf("the torn-out window's history = %v, want [%s %s]", got, noteB, noteC)
 	}
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("the torn-out window changed the first window's history: %v", got)
 	}
 }
@@ -259,7 +259,7 @@ func TestWikiLinkClickRecordsOneHistoryEntry(t *testing.T) {
 	})
 	a.openLink("wiki:B")
 	waitDocument(t, tt, func() bool { return a.documentPath() == noteB })
-	if got := a.primary.history.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
+	if got := a.primary.History.Paths(); len(got) != 2 || got[0] != noteA || got[1] != noteB {
 		t.Fatalf("a link click recorded %v, want exactly [%s %s]", got, noteA, noteB)
 	}
 }

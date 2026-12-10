@@ -751,13 +751,13 @@ func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
 		return
 	}
 	state := a.workspaceState
-	if session.tab != "" {
-		state.ActiveTab = session.tab
+	if session.Tab != "" {
+		state.ActiveTab = session.Tab
 	}
 	a.workspaceHost.Render(c, state, func(action workspaceui.Action) {
 		switch action.Kind {
 		case workspaceui.FocusPane:
-			session.pane = action.PaneID
+			session.Pane = action.PaneID
 		case workspaceui.SplitRatioChanged:
 			if a.workspaceSession != nil {
 				if err := a.workspaceSession.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {

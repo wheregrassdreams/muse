@@ -21,10 +21,10 @@ func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
 		return nil
 	}
 	if session != nil {
-		return session.history
+		return session.History
 	}
 	if a.primary != nil {
-		return a.primary.history
+		return a.primary.History
 	}
 	return nil
 }
@@ -132,8 +132,8 @@ func (a *App) paneAwaitingRestore(session *windowSession) workspace.PaneID {
 	if a == nil || a.workspaceHost == nil {
 		return ""
 	}
-	if session != nil && session.pane != "" {
-		return session.pane
+	if session != nil && session.Pane != "" {
+		return session.Pane
 	}
 	return a.workspaceHost.FocusedPane(a.activePane)
 }

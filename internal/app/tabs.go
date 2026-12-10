@@ -45,7 +45,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	}
 	activeID := a.workspaceState.ActiveTab
 	if session != nil {
-		activeID = session.tab
+		activeID = session.Tab
 	}
 	dirty := false
 	if !home && activeID != "" {
@@ -485,11 +485,33 @@ func (a *App) activateTab(tabID workspace.TabID) {
 			}
 		}
 	}
+	// A torn-out window's activation goes through the window service so its
+	// own session follows the tab it now shows. The first window keeps
+	// following the shared workspace rather than a stored tab, so its
+	// activation stays a durable-session call: attaching a tab to the primary
+	// session would end that follow.
+	if frame := a.frameSession(); frame != nil && a.windowService != nil {
+		if err := a.windowService.Activate(frame.Session, tabID); err != nil {
+			a.notice(err.Error())
+			return
+		}
+		a.restoreActiveTab()
+		return
+	}
 	if _, err := a.workspaceSession.ActivateTab(tabID); err != nil {
 		a.notice(err.Error())
 		return
 	}
 	a.restoreActiveTab()
+}
+
+// frameSession is the auxiliary window whose frame is being dispatched for,
+// or nil when the first window (or an app-wide caller outside a frame) acts.
+func (a *App) frameSession() *windowSession {
+	if a == nil {
+		return nil
+	}
+	return a.viewing
 }
 
 func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
@@ -506,6 +528,24 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 			a.invalidate()
 			return
 		}
+	}
+	frame := a.frameSession()
+	if frame != nil && a.windowService != nil {
+		// The service applies the activation and moves the frame's session;
+		// the pane it selected is read back from the durable session, which
+		// is what the direct call below returns.
+		if err := a.windowService.Activate(frame.Session, tabID); err != nil {
+			a.notice(err.Error())
+			return
+		}
+		if paneID != "" && paneID != activeTabPane(a.workspaceSession.Snapshot(), tabID) {
+			if err := a.windowService.Focus(frame.Session, tabID, paneID); err != nil {
+				a.notice(err.Error())
+				return
+			}
+		}
+		a.restoreActiveTab()
+		return
 	}
 	active, err := a.workspaceSession.ActivateTab(tabID)
 	if err != nil {

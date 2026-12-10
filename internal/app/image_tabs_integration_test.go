@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/app/imagepage"
+	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
@@ -267,7 +268,7 @@ func TestImageTabClosesReordersAndNamesItsWindow(t *testing.T) {
 	imageTab, _ := imageTabPane(t, a, path)
 
 	// A window torn out with the image tab is named for the picture.
-	if got := a.windowTitle(&windowSession{tab: imageTab.ID}); got != "photo" {
+	if got := a.windowTitle(&windowSession{Session: applicationwindow.NewSession("image-window", imageTab.ID, "", false)}); got != "photo" {
 		t.Fatalf("image tab window title = %q, want photo", got)
 	}
 
@@ -344,8 +345,8 @@ func TestAnImageTabRendersInATornOutWindow(t *testing.T) {
 		t.Fatalf("opened %d windows, want 1", len(*opened))
 	}
 	session := (*opened)[0]
-	if session.pane != imagePane {
-		t.Fatalf("the window shows pane %q, want %q", session.pane, imagePane)
+	if session.Pane != imagePane {
+		t.Fatalf("the window shows pane %q, want %q", session.Pane, imagePane)
 	}
 	if got := a.windowTitle(session); got != "photo" {
 		t.Fatalf("the torn-out image window title = %q, want photo", got)

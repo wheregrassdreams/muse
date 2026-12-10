@@ -330,8 +330,8 @@ func (a *App) shownDocumentIsImage() bool {
 	if a == nil {
 		return false
 	}
-	if a.focusedSession != nil && a.focusedSession.pane != "" {
-		return a.imagePanePath(a.focusedSession.pane) != ""
+	if a.focusedSession != nil && a.focusedSession.Pane != "" {
+		return a.imagePanePath(a.focusedSession.Pane) != ""
 	}
 	if a.imagePanePath(a.focusedPane()) != "" {
 		return true

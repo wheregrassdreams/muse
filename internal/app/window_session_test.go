@@ -98,8 +98,8 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 		t.Fatalf("the release opened %d windows, want 1", len(*opened))
 	}
 	session := (*opened)[0]
-	if session.tab != alphaTab || session.pane != alphaPane {
-		t.Fatalf("the window shows tab %q pane %q, want %q %q", session.tab, session.pane, alphaTab, alphaPane)
+	if session.Tab != alphaTab || session.Pane != alphaPane {
+		t.Fatalf("the window shows tab %q pane %q, want %q %q", session.Tab, session.Pane, alphaTab, alphaPane)
 	}
 	if got := a.documentSnapshotFor(session).Path; got != alphaPath {
 		t.Fatalf("the window shows document %q, want %q", got, alphaPath)
@@ -149,8 +149,8 @@ func TestTheSourceWindowKeepsShowingTheTornOutNote(t *testing.T) {
 	opened := recordWindows(a)
 	a.openTabWindow(betaTab, "")
 	session := (*opened)[0]
-	if session.pane != betaPane {
-		t.Fatalf("the window shows pane %q, want the note's own %q", session.pane, betaPane)
+	if session.Pane != betaPane {
+		t.Fatalf("the window shows pane %q, want the note's own %q", session.Pane, betaPane)
 	}
 
 	a.flat, a.tabsInside = true, false
@@ -292,7 +292,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 		t.Fatalf("opened %d windows, want 2", len(*opened))
 	}
 	first, second := (*opened)[0], (*opened)[1]
-	if first.tab != betaTab || second.tab != betaTab || first.pane != betaPane || second.pane != betaPane {
+	if first.Tab != betaTab || second.Tab != betaTab || first.Pane != betaPane || second.Pane != betaPane {
 		t.Fatalf("the two windows do not show the same note: %+v %+v", first, second)
 	}
 	// Opening the note twice moves nothing: it is still one tab, one pane.
@@ -324,8 +324,8 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 		t.Fatalf("reopening asked for %d windows and kept %d, want 3 and 2", len(*opened), len(a.sessions))
 	}
 	for _, session := range a.sessions {
-		if session.tab != betaTab {
-			t.Fatalf("a window drifted to tab %q, want %q", session.tab, betaTab)
+		if session.Tab != betaTab {
+			t.Fatalf("a window drifted to tab %q, want %q", session.Tab, betaTab)
 		}
 	}
 	if got := len(a.workspaceState.Tabs); got != 1 {
