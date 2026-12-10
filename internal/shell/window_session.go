@@ -110,7 +110,7 @@ func (a *App) tabByID(tabID workspace.TabID) (workspace.Tab, bool) {
 	if a == nil || tabID == "" {
 		return workspace.Tab{}, false
 	}
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		if tab.ID == tabID {
 			return tab, true
 		}
@@ -122,11 +122,11 @@ func (a *App) tabByID(tabID workspace.TabID) (workspace.Tab, bool) {
 // strip before its panes were ever built — only the tab a window activated has
 // built them — and a second window needs the content it will draw.
 func (a *App) ensureTabPane(tab workspace.Tab) error {
-	if a == nil || a.workspaceHost == nil {
+	if a == nil || a.workspace.host == nil {
 		return nil
 	}
 	pane := tab.ActivePaneID
-	if pane == "" || !a.workspaceHost.PaneHandle(pane).IsZero() {
+	if pane == "" || !a.workspace.host.PaneHandle(pane).IsZero() {
 		return nil
 	}
 	path := panePath(tab, pane)
@@ -137,8 +137,8 @@ func (a *App) ensureTabPane(tab workspace.Tab) error {
 	}
 	// Creating a surface focuses it, and this tab may not be the one the
 	// source window shows: give the source its focus back afterwards.
-	previous := a.workspaceHost.PaneHandle(a.focusedPane())
-	if _, err := a.workspaceHost.OpenPane(workspaceui.PaneRequest{TabID: tab.ID, PaneID: pane, Path: path}); err != nil {
+	previous := a.workspace.host.PaneHandle(a.focusedPane())
+	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{TabID: tab.ID, PaneID: pane, Path: path}); err != nil {
 		return err
 	}
 	if !previous.IsZero() && a.windowing.windows != nil {

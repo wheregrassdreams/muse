@@ -182,7 +182,7 @@ func openFirstFrameNote(t *testing.T, source string, flat, inbound bool) (*App, 
 	a.panelState.flat = flat
 	tt := ui.NewTester(a.View, 1200, 800)
 	a.setWorkspace(root)
-	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
+	waitDocument(t, tt, func() bool { return a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready })
 	a.openPathNow(notePath)
 	return a, tt
 }

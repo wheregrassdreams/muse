@@ -110,14 +110,13 @@ type App struct {
 	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
 	workspaceRestorer   *workspace.Restorer
 	dialogs dialogState
-	vault               *applicationvault.Session
-	vaultSnapshot       applicationvault.Snapshot
 	pendingLinks        bool
 	pendingWiki         string
 	workspaceSearch     *searchui.Host
 	indexedPath         string
 	indexedOffset       int
 	windowing windowState
+	workspace workspaceState
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
@@ -139,21 +138,13 @@ type App struct {
 	// to open windows in, so the seam stays nil until then.
 	// openToolWindow is the seam for a window that draws its own header and
 	// close, as the font lab does. nil until Run installs the shell's factory.
-	workspaceSession *workspace.Session
 	// windowService applies a window's focus, tab activation, split and pane
 	// close to the shared workspace and keeps that window's session in step.
 	// The app passes the session it wants updated; the service owns the
 	// transitions and the single-pane policy.
-	windowService      *applicationwindow.Service
-	workspaceHost      *workspaceui.Host
-	workbench          *shellui.WorkbenchHost
-	workspaceLifecycle *shellui.WorkspaceLifecycle
-	workspaceState     workspace.State
-	activePane         workspace.PaneID
 	// paneDocuments is the persistence workflow of every live pane surface.
 	// A pane's content creates it and that content's close releases it, so a
 	// workflow never outlives the pane it saves.
-	paneDocuments map[workspace.PaneID]*paneDocument
 	// surfaceState owns the hosted preview/overlay controllers and their handles.
 	surfaces surfaceState
 	// typeDisplay is the per-vault icon and label registry of the sidebar's
@@ -367,10 +358,10 @@ func NewWithDependencies(deps Dependencies) *App {
 		outlinePanel:     outlineui.NewHandle(),
 		workspaceSearch:  searchui.NewHost(nil),
 		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
+		workspace:        workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:        windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
 		documents:        documentPorts{},
 		dialogs:          dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
-		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
 		surfaces:         surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 	}
 	a.applyDependencies(deps, true)
@@ -497,7 +488,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.dialogs.migrationHost = documentdialogs.NewMigrationHost(a.dialogs.documentDialogs, documentdialogs.MigrationPorts{
 		Source: a.coreMigrationSource,
 		IsCurrent: func(source documentdialogs.MigrationSource) bool {
-			return a.vault != nil && coreMigrationToken(a.vault) == source.Token
+			return a.workspace.vault != nil && coreMigrationToken(a.workspace.vault) == source.Token
 		},
 		Preview: func(root, openPath string, candidates []document.CoreMetadataCandidate) (document.CoreMetadataPlan, error) {
 			migration := document.NewCoreMetadataMigration(a.documents.metadata, a.documents.repository, a.documents.recovery, a.documents.events)
@@ -508,11 +499,11 @@ func NewWithDependencies(deps Dependencies) *App {
 			return migration.Apply(plan, openPath)
 		},
 		Refresh: func(source documentdialogs.MigrationSource, paths []string) {
-			if a.vault == nil || coreMigrationToken(a.vault) != source.Token {
+			if a.workspace.vault == nil || coreMigrationToken(a.workspace.vault) != source.Token {
 				return
 			}
 			for _, path := range paths {
-				_ = a.vault.Refresh(path)
+				_ = a.workspace.vault.Refresh(path)
 			}
 		},
 		Go:         func(work func()) { go work() },
@@ -606,7 +597,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	})
 	a.wireNavIcons(deps.NavIcons)
 	a.surfaces.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
-		Vault: a.vault, Windows: a.windowing.windows,
+		Vault: a.workspace.vault, Windows: a.windowing.windows,
 		OnOpen: func(path string) {
 			a.sidebar.selectedPath = path
 			a.openNoteInTab(path)
@@ -629,11 +620,11 @@ func NewWithDependencies(deps Dependencies) *App {
 			})
 		},
 		RecordSavedPath: func(path string) {
-			if a.workspaceSession == nil {
+			if a.workspace.session == nil {
 				return
 			}
-			if plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()}); err == nil {
-				a.workspaceState, a.activePane = plan.State, plan.PaneID
+			if plan, err := a.workspace.session.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: a.focusedPane()}); err == nil {
+				a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
 				a.persistWorkspace(plan.State)
 			}
 		},
@@ -669,24 +660,24 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if err != nil {
 		panic(err)
 	}
-	a.workspaceSession = session
-	a.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
-	a.workspaceState = session.Snapshot()
+	a.workspace.session = session
+	a.workspace.windowService = applicationwindow.New(session, applicationwindow.Policy{MaxPanes: 1})
+	a.workspace.state = session.Snapshot()
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
 		a.root = restoredRoot
 	}
-	a.workspaceHost = workspaceui.NewHost(workspaceui.Ports{
+	a.workspace.host = workspaceui.NewHost(workspaceui.Ports{
 		Windows: a.windowing.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
 	})
-	a.workspaceLifecycle = shellui.NewWorkspaceLifecycle(shellui.WorkspaceLifecyclePorts{
-		Session: session, Restore: a.workspaceHost, CurrentDocument: a.documentPath,
+	a.workspace.lifecycle = shellui.NewWorkspaceLifecycle(shellui.WorkspaceLifecyclePorts{
+		Session: session, Restore: a.workspace.host, CurrentDocument: a.documentPath,
 		CloseVault: func() {
-			if a.vault == nil {
+			if a.workspace.vault == nil {
 				return
 			}
-			old := a.vault
-			a.vault = nil
-			a.vaultSnapshot = applicationvault.Snapshot{}
+			old := a.workspace.vault
+			a.workspace.vault = nil
+			a.workspace.vaultSnapshot = applicationvault.Snapshot{}
 			a.directoryCatalog.CloseSession(old)
 			go old.Close()
 		},
@@ -704,14 +695,14 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		},
 		Persist: a.workspaceRestorer.Persist,
 	})
-	if err := a.workspaceHost.OpenRestorePlan(plan); err != nil {
+	if err := a.workspace.host.OpenRestorePlan(plan); err != nil {
 		panic(err)
 	}
-	a.activePane = a.workspaceHost.FocusedPane(workspace.PaneID(workspace.DefaultPaneID))
-	if a.activePane == "" {
-		a.activePane = workspace.PaneID(workspace.DefaultPaneID)
+	a.workspace.activePane = a.workspace.host.FocusedPane(workspace.PaneID(workspace.DefaultPaneID))
+	if a.workspace.activePane == "" {
+		a.workspace.activePane = workspace.PaneID(workspace.DefaultPaneID)
 	}
-	a.workspaceState = session.Snapshot()
+	a.workspace.state = session.Snapshot()
 	// A restored image tab is a document the window shows too: staying on the
 	// landing grid would hide the picture the session asked to restore.
 	if a.documentPath() != "" || a.documentSource() != "" || a.imageDocumentOpen() {
@@ -822,7 +813,7 @@ func (a *App) openWorkspacePane(request workspaceui.PaneRequest) (hostingui.Hand
 		a.requestOpenPlace(request.PaneID, request.Path)
 	}
 	if request.Focused {
-		a.activePane = request.PaneID
+		a.workspace.activePane = request.PaneID
 		a.configureActiveNote(0)
 		if focus := content.FocusCommands(); focus != nil {
 			focus.Focus()
@@ -986,14 +977,14 @@ func (a *App) noteEditor() noteeditor.Commands {
 // workspace's focused pane for the first window. A second window therefore
 // reads, saves and styles its own document while the vault and tabs stay one.
 func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
-	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
+	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
 		return nil
 	}
-	pane := a.workspaceHost.FocusedPane(a.activePane)
+	pane := a.workspace.host.FocusedPane(a.workspace.activePane)
 	if session != nil && session.Pane != "" {
 		pane = session.Pane
 	}
-	handle := a.workspaceHost.PaneHandle(pane)
+	handle := a.workspace.host.PaneHandle(pane)
 	var commands noteeditor.Commands
 	_ = noteeditor.WithCommands(a.windowing.windows, handle, func(value noteeditor.Commands) error {
 		commands = value
@@ -1033,10 +1024,10 @@ func (a *App) focusedPane() workspace.PaneID {
 	if a == nil {
 		return ""
 	}
-	if a.workspaceHost != nil {
-		return a.workspaceHost.FocusedPane(a.activePane)
+	if a.workspace.host != nil {
+		return a.workspace.host.FocusedPane(a.workspace.activePane)
 	}
-	return a.activePane
+	return a.workspace.activePane
 }
 
 func (a *App) openFileDialog() {
@@ -1060,15 +1051,15 @@ func (a *App) openFolderDialog() {
 }
 
 func (a *App) setWorkspace(root string) {
-	if a == nil || a.workspaceLifecycle == nil {
+	if a == nil || a.workspace.lifecycle == nil {
 		return
 	}
-	if err := a.workspaceLifecycle.SwitchVault(root); err != nil {
+	if err := a.workspace.lifecycle.SwitchVault(root); err != nil {
 		a.notice(err.Error())
 		return
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
-	a.activePane = a.workspaceHost.FocusedPane(a.activePane)
+	a.workspace.state = a.workspace.session.Snapshot()
+	a.workspace.activePane = a.workspace.host.FocusedPane(a.workspace.activePane)
 	a.ensureVaultSession()
 	a.invalidate()
 }
@@ -1197,9 +1188,9 @@ func (a *App) newDoc() {
 		a.notice(err.Error())
 		return
 	}
-	if a.workspaceSession != nil {
-		if plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
-			a.workspaceState, a.activePane = plan.State, plan.PaneID
+	if a.workspace.session != nil {
+		if plan, err := a.workspace.session.RecordActiveDocument(workspace.ActiveDocumentSnapshot{PaneID: a.focusedPane()}); err == nil {
+			a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
 			a.persistWorkspace(plan.State)
 		}
 	}
@@ -1209,8 +1200,8 @@ func (a *App) newDoc() {
 }
 
 func (a *App) catalogIsDirectory(path string) bool {
-	return a != nil && a.vault != nil && path != "" &&
-		a.vaultFileUseCases().IsCatalogDirectory(a.vault, path)
+	return a != nil && a.workspace.vault != nil && path != "" &&
+		a.vaultFileUseCases().IsCatalogDirectory(a.workspace.vault, path)
 }
 
 func (a *App) newFileIn(directory string) {
@@ -1318,26 +1309,26 @@ func (a *App) requestOpen(path string) {
 // durable workspace session. The caller has already announced the selection:
 // this only performs the workspace transition and its bookkeeping.
 func (a *App) openInFocusedPane(path string) {
-	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
+	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
 	pane := a.focusedPane()
 	if pane == "" {
 		pane = workspace.PaneID(workspace.DefaultPaneID)
 	}
-	previous := a.workspaceSession.Snapshot()
-	plan, err := a.workspaceSession.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: pane})
+	previous := a.workspace.session.Snapshot()
+	plan, err := a.workspace.session.RecordActiveDocument(workspace.ActiveDocumentSnapshot{Path: path, PaneID: pane})
 	if err != nil {
 		a.notice(err.Error())
 		return
 	}
 	request := workspaceui.PaneRequest{TabID: plan.TabID, PaneID: plan.PaneID, Path: path, Focused: true}
-	if _, err := a.workspaceHost.OpenPane(request); err != nil {
-		_, _ = a.workspaceSession.Restore(previous)
+	if _, err := a.workspace.host.OpenPane(request); err != nil {
+		_, _ = a.workspace.session.Restore(previous)
 		a.notice(err.Error())
 		return
 	}
-	a.workspaceState, a.activePane = plan.State, plan.PaneID
+	a.workspace.state, a.workspace.activePane = plan.State, plan.PaneID
 	a.sidebar.selectedPath = path
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
@@ -1380,7 +1371,7 @@ func (a *App) editorLinkRevision() uint64 {
 	if a == nil {
 		return 0
 	}
-	return a.vaultSnapshot.IndexRevision
+	return a.workspace.vaultSnapshot.IndexRevision
 }
 
 // editorLinkContext identifies the note that relative wiki targets resolve
@@ -1394,7 +1385,7 @@ func (a *App) editorLinkContextFor(path string) string {
 	}
 	root := a.root
 	if root == "" {
-		root = a.vaultSnapshot.Root
+		root = a.workspace.vaultSnapshot.Root
 	}
 	return filepath.Clean(root) + "\x00" + filepath.Clean(path)
 }
@@ -1655,10 +1646,10 @@ func (a *App) currentBacklinkSources() []vaultlinks.BacklinkSource {
 // to be focused: a background picture pane draws its own metadata line while
 // a note is active, and it must not borrow the note's links.
 func (a *App) backlinkSourcesFor(path string) []vaultlinks.BacklinkSource {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || path == "" {
+	if a == nil || a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready || path == "" {
 		return nil
 	}
-	return a.vault.BacklinkSourcesForDocument(path)
+	return a.workspace.vault.BacklinkSourcesForDocument(path)
 }
 
 func (a *App) openCommandPalette() {
@@ -1788,17 +1779,17 @@ func exportFormatLabel(format dialogsui.ExportFormat) string {
 }
 
 func (a *App) coreMigrationSource() documentdialogs.MigrationSource {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return documentdialogs.MigrationSource{}
 	}
-	session := a.vault
-	root := a.vaultSnapshot.Root
+	session := a.workspace.vault
+	root := a.workspace.vaultSnapshot.Root
 	if root == "" {
 		root = session.Snapshot().Root
 	}
 	candidates := document.CollectCoreMetadataCandidates(appCoreMetadataSource{session: session, root: root})
 	return documentdialogs.MigrationSource{
-		Ready: a.vaultSnapshot.Ready, Token: coreMigrationToken(session),
+		Ready: a.workspace.vaultSnapshot.Ready, Token: coreMigrationToken(session),
 		Root: root, OpenPath: a.documentPath(), Candidates: candidates,
 	}
 }
@@ -2056,12 +2047,12 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 					a.sidebar.selectedPath = ""
 				}
 			}
-			if a.vault != nil {
-				_ = a.vault.Refresh(mutation.Trashed...)
+			if a.workspace.vault != nil {
+				_ = a.workspace.vault.Refresh(mutation.Trashed...)
 			}
 		case applicationagent.WorkspaceFolderCreated:
-			if a.vault != nil {
-				_ = a.vault.Refresh(mutation.Path)
+			if a.workspace.vault != nil {
+				_ = a.workspace.vault.Refresh(mutation.Path)
 			}
 		}
 		a.invalidate()
@@ -2351,8 +2342,8 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 			a.relocateTabDocuments(move)
 		}
 		a.sidebar.selectedPath = selected
-		if a.vault != nil {
-			_ = a.vault.Refresh(move.Source, move.Target)
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Refresh(move.Source, move.Target)
 		}
 	}
 	if a.directoryCatalog != nil {
@@ -2375,7 +2366,7 @@ func (a *App) queueLinkIndexSnapshot() {
 	if a == nil || a.activeLinkIndex == nil {
 		return
 	}
-	if a.vault == nil {
+	if a.workspace.vault == nil {
 		a.activeLinkIndex.Clear()
 		return
 	}
@@ -2383,7 +2374,7 @@ func (a *App) queueLinkIndexSnapshot() {
 }
 
 func (a *App) linkIndexTick(c *ui.Context) {
-	if a == nil || a.activeLinkIndex == nil || a.vault == nil {
+	if a == nil || a.activeLinkIndex == nil || a.workspace.vault == nil {
 		return
 	}
 	// While a write is in flight the durable revision, not the newer buffer,
@@ -2403,18 +2394,18 @@ func (a *App) linkIndexTick(c *ui.Context) {
 	if !ready {
 		return
 	}
-	session := a.vault
+	session := a.workspace.vault
 	go func() {
 		result := a.activeLinkIndex.Apply(ticket, session)
 		a.onMain(func() {
-			if a.vault != session {
+			if a.workspace.vault != session {
 				return
 			}
 			snapshot, accepted := a.activeLinkIndex.Accept(result, a.documentPath(), a.diskSource())
 			if !accepted {
 				return
 			}
-			a.vaultSnapshot = snapshot
+			a.workspace.vaultSnapshot = snapshot
 			if a.noteEditor() != nil {
 				a.configureActiveNote(0)
 			}
@@ -2424,15 +2415,15 @@ func (a *App) linkIndexTick(c *ui.Context) {
 }
 
 func (a *App) indexedLink(target string) bool {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return false
 	}
-	root := a.vaultSnapshot.Root
+	root := a.workspace.vaultSnapshot.Root
 	current, err := filepath.Rel(root, a.documentPath())
 	if err != nil {
 		return false
 	}
-	if location, ok := a.vault.ResolveLink(filepath.ToSlash(current), target); ok {
+	if location, ok := a.workspace.vault.ResolveLink(filepath.ToSlash(current), target); ok {
 		a.navigateIndexed(location.Path, location.Offset)
 		return true
 	}
@@ -2443,8 +2434,8 @@ func (a *App) openLinks() {
 	if a == nil {
 		return
 	}
-	session := a.vault
-	if session == nil || !a.vaultSnapshot.Ready {
+	session := a.workspace.vault
+	if session == nil || !a.workspace.vaultSnapshot.Ready {
 		a.pendingLinks = true
 		return
 	}
@@ -2460,7 +2451,7 @@ func (a *App) openLinks() {
 	if a.imageDocumentOpen() && a.imageDocumentPath() != "" {
 		path = a.imageDocumentPath()
 	}
-	rel, err := filepath.Rel(a.vaultSnapshot.Root, path)
+	rel, err := filepath.Rel(a.workspace.vaultSnapshot.Root, path)
 	if err != nil {
 		return
 	}
@@ -2471,7 +2462,7 @@ func (a *App) openLinks() {
 	rel = filepath.ToSlash(rel)
 	content := backlinksui.NewHost(backlinksui.Ports{
 		Data: func() backlinksui.Model {
-			if a.vault != session {
+			if a.workspace.vault != session {
 				return backlinksui.Model{}
 			}
 			snapshot := session.Snapshot()
@@ -2483,7 +2474,7 @@ func (a *App) openLinks() {
 		// The preview reads the note the link is in, around the link itself:
 		// the dialog shows why a note is listed, not only its name.
 		Context: func(path string, offset int) backlinksui.Quote {
-			if a.vault != session {
+			if a.workspace.vault != session {
 				return backlinksui.Quote{}
 			}
 			if doc, ok := session.Document(path); ok {
@@ -2492,19 +2483,19 @@ func (a *App) openLinks() {
 			return backlinksui.Quote{}
 		},
 		OpenSource: func(path string, offset int) {
-			if a.vault == session {
+			if a.workspace.vault == session {
 				a.navigateIndexed(path, offset)
 			}
 		},
 		OpenTarget: func(target string) {
-			if a.vault == session {
+			if a.workspace.vault == session {
 				a.indexedLink(target)
 			}
 		},
 		OnClose: func() {
 			_ = session.CloseLinks()
-			if a.vault == session {
-				a.vaultSnapshot = session.Snapshot()
+			if a.workspace.vault == session {
+				a.workspace.vaultSnapshot = session.Snapshot()
 			}
 			a.surfaces.backlinksHandle = hostingui.Handle{}
 			a.invalidate()
@@ -2515,7 +2506,7 @@ func (a *App) openLinks() {
 		_ = session.CloseLinks()
 		return
 	}
-	a.vaultSnapshot = session.Snapshot()
+	a.workspace.vaultSnapshot = session.Snapshot()
 	a.surfaces.backlinksHandle = handle
 	a.invalidate()
 }
@@ -2528,9 +2519,9 @@ func (a *App) closeLinks() {
 		_ = a.windowing.windows.Close(a.surfaces.backlinksHandle)
 		return
 	}
-	if a.vault != nil {
-		_ = a.vault.CloseLinks()
-		a.vaultSnapshot = a.vault.Snapshot()
+	if a.workspace.vault != nil {
+		_ = a.workspace.vault.CloseLinks()
+		a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	}
 }
 
@@ -2586,7 +2577,7 @@ func (a *App) memoryDiagnosticsSnapshot() Snapshot {
 			ImagePixelBytes: state.ImagePixelBytes,
 		}
 	}
-	vaultReady := a.vault != nil && a.vaultSnapshot.Ready
+	vaultReady := a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready
 	a.mainMu.Unlock()
 	pending, active := markdownui.ImageDecodeQueueStats()
 	cacheEntries, cacheBytes := markdownui.ImageAssetCacheStats()
@@ -2614,10 +2605,10 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 	return linkpreview.Ports{
 		Suppressed: func() bool { return a.imagePreviewOpen() || a.tablePreviewOpen() || a.workspaceSearch.IsOpen() },
 		ResolveImage: func(target string) (string, bool) {
-			return a.linkNavigation().ResolveWikiImage(a.vault, a.documentPath(), target)
+			return a.linkNavigation().ResolveWikiImage(a.workspace.vault, a.documentPath(), target)
 		},
 		ResolveNote: func(target string) (linkpreview.NoteTarget, bool) {
-			note, ok := a.linkNavigation().ResolveWikiPreview(a.vault, a.documentPath(), target)
+			note, ok := a.linkNavigation().ResolveWikiPreview(a.workspace.vault, a.documentPath(), target)
 			if !ok {
 				return linkpreview.NoteTarget{}, false
 			}
@@ -2650,12 +2641,12 @@ func (a *App) linkPreviewPorts() linkpreview.Ports {
 				ImageTargetWidth: imagebitmap.TargetWidth(contentWidth),
 				ImageCacheStore:  a.imageCacheStore, LocalFiles: a.imageLocalFiles,
 				ResolveImage: func(src, base, root string) string {
-					return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
+					return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.imageLocalFiles)
 				},
 				OnAsync: a.invalidate,
 				OnImagePreview: func(src string) {
 					base := filepath.Join(note.Root, filepath.Dir(note.Path))
-					resolved := a.linkNavigation().ResolveImageSource(a.vault, src, base, note.Root, a.imageLocalFiles)
+					resolved := a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, note.Root, a.imageLocalFiles)
 					if resolved != "" {
 						a.openImagePreview(resolved)
 					}
@@ -2713,10 +2704,10 @@ func (a *App) wikiLinkSuggestions(_ string) []string {
 }
 
 func (a *App) wikiLinkSuggestionDetails(_ string) []vaultlinks.Suggestion {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready {
+	if a == nil || a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready {
 		return nil
 	}
-	return a.vault.WikiSuggestions()
+	return a.workspace.vault.WikiSuggestions()
 }
 
 // wikiSuggestionThumbnail is the picker's row-picture gate: only an image
@@ -2724,12 +2715,12 @@ func (a *App) wikiLinkSuggestionDetails(_ string) []vaultlinks.Suggestion {
 // target is vault-relative, so it is joined to the vault root before the
 // store sees it.
 func (a *App) wikiSuggestionThumbnail(target string, size float32) *ui.Bitmap {
-	if a == nil || a.vaultSnapshot.Root == "" || !doctypes.IsImagePath(target) {
+	if a == nil || a.workspace.vaultSnapshot.Root == "" || !doctypes.IsImagePath(target) {
 		return nil
 	}
 	path := target
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(a.vaultSnapshot.Root, filepath.FromSlash(path))
+		path = filepath.Join(a.workspace.vaultSnapshot.Root, filepath.FromSlash(path))
 	}
 	return a.thumbnailForSize(path, size)
 }
@@ -2738,7 +2729,7 @@ func (a *App) wikiSuggestionThumbnail(target string, size float32) *ui.Bitmap {
 // query with folders creates them under the vault root; the returned target is
 // the file's actual vault-relative stem, so a collision suffix still links.
 func (a *App) createWikiLinkNote(target string) (string, error) {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready || a.vaultSnapshot.Root == "" {
+	if a == nil || a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready || a.workspace.vaultSnapshot.Root == "" {
 		return "", errors.New("vault is not ready")
 	}
 	target = strings.TrimSpace(target)
@@ -2754,7 +2745,7 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := a.vaultSnapshot.Root
+	dir := a.workspace.vaultSnapshot.Root
 	if directory != "" {
 		dir = filepath.Join(dir, filepath.FromSlash(directory))
 	}
@@ -2765,7 +2756,7 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 		a.notice(i18n.CommonCreateFailed(err.Error()))
 		return "", err
 	}
-	rel, err := filepath.Rel(a.vaultSnapshot.Root, path)
+	rel, err := filepath.Rel(a.workspace.vaultSnapshot.Root, path)
 	if err != nil {
 		return "", err
 	}
@@ -2778,16 +2769,16 @@ func (a *App) resolveWikiImageTarget(target string) string {
 }
 
 func (a *App) resolveWikiImageTargetFrom(currentPath, target string) string {
-	path, _ := a.linkNavigation().ResolveWikiImage(a.vault, currentPath, target)
+	path, _ := a.linkNavigation().ResolveWikiImage(a.workspace.vault, currentPath, target)
 	return path
 }
 
 func (a *App) resolveVaultImage(src, base, root string) string {
-	return a.linkNavigation().ResolveImageSource(a.vault, src, base, root, a.imageLocalFiles)
+	return a.linkNavigation().ResolveImageSource(a.workspace.vault, src, base, root, a.imageLocalFiles)
 }
 
 func (a *App) resolveWikiEmbed(currentPath, target string) (path, source string, ok bool) {
-	embed, ok := a.linkNavigation().ResolveWikiEmbed(a.vault, currentPath, target)
+	embed, ok := a.linkNavigation().ResolveWikiEmbed(a.workspace.vault, currentPath, target)
 	return embed.Path, embed.Source, ok
 }
 
@@ -2810,7 +2801,7 @@ func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTarg
 	if currentPath == "" {
 		currentPath = a.documentPath()
 	}
-	switch a.linkNavigation().WikiLinkValidity(a.vault, currentPath, target) {
+	switch a.linkNavigation().WikiLinkValidity(a.workspace.vault, currentPath, target) {
 	case applicationvault.LinkValid:
 		return inlineui.LinkTargetValid
 	case applicationvault.LinkInvalid:
@@ -2829,10 +2820,10 @@ func (a *App) resolveWikiLinkStyle(currentPath, target string) inlineui.LinkTarg
 // keep navigating ([[Self#Heading]], [[Self^block]]), and every other target
 // keeps the established ordinary-click-opens behavior.
 func (a *App) linkNavigates(href string) bool {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return true
 	}
-	destination := a.linkNavigation().ResolveClick(a.vault, a.documentPath(), href)
+	destination := a.linkNavigation().ResolveClick(a.workspace.vault, a.documentPath(), href)
 	switch destination.Kind {
 	case applicationvault.LinkDestinationIgnored:
 		return false
@@ -2848,7 +2839,7 @@ func (a *App) linkNavigates(href string) bool {
 		}
 		root := a.root
 		if root == "" {
-			root = a.vaultSnapshot.Root
+			root = a.workspace.vaultSnapshot.Root
 		}
 		return !destination.FollowsCurrent(root, a.documentPath())
 	default:
@@ -2863,7 +2854,7 @@ func (a *App) openLink(href string) {
 	if a == nil {
 		return
 	}
-	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.vault, a.documentPath(), href))
+	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.workspace.vault, a.documentPath(), href))
 }
 
 func (a *App) routeLinkDestination(destination applicationvault.LinkDestination) {
@@ -2911,7 +2902,7 @@ func (a *App) launchExternal(target string) {
 // openWiki opens a `[[wiki link]]` by its target (see resolveWiki).
 func (a *App) openWiki(target string) {
 	a.surfaces.linkPreview.Clear()
-	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.vault, a.documentPath(), "wiki:"+target))
+	a.routeLinkDestination(a.linkNavigation().ResolveClick(a.workspace.vault, a.documentPath(), "wiki:"+target))
 }
 
 func (a *App) openImagePreview(source string) {
@@ -3065,4 +3056,18 @@ type windowState struct {
 	openWindow    func(*windowSession) *mygo.Window
 	openToolWindow func(func(*ui.Context), string, int, int, func()) *mygo.Window
 	windows       *hostingui.Manager
+}
+
+
+type workspaceState struct {
+	vault              *applicationvault.Session
+	vaultSnapshot      applicationvault.Snapshot
+	session            *workspace.Session
+	windowService      *applicationwindow.Service
+	host               *workspaceui.Host
+	workbench          *shellui.WorkbenchHost
+	lifecycle          *shellui.WorkspaceLifecycle
+	state              workspace.State
+	activePane         workspace.PaneID
+	paneDocuments      map[workspace.PaneID]*paneDocument
 }

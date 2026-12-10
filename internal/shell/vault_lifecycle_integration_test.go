@@ -14,14 +14,14 @@ import (
 func vaultRowsForIntegration(a *App, root string) []explorer.Row {
 	files := vaultfiles.NewFileUseCases(root, a.fileOperations, nil)
 	return a.fileTreeState.Rows(root, explorer.CatalogPort{
-		Pending:  a.vault == nil || !a.vaultSnapshot.CatalogReady || filepath.Clean(a.vaultSnapshot.Root) != filepath.Clean(root),
-		Revision: a.vaultSnapshot.FilesRevision,
+		Pending:  a.workspace.vault == nil || !a.workspace.vaultSnapshot.CatalogReady || filepath.Clean(a.workspace.vaultSnapshot.Root) != filepath.Clean(root),
+		Revision: a.workspace.vaultSnapshot.FilesRevision,
 		Children: func(directory string) []explorer.CatalogEntry {
-			if a.vault == nil || !a.vaultSnapshot.CatalogReady || filepath.Clean(a.vaultSnapshot.Root) != filepath.Clean(root) {
+			if a.workspace.vault == nil || !a.workspace.vaultSnapshot.CatalogReady || filepath.Clean(a.workspace.vaultSnapshot.Root) != filepath.Clean(root) {
 				return nil
 			}
-			entries := files.CatalogChildren(a.vault, a.directoryCatalog, directory, vaultfiles.CatalogVersion{
-				Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
+			entries := files.CatalogChildren(a.workspace.vault, a.directoryCatalog, directory, vaultfiles.CatalogVersion{
+				Ready: a.workspace.vaultSnapshot.CatalogReady, Revision: a.workspace.vaultSnapshot.FilesRevision,
 			})
 			children := make([]explorer.CatalogEntry, 0, len(entries))
 			for _, entry := range entries {
@@ -46,17 +46,17 @@ func TestCatalogVersionRefreshesTreeCachedBeforeVaultStartup(t *testing.T) {
 	}
 
 	a := newFileTreeTestApp(t, root)
-	session := a.vault
-	a.vault = nil
-	a.vaultSnapshot = applicationvault.Snapshot{}
+	session := a.workspace.vault
+	a.workspace.vault = nil
+	a.workspace.vaultSnapshot = applicationvault.Snapshot{}
 
 	a.setWorkspace(root)
 	if got := vaultRowsForIntegration(a, root); len(got) != 0 {
 		t.Fatalf("rows before vault startup = %v, want empty", got)
 	}
 
-	a.vault = session
-	a.vaultSnapshot = session.Snapshot()
+	a.workspace.vault = session
+	a.workspace.vaultSnapshot = session.Snapshot()
 	got := vaultRowsForIntegration(a, root)
 	if len(got) != 1 || got[0].Path != note {
 		t.Fatalf("rows after SessionReady = %+v, want [%s]", got, note)
@@ -66,11 +66,11 @@ func TestCatalogVersionRefreshesTreeCachedBeforeVaultStartup(t *testing.T) {
 func TestCloseVaultSessionReleasesWikiSuggestionData(t *testing.T) {
 	root := t.TempDir()
 	a := newFileTreeTestApp(t, root)
-	session := a.vault
+	session := a.workspace.vault
 
 	a.closeVaultSessionNow()
 
-	if a.vault != nil {
+	if a.workspace.vault != nil {
 		t.Fatal("closeVaultSessionNow left a vault session attached")
 	}
 	if session.Snapshot().Ready || session.WikiSuggestions() != nil {
@@ -81,11 +81,11 @@ func TestCloseVaultSessionReleasesWikiSuggestionData(t *testing.T) {
 func TestWorkspaceSwitchReleasesPreviousVaultSession(t *testing.T) {
 	oldRoot, newRoot := t.TempDir(), t.TempDir()
 	a := newFileTreeTestApp(t, oldRoot)
-	session := a.vault
+	session := a.workspace.vault
 
 	a.setWorkspace(newRoot)
 
-	if a.vault == session {
+	if a.workspace.vault == session {
 		t.Fatal("workspace switch retained the previous vault session")
 	}
 }

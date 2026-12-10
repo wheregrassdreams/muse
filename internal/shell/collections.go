@@ -26,19 +26,19 @@ func (a *App) refreshLibrary() {
 	recents := a.libraryRecentPaths()
 	recentKey := strings.Join(recents, "\n")
 	if a.library.ready && a.library.root == a.root &&
-		a.library.filesRevision == a.vaultSnapshot.FilesRevision &&
-		a.library.indexRevision == a.vaultSnapshot.IndexRevision &&
+		a.library.filesRevision == a.workspace.vaultSnapshot.FilesRevision &&
+		a.library.indexRevision == a.workspace.vaultSnapshot.IndexRevision &&
 		a.library.recentKey == recentKey {
 		return
 	}
 	var port library.VaultPort
-	if a.vault != nil {
-		port = a.vault
+	if a.workspace.vault != nil {
+		port = a.workspace.vault
 	}
 	a.library.snapshot = library.Build(a.root, port, recents)
 	a.library.root = a.root
-	a.library.filesRevision = a.vaultSnapshot.FilesRevision
-	a.library.indexRevision = a.vaultSnapshot.IndexRevision
+	a.library.filesRevision = a.workspace.vaultSnapshot.FilesRevision
+	a.library.indexRevision = a.workspace.vaultSnapshot.IndexRevision
 	a.library.recentKey = recentKey
 	a.library.ready = true
 	a.previewDocs = make(map[string]*mdoc.Doc)

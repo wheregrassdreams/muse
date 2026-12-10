@@ -20,8 +20,8 @@ func TestApplyVaultResultRefreshesForMergedChanged(t *testing.T) {
 	if !a.applyVaultResult(result) {
 		t.Fatal("applyVaultResult skipped the refresh coordination for merged Changed")
 	}
-	if a.vaultSnapshot.IndexRevision != 4 {
-		t.Fatalf("vault snapshot = %+v, want the result snapshot", a.vaultSnapshot)
+	if a.workspace.vaultSnapshot.IndexRevision != 4 {
+		t.Fatalf("vault snapshot = %+v, want the result snapshot", a.workspace.vaultSnapshot)
 	}
 }
 
@@ -50,7 +50,7 @@ func TestApplyVaultResultSkipsRefreshWithoutChangeSignal(t *testing.T) {
 	if a.applyVaultResult(result) {
 		t.Fatal("applyVaultResult ran the refresh coordination without Changed or Full")
 	}
-	if a.vaultSnapshot.IndexRevision != 6 {
-		t.Fatalf("vault snapshot = %+v, want the result snapshot", a.vaultSnapshot)
+	if a.workspace.vaultSnapshot.IndexRevision != 6 {
+		t.Fatalf("vault snapshot = %+v, want the result snapshot", a.workspace.vaultSnapshot)
 	}
 }

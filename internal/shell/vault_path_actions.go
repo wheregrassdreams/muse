@@ -99,7 +99,7 @@ func (a *App) closeTabsUnder(source string) {
 		return
 	}
 	var closing []workspace.TabID
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		for _, pane := range tab.Panes() {
 			if pathAtOrInside(source, pane.Document.Path) {
 				closing = append(closing, tab.ID)
@@ -126,7 +126,7 @@ func pathAtOrInside(parent, path string) bool {
 // case. The catalog is walked when a Move To menu opens, so a large vault
 // costs one walk per menu rather than one per frame.
 func (a *App) moveVaultFolders() []string {
-	if a == nil || a.root == "" || a.vault == nil {
+	if a == nil || a.root == "" || a.workspace.vault == nil {
 		return nil
 	}
 	var folders []string
@@ -164,12 +164,12 @@ func (a *App) closeOtherTabs(keep workspace.TabID) {
 		return
 	}
 	// The range reads the tabs as they are now; closeTab replaces the slice.
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		if tab.ID != keep {
 			a.closeTab(tab.ID)
 		}
 	}
-	if a.workspaceState.ActiveTab != keep {
+	if a.workspace.state.ActiveTab != keep {
 		a.activateTab(keep)
 	}
 }

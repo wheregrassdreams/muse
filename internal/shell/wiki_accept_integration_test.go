@@ -25,7 +25,7 @@ func TestWikiAcceptSurvivesTheFirstSaveAndLandsTheCaret(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		tt.Frame()
-		if a.vaultSnapshot.Ready && len(a.vault.WikiSuggestions()) > 0 {
+		if a.workspace.vaultSnapshot.Ready && len(a.workspace.vault.WikiSuggestions()) > 0 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)

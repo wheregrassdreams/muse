@@ -24,7 +24,7 @@ func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {
 		}
 	}
 	a, tt, _ := runtimeFixtureAt(t, root, filepath.Join(root, "one/current.md"))
-	waitDocument(t, tt, func() bool { return a.vaultSnapshot.Ready })
+	waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready })
 	opts := a.editorOptions()
 	if got := opts.ResolveWikiLink(opts.CurrentPath, "target"); got != inlineui.LinkTargetValid {
 		t.Fatalf("target state=%v", got)
@@ -52,14 +52,14 @@ func TestEditorOptionsResolveWikiLinksFromCurrentVaultContext(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "one/target.md")); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.vault.Refresh(filepath.Join(root, "one/target.md")); err != nil {
+	if err := a.workspace.vault.Refresh(filepath.Join(root, "one/target.md")); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("one/target.md")
-		return !ok && a.vault.Snapshot().IndexRevision > revision
+		_, ok := a.workspace.vault.Document("one/target.md")
+		return !ok && a.workspace.vault.Snapshot().IndexRevision > revision
 	})
-	a.vaultSnapshot = a.vault.Snapshot()
+	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	opts = a.editorOptions()
 	if opts.LinkRevision <= revision || opts.ResolveWikiLink(opts.CurrentPath, "target") != inlineui.LinkTargetInvalid {
 		t.Fatalf("updated vault snapshot did not refresh link style: revision=%d state=%v", opts.LinkRevision, opts.ResolveWikiLink(opts.CurrentPath, "target"))

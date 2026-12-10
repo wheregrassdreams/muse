@@ -44,7 +44,7 @@ func (a *App) initializeWorkbench() {
 	if a == nil {
 		return
 	}
-	a.workbench = a.newWorkbench(nil)
+	a.workspace.workbench = a.newWorkbench(nil)
 }
 
 // workbenchFor returns the frame composer of the window being drawn: the first
@@ -52,7 +52,7 @@ func (a *App) initializeWorkbench() {
 // session, so a frame can never read another window's canvas, strip or pane.
 func (a *App) workbenchFor(session *windowSession) *shellui.WorkbenchHost {
 	if session == nil {
-		return a.workbench
+		return a.workspace.workbench
 	}
 	if session.workbench == nil {
 		session.workbench = a.newWorkbench(session)
@@ -251,9 +251,9 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	if a == nil || a.workspaceSearch == nil {
 		return
 	}
-	searchStatus := a.vaultSnapshot.SearchStatus()
+	searchStatus := a.workspace.vaultSnapshot.SearchStatus()
 	availability := searchui.VaultRequired
-	if a.vault != nil {
+	if a.workspace.vault != nil {
 		availability = searchui.IndexBuilding
 		if searchStatus != applicationvault.SearchUnavailable {
 			availability = searchui.Ready
@@ -268,13 +268,13 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 	}
 	view := searchui.View{Availability: availability, CanChangeMode: true, VaultName: vaultName,
 		SearchIcon: componenticons.Search(), FileIcon: componenticons.File(), IconTint: c.Theme().TextMuted}
-	if a.vaultSnapshot.Ready {
-		view.Error = a.vaultSnapshot.Search.Error
+	if a.workspace.vaultSnapshot.Ready {
+		view.Error = a.workspace.vaultSnapshot.Search.Error
 	}
 	view.Recent = a.workspaceSearchRecentItems()
 	if availability == searchui.Ready && strings.TrimSpace(a.workspaceSearch.Query()) != "" {
-		for _, hit := range a.vaultSnapshot.Search.Hits {
-			fullPath, err := searchui.NewVaultSearchPort(a.vault).ResolveHitPath(hit.Path)
+		for _, hit := range a.workspace.vaultSnapshot.Search.Hits {
+			fullPath, err := searchui.NewVaultSearchPort(a.workspace.vault).ResolveHitPath(hit.Path)
 			if err != nil {
 				continue
 			}
@@ -285,8 +285,8 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 		}
 		view.Busy = searchStatus == applicationvault.SearchBusy
 	}
-	if a.vault != nil && a.workspaceSearch.IsOpen() {
-		wait, _ := a.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.vault), a.workspaceSearchInput(), c.Now())
+	if a.workspace.vault != nil && a.workspaceSearch.IsOpen() {
+		wait, _ := a.workspaceSearch.ScheduleQuery(searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput(), c.Now())
 		if wait > 0 {
 			c.After(wait)
 		}
@@ -295,16 +295,16 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 		}
 	}
 	a.workspaceSearch.Render(c, view, func(action searchui.Action) {
-		port, input := searchui.NewVaultSearchPort(a.vault), a.workspaceSearchInput()
+		port, input := searchui.NewVaultSearchPort(a.workspace.vault), a.workspaceSearchInput()
 		switch action.Kind {
 		case searchui.Dismiss:
-			if a.vault != nil {
+			if a.workspace.vault != nil {
 				_ = a.workspaceSearch.CloseSearch(port, input)
 			} else {
 				a.workspaceSearch.ClosePanel()
 			}
 		case searchui.OpenRecent:
-			if a.vault != nil {
+			if a.workspace.vault != nil {
 				_ = a.workspaceSearch.CloseSearch(port, input)
 			}
 			a.openNoteInTab(action.Recent.Path)
@@ -359,7 +359,7 @@ func (a *App) workspaceSearchInput() searchui.InputSnapshot {
 func (a *App) workspaceSearchPathLabel(path string) string {
 	root := a.root
 	if root == "" {
-		root = a.vaultSnapshot.Root
+		root = a.workspace.vaultSnapshot.Root
 	}
 	if relative, err := filepath.Rel(root, path); err == nil && relative != ".." && !filepath.IsAbs(relative) && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return filepath.ToSlash(relative)
@@ -371,11 +371,11 @@ func (a *App) workspaceSearchPathLabel(path string) string {
 // snapshot the shell renders, the external-change policy for the open note,
 // and the workspace search results it carries.
 func (a *App) pollVault(c *ui.Context) {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return
 	}
 	select {
-	case result := <-a.vault.Results():
+	case result := <-a.workspace.vault.Results():
 		a.applyVaultResult(result)
 		c.After(time.Millisecond)
 	default:
@@ -389,8 +389,8 @@ func (a *App) pollVault(c *ui.Context) {
 // arrive under another Kind. The gate is evaluated once so the coordination
 // cannot run twice for one result.
 func (a *App) applyVaultResult(result applicationvault.Result) bool {
-	indexChanged := a.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
-	a.vaultSnapshot = result.Snapshot
+	indexChanged := a.workspace.vaultSnapshot.IndexRevision != result.Snapshot.IndexRevision
+	a.workspace.vaultSnapshot = result.Snapshot
 	refresh := len(result.Changed) > 0 || result.Full
 	if refresh {
 		// A picture may have been replaced or a symlink retargeted; the
@@ -423,7 +423,7 @@ func (a *App) View(c *ui.Context) { a.renderWindow(c, nil) }
 // that window is looking at; nil is the first window, which always follows the
 // workspace's active tab and owns the app-wide overlays.
 func (a *App) renderWindow(c *ui.Context, session *windowSession) {
-	if a == nil || a.workbench == nil {
+	if a == nil || a.workspace.workbench == nil {
 		return
 	}
 	a.mainMu.Lock()
@@ -536,9 +536,9 @@ func (a *App) tickWindow(session *windowSession) bool {
 // tickSharedState advances everything the app owns rather than one window.
 func (a *App) tickSharedState(c *ui.Context) {
 	a.ensureVaultSession()
-	if a.vault != nil {
-		a.vaultSnapshot = a.vault.Snapshot()
-		if !a.vaultSnapshot.Ready {
+	if a.workspace.vault != nil {
+		a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
+		if !a.workspace.vaultSnapshot.Ready {
 			c.After(50 * time.Millisecond)
 		}
 	}
@@ -574,12 +574,12 @@ func (a *App) ensureVaultSession() {
 			root = filepath.Dir(path)
 		}
 	}
-	if root == "" || (a.vault != nil && filepath.Clean(a.vaultSnapshot.Root) == filepath.Clean(root)) {
+	if root == "" || (a.workspace.vault != nil && filepath.Clean(a.workspace.vaultSnapshot.Root) == filepath.Clean(root)) {
 		return
 	}
-	if a.vault != nil {
-		old := a.vault
-		a.vault = nil
+	if a.workspace.vault != nil {
+		old := a.workspace.vault
+		a.workspace.vault = nil
 		go old.Close()
 	}
 	session, err := applicationvault.NewSession(root, applicationvault.SessionDependencies{
@@ -590,8 +590,8 @@ func (a *App) ensureVaultSession() {
 		a.notice(err.Error())
 		return
 	}
-	a.vault = session
-	a.vaultSnapshot = session.Snapshot()
+	a.workspace.vault = session
+	a.workspace.vaultSnapshot = session.Snapshot()
 	if a.directoryCatalog != nil {
 		a.directoryCatalog.Invalidate()
 	}
@@ -740,28 +740,28 @@ func (a *App) shellSurface() shellui.Surface {
 // window renders the tab its session shows and keeps pane clicks to itself, so
 // it never moves the source window's focus.
 func (a *App) renderWorkspace(c *ui.Context, session *windowSession) {
-	if a.workspaceHost == nil || a.workspaceSession == nil {
+	if a.workspace.host == nil || a.workspace.session == nil {
 		return
 	}
 	if session == nil {
-		a.workspaceHost.RenderSession(c, a.workspaceSession, a.workspaceState,
-			func(pane workspace.PaneID) { a.activePane = pane },
-			func(state workspace.State) { a.workspaceState = state; a.invalidate() },
+		a.workspace.host.RenderSession(c, a.workspace.session, a.workspace.state,
+			func(pane workspace.PaneID) { a.workspace.activePane = pane },
+			func(state workspace.State) { a.workspace.state = state; a.invalidate() },
 		)
 		return
 	}
-	state := a.workspaceState
+	state := a.workspace.state
 	if session.Tab != "" {
 		state.ActiveTab = session.Tab
 	}
-	a.workspaceHost.Render(c, state, func(action workspaceui.Action) {
+	a.workspace.host.Render(c, state, func(action workspaceui.Action) {
 		switch action.Kind {
 		case workspaceui.FocusPane:
 			session.Pane = action.PaneID
 		case workspaceui.SplitRatioChanged:
-			if a.workspaceSession != nil {
-				if err := a.workspaceSession.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {
-					a.workspaceState = a.workspaceSession.Snapshot()
+			if a.workspace.session != nil {
+				if err := a.workspace.session.SetSplitRatio(action.TabID, action.SplitPath, action.Ratio); err == nil {
+					a.workspace.state = a.workspace.session.Snapshot()
 				}
 			}
 		}

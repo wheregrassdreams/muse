@@ -24,7 +24,7 @@ func (r *workspacePersistTestRepository) Save(workspace.State) error     { retur
 func TestWorkspacePersistIgnoresUnavailable(t *testing.T) {
 	a := New()
 	a.statusLine.text = "unchanged"
-	a.persistWorkspace(a.workspaceState)
+	a.persistWorkspace(a.workspace.state)
 	if a.statusLine.text != "unchanged" {
 		t.Fatalf("ErrUnavailable was shown: %q", a.statusLine.text)
 	}
@@ -38,13 +38,13 @@ func TestWorkspacePersistReportsRealErrorOnce(t *testing.T) {
 	a.workspaceRestorer = workspace.NewRestorer(&workspacePersistTestRepository{err: boom}, nil)
 	a.statusLine.text = ""
 
-	a.persistWorkspace(a.workspaceState)
+	a.persistWorkspace(a.workspace.state)
 	if a.statusLine.text != boom.Error() {
 		t.Fatalf("status = %q, want %q", a.statusLine.text, boom.Error())
 	}
 
 	a.statusLine.at = time.Time{}
-	a.persistWorkspace(a.workspaceState)
+	a.persistWorkspace(a.workspace.state)
 	if !a.statusLine.at.IsZero() {
 		t.Fatal("the same workspace error was notified twice in a row")
 	}
@@ -67,10 +67,10 @@ func TestTabOperationReportsWorkspacePersistFailure(t *testing.T) {
 		ID: tabID, ActivePaneID: paneID,
 		Layout: workspace.Leaf(workspace.Pane{ID: paneID, Document: workspace.Document{Path: path}}),
 	}
-	if err := a.workspaceSession.CreateTab(tab, false); err != nil {
+	if err := a.workspace.session.CreateTab(tab, false); err != nil {
 		t.Fatalf("create background tab: %v", err)
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
+	a.workspace.state = a.workspace.session.Snapshot()
 	a.statusLine.text = ""
 
 	a.closeTab(tabID)
@@ -89,5 +89,5 @@ func TestWorkspacePersistAtExitIsBestEffort(t *testing.T) {
 			t.Fatalf("exit-time workspace persist panicked: %v", recovered)
 		}
 	}()
-	_ = a.workspaceRestorer.Persist(a.workspaceSession.Snapshot())
+	_ = a.workspaceRestorer.Persist(a.workspace.session.Snapshot())
 }

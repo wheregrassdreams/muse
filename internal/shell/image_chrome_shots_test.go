@@ -171,8 +171,8 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 	a.setWorkspace(root)
 	a.requestOpen(notePath)
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
 
@@ -183,12 +183,12 @@ func newMediaShotApp(t *testing.T) (*App, *ui.Tester, string, string) {
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		tt.Frame()
-		if a.vault != nil && a.vaultSnapshot.Ready &&
-			(a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "") {
+		if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
+			(a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "") {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("vault did not become ready: %+v", a.vaultSnapshot)
+			t.Fatalf("vault did not become ready: %+v", a.workspace.vaultSnapshot)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

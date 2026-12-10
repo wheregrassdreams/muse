@@ -83,8 +83,8 @@ func NewE2EApp(t testing.TB, root string) *E2EApp {
 		_ = session.Close()
 		t.Fatal("vault test session did not initialize")
 	}
-	a.vault = session
-	a.vaultSnapshot = session.Snapshot()
+	a.workspace.vault = session
+	a.workspace.vaultSnapshot = session.Snapshot()
 	t.Cleanup(func() { _ = session.Close() })
 	return &E2EApp{App: a}
 }

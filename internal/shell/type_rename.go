@@ -81,7 +81,7 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 	if a == nil || collectionID == "" {
 		return
 	}
-	if a.root == "" || a.vault == nil || !a.vaultSnapshot.Ready {
+	if a.root == "" || a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready {
 		a.notice(i18n.VaultOpenFirst())
 		return
 	}
@@ -93,7 +93,7 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 	st := &typeRenameEverywhere{
 		open: true, collectionID: collectionID, oldLabel: a.typeLabel(collection),
 		oldValue: a.typeFrontmatterValue(collection), count: -1,
-		session: a.vault, root: a.root,
+		session: a.workspace.vault, root: a.root,
 	}
 	a.renameState.everywhere = st
 	if st.oldValue == "" {
@@ -154,7 +154,7 @@ func (a *App) confirmTypeRenameEverywhere(name string) {
 	}
 	name = strings.TrimSpace(name)
 	st.newName = name
-	if a.vault != st.session || a.root != st.root {
+	if a.workspace.vault != st.session || a.root != st.root {
 		st.errText = i18n.TypeRenameEverywhereVaultChanged()
 		a.invalidate()
 		return
@@ -236,7 +236,7 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 	registryErr := error(nil)
 	// A vault switch while the worker ran means the display store now belongs
 	// to another vault; leave it alone and report the rename's file result.
-	if a.vault == st.session && a.renameState.display != nil {
+	if a.workspace.vault == st.session && a.renameState.display != nil {
 		registryErr = a.renameState.display.migrateType(oldID, newID)
 	}
 	paths := make([]string, len(migration.Files))
@@ -246,7 +246,7 @@ func (a *App) finishTypeRenameEverywhere(st *typeRenameEverywhere, edit vaultmig
 	a.refreshAfterTypeRename(st.session, paths)
 	a.renameState.undo = &lastTypeRename{
 		id: migration.ID, oldCollectionID: oldID, newCollectionID: newID,
-		registryMoved: registryErr == nil && a.renameState.display != nil && a.vault == st.session,
+		registryMoved: registryErr == nil && a.renameState.display != nil && a.workspace.vault == st.session,
 	}
 
 	completion := i18n.TypeRenameEverywhereDone(len(migration.Files))
@@ -376,11 +376,11 @@ func (a *App) dirtyOpenNote(relPaths []string) string {
 // the watcher uses. The buffers were clean when the run started, so this is a
 // plain reload rather than a merge.
 func (a *App) refreshAfterTypeRename(session *applicationvault.Session, relPaths []string) {
-	if a == nil || session == nil || a.vault != session {
+	if a == nil || session == nil || a.workspace.vault != session {
 		return
 	}
-	if a.vault != nil {
-		_ = a.vault.Refresh(relPaths...)
+	if a.workspace.vault != nil {
+		_ = a.workspace.vault.Refresh(relPaths...)
 	}
 	if len(relPaths) == 0 {
 		return
@@ -416,7 +416,7 @@ func (a *App) undoTypeRename() {
 		st.undoID = ""
 		st.errText = ""
 	}
-	session, root := a.vault, a.root
+	session, root := a.workspace.vault, a.root
 	if session == nil {
 		a.renameState.undo = &last
 		a.notice(i18n.TypeRenameUndoUnavailable())
@@ -544,16 +544,16 @@ type typeRenameRecovery struct {
 // is started, never awaited: recovery writes notes, and the frame that started
 // it still has to paint.
 func (a *App) startTypeRenameRecovery() {
-	if a == nil || a.vault == nil || !a.vaultSnapshot.Ready {
+	if a == nil || a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready {
 		return
 	}
-	session := a.vault
+	session := a.workspace.vault
 	if pass := a.renameState.recover; pass != nil && pass.session == session {
 		return
 	}
 	root := a.root
 	if root == "" {
-		root = a.vaultSnapshot.Root
+		root = a.workspace.vaultSnapshot.Root
 	}
 	if root == "" {
 		return
@@ -588,7 +588,7 @@ func (a *App) finishTypeRenameRecovery(pass *typeRenameRecovery, recovered []app
 	pass.running, pass.done = false, true
 	// A vault switch while the pass ran moved the files but took this
 	// session's index with it; the next vault's own startup reads them.
-	if a.vault != pass.session {
+	if a.workspace.vault != pass.session {
 		return
 	}
 	parts := make([]string, 0, 3)

@@ -684,7 +684,7 @@ func TestTabPreviewIsInert(t *testing.T) {
 
 func tabByPath(t *testing.T, a *App, name string) workspace.TabID {
 	t.Helper()
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		for _, pane := range tab.Panes() {
 			if strings.HasSuffix(filepath.ToSlash(pane.Document.Path), "/"+name) || filepath.Base(pane.Document.Path) == name {
 				return tab.ID
@@ -904,7 +904,7 @@ func tabPaneCommands(t *testing.T, a *App, tabID workspace.TabID, fn func(noteed
 	if !ok {
 		t.Fatalf("tab %q is missing", tabID)
 	}
-	handle := a.workspaceHost.PaneHandle(tab.ActivePaneID)
+	handle := a.workspace.host.PaneHandle(tab.ActivePaneID)
 	if handle.IsZero() {
 		t.Fatalf("tab %q has no live pane", tabID)
 	}

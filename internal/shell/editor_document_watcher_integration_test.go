@@ -51,7 +51,7 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	a.openPathNow(path)
 	t.Cleanup(blocking.unblock)
 
-	beforeIndexRevision := a.vaultSnapshot.IndexRevision
+	beforeIndexRevision := a.workspace.vaultSnapshot.IndexRevision
 	if err := a.noteEditor().ReplaceUser("first internal edit"); err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +87,8 @@ func TestInternalSaveWatcherAcknowledgesInFlightRevisionWhileBufferContinues(t *
 	}
 	a.notice("sentinel")
 	waitDocument(t, tester, func() bool {
-		indexed, ok := a.vault.Document("note.md")
-		return ok && indexed.Source == inFlight && a.vaultSnapshot.IndexRevision != beforeIndexRevision
+		indexed, ok := a.workspace.vault.Document("note.md")
+		return ok && indexed.Source == inFlight && a.workspace.vaultSnapshot.IndexRevision != beforeIndexRevision
 	})
 	if a.noteEditor().PersistenceState().ConflictPath != "" || a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatalf("Muse's in-flight save was surfaced as an external conflict: state=%+v", a.noteEditor().PersistenceState())

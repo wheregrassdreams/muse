@@ -162,8 +162,8 @@ func TestShots(t *testing.T) {
 	a.setWorkspace(root)
 	a.requestOpen(home)
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
 
@@ -181,12 +181,12 @@ func TestShots(t *testing.T) {
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		tt.Frame()
-		if a.vault != nil && a.vaultSnapshot.Ready &&
-			(a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "") {
+		if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
+			(a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "") {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("vault did not become ready: %+v", a.vaultSnapshot)
+			t.Fatalf("vault did not become ready: %+v", a.workspace.vaultSnapshot)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -312,11 +312,11 @@ func TestShots(t *testing.T) {
 		deadline := time.Now().Add(5 * time.Second)
 		for {
 			tt.Frame()
-			if a.vaultSnapshot.Ready && !a.vaultSnapshot.LinksBusy {
+			if a.workspace.vaultSnapshot.Ready && !a.workspace.vaultSnapshot.LinksBusy {
 				return
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("the backlinks index did not settle: %+v", a.vaultSnapshot)
+				t.Fatalf("the backlinks index did not settle: %+v", a.workspace.vaultSnapshot)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}

@@ -50,7 +50,7 @@ func (a *App) openImagePane(request workspaceui.PaneRequest) (hostingui.Handle, 
 	}
 	a.surfaces.imagePanes[request.PaneID] = &paneImage{path: request.Path, content: content}
 	if request.Focused {
-		a.activePane = request.PaneID
+		a.workspace.activePane = request.PaneID
 		a.selectImageDocument(request.Path)
 	}
 	if !hasImage {
@@ -134,7 +134,7 @@ func (a *App) copyImageObject(path string) {
 		commands.ClipboardCommands().CopyImageObject(path)
 		return
 	}
-	for _, document := range a.paneDocuments {
+	for _, document := range a.workspace.paneDocuments {
 		if document == nil || document.content == nil {
 			continue
 		}

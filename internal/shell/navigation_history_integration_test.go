@@ -144,8 +144,8 @@ func TestClosedTabHistoryEntryReopensAsATab(t *testing.T) {
 	if _, _, live := a.tabForPath(noteB); !live {
 		t.Fatalf("forward to a closed tab did not reopen it: history %v", a.windowing.primary.History.Paths())
 	}
-	if len(a.workspaceState.Tabs) != 2 {
-		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.workspaceState.Tabs))
+	if len(a.workspace.state.Tabs) != 2 {
+		t.Fatalf("closed document reopened without a tab of its own: %d tabs", len(a.workspace.state.Tabs))
 	}
 }
 
@@ -254,7 +254,7 @@ func TestWikiLinkClickRecordsOneHistoryEntry(t *testing.T) {
 	a, tt, noteA := runtimeFixtureWithNotes(t, map[string]string{"B.md": "# B\n"})
 	noteB := siblingNote(t, noteA, "B.md")
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("B.md")
+		_, ok := a.workspace.vault.Document("B.md")
 		return ok
 	})
 	a.openLink("wiki:B")

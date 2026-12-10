@@ -11,7 +11,7 @@ import (
 
 func TestNavTreeIconPickerFiltersAndPersistsVaultRelativeChoice(t *testing.T) {
 	a, tt, _ := runtimeFixtureCopy(t, filepath.Join("..", "..", "testdata", "vault-fixture"))
-	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
+	waitDocument(t, tt, func() bool { return a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready })
 	item := filepath.Join(a.root, "Home.md")
 	rightClickTreeRow(t, tt, "Home")
 	if err := tt.ChooseMenuItem("更改图标…"); err != nil {

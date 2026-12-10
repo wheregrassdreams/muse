@@ -227,8 +227,8 @@ func (a *App) sidebarTreeRows(selected string) []sidebar.TreeRow {
 	rows := a.fileTreeState.Rows(a.root, explorer.CatalogPort{
 		Children:    a.catalogChildren,
 		VisibleFile: doctypes.IsVisibleWorkspacePath,
-		Pending:     a.vault == nil || !a.vaultSnapshot.Ready,
-		Revision:    a.vaultSnapshot.FilesRevision,
+		Pending:     a.workspace.vault == nil || !a.workspace.vaultSnapshot.Ready,
+		Revision:    a.workspace.vaultSnapshot.FilesRevision,
 	})
 	result := make([]sidebar.TreeRow, 0, len(rows))
 	pickerPath := ""
@@ -327,8 +327,8 @@ func (a *App) toggleSidebarFolder(relative string) {
 // vocabulary of its rows.
 func (a *App) catalogChildren(directory string) []explorer.CatalogEntry {
 	useCases := a.vaultFileUseCases()
-	entries := useCases.CatalogChildren(a.vault, a.directoryCatalog, directory, files.CatalogVersion{
-		Ready: a.vaultSnapshot.CatalogReady, Revision: a.vaultSnapshot.FilesRevision,
+	entries := useCases.CatalogChildren(a.workspace.vault, a.directoryCatalog, directory, files.CatalogVersion{
+		Ready: a.workspace.vaultSnapshot.CatalogReady, Revision: a.workspace.vaultSnapshot.FilesRevision,
 	})
 	result := make([]explorer.CatalogEntry, len(entries))
 	for i, entry := range entries {

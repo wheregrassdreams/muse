@@ -51,7 +51,7 @@ func TestReferencePageLayoutAndHiddenProperties(t *testing.T) {
 			// "最近打开" collection row cannot be mistaken for the inspector's
 			// last-opened property below.
 			a.panelState.panelOpen, a.panelState.panelW = false, 0
-			waitDocument(t, tt, func() bool { return a.vaultSnapshot.Ready && a.documentSource() == referencePage })
+			waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready && a.documentSource() == referencePage })
 			a.propertiesPanel.Open()
 			tt.Frame()
 			tt.Advance(time.Second)

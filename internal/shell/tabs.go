@@ -43,7 +43,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	case a.panelState.tabsInside:
 		style = tabs.Inline
 	}
-	activeID := a.workspaceState.ActiveTab
+	activeID := a.workspace.state.ActiveTab
 	if session != nil {
 		activeID = session.Tab
 	}
@@ -84,7 +84,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	default:
 		model.Surface = theme.Canvas(c.Theme().Dark)
 	}
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		path, absolute := "", ""
 		if panes := tab.Panes(); len(panes) > 0 {
 			absolute = panes[0].Document.Path
@@ -141,14 +141,14 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		case tabs.Reveal:
 			a.revealInSidebar(action.Path)
 		case tabs.MoveTab:
-			if a.workspaceSession == nil {
+			if a.workspace.session == nil {
 				return
 			}
-			if err := a.workspaceSession.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
+			if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
 				return
 			}
-			a.workspaceState = a.workspaceSession.Snapshot()
-			a.persistWorkspace(a.workspaceState)
+			a.workspace.state = a.workspace.session.Snapshot()
+			a.persistWorkspace(a.workspace.state)
 			a.invalidate()
 		case tabs.OpenPath:
 			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
@@ -338,7 +338,7 @@ func (a *App) openNoteInTab(path string) {
 		a.recordNavigation(path)
 		return
 	}
-	if a.workspaceSession == nil || a.workspaceHost == nil {
+	if a.workspace.session == nil || a.workspace.host == nil {
 		a.requestOpen(path)
 		return
 	}
@@ -371,7 +371,7 @@ func (a *App) openImageInTab(path string) {
 		a.invalidate()
 		return
 	}
-	if a.workspaceSession == nil || a.workspaceHost == nil {
+	if a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
 	if a.activePaneIsBlank() {
@@ -392,10 +392,10 @@ func (a *App) activePaneIsBlank() bool {
 	if a.documentPath() != "" || a.documentSource() != "" {
 		return false
 	}
-	if a.workspaceState.ActiveTab == "" {
+	if a.workspace.state.ActiveTab == "" {
 		return true
 	}
-	tab, ok := a.tabByID(a.workspaceState.ActiveTab)
+	tab, ok := a.tabByID(a.workspace.state.ActiveTab)
 	if !ok {
 		return false
 	}
@@ -406,7 +406,7 @@ func (a *App) tabForPath(path string) (workspace.TabID, workspace.PaneID, bool) 
 	if a == nil {
 		return "", "", false
 	}
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		for _, pane := range tab.Panes() {
 			if sameDocumentPath(pane.Document.Path, path) {
 				return tab.ID, pane.ID, true
@@ -433,7 +433,7 @@ func sameDocumentPath(left, right string) bool {
 }
 
 func (a *App) createTabForPath(path string) {
-	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
+	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
 	// A direct caller may not have passed through openNoteInTab; the document
@@ -445,17 +445,17 @@ func (a *App) createTabForPath(path string) {
 		ID: tabID, ActivePaneID: paneID,
 		Layout: workspace.Leaf(workspace.Pane{ID: paneID, Document: workspace.Document{Path: path}}),
 	}
-	if err := a.workspaceSession.CreateTab(tab, true); err != nil {
+	if err := a.workspace.session.CreateTab(tab, true); err != nil {
 		a.notice(err.Error())
 		return
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
-	a.activePane = paneID
-	if _, err := a.workspaceHost.OpenPane(workspaceui.PaneRequest{
+	a.workspace.state = a.workspace.session.Snapshot()
+	a.workspace.activePane = paneID
+	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{
 		TabID: tabID, PaneID: paneID, Path: path, Focused: true,
 	}); err != nil {
-		_, _ = a.workspaceSession.CloseTab(tabID)
-		a.workspaceState = a.workspaceSession.Snapshot()
+		_, _ = a.workspace.session.CloseTab(tabID)
+		a.workspace.state = a.workspace.session.Snapshot()
 		a.notice(err.Error())
 		return
 	}
@@ -464,18 +464,18 @@ func (a *App) createTabForPath(path string) {
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	a.persistWorkspace(a.workspaceState)
+	a.persistWorkspace(a.workspace.state)
 	a.invalidate()
 }
 
 func (a *App) activateTab(tabID workspace.TabID) {
-	if a == nil || a.workspaceSession == nil {
+	if a == nil || a.workspace.session == nil {
 		return
 	}
 	a.home.visible = false
-	if a.workspaceState.ActiveTab == tabID {
-		if pane := activeTabPane(a.workspaceState, tabID); pane != "" && a.workspaceHost != nil {
-			if handle := a.workspaceHost.PaneHandle(pane); !handle.IsZero() {
+	if a.workspace.state.ActiveTab == tabID {
+		if pane := activeTabPane(a.workspace.state, tabID); pane != "" && a.workspace.host != nil {
+			if handle := a.workspace.host.PaneHandle(pane); !handle.IsZero() {
 				if a.windowing.windows != nil {
 					a.windowing.windows.Focus(handle)
 				}
@@ -490,15 +490,15 @@ func (a *App) activateTab(tabID workspace.TabID) {
 	// following the shared workspace rather than a stored tab, so its
 	// activation stays a durable-session call: attaching a tab to the primary
 	// session would end that follow.
-	if frame := a.frameSession(); frame != nil && a.windowService != nil {
-		if err := a.windowService.Activate(frame.Session, tabID); err != nil {
+	if frame := a.frameSession(); frame != nil && a.workspace.windowService != nil {
+		if err := a.workspace.windowService.Activate(frame.Session, tabID); err != nil {
 			a.notice(err.Error())
 			return
 		}
 		a.restoreActiveTab()
 		return
 	}
-	if _, err := a.workspaceSession.ActivateTab(tabID); err != nil {
+	if _, err := a.workspace.session.ActivateTab(tabID); err != nil {
 		a.notice(err.Error())
 		return
 	}
@@ -515,12 +515,12 @@ func (a *App) frameSession() *windowSession {
 }
 
 func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
-	if a == nil || a.workspaceSession == nil {
+	if a == nil || a.workspace.session == nil {
 		return
 	}
 	a.home.visible = false
-	if a.workspaceState.ActiveTab == tabID && paneID != "" && a.workspaceHost != nil {
-		if handle := a.workspaceHost.PaneHandle(paneID); !handle.IsZero() {
+	if a.workspace.state.ActiveTab == tabID && paneID != "" && a.workspace.host != nil {
+		if handle := a.workspace.host.PaneHandle(paneID); !handle.IsZero() {
 			if a.windowing.windows != nil {
 				a.windowing.windows.Focus(handle)
 			}
@@ -530,16 +530,16 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 		}
 	}
 	frame := a.frameSession()
-	if frame != nil && a.windowService != nil {
+	if frame != nil && a.workspace.windowService != nil {
 		// The service applies the activation and moves the frame's session;
 		// the pane it selected is read back from the durable session, which
 		// is what the direct call below returns.
-		if err := a.windowService.Activate(frame.Session, tabID); err != nil {
+		if err := a.workspace.windowService.Activate(frame.Session, tabID); err != nil {
 			a.notice(err.Error())
 			return
 		}
-		if paneID != "" && paneID != activeTabPane(a.workspaceSession.Snapshot(), tabID) {
-			if err := a.windowService.Focus(frame.Session, tabID, paneID); err != nil {
+		if paneID != "" && paneID != activeTabPane(a.workspace.session.Snapshot(), tabID) {
+			if err := a.workspace.windowService.Focus(frame.Session, tabID, paneID); err != nil {
 				a.notice(err.Error())
 				return
 			}
@@ -547,13 +547,13 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 		a.restoreActiveTab()
 		return
 	}
-	active, err := a.workspaceSession.ActivateTab(tabID)
+	active, err := a.workspace.session.ActivateTab(tabID)
 	if err != nil {
 		a.notice(err.Error())
 		return
 	}
 	if paneID != "" && paneID != active {
-		if err := a.workspaceSession.Focus(tabID, paneID); err != nil {
+		if err := a.workspace.session.Focus(tabID, paneID); err != nil {
 			a.notice(err.Error())
 			return
 		}
@@ -564,37 +564,37 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 // restoreActiveTab asks the durable session for a restore plan for its current
 // active tab, then lets the workspace host replace the live pane slots.
 func (a *App) restoreActiveTab() {
-	if a == nil || a.workspaceSession == nil || a.workspaceHost == nil {
+	if a == nil || a.workspace.session == nil || a.workspace.host == nil {
 		return
 	}
-	state := a.workspaceSession.Snapshot()
-	plan, err := a.workspaceSession.Restore(state)
+	state := a.workspace.session.Snapshot()
+	plan, err := a.workspace.session.Restore(state)
 	if err != nil {
 		a.notice(err.Error())
 		return
 	}
 	// Activating a tab shows its panes but keeps the other tabs' live surfaces
 	// (and their save workflows) running in the background.
-	if err := a.workspaceHost.ActivateRestorePlan(plan); err != nil {
+	if err := a.workspace.host.ActivateRestorePlan(plan); err != nil {
 		a.notice(err.Error())
 		return
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
-	a.activePane = plan.ActivePane
+	a.workspace.state = a.workspace.session.Snapshot()
+	a.workspace.activePane = plan.ActivePane
 	a.sidebar.selectedPath = a.activeDocumentPath()
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
-	a.persistWorkspace(a.workspaceState)
+	a.persistWorkspace(a.workspace.state)
 	a.invalidate()
 }
 
 func (a *App) closeTab(tabID workspace.TabID) {
-	if a == nil || a.workspaceSession == nil {
+	if a == nil || a.workspace.session == nil {
 		return
 	}
 	var closed workspace.Tab
 	found := false
-	for _, tab := range a.workspaceState.Tabs {
+	for _, tab := range a.workspace.state.Tabs {
 		if tab.ID == tabID {
 			closed, found = tab, true
 			break
@@ -603,7 +603,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 	if !found {
 		return
 	}
-	wasActive := a.workspaceState.ActiveTab == tabID
+	wasActive := a.workspace.state.ActiveTab == tabID
 	// Closing a tab is leaving its notes: capture every pane's place before
 	// its surface is disposed, so reopening the note from the sidebar, the
 	// palette or history returns to it even though no navigation happened.
@@ -611,31 +611,31 @@ func (a *App) closeTab(tabID workspace.TabID) {
 		a.capturePlaceForPane(pane.ID)
 		a.forgetPendingRestore(pane.ID)
 	}
-	next, err := a.workspaceSession.CloseTab(tabID)
+	next, err := a.workspace.session.CloseTab(tabID)
 	if err != nil {
 		a.notice(err.Error())
 		return
 	}
-	if a.workspaceHost != nil {
+	if a.workspace.host != nil {
 		for _, pane := range closed.Panes() {
-			_ = a.workspaceHost.ClosePaneSlot(pane.ID)
+			_ = a.workspace.host.ClosePaneSlot(pane.ID)
 		}
 	}
 	if wasActive {
 		if next == "" {
-			a.workspaceState = a.workspaceSession.Snapshot()
-			a.activePane = ""
+			a.workspace.state = a.workspace.session.Snapshot()
+			a.workspace.activePane = ""
 			a.sidebar.selectedPath = ""
 			a.home.visible = true
-			a.persistWorkspace(a.workspaceState)
+			a.persistWorkspace(a.workspace.state)
 			a.invalidate()
 			return
 		}
 		a.restoreActiveTab()
 		return
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
-	a.persistWorkspace(a.workspaceState)
+	a.workspace.state = a.workspace.session.Snapshot()
+	a.persistWorkspace(a.workspace.state)
 	a.invalidate()
 }
 
@@ -643,7 +643,7 @@ func (a *App) nextTabID() workspace.TabID {
 	for index := 1; ; index++ {
 		id := workspace.TabID(fmt.Sprintf("tab-%d", index))
 		exists := false
-		for _, tab := range a.workspaceState.Tabs {
+		for _, tab := range a.workspace.state.Tabs {
 			if tab.ID == id {
 				exists = true
 				break
@@ -659,7 +659,7 @@ func (a *App) nextPaneID() workspace.PaneID {
 	for index := 1; ; index++ {
 		id := workspace.PaneID(fmt.Sprintf("pane-%d", index))
 		exists := false
-		for _, tab := range a.workspaceState.Tabs {
+		for _, tab := range a.workspace.state.Tabs {
 			for _, pane := range tab.Panes() {
 				if pane.ID == id {
 					exists = true
@@ -685,9 +685,9 @@ func (a *App) tabTitle(tab workspace.Tab) string {
 		if strings.TrimSpace(path) == "" {
 			continue
 		}
-		if a.vault != nil {
+		if a.workspace.vault != nil {
 			if relative, ok := a.vaultRelativePath(path); ok {
-				if document, ok := a.vault.Document(relative); ok && strings.TrimSpace(document.Title) != "" {
+				if document, ok := a.workspace.vault.Document(relative); ok && strings.TrimSpace(document.Title) != "" {
 					return document.Title
 				}
 			}

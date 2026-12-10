@@ -96,7 +96,7 @@ func TestRenamingANoteMovesABackgroundTabsPath(t *testing.T) {
 	if _, _, ok := a.tabForPath(beta); ok {
 		t.Fatal("the background tab still shows the old note path")
 	}
-	if open := a.paneDocuments[betaPane]; open == nil || open.content == nil {
+	if open := a.workspace.paneDocuments[betaPane]; open == nil || open.content == nil {
 		t.Fatal("the moved note pane has no live editor")
 	} else if got := open.content.Snapshot().Path; got != gamma {
 		t.Fatalf("the background editor still shows %q, want %q", got, gamma)
@@ -147,8 +147,8 @@ func TestTrashingAnImageTabClosesIt(t *testing.T) {
 
 	a.trashVaultItem("photo.png")
 
-	if len(a.workspaceState.Tabs) != 0 {
-		t.Fatalf("the trashed picture kept %d tabs: %+v", len(a.workspaceState.Tabs), a.workspaceState.Tabs)
+	if len(a.workspace.state.Tabs) != 0 {
+		t.Fatalf("the trashed picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the trashed picture's pane is still live")
@@ -176,8 +176,8 @@ func TestAnAgentTrashClosesTheImageTab(t *testing.T) {
 		Kind: applicationagent.WorkspaceDocumentsTrashed, Trashed: []string{path},
 	})
 
-	if len(a.workspaceState.Tabs) != 0 {
-		t.Fatalf("the deleted picture kept %d tabs: %+v", len(a.workspaceState.Tabs), a.workspaceState.Tabs)
+	if len(a.workspace.state.Tabs) != 0 {
+		t.Fatalf("the deleted picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the deleted picture's pane is still live")
@@ -201,8 +201,8 @@ func TestMovingAnImageTabOutOfTheVaultClosesIt(t *testing.T) {
 	}
 	a.applyTreeMoves([]vaultfileapp.FileMove{{Source: path, Target: filepath.Join(outside, "photo.png")}})
 
-	if len(a.workspaceState.Tabs) != 0 {
-		t.Fatalf("the out-of-vault picture kept %d tabs: %+v", len(a.workspaceState.Tabs), a.workspaceState.Tabs)
+	if len(a.workspace.state.Tabs) != 0 {
+		t.Fatalf("the out-of-vault picture kept %d tabs: %+v", len(a.workspace.state.Tabs), a.workspace.state.Tabs)
 	}
 	if a.imagePanePath(pane) != "" {
 		t.Fatal("the out-of-vault picture's pane is still live")

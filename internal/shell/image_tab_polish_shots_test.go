@@ -87,8 +87,8 @@ func TestImageTabPolishShots(t *testing.T) {
 	a, root, _ := polishShotApp(t)
 	imagePath := filepath.Join(root, "Sunset.png")
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
 

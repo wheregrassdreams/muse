@@ -51,7 +51,7 @@ func TestSelfReferenceDeletesLikeAnyOtherText(t *testing.T) {
 		doc := filepath.Join(filepath.Dir(path), filepath.FromSlash(open))
 		openTestDocument(t, a, doc)
 		waitDocument(t, tt, func() bool {
-			return a.documentPath() == doc && a.vault != nil && len(a.vault.Outgoing("Self.md")) > 0
+			return a.documentPath() == doc && a.workspace.vault != nil && len(a.workspace.vault.Outgoing("Self.md")) > 0
 		})
 		tt.Frame()
 		a.noteEditor().FocusCommands().Focus()
@@ -107,14 +107,14 @@ func TestSelfReferenceDeletesLikeAnyOtherText(t *testing.T) {
 			t.Errorf("the saved file still contains %q: %q", reference, saved)
 		}
 		waitUntil(tt, 4*time.Second, func() bool {
-			for _, link := range a.vault.Outgoing("Self.md") {
+			for _, link := range a.workspace.vault.Outgoing("Self.md") {
 				if link.Kind == "wiki" && link.Target == "Self" && link.Label == "" {
 					return false
 				}
 			}
 			return true
 		})
-		for _, link := range a.vault.Outgoing("Self.md") {
+		for _, link := range a.workspace.vault.Outgoing("Self.md") {
 			if link.Kind == "wiki" && link.Target == "Self" && link.Label == "" {
 				t.Errorf("the link index still has the deleted self-reference: %+v", link)
 			}
@@ -201,7 +201,7 @@ func TestSelfReferenceDeletesLikeAnyOtherText(t *testing.T) {
 			t.Errorf("the saved control note still contains the deleted link: %q", saved)
 		}
 		waitUntil(tt, 4*time.Second, func() bool {
-			for _, link := range a.vault.Outgoing("Self.md") {
+			for _, link := range a.workspace.vault.Outgoing("Self.md") {
 				if link.Kind == "wiki" && link.Target == "Other" && link.Label == "" {
 					return false
 				}
@@ -220,12 +220,12 @@ func TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion(t *testing.
 	a, tt, path := runtimeFixtureWithNotes(t, map[string]string{"Self.md": body})
 	self := filepath.Join(filepath.Dir(path), "Self.md")
 	openTestDocument(t, a, self)
-	waitDocument(t, tt, func() bool { return a.documentPath() == self && len(a.vault.Backlinks("Self.md")) == 2 })
+	waitDocument(t, tt, func() bool { return a.documentPath() == self && len(a.workspace.vault.Backlinks("Self.md")) == 2 })
 	tt.Frame()
 
 	a.openLinks()
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.LinksBusy && len(a.vaultSnapshot.Incoming) > 0 })
-	incoming := a.vault.BacklinkSources("Self.md")
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.LinksBusy && len(a.workspace.vaultSnapshot.Incoming) > 0 })
+	incoming := a.workspace.vault.BacklinkSources("Self.md")
 	if len(incoming) != 1 || incoming[0].Source != "Self.md" || incoming[0].Count != 2 {
 		t.Fatalf("self-reference incoming rows = %+v, want one Self.md row with both links", incoming)
 	}
@@ -236,7 +236,7 @@ func TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion(t *testing.
 	// not disturb the buffer or the tab.
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.LinksOpen })
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.LinksOpen })
 	if a.documentPath() != self {
 		t.Fatalf("closing the links sheet changed the document to %q", a.documentPath())
 	}
@@ -251,8 +251,8 @@ func TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion(t *testing.
 	if source := a.noteEditor().Source(); strings.Contains(source, "[[Self]]") {
 		t.Fatalf("the links sheet cycle blocked deleting the self-reference: %q", source)
 	}
-	waitDocument(t, tt, func() bool { return len(a.vault.Backlinks("Self.md")) == 1 })
-	if got := len(a.vault.Backlinks("Self.md")); got != 1 {
+	waitDocument(t, tt, func() bool { return len(a.workspace.vault.Backlinks("Self.md")) == 1 })
+	if got := len(a.workspace.vault.Backlinks("Self.md")); got != 1 {
 		t.Fatalf("backlinks after deleting one of two self links = %d, want the labeled one", got)
 	}
 }
@@ -271,10 +271,10 @@ func TestSelfReferenceLinkNavigationPolicy(t *testing.T) {
 	self := filepath.Join(filepath.Dir(path), "Self.md")
 	openTestDocument(t, a, self)
 	waitDocument(t, tt, func() bool {
-		if a.vault == nil || len(a.vault.Outgoing("Self.md")) != 4 {
+		if a.workspace.vault == nil || len(a.workspace.vault.Outgoing("Self.md")) != 4 {
 			return false
 		}
-		_, ok := a.vault.ResolveLink("Self.md", "Self#Section")
+		_, ok := a.workspace.vault.ResolveLink("Self.md", "Self#Section")
 		return ok
 	})
 	tt.Frame()

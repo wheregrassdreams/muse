@@ -268,7 +268,7 @@ func tabPreviewCardWidth(windowW float32) float32 {
 // unsaved included, and where it is scrolled. A tab whose pane was never built
 // has no live buffer; the caller falls back to the file on disk.
 func (a *App) tabPreviewLivePane(tabID workspace.TabID) (source string, scroll float32, live bool) {
-	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
+	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
 		return "", 0, false
 	}
 	tab, ok := a.tabByID(tabID)
@@ -280,7 +280,7 @@ func (a *App) tabPreviewLivePane(tabID workspace.TabID) (source string, scroll f
 	if pane == "" && len(panes) > 0 {
 		pane = panes[0].ID
 	}
-	handle := a.workspaceHost.PaneHandle(pane)
+	handle := a.workspace.host.PaneHandle(pane)
 	if pane == "" || handle.IsZero() {
 		return "", 0, false
 	}
@@ -612,14 +612,14 @@ func (a *App) refreshTabPreviewSnapshot(c *ui.Context, st *tabPreviewState, tabI
 // tabPreviewLiveColumn reads the hovered tab's page column. It is the column
 // the page itself lays out, so the card's line breaks are the page's.
 func (a *App) tabPreviewLiveColumn(tabID workspace.TabID) float32 {
-	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil {
+	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
 		return 0
 	}
 	tab, ok := a.tabByID(tabID)
 	if !ok {
 		return 0
 	}
-	handle := a.workspaceHost.PaneHandle(tab.ActivePaneID)
+	handle := a.workspace.host.PaneHandle(tab.ActivePaneID)
 	if handle.IsZero() {
 		return 0
 	}
@@ -713,14 +713,14 @@ func (a *App) captureTabPreview(p *ui.Painter, st *tabPreviewState) {
 // tabPreviewPreviewSource resolves a live pane's preview capability for the
 // frame that paints the card.
 func (a *App) tabPreviewPreviewSource(tabID workspace.TabID) (noteeditor.PreviewCommands, bool) {
-	if a == nil || a.workspaceHost == nil || a.windowing.windows == nil || tabID == "" {
+	if a == nil || a.workspace.host == nil || a.windowing.windows == nil || tabID == "" {
 		return nil, false
 	}
 	tab, ok := a.tabByID(tabID)
 	if !ok {
 		return nil, false
 	}
-	handle := a.workspaceHost.PaneHandle(tab.ActivePaneID)
+	handle := a.workspace.host.PaneHandle(tab.ActivePaneID)
 	if handle.IsZero() {
 		return nil, false
 	}

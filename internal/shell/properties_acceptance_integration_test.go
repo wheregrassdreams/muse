@@ -91,7 +91,7 @@ func TestPropertySummaryEditsInPlaceAndCanCancel(t *testing.T) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	a.setWorkspace(root)
 	a.openPathNow(notePath)
-	waitDocument(t, tt, func() bool { return a.vaultSnapshot.Ready && a.documentSource() == src })
+	waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Ready && a.documentSource() == src })
 	tt.Frame()
 	tt.Frame()
 	// The compact document header shows tags and the properties the reader

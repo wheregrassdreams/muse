@@ -84,7 +84,7 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 	if !ok {
 		t.Fatal("Alpha.md was not opened as a tab")
 	}
-	tabsBefore := len(a.workspaceState.Tabs)
+	tabsBefore := len(a.workspace.state.Tabs)
 	opened := recordWindows(a)
 
 	tt := tabStripWindow(a)
@@ -116,7 +116,7 @@ func TestTearingATabOutOpensAWindowOnThatNote(t *testing.T) {
 	if _, ok := a.tabByID(alphaTab); !ok {
 		t.Fatal("the torn-out tab left the shared workspace")
 	}
-	if got := len(a.workspaceState.Tabs); got != tabsBefore {
+	if got := len(a.workspace.state.Tabs); got != tabsBefore {
 		t.Fatalf("the shared workspace has %d tabs, want %d", got, tabsBefore)
 	}
 	if _, ok := tt.Find("Alpha"); !ok {
@@ -194,15 +194,15 @@ func TestOpeningAWindowRebuildsATabsSurfaceWithoutMovingFocus(t *testing.T) {
 	}
 	// Take Alpha's surface away: this is what restoring only the active tab
 	// leaves behind.
-	a.workspaceHost.ClosePaneSlot(alphaPane)
-	if !a.workspaceHost.PaneHandle(alphaPane).IsZero() {
+	a.workspace.host.ClosePaneSlot(alphaPane)
+	if !a.workspace.host.PaneHandle(alphaPane).IsZero() {
 		t.Fatal("the Alpha surface was not closed")
 	}
 
 	opened := recordWindows(a)
 	a.openTabWindow(alphaTab, "")
 	session := (*opened)[0]
-	if a.workspaceHost.PaneHandle(alphaPane).IsZero() {
+	if a.workspace.host.PaneHandle(alphaPane).IsZero() {
 		t.Fatal("the new window's tab has no surface")
 	}
 	if got := a.documentSnapshotFor(session).Path; got != alphaPath {
@@ -241,7 +241,7 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 	// is what tells the two windows apart on screen: the editor's own text is
 	// painted, not labelled for the accessibility tree.
 	a.panelState.flat, a.panelState.tabsInside = true, false
-	tabsBefore := len(a.workspaceState.Tabs)
+	tabsBefore := len(a.workspace.state.Tabs)
 	betaView := ui.NewTester(a.viewFor(betaWindow), 900, 700)
 	betaView.Frame()
 	alphaView := ui.NewTester(a.viewFor(alphaWindow), 900, 700)
@@ -254,16 +254,16 @@ func TestTwoWindowsShowDifferentNotesOfOneVault(t *testing.T) {
 		t.Fatalf("the second window drew the wrong note; texts=%q", alphaView.Texts())
 	}
 	// Both windows read one vault, the same one the first window renders.
-	if a.vault == nil {
+	if a.workspace.vault == nil {
 		t.Fatal("the windows share no vault")
 	}
 	for name, body := range map[string]string{"Alpha.md": "alpha-only-body", "Beta.md": "beta-only-body"} {
-		document, ok := a.vault.Document(name)
+		document, ok := a.workspace.vault.Document(name)
 		if !ok || !strings.Contains(document.Source, body) {
 			t.Fatalf("the shared vault lost %q: ok=%v source=%q", name, ok, document.Source)
 		}
 	}
-	if got := len(a.workspaceState.Tabs); got != tabsBefore {
+	if got := len(a.workspace.state.Tabs); got != tabsBefore {
 		t.Fatalf("rendering a second window changed the shared tabs: %d, want %d", got, tabsBefore)
 	}
 	// The window with the keyboard answers app-wide commands with its note.
@@ -296,7 +296,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 		t.Fatalf("the two windows do not show the same note: %+v %+v", first, second)
 	}
 	// Opening the note twice moves nothing: it is still one tab, one pane.
-	if got := len(a.workspaceState.Tabs); got != 1 {
+	if got := len(a.workspace.state.Tabs); got != 1 {
 		t.Fatalf("opening a second window created a tab: %d tabs", got)
 	}
 
@@ -328,7 +328,7 @@ func TestClosingOneWindowLeavesTheOtherAlone(t *testing.T) {
 			t.Fatalf("a window drifted to tab %q, want %q", session.Tab, betaTab)
 		}
 	}
-	if got := len(a.workspaceState.Tabs); got != 1 {
+	if got := len(a.workspace.state.Tabs); got != 1 {
 		t.Fatalf("reopening created a tab: %d tabs", got)
 	}
 }
@@ -358,7 +358,7 @@ func TestAWindowClosesWhenItsTabLeavesTheWorkspace(t *testing.T) {
 	if len(a.windowing.sessions) != 0 {
 		t.Fatalf("a window whose tab was closed kept its session: %+v", a.windowing.sessions)
 	}
-	if len(a.workspaceState.Tabs) != 0 {
-		t.Fatalf("the closed tab is still in the workspace: %+v", a.workspaceState.Tabs)
+	if len(a.workspace.state.Tabs) != 0 {
+		t.Fatalf("the closed tab is still in the workspace: %+v", a.workspace.state.Tabs)
 	}
 }

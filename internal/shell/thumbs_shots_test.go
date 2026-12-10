@@ -151,8 +151,8 @@ func TestThumbnailShots(t *testing.T) {
 	a.setWorkspace(root)
 	a.requestOpen(filepath.Join(root, "Notes.md"))
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
 
@@ -163,12 +163,12 @@ func TestThumbnailShots(t *testing.T) {
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		tt.Frame()
-		if a.vault != nil && a.vaultSnapshot.Ready &&
-			(a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "") {
+		if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
+			(a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "") {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("vault did not become ready: %+v", a.vaultSnapshot)
+			t.Fatalf("vault did not become ready: %+v", a.workspace.vaultSnapshot)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

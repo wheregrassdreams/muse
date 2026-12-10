@@ -129,13 +129,13 @@ func (a *App) forgetPendingRestore(pane workspace.PaneID) {
 // paneAwaitingRestore is the pane a frame shows: its session's pane for a
 // torn-out window, the workspace's focused pane for the first window.
 func (a *App) paneAwaitingRestore(session *windowSession) workspace.PaneID {
-	if a == nil || a.workspaceHost == nil {
+	if a == nil || a.workspace.host == nil {
 		return ""
 	}
 	if session != nil && session.Pane != "" {
 		return session.Pane
 	}
-	return a.workspaceHost.FocusedPane(a.activePane)
+	return a.workspace.host.FocusedPane(a.workspace.activePane)
 }
 
 // applyPendingRestore opens a committed entry's place once the pane shows that

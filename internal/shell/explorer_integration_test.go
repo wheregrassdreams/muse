@@ -58,8 +58,8 @@ func configureFileTreeTestApp(t testing.TB, a *App, root string) {
 		_ = session.Close()
 		t.Fatal("vault test session did not initialize")
 	}
-	a.vault = session
-	a.vaultSnapshot = session.Snapshot()
+	a.workspace.vault = session
+	a.workspace.vaultSnapshot = session.Snapshot()
 	t.Cleanup(func() { _ = session.Close() })
 }
 

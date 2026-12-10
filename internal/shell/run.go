@@ -89,8 +89,8 @@ func Run(deps Dependencies) error {
 		},
 		OnWindowClose: func() {
 			a.persistPlacesNow()
-			if a.workspaceSession != nil {
-				_ = a.workspaceRestorer.Persist(a.workspaceSession.Snapshot()) // exit is best-effort
+			if a.workspace.session != nil {
+				_ = a.workspaceRestorer.Persist(a.workspace.session.Snapshot()) // exit is best-effort
 			}
 		},
 		OnWillQuit: func(*mygo.QuitEvent) {
@@ -101,8 +101,8 @@ func Run(deps Dependencies) error {
 			if a.agentState.events != nil {
 				a.agentState.events.Close()
 			}
-			if a.vault != nil {
-				go a.vault.Close()
+			if a.workspace.vault != nil {
+				go a.workspace.vault.Close()
 			}
 		},
 		CapturePath: os.Getenv("TARN_CAPTURE"), CaptureDelay: shellui.CaptureDelayFromEnv(),

@@ -52,8 +52,8 @@ func dragRowToTrash(t *testing.T, tt *ui.Tester, label string) {
 // from before the move and never show its result.
 func sidebarTester(a *App) *ui.Tester {
 	tt := ui.NewTester(func(c *ui.Context) {
-		if a.vault != nil {
-			a.vaultSnapshot = a.vault.Snapshot()
+		if a.workspace.vault != nil {
+			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
 		a.renderSidebar(c)
 	}, 320, 640)
@@ -98,8 +98,8 @@ func assertTrashed(t *testing.T, a *App, tt *ui.Tester, source, trashed string, 
 		name := strings.TrimSuffix(filepath.Base(source), filepath.Ext(source))
 		waitSidebarRow(t, tt, name, false)
 	}
-	if len(a.workspaceState.Tabs) != 0 {
-		t.Fatalf("tabs still open after trashing: %+v", a.workspaceState.Tabs)
+	if len(a.workspace.state.Tabs) != 0 {
+		t.Fatalf("tabs still open after trashing: %+v", a.workspace.state.Tabs)
 	}
 	if a.documentPath() != "" {
 		t.Fatalf("the trashed document is still open at %q", a.documentPath())
@@ -121,7 +121,7 @@ func TestTrashDropMovesANoteAndClosesItsTab(t *testing.T) {
 	}
 	a := newFileTreeTestApp(t, root)
 	a.openNoteInTab(source)
-	if len(a.workspaceState.Tabs) == 0 {
+	if len(a.workspace.state.Tabs) == 0 {
 		t.Fatal("the note did not open as a tab")
 	}
 
@@ -136,7 +136,7 @@ func TestTrashDropMovesANoteAndClosesItsTab(t *testing.T) {
 	}
 	// The watcher is not part of this harness, so report the new file to the
 	// vault the way it would.
-	_ = a.vault.Refresh(source)
+	_ = a.workspace.vault.Refresh(source)
 	a.directoryCatalog.Invalidate()
 	a.fileTreeState.InvalidateRows()
 	waitSidebarRow(t, tt, "note", true)
@@ -187,8 +187,8 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 
 	// The strip and the sidebar share one frame, as they do in the window.
 	tt := ui.NewTester(func(c *ui.Context) {
-		if a.vault != nil {
-			a.vaultSnapshot = a.vault.Snapshot()
+		if a.workspace.vault != nil {
+			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
 		ui.Column(c).Children(func() {
 			ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
@@ -251,7 +251,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newFileTreeTestApp(t, root)
-	a.vaultSnapshot = a.vault.Snapshot()
+	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	a.refreshLibrary()
 	a.selectCollection(library.IDAll)
 
@@ -269,7 +269,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 	// the trashed path.
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		a.vaultSnapshot = a.vault.Snapshot()
+		a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		a.refreshLibrary()
 		a.selectCollection(library.IDAll)
 		leaked := false
@@ -323,7 +323,7 @@ func TestOverviewMenuTrashMovesTheNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newFileTreeTestApp(t, root)
-	a.vaultSnapshot = a.vault.Snapshot()
+	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	a.refreshLibrary()
 	a.selectCollection(library.IDAll)
 

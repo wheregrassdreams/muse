@@ -141,10 +141,10 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 
 	// New is not a note-only command: from a picture tab it opens a note tab
 	// of its own instead of doing nothing for want of an editor.
-	tabsBefore := len(a.workspaceState.Tabs)
+	tabsBefore := len(a.workspace.state.Tabs)
 	a.newDoc()
-	if len(a.workspaceState.Tabs) != tabsBefore+1 {
-		t.Fatalf("New from an image tab left %d tabs, want %d", len(a.workspaceState.Tabs), tabsBefore+1)
+	if len(a.workspace.state.Tabs) != tabsBefore+1 {
+		t.Fatalf("New from an image tab left %d tabs, want %d", len(a.workspace.state.Tabs), tabsBefore+1)
 	}
 	if a.noteEditor() == nil {
 		t.Fatal("New from an image tab opened no editor")

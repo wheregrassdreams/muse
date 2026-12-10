@@ -123,11 +123,11 @@ func typeRenameFixture(t *testing.T) (*App, *ui.Tester, string) {
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
-	waitDocument(t, tt, func() bool { return a.vault != nil && a.vaultSnapshot.Ready })
+	waitDocument(t, tt, func() bool { return a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready })
 	a.refreshLibrary()
 	return a, tt, root
 }
@@ -567,8 +567,8 @@ func typeRenameRecoveryFixture(t *testing.T, root string, seam func(), setup fun
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	t.Cleanup(func() {
-		if a.vault != nil {
-			_ = a.vault.Close()
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
 		}
 	})
 	return a, tt

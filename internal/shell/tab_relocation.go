@@ -17,12 +17,12 @@ func (a *App) relocateTabDocuments(move vaultfileapp.FileMove) bool {
 		return false
 	}
 	moved := false
-	if a.workspaceSession != nil {
-		state, relocations, err := a.workspaceSession.RemapDocuments(func(path string) string {
+	if a.workspace.session != nil {
+		state, relocations, err := a.workspace.session.RemapDocuments(func(path string) string {
 			return remapMovedPath(path, move)
 		})
 		if err == nil && len(relocations) > 0 {
-			a.workspaceState = state
+			a.workspace.state = state
 			for _, relocation := range relocations {
 				a.relocatePaneDocument(relocation)
 			}
@@ -34,7 +34,7 @@ func (a *App) relocateTabDocuments(move vaultfileapp.FileMove) bool {
 	// yet — an open written straight into the pane. The file moved anyway, so
 	// the editor follows it by the path it already holds. A pane the remap
 	// above carried now shows the target and is not matched here.
-	for _, open := range a.paneDocuments {
+	for _, open := range a.workspace.paneDocuments {
 		if open == nil || open.content == nil || a.documents.repository == nil {
 			continue
 		}
@@ -71,7 +71,7 @@ func (a *App) relocatePaneDocument(relocation workspaceapp.DocumentRelocation) {
 		open.content.Relocate(relocation.To)
 		return
 	}
-	open := a.paneDocuments[relocation.PaneID]
+	open := a.workspace.paneDocuments[relocation.PaneID]
 	if open == nil || open.content == nil || a.documents.repository == nil {
 		return
 	}

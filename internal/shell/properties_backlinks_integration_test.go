@@ -41,10 +41,10 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 	a.propertiesPanel.Open()
 	tt.Frame()
 
-	if err := a.vault.ApplyActiveDocument(filepath.Join(a.root, "Source.md"), "link changed to [[another-note]]"); err != nil {
+	if err := a.workspace.vault.ApplyActiveDocument(filepath.Join(a.root, "Source.md"), "link changed to [[another-note]]"); err != nil {
 		t.Fatal(err)
 	}
-	a.vaultSnapshot = a.vault.Snapshot()
+	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	tt.Frame()
 	if got := a.currentBacklinkSources(); len(got) != 0 {
 		t.Fatalf("property projection retained stale links after target changed: %+v", got)
@@ -53,10 +53,10 @@ func TestPropertyBacklinksUseSharedSourceProjection(t *testing.T) {
 		t.Fatalf("empty backlinks state was not rendered after index update: %q", tt.Texts())
 	}
 
-	if err := a.vault.ApplyActiveDocument(filepath.Join(a.root, "Source.md"), "[[note]]"); err != nil {
+	if err := a.workspace.vault.ApplyActiveDocument(filepath.Join(a.root, "Source.md"), "[[note]]"); err != nil {
 		t.Fatal(err)
 	}
-	a.vaultSnapshot = a.vault.Snapshot()
+	a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 	tt.Frame()
 	if got := a.currentBacklinkSources(); len(got) != 1 || got[0].Count != 1 {
 		t.Fatalf("property projection did not reflect changed link count: %+v", got)

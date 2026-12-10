@@ -38,14 +38,14 @@ func placesFixture(t *testing.T, cacheDir, configDir, root, path string) (*App, 
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	t.Cleanup(func() {
-		if v := a.vault; v != nil {
+		if v := a.workspace.vault; v != nil {
 			if err := v.Close(); err != nil {
 				t.Errorf("close vault session: %v", err)
 			}
 		}
 	})
 	waitDocument(t, tt, func() bool {
-		return a.vault != nil && a.vaultSnapshot.Ready && (a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "")
+		return a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready && (a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "")
 	})
 	return a, tt
 }

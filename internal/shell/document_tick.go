@@ -189,7 +189,7 @@ func (a *App) reconcilePaneDocument(pane *paneDocument) {
 	path := pane.content.Snapshot().Path
 	root := a.root
 	if root == "" {
-		root = a.vaultSnapshot.Root
+		root = a.workspace.vaultSnapshot.Root
 	}
 	if path == "" || root == "" {
 		return

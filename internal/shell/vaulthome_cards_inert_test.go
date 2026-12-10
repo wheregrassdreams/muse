@@ -13,7 +13,7 @@ import (
 func TestHomeCardPreviewIsInert(t *testing.T) {
 	a, tt, _ := runtimeFixtureCopy(t, "../../testdata/vault-fixture")
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
+		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok
 	})
 	// Smaller than the fixture's overview: the rows overflow, so the page

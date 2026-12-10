@@ -283,7 +283,7 @@ func runtimeFixtureAt(t *testing.T, root, path string) (*App, *ui.Tester, string
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	t.Cleanup(func() {
-		v := a.vault
+		v := a.workspace.vault
 		if v != nil {
 			if err := v.Close(); err != nil {
 				t.Errorf("close vault session: %v", err)
@@ -291,7 +291,7 @@ func runtimeFixtureAt(t *testing.T, root, path string) (*App, *ui.Tester, string
 		}
 	})
 	waitDocument(t, tt, func() bool {
-		return a.vault != nil && a.vaultSnapshot.Ready && (a.vaultSnapshot.SearchAvailable || a.vaultSnapshot.Search.Error != "")
+		return a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready && (a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "")
 	})
 	return a, tt, path
 }
@@ -452,11 +452,11 @@ func TestCleanExternalEditReloadsAndIndexFindsIt(t *testing.T) {
 	if a.noteEditor().Snapshot().Dirty {
 		t.Fatal("external reload marked dirty")
 	}
-	if _, err := a.vault.Query("UNIQUE123", false, a.documentPath(), a.diskSource()); err != nil {
+	if _, err := a.workspace.vault.Query("UNIQUE123", false, a.documentPath(), a.diskSource()); err != nil {
 		t.Fatal(err)
 	}
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Busy && len(a.vaultSnapshot.Search.Hits) == 1 })
-	if len(a.vaultSnapshot.Search.Hits) != 1 {
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	if len(a.workspace.vaultSnapshot.Search.Hits) != 1 {
 		t.Fatal("index did not refresh")
 	}
 	if a.noteEditor().PersistenceState().Revision != document.RevisionOf(a.diskSource()) {
@@ -474,12 +474,12 @@ func TestExternalReconciliationReadsRepositoryAcrossIndexGap(t *testing.T) {
 	// Simulate the vault catalog temporarily being unavailable during a
 	// rescan. The active file still exists, so reconciliation must consult the
 	// document repository instead of treating a missing catalog row as deletion.
-	session := a.vault
-	a.vault = nil
+	session := a.workspace.vault
+	a.workspace.vault = nil
 	if _, err := a.documentWorkflows().ReconcileCurrent(path, filepath.Dir(path)); err != nil {
 		t.Fatal(err)
 	}
-	a.vault = session
+	a.workspace.vault = session
 
 	if got := a.documentSource(); got != externalSource {
 		t.Fatalf("active buffer after repository reconciliation = %q, want %q", got, externalSource)
@@ -521,15 +521,15 @@ func expireAutosave(a *App) {
 
 func refreshVaultSearchForTest(t *testing.T, a *App, tt *ui.Tester) {
 	t.Helper()
-	if a.vault == nil {
+	if a.workspace.vault == nil {
 		t.Fatal("vault search is unavailable")
 	}
 	query, literal := a.workspaceSearch.Query(), a.workspaceSearch.Mode() == searchui.Literal
-	if _, err := a.vault.Query(query, literal, a.documentPath(), a.documentSource()); err != nil {
+	if _, err := a.workspace.vault.Query(query, literal, a.documentPath(), a.documentSource()); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		return !a.vaultSnapshot.Search.Busy && a.vaultSnapshot.Search.Query == query && a.vaultSnapshot.Search.Literal == literal
+		return !a.workspace.vaultSnapshot.Search.Busy && a.workspace.vaultSnapshot.Search.Query == query && a.workspace.vaultSnapshot.Search.Literal == literal
 	})
 }
 
@@ -538,7 +538,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	if err := a.noteEditor().ReplaceUser("unsaved-buffer-only"); err != nil {
 		t.Fatal(err)
 	}
-	if doc, ok := a.vault.Document("note.md"); !ok || doc.Source != "original" {
+	if doc, ok := a.workspace.vault.Document("note.md"); !ok || doc.Source != "original" {
 		t.Fatalf("editor buffer leaked into persistent metadata snapshot: %#v", doc)
 	}
 	openTestNote(t, a, document.NewRecord(path, "original", document.RevisionOf("original")))
@@ -546,24 +546,24 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 	if err := os.WriteFile(target, []byte("---\naliases: [Second]\n---\n# Section\n\nneedle-unique-abc\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	waitDocument(t, tt, func() bool { _, ok := a.vault.ResolveLink("note.md", "Second#Section"); return ok })
+	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "Second#Section"); return ok })
 	a.togglePanel(shellui.SurfaceSearch)
 	a.openWorkspaceSearch()
 	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "needle-unique-abc"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return len(a.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool { return len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	if err := tt.Click("字面量"); err != nil {
 		t.Fatalf("switch to literal mode: %v", err)
 	}
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return a.vaultSnapshot.Search.Literal && len(a.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	if err := tt.Click("全文"); err != nil {
 		t.Fatalf("switch to full-text mode: %v", err)
 	}
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Literal && len(a.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	runtimeShot(t, tt, "vault-search-modal")
-	hit := a.vaultSnapshot.Search.Hits[0]
+	hit := a.workspace.vaultSnapshot.Search.Hits[0]
 	commands := a.noteEditor()
 	input := searchui.InputSnapshot{
 		Query: a.workspaceSearch.Query(), Literal: a.workspaceSearch.Mode() == searchui.Literal,
@@ -571,7 +571,7 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		ActiveSource: commands.Source(),
 	}
 	searchHost := a.workspaceSearch
-	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.vault), a.documents.repository, input, hit,
+	outcome := searchHost.Navigate(searchui.NewVaultSearchPort(a.workspace.vault), a.documents.repository, input, hit,
 		a.documentPath(), commands.PersistenceState().Revision, time.Now())
 	if outcome.Kind != searchui.OutcomeNavigate {
 		t.Fatalf("search navigation outcome = %+v", outcome)
@@ -592,14 +592,14 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 	root := filepath.Dir(rootNote)
 	nested := filepath.Join(root, "Projects", "Atlas", "Overview.md")
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
+		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok
 	})
 	a.openWorkspaceSearch()
 	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Busy && len(a.vaultSnapshot.Search.Hits) == 1 })
-	if got := a.vaultSnapshot.Search.Hits[0].Path; got != "Projects/Atlas/Overview.md" {
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	if got := a.workspace.vaultSnapshot.Search.Hits[0].Path; got != "Projects/Atlas/Overview.md" {
 		t.Fatalf("deep note search result path = %q", got)
 	}
 
@@ -612,26 +612,26 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		doc, ok := a.vault.Document("Projects/Atlas/Overview.md")
+		doc, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return ok && strings.Contains(doc.Source, "vaultfixturedeepsearchupdated")
 	})
 	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Busy && len(a.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
 	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Busy && len(a.vaultSnapshot.Search.Hits) == 0 })
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
 
 	if err := os.Remove(nested); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("Projects/Atlas/Overview.md")
+		_, ok := a.workspace.vault.Document("Projects/Atlas/Overview.md")
 		return !ok
 	})
 	a.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.Search.Busy && len(a.vaultSnapshot.Search.Hits) == 0 })
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
 }
 
 func TestHistoryRestoreDoesNotOverwriteOriginal(t *testing.T) {
@@ -718,12 +718,12 @@ func TestBacklinkUIAndExternalDeletion(t *testing.T) {
 	if err := os.WriteFile(path, []byte("[[Target]]"), 0640); err != nil {
 		t.Fatal(err)
 	}
-	waitDocument(t, tt, func() bool { return len(a.vault.Backlinks("target.md")) == 1 })
+	waitDocument(t, tt, func() bool { return len(a.workspace.vault.Backlinks("target.md")) == 1 })
 	a.requestOpen(target)
 	a.openLinks()
 	tt.Frame()
-	waitDocument(t, tt, func() bool { return !a.vaultSnapshot.LinksBusy })
-	if len(a.vaultSnapshot.Incoming) != 1 || a.vaultSnapshot.Incoming[0].Source != "note.md" {
+	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.LinksBusy })
+	if len(a.workspace.vaultSnapshot.Incoming) != 1 || a.workspace.vaultSnapshot.Incoming[0].Source != "note.md" {
 		t.Fatal("wrong backlink results")
 	}
 	runtimeShot(t, tt, "backlinks")
@@ -743,7 +743,7 @@ func TestBacklinkUIAndExternalDeletion(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if a.noteEditor().PersistenceState().ConflictPath != path {
-		t.Fatalf("external deletion was not surfaced: conflict=%q current=%q vault=%+v", a.noteEditor().PersistenceState().ConflictPath, a.documentPath(), a.vault.Snapshot())
+		t.Fatalf("external deletion was not surfaced: conflict=%q current=%q vault=%+v", a.noteEditor().PersistenceState().ConflictPath, a.documentPath(), a.workspace.vault.Snapshot())
 	}
 	a.dialogs.documentDialogs.Apply(documentdialogs.Action{Kind: documentdialogs.CloseConflict})
 	if err := a.noteEditor().ReplaceUser("keep after deletion"); err != nil {
@@ -773,16 +773,16 @@ func TestEditorChangesUpdateSharedBacklinkIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		return len(a.vault.Backlinks("Target.md")) == 1
+		return len(a.workspace.vault.Backlinks("Target.md")) == 1
 	})
 
 	if err := a.noteEditor().ReplaceUser("No internal link"); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
-		return len(a.vault.Backlinks("Target.md")) == 0
+		return len(a.workspace.vault.Backlinks("Target.md")) == 0
 	})
-	if got := a.vault.Outgoing("note.md"); len(got) != 0 {
+	if got := a.workspace.vault.Outgoing("note.md"); len(got) != 0 {
 		t.Fatalf("editor source snapshot left stale outgoing links: %+v", got)
 	}
 }
@@ -794,7 +794,7 @@ func TestIndexedCRLFHeadingOffsets(t *testing.T) {
 	if err := os.WriteFile(target, []byte(raw), 0644); err != nil {
 		t.Fatal(err)
 	}
-	waitDocument(t, tt, func() bool { _, ok := a.vault.ResolveLink("note.md", "crlf#Second"); return ok })
+	waitDocument(t, tt, func() bool { _, ok := a.workspace.vault.ResolveLink("note.md", "crlf#Second"); return ok })
 	if !a.indexedLink("crlf#Second") {
 		t.Fatal("link did not resolve")
 	}

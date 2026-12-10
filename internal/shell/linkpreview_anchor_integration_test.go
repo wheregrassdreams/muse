@@ -53,7 +53,7 @@ func anchorFixture(t *testing.T) (*App, *ui.Tester) {
 		"Projects/Target.md": "# Target\n\nTarget body for the anchor test.",
 	})
 	waitDocument(t, tt, func() bool {
-		_, ok := a.vault.Document("Projects/Long.md")
+		_, ok := a.workspace.vault.Document("Projects/Long.md")
 		return ok
 	})
 	tt.SetSize(1200, 800)

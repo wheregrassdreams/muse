@@ -102,7 +102,7 @@ func (a *App) displayName() string {
 // children projects one vault directory the way the file tree does: hidden
 // entries and non-image binaries are omitted, directories come first.
 func (a *App) children(dir string) []string {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return nil
 	}
 	return explorer.ProjectChildren(dir, a.catalogChildren(dir), doctypes.IsVisibleWorkspacePath)
@@ -136,12 +136,12 @@ func hasParentPrefix(rel string) bool {
 // closeVaultSessionNow detaches the active vault session the way a workspace
 // switch does.
 func (a *App) closeVaultSessionNow() {
-	if a == nil || a.vault == nil {
+	if a == nil || a.workspace.vault == nil {
 		return
 	}
-	old := a.vault
-	a.vault = nil
-	a.vaultSnapshot = applicationvault.Snapshot{}
+	old := a.workspace.vault
+	a.workspace.vault = nil
+	a.workspace.vaultSnapshot = applicationvault.Snapshot{}
 	a.directoryCatalog.CloseSession(old)
 	_ = old.Close()
 }

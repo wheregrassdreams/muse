@@ -29,10 +29,10 @@ func (a *App) registerPaneDocument(pane workspace.PaneID, content *noteeditor.Co
 	if a == nil || pane == "" || content == nil {
 		return
 	}
-	if a.paneDocuments == nil {
-		a.paneDocuments = make(map[workspace.PaneID]*paneDocument)
+	if a.workspace.paneDocuments == nil {
+		a.workspace.paneDocuments = make(map[workspace.PaneID]*paneDocument)
 	}
-	a.paneDocuments[pane] = &paneDocument{
+	a.workspace.paneDocuments[pane] = &paneDocument{
 		pane: pane, content: content, workflow: a.paneWorkflow(content),
 	}
 }
@@ -44,21 +44,21 @@ func (a *App) releasePaneDocument(pane workspace.PaneID, content *noteeditor.Con
 	if a == nil {
 		return
 	}
-	open := a.paneDocuments[pane]
+	open := a.workspace.paneDocuments[pane]
 	if open == nil || (content != nil && open.content != content) {
 		return
 	}
-	delete(a.paneDocuments, pane)
+	delete(a.workspace.paneDocuments, pane)
 }
 
 // paneDocumentsSnapshot detaches the registry for one frame so callbacks that
 // register or release a pane cannot disturb the iteration.
 func (a *App) paneDocumentsSnapshot() []*paneDocument {
-	if a == nil || len(a.paneDocuments) == 0 {
+	if a == nil || len(a.workspace.paneDocuments) == 0 {
 		return nil
 	}
-	open := make([]*paneDocument, 0, len(a.paneDocuments))
-	for _, doc := range a.paneDocuments {
+	open := make([]*paneDocument, 0, len(a.workspace.paneDocuments))
+	for _, doc := range a.workspace.paneDocuments {
 		open = append(open, doc)
 	}
 	return open
@@ -68,7 +68,7 @@ func (a *App) focusedPaneDocument() *paneDocument {
 	if a == nil {
 		return nil
 	}
-	return a.paneDocuments[a.focusedPane()]
+	return a.workspace.paneDocuments[a.focusedPane()]
 }
 
 func (a *App) paneIsFocused(pane workspace.PaneID) bool {

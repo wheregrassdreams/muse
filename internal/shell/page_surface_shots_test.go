@@ -93,7 +93,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		a.openNoteInTab(filepath.Join(root, "Alpha.md"))
 		tt := ui.NewTester(a.View, 1200, 800)
 		tt.Frame()
-		a.closeTab(a.workspaceState.ActiveTab)
+		a.closeTab(a.workspace.state.ActiveTab)
 		for i := 0; i < 3; i++ {
 			tt.Frame()
 		}
@@ -107,7 +107,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		a.openNoteInTab(path)
 		tt := ui.NewTester(a.View, 1200, 800)
 		tt.Frame()
-		a.closeTab(a.workspaceState.ActiveTab)
+		a.closeTab(a.workspace.state.ActiveTab)
 		for i := 0; i < 3; i++ {
 			tt.Frame()
 		}

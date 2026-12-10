@@ -73,7 +73,7 @@ func imageTabPane(t *testing.T, a *App, path string) (workspace.Tab, workspace.P
 	t.Helper()
 	tabID, paneID, ok := a.tabForPath(path)
 	if !ok {
-		t.Fatalf("no tab for %q; tabs=%+v", path, a.workspaceState.Tabs)
+		t.Fatalf("no tab for %q; tabs=%+v", path, a.workspace.state.Tabs)
 	}
 	tab, ok := a.tabByID(tabID)
 	if !ok {
@@ -84,7 +84,7 @@ func imageTabPane(t *testing.T, a *App, path string) (workspace.Tab, workspace.P
 
 func isImageContent(t *testing.T, a *App, pane workspace.PaneID) bool {
 	t.Helper()
-	handle := a.workspaceHost.PaneHandle(pane)
+	handle := a.workspace.host.PaneHandle(pane)
 	if handle.IsZero() {
 		return false
 	}
@@ -117,12 +117,12 @@ func TestImageNoteFromTheSidebarOpensAsATab(t *testing.T) {
 	tt.ClickAt(row.X+4, row.Y+row.H/2)
 	tt.Frame()
 
-	if got := len(a.workspaceState.Tabs); got != 1 {
-		t.Fatalf("opening an image from the sidebar left %d tabs, want 1: %+v", got, a.workspaceState.Tabs)
+	if got := len(a.workspace.state.Tabs); got != 1 {
+		t.Fatalf("opening an image from the sidebar left %d tabs, want 1: %+v", got, a.workspace.state.Tabs)
 	}
 	tab, pane := imageTabPane(t, a, path)
-	if tab.ID != a.workspaceState.ActiveTab {
-		t.Fatalf("image tab %q is not active; active=%q", tab.ID, a.workspaceState.ActiveTab)
+	if tab.ID != a.workspace.state.ActiveTab {
+		t.Fatalf("image tab %q is not active; active=%q", tab.ID, a.workspace.state.ActiveTab)
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("image document open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
@@ -176,7 +176,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 		Workspace: repository, ImageLocalFiles: platform.NewLocalImageFiles(),
 	})
 
-	if got := len(a.workspaceState.Tabs); got != 1 {
+	if got := len(a.workspace.state.Tabs); got != 1 {
 		t.Fatalf("restored %d tabs, want 1", got)
 	}
 	tab, pane := imageTabPane(t, a, path)
@@ -202,7 +202,7 @@ func TestAnImageTabRestoresAsAnImageTab(t *testing.T) {
 
 	// An ordinary persist round-trips the image tab: the serialised state keeps
 	// its path and the session restores it again as an image tab.
-	if err := a.workspaceRestorer.Persist(a.workspaceState); err != nil {
+	if err := a.workspaceRestorer.Persist(a.workspace.state); err != nil {
 		t.Fatalf("persist restored image tab: %v", err)
 	}
 	if got := repository.state.Tabs; len(got) != 1 || got[0].Panes()[0].Document.Path != path {
@@ -221,20 +221,20 @@ func TestOpeningTheSameImageTwiceFocusesItsTab(t *testing.T) {
 	a.openNoteInTab(path)
 	first, firstPane := imageTabPane(t, a, path)
 	a.openNoteInTab(other)
-	if a.workspaceState.ActiveTab == first.ID {
+	if a.workspace.state.ActiveTab == first.ID {
 		t.Fatal("opening another image did not move the active tab")
 	}
 	a.openNoteInTab(path)
 
-	if got := len(a.workspaceState.Tabs); got != 2 {
+	if got := len(a.workspace.state.Tabs); got != 2 {
 		t.Fatalf("opening the same image twice left %d tabs, want 2", got)
 	}
 	tab, pane := imageTabPane(t, a, path)
 	if tab.ID != first.ID || pane != firstPane {
 		t.Fatalf("reopening focused tab %q pane %q, want %q %q", tab.ID, pane, first.ID, firstPane)
 	}
-	if a.workspaceState.ActiveTab != first.ID {
-		t.Fatalf("active tab = %q, want the existing image tab %q", a.workspaceState.ActiveTab, first.ID)
+	if a.workspace.state.ActiveTab != first.ID {
+		t.Fatalf("active tab = %q, want the existing image tab %q", a.workspace.state.ActiveTab, first.ID)
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
 		t.Fatalf("the focused image tab is not showing its picture: open=%v path=%q", a.imageDocumentOpen(), a.imageDocumentPath())
@@ -284,7 +284,7 @@ func TestImageTabClosesReordersAndNamesItsWindow(t *testing.T) {
 		t.Fatalf("note pill missing; texts=%v", strip.Texts())
 	}
 	dragBetween(strip, imagePill, ui.Rect{X: notePill.X + 2, Y: notePill.Y, W: 2, H: notePill.H})
-	if tabs := a.workspaceState.Tabs; len(tabs) != 2 || tabs[0].ID != imageTab.ID {
+	if tabs := a.workspace.state.Tabs; len(tabs) != 2 || tabs[0].ID != imageTab.ID {
 		t.Fatalf("after the drag tabs = %+v, want the image tab first", tabs)
 	}
 
@@ -315,10 +315,10 @@ func TestTheFocusedPaneImagePathStillReachesTheController(t *testing.T) {
 	a := newFileTreeTestApp(t, dir)
 	a.setWorkspace(dir)
 	a.openNoteInTab(note)
-	tabsBefore := len(a.workspaceState.Tabs)
+	tabsBefore := len(a.workspace.state.Tabs)
 
 	a.openImageDocument(path, true)
-	if got := len(a.workspaceState.Tabs); got != tabsBefore {
+	if got := len(a.workspace.state.Tabs); got != tabsBefore {
 		t.Fatalf("the focused-pane image path created a tab: %d tabs, want %d", got, tabsBefore)
 	}
 	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {

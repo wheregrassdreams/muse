@@ -228,7 +228,7 @@ func TestHistoryRestoreKeepsAnOpenNoteOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("the long note has no tab")
 	}
-	tabsBefore := len(a.workspaceState.Tabs)
+	tabsBefore := len(a.workspace.state.Tabs)
 
 	a.navigateDocumentHistory(-1)
 	// The pane is already laid out, so the place lands in the navigation
@@ -237,8 +237,8 @@ func TestHistoryRestoreKeepsAnOpenNoteOpen(t *testing.T) {
 		t.Fatalf("back shows %q, want %q", got, noteLong)
 	}
 	assertEditorPosition(t, a.noteEditor, noteLong, 50, 300)
-	if len(a.workspaceState.Tabs) != tabsBefore {
-		t.Fatalf("back reopened the note: %d tabs, want %d", len(a.workspaceState.Tabs), tabsBefore)
+	if len(a.workspace.state.Tabs) != tabsBefore {
+		t.Fatalf("back reopened the note: %d tabs, want %d", len(a.workspace.state.Tabs), tabsBefore)
 	}
 	tabID, paneID, live := a.tabForPath(noteLong)
 	if !live || tabID != longTab || paneID != longPane {

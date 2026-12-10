@@ -19,7 +19,7 @@ import (
 // the same seam the App uses, so a test can edit a pane that is not focused.
 func paneCommands(t *testing.T, a *App, pane workspace.PaneID) noteeditor.Commands {
 	t.Helper()
-	handle := a.workspaceHost.PaneHandle(pane)
+	handle := a.workspace.host.PaneHandle(pane)
 	if handle.IsZero() {
 		t.Fatalf("pane %q has no live surface", pane)
 	}
@@ -38,7 +38,7 @@ func paneCommands(t *testing.T, a *App, pane workspace.PaneID) noteeditor.Comman
 // activateTabPane, which is exactly what a click on the other split does.
 func openSplitPane(t *testing.T, a *App, tt *ui.Tester, path string) workspace.PaneID {
 	t.Helper()
-	tabID := a.workspaceState.ActiveTab
+	tabID := a.workspace.state.ActiveTab
 	firstPane := a.focusedPane()
 	if tabID == "" || firstPane == "" {
 		t.Fatalf("active tab/pane unavailable: tab=%q pane=%q", tabID, firstPane)
@@ -48,13 +48,13 @@ func openSplitPane(t *testing.T, a *App, tt *ui.Tester, path string) workspace.P
 		workspace.Leaf(workspace.Pane{ID: firstPane, Document: workspace.Document{Path: a.documentPath()}}),
 		workspace.Leaf(workspace.Pane{ID: secondPane, Document: workspace.Document{Path: path}}),
 	)
-	if err := a.workspaceSession.SetLayout(tabID, layout); err != nil {
+	if err := a.workspace.session.SetLayout(tabID, layout); err != nil {
 		t.Fatal(err)
 	}
-	a.workspaceState = a.workspaceSession.Snapshot()
+	a.workspace.state = a.workspace.session.Snapshot()
 	a.restoreActiveTab()
 	tt.Frame()
-	if a.workspaceHost.PaneHandle(secondPane).IsZero() {
+	if a.workspace.host.PaneHandle(secondPane).IsZero() {
 		t.Fatal("second pane surface was not created")
 	}
 	// Creating a pane focuses it; return focus to the first pane so the second
@@ -116,7 +116,7 @@ func TestAutosavePersistsTabPaneInBackground(t *testing.T) {
 func TestActivatingTabKeepsUnsavedBackgroundPane(t *testing.T) {
 	a, tt, path := runtimeFixtureWithNotes(t, map[string]string{"second.md": "second original"})
 	second := filepath.Join(filepath.Dir(path), "second.md")
-	firstTab := a.workspaceState.ActiveTab
+	firstTab := a.workspace.state.ActiveTab
 	firstPane := a.focusedPane()
 	if err := a.noteEditor().ReplaceUser("unsaved across tabs"); err != nil {
 		t.Fatal(err)
@@ -270,7 +270,7 @@ func TestBackgroundPaneDeletionIsMarkedBeforeFocus(t *testing.T) {
 		t.Fatalf("background deletion stole focus: got=%q want=%q", got, firstPane)
 	}
 
-	a.activateTabPane(a.workspaceState.ActiveTab, secondPane)
+	a.activateTabPane(a.workspace.state.ActiveTab, secondPane)
 	tt.Frame()
 	if !a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatal("deletion conflict did not surface when the pane was focused")
@@ -333,7 +333,7 @@ func TestBackgroundPaneExternalChangeMarksConflictBeforeFocus(t *testing.T) {
 
 	// Switching to it must not save over the external edit; the conflict
 	// dialog appears then, exactly as for the focused pane.
-	a.activateTabPane(a.workspaceState.ActiveTab, secondPane)
+	a.activateTabPane(a.workspace.state.ActiveTab, secondPane)
 	tt.Frame()
 	if !a.dialogs.documentDialogs.IsConflictOpen() {
 		t.Fatal("conflict did not surface when the background pane was focused")
@@ -361,7 +361,7 @@ func TestUntitledPaneDraftIsRecoveredPerPane(t *testing.T) {
 	a := NewWithDependencies(Dependencies{Documents: store, Recovery: store, History: store})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
-	if _, err := a.workspaceHost.OpenPane(workspaceui.PaneRequest{PaneID: "pane-untitled", Focused: true}); err != nil {
+	if _, err := a.workspace.host.OpenPane(workspaceui.PaneRequest{PaneID: "pane-untitled", Focused: true}); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

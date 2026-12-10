@@ -97,24 +97,24 @@ func TestTabCloseShots(t *testing.T) {
 		}
 
 		shot("0-before")
-		if n := len(a.workspaceState.Tabs); n != 3 {
+		if n := len(a.workspace.state.Tabs); n != 3 {
 			t.Fatalf("%s: %d tabs before the close, want 3", appearance, n)
 		}
 		// Close the chosen tab, which is the one that can leave a filled pill
 		// standing where it was.
-		a.closeTab(a.workspaceState.Tabs[len(a.workspaceState.Tabs)-1].ID)
+		a.closeTab(a.workspace.state.Tabs[len(a.workspace.state.Tabs)-1].ID)
 		tt.Frame()
 		shot("1-right-after")
 		// The model already lost the tab; the strip is still running the exit.
-		if n := len(a.workspaceState.Tabs); n != 2 {
+		if n := len(a.workspace.state.Tabs); n != 2 {
 			t.Fatalf("%s: the model holds %d tabs after the close, want 2", appearance, n)
 		}
 
 		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 		settled := shot("2-settled")
-		if got := countPills(); got != len(a.workspaceState.Tabs) {
-			t.Fatalf("%s: the strip paints %d pills for %d tabs", appearance, got, len(a.workspaceState.Tabs))
+		if got := countPills(); got != len(a.workspace.state.Tabs) {
+			t.Fatalf("%s: the strip paints %d pills for %d tabs", appearance, got, len(a.workspace.state.Tabs))
 		}
 		tt.Frame()
 		again := tt.Image()
