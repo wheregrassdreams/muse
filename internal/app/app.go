@@ -33,7 +33,6 @@ import (
 	agentui "github.com/wheregrassdreams/tarn/internal/app/agent"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/app/backlinks"
 	"github.com/wheregrassdreams/tarn/internal/app/commandpalette"
-	"github.com/wheregrassdreams/tarn/internal/app/diagnostics"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/document"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/app/dialogs/export"
 	filedialogs "github.com/wheregrassdreams/tarn/internal/app/dialogs/files"
@@ -49,7 +48,6 @@ import (
 	quickopenui "github.com/wheregrassdreams/tarn/internal/app/quickopen"
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/app/search/findreplace"
 	searchui "github.com/wheregrassdreams/tarn/internal/app/search/workspace"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/app/sidebar"
 	tablepreviewui "github.com/wheregrassdreams/tarn/internal/app/tablepreview"
@@ -373,7 +371,7 @@ type App struct {
 	activeLinkIndex *applicationvault.ActiveLinkIndex
 
 	// settings
-	settingsPanel          *settingsui.Host
+	settingsPanel          *Host
 	mouseCursorHidden      bool
 	mouseCursorHiddenUntil time.Time
 
@@ -654,11 +652,11 @@ func NewWithDependencies(deps Dependencies) *App {
 		OnError:    func(err error) { a.notice(err.Error()) },
 	})
 	a.imageDocument = newImageDocumentController(a)
-	a.settingsPanel = settingsui.NewNativeHost(settingsui.NativePorts{
+	a.settingsPanel = NewNativeHost(NativePorts{
 		Configuration: deps.Configuration,
 		Assistant:     a.assistant,
 		SettingsPath:  deps.AssistantSettingsLocation,
-		ApplyEditor: func(settings settingsui.Editor) {
+		ApplyEditor: func(settings Editor) {
 			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
 				commands.ModalCommands().SetKeymap(settings.Keymap)
 			}
@@ -675,7 +673,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			a.configureActiveNote(0)
 			a.invalidate()
 		},
-		ApplyTheme: func(settingsui.ThemeMode) {
+		ApplyTheme: func(ThemeMode) {
 			a.themeApplied = -1
 			a.invalidate()
 		},
@@ -1748,7 +1746,7 @@ func (a *App) notice(message string) {
 
 func (a *App) openSettings() {
 	if a != nil && a.settingsPanel != nil {
-		a.settingsPanel.OpenAt(settingsui.AppearancePage)
+		a.settingsPanel.OpenAt(AppearancePage)
 		a.invalidate()
 	}
 }
@@ -2081,7 +2079,7 @@ func newAssistantHost(app *App) *agentui.Host {
 				doc := mdoc.Parse(source)
 				markdownui.BlocksView(c, doc.Blocks, assistantMarkdownOptions(app, width))
 			},
-			OpenSettings:      func() { app.settingsPanel.OpenAt(settingsui.AssistantPage) },
+			OpenSettings:      func() { app.settingsPanel.OpenAt(AssistantPage) },
 			OpenImageDocument: func(path string) { app.openImageDocument(path, true) },
 			OpenDocument:      app.requestOpen,
 			InsertAtStart:     app.insertAIContentAtStart,
@@ -2790,15 +2788,15 @@ func (a *App) outlineView(c *ui.Context) {
 // memoryDiagnosticsSnapshot composes measurements from the active editor and
 // shared Markdown renderer for the opt-in diagnostics service. It is part of
 // application assembly because only App knows which hosted feature is active.
-func (a *App) memoryDiagnosticsSnapshot() diagnostics.Snapshot {
+func (a *App) memoryDiagnosticsSnapshot() Snapshot {
 	if a == nil {
-		return diagnostics.Snapshot{}
+		return Snapshot{}
 	}
 	a.mainMu.Lock()
-	var editor diagnostics.EditorSnapshot
+	var editor EditorSnapshot
 	if note := a.noteEditor(); note != nil {
 		state := note.MemorySnapshot()
-		editor = diagnostics.EditorSnapshot{
+		editor = EditorSnapshot{
 			SourceBytes: state.SourceBytes, Leaves: state.Leaves, VirtualLayout: state.VirtualLayout,
 			ImageCandidateLeaves: state.ImageCandidateLeaves, ImageAssetViews: state.ImageAssetViews,
 			ImageAssets: state.ImageAssets, LoadedImageAssets: state.LoadedImageAssets,
@@ -2812,7 +2810,7 @@ func (a *App) memoryDiagnosticsSnapshot() diagnostics.Snapshot {
 	bitmapEntries, bitmapBytes := imagebitmap.Stats()
 	io := images.LocalIOStats()
 	encodedEntries, encodedBytes := images.EncodedCacheStats()
-	return diagnostics.Snapshot{
+	return Snapshot{
 		VaultReady: vaultReady, Editor: editor,
 		ImageCacheEntries: cacheEntries, ImageCacheEstimatedBytes: cacheBytes,
 		ImageBitmapEntries: bitmapEntries, ImageBitmapBytes: bitmapBytes,

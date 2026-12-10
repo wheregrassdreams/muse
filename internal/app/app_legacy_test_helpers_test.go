@@ -16,7 +16,6 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	explorer "github.com/wheregrassdreams/tarn/internal/app/explorer"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -187,7 +186,7 @@ func (a *App) applyNativePreferences(config.Preferences) {
 }
 
 func (a *App) setEditorKeymap(keymap string) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.KeymapChanged, Text: keymap})
+	a.settingsPanel.Dispatch(Action{Kind: KeymapChanged, Text: keymap})
 	// The settings host persists the choice and asks the editor to adopt it;
 	// tests that continue on the same frame set it on the live modal port too.
 	if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
@@ -196,46 +195,46 @@ func (a *App) setEditorKeymap(keymap string) {
 }
 
 func (a *App) setSmartTypography(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.SmartTypographyChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: SmartTypographyChanged, Enabled: enabled})
 }
 
 func (a *App) setVimBlockWalk(walk string) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.VimBlockWalkChanged, Text: walk})
+	a.settingsPanel.Dispatch(Action{Kind: VimBlockWalkChanged, Text: walk})
 }
 
 func (a *App) setHeadingMarkerReveal(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.HeadingMarkerRevealChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: HeadingMarkerRevealChanged, Enabled: enabled})
 }
 
 func (a *App) setCursorFade(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.CursorFadeChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: CursorFadeChanged, Enabled: enabled})
 }
 
 func (a *App) setSmoothCursor(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.SmoothCursorChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: SmoothCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setHideMouseCursor(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.HideMouseCursorChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: HideMouseCursorChanged, Enabled: enabled})
 }
 
 func (a *App) setSearchMatchPulse(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.SearchMatchPulseChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: SearchMatchPulseChanged, Enabled: enabled})
 }
 
 func (a *App) setVimYankFlash(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.VimYankFlashChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: VimYankFlashChanged, Enabled: enabled})
 }
 
-func (a *App) setThemeMode(theme settingsui.ThemeMode) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.ThemeChanged, Theme: theme})
+func (a *App) setThemeMode(theme ThemeMode) {
+	a.settingsPanel.Dispatch(Action{Kind: ThemeChanged, Theme: theme})
 }
 
 func (a *App) setAIEnabled(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: enabled})
 }
 
-func (a *App) themeMode() settingsui.ThemeMode {
+func (a *App) themeMode() ThemeMode {
 	return a.settingsPanel.Runtime().Appearance.Theme
 }
 
@@ -244,13 +243,13 @@ func (a *App) accentID() string {
 }
 
 func (a *App) dark() bool {
-	return a.settingsPanel.Runtime().Appearance.Theme == settingsui.ThemeDark
+	return a.settingsPanel.Runtime().Appearance.Theme == ThemeDark
 }
 
 func (a *App) aiEnabled() bool { return a.settingsPanel.Runtime().AIEnabled }
 
 func (a *App) setHeaderFade(enabled bool) {
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.HeaderFadeChanged, Enabled: enabled})
+	a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: enabled})
 }
 
 func (a *App) headerFade() bool { return a.settingsPanel.Runtime().Appearance.HeaderFade }
@@ -286,7 +285,7 @@ func (a *App) vimYankFlash() bool {
 }
 
 const (
-	themeSystem = settingsui.ThemeSystem
-	themeLight  = settingsui.ThemeLight
-	themeDark   = settingsui.ThemeDark
+	themeSystem = ThemeSystem
+	themeLight  = ThemeLight
+	themeDark   = ThemeDark
 )

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 )
 
 func TestSettingsDialog(t *testing.T) {
@@ -62,7 +61,7 @@ func TestAISettingClickPersistsAcrossAppRestart(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", configDir)
 	a := newConfigTestApp()
 	a.openSettings()
-	a.settingsPanel.SetPage(settingsui.AssistantPage)
+	a.settingsPanel.SetPage(AssistantPage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if a.aiEnabled() {

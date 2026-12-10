@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 )
@@ -264,7 +263,7 @@ func TestSidebarModulesInsetFromWindowEdge(t *testing.T) {
 	}{{"wide", 1200}, {"narrow", 900}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := New()
-			a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
+			a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 			tt := ui.NewTester(a.View, tc.width, 800)
 			tt.Frame()
 			for _, label := range []string{"搜索笔记库", "AI 助手", "新建文档"} {
@@ -384,7 +383,7 @@ func colorDistance(a, b color.Color) float64 {
 
 func TestRailSelectsModulesAndHeaderCollapses(t *testing.T) {
 	a := New()
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AssistantEnabledChanged, Enabled: true})
+	a.settingsPanel.Dispatch(Action{Kind: AssistantEnabledChanged, Enabled: true})
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	if !a.panelOpen {

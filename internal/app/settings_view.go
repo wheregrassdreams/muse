@@ -1,7 +1,7 @@
-// Package settings renders application and editor preferences. It accepts a
+// Settings rendering draws application and editor preferences. It accepts a
 // snapshot and returns typed changes; persistence and applying preferences
 // to running services remain application responsibilities.
-package settings
+package app
 
 import (
 	"github.com/egoist/mygo/ui"

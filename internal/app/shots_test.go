@@ -27,7 +27,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -147,7 +146,7 @@ func TestShots(t *testing.T) {
 	// The shots must show the app's configured accent, not the toolkit theme
 	// the tester starts from: drive the same settings action the accent picker
 	// drives, then let the shell's applyTheme derive the palette.
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.AccentChanged, AccentID: "purple"})
+	a.settingsPanel.Dispatch(Action{Kind: AccentChanged, AccentID: "purple"})
 	if got := a.workbenchFrame(nil).AccentID; got != "purple" {
 		t.Fatalf("shot accent = %q, want the app palette's purple", got)
 	}

@@ -12,7 +12,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/app/tabs"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
@@ -864,7 +863,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning the card off while it is open closes it on the next frame.
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.TabPreviewCardChanged, Enabled: false})
+	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: false})
 	tt.Frame()
 	if a.tabPreview.shown || a.tabPreview.tabID != "" {
 		t.Fatalf("the card survived its setting being turned off: shown=%v tab=%q", a.tabPreview.shown, a.tabPreview.tabID)
@@ -884,7 +883,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	}
 
 	// Turning it back on brings the card back and takes the tooltip away.
-	a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.TabPreviewCardChanged, Enabled: true})
+	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: true})
 	tt.Frame() // a live window would be invalidated by the setting
 	tt.Advance(800 * time.Millisecond)
 	if !a.tabPreview.shown {

@@ -1,7 +1,7 @@
-// Package diagnostics reports process and application memory measurements.
-// Callers collect backend and feature details into Snapshot values; this
-// package owns sampling cadence and heap profile output only.
-package diagnostics
+// Memory diagnostics report process and application measurements. Callers
+// collect backend and feature details into Snapshot values; this file owns
+// sampling cadence and heap profile output only.
+package app
 
 import (
 	"log"

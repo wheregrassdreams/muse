@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	settingsui "github.com/wheregrassdreams/tarn/internal/app/settings"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 )
 
@@ -372,7 +371,7 @@ func TestHeaderFadeReduceTransparency(t *testing.T) {
 func TestHeaderFadeSetting(t *testing.T) {
 	a := New()
 	a.openSettings()
-	a.settingsPanel.SetPage(settingsui.AppearancePage)
+	a.settingsPanel.SetPage(AppearancePage)
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
 	fadeShot(t, tt.Image(), "header-fade-setting")
@@ -406,7 +405,7 @@ func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
 	}
 	a.openSettings()
 	toggle := func(on bool) {
-		a.settingsPanel.Dispatch(settingsui.Action{Kind: settingsui.HeaderFadeChanged, Enabled: on})
+		a.settingsPanel.Dispatch(Action{Kind: HeaderFadeChanged, Enabled: on})
 		tt.Frame()
 		tt.Frame()
 	}
