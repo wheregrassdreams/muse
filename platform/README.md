@@ -14,7 +14,7 @@ fs := platform.NewVaultFileSystem(trashItem)    // vault/files adapter
 - Persistence and caches: `NewDocumentStore`, `NewConfigStore`, `NewWorkspaceStore`, `NewVaultSearchStore`.
 - Services: `NewProvider` / `NewProviderClient`, `OpenExternal`, `CacheRoot`.
 ## Depends on
-- Port definitions in `vault`, `document`, `search`, and `internal/workspace`.
+- Port definitions in `vault`, `document`, `search`, and `internal/core/workspace`.
 - Must not depend on app, editor, or presentation packages.
 ## Invariants
 - Adapters translate; business policy stays with the port owner.
