@@ -380,7 +380,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [~] P6.3 `internal/application/{library,preview,search}`：`library` 投影已纯移动到 `internal/application/library`（10 importer，`6842351b`）；preview/search 仍是 UI 宿主，需先抽纯查询/策略再迁，或随 P6.4 移到 shell/features。
 - [x] P6.4 `internal/app` 根 → `internal/shell`；所有 feature 子包 → `internal/shell/features`（search/backlinks/outline/quickopen `ed36f28d`；其余 15 个与 app/shell→workbench、根 121 文件 `86a9b868`）。`internal/app` 已删除；`shell/features` 无反向 app 边；build/vet/e2e 11/11/layering 绿，tabs 仅既有 6 条基线。
 - [ ] P6.5 editor 分层：引擎留 `internal/editor`，视图适配 → `shell/editor`。
-- [~] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。已删 19 个零引用字段（181→162，`0bfcd64e`）；SetDependencies 仍有 15 个测试调用，WindowSession 已收 tab/pane/history。
+- [~] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。已删 19 个零引用字段（181→162，`0bfcd64e`）与 13 个零引用方法（`b7e99af5`）；SetDependencies 仍有 15 个测试调用，WindowSession 已收 tab/pane/history。
 - [ ] P6.7 契约重写（公共包 internal 清零、check-architecture 全量、identifier 改名、doc 对齐）。
 
 ### P6 标识符改名 + 契约重写
