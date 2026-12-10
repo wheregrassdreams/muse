@@ -6,7 +6,7 @@
 - `build.sh` — build `out/Tarn`, signed with the same identity.
 - `test.sh` — the standard test entry point. Logs every run under `.mygo/test/<timestamp>-<worktree>/`.
   - `sh scripts/test.sh` — full suite; warns about gofmt drift in changed files, builds every package, then tests with `-count=1`
-  - `sh scripts/test.sh ./internal/app/... -run Foo` — focused tests, forwarded to `go test`
+  - `sh scripts/test.sh ./internal/shell/... -run Foo` — focused tests, forwarded to `go test`
   - `TARN_TEST_SHOTS=1` — write UI screenshots into the run directory
   - `TARN_TEST_JOBS=2` — limit package parallelism when several worktrees run at once
 

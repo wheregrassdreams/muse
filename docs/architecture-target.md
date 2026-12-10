@@ -5,7 +5,7 @@
 
 ## 1. 为什么改
 
-当前 `internal/app` 根包 + 22 个 feature 子包能工作，但边界是“按功能”长的：
+迁移前 `internal/app` 根包 + 22 个 feature 子包一度能工作，但边界是“按功能”长的：
 
 - `App` 约 179 个字段，窗口/标签/文档/预览/搜索的状态都挂在同一个对象上；
 - feature 子包混合了 state、use case、view、平台适配，跨 feature 只能互相 import；
@@ -52,7 +52,7 @@
 | `internal/shell` | application、core、ui、editor、公共领域 | 反向被上述层 import |
 | `internal/editor` | 公共领域、ui（视图层）、标准库 | `internal/shell`、`internal/application` |
 | `internal/boot` | 全部 | — |
-| `e2e` | 公共包、`internal/app` 的 e2e harness | 生产内部实现 |
+| `e2e` | 公共包、`internal/shell` 的 e2e harness | 生产内部实现 |
 
 `scripts/check-architecture.sh` 最终用 `go list -deps` 强制这些边；本阶段先落规则和 core 移动。
 
@@ -83,6 +83,7 @@ internal/
     ports/            # 跨用例的窄接口（可选）
   ui/                 # design system（MyGo）
   shell/              # App/窗口/菜单
+    workbench/        # 窗口框架：布局/宿主/结果泵（package shell）
     features/         # sidebar/tabs/... 仅视图
     editor/           # 编辑器视图适配
   editor/             # 文本引擎（逐步从 shell/editor 分离）
@@ -91,11 +92,11 @@ internal/
 e2e/
 ```
 
-`internal/app` 与 `internal/app/<feature>` 是迁移中的旧名，最终由 `internal/shell` 取代；不要求一次性搬完。
+`internal/app` 与 `internal/app/<feature>` 已分别并入 `internal/shell`（App 根包 + `shell/workbench`）与 `internal/shell/features/<feature>`；P6.4 之后旧路径不再存在。
 
 ## 5.1 适配层要薄
 
-适配层（`internal/shell`、`internal/shell/editor`、`internal/app` 迁移期代码、平台回调）只做四件事：
+适配层（`internal/shell`、`internal/shell/workbench`、`internal/shell/editor`、平台回调）只做四件事：
 
 1. **类型映射**：application 的 typed action/结果 ↔ MyGo 事件/视图模型；
 2. **输入路由**：把点击、键盘、滚轮、窗口事件翻译成 application 用例调用；
@@ -125,7 +126,7 @@ e2e/
 ### P6.1 WindowService（多 pane 预留）— 已完成
 - `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）、`Service`（Focus/Activate/Split/ClosePane/PaneCount）、`Policy{MaxPanes:1}` + `ErrPaneLimit`；
 - `internal/core/workspace.SplitLeaf` 提供布局拆分；
-- `internal/app.windowSession` 只保留 `win/workbench`，逻辑状态委托 `window.Session`；辅助窗口的 activate/focus 走 service；
+- `internal/shell.windowSession` 只保留 `win/workbench`，逻辑状态委托 `window.Session`；辅助窗口的 activate/focus 走 service；
 - Place 由 `History` 条目持有；recents 保持 workspace 级（per-window 复制无意义）；
 - 验收：window/core 单测、定向 app、e2e 11/11、layering 绿。
 
@@ -142,8 +143,9 @@ e2e/
 - feature 包退为 view-only（`properties`、`sidebar`、`tabs` 等开始只依赖 ui + typed model）。
 - 验收：各 feature 包无 state/use case，build/vet + 定向测试。
 
-### P6.4 Shell 收口
-- `internal/app` 根 → `internal/shell`；
+### P6.4 Shell 收口（已完成）
+- `internal/app` 根 → `internal/shell`（package `shell`，含测试与 e2e harness）；
+- `internal/app/shell` → `internal/shell/workbench`（package 名保持 `shell`，import 别名 `shellui`）；
 - `internal/app/<feature>` → `internal/shell/features/<feature>`（仅视图）；
 - 根包只保留 App/WindowHost/Menu/Input 适配；
 - 验收：`shell → application` 单向；无 feature 反向 import；UI 截图对比。

@@ -1,4 +1,4 @@
-// Package nativeui is Muse's fully native shell: MyGo draws the window, the
+// Package shell is Muse's fully native shell: MyGo draws the window, the
 // icon rail, the context panel and the Markdown editor, with no webview and
 // no frontend build.
 //

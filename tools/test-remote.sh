@@ -7,10 +7,10 @@
 #
 # Usage:
 #   tools/test-remote.sh                      # sync + `go build ./...`
-#   tools/test-remote.sh ./internal/app/... -count=1
+#   tools/test-remote.sh ./internal/shell/... -count=1
 #   tools/test-remote.sh --heavy              # app + editor + ui tests
 #   tools/test-remote.sh --heavy -run TestFoo
-#   tools/test-remote.sh --no-vendor ./internal/app/backlinks
+#   tools/test-remote.sh --no-vendor ./internal/shell/features/backlinks
 #
 # Because a scratch host usually has no outbound network, dependencies are
 # vendored locally (`go mod vendor`, ~110 MB) and shipped with the tree; the
@@ -69,9 +69,9 @@ run_kind=build
 if [ "$heavy" -eq 1 ]; then
     run_kind=test
     if [ $# -eq 0 ]; then
-        set -- ./internal/app/... ./internal/editor/... ./internal/ui/... -count=1
+        set -- ./internal/shell/... ./internal/editor/... ./internal/ui/... -count=1
     else
-        set -- ./internal/app/... ./internal/editor/... ./internal/ui/... "$@"
+        set -- ./internal/shell/... ./internal/editor/... ./internal/ui/... "$@"
     fi
 elif [ $# -gt 0 ]; then
     run_kind=test

@@ -126,8 +126,8 @@ deps=$(find_deps) || {
   exit 1
 }
 
-if [ ! -f "$muse_root/internal/app/shots_test.go" ]; then
-  echo "shots: internal/app/shots_test.go is missing" >&2
+if [ ! -f "$muse_root/internal/shell/shots_test.go" ]; then
+  echo "shots: internal/shell/shots_test.go is missing" >&2
   exit 1
 fi
 
@@ -158,7 +158,14 @@ replace github.com/wheregrassdreams/muse-editor => $deps/muse-editor-src
 
 replace github.com/egoist/mygo => $deps/mygo-src
 EOF
-  cp "$muse_root/internal/app/shots_test.go" "$wt/internal/app/shots_test.go"
+  # The shot test moved from internal/app to internal/shell in P6.4; older
+  # revisions still keep it under internal/app, so mirror the revision.
+  if [ -d "$wt/internal/shell" ]; then
+    shots_dir=internal/shell
+  else
+    shots_dir=internal/app
+  fi
+  cp "$muse_root/internal/shell/shots_test.go" "$wt/$shots_dir/shots_test.go"
   rm -rf -- "$dir"
   mkdir -p "$dir"
   say "rendering $label ($sha)"
@@ -167,7 +174,7 @@ EOF
   rm -f "$status_file"
   { ( cd "$wt" && \
       TARN_SHOT_DIR="$dir" TARN_SEARCH_BACKEND=bleve \
-      sh "$wt/scripts/go.sh" test ./internal/app -run '^TestShots$' -count=1 ${TARN_SHOT_TEST_ARGS:-} ) 2>&1; \
+      sh "$wt/scripts/go.sh" test "./$shots_dir" -run '^TestShots$' -count=1 ${TARN_SHOT_TEST_ARGS:-} ) 2>&1; \
     printf '%s\n' "$?" > "$status_file"; } | tee "$render_log"
   status=$(cat "$status_file")
   if [ "$status" -ne 0 ]; then

@@ -34,9 +34,13 @@ if imports ./internal/ui/... | grep -E 'tarn/internal/(application|shell|core)(/
     fail=1
 fi
 
-# Feature views under shell must not own application use cases through the back
-# door: shell may import application, but application must not import shell
-# (checked above). Keep this placeholder for the P6.4 move.
+# Feature views under shell must not reach back into the shell root or the
+# window workbench: the dependency runs shell -> features, never the reverse.
+# (application must not import shell either, checked above.)
+if imports ./internal/shell/features/... | grep -E 'tarn/internal/shell( |$)|tarn/internal/shell/workbench( |$)'; then
+    echo "layering: internal/shell/features must not import the shell root or workbench" >&2
+    fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
     exit 1
