@@ -45,7 +45,7 @@ func TestProjectViewModelOwnsDisplayProjection(t *testing.T) {
 	if model.Title != "Properties" || model.DocumentType != "note" || len(model.Fields) != 2 {
 		t.Fatalf("base projection = %+v", model)
 	}
-	if model.Fields[0].Kind != List || len(model.Fields[0].Tags) != 2 || !model.Fields[1].CanMoveUp {
+	if model.Fields[0].Kind != document.KindList || len(model.Fields[0].Tags) != 2 || !model.Fields[1].CanMoveUp {
 		t.Fatalf("field projection = %+v", model.Fields)
 	}
 	if model.MoreCount != 2 || len(model.Summary) != 5 {
@@ -94,6 +94,29 @@ func TestProjectFieldKeepsAuthoredNumberAndCheckboxSpelling(t *testing.T) {
 		if field.Value != tc.value || field.DisplayValue != tc.displayValue {
 			t.Errorf("%s = value %q display %q, want %q/%q", tc.key, field.Value, field.DisplayValue, tc.value, tc.displayValue)
 		}
+	}
+}
+
+// TestProjectFieldKeepsSelectAndUnknownKinds: the field carries the document
+// model's kind unchanged. A select used to collapse to text here, which hid
+// the difference from the writer; an unknown kind stays the read-only
+// structure signal instead.
+func TestProjectFieldKeepsSelectAndUnknownKinds(t *testing.T) {
+	model := ProjectViewModel(ProjectionInput{
+		Title: "Properties",
+		Projection: document.PropertyProjection{Visible: []document.Property{
+			{Key: "status", Kind: document.KindSelect, Text: "draft", Editable: true},
+			{Key: "config", Kind: document.KindUnknown},
+		}},
+	})
+	if len(model.Fields) != 2 {
+		t.Fatalf("fields = %+v", model.Fields)
+	}
+	if got := model.Fields[0].Kind; got != document.KindSelect {
+		t.Errorf("select field kind = %v, want %v", got, document.KindSelect)
+	}
+	if got := model.Fields[1].Kind; got != document.KindUnknown {
+		t.Errorf("unknown field kind = %v, want %v", got, document.KindUnknown)
 	}
 }
 

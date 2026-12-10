@@ -2,6 +2,7 @@ package properties
 
 import (
 	"github.com/egoist/mygo/ui"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -57,6 +58,12 @@ func (s *state) Apply(action Action) {
 		s.CancelEdit()
 	case OpenAddForm:
 		s.addOpen = true
+		// A new row starts as text. KindUnknown is the document model's zero
+		// value and means a read-only structure, which the add menu never
+		// offers, so the draft has to opt into text explicitly.
+		if s.addDraft.Kind == doctypes.KindUnknown {
+			s.addDraft.Kind = doctypes.KindText
+		}
 	case CloseAddForm:
 		s.addOpen = false
 	case AddDraftChanged:

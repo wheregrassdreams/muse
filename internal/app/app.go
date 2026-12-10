@@ -1926,18 +1926,22 @@ func (a *App) commandPaletteDialog(c *ui.Context) {
 	}
 }
 
-func appPropertyValueKind(kind propertypanel.FieldKind) document.PropertyValueKind {
+func appPropertyValueKind(kind doctypes.PropertyKind) document.PropertyValueKind {
 	switch kind {
-	case propertypanel.List:
+	case doctypes.KindList:
 		return document.PropertyList
-	case propertypanel.Boolean:
+	case doctypes.KindCheckbox:
 		return document.PropertyBoolean
-	case propertypanel.Number:
+	case doctypes.KindNumber:
 		return document.PropertyNumber
-	case propertypanel.Date:
+	case doctypes.KindDate:
 		return document.PropertyDate
-	case propertypanel.Structure:
+	case doctypes.KindUnknown:
 		return document.PropertyStructure
+	case doctypes.KindSelect:
+		// A select still writes through the existing text path this round; the
+		// frontmatter layer has no select representation yet.
+		return document.PropertyText
 	default:
 		return document.PropertyText
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 )
 
@@ -110,13 +111,13 @@ func ProjectViewModel(input ProjectionInput) ViewModel {
 		}
 		model.SystemFields = append(model.SystemFields, Field{
 			Key: "system-" + system.Key, Label: systemPropertyLabel(system.Key),
-			Value: system.Value, DisplayValue: system.Value, Kind: Text, System: true,
+			Value: system.Value, DisplayValue: system.Value, Kind: doctypes.KindText, System: true,
 		})
 	}
 	if input.LastOpened != "" {
 		model.HiddenFields = append(model.HiddenFields, Field{
 			Key: "system-last-opened", Label: i18n.PropertyLastOpenedDate(), Value: input.LastOpened,
-			DisplayValue: input.LastOpened, Kind: Date, System: true,
+			DisplayValue: input.LastOpened, Kind: doctypes.KindDate, System: true,
 		})
 	}
 	for _, source := range input.Backlinks {
@@ -160,7 +161,7 @@ func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
 		DocumentType: input.DocumentType,
 		Media:        true,
 	}
-	add := func(key, label, value, icon string, kind FieldKind) {
+	add := func(key, label, value, icon string, kind doctypes.PropertyKind) {
 		if strings.TrimSpace(value) == "" {
 			return
 		}
@@ -170,20 +171,20 @@ func ProjectMediaViewModel(input MediaProjectionInput) ViewModel {
 		})
 	}
 	facts := input.Facts
-	add("media-name", i18n.PropertyFileName(), filepath.Base(facts.Path), "file-text", Text)
+	add("media-name", i18n.PropertyFileName(), filepath.Base(facts.Path), "file-text", doctypes.KindText)
 	if facts.Width > 0 && facts.Height > 0 {
 		add("media-dimensions", i18n.PropertyDimensions(),
-			fmt.Sprintf("%d × %d", facts.Width, facts.Height), "image", Text)
+			fmt.Sprintf("%d × %d", facts.Width, facts.Height), "image", doctypes.KindText)
 	}
-	add("media-format", i18n.PropertyFormat(), strings.ToUpper(facts.Format), "file", Text)
+	add("media-format", i18n.PropertyFormat(), strings.ToUpper(facts.Format), "file", doctypes.KindText)
 	if facts.Size > 0 {
-		add("media-size", i18n.PropertyFileSize(), formatSize(facts.Size), "file", Text)
+		add("media-size", i18n.PropertyFileSize(), formatSize(facts.Size), "file", doctypes.KindText)
 	}
 	if !facts.CreatedAt.IsZero() {
 		add("media-created", i18n.PropertyCreationDate(),
-			i18n.PropertyDateTime(facts.CreatedAt.Local()), "calendar", Date)
+			i18n.PropertyDateTime(facts.CreatedAt.Local()), "calendar", doctypes.KindDate)
 	}
-	add("media-path", i18n.PropertyPath(), facts.Path, "folder", Text)
+	add("media-path", i18n.PropertyPath(), facts.Path, "folder", doctypes.KindText)
 	for _, source := range input.Backlinks {
 		model.Backlinks = append(model.Backlinks, Backlink{
 			Path: source.Path, Label: backlinkLabel(source.Path), Offset: source.Offset, Count: source.Count,
@@ -197,7 +198,7 @@ func projectField(property document.Property, preference FieldPreference) Field 
 	caps := property.Caps(nil)
 	projected := Field{
 		Key: property.Key, Label: propertyLabel(property.Key), Value: authoredValue(property),
-		DisplayValue: displayPropertyValue(property), Kind: fieldKind(property.Kind),
+		DisplayValue: displayPropertyValue(property), Kind: property.Kind,
 		Editable: caps.Edit, Removable: caps.Remove,
 		Pinned: preference.Pinned, Hidden: preference.Hidden,
 		CanPin: caps.Pin, CanHide: caps.Hide,
@@ -223,23 +224,6 @@ func authoredValue(property document.Property) string {
 		return property.DisplayValue()
 	default:
 		return property.Text
-	}
-}
-
-func fieldKind(kind document.PropertyKind) FieldKind {
-	switch kind {
-	case document.KindList:
-		return List
-	case document.KindCheckbox:
-		return Boolean
-	case document.KindNumber:
-		return Number
-	case document.KindDate:
-		return Date
-	case document.KindUnknown:
-		return Structure
-	default:
-		return Text
 	}
 }
 

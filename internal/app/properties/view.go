@@ -19,23 +19,14 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
 )
 
-type FieldKind uint8
-
-const (
-	Text FieldKind = iota + 1
-	List
-	Boolean
-	Number
-	Date
-	Structure
-)
-
 // Field is display-ready metadata. The caller provides Labels, DisplayValue,
 // and tag tokens; this package does not parse frontmatter or infer semantics.
+// Kind is the document model's own property kind, so the panel never keeps a
+// parallel enum that can drift from it.
 type Field struct {
 	Key, Label, Value, DisplayValue string
 	Tags                            []string
-	Kind                            FieldKind
+	Kind                            doctypes.PropertyKind
 	// Icon is the registered icon id the row wears. A caller that knows the
 	// document kind supplies the mark; an empty Icon keeps the field-key
 	// fallback, so a note projection is unchanged.
@@ -60,7 +51,7 @@ type Backlink struct {
 
 type AddDraft struct {
 	Key, Value string
-	Kind       FieldKind
+	Kind       doctypes.PropertyKind
 }
 
 type ScrollPort struct {
@@ -458,7 +449,7 @@ func renderField(c *ui.Context, field Field, model ViewModel, dispatch func(Acti
 func renderPanelValue(c *ui.Context, field Field) {
 	t := c.Theme()
 	value := fieldDisplay(field)
-	if field.Kind == List && len(field.Tags) > 0 {
+	if field.Kind == doctypes.KindList && len(field.Tags) > 0 {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 			for _, tag := range field.Tags {
 				chip := ui.Row(c).Height(chipHeight).Radius(chipRadius).Padding(0, 8).
@@ -482,7 +473,7 @@ func renderPanelValue(c *ui.Context, field Field) {
 
 func renderEditor(c *ui.Context, field Field, value string, dispatch func(Action)) {
 	t := c.Theme()
-	if field.Kind == Boolean {
+	if field.Kind == doctypes.KindCheckbox {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(4).AlignItems(ui.Center).Children(func() {
 			propertyChip(c, "true", func() {
 				dispatchAction(dispatch, Action{Kind: SaveEdit, FieldKey: field.Key, Value: "true"})
@@ -685,7 +676,7 @@ func propertyButton(c *ui.Context, label string, fn func()) {
 func renderFieldValueSized(c *ui.Context, field Field, fontSize float32, valueColor ui.Color) {
 	t := c.Theme()
 	value := fieldDisplay(field)
-	if field.Kind == List && len(field.Tags) > 0 {
+	if field.Kind == doctypes.KindList && len(field.Tags) > 0 {
 		ui.Row(c).FillWidth().MinWidth(0).Gap(5).Wrap().Children(func() {
 			for _, tag := range field.Tags {
 				ui.Text(c, tag).Key("property-tag-"+field.Key+"-"+tag).MaxWidth(150).
@@ -825,14 +816,14 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 			kind.Background(t.SurfaceHover)
 		}
 		kind.Menu(func(m *ui.Menu) {
-			for _, option := range []FieldKind{Text, List, Boolean, Number, Date} {
+			for _, option := range []doctypes.PropertyKind{doctypes.KindText, doctypes.KindList, doctypes.KindCheckbox, doctypes.KindNumber, doctypes.KindDate} {
 				if m.Item(fieldKindLabel(option)).Chosen() {
 					dispatchAction(dispatch, Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: key, Value: value, Kind: option}})
 				}
 			}
 		})
 		kind.Children(func() { ui.Text(c, kindLabel).FontSize(captionSize).TextColor(t.Text) })
-		if draft.Kind == Boolean {
+		if draft.Kind == doctypes.KindCheckbox {
 			ui.Row(c).Gap(4).Children(func() {
 				propertyButton(c, i18n.PropertyAddFalse(), func() {
 					dispatchAction(dispatch, Action{Kind: AddField, AddDraft: AddDraft{Key: key, Value: "false", Kind: draft.Kind}})
@@ -843,9 +834,9 @@ func renderAddForm(c *ui.Context, draft AddDraft, dispatch func(Action)) {
 			})
 		} else {
 			placeholder := i18n.PropertyValuePlaceholder()
-			if draft.Kind == List {
+			if draft.Kind == doctypes.KindList {
 				placeholder = i18n.PropertyListValuePlaceholder()
-			} else if draft.Kind == Date {
+			} else if draft.Kind == doctypes.KindDate {
 				placeholder = i18n.PropertyDateValuePlaceholder()
 			}
 			ui.TextInput(c.Key("property-add-value"), &value).FillWidth().Height(32).
@@ -901,7 +892,7 @@ func fieldGlyph(field Field) *ui.SVG {
 		return componenticons.Tag()
 	case field.Key == "aliases":
 		return componenticons.Link()
-	case field.Kind == Date, field.Key == "created_at", field.Key == "updated_at":
+	case field.Kind == doctypes.KindDate, field.Key == "created_at", field.Key == "updated_at":
 		return componenticons.Calendar()
 	case field.System && strings.Contains(field.Key, "path"):
 		return componenticons.Folder()
@@ -940,17 +931,17 @@ func fieldDisplay(field Field) string {
 	return strings.TrimSpace(field.Value)
 }
 
-func fieldKindLabel(kind FieldKind) string {
+func fieldKindLabel(kind doctypes.PropertyKind) string {
 	switch kind {
-	case List:
+	case doctypes.KindList:
 		return i18n.PropertyTypeList()
-	case Boolean:
+	case doctypes.KindCheckbox:
 		return i18n.PropertyTypeBoolean()
-	case Number:
+	case doctypes.KindNumber:
 		return i18n.PropertyTypeNumber()
-	case Date:
+	case doctypes.KindDate:
 		return i18n.PropertyTypeDate()
-	case Structure:
+	case doctypes.KindUnknown:
 		return i18n.PropertyTypeStructure()
 	default:
 		return i18n.PropertyTypeText()

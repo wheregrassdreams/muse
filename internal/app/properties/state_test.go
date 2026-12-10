@@ -1,6 +1,23 @@
 package properties
 
-import "testing"
+import (
+	"testing"
+
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+)
+
+func TestOpenAddFormDefaultsToTextKind(t *testing.T) {
+	state := &state{}
+	state.Apply(Action{Kind: OpenAddForm})
+	if got := state.AddDraft().Kind; got != doctypes.KindText {
+		t.Fatalf("new add draft kind = %v, want %v", got, doctypes.KindText)
+	}
+	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Kind: doctypes.KindNumber}})
+	state.Apply(Action{Kind: OpenAddForm})
+	if got := state.AddDraft().Kind; got != doctypes.KindNumber {
+		t.Fatalf("reopened add draft kind = %v, want the caller's %v", got, doctypes.KindNumber)
+	}
+}
 
 func TestStateOwnsPreferenceSnapshots(t *testing.T) {
 	state := &state{}

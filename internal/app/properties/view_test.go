@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -13,7 +14,7 @@ import (
 func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
 	model := ViewModel{
 		Fields: []Field{
-			{Key: "tags", Label: "Tags", Kind: List, Tags: []string{"design", "notes"}, Value: "design, notes", Editable: true},
+			{Key: "tags", Label: "Tags", Kind: doctypes.KindList, Tags: []string{"design", "notes"}, Value: "design, notes", Editable: true},
 			{Key: "status", Label: "Status", Value: "draft", DisplayValue: "Draft", Editable: true},
 		},
 		SystemFields: []Field{{Key: "path", Label: "Path", Value: "/vault/Plan.md", System: true}},
@@ -33,7 +34,7 @@ func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
 func TestEditableValueStartsEditAndSaveEmitsSourceValue(t *testing.T) {
 	var actions []Action
 	state := &state{}
-	model := ViewModel{Fields: []Field{{Key: "status", Label: "Status", Value: "draft", Editable: true, Kind: Text}}}
+	model := ViewModel{Fields: []Field{{Key: "status", Label: "Status", Value: "draft", Editable: true, Kind: doctypes.KindText}}}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
 	if err := tester.Click("Status draft"); err != nil {
@@ -79,14 +80,14 @@ func TestAddFieldEmitsCallerDraftAndKind(t *testing.T) {
 	var actions []Action
 	state := &state{}
 	state.Apply(Action{Kind: OpenAddForm})
-	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: "priority", Value: "2", Kind: Number}})
+	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: "priority", Value: "2", Kind: doctypes.KindNumber}})
 	model := ViewModel{}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
 	if err := tester.Click(i18n.CommonAdd()); err != nil {
 		t.Fatal(err)
 	}
-	want := AddDraft{Key: "priority", Value: "2", Kind: Number}
+	want := AddDraft{Key: "priority", Value: "2", Kind: doctypes.KindNumber}
 	if len(actions) != 1 || actions[0].Kind != AddField || actions[0].AddDraft != want {
 		t.Fatalf("add actions = %+v", actions)
 	}
@@ -96,7 +97,7 @@ func TestBooleanAddDraftReportsKeyChanges(t *testing.T) {
 	var actions []Action
 	state := &state{}
 	state.Apply(Action{Kind: OpenAddForm})
-	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Kind: Boolean}})
+	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Kind: doctypes.KindCheckbox}})
 	model := ViewModel{}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
@@ -106,7 +107,7 @@ func TestBooleanAddDraftReportsKeyChanges(t *testing.T) {
 	tester.Type("flag")
 	tester.Frame()
 	for _, action := range actions {
-		if action.Kind == AddDraftChanged && action.AddDraft.Key == "flag" && action.AddDraft.Kind == Boolean {
+		if action.Kind == AddDraftChanged && action.AddDraft.Key == "flag" && action.AddDraft.Kind == doctypes.KindCheckbox {
 			return
 		}
 	}
@@ -240,8 +241,8 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 	model := ViewModel{
 		DocumentType: "Note",
 		Fields: []Field{
-			{Key: "type", Label: "Type", Value: "note", DisplayValue: "Note", Editable: true, Kind: Text},
-			{Key: "created_at", Label: "Created", Value: "2026-12-01", DisplayValue: "2026-12-01", Editable: true, Kind: Date},
+			{Key: "type", Label: "Type", Value: "note", DisplayValue: "Note", Editable: true, Kind: doctypes.KindText},
+			{Key: "created_at", Label: "Created", Value: "2026-12-01", DisplayValue: "2026-12-01", Editable: true, Kind: doctypes.KindDate},
 		},
 	}
 	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 400)
@@ -321,7 +322,7 @@ func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
 			state := &state{}
 			model := ViewModel{Fields: []Field{{
 				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
-				Editable: true, Kind: Text, CanPin: true, CanHide: true,
+				Editable: true, Kind: doctypes.KindText, CanPin: true, CanHide: true,
 			}}}
 			var th ui.Theme
 			tester := ui.NewTesterWith(func(c *ui.Context) {
@@ -390,7 +391,7 @@ func TestPinnedMarkIsQuietAtRest(t *testing.T) {
 			state := &state{}
 			model := ViewModel{Fields: []Field{{
 				Key: "type", Label: "Type", Value: "note", DisplayValue: "Note",
-				Editable: true, Kind: Text, CanPin: true, CanHide: true, Pinned: true,
+				Editable: true, Kind: doctypes.KindText, CanPin: true, CanHide: true, Pinned: true,
 			}}}
 			var th ui.Theme
 			tester := ui.NewTesterWith(func(c *ui.Context) {
