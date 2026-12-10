@@ -1,4 +1,4 @@
-package mermaidpreview
+package app
 
 import (
 	"image"
@@ -27,18 +27,18 @@ type fakeControls struct {
 func (f *fakeControls) CloseSelf() { f.closeCount++ }
 func (f *fakeControls) FocusSelf() { f.focusCount++ }
 
-func testContent(t *testing.T) *Content {
+func testContent(t *testing.T) *MermaidContent {
 	t.Helper()
 	result, ok := diagrams.Parse(mermaidSource, diagrams.Options{})
 	if !ok {
 		t.Fatal("the fixture diagram did not parse")
 	}
-	return NewContent(mermaidSource, result, nil)
+	return NewMermaidContent(mermaidSource, result, nil)
 }
 
 // renderMermaid drives the preview as the host does, applying every action the
 // shared viewer emits so gestures continue across frames.
-func renderMermaid(t *testing.T) (*ui.Tester, *Content, *fakeControls) {
+func renderMermaid(t *testing.T) (*ui.Tester, *MermaidContent, *fakeControls) {
 	t.Helper()
 	content := testContent(t)
 	controls := &fakeControls{}
@@ -591,7 +591,7 @@ func TestMermaidBackdropDismissalMatchesTheImagePreview(t *testing.T) {
 	})
 }
 
-func contentCenter(content *Content) (float32, float32) {
+func contentCenter(content *MermaidContent) (float32, float32) {
 	frame := content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	return frame.Rect.X + frame.Rect.W/2, frame.Rect.Y + frame.Rect.H/2
 }

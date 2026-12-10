@@ -41,7 +41,6 @@ import (
 	imagepreviewui "github.com/wheregrassdreams/tarn/internal/app/imagepreview"
 	library "github.com/wheregrassdreams/tarn/internal/app/library"
 	linkpreview "github.com/wheregrassdreams/tarn/internal/app/linkpreview"
-	"github.com/wheregrassdreams/tarn/internal/app/mermaidpreview"
 	naviconpicker "github.com/wheregrassdreams/tarn/internal/app/naviconpicker"
 	outlineui "github.com/wheregrassdreams/tarn/internal/app/outline"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/app/properties"
@@ -3168,7 +3167,7 @@ func (a *App) openMermaidPreview(source string, result diagrams.Result) {
 		_ = a.windows.Close(a.mermaidPreviewHandle)
 		a.mermaidPreviewHandle = hostingui.Handle{}
 	}
-	content := mermaidpreview.NewContent(source, result, func() {
+	content := NewMermaidContent(source, result, func() {
 		a.mermaidPreviewHandle = hostingui.Handle{}
 		a.invalidate()
 	})

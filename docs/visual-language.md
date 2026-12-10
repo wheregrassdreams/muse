@@ -1868,7 +1868,7 @@ What this catalogue cannot pin down yet, in the order it is likely to bite:
    walked table, fence or diagram should look like — and whether the marker
    should follow the caret into a table — is not decided.
 3. **The mermaid diagram's zoom state.** A view transform is landing
-   (`mermaidpreview/mermaidview.go`: zoom 1 at rest, clamped to 0.25–4, pan
+   (`internal/app/mermaid_content.go`: zoom 1 at rest, clamped to 0.25–4, pan
    follows the pointer, edges read by `edgefade`), but it is new and not in
    this catalogue: the resting chrome (zoom readout? reset?) and the ink it
    wears are not recorded, and the diagram is the one block whose "fits the card"

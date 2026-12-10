@@ -1,4 +1,4 @@
-package mermaidpreview
+package app
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -21,10 +21,10 @@ const (
 	mermaidMaxZoom float32 = 4
 )
 
-// Content hosts one diagram viewer. It owns the diagram snapshot and the view
-// transform; the shared internal/ui/preview/viewer component owns the overlay, the
-// scrim, the chrome row, gestures, fades and clipping.
-type Content struct {
+// MermaidContent hosts one diagram viewer. It owns the diagram snapshot and
+// the view transform; the shared internal/ui/preview/viewer component owns the
+// overlay, the scrim, the chrome row, gestures, fades and clipping.
+type MermaidContent struct {
 	source   string
 	model    diagrams.Result
 	diagram  markdownui.Diagram
@@ -39,11 +39,11 @@ type Content struct {
 	pressOnContent bool
 }
 
-// NewContent snapshots the neutral diagram model. The editor remains the
+// NewMermaidContent snapshots the neutral diagram model. The editor remains the
 // owner of source and selection; this surface only changes its viewport.
-func NewContent(source string, model diagrams.Result, onClose func()) *Content {
+func NewMermaidContent(source string, model diagrams.Result, onClose func()) *MermaidContent {
 	model.Labels = append([]diagrams.Label(nil), model.Labels...)
-	return &Content{
+	return &MermaidContent{
 		source:  source,
 		model:   model,
 		diagram: markdownui.DiagramFromResult(model),
@@ -52,12 +52,12 @@ func NewContent(source string, model diagrams.Result, onClose func()) *Content {
 	}
 }
 
-func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
+func (s *MermaidContent) Bind(controls hosting.Controls) { s.controls = controls }
 
 // Render draws the preview through the shared full-window viewer. The adapter
 // supplies the vector diagram and its 100 % transform; the viewer package owns
 // the chrome and the interaction rules.
-func (s *Content) Render(c *ui.Context) {
+func (s *MermaidContent) Render(c *ui.Context) {
 	if s == nil || s.closed {
 		return
 	}
@@ -70,7 +70,7 @@ func (s *Content) Render(c *ui.Context) {
 // previewModel is the shared viewer's state for one frame. Mermaid frames the
 // diagram at its intrinsic size (NoFit) below a 48 DIP title band, keeps the
 // dark scrim, and asks for the gestures the diagram preview has always had.
-func (s *Content) previewModel(windowW, windowH float32) viewer.Model {
+func (s *MermaidContent) previewModel(windowW, windowH float32) viewer.Model {
 	return viewer.Model{
 		Open:  true,
 		Key:   "mermaid-preview",
@@ -110,7 +110,7 @@ func (s *Content) previewModel(windowW, windowH float32) viewer.Model {
 // vectorContent adapts the parsed diagram to the shared viewer: an intrinsic
 // size, a vector painter, no selectable text and no opaque plate (the diagram
 // keeps the preview's dark scrim as its backdrop).
-func (s *Content) vectorContent() viewer.Content {
+func (s *MermaidContent) vectorContent() viewer.Content {
 	if s.model.Width <= 0 || s.model.Height <= 0 {
 		return nil
 	}
@@ -149,7 +149,7 @@ func (d diagramContent) Plate(ui.Rect) (viewer.Plate, bool) { return viewer.Plat
 
 // apply maps the shared viewer's typed actions back onto the adapter's view
 // state. It is the only place Mermaid state changes.
-func (s *Content) apply(c *ui.Context, action viewer.Action, windowW, windowH float32) {
+func (s *MermaidContent) apply(c *ui.Context, action viewer.Action, windowW, windowH float32) {
 	switch action.Kind {
 	case viewer.Close:
 		if s.controls != nil {
@@ -187,7 +187,7 @@ func (s *Content) apply(c *ui.Context, action viewer.Action, windowW, windowH fl
 // zoomBy scales the view by scale. A pointer-anchored zoom (pinch, modified
 // wheel) keeps the content point under the pointer still; every other zoom
 // anchors at the canvas centre, as the old viewer's buttons and keys did.
-func (s *Content) zoomBy(scale float32, atPointer bool, pointerX, pointerY, windowW, windowH float32) {
+func (s *MermaidContent) zoomBy(scale float32, atPointer bool, pointerX, pointerY, windowW, windowH float32) {
 	if scale <= 0 || s.model.Width <= 0 || s.model.Height <= 0 {
 		return
 	}
@@ -213,7 +213,7 @@ func (s *Content) zoomBy(scale float32, atPointer bool, pointerX, pointerY, wind
 	s.view.Y = pointerY - centred.Y - anchorY*nextScale
 }
 
-func (s *Content) Close() {
+func (s *MermaidContent) Close() {
 	if s == nil || s.closed {
 		return
 	}
@@ -226,10 +226,10 @@ func (s *Content) Close() {
 	}
 }
 
-func (s *Content) Focused() {}
-func (s *Content) Blurred() {}
+func (s *MermaidContent) Focused() {}
+func (s *MermaidContent) Blurred() {}
 
-var _ hosting.Content = (*Content)(nil)
-var _ hosting.Bindable = (*Content)(nil)
-var _ hosting.FocusLifecycle = (*Content)(nil)
+var _ hosting.Content = (*MermaidContent)(nil)
+var _ hosting.Bindable = (*MermaidContent)(nil)
+var _ hosting.FocusLifecycle = (*MermaidContent)(nil)
 var _ viewer.Content = diagramContent{}
