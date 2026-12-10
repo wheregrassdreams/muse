@@ -25,9 +25,9 @@ const (
 	mermaidMaxZoom float32 = 4
 )
 
-// Content hosts one diagram viewer. It owns the diagram snapshot and
-// the view transform; the shared internal/ui/preview/viewer component owns the
-// overlay, the scrim, the chrome row, gestures, fades and clipping.
+// Content hosts one diagram preview. It owns the diagram snapshot and the view
+// transform; the shared internal/ui/preview/viewer component owns the overlay,
+// the scrim, the chrome row, gestures, fades and clipping.
 type Content struct {
 	source   string
 	model    diagrams.Result

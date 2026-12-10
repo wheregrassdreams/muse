@@ -193,62 +193,101 @@ func tabTypeFacts(absolute string) (typeID string, isImage bool) {
 	return tp.ID, tp.IsMedia()
 }
 
+// tabMenuAction is one command of the strip's document menu. The id is the
+// string the menu reports back, so rendering, filtering and dispatch all read
+// the same row instead of three parallel lists.
+type tabMenuAction uint8
+
+const (
+	tabMenuInvalid tabMenuAction = iota
+	tabMenuSave
+	tabMenuExportMarkdown
+	tabMenuExportHTML
+	tabMenuExportPDF
+	tabMenuCopyPath
+	tabMenuProperties
+	tabMenuHome
+	tabMenuClose
+)
+
+type tabMenuItem struct {
+	action   tabMenuAction
+	id       string
+	label    func() string
+	noteOnly bool
+}
+
+// tabMenuItems is the strip's document menu, in order. noteOnly marks the
+// commands that write a note: an image tab has no editor, so they are absent.
+var tabMenuItems = [...]tabMenuItem{
+	{action: tabMenuSave, id: "save", label: i18n.MenuSave, noteOnly: true},
+	{action: tabMenuExportMarkdown, id: "export-md", label: i18n.DocumentExportMarkdown, noteOnly: true},
+	{action: tabMenuExportHTML, id: "export-html", label: i18n.DocumentExportHTML, noteOnly: true},
+	{action: tabMenuExportPDF, id: "export-pdf", label: i18n.DocumentExportPDF, noteOnly: true},
+	{action: tabMenuCopyPath, id: "copy-path", label: i18n.DocumentCopyPathMenu},
+	{action: tabMenuProperties, id: "properties", label: i18n.DocumentInfo},
+	{action: tabMenuHome, id: "home", label: i18n.CollectionHome},
+	{action: tabMenuClose, id: "close", label: i18n.CommonClose},
+}
+
+func tabMenuItemByID(id string) (tabMenuItem, bool) {
+	for _, item := range tabMenuItems {
+		if item.id == id {
+			return item, true
+		}
+	}
+	return tabMenuItem{}, false
+}
+
 // tabMoreItems is the strip's document menu. Save and export belong to a note
 // the editor can write; an image tab has no editor, so those items are absent
 // rather than disabled: a greyed Save would still say the picture could be
 // saved. The document actions a picture does have — its path, its properties,
 // the collection home and close — stay.
 func (a *App) tabMoreItems(activeTab workspace.TabID) []tabs.MenuItem {
-	items := make([]tabs.MenuItem, 0, 8)
-	if !a.imageDocumentOpen() {
-		items = append(items,
-			tabs.MenuItem{ID: "save", Label: i18n.MenuSave(), Enabled: true},
-			tabs.MenuItem{ID: "export-md", Label: i18n.DocumentExportMarkdown(), Enabled: true},
-			tabs.MenuItem{ID: "export-html", Label: i18n.DocumentExportHTML(), Enabled: true},
-			tabs.MenuItem{ID: "export-pdf", Label: i18n.DocumentExportPDF(), Enabled: true},
-		)
+	image := a.imageDocumentOpen()
+	items := make([]tabs.MenuItem, 0, len(tabMenuItems))
+	for _, item := range tabMenuItems {
+		if image && item.noteOnly {
+			continue
+		}
+		items = append(items, tabs.MenuItem{
+			ID:      item.id,
+			Label:   item.label(),
+			Enabled: item.action != tabMenuClose || activeTab != "",
+		})
 	}
-	return append(items,
-		tabs.MenuItem{ID: "copy-path", Label: i18n.DocumentCopyPathMenu(), Enabled: true},
-		tabs.MenuItem{ID: "properties", Label: i18n.DocumentInfo(), Enabled: true},
-		tabs.MenuItem{ID: "home", Label: i18n.CollectionHome(), Enabled: true},
-		tabs.MenuItem{ID: "close", Label: i18n.CommonClose(), Enabled: activeTab != ""},
-	)
-}
-
-// noteOnlyTabMenuItem reports the strip menu items that describe writing a
-// note. The image filter above should already have kept them out; this guard
-// keeps a stale menu or a direct caller from reaching one anyway.
-func noteOnlyTabMenuItem(item string) bool {
-	switch item {
-	case "save", "export-md", "export-html", "export-pdf":
-		return true
-	}
-	return false
+	return items
 }
 
 // dispatchTabMore runs one item of the strip's document menu for the window
 // that drew it: withSession has already pointed the app at that window's pane.
+// The note-only guard stays here too, so a stale menu or a direct caller
+// cannot reach a command the current document does not have.
 func (a *App) dispatchTabMore(item string, activeTab workspace.TabID) {
-	if a.imageDocumentOpen() && noteOnlyTabMenuItem(item) {
+	entry, ok := tabMenuItemByID(item)
+	if !ok {
 		return
 	}
-	switch item {
-	case "save":
+	if entry.noteOnly && a.imageDocumentOpen() {
+		return
+	}
+	switch entry.action {
+	case tabMenuSave:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderSave})
-	case "export-md":
+	case tabMenuExportMarkdown:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderExportMarkdown})
-	case "export-html":
+	case tabMenuExportHTML:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderExportHTML})
-	case "export-pdf":
+	case tabMenuExportPDF:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderExportPDF})
-	case "copy-path":
+	case tabMenuCopyPath:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderCopyPath})
-	case "properties":
+	case tabMenuProperties:
 		a.dispatchEditorHeader(noteeditor.HeaderAction{Kind: noteeditor.HeaderOpenProperties})
-	case "home":
+	case tabMenuHome:
 		a.showHome()
-	case "close":
+	case tabMenuClose:
 		if activeTab != "" {
 			a.closeTab(activeTab)
 		}

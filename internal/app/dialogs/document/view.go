@@ -10,14 +10,24 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
+// modalKind names the one document dialog that is open. The dialogs are
+// mutually exclusive: opening one dismisses the other, so a single kind
+// replaces four booleans that could not contradict each other.
+type modalKind uint8
+
+const (
+	modalNone modalKind = iota
+	modalConflict
+	modalRecovery
+	modalHistory
+	modalMigration
+)
+
 type state struct {
-	conflictOpen  bool
-	recoveryOpen  bool
-	drafts        []document.Draft
-	historyOpen   bool
-	historyPath   string
-	history       []document.HistoryEntry
-	migrationOpen bool
+	modal       modalKind
+	drafts      []document.Draft
+	historyPath string
+	history     []document.HistoryEntry
 
 	recoveryScroll, historyScroll       ui.ScrollState
 	recoveryIndicator, historyIndicator scrollbar.Indicator
@@ -105,17 +115,17 @@ func (h *Handle) Snapshot() Snapshot {
 
 func (h *Handle) ModalOpen() bool {
 	s := h.ensureState()
-	return s != nil && (s.conflictOpen || s.recoveryOpen || s.historyOpen || s.migrationOpen)
+	return s != nil && s.modal != modalNone
 }
 
 func (h *Handle) IsConflictOpen() bool {
 	s := h.ensureState()
-	return s != nil && s.conflictOpen
+	return s != nil && s.modal == modalConflict
 }
 
 func (h *Handle) IsCoreMigrationOpen() bool {
 	s := h.ensureState()
-	return s != nil && s.migrationOpen
+	return s != nil && s.modal == modalMigration
 }
 
 func (h *Handle) HistoryPath() string { return h.Snapshot().HistoryPath }
@@ -140,17 +150,17 @@ func (h *Handle) Apply(action Action) {
 	}
 	switch action.Kind {
 	case OpenConflict:
-		s.conflictOpen = true
+		s.modal = modalConflict
 	case CloseConflict:
-		s.conflictOpen = false
+		s.closeModal(modalConflict)
 	case OpenCoreMigration:
-		s.migrationOpen = true
-	case CloseRecovery, RestoreDraft:
-		s.recoveryOpen = false
-	case CloseHistory, RestoreHistory:
-		s.historyOpen = false
+		s.modal = modalMigration
 	case CloseCoreMigration:
-		s.migrationOpen = false
+		s.closeModal(modalMigration)
+	case CloseRecovery, RestoreDraft:
+		s.closeModal(modalRecovery)
+	case CloseHistory, RestoreHistory:
+		s.closeModal(modalHistory)
 	}
 }
 
@@ -160,7 +170,7 @@ func (h *Handle) OpenRecovery(drafts []document.Draft) {
 		return
 	}
 	s.drafts = append(s.drafts[:0], drafts...)
-	s.recoveryOpen = true
+	s.modal = modalRecovery
 }
 
 func (h *Handle) OpenHistory(path string, entries []document.HistoryEntry) {
@@ -170,7 +180,7 @@ func (h *Handle) OpenHistory(path string, entries []document.HistoryEntry) {
 	}
 	s.historyPath = path
 	s.history = append(s.history[:0], entries...)
-	s.historyOpen = true
+	s.modal = modalHistory
 }
 
 // Close dismisses all dialogs and releases their document lists.
@@ -179,10 +189,7 @@ func (h *Handle) Close() {
 	if s == nil {
 		return
 	}
-	s.conflictOpen = false
-	s.recoveryOpen = false
-	s.historyOpen = false
-	s.migrationOpen = false
+	s.modal = modalNone
 	s.drafts = nil
 	s.history = nil
 	s.historyPath = ""
@@ -193,9 +200,24 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 	if state == nil {
 		return
 	}
-	renderConflict(c, state, dispatch)
-	renderRecovery(c, state, dispatch)
-	renderHistory(c, state, dispatch)
+	// Only the current kind draws; the core-migration preview has its own
+	// exported entry point because the application supplies its model.
+	switch state.modal {
+	case modalConflict:
+		renderConflict(c, state, dispatch)
+	case modalRecovery:
+		renderRecovery(c, state, dispatch)
+	case modalHistory:
+		renderHistory(c, state, dispatch)
+	}
+}
+
+// closeModal dismisses kind only while it is the open dialog, so a delayed
+// close from the previous modal cannot dismiss the one that replaced it.
+func (s *state) closeModal(kind modalKind) {
+	if s.modal == kind {
+		s.modal = modalNone
+	}
 }
 
 // MigrationModel contains display-ready progress and preview text. The
@@ -208,10 +230,10 @@ type MigrationModel struct {
 
 func RenderCoreMigration(c *ui.Context, handle *Handle, model MigrationModel, dispatch func(Action)) {
 	state := handle.ensureState()
-	if state == nil || !state.migrationOpen {
+	if state == nil || state.modal != modalMigration {
 		return
 	}
-	open := state.migrationOpen
+	open := true
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(560).MaxHeight(640).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
 			ui.Text(c, i18n.CoreMigrationPreview()).FontWeight(700)
@@ -245,10 +267,10 @@ func RenderCoreMigration(c *ui.Context, handle *Handle, model MigrationModel, di
 }
 
 func renderConflict(c *ui.Context, state *state, dispatch func(Action)) {
-	if !state.conflictOpen {
+	if state.modal != modalConflict {
 		return
 	}
-	open := state.conflictOpen
+	open := true
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(440).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
 			ui.Text(c, i18n.DocumentExternalChanged()).FontWeight(700)
@@ -270,10 +292,10 @@ func renderConflict(c *ui.Context, state *state, dispatch func(Action)) {
 }
 
 func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
-	if !state.recoveryOpen {
+	if state.modal != modalRecovery {
 		return
 	}
-	open := state.recoveryOpen
+	open := true
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
 			ui.Text(c, i18n.DocumentRecoveryTitle()).FontWeight(700)
@@ -302,10 +324,10 @@ func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
 }
 
 func renderHistory(c *ui.Context, state *state, dispatch func(Action)) {
-	if !state.historyOpen {
+	if state.modal != modalHistory {
 		return
 	}
-	open := state.historyOpen
+	open := true
 	ui.Modal(c, &open, func() {
 		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
 			ui.Text(c, i18n.DocumentHistoryTitle()).FontWeight(700)

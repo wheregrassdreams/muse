@@ -70,3 +70,44 @@ func TestHandleExposesOnlyDetachedWorkflowSnapshot(t *testing.T) {
 		t.Fatalf("handle did not close and release dialog data: %+v", handle.Snapshot())
 	}
 }
+
+func TestOpeningOneDocumentDialogDismissesTheOther(t *testing.T) {
+	handle := NewHandle()
+	handle.Apply(Action{Kind: OpenConflict})
+	if !handle.IsConflictOpen() {
+		t.Fatal("conflict did not open")
+	}
+
+	handle.OpenRecovery([]document.Draft{{Key: "draft-key"}})
+	if handle.IsConflictOpen() || !handle.ModalOpen() {
+		t.Fatalf("recovery did not replace the conflict: conflict=%v modal=%v", handle.IsConflictOpen(), handle.ModalOpen())
+	}
+
+	handle.OpenHistory("note.md", []document.HistoryEntry{{ID: "entry", Revision: "revision"}})
+	if !handle.ModalOpen() || handle.IsConflictOpen() {
+		t.Fatal("history did not replace the recovery")
+	}
+
+	// A close for the dialog that was already replaced is stale: it must not
+	// dismiss the dialog that took its place.
+	handle.Apply(Action{Kind: CloseConflict})
+	handle.Apply(Action{Kind: CloseRecovery})
+	if !handle.ModalOpen() {
+		t.Fatal("a stale close dismissed the open history dialog")
+	}
+
+	handle.Apply(Action{Kind: OpenConflict})
+	if !handle.IsConflictOpen() || handle.HistoryPath() == "" {
+		t.Fatalf("conflict did not replace history: conflict=%v path=%q", handle.IsConflictOpen(), handle.HistoryPath())
+	}
+
+	handle.OpenCoreMigration()
+	if !handle.IsCoreMigrationOpen() || handle.IsConflictOpen() {
+		t.Fatal("migration did not replace the conflict")
+	}
+
+	handle.OpenHistory("note.md", nil)
+	if handle.IsCoreMigrationOpen() || !handle.ModalOpen() {
+		t.Fatal("history did not replace the migration")
+	}
+}
