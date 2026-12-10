@@ -40,7 +40,6 @@ import (
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/shell/features/backlinks"
@@ -71,6 +70,7 @@ import (
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 

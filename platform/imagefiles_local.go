@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // LocalImageFiles uses the host filesystem for local image sources.

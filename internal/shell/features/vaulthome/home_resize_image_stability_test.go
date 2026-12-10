@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

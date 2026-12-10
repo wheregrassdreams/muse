@@ -12,12 +12,12 @@ import (
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/editor"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // ---- Card state, hover and motion ----

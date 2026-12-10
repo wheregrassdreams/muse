@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 type localFiles struct{}

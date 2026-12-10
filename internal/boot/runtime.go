@@ -14,7 +14,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultfilecatalog "github.com/wheregrassdreams/tarn/vault/files"

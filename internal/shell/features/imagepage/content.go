@@ -2,8 +2,8 @@ package imagepage
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 type SurfaceOptions struct {

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // A stable page is one the reader can trust: scrolling does not rewrite the

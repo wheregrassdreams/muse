@@ -1,8 +1,8 @@
 package imagepreview
 
 import (
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // ControllerOptions are the application capabilities used by the preview.

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // MissingImageMessage is the localized renderer label for a missing source.

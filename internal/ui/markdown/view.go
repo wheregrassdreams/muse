@@ -8,10 +8,10 @@ import (
 	mdrender "github.com/wheregrassdreams/muse-editor/markdown/render"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	scrollui "github.com/wheregrassdreams/tarn/internal/ui/scroll"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 const (

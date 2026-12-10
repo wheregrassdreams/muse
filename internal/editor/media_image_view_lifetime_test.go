@@ -3,7 +3,7 @@ package editor
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 func TestVirtualLayoutForMediumImageNoteLoadsImagesOnDemand(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // editorMediaHost supplies only vault resolution and asset acquisition. The

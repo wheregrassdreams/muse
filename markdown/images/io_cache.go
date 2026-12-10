@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/cache"
+	"github.com/wheregrassdreams/tarn/cache"
 )
 
 // A vault on another filesystem, such as Windows reading a WSL path over the

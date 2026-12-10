@@ -16,7 +16,6 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
@@ -28,6 +27,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 

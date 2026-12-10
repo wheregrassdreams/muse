@@ -36,9 +36,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 

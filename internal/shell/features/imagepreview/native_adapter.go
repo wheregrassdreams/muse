@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // NativePorts are the toolkit/workbench capabilities required by the

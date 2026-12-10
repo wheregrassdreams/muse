@@ -27,8 +27,8 @@ import (
 	_ "image/png"               // DecodeConfig for a PNG thumbnail
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 const (

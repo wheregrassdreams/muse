@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // TestTheSamePictureConvergesOnTheLadder is the audit's "same source, 8+

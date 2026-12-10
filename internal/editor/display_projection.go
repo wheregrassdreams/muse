@@ -14,8 +14,8 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
 	"github.com/wheregrassdreams/tarn/internal/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // A leaf shows as display text: the characters drawn, each piece of which

@@ -6,9 +6,9 @@ package imagepreview
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // Content owns the full-screen image preview's private view state and joins it

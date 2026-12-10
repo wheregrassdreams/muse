@@ -3,8 +3,8 @@ package imagepage
 import (
 	"errors"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 var ErrHostUnavailable = errors.New("image document: window host is unavailable")

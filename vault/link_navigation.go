@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	markdownimages "github.com/wheregrassdreams/tarn/internal/markdown/images"
+	markdownimages "github.com/wheregrassdreams/tarn/markdown/images"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )

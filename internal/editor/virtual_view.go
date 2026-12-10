@@ -21,7 +21,6 @@ import (
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
@@ -30,6 +29,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // dropVaultItem inserts an Obsidian-style wiki link for a vault item dragged

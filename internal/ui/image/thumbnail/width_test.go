@@ -3,8 +3,8 @@ package thumbnail
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/images"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
+	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 // TestThumbnailEdgeIsACanonicalBucket: the store keys and decodes by an edge
