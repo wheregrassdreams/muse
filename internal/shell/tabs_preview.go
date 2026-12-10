@@ -106,14 +106,14 @@ func (a *App) updateTabPreview(c *ui.Context) {
 	if !a.tabPreviewCardEnabled() {
 		// The tooltip is the channel now: no dwell, no timers, and a card
 		// that was open when the setting flipped closes on this frame.
-		if a.tabPreview.tabID != "" || a.tabPreview.shown {
-			a.tabPreview = tabPreviewState{}
+		if a.tabs.preview.tabID != "" || a.tabs.preview.shown {
+			a.tabs.preview = tabPreviewState{}
 		}
 		return
 	}
 	now := c.Now()
-	st := &a.tabPreview
-	hover := a.tabHover
+	st := &a.tabs.preview
+	hover := a.tabs.hover
 	// A pill the pointer just clicked is not asking for a preview: the click
 	// already did what the card would describe. The mute lifts as soon as the
 	// pointer rests on another pill, or leaves this one, so the card is only
@@ -140,7 +140,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			// A tab the pointer visited before brings its page canvas back:
 			// the card is drawn from it at once, and refresh below only asks
 			// for a new capture if the page, its place or the card changed.
-			st.snapshot = a.tabPreviewSnapshots.get(workspace.TabID(hover.TabID))
+			st.snapshot = a.tabs.snapshots.get(workspace.TabID(hover.TabID))
 			st.picture = tabPreviewPicture{}
 			if !wasShown {
 				st.opened = now
@@ -303,7 +303,7 @@ func tabPreviewCardX(x, width, windowW float32) float32 {
 
 // renderTabPreview draws the card above the page.
 func (a *App) renderTabPreview(c *ui.Context) {
-	st := &a.tabPreview
+	st := &a.tabs.preview
 	if !a.tabPreviewCardEnabled() || !st.shown || st.tabID == "" || st.at.W <= 0 || st.at.H <= 0 {
 		return
 	}
@@ -353,29 +353,29 @@ func (a *App) updateTabPress(c *ui.Context) {
 	// Valid is authoritative: the strip reports the hold, and a TabID left
 	// over from an earlier frame must not keep the pill squeezed.
 	held := ""
-	if a.tabPressed.Valid {
-		held = a.tabPressed.TabID
+	if a.tabs.pressed.Valid {
+		held = a.tabs.pressed.TabID
 	}
 	if held != "" {
-		if a.tabHold.id != held {
-			a.tabHold = tabPressState{id: held, at: now}
+		if a.tabs.hold.id != held {
+			a.tabs.hold = tabPressState{id: held, at: now}
 		}
-		a.tabPress = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabHold.at))}
+		a.tabs.press = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabs.hold.at))}
 		motion.Frame(c, true)
 		return
 	}
-	if a.tabPress.ID == "" {
+	if a.tabs.press.ID == "" {
 		return
 	}
-	if a.tabHold.released.IsZero() {
-		a.tabHold.released = now
+	if a.tabs.hold.released.IsZero() {
+		a.tabs.hold.released = now
 	}
-	if scale, live := pressRelease(now.Sub(a.tabHold.released)); live {
-		a.tabPress.ScaleX = scale
+	if scale, live := pressRelease(now.Sub(a.tabs.hold.released)); live {
+		a.tabs.press.ScaleX = scale
 		motion.Frame(c, true)
 		return
 	}
-	a.tabPress, a.tabHold = tabs.Press{}, tabPressState{}
+	a.tabs.press, a.tabs.hold = tabs.Press{}, tabPressState{}
 }
 
 // pressDepth is the squeeze a hold has reached: it eases in over tabPressDown
@@ -706,7 +706,7 @@ func (a *App) captureTabPreview(p *ui.Painter, st *tabPreviewState) {
 	if a != nil {
 		// The capture becomes the tab's cache entry: the card keeps showing
 		// this canvas, and coming back to the tab finds it instead of the page.
-		a.tabPreviewSnapshots.put(*snapshot)
+		a.tabs.snapshots.put(*snapshot)
 	}
 }
 

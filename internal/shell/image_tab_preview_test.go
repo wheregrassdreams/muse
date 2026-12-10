@@ -36,12 +36,12 @@ func waitTabPreviewPicture(t *testing.T, tt *ui.Tester, a *App) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if a.tabPreview.picture.bitmap() != nil {
+		if a.tabs.preview.picture.bitmap() != nil {
 			tt.Frame()
 			return
 		}
 		if time.Now().After(deadline) {
-			asset := a.tabPreview.picture.asset
+			asset := a.tabs.preview.picture.asset
 			if asset == nil {
 				t.Fatal("the image tab's preview never started a decode")
 			}
@@ -67,15 +67,15 @@ func TestAnImageTabsHoverCardIsAPictureWithItsFacts(t *testing.T) {
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the image tab's card did not open")
 	}
-	if got := a.tabPreview.picture.path; got == "" {
-		t.Fatalf("the card holds no picture; snapshot=%+v", a.tabPreview.snapshot)
+	if got := a.tabs.preview.picture.path; got == "" {
+		t.Fatalf("the card holds no picture; snapshot=%+v", a.tabs.preview.snapshot)
 	}
 	// The card must not have read the image bytes as a page: no snapshot may
 	// exist for this tab, and the page-frame counter must not have moved.
-	if canvas := a.tabPreview.snapshot.canvas; canvas != nil {
+	if canvas := a.tabs.preview.snapshot.canvas; canvas != nil {
 		t.Fatal("the image tab built a page snapshot")
 	}
 	if got := tabPreviewSnapshotBuilds; got != capturesBefore {
@@ -87,7 +87,7 @@ func TestAnImageTabsHoverCardIsAPictureWithItsFacts(t *testing.T) {
 	if want := "80 × 60 · PNG"; !tt.HasText(want) {
 		t.Fatalf("the card has no %q caption: %v", want, tt.Texts())
 	}
-	at := a.tabPreview.at
+	at := a.tabs.preview.at
 	if got := magentaPixelsIn(t, tt, at); got == 0 {
 		t.Fatalf("the card at %+v draws no picture pixels", at)
 	}

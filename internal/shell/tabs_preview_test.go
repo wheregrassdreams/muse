@@ -714,9 +714,9 @@ func hoverTab(t *testing.T, a *App, tt *ui.Tester, tabID workspace.TabID) ui.Rec
 	t.Helper()
 	for x := float32(8); x < 632; x += 4 {
 		tt.Move(x, 22)
-		if a.tabHover.Valid && a.tabHover.TabID == string(tabID) {
+		if a.tabs.hover.Valid && a.tabs.hover.TabID == string(tabID) {
 			tt.Frame()
-			return a.tabHover.Rect
+			return a.tabs.hover.Rect
 		}
 	}
 	t.Fatalf("the pill for tab %q is not on the strip: %v", tabID, tt.Texts())
@@ -740,32 +740,32 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 	tt.Move(ax, ay)
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
-	if a.tabPreview.shown {
+	if a.tabs.preview.shown {
 		t.Fatal("the card opened before the 450 ms dwell")
 	}
 	tt.Advance(600 * time.Millisecond)
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the card did not open after the dwell")
 	}
-	if a.tabPreview.tabID == "" || a.tabPreview.path != "alpha-note.md" {
-		t.Fatalf("the card shows tab %q path %q, want Alpha", a.tabPreview.tabID, a.tabPreview.path)
+	if a.tabs.preview.tabID == "" || a.tabs.preview.path != "alpha-note.md" {
+		t.Fatalf("the card shows tab %q path %q, want Alpha", a.tabs.preview.tabID, a.tabs.preview.path)
 	}
 
 	// Leaving keeps it for the grace, then fades it over the fade time.
 	tt.Move(620, 380)
 	tt.Frame()
 	tt.Advance(150 * time.Millisecond)
-	if !a.tabPreview.shown || a.tabPreview.tabPreviewAlpha(tt.Now()) != 1 {
+	if !a.tabs.preview.shown || a.tabs.preview.tabPreviewAlpha(tt.Now()) != 1 {
 		t.Fatalf("150 ms after leaving: shown=%v alpha=%.2f, want the card still at rest",
-			a.tabPreview.shown, a.tabPreview.tabPreviewAlpha(tt.Now()))
+			a.tabs.preview.shown, a.tabs.preview.tabPreviewAlpha(tt.Now()))
 	}
 	tt.Advance(100 * time.Millisecond)
-	if got := a.tabPreview.tabPreviewAlpha(tt.Now()); got <= 0 || got >= 1 {
+	if got := a.tabs.preview.tabPreviewAlpha(tt.Now()); got <= 0 || got >= 1 {
 		t.Fatalf("250 ms after leaving the card's alpha is %.2f, want it fading", got)
 	}
 	tt.Advance(120 * time.Millisecond)
-	if a.tabPreview.shown || a.tabPreview.tabID != "" {
-		t.Fatalf("after the fade the state still has shown=%v tab=%q", a.tabPreview.shown, a.tabPreview.tabID)
+	if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
+		t.Fatalf("after the fade the state still has shown=%v tab=%q", a.tabs.preview.shown, a.tabs.preview.tabID)
 	}
 
 	// A quick pass: 120 ms on Alpha, 160 ms on Beta, then away. Nothing may
@@ -778,7 +778,7 @@ func TestTabPreviewDwellQuickPassAndGrace(t *testing.T) {
 	tt.Frame()
 	for i := 0; i < 20; i++ {
 		tt.Advance(20 * time.Millisecond)
-		if a.tabPreview.shown || a.tabPreview.tabID != "" {
+		if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
 			t.Fatalf("a quick pass flashed a card %v after leaving", tt.Now())
 		}
 	}
@@ -799,34 +799,34 @@ func TestTabPreviewOneCardTravels(t *testing.T) {
 	tt.Move(ax, ay)
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the card did not open")
 	}
-	from := a.tabPreview.at
+	from := a.tabs.preview.at
 	tt.Move(bx, by)
 	tt.Frame()
-	if !a.tabPreview.shown || a.tabPreview.tabID == "" {
+	if !a.tabs.preview.shown || a.tabs.preview.tabID == "" {
 		t.Fatal("crossing to the next pill dropped the card")
 	}
-	if a.tabPreview.target.X <= from.X {
-		t.Fatalf("the second pill's target %.1f is not right of the first %.1f", a.tabPreview.target.X, from.X)
+	if a.tabs.preview.target.X <= from.X {
+		t.Fatalf("the second pill's target %.1f is not right of the first %.1f", a.tabs.preview.target.X, from.X)
 	}
-	target := a.tabPreview.target
-	last := a.tabPreview.at.X
+	target := a.tabs.preview.target
+	last := a.tabs.preview.at.X
 	for i := 0; i < 8; i++ {
 		tt.Advance(20 * time.Millisecond)
-		x := a.tabPreview.at.X
+		x := a.tabs.preview.at.X
 		if x < last-0.01 || x > target.X+0.01 {
 			t.Fatalf("the card's x went %.1f -> %.1f toward %.1f", last, x, target.X)
 		}
 		last = x
 	}
 	tt.Advance(120 * time.Millisecond)
-	if a.tabPreview.at != target {
-		t.Fatalf("the card settled at %+v, want exactly %+v", a.tabPreview.at, target)
+	if a.tabs.preview.at != target {
+		t.Fatalf("the card settled at %+v, want exactly %+v", a.tabs.preview.at, target)
 	}
-	if a.tabPreview.path != "beta-note.md" {
-		t.Fatalf("the travelling card shows %q, want the Beta note", a.tabPreview.path)
+	if a.tabs.preview.path != "beta-note.md" {
+		t.Fatalf("the travelling card shows %q, want the Beta note", a.tabs.preview.path)
 	}
 }
 
@@ -851,26 +851,26 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	alphaTab := tabByPath(t, a, "alpha-note.md")
 	alphaPill := hoverTab(t, a, tt, alphaTab)
 	ax, ay := alphaPill.X+alphaPill.W/2, alphaPill.Y+alphaPill.H/2
-	tooltip := a.tabHover.Title
-	if name := strings.TrimSuffix(filepath.Base(a.tabHover.Path), filepath.Ext(a.tabHover.Path)); name != "" && name != tooltip {
+	tooltip := a.tabs.hover.Title
+	if name := strings.TrimSuffix(filepath.Base(a.tabs.hover.Path), filepath.Ext(a.tabs.hover.Path)); name != "" && name != tooltip {
 		tooltip += " · " + name
 	}
 	tt.Move(ax, ay)
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the card is enabled by default and did not open")
 	}
 	resting := textCount(tt.Texts(), tooltip)
-	if got := resting; tooltip == a.tabHover.Title && got < 2 {
+	if got := resting; tooltip == a.tabs.hover.Title && got < 2 {
 		t.Fatalf("the resting pill's name appears %d times, want its label and its text: %v", got, tt.Texts())
 	}
 
 	// Turning the card off while it is open closes it on the next frame.
 	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: false})
 	tt.Frame()
-	if a.tabPreview.shown || a.tabPreview.tabID != "" {
-		t.Fatalf("the card survived its setting being turned off: shown=%v tab=%q", a.tabPreview.shown, a.tabPreview.tabID)
+	if a.tabs.preview.shown || a.tabs.preview.tabID != "" {
+		t.Fatalf("the card survived its setting being turned off: shown=%v tab=%q", a.tabs.preview.shown, a.tabs.preview.tabID)
 	}
 	// With the card off, the tooltip is the hover affordance, and no card
 	// ever opens.
@@ -879,7 +879,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	tt.Move(ax, ay)
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
-	if a.tabPreview.shown {
+	if a.tabs.preview.shown {
 		t.Fatal("the card opened while the setting was off")
 	}
 	if got := textCount(tt.Texts(), tooltip); got != resting+1 {
@@ -890,7 +890,7 @@ func TestTabPreviewCardAndTooltipAreAlternatives(t *testing.T) {
 	a.settingsPanel.Dispatch(Action{Kind: TabPreviewCardChanged, Enabled: true})
 	tt.Frame() // a live window would be invalidated by the setting
 	tt.Advance(800 * time.Millisecond)
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the card did not return after its setting was turned back on")
 	}
 	if got := textCount(tt.Texts(), tooltip); got != resting {
@@ -934,10 +934,10 @@ func TestTabPreviewShowsTheLiveBuffer(t *testing.T) {
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
 	tt.Frame()
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the card did not open")
 	}
-	beforeRev, beforeBuilds := a.tabPreview.snapshot.key.rev, tabPreviewSnapshotBuilds
+	beforeRev, beforeBuilds := a.tabs.preview.snapshot.key.rev, tabPreviewSnapshotBuilds
 	tabPaneCommands(t, a, alphaTab, func(commands noteeditor.Commands) {
 		src := commands.Source()
 		if err := commands.Replace(0, len(src), "# Alpha heading\n\nLIVE-MARKER typed but unsaved\n"); err != nil {
@@ -946,7 +946,7 @@ func TestTabPreviewShowsTheLiveBuffer(t *testing.T) {
 	})
 	tt.Advance(20 * time.Millisecond)
 	tt.Frame()
-	if a.tabPreview.snapshot.key.rev == beforeRev {
+	if a.tabs.preview.snapshot.key.rev == beforeRev {
 		t.Fatal("an unsaved edit did not invalidate the page snapshot's revision")
 	}
 	if tabPreviewSnapshotBuilds == beforeBuilds {
@@ -1024,16 +1024,16 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	tt.Move(ax, ay)
 	tt.Frame()
 	tt.Advance(800 * time.Millisecond)
-	if !a.tabPreview.shown {
+	if !a.tabs.preview.shown {
 		t.Fatal("the Alpha card did not open")
 	}
-	if got := a.tabPreview.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
+	if got := a.tabs.preview.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
 		t.Fatalf("the card crops from %.1f, Alpha's pane is at %.1f", got, alphaScroll)
 	}
-	if a.tabPreview.snapshot.canvas == nil {
+	if a.tabs.preview.snapshot.canvas == nil {
 		t.Fatal("the Alpha card holds no page snapshot")
 	}
-	if got := a.tabPreview.snapshot.key.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
+	if got := a.tabs.preview.snapshot.key.scroll; math.Abs(float64(got-alphaScroll)) > 1 {
 		t.Fatalf("the snapshot was captured at %.1f, Alpha's pane is at %.1f", got, alphaScroll)
 	}
 	// The page's text is in the canvas, not in the element tree: the old
@@ -1049,14 +1049,14 @@ func TestTabPreviewMirrorsTheTabsOwnScroll(t *testing.T) {
 	tt.Move(bx, by)
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
-	if got := a.tabPreview.scroll; math.Abs(float64(got-betaScroll)) > 1 {
+	if got := a.tabs.preview.scroll; math.Abs(float64(got-betaScroll)) > 1 {
 		t.Fatalf("the Beta card crops from %.1f, Beta's pane is at %.1f", got, betaScroll)
 	}
-	if a.tabPreview.path != "beta-note.md" {
-		t.Fatalf("the card shows %q, want beta-note.md", a.tabPreview.path)
+	if a.tabs.preview.path != "beta-note.md" {
+		t.Fatalf("the card shows %q, want beta-note.md", a.tabs.preview.path)
 	}
-	if a.tabPreview.snapshot.key.scroll != betaScroll {
-		t.Fatalf("the Beta snapshot was captured at %.1f, its pane is at %.1f", a.tabPreview.snapshot.key.scroll, betaScroll)
+	if a.tabs.preview.snapshot.key.scroll != betaScroll {
+		t.Fatalf("the Beta snapshot was captured at %.1f, its pane is at %.1f", a.tabs.preview.snapshot.key.scroll, betaScroll)
 	}
 }
 
@@ -1276,11 +1276,11 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 
 	tt.Press(bx, by)
 	tt.Frame()
-	if a.tabPress.ID == "" {
+	if a.tabs.press.ID == "" {
 		t.Fatal("the press did not reach the strip")
 	}
 	tt.Advance(120 * time.Millisecond)
-	if got := a.tabPress.ScaleX; got < 0.965 || got > 0.975 {
+	if got := a.tabs.press.ScaleX; got < 0.965 || got > 0.975 {
 		t.Fatalf("120 ms into the hold the pill is squeezed to %.4f, want 0.97", got)
 	}
 	if got := tt.Image().RGBAAt(int(pill.X)+1, mid); got == resting {
@@ -1292,14 +1292,14 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	cleared := false
 	for i := 0; i < 24; i++ {
 		tt.Advance(16 * time.Millisecond)
-		if a.tabPress.ID == "" {
+		if a.tabs.press.ID == "" {
 			cleared = true
 			break
 		}
-		scales = append(scales, a.tabPress.ScaleX)
+		scales = append(scales, a.tabs.press.ScaleX)
 	}
 	if !cleared {
-		t.Fatalf("the released press never cleared: still %+v", a.tabPress)
+		t.Fatalf("the released press never cleared: still %+v", a.tabs.press)
 	}
 	overshoot := false
 	for _, scale := range scales {
@@ -1327,17 +1327,17 @@ func TestTabPressSpringsBackAndClears(t *testing.T) {
 	tt.Press(ax, ay)
 	tt.Frame()
 	tt.Advance(100 * time.Millisecond)
-	if a.tabPress.ID == "" {
+	if a.tabs.press.ID == "" {
 		t.Fatal("the second press did not start")
 	}
 	tt.CancelPress()
 	tt.Frame()
-	if a.tabPressed.TabID != "" || a.tabPressed.Valid {
-		t.Fatalf("the canceled press survived in the strip's state: %+v", a.tabPressed)
+	if a.tabs.pressed.TabID != "" || a.tabs.pressed.Valid {
+		t.Fatalf("the canceled press survived in the strip's state: %+v", a.tabs.pressed)
 	}
 	tt.Advance(400 * time.Millisecond)
-	if a.tabPress != (tabs.Press{}) {
-		t.Fatalf("the canceled press still squeezes the strip: %+v", a.tabPress)
+	if a.tabs.press != (tabs.Press{}) {
+		t.Fatalf("the canceled press still squeezes the strip: %+v", a.tabs.press)
 	}
 }
 
@@ -1645,11 +1645,11 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 
 	// Cache size: one canvas for the card, and the bound holds when more tabs
 	// are captured.
-	oneCanvas := a.tabPreviewSnapshots.bytes()
+	oneCanvas := a.tabs.snapshots.bytes()
 	if oneCanvas != innerW*innerH*4 {
 		t.Fatalf("cache holds %d bytes for one canvas, want %d", oneCanvas, innerW*innerH*4)
 	}
-	entries := a.tabPreviewSnapshots.len()
+	entries := a.tabs.snapshots.len()
 	for i := 0; i < tabPreviewSnapshotLimit+2; i++ {
 		other := &tabPreviewState{snapshot: tabPreviewSnapshot{detached: a.newTabPreviewPage(
 			"beta-note.md", tabScrollNote("BETA"))}}
@@ -1662,10 +1662,10 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 		}, innerW, innerH)
 		tt.Frame()
 	}
-	if got := a.tabPreviewSnapshots.len(); got > tabPreviewSnapshotLimit {
+	if got := a.tabs.snapshots.len(); got > tabPreviewSnapshotLimit {
 		t.Fatalf("cache grew to %d entries, limit %d", got, tabPreviewSnapshotLimit)
 	}
-	if got := a.tabPreviewSnapshots.bytes(); got > tabPreviewSnapshotLimit*innerW*innerH*4 {
+	if got := a.tabs.snapshots.bytes(); got > tabPreviewSnapshotLimit*innerW*innerH*4 {
 		t.Fatalf("cache holds %d bytes, over the %d-entry bound", got, tabPreviewSnapshotLimit)
 	}
 

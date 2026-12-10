@@ -112,7 +112,7 @@ func TestImageTabPolishShots(t *testing.T) {
 		tt.Move(pill.X+pill.W/2, pill.Y+pill.H/2)
 		tt.Frame()
 		tt.Advance(800 * time.Millisecond)
-		if !a.tabPreview.shown {
+		if !a.tabs.preview.shown {
 			t.Fatalf("%s: the image tab's card did not open", appearance)
 		}
 		waitTabPreviewPicture(t, tt, a)

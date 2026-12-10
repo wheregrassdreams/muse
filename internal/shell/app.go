@@ -61,7 +61,6 @@ import (
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	tablepreviewui "github.com/wheregrassdreams/tarn/internal/shell/features/tablepreview"
-	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
@@ -233,27 +232,10 @@ type App struct {
 	libraryRecentKey     string
 	libraryReady         bool
 	activeCollection     string
-	tabsScroll           ui.ScrollState
-	// tabsDrag is the strip's reorder in flight: the tab out of the flow and
-	// the gap where it would land.
-	tabsDrag tabsui.DragState
-	// tabPress is the pill's squeeze while it is held, tabPressed what the
-	// strip reported this frame, and tabHover the pill the pointer rests on;
-	// tabPreview owns the card's dwell, slide and leave grace.
-	tabPress   tabsui.Press
-	tabPressed tabsui.Pressed
-	tabHold    tabPressState
-	tabHover   tabsui.Hover
-	// tabJoin is the chosen pill this frame, which the editor's own surface
-	// reads to grow the joined tab's tongue under it.
-	tabJoin    tabsui.Join
-	tabPreview tabPreviewState
-	// tabPreviewSnapshots keeps the page canvases of the tab under the pointer
-	// and the few it just left, so returning to one is one image draw. It is
-	// bounded; a snapshot is only ever taken on a miss, inside the card's
-	// paint.
-	tabPreviewSnapshots tabPreviewSnapshots
-	sidebarScroll       ui.ScrollState
+	// tabs owns the strip's scroll, reorder, press, hover, join, and the
+	// preview card it shows.
+	tabs          tabsState
+	sidebarScroll ui.ScrollState
 	// sidebarScrollIndicator keeps the sidebar's bar on screen only while a
 	// real offset change is recent. The lane in the view reserves the bar's
 	// width whenever the list overflows, so a bar appearing never narrows a

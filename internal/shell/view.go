@@ -82,7 +82,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 		},
 		RenderTabs: func(c *ui.Context) { a.renderTabsBarFor(c, session) },
 		DrawEditorJoin: func(_ *ui.Context, surface ui.Element, pageInset float32, page ui.Color, radius float32) {
-			a.tabJoin.Paint(surface, pageInset, page, radius)
+			a.tabs.join.Paint(surface, pageInset, page, radius)
 		},
 		RenderEditorHeader: func(c *ui.Context) { a.renderEditorHeaderFor(c, true, session) },
 		RenderInspector:    func(c *ui.Context) { a.propertiesPanel.RenderSidebar(c) },
@@ -507,7 +507,7 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 	// The strip fills the join while it draws; the editor surface reads it
 	// later in this same frame. A window that draws no joined strip leaves it
 	// empty rather than inheriting the last frame's.
-	a.tabJoin = tabsui.Join{}
+	a.tabs.join = tabsui.Join{}
 	// The document's chrome layer opens before anything in the window builds,
 	// so every menu, popover and tooltip opened later paints above the whole
 	// zlayers ladder; its own children are ordered by that ladder.

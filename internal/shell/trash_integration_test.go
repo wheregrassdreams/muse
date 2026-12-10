@@ -208,7 +208,7 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 
 	// The drag framework ended the session: nothing is armed and no copy is
 	// still following the pointer.
-	if a.tabsDrag.Drag.Active() {
+	if a.tabs.drag.Drag.Active() {
 		t.Fatal("the tab drag is still active after the drop")
 	}
 	quiet := trashTargetRect(t, tt)

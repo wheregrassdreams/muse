@@ -60,15 +60,15 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.panelState.tabsInside, ShowMore: flat && a.panelState.tabsInside,
-		Scroll: &a.tabsScroll,
-		Drag:   &a.tabsDrag,
+		Scroll: &a.tabs.scroll,
+		Drag:   &a.tabs.drag,
 		// The strip's own motion memory rides with the reorder state, which
 		// this window already hands it every frame.
-		Motion:  &a.tabsDrag.Motion,
-		Press:   &a.tabPress,
-		Pressed: &a.tabPressed,
-		Hover:   &a.tabHover,
-		Join:    &a.tabJoin,
+		Motion:  &a.tabs.drag.Motion,
+		Press:   &a.tabs.press,
+		Pressed: &a.tabs.pressed,
+		Hover:   &a.tabs.hover,
+		Join:    &a.tabs.join,
 		// The card and the tooltip are two channels for the same answer, so
 		// only the one the user chose shows: no tip while the card is enabled.
 		HideTooltip: a.tabPreviewCardEnabled(),
@@ -115,14 +115,14 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	// The strip fills Hover and Pressed while it draws; clear them whole, so a
 	// pill that stopped hovering or a press that ended cannot survive as a
 	// stale id after the frame that reported it.
-	a.tabHover, a.tabPressed = tabs.Hover{}, tabs.Pressed{}
+	a.tabs.hover, a.tabs.pressed = tabs.Hover{}, tabs.Pressed{}
 	tabs.Render(c, model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
 			// The click speaks for the pill: a card describing where it goes
 			// would arrive after the jump it describes.
-			a.tabPreview.muted = action.TabID
-			a.tabPreview.mutedSeen = c.Now()
+			a.tabs.preview.muted = action.TabID
+			a.tabs.preview.mutedSeen = c.Now()
 			// A click on a pill moves that window's tab, not the shared
 			// workspace's: the source window keeps the tab it was showing.
 			if session != nil {
