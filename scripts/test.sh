@@ -2,7 +2,7 @@
 # The standard local test entry point.
 #
 #   sh scripts/test.sh                                   full suite; gofmt warning + build first
-#   sh scripts/test.sh ./internal/nativeui/... -run Foo  focused tests; args go to go test
+#   sh scripts/test.sh ./internal/app/... -run Foo  focused tests; args go to go test
 #
 # A full run also builds every package, so command packages are compiled too.
 # Every run writes a log under .mygo/test/<timestamp>-<worktree>/.
