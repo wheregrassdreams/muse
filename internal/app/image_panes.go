@@ -12,8 +12,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 )
 
 // paneImage is one workspace pane showing an image document. The image is a

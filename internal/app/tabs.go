@@ -12,7 +12,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 

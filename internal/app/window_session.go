@@ -8,7 +8,7 @@ import (
 
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
-	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 )
 
 // windowSession is what a window is looking at. The workspace is shared; a
