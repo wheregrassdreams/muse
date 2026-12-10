@@ -1,6 +1,3 @@
-// Package properties renders caller-projected document properties and turns
-// edits into typed actions. Frontmatter parsing, metadata policy, persistence,
-// and backlink lookup stay with the caller.
 package properties
 
 import (
