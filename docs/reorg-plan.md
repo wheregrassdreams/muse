@@ -378,7 +378,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [x] P6.1 `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）+ `Service`（Focus/Activate/Split/ClosePane/PaneCount）+ `Policy{MaxPanes:1}`/`ErrPaneLimit`；`SplitLeaf` 在 core。App 的 `windowSession` 只留 `win/workbench`，状态委托 Session；`windowService` 初始化；辅助窗口的 activate/focus 走 service。Place 由 History 条目持有，recents 保持 workspace 级（per-window 复制无意义）。`db9d2fd1` + `5812b6a8`；build/vet、window 单测、定向 app、e2e 11/11、layering 绿。
 - [x] P6.2 `internal/application/documents`：只读门面 `Open/Editable/Drafts/History/ReadHistory`（`f36fe997`）；App 的 validateTextSource/openWorkspacePane 接入并在 SetDependencies 重建 service（`9014e032`）。Save/SaveAs/Autosave/Recover/Conflict 已在 `document.SessionWorkflows`（公共 application 逻辑，editor surface 复用；不搬 internal 以避免 editor→application 反向依赖），App 的 paneWorkflow 仅做 editor 端口映射。验收：documents 单测、定向保存/恢复测试、e2e 11/11、layering 绿。
 - [~] P6.3 `internal/application/{library,preview,search}`：`library` 投影已纯移动到 `internal/application/library`（10 importer，`6842351b`）；preview/search 仍是 UI 宿主，需先抽纯查询/策略再迁，或随 P6.4 移到 shell/features。
-- [~] P6.4 `internal/app` 根 → `internal/shell`；`search`/`backlinks`/`outline`/`quickopen` 已迁 `internal/shell/features`（`ed36f28d`，无 shell/features→app 边；quickopen fixture 深度修正）；其余 feature 与 app 根待迁。
+- [x] P6.4 `internal/app` 根 → `internal/shell`；所有 feature 子包 → `internal/shell/features`（search/backlinks/outline/quickopen `ed36f28d`；其余 15 个与 app/shell→workbench、根 121 文件 `86a9b868`）。`internal/app` 已删除；`shell/features` 无反向 app 边；build/vet/e2e 11/11/layering 绿，tabs 仅既有 6 条基线。
 - [ ] P6.5 editor 分层：引擎留 `internal/editor`，视图适配 → `shell/editor`。
 - [ ] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。
 - [ ] P6.7 契约重写（公共包 internal 清零、check-architecture 全量、identifier 改名、doc 对齐）。
