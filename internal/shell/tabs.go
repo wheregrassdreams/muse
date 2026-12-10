@@ -366,7 +366,7 @@ func (a *App) openImageInTab(path string) {
 	a.markRecent(path)
 	if tabID, paneID, ok := a.tabForPath(path); ok {
 		a.activateTabPane(tabID, paneID)
-		a.selectedPath = path
+		a.sidebar.selectedPath = path
 		a.recordNavigation(path)
 		a.invalidate()
 		return
@@ -459,7 +459,7 @@ func (a *App) createTabForPath(path string) {
 		a.notice(err.Error())
 		return
 	}
-	a.selectedPath = path
+	a.sidebar.selectedPath = path
 	a.home.visible = false
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
@@ -479,7 +479,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 				if a.windows != nil {
 					a.windows.Focus(handle)
 				}
-				a.selectedPath = a.activeDocumentPath()
+				a.sidebar.selectedPath = a.activeDocumentPath()
 				a.invalidate()
 				return
 			}
@@ -524,7 +524,7 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 			if a.windows != nil {
 				a.windows.Focus(handle)
 			}
-			a.selectedPath = a.activeDocumentPath()
+			a.sidebar.selectedPath = a.activeDocumentPath()
 			a.invalidate()
 			return
 		}
@@ -581,7 +581,7 @@ func (a *App) restoreActiveTab() {
 	}
 	a.workspaceState = a.workspaceSession.Snapshot()
 	a.activePane = plan.ActivePane
-	a.selectedPath = a.activeDocumentPath()
+	a.sidebar.selectedPath = a.activeDocumentPath()
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	a.persistWorkspace(a.workspaceState)
@@ -625,7 +625,7 @@ func (a *App) closeTab(tabID workspace.TabID) {
 		if next == "" {
 			a.workspaceState = a.workspaceSession.Snapshot()
 			a.activePane = ""
-			a.selectedPath = ""
+			a.sidebar.selectedPath = ""
 			a.home.visible = true
 			a.persistWorkspace(a.workspaceState)
 			a.invalidate()

@@ -104,8 +104,8 @@ func assertTrashed(t *testing.T, a *App, tt *ui.Tester, source, trashed string, 
 	if a.documentPath() != "" {
 		t.Fatalf("the trashed document is still open at %q", a.documentPath())
 	}
-	if a.selectedPath != "" {
-		t.Fatalf("the tree selection still points at %q", a.selectedPath)
+	if a.sidebar.selectedPath != "" {
+		t.Fatalf("the tree selection still points at %q", a.sidebar.selectedPath)
 	}
 }
 

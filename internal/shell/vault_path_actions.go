@@ -83,8 +83,8 @@ func (a *App) trashVaultItem(relative string) {
 	// the document to its new path inside the trash, where nothing can show it.
 	a.closeTabsUnder(source)
 	// The selection follows the removed row; no row in .trash can keep it.
-	if pathAtOrInside(source, a.selectedPath) {
-		a.selectedPath = ""
+	if pathAtOrInside(source, a.sidebar.selectedPath) {
+		a.sidebar.selectedPath = ""
 	}
 	// The move use case numbers a name already in the trash and drives the
 	// tree, the catalog and the home projection the way any move does.

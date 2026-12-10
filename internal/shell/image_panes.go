@@ -99,7 +99,7 @@ func (a *App) selectImageDocument(path string) {
 		a.propertiesPanel.CancelEdit()
 	}
 	if path != "" {
-		a.selectedPath = path
+		a.sidebar.selectedPath = path
 	}
 }
 

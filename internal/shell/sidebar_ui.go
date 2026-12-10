@@ -37,14 +37,14 @@ func (a *App) renderSidebar(c *ui.Context) {
 		ShowAI:     a.settingsPanel != nil && a.settingsPanel.Runtime().AIEnabled,
 		Width:      a.panelState.panelWidth,
 		Labels:     sidebar.DefaultLabels(),
-		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebarScroll,
-		ScrollIndicator:  &a.sidebarScrollIndicator,
-		ScrollBar:        &a.sidebarBarDrag,
-		TypesCollapsed:   a.typesCollapsed,
-		QueriesCollapsed: a.queriesCollapsed,
-		FoldersCollapsed: a.foldersCollapsed,
-		TreeReflow:       &a.sidebarReflow,
-		Drop:             &a.sidebarDrop,
+		ScrollEdge: a.headerFadeEnabled(), Scroll: &a.sidebar.scroll,
+		ScrollIndicator:  &a.sidebar.scrollIndicator,
+		ScrollBar:        &a.sidebar.barDrag,
+		TypesCollapsed:   a.sidebar.typesCollapsed,
+		QueriesCollapsed: a.sidebar.queriesCollapsed,
+		FoldersCollapsed: a.sidebar.foldersCollapsed,
+		TreeReflow:       &a.sidebar.reflow,
+		Drop:             &a.sidebar.drop,
 		MoveFolders:      a.moveVaultFolders,
 		Rename:           a.rename,
 	}
@@ -158,13 +158,13 @@ func (a *App) renderSidebar(c *ui.Context) {
 		case sidebar.Trash:
 			a.trashVaultItem(action.Path)
 		case sidebar.ToggleQueries:
-			a.queriesCollapsed = !a.queriesCollapsed
+			a.sidebar.queriesCollapsed = !a.sidebar.queriesCollapsed
 			a.invalidate()
 		case sidebar.ToggleTypes:
-			a.typesCollapsed = !a.typesCollapsed
+			a.sidebar.typesCollapsed = !a.sidebar.typesCollapsed
 			a.invalidate()
 		case sidebar.ToggleFolders:
-			a.foldersCollapsed = !a.foldersCollapsed
+			a.sidebar.foldersCollapsed = !a.sidebar.foldersCollapsed
 			a.invalidate()
 		case sidebar.Settings:
 			a.openSettings()
@@ -307,7 +307,7 @@ func (a *App) expandSidebarFolder(relative string) {
 		return
 	}
 	a.fileTreeState.SetExpanded(absolute, true)
-	a.sidebarDrop = sidebar.DropState{}
+	a.sidebar.drop = sidebar.DropState{}
 	a.invalidate()
 }
 

@@ -122,7 +122,7 @@ func (a *App) replacePaneDocument(commands noteeditor.Commands, path, source str
 		return nil
 	}
 	a.home.visible = false
-	a.selectedPath = path
+	a.sidebar.selectedPath = path
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
 	a.invalidate()

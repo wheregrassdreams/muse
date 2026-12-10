@@ -64,14 +64,12 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
-	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/popup"
-	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
@@ -234,26 +232,10 @@ type App struct {
 	activeCollection     string
 	// tabs owns the strip's scroll, reorder, press, hover, join, and the
 	// preview card it shows.
-	tabs          tabsState
-	sidebarScroll ui.ScrollState
-	// sidebarScrollIndicator keeps the sidebar's bar on screen only while a
-	// real offset change is recent. The lane in the view reserves the bar's
-	// width whenever the list overflows, so a bar appearing never narrows a
-	// row and a bar fading never widens one.
-	sidebarScrollIndicator scrollbar.Indicator
-	// sidebarBarDrag is the list bar's press in flight.
-	sidebarBarDrag sidebar.BarDrag
-	// typesCollapsed, queriesCollapsed and foldersCollapsed fold a sidebar
-	// section's rows away behind its label, as Craft's folder heading does.
-	typesCollapsed   bool
-	queriesCollapsed bool
-	foldersCollapsed bool
-	// sidebarReflow slides the tree rows that a drop, an open folder or a
-	// removed note pushed aside.
-	sidebarReflow dnd.Reflow
-	// sidebarDrop holds the drag a tree folder is springing open for, so a
-	// drop can reach a folder inside a closed one.
-	sidebarDrop sidebar.DropState
+	tabs tabsState
+	// sidebar owns the panel's scroll, folded sections, tree drag and drop,
+	// and the selected path.
+	sidebar     sidebarState
 	previewDocs map[string]*mdoc.Doc
 	// panelState owns the context panel and page-layout state.
 	panelState panelState
@@ -267,10 +249,8 @@ type App struct {
 	root             string
 	directoryCatalog *vaultfiles.DirectoryCatalog
 	fileTreeState    *explorer.Controller
-	treeDragItem     dragdrop.VaultItem
 	outlinePanel     *outlineui.Handle
 	findReplace      *findreplaceui.Host
-	selectedPath     string
 	focusedPanel     commands.PanelID
 	lastPanelAction  commands.ActionID
 	propertiesPanel  *propertypanel.Host
@@ -687,7 +667,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.quickOpen = quickopenui.NewNativeHost(quickopenui.NativePorts{
 		Vault: a.vault, Windows: a.windows,
 		OnOpen: func(path string) {
-			a.selectedPath = path
+			a.sidebar.selectedPath = path
 			a.openNoteInTab(path)
 		},
 		OnClose: a.invalidate,
@@ -716,7 +696,7 @@ func NewWithDependencies(deps Dependencies) *App {
 				a.persistWorkspace(plan.State)
 			}
 		},
-		SelectPath:  func(path string) { a.selectedPath = path },
+		SelectPath:  func(path string) { a.sidebar.selectedPath = path },
 		NotifyError: func(err error) { a.notice(i18n.CommonSaveError(err.Error())) },
 		NotifySaved: func() { a.notice(i18n.DocumentSaved()) },
 		Invalidate:  a.invalidate,
@@ -773,7 +753,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// The old vault's cache is written before the new vault's is
 			// loaded; two vaults share the cache root but never a place.
 			a.flushPlaces()
-			a.root, a.selectedPath = root, ""
+			a.root, a.sidebar.selectedPath = root, ""
 			a.places, a.placeRoot, a.placesDirty = nil, "", false
 			// A workspace switch drops the previous document, so the new vault
 			// opens on its collection landing instead of a blank editor.
@@ -1282,7 +1262,7 @@ func (a *App) newDoc() {
 			a.persistWorkspace(plan.State)
 		}
 	}
-	a.selectedPath = ""
+	a.sidebar.selectedPath = ""
 	a.home.visible = false
 	a.invalidate()
 }
@@ -1417,7 +1397,7 @@ func (a *App) openInFocusedPane(path string) {
 		return
 	}
 	a.workspaceState, a.activePane = plan.State, plan.PaneID
-	a.selectedPath = path
+	a.sidebar.selectedPath = path
 	a.recordNavigation(path)
 	a.configureActiveNote(0)
 	a.queueLinkIndexSnapshot()
@@ -1804,9 +1784,9 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	case commandpalette.WorkspaceOpenFolder:
 		a.openFolderDialog()
 	case commandpalette.WorkspaceNewFile:
-		a.newFileIn(a.fileTreeState.CreateTarget(a.root, a.selectedPath, a.catalogIsDirectory(a.selectedPath)))
+		a.newFileIn(a.fileTreeState.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.WorkspaceNewFolder:
-		a.newFolderIn(a.fileTreeState.CreateTarget(a.root, a.selectedPath, a.catalogIsDirectory(a.selectedPath)))
+		a.newFolderIn(a.fileTreeState.CreateTarget(a.root, a.sidebar.selectedPath, a.catalogIsDirectory(a.sidebar.selectedPath)))
 	case commandpalette.PanelFiles:
 		a.togglePanel(shellui.SurfaceFiles)
 	case commandpalette.PanelOutline:
@@ -2131,8 +2111,8 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 			// tree's own trash already produces before it moves the file.
 			for _, path := range mutation.Trashed {
 				a.closeTabsUnder(path)
-				if pathAtOrInside(path, a.selectedPath) {
-					a.selectedPath = ""
+				if pathAtOrInside(path, a.sidebar.selectedPath) {
+					a.sidebar.selectedPath = ""
 				}
 			}
 			if a.vault != nil {
@@ -2247,7 +2227,7 @@ func (a *App) imageDocumentPath() string {
 	if path := a.imageDocument.Path(); path != "" {
 		return path
 	}
-	return a.selectedPath
+	return a.sidebar.selectedPath
 }
 
 // routeExplorerAction is deliberately small: the feature owns presentation
@@ -2259,7 +2239,7 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 	}
 	switch action.Kind {
 	case explorer.OpenEntry:
-		a.selectedPath = action.ID
+		a.sidebar.selectedPath = action.ID
 		a.openNoteInTab(action.ID)
 		return
 	case explorer.OpenRecent:
@@ -2269,15 +2249,15 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		if action.Recent.IsDir {
 			a.setWorkspace(action.Recent.Path)
 		} else {
-			a.selectedPath = action.Recent.Path
+			a.sidebar.selectedPath = action.Recent.Path
 			a.openNoteInTab(action.Recent.Path)
 		}
 		return
 	case explorer.StartDrag:
-		a.treeDragItem = action.Payload
+		a.sidebar.dragItem = action.Payload
 		return
 	case explorer.EndDrag:
-		a.treeDragItem = dragdrop.VaultItem{}
+		a.sidebar.dragItem = dragdrop.VaultItem{}
 		return
 	case explorer.DropEntries:
 		paths := action.ItemIDs
@@ -2414,7 +2394,7 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 		if a.fileTreeState != nil {
 			a.fileTreeState.RemapIDs(remap)
 		}
-		selected := remap(a.selectedPath)
+		selected := remap(a.sidebar.selectedPath)
 		// A document that left the vault's own tree — outside it, or in its
 		// trash — cannot be a selection or a tab any more. Everything else
 		// follows its file, whatever kind of document the pane shows.
@@ -2429,7 +2409,7 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 			}
 			a.relocateTabDocuments(move)
 		}
-		a.selectedPath = selected
+		a.sidebar.selectedPath = selected
 		if a.vault != nil {
 			_ = a.vault.Refresh(move.Source, move.Target)
 		}

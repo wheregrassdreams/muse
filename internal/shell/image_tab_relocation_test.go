@@ -48,8 +48,8 @@ func TestRenamingAnImageTabMovesItsPath(t *testing.T) {
 	if got := a.imagePanePath(pane); got != renamed {
 		t.Fatalf("image pane shows %q, want %q", got, renamed)
 	}
-	if a.selectedPath != renamed {
-		t.Fatalf("selection = %q, want %q", a.selectedPath, renamed)
+	if a.sidebar.selectedPath != renamed {
+		t.Fatalf("selection = %q, want %q", a.sidebar.selectedPath, renamed)
 	}
 	updated, ok := a.tabByID(tab.ID)
 	if !ok {

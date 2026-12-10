@@ -31,7 +31,7 @@ func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
 	// since swapped would shrink copies over a sidebar that is not there.
 	folderDrop := ""
 	if a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceFiles {
-		folderDrop = a.sidebarDrop.OverPath
+		folderDrop = a.sidebar.drop.OverPath
 	}
 	model := vaulthome.ViewModel{
 		Title: title, CountLabel: i18n.WorkspaceNoteCount(count),

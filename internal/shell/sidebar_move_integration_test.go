@@ -49,8 +49,8 @@ func TestSidebarMoveToMovesTheOpenNote(t *testing.T) {
 	if a.documentPath() != moved {
 		t.Fatalf("the open document is %q, want %q", a.documentPath(), moved)
 	}
-	if filepath.Clean(a.selectedPath) != moved {
-		t.Fatalf("the tree selection is %q, want %q", a.selectedPath, moved)
+	if filepath.Clean(a.sidebar.selectedPath) != moved {
+		t.Fatalf("the tree selection is %q, want %q", a.sidebar.selectedPath, moved)
 	}
 }
 

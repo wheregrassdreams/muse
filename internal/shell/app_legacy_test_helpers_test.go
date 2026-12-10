@@ -47,7 +47,7 @@ func (a *App) applyOpen(path, src string) {
 	}
 	_ = commands.Open(document.NewRecord(path, src, document.RevisionOf(src)), 0)
 	a.home.visible = false
-	a.selectedPath = path
+	a.sidebar.selectedPath = path
 	a.invalidate()
 }
 

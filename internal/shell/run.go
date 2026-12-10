@@ -176,7 +176,7 @@ func (a *App) startupFromEnvironment() {
 		sidebar := float32(offset)
 		time.AfterFunc(600*time.Millisecond, func() {
 			mygo.RunOnMain(func() {
-				a.sidebarScroll.Y = sidebar
+				a.sidebar.scroll.Y = sidebar
 				a.invalidate()
 			})
 		})
