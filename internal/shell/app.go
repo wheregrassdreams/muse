@@ -93,9 +93,7 @@ type App struct {
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
 	documents                  documentPorts
-	agentWorkspaceMutations    *applicationagent.WorkspaceMutationService
-	agentWorkspaceEvents       *events.Dispatcher[applicationagent.WorkspaceMutation]
-	agentWorkspaceSubscription *events.Subscription
+	agentState agentState
 	vaultSearchReconciler      applicationvault.SearchReconciler
 	newVaultIndex              applicationvault.IndexFactory
 	newVaultCatalog            applicationvault.CatalogFactory
@@ -241,8 +239,6 @@ type App struct {
 	cursor cursorState
 
 	// AI
-	assistant         *agentui.Host
-	newAgentWorkspace func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
 
 	// outline rows
 
@@ -348,7 +344,7 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 		a.temporaryImageStore = deps.TemporaryImages
 	}
 	if replace || deps.NewAgentWorkspace != nil {
-		a.newAgentWorkspace = deps.NewAgentWorkspace
+		a.agentState.newWorkspace = deps.NewAgentWorkspace
 	}
 	if replace || deps.OpenExternal != nil {
 		a.openExternal = deps.OpenExternal
@@ -378,7 +374,7 @@ func (a *App) applyDependencies(deps Dependencies, replace bool) {
 // or workspace restoration lifecycle is created.
 func NewWithDependencies(deps Dependencies) *App {
 	a := &App{
-		agentWorkspaceEvents: events.New[applicationagent.WorkspaceMutation](),
+		agentState: agentState{events: events.New[applicationagent.WorkspaceMutation]()},
 		panelState: panelState{
 			panel:        shellui.SurfaceFiles,
 			panelOpen:    true,
@@ -460,14 +456,14 @@ func NewWithDependencies(deps Dependencies) *App {
 			}
 		},
 	})
-	a.agentWorkspaceMutations = applicationagent.NewWorkspaceMutationService(
+	a.agentState.mutations = applicationagent.NewWorkspaceMutationService(
 		a.documents.repository, a.documents.recovery, a.documents.events,
 		func(root string) *vaultfiles.FileUseCases {
 			return vaultfiles.NewFileUseCases(root, a.fileOperations, a.catalogIsDirectory)
-		}, a.agentWorkspaceEvents,
+		}, a.agentState.events,
 	)
-	a.agentWorkspaceSubscription = a.agentWorkspaceEvents.Subscribe(a.handleAgentWorkspaceMutation)
-	a.assistant = newAssistantHost(a)
+	a.agentState.subscription = a.agentState.events.Subscribe(a.handleAgentWorkspaceMutation)
+	a.agentState.host = newAssistantHost(a)
 	a.exportHost = dialogsui.NewExportHost(dialogsui.ExportPorts{
 		Busy:              func() bool { return a.statusLine.busy },
 		ImageDocumentOpen: a.imageDocumentOpen,
@@ -584,7 +580,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.imageDocument = newImageDocumentController(a)
 	a.settingsPanel = NewNativeHost(NativePorts{
 		Configuration: deps.Configuration,
-		Assistant:     a.assistant,
+		Assistant:     a.agentState.host,
 		SettingsPath:  deps.AssistantSettingsLocation,
 		ApplyEditor: func(settings Editor) {
 			if commands := a.noteEditor(); commands != nil && commands.ModalCommands() != nil {
@@ -1950,10 +1946,10 @@ func newAssistantHost(app *App) *agentui.Host {
 			RunOnMain: mygo.RunOnMain,
 			SetDefaultModel: func(model string) {
 				app.onMain(func() {
-					settings := app.assistant.Settings()
+					settings := app.agentState.host.Settings()
 					if strings.TrimSpace(settings.Model) == "" {
 						settings.Model = model
-						app.assistant.SetSettings(settings)
+						app.agentState.host.SetSettings(settings)
 						app.invalidate()
 					}
 				})
@@ -1964,10 +1960,10 @@ func newAssistantHost(app *App) *agentui.Host {
 }
 
 func (a *App) saveAssistantSettings() error {
-	if a == nil || a.assistant == nil {
+	if a == nil || a.agentState.host == nil {
 		return applicationagent.ErrUnavailable
 	}
-	return a.assistant.SaveSettings()
+	return a.agentState.host.SaveSettings()
 }
 
 func (a *App) insertAIContent(text string) {
@@ -2021,10 +2017,10 @@ func assistantWorkspaceAdapter(a *App) *agentui.WorkspaceAdapter {
 			return
 		},
 		NewWorkspace: func(root string, current applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error) {
-			if a == nil || a.newAgentWorkspace == nil {
+			if a == nil || a.agentState.newWorkspace == nil {
 				return nil, applicationagent.ErrUnavailable
 			}
-			return a.newAgentWorkspace(root, current)
+			return a.agentState.newWorkspace(root, current)
 		},
 		CurrentDocumentDirty: func() bool {
 			dirty := false
@@ -2037,12 +2033,12 @@ func assistantWorkspaceAdapter(a *App) *agentui.WorkspaceAdapter {
 			}
 			return dirty
 		},
-		DestinationRevision: a.agentWorkspaceMutations.DestinationRevision,
-		SaveDocument:        a.agentWorkspaceMutations.SaveDocument,
-		MoveDocument:        a.agentWorkspaceMutations.MoveDocument,
-		TrashDocuments:      a.agentWorkspaceMutations.TrashDocuments,
+		DestinationRevision: a.agentState.mutations.DestinationRevision,
+		SaveDocument:        a.agentState.mutations.SaveDocument,
+		MoveDocument:        a.agentState.mutations.MoveDocument,
+		TrashDocuments:      a.agentState.mutations.TrashDocuments,
 		CreateFolder: func(root, path string) error {
-			return a.agentWorkspaceMutations.CreateFolder(root, path)
+			return a.agentState.mutations.CreateFolder(root, path)
 		},
 		ApplyCurrentDocument: func(source string) error {
 			if a == nil {
@@ -3051,4 +3047,13 @@ type renameState struct {
 	write       func(path string, data []byte) error
 	recover     *typeRenameRecovery
 	recoverSeam func()
+}
+
+
+type agentState struct {
+	mutations    *applicationagent.WorkspaceMutationService
+	events       *events.Dispatcher[applicationagent.WorkspaceMutation]
+	subscription *events.Subscription
+	host         *agentui.Host
+	newWorkspace func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
 }

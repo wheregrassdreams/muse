@@ -68,7 +68,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 			shellui.SurfaceOutline: func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceOutline, a.outlineView) },
 			shellui.SurfaceSearch:  func(c *ui.Context) { a.renderPanelSurface(c, shellui.SurfaceSearch, a.findReplace.Render) },
 			shellui.SurfaceAgent: func(c *ui.Context) {
-				a.renderPanelSurface(c, shellui.SurfaceAgent, func(c *ui.Context) { a.assistant.Render(c) })
+				a.renderPanelSurface(c, shellui.SurfaceAgent, func(c *ui.Context) { a.agentState.host.Render(c) })
 			},
 		},
 		// The canvas is laid out against the content pane the shell hands it,

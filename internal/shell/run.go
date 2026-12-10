@@ -95,11 +95,11 @@ func Run(deps Dependencies) error {
 		},
 		OnWillQuit: func(*mygo.QuitEvent) {
 			a.persistPlacesNow()
-			if a.agentWorkspaceSubscription != nil {
-				a.agentWorkspaceSubscription.Close()
+			if a.agentState.subscription != nil {
+				a.agentState.subscription.Close()
 			}
-			if a.agentWorkspaceEvents != nil {
-				a.agentWorkspaceEvents.Close()
+			if a.agentState.events != nil {
+				a.agentState.events.Close()
 			}
 			if a.vault != nil {
 				go a.vault.Close()
