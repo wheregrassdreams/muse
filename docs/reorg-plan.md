@@ -375,7 +375,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - 目标：core（纯状态/多 pane 预留）→ application（用例+端口，不碰 MyGo）→ shell（App/窗口/feature 视图）→ ui/editor；feature 包退为 view-only。
 - 多 pane：core 永远持 LayoutNode 树；application 提供 Split/Close/Focus；当前 `Policy{MaxPanes:1}` 只开单 pane，未来调大策略即可，不改接口。
 - [x] P6.0 基线：落 `docs/architecture-target.md`；`internal/workspace` → `internal/core/workspace`（`5082ebc3`）；`internal/ui/panes/workspace` → `internal/shell/panes/workspace`（清 ui→core 旧边）；新增 `scripts/check-layering.sh`（core 不碰 MyGo/UI/shell/application/editor；application 不碰 MyGo/UI/shell/editor；ui 不碰 application/shell/core）。`f994a8db`；build/vet、workspace 测试、layering 绿。
-- [ ] P6.1 `internal/application/window`：Session（tab/pane/history/place）+ Service + `MaxPanes` 策略；App 的 windowSession 只留 MyGo 字段。
+- [x] P6.1 `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）+ `Service`（Focus/Activate/Split/ClosePane/PaneCount）+ `Policy{MaxPanes:1}`/`ErrPaneLimit`；`SplitLeaf` 在 core。App 的 `windowSession` 只留 `win/workbench`，状态委托 Session；`windowService` 初始化；辅助窗口的 activate/focus 走 service。Place 由 History 条目持有，recents 保持 workspace 级（per-window 复制无意义）。`db9d2fd1` + `5812b6a8`；build/vet、window 单测、定向 app、e2e 11/11、layering 绿。
 - [ ] P6.2 `internal/application/documents`：Open/Save/SaveAs/Close/Rename/Recover 用例与端口。
 - [ ] P6.3 `internal/application/{library,preview,search}`；feature 包退为 view-only。
 - [ ] P6.4 `internal/app` 根 → `internal/shell`；feature 子包 → `shell/features`（仅视图）。

@@ -103,11 +103,12 @@ e2e/
 - `scripts/check-architecture.sh` 增加分层规则骨架（先检查 core 不 import UI/MyGo、application 不 import UI/MyGo）。
 - 验收：`go build ./...`、`go vet ./...`、workspace 包测试、`check-architecture.sh` 绿。
 
-### P6.1 WindowService（多 pane 预留）
-- 新建 `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）、`Service`（Open/Focus/Close/Split/Back/Forward/Record）；
-- `Policy{MaxPanes:1}` + typed `ErrPaneLimit`；
-- `internal/app` 的 `windowSession` 只保留 MyGo 窗口/Workbench 字段，逻辑委托给 `window.Session`；
-- 验收：多 pane 布局单测、导航历史单测、e2e 11/11。
+### P6.1 WindowService（多 pane 预留）— 已完成
+- `internal/application/window`：`Session`（ID/Tab/Pane/History/Primary）、`Service`（Focus/Activate/Split/ClosePane/PaneCount）、`Policy{MaxPanes:1}` + `ErrPaneLimit`；
+- `internal/core/workspace.SplitLeaf` 提供布局拆分；
+- `internal/app.windowSession` 只保留 `win/workbench`，逻辑状态委托 `window.Session`；辅助窗口的 activate/focus 走 service；
+- Place 由 `History` 条目持有；recents 保持 workspace 级（per-window 复制无意义）；
+- 验收：window/core 单测、定向 app、e2e 11/11、layering 绿。
 
 ### P6.2 DocumentService
 - 新建 `internal/application/documents`：Open/Save/SaveAs/Close/Rename/Recover 用例与端口；
