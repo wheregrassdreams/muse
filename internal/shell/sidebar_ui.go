@@ -63,7 +63,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 	if a.navIconPicker != nil && a.navIconPicker.IsOpen() {
 		pickerPath = a.navIconPicker.Snapshot().Path
 	}
-	for _, collection := range a.librarySnapshot.Collections {
+	for _, collection := range a.library.snapshot.Collections {
 		face := collectionFaceFor(collection.Kind)
 		if !face.inSidebar {
 			// Folders are a way through the vault, not types of note; the
@@ -79,22 +79,22 @@ func (a *App) renderSidebar(c *ui.Context) {
 		}
 		model.Collections = append(model.Collections, sidebar.Collection{
 			ID: collection.ID, Label: a.collectionLabel(collection),
-			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+			Icon: a.collectionIcon(collection), Selected: collection.ID == a.library.activeCollection,
 			Count: count,
 		})
 	}
-	for _, collection := range a.librarySnapshot.Queries {
+	for _, collection := range a.library.snapshot.Queries {
 		// A query row is named by its document's title and carries the query
 		// mark; its ID is the same collection ID selection uses.
 		model.Queries = append(model.Queries, sidebar.Collection{
 			ID: collection.ID, Label: a.collectionLabel(collection),
-			Icon: a.collectionIcon(collection), Selected: collection.ID == a.activeCollection,
+			Icon: a.collectionIcon(collection), Selected: collection.ID == a.library.activeCollection,
 		})
 	}
-	for _, collection := range a.librarySnapshot.Types {
+	for _, collection := range a.library.snapshot.Types {
 		projected := sidebar.Collection{
 			ID: collection.ID, Label: a.typeLabel(collection),
-			Icon: a.typeRowIcon(collection), Selected: collection.ID == a.activeCollection,
+			Icon: a.typeRowIcon(collection), Selected: collection.ID == a.library.activeCollection,
 		}
 		// A type's icon picker edits the store key that is the collection ID,
 		// so the row the picker belongs to is found the same way a tree row's

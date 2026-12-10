@@ -222,14 +222,8 @@ type App struct {
 	pendingRestores map[workspace.PaneID]historyRestore
 	// home owns the collection overview's state.
 	home homeState
-	// collection-first sidebar state
-	librarySnapshot      library.Snapshot
-	libraryRoot          string
-	libraryFilesRevision uint64
-	libraryIndexRevision uint64
-	libraryRecentKey     string
-	libraryReady         bool
-	activeCollection     string
+	// library owns the collection-first sidebar projection.
+	library libraryState
 	// tabs owns the strip's scroll, reorder, press, hover, join, and the
 	// preview card it shows.
 	tabs tabsState
@@ -418,7 +412,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		focusedPanel:     commands.PanelIDEditor,
 		home:             homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
-		activeCollection: library.IDRecent,
+		library:          libraryState{activeCollection: library.IDRecent},
 		previewDocs:      make(map[string]*mdoc.Doc),
 		directoryCatalog: vaultfiles.NewDirectoryCatalog(),
 		primary:          &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)},

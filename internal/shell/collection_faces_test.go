@@ -86,8 +86,8 @@ func TestActiveDirectoryFollowsFolderFace(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			app := &App{root: "/vault"}
-			app.activeCollection = "test"
-			app.librarySnapshot = library.Snapshot{Collections: []library.Collection{{
+			app.library.activeCollection = "test"
+			app.library.snapshot = library.Snapshot{Collections: []library.Collection{{
 				ID: "test", Kind: tc.kind, Folder: tc.folder,
 			}}}
 			if got := app.activeDirectory(); got != tc.want {

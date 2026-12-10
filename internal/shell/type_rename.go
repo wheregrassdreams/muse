@@ -86,7 +86,7 @@ func (a *App) openTypeRenameEverywhere(collectionID string) {
 		return
 	}
 	a.refreshLibrary()
-	collection, ok := a.librarySnapshot.Collection(collectionID)
+	collection, ok := a.library.snapshot.Collection(collectionID)
 	if !ok || collection.Kind != library.Type {
 		return
 	}
@@ -333,10 +333,10 @@ func (a *App) typeFrontmatterValue(collection library.Collection) string {
 		return ""
 	}
 	for _, i := range collection.Notes {
-		if i < 0 || i >= len(a.librarySnapshot.Notes) {
+		if i < 0 || i >= len(a.library.snapshot.Notes) {
 			continue
 		}
-		if value := strings.TrimSpace(a.librarySnapshot.Notes[i].Type); value != "" {
+		if value := strings.TrimSpace(a.library.snapshot.Notes[i].Type); value != "" {
 			return value
 		}
 	}

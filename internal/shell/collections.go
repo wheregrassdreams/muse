@@ -25,38 +25,38 @@ func (a *App) refreshLibrary() {
 	}
 	recents := a.libraryRecentPaths()
 	recentKey := strings.Join(recents, "\n")
-	if a.libraryReady && a.libraryRoot == a.root &&
-		a.libraryFilesRevision == a.vaultSnapshot.FilesRevision &&
-		a.libraryIndexRevision == a.vaultSnapshot.IndexRevision &&
-		a.libraryRecentKey == recentKey {
+	if a.library.ready && a.library.root == a.root &&
+		a.library.filesRevision == a.vaultSnapshot.FilesRevision &&
+		a.library.indexRevision == a.vaultSnapshot.IndexRevision &&
+		a.library.recentKey == recentKey {
 		return
 	}
 	var port library.VaultPort
 	if a.vault != nil {
 		port = a.vault
 	}
-	a.librarySnapshot = library.Build(a.root, port, recents)
-	a.libraryRoot = a.root
-	a.libraryFilesRevision = a.vaultSnapshot.FilesRevision
-	a.libraryIndexRevision = a.vaultSnapshot.IndexRevision
-	a.libraryRecentKey = recentKey
-	a.libraryReady = true
+	a.library.snapshot = library.Build(a.root, port, recents)
+	a.library.root = a.root
+	a.library.filesRevision = a.vaultSnapshot.FilesRevision
+	a.library.indexRevision = a.vaultSnapshot.IndexRevision
+	a.library.recentKey = recentKey
+	a.library.ready = true
 	a.previewDocs = make(map[string]*mdoc.Doc)
 	a.home.cards = make(map[homeCardKey]vaulthome.Card)
 	// A rebuilt snapshot changes the projection even when its revisions did
 	// not move, as a new recent list does: the overview's caches re-derive.
 	a.home.viewReady = false
 	a.home.filterReady = false
-	if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
-		a.activeCollection = library.IDRecent
-		if _, ok := a.librarySnapshot.Collection(a.activeCollection); !ok {
-			a.activeCollection = library.IDAll
+	if _, ok := a.library.snapshot.Collection(a.library.activeCollection); !ok {
+		a.library.activeCollection = library.IDRecent
+		if _, ok := a.library.snapshot.Collection(a.library.activeCollection); !ok {
+			a.library.activeCollection = library.IDAll
 		}
 	}
 	// A rename does not outlive the type it edits: a snapshot without it has
 	// no row to hold the field.
 	if a.rename != nil && a.rename.Kind == sidebar.RenameKindType {
-		if _, ok := a.librarySnapshot.Collection(a.rename.ID); !ok {
+		if _, ok := a.library.snapshot.Collection(a.rename.ID); !ok {
 			a.rename = nil
 		}
 	}
@@ -93,10 +93,10 @@ func (a *App) selectCollection(id string) {
 	if a == nil || strings.TrimSpace(id) == "" {
 		return
 	}
-	if _, ok := a.librarySnapshot.Collection(id); !ok {
+	if _, ok := a.library.snapshot.Collection(id); !ok {
 		return
 	}
-	a.activeCollection = id
+	a.library.activeCollection = id
 	a.home.visible = true
 	a.home.search = ""
 	a.home.scroll = ui.ScrollState{}
@@ -153,7 +153,7 @@ func (a *App) activeCollectionModel() (library.Collection, bool) {
 	if a == nil {
 		return library.Collection{}, false
 	}
-	return a.librarySnapshot.Collection(a.activeCollection)
+	return a.library.snapshot.Collection(a.library.activeCollection)
 }
 
 // homeCardList returns the overview's cards, its note count and a revision
@@ -181,8 +181,8 @@ func (a *App) homeCardList() (cards []vaulthome.Card, count int, revision uint64
 
 func (a *App) overviewKey() homeViewKey {
 	return homeViewKey{
-		root: a.root, collection: a.activeCollection,
-		files: a.libraryFilesRevision, index: a.libraryIndexRevision,
+		root: a.root, collection: a.library.activeCollection,
+		files: a.library.filesRevision, index: a.library.indexRevision,
 		search: searchKey(a.home.search), mode: a.home.mode,
 	}
 }
@@ -221,7 +221,7 @@ func (a *App) filteredHomeNotes(key homeViewKey) []library.Note {
 	if reuse {
 		base = a.home.filterNotes
 	} else {
-		base = a.librarySnapshot.NotesFor(key.collection)
+		base = a.library.snapshot.NotesFor(key.collection)
 	}
 	notes := base
 	if key.search != "" {
@@ -351,7 +351,7 @@ type homeCardKey struct {
 // homeCard returns the overview card for a note, parsing and preparing its
 // preview only once per library revision instead of once per frame.
 func (a *App) homeCard(note library.Note) vaulthome.Card {
-	key := homeCardKey{path: note.Path, filesRevision: a.libraryFilesRevision, indexRevision: a.libraryIndexRevision}
+	key := homeCardKey{path: note.Path, filesRevision: a.library.filesRevision, indexRevision: a.library.indexRevision}
 	if card, ok := a.home.cards[key]; ok {
 		return card
 	}

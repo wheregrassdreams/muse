@@ -659,8 +659,8 @@ func TestTypeRenameRecoveryRestoresAnInterruptedRename(t *testing.T) {
 		t.Fatalf("notice = %q, want the rolled-back recovery", a.status)
 	}
 	waitDocument(t, tt, func() bool {
-		_, old := a.librarySnapshot.Collection("type:project")
-		_, renamed := a.librarySnapshot.Collection("type:travail")
+		_, old := a.library.snapshot.Collection("type:project")
+		_, renamed := a.library.snapshot.Collection("type:travail")
 		return old && !renamed
 	})
 	// A restore never moved the display registry, so it stays where it was.

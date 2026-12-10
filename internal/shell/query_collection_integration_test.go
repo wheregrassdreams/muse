@@ -39,30 +39,30 @@ func TestQueryDocumentBecomesACollection(t *testing.T) {
 	app := newFileTreeTestApp(t, root)
 	app.refreshLibrary()
 
-	if len(app.librarySnapshot.Queries) != 1 {
-		t.Fatalf("queries = %#v, want one", app.librarySnapshot.Queries)
+	if len(app.library.snapshot.Queries) != 1 {
+		t.Fatalf("queries = %#v, want one", app.library.snapshot.Queries)
 	}
-	query := app.librarySnapshot.Queries[0]
+	query := app.library.snapshot.Queries[0]
 	if query.Kind != library.Query || query.Label != "Work" || query.Query != "tag:work" || query.QueryError != "" {
 		t.Fatalf("query collection = %#v", query)
 	}
-	if got := notePaths(app.librarySnapshot.NotesFor(query.ID)); !reflect.DeepEqual(got, []string{"Projects/Alpha.md"}) {
+	if got := notePaths(app.library.snapshot.NotesFor(query.ID)); !reflect.DeepEqual(got, []string{"Projects/Alpha.md"}) {
 		t.Fatalf("query results = %#v, want Alpha", got)
 	}
 
 	// A query document is not a note: it leaves All, the type groups and the
 	// folder groups, while remaining openable from the tree.
 	for _, id := range []string{library.IDAll, library.IDInbox, library.IDRecent, library.IDArchive} {
-		for _, path := range notePaths(app.librarySnapshot.NotesFor(id)) {
+		for _, path := range notePaths(app.library.snapshot.NotesFor(id)) {
 			if path == "Queries/Work.md" {
 				t.Fatalf("query document joined %q", id)
 			}
 		}
 	}
-	if _, ok := app.librarySnapshot.Collection("type:query"); ok {
+	if _, ok := app.library.snapshot.Collection("type:query"); ok {
 		t.Fatal("query document created a type collection")
 	}
-	if _, ok := app.librarySnapshot.Collection("folder:Queries"); ok {
+	if _, ok := app.library.snapshot.Collection("folder:Queries"); ok {
 		t.Fatal("query document created a folder collection")
 	}
 
@@ -75,8 +75,8 @@ func TestQueryDocumentBecomesACollection(t *testing.T) {
 	}
 
 	app.selectCollection(query.ID)
-	if app.activeCollection != query.ID {
-		t.Fatalf("selecting a query chose %q", app.activeCollection)
+	if app.library.activeCollection != query.ID {
+		t.Fatalf("selecting a query chose %q", app.library.activeCollection)
 	}
 	// A query is not a folder: a new note made from its page belongs at the
 	// vault root, exactly as it does from All notes.
@@ -85,10 +85,10 @@ func TestQueryDocumentBecomesACollection(t *testing.T) {
 	}
 	// A rebuilt snapshot must keep a selected query: Collection() knows the
 	// query collection, so the fallback to Recent/All does not run.
-	app.libraryReady = false
+	app.library.ready = false
 	app.refreshLibrary()
-	if app.activeCollection != query.ID {
-		t.Fatalf("a rebuilt library fell back from %q to %q", query.ID, app.activeCollection)
+	if app.library.activeCollection != query.ID {
+		t.Fatalf("a rebuilt library fell back from %q to %q", query.ID, app.library.activeCollection)
 	}
 
 	cards, count, _ := app.homeCardList()

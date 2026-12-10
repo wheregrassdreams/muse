@@ -210,7 +210,7 @@ func (a *App) typeRowIcon(collection library.Collection) *ui.SVG {
 // typeShownLabel resolves a type's shown label from its ID alone, for a row
 // whose collection is no longer at hand.
 func (a *App) typeShownLabel(collectionID string) string {
-	if collection, ok := a.librarySnapshot.Collection(collectionID); ok {
+	if collection, ok := a.library.snapshot.Collection(collectionID); ok {
 		return a.typeLabel(collection)
 	}
 	if a.typeDisplay != nil {
@@ -239,7 +239,7 @@ func (a *App) commitTypeLabel(collectionID, label string) {
 
 // typeShownLabelWithoutOverride is the label the library gave the type.
 func (a *App) typeShownLabelWithoutOverride(collectionID string) string {
-	if collection, ok := a.librarySnapshot.Collection(collectionID); ok {
+	if collection, ok := a.library.snapshot.Collection(collectionID); ok {
 		return a.collectionLabel(collection)
 	}
 	return ""

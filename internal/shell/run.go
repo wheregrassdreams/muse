@@ -146,7 +146,7 @@ func (a *App) startupFromEnvironment() {
 	if name := os.Getenv("TARN_COLLECTION"); name != "" {
 		// The library snapshot is populated during the first render; set the
 		// target directly so the first home frame opens the requested tab.
-		a.activeCollection, a.home.visible = name, true
+		a.library.activeCollection, a.home.visible = name, true
 	}
 	if os.Getenv("TARN_SETTINGS") == "1" && a.settingsPanel != nil {
 		a.settingsPanel.OpenAt(AppearancePage)

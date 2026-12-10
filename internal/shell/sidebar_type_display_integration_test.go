@@ -139,7 +139,7 @@ func TestTypeRowIconChoiceRepaintsAndSurvivesARestart(t *testing.T) {
 	if got := app.typeDisplay.iconID("type:project"); got != "bookmark" {
 		t.Fatalf("stored type icon = %q, want bookmark", got)
 	}
-	collection, found := app.librarySnapshot.Collection("type:project")
+	collection, found := app.library.snapshot.Collection("type:project")
 	if !found {
 		t.Fatal("the project type left the library")
 	}
@@ -206,7 +206,7 @@ func TestTypeRowRenameChangesTheLabelNotTheType(t *testing.T) {
 	if got := app.typeDisplay.label("type:project"); got != "Bets" {
 		t.Fatalf("stored display label = %q, want Bets", got)
 	}
-	collection, found := app.librarySnapshot.Collection("type:project")
+	collection, found := app.library.snapshot.Collection("type:project")
 	if !found || len(collection.Notes) != 2 {
 		t.Fatalf("the type collection changed: %+v (found=%v)", collection, found)
 	}
@@ -224,10 +224,10 @@ func TestTypeRowRenameChangesTheLabelNotTheType(t *testing.T) {
 	if err := tester.Click("Bets"); err != nil {
 		t.Fatalf("select the renamed row: %v", err)
 	}
-	if app.activeCollection != "type:project" {
-		t.Fatalf("the renamed row selects %q, want type:project", app.activeCollection)
+	if app.library.activeCollection != "type:project" {
+		t.Fatalf("the renamed row selects %q, want type:project", app.library.activeCollection)
 	}
-	if got := app.librarySnapshot.NotesFor(app.activeCollection); len(got) != 2 {
+	if got := app.library.snapshot.NotesFor(app.library.activeCollection); len(got) != 2 {
 		t.Fatalf("the selected type holds %d notes, want its two project notes", len(got))
 	}
 }

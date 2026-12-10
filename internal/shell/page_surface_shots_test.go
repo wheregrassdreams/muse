@@ -66,7 +66,7 @@ func pageSurfaceState(t *testing.T, which string) *App {
 		a, _ := pageSurfaceVault(t, "vault-no-collection", map[string]string{"Alpha.md": "# Alpha\n\nA note.\n"})
 		tt := ui.NewTester(a.View, 800, 600)
 		tt.Frame()
-		a.activeCollection = ""
+		a.library.activeCollection = ""
 		a.home.visible = true
 		return a
 	case "vault-empty-collection":
@@ -201,7 +201,7 @@ func pageSurfaceVault(t *testing.T, name string, notes map[string]string) (*App,
 	a := newFileTreeTestApp(t, root)
 	pageSurfaceImageDeps(t, a)
 	a.home.visible = true
-	a.activeCollection = library.IDAll
+	a.library.activeCollection = library.IDAll
 	return a, root
 }
 

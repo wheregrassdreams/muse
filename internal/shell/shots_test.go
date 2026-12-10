@@ -404,7 +404,7 @@ func TestShots(t *testing.T) {
 	// with the ring, and after the commit. The panel crops are the frames the
 	// ring is judged in.
 	typeID := ""
-	for _, collection := range a.librarySnapshot.Types {
+	for _, collection := range a.library.snapshot.Types {
 		if strings.EqualFold(a.typeShownLabel(collection.ID), "Project") {
 			typeID = collection.ID
 		}

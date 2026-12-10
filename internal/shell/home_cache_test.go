@@ -13,7 +13,7 @@ func overviewApp(t *testing.T) *App {
 	t.Helper()
 	a := New()
 	a.root = t.TempDir()
-	a.librarySnapshot = library.Snapshot{
+	a.library.snapshot = library.Snapshot{
 		Notes: []library.Note{
 			{Path: "a.md", Title: "Alpha", Body: "# Alpha\n\none"},
 			{Path: "b.md", Title: "Beta", Body: "# Beta\n\ntwo alpha"},
@@ -23,8 +23,8 @@ func overviewApp(t *testing.T) *App {
 			ID: library.IDAll, Kind: library.All, Notes: []int{0, 1, 2},
 		}},
 	}
-	a.activeCollection = library.IDAll
-	a.libraryFilesRevision, a.libraryIndexRevision = 7, 11
+	a.library.activeCollection = library.IDAll
+	a.library.filesRevision, a.library.indexRevision = 7, 11
 	a.home.mode = int(vaulthome.Grid)
 	return a
 }
@@ -77,7 +77,7 @@ func TestOverviewCardsAreCachedByRevision(t *testing.T) {
 	// A new vault revision re-projects even with the same query.
 	a.home.search = ""
 	_, _, before := a.homeCardList()
-	a.libraryIndexRevision++
+	a.library.indexRevision++
 	if _, _, after := a.homeCardList(); after == before {
 		t.Fatal("a new index revision did not rebuild the cards")
 	}
