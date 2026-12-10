@@ -132,6 +132,11 @@ type App struct {
 	indexedOffset         int
 	indexedRevision       string
 	win                   *mygo.Window
+	// primary is the first window's session. It owns the state only the first
+	// window has (its history today), so a window's state never lives in two
+	// places. viewing stays nil for the first window: it follows the shared
+	// workspace's active tab rather than a stored tab.
+	primary *windowSession
 	// sessions are the extra windows, each a view of the shared workspace.
 	// viewing is the session whose frame is being built; nil for the first
 	// window, which follows the workspace's active tab.
@@ -204,8 +209,6 @@ type App struct {
 	commandPalette *commandpalette.Host
 	fileDialogs    *filedialogs.Host
 
-	// appearance
-	navigationHistory *workspace.DocumentHistory
 	// placeRepository persists each vault's note places; placeRoot is the
 	// vault whose cache is loaded, and places is that cache. Pending restores
 	// are per pane so a startup restore can wait for several panes without one
@@ -469,7 +472,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		homeCards:                 make(map[homeCardKey]vaulthome.Card),
 		themeApplied:              -1,
 		directoryCatalog:          vaultfiles.NewDirectoryCatalog(),
-		navigationHistory:         workspace.NewDocumentHistory(),
+		primary:                   &windowSession{primary: true, history: workspace.NewDocumentHistory()},
 		pendingRestores:           make(map[workspace.PaneID]historyRestore),
 		fileTreeState:             explorer.NewController(),
 		outlinePanel:              outlineui.NewHandle(),

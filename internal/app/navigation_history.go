@@ -14,8 +14,8 @@ import (
 // not make one window's back button walk another window's notes.
 
 // historyFor returns the navigation history of the window a frame belongs to.
-// The first window follows the shared workspace and keeps the app's history; a
-// torn-out window carries its own.
+// The first window is the primary session's history; a torn-out window
+// carries its own.
 func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
 	if a == nil {
 		return nil
@@ -23,7 +23,10 @@ func (a *App) historyFor(session *windowSession) *workspace.DocumentHistory {
 	if session != nil {
 		return session.history
 	}
-	return a.navigationHistory
+	if a.primary != nil {
+		return a.primary.history
+	}
+	return nil
 }
 
 // activeHistory is the history of the window being drawn or dispatched for.

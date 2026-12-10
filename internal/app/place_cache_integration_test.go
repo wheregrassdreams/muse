@@ -88,7 +88,7 @@ func TestClosingATabCapturesItsPlaceForReopen(t *testing.T) {
 	}
 	a.closeTab(tab)
 	waitDocument(t, tt, func() bool { return a.documentPath() != note })
-	if entry, ok := a.navigationHistory.EntryFor(note); !ok || entry.Selection.Start != want.Selection.Start || entry.Selection.End != want.Selection.End {
+	if entry, ok := a.primary.history.EntryFor(note); !ok || entry.Selection.Start != want.Selection.Start || entry.Selection.End != want.Selection.End {
 		t.Fatalf("closing the tab lost the history entry: %+v ok=%v", entry, ok)
 	}
 

@@ -15,9 +15,13 @@ import (
 // window only remembers which pane and tab it shows, so tearing a tab out is
 // a second view of the same vault rather than a second application.
 type windowSession struct {
-	win  *mygo.Window
-	pane workspace.PaneID
-	tab  workspace.TabID
+	// primary marks the first window's session. The first window follows the
+	// shared workspace's active tab, so its pane and tab fields stay empty for
+	// now; the flag lets later migrations tell the two kinds of session apart.
+	primary bool
+	win     *mygo.Window
+	pane    workspace.PaneID
+	tab     workspace.TabID
 	// workbench is this window's frame composer. It is built once and keeps
 	// its ports on this session, so one window's chrome and canvas are never
 	// composed from another window's state.
