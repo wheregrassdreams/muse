@@ -249,8 +249,7 @@ type App struct {
 
 	// settings
 	settingsPanel          *Host
-	mouseCursorHidden      bool
-	mouseCursorHiddenUntil time.Time
+	cursor cursorState
 
 	// AI
 	assistant         *agentui.Host
@@ -947,7 +946,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	options.SmoothPageJumps = runtime.Appearance.SmoothPageJumps
 	// The pointer's hidden state is transient, not the preference: the editor
 	// element must only ask to hide it while typing is actually in progress.
-	options.HideMouseCursor = a.mouseCursorHidden
+	options.HideMouseCursor = a.cursor.hidden
 	options.CursorFade = runtime.Editor.CursorFade
 	options.SmoothCursor = runtime.Editor.SmoothCursor
 	options.HeadingMarkerReveal = runtime.Editor.HeadingMarkerReveal
@@ -1444,7 +1443,7 @@ func (a *App) editorLinkContextFor(path string) string {
 }
 
 // hideMouseCursorPreference reports whether the user asked for the pointer to
-// hide while typing. The transient hidden state lives in mouseCursorHidden.
+// hide while typing. The transient hidden state lives in cursor.hidden.
 func (a *App) hideMouseCursorPreference() bool {
 	if a == nil || a.settingsPanel == nil {
 		return false
@@ -3046,4 +3045,10 @@ type statusLine struct {
 	text string
 	at   time.Time
 	busy bool
+}
+
+
+type cursorState struct {
+	hidden bool
+	until  time.Time
 }

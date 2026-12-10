@@ -486,18 +486,18 @@ func (a *App) renderWindow(c *ui.Context, session *windowSession) {
 			keymap = modal.Keymap()
 		}
 		if (keymap == "vim" || keymap == "helix") && ev.Kind == ui.InputKeyDown || ev.Kind == ui.InputText || ev.Kind == ui.InputCompose {
-			a.mouseCursorHidden = true
-			a.mouseCursorHiddenUntil = ev.Time.Add(1500 * time.Millisecond)
+			a.cursor.hidden = true
+			a.cursor.until = ev.Time.Add(1500 * time.Millisecond)
 		}
 	})
-	if a.mouseCursorHidden && !c.Now().Before(a.mouseCursorHiddenUntil) {
-		a.mouseCursorHidden = false
+	if a.cursor.hidden && !c.Now().Before(a.cursor.until) {
+		a.cursor.hidden = false
 	}
 	// The hidden pointer is a presentation option as well: while it is hidden
 	// the editor must not request its own I-beam cursor, which would win over
 	// the window's hidden one. Configuration changes with the transient state.
 	if commands := a.noteEditor(); commands != nil && commands.PresentationCommands() != nil {
-		if commands.PresentationCommands().Settings().HideMouseCursor != a.mouseCursorHidden {
+		if commands.PresentationCommands().Settings().HideMouseCursor != a.cursor.hidden {
 			a.configureActiveNote(0)
 		}
 	}
@@ -695,8 +695,8 @@ func (a *App) workbenchFrame(session *windowSession) shellui.Frame {
 		Page:        page,
 		TabsOutside: !a.panelState.tabsInside,
 		Surface:     a.shellSurface(),
-		Window:      a.windowOf(session), HideMouseCursor: a.mouseCursorHidden,
-		CursorUntil:      a.mouseCursorHiddenUntil,
+		Window:      a.windowOf(session), HideMouseCursor: a.cursor.hidden,
+		CursorUntil:      a.cursor.until,
 		PanelToggleLabel: i18n.SidebarLabel(), PanelToggleHint: toggleTooltip, PanelToggleIcon: toggleIcon,
 		InspectorTogglePlacement: activeInspectorTogglePlacement(),
 		InspectorToggleLabel:     i18n.PropertyPanelLabel(),

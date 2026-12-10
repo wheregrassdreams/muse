@@ -225,7 +225,7 @@ func TestVimBlockWalkSettingsToggle(t *testing.T) {
 func TestCursorSettingsDefaultOffAndPersist(t *testing.T) {
 	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
 	a := newConfigTestApp()
-	if a.cursorFade() || a.smoothCursor() || a.hideMouseCursor() || a.mouseCursorHidden || a.editorOptions().CursorFade || a.editorOptions().SmoothCursor {
+	if a.cursorFade() || a.smoothCursor() || a.hideMouseCursor() || a.cursor.hidden || a.editorOptions().CursorFade || a.editorOptions().SmoothCursor {
 		t.Fatal("cursor effects should default off")
 	}
 	a.setCursorFade(true)
@@ -375,7 +375,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	tt.Frame()
 	tt.Move(700, 400)
 	tt.Type("x")
-	if !a.mouseCursorHidden {
+	if !a.cursor.hidden {
 		t.Fatal("typing did not hide the mouse pointer")
 	}
 	if got := tt.Cursor(); got != ui.CursorNone {
@@ -383,14 +383,14 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
+	if a.cursor.hidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after typing stopped")
 	}
 	a.setEditorKeymap("vim")
 	a.noteEditor().FocusCommands().Focus()
 	tt.Frame()
 	tt.Key(0, ui.KeyJ)
-	if !a.mouseCursorHidden {
+	if !a.cursor.hidden {
 		t.Fatal("Vim key operation did not hide the mouse pointer")
 	}
 	if got := tt.Cursor(); got != ui.CursorNone {
@@ -398,7 +398,7 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	if a.mouseCursorHidden || tt.Cursor() == ui.CursorNone {
+	if a.cursor.hidden || tt.Cursor() == ui.CursorNone {
 		t.Fatal("pointer was not restored after Vim input stopped")
 	}
 }
