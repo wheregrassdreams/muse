@@ -15,7 +15,7 @@
 9. vault 做成一个系统：吸收 `vault/{files,index,links,watch}`、`application/vault`、`application/vault/{files,iconpreferences}`；`symbols` 的位置感知改写并入 `document/frontmatter`；迁移引擎名词化为 `vault/migration`；`RenameType` 用例与 `.muse/symbols.json` 声明表为 `vault` 根的文件；不设 `typerename` 包。`document` 与 `search` 在 vault 之外平级（依赖方向 document ← search ← vault）。`workspace` 暂不改名（可选：session/layout）。
 10. 重复实现合并：Place×3、Entry/Source×2、QuickOpenMatch×2、frontmatter 解析×3、笔记摘要结构×6、键盘循环×5、行绘制×6、scrim×4、定位×7、停留×3、菜单模型×3、悬浮图片卡×3、查看器 controller×3、icon button helper×12、字阶×3、Rect 转换×4。
 11. 死代码删除：`interactions/focus`、`framework/overlay`、`notepreview`（无引用）、`explorer/filetree` 视图层、`native/vaulthome.test`（33 MB）、fontlab 无调用方的窗口代码。
-12. UI 层扁平化：`internal/app` 一个扁平包，文件按主题前缀分组（window_/tabs_/sidebar_/inspector_/frame_/home_/…）。
+12. **UI 层收拢（2026-12-10 修订）**：`internal/app` 保留**根包 + feature 子包**，不合并为单一扁平包。原因：22 个 feature 各有 `ViewModel/Action/Host/Content/Snapshot/Controller` 等同名导出符号，完整扁平化需要数百个符号前缀改名，并会把 app 变成万行级神包；当前根包依赖子包、子包间无环的方向已经满足可理解性。只保留已完成的低冲突合并（diagnostics/settings/mermaidpreview）作为文件前缀规则的样板，不再继续。
 13. 编辑器包结构：根 + `render`、`textlayout`、`ime`、`surface`、`navigationrail`、`blocks/{table,media,inline}`；`feedback`/`navigation`/`inputadapter`/`paragraph` 并回根；`blockcaps`、`floattoolbar`、`blockactions`、`dragghost` 从 framework 移入编辑器；`copy` 并入编辑器；只有 `surface` 可以 import 应用层。
 14. 标识符改名（工具批量做）：Host、Snapshot、Session、Place→Position、Quiet→Muted、Band→TitleBar、Eyebrow→SectionLabel、Ghost→DragImage、Corridor→HoverZone。实测修正（tools/refactor/renames-p6.tsv）：Snapshot 实为 14 个顶层声明（逐包定名）；Place 是 3 个不同类型（逐个 gopls 改）；Host 有 69 个复合字面量键；Band/Ghost/Eyebrow 是字段级词、sed 可改；Corridor 本仓库无出现；Quiet 2 处 sed 可改。策略：sed 仅限 Quiet/Eyebrow/Band/Ghost；Snapshot/Place/Session/Host 一律 gopls（tools/refactor/rename-ident.sh --strategy gopls，含 LSP 批量驱动 cmd/rename-driver）；gorename 实测漏跨包引用，弃用；引擎侧限定引用（如 tablemodel.Snapshot）必须排除在 sed 范围外（实测 3 处编译错误）。
 15. `check-architecture.sh` 整体重写为依赖方向检查（go list 实现）。
@@ -337,17 +337,17 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] 4b 删死代码包（focus/overlay/commands 旧实现）；dragghost.Snap 移回编辑器
 - [ ] 验收：构建+测试绿；`ui` 包只 import MyGo（脚本检查）；每个合并/替换组做 `tools/shots` 前后对比，布局/像素断言不变；采用 MyGo 组件的项补行为测试
 
-### P5 app 扁平化 + 编辑器归位
-- [ ] nativeui 根、framework、features（除 editor）git mv 进 internal/app，前缀化命名
+### P5 app 收拢 + 编辑器归位
+- [x] nativeui 根、framework、features（除 editor）git mv 进 internal/app；**不做单一扁平包合并（决策 12 修订）**
   - [x] P5c-1 根包并入：`internal/nativeui/*.go`（128 文件，含 e2e harness）→ `internal/app/`，包名 `nativeui`→`app`；`framework/diagnostics` → `internal/app/diagnostics`；`cmd/tarn`、`e2e/*`、`vault/type_rename_test.go` 的 import/qualifier 更新；`internal/nativeui` 目录删除。135 文件（`e41f5236`）；`go build/vet`、`sh scripts/e2e.sh`（11/11）绿；`go test ./internal/app/...` 为既有基线失败。
   - [x] P5c-2a：只合并根单方依赖的 `diagnostics`/`settings` 到 `internal/app` 根（文件前缀 `diagnostics_`/`settings_`，package app，qualifier 去掉）；22 文件（`4f191498`）。`chrome` 因被 sidebar/shell 子包引用，必须与 shell/sidebar 组一起合并，暂留子包。
   - [x] P5c-2b 试点 `mermaidpreview` → app 根：文件 `mermaid_*`，导出 `Content→MermaidContent`、`NewContent→NewMermaidContent`；5 文件（`12f33dcf`）。规则确认：文件前缀 + 导出符号前缀（未来同名词 ViewModel/Action/Host 都必须加 feature 前缀）；只合并“无剩余子包 importer”的包，否则会造 `child→app root` 环。
-  - [ ] P5c-2c UI 组件组：按子包 import 闭包分组合并（backlinks/outline/quickopen/tablepreview/commandpalette/agent/library/naviconpicker 等无子包 importer 的先做；vaulthome→linkpreview、imagedocument→properties 这类要同组或自底向上）。
-  - [ ] P5c-2d 窗口/文档组（含 chrome/shell/sidebar；它们互相引用，必须同组）。
+  - [x] P5c-2c/2d 取消：按 2026-12-10 owner 决策停止扁平化；`chrome/shell/sidebar` 及 22 个 feature 子包保持现状。已完成的 `diagnostics/settings/mermaidpreview` 合并保留，作为“文件前缀+符号前缀”的样板，不再扩大。
   - [x] P5a 首批：`features/sidebar` → `internal/app/sidebar`；`framework/components/chrome` → `internal/app/chrome`；`framework/shell` → `internal/app/shell`。47 文件纯移动（`ad18e6bd`）；`internal/app` 内依赖闭合，无 `internal/app → internal/nativeui` 边；shell 既有 4 个布局基线失败不变。
   - [x] P5b-1 独立 features：`agent/backlinks/commandpalette/library/linkpreview/mermaidpreview/naviconpicker/outline/quickopen/settings/tablepreview/vaulthome` → `internal/app/<name>`；131 文件（`5a8477c0`）。`go list ./internal/app/...` 无 `internal/nativeui` 边。
   - [x] P5b-2a editor 归位：`framework/pageshell` → `internal/ui/pageshell`；`features/editor` 整树 → `internal/editor`（根 + render/textlayout/ime/surface/navigationrail/navigation/feedback/inputadapter/blocks/...）；`blockcaps`/`floattoolbar`/`dragghost`/`linkfmt` → `internal/editor/*`。438 文件（`a7f087b3`）；`internal/editor` 生产代码无 `internal/nativeui` 边（仅 `page_rhythm_test.go` 一条 test-only edge 到 properties，P5b-2b 清）。顺带修 `tools/refactor/move-pkg.sh` 支持 `PKG`/`PKG_test` 双测试包。
   - [x] P5b-2b 依赖 editor 的 features：`properties/search/tabs/dialogs/explorer/imagedocument/imagepreview` → `internal/app/<name>`（包名不变，含 `search/{workspace,findreplace}`、`dialogs/{document,export,files}`、`explorer/filetree` 子包）。7 步 `move-pkg.sh` 纯移动，dry-run 引用 10/12/5/10/8/3/1（合计 49 处、45 文件）；85 文件重命名 + 29 文件改 import，+79/−81 全为 import 路径、`visual-language.md` 路径与一处 `page_rhythm_test.go` fixture。旧路径 0；`go list ./internal/app/...` 生产与测试代码均无 `internal/nativeui` 边，app 内无环。顺带清掉 editor→properties 的 test-only 边：`page_rhythm_test.go` 改用本包 24 DIP 行，不再 import app（properties 自己的 `summary_row_test` 钉行高）。`internal/nativeui/...` 失败集 18→11（迁走 features/tabs 整包及 6 条已失败用例，新增 0）；app+editor 新增 0（tabs 6 条同基线失败随测试移到 app/tabs）。
+  - [ ] P5d WindowSession 聚合（下一步）：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；App 抽走约 30-40 个 feature 字段。
   - [ ] 扁平化 app 根（窗口/标签/侧栏/检查器/框架前缀化）。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一
