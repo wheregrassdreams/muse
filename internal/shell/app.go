@@ -1754,12 +1754,6 @@ func (a *App) openSettings() {
 	}
 }
 
-func (a *App) settingsDialog(c *ui.Context) {
-	if a != nil && a.settingsPanel != nil {
-		a.settingsPanel.RenderDialog(c)
-	}
-}
-
 func (a *App) routePropertyWorkflow(request propertypanel.WorkflowRequest) error {
 	if a == nil {
 		return propertypanel.ErrUnavailable
@@ -1855,13 +1849,6 @@ func (a *App) paletteCatalog() []commandpalette.Command {
 	return commands
 }
 
-func (a *App) closeCommandPalette() {
-	if a != nil && a.commandPalette != nil {
-		a.commandPalette.Close()
-		a.invalidate()
-	}
-}
-
 func (a *App) dispatchCommandPaletteAction(action commandpalette.Action) {
 	if a == nil || a.commandPalette == nil {
 		return
@@ -1917,12 +1904,6 @@ func (a *App) runPaletteCommand(id commandpalette.CommandID) {
 	default:
 		// The host emits Execute only for an ID in its visible candidate list.
 		a.invalidate()
-	}
-}
-
-func (a *App) commandPaletteDialog(c *ui.Context) {
-	if a != nil && a.commandPalette != nil {
-		a.commandPalette.Render(c, a.dispatchCommandPaletteAction)
 	}
 }
 
@@ -2120,25 +2101,6 @@ func (a *App) saveAssistantSettings() error {
 	return a.assistant.SaveSettings()
 }
 
-func (a *App) saveAITools() {
-	if err := a.saveAssistantSettings(); err != nil {
-		a.notice(i18n.CommonSaveFailed(err.Error()))
-	}
-	a.invalidate()
-}
-
-func (a *App) setAIService(magpie bool) {
-	if a == nil || a.assistant == nil {
-		return
-	}
-	current := a.assistant.Settings()
-	updated := a.assistant.SelectProvider(magpie)
-	if updated == current {
-		return
-	}
-	a.invalidate()
-}
-
 func (a *App) insertAIContent(text string) {
 	if a == nil || a.noteEditor() == nil {
 		return
@@ -2163,12 +2125,6 @@ func (a *App) insertAIContentAtStart(text string) {
 	a.noteEditor().FormattingCommands().PrependBlock(text)
 	a.notice(i18n.DocumentInserted())
 	a.invalidate()
-}
-
-func (a *App) fetchAIModels() {
-	if a != nil && a.assistant != nil {
-		a.assistant.FetchModels()
-	}
 }
 
 func assistantMarkdownOptions(app *App, width float32) markdownui.Options {
@@ -2338,12 +2294,6 @@ func (a *App) openImageDocument(path string, record bool) {
 		a.captureNavigationPosition()
 	}
 	_ = a.imageDocument.Open(path, record)
-}
-
-func (a *App) closeImageDocument() {
-	if a.imageDocument != nil {
-		a.imageDocument.Close()
-	}
 }
 
 // imageDocumentOpen reports whether the window being drawn shows a picture.
@@ -2916,12 +2866,6 @@ func (a *App) previewAnchorNote() string {
 	return "pane:" + string(a.focusedPane())
 }
 
-func (a *App) wikiLinkPreviewDialog(c *ui.Context) {
-	if a != nil && a.linkPreview != nil {
-		a.linkPreview.Render(c)
-	}
-}
-
 func (a *App) wikiLinkSuggestions(_ string) []string {
 	suggestions := a.wikiLinkSuggestionDetails("")
 	items := make([]string, len(suggestions))
@@ -2992,12 +2936,6 @@ func (a *App) createWikiLinkNote(target string) (string, error) {
 	return strings.TrimSuffix(filepath.ToSlash(rel), ".md"), nil
 }
 
-func (a *App) clearWikiSuggestionCache() {
-	if a != nil && a.vault != nil {
-		a.vault.ClearWikiSuggestions()
-	}
-}
-
 func (a *App) resolveWikiImageTarget(target string) string {
 	return a.resolveWikiImageTargetFrom(a.documentPath(), target)
 }
@@ -3014,14 +2952,6 @@ func (a *App) resolveVaultImage(src, base, root string) string {
 func (a *App) resolveWikiEmbed(currentPath, target string) (path, source string, ok bool) {
 	embed, ok := a.linkNavigation().ResolveWikiEmbed(a.vault, currentPath, target)
 	return embed.Path, embed.Source, ok
-}
-
-func (a *App) resolveWikiPreviewNote(target string) (linkpreview.NoteTarget, bool) {
-	note, ok := a.linkNavigation().ResolveWikiPreview(a.vault, a.documentPath(), target)
-	if !ok {
-		return linkpreview.NoteTarget{}, false
-	}
-	return linkpreview.NoteTarget{Title: note.Title, Path: note.Path, Source: note.Source, Offset: note.Offset, Root: note.Root}, true
 }
 
 // resolvePreviewAnchor turns a preview's document anchor into the rect it
@@ -3217,12 +3147,6 @@ func (a *App) tablePreviewFont() tablepreviewui.Font {
 		}
 	}
 	return tablepreviewui.Font{Family: family, Size: a.editorBodySize(), LineHeight: a.editorBodyLineHeight()}
-}
-
-func (a *App) closeTablePreview() {
-	if a != nil && a.tablePreview != nil {
-		a.tablePreview.Close()
-	}
 }
 
 func (a *App) tablePreviewOpen() bool {
