@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/events"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 func TestWorkspaceRestoredSubscriptionsAreScopedAndCloseable(t *testing.T) {

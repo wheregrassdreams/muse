@@ -9,11 +9,11 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/app/tabs"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // ---- The tab strip ----

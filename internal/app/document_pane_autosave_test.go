@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 )

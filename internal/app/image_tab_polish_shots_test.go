@@ -14,8 +14,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

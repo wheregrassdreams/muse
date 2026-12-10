@@ -31,9 +31,9 @@ import (
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // initializeWorkbench is the single composition point for feature surfaces.

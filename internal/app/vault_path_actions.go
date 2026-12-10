@@ -10,10 +10,10 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/app/explorer"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/editor/linkfmt"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // copyVaultPath puts a vault file's path on the clipboard, as the document

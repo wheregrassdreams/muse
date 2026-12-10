@@ -15,10 +15,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/app/tabs"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // ---- Card rendering and pixel expectations ----

@@ -77,9 +77,9 @@ import (
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )

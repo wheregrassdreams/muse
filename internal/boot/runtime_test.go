@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/wheregrassdreams/tarn/document"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/events"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 func TestRuntimeCloseClosesOwnedDispatchersIdempotently(t *testing.T) {

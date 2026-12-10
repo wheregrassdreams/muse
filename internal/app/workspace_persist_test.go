@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 )
 
 // workspacePersistTestRepository is a durable workspace store whose writes can

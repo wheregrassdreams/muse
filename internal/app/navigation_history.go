@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 )
 
 // A navigation history entry is a document the window showed, not a tab it

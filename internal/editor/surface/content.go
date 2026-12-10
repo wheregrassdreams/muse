@@ -14,9 +14,9 @@ import (
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/events"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 var (

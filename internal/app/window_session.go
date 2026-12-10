@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	shellui "github.com/wheregrassdreams/tarn/internal/app/shell"
+	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/ui/panes/workspace"
-	"github.com/wheregrassdreams/tarn/internal/workspace"
 )
 
 // windowSession is what a window is looking at. The workspace is shared; a

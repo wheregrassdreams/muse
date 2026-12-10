@@ -3,7 +3,7 @@ package app
 import (
 	"path/filepath"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 
