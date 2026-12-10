@@ -348,7 +348,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
   - [x] P5b-1 独立 features：`agent/backlinks/commandpalette/library/linkpreview/mermaidpreview/naviconpicker/outline/quickopen/settings/tablepreview/vaulthome` → `internal/app/<name>`；131 文件（`5a8477c0`）。`go list ./internal/app/...` 无 `internal/nativeui` 边。
   - [x] P5b-2a editor 归位：`framework/pageshell` → `internal/ui/pageshell`；`features/editor` 整树 → `internal/editor`（根 + render/textlayout/ime/surface/navigationrail/navigation/feedback/inputadapter/blocks/...）；`blockcaps`/`floattoolbar`/`dragghost`/`linkfmt` → `internal/editor/*`。438 文件（`a7f087b3`）；`internal/editor` 生产代码无 `internal/nativeui` 边（仅 `page_rhythm_test.go` 一条 test-only edge 到 properties，P5b-2b 清）。顺带修 `tools/refactor/move-pkg.sh` 支持 `PKG`/`PKG_test` 双测试包。
   - [x] P5b-2b 依赖 editor 的 features：`properties/search/tabs/dialogs/explorer/imagedocument/imagepreview` → `internal/app/<name>`（包名不变，含 `search/{workspace,findreplace}`、`dialogs/{document,export,files}`、`explorer/filetree` 子包）。7 步 `move-pkg.sh` 纯移动，dry-run 引用 10/12/5/10/8/3/1（合计 49 处、45 文件）；85 文件重命名 + 29 文件改 import，+79/−81 全为 import 路径、`visual-language.md` 路径与一处 `page_rhythm_test.go` fixture。旧路径 0；`go list ./internal/app/...` 生产与测试代码均无 `internal/nativeui` 边，app 内无环。顺带清掉 editor→properties 的 test-only 边：`page_rhythm_test.go` 改用本包 24 DIP 行，不再 import app（properties 自己的 `summary_row_test` 钉行高）。`internal/nativeui/...` 失败集 18→11（迁走 features/tabs 整包及 6 条已失败用例，新增 0）；app+editor 新增 0（tabs 6 条同基线失败随测试移到 app/tabs）。
-  - [ ] P5d WindowSession 聚合（下一步）：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；App 抽走约 30-40 个 feature 字段。
+  - [x] P5d-1 primary window session：App 增加 `primary *windowSession`，第一窗口的 history 归它；删除 `navigationHistory` 字段与 `historyFor(nil)` 分叉；`viewing==nil` 仍表示第一窗口（tab/pane 同步留 P5d-2）。6 文件（`28b6a4cb`）；定向 History/Navigation 测试绿，未跑重全量。
+  - [ ] P5d-2 WindowSession 聚合（下一步）：一个 WindowSession 拥有标签/窗格/历史/Place/recents，公开 OpenDocument/Snapshot/Restore/Back-Forward；tabs/panes 退为视图；App 抽走约 30-40 个 feature 字段。
   - [ ] P5e 高内聚大文件试点：`internal/app/backlinks` 的 10 个生产文件合并为 `backlinks.go`（测试保留/合并按可读性），验证“特征完整可读”而非 LOC 下降；通过后再评估 tablepreview/quickopen/outline。
   - [ ] 扁平化 app 根（窗口/标签/侧栏/检查器/框架前缀化）。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
@@ -380,6 +381,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - 子代理只在 `/home/zane/Workspace/code/projects/muse-reorg-tarn` 内工作；不 commit（主会话验证后提交）、不 push。
 - 所有批量改动必须用 tools/refactor 脚本或 gopls，不手工逐文件改。
 - 每阶段以"构建绿 + 测试绿"为完成标准；UI 观感变化需截图对比。
+- **测试强度（2026-12-11）**：默认只跑 `go build ./...` + `go vet ./...` + 目标包/定向 `-run`；全量 `./...` / `./internal/app/...` 等密集测试由 owner 指定时机，禁止多个代理并发跑全量（曾导致内存/磁盘打爆，磁盘一度 96%）。e2e 11 条属轻量，可按需跑。
 - 提效代理产出：tools/refactor/{README.md, move-pkg.sh, rename-module.sh, rename-ident.sh}，附测量报告。
 
 ## 风险
