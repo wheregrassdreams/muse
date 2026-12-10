@@ -357,6 +357,8 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
   - [x] P5h 横向滚轮手势收拢：`ui/scroll.HorizontalWheelTarget(ev, state)` 统一输入判定/DX→DY 回退/clamp；`ui/markdown.scrollFence` 与 `app/tabs.scrollStrip` 只保留各自 edge 策略（fence 穿透、strip 消费）。4 文件（`d7eb4cd6`）；build/vet、scroll 测试绿；markdown 仅既有 1 条基线失败。
   - [x] P5i App 装配共用：`applyDependencies(deps, replace)` 收敛 New/Set 两条路径的 21 个简单端口 + Workspace/Places 分支；New 仍做默认初始化/host 构造，Set 保留 NavIcons/缩略图 side effect。`app.go` 1 文件（`afbb702b`）；build/vet、定向测试绿。179 字段与 SetDependencies 删除仍是后续。
   - [x] P5j 死代码清理：`internal/editor/session`（零引用，108 行）删除；`Dependencies.AssistantProvider/AssistantStream`、`boot.Runtime` 同名字段与构造、`cmd` 填充、无人构造的 `appAssistantModelProvider` 删除。5 文件（`b7c7297d`）；build/vet、agent/platform 定向测试绿。
+  - [x] P5k 属性 kind 收拢：删除 `properties.FieldKind` 与 6 个常量，`Field.Kind`/`AddDraft.Kind` 直接用 `document.PropertyKind`；`KindSelect` 不再折叠为 Text（UI 仍文本编辑），`appPropertyValueKind` 改接 document kind。7 文件（`7099b5c8`）；build/vet、properties 测试绿。
+  - [x] P5l moon 远程测试入口：`tools/test-remote.sh`（本地 vendor + rsync 工作树 → moon，远程离线 `-mod=vendor`；默认 `go build`，透传 go test，`--heavy` 跑 app/editor/ui）。实测默认 build 端到端 7s；moon 为 M1/8GB，heavy 建议 `REMOTE_P=4` 单跑。`68d26c61`。
   - [ ] 扁平化 app 根（窗口/标签/侧栏/检查器/框架前缀化）。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一

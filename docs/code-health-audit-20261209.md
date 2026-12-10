@@ -50,11 +50,11 @@
 - 收口：以 `render.InlineStyle` 为唯一值；`istyle` embed + 扩展字段，或唯一 `toRender/fromRender` + 全字段 round-trip 测试。
 - 收益/风险：删约 50 行；加字段 5 处→2 处；低风险。
 
-### 8. 属性 kind 三套平行枚举，`KindSelect` 被静默折叠
+### 8. 属性 kind 三套平行枚举，`KindSelect` 被静默折叠（已修）
 - 位置：`document/types/property.go:11`（7 值含 Select）、`metadata_editor.go:22`（6 值）、`features/properties/view.go:21`（6 值无 Select）；映射 `projection.go:229`、`app.go:1931`。
 - 已漂移：`fieldKind` 对 `KindSelect` 落到 Text，select 属性被当文本框；新增 `Relation` 要改 3 枚举 + 2 switch + 控件。
 - 收口：UI 直接用 `document.PropertyKind`；删/alias `FieldKind`、`PropertyValueKind`；properties 只留一个 `controlFor(kind)`。
-- 收益/风险：删约 45 行；加 kind 6 处→2 处；修 select 编辑；低-中风险。
+- 已修（`7099b5c8`）：删 `properties.FieldKind`/6 常量，UI 直接用 `document.PropertyKind`；`KindSelect` 不再折叠（UI 本轮仍文本编辑，投影保留 kind）；`appPropertyValueKind` 改接 document kind。`PropertyValueKind` 仍作为写 frontmatter 的独立契约。
 
 ### 9. 表格列宽 fit 两套，溢出保证不同
 - 位置：`framework/markdown/metrics.go:211` + `markdown/view.go:672`；`features/tablepreview/layout.go:160`。
