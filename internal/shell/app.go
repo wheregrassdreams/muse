@@ -36,12 +36,12 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/config"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	inlineui "github.com/wheregrassdreams/tarn/internal/editor/blocks/inline"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/events"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
 	backlinksui "github.com/wheregrassdreams/tarn/internal/shell/features/backlinks"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
@@ -91,25 +91,25 @@ type App struct {
 	assistantSettingsLocation string
 	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
-	documents                  documentPorts
-	agentState agentState
-	vaultSearchReconciler      applicationvault.SearchReconciler
-	newVaultIndex              applicationvault.IndexFactory
-	newVaultCatalog            applicationvault.CatalogFactory
+	documents             documentPorts
+	agentState            agentState
+	vaultSearchReconciler applicationvault.SearchReconciler
+	newVaultIndex         applicationvault.IndexFactory
+	newVaultCatalog       applicationvault.CatalogFactory
 	// noteProps caches the reconcile backend; it depends only on the
 	// fileOperations port and the session registry, both app-lifetime.
-	openExternal        func(string) error
-	workspaceEvents     *events.Dispatcher[workspace.WorkspaceRestored]
-	workspaceRestorer   *workspace.Restorer
-	dialogs dialogState
-	pendingLinks        bool
-	pendingWiki         string
-	indexedPath         string
-	indexedOffset       int
-	windowing windowState
-	workspace workspaceState
-	storage storageState
-	features featureHosts
+	openExternal      func(string) error
+	workspaceEvents   *events.Dispatcher[workspace.WorkspaceRestored]
+	workspaceRestorer *workspace.Restorer
+	dialogs           dialogState
+	pendingLinks      bool
+	pendingWiki       string
+	indexedPath       string
+	indexedOffset     int
+	windowing         windowState
+	workspace         workspaceState
+	storage           storageState
+	features          featureHosts
 	// primary is the first window's session. It owns the state only the first
 	// window has (its history today), so a window's state never lives in two
 	// places. viewing stays nil for the first window: it follows the shared
@@ -176,8 +176,8 @@ type App struct {
 	// mainMu 在 headless 下把 onMain 和渲染帧串起来：没有窗口事件循环
 	// 时 onMain 就地执行，后台 Agent 会与测试的帧同时改编辑器和 AI
 	// 状态；有窗口时 onMain 本来就在帧的线程上，锁空转。
-	mainMu           sync.Mutex
-	root             string
+	mainMu sync.Mutex
+	root   string
 
 	// The active note pane is the sole owner of document identity, source,
 	// line-ending policy, selection, and persistence state.
@@ -331,17 +331,17 @@ func NewWithDependencies(deps Dependencies) *App {
 			panelW:       156,
 			themeApplied: -1,
 		},
-		home:             homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
-		library:          libraryState{activeCollection: library.IDRecent},
-		previewDocs:      make(map[string]*mdoc.Doc),
-		pendingRestores:  make(map[workspace.PaneID]historyRestore),
-		features:         featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewHost(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
-		storage:          storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
-		workspace:        workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
-		windowing:        windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
-		documents:        documentPorts{},
-		dialogs:          dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
-		surfaces:         surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
+		home:            homeState{visible: true, cards: make(map[homeCardKey]vaulthome.Card)},
+		library:         libraryState{activeCollection: library.IDRecent},
+		previewDocs:     make(map[string]*mdoc.Doc),
+		pendingRestores: make(map[workspace.PaneID]historyRestore),
+		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewHost(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
+		storage:         storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
+		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
+		windowing:       windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
+		documents:       documentPorts{},
+		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
+		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 	}
 	a.applyDependencies(deps, true)
 	// The document facade owns the read-side use cases; App localizes the
@@ -2582,7 +2582,9 @@ func (a *App) linkNavigation() *applicationvault.LinkNavigation {
 
 func (a *App) linkPreviewPorts() linkpreview.Ports {
 	return linkpreview.Ports{
-		Suppressed: func() bool { return a.imagePreviewOpen() || a.tablePreviewOpen() || a.features.workspaceSearch.IsOpen() },
+		Suppressed: func() bool {
+			return a.imagePreviewOpen() || a.tablePreviewOpen() || a.features.workspaceSearch.IsOpen()
+		},
 		ResolveImage: func(target string) (string, bool) {
 			return a.linkNavigation().ResolveWikiImage(a.workspace.vault, a.documentPath(), target)
 		},
@@ -2967,19 +2969,16 @@ func (a *App) persistWorkspace(state workspace.State) {
 	}
 }
 
-
 type statusLine struct {
 	text string
 	at   time.Time
 	busy bool
 }
 
-
 type cursorState struct {
 	hidden bool
 	until  time.Time
 }
-
 
 type renameState struct {
 	display     *typeDisplay
@@ -2991,7 +2990,6 @@ type renameState struct {
 	recoverSeam func()
 }
 
-
 type agentState struct {
 	mutations    *applicationagent.WorkspaceMutationService
 	events       *events.Dispatcher[applicationagent.WorkspaceMutation]
@@ -3000,21 +2998,19 @@ type agentState struct {
 	newWorkspace func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
 }
 
-
 type surfaceState struct {
-	imagePreview  imagepreviewui.Host
-	tablePreview  tablepreviewui.Host
-	imageDocument *imagepageui.Controller
-	imagePanes    map[workspace.PaneID]*paneImage
-	mediaSizes    sync.Map
-	quickOpen     *quickopenui.Controller
-	mermaidHandle hostingui.Handle
+	imagePreview    imagepreviewui.Host
+	tablePreview    tablepreviewui.Host
+	imageDocument   *imagepageui.Controller
+	imagePanes      map[workspace.PaneID]*paneImage
+	mediaSizes      sync.Map
+	quickOpen       *quickopenui.Controller
+	mermaidHandle   hostingui.Handle
 	backlinksHandle hostingui.Handle
-	linkPreview   linkpreview.Host
-	navIconPicker *naviconpicker.Host
-	navIconAnchor ui.Element
+	linkPreview     linkpreview.Host
+	navIconPicker   *naviconpicker.Host
+	navIconAnchor   ui.Element
 }
-
 
 type dialogState struct {
 	documentDialogs *documentdialogs.Handle
@@ -3025,46 +3021,42 @@ type dialogState struct {
 	fileDialogs     *filedialogs.Host
 }
 
-
 type windowState struct {
-	win           *mygo.Window
-	primary       *windowSession
-	sessions      []*windowSession
-	viewing       *windowSession
-	focused       *windowSession
-	openWindow    func(*windowSession) *mygo.Window
+	win            *mygo.Window
+	primary        *windowSession
+	sessions       []*windowSession
+	viewing        *windowSession
+	focused        *windowSession
+	openWindow     func(*windowSession) *mygo.Window
 	openToolWindow func(func(*ui.Context), string, int, int, func()) *mygo.Window
-	windows       *hostingui.Manager
+	windows        *hostingui.Manager
 }
-
 
 type workspaceState struct {
-	vault              *applicationvault.Session
-	vaultSnapshot      applicationvault.Snapshot
-	session            *workspace.Session
-	windowService      *applicationwindow.Service
-	host               *workspaceui.Host
-	workbench          *shellui.WorkbenchHost
-	lifecycle          *shellui.WorkspaceLifecycle
-	state              workspace.State
-	activePane         workspace.PaneID
-	paneDocuments      map[workspace.PaneID]*paneDocument
+	vault         *applicationvault.Session
+	vaultSnapshot applicationvault.Snapshot
+	session       *workspace.Session
+	windowService *applicationwindow.Service
+	host          *workspaceui.Host
+	workbench     *shellui.WorkbenchHost
+	lifecycle     *shellui.WorkspaceLifecycle
+	state         workspace.State
+	activePane    workspace.PaneID
+	paneDocuments map[workspace.PaneID]*paneDocument
 }
-
 
 type storageState struct {
-	config         config.Repository
-	fileOperations vaultfiles.FileOperationPort
-	noteProps      *vaultfiles.NoteProperties
-	imageCache     images.CacheStore
-	imageFiles     images.LocalFiles
-	thumbnailCache thumbnail.CacheStore
-	thumbnails     *thumbnail.Store
-	temporaryImages document.TemporaryImageStore
-	recents        *workspace.RecentItems
+	config           config.Repository
+	fileOperations   vaultfiles.FileOperationPort
+	noteProps        *vaultfiles.NoteProperties
+	imageCache       images.CacheStore
+	imageFiles       images.LocalFiles
+	thumbnailCache   thumbnail.CacheStore
+	thumbnails       *thumbnail.Store
+	temporaryImages  document.TemporaryImageStore
+	recents          *workspace.RecentItems
 	directoryCatalog *vaultfiles.DirectoryCatalog
 }
-
 
 type featureHosts struct {
 	workspaceSearch *searchui.Host

@@ -9,8 +9,8 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/core/workspace"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"

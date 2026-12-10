@@ -455,7 +455,9 @@ func TestCleanExternalEditReloadsAndIndexFindsIt(t *testing.T) {
 	if _, err := a.workspace.vault.Query("UNIQUE123", false, a.documentPath(), a.diskSource()); err != nil {
 		t.Fatal(err)
 	}
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1
+	})
 	if len(a.workspace.vaultSnapshot.Search.Hits) != 1 {
 		t.Fatal("index did not refresh")
 	}
@@ -556,12 +558,16 @@ func TestIndexedWorkspaceSearchAndAliasNavigation(t *testing.T) {
 		t.Fatalf("switch to literal mode: %v", err)
 	}
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool {
+		return a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1
+	})
 	if err := tt.Click("全文"); err != nil {
 		t.Fatalf("switch to full-text mode: %v", err)
 	}
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Literal && len(a.workspace.vaultSnapshot.Search.Hits) == 1
+	})
 	runtimeShot(t, tt, "vault-search-modal")
 	hit := a.workspace.vaultSnapshot.Search.Hits[0]
 	commands := a.noteEditor()
@@ -598,7 +604,9 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 	a.openWorkspaceSearch()
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1
+	})
 	if got := a.workspace.vaultSnapshot.Search.Hits[0].Path; got != "Projects/Atlas/Overview.md" {
 		t.Fatalf("deep note search result path = %q", got)
 	}
@@ -617,10 +625,14 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 	})
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 1
+	})
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchunique"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0
+	})
 
 	if err := os.Remove(nested); err != nil {
 		t.Fatal(err)
@@ -631,7 +643,9 @@ func TestWorkspaceSearchCoversNestedNotesAndTracksUpdatesAndDeletion(t *testing.
 	})
 	a.features.workspaceSearch.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "vaultfixturedeepsearchupdated"})
 	refreshVaultSearchForTest(t, a, tt)
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.Search.Busy && len(a.workspace.vaultSnapshot.Search.Hits) == 0
+	})
 }
 
 func TestHistoryRestoreDoesNotOverwriteOriginal(t *testing.T) {

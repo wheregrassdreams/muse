@@ -225,7 +225,9 @@ func TestBacklinkListDisplaysAndNavigatesToNestedSource(t *testing.T) {
 		return len(got) == 1 && got[0].Source == "Projects/Atlas/Source.md"
 	})
 	a.openLinks()
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.LinksBusy && len(a.workspace.vaultSnapshot.Incoming) == 1 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.LinksBusy && len(a.workspace.vaultSnapshot.Incoming) == 1
+	})
 	// A source row reads as the note's name with its folder beside it.
 	if !tt.HasText("Source.md") || !tt.HasText("Projects/Atlas") {
 		t.Fatalf("backlink source is not visible in the backlinks dialog: %q", tt.Texts())

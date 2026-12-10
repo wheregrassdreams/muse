@@ -14,10 +14,10 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/internal/config"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
 	"github.com/wheregrassdreams/tarn/internal/markdown/images"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"
 	dialogsui "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/export"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"

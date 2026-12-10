@@ -224,7 +224,9 @@ func TestSelfReferenceIsListedInTheLinksSheetButDoesNotBlockDeletion(t *testing.
 	tt.Frame()
 
 	a.openLinks()
-	waitDocument(t, tt, func() bool { return !a.workspace.vaultSnapshot.LinksBusy && len(a.workspace.vaultSnapshot.Incoming) > 0 })
+	waitDocument(t, tt, func() bool {
+		return !a.workspace.vaultSnapshot.LinksBusy && len(a.workspace.vaultSnapshot.Incoming) > 0
+	})
 	incoming := a.workspace.vault.BacklinkSources("Self.md")
 	if len(incoming) != 1 || incoming[0].Source != "Self.md" || incoming[0].Count != 2 {
 		t.Fatalf("self-reference incoming rows = %+v, want one Self.md row with both links", incoming)

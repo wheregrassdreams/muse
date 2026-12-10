@@ -23,7 +23,7 @@ import (
 
 	"github.com/wheregrassdreams/tarn/document"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	findreplaceui "github.com/wheregrassdreams/tarn/internal/shell/features/search/findreplace"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/platform"

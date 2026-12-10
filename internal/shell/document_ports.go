@@ -3,9 +3,9 @@ package shell
 import (
 	"github.com/wheregrassdreams/tarn/document"
 	applicationdocuments "github.com/wheregrassdreams/tarn/internal/application/documents"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/events"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 )
 
 // documentPorts owns the document capability seam: the repositories a pane

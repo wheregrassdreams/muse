@@ -14,8 +14,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/i18n"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/commandpalette"
 )
 

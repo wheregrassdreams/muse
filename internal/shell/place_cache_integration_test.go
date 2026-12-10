@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

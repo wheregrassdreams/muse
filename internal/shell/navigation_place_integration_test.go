@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 )
 
 func TestHistoryRestoresSelectionNotCollapsed(t *testing.T) {

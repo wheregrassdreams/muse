@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	noteeditor "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
 )
 

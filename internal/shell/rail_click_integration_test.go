@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	editorui "github.com/wheregrassdreams/tarn/internal/editor/surface"
+	editorui "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 )
 
 // railClickDoc is a note with enough headings and body to show the rail.
