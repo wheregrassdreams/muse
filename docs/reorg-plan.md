@@ -355,6 +355,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
   - [x] P5f 预览命名统一：`imagedocument` → `imagepage`（`--pkgname imagepage`）；`mermaidpreview` 从 app 根恢复为 `internal/app/mermaidpreview`（`Content`/`NewContent`）；`tablepreview`/`imagepreview` 保持；`viewer` 只留给通用查看器。16 文件（`1076e964`）；build/vet、4 个 preview 包测试、e2e 11/11 绿。
   - [x] P5g 分散实现收拢：文档对话框 4 bool → `modalKind`（互斥、Open 清前值、Render switch）；标签 More 菜单三处 ID 字符串 → `tabMenuAction` + 一张表（渲染/过滤/dispatch 同源）。7 文件（`1d7d1547`）；build/vet、dialogs 包测试绿；tabs 仅既有 6 条基线失败。
   - [x] P5h 横向滚轮手势收拢：`ui/scroll.HorizontalWheelTarget(ev, state)` 统一输入判定/DX→DY 回退/clamp；`ui/markdown.scrollFence` 与 `app/tabs.scrollStrip` 只保留各自 edge 策略（fence 穿透、strip 消费）。4 文件（`d7eb4cd6`）；build/vet、scroll 测试绿；markdown 仅既有 1 条基线失败。
+  - [x] P5i App 装配共用：`applyDependencies(deps, replace)` 收敛 New/Set 两条路径的 21 个简单端口 + Workspace/Places 分支；New 仍做默认初始化/host 构造，Set 保留 NavIcons/缩略图 side effect。`app.go` 1 文件（`afbb702b`）；build/vet、定向测试绿。179 字段与 SetDependencies 删除仍是后续。
   - [ ] 扁平化 app 根（窗口/标签/侧栏/检查器/框架前缀化）。
 - [ ] 合并重复实现（决策 10 的 UI 部分）：控件组 widgets 落地，键盘循环/行/scrim/定位/停留各剩一套
 - [ ] editor：并包为决策 13 结构；切 Editor 197 字段为子系统结构；统一手势（7 状态机）与命中测试（16 个 *At）；命令 6 路径归一

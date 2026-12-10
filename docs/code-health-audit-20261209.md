@@ -70,7 +70,7 @@
 
 ## P3：观察 / 大改前先拆小步
 
-### 11. App 179 字段 + 两条装配路径
+### 11. App 179 字段 + 两条装配路径（部分修复：装配共用）
 - `app.go:95`（179 字段）、`:436 NewWithDependencies`（317 行）、`:1608 SetDependencies`（84 行，13 个测试文件调用，生产零调用）；测试覆盖“先 New 再 Set”，生产走另一条，可能各自绿。
 - 收口：`applyDependencies(deps, replace)` 共用；构造器拆 `coreFields/featureHosts/portAdapters`；最终删或只调共用函数。不要一次搬 179 字段。
 
@@ -89,6 +89,9 @@
 ### 15. 渲染链 10–13 个位置参数，相邻 bool 可静默换序
 - `tabs/view.go:910 stripPills`（13 参）、`:1132 tabView`（11 参 3 bool）、`sidebar/view.go:1195 renderTreeRuns`（11）、`linkpreview/overlay.go:243`（12）、`table/selection_ui.go:113`（12）、`vaulthome/view.go:358 gridView`（10）。
 - 收口：每条链一个 view struct（`tabPillView/treeRowView/gridView`），字段命名 + 一次填充；保持纯函数。
+
+### 16. `AssistantProvider` / `AssistantStream` 是 dead dependency
+- `Dependencies` 仍暴露这两个字段，`internal/app` 内无消费者；只有 `internal/boot/runtime.go` 与 `cmd/tarn/main.go` 填充。属于装配面死字段，建议随 #11 一起删或接上真实消费者。
 
 ## 最像面条代码的 5 个函数
 
