@@ -88,9 +88,9 @@ var openDialog = mygo.Dialog.Open
 
 // App is the window's state: everything the view reads and the actions write.
 type App struct {
-	configRepository           config.Repository
-	assistantSettingsLocation  string
-	newWatcher                 func(root string) (applicationvault.WatcherPort, error)
+	configRepository          config.Repository
+	assistantSettingsLocation string
+	newWatcher                func(root string) (applicationvault.WatcherPort, error)
 	// documents owns the document ports, application service and dispatcher.
 	documents                  documentPorts
 	agentWorkspaceMutations    *applicationagent.WorkspaceMutationService
@@ -416,7 +416,8 @@ func NewWithDependencies(deps Dependencies) *App {
 		workspaceSearch:  searchui.NewHost(nil),
 		commandPalette:   commandpalette.NewHost(),
 		activeLinkIndex:  &applicationvault.ActiveLinkIndex{},
-		documents:        documentdialogs.NewHandle(),
+		documents:        documentPorts{},
+		documentDialogs:  documentdialogs.NewHandle(),
 		paneDocuments:    make(map[workspace.PaneID]*paneDocument),
 		imagePanes:       make(map[workspace.PaneID]*paneImage),
 	}

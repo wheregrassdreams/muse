@@ -13,12 +13,12 @@ import (
 // dispatcher and save actions its lifecycle rebuilds. Grouping it keeps the
 // ports one workflow depends on together.
 type documentPorts struct {
-	repository  document.Repository
-	recovery    document.RecoveryRepository
-	history     document.HistoryRepository
-	service     *applicationdocuments.Service
+	repository   document.Repository
+	recovery     document.RecoveryRepository
+	history      document.HistoryRepository
+	service      *applicationdocuments.Service
 	exportWriter exporter.Writer
-	metadata    document.MetadataReader
-	events      *events.Dispatcher[document.DocumentSaved]
-	save        *noteeditor.SaveActions
+	metadata     document.MetadataReader
+	events       *events.Dispatcher[document.DocumentSaved]
+	save         *noteeditor.SaveActions
 }
