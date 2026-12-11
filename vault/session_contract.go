@@ -143,6 +143,15 @@ const (
 
 // Result carries the query token even for non-query updates. Consumers must
 // discard QueryCompleted values whose token is no longer current.
+// QueryRequest is one vault search request. ActivePath/ActiveSource let the
+// query rank the open document without the caller repeating its state.
+type QueryRequest struct {
+	Text         string
+	Literal      bool
+	ActivePath   string
+	ActiveSource string
+}
+
 type Result struct {
 	Kind     ResultKind
 	Token    uint64

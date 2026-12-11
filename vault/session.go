@@ -189,7 +189,8 @@ func (s *VaultSession) markReady() {
 // Query starts a latest-wins search. The active editor source is parsed as a
 // query overlay and never persisted into the durable search index. A blank
 // query clears results immediately. The returned token identifies this query.
-func (s *VaultSession) Query(query string, literal bool, activePath, activeSource string) (uint64, error) {
+func (s *VaultSession) Query(request QueryRequest) (uint64, error) {
+	query, literal, activePath, activeSource := request.Text, request.Literal, request.ActivePath, request.ActiveSource
 	if s == nil {
 		return 0, ErrSessionClosed
 	}
@@ -235,7 +236,7 @@ func (s *VaultSession) Query(query string, literal bool, activePath, activeSourc
 	s.queryCancel = cancel
 	s.mu.Unlock()
 
-	request := queryRequest{token: token, query: query, literal: literal, path: activePath, source: activeSource, ctx: ctx, cancel: cancel}
+	job := queryRequest{token: token, query: query, literal: literal, path: activePath, source: activeSource, ctx: ctx, cancel: cancel}
 	select {
 	case <-s.ctx.Done():
 		cancel()
@@ -243,14 +244,14 @@ func (s *VaultSession) Query(query string, literal bool, activePath, activeSourc
 	default:
 	}
 	select {
-	case s.queryJobs <- request:
+	case s.queryJobs <- job:
 	default:
 		select {
 		case <-s.queryJobs:
 		default:
 		}
 		select {
-		case s.queryJobs <- request:
+		case s.queryJobs <- job:
 		default:
 			cancel()
 		}

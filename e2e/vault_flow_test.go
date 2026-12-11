@@ -127,7 +127,7 @@ func TestVaultSessionFlow(t *testing.T) {
 		t.Fatalf("Paths() = %v, want notes/alpha.md", session.Paths())
 	}
 
-	token, err := session.Query("needle", true, "", "")
+	token, err := session.Query(appvault.QueryRequest{Text: "needle", Literal: true, ActivePath: "", ActiveSource: ""})
 	if err != nil {
 		t.Fatal(err)
 	}

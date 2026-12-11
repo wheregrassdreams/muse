@@ -30,7 +30,7 @@ func (p VaultSearchPort) Query(input applicationsearch.QueryInput) (uint64, erro
 	if p.Session == nil {
 		return 0, applicationvault.ErrSessionClosed
 	}
-	return p.Session.Query(input.Text, input.Literal, input.ActivePath, input.ActiveSource)
+	return p.Session.Query(applicationvault.QueryRequest{Text: input.Text, Literal: input.Literal, ActivePath: input.ActivePath, ActiveSource: input.ActiveSource})
 }
 
 func (p VaultSearchPort) ResolveHitPath(path string) (string, error) {

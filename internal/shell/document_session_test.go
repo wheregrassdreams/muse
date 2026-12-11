@@ -452,7 +452,7 @@ func TestCleanExternalEditReloadsAndIndexFindsIt(t *testing.T) {
 	if a.noteEditor().Snapshot().Dirty {
 		t.Fatal("external reload marked dirty")
 	}
-	if _, err := a.workspace.vault.Query("UNIQUE123", false, a.documentPath(), a.diskSource()); err != nil {
+	if _, err := a.workspace.vault.Query(applicationvault.QueryRequest{Text: "UNIQUE123", Literal: false, ActivePath: a.documentPath(), ActiveSource: a.diskSource()}); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {
@@ -527,7 +527,7 @@ func refreshVaultSearchForTest(t *testing.T, a *App, tt *ui.Tester) {
 		t.Fatal("vault search is unavailable")
 	}
 	query, literal := a.features.workspaceSearch.Query(), a.features.workspaceSearch.Mode() == searchui.Literal
-	if _, err := a.workspace.vault.Query(query, literal, a.documentPath(), a.documentSource()); err != nil {
+	if _, err := a.workspace.vault.Query(applicationvault.QueryRequest{Text: query, Literal: literal, ActivePath: a.documentPath(), ActiveSource: a.documentSource()}); err != nil {
 		t.Fatal(err)
 	}
 	waitDocument(t, tt, func() bool {

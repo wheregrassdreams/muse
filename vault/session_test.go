@@ -186,7 +186,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 		t.Fatal("appvault.Snapshot exposed mutable link storage")
 	}
 
-	token, err := session.Query("unique-needle", false, filepath.Join(root, "A.md"), "# Alpha\n\nunique-needle [[B]]")
+	token, err := session.Query(appvault.QueryRequest{Text: "unique-needle", Literal: false, ActivePath: filepath.Join(root, "A.md"), ActiveSource: "# Alpha\n\nunique-needle [[B]]"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	}
 	watcher.events <- vaultwatch.Event{Path: filepath.Join(root, "nested"), Kind: vaultwatch.Removed, Deleted: true}
 	waitFilesRefreshed(t, session, "nested")
-	removed, err := session.Query("child-only-token", false, "", "")
+	removed, err := session.Query(appvault.QueryRequest{Text: "child-only-token", Literal: false, ActivePath: "", ActiveSource: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	if watcher.closeCount() != 1 {
 		t.Fatalf("watcher closed %d times", watcher.closeCount())
 	}
-	if _, err := session.Query("after-close", false, "", ""); !errors.Is(err, appvault.ErrSessionClosed) {
+	if _, err := session.Query(appvault.QueryRequest{Text: "after-close", Literal: false, ActivePath: "", ActiveSource: ""}); !errors.Is(err, appvault.ErrSessionClosed) {
 		t.Fatalf("query after close error = %v", err)
 	}
 	if err := session.CloseLinks(); !errors.Is(err, appvault.ErrSessionClosed) {
@@ -322,7 +322,7 @@ func TestSessionQueryCapsAndOrdersMatchingNotes(t *testing.T) {
 	t.Cleanup(func() { _ = session.Close() })
 	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 
-	token, err := session.Query("latestqueueprobe", true, "", "")
+	token, err := session.Query(appvault.QueryRequest{Text: "latestqueueprobe", Literal: true, ActivePath: "", ActiveSource: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,11 +377,11 @@ func TestSessionQueryTokensAndLatestResultChannel(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = session.Close() })
 	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
-	first, err := session.Query("alpha", false, "", "")
+	first, err := session.Query(appvault.QueryRequest{Text: "alpha", Literal: false, ActivePath: "", ActiveSource: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := session.Query("gamma", true, "", "")
+	second, err := session.Query(appvault.QueryRequest{Text: "gamma", Literal: true, ActivePath: "", ActiveSource: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
