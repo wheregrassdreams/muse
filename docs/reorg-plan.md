@@ -395,13 +395,16 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] docs/architecture.md 重写对齐新结构
 - [ ] 验收：脚本 0 失败
 
-### P7 API 契约收尾（2026-12-11）
+### P7 API 契约收尾（2026-12-11，完成）
 - [x] `vault.Lookup(path) (Document, LookupStatus)`：`LookupReady/NotReady/Missing`；`Document` 保留兼容包装（`7c37ec51`）。
-- [x] `search.DocID` + `DocumentIDForPath`，`Hit.ID`；`Doc/Hit.Revision` 仍 string（`e1293233`）。
-- [x] `exporter.Request{Source,Path,...}`，`Format.Extension() (string,bool)`（`8c5943cf`）。
+- [x] `search.DocID` + `DocumentIDForPath`，`Hit.ID`；`Doc/Hit.Revision` 改 `document.Revision`（`7988ed80`）。
+- [x] `exporter.Request{Source,Path}`、`Format.Extension() (string,bool)`、`Service{PDF}`（`8c5943cf`、`df3968e9`）。
 - [x] `fields.Match` 去掉 `metadata.Clone()`（`90baf8f0`）。
-- [ ] `Doc/Hit.Revision` 改 `document.Revision`（需后端/ manifest 转换）。
-- [ ] platform 三条重边外移、RuntimeOptions、typed errors、其余签名收口。
+- [x] `vault.Document.Links` 删除（`a28258e5`）；`ProjectProperties` 迁回 properties（`a3570ffd`）。
+- [x] `boot.RuntimeOptions` + `Runtime.DesktopDeps()`（`fc0e8308`、`33bf4e43`）；`QueryRequest`/`Result` 去重（`94e9c0ed`、`af05dff2`）。
+- [x] platform 三条重边外移：imagefiles/agentio/searchstore+atomicfile（`776d7e64`、`fcc3d7b3`、`b8e3e81f`）；根包不再 import search/images/agent/i18n。
+- [x] frontmatter 错误加 `ErrorCode`（`39965287`）；公共包 internal 依赖已清零（events/i18n/cache/images 公共化）。
+- 说明：Runtime 仍保留扁平字段（`DesktopDeps` 是唯一装配投影）；`files` 端口已随 `vault/files` 公共化，不再由 platform 构造绑定 internal。
 
 ## 长轨（P6 之后，独立渐进，不阻塞重组）
 - **编辑器收敛（决策 19）**：按块推进——选区 → 命令注册表 → 表格 → vim——每收敛一块，UI 删一块对应实现，测试绿了才合；终态 UI 侧只剩视口/块视图/输入翻译/手势/反馈，5 套选区→1、6 条命令→1、12 个 revision 计数器→引擎唯一修订号
