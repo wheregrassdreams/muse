@@ -441,6 +441,15 @@ var vimTextOperations = map[string]input.Operation{
 	textvim.IntentRevealCaret:      {Kind: input.OperationRevealCaret},
 }
 
+// vimPasteIntents says whether a paste lands before the target. Block and
+// table registers share the same host action.
+var vimPasteIntents = map[string]bool{
+	textvim.IntentPasteBlockBefore: true,
+	textvim.IntentPasteBlockAfter:  false,
+	textvim.IntentPasteTableBefore: true,
+	textvim.IntentPasteTableAfter:  false,
+}
+
 // dispatchTextVimIntent resolves an engine intent against MyGo's document
 // geometry and platform state. Text edits and ordinary source motions execute
 // in the independent text session; visual line geometry and non-text objects
@@ -472,6 +481,10 @@ func (e *Editor) dispatchTextVimIntent(key string, intent textengine.Intent) {
 	}
 	if op, ok := vimTextOperations[intent.Name]; ok {
 		e.ApplyOperation(op)
+		return
+	}
+	if before, ok := vimPasteIntents[intent.Name]; ok {
+		e.putRegister(before, max(1, intent.Count))
 		return
 	}
 	switch intent.Name {
@@ -572,14 +585,6 @@ func (e *Editor) dispatchTextVimIntent(key string, intent textengine.Intent) {
 		e.setSessionAnchor(e.Caret())
 		e.modalSetMode(helix.ModeInsert)
 		e.breakCoalescing()
-		return
-	case textvim.IntentPasteBlockBefore, textvim.IntentPasteBlockAfter:
-		before := intent.Name == textvim.IntentPasteBlockBefore
-		e.putRegister(before, max(1, intent.Count))
-		return
-	case textvim.IntentPasteTableBefore, textvim.IntentPasteTableAfter:
-		before := intent.Name == textvim.IntentPasteTableBefore
-		e.putRegister(before, max(1, intent.Count))
 		return
 	}
 	if intent.Name == "vim.move-caret" || intent.Name == "vim.find" {

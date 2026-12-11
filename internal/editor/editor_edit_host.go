@@ -369,6 +369,18 @@ func (e *Editor) deleteMixedCellSelection() bool {
 		}
 		top, left, bottom, right := tableRegionBounds(region)
 		lines := e.tableLines(t)
+		// planTable runs one controller command against a captured transaction
+		// and folds its edits into this mixed selection's single undo step.
+		planTable := func(run func(*tablePlanHost) error) bool {
+			host := &tablePlanHost{view: documentViewForTable(e, t), selection: e.Session.Selection()}
+			if err := run(host); err != nil || !host.ok {
+				return false
+			}
+			for _, edit := range host.applied.Edits {
+				edits = append(edits, sourceEdit{from: edit.Range.Start, to: edit.Range.End, text: edit.Text})
+			}
+			return true
+		}
 		if s.axis == tableWhole {
 			z := blockEnd(e.Source(), t)
 			edits = append(edits, sourceEdit{from: t.lineStart, to: z})
@@ -390,24 +402,22 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			if s.firstIndex() < 0 || s.lastIndex() >= t.tab.cols() || t.tab.cols() <= s.lastIndex()-s.firstIndex()+1 {
 				return false
 			}
-			host := &tablePlanHost{view: documentViewForTable(e, t), selection: e.Session.Selection()}
-			if _, _, err := e.tableController.DeleteColumns(host, t.lineStart, s.firstIndex(), s.lastIndex(), false); err != nil || !host.ok {
+			if !planTable(func(host *tablePlanHost) error {
+				_, _, err := e.tableController.DeleteColumns(host, t.lineStart, s.firstIndex(), s.lastIndex(), false)
+				return err
+			}) {
 				return false
-			}
-			for _, edit := range host.applied.Edits {
-				edits = append(edits, sourceEdit{from: edit.Range.Start, to: edit.Range.End, text: edit.Text})
 			}
 			continue
 		}
 		if s.axis != tableCells || left == 0 && right == t.tab.cols()-1 || top == 0 && bottom == len(t.tab.rows)-1 {
 			return false
 		}
-		host := &tablePlanHost{view: documentViewForTable(e, t), selection: e.Session.Selection()}
-		if _, err := e.tableController.ClearRegion(host, *tableSelectionSnapshot(s)); err != nil || !host.ok {
+		if !planTable(func(host *tablePlanHost) error {
+			_, err := e.tableController.ClearRegion(host, *tableSelectionSnapshot(s))
+			return err
+		}) {
 			return false
-		}
-		for _, edit := range host.applied.Edits {
-			edits = append(edits, sourceEdit{from: edit.Range.Start, to: edit.Range.End, text: edit.Text})
 		}
 	}
 	if len(edits) == 0 {
