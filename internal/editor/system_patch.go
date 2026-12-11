@@ -18,7 +18,7 @@ func (e *Editor) ReplaceSystemAll(source string) {
 		panic(err)
 	}
 	e.pending, e.pendingMulti = nil, false
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.sync()
 	e.changed()
 	e.invalidate()

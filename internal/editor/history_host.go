@@ -77,7 +77,7 @@ func (e *Editor) replace(from, to int, text string) {
 	}
 	e.resetFolds()
 	e.moveTypedBreaks(from, to, text)
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	after := e.Source()
 	e.noteEdit(from, to, old, text, after)
 	if e.pending == nil {
@@ -121,13 +121,13 @@ func (e *Editor) commit(anchor, caret int) {
 	sourceLength := len(e.Source())
 	selection.Anchor = max(0, min(selection.Anchor, sourceLength))
 	selection.Head = max(0, min(selection.Head, sourceLength))
-	if e.phantom != nil && e.Session.Revision() != e.parsed {
+	if e.phantom != nil && !e.parsed.is(e.Session.Revision()) {
 		if !(caret == e.phantom.at && e.phantomStays) {
 			e.phantom = nil
 		}
 	}
 	e.phantomStays = false
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.sync()
 	selection.Anchor = e.normalize(selection.Anchor, -1)
 	selection.Head = e.normalize(selection.Head, 1)
@@ -149,7 +149,7 @@ func (e *Editor) commit(anchor, caret int) {
 			// validation fails. Do not try to abort that closed batch a second
 			// time; the Session remains the sole batch lifecycle owner.
 			e.pending, e.pendingMulti = nil, false
-			e.parsed = invalidParsedRevision
+			e.parsed.clear()
 			panic(fmt.Errorf("commit editor transaction: %w", err))
 		}
 		if result.Changed {
@@ -170,7 +170,7 @@ func (e *Editor) abortEditBatch() {
 		panic(fmt.Errorf("abort editor transaction: %w", err))
 	}
 	e.pending, e.pendingMulti = nil, false
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 }
 
 func (e *Editor) mergeLastStep() {
@@ -200,7 +200,7 @@ func (e *Editor) Undo() bool {
 	if err != nil || !result.Changed {
 		return false
 	}
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.pending, e.pendingMulti = nil, false
 	e.sync()
 	e.restoreTableSelectionMode()
@@ -219,7 +219,7 @@ func (e *Editor) Redo() bool {
 	if err != nil || !result.Changed {
 		return false
 	}
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.pending, e.pendingMulti = nil, false
 	e.sync()
 	e.restoreTableSelectionMode()

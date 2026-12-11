@@ -55,7 +55,7 @@ func BenchmarkSyncAfterEdit(b *testing.B) {
 	// Warm the parser and the mask.
 	e.begin(stepEdit)
 	e.replace(mid, mid, "x")
-	e.parsed = 0
+	e.parsed.clear()
 	e.sync()
 	e.commit(e.Caret(), e.Caret())
 	b.ReportAllocs()
@@ -69,7 +69,7 @@ func BenchmarkSyncAfterEdit(b *testing.B) {
 		} else {
 			e.replace(mid, mid+1, "")
 		}
-		e.parsed = 0
+		e.parsed.clear()
 		e.sync()
 		e.commit(e.Caret(), e.Caret())
 	}
@@ -119,7 +119,7 @@ func BenchmarkLayoutAfterEdit(b *testing.B) {
 	mid := benchmarkProse(b, src)
 	e.begin(stepEdit)
 	e.replace(mid, mid, "x")
-	e.parsed = 0
+	e.parsed.clear()
 	e.layoutIfNeeded()
 	e.commit(e.Caret(), e.Caret())
 	b.ReportAllocs()
@@ -131,7 +131,7 @@ func BenchmarkLayoutAfterEdit(b *testing.B) {
 		} else {
 			e.replace(mid, mid+1, "")
 		}
-		e.parsed = 0
+		e.parsed.clear()
 		e.layoutIfNeeded()
 		e.commit(e.Caret(), e.Caret())
 	}

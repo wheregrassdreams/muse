@@ -67,8 +67,6 @@ func CodeLanguageFor(path string) string {
 	return "text"
 }
 
-const invalidParsedRevision = ^uint64(0)
-
 var nextEditorScopeID atomic.Uint64
 
 // Options configure an editor. The app sets them before building the
@@ -270,6 +268,17 @@ type MathRenderer func(p *ui.Painter, rect ui.Rect, raster *texmath.Raster, dark
 // Editor is the state of a Markdown editor, kept by the app across frames:
 // the source and its parse, the selection, the history of undo and what
 // the editor laid out. View builds it.
+// contentStamp ties a derived projection to the Session revision it was
+// built from. The zero value is invalid; there is no sentinel revision.
+type contentStamp struct {
+	revision uint64
+	valid    bool
+}
+
+func (s contentStamp) is(revision uint64) bool { return s.valid && s.revision == revision }
+func (s *contentStamp) set(revision uint64)    { s.revision, s.valid = revision, true }
+func (s *contentStamp) clear()                 { s.revision, s.valid = 0, false }
+
 // objectSelection is the block picked as a whole, keyed by its source line.
 // The selection's range stays in Session; this value only records provenance.
 type objectSelection struct{ lineStart int }
@@ -350,8 +359,9 @@ type Editor struct {
 	// has to be replayed from the whole source.
 	pending      *pendingEdit
 	pendingMulti bool
-	// parsed is the source revision the leaves reflect.
-	parsed uint64
+	// parsed is the source revision the leaves reflect. It is invalid after
+	// any mutation that the next sync has to rebuild.
+	parsed contentStamp
 	// parserRevision is the source revision currently held by p. It is advanced
 	// from committed text-engine deltas, independently of layout's parsed rev.
 	parserRevision uint64
@@ -775,9 +785,9 @@ func (e *Editor) SetOptions(opts Options) {
 	headingWeightChanged := opts.HeadingWeightH12 != e.opts.HeadingWeightH12 || opts.HeadingWeightH36 != e.opts.HeadingWeightH36
 	headingMarkerRevealChanged := opts.HeadingMarkerReveal != e.opts.HeadingMarkerReveal
 	if codeChanged || frontmatterChanged {
-		e.parsed = invalidParsedRevision
+		e.parsed.clear()
 		if codeChanged {
-			e.parsed = invalidParsedRevision
+			e.parsed.clear()
 			e.pending, e.pendingMulti = nil, false
 		}
 	}
@@ -907,7 +917,7 @@ func (e *Editor) ResetForDocumentOpen() {
 	e.vimImageEnter = vimImageEnter{}
 	e.vimImageExit.active = false
 	e.p.Clear()
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.imeClient.Reset()
 	e.pending, e.pendingMulti = nil, false
 	e.setSessionSelection(0, 0)
@@ -926,12 +936,12 @@ func (e *Editor) sync() {
 	e.frontmatter = frontmatter.SpanOf(e.Source())
 	e.dataImageAssets.ResetForRevision(e.Session.Revision())
 	e.largeDataImageCache.ResetForRevision(e.Session.Revision())
-	if e.parsed == e.Session.Revision() && e.leaves != nil {
+	if e.parsed.is(e.Session.Revision()) && e.leaves != nil {
 		// The caret may have moved into or out of a comment: the leaves are
 		// built for the comment it is in (its own show, the others do not),
 		// so that a caret moving there rebuilds leaves, not the parse.
 		if f, ok := source.FindComment(e.p.Comments(), e.Caret()); ok != e.leafCommentOK || (ok && f != e.leafComment) {
-			e.parsed = invalidParsedRevision
+			e.parsed.clear()
 		} else {
 			return
 		}
@@ -944,7 +954,7 @@ func (e *Editor) sync() {
 		e.leaves = []*leaf{codeDocLeaf(a, e.Source(), e.opts.Code)}
 		carryViews(e.leafSrc, e.Source(), old, e.leaves)
 		e.leafSrc = e.Source()
-		e.parsed = e.Session.Revision()
+		e.parsed.set(e.Session.Revision())
 		e.p.Clear()
 		e.pending, e.pendingMulti = nil, false
 		return
@@ -1058,7 +1068,7 @@ func (e *Editor) sync() {
 	e.unitIndexCache.valid = false
 	carryViews(e.leafSrc, e.Source(), old, e.leaves)
 	e.leafSrc = e.Source()
-	e.parsed = e.Session.Revision()
+	e.parsed.set(e.Session.Revision())
 }
 
 // carryViews gives the leaves of the new parse the views of the leaves of
@@ -1513,7 +1523,7 @@ func (e *Editor) dropPhantom() {
 		return
 	}
 	e.phantom = nil
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.sync()
 }
 
@@ -1521,7 +1531,7 @@ func (e *Editor) dropPhantom() {
 func (e *Editor) setPhantom(p *phantom) {
 	e.clearTableSelection()
 	e.phantom = p
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.sync()
 	e.setSessionSelection(p.at, p.at)
 	e.wantReveal = true

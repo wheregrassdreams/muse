@@ -1525,13 +1525,13 @@ func (e *Editor) toggleSource(l *leaf) {
 		if !x.ToggleExpand() {
 			return
 		}
-		e.parsed = invalidParsedRevision
+		e.parsed.clear()
 		e.leavesLaid = false
 		e.invalidate()
 		return
 	}
 	e.toggleSourceState(l)
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.leavesLaid = false
 	e.invalidate()
 }

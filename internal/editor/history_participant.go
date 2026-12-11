@@ -71,7 +71,7 @@ func (e *Editor) RestoreHistory(snapshot editor.HistorySnapshot) {
 		e.tableDocumentRegion = tableSelectionFromSnapshot(state.table.DocumentRegion)
 	}
 	e.restoreBlockHistory(cloneBlockHistory(state.block))
-	e.parsed = invalidParsedRevision
+	e.parsed.clear()
 	e.wantReveal = true
 	e.hasGoal = false
 	e.invalidate()
