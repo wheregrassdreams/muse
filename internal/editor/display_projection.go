@@ -191,7 +191,7 @@ func (b *builder) objectOpen(s, e int) bool {
 		// screen; its source range is still selected and edited as one row.
 		return false
 	}
-	if b.e.selectedBlockSet && b.e.selectedBlockLine == b.base {
+	if b.e.selectedObject != nil && b.e.selectedObject.lineStart == b.base {
 		// A picked picture block shows its selection, not its Markdown: the
 		// block selection is presentation here, and the source action is the
 		// way to open the source.

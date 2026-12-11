@@ -131,7 +131,7 @@ func TestSelectedTableSourceWearsTheSelection(t *testing.T) {
 	}
 
 	// Unselecting takes the tint back to the plain slot.
-	h.e.selectedBlockSet = false
+	h.e.selectedObject = nil
 	h.frame()
 	if got := rgbaAt(h.tt.Image(), fillX, fillY); got != theme.Slot(h.e.lk.dark) {
 		t.Fatalf("unselected table source = %+v, want the slot %+v", got, theme.Slot(h.e.lk.dark))

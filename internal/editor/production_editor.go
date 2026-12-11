@@ -270,6 +270,10 @@ type MathRenderer func(p *ui.Painter, rect ui.Rect, raster *texmath.Raster, dark
 // Editor is the state of a Markdown editor, kept by the app across frames:
 // the source and its parse, the selection, the history of undo and what
 // the editor laid out. View builds it.
+// objectSelection is the block picked as a whole, keyed by its source line.
+// The selection's range stays in Session; this value only records provenance.
+type objectSelection struct{ lineStart int }
+
 type Editor struct {
 	// Session is the single owner of source, revision, selection and undo state.
 	// Presentation caches below derive from its source revision.
@@ -359,11 +363,11 @@ type Editor struct {
 	vimImageExit           vimImageExit
 	vimOneStop             vimOneStop
 	vimBlockSlide          vimBlockSlide
-	// selectedBlockLine marks the block a plain press on the gutter grip or a
+	// selectedObject marks the block a plain press on the gutter grip or a
 	// click on a picture selected. It is presentation, not the caret: the
-	// session selection carries the range the next edit acts on.
-	selectedBlockLine int
-	selectedBlockSet  bool
+	// session selection carries the range the next edit acts on. nil means the
+	// selection is ordinary text.
+	selectedObject    *objectSelection
 	block             *blockSelection
 	blockAnchorOffset int
 	blockInput        *blockInput

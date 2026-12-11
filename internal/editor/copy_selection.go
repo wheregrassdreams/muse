@@ -174,7 +174,7 @@ func (e *Editor) copyContext() blockcopy.CopyContext {
 // blockSelected marks it without opening its Markdown source, so Copy must ask
 // the painted hit rather than the source text.
 func (e *Editor) selectedImageBlock() (imageHit, bool) {
-	if e == nil || !e.selectedBlockSet {
+	if e == nil || e.selectedObject == nil {
 		return imageHit{}, false
 	}
 	for i := len(e.imageHits) - 1; i >= 0; i-- {
@@ -182,7 +182,7 @@ func (e *Editor) selectedImageBlock() (imageHit, bool) {
 		if hit.obj == nil || hit.leaf == nil || !hit.obj.block {
 			continue
 		}
-		if hit.leaf.lineStart != e.selectedBlockLine || hit.obj.imageSource.From < 0 {
+		if hit.leaf.lineStart != e.selectedObject.lineStart || hit.obj.imageSource.From < 0 {
 			continue
 		}
 		return hit, true
@@ -322,8 +322,8 @@ func (e *Editor) codeCopyable() (blockcopy.CodeBlock, bool) {
 // selectedWholeCode reports a fence the selection covers whole: picked by its
 // block handle, or all of its source selected by hand.
 func (e *Editor) selectedWholeCode() *leaf {
-	if e.selectedBlockSet {
-		if leaf := e.leafAtLineStart(e.selectedBlockLine); leaf != nil && leaf.kind == kCode {
+	if e.selectedObject != nil {
+		if leaf := e.leafAtLineStart(e.selectedObject.lineStart); leaf != nil && leaf.kind == kCode {
 			return leaf
 		}
 	}

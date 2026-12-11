@@ -249,7 +249,7 @@ func TestWikiImageBlockIsClickedAndWalkedLikeAnImage(t *testing.T) {
 	if want := "![[picture.png]]"; h.e.SelectedText() != want {
 		t.Fatalf("clicking the picture selected %q, want the block %q", h.e.SelectedText(), want)
 	}
-	if !h.e.selectedBlockSet {
+	if h.e.selectedObject == nil {
 		t.Fatal("the click did not pick the picture block")
 	}
 	if _, ok := pictureSourceAction(h, h.e.leafAt(imageAt)); !ok {

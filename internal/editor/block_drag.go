@@ -861,7 +861,7 @@ func (e *Editor) selectBlock(l *leaf) {
 	// The session selection is the state the next edit acts on; this marker
 	// only lets the block paint the selection it shares with the gutter grip,
 	// without opening its Markdown source.
-	e.selectedBlockLine, e.selectedBlockSet = l.lineStart, true
+	e.selectedObject = &objectSelection{lineStart: l.lineStart}
 	e.invalidate()
 	if !e.focused {
 		// Taking a block whole is a press's doing, not a move: the view keeps
@@ -874,7 +874,7 @@ func (e *Editor) selectBlock(l *leaf) {
 // grip or by a click on a picture. Setting it is selectBlock's job, so both
 // entry points share one state.
 func (e *Editor) blockSelected(l *leaf) bool {
-	return l != nil && e.selectedBlockSet && e.selectedBlockLine == l.lineStart
+	return l != nil && e.selectedObject != nil && e.selectedObject.lineStart == l.lineStart
 }
 
 // blockSpan is a block as a move sees it: the lines that carry it, and the

@@ -191,7 +191,7 @@ func (e *Editor) setSessionLinewise(linewise bool) {
 func (e *Editor) updateSessionSelection(selection editormodel.Selection) {
 	// A selection change after a block was picked by its grip or by a click
 	// dismisses that presentation; the session range itself already moved.
-	e.selectedBlockSet = false
+	e.selectedObject = nil
 	// A picture's Markdown line belongs to its block: a selection that moves
 	// out of the block closes it, as clicking away from it does. A call that
 	// only repeats the range (a modifier of a press, say) moves nothing — and
