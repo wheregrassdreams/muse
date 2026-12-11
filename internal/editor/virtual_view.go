@@ -1663,17 +1663,13 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	if t, _, _ := e.cellPos(e.Caret()); t != nil {
 		m.Submenu(i18n.EditorTableMenu(), func(m *ui.Menu) {
-			for _, it := range []struct{ label, cmd string }{
-				{i18n.EditorInsertRowAbove(), "rowAbove"}, {i18n.EditorInsertRowBelow(), "rowBelow"}, {i18n.EditorDeleteRow(), "deleteRow"}, {"", ""},
-				{i18n.EditorInsertColumnLeft(), "colLeft"}, {i18n.EditorInsertColumnRight(), "colRight"}, {i18n.EditorDeleteColumn(), "deleteCol"}, {"", ""},
-				{i18n.EditorAlignLeft(), "alignLeft"}, {i18n.EditorAlignCenter(), "alignCenter"}, {i18n.EditorAlignRight(), "alignRight"}, {"", ""}, {i18n.EditorDeleteTable(), "deleteTable"},
-			} {
-				if it.label == "" {
+			for _, spec := range tableCommandSpecs {
+				if spec.separator {
 					m.Separator()
 					continue
 				}
-				if m.Item(it.label).Chosen() {
-					e.TableCommand(it.cmd)
+				if m.Item(spec.label()).Chosen() {
+					e.TableCommand(spec.id)
 				}
 			}
 		})

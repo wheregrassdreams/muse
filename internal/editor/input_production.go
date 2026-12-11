@@ -681,36 +681,30 @@ func (e *Editor) footnoteTargetAt(off int) (int, bool) {
 	return 0, false
 }
 
-// command runs an edit command of the menus.
+// nativeCommands maps the toolkit's edit-menu identifiers to one editor
+// action each. The map is the complete contract: an identifier not listed here
+// is not an editor command.
+var nativeCommands = map[string]func(*Editor){
+	"copy":               func(e *Editor) { e.Copy() },
+	"cut":                func(e *Editor) { e.Cut() },
+	"paste":              func(e *Editor) { e.Paste(false) },
+	"pasteAndMatchStyle": func(e *Editor) { e.Paste(true) },
+	"selectAll":          func(e *Editor) { e.SelectAll() },
+	"undo":               func(e *Editor) { e.Undo() },
+	"redo":               func(e *Editor) { e.Redo() },
+	"delete":             func(e *Editor) { e.deleteSelection() },
+	"bold":               func(e *Editor) { e.ToggleBold() },
+	"italic":             func(e *Editor) { e.ToggleItalic() },
+	"underline":          func(e *Editor) { e.ToggleUnderline() },
+	"strikethrough":      func(e *Editor) { e.ToggleStrike() },
+}
+
 func (e *Editor) command(cmd string) bool {
-	switch cmd {
-	case "copy":
-		e.Copy()
-	case "cut":
-		e.Cut()
-	case "paste":
-		e.Paste(false)
-	case "pasteAndMatchStyle":
-		e.Paste(true)
-	case "selectAll":
-		e.SelectAll()
-	case "undo":
-		e.Undo()
-	case "redo":
-		e.Redo()
-	case "delete":
-		e.deleteSelection()
-	case "bold":
-		e.ToggleBold()
-	case "italic":
-		e.ToggleItalic()
-	case "underline":
-		e.ToggleUnderline()
-	case "strikethrough":
-		e.ToggleStrike()
-	default:
+	run, ok := nativeCommands[cmd]
+	if !ok {
 		return false
 	}
+	run(e)
 	return true
 }
 
@@ -838,13 +832,6 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 		e.deleteForward(word)
 		return true
 	case editorinput.KeyEnter:
-		if m == editorinput.ModCommand {
-			if t, r, c := e.cellPos(e.Caret()); t != nil {
-				_, _ = e.tableUI().Dispatch(tableui.Action{Kind: tableui.InsertRowAfter, LineStart: t.lineStart, First: r, Focus: tablemodel.Cell{Col: c}})
-				return true
-			}
-			return false
-		}
 		if m != 0 {
 			return false
 		}
@@ -941,6 +928,8 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 			return false
 		}
 		_, _ = e.tableUI().Dispatch(tableui.Action{Kind: tableui.InsertRowAfter, LineStart: t.lineStart, First: r, Focus: tablemodel.Cell{Col: c}})
+	default:
+		return false
 	}
 	return true
 }

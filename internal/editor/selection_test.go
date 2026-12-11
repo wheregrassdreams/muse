@@ -126,7 +126,7 @@ func TestTableCommandDeleteColOnLoneColumnRemovesTheTable(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[1][0].start)
-	h.e.TableCommand("deleteCol")
+	h.e.TableCommand(tableDeleteColumn)
 	if got := h.e.Source(); got != "" {
 		t.Fatalf("delete-column on the lone column left %q, want the table removed", got)
 	}
@@ -145,7 +145,7 @@ func TestTableCommandDeleteRowTransfersTheHeader(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[0][0].start)
-	h.e.TableCommand("deleteRow")
+	h.e.TableCommand(tableDeleteRow)
 	const want = "| 1 |\n| --- |\n| 2 |\n"
 	if got := h.e.Source(); got != want {
 		t.Fatalf("header-row delete = %q, want the first data row promoted: %q", got, want)
@@ -161,7 +161,7 @@ func TestTableCommandDeleteRowOnHeaderOnlyRemovesTheTable(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[0][0].start)
-	h.e.TableCommand("deleteRow")
+	h.e.TableCommand(tableDeleteRow)
 	if got := h.e.Source(); got != "" {
 		t.Fatalf("row delete on a header-only table left %q, want the table removed", got)
 	}
@@ -234,7 +234,7 @@ func TestDeleteTableClearsStructuralSelection(t *testing.T) {
 		table := documentTestTable(t, h.e)
 		h.e.selectTableAxis(table, tableRows, 1, 1, false)
 		h.caretAt(table.tab.rows[1][0].start)
-		h.e.TableCommand("deleteTable")
+		h.e.TableCommand(tableDeleteTable)
 		if got := h.e.Source(); got != "" {
 			t.Fatalf("delete-table command left %q, want the table removed", got)
 		}

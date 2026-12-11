@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"github.com/wheregrassdreams/tarn/i18n"
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	"github.com/wheregrassdreams/tarn/internal/editor/floattoolbar"
 )
@@ -502,57 +503,98 @@ func (e *Editor) tableHandlePhase(key string, target tableui.HandleTarget, now t
 
 func (e *Editor) tableUI() tableui.Component { return tableui.New(editorTableUIHost{editor: e}) }
 
-// TableCommand routes the legacy context-menu command names into typed table
-// actions. The controller remains the sole owner of table source edits.
-func (e *Editor) TableCommand(cmd string) {
+// tableCommandID names one table menu command. The menu and the dispatcher
+// read the same spec table, so a label can never drift from its action.
+type tableCommandID uint8
+
+const (
+	tableRowAbove tableCommandID = iota
+	tableRowBelow
+	tableDeleteRow
+	tableColumnLeft
+	tableColumnRight
+	tableDeleteColumn
+	tableAlignLeft
+	tableAlignCenter
+	tableAlignRight
+	tableDeleteTable
+)
+
+type tableCommandSpec struct {
+	id        tableCommandID
+	label     func() string
+	separator bool
+	action    func(t *leaf, row, col int) (tableui.Action, bool)
+}
+
+var tableCommandSpecs = []tableCommandSpec{
+	{id: tableRowAbove, label: i18n.EditorInsertRowAbove, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertRowBefore, First: row}, true
+	}},
+	{id: tableRowBelow, label: i18n.EditorInsertRowBelow, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertRowBefore, First: row + 1}, true
+	}},
+	{id: tableDeleteRow, label: i18n.EditorDeleteRow, action: func(t *leaf, row, _ int) (tableui.Action, bool) {
+		if len(t.tab.rows) <= 1 {
+			// The header is the only row: a table cannot have zero rows, so
+			// deleting that row deletes the table, mirroring the lone column.
+			return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteTable}, true
+		}
+		// Rows are equal, the header included: row zero's delete transfers
+		// the header to the first data row instead of silently doing nothing.
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteRows, First: row, Last: row}, true
+	}},
+	{separator: true},
+	{id: tableColumnLeft, label: i18n.EditorInsertColumnLeft, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertColumnBefore, First: col}, true
+	}},
+	{id: tableColumnRight, label: i18n.EditorInsertColumnRight, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.InsertColumnBefore, First: col + 1}, true
+	}},
+	{id: tableDeleteColumn, label: i18n.EditorDeleteColumn, action: func(t *leaf, _, col int) (tableui.Action, bool) {
+		if t.tab.cols() <= 1 {
+			// The lone column is the table: a zero-column table has no
+			// shape, so deleting the last column deletes the table.
+			return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteTable}, true
+		}
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteColumns, First: col, Last: col}, true
+	}},
+	{separator: true},
+	{id: tableAlignLeft, label: i18n.EditorAlignLeft, action: tableAlignAction(tablemodel.AlignmentLeft)},
+	{id: tableAlignCenter, label: i18n.EditorAlignCenter, action: tableAlignAction(tablemodel.AlignmentCenter)},
+	{id: tableAlignRight, label: i18n.EditorAlignRight, action: tableAlignAction(tablemodel.AlignmentRight)},
+	{separator: true},
+	{id: tableDeleteTable, label: i18n.EditorDeleteTable, action: func(t *leaf, _, _ int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.DeleteTable}, true
+	}},
+}
+
+func tableAlignAction(alignment tablemodel.Alignment) func(*leaf, int, int) (tableui.Action, bool) {
+	return func(t *leaf, _, col int) (tableui.Action, bool) {
+		return tableui.Action{LineStart: t.lineStart, Kind: tableui.AlignColumn, First: col, Alignment: alignment}, true
+	}
+}
+
+// TableCommand runs one menu command at the caret. The controller remains the
+// sole owner of table source edits.
+func (e *Editor) TableCommand(id tableCommandID) {
 	e.layoutIfNeeded()
 	t, row, col := e.cellPos(e.Caret())
 	if t == nil {
 		return
 	}
-	action := tableui.Action{LineStart: t.lineStart, Focus: tablemodel.Cell{Row: row, Col: col}}
-	switch cmd {
-	case "rowAbove":
-		action.Kind, action.First = tableui.InsertRowBefore, row
-	case "rowBelow":
-		action.Kind, action.First = tableui.InsertRowBefore, row+1
-	case "deleteRow":
-		if len(t.tab.rows) <= 1 {
-			// The header is the only row: a table cannot have zero rows, so
-			// deleting that row deletes the table, mirroring the lone column.
-			action.Kind = tableui.DeleteTable
-			break
+	for _, spec := range tableCommandSpecs {
+		if spec.id != id || spec.action == nil {
+			continue
 		}
-		// Rows are equal, the header included: row zero's delete transfers
-		// the header to the first data row instead of silently doing nothing.
-		action.Kind, action.First, action.Last = tableui.DeleteRows, row, row
-	case "colLeft":
-		action.Kind, action.First = tableui.InsertColumnBefore, col
-	case "colRight":
-		action.Kind, action.First = tableui.InsertColumnBefore, col+1
-	case "deleteCol":
-		if t.tab.cols() <= 1 {
-			// The lone column is the table: a zero-column table has no
-			// shape, so deleting the last column deletes the table.
-			action.Kind = tableui.DeleteTable
-			break
+		action, ok := spec.action(t, row, col)
+		if !ok {
+			return
 		}
-		action.Kind, action.First, action.Last = tableui.DeleteColumns, col, col
-	case "alignLeft", "alignCenter", "alignRight":
-		action.Kind = tableui.AlignColumn
-		action.Alignment = tablemodel.AlignmentLeft
-		if cmd == "alignCenter" {
-			action.Alignment = tablemodel.AlignmentCenter
-		}
-		if cmd == "alignRight" {
-			action.Alignment = tablemodel.AlignmentRight
-		}
-	case "deleteTable":
-		action.Kind = tableui.DeleteTable
-	default:
+		action.Focus = tablemodel.Cell{Row: row, Col: col}
+		_, _ = e.tableUI().Dispatch(action)
 		return
 	}
-	_, _ = e.tableUI().Dispatch(action)
 }
 
 var _ tableui.Host = editorTableUIHost{}
