@@ -109,7 +109,7 @@ func collectionIDs(collections []Collection) []string {
 	return out
 }
 
-func findNote(t *testing.T, snapshot Snapshot, path string) Note {
+func findNote(t *testing.T, snapshot CollectionSnapshot, path string) Note {
 	t.Helper()
 	for _, n := range snapshot.Notes {
 		if n.Path == path {
@@ -402,7 +402,7 @@ func queryTestVault() *fakeVault {
 	}
 }
 
-func queryResults(t *testing.T, snapshot Snapshot, label string) []string {
+func queryResults(t *testing.T, snapshot CollectionSnapshot, label string) []string {
 	t.Helper()
 	for _, collection := range snapshot.Queries {
 		if collection.Label == label {
@@ -479,7 +479,7 @@ func TestBuildQueryCollections(t *testing.T) {
 }
 
 // queryCollection resolves one query collection by its label.
-func queryCollection(snapshot Snapshot, label string) (Collection, bool) {
+func queryCollection(snapshot CollectionSnapshot, label string) (Collection, bool) {
 	for _, collection := range snapshot.Queries {
 		if collection.Label == label {
 			return collection, true

@@ -187,8 +187,8 @@ type Collection struct {
 	Notes      []int
 }
 
-// Snapshot is an immutable projection of a vault at one revision.
-type Snapshot struct {
+// CollectionSnapshot is an immutable projection of a vault at one revision.
+type CollectionSnapshot struct {
 	Root        string
 	Notes       []Note
 	Collections []Collection
@@ -212,8 +212,8 @@ type VaultPort interface {
 // from every collection except Archive, folder collections exist for every
 // top-level folder that has any non-query note, and query documents project to
 // Snapshot.Queries instead of any other collection.
-func Build(root string, vault VaultPort, recentPaths []string) Snapshot {
-	snapshot := Snapshot{Root: root}
+func Build(root string, vault VaultPort, recentPaths []string) CollectionSnapshot {
+	snapshot := CollectionSnapshot{Root: root}
 	var paths []string
 	if vault != nil {
 		paths = vault.Paths()
@@ -538,7 +538,7 @@ func propertyText(properties types.PropertySet, key string) string {
 
 // Collection returns the collection with the given ID, a type's or a query's
 // included.
-func (s Snapshot) Collection(id string) (Collection, bool) {
+func (s CollectionSnapshot) Collection(id string) (Collection, bool) {
 	for _, collection := range s.Collections {
 		if collection.ID == id {
 			return collection, true
@@ -560,7 +560,7 @@ func (s Snapshot) Collection(id string) (Collection, bool) {
 // NotesFor returns the notes of a collection in collection order. Unknown IDs
 // return nil. Note values share their Tags and Metadata with the snapshot and
 // should be treated as immutable.
-func (s Snapshot) NotesFor(collectionID string) []Note {
+func (s CollectionSnapshot) NotesFor(collectionID string) []Note {
 	collection, ok := s.Collection(collectionID)
 	if !ok {
 		return nil

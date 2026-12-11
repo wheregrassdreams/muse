@@ -13,7 +13,7 @@ func overviewApp(t *testing.T) *App {
 	t.Helper()
 	a := New()
 	a.root = t.TempDir()
-	a.library.snapshot = library.Snapshot{
+	a.library.snapshot = library.CollectionSnapshot{
 		Notes: []library.Note{
 			{Path: "a.md", Title: "Alpha", Body: "# Alpha\n\none"},
 			{Path: "b.md", Title: "Beta", Body: "# Beta\n\ntwo alpha"},

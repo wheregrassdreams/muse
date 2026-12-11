@@ -8,7 +8,7 @@ import (
 // from the vault, the key it was built under, and the collection the sidebar
 // and overview show. Grouping it keeps that bookkeeping in one place.
 type libraryState struct {
-	snapshot library.Snapshot
+	snapshot library.CollectionSnapshot
 	// root, filesRevision, indexRevision and recentKey are the cache key
 	// refreshLibrary checks before rebuilding the snapshot.
 	root          string
