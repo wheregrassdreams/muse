@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/markdown/render"
 )
 
 // CurrentDocument supplies an immutable snapshot of the active editor note.

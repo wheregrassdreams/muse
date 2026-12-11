@@ -10,8 +10,8 @@ import (
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 func TestProductionEditorContentHostsVirtualizedEditorAndClosesOnce(t *testing.T) {

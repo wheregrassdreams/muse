@@ -11,13 +11,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/markdown/render"
 )
 
 type Kind uint8

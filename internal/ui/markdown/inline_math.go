@@ -5,7 +5,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // inlineRun is one laid-out word or inline formula.

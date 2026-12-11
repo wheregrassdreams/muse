@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/editor/blockcaps"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // InlineMathPreview is the editor host seam for the media-owned preview

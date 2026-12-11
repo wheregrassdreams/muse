@@ -3,7 +3,7 @@ package mathvisual
 import (
 	"testing"
 
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 func TestPreviewAndEditorReuseTheSameThemeVisual(t *testing.T) {

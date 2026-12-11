@@ -1,7 +1,7 @@
 package editor
 
 import (
-	"github.com/wheregrassdreams/tarn/internal/markdown"
+	"github.com/wheregrassdreams/tarn/markdown/render"
 	"math"
 	"testing"
 )

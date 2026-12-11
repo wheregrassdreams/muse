@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // Viewport is an editor-local rectangle in logical pixels.

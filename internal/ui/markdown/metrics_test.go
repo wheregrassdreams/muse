@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // widthOverflow renders the document in a box exactly width DIPs wide, in a

@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/events"
-	"github.com/wheregrassdreams/tarn/internal/agent"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	"github.com/wheregrassdreams/tarn/platform"

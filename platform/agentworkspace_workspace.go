@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wheregrassdreams/tarn/internal/agent"
+	"github.com/wheregrassdreams/tarn/agent"
 )
 
 type CurrentDocument func() (path, source string)

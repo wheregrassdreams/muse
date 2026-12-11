@@ -10,10 +10,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 )
 
 // Session is the application-owned conversation capability consumed by the

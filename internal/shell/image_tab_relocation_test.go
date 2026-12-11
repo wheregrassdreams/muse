@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
 )
 

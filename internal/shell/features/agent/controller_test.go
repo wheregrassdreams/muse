@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/config"
-	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
 )
 
 type fakeSession struct {

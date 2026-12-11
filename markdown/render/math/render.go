@@ -13,7 +13,7 @@ import (
 	"github.com/tdewolff/canvas/renderers/rasterizer"
 	editormath "github.com/wheregrassdreams/muse-editor/markdown/math"
 
-	"github.com/wheregrassdreams/tarn/internal/markdown/math/texcanvas"
+	"github.com/wheregrassdreams/tarn/markdown/render/math/texcanvas"
 )
 
 const rasterCacheBudget = 8 << 20

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
+	applicationagent "github.com/wheregrassdreams/tarn/agent"
 )
 
 // WorkspaceAdapterPorts are the typed capabilities needed to expose the

@@ -2,8 +2,8 @@ package markdown
 
 import (
 	"github.com/egoist/mygo/ui"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	"github.com/wheregrassdreams/tarn/internal/ui/mathvisual"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // MathVisual is a shared cached formula bitmap and its system-font fallback.

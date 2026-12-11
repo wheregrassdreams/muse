@@ -2,7 +2,7 @@ package shell
 
 import (
 	"bytes"
-	mdoc "github.com/wheregrassdreams/tarn/internal/markdown"
+	mdoc "github.com/wheregrassdreams/tarn/markdown/render"
 	"os"
 	"path"
 	"path/filepath"

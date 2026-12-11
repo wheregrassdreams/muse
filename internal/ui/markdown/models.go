@@ -1,7 +1,7 @@
 // Package markdown adapts neutral Markdown models and media to the MyGo UI.
 package markdown
 
-import markdowncore "github.com/wheregrassdreams/tarn/internal/markdown"
+import markdowncore "github.com/wheregrassdreams/tarn/markdown/render"
 
 type (
 	Doc       = markdowncore.Doc

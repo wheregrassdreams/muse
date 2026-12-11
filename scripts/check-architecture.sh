@@ -1,21 +1,19 @@
 #!/bin/sh
 # Architecture guard: layering plus the public-package boundary.
-# Each public -> internal import is checked as its own edge so one known
-# exception cannot hide the others.
+# Every public package must stay free of internal/* imports.
 set -eu
 cd "$(dirname "$0")/.."
 
 sh scripts/check-layering.sh
 
 edges=$(go list -f '{{$p := .ImportPath}}{{range .Imports}}{{$p}} {{.}}{{"\n"}}{{end}}' \
-    ./document/... ./vault/... ./search/... ./platform/... 2>/dev/null |
+    ./document/... ./vault/... ./search/... ./platform/... \
+    ./config/... ./i18n/... ./cache/... ./workspace/... ./events/... \
+    ./typography/... ./markdown/... ./agent/... 2>/dev/null |
     awk '$2 ~ /tarn\/internal\//')
-# Known exception until platform's workspace store moves to DTOs.
-violations=$(printf '%s\n' "$edges" |
-    grep -v -E '^github.com/wheregrassdreams/tarn/platform github.com/wheregrassdreams/tarn/internal/agent$' || true)
-if [ -n "$violations" ]; then
+if [ -n "$edges" ]; then
     echo "architecture: public packages must not import internal:" >&2
-    printf '%s\n' "$violations" >&2
+    printf '%s\n' "$edges" >&2
     exit 1
 fi
-echo "architecture: ok (known platform agent edges)"
+echo "architecture: ok (public packages have no internal imports)"

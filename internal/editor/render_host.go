@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
-	texmath "github.com/wheregrassdreams/tarn/internal/markdown/math"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
 )
 
 // editorRenderResources is a frame-scoped set of visible assets. It stores
