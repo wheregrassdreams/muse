@@ -349,7 +349,7 @@ func NewWithDependencies(deps Dependencies) *App {
 	a.documents.service = applicationdocuments.New(applicationdocuments.Ports{
 		Repository: a.documents.repository, Recovery: a.documents.recovery, History: a.documents.history,
 	})
-	a.features.findReplace = findreplaceui.NewHost(findreplaceui.Options{
+	a.features.findReplace = findreplaceui.NewController(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
 		Ports: findreplaceui.Ports{
 			Editor: findreplaceui.NewEditorAdapter(
@@ -3062,7 +3062,7 @@ type featureHosts struct {
 	workspaceSearch *searchui.Host
 	fileTree        *explorer.Controller
 	outline         *outlineui.Handle
-	findReplace     *findreplaceui.Host
+	findReplace     *findreplaceui.Controller
 	focusedPanel    commands.PanelID
 	lastPanelAction commands.ActionID
 	properties      *propertypanel.Controller

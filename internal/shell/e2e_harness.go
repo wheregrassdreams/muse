@@ -147,9 +147,9 @@ func (a *E2EApp) ToggleOutline() { a.togglePanel(shellui.SurfaceOutline) }
 
 // NewFindReplaceHost binds a find/replace panel to the focused editor through
 // the shipped editor port.
-func (a *E2EApp) NewFindReplaceHost(t testing.TB) *findreplaceui.Host {
+func (a *E2EApp) NewFindReplaceHost(t testing.TB) *findreplaceui.Controller {
 	t.Helper()
-	return findreplaceui.NewHost(findreplaceui.Options{
+	return findreplaceui.NewController(findreplaceui.Options{
 		Handle: findreplaceui.NewHandle(),
 		Ports: findreplaceui.Ports{Editor: findreplaceui.NewEditorAdapter(
 			func() noteeditor.Commands { return a.noteEditor() },

@@ -38,7 +38,7 @@ func (e *fakeEditor) ReplaceAll(source string) {
 
 func TestHostSyncsMatchesAndRoutesMatchNavigation(t *testing.T) {
 	editor := &fakeEditor{source: "cat and cat"}
-	host := NewHost(Options{Ports: Ports{Editor: editor}})
+	host := NewController(Options{Ports: Ports{Editor: editor}})
 	host.Apply(Action{Kind: QueryChanged, Query: "cat"})
 	if got := host.Snapshot(); len(got.Matches) != 2 || len(editor.highlights) != 2 {
 		t.Fatalf("match projection = %+v, highlights=%+v", got.Matches, editor.highlights)
@@ -55,7 +55,7 @@ func TestHostSyncsMatchesAndRoutesMatchNavigation(t *testing.T) {
 func TestHostAppliesSingleAndAllReplacementsThroughEditorPort(t *testing.T) {
 	editor := &fakeEditor{source: "cat and cat and Cat"}
 	replacedCount := 0
-	host := NewHost(Options{Ports: Ports{
+	host := NewController(Options{Ports: Ports{
 		Editor:   editor,
 		Replaced: func(count int) { replacedCount = count },
 	}})
@@ -74,7 +74,7 @@ func TestHostAppliesSingleAndAllReplacementsThroughEditorPort(t *testing.T) {
 
 func TestHostInvalidationRecomputesMatchesForSameSource(t *testing.T) {
 	editor := &fakeEditor{source: "same source"}
-	host := NewHost(Options{Ports: Ports{Editor: editor}})
+	host := NewController(Options{Ports: Ports{Editor: editor}})
 	host.Apply(Action{Kind: QueryChanged, Query: "same"})
 	if len(host.Snapshot().Matches) != 1 {
 		t.Fatal("initial match missing")
@@ -92,7 +92,7 @@ func TestHostReplaceAllLeavesTheHiddenFrontmatterAlone(t *testing.T) {
 	const block = "---\naliases: atlas\nstatus: atlas\n---\n"
 	source := block + "# Body\n\natlas body\n"
 	editor := &fakeEditor{source: source, bodyStart: len(block)}
-	host := NewHost(Options{Ports: Ports{Editor: editor}})
+	host := NewController(Options{Ports: Ports{Editor: editor}})
 	host.Apply(Action{Kind: QueryChanged, Query: "atlas"})
 	if got := host.Snapshot().Matches; len(got) != 1 {
 		t.Fatalf("matches = %+v, want only the body's", got)

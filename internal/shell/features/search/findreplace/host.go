@@ -27,20 +27,20 @@ type Ports struct {
 	Replaced   func(count int)
 }
 
-// Host coordinates the find/replace panel with the current editor. It owns
+// Controller coordinates the find/replace panel with the current editor. It owns
 // only feature state and action flow; document matching and edit ranges are
 // supplied by editor/findreplace, and mutations go through EditorPort.
-type Host struct {
+type Controller struct {
 	handle *Handle
 	ports  Ports
 }
 
-func NewHost(options Options) *Host {
+func NewController(options Options) *Controller {
 	handle := options.Handle
 	if handle == nil {
 		handle = NewHandle()
 	}
-	return &Host{handle: handle, ports: options.Ports}
+	return &Controller{handle: handle, ports: options.Ports}
 }
 
 type Options struct {
@@ -48,14 +48,14 @@ type Options struct {
 	Ports  Ports
 }
 
-func (h *Host) Snapshot() Snapshot {
+func (h *Controller) Snapshot() Snapshot {
 	if h == nil {
 		return Snapshot{Selected: -1}
 	}
 	return h.handle.Snapshot()
 }
 
-func (h *Host) Apply(action Action) {
+func (h *Controller) Apply(action Action) {
 	if h == nil {
 		return
 	}
@@ -63,7 +63,7 @@ func (h *Host) Apply(action Action) {
 	h.dispatch(action)
 }
 
-func (h *Host) Invalidate() {
+func (h *Controller) Invalidate() {
 	if h != nil {
 		h.handle.Invalidate()
 	}
@@ -72,7 +72,7 @@ func (h *Host) Invalidate() {
 // Sync refreshes matches from the active editor source and projects current
 // match highlights. It is safe to call once per frame; unchanged inputs do no
 // search work.
-func (h *Host) Sync() {
+func (h *Controller) Sync() {
 	if h == nil || h.ports.Editor == nil {
 		return
 	}
@@ -83,7 +83,7 @@ func (h *Host) Sync() {
 	h.invalidate()
 }
 
-func (h *Host) Render(c *ui.Context) {
+func (h *Controller) Render(c *ui.Context) {
 	if h == nil {
 		return
 	}
@@ -91,7 +91,7 @@ func (h *Host) Render(c *ui.Context) {
 	Render(c, h.handle, h.dispatch)
 }
 
-func (h *Host) dispatch(action Action) {
+func (h *Controller) dispatch(action Action) {
 	if h == nil {
 		return
 	}
@@ -110,7 +110,7 @@ func (h *Host) dispatch(action Action) {
 	}
 }
 
-func (h *Host) openMatch(index int) {
+func (h *Controller) openMatch(index int) {
 	if h.ports.Editor == nil {
 		return
 	}
@@ -126,7 +126,7 @@ func (h *Host) openMatch(index int) {
 	h.invalidate()
 }
 
-func (h *Host) replaceOne() {
+func (h *Controller) replaceOne() {
 	if h.ports.Editor == nil {
 		return
 	}
@@ -143,7 +143,7 @@ func (h *Host) replaceOne() {
 	}
 }
 
-func (h *Host) replaceAll() {
+func (h *Controller) replaceAll() {
 	if h.ports.Editor == nil {
 		return
 	}
@@ -164,7 +164,7 @@ func (h *Host) replaceAll() {
 	h.invalidate()
 }
 
-func (h *Host) syncHighlights() {
+func (h *Controller) syncHighlights() {
 	if h == nil || h.ports.Editor == nil {
 		return
 	}
@@ -172,7 +172,7 @@ func (h *Host) syncHighlights() {
 	h.ports.Editor.SetHighlights(snapshot.Matches, snapshot.Selected)
 }
 
-func (h *Host) invalidate() {
+func (h *Controller) invalidate() {
 	if h != nil && h.ports.Invalidate != nil {
 		h.ports.Invalidate()
 	}
