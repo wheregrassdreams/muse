@@ -1,11 +1,13 @@
-package document
+package properties
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"reflect"
 	"testing"
 )
 
-func propertyKeys(properties []Property) []string {
+func propertyKeys(properties []document.Property) []string {
 	keys := make([]string, len(properties))
 	for i, property := range properties {
 		keys[i] = property.Key
@@ -33,7 +35,7 @@ empty:
 ---
 # Body
 `
-	snapshot := InspectProperties(source)
+	snapshot := document.InspectProperties(source)
 	if !snapshot.Valid {
 		t.Fatalf("fixture did not parse: %s", snapshot.Error)
 	}
@@ -80,7 +82,7 @@ empty:
 
 func TestProjectPropertiesSynthesizesMissingCore(t *testing.T) {
 	const source = "---\nstatus: draft\ncustom: value\n---\nbody\n"
-	got := ProjectProperties(InspectProperties(source).Properties, nil)
+	got := ProjectProperties(document.InspectProperties(source).Properties, nil)
 
 	if gotKeys, wantKeys := propertyKeys(got.Core), []string{"type", "tags", "aliases", "created_at", "updated_at"}; !reflect.DeepEqual(gotKeys, wantKeys) {
 		t.Fatalf("synthesized core keys = %v, want %v", gotKeys, wantKeys)
@@ -88,10 +90,10 @@ func TestProjectPropertiesSynthesizesMissingCore(t *testing.T) {
 	if got.Core[0].Text != "note" || !got.Core[0].Editable {
 		t.Errorf("synthesized type = %+v, want editable note", got.Core[0])
 	}
-	if got.Core[1].Kind != KindList || len(got.Core[1].List) != 0 {
+	if got.Core[1].Kind != doctypes.KindList || len(got.Core[1].List) != 0 {
 		t.Errorf("synthesized tags = %+v, want an empty list", got.Core[1])
 	}
-	if got.Core[3].Kind != KindDate || got.Core[3].Editable {
+	if got.Core[3].Kind != doctypes.KindDate || got.Core[3].Editable {
 		t.Errorf("synthesized created_at = %+v, want a read-only date", got.Core[3])
 	}
 	if gotKeys, wantKeys := propertyKeys(got.Visible), []string{"type", "tags", "aliases", "created_at", "status", "custom"}; !reflect.DeepEqual(gotKeys, wantKeys) {
@@ -112,7 +114,7 @@ func TestProjectPropertiesWithoutFrontmatter(t *testing.T) {
 		"bad yaml":       "---\nfoo: [unclosed\n---\nbody\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			snapshot := InspectProperties(source)
+			snapshot := document.InspectProperties(source)
 			if wantValid := name != "bad yaml"; snapshot.Valid != wantValid {
 				t.Fatalf("valid = %v, want %v (error %q)", snapshot.Valid, wantValid, snapshot.Error)
 			}
@@ -137,13 +139,13 @@ func TestProjectPropertiesWithoutFrontmatter(t *testing.T) {
 }
 
 func TestProjectPropertiesReturnsIndependentCopies(t *testing.T) {
-	var set PropertySet
-	set.Set(Property{Key: "tags", Kind: KindList, List: []string{"one", "two"}, Editable: true})
+	var set document.PropertySet
+	set.Set(document.Property{Key: "tags", Kind: doctypes.KindList, List: []string{"one", "two"}, Editable: true})
 	preferences := map[string]PropertyPreference{"tags": {Pinned: true}}
 
 	projection := ProjectProperties(set, preferences)
 
-	groups := map[string][]Property{
+	groups := map[string][]document.Property{
 		"core":    projection.Core,
 		"ordered": projection.Ordered,
 		"visible": projection.Visible,

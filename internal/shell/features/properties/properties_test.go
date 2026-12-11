@@ -241,7 +241,7 @@ func TestProjectViewModelOwnsDisplayProjection(t *testing.T) {
 	input := ProjectionInput{
 		Title:        "Properties",
 		DocumentType: "note",
-		Projection: document.PropertyProjection{
+		Projection: PropertyProjection{
 			Ordered: []document.Property{
 				{Key: "tags", Kind: document.KindList, List: []string{"one", "two"}, Editable: true},
 				{Key: "status", Kind: document.KindText, Text: "draft", Editable: true},
@@ -302,7 +302,7 @@ func TestProjectViewModelStopsAtProjectionError(t *testing.T) {
 func TestProjectFieldKeepsAuthoredNumberAndCheckboxSpelling(t *testing.T) {
 	model := ProjectViewModel(ProjectionInput{
 		Title: "Properties",
-		Projection: document.PropertyProjection{Visible: []document.Property{
+		Projection: PropertyProjection{Visible: []document.Property{
 			{Key: "amount", Kind: document.KindNumber, Text: "1.50", Number: 1.5, Editable: true},
 			{Key: "enabled", Kind: document.KindCheckbox, Text: "TRUE", Bool: true, Editable: true},
 			{Key: "count", Kind: document.KindNumber, Number: 2, Editable: true},
@@ -334,7 +334,7 @@ func TestProjectFieldKeepsAuthoredNumberAndCheckboxSpelling(t *testing.T) {
 func TestProjectFieldKeepsSelectAndUnknownKinds(t *testing.T) {
 	model := ProjectViewModel(ProjectionInput{
 		Title: "Properties",
-		Projection: document.PropertyProjection{Visible: []document.Property{
+		Projection: PropertyProjection{Visible: []document.Property{
 			{Key: "status", Kind: document.KindSelect, Text: "draft", Editable: true},
 			{Key: "config", Kind: document.KindUnknown},
 		}},

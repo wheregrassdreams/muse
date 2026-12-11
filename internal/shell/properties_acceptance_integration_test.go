@@ -185,11 +185,11 @@ func TestPropertyDisplayPreferencesPersistOutsideMarkdown(t *testing.T) {
 	if !b.features.properties.Preference("tags").Hidden {
 		t.Fatal("hidden preference not restored on document open")
 	}
-	preferences := make(map[string]document.PropertyPreference)
+	preferences := make(map[string]propertypanel.PropertyPreference)
 	for key, preference := range b.features.properties.Preferences() {
-		preferences[key] = document.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
+		preferences[key] = propertypanel.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
-	projection := document.ProjectProperties(properties, preferences)
+	projection := propertypanel.ProjectProperties(properties, preferences)
 	if len(projection.Ordered) < 2 || projection.Ordered[0].Key != "status" {
 		t.Fatalf("order was not restored: %+v", projection.Ordered)
 	}

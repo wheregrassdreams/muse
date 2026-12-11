@@ -1,15 +1,16 @@
-package document
+package properties
 
 import (
 	"sort"
 	"strings"
 
-	"github.com/wheregrassdreams/tarn/document/types"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
+	"github.com/wheregrassdreams/tarn/document"
 )
 
 // PropertyPreference contains backend-neutral per-property presentation
 // choices consumed by the document properties policy. Persistence and UI
-// schemas live outside document/types.
+// schemas live outside document/doctypes.
 type PropertyPreference struct {
 	Pinned bool
 	Hidden bool
@@ -18,29 +19,29 @@ type PropertyPreference struct {
 
 // PropertyProjection applies document-property policy without producing a UI
 // view model. The caller remains responsible for labels, localized display
-// fields, controls, and converting these groups into presentation types.
+// fields, controls, and converting these groups into presentation doctypes.
 type PropertyProjection struct {
-	Core    []Property
-	Ordered []Property
-	Visible []Property
-	Hidden  []Property
-	Summary []Property
+	Core    []document.Property
+	Ordered []document.Property
+	Visible []document.Property
+	Hidden  []document.Property
+	Summary []document.Property
 }
 
 // coreProperty describes one projected core property. An authored property
 // replaces the synthesized value while keeping its own spelling.
 type coreProperty struct {
 	key      string
-	kind     PropertyKind
+	kind     doctypes.PropertyKind
 	fallback string
 }
 
 var coreProperties = []coreProperty{
-	{key: "type", kind: KindText, fallback: "note"},
-	{key: "tags", kind: KindList},
-	{key: "aliases", kind: KindList},
-	{key: "created_at", kind: KindDate},
-	{key: "updated_at", kind: KindDate},
+	{key: "type", kind: doctypes.KindText, fallback: "note"},
+	{key: "tags", kind: doctypes.KindList},
+	{key: "aliases", kind: doctypes.KindList},
+	{key: "created_at", kind: doctypes.KindDate},
+	{key: "updated_at", kind: doctypes.KindDate},
 }
 
 // ProjectProperties selects core properties, applies the default/user
@@ -48,7 +49,7 @@ var coreProperties = []coreProperty{
 // properties. Preferences are keyed by authored property name to preserve
 // existing settings. Every returned property owns its list, so callers can
 // mutate projections without changing the set or each other.
-func ProjectProperties(properties PropertySet, preferences map[string]PropertyPreference) PropertyProjection {
+func ProjectProperties(properties document.PropertySet, preferences map[string]PropertyPreference) PropertyProjection {
 	authored := properties.All()
 	projection := PropertyProjection{
 		Core:    corePropertiesOf(authored),
@@ -84,7 +85,7 @@ func ProjectProperties(properties PropertySet, preferences map[string]PropertyPr
 		}
 	}
 	for _, property := range projection.Ordered {
-		if types.OmitFromSummary(property.Key) || types.IsCoreProperty(property.Key) {
+		if doctypes.OmitFromSummary(property.Key) || doctypes.IsCoreProperty(property.Key) {
 			continue
 		}
 		if propertyIsHidden(property.Key, preferences) {
@@ -95,10 +96,10 @@ func ProjectProperties(properties PropertySet, preferences map[string]PropertyPr
 	}
 	for _, property := range projection.Ordered {
 		preference := preferences[property.Key]
-		if types.OmitFromSummary(property.Key) || strings.EqualFold(property.Key, "type") || preference.Hidden {
+		if doctypes.OmitFromSummary(property.Key) || strings.EqualFold(property.Key, "type") || preference.Hidden {
 			continue
 		}
-		if types.IsSecondaryProperty(property.Key) && !preference.Pinned {
+		if doctypes.IsSecondaryProperty(property.Key) && !preference.Pinned {
 			continue
 		}
 		if !propertyIsStructure(property) && propertyValueEmpty(property) {
@@ -114,16 +115,16 @@ func ProjectProperties(properties PropertySet, preferences map[string]PropertyPr
 // here. Creation and update timestamps are managed by document lifecycle
 // operations. An authored key keeps its spelling, and managed keys stay
 // read-only even when the authored field was editable.
-func corePropertiesOf(authored []Property) []Property {
-	out := make([]Property, 0, len(coreProperties))
+func corePropertiesOf(authored []document.Property) []document.Property {
+	out := make([]document.Property, 0, len(coreProperties))
 	for _, core := range coreProperties {
-		property := Property{
+		property := document.Property{
 			Key:      core.key,
 			Kind:     core.kind,
-			Editable: !types.IsManagedProperty(core.key),
+			Editable: !doctypes.IsManagedProperty(core.key),
 		}
 		for _, existing := range authored {
-			if types.CanonicalPropertyKey(existing.Key) == core.key {
+			if doctypes.CanonicalPropertyKey(existing.Key) == core.key {
 				property = existing.Clone()
 				break
 			}
@@ -131,7 +132,7 @@ func corePropertiesOf(authored []Property) []Property {
 		if core.fallback != "" && propertyValueEmpty(property) {
 			property.Text = core.fallback
 		}
-		if types.IsManagedProperty(property.Key) {
+		if doctypes.IsManagedProperty(property.Key) {
 			property.Editable = false
 		}
 		out = append(out, property)
@@ -140,7 +141,7 @@ func corePropertiesOf(authored []Property) []Property {
 }
 
 func propertyIsHidden(key string, preferences map[string]PropertyPreference) bool {
-	return preferences[key].Hidden || types.IsSecondaryProperty(key)
+	return preferences[key].Hidden || doctypes.IsSecondaryProperty(key)
 }
 
 func propertyDefaultRank(key string) int {
@@ -159,19 +160,19 @@ func propertyDefaultRank(key string) int {
 }
 
 // propertyIsStructure reports the modeled form of an authored mapping or
-// alias. KindUnknown is the only structure signal the property model keeps.
-func propertyIsStructure(property Property) bool {
-	return property.Kind == KindUnknown
+// alias. doctypes.KindUnknown is the only structure signal the property model keeps.
+func propertyIsStructure(property document.Property) bool {
+	return property.Kind == doctypes.KindUnknown
 }
 
 // propertyValueEmpty mirrors the parsed field's empty-value rule: an empty
 // list or empty authored text. Numbers and checkboxes always render, so a zero
 // value is not empty.
-func propertyValueEmpty(property Property) bool {
+func propertyValueEmpty(property document.Property) bool {
 	switch property.Kind {
-	case KindList, KindSelect:
+	case doctypes.KindList, doctypes.KindSelect:
 		return len(property.List) == 0 && strings.TrimSpace(property.Text) == ""
-	case KindNumber, KindCheckbox:
+	case doctypes.KindNumber, doctypes.KindCheckbox:
 		return false
 	default:
 		return strings.TrimSpace(property.Text) == ""
@@ -179,11 +180,11 @@ func propertyValueEmpty(property Property) bool {
 }
 
 // cloneProperties returns independent copies of values and their lists.
-func cloneProperties(properties []Property) []Property {
+func cloneProperties(properties []document.Property) []document.Property {
 	if properties == nil {
 		return nil
 	}
-	out := make([]Property, len(properties))
+	out := make([]document.Property, len(properties))
 	for i, property := range properties {
 		out[i] = property.Clone()
 	}

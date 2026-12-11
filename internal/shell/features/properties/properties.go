@@ -374,7 +374,7 @@ type ProjectionInput struct {
 	Title        string
 	Error        string
 	DocumentType string
-	Projection   document.PropertyProjection
+	Projection   PropertyProjection
 	Preferences  map[string]FieldPreference
 	System       []SystemProperty
 	LastOpened   string
@@ -1100,12 +1100,12 @@ func (a *NativeAdapter) Project(preferences map[string]FieldPreference) Projecti
 		projection.Model = ProjectViewModel(input)
 		return projection
 	}
-	storedPreferences := make(map[string]document.PropertyPreference, len(preferences))
+	storedPreferences := make(map[string]PropertyPreference, len(preferences))
 	for key, preference := range preferences {
-		storedPreferences[key] = document.PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
+		storedPreferences[key] = PropertyPreference{Pinned: preference.Pinned, Hidden: preference.Hidden, Order: preference.Order}
 	}
 	input.DocumentType = documentType(snapshot.Properties)
-	input.Projection = document.ProjectProperties(snapshot.Properties, storedPreferences)
+	input.Projection = ProjectProperties(snapshot.Properties, storedPreferences)
 	input.Projection.Summary = metadataHeaderFields(input.Projection.Summary, storedPreferences)
 	input.System = systemProperties(path, snapshot.Facts)
 	if !hasProperty(snapshot.Properties, "last_opened") {
@@ -1157,7 +1157,7 @@ func (a *NativeAdapter) projectMedia(path string) Projection {
 	}
 }
 
-func metadataHeaderFields(fields []document.Property, preferences map[string]document.PropertyPreference) []document.Property {
+func metadataHeaderFields(fields []document.Property, preferences map[string]PropertyPreference) []document.Property {
 	selected := make([]document.Property, 0, len(fields))
 	for _, field := range fields {
 		if document.CanonicalPropertyKey(field.Key) == "tags" || preferences[field.Key].Pinned {
