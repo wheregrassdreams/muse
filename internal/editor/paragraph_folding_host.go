@@ -17,14 +17,14 @@ func (e *Editor) resetFolds() {
 	e.folded = nil
 	e.foldRevision++
 	e.foldSectionsCache = nil
-	e.foldCacheRevision = 0
+	e.foldCacheStamp.clear()
 	e.unitStamp.clear()
 	e.unitList = nil
 }
 
 func (e *Editor) foldSections() []foldSection {
 	e.sync()
-	if e.foldCacheRevision == e.Session.Revision() && e.foldSectionsCache != nil {
+	if e.foldCacheStamp.is(e.Session.Revision()) && e.foldSectionsCache != nil {
 		return e.foldSectionsCache
 	}
 	headings := make([]*leaf, 0, len(e.railLeaves))
@@ -54,7 +54,8 @@ func (e *Editor) foldSections() []foldSection {
 			sections = append(sections, foldSection{heading: h, model: model})
 		}
 	}
-	e.foldSectionsCache, e.foldCacheRevision = sections, e.Session.Revision()
+	e.foldSectionsCache = sections
+	e.foldCacheStamp.set(e.Session.Revision())
 	return sections
 }
 

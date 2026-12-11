@@ -33,12 +33,12 @@ func (e *Editor) HeadingRailSnapshot(viewport navigationrail.ViewportSize) navig
 	}
 	frame.Visible = true
 	frame.Active = e.railCurrent()
-	if e.railItems == nil || e.railItemsRev != e.Session.Revision() {
+	if e.railItems == nil || !e.railItemsStamp.is(e.Session.Revision()) {
 		e.railItems = e.railItems[:0]
 		for _, leaf := range e.railLeaves {
 			e.railItems = append(e.railItems, navigationrail.Item{Offset: leaf.start, Level: leaf.level})
 		}
-		e.railItemsRev = e.Session.Revision()
+		e.railItemsStamp.set(e.Session.Revision())
 	}
 	frame.Items = append([]navigationrail.Item(nil), e.railItems...)
 	return frame
@@ -178,13 +178,14 @@ func (e *Editor) railPreviewText(i int) {
 // items: the same leaves, projected once per revision because the panel only
 // asks while it is on screen.
 func (e *Editor) railPanelTitles() []string {
-	if e.railTitles != nil && e.railTitlesRev == e.Session.Revision() {
+	if e.railTitles != nil && e.railTitlesStamp.is(e.Session.Revision()) {
 		return e.railTitles
 	}
 	titles := make([]string, 0, len(e.railLeaves))
 	for _, leaf := range e.railLeaves {
 		titles = append(titles, strings.TrimSpace(e.plainText(e.p.Parser().Inlines(leaf.id))))
 	}
-	e.railTitles, e.railTitlesRev = titles, e.Session.Revision()
+	e.railTitles = titles
+	e.railTitlesStamp.set(e.Session.Revision())
 	return titles
 }

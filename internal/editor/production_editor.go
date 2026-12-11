@@ -320,7 +320,7 @@ type Editor struct {
 	// A source edit clears it so offsets can never fold an unrelated section.
 	folded                 map[int]bool
 	foldRevision           uint64
-	foldCacheRevision      uint64
+	foldCacheStamp         contentStamp
 	foldSectionsCache      []foldSection
 	opts                   Options
 	mathRenderer           MathRenderer
@@ -607,16 +607,15 @@ type Editor struct {
 
 	// The navigation rail's heading list, plus the next content block for
 	// each preview. Pointer, animation and paint state live in nativeui.
-	railLeaves   []*leaf
-	railNext     []*leaf
-	railRev      uint64
-	railReady    bool
-	railItems    []navigationrail.Item
-	railItemsRev uint64
+	railLeaves     []*leaf
+	railNext       []*leaf
+	railStamp      contentStamp
+	railItems      []navigationrail.Item
+	railItemsStamp contentStamp
 	// railTitles is the list panel's headings, projected only while the panel
 	// is on screen and kept until the revision changes.
-	railTitles    []string
-	railTitlesRev uint64
+	railTitles      []string
+	railTitlesStamp contentStamp
 	// railFlash is the heading the last jump landed on: a wash that fades,
 	// so the page answers the rail's jump without the rail staying marked.
 	railFlash railFlash

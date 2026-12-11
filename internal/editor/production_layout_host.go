@@ -1242,7 +1242,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 	lk, assets := e.lk.key(), e.assetGen.Load()
 	// The rail's ticks are the headings of this parse, in order: a heading
 	// still being typed is no heading yet, and has no tick until it is.
-	rebuildRail := !e.railReady || e.railRev != e.Session.Revision()
+	rebuildRail := !e.railStamp.is(e.Session.Revision())
 	if rebuildRail {
 		e.railLeaves = e.railLeaves[:0]
 	}
@@ -1509,8 +1509,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 		}
 	}
 	if rebuildRail {
-		e.railRev = e.Session.Revision()
-		e.railReady = true
+		e.railStamp.set(e.Session.Revision())
 		// The preview tells a heading's text and the first lines of its
 		// section: the paragraph right after it, if one comes before the
 		// next heading.
