@@ -13,10 +13,10 @@ import (
 	"time"
 )
 
-// Snapshot contains scalar measurements collected by the application
+// MemorySnapshot contains scalar measurements collected by the application
 // composition root. Keeping values here avoids dependencies on App and UI
 // feature packages.
-type Snapshot struct {
+type MemorySnapshot struct {
 	VaultReady               bool
 	Editor                   EditorSnapshot
 	ImageCacheEntries        int
@@ -64,7 +64,7 @@ func enabled() bool {
 // Start periodically schedules memory samples when diagnostics are explicitly
 // enabled. schedule should deliver its callback to the owner thread so callers
 // can safely collect UI-backed measurements.
-func Start(schedule func(func()), snapshot func() Snapshot) {
+func Start(schedule func(func()), snapshot func() MemorySnapshot) {
 	if !enabled() || schedule == nil || snapshot == nil {
 		return
 	}
@@ -80,7 +80,7 @@ func Start(schedule func(func()), snapshot func() Snapshot) {
 
 // Log records a throttled sample. Passing a provider keeps normal UI frames
 // free of snapshot work while diagnostics are disabled or rate-limited.
-func Log(snapshot func() Snapshot) {
+func Log(snapshot func() MemorySnapshot) {
 	if !enabled() || snapshot == nil {
 		return
 	}

@@ -19,7 +19,7 @@ type Controller struct {
 // The shell can display and dismiss previews without depending on the
 // controller implementation or owning its transient hover state.
 type Host interface {
-	Snapshot() Snapshot
+	Snapshot() PreviewSnapshot
 	Hover(target string, anchor popup.Anchor)
 	Clear()
 	IsOpen() bool
@@ -36,9 +36,9 @@ func NewController(options ControllerOptions) *Controller {
 	return &Controller{handle: newHandle(), ports: options.Ports}
 }
 
-func (c *Controller) Snapshot() Snapshot {
+func (c *Controller) Snapshot() PreviewSnapshot {
 	if c == nil {
-		return Snapshot{}
+		return PreviewSnapshot{}
 	}
 	return c.handle.Snapshot()
 }

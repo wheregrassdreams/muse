@@ -40,9 +40,9 @@ type state struct {
 	indicator      scrollbar.Indicator
 }
 
-// Snapshot is a detached read-only view of the current match projection.
+// QuerySnapshot is a detached read-only view of the current match projection.
 // Matches is copied so callers cannot mutate panel-owned cached ranges.
-type Snapshot struct {
+type QuerySnapshot struct {
 	Query       string
 	Replacement string
 	Matches     []editfind.Match
@@ -65,12 +65,12 @@ func (h *Handle) ensureState() *state {
 	return h.state
 }
 
-func (h *Handle) Snapshot() Snapshot {
+func (h *Handle) Snapshot() QuerySnapshot {
 	s := h.ensureState()
 	if s == nil {
-		return Snapshot{Selected: -1}
+		return QuerySnapshot{Selected: -1}
 	}
-	return Snapshot{
+	return QuerySnapshot{
 		Query: s.query, Replacement: s.replacement,
 		Matches: append([]editfind.Match(nil), s.matches...), Selected: s.selected,
 	}

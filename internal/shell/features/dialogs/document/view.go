@@ -33,9 +33,9 @@ type state struct {
 	recoveryIndicator, historyIndicator scrollbar.Indicator
 }
 
-// Snapshot exposes only the current document path needed by restore routing.
+// DialogSnapshot exposes only the current document path needed by restore routing.
 // Modal and list state remain private to this component.
-type Snapshot struct {
+type DialogSnapshot struct {
 	HistoryPath string
 }
 
@@ -103,12 +103,12 @@ func AddExportMenu(menu *ui.Menu, dispatch func(ExportFormat)) {
 	})
 }
 
-func (h *Handle) Snapshot() Snapshot {
+func (h *Handle) Snapshot() DialogSnapshot {
 	s := h.ensureState()
 	if s == nil {
-		return Snapshot{}
+		return DialogSnapshot{}
 	}
-	return Snapshot{
+	return DialogSnapshot{
 		HistoryPath: s.historyPath,
 	}
 }

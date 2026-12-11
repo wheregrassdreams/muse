@@ -48,9 +48,9 @@ type Options struct {
 	Ports  Ports
 }
 
-func (h *Controller) Snapshot() Snapshot {
+func (h *Controller) Snapshot() QuerySnapshot {
 	if h == nil {
-		return Snapshot{Selected: -1}
+		return QuerySnapshot{Selected: -1}
 	}
 	return h.handle.Snapshot()
 }

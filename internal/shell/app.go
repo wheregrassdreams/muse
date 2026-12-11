@@ -2541,9 +2541,9 @@ func (a *App) outlineView(c *ui.Context) {
 // memoryDiagnosticsSnapshot composes measurements from the active editor and
 // shared Markdown renderer for the opt-in diagnostics service. It is part of
 // application assembly because only App knows which hosted feature is active.
-func (a *App) memoryDiagnosticsSnapshot() Snapshot {
+func (a *App) memoryDiagnosticsSnapshot() MemorySnapshot {
 	if a == nil {
-		return Snapshot{}
+		return MemorySnapshot{}
 	}
 	a.mainMu.Lock()
 	var editor EditorSnapshot
@@ -2563,7 +2563,7 @@ func (a *App) memoryDiagnosticsSnapshot() Snapshot {
 	bitmapEntries, bitmapBytes := imagebitmap.Stats()
 	io := images.LocalIOStats()
 	encodedEntries, encodedBytes := images.EncodedCacheStats()
-	return Snapshot{
+	return MemorySnapshot{
 		VaultReady: vaultReady, Editor: editor,
 		ImageCacheEntries: cacheEntries, ImageCacheEstimatedBytes: cacheBytes,
 		ImageBitmapEntries: bitmapEntries, ImageBitmapBytes: bitmapBytes,

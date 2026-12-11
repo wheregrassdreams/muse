@@ -22,8 +22,8 @@ type handle struct{ state *state }
 
 func newHandle() handle { return handle{state: &state{}} }
 
-// Snapshot is a detached read-only view for UI integration and diagnostics.
-type Snapshot struct {
+// PreviewSnapshot is a detached read-only view for UI integration and diagnostics.
+type PreviewSnapshot struct {
 	Target string
 	// Anchor is the document place the preview is attached to; the rect it
 	// covers changes with the page, so only the anchor is kept.
@@ -36,12 +36,12 @@ type Snapshot struct {
 	HasImageAsset  bool
 }
 
-func (h handle) Snapshot() Snapshot {
+func (h handle) Snapshot() PreviewSnapshot {
 	if h.state == nil {
-		return Snapshot{}
+		return PreviewSnapshot{}
 	}
 	s := h.state
-	return Snapshot{
+	return PreviewSnapshot{
 		Target: s.Target, Anchor: s.Anchor,
 		Entered: s.Entered, LeaveAt: s.LeaveAt, OverlayHovered: s.OverlayHovered,
 		ImagePath: s.ImagePath(), ImageBitmap: s.ImageBitmap(), HasImageAsset: s.HasImageAsset(),
