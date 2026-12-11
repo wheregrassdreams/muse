@@ -74,14 +74,14 @@ func (e *Editor) tableSelectionCaretRect() (ui.Rect, bool) {
 		col := max(0, min(s.focusCol, len(t.geom.colX)-2))
 		x += t.geom.colX[col]
 	} else if s.axis == tableColumns {
-		col := max(0, min(s.active, len(t.geom.colX)-2))
+		col := max(0, min(s.activeIndex(), len(t.geom.colX)-2))
 		if s.right {
 			col++
 		}
 		x += t.geom.colX[col]
 		row = max(0, min(s.activeRow, min(len(t.tab.rows), len(t.geom.rowY)-1)-1))
 	} else {
-		row = max(0, min(s.active, min(len(t.tab.rows), len(t.geom.rowY)-1)-1))
+		row = max(0, min(s.activeIndex(), min(len(t.tab.rows), len(t.geom.rowY)-1)-1))
 		if s.axis == tableWhole {
 			row = 0
 			if s.right {
@@ -132,7 +132,7 @@ func (e *Editor) moveStructuralRow(dir int, extend bool) bool {
 	if t == nil {
 		return false
 	}
-	active := s.active + dir
+	active := s.activeIndex() + dir
 	if s.axis == tableWhole || active < 0 || active >= len(t.tab.rows) {
 		focus := e.selectionFocus()
 		a, z := e.selection()
@@ -150,7 +150,7 @@ func (e *Editor) moveStructuralRow(dir int, extend bool) bool {
 	}
 	anchor := active
 	if extend {
-		anchor = s.anchor
+		anchor = s.anchorIndex()
 	}
 	right, origin := s.right, s.origin
 	e.selectTableAxis(t, tableRows, anchor, active, false)
@@ -238,10 +238,9 @@ func (e *Editor) structuralSelectionForRange() bool {
 				return li < len(lines) && (off == lines[li][0] || off == lines[li][1])
 			}
 			if rowBoundary(arow, e.Session.Selection().Anchor) || rowBoundary(crow, e.Caret()) {
-				first, last := min(arow, crow), max(arow, crow)
 				li := tableSourceLine(crow)
 				right := li < len(lines) && e.Caret() == lines[li][1]
-				s := &tableSelection{lineStart: t.lineStart, axis: tableRows, first: first, last: last, anchor: arow, active: crow, activeRow: crow, right: right, origin: e.tableTextOrigin()}
+				s := &tableSelection{lineStart: t.lineStart, axis: tableRows, anchorRow: arow, focusRow: crow, activeRow: crow, right: right, origin: e.tableTextOrigin()}
 				e.tableSelection = s
 				return true
 			}
@@ -255,7 +254,7 @@ func (e *Editor) structuralSelectionForRange() bool {
 			anchorLine, caretLine := lineStartAt(e.Source(), e.Session.Selection().Anchor), lineStartAt(e.Source(), e.Caret())
 			touches := e.Session.Selection().Anchor == ls || e.Session.Selection().Anchor == le || e.Caret() == ls || e.Caret() == le
 			if touches && (anchorLine == ls || caretLine == ls) {
-				s := &tableSelection{lineStart: t.lineStart, axis: tableRows, first: r, last: r, anchor: r, active: r, activeRow: r, origin: e.tableTextOrigin()}
+				s := &tableSelection{lineStart: t.lineStart, axis: tableRows, anchorRow: r, focusRow: r, activeRow: r, origin: e.tableTextOrigin()}
 				e.tableSelection = s
 				return true
 			}
@@ -271,9 +270,8 @@ func (e *Editor) structuralSelectionForRange() bool {
 				topCol, bottomCol = cc, ac
 			}
 			if topCol >= 0 {
-				first, last := min(topCol, bottomCol), max(topCol, bottomCol)
 				right := e.Caret() >= t.tab.rows[cr][cc].end
-				e.tableSelection = &tableSelection{lineStart: t.lineStart, axis: tableColumns, first: first, last: last, anchor: topCol, active: bottomCol, activeRow: cr, right: right, origin: e.tableTextOrigin()}
+				e.tableSelection = &tableSelection{lineStart: t.lineStart, axis: tableColumns, anchorCol: topCol, focusCol: bottomCol, activeRow: cr, right: right, origin: e.tableTextOrigin()}
 				return true
 			}
 		}

@@ -44,7 +44,7 @@ func TestPointerPlacedWrappedHeaderVJKeepsHeaderRowSelected(t *testing.T) {
 	h.tt.Type("j")
 	h.frame()
 	s := h.e.tableSelection
-	if s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+	if s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 		t.Fatalf("Vj from wrapped header omitted header row: %+v", s)
 	}
 	h.tt.Key(0, ui.KeyK)
@@ -52,7 +52,7 @@ func TestPointerPlacedWrappedHeaderVJKeepsHeaderRowSelected(t *testing.T) {
 	h.tt.Type("k")
 	h.frame()
 	s = h.e.tableSelection
-	if s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 {
+	if s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 {
 		t.Fatalf("Vjk did not shrink back to header row: %+v", s)
 	}
 }

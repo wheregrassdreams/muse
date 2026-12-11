@@ -192,7 +192,7 @@ func (e *Editor) nativeMoveLineSelection(dir, count int) {
 				break
 			}
 			if e.tableSelection != nil && t != nil {
-				e.setSessionHead(e.tableVisualCaretAtRow(t, e.tableSelection.active, oldCaret))
+				e.setSessionHead(e.tableVisualCaretAtRow(t, e.tableSelection.activeIndex(), oldCaret))
 			}
 			remaining--
 		}

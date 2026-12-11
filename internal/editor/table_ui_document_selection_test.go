@@ -159,7 +159,7 @@ func TestWholeTableRegisterPastesAsSeparateTable(t *testing.T) {
 		for _, before := range []bool{false, true} {
 			h := newHarness(t, documentTable)
 			table := documentTestTable(t, h.e)
-			h.e.modal.registerTable = h.e.tableRegisterForSelection(table, &tableSelection{lineStart: table.lineStart, axis: tableRows, first: 0, last: len(table.tab.rows) - 1})
+			h.e.modal.registerTable = h.e.tableRegisterForSelection(table, &tableSelection{lineStart: table.lineStart, axis: tableRows, anchorRow: 0, focusRow: len(table.tab.rows) - 1})
 			h.e.setSessionHead(len(documentTable))
 			if inTable {
 				h.e.setSessionHead(table.tab.rows[1][0].start)

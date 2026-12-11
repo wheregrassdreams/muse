@@ -62,7 +62,7 @@ func (e *Editor) applyTableAxis(t *leaf, axis tableAxis, first, last int, extend
 		first, last = last, first
 	}
 	if extend && e.tableSelection != nil && e.tableSelection.lineStart == t.lineStart && e.tableSelection.axis == axis {
-		anchor = e.tableSelection.anchor
+		anchor = e.tableSelection.anchorIndex()
 		last = max(0, min(last, limit-1))
 		first = min(anchor, last)
 		last = max(anchor, last)
@@ -125,8 +125,7 @@ func (e *Editor) applyTableCellRegion(t *leaf, anchorRow, anchorCol, focusRow, f
 		axis:      tableAxis(region.Axis),
 		anchorRow: region.Anchor.Row, anchorCol: region.Anchor.Col,
 		focusRow: region.Focus.Row, focusCol: region.Focus.Col,
-		cellRegion: region.CellRegion, first: region.First, last: region.Last,
-		anchor: region.LegacyAnchor, active: region.Active, activeRow: region.ActiveRow,
+		cellRegion: region.CellRegion, activeRow: region.ActiveRow,
 		right: region.Right, origin: region.Origin,
 	}
 	e.tableBridge = nil

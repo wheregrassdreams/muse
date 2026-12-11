@@ -112,7 +112,7 @@ func TestTableStructuralLoneColumnDeleteRemovesTheTable(t *testing.T) {
 	if !h.e.Undo() || h.e.Source() != src {
 		t.Fatalf("undo did not restore the lone-column table: %q", h.e.Source())
 	}
-	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.first != 0 || s.last != 0 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.firstIndex() != 0 || s.lastIndex() != 0 {
 		t.Fatalf("undo did not restore the column selection: %+v", s)
 	}
 }
@@ -280,7 +280,7 @@ func TestBlockVisualRequiresBothColumnBoundariesAndShrinksBack(t *testing.T) {
 	last := table.tab.rows[len(table.tab.rows)-1][1]
 	h.e.vimController().SetMode(helix.ModeBlockVisual)
 	h.e.setSessionSelection(first.start, last.end)
-	if !h.e.structuralSelectionForRange() || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.first != 1 {
+	if !h.e.structuralSelectionForRange() || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.firstIndex() != 1 {
 		t.Fatalf("whole column boundaries did not promote: %+v", h.e.tableSelection)
 	}
 	h.e.setSessionHead(last.start)
@@ -437,12 +437,12 @@ func TestStructuralRowCaretMovesVertically(t *testing.T) {
 	h.e.selectTableAxis(table, tableRows, 1, 1, false)
 	h.e.SetKeymap("vim")
 	h.e.modalText("j")
-	if h.e.tableSelection == nil || h.e.tableSelection.active != 2 || h.e.tableSelection.first != 2 {
+	if h.e.tableSelection == nil || h.e.tableSelection.activeIndex() != 2 || h.e.tableSelection.firstIndex() != 2 {
 		t.Fatalf("j did not move structural selection: %+v", h.e.tableSelection)
 	}
 	h.e.vimController().SetMode(helix.ModeVisual)
 	h.e.modalText("k")
-	if h.e.tableSelection == nil || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 2 {
+	if h.e.tableSelection == nil || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 2 {
 		t.Fatalf("visual k did not extend structural selection: %+v", h.e.tableSelection)
 	}
 }
@@ -458,7 +458,7 @@ func TestVisualStructuralRowMotionUsesTableFocus(t *testing.T) {
 	if !h.e.modalText("k") {
 		t.Fatal("visual k was not handled")
 	}
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 2 || s.anchor != 2 || s.active != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 || s.anchorIndex() != 2 || s.activeIndex() != 1 {
 		t.Fatalf("visual k did not extend from the structural table focus: %+v", s)
 	}
 }
@@ -558,7 +558,7 @@ func TestHorizontalStructureTransitionShowsContentBeforeNextStructure(t *testing
 	if !h.e.modalText("l") {
 		t.Fatal("second horizontal move was not handled")
 	}
-	if h.e.tableBridge != nil || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.first != 0 || h.e.tableSelection.last != 1 {
+	if h.e.tableBridge != nil || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.firstIndex() != 0 || h.e.tableSelection.lastIndex() != 1 {
 		t.Fatalf("adjacent structure was not selected after its content: %+v", h.e.tableSelection)
 	}
 }
@@ -616,10 +616,10 @@ func TestRowStructureLeftMovesToPreviousRowContentThenPromotes(t *testing.T) {
 		t.Fatalf("did not enter previous row content: selection=%+v bridge=%+v text=%q", h.e.tableSelection, h.e.tableBridge, h.e.SelectedText())
 	}
 	h.shot("row-structure-content-bridge")
-	for i := 0; i < 20 && (h.e.tableSelection == nil || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 2); i++ {
+	for i := 0; i < 20 && (h.e.tableSelection == nil || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 2); i++ {
 		h.e.modalText("h")
 	}
-	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 2 {
+	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 2 {
 		t.Fatalf("reaching previous row's left boundary did not extend the row selection: %+v caret=%d", h.e.tableSelection, h.e.Caret())
 	}
 }
@@ -749,7 +749,7 @@ func TestRowVisualSelectionReversesAcrossContentBridge(t *testing.T) {
 	}
 	assertTwoRows := func() {
 		t.Helper()
-		if h.e.tableBridge != nil || h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 2 {
+		if h.e.tableBridge != nil || h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 2 {
 			t.Fatalf("want structural rows [1,2], got %s", tableSelectionState(h.e))
 		}
 		a, z, ok := h.e.tableSelectionSourceRange(table, h.e.tableSelection)
@@ -777,7 +777,7 @@ func TestRowVisualSelectionReversesAcrossContentBridge(t *testing.T) {
 	for i := 0; i < 100 && h.e.tableSelection == nil; i++ {
 		step("h")
 	}
-	if h.e.tableSelection == nil || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 1 || !h.e.tableSelection.right {
+	if h.e.tableSelection == nil || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 1 || !h.e.tableSelection.right {
 		t.Fatalf("reverse h did not restore the original row 1 boundary: %s", tableSelectionState(h.e))
 	}
 	h.shot("table-row-structure-shrunk-to-row-one")
@@ -876,7 +876,7 @@ func TestBlockVisualColumnSelectionExpandsAndReverses(t *testing.T) {
 			t.Fatal("rightward block visual continuation was not handled")
 		}
 	}
-	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 2 {
+	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 2 {
 		t.Fatalf("rightward block selection did not include adjacent column: %s", tableSelectionState(h.e))
 	}
 	h.shot("table-column-block-visual-expanded-right")
@@ -971,8 +971,8 @@ func snapshotSelection(e *Editor, table *leaf) reversibleSelectionSnapshot {
 	if ts := e.tableSelection; ts != nil {
 		s.hasTableSelection = true
 		s.tableLineStart = ts.lineStart
-		s.tableAxis, s.tableFirst, s.tableLast = ts.axis, ts.first, ts.last
-		s.tableAnchor, s.tableActive, s.tableRight = ts.anchor, ts.active, ts.right
+		s.tableAxis, s.tableFirst, s.tableLast = ts.axis, ts.firstIndex(), ts.lastIndex()
+		s.tableAnchor, s.tableActive, s.tableRight = ts.anchorIndex(), ts.activeIndex(), ts.right
 		s.tableActiveRow = ts.activeRow
 	}
 	if b := e.tableBridge; b != nil {
@@ -1270,7 +1270,7 @@ func TestRowStructureLeftFromHeaderAndFirstBodyRowRecordsFocusPath(t *testing.T)
 		{first: 1, last: 1, active: 1, right: false},
 	} {
 		h.e.selectTableAxis(table, tableRows, tc.first, tc.last, false)
-		h.e.tableSelection.active = tc.active
+		h.e.tableSelection.focusRow = tc.active
 		h.e.tableSelection.right = tc.right
 		a, z, ok := h.e.tableSelectionSourceRange(table, h.e.tableSelection)
 		if !ok {
@@ -1368,7 +1368,7 @@ func TestFourthRowPartialSelectionRoundTrip(t *testing.T) {
 			break
 		}
 	}
-	if h.e.tableSelection == nil || h.e.tableSelection.active != 3 {
+	if h.e.tableSelection == nil || h.e.tableSelection.activeIndex() != 3 {
 		t.Fatal("did not reach third row structure")
 	}
 	h.shot("fourth-partial-structure")
@@ -1420,7 +1420,7 @@ func TestThreeRowStructureRetracesEveryStep(t *testing.T) {
 					break
 				}
 			}
-			if h.e.tableSelection == nil || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 3 {
+			if h.e.tableSelection == nil || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 3 {
 				t.Fatal("did not expand to three rows")
 			}
 			h.shot("three-row-" + tc.name + "-expanded")

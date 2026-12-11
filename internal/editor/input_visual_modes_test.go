@@ -17,7 +17,7 @@ func TestVimVisualLineInTableSelectsCurrentStructuralRow(t *testing.T) {
 	cell := table.tab.rows[1][1]
 	h.caretAt(cell.start)
 	sendVim(h, "V")
-	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 1 {
+	if h.e.tableSelection == nil || h.e.tableSelection.axis != tableRows || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 1 {
 		t.Fatalf("V in table cell did not select its structural row: selection=%+v bridge=%+v", h.e.tableSelection, h.e.tableBridge)
 	}
 	if h.e.Session.Selection().Linewise || h.e.Session.Selection().Inclusive {
@@ -41,11 +41,11 @@ func TestVimVisualLineMovesByRenderedTableRowsAndReverses(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[1][1].start)
 	sendVim(h, "V2j")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 3 || s.anchor != 1 || s.active != 3 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 3 || s.anchorIndex() != 1 || s.activeIndex() != 3 {
 		t.Fatalf("V2j did not select successive table rows: %+v", s)
 	}
 	sendVim(h, "2k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 1 || s.anchor != 1 || s.active != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 || s.anchorIndex() != 1 || s.activeIndex() != 1 {
 		t.Fatalf("2k did not reverse the row range to its original row: %+v", s)
 	}
 	if got := h.e.SelectedText(); !strings.Contains(got, "| alpha | 1 |") || strings.Contains(got, "| beta | 2 |") {
@@ -62,7 +62,7 @@ func TestVimVisualLineKeepsRowShapeAcrossHorizontalAndWordMotions(t *testing.T) 
 			cell := table.tab.rows[1][0]
 			h.caretAt(cell.start)
 			sendVim(h, keys)
-			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 1 {
+			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 {
 				t.Fatalf("%s shrunk the active row structure: %+v", keys, s)
 			}
 			if h.e.Session.Selection().Linewise || h.e.Session.Selection().Inclusive {
@@ -78,7 +78,7 @@ func TestVimVisualLineWordMotionAcrossRowsExpandsStructure(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[1][0].start)
 	sendVim(h, "Vjw")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 2 || s.anchor != 1 || s.active != 2 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 || s.anchorIndex() != 1 || s.activeIndex() != 2 {
 		t.Fatalf("word motion after vertical row expansion changed the anchored row range: %+v", s)
 	}
 }
@@ -113,7 +113,7 @@ func TestVimVisualLineReversesMixedTableExitToOriginalRow(t *testing.T) {
 		t.Fatalf("counted V motion did not leave the table into linewise document selection: table=%+v linewise=%v", h.e.tableSelection, h.e.Session.Selection().Linewise)
 	}
 	sendVim(h, "3k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 || s.anchor != 0 || s.active != 0 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 || s.anchorIndex() != 0 || s.activeIndex() != 0 {
 		t.Fatalf("reverse motion failed to restore the original header-row structure: %+v (linewise=%v)", s, h.e.Session.Selection().Linewise)
 	}
 	if got := h.e.SelectedText(); got != "| H |\n| --- |" {
@@ -131,11 +131,11 @@ func TestVimCtrlVColumnKeepsStructureWhileMovingRows(t *testing.T) {
 	}
 	h.e.vimController().SetMode(helix.ModeBlockVisual)
 	sendVim(h, "2j")
-	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.first != 1 || s.last != 1 || s.activeRow != 3 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.firstIndex() != 1 || s.lastIndex() != 1 || s.activeRow != 3 {
 		t.Fatalf("2j changed the selected table column or missed focus row: %+v", s)
 	}
 	sendVim(h, "2k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.first != 1 || s.last != 1 || s.activeRow != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableColumns || s.firstIndex() != 1 || s.lastIndex() != 1 || s.activeRow != 1 {
 		t.Fatalf("2k did not reverse the active row within the column: %+v", s)
 	}
 }
@@ -287,7 +287,7 @@ func TestVimTableDeleteAllColumnsRemovesWholeTableAndUndoRestoresShape(t *testin
 	if strings.Contains(h.e.Source(), "| name |") || strings.Contains(h.e.Source(), "| --- |") || strings.Contains(h.e.Source(), "| alpha |") {
 		t.Fatalf("deleting all columns left table delimiter fragments: %q", h.e.Source())
 	}
-	if !h.e.Undo() || h.e.Source() != src || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.first != 0 || h.e.tableSelection.last != 1 {
+	if !h.e.Undo() || h.e.Source() != src || h.e.tableSelection == nil || h.e.tableSelection.axis != tableColumns || h.e.tableSelection.firstIndex() != 0 || h.e.tableSelection.lastIndex() != 1 {
 		t.Fatalf("undo did not restore the full table and column selection: source=%q selection=%+v", h.e.Source(), h.e.tableSelection)
 	}
 }
@@ -338,16 +338,16 @@ func TestVimVisualHeaderRowExtendsDownAndBack(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[0][1].start + 1)
 	sendVim(h, "V")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 {
 		t.Fatalf("V on header did not select the header row: %+v", s)
 	}
 	sendVim(h, "j")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 || s.anchor != 0 || s.active != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 || s.anchorIndex() != 0 || s.activeIndex() != 1 {
 		t.Fatalf("Vj from header omitted the header row: %+v", s)
 	}
 	h.shot("header-row-visual-vj")
 	sendVim(h, "k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 {
 		t.Fatalf("Vk did not shrink back to the header row: %+v", s)
 	}
 }
@@ -387,7 +387,7 @@ func TestPointerPlacedHeaderCaretSelectsHeaderAndNextRow(t *testing.T) {
 	}
 	sendVim(h, "Vj")
 	s := h.e.tableSelection
-	if s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 || s.anchor != 0 || s.active != 1 {
+	if s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 || s.anchorIndex() != 0 || s.activeIndex() != 1 {
 		t.Fatalf("pointer-placed header caret omitted header row from Vj: %+v focus=%d", s, h.e.selectionFocus())
 	}
 }

@@ -1039,11 +1039,11 @@ func (e *Editor) paintTable(p *ui.Painter, l *leaf, ox, oy float32, t *ui.Theme)
 				selected = ui.Rect{X: x + g.colX[left], Y: y + g.rowY[top], W: g.colX[right+1] - g.colX[left], H: g.rowY[bottom+1] - g.rowY[top]}
 			}
 		case tableRows:
-			first, last := clampPaintSelection(s.first, s.last, len(g.rowY)-1)
+			first, last := clampPaintSelection(s.firstIndex(), s.lastIndex(), len(g.rowY)-1)
 			selected.Y = y + g.rowY[first]
 			selected.H = g.rowY[last+1] - g.rowY[first]
 		case tableColumns:
-			first, last := clampPaintSelection(s.first, s.last, len(g.colX)-1)
+			first, last := clampPaintSelection(s.firstIndex(), s.lastIndex(), len(g.colX)-1)
 			selected.X = x + g.colX[first]
 			selected.W = g.colX[last+1] - g.colX[first]
 		}

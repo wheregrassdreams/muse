@@ -68,7 +68,7 @@ func TestTextVisualHFromBodyLicenseAcrossWrappedTableTracksSelectionState(t *tes
 			return
 		}
 		if row < 0 {
-			if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.first != 0 || h.e.tableDocumentRegion.last != 1 {
+			if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.firstIndex() != 0 || h.e.tableDocumentRegion.lastIndex() != 1 {
 				t.Fatalf("leaving table lost the active header/body region alongside external text selection after h=%d: selection=%+v documentRegion=%+v bridge=%+v ranges=%+v", i+1, h.e.tableSelection, h.e.tableDocumentRegion, h.e.tableBridge, h.e.SelectionRanges())
 			}
 			return
@@ -208,7 +208,7 @@ func TestBodyLicenseVimVKHRetainsHeaderAndBodyRows(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		physicalVim(t, h, ui.KeyH, "h", 0)
 	}
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 		t.Fatalf("Vk followed by horizontal motion omitted header row: %+v", s)
 	}
 }
@@ -228,11 +228,11 @@ func TestHeaderVimSelectionBoundaryRoundTrips(t *testing.T) {
 			pointerPlaceVimCaret(t, h, tc.cell, tc.delta)
 			physicalVim(t, h, ui.KeyV, "V", ui.Shift)
 			physicalVim(t, h, ui.KeyJ, "j", 0)
-			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 				t.Fatalf("Vj omitted header: %+v", s)
 			}
 			physicalVim(t, h, ui.KeyK, "k", 0)
-			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 {
+			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 {
 				t.Fatalf("Vjk did not shrink to header: %+v", s)
 			}
 		})
@@ -247,7 +247,7 @@ func TestHeaderVimSelectionLeavesAndReturnsAcrossTableBoundary(t *testing.T) {
 	physicalVim(t, h, ui.KeyJ, "j", 0)
 	physicalVim(t, h, ui.KeyJ, "j", 0)
 	physicalVim(t, h, ui.KeyK, "k", 0)
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 2 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 2 {
 		t.Fatalf("returning into table lost header row selection: %+v", s)
 	}
 }

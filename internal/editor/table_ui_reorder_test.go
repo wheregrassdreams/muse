@@ -49,7 +49,7 @@ func TestEveryColumnHandleKeepsPointerCaptureAcrossPressedFrames(t *testing.T) {
 				h.tt.Release(dropX, y)
 				h.frame()
 				table = h.e.tableSelectionLeaf()
-				if table == nil || h.e.tableSelection.first != want || h.e.tableSelection.last != want || h.e.Source()[table.tab.rows[0][want].start:table.tab.rows[0][want].end] != string(rune('A'+col)) {
+				if table == nil || h.e.tableSelection.firstIndex() != want || h.e.tableSelection.lastIndex() != want || h.e.Source()[table.tab.rows[0][want].start:table.tab.rows[0][want].end] != string(rune('A'+col)) {
 					t.Fatalf("column did not move after sustained press: %s", tableSelectionState(h.e))
 				}
 			})
@@ -84,11 +84,11 @@ func TestTableReorderPreservesContentAlignmentAndHistory(t *testing.T) {
 			t.Fatal("reorder changed text outside the table")
 		}
 		if axis == tableRows {
-			if got := e.Source()[table.tab.rows[3][0].start:table.tab.rows[3][0].end]; got != "a\\|b" || e.tableSelection.first != 3 || e.tableSelection.last != 3 {
+			if got := e.Source()[table.tab.rows[3][0].start:table.tab.rows[3][0].end]; got != "a\\|b" || e.tableSelection.firstIndex() != 3 || e.tableSelection.lastIndex() != 3 {
 				t.Fatalf("row drag extended selection or damaged escaped content: %s", tableSelectionState(e))
 			}
 		} else {
-			if got := e.Source()[table.tab.rows[0][0].start:table.tab.rows[0][0].end]; got != "H2" || table.tab.align[0] != syntax.IncrementalAlignCenter || table.tab.align[1] != syntax.IncrementalAlignRight || table.tab.align[2] != syntax.IncrementalAlignLeft || e.tableSelection.first != 2 || e.tableSelection.last != 2 {
+			if got := e.Source()[table.tab.rows[0][0].start:table.tab.rows[0][0].end]; got != "H2" || table.tab.align[0] != syntax.IncrementalAlignCenter || table.tab.align[1] != syntax.IncrementalAlignRight || table.tab.align[2] != syntax.IncrementalAlignLeft || e.tableSelection.firstIndex() != 2 || e.tableSelection.lastIndex() != 2 {
 				t.Fatalf("columns did not carry their alignment/content: %q %v", moved, table.tab.align)
 			}
 		}
@@ -133,14 +133,14 @@ func TestTableHandleDragMovesInsteadOfExtendingAndCanCancel(t *testing.T) {
 	dropY := table.y + table.h + 100
 	h.tt.Move(x, dropY)
 	h.frame()
-	if d := h.e.tableHandleDrag; d == nil || !d.moving || d.gap != 4 || d.position > table.y+table.h || h.e.tableSelection.first != 1 || h.e.tableSelection.last != 1 || h.e.Source() != src {
+	if d := h.e.tableHandleDrag; d == nil || !d.moving || d.gap != 4 || d.position > table.y+table.h || h.e.tableSelection.firstIndex() != 1 || h.e.tableSelection.lastIndex() != 1 || h.e.Source() != src {
 		t.Fatalf("drag extended/edited instead of previewing a clamped move: %+v %s", d, tableSelectionState(h.e))
 	}
 	h.shot("table-row-reorder-preview")
 	h.tt.Release(x, dropY)
 	h.frame()
 	table = documentTestTable(t, h.e)
-	if h.e.tableHandleDrag != nil || h.e.tableSelection.first != 3 || h.e.tableSelection.last != 3 || h.e.Source()[table.tab.rows[3][0].start:table.tab.rows[3][0].end] != "one" {
+	if h.e.tableHandleDrag != nil || h.e.tableSelection.firstIndex() != 3 || h.e.tableSelection.lastIndex() != 3 || h.e.Source()[table.tab.rows[3][0].start:table.tab.rows[3][0].end] != "one" {
 		t.Fatalf("release did not move the selected row: %s", tableSelectionState(h.e))
 	}
 	if !h.e.Undo() || h.e.Source() != src {
@@ -200,14 +200,14 @@ func TestColumnHandleDragPreviewsAndMovesItsAlignment(t *testing.T) {
 	h.frame()
 	h.tt.Move(table.x+table.geom.w+100, y)
 	h.frame()
-	if d := h.e.tableHandleDrag; d == nil || d.axis != tableColumns || d.gap != 3 || d.position > table.x+table.geom.w || h.e.tableSelection.first != 0 || h.e.tableSelection.last != 0 || h.e.Source() != src {
+	if d := h.e.tableHandleDrag; d == nil || d.axis != tableColumns || d.gap != 3 || d.position > table.x+table.geom.w || h.e.tableSelection.firstIndex() != 0 || h.e.tableSelection.lastIndex() != 0 || h.e.Source() != src {
 		t.Fatalf("column drag resized the range or left its rail: %+v", d)
 	}
 	h.shot("table-column-reorder-preview")
 	h.tt.Release(table.x+table.geom.w+100, y)
 	h.frame()
 	table = documentTestTable(t, h.e)
-	if table.tab.align[2] != syntax.IncrementalAlignLeft || h.e.Source()[table.tab.rows[0][2].start:table.tab.rows[0][2].end] != "Left" || h.e.tableSelection.first != 2 || h.e.tableSelection.last != 2 {
+	if table.tab.align[2] != syntax.IncrementalAlignLeft || h.e.Source()[table.tab.rows[0][2].start:table.tab.rows[0][2].end] != "Left" || h.e.tableSelection.firstIndex() != 2 || h.e.tableSelection.lastIndex() != 2 {
 		t.Fatal("pointer column reorder did not move its values/alignment together")
 	}
 }
@@ -261,7 +261,7 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	if h.e.Source() != src || h.e.tableHandleDrag != nil || h.e.dragging {
 		t.Fatal("a native structure-selection drag reordered the table")
 	}
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 2 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 {
 		t.Fatalf("border drag did not extend native structural rows: %s", tableSelectionState(h.e))
 	}
 	x = table.x + table.geom.w + 1

@@ -102,14 +102,14 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return false
 	}
 	if s.axis == tableRows || s.axis == tableWhole {
-		if s.axis == tableRows && op == "d" && s.first == 0 && s.last >= len(t.tab.rows)-1 {
+		if s.axis == tableRows && op == "d" && s.firstIndex() == 0 && s.lastIndex() >= len(t.tab.rows)-1 {
 			// A selection covering every row is the table: it has no row
 			// left to serve as the header, so the delete removes the table
 			// structure. This also covers a header-only table, whose only
 			// row is row zero.
 			return e.deleteTableStructure(s.lineStart)
 		}
-		first, last := tableSourceLine(s.first), tableSourceLine(s.last)
+		first, last := tableSourceLine(s.firstIndex()), tableSourceLine(s.lastIndex())
 		if s.axis == tableWhole {
 			first, last = 0, len(lines)-1
 		}
@@ -117,12 +117,12 @@ func (e *Editor) applyTableSelection(op string) bool {
 			return false
 		}
 		virtualLineStart := t.lineStart
-		virtualRow := s.first
+		virtualRow := s.firstIndex()
 		keepVirtual := op == "d" && s.axis == tableRows
 		if s.axis == tableWhole {
 			e.clearTableVirtualEdit()
 		}
-		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteRows, LineStart: s.lineStart, First: s.first, Last: s.last, Whole: s.axis == tableWhole, Change: op == "c"})
+		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteRows, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Whole: s.axis == tableWhole, Change: op == "c"})
 		if err != nil || !result.Changed {
 			return false
 		}
@@ -155,7 +155,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return true
 	}
 	if s.axis == tableColumns {
-		if op == "d" && s.first == 0 && s.last >= t.tab.cols()-1 {
+		if op == "d" && s.firstIndex() == 0 && s.lastIndex() >= t.tab.cols()-1 {
 			// A selection covering every column is the table: a table
 			// cannot have zero columns, so the delete removes the table
 			// structure rather than asking the column controller for a
@@ -164,9 +164,9 @@ func (e *Editor) applyTableSelection(op string) bool {
 		}
 		virtualLineStart := t.lineStart
 		virtualRow := max(0, min(s.activeRow, len(t.tab.rows)-1))
-		virtualCol := s.first
+		virtualCol := s.firstIndex()
 		keepVirtual := op == "d"
-		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteColumns, LineStart: s.lineStart, First: s.first, Last: s.last, Change: op == "c"})
+		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteColumns, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Change: op == "c"})
 		if err != nil || !result.Changed {
 			return false
 		}
@@ -188,7 +188,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		}
 		if op == "c" {
 			e.modalSetMode(helix.ModeInsert)
-			e.modal.blockInsert = &tableBlockInsert{lineStart: s.lineStart, firstCol: s.first}
+			e.modal.blockInsert = &tableBlockInsert{lineStart: s.lineStart, firstCol: s.firstIndex()}
 		}
 		e.vimController().SetLinewise(false)
 		e.setSessionInclusive(false)
@@ -204,12 +204,12 @@ func (e *Editor) typeTableColumnSelection(text string) bool {
 	if s == nil || s.axis != tableColumns || t == nil {
 		return false
 	}
-	result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.TypeColumnSelection, LineStart: s.lineStart, First: s.first, Last: s.last, Text: text})
+	result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.TypeColumnSelection, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Text: text})
 	if err != nil || !result.Changed {
 		return false
 	}
 	e.modalSetMode(helix.ModeInsert)
-	e.modal.blockInsert = &tableBlockInsert{lineStart: s.lineStart, firstCol: s.first, text: text}
+	e.modal.blockInsert = &tableBlockInsert{lineStart: s.lineStart, firstCol: s.firstIndex(), text: text}
 	return true
 }
 

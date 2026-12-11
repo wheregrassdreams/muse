@@ -31,23 +31,61 @@ func (e *Editor) clearTableTargets() {
 	e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
 }
 
-// tableSelection is a semantic selection. first/last are inclusive row or
-// column indexes; a table selection uses the whole table.
+// tableSelection is a semantic selection. Anchor and Focus are the canonical
+// cell endpoints; the inclusive row/column bounds and the legacy active index
+// are derived from them, never stored twice. activeRow is the one extra value:
+// column selections keep a row cursor that is not part of the rectangle.
 type tableSelection struct {
-	lineStart int
-	// Cell coordinates are the canonical active table region. axis/first/last
-	// remain compatibility fields for structural operations and legacy callers.
-	anchorRow, anchorCol int
-	focusRow, focusCol   int
-	cellRegion           bool
-	axis                 tableAxis
-	first                int
-	last                 int
-	anchor               int
-	active               int
-	activeRow            int
-	right                bool
-	origin               tablemodel.SelectionOrigin
+	lineStart  int
+	anchorRow  int
+	anchorCol  int
+	focusRow   int
+	focusCol   int
+	cellRegion bool
+	axis       tableAxis
+	activeRow  int
+	right      bool
+	origin     tablemodel.SelectionOrigin
+}
+
+// firstIndex and lastIndex are the inclusive structural bounds of the
+// selection along its axis.
+func (s *tableSelection) firstIndex() int {
+	switch s.axis {
+	case tableRows, tableCells:
+		return min(s.anchorRow, s.focusRow)
+	case tableColumns:
+		return min(s.anchorCol, s.focusCol)
+	default: // whole table
+		return 0
+	}
+}
+
+func (s *tableSelection) lastIndex() int {
+	switch s.axis {
+	case tableRows, tableCells:
+		return max(s.anchorRow, s.focusRow)
+	case tableColumns:
+		return max(s.anchorCol, s.focusCol)
+	default: // whole table
+		return max(s.anchorRow, s.focusRow)
+	}
+}
+
+// anchorIndex and activeIndex are the directional endpoints: the cell the
+// selection started on and the one it currently extends to.
+func (s *tableSelection) anchorIndex() int {
+	if s.axis == tableRows || s.axis == tableWhole {
+		return s.anchorRow
+	}
+	return s.anchorCol
+}
+
+func (s *tableSelection) activeIndex() int {
+	if s.axis == tableRows || s.axis == tableWhole {
+		return s.focusRow
+	}
+	return s.focusCol
 }
 
 type tableContentBridge struct {
@@ -129,9 +167,9 @@ func tableSelectionSnapshot(s *tableSelection) *tablemodel.Selection {
 		Anchor:     tablemodel.Cell{Row: s.anchorRow, Col: s.anchorCol},
 		Focus:      tablemodel.Cell{Row: s.focusRow, Col: s.focusCol},
 		CellRegion: s.cellRegion,
-		Axis:       tablemodel.Axis(s.axis), First: s.first, Last: s.last,
-		LegacyAnchor: s.anchor,
-		Active:       s.active, ActiveRow: s.activeRow, Right: s.right,
+		Axis:       tablemodel.Axis(s.axis), First: s.firstIndex(), Last: s.lastIndex(),
+		LegacyAnchor: s.anchorIndex(),
+		Active:       s.activeIndex(), ActiveRow: s.activeRow, Right: s.right,
 		Origin: s.origin,
 	}
 }
@@ -156,9 +194,7 @@ func tableSelectionFromSnapshot(s *tablemodel.Selection) *tableSelection {
 		anchorRow: s.Anchor.Row, anchorCol: s.Anchor.Col,
 		focusRow: s.Focus.Row, focusCol: s.Focus.Col,
 		cellRegion: s.CellRegion,
-		axis:       tableAxis(s.Axis), first: s.First, last: s.Last,
-		anchor: s.LegacyAnchor,
-		active: s.Active, activeRow: s.ActiveRow, right: s.Right,
+		axis:       tableAxis(s.Axis), activeRow: s.ActiveRow, right: s.Right,
 		origin: s.Origin,
 	}
 }
@@ -246,11 +282,11 @@ func (e *Editor) selectionFocus() int {
 			return t.lineStart
 		}
 		if s.axis == tableRows {
-			return e.tableRowBoundary(t, s.active, s.right)
+			return e.tableRowBoundary(t, s.activeIndex(), s.right)
 		}
 		if s.axis == tableColumns {
 			row := t.tab.rows[max(0, min(s.activeRow, len(t.tab.rows)-1))]
-			cell := row[max(0, min(s.active, len(row)-1))]
+			cell := row[max(0, min(s.activeIndex(), len(row)-1))]
 			if s.right {
 				return cell.end
 			}

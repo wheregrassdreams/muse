@@ -69,7 +69,7 @@ func TestColumnAlignmentPreservesForeignTableStructureThroughUndoRedo(t *testing
 	updated := e.Source()
 	check := func() {
 		t.Helper()
-		if s := e.tableSelection; s == nil || s.lineStart != strings.Index(e.Source(), "| C |") || s.axis != tableColumns || s.first != 1 || s.last != 1 || s.activeRow != 1 || e.SelectedText() != selected || e.vimController().Mode() != helix.ModeBlockVisual {
+		if s := e.tableSelection; s == nil || s.lineStart != strings.Index(e.Source(), "| C |") || s.axis != tableColumns || s.firstIndex() != 1 || s.lastIndex() != 1 || s.activeRow != 1 || e.SelectedText() != selected || e.vimController().Mode() != helix.ModeBlockVisual {
 			t.Fatalf("formatting lost the foreign table's structural focus: %s", tableSelectionState(e))
 		}
 	}
@@ -116,7 +116,7 @@ func TestTableChromeHoverAndHandlesKeepNativeSelection(t *testing.T) {
 				t.Fatal(err)
 			}
 			h.frame()
-			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 1 {
+			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 {
 				t.Fatalf("border handle did not create a native row selection: %s", tableSelectionState(h.e))
 			}
 			h.shot("table-selected-row-" + name)

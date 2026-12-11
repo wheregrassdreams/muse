@@ -318,7 +318,7 @@ func (e *Editor) dispatchTableVisualRowMotion(key string, intent textengine.Inte
 			if s == nil || t == nil {
 				return false
 			}
-			next := s.active + direction
+			next := s.activeIndex() + direction
 			if next < 0 || next >= len(t.tab.rows) {
 				target := int(intent.Range.From)
 				if e.tableVisualRowAtOffset(t, target) >= 0 {

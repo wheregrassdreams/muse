@@ -72,7 +72,7 @@ func (e *Editor) moveTableVisualLineCaret(off int) bool {
 	row := e.tableVisualRowAtOffset(t, off)
 	if row >= 0 && row < len(t.tab.rows) {
 		right := s.right
-		e.selectTableAxis(t, tableRows, s.anchor, row, false)
+		e.selectTableAxis(t, tableRows, s.anchorIndex(), row, false)
 		e.tableSelection.right = right
 		e.setSessionHead(off)
 		e.setSessionInclusive(false)
@@ -82,7 +82,7 @@ func (e *Editor) moveTableVisualLineCaret(off int) bool {
 		e.invalidate()
 		return true
 	}
-	anchorRow := s.anchor
+	anchorRow := s.anchorIndex()
 	e.tableSelection = nil
 	e.tableBridge = nil
 	e.setSessionInclusive(false)
@@ -113,7 +113,7 @@ func (e *Editor) restoreTableVisualLineTarget(off int) bool {
 		if mixed == nil || mixed.axis != tableRows && mixed.axis != tableWhole {
 			continue
 		}
-		anchor := mixed.anchor
+		anchor := mixed.anchorIndex()
 		if mixed.axis == tableWhole {
 			if mixed.right {
 				anchor = 0
@@ -183,13 +183,13 @@ func (e *Editor) restoreTableVisualLineFromMixed(dir int) bool {
 		}
 		if s.axis == tableWhole {
 			s.axis = tableRows
-			s.first, s.last = 0, len(t.tab.rows)-1
+			first, last := 0, len(t.tab.rows)-1
 			if s.right {
-				s.anchor, s.active = s.first, s.last
+				s.anchorRow, s.focusRow = first, last
 			} else {
-				s.anchor, s.active = s.last, s.first
+				s.anchorRow, s.focusRow = last, first
 			}
-			s.activeRow = s.active
+			s.activeRow = s.focusRow
 		}
 		e.tableSelection = s
 		e.tableBridge = nil

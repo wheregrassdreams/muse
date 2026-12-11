@@ -105,7 +105,7 @@ func TestLowercaseVLongTableHorizontalRowWrapAndBidirectionalFocus(t *testing.T)
 	// must include the entire header/body rectangle and the caret must follow it.
 	physicalVimStep(t, h, ui.KeyH, "h")
 	assertCellRegionFocus(t, h, 0, 0)
-	if s := h.e.tableSelection; s.first != 0 || s.last != 1 || s.anchorRow != 1 || s.anchorCol != 3 {
+	if s := h.e.tableSelection; s.firstIndex() != 0 || s.lastIndex() != 1 || s.anchorRow != 1 || s.anchorCol != 3 {
 		t.Fatalf("header wrap lost the fixed body anchor or expanded wrong bounds: %+v", s)
 	}
 
@@ -132,7 +132,7 @@ func TestLowercaseVLongTableHorizontalRowWrapAndBidirectionalFocus(t *testing.T)
 	assertCellRegionFocus(t, h, 1, 0)
 	physicalVimStep(t, h, ui.KeyJ, "j")
 	assertCellRegionFocus(t, h, 2, 0)
-	if s := h.e.tableSelection; s.first != 1 || s.last != 2 {
+	if s := h.e.tableSelection; s.firstIndex() != 1 || s.lastIndex() != 2 {
 		t.Fatalf("second body row focus has stale header bounds: %+v", s)
 	}
 	physicalVimStep(t, h, ui.KeyK, "k")
@@ -226,11 +226,11 @@ func TestLowercaseVHeaderRegionExitThenReverseIntoLaterRowTracksCaret(t *testing
 	}
 	physicalVimStep(t, h, ui.KeyH, "h") // Header row, first column.
 	assertCellRegionFocus(t, h, 0, 0)
-	if s := h.e.tableSelection; s.first != 0 || s.last != 1 {
+	if s := h.e.tableSelection; s.firstIndex() != 0 || s.lastIndex() != 1 {
 		t.Fatalf("header/body region was not selected before leaving: %+v", s)
 	}
 	physicalVimStep(t, h, ui.KeyH, "h") // Leave table to preceding document text.
-	if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.first != 0 || h.e.tableDocumentRegion.last != 1 {
+	if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.firstIndex() != 0 || h.e.tableDocumentRegion.lastIndex() != 1 {
 		t.Fatalf("leaving table did not preserve rows 0-1: active=%+v document=%+v", h.e.tableSelection, h.e.tableDocumentRegion)
 	}
 	physicalVimStep(t, h, ui.KeyL, "l") // Exact inverse of the table exit.
@@ -239,7 +239,7 @@ func TestLowercaseVHeaderRegionExitThenReverseIntoLaterRowTracksCaret(t *testing
 	assertCellRegionFocus(t, h, 1, 0)
 	physicalVimStep(t, h, ui.KeyJ, "j")
 	assertCellRegionFocus(t, h, 2, 0)
-	if s := h.e.tableSelection; s.first != 1 || s.last != 2 {
+	if s := h.e.tableSelection; s.firstIndex() != 1 || s.lastIndex() != 2 {
 		t.Fatalf("row-2 caret retained stale header/body bounds: %+v", s)
 	}
 }
@@ -301,7 +301,7 @@ func TestLowercaseVReenteredTableReprojectsSuspendedRegionToCaret(t *testing.T) 
 		}
 		assertCellRegionFocus(t, h, h.e.tableSelection.focusRow, h.e.tableSelection.focusCol)
 		if h.e.tableSelection.focusRow == 2 {
-			if s := h.e.tableSelection; s.first != min(anchorRow, 2) || s.last != max(anchorRow, 2) {
+			if s := h.e.tableSelection; s.firstIndex() != min(anchorRow, 2) || s.lastIndex() != max(anchorRow, 2) {
 				t.Fatalf("reentered region retained stale header/body bounds: %+v", s)
 			}
 			return
@@ -343,7 +343,7 @@ func TestMixedSelectionReenteredCellRegionThemeShots(t *testing.T) {
 			focus := table.tab.rows[2][0]
 			h.e.setCaret(focus.start+2, true)
 			assertCellRegionFocus(t, h, 2, 0)
-			if s := h.e.tableSelection; s.first != 1 || s.last != 2 {
+			if s := h.e.tableSelection; s.firstIndex() != 1 || s.lastIndex() != 2 {
 				t.Fatalf("painted region bounds disagree with reentered focus: %+v", s)
 			}
 			h.shot("reentered-table-region-" + name)
@@ -365,7 +365,7 @@ func TestSelectAllEndsSuspendedTableRegionSession(t *testing.T) {
 		t.Fatalf("SelectAll retained an earlier table selection session: region=%+v active=%+v bridge=%+v navigation=%d", h.e.tableDocumentRegion, h.e.tableSelection, h.e.tableBridge, h.e.tableController.NavigationLen())
 	}
 	projected := h.e.tableStructureSelection(table)
-	if projected == nil || projected.axis != tableWhole || projected.first != 0 || projected.last != len(table.tab.rows)-1 {
+	if projected == nil || projected.axis != tableWhole || projected.firstIndex() != 0 || projected.lastIndex() != len(table.tab.rows)-1 {
 		t.Fatalf("SelectAll projected a stale partial region instead of the whole table: %+v", projected)
 	}
 }

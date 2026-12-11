@@ -45,7 +45,7 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 				h.tt.Type("h")
 				h.frame()
 				if s := h.e.tableSelection; s != nil && s.cellRegion && s.focusRow == 1 && s.focusCol == 0 {
-					if s.axis != tableRows || s.first != 1 || s.last != 1 || s.anchorRow != 1 || s.anchorCol != 3 {
+					if s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 || s.anchorRow != 1 || s.anchorCol != 3 {
 						t.Fatalf("leftward lowercase-v selection has inconsistent row bounds: %+v", s)
 					}
 					// Completing the first body row horizontally and moving one
@@ -55,7 +55,7 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 					h.tt.Type("h")
 					h.frame()
 					s = h.e.tableSelection
-					if s == nil || !s.cellRegion || s.axis != tableRows || s.first != 0 || s.last != 1 || s.anchorRow != 1 || s.anchorCol != 3 || s.focusRow != 0 || s.focusCol != 0 {
+					if s == nil || !s.cellRegion || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 || s.anchorRow != 1 || s.anchorCol != 3 || s.focusRow != 0 || s.focusCol != 0 {
 						t.Fatalf("h past first body cell did not extend the rectangle into the header: %+v", s)
 					}
 					if h.e.tableBridge != nil || h.e.vimController().Mode() != helix.ModeVisual || h.e.vimController().View().Linewise || h.e.Session.Selection().Inclusive || h.e.Session.Selection().Linewise {
@@ -68,21 +68,21 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 					h.tt.Type("l")
 					h.frame()
 					s = h.e.tableSelection
-					if s == nil || s.first != 1 || s.last != 1 || s.focusRow != 1 || s.focusCol != 0 {
+					if s == nil || s.firstIndex() != 1 || s.lastIndex() != 1 || s.focusRow != 1 || s.focusCol != 0 {
 						t.Fatalf("l did not reverse the header-row extension: %+v", s)
 					}
 					h.tt.Key(0, ui.KeyK)
 					h.frame()
 					h.tt.Type("k")
 					h.frame()
-					if s := h.e.tableSelection; s == nil || s.first != 0 || s.last != 1 || s.focusRow != 0 {
+					if s := h.e.tableSelection; s == nil || s.firstIndex() != 0 || s.lastIndex() != 1 || s.focusRow != 0 {
 						t.Fatalf("k did not expand back into the header: %+v", s)
 					}
 					h.tt.Key(0, ui.KeyJ)
 					h.frame()
 					h.tt.Type("j")
 					h.frame()
-					if s := h.e.tableSelection; s == nil || s.first != 1 || s.last != 1 || s.focusRow != 1 {
+					if s := h.e.tableSelection; s == nil || s.firstIndex() != 1 || s.lastIndex() != 1 || s.focusRow != 1 {
 						t.Fatalf("j did not return to the body row: %+v", s)
 					}
 					// Cross left into the header, then leave the table. The document
@@ -95,7 +95,7 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 					h.frame()
 					h.tt.Type("h")
 					h.frame()
-					if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.first != 0 || h.e.tableDocumentRegion.last != 1 {
+					if h.e.tableSelection != nil || h.e.tableDocumentRegion == nil || h.e.tableDocumentRegion.firstIndex() != 0 || h.e.tableDocumentRegion.lastIndex() != 1 {
 						t.Fatalf("leaving the header/body rectangle lost its document region: active=%+v document=%+v", h.e.tableSelection, h.e.tableDocumentRegion)
 					}
 					return
@@ -122,11 +122,11 @@ func TestLowercaseVHorizontalWrapRightAndReverse(t *testing.T) {
 		}
 	}
 	sendVim(h, "l")
-	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.axis != tableRows || s.first != 1 || s.last != 2 || s.focusRow != 2 || s.focusCol != 3 {
+	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 || s.focusRow != 2 || s.focusCol != 3 {
 		t.Fatalf("l at the right row edge did not extend into the next row: %+v", s)
 	}
 	sendVim(h, "h")
-	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.axis != tableRows || s.first != 1 || s.last != 1 || s.focusRow != 1 || s.focusCol != 3 {
+	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 || s.focusRow != 1 || s.focusCol != 3 {
 		t.Fatalf("h did not reverse the right row-wrap transition: %+v", s)
 	}
 }

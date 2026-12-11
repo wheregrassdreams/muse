@@ -26,8 +26,8 @@ func (e *Editor) beginTableHandleDrag(t *leaf, axis tableAxis, index int, shift 
 	}
 	s := e.tableSelection
 	if shift && s != nil && s.lineStart == t.lineStart && s.axis == axis {
-		e.selectTableAxis(t, axis, s.anchor, index, false)
-	} else if s == nil || s.lineStart != t.lineStart || s.axis != axis || index < s.first || index > s.last {
+		e.selectTableAxis(t, axis, s.anchorIndex(), index, false)
+	} else if s == nil || s.lineStart != t.lineStart || s.axis != axis || index < s.firstIndex() || index > s.lastIndex() {
 		e.selectTableAxis(t, axis, index, index, false)
 	}
 	s = e.tableSelection
@@ -40,7 +40,7 @@ func (e *Editor) beginTableHandleDrag(t *leaf, axis tableAxis, index int, shift 
 	if axis == tableColumns {
 		position = x
 	}
-	e.tableHandleDrag = &tableHandleDrag{lineStart: t.lineStart, first: s.first, last: s.last, index: index, axis: axis, gap: index, startX: x, startY: y, position: position, revision: e.Session.Revision()}
+	e.tableHandleDrag = &tableHandleDrag{lineStart: t.lineStart, first: s.firstIndex(), last: s.lastIndex(), index: index, axis: axis, gap: index, startX: x, startY: y, position: position, revision: e.Session.Revision()}
 	e.wantReveal = false
 	e.invalidate()
 }
@@ -99,7 +99,7 @@ func (e *Editor) reorderTable(lineStart int, axis tableAxis, first, last, gap in
 	horizontal := t.horizontal.Offset
 	anchor, active, activeRow, right := first, last, 0, true
 	if s := e.tableSelection; s != nil && s.lineStart == lineStart && s.axis == axis {
-		anchor, active, activeRow, right = s.anchor, s.active, s.activeRow, s.right
+		anchor, active, activeRow, right = s.anchorIndex(), s.activeIndex(), s.activeRow, s.right
 	}
 	modelAxis := tablemodel.Rows
 	if axis == tableColumns {
@@ -125,13 +125,16 @@ func (e *Editor) reorderTable(lineStart int, axis tableAxis, first, last, gap in
 		}
 		e.selectTableAxis(updated, axis, at, at+last-first, false)
 		s := e.tableSelection
-		s.anchor = at + max(0, min(anchor-first, last-first))
-		s.active = at + max(0, min(active-first, last-first))
-		s.right = right
-		s.activeRow = activeRow
+		nextAnchor := at + max(0, min(anchor-first, last-first))
+		nextActive := at + max(0, min(active-first, last-first))
 		if axis == tableRows {
-			s.activeRow = s.active
+			s.anchorRow, s.focusRow = nextAnchor, nextActive
+			s.activeRow = nextActive
+		} else {
+			s.anchorCol, s.focusCol = nextAnchor, nextActive
+			s.activeRow = activeRow
 		}
+		s.right = right
 		e.Session.UpdateLastHistoryAfter()
 	})
 	if !didChange {

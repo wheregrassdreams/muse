@@ -57,7 +57,7 @@ func TestTableVisualRegionVimMotionAndWholeRow(t *testing.T) {
 	h.e.tableSelection = nil
 	h.e.setSessionHead(table.tab.rows[1][1].start)
 	sendVim(h, "V")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 {
 		t.Fatalf("V did not select full row: %+v", s)
 	}
 }
@@ -70,11 +70,11 @@ func TestTableVisualWholeRowExtendsAndShrinks(t *testing.T) {
 	h.e.setSessionHead(table.tab.rows[1][1].start)
 	sendVim(h, "Vj")
 	s := h.e.tableSelection
-	if s == nil || s.axis != tableRows || s.first != 1 || s.last != 2 {
+	if s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 {
 		t.Fatalf("Vj did not extend a full-row region: %+v", s)
 	}
 	sendVim(h, "k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1 {
 		t.Fatalf("Vk did not shrink to the anchored row: %+v", s)
 	}
 }

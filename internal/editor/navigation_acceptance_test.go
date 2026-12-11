@@ -122,11 +122,11 @@ func TestNavigationAcceptanceTableVisualModes(t *testing.T) {
 		} else {
 			h.key(ui.Ctrl, ui.KeyV)
 		}
-		if s := h.e.tableSelection; s == nil || axis == tableRows && (s.axis != tableRows || s.first != 1 || s.last != 1) || axis == tableColumns && (s.axis != tableCells || s.anchorRow != 1 || s.anchorCol != 1 || s.focusRow != 1 || s.focusCol != 1) || h.e.block != nil {
+		if s := h.e.tableSelection; s == nil || axis == tableRows && (s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 1) || axis == tableColumns && (s.axis != tableCells || s.anchorRow != 1 || s.anchorCol != 1 || s.focusRow != 1 || s.focusCol != 1) || h.e.block != nil {
 			t.Fatalf("table visual mode has wrong active shape axis=%d: %s", axis, tableSelectionState(h.e))
 		}
 		h.e.imeClient.ReplaceText(nil, "j")
-		if s := h.e.tableSelection; s == nil || axis == tableRows && (s.axis != tableRows || s.first != 1 || s.last != 2) || axis == tableColumns && (s.axis != tableCells || s.anchorRow != 1 || s.anchorCol != 1 || s.focusRow != 2 || s.focusCol != 1) {
+		if s := h.e.tableSelection; s == nil || axis == tableRows && (s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2) || axis == tableColumns && (s.axis != tableCells || s.anchorRow != 1 || s.anchorCol != 1 || s.focusRow != 2 || s.focusCol != 1) {
 			t.Fatalf("vertical table motion lost semantic range axis=%d: %s", axis, tableSelectionState(h.e))
 		}
 		if axis == tableRows {
@@ -135,7 +135,7 @@ func TestNavigationAcceptanceTableVisualModes(t *testing.T) {
 				last int
 			}{{"j", 3}, {"k", 2}, {"k", 1}, {"j", 2}} {
 				h.e.imeClient.ReplaceText(nil, step.key)
-				if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 1 || s.last != step.last {
+				if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != step.last {
 					t.Fatalf("table row reversal after %s: %s", step.key, tableSelectionState(h.e))
 				}
 			}

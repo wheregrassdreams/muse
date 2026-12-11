@@ -38,7 +38,7 @@ func TestPointerPlacedHeaderCaretVisualRowsIncludeHeader(t *testing.T) {
 			if mode == "Vj" {
 				sendVim(h, "Vj")
 				s := h.e.tableSelection
-				if s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+				if s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 					t.Fatalf("pointer-placed header Vj omitted header row: %+v", s)
 				}
 			} else {
@@ -80,7 +80,7 @@ func TestWrappedTableBodyVimSelectionKeepsHeaderAnchor(t *testing.T) {
 	table := documentTestTable(t, h.e)
 	h.caretAt(table.tab.rows[0][1].start + 2)
 	sendVim(h, "Vj")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 		t.Fatalf("wrapped body Vj from header omitted header row: %+v", s)
 	}
 	h.e.tableSelection = nil
@@ -119,7 +119,7 @@ func TestVimVisualBodyRowExtendsUpToHeader(t *testing.T) {
 	h.caretAt(table.tab.rows[1][1].start + 1)
 	sendVim(h, "V")
 	sendVim(h, "k")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 || s.anchor != 1 || s.active != 0 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 || s.anchorIndex() != 1 || s.activeIndex() != 0 {
 		t.Fatalf("Vk from first body row did not include the header: %+v", s)
 	}
 }
@@ -140,7 +140,7 @@ func TestRealKeyboardVJFromPointerPlacedHeaderIncludesHeader(t *testing.T) {
 	h.typ("V")
 	h.key(0, ui.KeyJ)
 	h.typ("j")
-	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 		t.Fatalf("real Shift+V, j omitted the header row: %+v", s)
 	}
 }
@@ -176,13 +176,13 @@ func TestHeaderVimRowSelectionThemeShots(t *testing.T) {
 			h.key(0, ui.KeyJ)
 			h.typ("j")
 			s := h.e.tableSelection
-			if s == nil || s.axis != tableRows || s.first != 0 || s.last != 1 {
+			if s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 1 {
 				t.Fatalf("Vj from header did not select rows 0-1: %+v", s)
 			}
 			h.shot("header-row-vj-" + name)
 			h.key(0, ui.KeyK)
 			h.typ("k")
-			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.first != 0 || s.last != 0 {
+			if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 0 || s.lastIndex() != 0 {
 				t.Fatalf("Vk did not shrink selection to header: %+v", s)
 			}
 			h.shot("header-row-vjk-" + name)

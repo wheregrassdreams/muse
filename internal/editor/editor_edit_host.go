@@ -375,7 +375,7 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			continue
 		}
 		if s.axis == tableRows {
-			first, last := tableSourceLine(s.first), tableSourceLine(s.last)
+			first, last := tableSourceLine(s.firstIndex()), tableSourceLine(s.lastIndex())
 			if first < 0 || last >= len(lines) || first > last {
 				return false
 			}
@@ -387,7 +387,7 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			continue
 		}
 		if s.axis == tableColumns {
-			if s.first < 0 || s.last >= t.tab.cols() || t.tab.cols() <= s.last-s.first+1 {
+			if s.firstIndex() < 0 || s.lastIndex() >= t.tab.cols() || t.tab.cols() <= s.lastIndex()-s.firstIndex()+1 {
 				return false
 			}
 			var b strings.Builder
@@ -403,7 +403,7 @@ func (e *Editor) deleteMixedCellSelection() bool {
 				b.WriteString(e.Source()[ln[0] : pipes[0]+1])
 				written := 0
 				for c := 0; c < t.tab.cols(); c++ {
-					if c >= s.first && c <= s.last {
+					if c >= s.firstIndex() && c <= s.lastIndex() {
 						continue
 					}
 					if written > 0 {

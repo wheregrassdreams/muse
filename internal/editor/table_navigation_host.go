@@ -52,13 +52,13 @@ func (e *Editor) tableHorizontalTransition(dir int) bool {
 	row, col, axis, index := s.activeRow, -1, tableColumns, -1
 	inward := s.right && dir < 0 || !s.right && dir > 0
 	if s.axis == tableColumns {
-		col = s.active
+		col = s.activeIndex()
 		if !inward {
 			col += dir
 		}
 		index = col
 	} else {
-		row = s.active
+		row = s.activeIndex()
 		if !inward {
 			row += dir
 		}
@@ -91,7 +91,7 @@ func (e *Editor) tableHorizontalTransition(dir int) bool {
 	e.tableHandleDrag = nil
 	e.tableBridge = &tableContentBridge{
 		lineStart: t.lineStart, axis: axis, row: row, col: col, dir: dir,
-		resume: resume, index: index, selectionAnchor: s.anchor, origin: s.origin,
+		resume: resume, index: index, selectionAnchor: s.anchorIndex(), origin: s.origin,
 	}
 	textAnchor := e.Session.Selection().Anchor
 	contentStart, contentEnd := e.tableSelectionContentRange(t, s)
