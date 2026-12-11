@@ -100,8 +100,8 @@ type commandSpec struct {
 - [x] P8.2d 表格目标重置收成一个 `clearTableTargets()`（`48f095e1`）
 - [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；`selectedObject` 已收成可空类型（`18f8494a`）；表格选区删除 `first/last/anchor/active` 四个重复字段（`0ce6de57`）；`tableContentBridge` 与 `tableVirtualEditState` 改为引擎值别名，删掉两份镜像与转换（`6a615533`、`05c93f1a`）；剩 `tableDocumentRegion` 与 `tableCellDrag` 的合并
 - [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；`DocumentView` 现按 leaf 缓存一次（`e0f00819`）；完整 `Doc`（span/ragged 的显式模型）待做
-- [~] P8.5 表格 Sel/Cmd：混合删除的列/单元格半段改由 `tablePlanHost` 捕获控制器事务，删除手拼 pipes/alignment（`a10f3f97`、`4db08471`）；整表/整行换行边界与 3 个旁路仍待处理
-- [~] P8.6 vim 操作符：`d/c/y` 收成 typed `editOperator`（`b9e1612d`）；fold/scroll 的 12 个 intent 收成 `vimTextOperations` 表（`81acc9dd`）；`intent.Name` 到命令的完整映射仍待做
+- [~] P8.5 表格 Sel/Cmd：混合删除的列/单元格半段改由 `tablePlanHost` 捕获控制器事务，删除手拼 pipes/alignment（`a10f3f97`、`4db08471`），捕获样板收成一个 `planTable` 闭包（`a152b85a`）；整表/整行换行边界与 3 个旁路仍待处理
+- [~] P8.6 vim 操作符：`d/c/y` 收成 typed `editOperator`（`b9e1612d`）；fold/scroll 的 12 个 intent 收成 `vimTextOperations` 表（`81acc9dd`），粘贴 before/after 收成 `vimPasteIntents`（`a152b85a`）；`intent.Name` 到命令的完整映射仍待做
 - [~] P8.7 修订号分型：`parsed`/`unitStamp`/`tableEdgeStamp`/`railStamp` 等用 `contentStamp`，`visibleIndex` 用 `viewStamp`、删哨兵（`7e31ee48`、`aae0512c`、`0a52efdf`）；`wikiRevision` 改 `wikiStamp`，`searchRev` 更名 `searchGeneration`（`af27842a`）；`assetGen`/`frame` 保持代次语义
 - [~] P8.8 CRDT 边界：`Change` 是唯一提交记录（`Revision/BeforeRevision/Edits`），新增 guard 测试钉住“每次编辑一条带修订号的 Change、选中不改内容修订”（`2516e117`）；外部模块仍缺 Seq/Origin，持久化日志不实现
 
