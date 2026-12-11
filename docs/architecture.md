@@ -2,6 +2,34 @@
 
 Status: target architecture for the modular-monolith refactor. This document is the acceptance baseline for package moves and code wiring. If implementation disagrees with this contract, either change the implementation or record an explicit architecture decision here before continuing; do not silently preserve transitional structure.
 
+
+## Current structure (2026-12-11)
+
+The authoritative target and migration schedule live in
+[`docs/architecture-target.md`](architecture-target.md). The current tree is:
+
+```text
+document/ vault/ search/ platform/ config/ i18n/ events/ workspace/
+typography/ markdown/ cache/ agent/        public domain + shared models
+internal/application/{window,documents,library}   use cases + ports (no MyGo)
+internal/shell/                           App, window host, feature views
+internal/shell/features/                  view-only feature packages
+internal/shell/editor/surface/            editor view adapter
+internal/editor/                          text engine (session/render/IME/blocks)
+internal/ui/                              design system (MyGo)
+internal/boot/                            composition root
+e2e/                                      black-box e2e (build tag e2e)
+```
+
+Dependency direction: `shell → application → public domain`, with
+`internal/editor` owned by the engine and `internal/ui` free of application or
+shell imports. `scripts/check-layering.sh` and `scripts/check-architecture.sh`
+enforce the edges; `internal/app` no longer exists.
+
+The VS Code Workbench comparison and `nativeui/*` notes below are historical
+rationale from the pre-P6 layout; they are kept for decision context, not as
+the current package map.
+
 ## Goals
 
 - Keep one native Go module and one desktop application while making feature ownership and dependency direction explicit.
