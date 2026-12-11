@@ -70,24 +70,90 @@ type RuntimeOptions struct {
 	TrashItem          func(string) error
 }
 
+// Repositories are the durable stores the runtime owns.
+type Repositories struct {
+	Configuration config.Repository
+	Workspace     workspace.Repository
+	Documents     document.Repository
+	Recovery      document.RecoveryRepository
+	History       document.HistoryRepository
+}
+
+// Caches are the process-scoped media stores.
+type Caches struct {
+	ImageCacheStore images.CacheStore
+	ThumbnailCache  *platform.ThumbnailStore
+	TemporaryImages document.TemporaryImageStore
+}
+
+// Factories construct vault/search capabilities on demand.
+type Factories struct {
+	NewAgentWorkspace func(root string, current agent.CurrentDocument) (agent.WorkspacePort, error)
+	NewVaultIndex     applicationvault.IndexFactory
+	NewVaultCatalog   applicationvault.CatalogFactory
+	NewWatcher        func(root string) (applicationvault.WatcherPort, error)
+}
+
+// Services are the long-lived application capabilities.
+type Services struct {
+	DocumentExportWriter  exporter.Writer
+	DocumentMetadata      document.MetadataReader
+	VaultSearchReconciler applicationvault.SearchReconciler
+	FileOperations        *vaultfilecatalog.FileOperations
+	RecentItems           *workspace.RecentItems
+	NavIcons              vaulticons.NavigationIconRepository
+	Places                workspace.PlaceRepository
+	ImageLocalFiles       images.LocalFiles
+}
+
+// Events are the process dispatchers the runtime closes.
+type Events struct {
+	Workspace *events.Dispatcher[workspace.WorkspaceRestored]
+	Documents *events.Dispatcher[document.DocumentSaved]
+}
+
+// Desktop is the grouped view of one desktop runtime.
+type Desktop struct {
+	Repositories Repositories
+	Caches       Caches
+	Factories    Factories
+	Services     Services
+	Events       Events
+}
+
+// Desktop returns the grouped dependencies for composition.
+func (r *Runtime) Desktop() Desktop {
+	if r == nil {
+		return Desktop{}
+	}
+	return Desktop{
+		Repositories: Repositories{Configuration: r.Configuration, Workspace: r.Workspace, Documents: r.Documents, Recovery: r.Recovery, History: r.History},
+		Caches:       Caches{ImageCacheStore: r.ImageCacheStore, ThumbnailCache: r.ThumbnailCache, TemporaryImages: r.TemporaryImages},
+		Factories:    Factories{NewAgentWorkspace: r.NewAgentWorkspace, NewVaultIndex: r.NewVaultIndex, NewVaultCatalog: r.NewVaultCatalog, NewWatcher: r.NewWatcher},
+		Services:     Services{DocumentExportWriter: r.DocumentExportWriter, DocumentMetadata: r.DocumentMetadata, VaultSearchReconciler: r.VaultSearchReconciler, FileOperations: r.FileOperations, RecentItems: r.RecentItems, NavIcons: r.NavIcons, Places: r.Places, ImageLocalFiles: r.ImageLocalFiles},
+		Events:       Events{Workspace: r.WorkspaceEvents, Documents: r.DocumentEvents},
+	}
+}
+
 // DesktopDeps projects the process runtime onto the shell composition ports.
 // cmd no longer hand-copies two dozen fields.
 func (r *Runtime) DesktopDeps() shell.Dependencies {
 	if r == nil {
 		return shell.Dependencies{}
 	}
+	d := r.Desktop()
 	return shell.Dependencies{
-		Configuration: r.Configuration, AssistantSettingsLocation: r.AssistantSettingsLocation,
-		OpenExternal: r.OpenExternal, Workspace: r.Workspace, WorkspaceEvents: r.WorkspaceEvents,
-		Documents: r.Documents, DocumentExportWriter: r.DocumentExportWriter,
-		DocumentMetadata: r.DocumentMetadata, Recovery: r.Recovery, History: r.History,
-		DocumentEvents: r.DocumentEvents, VaultSearchReconciler: r.VaultSearchReconciler,
-		NewAgentWorkspace: r.NewAgentWorkspace, NewVaultIndex: r.NewVaultIndex,
-		NewVaultCatalog: r.NewVaultCatalog, FileOperations: r.FileOperations,
-		RecentItems: r.RecentItems, NavIcons: r.NavIcons, Places: r.Places,
-		ImageCacheStore: r.ImageCacheStore, ImageLocalFiles: r.ImageLocalFiles,
-		ThumbnailCache: r.ThumbnailCache, TemporaryImages: r.TemporaryImages,
-		NewWatcher: r.NewWatcher,
+		Configuration: d.Repositories.Configuration, AssistantSettingsLocation: r.AssistantSettingsLocation,
+		OpenExternal: r.OpenExternal, Workspace: d.Repositories.Workspace, WorkspaceEvents: d.Events.Workspace,
+		Documents: d.Repositories.Documents, DocumentExportWriter: d.Services.DocumentExportWriter,
+		DocumentMetadata: d.Services.DocumentMetadata, Recovery: d.Repositories.Recovery, History: d.Repositories.History,
+		DocumentEvents: d.Events.Documents, VaultSearchReconciler: d.Services.VaultSearchReconciler,
+		NewAgentWorkspace: d.Factories.NewAgentWorkspace, NewVaultIndex: d.Factories.NewVaultIndex,
+		NewVaultCatalog: d.Factories.NewVaultCatalog, FileOperations: d.Services.FileOperations,
+		RecentItems: d.Services.RecentItems, NavIcons: d.Services.NavIcons, Places: d.Services.Places,
+		ImageCacheStore: d.Caches.ImageCacheStore, ImageLocalFiles: d.Services.ImageLocalFiles,
+		ThumbnailCache: d.Caches.ThumbnailCache, TemporaryImages: d.Caches.TemporaryImages,
+		NewWatcher: d.Factories.NewWatcher,
 	}
 }
 

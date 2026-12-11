@@ -63,3 +63,26 @@ func TestRuntimeOptionsOverridePathsAndCallbacks(t *testing.T) {
 		t.Fatalf("OpenExternal called=%v err=%v", called, err)
 	}
 }
+
+func TestDesktopGroupsRuntimeDependencies(t *testing.T) {
+	runtime, err := NewRuntimeWithOptions(RuntimeOptions{
+		CacheRoot: t.TempDir(), ConfigRoot: t.TempDir(), WorkspaceStorePath: filepath.Join(t.TempDir(), "workspace.json"),
+		TrashItem: func(string) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := runtime.Desktop()
+	if d.Repositories.Configuration == nil || d.Repositories.Workspace == nil || d.Repositories.Documents == nil {
+		t.Fatalf("repositories not grouped: %+v", d.Repositories)
+	}
+	if d.Factories.NewVaultIndex == nil || d.Factories.NewVaultCatalog == nil || d.Factories.NewWatcher == nil {
+		t.Fatalf("factories not grouped: %+v", d.Factories)
+	}
+	if d.Services.VaultSearchReconciler == nil || d.Services.FileOperations == nil {
+		t.Fatalf("services not grouped: %+v", d.Services)
+	}
+	if d.Events.Workspace == nil || d.Events.Documents == nil {
+		t.Fatalf("events not grouped: %+v", d.Events)
+	}
+}
