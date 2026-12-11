@@ -15,8 +15,8 @@ const MaxPlaceEntries = 200
 // path still exists, so a cache can prune documents that were deleted while
 // Muse was not running.
 type PlaceRepository interface {
-	Load(root string) ([]Place, error)
-	Save(root string, places []Place) error
+	Load(root string) ([]Position, error)
+	Save(root string, places []Position) error
 	Exists(path string) bool
 }
 
@@ -26,7 +26,7 @@ type PlaceRepository interface {
 type PlaceCache struct {
 	repository PlaceRepository
 	root       string
-	entries    []Place
+	entries    []Position
 }
 
 // NewPlaceCache loads a vault's cache. A missing or malformed cache is an
@@ -70,9 +70,9 @@ func (c *PlaceCache) load() {
 }
 
 // Get returns a copy of the place stored for a path.
-func (c *PlaceCache) Get(path string) (Place, bool) {
+func (c *PlaceCache) Get(path string) (Position, bool) {
 	if c == nil || path == "" {
-		return Place{}, false
+		return Position{}, false
 	}
 	path = filepath.Clean(path)
 	for _, place := range c.entries {
@@ -80,13 +80,13 @@ func (c *PlaceCache) Get(path string) (Place, bool) {
 			return place.clone(), true
 		}
 	}
-	return Place{}, false
+	return Position{}, false
 }
 
 // Put remembers a document's place, replacing an older place for the same
 // note and moving it to the front. A zero place removes the entry: a note
 // left at its start should not keep an older place that would jump on open.
-func (c *PlaceCache) Put(place Place) bool {
+func (c *PlaceCache) Put(place Position) bool {
 	if c == nil || c.root == "" || place.Path == "" {
 		return false
 	}
@@ -104,7 +104,7 @@ func (c *PlaceCache) Put(place Place) bool {
 	c.entries = entries
 	replaced := len(c.entries) != before
 	if !place.Zero() {
-		c.entries = append([]Place{place.clone()}, c.entries...)
+		c.entries = append([]Position{place.clone()}, c.entries...)
 		if len(c.entries) > MaxPlaceEntries {
 			c.entries = c.entries[:MaxPlaceEntries]
 		}
@@ -113,11 +113,11 @@ func (c *PlaceCache) Put(place Place) bool {
 }
 
 // Entries returns a detached snapshot, most recently left first.
-func (c *PlaceCache) Entries() []Place {
+func (c *PlaceCache) Entries() []Position {
 	if c == nil {
 		return nil
 	}
-	entries := make([]Place, len(c.entries))
+	entries := make([]Position, len(c.entries))
 	for i, place := range c.entries {
 		entries[i] = place.clone()
 	}

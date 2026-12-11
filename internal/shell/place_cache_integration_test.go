@@ -126,7 +126,7 @@ func TestPlaceCacheSurvivesRestart(t *testing.T) {
 	var shape struct {
 		Version int                  `json:"version"`
 		Root    string               `json:"root"`
-		Entries []workspaceapp.Place `json:"entries"`
+		Entries []workspaceapp.Position `json:"entries"`
 	}
 	if err := json.Unmarshal(data, &shape); err != nil {
 		t.Fatalf("place cache is not JSON: %v", err)
@@ -188,14 +188,14 @@ func TestPlaceCachePrunesDeletedNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := func() []workspaceapp.Place {
+	read := func() []workspaceapp.Position {
 		t.Helper()
 		data, err := os.ReadFile(store.Path(root))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var shape struct {
-			Entries []workspaceapp.Place `json:"entries"`
+			Entries []workspaceapp.Position `json:"entries"`
 		}
 		if err := json.Unmarshal(data, &shape); err != nil {
 			t.Fatal(err)

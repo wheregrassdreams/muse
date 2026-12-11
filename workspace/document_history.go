@@ -8,7 +8,7 @@ const MaxDocumentHistory = 100
 // caret and selection, the vertical and horizontal scroll, the collapsed
 // folds and the Vim mode. An image document has no editor place, so every
 // field but Path stays zero for it.
-type Entry = Place
+type Entry = Position
 
 // DocumentHistory is transient navigation history for one window's document
 //
@@ -82,7 +82,7 @@ func (h *DocumentHistory) SetCurrentPosition(caret int, scroll float32) bool {
 // stays the entry's own: a capture never changes which document an entry
 // names. Negative positions clamp to zero, and slices are copied so a later
 // capture cannot mutate history through its buffer.
-func (h *DocumentHistory) SetCurrentPlace(place Place) bool {
+func (h *DocumentHistory) SetCurrentPlace(place Position) bool {
 	if h == nil || h.index < 0 || h.index >= len(h.entries) {
 		return false
 	}
@@ -102,7 +102,7 @@ func (h *DocumentHistory) SetCurrentPlace(place Place) bool {
 // history still has one. Closing a tab captures its place through this and
 // keeps the entry, so reopening the note can return there. It reports whether
 // an entry was found; a document that was never navigated to needs none.
-func (h *DocumentHistory) Remember(place Place) bool {
+func (h *DocumentHistory) Remember(place Position) bool {
 	if h == nil || place.Path == "" {
 		return false
 	}

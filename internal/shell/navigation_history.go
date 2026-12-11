@@ -99,7 +99,7 @@ const restoreFrameLimit = 120
 // overwrite the others; the frame that applies a place removes its record.
 type historyRestore struct {
 	path     string
-	place    workspace.Place
+	place    workspace.Position
 	attempts int
 }
 
@@ -107,7 +107,7 @@ type historyRestore struct {
 // was left. The open that follows may load and lay the pane out
 // asynchronously, so the place waits for applyPendingRestore instead of being
 // applied to whatever document happens to be showing now.
-func (a *App) requestPositionRestore(pane workspace.PaneID, path string, place workspace.Place) {
+func (a *App) requestPositionRestore(pane workspace.PaneID, path string, place workspace.Position) {
 	if a == nil || path == "" {
 		return
 	}

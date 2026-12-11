@@ -22,11 +22,11 @@ type BlockScroll struct {
 	X      float32 `json:"x"`
 }
 
-// Place is the stored shape of one document's place. Caret is the same
+// Position is the stored shape of one document's place. Caret is the same
 // position as Selection.End for a text selection; it stays a separate field
 // because an editor without a selection API still has a caret. Mode is the
 // Vim mode ("normal", "insert", "visual"), empty when Vim is not in use.
-type Place struct {
+type Position struct {
 	Path       string        `json:"path"`
 	Caret      int           `json:"caret,omitempty"`
 	Selection  TextRange     `json:"selection"`
@@ -39,12 +39,12 @@ type Place struct {
 // Zero reports whether a place is indistinguishable from a freshly opened
 // note. Such a place is not worth storing: applying it would only take the
 // editor's reveal-on-open away to leave the view where it already is.
-func (p Place) Zero() bool {
+func (p Position) Zero() bool {
 	return p.Caret == 0 && p.Selection == TextRange{} && p.Scroll == 0 &&
 		len(p.Horizontal) == 0 && len(p.Folds) == 0 && p.Mode == ""
 }
 
-func (p Place) clone() Place {
+func (p Position) clone() Position {
 	p.Horizontal = append([]BlockScroll(nil), p.Horizontal...)
 	p.Folds = append([]TextRange(nil), p.Folds...)
 	return p

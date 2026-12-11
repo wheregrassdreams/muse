@@ -15,16 +15,16 @@ const placeSaveDelay = 750 * time.Millisecond
 // placeOfCommands captures a whole place from a live pane. A renderer with
 // only caret and scroll still yields a usable place; the richer port adds the
 // selection's direction, the folds, the block scroll and the Vim mode.
-func placeOfCommands(commands noteeditor.Commands) (workspace.Place, bool) {
+func placeOfCommands(commands noteeditor.Commands) (workspace.Position, bool) {
 	if commands == nil {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
 	snapshot := commands.Snapshot()
 	path := workspace.NormalizePlacePath(snapshot.Path)
 	if path == "" {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
-	place := workspace.Place{Path: path}
+	place := workspace.Position{Path: path}
 	if navigation := commands.NavigationCommands(); navigation != nil {
 		place.Caret = navigation.Caret()
 		place.Scroll = navigation.ScrollY()
@@ -46,7 +46,7 @@ func placeOfCommands(commands noteeditor.Commands) (workspace.Place, bool) {
 	return place, true
 }
 
-func surfacePlace(place workspace.Place) noteeditor.Place {
+func surfacePlace(place workspace.Position) noteeditor.Place {
 	return noteeditor.Place{
 		Caret:      place.Caret,
 		Selection:  noteeditor.TextRange{Start: place.Selection.Start, End: place.Selection.End},
@@ -139,7 +139,7 @@ func (a *App) placeCache() *workspace.PlaceCache {
 // rememberPlaceInCache records a place in the current vault's cache and marks
 // the file for a debounced write. The in-memory cache is immediate, so a note
 // reopened before the debounce fires still returns to its place.
-func (a *App) rememberPlaceInCache(place workspace.Place) {
+func (a *App) rememberPlaceInCache(place workspace.Position) {
 	cache := a.placeCache()
 	if cache == nil || place.Path == "" {
 		return
@@ -210,15 +210,15 @@ func (a *App) captureAllPlaces() {
 // capturePlaceForPane captures one pane's place by handle, without making it
 // the focused pane. Closing a tab uses this for every pane in the tab,
 // including background ones whose editor state is still live.
-func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Place, bool) {
+func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Position, bool) {
 	if a == nil || a.workspace.host == nil || a.windowing.windows == nil {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
 	handle := a.workspace.host.PaneHandle(pane)
 	if handle.IsZero() {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
-	var place workspace.Place
+	var place workspace.Position
 	found := false
 	_ = noteeditor.WithCommands(a.windowing.windows, handle, func(commands noteeditor.Commands) error {
 		captured, ok := placeOfCommands(commands)
@@ -229,7 +229,7 @@ func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Place, bool)
 		return nil
 	})
 	if !found {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
 	a.rememberPlaceInCache(place)
 	if history := a.activeHistory(); history != nil {
@@ -243,9 +243,9 @@ func (a *App) capturePlaceForPane(pane workspace.PaneID) (workspace.Place, bool)
 // placeForOpen returns the place a note should open at. The cache is the
 // newest source (a closed tab writes it immediately), with navigation history
 // as the fallback for a session that has not written its cache yet.
-func (a *App) placeForOpen(path string) (workspace.Place, bool) {
+func (a *App) placeForOpen(path string) (workspace.Position, bool) {
 	if a == nil || path == "" {
-		return workspace.Place{}, false
+		return workspace.Position{}, false
 	}
 	path = workspace.NormalizePlacePath(path)
 	if cache := a.placeCache(); cache != nil {
@@ -258,7 +258,7 @@ func (a *App) placeForOpen(path string) (workspace.Place, bool) {
 			return entry, true
 		}
 	}
-	return workspace.Place{}, false
+	return workspace.Position{}, false
 }
 
 // requestOpenPlace queues the stored place for a pane that is about to show a
