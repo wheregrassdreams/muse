@@ -31,21 +31,21 @@ type Ports struct {
 	OnSave     func(string)
 }
 
-type Host struct{ ports Ports }
+type Controller struct{ ports Ports }
 
-func NewHost(ports Ports) *Host { return &Host{ports: ports} }
+func NewController(ports Ports) *Controller { return &Controller{ports: ports} }
 
-func (h *Host) OpenFile(request Request) {
+func (h *Controller) OpenFile(request Request) {
 	request.Kind = SelectFile
 	h.open(request)
 }
 
-func (h *Host) OpenFolder(request Request) {
+func (h *Controller) OpenFolder(request Request) {
 	request.Kind = SelectFolder
 	h.open(request)
 }
 
-func (h *Host) SaveFile(request Request) {
+func (h *Controller) SaveFile(request Request) {
 	if h == nil || h.ports.ChooseSave == nil || h.ports.Finish == nil ||
 		(h.ports.Busy != nil && h.ports.Busy()) {
 		return
@@ -63,7 +63,7 @@ func (h *Host) SaveFile(request Request) {
 	}()
 }
 
-func (h *Host) open(request Request) {
+func (h *Controller) open(request Request) {
 	if h == nil || h.ports.Choose == nil || h.ports.Finish == nil ||
 		(h.ports.Busy != nil && h.ports.Busy()) {
 		return

@@ -359,7 +359,7 @@ func NewWithDependencies(deps Dependencies) *App {
 			Invalidate: a.invalidate,
 		},
 	})
-	a.dialogs.fileDialogs = filedialogs.NewHost(filedialogs.Ports{
+	a.dialogs.fileDialogs = filedialogs.NewController(filedialogs.Ports{
 		Busy: func() bool { return a.statusLine.busy },
 		Choose: func(_ context.Context, request filedialogs.Request) ([]string, error) {
 			options := mygo.OpenDialogOptions{Parent: a.windowing.win, Title: request.Title, Directory: request.Kind == filedialogs.SelectFolder}
@@ -3018,7 +3018,7 @@ type dialogState struct {
 	exportMenu      *dialogsui.ExportController
 	exportHost      *dialogsui.ExportHost
 	commandPalette  *commandpalette.Controller
-	fileDialogs     *filedialogs.Host
+	fileDialogs     *filedialogs.Controller
 }
 
 type windowState struct {
