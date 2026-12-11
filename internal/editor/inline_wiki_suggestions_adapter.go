@@ -120,7 +120,7 @@ func (e *Editor) updateWikiSuggestions() {
 		})
 	}
 	e.wikiPopup.Replace(query, start, end, items)
-	e.wikiRevision = e.Session.Revision()
+	e.wikiStamp.set(e.Session.Revision())
 }
 
 func oddBacktickRun(s string) bool {
@@ -260,7 +260,7 @@ func (e *Editor) wikiInsertionRange(frame inline.Frame) (start, end int, ok bool
 		// token: the rows no longer describe what Enter would write.
 		return 0, 0, false
 	}
-	if e.Session.Revision() != e.wikiRevision {
+	if !e.wikiStamp.is(e.Session.Revision()) {
 		// The document moved under the popup. The live token is the same
 		// query at its new offsets, so that is what the row writes.
 		return liveStart, liveEnd, true

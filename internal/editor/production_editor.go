@@ -553,7 +553,7 @@ type Editor struct {
 	// highlights. Virtual layout asks whether many small syntax ranges overlap
 	// a match, so keeping this index avoids rescanning every match per leaf.
 	sourceRevealRanges []Range
-	searchRev          uint64
+	searchGeneration   uint64
 	// Vim search highlights share the same painter but retain separate
 	// ownership, so cancelling a Vim search cannot erase Cmd+F results.
 	vimHighlights       []Range
@@ -641,7 +641,7 @@ type Editor struct {
 	// were built from. A system edit (the managed frontmatter a save writes)
 	// bumps it while the popup keeps its old offsets; the accept compares it
 	// to the live revision before trusting the range it was handed.
-	wikiRevision   uint64
+	wikiStamp      contentStamp
 	wikiHover      string
 	wikiHoverRange Range
 	wikiHoverX     float32
@@ -1647,7 +1647,7 @@ func (e *Editor) SetHighlights(rs []Range, current int) {
 	e.highlights, e.current = rs, current
 	e.sourceRevealRanges = normalizeSourceRevealRanges(rs)
 	e.vimHighlightsActive = false
-	e.searchRev++
+	e.searchGeneration++
 	e.noteSearchHighlightChange(old, oldOK)
 	e.invalidate()
 }
@@ -1658,7 +1658,7 @@ func (e *Editor) setVimSearchHighlights(rs []Range, current int) {
 	old, oldOK := e.visibleCurrentHighlight()
 	e.vimHighlights, e.vimCurrent, e.vimHighlightsActive = rs, current, true
 	e.sourceRevealRanges = normalizeSourceRevealRanges(rs)
-	e.searchRev++
+	e.searchGeneration++
 	e.noteSearchHighlightChange(old, oldOK)
 	e.invalidate()
 }
@@ -1668,7 +1668,7 @@ func (e *Editor) clearVimSearchHighlights() {
 	defer e.paintMu.Unlock()
 	e.vimHighlights, e.vimCurrent, e.vimHighlightsActive = nil, -1, false
 	e.sourceRevealRanges = normalizeSourceRevealRanges(e.highlights)
-	e.searchRev++
+	e.searchGeneration++
 	e.feedbackState.CancelSearchPulse()
 	e.invalidate()
 }

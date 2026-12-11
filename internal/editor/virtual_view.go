@@ -95,7 +95,7 @@ func isMarkdownVaultItem(path string) bool {
 // when it changes.
 type laid struct {
 	rev                 uint64
-	searchRev           uint64
+	searchGeneration    uint64
 	folds               uint64
 	inclusive           bool
 	linewise            bool
@@ -149,12 +149,12 @@ func (e *Editor) layoutIfNeeded() {
 		e.viewTop, e.viewBottom = e.shapedBand()
 	}
 	virtual := e.virtualLayout()
-	searchRev := uint64(0)
+	searchGeneration := uint64(0)
 	if !virtual {
 		// Small whole-document layouts are cheap to refresh as a unit. Large
 		// virtual views instead detect stale source views in the viewport and
 		// leave offscreen search results for the next time they are shaped.
-		searchRev = e.searchRev
+		searchGeneration = e.searchGeneration
 	}
 	blockRev := uint64(0)
 	if e.block != nil {
@@ -162,7 +162,7 @@ func (e *Editor) layoutIfNeeded() {
 	}
 	k := laid{
 		rev:                 e.Session.Revision(),
-		searchRev:           searchRev,
+		searchGeneration:    searchGeneration,
 		folds:               e.foldRevision,
 		inclusive:           e.Session.Selection().Inclusive,
 		linewise:            e.Session.Selection().Linewise,
