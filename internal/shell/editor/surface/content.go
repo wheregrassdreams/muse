@@ -34,7 +34,7 @@ const (
 	ContentClosed
 )
 
-type Snapshot struct {
+type EditorSnapshot struct {
 	PaneID       workspace.PaneID
 	Path         string
 	Source       string
@@ -60,7 +60,7 @@ type MemorySnapshot struct {
 type Action struct {
 	Kind     ActionKind
 	PaneID   workspace.PaneID
-	Snapshot Snapshot
+	Snapshot EditorSnapshot
 }
 
 type Dependencies struct {
@@ -281,7 +281,7 @@ type Commands interface {
 	Source() string
 	Undo() bool
 	Replace(start, end int, value string) error
-	Snapshot() Snapshot
+	Snapshot() EditorSnapshot
 	PersistenceState() document.SessionState
 	BeginSave(time.Time) (document.SaveRequest, bool)
 	StartSave(document.SaveRequest)
@@ -561,14 +561,14 @@ func (c *Content) Close() {
 
 func (c *Content) PaneID() workspace.PaneID { return c.paneID }
 
-func (c *Content) Snapshot() Snapshot {
+func (c *Content) Snapshot() EditorSnapshot {
 	if c == nil || c.session == nil {
-		return Snapshot{}
+		return EditorSnapshot{}
 	}
 	source := c.session.Source()
 	selection := c.session.Selection()
 	state := c.document.Snapshot()
-	return Snapshot{
+	return EditorSnapshot{
 		PaneID: c.paneID, Path: state.Path, Source: source,
 		DiskSource: c.diskSource(source), Revision: state.Revision,
 		CursorOffset: selection.Head, Dirty: c.dirty,

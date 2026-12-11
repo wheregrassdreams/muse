@@ -57,7 +57,7 @@ func TestStateMapsMarkedTextCoordinates(t *testing.T) {
 	source := "一a😀z"
 	var state State
 	state.SetComposition("中😀", Range{Start: 1, End: 3})
-	snapshot := Snapshot{Source: source, Revision: 1, Caret: len("一a"), Selection: Selection{Range: Range{Start: len("一a"), End: len("一a")}}}
+	snapshot := IMEState{Source: source, Revision: 1, Caret: len("一a"), Selection: Selection{Range: Range{Start: len("一a"), End: len("一a")}}}
 
 	text, span := state.TextForRange(snapshot, Range{Start: 0, End: 8})
 	if text != "一a中😀😀z" || span != (Range{Start: 0, End: 8}) {

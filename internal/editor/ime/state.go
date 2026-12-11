@@ -19,9 +19,9 @@ type Selection struct {
 	Reversed bool
 }
 
-// Snapshot is the detached source state needed to translate platform text
+// IMEState is the detached source state needed to translate platform text
 // input coordinates. Caret and Selection are UTF-8 byte offsets in Source.
-type Snapshot struct {
+type IMEState struct {
 	Source    string
 	Revision  uint64
 	Caret     int
@@ -32,7 +32,7 @@ type Snapshot struct {
 // state. It receives immutable values and never exposes the editor widget or
 // leaf model.
 type CompositionHost interface {
-	TextInputSnapshot() Snapshot
+	TextInputSnapshot() IMEState
 	SetIMEComposition(Composition)
 }
 
@@ -154,14 +154,14 @@ func (s *State) Index() *Index {
 	return s.index
 }
 
-func (s *State) TextForRange(snapshot Snapshot, r Range) (string, Range) {
+func (s *State) TextForRange(snapshot IMEState, r Range) (string, Range) {
 	if s == nil {
 		return "", Range{}
 	}
 	return s.Index().TextForRange(snapshot, s.composition, r)
 }
 
-func (s *State) Selection(snapshot Snapshot) (Selection, bool) {
+func (s *State) Selection(snapshot IMEState) (Selection, bool) {
 	if s == nil {
 		return Selection{}, false
 	}
@@ -182,7 +182,7 @@ func (s *State) Selection(snapshot Snapshot) (Selection, bool) {
 	}, true
 }
 
-func (s *State) MarkedRange(snapshot Snapshot) (Range, bool) {
+func (s *State) MarkedRange(snapshot IMEState) (Range, bool) {
 	if s == nil || s.composition.Text == "" {
 		return Range{}, false
 	}
@@ -192,7 +192,7 @@ func (s *State) MarkedRange(snapshot Snapshot) (Range, bool) {
 
 // VirtualByte maps an offset in source-plus-composition text back to a source
 // byte offset and an offset inside the composition, if the point is marked.
-func (s *State) VirtualByte(snapshot Snapshot, units int) (sourceByte, compositionUnits int) {
+func (s *State) VirtualByte(snapshot IMEState, units int) (sourceByte, compositionUnits int) {
 	if s == nil {
 		return 0, 0
 	}
@@ -211,7 +211,7 @@ func (s *State) VirtualByte(snapshot Snapshot, units int) (sourceByte, compositi
 
 // VirtualUnits maps a source byte offset into source-plus-composition UTF-16
 // coordinates.
-func (s *State) VirtualUnits(snapshot Snapshot, sourceByte int) int {
+func (s *State) VirtualUnits(snapshot IMEState, sourceByte int) int {
 	if s == nil {
 		return 0
 	}

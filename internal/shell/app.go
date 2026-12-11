@@ -972,18 +972,18 @@ func (a *App) noteEditorFor(session *windowSession) noteeditor.Commands {
 	return commands
 }
 
-func (a *App) documentSnapshotFor(session *windowSession) noteeditor.Snapshot {
+func (a *App) documentSnapshotFor(session *windowSession) noteeditor.EditorSnapshot {
 	if commands := a.noteEditorFor(session); commands != nil {
 		return commands.Snapshot()
 	}
-	return noteeditor.Snapshot{}
+	return noteeditor.EditorSnapshot{}
 }
 
-func (a *App) documentSnapshot() noteeditor.Snapshot {
+func (a *App) documentSnapshot() noteeditor.EditorSnapshot {
 	if commands := a.noteEditor(); commands != nil {
 		return commands.Snapshot()
 	}
-	return noteeditor.Snapshot{}
+	return noteeditor.EditorSnapshot{}
 }
 
 func (a *App) documentPath() string   { return a.documentSnapshot().Path }

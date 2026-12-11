@@ -155,9 +155,9 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	}
 }
 
-// Snapshot exposes a detached view of the current rail presentation for host
+// RailSnapshot exposes a detached view of the current rail presentation for host
 // diagnostics and interaction tests. Mutable animation state remains private.
-type Snapshot struct {
+type RailSnapshot struct {
 	Hover, Active int
 	Rect          ui.Rect
 	Ys            []float32
@@ -200,11 +200,11 @@ func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel,
 	}
 }
 
-func (h *Handle) Snapshot() Snapshot {
+func (h *Handle) Snapshot() RailSnapshot {
 	if h == nil || h.state == nil {
-		return Snapshot{Hover: -1, Active: -1}
+		return RailSnapshot{Hover: -1, Active: -1}
 	}
-	return Snapshot{
+	return RailSnapshot{
 		Hover: h.state.Hover, Active: h.state.Active, Rect: h.state.Rect,
 		Ys: append([]float32(nil), h.state.Ys...), Pitch: h.state.Pitch,
 		PanelOn: h.state.Panel.On, PanelOpen: h.state.Panel.ease(),

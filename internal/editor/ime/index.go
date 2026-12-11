@@ -143,7 +143,7 @@ func (ix *Index) ByteOf(source string, revision uint64, unitOffset int) int {
 	return ix.bytes[k] + utf16ByteOffset(source[ix.bytes[k]:], unitOffset-ix.units[k])
 }
 
-func (ix *Index) TextForRange(snapshot Snapshot, composition Composition, r Range) (string, Range) {
+func (ix *Index) TextForRange(snapshot IMEState, composition Composition, r Range) (string, Range) {
 	r = normalizeRange(r)
 	caretUnits := ix.UnitsOf(snapshot.Source, snapshot.Revision, snapshot.Caret)
 	compositionUnits := UTF16Len(composition.Text)

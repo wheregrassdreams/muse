@@ -86,7 +86,7 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 	return h
 }
 
-func (h *panelHarness) snap() Snapshot { return h.handle.Snapshot() }
+func (h *panelHarness) snap() RailSnapshot { return h.handle.Snapshot() }
 
 func (h *panelHarness) toothX() float32 { return h.strip.X + h.strip.W - Width/2 }
 

@@ -6,7 +6,7 @@ import "github.com/egoist/mygo/ui"
 // input adapter. It exposes detached source state and explicit edit actions,
 // never the editor or its mutable model.
 type TextSession interface {
-	TextInputSnapshot() Snapshot
+	TextInputSnapshot() IMEState
 	ModalAcceptsIMEText() bool
 	InsertIMEText(string)
 	InsertModalIMEText(string)
@@ -49,9 +49,9 @@ func (c *Client) controller() Controller {
 
 type clientControllerHost struct{ client *Client }
 
-func (h clientControllerHost) TextInputSnapshot() Snapshot {
+func (h clientControllerHost) TextInputSnapshot() IMEState {
 	if h.client == nil || h.client.session == nil {
-		return Snapshot{}
+		return IMEState{}
 	}
 	return h.client.session.TextInputSnapshot()
 }

@@ -2,10 +2,10 @@ package render
 
 import "github.com/egoist/mygo/ui"
 
-// Snapshot is the host's synchronous, read-only visible view for one editor
+// RenderSnapshot is the host's synchronous, read-only visible view for one editor
 // revision. Blocks and overlays are borrowed through Build/Paint; Renderer
 // never stores them.
-type Snapshot struct {
+type RenderSnapshot struct {
 	Revision uint64
 	Viewport ui.Rect
 	Style    Style
@@ -20,7 +20,7 @@ type Renderer struct{}
 
 // Build forms the visible presentation frame from the editor host's typed
 // block projection. Resources are borrowed by Paint and never retained.
-func (Renderer) Build(snapshot Snapshot, _ Resources) Frame {
+func (Renderer) Build(snapshot RenderSnapshot, _ Resources) Frame {
 	return Frame{
 		Revision: snapshot.Revision,
 		Viewport: snapshot.Viewport,

@@ -12,13 +12,13 @@ var (
 	_ ime.GeometryHost = (*Editor)(nil)
 )
 
-func (e *Editor) TextInputSnapshot() ime.Snapshot {
+func (e *Editor) TextInputSnapshot() ime.IMEState {
 	a, z := e.selection()
 	selection := ime.Selection{
 		Range:    ime.Range{Start: a, End: z},
 		Reversed: e.Caret() == a && a != z,
 	}
-	return ime.Snapshot{
+	return ime.IMEState{
 		Source:    e.Source(),
 		Revision:  e.Session.Revision(),
 		Caret:     e.Caret(),

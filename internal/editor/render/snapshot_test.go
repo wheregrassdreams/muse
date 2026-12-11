@@ -10,7 +10,7 @@ func TestRendererBuildCarriesBorrowedVisibleSnapshot(t *testing.T) {
 	blocks := []Block{{Kind: TextBlock, Bounds: ui.Rect{X: 4, Y: 8, W: 80, H: 20}}}
 	behind := []Overlay{{Kind: FillOverlay, Bounds: ui.Rect{W: 3, H: 5}}}
 	front := []Overlay{{Kind: StrokeOverlay, Bounds: ui.Rect{X: 1, Y: 1, W: 2, H: 2}}}
-	snapshot := Snapshot{
+	snapshot := RenderSnapshot{
 		Revision: 17, Viewport: ui.Rect{X: 2, Y: 3, W: 100, H: 60}, Style: Style{Font: "sans", FontSize: 14},
 		Behind: behind, Blocks: blocks, InFront: front,
 	}

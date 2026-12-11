@@ -67,8 +67,8 @@ func (s *editorRenderScratch) addOverlay(overlay render.Overlay, front bool) {
 	}
 }
 
-func (s *editorRenderScratch) snapshot(e *Editor, viewport ui.Rect, style render.Style) render.Snapshot {
-	return render.Snapshot{
+func (s *editorRenderScratch) snapshot(e *Editor, viewport ui.Rect, style render.Style) render.RenderSnapshot {
+	return render.RenderSnapshot{
 		Revision: e.Session.Revision(), Viewport: viewport, Style: style,
 		Behind: s.behind, Blocks: s.blocks, InFront: s.inFront,
 	}
