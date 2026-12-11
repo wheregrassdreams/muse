@@ -381,7 +381,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [x] P6.4 `internal/app` 根 → `internal/shell`；所有 feature 子包 → `internal/shell/features`（search/backlinks/outline/quickopen `ed36f28d`；其余 15 个与 app/shell→workbench、根 121 文件 `86a9b868`）。`internal/app` 已删除；`shell/features` 无反向 app 边；build/vet/e2e 11/11/layering 绿，tabs 仅既有 6 条基线。
 - [~] P6.5 editor 分层：`internal/editor/surface` → `internal/shell/editor/surface`（`2304fe51`）；引擎仍在 `internal/editor`；其余视图包（navigationrail/ime/floattoolbar/blockcaps/dragghost）被 editor 根直接引用，必须先改端口注入才能搬，不能纯 move。
 - [~] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。字段聚合进度：181→40（panel/home/tabs/sidebar/library/document 端口）；SetDependencies 仍有 15 个测试调用，WindowSession 已收 tab/pane/history。
-- [~] P6.7 契约重写：公共包 internal 清零 ✅（`check-architecture.sh` 扫描所有公共包，0 边）；identifier 已做 Quiet/Eyebrow/Ghost，Host/Snapshot/Place/Session 待 gopls；docs 对齐进行中。
+- [~] P6.7 契约重写：公共包 internal 清零 ✅（`check-architecture.sh` 扫描所有公共包，0 边）；identifier 已做 Quiet/Eyebrow/Ghost/Place→Position，Host/Snapshot/Session 待 gopls；docs 对齐进行中。
 
 ### P6 标识符改名 + 契约重写
 - [~] 决策 14 的批量改名：`QuietScroll→MutedScroll`（`59168f55`）、`Eyebrow→SectionLabel`（`5994ef73`）、表格 `Ghost→DragImage`（`866c2775`）已完成；Host/Snapshot/Place/Session 需 gopls 逐包定名。P6.7 剩余 platform/workspace 一条旧债（需 platform DTO/端口重构，不能纯 move）。
