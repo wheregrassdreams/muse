@@ -1,4 +1,4 @@
-package platform
+package searchstore
 
 import (
 	"crypto/sha256"

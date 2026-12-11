@@ -1,6 +1,7 @@
-package platform
+package searchstore
 
 import (
+	"github.com/wheregrassdreams/tarn/platform/atomicfile"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -83,7 +84,7 @@ func (f *VaultSearchFilesystem) WriteAtomic(relative string, data []byte, perm f
 	if err != nil {
 		return err
 	}
-	stage, err := WriteAtomic(path, ".manifest-*.tmp", data, perm)
+	stage, err := atomicfile.WriteAtomic(path, ".manifest-*.tmp", data, perm)
 	if err != nil {
 		return fmt.Errorf("%s: %w", stage, err)
 	}

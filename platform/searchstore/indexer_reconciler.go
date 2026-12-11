@@ -1,6 +1,6 @@
 // Package vaultsearchindexer keeps full Tantivy reconciliation in a short-lived
 // Muse process so its native allocator pages are returned to the OS afterward.
-package platform
+package searchstore
 
 import (
 	"context"
@@ -19,15 +19,27 @@ const WorkerArgument = "--muse-internal-vault-search-indexer"
 // VaultSearchReconciler implements the application-owned search bootstrap port. Incremental
 // updates remain in the long-lived Session; only a full corpus reconciliation
 // crosses the process boundary.
+type WorkerFunc func(context.Context, string) error
+
 type VaultSearchReconciler struct {
 	store     applicationvault.SearchIndexStore
 	newIndex  applicationvault.IndexFactory
-	runWorker func(context.Context, string) error
+	runWorker WorkerFunc
 }
 
 func NewVaultSearchReconciler(store applicationvault.SearchIndexStore, newIndex applicationvault.IndexFactory) *VaultSearchReconciler {
+	return NewVaultSearchReconcilerWithWorker(store, newIndex, nil)
+}
+
+// NewVaultSearchReconcilerWithWorker injects the child-process operation. A nil
+// worker keeps the production spawn strategy; tests pass an in-process rebuild.
+func NewVaultSearchReconcilerWithWorker(store applicationvault.SearchIndexStore, newIndex applicationvault.IndexFactory, worker WorkerFunc) *VaultSearchReconciler {
 	r := &VaultSearchReconciler{store: store, newIndex: newIndex}
-	r.runWorker = r.spawnWorker
+	if worker == nil {
+		r.runWorker = r.spawnWorker
+	} else {
+		r.runWorker = worker
+	}
 	return r
 }
 

@@ -1,6 +1,6 @@
 // Package atomicfile writes files through a synced temporary file in the
 // destination directory, then atomically renames it into place.
-package platform
+package atomicfile
 
 import (
 	"io/fs"

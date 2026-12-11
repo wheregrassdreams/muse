@@ -1,4 +1,4 @@
-package platform
+package searchstore_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/wheregrassdreams/tarn/platform"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 )
@@ -15,11 +16,11 @@ func TestRebuildCreatesDurableIndexWithoutOpeningUI(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte("# Worker note\n\nworker-only-search-token"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewVaultSearchStore(filepath.Join(t.TempDir(), "cache"))
+	store, err := platform.NewVaultSearchStore(filepath.Join(t.TempDir(), "cache"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reconciler := NewVaultSearchReconciler(store, newIndex)
+	reconciler := platform.NewVaultSearchReconciler(store, newIndex)
 	if err := reconciler.Rebuild(root); err != nil {
 		t.Fatal(err)
 	}
@@ -42,14 +43,14 @@ func TestOpenAndReconcileReturnsReopenedIndexAfterWorker(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte("# Fresh note\n\nreconciler-fresh-token"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewVaultSearchStore(filepath.Join(t.TempDir(), "cache"))
+	store, err := platform.NewVaultSearchStore(filepath.Join(t.TempDir(), "cache"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reconciler := NewVaultSearchReconciler(store, newIndex)
-	// This test seam runs the same child operation in process. Production NewVaultSearchReconciler
-	// always uses spawnWorker and does not fall back to this strategy.
-	reconciler.runWorker = func(context.Context, string) error { return reconciler.Rebuild(root) }
+	var reconciler *platform.VaultSearchReconciler
+	reconciler = platform.NewVaultSearchReconcilerWithWorker(store, newIndex, func(context.Context, string) error {
+		return reconciler.Rebuild(root)
+	})
 	corpus, err := newIndex(root)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +73,7 @@ func TestOpenAndReconcileReturnsReopenedIndexAfterWorker(t *testing.T) {
 }
 
 func newIndex(root string) (applicationvault.IndexPort, error) {
-	source, err := NewVaultIndexSource(root)
+	source, err := platform.NewVaultIndexSource(root)
 	if err != nil {
 		return nil, err
 	}
