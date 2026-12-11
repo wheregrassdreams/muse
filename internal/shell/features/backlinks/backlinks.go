@@ -80,9 +80,9 @@ type state struct {
 	selection int
 }
 
-// Host owns the overlay's presentation and delegates domain actions through
+// View owns the overlay's presentation and delegates domain actions through
 // the small Ports contract.
-type Host struct {
+type View struct {
 	ports    Ports
 	controls hosting.Controls
 	state    state
@@ -91,15 +91,15 @@ type Host struct {
 
 // Content is kept as a feature-local name for callers that compose the host
 // directly with the generic window manager.
-type Content = Host
+type Content = View
 
-func NewHost(ports Ports) *Host { return &Host{ports: ports} }
+func NewView(ports Ports) *View { return &View{ports: ports} }
 
-func NewContent(ports Ports) *Host { return NewHost(ports) }
+func NewContent(ports Ports) *View { return NewView(ports) }
 
-func (s *Host) Bind(controls hosting.Controls) { s.controls = controls }
+func (s *View) Bind(controls hosting.Controls) { s.controls = controls }
 
-func (s *Host) Render(c *ui.Context) {
+func (s *View) Render(c *ui.Context) {
 	if s == nil || s.closed {
 		return
 	}
@@ -143,7 +143,7 @@ func clampIndex(index, count int) int {
 	return max(0, min(index, count-1))
 }
 
-func (s *Host) Close() {
+func (s *View) Close() {
 	if s == nil || s.closed {
 		return
 	}
@@ -154,12 +154,12 @@ func (s *Host) Close() {
 	}
 }
 
-func (s *Host) Focused() {}
-func (s *Host) Blurred() {}
+func (s *View) Focused() {}
+func (s *View) Blurred() {}
 
-var _ hosting.Content = (*Host)(nil)
-var _ hosting.Bindable = (*Host)(nil)
-var _ hosting.FocusLifecycle = (*Host)(nil)
+var _ hosting.Content = (*View)(nil)
+var _ hosting.Bindable = (*View)(nil)
+var _ hosting.FocusLifecycle = (*View)(nil)
 
 // The excerpt and its labels: the note lines the preview shows, the words
 // wiki syntax reads as, the row's name/folder split and glyph, and the quote

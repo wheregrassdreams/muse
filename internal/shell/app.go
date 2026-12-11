@@ -2439,7 +2439,7 @@ func (a *App) openLinks() {
 		return
 	}
 	rel = filepath.ToSlash(rel)
-	content := backlinksui.NewHost(backlinksui.Ports{
+	content := backlinksui.NewView(backlinksui.Ports{
 		Data: func() backlinksui.Model {
 			if a.workspace.vault != session {
 				return backlinksui.Model{}

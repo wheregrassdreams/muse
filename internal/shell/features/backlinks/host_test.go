@@ -17,7 +17,7 @@ func (c *testControls) FocusSelf() {}
 
 func TestHostOwnsCloseLifecycleAndDoesNotReadPortsAfterClose(t *testing.T) {
 	dataCalls, closeCalls := 0, 0
-	host := NewHost(Ports{
+	host := NewView(Ports{
 		Data: func() Model {
 			dataCalls++
 			return Model{Ready: true}
@@ -42,13 +42,13 @@ func TestHostOwnsCloseLifecycleAndDoesNotReadPortsAfterClose(t *testing.T) {
 }
 
 func TestNewContentRemainsAHostConstructor(t *testing.T) {
-	var _ *Host = NewContent(Ports{})
+	var _ *View = NewContent(Ports{})
 }
 
 func TestHostRoutesBacklinkSelectionThroughTypedPorts(t *testing.T) {
 	var openedPath, openedTarget string
 	var openedOffset int
-	host := NewHost(Ports{
+	host := NewView(Ports{
 		Data: func() Model {
 			return Model{
 				Ready:    true,
@@ -80,7 +80,7 @@ func TestHostRoutesBacklinkSelectionThroughTypedPorts(t *testing.T) {
 
 func TestEscapeDismissesThePopup(t *testing.T) {
 	controls := &testControls{}
-	host := NewHost(Ports{Data: func() Model { return Model{Ready: true} }})
+	host := NewView(Ports{Data: func() Model { return Model{Ready: true} }})
 	host.Bind(controls)
 	// The surface is content of a modal overlay in the app; the tester shows
 	// that layer explicitly so the overlay's Escape is the surface's.
@@ -100,7 +100,7 @@ func TestEscapeDismissesThePopup(t *testing.T) {
 
 func TestAPressOnTheScrimDismissesButAPressOnTheCardDoesNot(t *testing.T) {
 	controls := &testControls{}
-	host := NewHost(Ports{
+	host := NewView(Ports{
 		Data: func() Model {
 			return Model{Ready: true, Incoming: []links.BacklinkSource{{Source: "projects/source.md"}}}
 		},
@@ -125,7 +125,7 @@ func TestAPressOnTheScrimDismissesButAPressOnTheCardDoesNot(t *testing.T) {
 func TestThePreviewActionOpensTheSelectedNote(t *testing.T) {
 	var openedPath string
 	var openedOffset int
-	host := NewHost(Ports{
+	host := NewView(Ports{
 		Data: func() Model {
 			return Model{
 				Ready:    true,
