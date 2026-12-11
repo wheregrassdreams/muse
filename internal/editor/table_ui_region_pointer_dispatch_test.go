@@ -43,14 +43,14 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 			h.tt.Press(screenX, screenY)
 			captureAfterDown := snapshotPointerTableDrag(h.e)
 			t.Logf("down: %s", captureAfterDown)
-			if h.e.tableCellDrag == nil || h.e.tableCellDrag.crossed || h.e.tableSelection != nil {
+			if h.e.pointerDrag.table == nil || h.e.pointerDrag.table.crossed || h.e.tableSelection != nil {
 				t.Fatalf("pointer down failed to capture a cell drag: %s", captureAfterDown)
 			}
 
 			// A move inside the same cell must remain an ordinary text drag.
 			h.tt.Move(screenX+1, screenY)
 			t.Logf("same-cell move: %s", snapshotPointerTableDrag(h.e))
-			if h.e.tableCellDrag == nil || h.e.tableCellDrag.crossed || h.e.tableSelection != nil {
+			if h.e.pointerDrag.table == nil || h.e.pointerDrag.table.crossed || h.e.tableSelection != nil {
 				t.Fatalf("same-cell move changed structural state: %s", snapshotPointerTableDrag(h.e))
 			}
 
@@ -62,13 +62,13 @@ func TestPointerTableCellDragFromInlineContentUsesRealHarnessDispatch(t *testing
 			if s := h.e.tableSelection; s == nil || !s.cellRegion || s.anchorRow != 1 || s.anchorCol != 0 || s.focusRow != 1 || s.focusCol != 2 {
 				t.Fatalf("cross-cell move failed to select the rectangle: state=%s selection=%+v target=%+v", snapshotPointerTableDrag(h.e), s, target)
 			}
-			if h.e.tableCellDrag == nil || !h.e.tableCellDrag.crossed {
+			if h.e.pointerDrag.table == nil || !h.e.pointerDrag.table.crossed {
 				t.Fatalf("crossed capture did not stay latched: %s", snapshotPointerTableDrag(h.e))
 			}
 
 			h.tt.Release(targetX, targetY-h.e.scroll.Y)
 			t.Logf("release: %s", snapshotPointerTableDrag(h.e))
-			if h.e.tableCellDrag != nil {
+			if h.e.pointerDrag.table != nil {
 				t.Fatalf("pointer release retained transient capture: %s", snapshotPointerTableDrag(h.e))
 			}
 			if s := h.e.tableSelection; s == nil || !s.cellRegion || s.focusCol != 2 {
@@ -93,7 +93,7 @@ func TestPointerTableSourceActionPressDoesNotStartCellDrag(t *testing.T) {
 	x, y := action.X+action.W/2, action.Y+action.H/2
 	h.tt.Press(x, y)
 	t.Logf("source-action down: %s", snapshotPointerTableDrag(h.e))
-	if h.e.tableCellDrag != nil || h.e.dragging {
+	if h.e.pointerDrag.table != nil || h.e.pointerDrag.active {
 		t.Fatalf("source action press entered cell drag: %s", snapshotPointerTableDrag(h.e))
 	}
 	h.tt.Release(x, y)
@@ -135,12 +135,12 @@ func pointerOnCellContent(e *Editor, table, cell *leaf, wantLink string) (float3
 
 func snapshotPointerTableDrag(e *Editor) string {
 	capture := "nil"
-	if d := e.tableCellDrag; d != nil {
+	if d := e.pointerDrag.table; d != nil {
 		capture = fmt.Sprintf("line=%d anchor=(%d,%d) crossed=%v", d.lineStart, d.anchorRow, d.anchorCol, d.crossed)
 	}
 	selection := "nil"
 	if s := e.tableSelection; s != nil {
 		selection = fmt.Sprintf("cellRegion=%v axis=%d anchor=(%d,%d) focus=(%d,%d)", s.cellRegion, s.axis, s.anchorRow, s.anchorCol, s.focusRow, s.focusCol)
 	}
-	return fmt.Sprintf("capture={%s} dragging=%v selection={%s} bridge=%+v text=[%d,%d)", capture, e.dragging, selection, e.tableBridge, e.Session.Selection().Anchor, e.Caret())
+	return fmt.Sprintf("capture={%s} dragging=%v selection={%s} bridge=%+v text=[%d,%d)", capture, e.pointerDrag.active, selection, e.tableBridge, e.Session.Selection().Anchor, e.Caret())
 }

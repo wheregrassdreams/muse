@@ -88,7 +88,7 @@ func TestRealSelectionDragStillAutoscrollsOutsideViewport(t *testing.T) {
 			settled := h.e.scroll.Y
 			h.tt.Advance(80 * time.Millisecond)
 			h.frame()
-			if h.e.dragging || h.e.scroll.Y != settled {
+			if h.e.pointerDrag.active || h.e.scroll.Y != settled {
 				t.Fatal("releasing a real drag left autoscroll running")
 			}
 		})

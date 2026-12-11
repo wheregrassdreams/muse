@@ -249,7 +249,7 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	h.frame()
 	h.tt.Press(x, y)
 	h.frame()
-	if h.e.tableHandleDrag != nil || !h.e.dragging {
+	if h.e.tableHandleDrag != nil || !h.e.pointerDrag.active {
 		t.Fatal("the border caret strip was intercepted by the separate handle gesture")
 	}
 	x = table.x + table.geom.w + 1
@@ -258,7 +258,7 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	h.frame()
 	h.tt.Release(x, y)
 	h.frame()
-	if h.e.Source() != src || h.e.tableHandleDrag != nil || h.e.dragging {
+	if h.e.Source() != src || h.e.tableHandleDrag != nil || h.e.pointerDrag.active {
 		t.Fatal("a native structure-selection drag reordered the table")
 	}
 	if s := h.e.tableSelection; s == nil || s.axis != tableRows || s.firstIndex() != 1 || s.lastIndex() != 2 {
@@ -268,7 +268,7 @@ func TestTableBoundaryTextDragStaysSeparateFromHandleReorder(t *testing.T) {
 	y = table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2
 	h.tt.Press(x, y)
 	h.frame()
-	if !h.e.dragging || h.e.tableHandleDrag != nil || h.e.Source() != src {
+	if !h.e.pointerDrag.active || h.e.tableHandleDrag != nil || h.e.Source() != src {
 		t.Fatal("right boundary caret was intercepted by the add-column capsule")
 	}
 	h.tt.Release(x, y)

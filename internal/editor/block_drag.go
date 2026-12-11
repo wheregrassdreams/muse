@@ -171,7 +171,7 @@ func (e *Editor) blockGrip(pointer ui.Point) (ui.Rect, *leaf, bool) {
 // handle column stands outside the text column, so the two keep out of each
 // other's way.
 func (e *Editor) gripBlock(pointer ui.Point) *leaf {
-	if e.dragging || e.tableHandleDrag != nil {
+	if e.pointerDrag.active || e.tableHandleDrag != nil {
 		return nil
 	}
 	if e.blockDrag.held || e.blockDrag.session.Active() {

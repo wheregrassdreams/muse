@@ -293,6 +293,15 @@ func (s viewStamp) matches(content, folds uint64) bool {
 func (s *viewStamp) set(content, folds uint64) { s.content, s.folds, s.valid = content, folds, true }
 func (s *viewStamp) clear()                    { s.content, s.folds, s.valid = 0, 0, false }
 
+// dragState is the one pointer gesture the editor is running: text drag with
+// its unit and origin, or a table cell-rectangle capture.
+type dragState struct {
+	active bool
+	unit   int
+	from   [2]int
+	table  *tableCellDragState
+}
+
 // objectSelection is the block picked as a whole, keyed by its source line.
 // The selection's range stays in Session; this value only records provenance.
 type objectSelection struct{ lineStart int }
@@ -517,12 +526,7 @@ type Editor struct {
 	// The pointer: a drag selecting by characters, words or blocks, from
 	// the range it started on; the syntax shown is frozen meanwhile, so
 	// that the text does not move under it.
-	dragging bool
-	dragUnit int
-	dragFrom [2]int
-	// tableCellDrag is transient pointer gesture state. The active region itself
-	// remains owned by tableSelection and this capture never enters history.
-	tableCellDrag        *tableCellDragState
+	pointerDrag          dragState
 	frozen               bool
 	frozenAt             int
 	pointerX             float32

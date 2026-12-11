@@ -33,7 +33,7 @@ func TestPointerTableDragUpgradesAndLocksCellRegion(t *testing.T) {
 		t.Fatalf("returning to anchor lost region mode: %+v", s)
 	}
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: x, Y: y})
-	if h.e.tableCellDrag != nil {
+	if h.e.pointerDrag.table != nil {
 		t.Fatal("pointer-up retained transient table drag state")
 	}
 }

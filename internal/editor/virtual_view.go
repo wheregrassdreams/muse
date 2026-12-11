@@ -633,8 +633,8 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			c.After(remaining)
 		}
 	}
-	if !e.focused && e.dragging {
-		e.dragging, e.frozen = false, false
+	if !e.focused && e.pointerDrag.active {
+		e.pointerDrag.active, e.frozen = false, false
 	}
 
 	b := e.scrollHandle.Bounds(c)
@@ -826,7 +826,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// before the pointer is released.
 		e.linkDropFrame(c, page, text)
 		e.modalCommandLineView(c)
-		if e.dragging {
+		if e.pointerDrag.active {
 			// Momentum can move the document without a pointer-move event. Read
 			// the pointer in the stable viewport, then project it through the
 			// current scroll. A cached document Y can otherwise appear outside

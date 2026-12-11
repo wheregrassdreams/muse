@@ -151,9 +151,9 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 			e.diagDrag = nil
 			return true
 		}
-		if e.dragging {
-			e.dragging = false
-			e.tableCellDrag = nil
+		if e.pointerDrag.active {
+			e.pointerDrag.active = false
+			e.pointerDrag.table = nil
 			if e.frozen {
 				e.frozen = false
 				e.setSessionHead(e.normalize(e.Caret(), 1))
@@ -219,7 +219,7 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 	e.layoutIfNeeded()
 	x, y := ev.X, ev.Y
 	e.pointerX, e.pointerY = x, y
-	e.tableCellDrag, e.tableDocumentRegion = nil, nil
+	e.pointerDrag.table, e.tableDocumentRegion = nil, nil
 	if h := e.foldChevronAt(x, y); h != nil {
 		e.toggleFold(h)
 		return true
@@ -342,9 +342,9 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			return true
 		}
 	}
-	e.dragging, e.hasGoal = true, false
+	e.pointerDrag.active, e.hasGoal = true, false
 	if row, col, table := e.tableCellAtPoint(x, y); table != nil && ev.Clicks <= 1 {
-		e.tableCellDrag = &tableCellDragState{lineStart: table.lineStart, anchorRow: row, anchorCol: col}
+		e.pointerDrag.table = &tableCellDragState{lineStart: table.lineStart, anchorRow: row, anchorCol: col}
 	}
 	if ev.Mods&ui.Shift == 0 {
 		e.clearTableSelection()
@@ -354,12 +354,12 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 		a, z := e.blockRangeAt(off)
 		e.dropPhantom()
 		e.setSessionSelection(a, z)
-		e.dragUnit, e.dragFrom = 2, [2]int{a, z}
+		e.pointerDrag.unit, e.pointerDrag.from = 2, [2]int{a, z}
 	case ev.Clicks == 2:
 		a, z := e.wordRangeAt(off)
 		e.dropPhantom()
 		e.setSessionSelection(a, z)
-		e.dragUnit, e.dragFrom = 1, [2]int{a, z}
+		e.pointerDrag.unit, e.pointerDrag.from = 1, [2]int{a, z}
 	default:
 		extend := ev.Mods&ui.Shift != 0
 		if a, z, object := e.objectAt(off); object && !extend {
@@ -369,11 +369,11 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 			}
 			e.dropPhantom()
 			e.setSessionSelection(a, z)
-			e.dragUnit, e.dragFrom = 0, [2]int{a, z}
+			e.pointerDrag.unit, e.pointerDrag.from = 0, [2]int{a, z}
 			break
 		}
 		e.setCaretAtPoint(off, y, extend)
-		e.dragUnit, e.dragFrom = 0, [2]int{e.Session.Selection().Anchor, e.Session.Selection().Anchor}
+		e.pointerDrag.unit, e.pointerDrag.from = 0, [2]int{e.Session.Selection().Anchor, e.Session.Selection().Anchor}
 	}
 	e.frozen, e.frozenAt = true, e.Caret()
 	// A press is a fresh placement even when it lands on the caret's own
@@ -412,7 +412,7 @@ func (e *Editor) drag(ev ui.InputEvent) bool {
 		e.dragDiagramBar(ev.X)
 		return true
 	}
-	if !e.dragging || ev.Button != 0 {
+	if !e.pointerDrag.active || ev.Button != 0 {
 		e.hover(ev.X, ev.Y)
 		return false
 	}
@@ -422,7 +422,7 @@ func (e *Editor) drag(ev ui.InputEvent) bool {
 
 func (e *Editor) dragTo(x, y float32) {
 	off := e.hitTest(x, y)
-	if capture := e.tableCellDrag; capture != nil {
+	if capture := e.pointerDrag.table; capture != nil {
 		if t := e.tableByLineStart(capture.lineStart); t != nil {
 			row, col, inside := tableCellIndexAt(t, x, y)
 			if inside {
@@ -438,31 +438,31 @@ func (e *Editor) dragTo(x, y float32) {
 					v := *s
 					e.tableDocumentRegion = &v
 				}
-				e.tableCellDrag = nil
+				e.pointerDrag.table = nil
 			}
 		}
 	}
-	if e.Keymap() == "vim" && (e.vimController().Mode() == helix.ModeNormal || e.vimController().Mode() == helix.ModeVisual) && e.dragUnit == 0 {
+	if e.Keymap() == "vim" && (e.vimController().Mode() == helix.ModeNormal || e.vimController().Mode() == helix.ModeVisual) && e.pointerDrag.unit == 0 {
 		off = e.vimPointerOffset(off, x, y)
 		e.modalSetMode(helix.ModeVisual)
 		e.setSessionSelectionMode(true, false)
 	}
 	e.clearTableSelection()
 	a, z := off, off
-	switch e.dragUnit {
+	switch e.pointerDrag.unit {
 	case 1:
 		a, z = e.wordRangeAt(off)
 	case 2:
 		a, z = e.blockRangeAt(off)
 	}
-	if a < e.dragFrom[0] {
-		e.setSessionSelection(e.dragFrom[1], a)
+	if a < e.pointerDrag.from[0] {
+		e.setSessionSelection(e.pointerDrag.from[1], a)
 	} else {
-		head := max(z, e.dragFrom[1])
-		if e.dragUnit == 0 {
+		head := max(z, e.pointerDrag.from[1])
+		if e.pointerDrag.unit == 0 {
 			head = off
 		}
-		e.setSessionSelection(e.dragFrom[0], head)
+		e.setSessionSelection(e.pointerDrag.from[0], head)
 	}
 	e.structuralSelectionForRange()
 }
@@ -479,7 +479,7 @@ func (e *Editor) tableCellAtPoint(x, y float32) (row, col int, table *leaf) {
 }
 
 func (e *Editor) autoScroll() bool {
-	if !e.dragging || e.viewH <= 0 {
+	if !e.pointerDrag.active || e.viewH <= 0 {
 		return false
 	}
 	top, bottom := e.scroll.Y, e.scroll.Y+e.viewH

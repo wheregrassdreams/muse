@@ -52,7 +52,7 @@ func TestPointerDragRecomputesTableStructure(t *testing.T) {
 	h.e.SetKeymap("vim")
 	h.e.vimController().SetMode(helix.ModeVisual)
 	h.e.selectTableAxis(table, tableRows, 2, 2, false)
-	h.e.dragFrom = [2]int{table.tab.rows[1][0].start, table.tab.rows[1][0].start}
+	h.e.pointerDrag.from = [2]int{table.tab.rows[1][0].start, table.tab.rows[1][0].start}
 	h.e.dragTo(table.x+table.geom.w+4, table.y+(table.geom.rowY[1]+table.geom.rowY[2])/2)
 	if s := h.e.tableSelection; s == nil || s.firstIndex() != 1 || s.lastIndex() != 1 {
 		t.Fatalf("drag retained a stale structural focus: %s", tableSelectionState(h.e))
