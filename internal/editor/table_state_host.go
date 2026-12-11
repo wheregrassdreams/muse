@@ -25,10 +25,11 @@ func tableSourceLine(row int) int {
 	return row + 1
 }
 
-// tableSelection is a semantic selection. Anchor and Focus are the canonical
-// cell endpoints; the inclusive row/column bounds and the legacy active index
-// are derived from them, never stored twice. activeRow is the one extra value:
-// column selections keep a row cursor that is not part of the rectangle.
+// tableSelection is the editor's mutable view of tablemodel.Selection. It
+// stores only the canonical cell endpoints; the engine's First/Last,
+// LegacyAnchor and Active are derived when an immutable value is built for a
+// command, history snapshot or table UI. Those derived fields are deliberately
+// absent here so live state cannot disagree with its own endpoints.
 type tableSelection struct {
 	lineStart  int
 	anchorRow  int
