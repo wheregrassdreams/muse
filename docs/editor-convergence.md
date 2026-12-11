@@ -111,3 +111,40 @@ type commandSpec struct {
 - 全量重测试只在 owner 指定时跑，避免并发打爆机器。
 - 行为保真：现有 900 个编辑器测试是主安全网；表格 7 状态矩阵、vim 40+20+28 条序列、`selection_test.go`、`place_test.go` 不得改断言，只允许改调用形式。
 - 视觉：涉及 paint/几何的步骤用 `tools/shots` 对比，基线必须逐像素一致。
+
+## 5. 收敛结果（2026-12-12）
+
+### 删掉的重复模型
+- `tableContentBridge`：9 字段镜像 → `tablemodel.ContentBridge` 别名。
+- `tableVirtualEditState`/`tableVirtualEdge`：→ `tablemodel.VirtualEdit`/`VirtualEdge` 别名。
+- `tableSelection` 的 `first/last/anchor/active`：改为从 `Anchor/Focus/Axis` 派生，字段 13→9。
+- `selectedBlockLine + selectedBlockSet`：→ 可空 `*objectSelection`。
+- `dragging/dragUnit/dragFrom/tableCellDrag`：→ 一个 `dragState`。
+- `parsed` 的 `^uint64(0)` 哨兵：→ `contentStamp{revision,valid}`。
+- `visibleIndexRev/Folds/Ready`、`unitRev`、`tableEdgeIndexRev/Indexed`、`rail*`、`foldCacheRevision`、`wikiRevision`：→ `contentStamp`/`viewStamp`。
+
+### 删掉的分派
+- `vim_adapter_host.go` 的 `if keymapName == "vim"`：30 处 → 2 处（`modalKeymap` 后端选择）。
+- 桌面快捷键 `switch`：26 case → `shortcutHandlers` 表。
+- 原生命令 `switch`：12 case → `nativeCommands` 表。
+- 表格菜单 label→string→switch：→ `tableCommandSpecs` 一张表。
+- 格式/段落/剪贴板菜单：手写 `.Shortcut`/`.Disabled` → `commandSpecs` 生成。
+- vim fold/scroll：12 case → `vimTextOperations`；paste：4 case → `vimPasteIntents`。
+- vim `d/c/y`：字符串 → `editOperator` 枚举。
+- 混合表格删除的列/单元格：手拼 pipes/alignment → `tablePlanHost` 捕获控制器事务。
+
+### 保留为“视图层适配”的东西
+- `tableSelection` 仍是可变视图：只存 canonical cell 端点，`First/Last/LegacyAnchor/Active` 在生成不可变引擎值时派生。直接别名会把派生字段变成需要维护的状态，反而更差；用 codec 测试钉住往返。
+- `addColumnRight` 旁路：引擎 `AddColumnRight` 对无外框/ragged 表返回 false，宿主保留 line 级 fallback；这是能力缺口，不是重复模型。
+- `repairOrphanTable`：输入 `| ` 时补表头，属于 Markdown 修复，不是表格结构命令。
+- `text/grapheme/IME/feedback` 的 range 类型：不同坐标系，保留适配。
+
+### 外部模块边界（CRDT）
+- 引擎 `text/session.Change` 已经是唯一提交记录：`Kind`、`BeforeRevision/Revision`、`Before/After`、`Edits`。
+- 缺 `Seq`/`ID`/`Origin`，undo/redo 仍合成单条 `sourceDiff`，`SetChangeHook` 单订阅者。这些必须在 `muse-editor` 出 tag 后改，P8 不在本地伪造。
+- 编辑器侧已用 `change_journal_test.go` 钉住“一次编辑一条 Change、选中不改内容修订”。
+
+### 仍未完成
+- shell 原生菜单未从 `commandSpecs` 生成；`dispatchTextVimIntent` 仍有按 `intent.Name` 的 switch（已缩到 12 个语义组）。
+- 整表/整行混合删除仍有换行边界手算。
+- P8 全量测试未跑（按 owner 的测试强度约定，只跑 build/vet/定向/e2e）。
