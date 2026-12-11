@@ -41,23 +41,23 @@ type Ports struct {
 	Notify       func(Notice)
 }
 
-// Host owns picker lifecycle, asynchronous catalog searches, path projection
+// Controller owns picker lifecycle, asynchronous catalog searches, path projection
 // and preference actions. It contains no application object or
 // concrete repository dependency.
-type Host struct {
+type Controller struct {
 	state *state
 	ports Ports
 }
 
-func NewHost(ports Ports) *Host {
-	return &Host{state: &state{}, ports: ports}
+func NewController(ports Ports) *Controller {
+	return &Controller{state: &state{}, ports: ports}
 }
 
-func (c *Host) IsOpen() bool {
+func (c *Controller) IsOpen() bool {
 	return c != nil && c.state != nil && c.state.IsOpen()
 }
 
-func (c *Host) Close() {
+func (c *Controller) Close() {
 	if c == nil || c.state == nil {
 		return
 	}
@@ -69,7 +69,7 @@ func (c *Host) Close() {
 // Open resolves the host path to a vault-relative item path and starts the
 // initial catalog search. It returns false if the host cannot provide the
 // required preference/path capabilities.
-func (c *Host) Open(absolutePath string) bool {
+func (c *Controller) Open(absolutePath string) bool {
 	if c == nil || c.state == nil || c.ports.Preferences == nil || c.ports.RelativePath == nil {
 		c.notify(Notice{Kind: PreferencesUnavailable})
 		return false
@@ -84,7 +84,7 @@ func (c *Host) Open(absolutePath string) bool {
 // OpenItem opens the picker for a store key that names no vault path, such as
 // a type's display entry, with title naming it in the picker's header. The
 // store already keys on strings, so no filesystem projection is involved.
-func (c *Host) OpenItem(itemPath, title string) bool {
+func (c *Controller) OpenItem(itemPath, title string) bool {
 	if c == nil || c.state == nil || c.ports.Preferences == nil {
 		c.notify(Notice{Kind: PreferencesUnavailable})
 		return false
@@ -95,14 +95,14 @@ func (c *Host) OpenItem(itemPath, title string) bool {
 	return c.openItem(itemPath, title)
 }
 
-func (c *Host) openItem(itemPath, title string) bool {
+func (c *Controller) openItem(itemPath, title string) bool {
 	request := c.state.Open(itemPath, title)
 	c.search("", request)
 	c.invalidate()
 	return true
 }
 
-func (c *Host) Snapshot() ViewModel {
+func (c *Controller) Snapshot() ViewModel {
 	if c == nil || c.state == nil {
 		return ViewModel{}
 	}
@@ -112,7 +112,7 @@ func (c *Host) Snapshot() ViewModel {
 // Dispatch applies view actions and owns their asynchronous/persistence
 // effects. A superseded search cannot publish its results because state
 // rejects completions whose request token is stale.
-func (c *Host) Dispatch(action Action) {
+func (c *Controller) Dispatch(action Action) {
 	if c == nil || c.state == nil {
 		return
 	}
@@ -134,7 +134,7 @@ func (c *Host) Dispatch(action Action) {
 }
 
 // RenderPopover delegates the native popover lifecycle to the feature view.
-func (c *Host) RenderPopover(ctx *ui.Context, anchor ui.Element) {
+func (c *Controller) RenderPopover(ctx *ui.Context, anchor ui.Element) {
 	if c == nil || c.state == nil || !c.state.IsOpen() {
 		return
 	}
@@ -143,7 +143,7 @@ func (c *Host) RenderPopover(ctx *ui.Context, anchor ui.Element) {
 
 // IconID returns the stored icon for a host path. Invalid/out-of-vault paths
 // and unavailable stores naturally use the host's default icon.
-func (c *Host) IconID(absolutePath string) string {
+func (c *Controller) IconID(absolutePath string) string {
 	if c == nil || c.ports.Preferences == nil || c.ports.RelativePath == nil {
 		return ""
 	}
@@ -155,7 +155,7 @@ func (c *Host) IconID(absolutePath string) string {
 }
 
 // IconForPath returns the chosen icon or the shared default file/folder icon.
-func (c *Host) IconForPath(absolutePath string, directory bool) *ui.SVG {
+func (c *Controller) IconForPath(absolutePath string, directory bool) *ui.SVG {
 	if id := c.IconID(absolutePath); id != "" {
 		if icon, ok := componenticons.Lookup(id); ok {
 			return icon
@@ -167,7 +167,7 @@ func (c *Host) IconForPath(absolutePath string, directory bool) *ui.SVG {
 	return componenticons.File()
 }
 
-func (c *Host) search(query string, request uint64) {
+func (c *Controller) search(query string, request uint64) {
 	search := c.ports.Search
 	if search == nil {
 		search = SearchOptions
@@ -180,7 +180,7 @@ func (c *Host) search(query string, request uint64) {
 	}()
 }
 
-func (c *Host) choose(iconID string) {
+func (c *Controller) choose(iconID string) {
 	if c.ports.Preferences == nil {
 		c.notify(Notice{Kind: PreferencesUnavailable})
 	} else {
@@ -202,13 +202,13 @@ func (c *Host) choose(iconID string) {
 	c.invalidate()
 }
 
-func (c *Host) invalidate() {
+func (c *Controller) invalidate() {
 	if c != nil && c.ports.Invalidate != nil {
 		c.ports.Invalidate()
 	}
 }
 
-func (c *Host) notify(notice Notice) {
+func (c *Controller) notify(notice Notice) {
 	if c != nil && c.ports.Notify != nil {
 		c.ports.Notify(notice)
 	}

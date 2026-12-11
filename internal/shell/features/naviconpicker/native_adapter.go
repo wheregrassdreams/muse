@@ -28,7 +28,7 @@ type nativePreferences struct {
 	root  func() string
 }
 
-func NewNativeHost(ports NativePorts) *Host {
+func NewNativeHost(ports NativePorts) *Controller {
 	var preferences Preferences
 	if store := ports.Store; store != nil {
 		preferences = nativePreferences{store: store, root: ports.VaultRoot}
@@ -37,7 +37,7 @@ func NewNativeHost(ports NativePorts) *Host {
 			preferences = nativePreferences{store: store, root: ports.VaultRoot}
 		}
 	}
-	return NewHost(Ports{
+	return NewController(Ports{
 		Preferences: preferences, RelativePath: ports.RelativePath,
 		Invalidate: ports.Invalidate,
 		Notify: func(notice Notice) {

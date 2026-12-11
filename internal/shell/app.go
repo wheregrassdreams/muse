@@ -3008,7 +3008,7 @@ type surfaceState struct {
 	mermaidHandle   hostingui.Handle
 	backlinksHandle hostingui.Handle
 	linkPreview     linkpreview.Host
-	navIconPicker   *naviconpicker.Host
+	navIconPicker   *naviconpicker.Controller
 	navIconAnchor   ui.Element
 }
 

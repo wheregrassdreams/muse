@@ -47,7 +47,7 @@ func TestHostSearchAndChooseUseVaultRelativePreferencePort(t *testing.T) {
 	var invalidations atomic.Int32
 	notices := make(chan Notice, 2)
 	searchQueries := make(chan string, 2)
-	controller := NewHost(Ports{
+	controller := NewController(Ports{
 		Preferences: preferences,
 		RelativePath: func(path string) (string, bool) {
 			if path == "/vault/Notes/Home.md" {
@@ -94,7 +94,7 @@ func TestHostSearchAndChooseUseVaultRelativePreferencePort(t *testing.T) {
 func TestHostReportsPreferenceFailureAndRestoresDefault(t *testing.T) {
 	preferences := &memoryPreferences{items: map[string]string{"Notes/Home.md": "bookmark"}, err: errors.New("read only")}
 	notices := make(chan Notice, 2)
-	controller := NewHost(Ports{
+	controller := NewController(Ports{
 		Preferences:  preferences,
 		RelativePath: func(string) (string, bool) { return "Notes/Home.md", true },
 		Search:       func(string) []Option { return nil },
@@ -129,7 +129,7 @@ func TestSearchOptionsUsesSharedSVGLookup(t *testing.T) {
 	t.Fatal("search options did not include bookmark")
 }
 
-func awaitPicker(t *testing.T, controller *Host, predicate func(ViewModel) bool) {
+func awaitPicker(t *testing.T, controller *Controller, predicate func(ViewModel) bool) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
