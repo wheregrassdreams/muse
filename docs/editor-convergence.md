@@ -101,8 +101,8 @@ type commandSpec struct {
 - [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；`selectedObject` 已收成可空类型（`18f8494a`）；表格选区删除 `first/last/anchor/active` 四个重复字段（`0ce6de57`）；`tableContentBridge` 与 `tableVirtualEditState` 改为引擎值别名，删掉两份镜像与转换（`6a615533`、`05c93f1a`）；剩 `tableDocumentRegion` 与 `tableCellDrag` 的合并
 - [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；`DocumentView` 现按 leaf 缓存一次（`e0f00819`）；完整 `Doc`（span/ragged 的显式模型）待做
 - [ ] P8.5 表格 Sel/Cmd：入口归一、删 3 个旁路
-- [ ] P8.6 vim intent → command；删 `switch intent.Name` 的重复体
-- [~] P8.7 修订号分型：`parsed`/`unitStamp`/`tableEdgeStamp` 用 `contentStamp`，`visibleIndex` 用 `viewStamp{content,folds,valid}`、删 `^uint64(0)` 哨兵（`7e31ee48`、`aae0512c`）；`rail*`/`foldCache*`/`searchRev` 的命名待统一
+- [~] P8.6 vim 操作符：`d/c/y` 收成 typed `editOperator`，`modalApply`/`applyVimLinewiseOperator`/`applyTableSelection` 只接受枚举（`b9e1612d`）；`intent.Name` 到命令的完整映射仍待做
+- [~] P8.7 修订号分型：`parsed`/`unitStamp`/`tableEdgeStamp` 用 `contentStamp`，`visibleIndex` 用 `viewStamp{content,folds,valid}`、删 `^uint64(0)` 哨兵（`7e31ee48`、`aae0512c`）；rail 三项与 foldCache 也改用 `contentStamp`（`0a52efdf`）；`searchRev`/`assetGen`/`frame` 是代次而非修订，保持原样
 - [~] P8.8 CRDT 边界：`Change` 是唯一提交记录（`Revision/BeforeRevision/Edits`），新增 guard 测试钉住“每次编辑一条带修订号的 Change、选中不改内容修订”（`2516e117`）；外部模块仍缺 Seq/Origin，持久化日志不实现
 
 ## 4. 验收与测试
