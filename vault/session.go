@@ -401,14 +401,26 @@ func (s *VaultSession) CloseLinks() error {
 	return nil
 }
 
-// Document returns the detached public entity for one vault-relative path.
-// The index record stays internal: this method owns the projection boundary.
-func (s *VaultSession) Document(path string) (Document, bool) {
+// LookupStatus says why a path has no document, so a caller can distinguish a
+// cold/closed session from a path the ready index does not know.
+type LookupStatus uint8
+
+const (
+	LookupUnknown LookupStatus = iota
+	LookupReady
+	LookupNotReady
+	LookupMissing
+)
+
+// Lookup returns the detached public entity for one vault-relative path and
+// why it is absent. The index record stays internal: this method owns the
+// projection boundary.
+func (s *VaultSession) Lookup(path string) (Document, LookupStatus) {
 	if s == nil {
-		return Document{}, false
+		return Document{}, LookupNotReady
 	}
 	if !s.beginOperation() {
-		return Document{}, false
+		return Document{}, LookupNotReady
 	}
 	defer s.endOperation()
 	s.mu.RLock()
@@ -416,13 +428,20 @@ func (s *VaultSession) Document(path string) (Document, bool) {
 	closed := s.closed
 	s.mu.RUnlock()
 	if closed || index == nil {
-		return Document{}, false
+		return Document{}, LookupNotReady
 	}
 	record, ok := index.Document(path)
 	if !ok {
-		return Document{}, false
+		return Document{}, LookupMissing
 	}
-	return documentFromRecord(record), true
+	return documentFromRecord(record), LookupReady
+}
+
+// Document is the compatibility wrapper for callers that only need the
+// entity. New code should use Lookup when "not ready" and "missing" differ.
+func (s *VaultSession) Document(path string) (Document, bool) {
+	doc, status := s.Lookup(path)
+	return doc, status == LookupReady
 }
 
 // NoteContent returns the title and source snapshot for a vault-relative note.

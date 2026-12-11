@@ -479,6 +479,16 @@ func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
 	if got, want := doc.Body(), "# Note\n\nBody\n"; got != want {
 		t.Fatalf("Body() = %q, want %q", got, want)
 	}
+	if _, status := session.Lookup("note.md"); status != appvault.LookupReady {
+		t.Fatalf("Lookup ready status = %v", status)
+	}
+	if _, status := session.Lookup("missing.md"); status != appvault.LookupMissing {
+		t.Fatalf("Lookup missing status = %v", status)
+	}
+	var cold *appvault.VaultSession
+	if _, status := cold.Lookup("note.md"); status != appvault.LookupNotReady {
+		t.Fatalf("nil session status = %v", status)
+	}
 }
 
 func TestSessionReadyClosesAfterStartupSettles(t *testing.T) {
