@@ -16,8 +16,8 @@ const (
 	tableWindowH = 600
 )
 
-func gridSnapshot() Snapshot {
-	return Snapshot{
+func gridSnapshot() TableSnapshot {
+	return TableSnapshot{
 		Cells:      [][]string{{"A", "B"}, {"C", "D"}},
 		HeaderRows: 1,
 	}
@@ -34,7 +34,7 @@ func (f *fakeControls) FocusSelf() { f.focusCount++ }
 // renderTable drives the preview as the host does. The adapter applies the
 // shared viewer's actions itself, so gestures and selection persist between
 // frames exactly as in the app.
-func renderTable(t *testing.T, snapshot Snapshot) (*ui.Tester, *Content, *fakeControls) {
+func renderTable(t *testing.T, snapshot TableSnapshot) (*ui.Tester, *Content, *fakeControls) {
 	t.Helper()
 	content := NewContent(snapshot, testFont(), nil)
 	controls := &fakeControls{}

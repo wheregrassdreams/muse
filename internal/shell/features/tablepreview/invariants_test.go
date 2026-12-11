@@ -10,8 +10,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
-func invariantSnapshot() Snapshot {
-	return Snapshot{
+func invariantSnapshot() TableSnapshot {
+	return TableSnapshot{
 		Cells: [][]string{
 			{"Name", "Kind", "Attribution / source"},
 			{"a very long cell that must wrap inside its own column without crossing any border",
@@ -218,7 +218,7 @@ func TestRenderedGridMatchesSnapshot(t *testing.T) {
 
 func TestWrappedTextRespectsColumnWidth(t *testing.T) {
 	long := strings.Repeat("long unbroken text with spaces ", 20)
-	lay := newTableLayout(Snapshot{
+	lay := newTableLayout(TableSnapshot{
 		Cells: [][]string{
 			{"Header", "日本語のとても長いテキストがここにあります"},
 			{long, "https://example.test/" + strings.Repeat("segment/", 30)},
@@ -312,7 +312,7 @@ func TestOpaquePlateCoversTheTableInBothThemes(t *testing.T) {
 }
 
 func TestSelectionCopyMatchesTheSnapshotGrid(t *testing.T) {
-	snapshot := Snapshot{
+	snapshot := TableSnapshot{
 		Cells: [][]string{
 			{"A", "B", "C"},
 			{"D"},
@@ -378,7 +378,7 @@ func TestPreviewAtTwiceDeviceScaleKeepsGeometryAndSelection(t *testing.T) {
 // shaper (no glyphs at all), so the test only asserts the leak when the first
 // cell actually paints ink.
 func TestCellInkNeverBleedsIntoItsNeighbour(t *testing.T) {
-	snapshot := Snapshot{Cells: [][]string{{"MMMMMMMM", ""}}, HeaderRows: 0}
+	snapshot := TableSnapshot{Cells: [][]string{{"MMMMMMMM", ""}}, HeaderRows: 0}
 	tt, content, _ := renderTable(t, snapshot)
 	tt.Frame()
 	lay := content.layout

@@ -115,7 +115,7 @@ func TestControllerReportsHostOpenFailure(t *testing.T) {
 
 func TestControllerIgnoresAnEmptySnapshot(t *testing.T) {
 	controller := NewController(controllerOptions(hosting.NewManager(nil)))
-	if err := controller.Open(Snapshot{}); err != nil || controller.IsOpen() {
+	if err := controller.Open(TableSnapshot{}); err != nil || controller.IsOpen() {
 		t.Fatalf("Open empty snapshot error=%v open=%v; want no-op", err, controller.IsOpen())
 	}
 }

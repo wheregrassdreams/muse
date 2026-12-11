@@ -45,7 +45,7 @@ func selectAll(layer *viewer.TextLayer) viewer.Selection {
 
 func TestInlineStylesReachTheRuns(t *testing.T) {
 	linkURL := "https://example.test/docs"
-	snapshot := Snapshot{Cells: [][]string{{
+	snapshot := TableSnapshot{Cells: [][]string{{
 		"**bold**", "*italic*", "~~strike~~", "`code`", "[label](" + linkURL + ")",
 	}}}
 	lay := newTableLayout(snapshot, testFont())
@@ -127,7 +127,7 @@ func TestInlineStylesReachTheRuns(t *testing.T) {
 }
 
 func TestNestedAndEscapedEmphasis(t *testing.T) {
-	snapshot := Snapshot{Cells: [][]string{{
+	snapshot := TableSnapshot{Cells: [][]string{{
 		"**a *b* c**",
 		`\*not italic\*`,
 		"`a *b* _c_`",
@@ -187,7 +187,7 @@ func TestNestedAndEscapedEmphasis(t *testing.T) {
 
 func TestCodeSpanBreaksInsteadOfOverflowing(t *testing.T) {
 	code := strings.Repeat("a*b*c;", 120)
-	lay := newTableLayout(Snapshot{Cells: [][]string{{"`" + code + "`"}}}, testFont())
+	lay := newTableLayout(TableSnapshot{Cells: [][]string{{"`" + code + "`"}}}, testFont())
 	cell := lay.cells[0]
 	if len(cell.lines) < 2 {
 		t.Fatalf("long code fitted on %d line, want wrapping", len(cell.lines))
@@ -222,7 +222,7 @@ func TestCodeSpanBreaksInsteadOfOverflowing(t *testing.T) {
 
 func TestLinkRendersTextNotMarkers(t *testing.T) {
 	url := "https://example.test/a/very/long/path?with=query"
-	snapshot := Snapshot{Cells: [][]string{{
+	snapshot := TableSnapshot{Cells: [][]string{{
 		"[Muse docs](" + url + ")",
 		"[**bold** label](https://example.test/other)",
 	}}}
@@ -267,7 +267,7 @@ func TestLinkRendersTextNotMarkers(t *testing.T) {
 }
 
 func TestSelectionCopyAcrossStyledCellsIsPlainText(t *testing.T) {
-	snapshot := Snapshot{Cells: [][]string{
+	snapshot := TableSnapshot{Cells: [][]string{
 		{"**Alpha**", "*Beta*"},
 		{"`Gamma`", "[Delta](https://example.test)"},
 	}}
@@ -291,7 +291,7 @@ func TestSelectionCopyAcrossStyledCellsIsPlainText(t *testing.T) {
 func TestWrappedStyledLinesCopyOnce(t *testing.T) {
 	words := strings.Repeat("bold word ", 40)
 	source := "**" + strings.TrimSuffix(words, " ") + "**"
-	lay := newTableLayout(Snapshot{Cells: [][]string{{source}}}, testFont())
+	lay := newTableLayout(TableSnapshot{Cells: [][]string{{source}}}, testFont())
 	cell := lay.cells[0]
 	if len(cell.lines) < 2 {
 		t.Fatalf("styled cell fitted on %d line, want wrapping", len(cell.lines))
@@ -318,7 +318,7 @@ func TestWrappedStyledLinesCopyOnce(t *testing.T) {
 }
 
 func TestMixedCJKEmojiAndMarkerOnlyCellsDegradeSafely(t *testing.T) {
-	snapshot := Snapshot{Cells: [][]string{{
+	snapshot := TableSnapshot{Cells: [][]string{{
 		"日本語**太字**です 🚀",
 		"**",
 		"~~",
@@ -383,7 +383,7 @@ func TestMixedCJKEmojiAndMarkerOnlyCellsDegradeSafely(t *testing.T) {
 // themes: the renderer emits one paint per laid-out line from the stored
 // spans, and none of the painted text carries a source marker.
 func TestStyledCellsPaintThroughTheRenderer(t *testing.T) {
-	snapshot := Snapshot{Cells: [][]string{
+	snapshot := TableSnapshot{Cells: [][]string{
 		{"**bold**", "*italic*", "`code`", "[link](https://example.test/x)"},
 		{"~~gone~~", "日本語**太**", "![alt](img.png)", "==hi=="},
 	}}

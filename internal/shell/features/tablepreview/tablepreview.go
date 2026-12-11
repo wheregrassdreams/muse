@@ -32,7 +32,7 @@ import (
 // Snapshot
 // ---------------------------------------------------------------------------
 
-// Snapshot is the detached table a preview draws. Cells are the raw source
+// TableSnapshot is the detached table a preview draws. Cells are the raw source
 // cell text including inline Markdown (layout parses each cell once and paints
 // its styled spans), row-major and including the header row; ragged source
 // rows are padded with empty cells by the editor's snapshot. Alignments is
@@ -41,17 +41,17 @@ import (
 //
 // The preview copies the snapshot again when it is opened, so later edits to
 // the document (or to the caller's slices) cannot change what it shows.
-type Snapshot struct {
+type TableSnapshot struct {
 	Cells      [][]string
 	Alignments []tablemodel.Alignment
 	HeaderRows int
 }
 
 // Rows returns the number of body and header rows.
-func (s Snapshot) Rows() int { return len(s.Cells) }
+func (s TableSnapshot) Rows() int { return len(s.Cells) }
 
 // Columns returns the widest row's cell count.
-func (s Snapshot) Columns() int {
+func (s TableSnapshot) Columns() int {
 	cols := 0
 	for _, row := range s.Cells {
 		cols = max(cols, len(row))
@@ -60,12 +60,12 @@ func (s Snapshot) Columns() int {
 }
 
 // clone detaches every slice in the snapshot.
-func (s Snapshot) clone() Snapshot {
+func (s TableSnapshot) clone() TableSnapshot {
 	cells := make([][]string, len(s.Cells))
 	for i, row := range s.Cells {
 		cells[i] = append([]string(nil), row...)
 	}
-	return Snapshot{
+	return TableSnapshot{
 		Cells:      cells,
 		Alignments: append([]tablemodel.Alignment(nil), s.Alignments...),
 		HeaderRows: s.HeaderRows,
@@ -101,7 +101,7 @@ type Controller struct {
 
 // Host is the shell-facing lifecycle contract for the table preview.
 type Host interface {
-	Open(snapshot Snapshot) error
+	Open(snapshot TableSnapshot) error
 	Close()
 	IsOpen() bool
 }
@@ -118,7 +118,7 @@ func NewController(options ControllerOptions) *Controller {
 // Open replaces the current preview and opens snapshot in the configured
 // host. The preview copies the snapshot, so the caller may edit the source
 // table immediately after this returns.
-func (c *Controller) Open(snapshot Snapshot) error {
+func (c *Controller) Open(snapshot TableSnapshot) error {
 	if c == nil || c.options.Windows == nil {
 		return hosting.ErrInvalidContent
 	}
@@ -194,7 +194,7 @@ func (c *Controller) Handle() hosting.Handle {
 // laid-out table and the view transform; internal/ui/preview/viewer owns the overlay,
 // the scrim, the chrome row, gestures, the plate, fades and clipping.
 type Content struct {
-	snapshot Snapshot
+	snapshot TableSnapshot
 	layout   *tableLayout
 	title    string
 	subtitle string
@@ -215,7 +215,7 @@ type Content struct {
 
 // NewContent copies snapshot and lays it out once in font. The preview is
 // read-only: it never writes to the editor and outlives any edit that follows.
-func NewContent(snapshot Snapshot, font Font, onClose func()) *Content {
+func NewContent(snapshot TableSnapshot, font Font, onClose func()) *Content {
 	snapshot = snapshot.clone()
 	return &Content{
 		snapshot: snapshot,
@@ -376,7 +376,7 @@ func (s *Content) Close() {
 		return
 	}
 	s.closed = true
-	s.snapshot = Snapshot{}
+	s.snapshot = TableSnapshot{}
 	s.layout = nil
 	s.view.EndDrag()
 	if s.onClose != nil {
@@ -790,7 +790,7 @@ type cellLine struct {
 	spans []inlineSpan
 }
 
-func newTableLayout(snapshot Snapshot, font Font) *tableLayout {
+func newTableLayout(snapshot TableSnapshot, font Font) *tableLayout {
 	font = font.normalized()
 	lay := &tableLayout{font: font}
 	rows, cols := len(snapshot.Cells), snapshot.Columns()

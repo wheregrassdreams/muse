@@ -2937,7 +2937,7 @@ func (a *App) openTablePreview(snapshot editorui.TableSnapshot) {
 	if a.surfaces.linkPreview != nil {
 		a.surfaces.linkPreview.Clear()
 	}
-	err := a.surfaces.tablePreview.Open(tablepreviewui.Snapshot{
+	err := a.surfaces.tablePreview.Open(tablepreviewui.TableSnapshot{
 		Cells: snapshot.Cells, Alignments: snapshot.Alignments, HeaderRows: snapshot.HeaderRows,
 	})
 	if err != nil {

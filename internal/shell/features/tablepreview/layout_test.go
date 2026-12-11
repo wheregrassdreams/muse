@@ -14,8 +14,8 @@ func testFont() Font { return Font{Size: 15, LineHeight: 1.5} }
 
 func nearly(a, b float32) bool { return math.Abs(float64(a-b)) <= 0.01 }
 
-func testSnapshot() Snapshot {
-	return Snapshot{
+func testSnapshot() TableSnapshot {
+	return TableSnapshot{
 		Cells: [][]string{
 			{"Name", "Value", "Notes"},
 			{"alpha", "1", "first"},
@@ -61,7 +61,7 @@ func TestLayoutIsIntrinsicAndPadsCellsLikeTheEditor(t *testing.T) {
 
 func TestLayoutWrapsAColumnPastMaxContentWidth(t *testing.T) {
 	long := strings.Repeat("A long cell that must wrap. ", 40)
-	lay := newTableLayout(Snapshot{
+	lay := newTableLayout(TableSnapshot{
 		Cells:      [][]string{{"Header"}, {long}},
 		Alignments: []tablemodel.Alignment{tablemodel.AlignmentLeft},
 		HeaderRows: 1,
@@ -78,7 +78,7 @@ func TestLayoutWrapsAColumnPastMaxContentWidth(t *testing.T) {
 }
 
 func TestLayoutAlignsCellsInsideTheirColumns(t *testing.T) {
-	lay := newTableLayout(Snapshot{
+	lay := newTableLayout(TableSnapshot{
 		Cells:      [][]string{{"L", "C", "R"}},
 		Alignments: []tablemodel.Alignment{tablemodel.AlignmentLeft, tablemodel.AlignmentCenter, tablemodel.AlignmentRight},
 	}, testFont())
@@ -135,7 +135,7 @@ func TestLayoutRunsFollowRowThenColumnAndCopyAsATable(t *testing.T) {
 }
 
 func TestLayoutHandlesRaggedEmptyAndWideCells(t *testing.T) {
-	lay := newTableLayout(Snapshot{
+	lay := newTableLayout(TableSnapshot{
 		Cells: [][]string{
 			{"H1", "H2", "H3"},
 			{"only one"},
