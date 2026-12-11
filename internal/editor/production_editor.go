@@ -1335,11 +1335,10 @@ func (e *Editor) selection() (int, int) {
 // textSelectionRange is the text envelope. textSelectionForUnit excludes the
 // structures embedded in it; a dedicated structure has no active text envelope.
 func (e *Editor) textSelectionRange() (int, int) {
-	v := e.currentSelection()
-	if v.structure {
+	if e.tableSelection != nil || e.block != nil {
 		return 0, 0
 	}
-	return v.envelope.Start, v.envelope.End
+	return e.textSelectionEnvelope()
 }
 
 // SelectionRange returns the selected range of the source.
