@@ -15,7 +15,7 @@ import (
 )
 
 func TestSessionDebouncesAutosaveAndTracksGeneration(t *testing.T) {
-	session := document.NewSession(nil, nil, nil, nil)
+	session := document.NewDocumentSession(nil, nil, nil, nil)
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 	session.Open("notes/a.md", "before")
 	first := session.Snapshot()
@@ -48,7 +48,7 @@ func TestSessionDebouncesAutosaveAndTracksGeneration(t *testing.T) {
 }
 
 func TestSessionMetadataPatchPreservesPendingAutosaveDeadline(t *testing.T) {
-	session := document.NewSession(nil, nil, nil, nil)
+	session := document.NewDocumentSession(nil, nil, nil, nil)
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 	session.Changed(now)
 	due := session.Snapshot().AutosaveDue
@@ -64,7 +64,7 @@ func TestSessionMetadataPatchPreservesPendingAutosaveDeadline(t *testing.T) {
 }
 
 func TestSessionMetadataPatchDuringSaveQueuesOneFollowup(t *testing.T) {
-	session := document.NewSession(nil, nil, nil, nil)
+	session := document.NewDocumentSession(nil, nil, nil, nil)
 	now := time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 	session.Open("notes/a.md", "before")
 	session.Changed(now)
@@ -92,7 +92,7 @@ func TestSessionPublishesAsyncSaveResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	session := document.NewSession(store, store, store, nil)
+	session := document.NewDocumentSession(store, store, store, nil)
 	session.Open(path, "before")
 	now := time.Now()
 	session.Changed(now)
@@ -121,7 +121,7 @@ func TestSessionPublishesAsyncSaveResults(t *testing.T) {
 }
 
 func TestSessionAcceptsSaveCompletionWhenBufferAdvancedInFlight(t *testing.T) {
-	session := document.NewSession(nil, nil, nil, nil)
+	session := document.NewDocumentSession(nil, nil, nil, nil)
 	path := "notes/a.md"
 	session.Open(path, "before")
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
@@ -157,7 +157,7 @@ func TestSessionOwnsDraftHistoryAndDestinationOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := platform.NewDocumentStore(filepath.Join(root, "recovery"))
-	session := document.NewSession(store, store, store, nil)
+	session := document.NewDocumentSession(store, store, store, nil)
 	session.Open("", "untitled")
 	key, err := session.PreserveDraft("", "untitled draft")
 	if err != nil || key == "" {
@@ -201,7 +201,7 @@ func TestSessionLoadReadsCurrentRepositoryRevisionWithoutChangingSession(t *test
 		t.Fatal(err)
 	}
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	session := document.NewSession(store, store, store, nil)
+	session := document.NewDocumentSession(store, store, store, nil)
 	session.Open(path, "older buffer")
 	before := session.Snapshot()
 
@@ -230,7 +230,7 @@ func TestSessionSaveNowForOtherDocumentDoesNotReplaceActiveRevision(t *testing.T
 		}
 	}
 	store := platform.NewDocumentStore(filepath.Join(root, "recovery"))
-	session := document.NewSession(store, store, store, nil)
+	session := document.NewDocumentSession(store, store, store, nil)
 	session.Open(activePath, "active")
 	activeRevision := session.Snapshot().Revision
 	if _, err := session.SaveNow(otherPath, otherPath, "other updated", document.RevisionOf("other")); err != nil {
@@ -248,7 +248,7 @@ func TestSessionCloseInvalidatesClaimedSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := platform.NewDocumentStore(filepath.Join(t.TempDir(), "recovery"))
-	session := document.NewSession(store, store, store, nil)
+	session := document.NewDocumentSession(store, store, store, nil)
 	session.Open(path, "before")
 	now := time.Now()
 	session.Changed(now)
@@ -298,7 +298,7 @@ func TestInvalidatePendingSaveDrainsWriterAndRejectsQueuedGeneration(t *testing.
 		entered:    make(chan struct{}),
 		release:    make(chan struct{}),
 	}
-	session := document.NewSession(repository, store, store, nil)
+	session := document.NewDocumentSession(repository, store, store, nil)
 	session.Open(path, "before")
 	now := time.Now()
 	session.Changed(now)
@@ -373,7 +373,7 @@ func TestInvalidatePendingSaveDeletesDraftAfterBlockedConflictWrite(t *testing.T
 		entered:            make(chan struct{}),
 		release:            make(chan struct{}),
 	}
-	session := document.NewSession(store, recovery, store, nil)
+	session := document.NewDocumentSession(store, recovery, store, nil)
 	session.Open(path, "before")
 	session.SetConflict(path)
 	now := time.Now()
@@ -444,7 +444,7 @@ func TestEnsureCreatedAtPreservesAuthoredTimestampOrAddsFallback(t *testing.T) {
 }
 
 func TestSessionStatePhaseTracksInFlightAndDeferredPayload(t *testing.T) {
-	session := document.NewSession(nil, nil, nil, nil)
+	session := document.NewDocumentSession(nil, nil, nil, nil)
 	path := "notes/a.md"
 	session.Open(path, "before")
 	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)

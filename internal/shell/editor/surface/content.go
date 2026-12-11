@@ -245,7 +245,7 @@ type Content struct {
 	crlf      bool
 	dirty     bool
 	session   *editor.Session
-	document  *document.Session
+	document  *document.DocumentSession
 	surface   hosting.Content
 	onAction  func(Action)
 	closed    bool
@@ -473,7 +473,7 @@ func NewContent(
 		// file) is refused here instead of taking the window down.
 		return nil, ErrNotText
 	}
-	doc := document.NewSession(dependencies.Documents, dependencies.Recovery, dependencies.History, dependencies.Events)
+	doc := document.NewDocumentSession(dependencies.Documents, dependencies.Recovery, dependencies.History, dependencies.Events)
 	doc.Open(note.Path, note.Source)
 	session := editor.NewSession(source)
 	cursorOffset = clampOffset(source, cursorOffset)

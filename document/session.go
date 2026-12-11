@@ -17,10 +17,10 @@ const (
 	MetadataUpdateDelay = time.Second
 )
 
-// Session owns the mutable persistence lifecycle for one open editing
+// DocumentSession owns the mutable persistence lifecycle for one open editing
 // session. It deliberately contains no editor buffer, widget, focus, or view
 // state. A UI adapter observes Snapshot and drives Tick/Save when appropriate.
-type Session struct {
+type DocumentSession struct {
 	mu          sync.Mutex
 	saveMu      sync.Mutex
 	token       atomic.Uint64
@@ -117,8 +117,8 @@ type SaveResult struct {
 	Err     error
 }
 
-func NewSession(repository Repository, recovery RecoveryRepository, history HistoryRepository, dispatcher *events.Dispatcher[DocumentSaved]) *Session {
-	return &Session{
+func NewDocumentSession(repository Repository, recovery RecoveryRepository, history HistoryRepository, dispatcher *events.Dispatcher[DocumentSaved]) *DocumentSession {
+	return &DocumentSession{
 		repository: repository,
 		recovery:   recovery,
 		history:    history,
@@ -158,7 +158,7 @@ func EnsureCreatedAt(source string, fallback time.Time) (string, string, error) 
 	return updated, stamp, err
 }
 
-func (s *Session) Snapshot() SessionState {
+func (s *DocumentSession) Snapshot() SessionState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.state.clone()
@@ -167,7 +167,7 @@ func (s *Session) Snapshot() SessionState {
 // DeferExternal retains the newest disk observation while a save is in
 // flight. The workflow applies it only after the exact submitted write has
 // been acknowledged or rejected.
-func (s *Session) DeferExternal(note Record) bool {
+func (s *DocumentSession) DeferExternal(note Record) bool {
 	if s == nil || note.Path == "" {
 		return false
 	}
@@ -188,7 +188,7 @@ func (s *Session) DeferExternal(note Record) bool {
 }
 
 // TakeDeferredExternal returns a disk observation once no save is in flight.
-func (s *Session) TakeDeferredExternal() (Record, bool) {
+func (s *DocumentSession) TakeDeferredExternal() (Record, bool) {
 	if s == nil {
 		return Record{}, false
 	}
@@ -203,11 +203,11 @@ func (s *Session) TakeDeferredExternal() (Record, bool) {
 	return note, true
 }
 
-func (s *Session) Results() <-chan SaveResult { return s.results }
+func (s *DocumentSession) Results() <-chan SaveResult { return s.results }
 
 // Close invalidates pending save work and clears session deadlines. The
 // repositories remain owned by the composition root and are not closed here.
-func (s *Session) Close() {
+func (s *DocumentSession) Close() {
 	if s == nil {
 		return
 	}
@@ -236,7 +236,7 @@ func (s *Session) Close() {
 // StartSave executes a request asynchronously and publishes its completion on
 // the session-owned result stream. The presentation adapter applies results
 // with CompleteSave on its event loop.
-func (s *Session) StartSave(request SaveRequest) {
+func (s *DocumentSession) StartSave(request SaveRequest) {
 	if s == nil {
 		return
 	}
@@ -258,7 +258,7 @@ func (s *Session) StartSave(request SaveRequest) {
 }
 
 // Load reads a durable note through the configured repository.
-func (s *Session) Load(path string) (Record, error) {
+func (s *DocumentSession) Load(path string) (Record, error) {
 	if s == nil {
 		return Read(nil, path)
 	}
@@ -277,7 +277,7 @@ func Read(repository Repository, path string) (Record, error) {
 
 // DestinationRevision returns the current revision when saving over the open
 // path, or reads the destination revision for a Save As operation.
-func (s *Session) DestinationRevision(path, currentPath string, expected Revision) (Revision, error) {
+func (s *DocumentSession) DestinationRevision(path, currentPath string, expected Revision) (Revision, error) {
 	if path == currentPath {
 		return expected, nil
 	}
@@ -292,21 +292,21 @@ func (s *Session) DestinationRevision(path, currentPath string, expected Revisio
 }
 
 // ListDrafts returns recoverable editing snapshots for the recovery dialog.
-func (s *Session) ListDrafts() ([]Draft, error) {
+func (s *DocumentSession) ListDrafts() ([]Draft, error) {
 	if s == nil || s.recovery == nil {
 		return nil, errors.New("document recovery repository is not configured")
 	}
 	return s.recovery.ListDrafts()
 }
 
-func (s *Session) ReadDraft(key string) (Draft, error) {
+func (s *DocumentSession) ReadDraft(key string) (Draft, error) {
 	if s == nil || s.recovery == nil {
 		return Draft{}, errors.New("document recovery repository is not configured")
 	}
 	return s.recovery.ReadDraft(key)
 }
 
-func (s *Session) DeleteDraft(key string) error {
+func (s *DocumentSession) DeleteDraft(key string) error {
 	if s == nil || s.recovery == nil {
 		return errors.New("document recovery repository is not configured")
 	}
@@ -315,7 +315,7 @@ func (s *Session) DeleteDraft(key string) error {
 
 // PreserveDraft writes the active source to recovery storage and returns the
 // stable key used by the recovery list. Untitled documents use the session key.
-func (s *Session) PreserveDraft(path, source string) (string, error) {
+func (s *DocumentSession) PreserveDraft(path, source string) (string, error) {
 	if s == nil || s.recovery == nil {
 		return "", errors.New("document recovery repository is not configured")
 	}
@@ -329,14 +329,14 @@ func (s *Session) PreserveDraft(path, source string) (string, error) {
 	return key, nil
 }
 
-func (s *Session) ListHistory(path string) ([]HistoryEntry, error) {
+func (s *DocumentSession) ListHistory(path string) ([]HistoryEntry, error) {
 	if s == nil || s.history == nil {
 		return nil, errors.New("document history repository is not configured")
 	}
 	return s.history.ListHistory(path)
 }
 
-func (s *Session) ReadHistory(path, id string) (Record, error) {
+func (s *DocumentSession) ReadHistory(path, id string) (Record, error) {
 	if s == nil || s.history == nil {
 		return Record{}, errors.New("document history repository is not configured")
 	}
@@ -345,7 +345,7 @@ func (s *Session) ReadHistory(path, id string) (Record, error) {
 
 // Open starts a new generation, invalidating any save completion that belongs
 // to the document that was previously active.
-func (s *Session) Open(path, source string) {
+func (s *DocumentSession) Open(path, source string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -368,7 +368,7 @@ func (s *Session) Open(path, source string) {
 
 // Changed records a user source edit and schedules both autosave and the
 // managed timestamp update.
-func (s *Session) Changed(now time.Time) {
+func (s *DocumentSession) Changed(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.AutosaveDue = now.Add(AutosaveDelay)
@@ -378,7 +378,7 @@ func (s *Session) Changed(now time.Time) {
 // MetadataChanged records a system metadata patch without moving an existing
 // autosave deadline. If an earlier save already claimed its deadline, queue a
 // follow-up so the metadata patch is persisted after that write completes.
-func (s *Session) MetadataChanged(now time.Time) {
+func (s *DocumentSession) MetadataChanged(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state.AutosaveDue.IsZero() {
@@ -388,7 +388,7 @@ func (s *Session) MetadataChanged(now time.Time) {
 
 // Rebase replaces the durable comparison baseline after an external edit or
 // a successful merge. It only applies to the currently open path.
-func (s *Session) Rebase(path string, revision Revision, source string) bool {
+func (s *DocumentSession) Rebase(path string, revision Revision, source string) bool {
 	if s == nil {
 		return false
 	}
@@ -402,13 +402,13 @@ func (s *Session) Rebase(path string, revision Revision, source string) bool {
 	return true
 }
 
-func (s *Session) SetConflict(path string) {
+func (s *DocumentSession) SetConflict(path string) {
 	s.mu.Lock()
 	s.state.ConflictPath = path
 	s.mu.Unlock()
 }
 
-func (s *Session) ClearAutosave() {
+func (s *DocumentSession) ClearAutosave() {
 	s.mu.Lock()
 	s.state.AutosaveDue = time.Time{}
 	s.state.MetadataDue = time.Time{}
@@ -418,7 +418,7 @@ func (s *Session) ClearAutosave() {
 // BeginSave atomically claims the pending autosave after both the autosave
 // deadline and any managed-metadata patch have settled. The caller can then
 // run Save in a worker goroutine.
-func (s *Session) BeginSave(path, source string, dirty bool, now time.Time) (SaveRequest, bool) {
+func (s *DocumentSession) BeginSave(path, source string, dirty bool, now time.Time) (SaveRequest, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state.InFlight != nil || !s.state.MetadataDue.IsZero() || s.state.AutosaveDue.IsZero() || now.Before(s.state.AutosaveDue) || !dirty {
@@ -444,7 +444,7 @@ func (s *Session) BeginSave(path, source string, dirty bool, now time.Time) (Sav
 
 // Save performs persistence for one claimed request. Generation checks keep a
 // stale worker from overwriting a newer document session.
-func (s *Session) Save(request SaveRequest) SaveResult {
+func (s *DocumentSession) Save(request SaveRequest) SaveResult {
 	if s == nil || s.saver == nil {
 		return SaveResult{Request: request, Err: errors.New("document saver is not configured")}
 	}
@@ -479,7 +479,7 @@ func (s *Session) Save(request SaveRequest) SaveResult {
 // InvalidatePendingSave serializes a document transition and removal of its
 // recovery draft with the save commit gate, then invalidates all claimed work.
 // It returns the completed result for an active save that committed first.
-func (s *Session) InvalidatePendingSave(draftKey string) (SaveResult, bool, error) {
+func (s *DocumentSession) InvalidatePendingSave(draftKey string) (SaveResult, bool, error) {
 	if s == nil {
 		return SaveResult{}, false, errors.New("document session is unavailable")
 	}
@@ -511,7 +511,7 @@ func (s *Session) InvalidatePendingSave(draftKey string) (SaveResult, bool, erro
 }
 
 // SaveNow serializes an explicit save with any autosave already in flight.
-func (s *Session) SaveNow(key, path, source string, expected Revision) (Record, error) {
+func (s *DocumentSession) SaveNow(key, path, source string, expected Revision) (Record, error) {
 	if s == nil || s.saver == nil {
 		return Record{}, errors.New("document saver is not configured")
 	}
@@ -548,7 +548,7 @@ func (s *Session) SaveNow(key, path, source string, expected Revision) (Record, 
 	return note, err
 }
 
-func (s *Session) ClearMetadataDeadline() {
+func (s *DocumentSession) ClearMetadataDeadline() {
 	s.mu.Lock()
 	s.state.MetadataDue = time.Time{}
 	s.mu.Unlock()
@@ -556,7 +556,7 @@ func (s *Session) ClearMetadataDeadline() {
 
 // CompleteSave applies a worker result only if its generation is still
 // current. It returns whether the result belongs to the active session.
-func (s *Session) CompleteSave(result SaveResult, currentPath string) bool {
+func (s *DocumentSession) CompleteSave(result SaveResult, currentPath string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if result.Request.Generation != s.state.Generation || result.Request.Path != currentPath ||
