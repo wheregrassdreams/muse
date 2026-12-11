@@ -15,10 +15,36 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
 )
 
-// editorVimController is a compatibility view for existing UI policy code.
-// In Vim mode all grammar and generic state come from muse-editor/text/vim;
-// Helix remains on its current host keymap until it has an independent engine.
-type editorVimController struct{ editor *Editor }
+// modalKeymap is the keymap-state surface the editor's UI policy uses. Vim
+// runs on the session engine's keymap; Helix still runs on the host
+// controller. Callers ask for one interface and never select a backend.
+type modalKeymap interface {
+	Mode() helix.Mode
+	View() helix.ViewState
+	AcceptsText() bool
+	SetMode(helix.Mode)
+	SetTextVisualActive(bool)
+	SetLinewise(bool)
+	SetPending(string, time.Time)
+	ClearPending()
+	ResetSequence()
+	Sequence() helix.Sequence
+	SetCount(int)
+	SetOperatorCount(int)
+	SetSearching(direction int, query string, caret, anchor int, inclusive, linewise bool)
+	UpdateSearchQuery(string)
+	EndSearch()
+	SetLastSearch(string, int)
+	SetAwaitingCharacter(direction int, till bool, count int)
+	ClearAwaitingCharacter()
+	SetAwaitingReplacement(int)
+	ClearAwaitingReplacement()
+	SetLastFind(character string, direction int, till bool)
+	SetTextRegister(value string, linewise bool)
+	SetBlockRegister(rows []string)
+	SetTableRegister()
+	ClearRegister()
+}
 
 func (e *Editor) legacyVimController() *helix.Controller {
 	if e.vimState == nil {
@@ -28,7 +54,15 @@ func (e *Editor) legacyVimController() *helix.Controller {
 	return e.vimState
 }
 
-func (e *Editor) vimController() *editorVimController { return &editorVimController{editor: e} }
+// vimController selects the backend once per call: Vim grammar and state live
+// in the session engine, Helix remains on the host controller until it has an
+// engine of its own.
+func (e *Editor) vimController() modalKeymap {
+	if e.keymapName == "vim" {
+		return engineKeymap{e}
+	}
+	return hostKeymap{e.legacyVimController()}
+}
 
 func engineMode(mode helix.Mode) textvim.Mode {
 	switch mode {
@@ -54,22 +88,19 @@ func hostMode(mode textvim.Mode) helix.Mode {
 	}
 }
 
-func (c *editorVimController) Mode() helix.Mode {
-	e := c.editor
-	if e.keymapName != "vim" {
-		return e.legacyVimController().Mode()
+// engineKeymap is the Vim backend: all grammar, counts, registers and search
+// state belong to Session's keymap.
+type engineKeymap struct{ e *Editor }
+
+func (m engineKeymap) Mode() helix.Mode {
+	if m.e.vimModeOverride != "" {
+		return m.e.vimModeOverride
 	}
-	if e.vimModeOverride != "" {
-		return e.vimModeOverride
-	}
-	return hostMode(e.Session.VimKeymap().CurrentMode())
+	return hostMode(m.e.Session.VimKeymap().CurrentMode())
 }
 
-func (c *editorVimController) View() helix.ViewState {
-	e := c.editor
-	if e.keymapName != "vim" {
-		return e.legacyVimController().View()
-	}
+func (m engineKeymap) View() helix.ViewState {
+	e := m.e
 	state := e.Session.VimKeymap().View()
 	pending := state.Pending
 	if state.Searching {
@@ -85,7 +116,7 @@ func (c *editorVimController) View() helix.ViewState {
 		registerKind = helix.RegisterTable
 	}
 	return helix.ViewState{
-		Keymap: state.Keymap, Mode: c.Mode(), Pending: pending,
+		Keymap: state.Keymap, Mode: m.Mode(), Pending: pending,
 		Count: state.Count, OperatorCount: state.OperatorCount, Linewise: state.Linewise,
 		Searching: state.Searching, SearchDirection: state.SearchDirection, SearchQuery: state.SearchQuery,
 		SearchStartCaret: int(state.SearchStartCaret), SearchStartAnchor: int(state.SearchStartAnchor),
@@ -101,18 +132,10 @@ func (c *editorVimController) View() helix.ViewState {
 	}
 }
 
-func (c *editorVimController) AcceptsText() bool {
-	if c.editor.keymapName == "vim" {
-		return c.editor.Session.VimKeymap().AcceptsText()
-	}
-	return c.editor.legacyVimController().AcceptsText()
-}
-func (c *editorVimController) SetMode(mode helix.Mode) {
-	e := c.editor
-	if e.keymapName != "vim" {
-		e.legacyVimController().SetMode(mode)
-		return
-	}
+func (m engineKeymap) AcceptsText() bool { return m.e.Session.VimKeymap().AcceptsText() }
+
+func (m engineKeymap) SetMode(mode helix.Mode) {
+	e := m.e
 	e.vimModeOverride = ""
 	if mode == helix.ModeSelect || mode == helix.ModeBlockVisual {
 		e.vimModeOverride = mode
@@ -121,156 +144,103 @@ func (c *editorVimController) SetMode(mode helix.Mode) {
 	}
 	e.Session.VimKeymap().SetMode(engineMode(mode))
 }
-func (c *editorVimController) SetTextVisualActive(active bool) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetTextVisualActive(active)
-	} else {
-		c.editor.legacyVimController().SetTextVisualActive(active)
-	}
+
+func (m engineKeymap) SetTextVisualActive(active bool) {
+	m.e.Session.VimKeymap().SetTextVisualActive(active)
 }
-func (c *editorVimController) SetLinewise(linewise bool) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetLinewise(linewise)
-	} else {
-		c.editor.legacyVimController().SetLinewise(linewise)
-	}
+func (m engineKeymap) SetLinewise(linewise bool) {
+	m.e.Session.VimKeymap().SetLinewise(linewise)
 }
-func (c *editorVimController) SetPending(prefix string, started time.Time) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetPending(prefix, started)
-	} else {
-		c.editor.legacyVimController().SetPending(prefix, started)
-	}
+func (m engineKeymap) SetPending(prefix string, started time.Time) {
+	m.e.Session.VimKeymap().SetPending(prefix, started)
 }
-func (c *editorVimController) ClearPending() {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().ClearPending()
-	} else {
-		c.editor.legacyVimController().ClearPending()
-	}
-}
-func (c *editorVimController) ResetSequence() {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().ResetSequence()
-	} else {
-		c.editor.legacyVimController().ResetSequence()
-	}
-}
-func (c *editorVimController) Sequence() helix.Sequence {
-	if c.editor.keymapName != "vim" {
-		return c.editor.legacyVimController().Sequence()
-	}
-	s := c.editor.Session.VimKeymap().Sequence()
+func (m engineKeymap) ClearPending()  { m.e.Session.VimKeymap().ClearPending() }
+func (m engineKeymap) ResetSequence() { m.e.Session.VimKeymap().ResetSequence() }
+
+func (m engineKeymap) Sequence() helix.Sequence {
+	s := m.e.Session.VimKeymap().Sequence()
 	return helix.Sequence{Count: s.Count, OperatorCount: s.OperatorCount, Pending: s.Pending, Linewise: s.Linewise}
 }
-func (c *editorVimController) SetCount(count int) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetCount(count)
-	} else {
-		c.editor.legacyVimController().SetCount(count)
-	}
+
+func (m engineKeymap) SetCount(count int)         { m.e.Session.VimKeymap().SetCount(count) }
+func (m engineKeymap) SetOperatorCount(count int) { m.e.Session.VimKeymap().SetOperatorCount(count) }
+
+func (m engineKeymap) SetSearching(direction int, query string, caret, anchor int, inclusive, linewise bool) {
+	m.e.Session.VimKeymap().SetSearching(direction, query, textengine.Offset(caret), textengine.Offset(anchor), inclusive, linewise)
 }
-func (c *editorVimController) SetOperatorCount(count int) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetOperatorCount(count)
-	} else {
-		c.editor.legacyVimController().SetOperatorCount(count)
-	}
+func (m engineKeymap) UpdateSearchQuery(query string) {
+	m.e.Session.VimKeymap().UpdateSearchQuery(query)
 }
-func (c *editorVimController) SetSearching(direction int, query string, caret, anchor int, inclusive, linewise bool) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetSearching(direction, query, textengine.Offset(caret), textengine.Offset(anchor), inclusive, linewise)
-	} else {
-		c.editor.legacyVimController().SetSearching(direction, query, caret, anchor, inclusive, linewise)
-	}
+func (m engineKeymap) EndSearch() { m.e.Session.VimKeymap().EndSearch() }
+func (m engineKeymap) SetLastSearch(query string, direction int) {
+	m.e.Session.VimKeymap().SetLastSearch(query, direction)
 }
-func (c *editorVimController) UpdateSearchQuery(query string) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().UpdateSearchQuery(query)
-	} else {
-		c.editor.legacyVimController().UpdateSearchQuery(query)
-	}
+func (m engineKeymap) SetAwaitingCharacter(direction int, till bool, count int) {
+	m.e.Session.VimKeymap().SetAwaitingCharacter(direction, till, count)
 }
-func (c *editorVimController) EndSearch() {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().EndSearch()
-	} else {
-		c.editor.legacyVimController().EndSearch()
-	}
+func (m engineKeymap) ClearAwaitingCharacter() { m.e.Session.VimKeymap().ClearAwaitingCharacter() }
+func (m engineKeymap) SetAwaitingReplacement(count int) {
+	m.e.Session.VimKeymap().SetAwaitingReplacement(count)
 }
-func (c *editorVimController) SetLastSearch(query string, direction int) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetLastSearch(query, direction)
-	} else {
-		c.editor.legacyVimController().SetLastSearch(query, direction)
-	}
+func (m engineKeymap) ClearAwaitingReplacement() { m.e.Session.VimKeymap().ClearAwaitingReplacement() }
+func (m engineKeymap) SetLastFind(character string, direction int, till bool) {
+	m.e.Session.VimKeymap().SetLastFind(character, direction, till)
 }
-func (c *editorVimController) SetAwaitingCharacter(direction int, till bool, count int) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetAwaitingCharacter(direction, till, count)
-	} else {
-		c.editor.legacyVimController().SetAwaitingCharacter(direction, till, count)
-	}
+func (m engineKeymap) SetTextRegister(value string, linewise bool) {
+	m.e.Session.VimKeymap().SetTextRegister(value, linewise)
 }
-func (c *editorVimController) ClearAwaitingCharacter() {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().ClearAwaitingCharacter()
-	} else {
-		c.editor.legacyVimController().ClearAwaitingCharacter()
-	}
+func (m engineKeymap) SetBlockRegister(rows []string) {
+	m.e.modal.registerBlock = append([]string(nil), rows...)
+	m.e.Session.VimKeymap().SetHostRegister(textvim.RegisterBlock)
 }
-func (c *editorVimController) SetAwaitingReplacement(count int) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetAwaitingReplacement(count)
-	} else {
-		c.editor.legacyVimController().SetAwaitingReplacement(count)
-	}
+func (m engineKeymap) SetTableRegister() {
+	m.e.modal.registerBlock = nil
+	m.e.Session.VimKeymap().SetHostRegister(textvim.RegisterTable)
 }
-func (c *editorVimController) ClearAwaitingReplacement() {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().ClearAwaitingReplacement()
-	} else {
-		c.editor.legacyVimController().ClearAwaitingReplacement()
-	}
+func (m engineKeymap) ClearRegister() {
+	m.e.modal.registerBlock = nil
+	m.e.Session.VimKeymap().ClearRegister()
 }
-func (c *editorVimController) SetLastFind(character string, direction int, till bool) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetLastFind(character, direction, till)
-	} else {
-		c.editor.legacyVimController().SetLastFind(character, direction, till)
-	}
+
+// hostKeymap is the legacy Helix backend. It is a straight delegation: the
+// controller already owns its own grammar and state.
+type hostKeymap struct{ c *helix.Controller }
+
+func (m hostKeymap) Mode() helix.Mode                 { return m.c.Mode() }
+func (m hostKeymap) View() helix.ViewState            { return m.c.View() }
+func (m hostKeymap) AcceptsText() bool                { return m.c.AcceptsText() }
+func (m hostKeymap) SetMode(mode helix.Mode)          { m.c.SetMode(mode) }
+func (m hostKeymap) SetTextVisualActive(a bool)       { m.c.SetTextVisualActive(a) }
+func (m hostKeymap) SetLinewise(v bool)               { m.c.SetLinewise(v) }
+func (m hostKeymap) SetPending(p string, t time.Time) { m.c.SetPending(p, t) }
+func (m hostKeymap) ClearPending()                    { m.c.ClearPending() }
+func (m hostKeymap) ResetSequence()                   { m.c.ResetSequence() }
+func (m hostKeymap) Sequence() helix.Sequence         { return m.c.Sequence() }
+func (m hostKeymap) SetCount(n int)                   { m.c.SetCount(n) }
+func (m hostKeymap) SetOperatorCount(n int)           { m.c.SetOperatorCount(n) }
+func (m hostKeymap) SetSearching(direction int, query string, caret, anchor int, inclusive, linewise bool) {
+	m.c.SetSearching(direction, query, caret, anchor, inclusive, linewise)
 }
-func (c *editorVimController) SetTextRegister(value string, linewise bool) {
-	if c.editor.keymapName == "vim" {
-		c.editor.Session.VimKeymap().SetTextRegister(value, linewise)
-	} else {
-		c.editor.legacyVimController().SetTextRegister(value, linewise)
-	}
+func (m hostKeymap) UpdateSearchQuery(query string) { m.c.UpdateSearchQuery(query) }
+func (m hostKeymap) EndSearch()                     { m.c.EndSearch() }
+func (m hostKeymap) SetLastSearch(query string, direction int) {
+	m.c.SetLastSearch(query, direction)
 }
-func (c *editorVimController) SetBlockRegister(rows []string) {
-	if c.editor.keymapName == "vim" {
-		c.editor.modal.registerBlock = append([]string(nil), rows...)
-		c.editor.Session.VimKeymap().SetHostRegister(textvim.RegisterBlock)
-	} else {
-		c.editor.legacyVimController().SetBlockRegister(rows)
-	}
+func (m hostKeymap) SetAwaitingCharacter(direction int, till bool, count int) {
+	m.c.SetAwaitingCharacter(direction, till, count)
 }
-func (c *editorVimController) SetTableRegister() {
-	if c.editor.keymapName == "vim" {
-		c.editor.modal.registerBlock = nil
-		c.editor.Session.VimKeymap().SetHostRegister(textvim.RegisterTable)
-	} else {
-		c.editor.legacyVimController().SetTableRegister()
-	}
+func (m hostKeymap) ClearAwaitingCharacter()      { m.c.ClearAwaitingCharacter() }
+func (m hostKeymap) SetAwaitingReplacement(n int) { m.c.SetAwaitingReplacement(n) }
+func (m hostKeymap) ClearAwaitingReplacement()    { m.c.ClearAwaitingReplacement() }
+func (m hostKeymap) SetLastFind(character string, direction int, till bool) {
+	m.c.SetLastFind(character, direction, till)
 }
-func (c *editorVimController) ClearRegister() {
-	if c.editor.keymapName == "vim" {
-		c.editor.modal.registerBlock = nil
-		c.editor.Session.VimKeymap().ClearRegister()
-	} else {
-		c.editor.legacyVimController().ClearRegister()
-	}
+func (m hostKeymap) SetTextRegister(value string, linewise bool) {
+	m.c.SetTextRegister(value, linewise)
 }
+func (m hostKeymap) SetBlockRegister(rows []string) { m.c.SetBlockRegister(rows) }
+func (m hostKeymap) SetTableRegister()              { m.c.SetTableRegister() }
+func (m hostKeymap) ClearRegister()                 { m.c.ClearRegister() }
 
 // VimViewState returns a detached snapshot for UI labels and prompts.
 func (e *Editor) VimViewState() helix.ViewState {
