@@ -141,7 +141,7 @@ func (a *App) closeVaultSessionNow() {
 	}
 	old := a.workspace.vault
 	a.workspace.vault = nil
-	a.workspace.vaultSnapshot = applicationvault.Snapshot{}
+	a.workspace.vaultSnapshot = applicationvault.SessionSnapshot{}
 	a.storage.directoryCatalog.CloseSession(old)
 	_ = old.Close()
 }

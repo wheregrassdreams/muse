@@ -656,7 +656,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			}
 			old := a.workspace.vault
 			a.workspace.vault = nil
-			a.workspace.vaultSnapshot = applicationvault.Snapshot{}
+			a.workspace.vaultSnapshot = applicationvault.SessionSnapshot{}
 			a.storage.directoryCatalog.CloseSession(old)
 			go old.Close()
 		},
@@ -3034,7 +3034,7 @@ type windowState struct {
 
 type workspaceState struct {
 	vault         *applicationvault.Session
-	vaultSnapshot applicationvault.Snapshot
+	vaultSnapshot applicationvault.SessionSnapshot
 	session       *workspace.Session
 	windowService *applicationwindow.Service
 	host          *workspaceui.Controller

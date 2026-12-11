@@ -5,13 +5,13 @@ import "testing"
 func TestSnapshotCanNavigate(t *testing.T) {
 	for _, test := range []struct {
 		name     string
-		snapshot Snapshot
+		snapshot SessionSnapshot
 		want     bool
 	}{
-		{"ready with root", Snapshot{Ready: true, Root: "/vault"}, true},
-		{"not ready with root", Snapshot{Root: "/vault"}, false},
-		{"ready without root", Snapshot{Ready: true}, false},
-		{"zero value", Snapshot{}, false},
+		{"ready with root", SessionSnapshot{Ready: true, Root: "/vault"}, true},
+		{"not ready with root", SessionSnapshot{Root: "/vault"}, false},
+		{"ready without root", SessionSnapshot{Ready: true}, false},
+		{"zero value", SessionSnapshot{}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if got := test.snapshot.CanNavigate(); got != test.want {
@@ -22,19 +22,19 @@ func TestSnapshotCanNavigate(t *testing.T) {
 }
 
 func TestSnapshotSearchStatus(t *testing.T) {
-	ready := Snapshot{Ready: true, Root: "/vault", SearchAvailable: true}
+	ready := SessionSnapshot{Ready: true, Root: "/vault", SearchAvailable: true}
 	for _, test := range []struct {
 		name     string
-		snapshot Snapshot
+		snapshot SessionSnapshot
 		want     SearchStatus
 	}{
-		{"zero value", Snapshot{}, SearchUnavailable},
-		{"not ready", Snapshot{SearchAvailable: true, Search: SearchSnapshot{Busy: true}}, SearchUnavailable},
-		{"ready without search index", Snapshot{Ready: true, Root: "/vault", Search: SearchSnapshot{Error: "no store"}}, SearchUnavailable},
+		{"zero value", SessionSnapshot{}, SearchUnavailable},
+		{"not ready", SessionSnapshot{SearchAvailable: true, Search: SearchSnapshot{Busy: true}}, SearchUnavailable},
+		{"ready without search index", SessionSnapshot{Ready: true, Root: "/vault", Search: SearchSnapshot{Error: "no store"}}, SearchUnavailable},
 		{"available", ready, SearchAvailable},
-		{"busy", func() Snapshot { s := ready; s.Search.Busy = true; return s }(), SearchBusy},
-		{"failed", func() Snapshot { s := ready; s.Search.Error = "query failed"; return s }(), SearchFailed},
-		{"failure wins over busy", func() Snapshot {
+		{"busy", func() SessionSnapshot { s := ready; s.Search.Busy = true; return s }(), SearchBusy},
+		{"failed", func() SessionSnapshot { s := ready; s.Search.Error = "query failed"; return s }(), SearchFailed},
+		{"failure wins over busy", func() SessionSnapshot {
 			s := ready
 			s.Search.Busy, s.Search.Error = true, "query failed"
 			return s

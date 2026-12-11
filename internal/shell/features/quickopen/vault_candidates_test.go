@@ -18,7 +18,7 @@ import (
 )
 
 type testVaultQuickOpen struct {
-	snapshot applicationvault.Snapshot
+	snapshot applicationvault.SessionSnapshot
 	matches  []searchquickopen.Match
 	queries  []string
 }
@@ -122,11 +122,11 @@ func (v *testVaultQuickOpen) QuickOpen(query string) []searchquickopen.Match {
 	return v.matches
 }
 
-func (v *testVaultQuickOpen) Snapshot() applicationvault.Snapshot { return v.snapshot }
+func (v *testVaultQuickOpen) Snapshot() applicationvault.SessionSnapshot { return v.snapshot }
 
 func TestVaultCandidatesAdaptsReadySessionAndRevision(t *testing.T) {
 	vault := &testVaultQuickOpen{
-		snapshot: applicationvault.Snapshot{Ready: true, FilesRevision: 3, IndexRevision: 7},
+		snapshot: applicationvault.SessionSnapshot{Ready: true, FilesRevision: 3, IndexRevision: 7},
 		matches: []searchquickopen.Match{{
 			Path: "/vault/note.md", PathText: "note.md", Title: "Note",
 			TitleMatches: []int{0}, PathMatches: []int{0, 1},
@@ -155,7 +155,7 @@ func TestVaultCandidatesAdaptsReadySessionAndRevision(t *testing.T) {
 
 func TestVaultCandidatesSwitchesSessionsAndIgnoresUnreadyVault(t *testing.T) {
 	first := &testVaultQuickOpen{
-		snapshot: applicationvault.Snapshot{Ready: false, FilesRevision: 4, IndexRevision: 9},
+		snapshot: applicationvault.SessionSnapshot{Ready: false, FilesRevision: 4, IndexRevision: 9},
 		matches:  []searchquickopen.Match{{Path: "/old.md"}},
 	}
 	source := NewVaultCandidates(first)
@@ -167,7 +167,7 @@ func TestVaultCandidatesSwitchesSessionsAndIgnoresUnreadyVault(t *testing.T) {
 	}
 
 	second := &testVaultQuickOpen{
-		snapshot: applicationvault.Snapshot{Ready: true, FilesRevision: 11, IndexRevision: 12},
+		snapshot: applicationvault.SessionSnapshot{Ready: true, FilesRevision: 11, IndexRevision: 12},
 		matches:  []searchquickopen.Match{{Path: "/new.md", Title: "New"}},
 	}
 	source.SetVault(second)

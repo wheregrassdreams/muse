@@ -48,7 +48,7 @@ func TestCatalogVersionRefreshesTreeCachedBeforeVaultStartup(t *testing.T) {
 	a := newFileTreeTestApp(t, root)
 	session := a.workspace.vault
 	a.workspace.vault = nil
-	a.workspace.vaultSnapshot = applicationvault.Snapshot{}
+	a.workspace.vaultSnapshot = applicationvault.SessionSnapshot{}
 
 	a.setWorkspace(root)
 	if got := vaultRowsForIntegration(a, root); len(got) != 0 {

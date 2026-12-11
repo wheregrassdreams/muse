@@ -11,13 +11,13 @@ import (
 )
 
 type fakeLinkNavigationSession struct {
-	snapshot Snapshot
+	snapshot SessionSnapshot
 	links    map[string]vaultlinks.Location
 	images   map[string]string
 	content  map[string]string
 }
 
-func (f *fakeLinkNavigationSession) Snapshot() Snapshot { return f.snapshot }
+func (f *fakeLinkNavigationSession) Snapshot() SessionSnapshot { return f.snapshot }
 func (f *fakeLinkNavigationSession) ResolveLink(_, target string) (vaultlinks.Location, bool) {
 	location, ok := f.links[target]
 	return location, ok
@@ -59,7 +59,7 @@ func TestLinkNavigationResolvesTypedDestinations(t *testing.T) {
 		t.Fatal(err)
 	}
 	session := &fakeLinkNavigationSession{
-		snapshot: Snapshot{Root: root, Ready: true},
+		snapshot: SessionSnapshot{Root: root, Ready: true},
 		links: map[string]vaultlinks.Location{
 			"Target#Section":  {Path: "notes/target.md", Offset: 42},
 			"notes/target.md": {Path: "notes/target.md", Offset: 0},
@@ -91,7 +91,7 @@ func TestLinkNavigationResolvesTypedDestinations(t *testing.T) {
 
 func TestLinkNavigationKeepsWikiTargetPendingUntilIndexReady(t *testing.T) {
 	root := t.TempDir()
-	session := &fakeLinkNavigationSession{snapshot: Snapshot{Root: root}}
+	session := &fakeLinkNavigationSession{snapshot: SessionSnapshot{Root: root}}
 	got := NewLinkNavigation(nil, nil).ResolveClick(session, filepath.Join(root, "note.md"), "wiki:Target#Section")
 	want := LinkDestination{Kind: LinkDestinationPending, Value: "Target#Section"}
 	if got != want {
@@ -103,7 +103,7 @@ func TestLinkNavigationPreviewEmbedAndValidity(t *testing.T) {
 	root := t.TempDir()
 	current := filepath.Join(root, "notes", "here.md")
 	session := &fakeLinkNavigationSession{
-		snapshot: Snapshot{Root: root, Ready: true},
+		snapshot: SessionSnapshot{Root: root, Ready: true},
 		links:    map[string]vaultlinks.Location{"Target#Heading": {Path: "notes/target.md", Offset: 19}},
 		content:  map[string]string{"notes/target.md": "# Target\nbody"},
 	}
@@ -130,7 +130,7 @@ func TestLinkNavigationPreviewEmbedAndValidity(t *testing.T) {
 func TestLinkNavigationRejectsWikiResolutionOutsideVault(t *testing.T) {
 	root := t.TempDir()
 	session := &fakeLinkNavigationSession{
-		snapshot: Snapshot{Root: root, Ready: true},
+		snapshot: SessionSnapshot{Root: root, Ready: true},
 		links:    map[string]vaultlinks.Location{"Target": {Path: "target.md"}},
 	}
 	got := NewLinkNavigation(nil, nil).ResolveClick(session, filepath.Join(filepath.Dir(root), "outside.md"), "wiki:Target")
@@ -193,7 +193,7 @@ func TestLinkDestinationFollowsCurrent(t *testing.T) {
 func TestLinkNavigationRootlessSnapshotIsNotNavigable(t *testing.T) {
 	root := t.TempDir()
 	session := &fakeLinkNavigationSession{
-		snapshot: Snapshot{Ready: true},
+		snapshot: SessionSnapshot{Ready: true},
 		links:    map[string]vaultlinks.Location{"Target": {Path: "notes/target.md"}},
 		images:   map[string]string{"image.png": filepath.Join(root, "assets", "image.png")},
 		content:  map[string]string{"notes/target.md": "# Target\n"},

@@ -11,7 +11,7 @@ import (
 // Markdown source is applied to the vault link graph.
 type ActiveLinkGraphPort interface {
 	ApplyActiveDocument(path, source string) error
-	Snapshot() Snapshot
+	Snapshot() SessionSnapshot
 }
 
 // ActiveLinkIndexResult is the detached result of applying one debounce
@@ -19,7 +19,7 @@ type ActiveLinkGraphPort interface {
 // snapshot to views.
 type ActiveLinkIndexResult struct {
 	Ticket   ActiveLinkIndexTicket
-	Snapshot Snapshot
+	Snapshot SessionSnapshot
 	Err      error
 }
 
@@ -65,14 +65,14 @@ func (c *ActiveLinkIndex) Apply(ticket ActiveLinkIndexTicket, session ActiveLink
 // Accept reports whether a completed update still describes the active
 // editor. Call Clear whenever the active vault session is replaced; that
 // advances the generation and rejects results from the previous session.
-func (c *ActiveLinkIndex) Accept(result ActiveLinkIndexResult, activePath, activeSource string) (Snapshot, bool) {
+func (c *ActiveLinkIndex) Accept(result ActiveLinkIndexResult, activePath, activeSource string) (SessionSnapshot, bool) {
 	if c == nil || result.Err != nil || result.Ticket.Generation == 0 {
-		return Snapshot{}, false
+		return SessionSnapshot{}, false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.currentLocked(result.Ticket) || activePath != result.Ticket.Path || activeSource != result.Ticket.Source {
-		return Snapshot{}, false
+		return SessionSnapshot{}, false
 	}
 	return result.Snapshot, true
 }

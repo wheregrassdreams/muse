@@ -13,7 +13,7 @@ import (
 // LinkNavigationSession is the vault-scoped read model needed to resolve
 // clicked links, wiki embeds, image targets, and preview note facts.
 type LinkNavigationSession interface {
-	Snapshot() Snapshot
+	Snapshot() SessionSnapshot
 	ResolveLink(current, target string) (vaultlinks.Location, bool)
 	ResolveImageTarget(currentPath, target string) (string, bool)
 	NoteContent(path string) (title, source string, ok bool)

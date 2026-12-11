@@ -15,7 +15,7 @@ func TestApplyVaultResultRefreshesForMergedChanged(t *testing.T) {
 	result := applicationvault.Result{
 		Kind:     applicationvault.QueryCompleted,
 		Changed:  []string{"/vault/a.md", "/vault/b.md"},
-		Snapshot: applicationvault.Snapshot{IndexRevision: 4},
+		Snapshot: applicationvault.SessionSnapshot{IndexRevision: 4},
 	}
 	if !a.applyVaultResult(result) {
 		t.Fatal("applyVaultResult skipped the refresh coordination for merged Changed")
@@ -32,7 +32,7 @@ func TestApplyVaultResultRefreshesOnFull(t *testing.T) {
 	result := applicationvault.Result{
 		Kind:     applicationvault.LinksRefreshed,
 		Full:     true,
-		Snapshot: applicationvault.Snapshot{IndexRevision: 5},
+		Snapshot: applicationvault.SessionSnapshot{IndexRevision: 5},
 	}
 	if !a.applyVaultResult(result) {
 		t.Fatal("applyVaultResult skipped the refresh coordination for a full result")
@@ -45,7 +45,7 @@ func TestApplyVaultResultSkipsRefreshWithoutChangeSignal(t *testing.T) {
 	a := New()
 	result := applicationvault.Result{
 		Kind:     applicationvault.QueryCompleted,
-		Snapshot: applicationvault.Snapshot{IndexRevision: 6},
+		Snapshot: applicationvault.SessionSnapshot{IndexRevision: 6},
 	}
 	if a.applyVaultResult(result) {
 		t.Fatal("applyVaultResult ran the refresh coordination without Changed or Full")

@@ -94,7 +94,7 @@ type WindowHost interface {
 // ranked value results to the palette's row contract.
 type VaultQuickOpen interface {
 	QuickOpen(string) []searchquickopen.Match
-	Snapshot() applicationvault.Snapshot
+	Snapshot() applicationvault.SessionSnapshot
 }
 
 // Controller and its options: the hosted surface lifecycle, driven by the

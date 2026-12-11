@@ -69,9 +69,9 @@ type SearchSnapshot struct {
 	Cost    time.Duration
 }
 
-// Snapshot is an immutable value projection of a vault session. Slice fields
-// are copied by Session.Snapshot, so a UI frame cannot mutate session state.
-type Snapshot struct {
+// SessionSnapshot is an immutable value projection of a vault session. Slice fields
+// are copied by Session.SessionSnapshot, so a UI frame cannot mutate session state.
+type SessionSnapshot struct {
 	Root            string
 	Ready           bool
 	CatalogReady    bool
@@ -91,7 +91,7 @@ type Snapshot struct {
 // navigation needs: a ready index and a known vault root. Link resolution,
 // wiki previews and embeds, image targets, and link validity share this
 // predicate so they cannot disagree about when navigation exists.
-func (s Snapshot) CanNavigate() bool {
+func (s SessionSnapshot) CanNavigate() bool {
 	return s.Ready && s.Root != ""
 }
 
@@ -115,7 +115,7 @@ const (
 // SearchStatus reports the user-visible search state of the snapshot. A
 // startup failure (no search index) stays SearchUnavailable and keeps its
 // message in Search.Error; a failure of an available index is SearchFailed.
-func (s Snapshot) SearchStatus() SearchStatus {
+func (s SessionSnapshot) SearchStatus() SearchStatus {
 	if !s.Ready || !s.SearchAvailable {
 		return SearchUnavailable
 	}
@@ -153,5 +153,5 @@ type Result struct {
 	Document *vaultindex.Record
 	Err      error
 	Elapsed  time.Duration
-	Snapshot Snapshot
+	Snapshot SessionSnapshot
 }

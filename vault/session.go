@@ -64,7 +64,7 @@ type Session struct {
 	opMu   sync.RWMutex
 
 	mu                           sync.RWMutex
-	snapshot                     Snapshot
+	snapshot                     SessionSnapshot
 	index                        IndexPort
 	catalog                      CatalogPort
 	catalogReady                 bool
@@ -124,7 +124,7 @@ func NewSession(root string, deps SessionDependencies) (*Session, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Session{
 		root: filepath.Clean(absolute), deps: deps, ctx: ctx, cancel: cancel,
-		snapshot:    Snapshot{Root: filepath.Clean(absolute)},
+		snapshot:    SessionSnapshot{Root: filepath.Clean(absolute)},
 		queryJobs:   make(chan queryRequest, queryBufferSize),
 		refreshJobs: make(chan struct{}, refreshBufferSize), pending: make(map[string]vaultwatch.Event),
 		searchGate: make(chan struct{}, 1),
@@ -139,9 +139,9 @@ func NewSession(root string, deps SessionDependencies) (*Session, error) {
 }
 
 // Snapshot returns an immutable, detached view of the latest session state.
-func (s *Session) Snapshot() Snapshot {
+func (s *Session) Snapshot() SessionSnapshot {
 	if s == nil {
-		return Snapshot{}
+		return SessionSnapshot{}
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -1272,7 +1272,7 @@ func mergeChanged(previous, next []string) []string {
 	return merged
 }
 
-func cloneSnapshot(snapshot Snapshot) Snapshot {
+func cloneSnapshot(snapshot SessionSnapshot) SessionSnapshot {
 	snapshot.Search.Hits = cloneHits(snapshot.Search.Hits)
 	snapshot.Incoming = cloneLinks(snapshot.Incoming)
 	snapshot.Outgoing = cloneLinks(snapshot.Outgoing)

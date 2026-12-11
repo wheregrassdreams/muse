@@ -126,7 +126,7 @@ func TestSessionExposesCatalogChildrenAndEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 
 	entries := session.Children("")
 	want := []vaultfiles.Entry{{Path: "empty", Kind: vaultfiles.EntryDirectory}, {Path: "notes", Kind: vaultfiles.EntryDirectory}}
@@ -141,7 +141,7 @@ func TestSessionExposesCatalogChildrenAndEntry(t *testing.T) {
 	}
 }
 
-func waitSession(t *testing.T, session *appvault.Session, predicate func(appvault.Snapshot) bool) appvault.Snapshot {
+func waitSession(t *testing.T, session *appvault.Session, predicate func(appvault.SessionSnapshot) bool) appvault.SessionSnapshot {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
@@ -152,7 +152,7 @@ func waitSession(t *testing.T, session *appvault.Session, predicate func(appvaul
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for session state: %+v", session.Snapshot())
-	return appvault.Snapshot{}
+	return appvault.SessionSnapshot{}
 }
 
 func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
@@ -170,7 +170,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = session.Close() })
 
-	ready := waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	ready := waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 	if ready.Error != "" || !ready.SearchAvailable || len(session.Paths()) != 2 {
 		t.Fatalf("initial session snapshot = %+v paths=%v", ready, session.Paths())
 	}
@@ -190,7 +190,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queried := waitSession(t, session, func(snapshot appvault.Snapshot) bool {
+	queried := waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool {
 		return !snapshot.Search.Busy && snapshot.Search.Token == token
 	})
 	if queried.Search.Error != "" || len(queried.Search.Hits) != 1 || queried.Search.Hits[0].Path != "A.md" {
@@ -209,7 +209,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher.events <- vaultwatch.Event{Path: newPath, Kind: vaultwatch.Changed}
-	waitSession(t, session, func(appvault.Snapshot) bool {
+	waitSession(t, session, func(appvault.SessionSnapshot) bool {
 		for _, path := range session.Paths() {
 			if path == "C.md" {
 				return true
@@ -226,7 +226,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	if err := session.Refresh("D.md"); err != nil {
 		t.Fatalf("manual relative refresh: %v", err)
 	}
-	waitSession(t, session, func(appvault.Snapshot) bool {
+	waitSession(t, session, func(appvault.SessionSnapshot) bool {
 		for _, path := range session.Paths() {
 			if path == "D.md" {
 				return true
@@ -238,7 +238,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher.events <- vaultwatch.Event{Path: filepath.Join(root, "B.md"), Kind: vaultwatch.Removed, Deleted: true}
-	waitSession(t, session, func(appvault.Snapshot) bool {
+	waitSession(t, session, func(appvault.SessionSnapshot) bool {
 		_, ok := session.Document("B.md")
 		return !ok
 	})
@@ -253,7 +253,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	if err := session.Refresh(nestedPath); err != nil {
 		t.Fatal(err)
 	}
-	waitSession(t, session, func(appvault.Snapshot) bool {
+	waitSession(t, session, func(appvault.SessionSnapshot) bool {
 		_, ok := session.Document("nested/child.md")
 		return ok
 	})
@@ -266,7 +266,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	removedSnapshot := waitSession(t, session, func(snapshot appvault.Snapshot) bool {
+	removedSnapshot := waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool {
 		return snapshot.Search.Token == removed && !snapshot.Search.Busy
 	})
 	if len(removedSnapshot.Search.Hits) != 0 {
@@ -320,13 +320,13 @@ func TestSessionQueryCapsAndOrdersMatchingNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 
 	token, err := session.Query("latestqueueprobe", true, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := waitSession(t, session, func(snapshot appvault.Snapshot) bool {
+	result := waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool {
 		return snapshot.Search.Token == token && !snapshot.Search.Busy
 	})
 	if result.Search.Error != "" {
@@ -376,7 +376,7 @@ func TestSessionQueryTokensAndLatestResultChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 	first, err := session.Query("alpha", false, "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestSessionQueryTokensAndLatestResultChannel(t *testing.T) {
 	if second <= first {
 		t.Fatalf("query token did not advance: first=%d second=%d", first, second)
 	}
-	result := waitSession(t, session, func(snapshot appvault.Snapshot) bool {
+	result := waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool {
 		return snapshot.Search.Token == second && !snapshot.Search.Busy
 	})
 	if result.Search.Query != "gamma" || !result.Search.Literal || len(result.Search.Hits) != 1 {
@@ -410,7 +410,7 @@ func TestSessionCloseWaitsForInFlightPublicOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 	var blocked *blockingCatalog
 	session.SetCatalogForTest(func(c appvault.CatalogPort) appvault.CatalogPort {
 		blocked = &blockingCatalog{CatalogPort: c, entered: make(chan struct{}), release: make(chan struct{})}
@@ -461,7 +461,7 @@ func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 
 	doc, ok := session.Document("note.md")
 	if !ok {
@@ -574,7 +574,7 @@ func TestSessionResultMergesSlowConsumerChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	waitSession(t, session, func(snapshot appvault.Snapshot) bool { return snapshot.Ready })
+	waitSession(t, session, func(snapshot appvault.SessionSnapshot) bool { return snapshot.Ready })
 	// Consume startup's notification so the two foreground applications below
 	// are the only results the slow consumer misses.
 	waitResultKind(t, session, appvault.SessionReady)

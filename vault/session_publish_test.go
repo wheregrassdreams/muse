@@ -27,7 +27,7 @@ func newResultChannelSession(t *testing.T) *Session {
 		root:    "/vault",
 		ctx:     context.Background(),
 		results: make(chan Result, resultBufferSize),
-		snapshot: Snapshot{
+		snapshot: SessionSnapshot{
 			Root:  "/vault",
 			Ready: true,
 		},
@@ -53,12 +53,12 @@ func TestResultPublishMergesOverwrittenChanged(t *testing.T) {
 	session.publish(Result{
 		Kind:     FilesRefreshed,
 		Changed:  []string{"/vault/a.md", "/vault/shared.md"},
-		Snapshot: Snapshot{Root: "/vault", FilesRevision: 1},
+		Snapshot: SessionSnapshot{Root: "/vault", FilesRevision: 1},
 	})
 	session.publish(Result{
 		Kind:     FilesRefreshed,
 		Changed:  []string{"/vault/b.md", "/vault/shared.md"},
-		Snapshot: Snapshot{Root: "/vault", FilesRevision: 2},
+		Snapshot: SessionSnapshot{Root: "/vault", FilesRevision: 2},
 	})
 
 	if len(session.results) != 1 {
@@ -83,7 +83,7 @@ func TestResultPublishPreservesNewestIdentity(t *testing.T) {
 	session.publish(Result{
 		Kind:     FilesRefreshed,
 		Changed:  []string{"/vault/old.md"},
-		Snapshot: Snapshot{Root: "/vault", IndexRevision: 1},
+		Snapshot: SessionSnapshot{Root: "/vault", IndexRevision: 1},
 	})
 	session.publish(Result{
 		Kind:     QueryCompleted,
@@ -92,7 +92,7 @@ func TestResultPublishPreservesNewestIdentity(t *testing.T) {
 		Literal:  true,
 		Changed:  []string{"/vault/new.md"},
 		Err:      newestErr,
-		Snapshot: Snapshot{Root: "/vault", IndexRevision: 7},
+		Snapshot: SessionSnapshot{Root: "/vault", IndexRevision: 7},
 	})
 
 	result := readOnlyResult(t, session)

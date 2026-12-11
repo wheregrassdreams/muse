@@ -7,7 +7,7 @@ import (
 )
 
 type fakeActiveLinkGraph struct {
-	snapshot Snapshot
+	snapshot SessionSnapshot
 	path     string
 	source   string
 	err      error
@@ -21,12 +21,12 @@ func (f *fakeActiveLinkGraph) ApplyActiveDocument(path, source string) error {
 	f.snapshot.IndexRevision++
 	return nil
 }
-func (f *fakeActiveLinkGraph) Snapshot() Snapshot { return f.snapshot }
+func (f *fakeActiveLinkGraph) Snapshot() SessionSnapshot { return f.snapshot }
 
 func TestActiveLinkIndexWorkflowAppliesAndAcceptsCurrentTicket(t *testing.T) {
 	now := time.Now()
 	workflow := &ActiveLinkIndex{}
-	graph := &fakeActiveLinkGraph{snapshot: Snapshot{Ready: true}}
+	graph := &fakeActiveLinkGraph{snapshot: SessionSnapshot{Ready: true}}
 	ticket, scheduled := workflow.ScheduleDocument("notes/one.md", "# one", now)
 	if !scheduled {
 		t.Fatal("ScheduleDocument rejected Markdown document")
@@ -57,7 +57,7 @@ func TestActiveLinkIndexWorkflowOnlySchedulesActiveMarkdownDocuments(t *testing.
 	if _, wait, due := workflow.Take(now.Add(2 * time.Second)); due || wait != 0 {
 		t.Fatalf("non-Markdown selection left work pending: due %v, wait %v", due, wait)
 	}
-	if _, accepted := workflow.Accept(ActiveLinkIndexResult{Ticket: first, Snapshot: Snapshot{Ready: true}}, first.Path, "# one"); accepted {
+	if _, accepted := workflow.Accept(ActiveLinkIndexResult{Ticket: first, Snapshot: SessionSnapshot{Ready: true}}, first.Path, "# one"); accepted {
 		t.Fatal("Accept() accepted Markdown result after a non-Markdown document cleared it")
 	}
 }
