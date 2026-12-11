@@ -41,7 +41,7 @@ func (e *Editor) deleteTableStructure(lineStart int) bool {
 
 // applyTableSelection performs a row or column edit in one undo step. The
 // parser remains the authority for whether the result is still a GFM table.
-func (e *Editor) applyTableSelection(op string) bool {
+func (e *Editor) applyTableSelection(op editOperator) bool {
 	s := e.tableSelection
 	t := e.tableSelectionLeaf()
 	if s == nil || t == nil {
@@ -53,13 +53,13 @@ func (e *Editor) applyTableSelection(op string) bool {
 	}
 	plan := tableui.PlanSelectionOperation(*selection, tablemodel.Grid{
 		LineStart: t.lineStart, Rows: len(t.tab.rows), Cols: t.tab.cols(),
-	}, op)
+	}, op.String())
 	if plan.ClearCellArea {
 		e.setVimTableRegister(e.tableRegisterForSelection(t, s))
 		if !e.clearTableCellRegion(t, *selection) {
 			return false
 		}
-		if op == "c" {
+		if op == operatorChange {
 			e.modalSetMode(helix.ModeInsert)
 		} else {
 			e.modalSetMode(helix.ModeNormal)
@@ -74,7 +74,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 	}
 	reg := e.tableRegisterForSelection(t, s)
 	e.setVimTableRegister(reg)
-	if op == "y" {
+	if op == operatorYank {
 		focus := e.selectionFocus()
 		ranges := e.SelectionRanges()
 		e.Copy()
@@ -90,7 +90,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		e.vimController().SetLinewise(false)
 		e.setSessionInclusive(false)
 		e.setSessionLinewise(false)
-		if op == "d" {
+		if op == operatorDelete {
 			e.clearTableTargets()
 			e.resetTableNavigation()
 		}
@@ -102,7 +102,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return false
 	}
 	if s.axis == tableRows || s.axis == tableWhole {
-		if s.axis == tableRows && op == "d" && s.firstIndex() == 0 && s.lastIndex() >= len(t.tab.rows)-1 {
+		if s.axis == tableRows && op == operatorDelete && s.firstIndex() == 0 && s.lastIndex() >= len(t.tab.rows)-1 {
 			// A selection covering every row is the table: it has no row
 			// left to serve as the header, so the delete removes the table
 			// structure. This also covers a header-only table, whose only
@@ -118,11 +118,11 @@ func (e *Editor) applyTableSelection(op string) bool {
 		}
 		virtualLineStart := t.lineStart
 		virtualRow := s.firstIndex()
-		keepVirtual := op == "d" && s.axis == tableRows
+		keepVirtual := op == operatorDelete && s.axis == tableRows
 		if s.axis == tableWhole {
 			e.clearTableVirtualEdit()
 		}
-		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteRows, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Whole: s.axis == tableWhole, Change: op == "c"})
+		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteRows, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Whole: s.axis == tableWhole, Change: op == operatorChange})
 		if err != nil || !result.Changed {
 			return false
 		}
@@ -141,13 +141,13 @@ func (e *Editor) applyTableSelection(op string) bool {
 				e.clearTableVirtualEdit()
 			}
 		}
-		if op == "c" {
+		if op == operatorChange {
 			e.modalSetMode(helix.ModeInsert)
 		}
 		e.vimController().SetLinewise(false)
 		e.setSessionInclusive(false)
 		e.setSessionLinewise(false)
-		if op == "d" {
+		if op == operatorDelete {
 			e.clearTableTargets()
 			e.resetTableNavigation()
 		}
@@ -155,7 +155,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		return true
 	}
 	if s.axis == tableColumns {
-		if op == "d" && s.firstIndex() == 0 && s.lastIndex() >= t.tab.cols()-1 {
+		if op == operatorDelete && s.firstIndex() == 0 && s.lastIndex() >= t.tab.cols()-1 {
 			// A selection covering every column is the table: a table
 			// cannot have zero columns, so the delete removes the table
 			// structure rather than asking the column controller for a
@@ -165,8 +165,8 @@ func (e *Editor) applyTableSelection(op string) bool {
 		virtualLineStart := t.lineStart
 		virtualRow := max(0, min(s.activeRow, len(t.tab.rows)-1))
 		virtualCol := s.firstIndex()
-		keepVirtual := op == "d"
-		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteColumns, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Change: op == "c"})
+		keepVirtual := op == operatorDelete
+		result, err := e.tableUI().Dispatch(tableui.Action{Kind: tableui.DeleteColumns, LineStart: s.lineStart, First: s.firstIndex(), Last: s.lastIndex(), Change: op == operatorChange})
 		if err != nil || !result.Changed {
 			return false
 		}
@@ -186,7 +186,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 				e.clearTableVirtualEdit()
 			}
 		}
-		if op == "c" {
+		if op == operatorChange {
 			e.modalSetMode(helix.ModeInsert)
 			e.modal.blockInsert = &tableBlockInsert{lineStart: s.lineStart, firstCol: s.firstIndex()}
 		}

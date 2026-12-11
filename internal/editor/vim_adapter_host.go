@@ -546,7 +546,7 @@ func (e *Editor) modalEmptyLineAt(off int) bool {
 	return u != nil && (u.kind == kBlank || u.kind == kPhantom)
 }
 
-func (e *Editor) modalApply(op string, a, z int) {
+func (e *Editor) modalApply(op editOperator, a, z int) {
 	if a > z {
 		a, z = z, a
 	}
@@ -556,7 +556,7 @@ func (e *Editor) modalApply(op string, a, z int) {
 	e.setSessionInclusive(false)
 	e.setSessionLinewise(false)
 	e.setSessionSelection(a, z)
-	if op == "y" {
+	if op == operatorYank {
 		e.Copy()
 		e.startVimYankFlash([]Range{{Start: a, End: z}})
 		e.setSessionSelection(a, a)
@@ -565,7 +565,7 @@ func (e *Editor) modalApply(op string, a, z int) {
 	e.begin(stepEdit)
 	e.replace(a, z, "")
 	e.commit(a, a)
-	if op == "c" {
+	if op == operatorChange {
 		e.modalSetMode(helix.ModeInsert)
 	}
 }

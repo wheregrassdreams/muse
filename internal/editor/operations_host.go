@@ -231,7 +231,7 @@ func (e *Editor) findCharacter(char string, dir int, till bool, count int) bool 
 		}
 		return true
 	}
-	if sequence.Pending == "d" || sequence.Pending == "c" || sequence.Pending == "y" {
+	if op, ok := editOperatorOf(sequence.Pending); ok {
 		a, z := e.Caret(), e.nextGraphemeBoundary(e.Caret())
 		if at < e.Caret() {
 			a, z = at, e.nextGraphemeBoundary(e.Caret())
@@ -241,7 +241,6 @@ func (e *Editor) findCharacter(char string, dir int, till bool, count int) bool 
 		if till && at > e.Caret() {
 			z = at
 		}
-		op := sequence.Pending
 		e.vimController().ClearPending()
 		e.vimController().SetOperatorCount(0)
 		e.modalApply(op, a, z)
@@ -270,7 +269,7 @@ func (e *Editor) repeatCharacterFind(reverse bool, count int) bool {
 		}
 		return true
 	}
-	if sequence.Pending == "d" || sequence.Pending == "c" || sequence.Pending == "y" {
+	if op, ok := editOperatorOf(sequence.Pending); ok {
 		a, z := e.Caret(), e.nextGraphemeBoundary(e.Caret())
 		if dir > 0 {
 			if state.FindTill {
@@ -281,7 +280,6 @@ func (e *Editor) repeatCharacterFind(reverse bool, count int) bool {
 		} else {
 			a = at
 		}
-		op := sequence.Pending
 		e.vimController().ClearPending()
 		e.vimController().SetOperatorCount(0)
 		e.modalApply(op, a, z)

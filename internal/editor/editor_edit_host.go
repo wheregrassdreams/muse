@@ -97,7 +97,7 @@ func (e *Editor) typeText(text string) {
 	if e.tableSelection != nil {
 		s := *e.tableSelection
 		if s.axis == tableRows || s.axis == tableWhole {
-			if e.applyTableSelection("c") {
+			if e.applyTableSelection(operatorChange) {
 				e.typeText(text)
 				return
 			}
@@ -300,7 +300,7 @@ func (e *Editor) deleteSelection() {
 		e.block = nil
 		return
 	}
-	if e.tableSelection != nil && e.tableBridge == nil && e.applyTableSelection("d") {
+	if e.tableSelection != nil && e.tableBridge == nil && e.applyTableSelection(operatorDelete) {
 		return
 	}
 	if e.deleteMixedCellSelection() {

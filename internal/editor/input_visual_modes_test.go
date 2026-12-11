@@ -281,7 +281,7 @@ func TestVimTableDeleteAllColumnsRemovesWholeTableAndUndoRestoresShape(t *testin
 	h := newHarness(t, src)
 	table := documentTestTable(t, h.e)
 	h.e.selectTableAxis(table, tableColumns, 0, table.tab.cols()-1, false)
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("deleting all table columns was rejected")
 	}
 	if strings.Contains(h.e.Source(), "| name |") || strings.Contains(h.e.Source(), "| --- |") || strings.Contains(h.e.Source(), "| alpha |") {

@@ -57,7 +57,7 @@ func (e *Editor) modalText(text string) bool {
 	}
 	if e.Keymap() == "vim" && controller.Sequence().Linewise && e.tableSelection == nil &&
 		(mode == helix.ModeVisual || mode == helix.ModeSelect) && (text == "d" || text == "c" || text == "y") {
-		if e.applyVimLinewiseOperator(text) {
+		if op, ok := editOperatorOf(text); ok && e.applyVimLinewiseOperator(op) {
 			e.invalidate()
 			return true
 		}
@@ -67,11 +67,10 @@ func (e *Editor) modalText(text string) bool {
 	// source range, instead of letting the context-free controller start a
 	// pending Vim-style operator sequence.
 	if e.Keymap() == "helix" && mode == helix.ModeNormal && !searching {
-		switch text {
-		case "d", "c", "y":
+		if op, ok := editOperatorOf(text); ok {
 			a, z := e.selection()
 			if a != z {
-				e.modalApply(text, a, z)
+				e.modalApply(op, a, z)
 				e.invalidate()
 				return true
 			}
@@ -98,15 +97,15 @@ func (e *Editor) modalText(text string) bool {
 		// host structural operation. Its block-change path must establish the
 		// table's multi-insert session before the text engine sees printable c.
 		if text == "c" && mode == helix.ModeBlockVisual && e.tableSelection != nil &&
-			!e.tableSelection.cellRegion && e.tableSelection.axis == tableColumns && e.applyTableSelection("c") {
+			!e.tableSelection.cellRegion && e.tableSelection.axis == tableColumns && e.applyTableSelection(operatorChange) {
 			e.invalidate()
 			return true
 		}
 		// Structural table selections are owned by the UI host. The text engine
 		// can only yank/delete their source range, which loses row/cell shape and
 		// leaves later table-register paste without a structural destination.
-		if (text == "d" || text == "y") && e.tableSelection != nil && e.tableBridge == nil &&
-			(mode == helix.ModeVisual || mode == helix.ModeBlockVisual) && e.applyTableSelection(text) {
+		if op, ok := editOperatorOf(text); ok && (op == operatorDelete || op == operatorYank) && e.tableSelection != nil && e.tableBridge == nil &&
+			(mode == helix.ModeVisual || mode == helix.ModeBlockVisual) && e.applyTableSelection(op) {
 			e.modalSetMode(helix.ModeNormal)
 			e.vimController().SetLinewise(false)
 			e.setSessionInclusive(false)
@@ -169,7 +168,7 @@ func (e *Editor) modalText(text string) bool {
 	return true
 }
 
-func (e *Editor) applyVimLinewiseOperator(operator string) bool {
+func (e *Editor) applyVimLinewiseOperator(operator editOperator) bool {
 	selection := e.Session.Selection()
 	first, _ := e.sourceLineRange(min(selection.Anchor, selection.Head))
 	last, _ := e.sourceLineRange(max(selection.Anchor, selection.Head))
@@ -187,7 +186,7 @@ func (e *Editor) applyVimLinewiseOperator(operator string) bool {
 	e.setVimTextRegister(register, true)
 	e.vimController().SetLinewise(false)
 	e.setSessionSelectionMode(false, false)
-	if operator == "y" {
+	if operator == operatorYank {
 		e.setSessionSelection(first, registerEnd)
 		e.Copy()
 		e.startVimYankFlash([]Range{{Start: first, End: registerEnd}})
@@ -199,7 +198,7 @@ func (e *Editor) applyVimLinewiseOperator(operator string) bool {
 	e.replace(deleteStart, deleteEnd, "")
 	e.commit(deleteStart, deleteStart)
 	e.modalSetMode(helix.ModeNormal)
-	if operator == "c" {
+	if operator == operatorChange {
 		e.modalSetMode(helix.ModeInsert)
 	}
 	return true
@@ -434,14 +433,14 @@ func (e *Editor) dispatchTextVimIntent(key string, intent textengine.Intent) {
 	if e.Keymap() == "vim" && key == "y" && intent.Name == "vim.collapse-selection" {
 		if a, z, ok := e.vimVirtualImageLineRange(); ok {
 			e.vimController().SetLinewise(true)
-			e.modalApply("y", a, z)
+			e.modalApply(operatorYank, a, z)
 			return
 		}
 	}
 	if e.Keymap() == "vim" && key == "x" && intent.Name == "vim.delete-range" {
 		if a, z, ok := e.vimVirtualImageLineRange(); ok {
 			e.vimController().SetLinewise(true)
-			e.modalApply("d", a, z)
+			e.modalApply(operatorDelete, a, z)
 			return
 		}
 	}
@@ -662,12 +661,11 @@ func (e *Editor) dispatchVimWordIntent(key string, intent textengine.Intent, vis
 		e.nativeSetCaret(at, visual)
 		return true
 	}
-	operator := ""
+	operator := operatorDelete
 	switch intent.Name {
 	case "vim.delete-range":
-		operator = "d"
 	case "vim.change-range":
-		operator = "c"
+		operator = operatorChange
 	default:
 		return false
 	}
@@ -811,19 +809,23 @@ func (e *Editor) DispatchVimIntent(intent helix.Intent) {
 	case helix.IntentDeleteCharacter:
 		if a, z, ok := e.vimVirtualImageLineRange(); ok {
 			e.vimController().SetLinewise(true)
-			e.modalApply("d", a, z)
+			e.modalApply(operatorDelete, a, z)
 		} else if a, z, ok := e.nativeSubstituteRange(intent.Count, intent.Before); ok {
 			e.vimController().SetLinewise(false)
-			e.modalApply("d", a, z)
+			e.modalApply(operatorDelete, a, z)
 		}
 		return
 	case helix.IntentDeleteLineRemainder:
+		op, ok := editOperatorOf(intent.Operator)
+		if !ok {
+			return
+		}
 		if a, z, ok := e.vimVirtualImageLineRange(); ok {
 			e.vimController().SetLinewise(true)
-			e.modalApply(intent.Operator, a, z)
+			e.modalApply(op, a, z)
 		} else if a, z, ok := e.nativeLineRemainder(); ok {
 			e.vimController().SetLinewise(false)
-			e.modalApply(intent.Operator, a, z)
+			e.modalApply(op, a, z)
 		}
 		return
 	}
@@ -845,10 +847,14 @@ func (e *Editor) DispatchVimIntent(intent helix.Intent) {
 			e.promoteVisualTextToCellRegion()
 		}
 		if intent.Kind == helix.IntentOperator {
+			op, ok := editOperatorOf(intent.Operator)
+			if !ok {
+				return
+			}
 			if intent.Linewise {
 				e.vimController().SetLinewise(true)
 			}
-			e.modalApply(intent.Operator, start, e.Caret())
+			e.modalApply(op, start, e.Caret())
 		} else if e.Keymap() == "helix" && !extend {
 			e.setSessionAnchor(start)
 		}
@@ -965,9 +971,13 @@ func (e *Editor) applyVimMotion(intent helix.Intent, iteration int, extend bool)
 }
 
 func (e *Editor) applyModalOperator(intent helix.Intent) {
+	op, ok := editOperatorOf(intent.Operator)
+	if !ok {
+		return
+	}
 	if intent.Linewise {
 		if a, z, ok := e.vimVirtualImageLineRange(); ok {
-			e.modalApply(intent.Operator, a, z)
+			e.modalApply(op, a, z)
 			return
 		}
 		buffer, err := textengine.NewBuffer(e.Source())
@@ -975,7 +985,7 @@ func (e *Editor) applyModalOperator(intent helix.Intent) {
 			return
 		}
 		range_ := textvim.LinewiseOperatorRange(buffer.View(), textengine.Offset(e.Caret()), intent.Count, intent.Operator)
-		e.modalApply(intent.Operator, int(range_.From), int(range_.To))
+		e.modalApply(op, int(range_.From), int(range_.To))
 		return
 	}
 	if e.vimController().Mode() == helix.ModeBlockVisual && e.block != nil {
@@ -985,7 +995,7 @@ func (e *Editor) applyModalOperator(intent helix.Intent) {
 			rows = append(rows, e.Source()[r.Start:r.End])
 		}
 		e.setVimBlockRegister(rows)
-		if intent.Operator == "y" {
+		if op == operatorYank {
 			e.Copy()
 			e.startVimYankFlash(ranges)
 			e.modalSetMode(helix.ModeNormal)
@@ -994,7 +1004,7 @@ func (e *Editor) applyModalOperator(intent helix.Intent) {
 			return
 		}
 		at := e.Caret()
-		if intent.Operator == "c" {
+		if op == operatorChange {
 			e.begin(stepEdit)
 			points := make([]int, 0, len(ranges))
 			shift := 0
@@ -1016,15 +1026,15 @@ func (e *Editor) applyModalOperator(intent helix.Intent) {
 		}
 		e.block = nil
 		e.setSessionSelection(at, at)
-		if intent.Operator == "c" {
+		if op == operatorChange {
 			e.modalSetMode(helix.ModeInsert)
 		} else {
 			e.modalSetMode(helix.ModeNormal)
 		}
 		return
 	}
-	if e.tableSelection != nil && e.tableBridge == nil && e.applyTableSelection(intent.Operator) {
-		if intent.Operator != "c" {
+	if e.tableSelection != nil && e.tableBridge == nil && e.applyTableSelection(op) {
+		if op != operatorChange {
 			e.modalSetMode(helix.ModeNormal)
 		}
 		return
@@ -1035,8 +1045,8 @@ func (e *Editor) applyModalOperator(intent helix.Intent) {
 		if a == z {
 			z = e.step(z, 1, false)
 		}
-		e.modalApply(intent.Operator, a, z)
-		if intent.Operator != "c" {
+		e.modalApply(op, a, z)
+		if op != operatorChange {
 			e.modalSetMode(helix.ModeNormal)
 		}
 	}

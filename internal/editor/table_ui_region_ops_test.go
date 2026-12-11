@@ -155,7 +155,7 @@ func TestFullHeightCellRegionKeepsColumnInsertRegisterSemantics(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	h.e.selectTableCellRegion(table, 0, 1, 2, 1)
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("delete full-height column region failed")
 	}
 	reg := h.e.modal.registerTable
@@ -190,7 +190,7 @@ func TestFullBodyRowCellRegionKeepsStructuralPutSemantics(t *testing.T) {
 			if h.e.tableSelection.axis != tableRows {
 				t.Fatalf("full row shape axis=%d, want rows", h.e.tableSelection.axis)
 			}
-			if !h.e.applyTableSelection("d") {
+			if !h.e.applyTableSelection(operatorDelete) {
 				t.Fatal("delete selected row failed")
 			}
 			reg := h.e.modal.registerTable

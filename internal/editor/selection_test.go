@@ -29,7 +29,7 @@ func TestTableStructuralRowDelete(t *testing.T) {
 	if got := h.e.SelectedText(); !strings.Contains(got, "1") || strings.Contains(got, "3") {
 		t.Fatalf("selected row = %q", got)
 	}
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("row delete was not applied")
 	}
 	if strings.Contains(h.e.Source(), "| 1 | 2 |") || !strings.Contains(h.e.Source(), "| 3 | 4 |") {
@@ -51,7 +51,7 @@ func TestTableStructuralColumnDelete(t *testing.T) {
 		t.Fatal("table did not parse")
 	}
 	h.e.selectTableAxis(table, tableColumns, 1, 1, false)
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("column delete was not applied")
 	}
 	if strings.Contains(h.e.Source(), "| b |") || strings.Contains(h.e.Source(), "| 2 |") {
@@ -78,7 +78,7 @@ func TestTableStructuralFirstColumnDeleteShiftsHeaderAndCells(t *testing.T) {
 		t.Fatal("table did not parse")
 	}
 	h.e.selectTableAxis(table, tableColumns, 0, 0, false)
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("first-column delete was not applied")
 	}
 	const want = "| B | C |\n| :-: | --: |\n| 2 | 3 |\n| 5 | 6 |"
@@ -96,7 +96,7 @@ func TestTableStructuralLoneColumnDeleteRemovesTheTable(t *testing.T) {
 	h.e.layoutIfNeeded()
 	table := documentTestTable(t, h.e)
 	h.e.selectTableAxis(table, tableColumns, 0, 0, false)
-	if !h.e.applyTableSelection("d") {
+	if !h.e.applyTableSelection(operatorDelete) {
 		t.Fatal("lone-column delete was not applied")
 	}
 	const want = "before\n\n\nafter"
@@ -184,7 +184,7 @@ func TestTableStructuralAllRowsDeleteRemovesTheTable(t *testing.T) {
 			h.e.layoutIfNeeded()
 			table := documentTestTable(t, h.e)
 			h.e.selectTableAxis(table, tableRows, 0, len(table.tab.rows)-1, false)
-			if !h.e.applyTableSelection("d") {
+			if !h.e.applyTableSelection(operatorDelete) {
 				t.Fatal("all-row delete was rejected")
 			}
 			if got := h.e.Source(); got != "" {
@@ -309,7 +309,7 @@ func TestColumnChangeReplicatesInsertAndBackspace(t *testing.T) {
 		}
 	}
 	h.e.selectTableAxis(table, tableColumns, 1, 1, false)
-	if !h.e.applyTableSelection("c") {
+	if !h.e.applyTableSelection(operatorChange) {
 		t.Fatal("column change was not applied")
 	}
 	h.typ("x")
@@ -1462,7 +1462,7 @@ func TestTableSelectionOwnsRangeAndRestoresOnUndo(t *testing.T) {
 	if got := h.e.SelectionRange(); got.Start != wantStart || got.End != wantEnd {
 		t.Fatalf("range follows dormant text: %+v", got)
 	}
-	if !h.e.applyTableSelection("d") || !h.e.Undo() {
+	if !h.e.applyTableSelection(operatorDelete) || !h.e.Undo() {
 		t.Fatal("delete/undo failed")
 	}
 	h.e.layoutIfNeeded()
