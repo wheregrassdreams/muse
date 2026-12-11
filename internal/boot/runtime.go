@@ -58,10 +58,26 @@ type Runtime struct {
 // NewRuntime constructs the process-wide application capabilities. The
 // destructive trash operation is supplied by the selected desktop platform;
 // the rest of the feature ports are platform adapters owned by this package.
-func NewRuntime(trashItem func(string) error) (*Runtime, error) {
-	cacheRoot, err := platform.CacheRoot()
-	if err != nil {
-		return nil, err
+// RuntimeOptions selects the process-scoped paths and platform callbacks the
+// composition root normally reads from the environment. Zero values keep the
+// shipped desktop defaults.
+type RuntimeOptions struct {
+	CacheRoot          string
+	ConfigRoot         string
+	WorkspaceStorePath string
+	OpenExternal       func(string) error
+	TrashItem          func(string) error
+}
+
+// NewRuntimeWithOptions constructs the desktop runtime with explicit options.
+func NewRuntimeWithOptions(opts RuntimeOptions) (*Runtime, error) {
+	cacheRoot := opts.CacheRoot
+	if cacheRoot == "" {
+		var err error
+		cacheRoot, err = platform.CacheRoot()
+		if err != nil {
+			return nil, err
+		}
 	}
 	searchStore, err := platform.NewVaultSearchStore(cacheRoot)
 	if err != nil {
@@ -86,17 +102,28 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 	imageLocalFiles := platform.NewLocalImageFiles()
 	temporaryImageStore := platform.NewTemporaryImageStore()
 	configuration := platform.NewConfigStore()
+	if opts.ConfigRoot != "" {
+		configuration = platform.NewConfigStoreAt(opts.ConfigRoot)
+	}
 	documents := platform.NewDocumentStore(filepath.Join(configuration.Root(), "recovery"))
 	documentExportWriter := platform.NewExportWriter()
 	documentMetadata := platform.NewFileMetadataReader()
 	workspaceEvents := events.New[workspace.WorkspaceRestored]()
 	documentEvents := events.New[document.DocumentSaved]()
 	searchWorker := platform.NewVaultSearchReconciler(searchStore, newVaultIndex)
+	openExternal := opts.OpenExternal
+	if openExternal == nil {
+		openExternal = platform.OpenExternal
+	}
+	workspaceStorePath := opts.WorkspaceStorePath
+	if workspaceStorePath == "" {
+		workspaceStorePath = platform.DefaultWorkspaceStorePath()
+	}
 	return &Runtime{
 		Configuration:             configuration,
 		AssistantSettingsLocation: configuration.AssistantSettingsLocation(),
-		OpenExternal:              platform.OpenExternal,
-		Workspace:                 platform.NewWorkspaceStore(platform.DefaultWorkspaceStorePath()),
+		OpenExternal:              openExternal,
+		Workspace:                 platform.NewWorkspaceStore(workspaceStorePath),
 		WorkspaceEvents:           workspaceEvents,
 		Documents:                 documents,
 		DocumentExportWriter:      documentExportWriter,
@@ -116,7 +143,7 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 			}
 			return vaultfilecatalog.New(source), nil
 		},
-		FileOperations:    vaultfilecatalog.NewFileOperations(platform.NewVaultFileSystem(trashItem)),
+		FileOperations:    vaultfilecatalog.NewFileOperations(platform.NewVaultFileSystem(opts.TrashItem)),
 		RecentItems:       workspace.NewRecentItems(platform.NewRecentStore(platform.DefaultRecentStorePath())),
 		NavIcons:          navIcons,
 		Places:            places,
@@ -127,6 +154,12 @@ func NewRuntime(trashItem func(string) error) (*Runtime, error) {
 		NewWatcher:        newVaultWatcher,
 		vaultSearchWorker: searchWorker,
 	}, nil
+}
+
+// NewRuntime keeps the desktop constructor: the shipped trash callback plus
+// environment-derived paths.
+func NewRuntime(trashItem func(string) error) (*Runtime, error) {
+	return NewRuntimeWithOptions(RuntimeOptions{TrashItem: trashItem})
 }
 
 // newVaultWatcher returns an untyped nil interface when the watch cannot be

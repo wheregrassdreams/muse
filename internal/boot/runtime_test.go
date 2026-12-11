@@ -42,3 +42,24 @@ func TestRuntimeInjectsConfigurationRepositoryAndLocation(t *testing.T) {
 		t.Fatalf("assistant settings location = %q, want %q", got, want)
 	}
 }
+
+func TestRuntimeOptionsOverridePathsAndCallbacks(t *testing.T) {
+	cacheRoot := t.TempDir()
+	configRoot := t.TempDir()
+	workspacePath := filepath.Join(t.TempDir(), "workspace.json")
+	called := false
+	runtime, err := NewRuntimeWithOptions(RuntimeOptions{
+		CacheRoot: cacheRoot, ConfigRoot: configRoot, WorkspaceStorePath: workspacePath,
+		OpenExternal: func(string) error { called = true; return nil },
+		TrashItem:    func(string) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := runtime.AssistantSettingsLocation, filepath.Join(configRoot, "ai.json"); got != want {
+		t.Fatalf("assistant settings location = %q, want %q", got, want)
+	}
+	if err := runtime.OpenExternal("https://example.test"); err != nil || !called {
+		t.Fatalf("OpenExternal called=%v err=%v", called, err)
+	}
+}
