@@ -96,8 +96,9 @@ type commandSpec struct {
 - [x] P8.1 keymap 后端接口：`modalKeymap` + `engineKeymap`/`hostKeymap`，删 30 处字符串分支（`d461a252`）
 - [x] P8.2a 表格菜单与原生命令表驱动：`tableCommandSpecs` 同时供菜单与执行；`nativeCommands` 映射；删死掉的 Cmd+Enter 分支（`817966b2`）
 - [x] P8.2b 对象选区：`selectedObject *objectSelection` 取代 `bool + int`（`18f8494a`）
-- [ ] P8.2c 编辑器命令注册表：`commandID`/`command`/`commandSpec` + `Execute`；先接格式/段落/表格菜单与快捷键，再接 vim intent
-- [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；表格 7 状态的重复字段（first/last/anchor/active/activeRow）仍待派生
+- [~] P8.2c 编辑器命令注册表：`commandID`/`commandSpec`/`Execute` 已落（`87d19d7b`）；格式与段落菜单由 spec 生成（`8ff5033b`）、原生命令表接入（`87d19d7b`）；标题命令带 level、shell 菜单与 vim intent 仍待接
+- [x] P8.2d 表格目标重置收成一个 `clearTableTargets()`（`48f095e1`）
+- [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；`selectedObject` 已收成可空类型（`18f8494a`）；表格 7 状态的重复字段（first/last/anchor/active/activeRow）仍待派生
 - [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；完整 `Doc`（缓存 span/ragged）待做
 - [ ] P8.5 表格 Sel/Cmd：入口归一、删 3 个旁路
 - [ ] P8.6 vim intent → command；删 `switch intent.Name` 的重复体
