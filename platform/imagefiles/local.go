@@ -1,5 +1,5 @@
 // Package imagefiles implements the markdown image module's local file port.
-package platform
+package imagefiles
 
 import (
 	"io/fs"
