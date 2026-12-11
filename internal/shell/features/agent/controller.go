@@ -20,7 +20,7 @@ import (
 // assistant panel. Tool execution, provider protocols, and session lifecycle
 // stay in application/agent.
 type Session interface {
-	Snapshot() applicationagent.Snapshot
+	Snapshot() applicationagent.AgentSnapshot
 	SetSettings(config.AssistantSettings)
 	SetClient(applicationagent.StreamClient) error
 	Send(string) error

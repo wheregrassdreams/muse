@@ -14,7 +14,7 @@ import (
 	"github.com/wheregrassdreams/tarn/config"
 )
 
-type Snapshot struct {
+type AgentSnapshot struct {
 	Revision   uint64
 	Messages   []Message
 	Busy       bool
@@ -111,13 +111,13 @@ func NewSession(settings config.AssistantSettings, client StreamClient, capabili
 	return s
 }
 
-func (s *Session) Snapshot() Snapshot {
+func (s *Session) Snapshot() AgentSnapshot {
 	if s == nil {
-		return Snapshot{}
+		return AgentSnapshot{}
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return Snapshot{Revision: s.revision, Messages: append([]Message(nil), s.messages...), Busy: s.busy, Phase: s.phase, Error: s.lastError, Permission: s.permission}
+	return AgentSnapshot{Revision: s.revision, Messages: append([]Message(nil), s.messages...), Busy: s.busy, Phase: s.phase, Error: s.lastError, Permission: s.permission}
 }
 
 // Permission returns the current conversation-scoped tool permission.
