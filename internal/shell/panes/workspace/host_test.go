@@ -18,7 +18,7 @@ func (*testContent) Close()               {}
 func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	var requests []PaneRequest
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Windows: manager,
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			requests = append(requests, request)
@@ -58,7 +58,7 @@ func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 func TestHostRestoreUsesApplicationDefaultTabPlan(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	var requests []PaneRequest
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Windows: manager,
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			requests = append(requests, request)
@@ -79,7 +79,7 @@ func TestHostRestoreUsesApplicationDefaultTabPlan(t *testing.T) {
 func TestHostOpenPaneReplacesLiveSurfaceInSameSlot(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	opened := 0
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Windows: manager,
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			opened++
@@ -102,7 +102,7 @@ func TestHostOpenPaneReplacesLiveSurfaceInSameSlot(t *testing.T) {
 
 func TestHostRegisterReplaceReleaseAndFocusPaneSlots(t *testing.T) {
 	manager := hosting.NewManager(nil)
-	host := NewHost(Ports{Windows: manager})
+	host := NewController(Ports{Windows: manager})
 	firstContent, secondContent := &testContent{}, &testContent{}
 	first, err := manager.Open(firstContent, hosting.Placement{Host: MainHost, Pane: "editor", Layer: hosting.PaneContent})
 	if err != nil {
@@ -140,7 +140,7 @@ func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := NewHost(Ports{Windows: manager})
+	host := NewController(Ports{Windows: manager})
 	host.RegisterPane("editor", handle)
 	state := domain.State{Version: 1, ActiveTab: "main", Tabs: []domain.Tab{{
 		ID: "main", ActivePaneID: "editor",
@@ -167,7 +167,7 @@ func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := NewHost(Ports{Windows: manager})
+	host := NewController(Ports{Windows: manager})
 	host.RegisterPane(domain.DefaultPaneID, handle)
 	tester := ui.NewTester(func(c *ui.Context) {
 		host.Render(c, domain.State{Version: 1}, nil)
@@ -184,7 +184,7 @@ func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 func TestHostActivateRestorePlanKeepsOtherTabsAlive(t *testing.T) {
 	manager := hosting.NewManager(nil)
 	var requests []PaneRequest
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Windows: manager,
 		OpenPane: func(request PaneRequest) (hosting.Handle, error) {
 			requests = append(requests, request)

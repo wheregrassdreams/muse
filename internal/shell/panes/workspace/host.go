@@ -42,26 +42,26 @@ type Ports struct {
 	Host     hosting.HostID
 }
 
-// Host owns the MyGo split projection and the handles occupying workspace
+// Controller owns the MyGo split projection and the handles occupying workspace
 // pane slots. Durable workspace policy remains with application/workspace.
-type Host struct {
+type Controller struct {
 	ports       Ports
 	presenter   *presenter
 	paneHandles map[domain.PaneID]hosting.Handle
 }
 
-func NewHost(ports Ports) *Host {
+func NewController(ports Ports) *Controller {
 	if ports.Host == "" {
 		ports.Host = MainHost
 	}
-	return &Host{
+	return &Controller{
 		ports: ports, presenter: newPresenter(), paneHandles: make(map[domain.PaneID]hosting.Handle),
 	}
 }
 
 // Render projects the active tab's split tree and emits typed UI intents. The
 // root routes focus and split-ratio actions to application/workspace.
-func (h *Host) Render(c *ui.Context, state domain.State, dispatch func(Action)) {
+func (h *Controller) Render(c *ui.Context, state domain.State, dispatch func(Action)) {
 	if h == nil || h.presenter == nil || h.ports.Windows == nil {
 		return
 	}
@@ -83,7 +83,7 @@ func (h *Host) Render(c *ui.Context, state domain.State, dispatch func(Action)) 
 // RenderSession owns the transient application-session updates produced by
 // workspace focus and split gestures, then reports the resulting snapshot to
 // the workbench composition root.
-func (h *Host) RenderSession(
+func (h *Controller) RenderSession(
 	c *ui.Context,
 	session *domain.Session,
 	state domain.State,
@@ -111,7 +111,7 @@ func (h *Host) RenderSession(
 
 // FocusedPane returns the window host's pane focus, falling back to the
 // application-selected pane when no hosted pane has received focus yet.
-func (h *Host) FocusedPane(fallback domain.PaneID) domain.PaneID {
+func (h *Controller) FocusedPane(fallback domain.PaneID) domain.PaneID {
 	if h != nil && h.ports.Windows != nil {
 		if pane, ok := h.ports.Windows.FocusedPane(h.ports.Host); ok && pane != "" {
 			return domain.PaneID(pane)
@@ -123,7 +123,7 @@ func (h *Host) FocusedPane(fallback domain.PaneID) domain.PaneID {
 // OpenRestorePlan replaces current pane slots with the active tab's documents
 // from an application-produced restore plan. It is the fresh-workspace entry
 // point (startup and vault switches): every previous surface is closed first.
-func (h *Host) OpenRestorePlan(plan domain.RestorePlan) error {
+func (h *Controller) OpenRestorePlan(plan domain.RestorePlan) error {
 	return h.openRestorePlan(plan, false)
 }
 
@@ -132,11 +132,11 @@ func (h *Host) OpenRestorePlan(plan domain.RestorePlan) error {
 // keeps its live content, buffer and persistence workflow; only panes that do
 // not exist yet are created. Activating a tab therefore never decides whether
 // a pane's work is saved.
-func (h *Host) ActivateRestorePlan(plan domain.RestorePlan) error {
+func (h *Controller) ActivateRestorePlan(plan domain.RestorePlan) error {
 	return h.openRestorePlan(plan, true)
 }
 
-func (h *Host) openRestorePlan(plan domain.RestorePlan, retain bool) error {
+func (h *Controller) openRestorePlan(plan domain.RestorePlan, retain bool) error {
 	if h == nil {
 		return errors.New("workspaceui: host is unavailable")
 	}
@@ -196,7 +196,7 @@ func (h *Host) openRestorePlan(plan domain.RestorePlan, retain bool) error {
 // OpenPane replaces the live surface for one existing workspace pane. The
 // caller supplies the descriptor selected by application/workspace; this host
 // only delegates content creation and maintains the generic handle slot.
-func (h *Host) OpenPane(request PaneRequest) (hosting.Handle, error) {
+func (h *Controller) OpenPane(request PaneRequest) (hosting.Handle, error) {
 	if h == nil {
 		return hosting.Handle{}, errors.New("workspaceui: host is unavailable")
 	}
@@ -219,7 +219,7 @@ func (h *Host) OpenPane(request PaneRequest) (hosting.Handle, error) {
 
 // RegisterPane tracks a newly created or replaced content slot. When a slot
 // already contains a different handle, the old surface is closed first.
-func (h *Host) RegisterPane(pane domain.PaneID, handle hosting.Handle) {
+func (h *Controller) RegisterPane(pane domain.PaneID, handle hosting.Handle) {
 	if h == nil || pane == "" || handle.IsZero() {
 		return
 	}
@@ -234,7 +234,7 @@ func (h *Host) RegisterPane(pane domain.PaneID, handle hosting.Handle) {
 
 // ReleasePane forgets a slot whose surface was closed by the root or window
 // manager. It does not close the handle a second time.
-func (h *Host) ReleasePane(pane domain.PaneID) {
+func (h *Controller) ReleasePane(pane domain.PaneID) {
 	if h == nil {
 		return
 	}
@@ -243,7 +243,7 @@ func (h *Host) ReleasePane(pane domain.PaneID) {
 
 // ClosePaneSlot closes and forgets one pane surface. Closing a pane in the
 // durable tab/split model remains an application/workspace transition.
-func (h *Host) ClosePaneSlot(pane domain.PaneID) error {
+func (h *Controller) ClosePaneSlot(pane domain.PaneID) error {
 	if h == nil {
 		return nil
 	}
@@ -255,7 +255,7 @@ func (h *Host) ClosePaneSlot(pane domain.PaneID) error {
 	return h.ports.Windows.Close(handle)
 }
 
-func (h *Host) PaneHandle(pane domain.PaneID) hosting.Handle {
+func (h *Controller) PaneHandle(pane domain.PaneID) hosting.Handle {
 	if h == nil {
 		return hosting.Handle{}
 	}
@@ -264,7 +264,7 @@ func (h *Host) PaneHandle(pane domain.PaneID) hosting.Handle {
 
 // ClosePaneSlots closes every content surface currently registered to this
 // workspace host and clears the slot map.
-func (h *Host) ClosePaneSlots() {
+func (h *Controller) ClosePaneSlots() {
 	if h == nil {
 		return
 	}

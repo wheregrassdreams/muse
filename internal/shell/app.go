@@ -645,7 +645,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 	if restoredRoot := plan.State.VaultPath; restoredRoot != "" {
 		a.root = restoredRoot
 	}
-	a.workspace.host = workspaceui.NewHost(workspaceui.Ports{
+	a.workspace.host = workspaceui.NewController(workspaceui.Ports{
 		Windows: a.windowing.windows, Host: workspaceui.MainHost, OpenPane: a.openWorkspacePane,
 	})
 	a.workspace.lifecycle = shellui.NewWorkspaceLifecycle(shellui.WorkspaceLifecyclePorts{
@@ -3037,7 +3037,7 @@ type workspaceState struct {
 	vaultSnapshot applicationvault.Snapshot
 	session       *workspace.Session
 	windowService *applicationwindow.Service
-	host          *workspaceui.Host
+	host          *workspaceui.Controller
 	workbench     *shellui.WorkbenchHost
 	lifecycle     *shellui.WorkspaceLifecycle
 	state         workspace.State
