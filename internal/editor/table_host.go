@@ -147,6 +147,28 @@ func documentViewForTable(e *Editor, t *leaf) tablemodel.DocumentView {
 	return view
 }
 
+// tablePlanHost captures a table transaction instead of applying it. Mixed
+// document selections need the controller's structural planning, but all parts
+// must land in one editor transaction and one undo step.
+type tablePlanHost struct {
+	view      tablemodel.DocumentView
+	selection editormodel.Selection
+	applied   editormodel.Transaction
+	ok        bool
+}
+
+func (h *tablePlanHost) TableView(int) (tablemodel.DocumentView, bool) {
+	return h.view, true
+}
+func (h *tablePlanHost) DocumentSource() string { return h.view.Source }
+func (h *tablePlanHost) TextSelection() editormodel.Selection {
+	return h.selection
+}
+func (h *tablePlanHost) Apply(tx editormodel.Transaction) error {
+	h.applied, h.ok = tx, true
+	return nil
+}
+
 // editorTableUIHost is the narrow presentation port implemented by the
 // editor composition layer. It exposes value snapshots and typed table
 // actions, never the Editor or its parser leaves, to the table UI package.

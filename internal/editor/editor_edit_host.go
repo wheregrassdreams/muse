@@ -390,58 +390,13 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			if s.firstIndex() < 0 || s.lastIndex() >= t.tab.cols() || t.tab.cols() <= s.lastIndex()-s.firstIndex()+1 {
 				return false
 			}
-			var b strings.Builder
-			for li, ln := range lines {
-				if li > 0 {
-					b.WriteByte('\n')
-				}
-				pipes := splitRow(e.Source(), ln)
-				if len(pipes) < 2 {
-					b.WriteString(e.Source()[ln[0]:ln[1]])
-					continue
-				}
-				b.WriteString(e.Source()[ln[0] : pipes[0]+1])
-				written := 0
-				for c := 0; c < t.tab.cols(); c++ {
-					if c >= s.firstIndex() && c <= s.lastIndex() {
-						continue
-					}
-					if written > 0 {
-						b.WriteString(" |")
-					}
-					value := ""
-					if li == 1 {
-						value = " --- "
-						switch alignAt(t.tab.align, c) {
-						case syntax.IncrementalAlignLeft:
-							value = " :-- "
-						case syntax.IncrementalAlignCenter:
-							value = " :-: "
-						case syntax.IncrementalAlignRight:
-							value = " --: "
-						}
-					} else {
-						row := 0
-						if li > 1 {
-							row = li - 1
-						}
-						if row < len(t.tab.rows) && c < len(t.tab.rows[row]) {
-							cell := t.tab.rows[row][c]
-							value = e.Source()[cell.start:cell.end]
-						}
-					}
-					b.WriteByte(' ')
-					b.WriteString(value)
-					written++
-				}
-				if written > 0 {
-					b.WriteString(" |")
-				}
-				if pipes[len(pipes)-1]+1 < ln[1] {
-					b.WriteString(e.Source()[pipes[len(pipes)-1]+1 : ln[1]])
-				}
+			host := &tablePlanHost{view: documentViewForTable(e, t), selection: e.Session.Selection()}
+			if _, _, err := e.tableController.DeleteColumns(host, t.lineStart, s.firstIndex(), s.lastIndex(), false); err != nil || !host.ok {
+				return false
 			}
-			edits = append(edits, sourceEdit{from: lines[0][0], to: lines[len(lines)-1][1], text: b.String()})
+			for _, edit := range host.applied.Edits {
+				edits = append(edits, sourceEdit{from: edit.Range.Start, to: edit.Range.End, text: edit.Text})
+			}
 			continue
 		}
 		if s.axis != tableCells || left == 0 && right == t.tab.cols()-1 || top == 0 && bottom == len(t.tab.rows)-1 {
