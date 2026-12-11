@@ -20,6 +20,7 @@ import (
 	blockcopy "github.com/wheregrassdreams/tarn/internal/copy"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
 	"github.com/wheregrassdreams/tarn/internal/editor/feedback"
+	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	render "github.com/wheregrassdreams/tarn/internal/editor/render"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dragdrop"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -1618,23 +1619,10 @@ func (e *Editor) menu(m *ui.Menu) {
 		}
 		return
 	}
-	// The clipboard group is generated from the same specs the shortcuts and
-	// native edit menu use, so labels, accelerators and enablement cannot drift.
-	for _, id := range editCommands {
-		spec, ok := commandSpecFor(id)
-		if !ok || spec.label == nil {
-			continue
-		}
-		item := m.Item(spec.label())
-		if spec.hasShortcut {
-			item = item.Shortcut(spec.mods, spec.key)
-		}
-		if !e.commandEnabled(id) {
-			item = item.Disabled(true)
-		}
-		if item.Chosen() {
-			e.Execute(id)
-		}
+	// The clipboard group comes from the shared menu model: the same rows,
+	// labels, accelerators and enablement feed the platform menu.
+	for _, item := range editormenu.Clipboard() {
+		e.menuCommand(m, item)
 	}
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
@@ -1679,49 +1667,45 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	m.Submenu(i18n.EditorParagraphMenu(), func(m *ui.Menu) {
 		lv := e.headingLevel()
-		headings := []string{i18n.ParagraphHeading1(), i18n.ParagraphHeading2(), i18n.ParagraphHeading3(), i18n.ParagraphHeading4(), i18n.ParagraphHeading5(), i18n.ParagraphHeading6()}
-		for i := 1; i <= 6; i++ {
-			if m.Item(headings[i-1]).Shortcut(ui.Cmd, ui.Key0+ui.Key(i)).Checked(lv == i).Chosen() {
-				e.execute(command{id: commandHeading, level: i})
+		for _, item := range editormenu.Paragraph() {
+			if item.Separator {
+				m.Separator()
+				continue
 			}
-		}
-		if m.Item(i18n.ParagraphBody()).Shortcut(ui.Cmd, ui.Key0).Checked(lv == 0).Chosen() {
-			e.execute(command{id: commandHeading, level: 0})
-		}
-		for _, group := range paragraphGroups {
-			m.Separator()
-			for _, id := range group {
-				spec, ok := commandSpecFor(id)
-				if !ok || spec.label == nil {
-					continue
-				}
-				item := m.Item(spec.label())
-				if spec.hasShortcut {
-					item = item.Shortcut(spec.mods, spec.key)
-				}
-				if item.Chosen() {
-					e.Execute(spec.id)
-				}
+			mi := m.Item(item.Label())
+			if item.HasShortcut {
+				mi = mi.Shortcut(item.Mods, item.Key)
+			}
+			if item.ID == editormenu.Body || strings.HasPrefix(string(item.ID), "paragraph.heading-") {
+				mi = mi.Shortcut(ui.Cmd, ui.Key0+ui.Key(item.Level)).Checked(lv == item.Level)
+			}
+			if mi.Chosen() {
+				e.RunCommand(item.ID, item.Level)
 			}
 		}
 	})
 	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {
-		for _, id := range formatCommands {
-			spec, ok := commandSpecFor(id)
-			if !ok || spec.label == nil {
-				continue
-			}
-			item := m.Item(spec.label())
-			if spec.hasShortcut {
-				item = item.Shortcut(spec.mods, spec.key)
-			}
-			if item.Chosen() {
-				e.Execute(spec.id)
-			}
+		for _, item := range editormenu.Format() {
+			e.menuCommand(m, item)
 		}
 	})
 	m.Separator()
 	if m.Item(i18n.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
 		e.SelectAll()
+	}
+}
+
+// menuCommand renders one shared menu row and runs it through the single
+// command entry point.
+func (e *Editor) menuCommand(m *ui.Menu, item editormenu.Item) {
+	mi := m.Item(item.Label())
+	if item.HasShortcut {
+		mi = mi.Shortcut(item.Mods, item.Key)
+	}
+	if !e.CommandEnabled(item.ID) {
+		mi = mi.Disabled(true)
+	}
+	if mi.Chosen() {
+		e.RunCommand(item.ID, item.Level)
 	}
 }

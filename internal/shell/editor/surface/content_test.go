@@ -2,6 +2,7 @@ package noteeditor
 
 import (
 	"errors"
+	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,8 @@ var (
 	_ SystemEditCommands       = (*testSurface)(nil)
 	_ interface{ Undo() bool } = (*testSurface)(nil)
 )
+
+func (s *testSurface) RunCommand(editormenu.ID, int) bool { return false }
 
 func (s *testSurface) Render(*ui.Context) {}
 func (s *testSurface) Close()             { s.closed = true }

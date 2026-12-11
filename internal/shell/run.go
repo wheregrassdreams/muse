@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	documentsave "github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
+	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
@@ -229,34 +230,22 @@ func (a *App) installNativeMenu(window *mygo.Window) {
 			}
 		}
 	}
-	paragraph := make([]*mygo.MenuItem, 0, 17)
-	for level, label := range []string{i18n.ParagraphHeading1(), i18n.ParagraphHeading2(), i18n.ParagraphHeading3(), i18n.ParagraphHeading4(), i18n.ParagraphHeading5(), i18n.ParagraphHeading6()} {
-		level := level + 1
-		paragraph = append(paragraph, &mygo.MenuItem{Label: label, Click: click(edit(func(f noteeditor.FormattingCommands) { f.SetHeading(level) }))})
+	menuItems := func(items []editormenu.Item) []*mygo.MenuItem {
+		out := make([]*mygo.MenuItem, 0, len(items))
+		for _, item := range items {
+			if item.Separator {
+				out = append(out, mygo.Separator())
+				continue
+			}
+			item := item
+			out = append(out, &mygo.MenuItem{Label: item.Label(), Click: click(edit(func(f noteeditor.FormattingCommands) {
+				f.RunCommand(item.ID, item.Level)
+			}))})
+		}
+		return out
 	}
-	paragraph = append(paragraph,
-		&mygo.MenuItem{Label: i18n.ParagraphBody(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.SetHeading(0) }))},
-		mygo.Separator(),
-		&mygo.MenuItem{Label: i18n.ParagraphQuote(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleQuote() }))},
-		&mygo.MenuItem{Label: i18n.ParagraphOrderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("1.") }))},
-		&mygo.MenuItem{Label: i18n.ParagraphUnorderedList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("-") }))},
-		&mygo.MenuItem{Label: i18n.ParagraphTaskList(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleList("- [ ]") }))},
-		mygo.Separator(),
-		&mygo.MenuItem{Label: i18n.ParagraphCodeBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertCodeBlock() }))},
-		&mygo.MenuItem{Label: i18n.ParagraphMathBlock(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertMathBlock() }))},
-		&mygo.MenuItem{Label: i18n.ParagraphTable(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertTable(3, 3) }))},
-		&mygo.MenuItem{Label: i18n.ParagraphRule(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertRule() }))},
-	)
-	format := []*mygo.MenuItem{
-		{Label: i18n.FormatBold(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleBold() }))},
-		{Label: i18n.FormatItalic(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleItalic() }))},
-		{Label: i18n.FormatUnderline(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleUnderline() }))},
-		{Label: i18n.FormatStrike(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleStrike() }))},
-		{Label: i18n.FormatInlineCode(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleCode() }))},
-		{Label: i18n.FormatHighlight(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.ToggleHighlight() }))},
-		mygo.Separator(),
-		{Label: i18n.FormatLink(), Click: click(edit(func(f noteeditor.FormattingCommands) { f.InsertLink() }))},
-	}
+	paragraph := menuItems(editormenu.Paragraph())
+	format := menuItems(editormenu.Format())
 	viewItems := []*mygo.MenuItem{
 		{Label: i18n.MenuFiles(), Accelerator: "Shift+CmdOrCtrl+L", Click: click(func() { a.togglePanel(shellui.SurfaceFiles) })},
 		{Label: i18n.MenuOutline(), Click: click(func() { a.togglePanel(shellui.SurfaceOutline) })},

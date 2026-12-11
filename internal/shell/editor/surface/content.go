@@ -4,6 +4,7 @@ package noteeditor
 
 import (
 	"errors"
+	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -167,6 +168,7 @@ type ClipboardCommands interface {
 }
 
 type FormattingCommands interface {
+	RunCommand(id editormenu.ID, level int) bool
 	AppendBlock(text string)
 	PrependBlock(text string)
 	ToggleBold()

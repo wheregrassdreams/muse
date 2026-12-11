@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	mygoinputadapter "github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
+	editormenu "github.com/wheregrassdreams/tarn/internal/editor/menu"
 )
 
 func TestCommandSpecsAreUniqueAndRunnable(t *testing.T) {
@@ -17,13 +18,22 @@ func TestCommandSpecsAreUniqueAndRunnable(t *testing.T) {
 			t.Fatalf("command %d has no run function", spec.id)
 		}
 	}
-	for _, id := range formatCommands {
-		spec, ok := commandSpecFor(id)
-		if !ok {
-			t.Fatalf("format command %d is not registered", id)
-		}
-		if spec.label == nil || !spec.hasShortcut {
-			t.Fatalf("format command %d has no label or accelerator", id)
+	seenMenu := map[editormenu.ID]bool{}
+	for _, group := range [][]editormenu.Item{editormenu.Clipboard(), editormenu.Format(), editormenu.Paragraph()} {
+		for _, item := range group {
+			if item.Separator {
+				continue
+			}
+			if item.Label == nil {
+				t.Fatalf("menu item %q has no label", item.ID)
+			}
+			if seenMenu[item.ID] {
+				t.Fatalf("menu item %q appears twice", item.ID)
+			}
+			seenMenu[item.ID] = true
+			if _, ok := menuCommands[item.ID]; !ok {
+				t.Fatalf("menu item %q has no editor command", item.ID)
+			}
 		}
 	}
 }
