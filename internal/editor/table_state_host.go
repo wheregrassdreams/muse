@@ -25,6 +25,12 @@ func tableSourceLine(row int) int {
 	return row + 1
 }
 
+// clearTableTargets drops the live, suspended and bridged table selections
+// together. The virtual cursor is independent and cleared by its own owner.
+func (e *Editor) clearTableTargets() {
+	e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+}
+
 // tableSelection is a semantic selection. first/last are inclusive row or
 // column indexes; a table selection uses the whole table.
 type tableSelection struct {

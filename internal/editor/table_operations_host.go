@@ -30,7 +30,7 @@ func (e *Editor) deleteTableStructure(lineStart int) bool {
 		return false
 	}
 	e.clearTableVirtualEdit()
-	e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+	e.clearTableTargets()
 	e.resetTableNavigation()
 	e.vimController().SetLinewise(false)
 	e.setSessionInclusive(false)
@@ -91,7 +91,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		e.setSessionInclusive(false)
 		e.setSessionLinewise(false)
 		if op == "d" {
-			e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+			e.clearTableTargets()
 			e.resetTableNavigation()
 		}
 		e.Session.UpdateLastHistoryAfter()
@@ -148,7 +148,7 @@ func (e *Editor) applyTableSelection(op string) bool {
 		e.setSessionInclusive(false)
 		e.setSessionLinewise(false)
 		if op == "d" {
-			e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+			e.clearTableTargets()
 			e.resetTableNavigation()
 		}
 		e.Session.UpdateLastHistoryAfter()
@@ -370,7 +370,7 @@ func (e *Editor) pasteTableRegister(before bool) bool {
 		} else {
 			e.clearTableVirtualEdit()
 		}
-		e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+		e.clearTableTargets()
 		e.Session.UpdateLastHistoryAfter()
 		return true
 	}
@@ -403,7 +403,7 @@ func (e *Editor) pasteTableRegister(before bool) bool {
 		} else {
 			e.clearTableVirtualEdit()
 		}
-		e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
+		e.clearTableTargets()
 		e.Session.UpdateLastHistoryAfter()
 		return true
 	}
