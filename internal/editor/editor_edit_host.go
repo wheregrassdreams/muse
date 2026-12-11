@@ -402,11 +402,12 @@ func (e *Editor) deleteMixedCellSelection() bool {
 		if s.axis != tableCells || left == 0 && right == t.tab.cols()-1 || top == 0 && bottom == len(t.tab.rows)-1 {
 			return false
 		}
-		for row := top; row <= bottom; row++ {
-			for col := left; col <= right && col < len(t.tab.rows[row]); col++ {
-				cell := t.tab.rows[row][col]
-				edits = append(edits, sourceEdit{from: cell.start, to: cell.end})
-			}
+		host := &tablePlanHost{view: documentViewForTable(e, t), selection: e.Session.Selection()}
+		if _, err := e.tableController.ClearRegion(host, *tableSelectionSnapshot(s)); err != nil || !host.ok {
+			return false
+		}
+		for _, edit := range host.applied.Edits {
+			edits = append(edits, sourceEdit{from: edit.Range.Start, to: edit.Range.End, text: edit.Text})
 		}
 	}
 	if len(edits) == 0 {
