@@ -334,6 +334,11 @@ func (e *Editor) hasMixedSelectionParts() bool {
 	return hasText && hasStructure
 }
 
+type sourceEdit struct {
+	from, to int
+	text     string
+}
+
 // deleteMixedCellSelection removes external text ranges and a partial cell
 // rectangle as one undo step. Structural row/column/table projections remain
 // owned by applyTableSelection; they must not fall through to source-envelope
@@ -351,10 +356,6 @@ func (e *Editor) deleteMixedCellSelection() bool {
 	if !hasText || !regionPart {
 		return false
 	}
-	type sourceEdit struct {
-		from, to int
-		text     string
-	}
 	var edits []sourceEdit
 	for _, part := range parts {
 		if part.structure == nil {
@@ -368,7 +369,6 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			return false
 		}
 		top, left, bottom, right := tableRegionBounds(region)
-		lines := e.tableLines(t)
 		// planTable runs one controller command against a captured transaction
 		// and folds its edits into this mixed selection's single undo step.
 		planTable := func(run func(*tablePlanHost) error) bool {
@@ -381,19 +381,10 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			}
 			return true
 		}
-		if s.axis == tableWhole {
-			z := blockEnd(e.Source(), t)
-			edits = append(edits, sourceEdit{from: t.lineStart, to: z})
-			continue
-		}
-		if s.axis == tableRows {
-			first, last := tableSourceLine(s.firstIndex()), tableSourceLine(s.lastIndex())
-			if first < 0 || last >= len(lines) || first > last {
+		if s.axis == tableWhole || s.axis == tableRows {
+			a, z, ok := e.tableDeleteSpan(t, s.firstIndex(), s.lastIndex(), s.axis == tableWhole)
+			if !ok {
 				return false
-			}
-			a, z := lines[first][0], lines[last][1]
-			if z < len(e.Source()) {
-				z++
 			}
 			edits = append(edits, sourceEdit{from: a, to: z})
 			continue
@@ -423,6 +414,7 @@ func (e *Editor) deleteMixedCellSelection() bool {
 	if len(edits) == 0 {
 		return false
 	}
+	edits = mergeDeletionEdits(edits)
 	sort.Slice(edits, func(i, j int) bool { return edits[i].from > edits[j].from })
 	caret := e.selectionFocus()
 	e.begin(stepEdit)
@@ -434,6 +426,53 @@ func (e *Editor) deleteMixedCellSelection() bool {
 	e.commit(caret, caret)
 	e.tidyEmpty()
 	return true
+}
+
+// tableDeleteSpan returns the source span removed by deleting whole rows or
+// the whole table. The trailing newline belongs to the deleted block; mixed
+// selections are coalesced below so an adjacent text part is not counted twice.
+func (e *Editor) tableDeleteSpan(t *leaf, first, last int, whole bool) (int, int, bool) {
+	if t == nil || t.tab == nil || t.lineStart < 0 {
+		return 0, 0, false
+	}
+	src := e.Source()
+	a := t.lineStart
+	z := blockEnd(src, t)
+	if !whole {
+		lines := e.tableLines(t)
+		first, last = tableSourceLine(first), tableSourceLine(last)
+		if first < 0 || last >= len(lines) || first > last {
+			return 0, 0, false
+		}
+		a, z = lines[first][0], lines[last][1]
+	}
+	if z < len(src) && src[z] == '\n' {
+		z++
+	} else if z+1 < len(src) && src[z] == '\r' && src[z+1] == '\n' {
+		z += 2
+	}
+	return a, z, true
+}
+
+// mergeDeletionEdits coalesces overlapping or adjacent deletions. Structural
+// edits and text parts can meet at the table's trailing newline; one merged
+// range keeps the sequential replace loop non-overlapping.
+func mergeDeletionEdits(edits []sourceEdit) []sourceEdit {
+	sort.Slice(edits, func(i, j int) bool { return edits[i].from < edits[j].from })
+	out := edits[:0]
+	for _, edit := range edits {
+		if len(out) > 0 {
+			prev := &out[len(out)-1]
+			if prev.text == "" && edit.text == "" && edit.from <= prev.to {
+				if edit.to > prev.to {
+					prev.to = edit.to
+				}
+				continue
+			}
+		}
+		out = append(out, edit)
+	}
+	return out
 }
 
 // tidyEmpty makes the empty paragraph a deletion leaves behind a phantom,
