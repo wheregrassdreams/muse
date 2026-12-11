@@ -1855,7 +1855,7 @@ func (a *App) renderCoreMetadataMigration(c *ui.Context) {
 // newAssistantHost is the NativeUI composition root for the agent feature.
 // The Host receives feature ports; all App and workspace adaptation remains
 // here at the root boundary.
-func newAssistantHost(app *App) *agentui.Host {
+func newAssistantHost(app *App) *agentui.Panel {
 	if app == nil {
 		return nil
 	}
@@ -1866,7 +1866,7 @@ func newAssistantHost(app *App) *agentui.Host {
 		}},
 		Policy: applicationagent.DefaultToolPolicy{},
 	})
-	return agentui.NewHost(agentui.HostOptions{
+	return agentui.NewPanel(agentui.PanelOptions{
 		Session: session, Settings: settings,
 		Ports: agentui.Ports{
 			Icon: func() *ui.SVG { return componenticons.AI() },
@@ -2994,7 +2994,7 @@ type agentState struct {
 	mutations    *applicationagent.WorkspaceMutationService
 	events       *events.Dispatcher[applicationagent.WorkspaceMutation]
 	subscription *events.Subscription
-	host         *agentui.Host
+	host         *agentui.Panel
 	newWorkspace func(string, applicationagent.CurrentDocument) (applicationagent.WorkspacePort, error)
 }
 

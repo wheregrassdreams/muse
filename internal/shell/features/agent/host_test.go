@@ -16,7 +16,7 @@ func TestHostOwnsSettingsAndProviderSelection(t *testing.T) {
 	}
 	session := &fakeSession{}
 	var saved config.AssistantSettings
-	host := NewHost(HostOptions{Session: session, Settings: settings, Ports: Ports{
+	host := NewPanel(PanelOptions{Session: session, Settings: settings, Ports: Ports{
 		SaveSettings: func(value config.AssistantSettings) error {
 			saved = value
 			return nil
@@ -52,8 +52,8 @@ func TestHostForwardsActionsAndModelLoading(t *testing.T) {
 	settings := config.AssistantSettings{
 		BaseURL: "https://example.test", APIKey: "secret",
 	}
-	var host *Host
-	host = NewHost(HostOptions{Session: session, Settings: settings, Ports: Ports{
+	var host *Panel
+	host = NewPanel(PanelOptions{Session: session, Settings: settings, Ports: Ports{
 		RunOnMain: func(fn func()) { fn() },
 		SetDefaultModel: func(model string) {
 			settings.Model = model

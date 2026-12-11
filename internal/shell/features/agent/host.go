@@ -6,53 +6,53 @@ import (
 	"github.com/wheregrassdreams/tarn/config"
 )
 
-// HostOptions supplies the application session and the small set of host
+// PanelOptions supplies the application session and the small set of host
 // capabilities needed by the assistant feature. The feature owns its
 // transient presentation state, settings snapshot, provider selection, and
 // model discovery lifecycle; the caller owns construction of the session and
 // adapters for documents, settings storage, and notifications.
-type HostOptions struct {
+type PanelOptions struct {
 	Session  Session
 	Settings config.AssistantSettings
 	Ports    Ports
 }
 
-// Host is the public boundary for embedding the assistant feature in a
+// Panel is the public boundary for embedding the assistant feature in a
 // workbench. It has no dependency on the workbench shell or its App type.
-type Host struct {
+type Panel struct {
 	controller *Controller
 	settings   config.AssistantSettings
 }
 
-func NewHost(options HostOptions) *Host {
+func NewPanel(options PanelOptions) *Panel {
 	controller := NewController(ControllerOptions{
 		Session: options.Session, Settings: options.Settings, Ports: options.Ports,
 	})
 	controller.SetSettings(options.Settings)
-	return &Host{controller: controller, settings: options.Settings}
+	return &Panel{controller: controller, settings: options.Settings}
 }
 
-func (h *Host) Render(ctx *ui.Context) {
+func (h *Panel) Render(ctx *ui.Context) {
 	if h == nil || h.controller == nil {
 		return
 	}
 	h.controller.Render(ctx, h.settings)
 }
 
-func (h *Host) Dispatch(action Action) {
+func (h *Panel) Dispatch(action Action) {
 	if h != nil && h.controller != nil {
 		h.controller.Dispatch(action)
 	}
 }
 
-func (h *Host) Settings() config.AssistantSettings {
+func (h *Panel) Settings() config.AssistantSettings {
 	if h == nil {
 		return config.AssistantSettings{}
 	}
 	return h.settings
 }
 
-func (h *Host) SetSettings(settings config.AssistantSettings) {
+func (h *Panel) SetSettings(settings config.AssistantSettings) {
 	if h == nil {
 		return
 	}
@@ -62,7 +62,7 @@ func (h *Host) SetSettings(settings config.AssistantSettings) {
 	}
 }
 
-func (h *Host) SelectProvider(magpie bool) config.AssistantSettings {
+func (h *Panel) SelectProvider(magpie bool) config.AssistantSettings {
 	if h == nil || h.controller == nil {
 		return config.AssistantSettings{}
 	}
@@ -71,40 +71,40 @@ func (h *Host) SelectProvider(magpie bool) config.AssistantSettings {
 	return h.settings
 }
 
-func (h *Host) SaveSettings() error {
+func (h *Panel) SaveSettings() error {
 	if h == nil || h.controller == nil {
 		return applicationagent.ErrUnavailable
 	}
 	return h.controller.SaveSettings(h.settings)
 }
 
-func (h *Host) SetClient(client applicationagent.StreamClient) error {
+func (h *Panel) SetClient(client applicationagent.StreamClient) error {
 	if h == nil || h.controller == nil {
 		return applicationagent.ErrUnavailable
 	}
 	return h.controller.SetClient(client)
 }
 
-func (h *Host) SetModelProvider(provider ModelProvider) {
+func (h *Panel) SetModelProvider(provider ModelProvider) {
 	if h != nil && h.controller != nil {
 		h.controller.SetModelProvider(provider)
 	}
 }
 
-func (h *Host) FetchModels() {
+func (h *Panel) FetchModels() {
 	if h != nil && h.controller != nil {
 		h.controller.FetchModels(h.settings)
 	}
 }
 
-func (h *Host) ModelCatalogSnapshot() applicationagent.ModelCatalogSnapshot {
+func (h *Panel) ModelCatalogSnapshot() applicationagent.ModelCatalogSnapshot {
 	if h == nil || h.controller == nil {
 		return applicationagent.ModelCatalogSnapshot{}
 	}
 	return h.controller.ModelCatalogSnapshot()
 }
 
-func (h *Host) Close() {
+func (h *Panel) Close() {
 	if h != nil && h.controller != nil {
 		h.controller.Close()
 	}
