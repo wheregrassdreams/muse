@@ -207,3 +207,7 @@ cd tools/refactor && CGO_ENABLED=0 go build -o bin/count-idents cmd/count-idents
 (`rename-ident.sh` builds `rename-driver` automatically on first use.)
 gorename, if ever needed for comparison:
 `GOBIN=tools/refactor/bin CGO_ENABLED=0 go install golang.org/x/tools/cmd/gorename@latest`.
+
+## merge-go-files.py
+
+`python3 tools/refactor/merge-go-files.py OUT.go IN1.go IN2.go ...` merges same-package Go files: one package clause, unioned imports, bodies concatenated in argument order. Run `gofmt`/`go build` after; the script is syntactic and does not type-check.

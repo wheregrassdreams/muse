@@ -161,3 +161,9 @@ type commandSpec struct {
   - `TestVimVirtualTablePutAfterDeletingOnlyBodyRow`
   - `TestVimMotionAcrossInlineMathKeepsItsDestination/Linewise_Visual`
 - 另有 `TestScrollCompensationSurvivesReveal` 也是基线（不在上述 pattern 内）。
+
+## 6. 后续两项（2026-12-12）
+
+- **菜单同源**：新增 `internal/editor/menu` 作为唯一菜单模型（ID/标签/顺序/快捷键/分组）；编辑器右键菜单与 shell 原生菜单都读它，统一走 `Editor.RunCommand(id, level)`。新增命令只需加一行 spec，两个菜单自动出现。
+- **删除边界**：混合删除的整表/整行统一用 `tableDeleteSpan`（含尾随换行），并新增 `mergeDeletionEdits` 合并重叠删除；表格与后置文本选区不再重复计算换行。
+- **平铺文件合并**：根 `internal/editor` 生产文件从 57 个降到 34 个，按域合并为 `table.go` / `table_operations.go` / `input.go` / `input_modal.go` / `input_gestures.go` / `vim.go` / `navigation.go` / `document.go` / `render.go` / `layout.go` / `command.go` / `editor.go` / `block.go` / `paragraph.go` / `media.go` / `image.go` / `inline.go` / `paint.go` / `scroll.go` / `history.go` / `source.go` / `selection.go` / `link.go` / `wiki.go` 等；批量合并用 `tools/refactor/merge-go-files.py`。
