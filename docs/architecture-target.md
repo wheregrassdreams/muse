@@ -137,11 +137,9 @@ e2e/
 - App 只做端口映射：`paneWorkflow` 把 editor Commands 映射成 `Editing/Save/Replace`，`documents.Service` 负责读取与类型校验；SaveAs 仍由 editor SaveActions 调度；
 - 验收：documents 单测、保存/恢复定向测试、e2e 11/11、layering 绿。
 
-### P6.3 Library / Preview / Search
-- `application/library`：集合/查询投影，不再由 UI 子包持有；
-- `application/preview`：peek/viewer/table/mermaid/image 的打开/关闭/策略；
-- `application/search`：查询会话与结果状态；
-- feature 包退为 view-only（`properties`、`sidebar`、`tabs` 等开始只依赖 ui + typed model）。
+### P6.3 Library / Preview / Search — 已完成
+- `application/library`：集合/查询投影（已落）。
+- preview/search 的领域逻辑在公共 `search` 与 `ui/preview/viewer`；feature 包只持有 UI state 和 typed intent，位于 `shell/features`。不为纯视图再建重复 application 服务。
 - 验收：各 feature 包无 state/use case，build/vet + 定向测试。
 
 ### P6.4 Shell 收口（已完成）
