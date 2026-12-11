@@ -16,6 +16,15 @@ const (
 	tableCells   = tablemodel.Cells
 )
 
+// tableSourceLine maps a table data row to its source line index. Line 0 is
+// the header, line 1 the alignment delimiter, and body row r sits at r+1.
+func tableSourceLine(row int) int {
+	if row <= 0 {
+		return 0
+	}
+	return row + 1
+}
+
 // tableSelection is a semantic selection. first/last are inclusive row or
 // column indexes; a table selection uses the whole table.
 type tableSelection struct {

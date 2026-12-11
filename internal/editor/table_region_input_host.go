@@ -11,13 +11,6 @@ func (e *Editor) tableCellAtSourceOffset(off int) (*leaf, int, int, bool) {
 		if t.kind != kTable || t.tab == nil || off < t.lineStart || off > blockEnd(e.Source(), t) {
 			continue
 		}
-		for row, cells := range t.tab.rows {
-			for col, cell := range cells {
-				if off >= cell.start && off <= cell.end {
-					return t, row, col, true
-				}
-			}
-		}
 		row, col, ok := e.tablePositionAtSource(t, off)
 		return t, row, col, ok
 	}

@@ -223,10 +223,7 @@ func (e *Editor) structuralSelectionForRange() bool {
 		}
 		rowAtOffset := func(off int) (int, bool) {
 			for row := range t.tab.rows {
-				li := row
-				if row > 0 {
-					li = row + 1
-				}
+				li := tableSourceLine(row)
 				if li < len(lines) && off >= lines[li][0] && off <= lines[li][1] {
 					return row, true
 				}
@@ -237,18 +234,12 @@ func (e *Editor) structuralSelectionForRange() bool {
 		crow, cok := rowAtOffset(e.Caret())
 		if aok && cok {
 			rowBoundary := func(row, off int) bool {
-				li := row
-				if row > 0 {
-					li = row + 1
-				}
+				li := tableSourceLine(row)
 				return li < len(lines) && (off == lines[li][0] || off == lines[li][1])
 			}
 			if rowBoundary(arow, e.Session.Selection().Anchor) || rowBoundary(crow, e.Caret()) {
 				first, last := min(arow, crow), max(arow, crow)
-				li := crow
-				if crow > 0 {
-					li++
-				}
+				li := tableSourceLine(crow)
 				right := li < len(lines) && e.Caret() == lines[li][1]
 				s := &tableSelection{lineStart: t.lineStart, axis: tableRows, first: first, last: last, anchor: arow, active: crow, activeRow: crow, right: right, origin: e.tableTextOrigin()}
 				e.tableSelection = s
@@ -256,10 +247,7 @@ func (e *Editor) structuralSelectionForRange() bool {
 			}
 		}
 		for r := range t.tab.rows {
-			li := r
-			if r > 0 {
-				li = r + 1
-			}
+			li := tableSourceLine(r)
 			if li >= len(lines) {
 				continue
 			}

@@ -375,13 +375,7 @@ func (e *Editor) deleteMixedCellSelection() bool {
 			continue
 		}
 		if s.axis == tableRows {
-			lineIndex := func(row int) int {
-				if row == 0 {
-					return 0
-				}
-				return row + 1
-			}
-			first, last := lineIndex(s.first), lineIndex(s.last)
+			first, last := tableSourceLine(s.first), tableSourceLine(s.last)
 			if first < 0 || last >= len(lines) || first > last {
 				return false
 			}
