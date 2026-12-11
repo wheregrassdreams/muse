@@ -18,6 +18,7 @@ import (
 	editorprojection "github.com/wheregrassdreams/muse-editor/markdown/render"
 	sourceview "github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
@@ -241,6 +242,9 @@ type table struct {
 	align []syntax.IncrementalAlign
 	// delim is the source range of the delimiter row, below the header.
 	delim [2]int
+	// view is the immutable cell/line projection built on first use. Leaves
+	// are rebuilt for every parse, so it cannot outlive the source it names.
+	view *tablemodel.DocumentView
 }
 
 // cells returns the table's cells in reading order.

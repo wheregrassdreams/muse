@@ -102,6 +102,9 @@ func (h editorTableEdgeHost) TableView(lineStart int) (tablemodel.DocumentView, 
 	if !h.extendFinalLine {
 		return view, true
 	}
+	// The view is cached on the leaf; extend a copy so one edge host cannot
+	// change the projection another caller reads.
+	view.Lines = append([]tablemodel.LineView(nil), view.Lines...)
 	last := &view.Lines[len(view.Lines)-1].Range
 	if last.End < len(view.Source) && view.Source[last.End] == '\n' {
 		last.End++
@@ -112,6 +115,9 @@ func (h editorTableEdgeHost) TableView(lineStart int) (tablemodel.DocumentView, 
 }
 
 func documentViewForTable(e *Editor, t *leaf) tablemodel.DocumentView {
+	if t.tab.view != nil {
+		return *t.tab.view
+	}
 	view := tablemodel.DocumentView{
 		LineStart:  t.lineStart,
 		End:        blockEnd(e.Source(), t),
@@ -137,6 +143,7 @@ func documentViewForTable(e *Editor, t *leaf) tablemodel.DocumentView {
 			view.Rows[row][col] = editormodel.TextRange{Start: cell.start, End: cell.end}
 		}
 	}
+	t.tab.view = &view
 	return view
 }
 
