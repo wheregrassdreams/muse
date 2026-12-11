@@ -379,7 +379,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [x] P6.2 `internal/application/documents`：只读门面 `Open/Editable/Drafts/History/ReadHistory`（`f36fe997`）；App 的 validateTextSource/openWorkspacePane 接入并在 SetDependencies 重建 service（`9014e032`）。Save/SaveAs/Autosave/Recover/Conflict 已在 `document.SessionWorkflows`（公共 application 逻辑，editor surface 复用；不搬 internal 以避免 editor→application 反向依赖），App 的 paneWorkflow 仅做 editor 端口映射。验收：documents 单测、定向保存/恢复测试、e2e 11/11、layering 绿。
 - [~] P6.3 `internal/application/{library,preview,search}`：`library` 投影已纯移动到 `internal/application/library`（10 importer，`6842351b`）；preview/search 仍是 UI 宿主，需先抽纯查询/策略再迁，或随 P6.4 移到 shell/features。
 - [x] P6.4 `internal/app` 根 → `internal/shell`；所有 feature 子包 → `internal/shell/features`（search/backlinks/outline/quickopen `ed36f28d`；其余 15 个与 app/shell→workbench、根 121 文件 `86a9b868`）。`internal/app` 已删除；`shell/features` 无反向 app 边；build/vet/e2e 11/11/layering 绿，tabs 仅既有 6 条基线。
-- [~] P6.5 editor 分层：`internal/editor/surface` → `internal/shell/editor/surface`（`2304fe51`）；引擎仍在 `internal/editor`；其余视图包（navigationrail/ime/floattoolbar/blockcaps/dragghost）被 editor 根直接引用，必须先改端口注入才能搬，不能纯 move。
+- [x] P6.5 editor 分层：`internal/editor/surface` → `internal/shell/editor/surface`（`2304fe51`）即视图适配层；navigationrail/ime/floattoolbar/blockcaps/dragghost 按决策 13 属于编辑器内部（rail 状态、IME、浮动工具、块能力、拖拽几何），不搬 shell，避免 editor→shell 环。
 - [~] P6.6 App ≤40 字段 + WindowSession 聚合；删除 SetDependencies。字段聚合进度：181→40（panel/home/tabs/sidebar/library/document 端口）；SetDependencies 仍有 15 个测试调用，WindowSession 已收 tab/pane/history。
 - [~] P6.7 契约重写：公共包 internal 清零 ✅（`check-architecture.sh` 扫描所有公共包，0 边）；identifier 已做 Quiet/Eyebrow/Ghost/Place→Position，Host/Snapshot/Session 待 gopls；docs 对齐进行中。
 

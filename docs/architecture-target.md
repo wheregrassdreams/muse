@@ -153,7 +153,7 @@ e2e/
 
 ### P6.5 Editor 分层
 - `internal/editor` 保留文本引擎（session/render measurement/commands）；
-- 视图适配迁到 `internal/shell/editor`；
+- 视图适配 `surface` 已迁到 `internal/shell/editor`；navigationrail/ime/floattoolbar/blockcaps/dragghost 属于编辑器内部，保留。
 - `blockcaps/floattoolbar/dragghost/linkfmt` 归编辑器；
 - 验收：编辑器定向测试、e2e、无 `editor → shell`。
 
