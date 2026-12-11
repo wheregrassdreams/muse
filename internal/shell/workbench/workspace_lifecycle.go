@@ -11,7 +11,7 @@ type RestoreHost interface {
 }
 
 type WorkspaceLifecyclePorts struct {
-	Session         *domain.Session
+	Session         *domain.WorkspaceSession
 	Restore         RestoreHost
 	CurrentDocument func() string
 	CloseVault      func()

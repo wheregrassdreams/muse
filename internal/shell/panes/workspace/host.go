@@ -85,7 +85,7 @@ func (h *Controller) Render(c *ui.Context, state domain.State, dispatch func(Act
 // the workbench composition root.
 func (h *Controller) RenderSession(
 	c *ui.Context,
-	session *domain.Session,
+	session *domain.WorkspaceSession,
 	state domain.State,
 	onFocus func(domain.PaneID),
 	onUpdate func(domain.State),

@@ -10,7 +10,7 @@ import (
 func TestSwitchVaultClearsPreviousDocumentsAndPreservesSameVault(t *testing.T) {
 	root := t.TempDir()
 	initial := workspaceInRoot(root)
-	session, err := NewSession(nil, initial)
+	session, err := NewWorkspaceSession(nil, initial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestSwitchVaultClearsPreviousDocumentsAndPreservesSameVault(t *testing.T) {
 
 func TestSwitchVaultResetsSameRootWhenActiveDocumentIsExternal(t *testing.T) {
 	root := t.TempDir()
-	session, err := NewSession(nil, workspaceInRoot(root))
+	session, err := NewWorkspaceSession(nil, workspaceInRoot(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestSwitchVaultResetsSameRootWhenActiveDocumentIsExternal(t *testing.T) {
 func TestSwitchVaultDistinguishesRootChangeFromExternalDocument(t *testing.T) {
 	oldRoot := t.TempDir()
 	newRoot := t.TempDir()
-	session, err := NewSession(nil, workspaceInRoot(oldRoot))
+	session, err := NewWorkspaceSession(nil, workspaceInRoot(oldRoot))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestSwitchVaultDistinguishesRootChangeFromExternalDocument(t *testing.T) {
 func TestSessionRestoreReturnsOrderedPanePlan(t *testing.T) {
 	root := t.TempDir()
 	state := workspaceInRoot(root)
-	session, err := NewSession(nil, State{Version: 1, VaultPath: root})
+	session, err := NewWorkspaceSession(nil, State{Version: 1, VaultPath: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestSessionRestoreReturnsOrderedPanePlan(t *testing.T) {
 func TestSessionRejectsOutOfVaultDocumentTransitions(t *testing.T) {
 	root := t.TempDir()
 	state := workspaceInRoot(root)
-	session, err := NewSession(nil, state)
+	session, err := NewWorkspaceSession(nil, state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestSessionRejectsOutOfVaultDocumentTransitions(t *testing.T) {
 
 func TestRecordActiveDocumentCreatesDefaultTabAndRecordsCursorAndFocus(t *testing.T) {
 	root := t.TempDir()
-	session, err := NewSession(nil, State{Version: 1, VaultPath: root})
+	session, err := NewWorkspaceSession(nil, State{Version: 1, VaultPath: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestRecordActiveDocumentCreatesDefaultTabAndRecordsCursorAndFocus(t *testin
 func TestRecordActiveDocumentUpdatesExistingActiveTabAndRequestedPane(t *testing.T) {
 	root := t.TempDir()
 	state := workspaceInRoot(root)
-	session, err := NewSession(nil, state)
+	session, err := NewWorkspaceSession(nil, state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestRecordActiveDocumentUpdatesExistingActiveTabAndRequestedPane(t *testing
 
 func TestRecordActiveDocumentRejectsInvalidSnapshotWithoutMutation(t *testing.T) {
 	root := t.TempDir()
-	session, err := NewSession(nil, workspaceInRoot(root))
+	session, err := NewWorkspaceSession(nil, workspaceInRoot(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestSessionPersistValidatesAndPreservesWorkspaceOrder(t *testing.T) {
 		Layout: Leaf(Pane{ID: "second-pane", Document: Document{Path: filepath.Join(root, "second.md")}}),
 	})
 	repository := &memoryWorkspaceRepository{}
-	session, err := NewSession(repository, state)
+	session, err := NewWorkspaceSession(repository, state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestSessionPersistValidatesAndPreservesWorkspaceOrder(t *testing.T) {
 }
 
 func TestSetSplitRatioRejectsInvalidValuesWithoutChangingState(t *testing.T) {
-	session, err := NewSession(nil, splitWorkspace())
+	session, err := NewWorkspaceSession(nil, splitWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestSetSplitRatioRejectsInvalidValuesWithoutChangingState(t *testing.T) {
 }
 
 func TestUpdateDocumentRejectsEmptyPathWithoutChangingState(t *testing.T) {
-	session, err := NewSession(nil, splitWorkspace())
+	session, err := NewWorkspaceSession(nil, splitWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestUpdateDocumentRejectsEmptyPathWithoutChangingState(t *testing.T) {
 }
 
 func TestTabsActivateMoveAndCloseRestoreRecentTab(t *testing.T) {
-	session, err := NewSession(nil, splitWorkspace())
+	session, err := NewWorkspaceSession(nil, splitWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestTabsActivateMoveAndCloseRestoreRecentTab(t *testing.T) {
 }
 
 func TestClosePaneRestoresMostRecentlyFocusedSurvivor(t *testing.T) {
-	session, err := NewSession(nil, splitWorkspace())
+	session, err := NewWorkspaceSession(nil, splitWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestRemapDocumentsCarriesEveryPaneAndRejectsEscapes(t *testing.T) {
 	if !updatePane(&state.Tabs[0].Layout, "left", func(p *Pane) { p.Document.CursorOffset = 12 }) {
 		t.Fatal("the split fixture lost its left pane")
 	}
-	session, err := NewSession(nil, state)
+	session, err := NewWorkspaceSession(nil, state)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,9 +16,9 @@ var (
 	ErrUnknownSplit  = errors.New("application/workspace: split does not exist")
 )
 
-// Session coordinates the durable workspace snapshot and ephemeral focus
+// WorkspaceSession coordinates the durable workspace snapshot and ephemeral focus
 // history. It never owns editor buffers or rendered pane contents.
-type Session struct {
+type WorkspaceSession struct {
 	mu          sync.RWMutex
 	repository  Repository
 	state       State
@@ -27,7 +27,7 @@ type Session struct {
 	closed      bool
 }
 
-func NewSession(repository Repository, initial State) (*Session, error) {
+func NewWorkspaceSession(repository Repository, initial State) (*WorkspaceSession, error) {
 	if initial.Version == 0 {
 		initial.Version = 1
 	}
@@ -42,7 +42,7 @@ func NewSession(repository Repository, initial State) (*Session, error) {
 	if err := validateOwnedDocuments(initial); err != nil {
 		return nil, err
 	}
-	s := &Session{repository: repository, state: cloneState(initial), recentFocus: make(map[TabID][]PaneID)}
+	s := &WorkspaceSession{repository: repository, state: cloneState(initial), recentFocus: make(map[TabID][]PaneID)}
 	for _, tab := range initial.Tabs {
 		if tab.ActivePaneID != "" {
 			s.rememberFocusLocked(tab.ID, tab.ActivePaneID)
@@ -54,7 +54,7 @@ func NewSession(repository Repository, initial State) (*Session, error) {
 	return s, nil
 }
 
-func (s *Session) Snapshot() State {
+func (s *WorkspaceSession) Snapshot() State {
 	if s == nil {
 		return State{}
 	}
@@ -66,7 +66,7 @@ func (s *Session) Snapshot() State {
 // SwitchVault replaces the portable workspace state when its vault identity
 // changes or its current document lies outside the target vault. The plan
 // identifies why surfaces must reset and which default tab the host should use.
-func (s *Session) SwitchVault(path, activeDocumentPath string) (VaultSwitchPlan, error) {
+func (s *WorkspaceSession) SwitchVault(path, activeDocumentPath string) (VaultSwitchPlan, error) {
 	if s == nil {
 		return VaultSwitchPlan{}, ErrSessionClosed
 	}
@@ -123,7 +123,7 @@ func (s *Session) SwitchVault(path, activeDocumentPath string) (VaultSwitchPlan,
 // RecordActiveDocument atomically updates the active pane's document/cursor
 // and focus. If the workspace is empty, the application creates its canonical
 // default tab and pane instead of asking the presentation layer to invent IDs.
-func (s *Session) RecordActiveDocument(snapshot ActiveDocumentSnapshot) (ActiveDocumentPlan, error) {
+func (s *WorkspaceSession) RecordActiveDocument(snapshot ActiveDocumentSnapshot) (ActiveDocumentPlan, error) {
 	if s == nil {
 		return ActiveDocumentPlan{}, ErrSessionClosed
 	}
@@ -204,7 +204,7 @@ type DocumentRelocation struct {
 // persisting a document the workspace does not own. The returned snapshot is
 // only handed out after every pane was remapped, which keeps a partial move
 // from becoming durable.
-func (s *Session) RemapDocuments(remap func(string) string) (State, []DocumentRelocation, error) {
+func (s *WorkspaceSession) RemapDocuments(remap func(string) string) (State, []DocumentRelocation, error) {
 	if s == nil {
 		return State{}, nil, ErrSessionClosed
 	}
@@ -262,7 +262,7 @@ func (s *Session) RemapDocuments(remap func(string) string) (State, []DocumentRe
 
 // Restore atomically applies a validated, vault-confined state and returns
 // the exact document/focus plan for the presentation host.
-func (s *Session) Restore(state State) (RestorePlan, error) {
+func (s *WorkspaceSession) Restore(state State) (RestorePlan, error) {
 	if s == nil {
 		return RestorePlan{}, ErrSessionClosed
 	}
@@ -289,7 +289,7 @@ func (s *Session) Restore(state State) (RestorePlan, error) {
 	return plan, nil
 }
 
-func (s *Session) Focus(tabID TabID, paneID PaneID) error {
+func (s *WorkspaceSession) Focus(tabID TabID, paneID PaneID) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -314,7 +314,7 @@ func (s *Session) Focus(tabID TabID, paneID PaneID) error {
 
 // ActivateTab restores the tab's last active pane, or its first leaf when it
 // has never had a focused pane.
-func (s *Session) ActivateTab(tabID TabID) (PaneID, error) {
+func (s *WorkspaceSession) ActivateTab(tabID TabID) (PaneID, error) {
 	if s == nil {
 		return "", ErrSessionClosed
 	}
@@ -341,7 +341,7 @@ func (s *Session) ActivateTab(tabID TabID) (PaneID, error) {
 
 // CreateTab adds a validated durable tab. When activate is true the new tab
 // becomes current; otherwise the existing active tab remains unchanged.
-func (s *Session) CreateTab(tab Tab, activate bool) error {
+func (s *WorkspaceSession) CreateTab(tab Tab, activate bool) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -374,7 +374,7 @@ func (s *Session) CreateTab(tab Tab, activate bool) error {
 
 // CloseTab removes a tab and selects the most recently active surviving tab,
 // falling back to the first tab when no runtime focus history remains.
-func (s *Session) CloseTab(tabID TabID) (TabID, error) {
+func (s *WorkspaceSession) CloseTab(tabID TabID) (TabID, error) {
 	if s == nil {
 		return "", ErrSessionClosed
 	}
@@ -403,7 +403,7 @@ func (s *Session) CloseTab(tabID TabID) (TabID, error) {
 
 // MoveTab reorders a tab to the given zero-based position without changing
 // active-tab identity. An invalid target index leaves the snapshot untouched.
-func (s *Session) MoveTab(tabID TabID, index int) error {
+func (s *WorkspaceSession) MoveTab(tabID TabID, index int) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -432,7 +432,7 @@ func (s *Session) MoveTab(tabID TabID, index int) error {
 	return nil
 }
 
-func (s *Session) UpdateDocument(tabID TabID, paneID PaneID, doc Document) error {
+func (s *WorkspaceSession) UpdateDocument(tabID TabID, paneID PaneID, doc Document) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -459,7 +459,7 @@ func (s *Session) UpdateDocument(tabID TabID, paneID PaneID, doc Document) error
 
 // SetLayout replaces one tab's complete split tree. Existing active focus is
 // retained when its pane survives; otherwise the first pane becomes active.
-func (s *Session) SetLayout(tabID TabID, layout LayoutNode) error {
+func (s *WorkspaceSession) SetLayout(tabID TabID, layout LayoutNode) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -488,7 +488,7 @@ func (s *Session) SetLayout(tabID TabID, layout LayoutNode) error {
 
 // SetSplitRatio updates a split identified by its stable tree path ("root",
 // "root/first", ...). The ratio remains a domain value, not a UI width.
-func (s *Session) SetSplitRatio(tabID TabID, nodePath string, ratio float64) error {
+func (s *WorkspaceSession) SetSplitRatio(tabID TabID, nodePath string, ratio float64) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -517,7 +517,7 @@ func (s *Session) SetSplitRatio(tabID TabID, nodePath string, ratio float64) err
 
 // ClosePane removes the leaf and collapses its parent split. When the focused
 // pane closes, focus returns to the most recently focused surviving pane.
-func (s *Session) ClosePane(tabID TabID, paneID PaneID) (PaneID, error) {
+func (s *WorkspaceSession) ClosePane(tabID TabID, paneID PaneID) (PaneID, error) {
 	if s == nil {
 		return "", ErrSessionClosed
 	}
@@ -553,7 +553,7 @@ func (s *Session) ClosePane(tabID TabID, paneID PaneID) (PaneID, error) {
 	return tab.ActivePaneID, nil
 }
 
-func (s *Session) FocusHistory(tabID TabID) []PaneID {
+func (s *WorkspaceSession) FocusHistory(tabID TabID) []PaneID {
 	if s == nil {
 		return nil
 	}
@@ -562,7 +562,7 @@ func (s *Session) FocusHistory(tabID TabID) []PaneID {
 	return append([]PaneID(nil), s.recentFocus[tabID]...)
 }
 
-func (s *Session) Persist() error {
+func (s *WorkspaceSession) Persist() error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -583,7 +583,7 @@ func (s *Session) Persist() error {
 	return repository.Save(state)
 }
 
-func (s *Session) Close() {
+func (s *WorkspaceSession) Close() {
 	if s == nil {
 		return
 	}
@@ -592,7 +592,7 @@ func (s *Session) Close() {
 	s.mu.Unlock()
 }
 
-func (s *Session) rememberFocusLocked(tab TabID, pane PaneID) {
+func (s *WorkspaceSession) rememberFocusLocked(tab TabID, pane PaneID) {
 	if pane == "" {
 		return
 	}
@@ -607,7 +607,7 @@ func (s *Session) rememberFocusLocked(tab TabID, pane PaneID) {
 	s.recentFocus[tab] = filtered
 }
 
-func (s *Session) rememberTabLocked(tab TabID) {
+func (s *WorkspaceSession) rememberTabLocked(tab TabID) {
 	if tab == "" {
 		return
 	}
@@ -621,7 +621,7 @@ func (s *Session) rememberTabLocked(tab TabID) {
 	s.recentTabs = history
 }
 
-func (s *Session) pruneTabsLocked() {
+func (s *WorkspaceSession) pruneTabsLocked() {
 	kept := make([]TabID, 0, len(s.recentTabs))
 	for _, id := range s.recentTabs {
 		if tabIndex(s.state.Tabs, id) >= 0 {
@@ -643,7 +643,7 @@ func focusTabFallback(history []TabID, tabs []Tab) TabID {
 	return tabs[0].ID
 }
 
-func (s *Session) pruneFocusLocked(tab TabID, layout LayoutNode) {
+func (s *WorkspaceSession) pruneFocusLocked(tab TabID, layout LayoutNode) {
 	history := s.recentFocus[tab]
 	kept := make([]PaneID, 0, len(history))
 	for _, pane := range history {

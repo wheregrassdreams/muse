@@ -625,7 +625,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 		return
 	}
 	initial := workspace.State{Version: 1}
-	session, err := workspace.NewSession(repository, initial)
+	session, err := workspace.NewWorkspaceSession(repository, initial)
 	if err != nil {
 		panic(err)
 	}
@@ -3035,7 +3035,7 @@ type windowState struct {
 type workspaceState struct {
 	vault         *applicationvault.VaultSession
 	vaultSnapshot applicationvault.SessionSnapshot
-	session       *workspace.Session
+	session       *workspace.WorkspaceSession
 	windowService *applicationwindow.Service
 	host          *workspaceui.Controller
 	workbench     *shellui.WorkbenchHost
