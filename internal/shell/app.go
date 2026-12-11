@@ -420,7 +420,10 @@ func NewWithDependencies(deps Dependencies) *App {
 				baseName = "Untitled"
 			}
 			label := exportFormatLabel(format)
-			extension := appFormat.Extension()
+			extension, ok := appFormat.Extension()
+			if !ok {
+				extension = "md"
+			}
 			return dialogsui.ExportSpec{Label: label, Extension: extension, DefaultName: baseName + "." + extension}
 		},
 		ChoosePath: func(_ context.Context, spec dialogsui.ExportSpec) (string, error) {
@@ -432,8 +435,8 @@ func NewWithDependencies(deps Dependencies) *App {
 		Prepare: func(ctx context.Context, request dialogsui.ExportRequest) ([]byte, error) {
 			appFormat := applicationExportFormat(request.Format)
 			return exporter.PrepareExport(ctx, exporter.Request{
-				Document: document.Record{Path: request.SourcePath, Source: request.Source},
-				Format:   appFormat, Title: request.Title,
+				Source: request.Source, Path: request.SourcePath,
+				Format: appFormat, Title: request.Title,
 				BaseURL: exporter.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
 			}, dialogsui.MyGoPDFRenderer{})
 		},

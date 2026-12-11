@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/document"
 )
 
 type fakePDFRenderer struct {
@@ -28,7 +27,7 @@ func readGolden(t *testing.T, name string) []byte {
 }
 
 func TestPrepareExportMarkdownIsSourceVerbatim(t *testing.T) {
-	req := Request{Document: document.Record{Source: "# Note\n"}, Format: ExportMarkdown, Title: "Note"}
+	req := Request{Source: "# Note\n", Format: ExportMarkdown, Title: "Note"}
 	data, err := PrepareExport(context.Background(), req, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +39,7 @@ func TestPrepareExportMarkdownIsSourceVerbatim(t *testing.T) {
 
 func TestPrepareExportHTMLMatchesGoldenShellAndContent(t *testing.T) {
 	req := Request{
-		Document: document.Record{Source: "# Hello"},
+		Source:   "# Hello",
 		Format:   ExportHTML,
 		Title:    "A <note>",
 		BaseURL:  "file:///tmp/",
@@ -62,7 +61,7 @@ func TestPrepareExportHTMLMatchesGoldenShellAndContent(t *testing.T) {
 
 func TestPrepareExportPDFUsesPortWithTheSameHTML(t *testing.T) {
 	req := Request{
-		Document: document.Record{Source: "# Hello", Path: "/notes/note.md"},
+		Source: "# Hello", Path: "/notes/note.md",
 		Format:   ExportPDF,
 		Title:    "Note",
 		BaseURL:  "file:///notes/",
@@ -115,8 +114,8 @@ func TestPrepareExportTitleFallsBackToDocumentTitle(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			data, err := PrepareExport(context.Background(), Request{
-				Document: document.Record{Source: tc.source, Path: tc.path},
-				Format:   ExportHTML,
+				Source: tc.source, Path: tc.path,
+				Format: ExportHTML,
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -140,9 +139,12 @@ func TestExportBaseName(t *testing.T) {
 func TestFormatExtension(t *testing.T) {
 	cases := map[Format]string{ExportMarkdown: "md", ExportHTML: "html", ExportPDF: "pdf"}
 	for format, want := range cases {
-		if got := format.Extension(); got != want {
-			t.Errorf("Format(%d).Extension() = %q, want %q", format, got, want)
+		if got, ok := format.Extension(); !ok || got != want {
+			t.Errorf("Format(%d).Extension() = %q, %v, want %q", format, got, ok, want)
 		}
+	}
+	if got, ok := Format(255).Extension(); ok || got != "" {
+		t.Fatalf("invalid format extension = %q, %v", got, ok)
 	}
 }
 

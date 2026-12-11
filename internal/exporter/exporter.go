@@ -27,7 +27,8 @@ const (
 // Request is a detached document snapshot plus the presentation choices for
 // one export. An empty Title falls back to the document's own title.
 type Request struct {
-	Document document.Record
+	Source   string
+	Path     string
 	Format   Format
 	Title    string
 	BaseURL  string
@@ -45,15 +46,18 @@ type Writer interface {
 	WriteExport(context.Context, string, []byte) error
 }
 
-// Extension is the file suffix for the format.
-func (f Format) Extension() string {
+// Extension is the file suffix for a known format. ok is false for a zero or
+// out-of-range Format, so callers cannot persist an untitled extension.
+func (f Format) Extension() (string, bool) {
 	switch f {
+	case ExportMarkdown:
+		return "md", true
 	case ExportHTML:
-		return "html"
+		return "html", true
 	case ExportPDF:
-		return "pdf"
+		return "pdf", true
 	default:
-		return "md"
+		return "", false
 	}
 }
 
@@ -66,7 +70,7 @@ func PrepareExport(ctx context.Context, req Request, pdf PDFRenderer) ([]byte, e
 	}
 	switch req.Format {
 	case ExportMarkdown:
-		return []byte(req.Document.Source), nil
+		return []byte(req.Source), nil
 	case ExportHTML, ExportPDF:
 		doc := htmlDocument(req)
 		if req.Format == ExportHTML {
@@ -92,7 +96,7 @@ func htmlDocument(req Request) string {
 	}
 	title := req.Title
 	if title == "" {
-		title = document.DocumentTitle(req.Document.Source, req.Document.Path)
+		title = document.DocumentTitle(req.Source, req.Path)
 	}
 	return `<!doctype html>
 <html lang="` + language + `">
@@ -116,7 +120,7 @@ hr { border: 0; border-top: 1px solid #ccc; }
 </style>
 </head>
 <body>
-` + render.ExportHTML(req.Document.Source) + `
+` + render.ExportHTML(req.Source) + `
 </body>
 </html>`
 }
