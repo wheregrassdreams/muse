@@ -1,5 +1,7 @@
 package search
 
+import "github.com/wheregrassdreams/tarn/document"
+
 // backend is the term-index engine behind Index. The manifest, its dirty
 // marker, the index lock, batching policy, overlays, literal scanning,
 // reconciliation diffing, and ranking stay in the shared layer; a backend owns
@@ -49,7 +51,7 @@ type backend interface {
 type storedHit struct {
 	ID       string  `json:"id"`
 	Path     string  `json:"path"`
-	Revision string  `json:"revision"`
+	Revision document.Revision `json:"revision"`
 	Source   string  `json:"source"`
 	Score    float64 `json:"score"`
 }

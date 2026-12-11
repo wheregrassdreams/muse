@@ -100,7 +100,7 @@ func TestHostStaleNavigationReturnsRequeryThenTypedIntent(t *testing.T) {
 	port := &hostPort{}
 	host := NewController(nil)
 	input := InputSnapshot{Query: "needle", ActivePath: "/vault/current.md", ActiveRevision: "active", ActiveSource: "large document source"}
-	hit := domainsearch.Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old")), Start: 2, End: 7}
+	hit := domainsearch.Hit{Path: "notes/a.md", Revision: document.RevisionOf("old"), Start: 2, End: 7}
 	repo := hostRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}
 	stale := host.Navigate(port, repo, input, hit, input.ActivePath, document.Revision("active"), now)
 	if stale.Kind != OutcomeResultsUpdated {
@@ -115,7 +115,7 @@ func TestHostStaleNavigationReturnsRequeryThenTypedIntent(t *testing.T) {
 		t.Fatal(err)
 	}
 	refreshed := hit
-	refreshed.Revision = string(document.RevisionOf("new"))
+	refreshed.Revision = document.RevisionOf("new")
 	port.state.Hits = []domainsearch.Hit{refreshed}
 	result := ResultSnapshot{
 		Completed: true, Token: port.state.Token, Query: input.Query,

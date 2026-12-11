@@ -3,6 +3,7 @@
 package search
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
 	"errors"
 	"fmt"
 	"os"
@@ -142,7 +143,7 @@ func bleveHits(result *bleve.SearchResult) []storedHit {
 		hits = append(hits, storedHit{
 			ID:       hit.ID,
 			Path:     bleveString(hit.Fields, fieldPath),
-			Revision: bleveString(hit.Fields, fieldRevision),
+			Revision: document.Revision(bleveString(hit.Fields, fieldRevision)),
 			Source:   bleveString(hit.Fields, fieldSource),
 			Score:    safeScore(hit.Score),
 		})

@@ -1,6 +1,7 @@
 package search
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"fmt"
 	"sort"
@@ -25,7 +26,8 @@ const literalOrderIncrementalChangeLimit = 1024
 // documents that contribute returned hits.
 type literalDoc struct {
 	ID string
-	Path, Revision string
+	Path string
+	Revision document.Revision
 	folded         string
 	starts, ends   []int
 }
@@ -273,7 +275,8 @@ func literalProjectionEstimate(d Doc) int64 {
 }
 
 type literalCandidate struct {
-	id, path, revision string
+	id, path string
+	revision document.Revision
 	source             string
 	folded             string
 	starts, ends       []int
@@ -281,7 +284,8 @@ type literalCandidate struct {
 }
 
 type literalMatch struct {
-	id, path, revision string
+	id, path string
+	revision document.Revision
 	source             string
 	start, end         int
 	overlay            bool
@@ -332,8 +336,8 @@ func literalCachedLocked(ctx context.Context, s *indexState, query string, limit
 					if !ok {
 						return nil, fmt.Errorf("search: stale literal order ID %q", id)
 					}
-					stored = literalCandidate{id: id, path: rec.Path, revision: rec.Revision}
-					if projection, ok := s.literalDocs[id]; ok && projection.Path == rec.Path && projection.Revision == rec.Revision {
+					stored = literalCandidate{id: id, path: rec.Path, revision: document.Revision(rec.Revision)}
+					if projection, ok := s.literalDocs[id]; ok && projection.Path == rec.Path && projection.Revision == document.Revision(rec.Revision) {
 						stored.folded, stored.starts, stored.ends, stored.cached = projection.folded, projection.starts, projection.ends, true
 					}
 					storedOK = true
@@ -353,8 +357,8 @@ func literalCachedLocked(ctx context.Context, s *indexState, query string, limit
 			if _, replaced := shadow[id]; replaced {
 				continue
 			}
-			d := literalCandidate{id: id, path: rec.Path, revision: rec.Revision}
-			if projection, ok := s.literalDocs[id]; ok && projection.Path == rec.Path && projection.Revision == rec.Revision {
+			d := literalCandidate{id: id, path: rec.Path, revision: document.Revision(rec.Revision)}
+			if projection, ok := s.literalDocs[id]; ok && projection.Path == rec.Path && projection.Revision == document.Revision(rec.Revision) {
 				d.folded, d.starts, d.ends, d.cached = projection.folded, projection.starts, projection.ends, true
 			}
 			candidates = append(candidates, d)

@@ -1,6 +1,7 @@
 package search
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -161,7 +162,7 @@ func BenchmarkLiteralCandidateOrdering(b *testing.B) {
 		manifest := make(map[string]manifestRecord, len(docs))
 		orderedIDs := make([]string, 0, len(docs))
 		for _, doc := range docs {
-			manifest[doc.ID] = manifestRecord{Path: doc.Path, Revision: doc.Revision}
+			manifest[doc.ID] = manifestRecord{Path: doc.Path, Revision: string(doc.Revision)}
 			orderedIDs = append(orderedIDs, doc.ID)
 		}
 		b.Run(fmt.Sprintf("files=%d/sort-each-query", count), func(b *testing.B) {
@@ -170,7 +171,7 @@ func BenchmarkLiteralCandidateOrdering(b *testing.B) {
 			for n := 0; n < b.N; n++ {
 				candidates := make([]literalCandidate, 0, len(manifest))
 				for id, rec := range manifest {
-					candidates = append(candidates, literalCandidate{id: id, path: rec.Path, revision: rec.Revision})
+					candidates = append(candidates, literalCandidate{id: id, path: rec.Path, revision: document.Revision(rec.Revision)})
 				}
 				sort.Slice(candidates, func(i, j int) bool {
 					if candidates[i].path != candidates[j].path {
@@ -188,7 +189,7 @@ func BenchmarkLiteralCandidateOrdering(b *testing.B) {
 				candidates := make([]literalCandidate, 0, len(manifest))
 				for _, id := range orderedIDs {
 					rec := manifest[id]
-					candidates = append(candidates, literalCandidate{id: id, path: rec.Path, revision: rec.Revision})
+					candidates = append(candidates, literalCandidate{id: id, path: rec.Path, revision: document.Revision(rec.Revision)})
 				}
 				searchBenchmarkCandidates = candidates
 			}
@@ -280,7 +281,7 @@ func BenchmarkApplyOneDocument(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
-				updated.Revision = fmt.Sprintf("update-%d", n)
+				updated.Revision = document.Revision(fmt.Sprintf("update-%d", n))
 				if err := idx.Apply(context.Background(), []Doc{updated}, nil); err != nil {
 					b.Fatal(err)
 				}
@@ -303,7 +304,7 @@ func BenchmarkApplyBatch(b *testing.B) {
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
 				for k := range batch {
-					batch[k].Revision = fmt.Sprintf("batch-%d-%d", n, k)
+					batch[k].Revision = document.Revision(fmt.Sprintf("batch-%d-%d", n, k))
 				}
 				if err := idx.Apply(context.Background(), batch, nil); err != nil {
 					b.Fatal(err)
@@ -331,7 +332,7 @@ func BenchmarkApplyOrderMaintenance(b *testing.B) {
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
 				for k := range batch {
-					batch[k].Revision = fmt.Sprintf("ordered-%d-%d", n, k)
+					batch[k].Revision = document.Revision(fmt.Sprintf("ordered-%d-%d", n, k))
 				}
 				if err := idx.Apply(context.Background(), batch, nil); err != nil {
 					b.Fatal(err)
@@ -348,7 +349,7 @@ func BenchmarkApplyOrderMaintenance(b *testing.B) {
 			b.ResetTimer()
 			for n := 0; n < b.N; n++ {
 				for k := range batch {
-					batch[k].Revision = fmt.Sprintf("fallback-%d-%d", n, k)
+					batch[k].Revision = document.Revision(fmt.Sprintf("fallback-%d-%d", n, k))
 				}
 				if err := idx.Apply(context.Background(), batch, nil); err != nil {
 					b.Fatal(err)
@@ -365,7 +366,7 @@ func BenchmarkLiteralOrderMergeCost(b *testing.B) {
 	docs := searchBenchmarkDocuments(10_000)
 	manifestDocs := make(map[string]manifestRecord, len(docs))
 	for _, doc := range docs {
-		manifestDocs[doc.ID] = manifestRecord{Path: doc.Path, Revision: doc.Revision}
+		manifestDocs[doc.ID] = manifestRecord{Path: doc.Path, Revision: string(doc.Revision)}
 	}
 	order, orderBytes, ready := buildLiteralOrderFromManifest(manifestDocs)
 	if !ready {

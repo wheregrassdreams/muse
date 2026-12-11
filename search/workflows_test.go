@@ -115,7 +115,7 @@ func TestWorkflowNavigationRevalidatesAndAcceptsRefreshedHit(t *testing.T) {
 	repository := &workflowRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}
 	input := QueryInput{Text: "needle", Literal: true}
 	mustScheduleQuery(t, workflow, port, input, now)
-	old := Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old")), Start: 1}
+	old := Hit{Path: "notes/a.md", Revision: document.RevisionOf("old"), Start: 1}
 	outcome := workflow.Navigate(port, repository, input, old, "/vault/other.md", "", now.Add(time.Millisecond))
 	if outcome.Kind != NavigationRequery || len(port.refreshes) != 1 || port.refreshes[0] != "/vault/notes/a.md" {
 		t.Fatalf("stale navigation outcome=%+v refreshes=%v", outcome, port.refreshes)
@@ -124,7 +124,7 @@ func TestWorkflowNavigationRevalidatesAndAcceptsRefreshedHit(t *testing.T) {
 		t.Fatalf("pending navigation retained an active source: %+v, %v", pending, ok)
 	}
 	mustScheduleQuery(t, workflow, port, input, now.Add(time.Millisecond+StaleNavigationRefreshDelay))
-	refreshed := Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("new")), Start: 9, End: 15}
+	refreshed := Hit{Path: "notes/a.md", Revision: document.RevisionOf("new"), Start: 9, End: 15}
 	port.state.Hits = []Hit{refreshed}
 	result := QueryResult{Completed: true, Token: port.state.Token, Query: input.Text, Literal: input.Literal}
 	accepted := workflow.AcceptResult(result, port.state)
@@ -161,7 +161,7 @@ func TestWorkflowNavigationRejectsEscapingPathAndCancelsObsoletePendingHit(t *te
 		t.Fatalf("escaping hit outcome=%+v repository reads=%d", outcome, repository.reads)
 	}
 
-	stale := Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old"))}
+	stale := Hit{Path: "notes/a.md", Revision: document.RevisionOf("old")}
 	if outcome := workflow.Navigate(port, repository, input, stale, "", "", time.Now()); outcome.Kind != NavigationRequery {
 		t.Fatalf("stale hit outcome=%+v", outcome)
 	}

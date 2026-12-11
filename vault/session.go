@@ -1313,7 +1313,7 @@ func cloneIndexDocument(in vaultindex.Record) vaultindex.Record {
 }
 
 func searchDocument(doc vaultindex.Record) search.Doc {
-	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata()}
+	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: doc.Revision, Metadata: doc.Metadata()}
 }
 
 func searchDocumentID(path string) string {

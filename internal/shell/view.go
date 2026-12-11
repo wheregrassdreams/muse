@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
 	"os"
 	"path/filepath"
 	"strings"
@@ -280,7 +281,7 @@ func (a *App) renderWorkspaceSearch(c *ui.Context) {
 			}
 			view.Results = append(view.Results, searchui.Result{Path: hit.Path,
 				Title:     strings.TrimSuffix(filepath.Base(hit.Path), filepath.Ext(hit.Path)),
-				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: hit.Revision,
+				PathLabel: a.workspaceSearchPathLabel(fullPath), Snippet: hit.Snippet, Offset: hit.Start, Revision: string(hit.Revision),
 				Thumbnail: a.searchThumbnail(fullPath)})
 		}
 		view.Busy = searchStatus == applicationvault.SearchBusy
@@ -347,7 +348,7 @@ func (a *App) workspaceSearchRecentItems() []searchui.RecentItem {
 }
 
 func searchHit(result searchui.Result) domainsearch.Hit {
-	return domainsearch.Hit{Path: result.Path, Revision: result.Revision, Snippet: result.Snippet, Start: result.Offset}
+	return domainsearch.Hit{Path: result.Path, Revision: document.Revision(result.Revision), Snippet: result.Snippet, Start: result.Offset}
 }
 
 func (a *App) workspaceSearchInput() searchui.InputSnapshot {

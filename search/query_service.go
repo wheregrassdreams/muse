@@ -1,6 +1,7 @@
 package search
 
 import (
+	"github.com/wheregrassdreams/tarn/document"
 	"context"
 	"errors"
 	"fmt"
@@ -16,7 +17,8 @@ import (
 )
 
 type queryCandidate struct {
-	ID, Path, Title, Revision string
+	ID, Path, Title string
+	Revision document.Revision
 	Metadata                  types.Metadata
 	Score                     float64
 	Source                    string
@@ -98,7 +100,7 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 			}
 			revision := hit.Revision
 			if revision == "" {
-				revision = record.Revision
+				revision = document.Revision(record.Revision)
 			}
 			candidates = append(candidates, queryCandidate{
 				ID: hit.ID, Path: record.Path, Title: record.Title,
@@ -108,7 +110,7 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 	} else {
 		for id, record := range s.manifest.Docs {
 			if _, shadowed := overlayByID[id]; !shadowed {
-				candidates = append(candidates, queryCandidate{ID: id, Path: record.Path, Title: record.Title, Revision: record.Revision, Metadata: record.Metadata})
+				candidates = append(candidates, queryCandidate{ID: id, Path: record.Path, Title: record.Title, Revision: document.Revision(record.Revision), Metadata: record.Metadata})
 			}
 		}
 	}

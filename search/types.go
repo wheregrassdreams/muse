@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/search/fields"
 	"github.com/wheregrassdreams/tarn/search/rank"
@@ -27,7 +28,8 @@ func DocumentIDForPath(path string) DocID {
 
 type Doc struct {
 	ID DocID
-	Path, Title, Source, Revision string
+	Path, Title, Source string
+	Revision document.Revision
 	Metadata                          types.Metadata
 }
 
@@ -35,7 +37,8 @@ type Doc struct {
 // the original Source; Search hits may have no exact source range.
 type Hit struct {
 	ID DocID
-	Path, Snippet, Revision string
+	Path, Snippet string
+	Revision document.Revision
 	Start, End              int
 	Score                   float64
 }

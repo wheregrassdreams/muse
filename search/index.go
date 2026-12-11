@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/types"
 )
 
@@ -319,7 +320,7 @@ func (i *Index) reconcile(ctx context.Context, docs []Doc) error {
 		if key == "" {
 			key = sourceDigest(d.Source)
 		}
-		if old, ok := s.manifest.Docs[d.ID]; ok && old.Path == d.Path && old.Title == d.Title && old.Revision == key && reflect.DeepEqual(old.Metadata, d.Metadata) {
+		if old, ok := s.manifest.Docs[d.ID]; ok && old.Path == d.Path && old.Title == d.Title && old.Revision == string(key) && reflect.DeepEqual(old.Metadata, d.Metadata) {
 			continue
 		}
 		d.Revision = key
@@ -387,7 +388,7 @@ func (i *Index) needsReconcile(docs []Doc) (bool, error) {
 			revision = sourceDigest(d.Source)
 		}
 		old, ok := s.manifest.Docs[d.ID]
-		if !ok || old.Path != d.Path || old.Title != d.Title || old.Revision != revision || !reflect.DeepEqual(old.Metadata, d.Metadata) {
+		if !ok || old.Path != d.Path || old.Title != d.Title || old.Revision != string(revision) || !reflect.DeepEqual(old.Metadata, d.Metadata) {
 			return true, nil
 		}
 	}
@@ -551,7 +552,7 @@ func (s *indexState) applyLocked(ctx context.Context, upserts []Doc, deletes []s
 		if revision == "" {
 			revision = sourceDigest(d.Source)
 		}
-		next.Docs[d.ID] = manifestRecord{Path: d.Path, Title: d.Title, Revision: revision, Metadata: d.Metadata.Clone()}
+		next.Docs[d.ID] = manifestRecord{Path: d.Path, Title: d.Title, Revision: string(revision), Metadata: d.Metadata.Clone()}
 	}
 	if err := writeManifest(s.storage, manifestName, next); err != nil {
 		return fmt.Errorf("search: commit succeeded but manifest update failed: %w", err)
@@ -576,15 +577,15 @@ func validateDocument(d Doc) error {
 	if d.ID == "" || d.Path == "" {
 		return errors.New("search: document ID and path are required")
 	}
-	if !utf8.ValidString(d.ID) || !utf8.ValidString(d.Path) || !utf8.ValidString(d.Title) || !utf8.ValidString(d.Source) || !utf8.ValidString(d.Revision) {
+	if !utf8.ValidString(d.ID) || !utf8.ValidString(d.Path) || !utf8.ValidString(d.Title) || !utf8.ValidString(d.Source) || !utf8.ValidString(string(d.Revision)) {
 		return fmt.Errorf("search: document %q contains invalid UTF-8", d.ID)
 	}
 	return nil
 }
 
-func sourceDigest(source string) string {
+func sourceDigest(source string) document.Revision {
 	sum := sha256.Sum256([]byte(source))
-	return hex.EncodeToString(sum[:])
+	return document.Revision(hex.EncodeToString(sum[:]))
 }
 
 func hanOnly(source string) string {

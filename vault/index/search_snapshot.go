@@ -1,8 +1,6 @@
 package index
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"path/filepath"
 
 	"github.com/wheregrassdreams/tarn/document"
@@ -51,10 +49,9 @@ func (i *Index) SearchDocuments() []search.Doc {
 	for _, path := range paths {
 		doc := i.docs[path]
 		cleanPath := filepath.ToSlash(filepath.Clean(doc.Path))
-		id := sha256.Sum256([]byte(cleanPath))
 		out = append(out, search.Doc{
-			ID: hex.EncodeToString(id[:]), Path: doc.Path, Title: doc.Title,
-			Source: doc.Source, Revision: string(doc.Revision), Metadata: doc.Metadata(),
+			ID: search.DocumentIDForPath(cleanPath), Path: doc.Path, Title: doc.Title,
+			Source: doc.Source, Revision: doc.Revision, Metadata: doc.Metadata(),
 		})
 	}
 	return out
