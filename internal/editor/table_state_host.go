@@ -25,12 +25,6 @@ func tableSourceLine(row int) int {
 	return row + 1
 }
 
-// clearTableTargets drops the live, suspended and bridged table selections
-// together. The virtual cursor is independent and cleared by its own owner.
-func (e *Editor) clearTableTargets() {
-	e.tableSelection, e.tableBridge, e.tableDocumentRegion = nil, nil, nil
-}
-
 // tableSelection is a semantic selection. Anchor and Focus are the canonical
 // cell endpoints; the inclusive row/column bounds and the legacy active index
 // are derived from them, never stored twice. activeRow is the one extra value:

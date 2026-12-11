@@ -361,7 +361,7 @@ func (h editorTableUIHost) Dispatch(action tableui.Action) (tableui.Result, erro
 				// the selection and any pending navigation have nothing left
 				// to describe. History already captured the pre-delete state
 				// in this transaction, so Undo restores it.
-				e.clearTableTargets()
+				e.clearTableSelectionSession()
 				e.resetTableNavigation()
 			}
 			if e.leafAt(insertion) == nil || e.leafAt(insertion).lineStart != insertion {

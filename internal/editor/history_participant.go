@@ -58,7 +58,7 @@ func (e *Editor) RestoreHistory(snapshot editor.HistorySnapshot) {
 	e.typedBreaks.Restore(state.breaks)
 	_, _ = e.tableUI().Dispatch(tableui.Action{Kind: tableui.ResetNavigation})
 	e.clearTableVirtualEdit()
-	e.clearTableTargets()
+	e.clearTableSelectionSession()
 	e.tableVirtualEdit = tableVirtualFromSnapshot(state.table.VirtualEdit)
 	e.tableSelectionMode = state.tableMode
 	if state.table.Selection != nil {
