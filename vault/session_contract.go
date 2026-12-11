@@ -159,7 +159,6 @@ type Result struct {
 	Literal  bool
 	Changed  []string
 	Full     bool
-	Document *vaultindex.Record
 	Err      error
 	Elapsed  time.Duration
 	Snapshot SessionSnapshot

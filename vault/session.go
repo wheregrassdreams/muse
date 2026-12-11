@@ -342,8 +342,7 @@ func (s *VaultSession) ApplyActiveDocument(path, source string) error {
 	s.mu.Lock()
 	s.snapshot.IndexRevision = index.Revision()
 	s.mu.Unlock()
-	copy := cloneIndexDocument(doc)
-	s.publish(Result{Kind: ActiveDocumentApplied, Changed: []string{doc.Path}, Document: &copy, Snapshot: s.Snapshot()})
+	s.publish(Result{Kind: ActiveDocumentApplied, Changed: []string{doc.Path}, Snapshot: s.Snapshot()})
 	return nil
 }
 
@@ -1237,10 +1236,6 @@ func (s *VaultSession) publish(result Result) {
 		result.Snapshot = s.Snapshot()
 	}
 	result.Changed = append([]string(nil), result.Changed...)
-	if result.Document != nil {
-		doc := cloneIndexDocument(*result.Document)
-		result.Document = &doc
-	}
 	result.Snapshot = cloneSnapshot(result.Snapshot)
 	s.resultMu.Lock()
 	defer s.resultMu.Unlock()
@@ -1303,14 +1298,6 @@ func cloneHits(in []search.Hit) []search.Hit { return append([]search.Hit(nil), 
 
 func cloneLinks(in []vaultlinks.Link) []vaultlinks.Link { return append([]vaultlinks.Link(nil), in...) }
 
-func cloneIndexDocument(in vaultindex.Record) vaultindex.Record {
-	in.Properties = in.Properties.Clone()
-	in.Aliases = append([]string(nil), in.Aliases...)
-	in.Tags = append([]string(nil), in.Tags...)
-	in.Headings = append([]vaultlinks.Heading(nil), in.Headings...)
-	in.Blocks = append([]vaultlinks.BlockID(nil), in.Blocks...)
-	return in
-}
 
 func searchDocument(doc vaultindex.Record) search.Doc {
 	return search.Doc{ID: searchDocumentID(doc.Path), Path: doc.Path, Title: doc.Title, Source: doc.Source, Revision: doc.Revision, Metadata: doc.Metadata()}
