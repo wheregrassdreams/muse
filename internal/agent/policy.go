@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/wheregrassdreams/tarn/internal/config"
+import "github.com/wheregrassdreams/tarn/config"
 
 type ToolGroup string
 

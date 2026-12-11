@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
-	"github.com/wheregrassdreams/tarn/internal/config"
 	explorer "github.com/wheregrassdreams/tarn/internal/shell/features/explorer"
 	commands "github.com/wheregrassdreams/tarn/internal/ui/commands"
 	"github.com/wheregrassdreams/tarn/platform"

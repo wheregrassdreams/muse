@@ -3,7 +3,7 @@ package shell
 import (
 	"runtime"
 
-	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/config"
 )
 
 // editorFontFamily is the face the document is set in. The user's choice, when

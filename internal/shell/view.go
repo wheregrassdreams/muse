@@ -12,9 +12,9 @@ import (
 
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 
+	"github.com/wheregrassdreams/tarn/config"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	documentdialogs "github.com/wheregrassdreams/tarn/internal/shell/features/dialogs/document"

@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document"
 	notedate "github.com/wheregrassdreams/tarn/document/date"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/config"
 	"github.com/wheregrassdreams/tarn/internal/ui/scroll/wheelscope"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"

@@ -229,13 +229,13 @@ type Frame struct {
 type DragPreview struct {
 	// DragImage is the carried band's own pixels, taken once by the host, and the
 	// size they show at. It rides beside the pointer, as a block drag's does.
-	DragImage          *ui.Canvas
+	DragImage    *ui.Canvas
 	DragW, DragH float32
-	LineStart      int
-	Axis           tablemodel.Axis
-	First, Last    int
-	Index, Gap     int
-	Position       float32
+	LineStart    int
+	Axis         tablemodel.Axis
+	First, Last  int
+	Index, Gap   int
+	Position     float32
 	// StartX and StartY are where the press landed, in the component's own
 	// coordinates: the ghost keeps that point under the pointer, so the band is
 	// carried by the place it was grabbed.

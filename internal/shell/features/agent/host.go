@@ -2,8 +2,8 @@ package agent
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/config"
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
-	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 // HostOptions supplies the application session and the small set of host

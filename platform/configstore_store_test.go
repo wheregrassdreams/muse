@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/config"
 )
 
 func TestNewUsesMuseConfigDirThenStandardMuseDirectory(t *testing.T) {

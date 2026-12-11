@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/config"
 )
 
 type Snapshot struct {

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wheregrassdreams/tarn/config"
 	applicationagent "github.com/wheregrassdreams/tarn/internal/agent"
-	"github.com/wheregrassdreams/tarn/internal/config"
 )
 
 func TestHostOwnsSettingsAndProviderSelection(t *testing.T) {

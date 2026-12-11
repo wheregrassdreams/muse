@@ -466,7 +466,7 @@ func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
 func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
 		SectionLabel: i18n.VaultLinksToHere(),
-		Count:   len(model.Incoming),
+		Count:        len(model.Incoming),
 	}
 	if !model.Ready {
 		section.Empty = func(c *ui.Context) {
@@ -507,7 +507,7 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 func outgoingSection(model Model, dispatch func(Action)) pickerui.Section {
 	section := pickerui.Section{
 		SectionLabel: i18n.VaultOutgoingLinks(),
-		Count:   len(model.Outgoing),
+		Count:        len(model.Outgoing),
 		// Links in this note are actions, not candidates: the selection and
 		// the preview belong to the incoming list.
 		Static: true,

@@ -62,8 +62,8 @@ type Row struct {
 // Section is one group of candidates: an eyebrow, its count, and its rows.
 type Section struct {
 	SectionLabel string
-	Count   int
-	Rows    []Row
+	Count        int
+	Rows         []Row
 	// Static marks rows that are actions, not candidates (backlinks' Links
 	// In This Note). They are drawn in the same language but are outside the
 	// selection: arrows and the preview never land on them.
