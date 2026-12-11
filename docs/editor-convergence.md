@@ -161,6 +161,7 @@ type commandSpec struct {
   - `TestVimVirtualTablePutAfterDeletingOnlyBodyRow`
   - `TestVimMotionAcrossInlineMathKeepsItsDestination/Linewise_Visual`
 - 另有 `TestScrollCompensationSurvivesReveal` 也是基线（不在上述 pattern 内）。
+- 全量 `go test ./internal/editor`：改动前 `HEAD~3` 与改动后失败集合**逐条一致**（28 条基线），新增 0；合并没有改变测试行为。
 
 ## 6. 后续两项（2026-12-12）
 
