@@ -118,25 +118,19 @@ func (e *Editor) tableNavigationState() tablemodel.Snapshot {
 }
 
 func tableVirtualSnapshot(s *tableVirtualEditState) *tablemodel.VirtualEdit {
-	if s == nil {
-		return nil
-	}
-	edge := tablemodel.VirtualBeforeCell
-	if s.edge == tableVirtualTrailing {
-		edge = tablemodel.VirtualAfterCell
-	}
-	return &tablemodel.VirtualEdit{LineStart: s.lineStart, Cell: tablemodel.Cell{Row: s.row, Col: s.col}, Edge: edge, Axis: tablemodel.Axis(s.axis), PostDelete: s.postDelete}
+	return cloneVirtualEdit(s)
 }
 
 func tableVirtualFromSnapshot(s *tablemodel.VirtualEdit) *tableVirtualEditState {
+	return cloneVirtualEdit(s)
+}
+
+func cloneVirtualEdit(s *tableVirtualEditState) *tableVirtualEditState {
 	if s == nil {
 		return nil
 	}
-	edge := tableVirtualLeading
-	if s.Edge == tablemodel.VirtualAfterCell {
-		edge = tableVirtualTrailing
-	}
-	return &tableVirtualEditState{lineStart: s.LineStart, row: s.Cell.Row, col: s.Cell.Col, edge: edge, axis: tableAxis(s.Axis), postDelete: s.PostDelete}
+	v := *s
+	return &v
 }
 
 func tableVisualSnapshot(e *Editor) *tablemodel.VisualSelection {

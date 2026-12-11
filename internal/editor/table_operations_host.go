@@ -273,8 +273,8 @@ func (e *Editor) pasteTableRegister(before bool) bool {
 	if t != nil {
 		// Region registers use the focused cell as their semantic origin.
 	} else if virtualTable, position, ok := e.resolveTableVirtualEdit(); ok {
-		t, row, col = virtualTable, position.row, position.col
-		virtualLineStart = position.lineStart
+		t, row, col = virtualTable, position.Cell.Row, position.Cell.Col
+		virtualLineStart = position.LineStart
 	} else {
 		e.clearTableVirtualEdit()
 		u := e.unitAt(e.Caret())

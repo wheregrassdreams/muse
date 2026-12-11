@@ -1,31 +1,26 @@
 package editor
 
+import tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
+
 // tableVirtualEdge identifies the source side represented by a virtual cell
 // cursor. The cursor is structural state and has no source byte offset.
-type tableVirtualEdge uint8
+type tableVirtualEdge = tablemodel.VirtualEdge
 
 const (
-	tableVirtualLeading tableVirtualEdge = iota
-	tableVirtualTrailing
+	tableVirtualLeading  = tablemodel.VirtualBeforeCell
+	tableVirtualTrailing = tablemodel.VirtualAfterCell
 )
 
-// tableVirtualEditState projects a caret into the parsed table without
-// changing the canonical Markdown source.
-type tableVirtualEditState struct {
-	lineStart  int
-	row        int
-	col        int
-	edge       tableVirtualEdge
-	axis       tableAxis
-	postDelete bool
-}
+// tableVirtualEditState is the engine's virtual cell cursor: a structural
+// caret that has no source byte offset.
+type tableVirtualEditState = tablemodel.VirtualEdit
 
 func (e *Editor) enterTableVirtualEdit(t *leaf, row, col int, edge tableVirtualEdge, axis tableAxis, postDelete bool) bool {
 	if t == nil || t.kind != kTable || t.tab == nil || t.lineStart < 0 || row < 0 || col < 0 || row >= len(t.tab.rows) || col >= len(t.tab.rows[row]) {
 		e.clearTableVirtualEdit()
 		return false
 	}
-	e.tableVirtualEdit = &tableVirtualEditState{lineStart: t.lineStart, row: row, col: col, edge: edge, axis: axis, postDelete: postDelete}
+	e.tableVirtualEdit = &tableVirtualEditState{LineStart: t.lineStart, Cell: tablemodel.Cell{Row: row, Col: col}, Edge: edge, Axis: axis, PostDelete: postDelete}
 	return true
 }
 
@@ -35,11 +30,10 @@ func (e *Editor) updateTableVirtualEdit(row, col int, edge tableVirtualEdge, axi
 		e.clearTableVirtualEdit()
 		return false
 	}
-	e.tableVirtualEdit.row = row
-	e.tableVirtualEdit.col = col
-	e.tableVirtualEdit.edge = edge
-	e.tableVirtualEdit.axis = axis
-	e.tableVirtualEdit.postDelete = postDelete
+	e.tableVirtualEdit.Cell = tablemodel.Cell{Row: row, Col: col}
+	e.tableVirtualEdit.Edge = edge
+	e.tableVirtualEdit.Axis = axis
+	e.tableVirtualEdit.PostDelete = postDelete
 	return true
 }
 
@@ -48,15 +42,15 @@ func (e *Editor) clearTableVirtualEdit() { e.tableVirtualEdit = nil }
 func (e *Editor) resolveTableVirtualEdit() (*leaf, tableVirtualEditState, bool) {
 	e.sync()
 	s := e.tableVirtualEdit
-	if s == nil || s.lineStart < 0 {
+	if s == nil || s.LineStart < 0 {
 		return nil, tableVirtualEditState{}, false
 	}
 	for _, l := range e.leaves {
-		if l.kind != kTable || l.lineStart != s.lineStart || l.tab == nil || len(l.tab.rows) == 0 {
+		if l.kind != kTable || l.lineStart != s.LineStart || l.tab == nil || len(l.tab.rows) == 0 {
 			continue
 		}
-		row, col := s.row, s.col
-		if s.postDelete {
+		row, col := s.Cell.Row, s.Cell.Col
+		if s.PostDelete {
 			// Structural deletion can remove the row that held a virtual caret.
 			// Keep the semantic insertion target attached to the remaining edge
 			// row instead of dropping to source-level block paste.
@@ -66,7 +60,7 @@ func (e *Editor) resolveTableVirtualEdit() (*leaf, tableVirtualEditState, bool) 
 			return nil, tableVirtualEditState{}, false
 		}
 		resolved := *s
-		resolved.row, resolved.col = row, col
+		resolved.Cell = tablemodel.Cell{Row: row, Col: col}
 		return l, resolved, true
 	}
 	return nil, tableVirtualEditState{}, false
