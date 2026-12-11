@@ -423,6 +423,24 @@ func (e *Editor) restoreTextVisualAfterTableMotion(before tablemodel.Snapshot) {
 	}
 }
 
+// vimTextOperations maps engine intents whose host effect is a single
+// keymap-neutral editor operation. Keeping them in a table means adding a
+// fold or viewport command does not grow the dispatch switch.
+var vimTextOperations = map[string]input.Operation{
+	textvim.IntentScrollLineTop:    {Kind: input.OperationScrollCaretLine, Placement: input.CaretLineTop},
+	textvim.IntentScrollLineCenter: {Kind: input.OperationScrollCaretLine, Placement: input.CaretLineCenter},
+	textvim.IntentScrollLineBottom: {Kind: input.OperationScrollCaretLine, Placement: input.CaretLineBottom},
+	textvim.IntentFoldClose:        {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldClose},
+	textvim.IntentFoldCloseNested:  {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldCloseRecursive},
+	textvim.IntentFoldOpen:         {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldOpen},
+	textvim.IntentFoldOpenNested:   {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldOpenRecursive},
+	textvim.IntentFoldToggle:       {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldToggle},
+	textvim.IntentFoldToggleNested: {Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldToggleRecursive},
+	textvim.IntentFoldCloseAll:     {Kind: input.OperationFoldAll, Fold: paragraph.FoldCloseAll},
+	textvim.IntentFoldOpenAll:      {Kind: input.OperationFoldAll, Fold: paragraph.FoldOpenAll},
+	textvim.IntentRevealCaret:      {Kind: input.OperationRevealCaret},
+}
+
 // dispatchTextVimIntent resolves an engine intent against MyGo's document
 // geometry and platform state. Text edits and ordinary source motions execute
 // in the independent text session; visual line geometry and non-text objects
@@ -451,6 +469,10 @@ func (e *Editor) dispatchTextVimIntent(key string, intent textengine.Intent) {
 		if start, end, ok := e.vimYankFlashRange(keymap.View().Register, keymap.View().RegisterLine); ok {
 			e.startVimYankFlash([]Range{{Start: start, End: end}})
 		}
+	}
+	if op, ok := vimTextOperations[intent.Name]; ok {
+		e.ApplyOperation(op)
+		return
 	}
 	switch intent.Name {
 	case "vim.extend-caret":
@@ -558,42 +580,6 @@ func (e *Editor) dispatchTextVimIntent(key string, intent textengine.Intent) {
 	case textvim.IntentPasteTableBefore, textvim.IntentPasteTableAfter:
 		before := intent.Name == textvim.IntentPasteTableBefore
 		e.putRegister(before, max(1, intent.Count))
-		return
-	case textvim.IntentScrollLineTop:
-		e.ApplyOperation(input.Operation{Kind: input.OperationScrollCaretLine, Placement: input.CaretLineTop})
-		return
-	case textvim.IntentScrollLineCenter:
-		e.ApplyOperation(input.Operation{Kind: input.OperationScrollCaretLine, Placement: input.CaretLineCenter})
-		return
-	case textvim.IntentScrollLineBottom:
-		e.ApplyOperation(input.Operation{Kind: input.OperationScrollCaretLine, Placement: input.CaretLineBottom})
-		return
-	case textvim.IntentFoldClose:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldClose})
-		return
-	case textvim.IntentFoldCloseNested:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldCloseRecursive})
-		return
-	case textvim.IntentFoldOpen:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldOpen})
-		return
-	case textvim.IntentFoldOpenNested:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldOpenRecursive})
-		return
-	case textvim.IntentFoldToggle:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldToggle})
-		return
-	case textvim.IntentFoldToggleNested:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAtCaret, Fold: paragraph.FoldToggleRecursive})
-		return
-	case textvim.IntentFoldCloseAll:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAll, Fold: paragraph.FoldCloseAll})
-		return
-	case textvim.IntentFoldOpenAll:
-		e.ApplyOperation(input.Operation{Kind: input.OperationFoldAll, Fold: paragraph.FoldOpenAll})
-		return
-	case textvim.IntentRevealCaret:
-		e.ApplyOperation(input.Operation{Kind: input.OperationRevealCaret})
 		return
 	}
 	if intent.Name == "vim.move-caret" || intent.Name == "vim.find" {
