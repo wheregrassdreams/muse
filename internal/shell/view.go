@@ -1,19 +1,10 @@
 package shell
 
 import (
-	"github.com/wheregrassdreams/tarn/document"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
-	"unicode/utf8"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
-	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
-
 	"github.com/wheregrassdreams/tarn/config"
+	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/fonts"
@@ -24,17 +15,24 @@ import (
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
 	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabs"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
+	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
+	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
-
-	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
-	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/workspace"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+	"unicode/utf8"
 )
 
 // initializeWorkbench is the single composition point for feature surfaces.
@@ -1106,4 +1104,182 @@ func (a *App) renderNavIconPicker(c *ui.Context) {
 	}
 	anchor := ui.Box(c).Key("nav-icon-picker-anchor").Absolute().Left(bounds.X).Top(top).Size(1, 1)
 	a.surfaces.navIconPicker.RenderPopover(c, anchor)
+}
+
+// homePageMargin is the overview page's side margin, either side of the grid.
+const homePageMargin float32 = 24
+
+// renderCollectionHome draws the overview of the selected collection. It is
+// not a tab: the tab strip stays visible above it and no tab is active.
+func (a *App) renderCollectionHome(c *ui.Context, pane ui.Rect) {
+	if a == nil || c == nil {
+		return
+	}
+	collection, _ := a.activeCollectionModel()
+	cards, count, revision := a.homeCardList()
+	mode := vaulthome.Grid
+	if a.home.mode == int(vaulthome.List) {
+		mode = vaulthome.List
+	}
+	// The page is named the way the type's sidebar row is: a renamed type
+	// keeps one name wherever the reader meets it.
+	title := a.typeLabel(collection)
+	// The tree's own judgment of where a drag in flight would land, only
+	// while the tree is the panel showing: a stale answer from a panel
+	// since swapped would shrink copies over a sidebar that is not there.
+	folderDrop := ""
+	if a.panelState.panelOpen && a.panelState.panel == shellui.SurfaceFiles {
+		folderDrop = a.sidebar.drop.OverPath
+	}
+	model := vaulthome.ViewModel{
+		Title: title, CountLabel: i18n.WorkspaceNoteCount(count),
+		// The shell measured the content pane; the grid lays out against it
+		// instead of measuring its own page, which is zero until the first
+		// frame has been laid out.
+		Width: max(pane.W-2*homePageMargin, 0),
+		Mode:  mode, Search: a.home.search, Scroll: &a.home.scroll, ScrollIndicator: &a.home.scrollIndicator,
+		Grid:              &a.home.grid,
+		ScrollEdge:        a.headerFadeEnabled(),
+		SearchPlaceholder: i18n.CollectionSearchPlaceholder(),
+		Cards:             cards,
+		Revision:          revision,
+		EmptyTitle:        i18n.CollectionEmptyTitle(),
+		EmptyMessage:      i18n.CollectionEmptyMessage(),
+		NewLabel:          i18n.CollectionNewNote(),
+		OpenLabel:         i18n.CollectionOpenFile(),
+		MoveFolders:       a.moveVaultFolders,
+		FolderDrop:        folderDrop,
+	}
+	vaulthome.Render(c, model, func(action vaulthome.Action) {
+		switch action.Kind {
+		case vaulthome.OpenNote:
+			if absolute, ok := a.absoluteVaultPath(action.Path); ok {
+				a.openNoteInTab(absolute)
+			}
+		case vaulthome.CopyPath:
+			a.copyVaultPath(action.Path)
+		case vaulthome.CopyLink:
+			a.copyVaultLink(action.Path, action.Label)
+		case vaulthome.Reveal:
+			a.revealInSidebar(action.Path)
+		case vaulthome.MoveInto:
+			a.moveVaultItem(action.Path, action.TargetPath)
+		case vaulthome.Trash:
+			a.trashVaultItem(action.Path)
+		case vaulthome.SetGrid:
+			a.home.mode = int(vaulthome.Grid)
+			a.invalidate()
+		case vaulthome.SetList:
+			a.home.mode = int(vaulthome.List)
+			a.invalidate()
+		case vaulthome.SearchChanged:
+			a.home.search = action.Query
+			a.home.scroll = ui.ScrollState{}
+			a.home.grid = vaulthome.GridState{}
+			a.invalidate()
+		case vaulthome.NewNote:
+			if a.root != "" {
+				a.newFileIn(a.activeDirectory())
+			} else {
+				a.newDoc()
+			}
+		case vaulthome.OpenFile:
+			a.openFileDialog()
+		}
+	})
+}
+
+// editorFontFamily is the face the document is set in. The user's choice, when
+// one is saved, leads the list because the app can register that family
+// itself; the platform chain behind it still catches the glyphs the chosen
+// face lacks. Each platform gets the family its system draws Chinese in well;
+// the comma list is a fallback chain, so a machine without the first family
+// still lands on something sane.
+//
+// The system default on Windows is Segoe UI, whose Chinese falls through to
+// Microsoft YaHei with Latin metrics that read heavy next to it. Noto Sans SC
+// (思源黑体) keeps the Latin and Han shapes on one skeleton and ships in the
+// weights the heading scale asks for.
+func editorFontFamily(font config.Font) string {
+	if family := font.Document.Family; family != "" {
+		return family + ", " + platformEditorFontFamily()
+	}
+	return platformEditorFontFamily()
+}
+
+func platformEditorFontFamily() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "HarmonyOS Sans SC, PingFang SC, Noto Sans SC, Helvetica Neue, sans-serif"
+	case "windows":
+		return "HarmonyOS Sans SC, Noto Sans SC, Microsoft YaHei UI, Segoe UI, sans-serif"
+	default:
+		return "HarmonyOS Sans SC, Noto Sans CJK SC, Source Han Sans SC, sans-serif"
+	}
+}
+
+// editorMonoFamily is the face for code, inline code and tables' monospaced
+// cells. The user's choice leads when one is saved; the platform lists are the
+// terminals developers already have open.
+func editorMonoFamily(font config.Font) string {
+	if family := font.Code.Family; family != "" {
+		return family + ", " + platformEditorMonoFamily()
+	}
+	return platformEditorMonoFamily()
+}
+
+func platformEditorMonoFamily() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "SF Mono, Menlo, JetBrains Mono, monospace"
+	case "windows":
+		return "Cascadia Mono, JetBrains Mono, Consolas, monospace"
+	default:
+		return "JetBrains Mono, Cascadia Mono, DejaVu Sans Mono, monospace"
+	}
+}
+
+// These dimensions are part of the existing canvas design. Keep them in the
+// shell geometry while the app and editor surface are composed by separate
+// packages.
+const (
+	canvasPadding float32 = 8
+	cardBorder    float32 = 1
+	editorHeaderH float32 = appearance.ChromeBand
+	// titleBand is the strip the traffic lights live in. It stays a chrome
+	// band however far down the buttons are placed, so putting them on the tab
+	// strip's centre line does not grow the rows that keep clear of them.
+	titleBand float32 = appearance.ChromeBand
+)
+
+// editorHeader is retained as the narrow callback used by hosted image
+// documents. The implementation is the same header rendered by the note
+// canvas, so both content types keep the same controls and dimensions.
+func (a *App) editorHeader(c *ui.Context) { a.renderEditorHeader(c, false) }
+
+func (a *App) headerH(c *ui.Context) float32 {
+	return editorHeaderH
+}
+
+// canvasLeft follows the card as the context panel opens and closes, while
+// reserving the traffic-light inset when the panel is folded.
+func (a *App) canvasLeft(c *ui.Context) float32 {
+	if a == nil || a.panelState.flat {
+		return 0
+	}
+	left := float32(canvasPadding)
+	if a.panelState.panelWidth <= 0 || c == nil {
+		return left
+	}
+	openness := a.panelState.panelW / a.panelState.panelWidth
+	if openness > 1 {
+		openness = 1
+	}
+	if openness < 0 {
+		openness = 0
+	}
+	if extra := c.TitleBar().Left - 56; extra > 0 {
+		left += extra * (1 - openness)
+	}
+	return left
 }

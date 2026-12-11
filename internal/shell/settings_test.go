@@ -1,17 +1,21 @@
 package shell
 
 import (
-	"image"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/config"
+	"github.com/wheregrassdreams/tarn/document"
+	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/platform"
+	applicationvault "github.com/wheregrassdreams/tarn/vault"
+	"image"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
 )
 
 // ---- Accent integration ----
@@ -592,5 +596,371 @@ func TestWheelOverTheSettingsDialogStaysInTheDialog(t *testing.T) {
 	tt.Frame()
 	if page.Y != 0 {
 		t.Fatalf("the wheel on the dialog's dim moved the page to %v", page.Y)
+	}
+}
+
+func newConfigTestApp() *App {
+	store := platform.NewConfigStore()
+	// Dependencies must be present at construction: the settings host binds
+	// its configuration repository when it is built.
+	app := NewWithDependencies(Dependencies{
+		Configuration:             store,
+		AssistantSettingsLocation: store.AssistantSettingsLocation(),
+	})
+	// These tests exercise editor-side controls; a new app otherwise opens on
+	// the collection home instead of a note.
+	app.home.visible = false
+	return app
+}
+
+func TestChildrenShowsImagesButHidesOtherBinaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.md", "b.png", "c.json", "d.pdf"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := newFileTreeTestApp(t, dir)
+	got := a.children(dir)
+	want := map[string]bool{
+		filepath.Join(dir, "sub"):    true,
+		filepath.Join(dir, "a.md"):   true,
+		filepath.Join(dir, "b.png"):  true,
+		filepath.Join(dir, "c.json"): true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("children = %v", got)
+	}
+	for _, p := range got {
+		if !want[p] {
+			t.Errorf("unexpected child %q", p)
+		}
+	}
+}
+
+func TestCommonImagesAreVisibleButNotEditable(t *testing.T) {
+	// The union the renderer draws: no format that used to be visible became
+	// hidden, and the ones a drop now embeds are visible too.
+	for _, ext := range []string{
+		"png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "avif",
+		"heic", "heif", "ico", "tif", "tiff",
+	} {
+		path := "image." + ext
+		if !doctypes.IsImagePath(path) || !doctypes.IsVisibleWorkspacePath(path) {
+			t.Errorf("%q should be shown in the file tree", path)
+		}
+		if doctypes.IsEditablePath(path) {
+			t.Errorf("%q must not be opened as editor text", path)
+		}
+	}
+	for _, ext := range []string{"pdf", "zip", "exe", "bin", "docx"} {
+		if doctypes.IsVisibleWorkspacePath("payload." + ext) {
+			t.Errorf("non-image binary %q should remain hidden", ext)
+		}
+	}
+}
+
+func TestOpenRejectsBinaryData(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "fake.txt")
+	if err := os.WriteFile(path, []byte{'a', 0, 'b'}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newAppWithDocumentPorts(t)
+	a.loadDoc("keep")
+	a.openPathNow(path)
+	if a.documentSource() != "keep" {
+		t.Fatalf("source = %q", a.documentSource())
+	}
+}
+
+func TestOpenRejectsBinaryExtension(t *testing.T) {
+	if doctypes.IsEditablePath("image.png") {
+		t.Fatal("image extensions must never be editable text")
+	}
+}
+
+func TestFileTreeImageClickOpensImageDocumentAndKeepsDirtyNote(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "photo.png")
+	if err := os.WriteFile(path, []byte{0, 1, 2, 3}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	existing := filepath.Join(dir, "existing.md")
+	if err := os.WriteFile(existing, []byte("original"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newFileTreeTestApp(t, dir)
+	a.setWorkspace(dir)
+	a.openNoteInTab(existing)
+	a.noteEditor().ReplaceUser("preserve me")
+	noteTabID := a.workspace.state.ActiveTab
+	tt := ui.NewTester(a.View, 1200, 800)
+	tt.Frame()
+	if !tt.HasText("photo.png") {
+		t.Fatalf("image missing from tree: %q", tt.Texts())
+	}
+	imageRow, ok := tt.Find("photo.png")
+	if !ok {
+		t.Fatal("image missing from tree")
+	}
+	tt.ClickAt(imageRow.X+4, imageRow.Y+imageRow.H/2)
+	if !a.imageDocumentOpen() || a.imageDocumentPath() != path {
+		t.Fatalf("image document open=%v path=%q, want %q", a.imageDocumentOpen(), a.imageDocumentPath(), path)
+	}
+	imageTabID, _, ok := a.tabForPath(path)
+	if !ok || imageTabID == noteTabID {
+		t.Fatalf("image opened in the note's tab: image=%q note=%q", imageTabID, noteTabID)
+	}
+	if a.imagePreviewOpen() {
+		t.Fatal("opening image from file tree opened global preview")
+	}
+	if a.displayName() != "photo.png" || a.docPath() != "photo.png" {
+		t.Fatalf("image title path=%q display=%q", a.docPath(), a.displayName())
+	}
+	// The dirty note keeps its own tab and its buffer: the image did not take
+	// the text surface away.
+	if _, ok := a.tabByID(noteTabID); !ok {
+		t.Fatal("opening the image closed the note's tab")
+	}
+	a.activateTab(noteTabID)
+	if a.documentPath() != existing || a.noteEditor().Source() != "preserve me" || !a.documentDirty() {
+		t.Fatalf("opening image changed dirty editor document: path=%q source=%q dirty=%v", a.documentPath(), a.noteEditor().Source(), a.documentDirty())
+	}
+	a.activateTab(imageTabID)
+	tt.Frame()
+	if !tt.HasText("无法解码此图片格式") {
+		t.Fatal("invalid image bytes were not handled by the image document")
+	}
+}
+
+// The production session must keep satisfying the adapter's narrow port.
+var _ coreMetadataSession = (*applicationvault.VaultSession)(nil)
+
+type fakeCoreMetadataSession struct {
+	paths     []string
+	documents map[string]applicationvault.Document
+	reads     []string
+}
+
+func (s *fakeCoreMetadataSession) Paths() []string { return append([]string(nil), s.paths...) }
+
+func (s *fakeCoreMetadataSession) Document(path string) (applicationvault.Document, bool) {
+	s.reads = append(s.reads, path)
+	doc, ok := s.documents[path]
+	return doc, ok
+}
+
+func TestAppCoreMetadataSourcePathsAreAbsolute(t *testing.T) {
+	root := t.TempDir()
+	session := &fakeCoreMetadataSession{
+		paths: []string{"notes/a.md", "b.md", "notes/a.md", ""},
+		documents: map[string]applicationvault.Document{
+			"notes/a.md": {Path: "notes/a.md", Source: "alpha", Revision: document.RevisionOf("alpha")},
+			"b.md":       {Path: "b.md", Source: "beta", Revision: document.RevisionOf("beta")},
+		},
+	}
+	source := appCoreMetadataSource{session: session, root: root}
+
+	paths := source.Paths()
+	want := []string{filepath.Join(root, "notes", "a.md"), filepath.Join(root, "b.md")}
+	if !reflect.DeepEqual(paths, want) {
+		t.Fatalf("Paths() = %#v, want %#v", paths, want)
+	}
+	for _, path := range paths {
+		if !filepath.IsAbs(path) {
+			t.Fatalf("Paths() entry %q is not absolute", path)
+		}
+	}
+
+	candidates := document.CollectCoreMetadataCandidates(source)
+	if len(candidates) != 2 {
+		t.Fatalf("candidate count = %d, want 2: %+v", len(candidates), candidates)
+	}
+	if candidates[0].Path != want[0] || candidates[0].Source != "alpha" || candidates[0].Revision != document.RevisionOf("alpha") {
+		t.Fatalf("first candidate = %+v", candidates[0])
+	}
+	if candidates[1].Path != want[1] || candidates[1].Source != "beta" || candidates[1].Revision != document.RevisionOf("beta") {
+		t.Fatalf("second candidate = %+v", candidates[1])
+	}
+	for _, candidate := range candidates {
+		if !filepath.IsAbs(candidate.Path) {
+			t.Fatalf("candidate path %q is not absolute", candidate.Path)
+		}
+	}
+	// Reading stays keyed by vault-relative paths, matching the document port.
+	if wantReads := []string{"notes/a.md", "b.md"}; !reflect.DeepEqual(session.reads, wantReads) {
+		t.Fatalf("ReadDocument calls = %#v, want %#v", session.reads, wantReads)
+	}
+}
+
+func TestAppCoreMetadataSourceKeepsAbsoluteEntries(t *testing.T) {
+	root := t.TempDir()
+	absolute := filepath.Join(root, "existing.md")
+	session := &fakeCoreMetadataSession{
+		paths:     []string{"notes/a.md", absolute},
+		documents: map[string]applicationvault.Document{},
+	}
+	source := appCoreMetadataSource{session: session, root: root}
+
+	paths := source.Paths()
+	want := []string{filepath.Join(root, "notes", "a.md"), absolute}
+	if !reflect.DeepEqual(paths, want) {
+		t.Fatalf("Paths() = %#v, want %#v", paths, want)
+	}
+}
+
+func TestAppCoreMetadataSourceWithoutAbsoluteRootYieldsNoCandidates(t *testing.T) {
+	session := &fakeCoreMetadataSession{
+		paths: []string{"notes/a.md"},
+		documents: map[string]applicationvault.Document{
+			"notes/a.md": {Source: "alpha", Revision: document.RevisionOf("alpha")},
+		},
+	}
+	for _, root := range []string{"", ".", "vault"} {
+		source := appCoreMetadataSource{session: session, root: root}
+		if paths := source.Paths(); len(paths) != 0 {
+			t.Fatalf("root %q: Paths() = %#v, want none", root, paths)
+		}
+		if candidates := document.CollectCoreMetadataCandidates(source); len(candidates) != 0 {
+			t.Fatalf("root %q: candidates = %#v, want none", root, candidates)
+		}
+	}
+}
+
+func TestAppCoreMetadataSourceDropsEscapingPaths(t *testing.T) {
+	root := t.TempDir()
+	session := &fakeCoreMetadataSession{
+		paths: []string{"../escaped.md", "notes/a.md"},
+		documents: map[string]applicationvault.Document{
+			"../escaped.md": {Source: "escaped", Revision: document.RevisionOf("escaped")},
+			"notes/a.md":    {Source: "alpha", Revision: document.RevisionOf("alpha")},
+		},
+	}
+	source := appCoreMetadataSource{session: session, root: root}
+
+	candidates := document.CollectCoreMetadataCandidates(source)
+	if len(candidates) != 1 {
+		t.Fatalf("candidate count = %d, want 1: %+v", len(candidates), candidates)
+	}
+	if candidates[0].Path != filepath.Join(root, "notes", "a.md") || candidates[0].Source != "alpha" {
+		t.Fatalf("candidate = %+v", candidates[0])
+	}
+
+	onlyEscape := appCoreMetadataSource{session: &fakeCoreMetadataSession{
+		paths: []string{"../escaped.md"},
+		documents: map[string]applicationvault.Document{
+			"../escaped.md": {Source: "escaped", Revision: document.RevisionOf("escaped")},
+		},
+	}, root: root}
+	if candidates := document.CollectCoreMetadataCandidates(onlyEscape); len(candidates) != 0 {
+		t.Fatalf("escaping candidates = %#v, want none", candidates)
+	}
+}
+
+// TestScopeJudgmentSurvivesReflow drives the REAL app sidebar (zlayers,
+// scroll, the shared DropState): two nested folders expanded, then a note is
+// dragged onto the nested folder's row right after the tree re-laid out —
+// the exact moment the reflow slide used to sweep hit boxes across the
+// pointer and light the wrong folder.
+func TestScopeJudgmentSurvivesReflow(t *testing.T) {
+	// OPEN BUG: moving the pointer from a child row up onto its parent
+	// folder's row leaves the drag-over delivery empty (over="") — no row
+	// is judged, the scope freezes at the last folder. The mygo runtime's
+	// d.over update points (dragMove on move events, retarget at frame
+	// end) are the suspects. Gated until that is chased into the toolkit.
+	if os.Getenv("TARN_SCOPE_APP_DEBUG") == "" {
+		t.Skip("TARN_SCOPE_APP_DEBUG is unset; the app-level scope repro is opt-in")
+	}
+	root := t.TempDir()
+	for _, f := range []struct{ dir, name string }{
+		{"Projects", "Overview.md"},
+		{"Projects/Atlas", "Design Notes.md"},
+		{"", "Home.md"},
+	} {
+		dir := filepath.Join(root, filepath.FromSlash(f.dir))
+		if f.dir != "" {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			dir = root
+		}
+		if err := os.WriteFile(filepath.Join(dir, f.name), []byte("# "+f.name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, tt, _ := runtimeFixtureAt(t, root, filepath.Join(root, "Home.md"))
+	tt.Frame()
+
+	a.toggleSidebarFolder("Projects")
+	a.toggleSidebarFolder("Projects/Atlas")
+	tt.Frame()
+	tt.Frame()
+
+	atlas, ok := tt.Find("Atlas")
+	if !ok {
+		t.Fatalf("Atlas missing; texts=%v", tt.Texts())
+	}
+	overview, ok := tt.Find("Overview")
+	if !ok {
+		t.Fatalf("Overview missing; texts=%v", tt.Texts())
+	}
+	projects, pok := tt.Find("Projects")
+	if !pok {
+		t.Fatalf("Projects missing; texts=%v", tt.Texts())
+	}
+
+	// The samples read rows AWAY from the pointer: the drag's copy hangs
+	// around the hand and would cover the hovered row's own pixels.
+	design, ok := tt.Find("Design Notes")
+	if !ok {
+		t.Fatalf("Design Notes missing")
+	}
+	restAtlas := tt.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2))
+	restProjects := tt.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2))
+	restDesign := tt.Image().RGBAAt(int(design.X+60), int(design.Y+design.H/2))
+
+	// Drag Overview — Atlas's child — onto the Atlas row: the Atlas
+	// container's box lights across its whole body (the row and its
+	// children), and the ancestor Projects' body stays dark — deepest box
+	// on the deepest folder.
+	tt.Press(overview.X+40, overview.Y+overview.H/2)
+	for step := 1; step <= 6; step++ {
+		f := float32(step) / 6
+		tt.Move(overview.X+(atlas.X+40-overview.X)*f, overview.Y+(atlas.Y+atlas.H/2-overview.Y)*f)
+		tt.Frame()
+		tt.Frame()
+	}
+
+	atlasLit := tt.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2))
+	projectsLit := tt.Image().RGBAAt(int(projects.X+60), int(projects.Y+projects.H/2))
+	if atlasLit == restAtlas {
+		t.Fatal("the Atlas scope did not light over its own body")
+	}
+	if projectsLit != restProjects {
+		t.Fatal("the ancestor Projects' body lit with Atlas's scope — two boxes on one drop")
+	}
+
+	// Then up onto the Projects folder's own row: the scope hands to
+	// Projects, whose box lights over its own body, and Atlas goes dark.
+	projectsRow, ok := tt.Find("Projects")
+	if !ok {
+		t.Fatalf("Projects missing")
+	}
+	tt.Move(projectsRow.X+60, projectsRow.Y+projectsRow.H/2)
+	for f := 0; f < 4; f++ {
+		tt.Frame()
+	}
+	atlasAfter := tt.Image().RGBAAt(int(atlas.X+60), int(atlas.Y+atlas.H/2))
+	designAfter := tt.Image().RGBAAt(int(design.X+60), int(design.Y+design.H/2))
+	if designAfter == restDesign {
+		t.Fatal("the Projects scope did not light over its own body")
+	}
+	if atlasAfter == restAtlas {
+		t.Fatal("Atlas's scope stayed lit while the drop rested on Projects")
 	}
 }

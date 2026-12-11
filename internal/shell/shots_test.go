@@ -1,5 +1,31 @@
 package shell
 
+import (
+	"errors"
+	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/i18n"
+	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
+	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
+	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
+	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
+	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
+	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
+	"github.com/wheregrassdreams/tarn/platform"
+	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
 // TestShots renders the app's real window in a handful of fixed states, so a
 // change can be looked at beside the revision it came from instead of being
 // argued about from the description. It is inert without TARN_SHOT_DIR, which
@@ -12,26 +38,6 @@ package shell
 // identical PNGs. They compare revisions on that machine; they do not
 // reproduce a Windows window pixel for pixel, because Pango lays text out with
 // the fonts this machine has.
-
-import (
-	"image"
-	"image/color"
-	"image/draw"
-	"image/png"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
-
-	"github.com/egoist/mygo/ui"
-
-	"github.com/wheregrassdreams/tarn/i18n"
-	propertypanel "github.com/wheregrassdreams/tarn/internal/shell/features/properties"
-	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
-	"github.com/wheregrassdreams/tarn/platform"
-	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
-)
 
 const (
 	shotWidth  = 1400
@@ -494,5 +500,638 @@ func writeShot(t *testing.T, dir, name string, img image.Image) {
 	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestRightToggleShots renders the inspector toggle's four states
+// (closed/open × away/over) for both placements (title band, page header)
+// in both appearances. Like TestShots it is inert without TARN_SHOT_DIR; the
+// frames land at 2×.
+
+func TestRightToggleShots(t *testing.T) {
+	dir := os.Getenv("TARN_SHOT_DIR")
+	if dir == "" {
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, placement := range []struct {
+		name    string
+		kind    shellui.InspectorTogglePlacement
+		hoverX  float32 // DIP coordinates of the toggle's centre at 1400 wide
+		hoverY  float32
+		cropMin image.Point
+		cropMax image.Point
+	}{
+		{"a", shellui.InspectorToggleTitleBand, 1400 - 26, 24, image.Point{1280, 0}, image.Point{1400, 100}},
+		{"b", shellui.InspectorTogglePageHeader, 1400 - 90, 71, image.Point{1260, 40}, image.Point{1400, 110}},
+	} {
+		for _, appearance := range []struct {
+			name string
+			dark bool
+		}{{"dark", true}, {"light", false}} {
+			t.Run(placement.name+"-"+appearance.name, func(t *testing.T) {
+				a, tt, _, _ := newMediaShotApp(t)
+				t.Cleanup(func() {
+					inspectorTogglePlacementOverride = nil
+				})
+				kind := placement.kind
+				inspectorTogglePlacementOverride = &kind
+				if appearance.dark {
+					a.setThemeMode(themeDark)
+				} else {
+					a.setThemeMode(themeLight)
+				}
+				tt.SetDark(appearance.dark)
+				tt.Frame()
+				tt.Frame()
+
+				// The note tab must be up for placement B: the header only
+				// exists in card mode with a document open.
+				tt.Advance(300 * time.Millisecond)
+				tt.Frame()
+				tt.Frame()
+
+				crop := func(name string) {
+					t.Helper()
+					img := tt.Image()
+					if img == nil {
+						t.Fatalf("%s: the tester drew no image", name)
+					}
+					rect := image.Rect(placement.cropMin.X*shotScale, placement.cropMin.Y*shotScale,
+						placement.cropMax.X*shotScale, placement.cropMax.Y*shotScale)
+					region := image.NewRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
+					draw.Draw(region, region.Bounds(), shotBackground(img), rect.Min, draw.Src)
+					writeShot(t, dir, name, region)
+				}
+				shot := func(name string) {
+					t.Helper()
+					img := tt.Image()
+					if img == nil {
+						t.Fatalf("%s: the tester drew no image", name)
+					}
+					writeShot(t, dir, name, shotBackground(img))
+				}
+
+				for _, open := range []struct {
+					name   string
+					toggle func()
+				}{{"closed", a.features.properties.Close}, {"open", a.features.properties.Open}} {
+					open.toggle()
+					for i := 0; i < 3; i++ {
+						tt.Frame()
+					}
+					tt.Move(4, 4)
+					tt.Frame()
+					shot("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-away")
+					crop("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-away-band")
+					tt.Move(placement.hoverX, placement.hoverY)
+					tt.Frame()
+					tt.Frame()
+					shot("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-over")
+					crop("right-toggle-" + placement.name + "-" + appearance.name + "-" + open.name + "-over-band")
+				}
+				a.features.properties.Close()
+			})
+		}
+	}
+}
+
+// TestScrollDisciplineShots renders the surfaces the scroll discipline was
+// changed for, at two device pixels per DIP, so the lane and the bar's
+// window can be judged from pixels rather than from the description. It is
+// inert without TARN_SCROLL_SHOT_DIR, which keeps it out of ordinary runs.
+
+func TestScrollDisciplineShots(t *testing.T) {
+	dir := os.Getenv("TARN_SCROLL_SHOT_DIR")
+	if dir == "" {
+		t.Skip("TARN_SCROLL_SHOT_DIR is unset; visual shots are opt-in")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		shotSidebarDiscipline(t, dir, name, dark)
+		shotAgentDiscipline(t, dir, name, dark)
+		shotSearchDiscipline(t, dir, name, dark)
+	}
+}
+
+func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
+	t.Helper()
+	fit := sidebar.ViewModel{
+		AppName: "Muse", VaultName: "Atlas", Width: 280,
+		Labels: sidebar.DefaultLabels(),
+		Collections: []sidebar.Collection{
+			{ID: "inbox", Label: "Inbox", Count: 12},
+			{ID: "all", Label: "All notes", Count: 34},
+		},
+		Tree: []sidebar.TreeRow{
+			{Path: "note-0.md", Title: "Note 0"},
+			{Path: "note-1.md", Title: "Note 1"},
+		},
+		Scroll: &ui.ScrollState{}, ScrollIndicator: &scrollbar.Indicator{}, ScrollBar: &sidebar.BarDrag{},
+	}
+	var overflowScroll ui.ScrollState
+	var overflowIndicator scrollbar.Indicator
+	overflow := disciplineSidebarModel(&overflowScroll, &overflowIndicator)
+
+	mount := func(model sidebar.ViewModel) *ui.Tester {
+		t.Helper()
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Box(c).Fill().Children(func() {
+				ui.Column(c).Width(280).FillHeight().Children(func() {
+					sidebar.Render(c, model, nil)
+				})
+			})
+		}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.SetScale(2)
+		tt.Frame()
+		return tt
+	}
+	hover := func(tt *ui.Tester, label string) {
+		t.Helper()
+		row, ok := tt.Access(label)
+		if !ok {
+			t.Fatalf("%s: row %q missing; texts=%q", appearanceName, label, tt.Texts())
+		}
+		tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+		tt.Frame()
+	}
+	shot := func(tt *ui.Tester, name string) {
+		t.Helper()
+		writeScrollShot(t, filepath.Join(dir, "sidebar-"+appearanceName+"-"+name+".png"), tt.Image())
+	}
+
+	// Fit: no bar, rows at their full 274 DIP.
+	ttFit := mount(fit)
+	hover(ttFit, "Inbox")
+	shot(ttFit, "fit-rest")
+
+	// Overflow at rest: same row width, no bar yet.
+	ttOver := mount(overflow)
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-rest")
+
+	// One wheel move: the bar is up, the rows and their wash have not moved.
+	ttOver.Scroll(140, 320, 0, 48)
+	ttOver.Frame()
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-mid-scroll")
+
+	// The indicator's window closes: the bar is gone, nothing else moved.
+	ttOver.Advance(scrollbar.VisibleFor + 250*time.Millisecond)
+	ttOver.Frame()
+	hover(ttOver, "Projects")
+	shot(ttOver, "overflow-after-decay")
+}
+
+func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
+	t.Helper()
+	var messages []agentui.Message
+	for i := 0; i < 18; i++ {
+		n := strconv.Itoa(i)
+		messages = append(messages,
+			agentui.Message{Role: agentui.User, Text: "Question " + n},
+			agentui.Message{Role: agentui.Assistant, Text: "A short answer for question " + n + "."},
+		)
+	}
+	handle := agentui.NewHandle()
+	view := agentui.View{Messages: messages}
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		ui.Box(c).Fill().Children(func() {
+			ui.Column(c).Width(400).FillHeight().Children(func() {
+				agentui.Render(c, handle, view, nil)
+			})
+		})
+	}, 440, 620, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.SetScale(2)
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	writeScrollShot(t, filepath.Join(dir, "agent-"+appearanceName+"-rest.png"), tt.Image())
+
+	tt.Scroll(220, 320, 0, 160)
+	tt.Frame()
+	writeScrollShot(t, filepath.Join(dir, "agent-"+appearanceName+"-mid-scroll.png"), tt.Image())
+}
+
+func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
+	t.Helper()
+	host := searchui.NewController(nil)
+	host.Open()
+	host.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "note"})
+	var results []searchui.Result
+	for i := 0; i < 24; i++ {
+		n := strconv.Itoa(i)
+		results = append(results, searchui.Result{
+			Path: "notes/note-" + n + ".md", Title: "Note " + n,
+			PathLabel: "notes", Snippet: "A matching line of the note, long enough to read.",
+		})
+	}
+	view := searchui.View{Availability: searchui.Ready, Results: results}
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		host.Render(c, view, nil)
+	}, 1000, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.SetScale(2)
+	tt.Advance(40 * time.Millisecond)
+	tt.Frame()
+	writeScrollShot(t, filepath.Join(dir, "search-"+appearanceName+"-rest.png"), tt.Image())
+
+	tt.Scroll(500, 380, 0, 160)
+	tt.Frame()
+	writeScrollShot(t, filepath.Join(dir, "search-"+appearanceName+"-mid-scroll.png"), tt.Image())
+}
+
+// disciplineSidebarModel is a vault-shaped sidebar: two collections with
+// counts, three types, and a tree long enough to scroll.
+func disciplineSidebarModel(scroll *ui.ScrollState, indicator *scrollbar.Indicator) sidebar.ViewModel {
+	model := sidebar.ViewModel{
+		AppName: "Muse", VaultName: "Atlas",
+		Width: 280, Labels: sidebar.DefaultLabels(),
+		Collections: []sidebar.Collection{
+			{ID: "inbox", Label: "Inbox", Count: 12},
+			{ID: "all", Label: "All notes", Count: 34},
+		},
+		Types: []sidebar.Collection{
+			{ID: "concept", Label: "Concept"}, {ID: "journal", Label: "Journal"},
+			{ID: "reference", Label: "Reference"},
+		},
+		Scroll: scroll, ScrollIndicator: indicator, ScrollBar: &sidebar.BarDrag{},
+	}
+	model.Tree = append(model.Tree, sidebar.TreeRow{
+		Path: "Projects", Title: "Projects", Directory: true, Expanded: true, Count: 24,
+	})
+	for i := 0; i < 18; i++ {
+		n := strconv.Itoa(i)
+		model.Tree = append(model.Tree, sidebar.TreeRow{
+			Path: "Projects/note-" + n + ".md", Title: "Project note " + n, Depth: 1,
+		})
+	}
+	model.Tree = append(model.Tree, sidebar.TreeRow{
+		Path: "Journal", Title: "Journal", Directory: true, Expanded: true, Count: 9,
+	})
+	for i := 0; i < 12; i++ {
+		n := strconv.Itoa(i)
+		model.Tree = append(model.Tree, sidebar.TreeRow{
+			Path: "Journal/day-" + n + ".md", Title: "Day " + n, Depth: 1,
+		})
+	}
+	return model
+}
+
+func writeScrollShot(t *testing.T, path string, img *image.RGBA) {
+	t.Helper()
+	if img == nil {
+		t.Fatalf("%s: no image", path)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, opaque(img)); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// opaque puts a dark mat behind a transparent render so the PNG reads in any
+// viewer; the sidebar itself is transparent over the window material.
+func opaque(img *image.RGBA) *image.RGBA {
+	b := img.Bounds()
+	out := image.NewRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			src := img.RGBAAt(x, y)
+			if src.A == 255 {
+				out.SetRGBA(x, y, src)
+				continue
+			}
+			mat := color.RGBA{0x1e, 0x1e, 0x1e, 0xff}
+			a := float32(src.A) / 255
+			out.SetRGBA(x, y, color.RGBA{
+				R: uint8(float32(src.R)*a + float32(mat.R)*(1-a) + .5),
+				G: uint8(float32(src.G)*a + float32(mat.G)*(1-a) + .5),
+				B: uint8(float32(src.B)*a + float32(mat.B)*(1-a) + .5),
+				A: 255,
+			})
+		}
+	}
+	return out
+}
+
+// TestThumbnailShots renders the sidebar and the tab strip with picture
+// thumbnails in the icon slots, and again with the loader held so the fallback
+// icons show, so the two states can be looked at side by side. Inert without
+// TARN_SHOT_DIR, like TestShots.
+
+func thumbnailShotImage(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// sunset is a wide, warm picture: a blue-to-orange field with a pale sun, so
+// the 14 DIP crop still has two readable colours and one bright spot.
+func sunset() image.Image {
+	w, h := 360, 240
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			k := float64(y) / float64(h-1)
+			r := uint8(40 + 200*k)
+			g := uint8(70 + 80*k)
+			b := uint8(150 - 110*k)
+			img.SetRGBA(x, y, color.RGBA{r, g, b, 255})
+		}
+	}
+	cx, cy, radius := 250, 165, 52
+	for y := cy - radius; y <= cy+radius; y++ {
+		for x := cx - radius; x <= cx+radius; x++ {
+			dx, dy := x-cx, y-cy
+			if dx*dx+dy*dy <= radius*radius {
+				img.SetRGBA(x, y, color.RGBA{255, 236, 170, 255})
+			}
+		}
+	}
+	return img
+}
+
+// portrait is a tall picture of three vertical bands, with a dark green frame
+// around a cream centre: a crop of the centre reads as an inset picture.
+func portrait() image.Image {
+	w, h := 160, 400
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.RGBA{30, 92, 62, 255}
+			switch {
+			case x > 38 && x < w-38 && y > 40 && y < h-40:
+				c = color.RGBA{236, 214, 160, 255}
+			case x >= 60 && x < 100:
+				c = color.RGBA{190, 80, 40, 255}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	return img
+}
+
+// target is a square picture of concentric rings: the shape a thumbnail has to
+// keep legible when it is only 28 device pixels across.
+func target() image.Image {
+	const w, h = 300, 300
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			dx, dy := x-w/2, y-h/2
+			d := dx*dx + dy*dy
+			c := color.RGBA{214, 48, 42, 255}
+			switch {
+			case d < 120*120 && d >= 90*90:
+				c = color.RGBA{248, 242, 232, 255}
+			case d < 60*60 && d >= 30*30:
+				c = color.RGBA{248, 242, 232, 255}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	return img
+}
+
+func cropShot(t *testing.T, dir, name string, img *image.RGBA, x, y, w, h int) {
+	t.Helper()
+	b := img.Bounds()
+	r := image.Rect(x, y, x+w, y+h).Intersect(b)
+	out := image.NewRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+	draw.Draw(out, out.Bounds(), img, r.Min, draw.Src)
+	f, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, out); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestThumbnailShots(t *testing.T) {
+	dir := os.Getenv("TARN_SHOT_DIR")
+	if dir == "" {
+		t.Skip("TARN_SHOT_DIR is unset; visual shots are opt-in")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	root := filepath.Join(t.TempDir(), "vault")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	thumbnailShotImage(t, filepath.Join(root, "Sunset.png"), sunset())
+	thumbnailShotImage(t, filepath.Join(root, "Portrait.png"), portrait())
+	thumbnailShotImage(t, filepath.Join(root, "Target.png"), target())
+	if err := os.WriteFile(filepath.Join(root, "Notes.md"), []byte("# Notes\n\nAn ordinary note beside the pictures.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("TARN_CONFIG_DIR", t.TempDir())
+	t.Setenv("TARN_CACHE_DIR", t.TempDir())
+	a := New()
+	configureVaultPorts(t, a)
+	withDocumentPorts(t, a)
+	a.setWorkspace(root)
+	a.requestOpen(filepath.Join(root, "Notes.md"))
+	t.Cleanup(func() {
+		if a.workspace.vault != nil {
+			_ = a.workspace.vault.Close()
+		}
+	})
+
+	tt := ui.NewTesterWith(a.View, shotWidth, shotHeight, ui.TesterOptions{
+		Preferences: ui.Preferences{ReduceMotion: true},
+	})
+	tt.SetScale(shotScale)
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		tt.Frame()
+		if a.workspace.vault != nil && a.workspace.vaultSnapshot.Ready &&
+			(a.workspace.vaultSnapshot.SearchAvailable || a.workspace.vaultSnapshot.Search.Error != "") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("vault did not become ready: %+v", a.workspace.vaultSnapshot)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	notesPath := filepath.Join(root, "Notes.md")
+	a.openNoteInTab(notesPath)
+	// Pictures now open the way notes do: each one is a real tab whose pane
+	// body is the image document, so the strip's thumbnail comes from the same
+	// user path the sidebar rows use.
+	imagePaths := make([]string, 0, 3)
+	for _, name := range []string{"Sunset.png", "Portrait.png", "Target.png"} {
+		path := filepath.Join(root, name)
+		imagePaths = append(imagePaths, path)
+		a.openNoteInTab(path)
+	}
+	notesTab, _, _ := a.tabForPath(notesPath)
+	targetTab, _, _ := a.tabForPath(imagePaths[2])
+	tt.SetFocused(false)
+
+	// hold replaces the store with one whose decoder always fails, so the
+	// next frames show exactly the icons the app drew before thumbnails. A
+	// decode that cannot finish would hold the shared decode queue instead.
+	hold := func() {
+		a.storage.thumbnails = thumbnail.NewStore(thumbnail.Options{
+			Files: a.storage.imageFiles,
+			Decode: func(string, int) (image.Image, error) {
+				return nil, errors.New("held")
+			},
+		})
+	}
+
+	shot := func(name string) *image.RGBA {
+		t.Helper()
+		img := tt.Image()
+		if img == nil {
+			t.Fatalf("%s: the tester drew no image", name)
+		}
+		img = shotBackground(img)
+		f, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, img); err != nil {
+			_ = f.Close()
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	setTheme := func(dark bool) {
+		if dark {
+			a.setThemeMode(themeDark)
+		} else {
+			a.setThemeMode(themeLight)
+		}
+		tt.SetDark(dark)
+		tt.Frame()
+		tt.Frame()
+	}
+	// waitThumbs pumps frames until every picture has been decoded.
+	waitThumbs := func() {
+		t.Helper()
+		deadline := time.Now().Add(20 * time.Second)
+		for {
+			tt.Frame()
+			if store := a.thumbnailStore(); store != nil && store.Stats().Ready >= 3 {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("thumbnails did not become ready: %+v", a.thumbnailStore().Stats())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+
+	setTheme(true)
+	hold()
+	tt.Frame()
+	tt.Frame()
+	fallbackDark := shot("thumbs-sidebar-dark-fallback")
+	shot("thumbs-tabs-dark-fallback")
+
+	a.storage.thumbnails = nil
+	waitThumbs()
+	tt.Frame()
+	shot("thumbs-sidebar-dark")
+	thumbsDark := shot("thumbs-tabs-dark")
+
+	setTheme(false)
+	hold()
+	tt.Frame()
+	tt.Frame()
+	shot("thumbs-sidebar-light-fallback")
+
+	a.storage.thumbnails = nil
+	waitThumbs()
+	tt.Frame()
+	shot("thumbs-sidebar-light")
+	thumbsLight := shot("thumbs-tabs-light")
+
+	// The three states of an image pill: active, inactive, and still waiting
+	// for its thumbnail. Each appearance is rendered at the shot's 2x, so the
+	// leading icon and the pill's own treatment can be read side by side.
+	var activeDark, inactiveDark, loadingDark, activeLight, inactiveLight, loadingLight *image.RGBA
+	imageTabStates := func(dark bool, appearance string) {
+		setTheme(dark)
+		a.activateTab(notesTab)
+		tt.Frame()
+		tt.Frame()
+		inactive := shot("image-tabs-inactive-" + appearance)
+		a.activateTab(targetTab)
+		tt.Frame()
+		tt.Frame()
+		active := shot("image-tabs-active-" + appearance)
+		hold()
+		tt.Frame()
+		tt.Frame()
+		loading := shot("image-tabs-loading-" + appearance)
+		a.storage.thumbnails = nil
+		waitThumbs()
+		tt.Frame()
+		switch appearance {
+		case "dark":
+			activeDark, inactiveDark, loadingDark = active, inactive, loading
+		default:
+			activeLight, inactiveLight, loadingLight = active, inactive, loading
+		}
+	}
+	imageTabStates(true, "dark")
+	imageTabStates(false, "light")
+
+	// Crops at the shot's own 2x pixels: the sidebar rows and the tab pills,
+	// where the question "does 14 DIP read as a picture?" is actually answered.
+	cropShot(t, dir, "thumbs-crop-sidebar-dark", thumbsDark, 0, 560, 640, 520)
+	cropShot(t, dir, "thumbs-crop-sidebar-light", thumbsLight, 0, 560, 640, 520)
+	cropShot(t, dir, "thumbs-crop-tabs-dark", thumbsDark, 360, 40, 1500, 120)
+	cropShot(t, dir, "thumbs-crop-tabs-light", thumbsLight, 360, 40, 1500, 120)
+	cropShot(t, dir, "thumbs-crop-sidebar-dark-fallback", fallbackDark, 0, 560, 640, 520)
+	imageTabCrops := []struct {
+		name string
+		img  *image.RGBA
+	}{
+		{"image-tabs-crop-active-dark", activeDark},
+		{"image-tabs-crop-inactive-dark", inactiveDark},
+		{"image-tabs-crop-loading-dark", loadingDark},
+		{"image-tabs-crop-active-light", activeLight},
+		{"image-tabs-crop-inactive-light", inactiveLight},
+		{"image-tabs-crop-loading-light", loadingLight},
+	}
+	for _, crop := range imageTabCrops {
+		cropShot(t, dir, crop.name, crop.img, 300, 20, 2500, 120)
 	}
 }
