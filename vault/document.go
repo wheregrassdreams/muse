@@ -4,7 +4,6 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/types"
 	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
-	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
 )
 
 // Document is the one public business entity for a vault note. The index
@@ -20,7 +19,6 @@ type Document struct {
 	// Source is the full Markdown source. Editor and migration use cases may
 	// consume it; read-only UI surfaces use Body.
 	Source               string
-	Links                []vaultlinks.Link
 	CreatedAt, UpdatedAt string
 	Archived             bool
 	Revision             document.Revision
@@ -51,7 +49,6 @@ func documentFromRecord(r vaultindex.Record) Document {
 		Type:       noteType,
 		Properties: r.Properties.Clone(),
 		Source:     r.Source,
-		Links:      append([]vaultlinks.Link(nil), r.Links...),
 		CreatedAt:  r.CreatedAt,
 		UpdatedAt:  r.UpdatedAt,
 		Archived:   r.Archived,

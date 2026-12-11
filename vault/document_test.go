@@ -65,12 +65,8 @@ func TestDocumentFromRecordCarriesThePublicFields(t *testing.T) {
 
 	// The entity owns copies: mutating the record must not leak into it.
 	record.Properties.Set(types.Property{Key: "tags", Kind: types.KindList, List: []string{"mutated"}})
-	record.Links[0].Target = "mutated"
 	if got := doc.Properties.List("tags"); !reflect.DeepEqual(got, []string{"work"}) {
 		t.Fatalf("entity properties aliased the record: %v", got)
-	}
-	if doc.Links[0].Target != "Other" {
-		t.Fatalf("entity links aliased the record: %+v", doc.Links)
 	}
 }
 

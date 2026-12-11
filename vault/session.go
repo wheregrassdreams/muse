@@ -1308,7 +1308,6 @@ func cloneIndexDocument(in vaultindex.Record) vaultindex.Record {
 	in.Tags = append([]string(nil), in.Tags...)
 	in.Headings = append([]vaultlinks.Heading(nil), in.Headings...)
 	in.Blocks = append([]vaultlinks.BlockID(nil), in.Blocks...)
-	in.Links = append([]vaultlinks.Link(nil), in.Links...)
 	return in
 }
 
