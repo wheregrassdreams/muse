@@ -44,7 +44,7 @@
 
 | 层 | 可以 import | 禁止 import |
 |---|---|---|
-| `document` / `vault` / `search` | 彼此、标准库 | `internal/*` |
+| 公共包（document/vault/search/platform/config/i18n/events/workspace/typography/markdown/cache/agent） | 彼此、标准库 | `internal/*` |
 | `platform` | 公共领域、标准库、系统库 | `internal/*`（后续用端口外移重边） |
 | `internal/core` | 公共领域、标准库 | `internal/ui`、`internal/shell`、`internal/application`、MyGo |
 | `internal/application` | `internal/core`、公共领域、标准库 | MyGo、`internal/ui`、`internal/shell`、`internal/editor` |
@@ -70,7 +70,8 @@
 ## 5. 目标目录
 
 ```text
-document/  vault/  search/  platform/        # 公共领域 + 适配器
+document/ vault/ search/ platform/ config/ i18n/ events/ workspace/
+typography/ markdown/ cache/ agent/            # 公共领域 + 适配器 + 共享模型
 internal/
   core/
     workspace/        # Tab/Pane/Layout/History/Place/Policy
