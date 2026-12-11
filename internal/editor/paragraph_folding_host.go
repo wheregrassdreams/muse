@@ -18,7 +18,7 @@ func (e *Editor) resetFolds() {
 	e.foldRevision++
 	e.foldSectionsCache = nil
 	e.foldCacheRevision = 0
-	e.unitRev = 0
+	e.unitStamp.clear()
 	e.unitList = nil
 }
 

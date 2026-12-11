@@ -23,7 +23,7 @@ func isSourceRuneBoundary(src string, off int) bool { return navigation.IsRuneBo
 // unit is a part of the document the caret moves through: a leaf, or a
 // cell of a table.
 func (e *Editor) units() []*leaf {
-	if e.unitRev == e.Session.Revision() && e.unitList != nil {
+	if e.unitStamp.is(e.Session.Revision()) && e.unitList != nil {
 		return e.unitList
 	}
 	out := e.unitList[:0]
@@ -42,7 +42,7 @@ func (e *Editor) units() []*leaf {
 		}
 		out = append(out, l)
 	}
-	e.unitList, e.unitRev = out, e.Session.Revision()
+	e.unitList, e.unitStamp = out, contentStamp{revision: e.Session.Revision(), valid: true}
 	return e.unitList
 }
 
@@ -127,7 +127,7 @@ func (e *Editor) tableOf(cell *leaf) *leaf {
 // tableAtEdge reports the virtual caret stops immediately before or after a
 // table. Those stops let horizontal movement treat the table as one unit.
 func (e *Editor) tableAtEdge(off int) (table *leaf, after bool) {
-	if !e.tableEdgeIndexed || e.tableEdgeIndexRev != e.Session.Revision() {
+	if !e.tableEdgeStamp.is(e.Session.Revision()) {
 		e.tableEdgeIndex = e.tableEdgeIndex[:0]
 		for _, l := range e.leaves {
 			if l.kind != kTable || l.tab == nil || !tableHasCells(l.tab) {
@@ -137,7 +137,7 @@ func (e *Editor) tableAtEdge(off int) (table *leaf, after bool) {
 				leaf: l, start: l.lineStart, end: blockEnd(e.Source(), l),
 			})
 		}
-		e.tableEdgeIndexRev, e.tableEdgeIndexed = e.Session.Revision(), true
+		e.tableEdgeStamp.set(e.Session.Revision())
 	}
 	i := sort.Search(len(e.tableEdgeIndex), func(i int) bool { return e.tableEdgeIndex[i].start >= off })
 	if i < len(e.tableEdgeIndex) && e.tableEdgeIndex[i].start == off {

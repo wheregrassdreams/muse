@@ -342,7 +342,7 @@ func (e *Editor) sourceRevealStale(l *leaf) bool {
 // Height corrections update the Fenwick index, moving following leaves without
 // a document-wide layout pass.
 func (e *Editor) layoutVirtualBand() bool {
-	if !e.visibleIndexReady || e.visibleIndexRev != e.Session.Revision() || e.visibleIndexFolds != e.foldRevision {
+	if !e.visibleIndex.matches(e.Session.Revision(), e.foldRevision) {
 		return false
 	}
 	leaves := e.visibleLeaves

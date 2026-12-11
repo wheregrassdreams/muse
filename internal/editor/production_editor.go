@@ -279,6 +279,20 @@ func (s contentStamp) is(revision uint64) bool { return s.valid && s.revision ==
 func (s *contentStamp) set(revision uint64)    { s.revision, s.valid = revision, true }
 func (s *contentStamp) clear()                 { s.revision, s.valid = 0, false }
 
+// viewStamp keys a derived view (layout index, visible leaves) to both the
+// content revision and the fold generation it was built from.
+type viewStamp struct {
+	content uint64
+	folds   uint64
+	valid   bool
+}
+
+func (s viewStamp) matches(content, folds uint64) bool {
+	return s.valid && s.content == content && s.folds == folds
+}
+func (s *viewStamp) set(content, folds uint64) { s.content, s.folds, s.valid = content, folds, true }
+func (s *viewStamp) clear()                    { s.content, s.folds, s.valid = 0, 0, false }
+
 // objectSelection is the block picked as a whole, keyed by its source line.
 // The selection's range stays in Session; this value only records provenance.
 type objectSelection struct{ lineStart int }
@@ -323,11 +337,9 @@ type Editor struct {
 	// visibleLeaves is the layout-ordered subset of leaves that participate in
 	// document geometry. Hidden folded leaves stay in leaves for source access,
 	// but are excluded here so painting can binary-search the viewport.
-	visibleLeaves     []*leaf
-	visibleIndexRev   uint64
-	visibleIndexFolds uint64
-	visibleIndexReady bool
-	virtualIndex      layoutindex.VirtualIndex
+	visibleLeaves []*leaf
+	visibleIndex  viewStamp
+	virtualIndex  layoutindex.VirtualIndex
 	// p is what the parser reads, and what the editor derives from the
 	// source for it: the document, the masked source it holds, the comments
 	// that mask hides, where the front matter ends. Only p.set and p.edit
@@ -579,7 +591,7 @@ type Editor struct {
 	// unitList is the leaves and table cells the caret moves through,
 	// built again when the source changes (see units).
 	unitList       []*leaf
-	unitRev        uint64
+	unitStamp      contentStamp
 	unitIndexCache struct {
 		rev, folds uint64
 		off        int
@@ -590,9 +602,8 @@ type Editor struct {
 	}
 	// tableEdgeIndex is rebuilt with the parse and lets caret geometry query
 	// table boundary stops without scanning every table on each frame.
-	tableEdgeIndex    []tableEdgePosition
-	tableEdgeIndexRev uint64
-	tableEdgeIndexed  bool
+	tableEdgeIndex []tableEdgePosition
+	tableEdgeStamp contentStamp
 
 	// The navigation rail's heading list, plus the next content block for
 	// each preview. Pointer, animation and paint state live in nativeui.
@@ -891,7 +902,7 @@ func (e *Editor) ResetForDocumentOpen() {
 	e.tableEdgeIndex = nil
 	e.typographyCache.Clear()
 	e.virtualIndex.Release()
-	e.visibleIndexReady = false
+	e.visibleIndex.clear()
 	e.unitList = nil
 	e.unitIndexCache.first, e.unitIndexCache.valid = nil, false
 	e.arena[0].release()
@@ -1061,7 +1072,7 @@ func (e *Editor) sync() {
 	// change (for example, revealing a code block's Markdown source). The
 	// visible-leaf index stores pointers into the previous leaf slice, so it
 	// must be rebuilt alongside the new leaves.
-	e.visibleIndexReady = false
+	e.visibleIndex.clear()
 	// Caret units also retain leaf pointers. They can change when a comment is
 	// revealed or a table switches to source view without a source revision.
 	e.unitList = nil

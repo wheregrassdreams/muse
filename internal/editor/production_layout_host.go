@@ -1246,7 +1246,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 	if rebuildRail {
 		e.railLeaves = e.railLeaves[:0]
 	}
-	if !e.visibleIndexReady || e.visibleIndexRev != e.Session.Revision() || e.visibleIndexFolds != e.foldRevision {
+	if !e.visibleIndex.matches(e.Session.Revision(), e.foldRevision) {
 		e.visibleLeaves = e.visibleLeaves[:0]
 		// This index contains at most one pointer per source leaf. Reserve its
 		// final size once so a large document does not repeatedly copy the
@@ -1261,7 +1261,7 @@ func (e *Editor) layoutDoc(x, width float32, virtual bool) {
 			}
 			e.visibleLeaves = append(e.visibleLeaves, l)
 		}
-		e.visibleIndexRev, e.visibleIndexFolds, e.visibleIndexReady = e.Session.Revision(), e.foldRevision, true
+		e.visibleIndex.set(e.Session.Revision(), e.foldRevision)
 	}
 	y := e.padTop
 	var prev *leaf

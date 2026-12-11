@@ -171,7 +171,7 @@ func (e *Editor) applyFoldResult(result paragraph.FoldResult) {
 		e.setCaret(result.Caret, false)
 	}
 	e.foldRevision++
-	e.unitRev = 0
+	e.unitStamp.clear()
 	e.unitList = nil
 	e.leavesLaid = false
 	e.invalidate()
