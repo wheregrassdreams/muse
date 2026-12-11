@@ -1687,29 +1687,29 @@ func (e *Editor) menu(m *ui.Menu) {
 		}
 		m.Separator()
 		if m.Item(i18n.ParagraphQuote()).Shortcut(ui.Cmd|ui.Shift, ui.KeyQ).Chosen() {
-			e.ToggleQuote()
+			e.Execute(commandToggleQuote)
 		}
 		if m.Item(i18n.ParagraphOrderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft).Chosen() {
-			e.ToggleList("1.")
+			e.Execute(commandOrderedList)
 		}
 		if m.Item(i18n.ParagraphUnorderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight).Chosen() {
-			e.ToggleList("-")
+			e.Execute(commandUnorderedList)
 		}
 		if m.Item(i18n.ParagraphTaskList()).Chosen() {
-			e.ToggleList("- [ ]")
+			e.Execute(commandTaskList)
 		}
 		m.Separator()
 		if m.Item(i18n.ParagraphCodeBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyK).Chosen() {
-			e.InsertCodeBlock()
+			e.Execute(commandInsertCodeBlock)
 		}
 		if m.Item(i18n.ParagraphMathBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyM).Chosen() {
-			e.InsertMathBlock()
+			e.Execute(commandInsertMathBlock)
 		}
 		if m.Item(i18n.ParagraphTable()).Shortcut(ui.Cmd|ui.Alt, ui.KeyT).Chosen() {
-			e.InsertTable(3, 3)
+			e.Execute(commandInsertTable)
 		}
 		if m.Item(i18n.ParagraphRule()).Chosen() {
-			e.InsertRule()
+			e.Execute(commandInsertRule)
 		}
 	})
 	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {

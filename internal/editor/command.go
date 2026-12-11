@@ -26,6 +26,14 @@ const (
 	commandCode
 	commandHighlight
 	commandLink
+	commandToggleQuote
+	commandOrderedList
+	commandUnorderedList
+	commandTaskList
+	commandInsertCodeBlock
+	commandInsertMathBlock
+	commandInsertTable
+	commandInsertRule
 )
 
 // commandSpec is the one description of a command: how it is labelled in a
@@ -58,6 +66,14 @@ func init() {
 		{id: commandCode, label: i18n.FormatInlineCode, mods: ui.Cmd, key: ui.KeyE, hasShortcut: true, run: func(e *Editor) { e.ToggleCode() }},
 		{id: commandHighlight, label: i18n.FormatHighlight, mods: ui.Cmd | ui.Shift, key: ui.KeyH, hasShortcut: true, run: func(e *Editor) { e.ToggleHighlight() }},
 		{id: commandLink, label: i18n.FormatLink, mods: ui.Cmd, key: ui.KeyK, hasShortcut: true, run: func(e *Editor) { e.InsertLink() }},
+		{id: commandToggleQuote, run: func(e *Editor) { e.ToggleQuote() }},
+		{id: commandOrderedList, run: func(e *Editor) { e.ToggleList("1.") }},
+		{id: commandUnorderedList, run: func(e *Editor) { e.ToggleList("-") }},
+		{id: commandTaskList, run: func(e *Editor) { e.ToggleList("- [ ]") }},
+		{id: commandInsertCodeBlock, run: func(e *Editor) { e.InsertCodeBlock() }},
+		{id: commandInsertMathBlock, run: func(e *Editor) { e.InsertMathBlock() }},
+		{id: commandInsertTable, run: func(e *Editor) { e.InsertTable(3, 3) }},
+		{id: commandInsertRule, run: func(e *Editor) { e.InsertRule() }},
 	}
 }
 

@@ -873,11 +873,11 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 	case mygoinputadapter.ShortcutNone:
 		return false
 	case mygoinputadapter.ShortcutToggleTask:
-		e.ToggleList("- [ ]")
+		e.Execute(commandTaskList)
 	case mygoinputadapter.ShortcutInsertCodeBlock:
-		e.InsertCodeBlock()
+		e.Execute(commandInsertCodeBlock)
 	case mygoinputadapter.ShortcutInsertTable:
-		e.InsertTable(3, 3)
+		e.Execute(commandInsertTable)
 	case mygoinputadapter.ShortcutToggleStrike:
 		e.Execute(commandStrike)
 	case mygoinputadapter.ShortcutUndo:
@@ -914,13 +914,13 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 	case mygoinputadapter.ShortcutShiftHeadingDown:
 		e.ShiftHeading(-1)
 	case mygoinputadapter.ShortcutToggleQuote:
-		e.ToggleQuote()
+		e.Execute(commandToggleQuote)
 	case mygoinputadapter.ShortcutToggleOrderedList:
-		e.ToggleList("1.")
+		e.Execute(commandOrderedList)
 	case mygoinputadapter.ShortcutToggleUnorderedList:
-		e.ToggleList("-")
+		e.Execute(commandUnorderedList)
 	case mygoinputadapter.ShortcutInsertMathBlock:
-		e.InsertMathBlock()
+		e.Execute(commandInsertMathBlock)
 	case mygoinputadapter.ShortcutInsertTableRow:
 		t, r, c := e.cellPos(e.Caret())
 		if t == nil {
