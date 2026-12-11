@@ -126,14 +126,14 @@ func (m *KeySequenceMatcher) Register(binding KeyBinding) error {
 // old prefix and retries the stroke from the root so unrelated input can
 // still begin a valid sequence.
 func (m *KeySequenceMatcher) Match(stroke KeyStroke) KeySequenceResult {
-	return m.MatchWithContext(stroke, context.Snapshot{})
+	return m.MatchWithContext(stroke, context.ContextSnapshot{})
 }
 
 // MatchWithContext consumes one stroke using the supplied resolved UI facts.
 // A binding participates only while its rule matches the current snapshot;
 // this is checked at each stroke so context changes during a pending sequence
 // take effect immediately.
-func (m *KeySequenceMatcher) MatchWithContext(stroke KeyStroke, snapshot context.Snapshot) KeySequenceResult {
+func (m *KeySequenceMatcher) MatchWithContext(stroke KeyStroke, snapshot context.ContextSnapshot) KeySequenceResult {
 	if m == nil || m.root == nil {
 		return KeySequenceResult{}
 	}
@@ -169,7 +169,7 @@ func (m *KeySequenceMatcher) MatchWithContext(stroke KeyStroke, snapshot context
 	return KeySequenceResult{}
 }
 
-func (m *KeySequenceMatcher) advance(node *keySequenceNode, snapshot context.Snapshot) KeySequenceResult {
+func (m *KeySequenceMatcher) advance(node *keySequenceNode, snapshot context.ContextSnapshot) KeySequenceResult {
 	m.node = node
 	bindingEligible := node.binding != nil && node.binding.When.Matches(snapshot)
 	childrenEligible := false
@@ -196,13 +196,13 @@ func (m *KeySequenceMatcher) advance(node *keySequenceNode, snapshot context.Sna
 // Expire finishes a pending prefix once its timeout elapsed. A prefix that
 // has no complete binding simply resets and yields no action.
 func (m *KeySequenceMatcher) Expire() KeySequenceResult {
-	return m.ExpireWithContext(context.Snapshot{})
+	return m.ExpireWithContext(context.ContextSnapshot{})
 }
 
 // ExpireWithContext finishes a pending prefix once its timeout elapsed. The
 // pending exact binding is checked against the snapshot at expiration time,
 // rather than the potentially stale snapshot from when the prefix began.
-func (m *KeySequenceMatcher) ExpireWithContext(snapshot context.Snapshot) KeySequenceResult {
+func (m *KeySequenceMatcher) ExpireWithContext(snapshot context.ContextSnapshot) KeySequenceResult {
 	if m == nil || m.root == nil {
 		return KeySequenceResult{}
 	}
@@ -222,7 +222,7 @@ func (m *KeySequenceMatcher) ExpireWithContext(snapshot context.Snapshot) KeySeq
 	return m.result(binding)
 }
 
-func (m *KeySequenceMatcher) hasEligible(node *keySequenceNode, snapshot context.Snapshot) bool {
+func (m *KeySequenceMatcher) hasEligible(node *keySequenceNode, snapshot context.ContextSnapshot) bool {
 	if node == nil {
 		return false
 	}

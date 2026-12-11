@@ -48,7 +48,7 @@ type ActionContext struct {
 	Panel   PanelID
 	Focus   FocusState
 	Values  map[string]any
-	Context context.Snapshot
+	Context context.ContextSnapshot
 }
 
 // ActionID is a stable identifier such as "files.rename" or "editor.copy".

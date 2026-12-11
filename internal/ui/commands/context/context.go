@@ -28,7 +28,7 @@ func NewKey[T comparable](name string) Key[T] {
 func (k Key[T]) Name() string { return k.name }
 
 // Read retrieves this key's value from a resolved snapshot.
-func (k Key[T]) Read(snapshot Snapshot) (T, bool) {
+func (k Key[T]) Read(snapshot ContextSnapshot) (T, bool) {
 	var zero T
 	if k.identity == nil {
 		return zero, false
@@ -67,15 +67,15 @@ func With[T comparable](scope Scope, key Key[T], value T) Scope {
 	return Scope{facts: facts}
 }
 
-// Snapshot is an immutable, resolved view of UI facts.
-type Snapshot struct {
+// ContextSnapshot is an immutable, resolved view of UI facts.
+type ContextSnapshot struct {
 	facts map[*keyIdentity]any
 }
 
 // Compose overlays the focused-control facts over pane facts and pane facts
 // over workspace facts. The nearest scope wins when the same key is present
 // at more than one level.
-func Compose(workspace, pane, focusedControl Scope) Snapshot {
+func Compose(workspace, pane, focusedControl Scope) ContextSnapshot {
 	facts := make(map[*keyIdentity]any, len(workspace.facts)+len(pane.facts)+len(focusedControl.facts))
 	for key, value := range workspace.facts {
 		facts[key] = value
@@ -86,19 +86,19 @@ func Compose(workspace, pane, focusedControl Scope) Snapshot {
 	for key, value := range focusedControl.facts {
 		facts[key] = value
 	}
-	return Snapshot{facts: facts}
+	return ContextSnapshot{facts: facts}
 }
 
 // Rule is a pure predicate over a resolved UI context. Its evaluator is
 // private, so callers compose the supported rule constructors instead of
 // injecting callbacks with side effects.
 type Rule struct {
-	evaluate func(Snapshot) bool
+	evaluate func(ContextSnapshot) bool
 }
 
 // Matches reports whether the rule holds for snapshot. The zero Rule is an
 // unconditional match, useful when a command has no additional condition.
-func (r Rule) Matches(snapshot Snapshot) bool {
+func (r Rule) Matches(snapshot ContextSnapshot) bool {
 	if r.evaluate == nil {
 		return true
 	}
@@ -107,7 +107,7 @@ func (r Rule) Matches(snapshot Snapshot) bool {
 
 // Equals matches when key is present and has the expected value.
 func Equals[T comparable](key Key[T], expected T) Rule {
-	return Rule{evaluate: func(snapshot Snapshot) bool {
+	return Rule{evaluate: func(snapshot ContextSnapshot) bool {
 		value, ok := key.Read(snapshot)
 		return ok && value == expected
 	}}
@@ -115,13 +115,13 @@ func Equals[T comparable](key Key[T], expected T) Rule {
 
 // Not negates rule.
 func Not(rule Rule) Rule {
-	return Rule{evaluate: func(snapshot Snapshot) bool { return !rule.Matches(snapshot) }}
+	return Rule{evaluate: func(snapshot ContextSnapshot) bool { return !rule.Matches(snapshot) }}
 }
 
 // All matches when every rule matches. An empty All matches unconditionally.
 func All(rules ...Rule) Rule {
 	owned := append([]Rule(nil), rules...)
-	return Rule{evaluate: func(snapshot Snapshot) bool {
+	return Rule{evaluate: func(snapshot ContextSnapshot) bool {
 		for _, rule := range owned {
 			if !rule.Matches(snapshot) {
 				return false
@@ -134,7 +134,7 @@ func All(rules ...Rule) Rule {
 // Any matches when at least one rule matches. An empty Any never matches.
 func Any(rules ...Rule) Rule {
 	owned := append([]Rule(nil), rules...)
-	return Rule{evaluate: func(snapshot Snapshot) bool {
+	return Rule{evaluate: func(snapshot ContextSnapshot) bool {
 		for _, rule := range owned {
 			if rule.Matches(snapshot) {
 				return true
