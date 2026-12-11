@@ -62,7 +62,7 @@ func (r *Registry) Match(metadata types.Metadata, filter query.Filter) (bool, er
 	if !contains(spec.Operators, filter.Operator) {
 		return false, fmt.Errorf("search fields: operator %q is not supported for %q", filter.Operator, spec.Name)
 	}
-	matched, err := spec.Match(metadata.Clone(), filter.Operator, filter.Value)
+	matched, err := spec.Match(metadata, filter.Operator, filter.Value)
 	if err == nil && filter.Negated {
 		matched = !matched
 	}
