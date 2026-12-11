@@ -165,7 +165,7 @@ type Hover struct {
 type DragState struct {
 	// Drag is the pill in flight. The framework ends it when the press does,
 	// so the strip takes the pill back by itself.
-	Drag dnd.Session
+	Drag dnd.DragSession
 	// Index is where a drop would put it, among the tabs left in the flow.
 	Index int
 	// HasIndex reports Index holds a place this strip has already drawn. The

@@ -16,10 +16,10 @@ import (
 	"github.com/wheregrassdreams/tarn/i18n"
 )
 
-// Session is the application-owned conversation capability consumed by the
+// AgentSession is the application-owned conversation capability consumed by the
 // assistant panel. Tool execution, provider protocols, and session lifecycle
 // stay in application/agent.
-type Session interface {
+type AgentSession interface {
 	Snapshot() applicationagent.AgentSnapshot
 	SetSettings(config.AssistantSettings)
 	SetClient(applicationagent.StreamClient) error
@@ -57,7 +57,7 @@ type Ports struct {
 }
 
 type ControllerOptions struct {
-	Session  Session
+	Session  AgentSession
 	Settings config.AssistantSettings
 	Ports    Ports
 }
@@ -65,7 +65,7 @@ type ControllerOptions struct {
 // Controller joins the application conversation session to the assistant
 // presentation. It owns only transient view state and one-time tool effects.
 type Controller struct {
-	session      Session
+	session      AgentSession
 	viewState    *Handle
 	settings     config.AssistantSettings
 	hasSettings  bool

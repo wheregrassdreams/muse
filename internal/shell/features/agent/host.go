@@ -12,7 +12,7 @@ import (
 // model discovery lifecycle; the caller owns construction of the session and
 // adapters for documents, settings storage, and notifications.
 type PanelOptions struct {
-	Session  Session
+	Session  AgentSession
 	Settings config.AssistantSettings
 	Ports    Ports
 }

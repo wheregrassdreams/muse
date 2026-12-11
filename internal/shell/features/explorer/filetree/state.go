@@ -27,7 +27,7 @@ type state struct {
 	previewPopupHovered  bool
 	// drag is the tree's drag in flight: the rows report it as they are built
 	// and a frame none reported ends it, so no pointer event has to.
-	drag              dnd.Session
+	drag              dnd.DragSession
 	dragPreview       DragPreviewState
 	dropHover         DropHoverState
 	dropTargetRange   DropTargetRange

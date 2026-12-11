@@ -84,9 +84,9 @@ var (
 	ErrInvalidDecision   = errors.New("assistant session: invalid approval decision")
 )
 
-// Session serializes transcript updates and owns cancellation/approval
+// AgentSession serializes transcript updates and owns cancellation/approval
 // lifecycle. Client callbacks may arrive on background goroutines.
-type Session struct {
+type AgentSession struct {
 	mu         sync.RWMutex
 	client     StreamClient
 	settings   config.AssistantSettings
@@ -103,15 +103,15 @@ type Session struct {
 	closed     bool
 }
 
-func NewSession(settings config.AssistantSettings, client StreamClient, capabilities ...Capabilities) *Session {
-	s := &Session{settings: settings, permission: AskBeforeChanges, client: client, approvals: make(map[string]approval)}
+func NewSession(settings config.AssistantSettings, client StreamClient, capabilities ...Capabilities) *AgentSession {
+	s := &AgentSession{settings: settings, permission: AskBeforeChanges, client: client, approvals: make(map[string]approval)}
 	if len(capabilities) > 0 {
 		s.tools, s.policy = capabilities[0].Tools, capabilities[0].Policy
 	}
 	return s
 }
 
-func (s *Session) Snapshot() AgentSnapshot {
+func (s *AgentSession) Snapshot() AgentSnapshot {
 	if s == nil {
 		return AgentSnapshot{}
 	}
@@ -121,7 +121,7 @@ func (s *Session) Snapshot() AgentSnapshot {
 }
 
 // Permission returns the current conversation-scoped tool permission.
-func (s *Session) Permission() Permission {
+func (s *AgentSession) Permission() Permission {
 	if s == nil {
 		return ReadOnly
 	}
@@ -136,7 +136,7 @@ func (s *Session) Permission() Permission {
 // SetPermission changes the permission for this  Approval
 // decisions use DecideApproval so changing permission and releasing the
 // corresponding tool call can happen atomically.
-func (s *Session) SetPermission(permission Permission) error {
+func (s *AgentSession) SetPermission(permission Permission) error {
 	if s == nil {
 		return ErrUnavailable
 	}
@@ -159,7 +159,7 @@ func validPermission(permission Permission) bool {
 	return permission == AskBeforeChanges || permission == AllowChanges || permission == ReadOnly
 }
 
-func (s *Session) RestoreMessages(messages []Message) {
+func (s *AgentSession) RestoreMessages(messages []Message) {
 	if s == nil {
 		return
 	}
@@ -180,7 +180,7 @@ func cloneMessages(messages []Message) []Message {
 	return copyMessages
 }
 
-func (s *Session) SetSettings(settings config.AssistantSettings) {
+func (s *AgentSession) SetSettings(settings config.AssistantSettings) {
 	if s == nil {
 		return
 	}
@@ -193,7 +193,7 @@ func (s *Session) SetSettings(settings config.AssistantSettings) {
 // SetClient injects or replaces the provider while the session is idle. The
 // client is stable for the lifetime of an active stream so Abort always targets
 // the request that Send started.
-func (s *Session) SetClient(client StreamClient) error {
+func (s *AgentSession) SetClient(client StreamClient) error {
 	if s == nil {
 		return ErrUnavailable
 	}
@@ -210,7 +210,7 @@ func (s *Session) SetClient(client StreamClient) error {
 	return nil
 }
 
-func (s *Session) Send(prompt string) error {
+func (s *AgentSession) Send(prompt string) error {
 	if s == nil {
 		return ErrUnavailable
 	}
@@ -239,7 +239,7 @@ func (s *Session) Send(prompt string) error {
 	return nil
 }
 
-func (s *Session) stream(id uint64, request Request) {
+func (s *AgentSession) stream(id uint64, request Request) {
 	var result StreamResult
 	for turn := 0; turn < 8; turn++ {
 		result = s.client.Stream(request, func(event StreamEvent) { s.applyEvent(id, event) })
@@ -276,7 +276,7 @@ func (s *Session) stream(id uint64, request Request) {
 	s.revision++
 }
 
-func (s *Session) requestLocked() Request {
+func (s *AgentSession) requestLocked() Request {
 	request := Request{Settings: s.settings, Messages: append([]Message(nil), s.messages...)}
 	if s.policy != nil {
 		request.Tools = s.policy.Schemas(s.settings)
@@ -284,7 +284,7 @@ func (s *Session) requestLocked() Request {
 	return request
 }
 
-func (s *Session) appendTool(id uint64, tool ToolPartState) {
+func (s *AgentSession) appendTool(id uint64, tool ToolPartState) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if id != s.requestID || s.closed || len(s.messages) == 0 {
@@ -295,7 +295,7 @@ func (s *Session) appendTool(id uint64, tool ToolPartState) {
 	s.revision++
 }
 
-func (s *Session) finishTool(id uint64, toolID string, value ToolPartState) {
+func (s *AgentSession) finishTool(id uint64, toolID string, value ToolPartState) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if id != s.requestID || s.closed || len(s.messages) == 0 {
@@ -311,7 +311,7 @@ func (s *Session) finishTool(id uint64, toolID string, value ToolPartState) {
 	s.revision++
 }
 
-func (s *Session) applyEvent(id uint64, event StreamEvent) {
+func (s *AgentSession) applyEvent(id uint64, event StreamEvent) {
 	if event.Text == "" && event.Thought == "" && event.Phase == "" {
 		return
 	}
@@ -342,7 +342,7 @@ func appendPartDelta(message *Message, kind PartKind, value string) {
 	message.Parts = append(message.Parts, Part{Kind: kind, Text: value})
 }
 
-func (s *Session) Stop() {
+func (s *AgentSession) Stop() {
 	if s == nil {
 		return
 	}
@@ -368,7 +368,7 @@ func (s *Session) Stop() {
 	}
 }
 
-func (s *Session) Clear() error {
+func (s *AgentSession) Clear() error {
 	if s == nil {
 		return ErrUnavailable
 	}
@@ -383,7 +383,7 @@ func (s *Session) Clear() error {
 	return nil
 }
 
-func (s *Session) TogglePart(messageIndex, partIndex int) {
+func (s *AgentSession) TogglePart(messageIndex, partIndex int) {
 	if s == nil {
 		return
 	}
@@ -396,7 +396,7 @@ func (s *Session) TogglePart(messageIndex, partIndex int) {
 	s.revision++
 }
 
-func (s *Session) RequestApproval(ctx context.Context, request ToolRequest) (Decision, error) {
+func (s *AgentSession) RequestApproval(ctx context.Context, request ToolRequest) (Decision, error) {
 	if s == nil || request.ID == "" {
 		return Reject, ErrNoApproval
 	}
@@ -440,7 +440,7 @@ func (s *Session) RequestApproval(ctx context.Context, request ToolRequest) (Dec
 	}
 }
 
-func (s *Session) finishApproval(id string, entry approval) {
+func (s *AgentSession) finishApproval(id string, entry approval) {
 	s.mu.Lock()
 	if current, ok := s.approvals[id]; ok && current.decision == entry.decision {
 		delete(s.approvals, id)
@@ -449,7 +449,7 @@ func (s *Session) finishApproval(id string, entry approval) {
 	s.mu.Unlock()
 }
 
-func (s *Session) DecideApproval(id string, decision Decision) error {
+func (s *AgentSession) DecideApproval(id string, decision Decision) error {
 	if s == nil {
 		return ErrNoApproval
 	}
@@ -476,7 +476,7 @@ func (s *Session) DecideApproval(id string, decision Decision) error {
 
 // ExecuteTool applies the injected capability and permission policy before
 // delegating a typed operation. It never interprets UI state or raw JSON.
-func (s *Session) ExecuteTool(ctx context.Context, request ToolRequest) ToolResult {
+func (s *AgentSession) ExecuteTool(ctx context.Context, request ToolRequest) ToolResult {
 	if s == nil || s.tools == nil || s.policy == nil {
 		return ToolResult{Err: ErrUnavailable}
 	}
@@ -506,7 +506,7 @@ func (s *Session) ExecuteTool(ctx context.Context, request ToolRequest) ToolResu
 	return s.tools.Execute(ctx, request)
 }
 
-func (s *Session) Close() {
+func (s *AgentSession) Close() {
 	if s == nil {
 		return
 	}
@@ -529,7 +529,7 @@ func (s *Session) Close() {
 }
 
 // Wait is intended for deterministic lifecycle tests and non-UI callers.
-func (s *Session) Wait(ctx context.Context) error {
+func (s *AgentSession) Wait(ctx context.Context) error {
 	ticker := time.NewTicker(time.Millisecond)
 	defer ticker.Stop()
 	for {
