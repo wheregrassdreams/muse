@@ -78,9 +78,9 @@ type Heading struct {
 	Offset int
 }
 
-// Snapshot contains the immutable heading projection and active source
+// OutlineSnapshot contains the immutable heading projection and active source
 // position supplied by the editor feature.
-type Snapshot struct {
+type OutlineSnapshot struct {
 	Headings []Heading
 	Caret    int
 }
@@ -240,7 +240,7 @@ func (h *Handle) Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 // RenderSnapshot synchronizes the outline's active row with the editor caret,
 // then renders the supplied immutable snapshot. The caller routes the typed
 // selection action back to the editor navigation API.
-func (h *Handle) RenderSnapshot(c *ui.Context, snapshot Snapshot, dispatch func(Action)) {
+func (h *Handle) RenderSnapshot(c *ui.Context, snapshot OutlineSnapshot, dispatch func(Action)) {
 	if h == nil {
 		return
 	}

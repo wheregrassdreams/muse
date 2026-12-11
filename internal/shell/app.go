@@ -2529,7 +2529,7 @@ func (a *App) outlineView(c *ui.Context) {
 	for _, heading := range parsed {
 		headings = append(headings, outlineui.Heading{Level: heading.Level, Text: heading.Text, Offset: heading.Offset})
 	}
-	a.features.outline.RenderSnapshot(c, outlineui.Snapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
+	a.features.outline.RenderSnapshot(c, outlineui.OutlineSnapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
 		if action.Kind != outlineui.SelectHeading {
 			return
 		}

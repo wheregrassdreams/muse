@@ -56,7 +56,7 @@ func TestRenderSnapshotSynchronizesCaretAndRoutesSelection(t *testing.T) {
 	handle := NewHandle()
 	var actions []Action
 	tester := ui.NewTester(func(c *ui.Context) {
-		handle.RenderSnapshot(c, Snapshot{Headings: headings, Caret: 48}, func(action Action) {
+		handle.RenderSnapshot(c, OutlineSnapshot{Headings: headings, Caret: 48}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 360, 180)
