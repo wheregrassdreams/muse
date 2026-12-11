@@ -72,3 +72,17 @@ func TestEveryToolkitShortcutHasAHandler(t *testing.T) {
 		t.Fatal("ShortcutNone must not be a command")
 	}
 }
+
+func TestClipboardCommandsFollowTheSelection(t *testing.T) {
+	e := New("abc\n", Options{})
+	if e.commandEnabled(commandCopy) || e.commandEnabled(commandCut) {
+		t.Fatal("copy/cut must be disabled without a selection")
+	}
+	if !e.commandEnabled(commandPaste) || !e.commandEnabled(commandPastePlain) {
+		t.Fatal("paste must stay available without a selection")
+	}
+	e.setSessionSelection(0, 2)
+	if !e.commandEnabled(commandCopy) || !e.commandEnabled(commandCut) {
+		t.Fatal("copy/cut must enable with a selection")
+	}
+}
