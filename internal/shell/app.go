@@ -1838,7 +1838,7 @@ func (s appCoreMetadataSource) ReadDocument(relativePath string) (document.CoreM
 	return document.CoreMetadataDocument{Source: doc.Source, Revision: doc.Revision}, true
 }
 
-func coreMigrationToken(session *applicationvault.Session) string {
+func coreMigrationToken(session *applicationvault.VaultSession) string {
 	if session == nil {
 		return ""
 	}
@@ -3033,7 +3033,7 @@ type windowState struct {
 }
 
 type workspaceState struct {
-	vault         *applicationvault.Session
+	vault         *applicationvault.VaultSession
 	vaultSnapshot applicationvault.SessionSnapshot
 	session       *workspace.Session
 	windowService *applicationwindow.Service

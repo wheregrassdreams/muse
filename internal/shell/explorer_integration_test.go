@@ -43,7 +43,7 @@ func configureFileTreeTestApp(t testing.TB, a *App, root string) {
 			return vaultcatalog.New(source), nil
 		},
 	})
-	session, err := applicationvault.NewSession(root, applicationvault.SessionDependencies{
+	session, err := applicationvault.NewVaultSession(root, applicationvault.SessionDependencies{
 		NewIndex: a.newVaultIndex, NewCatalog: a.newVaultCatalog,
 		NewWatcher: func(string) (applicationvault.WatcherPort, error) { return nil, nil },
 	})

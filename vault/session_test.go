@@ -121,7 +121,7 @@ func TestSessionExposesCatalogChildrenAndEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestSessionExposesCatalogChildrenAndEntry(t *testing.T) {
 	}
 }
 
-func waitSession(t *testing.T, session *appvault.Session, predicate func(appvault.SessionSnapshot) bool) appvault.SessionSnapshot {
+func waitSession(t *testing.T, session *appvault.VaultSession, predicate func(appvault.SessionSnapshot) bool) appvault.SessionSnapshot {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
@@ -164,7 +164,7 @@ func TestSessionStartsRefreshesQueriesAndCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestSessionQueryCapsAndOrdersMatchingNotes(t *testing.T) {
 	}
 
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestSessionQueryCapsAndOrdersMatchingNotes(t *testing.T) {
 	}
 }
 
-func waitFilesRefreshed(t *testing.T, session *appvault.Session, changedPath string) {
+func waitFilesRefreshed(t *testing.T, session *appvault.VaultSession, changedPath string) {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {
@@ -371,7 +371,7 @@ func TestSessionQueryTokensAndLatestResultChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestSessionCloseWaitsForInFlightPublicOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
 		t.Fatal(err)
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestSessionDocumentProjectsThePublicEntity(t *testing.T) {
 func TestSessionReadyClosesAfterStartupSettles(t *testing.T) {
 	root := t.TempDir()
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestSessionReadyClosesWhenCloseInterruptsStartup(t *testing.T) {
 	var enteredOnce, releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
 	defer unblock()
-	session, err := appvault.NewSession(root, appvault.SessionDependencies{
+	session, err := appvault.NewVaultSession(root, appvault.SessionDependencies{
 		NewIndex: func(string) (appvault.IndexPort, error) {
 			enteredOnce.Do(func() { close(entered) })
 			<-release
@@ -549,7 +549,7 @@ func TestSessionReadyClosesWhenCloseInterruptsStartup(t *testing.T) {
 }
 
 func TestNilSessionReadyIsClosed(t *testing.T) {
-	var session *appvault.Session
+	var session *appvault.VaultSession
 	select {
 	case <-session.Ready():
 	case <-time.After(time.Second):
@@ -569,7 +569,7 @@ func TestSessionResultMergesSlowConsumerChanges(t *testing.T) {
 		}
 	}
 	watcher := newSessionTestWatcher()
-	session, err := appvault.NewSession(root, sessionTestDependencies(t, watcher))
+	session, err := appvault.NewVaultSession(root, sessionTestDependencies(t, watcher))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -615,7 +615,7 @@ func TestSessionResultMergesSlowConsumerChanges(t *testing.T) {
 	}
 }
 
-func waitResultKind(t *testing.T, session *appvault.Session, kind appvault.ResultKind) appvault.Result {
+func waitResultKind(t *testing.T, session *appvault.VaultSession, kind appvault.ResultKind) appvault.Result {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {

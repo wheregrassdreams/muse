@@ -43,19 +43,19 @@ type queryRequest struct {
 	cancel  context.CancelFunc
 }
 
-// Session is a vault-scoped application coordinator. It owns startup,
+// VaultSession is a vault-scoped application coordinator. It owns startup,
 // refresh, query cancellation, and resource lifetimes while delegating parsing,
 // catalog policy, link resolution, search semantics, and filesystem access to
 // their owning modules and injected ports.
 //
-// Session methods are safe for concurrent use. Snapshot returns detached
+// VaultSession methods are safe for concurrent use. Snapshot returns detached
 // slices. Results is a capacity-one latest-state notification stream; when a
 // consumer falls behind, the older pending notification is replaced by the
 // newest one, but its Changed paths and Full flag are folded into the
 // replacement so infrequent polling still observes every changed path. A
 // consumer should call Snapshot after each notification and discard query
 // results whose token is no longer current.
-type Session struct {
+type VaultSession struct {
 	root string
 	deps SessionDependencies
 
@@ -107,7 +107,7 @@ type Session struct {
 // NewSession rejects an empty root and missing index/catalog factories before
 // starting any work. The returned session's Ready channel closes when startup
 // settles.
-func NewSession(root string, deps SessionDependencies) (*Session, error) {
+func NewVaultSession(root string, deps SessionDependencies) (*VaultSession, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("application/vault: root is required")
 	}
@@ -122,7 +122,7 @@ func NewSession(root string, deps SessionDependencies) (*Session, error) {
 		return nil, fmt.Errorf("application/vault: resolve root: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Session{
+	s := &VaultSession{
 		root: filepath.Clean(absolute), deps: deps, ctx: ctx, cancel: cancel,
 		snapshot:    SessionSnapshot{Root: filepath.Clean(absolute)},
 		queryJobs:   make(chan queryRequest, queryBufferSize),
@@ -139,7 +139,7 @@ func NewSession(root string, deps SessionDependencies) (*Session, error) {
 }
 
 // Snapshot returns an immutable, detached view of the latest session state.
-func (s *Session) Snapshot() SessionSnapshot {
+func (s *VaultSession) Snapshot() SessionSnapshot {
 	if s == nil {
 		return SessionSnapshot{}
 	}
@@ -153,7 +153,7 @@ func (s *Session) Snapshot() SessionSnapshot {
 // newest one, and the replaced notification's Changed paths and Full flag are
 // merged into the replacement. The channel closes after Close has stopped and
 // joined all session workers.
-func (s *Session) Results() <-chan Result {
+func (s *VaultSession) Results() <-chan Result {
 	if s == nil {
 		closed := make(chan Result)
 		close(closed)
@@ -165,7 +165,7 @@ func (s *Session) Results() <-chan Result {
 // Ready returns a channel that closes once startup has settled, whether it
 // succeeded or failed, or once Close begins. Waiting on it never blocks after
 // that point. A nil session returns an already closed channel.
-func (s *Session) Ready() <-chan struct{} {
+func (s *VaultSession) Ready() <-chan struct{} {
 	if s == nil || s.ready == nil {
 		closed := make(chan struct{})
 		close(closed)
@@ -175,7 +175,7 @@ func (s *Session) Ready() <-chan struct{} {
 }
 
 // markReady publishes startup completion exactly once.
-func (s *Session) markReady() {
+func (s *VaultSession) markReady() {
 	if s == nil {
 		return
 	}
@@ -189,7 +189,7 @@ func (s *Session) markReady() {
 // Query starts a latest-wins search. The active editor source is parsed as a
 // query overlay and never persisted into the durable search index. A blank
 // query clears results immediately. The returned token identifies this query.
-func (s *Session) Query(query string, literal bool, activePath, activeSource string) (uint64, error) {
+func (s *VaultSession) Query(query string, literal bool, activePath, activeSource string) (uint64, error) {
 	if s == nil {
 		return 0, ErrSessionClosed
 	}
@@ -261,7 +261,7 @@ func (s *Session) Query(query string, literal bool, activePath, activeSource str
 
 // Refresh queues watcher-style invalidations. An empty path requests a full
 // rebuild. Duplicate paths coalesce, and overflow supersedes incremental work.
-func (s *Session) Refresh(paths ...string) error {
+func (s *VaultSession) Refresh(paths ...string) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -311,7 +311,7 @@ func (s *Session) Refresh(paths ...string) error {
 // ApplyActiveDocument updates the in-memory vault and link snapshots from an
 // editor source. It does not write the document or the persistent search
 // index; active text is supplied to Query as an ephemeral overlay.
-func (s *Session) ApplyActiveDocument(path, source string) error {
+func (s *VaultSession) ApplyActiveDocument(path, source string) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -348,7 +348,7 @@ func (s *Session) ApplyActiveDocument(path, source string) error {
 
 // OpenLinks selects the link graph projection for one vault-relative source.
 // The graph query is in-memory and returns detached result slices.
-func (s *Session) OpenLinks(path string) error {
+func (s *VaultSession) OpenLinks(path string) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -382,7 +382,7 @@ func (s *Session) OpenLinks(path string) error {
 }
 
 // CloseLinks clears the selected link projection without closing the graph.
-func (s *Session) CloseLinks() error {
+func (s *VaultSession) CloseLinks() error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -403,7 +403,7 @@ func (s *Session) CloseLinks() error {
 
 // Document returns the detached public entity for one vault-relative path.
 // The index record stays internal: this method owns the projection boundary.
-func (s *Session) Document(path string) (Document, bool) {
+func (s *VaultSession) Document(path string) (Document, bool) {
 	if s == nil {
 		return Document{}, false
 	}
@@ -426,7 +426,7 @@ func (s *Session) Document(path string) (Document, bool) {
 }
 
 // NoteContent returns the title and source snapshot for a vault-relative note.
-func (s *Session) NoteContent(path string) (title, source string, ok bool) {
+func (s *VaultSession) NoteContent(path string) (title, source string, ok bool) {
 	if s == nil {
 		return "", "", false
 	}
@@ -444,7 +444,7 @@ func (s *Session) NoteContent(path string) (title, source string, ok bool) {
 }
 
 // Paths returns a stable copy of the vault path catalog.
-func (s *Session) Paths() []string {
+func (s *VaultSession) Paths() []string {
 	if s == nil {
 		return nil
 	}
@@ -462,7 +462,7 @@ func (s *Session) Paths() []string {
 }
 
 // ImagePaths returns the catalog's supported image paths.
-func (s *Session) ImagePaths() []string {
+func (s *VaultSession) ImagePaths() []string {
 	if s == nil {
 		return nil
 	}
@@ -482,7 +482,7 @@ func (s *Session) ImagePaths() []string {
 // WikiSuggestions returns a revision-scoped suggestion projection from the
 // vault catalog and indexed note metadata. The cache and its invalidation key
 // belong to this vault session, so UI adapters do not retain duplicate data.
-func (s *Session) WikiSuggestions() []vaultlinks.Suggestion {
+func (s *VaultSession) WikiSuggestions() []vaultlinks.Suggestion {
 	if s == nil {
 		return nil
 	}
@@ -527,7 +527,7 @@ func (s *Session) WikiSuggestions() []vaultlinks.Suggestion {
 
 // ResolveImageTarget resolves a Markdown wiki image target using this vault's
 // catalog and the source note's directory context.
-func (s *Session) ResolveImageTarget(currentPath, target string) (string, bool) {
+func (s *VaultSession) ResolveImageTarget(currentPath, target string) (string, bool) {
 	if s == nil {
 		return "", false
 	}
@@ -550,7 +550,7 @@ func (s *Session) ResolveImageTarget(currentPath, target string) (string, bool) 
 	return filepath.Join(snapshot.Root, filepath.FromSlash(rel)), true
 }
 
-func (s *Session) ClearWikiSuggestions() {
+func (s *VaultSession) ClearWikiSuggestions() {
 	if s == nil {
 		return
 	}
@@ -562,7 +562,7 @@ func (s *Session) ClearWikiSuggestions() {
 
 // Children returns a detached list of immediate entries under a
 // vault-relative directory. The empty path addresses the vault root.
-func (s *Session) Children(directory string) []vaultfiles.Entry {
+func (s *VaultSession) Children(directory string) []vaultfiles.Entry {
 	if s == nil || !s.beginOperation() {
 		return nil
 	}
@@ -577,7 +577,7 @@ func (s *Session) Children(directory string) []vaultfiles.Entry {
 }
 
 // Entry returns the current catalog kind for one vault-relative path.
-func (s *Session) Entry(path string) (vaultfiles.Entry, bool) {
+func (s *VaultSession) Entry(path string) (vaultfiles.Entry, bool) {
 	if s == nil || !s.beginOperation() {
 		return vaultfiles.Entry{}, false
 	}
@@ -592,7 +592,7 @@ func (s *Session) Entry(path string) (vaultfiles.Entry, bool) {
 }
 
 // HasImage reports whether the active catalog contains the exact image path.
-func (s *Session) HasImage(path string) bool {
+func (s *VaultSession) HasImage(path string) bool {
 	if s == nil || !s.beginOperation() {
 		return false
 	}
@@ -613,7 +613,7 @@ func (s *Session) HasImage(path string) bool {
 }
 
 // FindImage resolves a basename through the per-vault catalog.
-func (s *Session) FindImage(name string) string {
+func (s *VaultSession) FindImage(name string) string {
 	if s == nil {
 		return ""
 	}
@@ -632,7 +632,7 @@ func (s *Session) FindImage(name string) string {
 
 // WatchFile extends watcher coverage for an active file outside the initial
 // directory walk, such as a document opened directly from disk.
-func (s *Session) WatchFile(path string) error {
+func (s *VaultSession) WatchFile(path string) error {
 	if s == nil {
 		return ErrSessionClosed
 	}
@@ -653,7 +653,7 @@ func (s *Session) WatchFile(path string) error {
 }
 
 // QuickOpen searches the latest source-agnostic file/title/alias projection.
-func (s *Session) QuickOpen(query string) []quickopen.Match {
+func (s *VaultSession) QuickOpen(query string) []quickopen.Match {
 	if s == nil {
 		return nil
 	}
@@ -678,7 +678,7 @@ func (s *Session) QuickOpen(query string) []quickopen.Match {
 }
 
 // ResolveLink resolves a target through the session-owned link graph.
-func (s *Session) ResolveLink(current, target string) (vaultlinks.Location, bool) {
+func (s *VaultSession) ResolveLink(current, target string) (vaultlinks.Location, bool) {
 	if s == nil {
 		return vaultlinks.Location{}, false
 	}
@@ -696,7 +696,7 @@ func (s *Session) ResolveLink(current, target string) (vaultlinks.Location, bool
 }
 
 // Outgoing returns detached links from one vault-relative source path.
-func (s *Session) Outgoing(path string) []vaultlinks.Link {
+func (s *VaultSession) Outgoing(path string) []vaultlinks.Link {
 	if s == nil {
 		return nil
 	}
@@ -714,7 +714,7 @@ func (s *Session) Outgoing(path string) []vaultlinks.Link {
 }
 
 // Backlinks returns detached links targeting one vault-relative path.
-func (s *Session) Backlinks(path string) []vaultlinks.Link {
+func (s *VaultSession) Backlinks(path string) []vaultlinks.Link {
 	if s == nil {
 		return nil
 	}
@@ -732,7 +732,7 @@ func (s *Session) Backlinks(path string) []vaultlinks.Link {
 }
 
 // BacklinkSources returns detached source-level groups for the properties UI.
-func (s *Session) BacklinkSources(path string) []vaultlinks.BacklinkSource {
+func (s *VaultSession) BacklinkSources(path string) []vaultlinks.BacklinkSource {
 	if s == nil || !s.beginOperation() {
 		return nil
 	}
@@ -749,7 +749,7 @@ func (s *Session) BacklinkSources(path string) []vaultlinks.BacklinkSource {
 // BacklinkSourcesForDocument resolves an absolute document path into the
 // session's vault-relative link index and returns detached source groups.
 // Paths outside the session root produce no backlinks.
-func (s *Session) BacklinkSourcesForDocument(path string) []vaultlinks.BacklinkSource {
+func (s *VaultSession) BacklinkSourcesForDocument(path string) []vaultlinks.BacklinkSource {
 	if s == nil || path == "" {
 		return nil
 	}
@@ -768,7 +768,7 @@ func (s *Session) BacklinkSourcesForDocument(path string) []vaultlinks.BacklinkS
 
 // Close cancels query and watcher work, joins all workers, closes the watcher
 // and search index, and then closes Results. It is idempotent.
-func (s *Session) Close() error {
+func (s *VaultSession) Close() error {
 	if s == nil {
 		return nil
 	}
@@ -792,7 +792,7 @@ func (s *Session) Close() error {
 	return s.closeErr
 }
 
-func (s *Session) beginOperation() bool {
+func (s *VaultSession) beginOperation() bool {
 	s.opMu.RLock()
 	s.mu.RLock()
 	closed := s.closed
@@ -804,9 +804,9 @@ func (s *Session) beginOperation() bool {
 	return true
 }
 
-func (s *Session) endOperation() { s.opMu.RUnlock() }
+func (s *VaultSession) endOperation() { s.opMu.RUnlock() }
 
-func (s *Session) closeResources() {
+func (s *VaultSession) closeResources() {
 	s.workers.Wait()
 	s.mu.Lock()
 	watcher, searchIndex, graph := s.watcher, s.search, s.links
@@ -848,7 +848,7 @@ func (s *Session) closeResources() {
 	close(s.closeDone)
 }
 
-func (s *Session) startup() {
+func (s *VaultSession) startup() {
 	defer s.workers.Done()
 	// Startup has settled once this function returns: the session owns its
 	// resources, or it recorded the failure that prevented it. Close also
@@ -958,7 +958,7 @@ func (s *Session) startup() {
 	s.publish(Result{Kind: SessionReady, Err: errors.Join(errs...), Snapshot: s.Snapshot()})
 }
 
-func (s *Session) queryWorker() {
+func (s *VaultSession) queryWorker() {
 	defer s.workers.Done()
 	for {
 		select {
@@ -993,7 +993,7 @@ func (s *Session) queryWorker() {
 	}
 }
 
-func (s *Session) runQuery(request queryRequest) ([]search.Hit, error) {
+func (s *VaultSession) runQuery(request queryRequest) ([]search.Hit, error) {
 	if err := request.ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -1026,7 +1026,7 @@ func (s *Session) runQuery(request queryRequest) ([]search.Hit, error) {
 	return searchIndex.Search(request.ctx, request.query, searchLimit, overlays...)
 }
 
-func (s *Session) watchEvents(watcher WatcherPort) {
+func (s *VaultSession) watchEvents(watcher WatcherPort) {
 	defer s.workers.Done()
 	events := watcher.Events()
 	for {
@@ -1042,7 +1042,7 @@ func (s *Session) watchEvents(watcher WatcherPort) {
 	}
 }
 
-func (s *Session) enqueueEvent(event vaultwatch.Event) {
+func (s *VaultSession) enqueueEvent(event vaultwatch.Event) {
 	s.refreshMu.Lock()
 	if event.Overflow || event.Path == "" {
 		s.rescan = true
@@ -1061,7 +1061,7 @@ func (s *Session) enqueueEvent(event vaultwatch.Event) {
 	}
 }
 
-func (s *Session) refreshWorker() {
+func (s *VaultSession) refreshWorker() {
 	defer s.workers.Done()
 	for {
 		select {
@@ -1077,7 +1077,7 @@ func (s *Session) refreshWorker() {
 	}
 }
 
-func (s *Session) takePending() (map[string]vaultwatch.Event, bool) {
+func (s *VaultSession) takePending() (map[string]vaultwatch.Event, bool) {
 	s.refreshMu.Lock()
 	paths, full := s.pending, s.rescan
 	s.pending = make(map[string]vaultwatch.Event)
@@ -1086,7 +1086,7 @@ func (s *Session) takePending() (map[string]vaultwatch.Event, bool) {
 	return paths, full
 }
 
-func (s *Session) refresh(events map[string]vaultwatch.Event, full bool) {
+func (s *VaultSession) refresh(events map[string]vaultwatch.Event, full bool) {
 	s.mu.RLock()
 	if s.closed {
 		s.mu.RUnlock()
@@ -1212,7 +1212,7 @@ func (s *Session) refresh(events map[string]vaultwatch.Event, full bool) {
 	s.publish(Result{Kind: FilesRefreshed, Changed: changed, Full: full, Err: errors.Join(errs...), Snapshot: snapshot})
 }
 
-func (s *Session) publish(result Result) {
+func (s *VaultSession) publish(result Result) {
 	if result.Snapshot.Root == "" && s != nil {
 		result.Snapshot = s.Snapshot()
 	}

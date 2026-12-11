@@ -62,7 +62,7 @@ func TestVaultCandidatesReturnsFixtureResultsAfterSessionStartup(t *testing.T) {
 	}
 	watcher := &quickOpenTestWatcher{events: make(chan vaultwatch.Event)}
 	started := time.Now()
-	session, err := applicationvault.NewSession(root, applicationvault.SessionDependencies{
+	session, err := applicationvault.NewVaultSession(root, applicationvault.SessionDependencies{
 		NewIndex: func(root string) (applicationvault.IndexPort, error) {
 			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {

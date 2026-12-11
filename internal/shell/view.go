@@ -582,7 +582,7 @@ func (a *App) ensureVaultSession() {
 		a.workspace.vault = nil
 		go old.Close()
 	}
-	session, err := applicationvault.NewSession(root, applicationvault.SessionDependencies{
+	session, err := applicationvault.NewVaultSession(root, applicationvault.SessionDependencies{
 		NewIndex: a.newVaultIndex, NewCatalog: a.newVaultCatalog,
 		NewWatcher: a.newWatcher, SearchReconciler: a.vaultSearchReconciler,
 	})

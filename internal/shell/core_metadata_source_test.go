@@ -10,7 +10,7 @@ import (
 )
 
 // The production session must keep satisfying the adapter's narrow port.
-var _ coreMetadataSession = (*applicationvault.Session)(nil)
+var _ coreMetadataSession = (*applicationvault.VaultSession)(nil)
 
 type fakeCoreMetadataSession struct {
 	paths     []string

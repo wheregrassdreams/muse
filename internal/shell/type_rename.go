@@ -43,7 +43,7 @@ type typeRenameEverywhere struct {
 	errText string
 	result  string
 	undoID  string
-	session *applicationvault.Session
+	session *applicationvault.VaultSession
 	root    string
 }
 
@@ -62,7 +62,7 @@ type lastTypeRename struct {
 // typeRenameService adapts the symbols engine to the vault the dialog was
 // opened on. The session and root are captured by the caller so the worker
 // never reads mutable App fields.
-func (a *App) typeRenameService(session *applicationvault.Session, root string) (*applicationvault.TypeRenameService, error) {
+func (a *App) typeRenameService(session *applicationvault.VaultSession, root string) (*applicationvault.TypeRenameService, error) {
 	write := a.renameState.write
 	if write == nil {
 		write = func(p string, data []byte) error {
@@ -375,7 +375,7 @@ func (a *App) dirtyOpenNote(relPaths []string) string {
 // pane through the document workflow, which is the same external-change path
 // the watcher uses. The buffers were clean when the run started, so this is a
 // plain reload rather than a merge.
-func (a *App) refreshAfterTypeRename(session *applicationvault.Session, relPaths []string) {
+func (a *App) refreshAfterTypeRename(session *applicationvault.VaultSession, relPaths []string) {
 	if a == nil || session == nil || a.workspace.vault != session {
 		return
 	}
@@ -529,7 +529,7 @@ const typeRenameUndoWindow = 24 * time.Hour
 // its life cycle, which a frame and a test both observe, and the counts are what
 // it resolved.
 type typeRenameRecovery struct {
-	session *applicationvault.Session
+	session *applicationvault.VaultSession
 	root    string
 	running bool
 	done    bool

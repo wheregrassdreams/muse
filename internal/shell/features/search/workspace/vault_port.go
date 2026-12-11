@@ -8,10 +8,10 @@ import (
 // VaultSearchPort adapts vault index/query capabilities to the search Host.
 // It carries no application shell or presentation state.
 type VaultSearchPort struct {
-	Session *applicationvault.Session
+	Session *applicationvault.VaultSession
 }
 
-func NewVaultSearchPort(session *applicationvault.Session) VaultSearchPort {
+func NewVaultSearchPort(session *applicationvault.VaultSession) VaultSearchPort {
 	return VaultSearchPort{Session: session}
 }
 

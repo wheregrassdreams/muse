@@ -10,7 +10,7 @@ var ErrInvalidSearchHitPath = errors.New("application/vault: search hit path is 
 
 // ResolveSearchHitPath confines an indexed relative path to this vault. Query
 // freshness and document revision decisions belong to application/search.
-func (s *Session) ResolveSearchHitPath(path string) (string, error) {
+func (s *VaultSession) ResolveSearchHitPath(path string) (string, error) {
 	if s == nil || s.root == "" {
 		return "", ErrSessionNotReady
 	}

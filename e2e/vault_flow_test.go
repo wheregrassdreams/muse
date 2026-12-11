@@ -76,7 +76,7 @@ func TestVaultSessionFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := appvault.NewSession(root, appvault.SessionDependencies{
+	session, err := appvault.NewVaultSession(root, appvault.SessionDependencies{
 		NewIndex: func(root string) (appvault.IndexPort, error) {
 			source, err := platform.NewVaultIndexSource(root)
 			if err != nil {

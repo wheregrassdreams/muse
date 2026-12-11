@@ -21,9 +21,9 @@ func (c *revisionCatalog) Rebuild() error   { return nil }
 func (c *revisionCatalog) Update(string)    {}
 func (c *revisionCatalog) Revision() uint64 { return c.revision }
 
-func newResultChannelSession(t *testing.T) *Session {
+func newResultChannelSession(t *testing.T) *VaultSession {
 	t.Helper()
-	return &Session{
+	return &VaultSession{
 		root:    "/vault",
 		ctx:     context.Background(),
 		results: make(chan Result, resultBufferSize),
@@ -34,7 +34,7 @@ func newResultChannelSession(t *testing.T) *Session {
 	}
 }
 
-func readOnlyResult(t *testing.T, session *Session) Result {
+func readOnlyResult(t *testing.T, session *VaultSession) Result {
 	t.Helper()
 	select {
 	case result := <-session.results:

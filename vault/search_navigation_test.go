@@ -8,7 +8,7 @@ import (
 
 func TestResolveSearchHitPathKeepsPathsInsideVault(t *testing.T) {
 	root := t.TempDir()
-	session := &Session{root: root}
+	session := &VaultSession{root: root}
 	got, err := session.ResolveSearchHitPath("notes/a.md")
 	if err != nil || got != filepath.Join(root, "notes", "a.md") {
 		t.Fatalf("ResolveSearchHitPath() = %q, %v", got, err)
