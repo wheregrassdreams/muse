@@ -96,7 +96,7 @@ type commandSpec struct {
 - [x] P8.1 keymap 后端接口：`modalKeymap` + `engineKeymap`/`hostKeymap`，删 30 处字符串分支（`d461a252`）
 - [x] P8.2a 表格菜单与原生命令表驱动：`tableCommandSpecs` 同时供菜单与执行；`nativeCommands` 映射；删死掉的 Cmd+Enter 分支（`817966b2`）
 - [x] P8.2b 对象选区：`selectedObject *objectSelection` 取代 `bool + int`（`18f8494a`）
-- [~] P8.2c 编辑器命令注册表：`commandID`/`commandSpec`/`Execute` 已落（`87d19d7b`）；格式与段落菜单由 spec 生成（`8ff5033b`）、原生命令表接入（`87d19d7b`）；标题/升降级带参数（`c12c71a8`）；shell 菜单与 vim intent 仍待接
+- [~] P8.2c 编辑器命令注册表：`commandID`/`commandSpec`/`Execute` 已落（`87d19d7b`）；格式与段落菜单由 spec 生成（`8ff5033b`）、原生命令表接入（`87d19d7b`）；标题/升降级带参数（`c12c71a8`）；26 个桌面快捷键改成一张 handler 表 + 覆盖测试（`5e933b4a`）；shell 菜单与 vim intent 仍待接
 - [x] P8.2d 表格目标重置收成一个 `clearTableTargets()`（`48f095e1`）
 - [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；`selectedObject` 已收成可空类型（`18f8494a`）；表格选区删除 `first/last/anchor/active` 四个重复字段（`0ce6de57`）；`tableContentBridge` 与 `tableVirtualEditState` 改为引擎值别名，删掉两份镜像与转换（`6a615533`、`05c93f1a`）；剩 `tableDocumentRegion` 与 `tableCellDrag` 的合并
 - [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；`DocumentView` 现按 leaf 缓存一次（`e0f00819`）；完整 `Doc`（span/ragged 的显式模型）待做
