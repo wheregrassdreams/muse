@@ -132,7 +132,7 @@ func TestVaultSessionFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	completed := waitResult(t, session.Results(), func(result appvault.Result) bool {
-		return result.Kind == appvault.QueryCompleted && result.Token == token
+		return result.Kind == appvault.QueryCompleted && result.Snapshot.Search.Token == token
 	})
 	if completed.Err != nil {
 		t.Fatalf("query completed with error: %v", completed.Err)

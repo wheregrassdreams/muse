@@ -87,16 +87,13 @@ func TestResultPublishPreservesNewestIdentity(t *testing.T) {
 	})
 	session.publish(Result{
 		Kind:     QueryCompleted,
-		Token:    9,
-		Query:    "needle",
-		Literal:  true,
 		Changed:  []string{"/vault/new.md"},
 		Err:      newestErr,
-		Snapshot: SessionSnapshot{Root: "/vault", IndexRevision: 7},
+		Snapshot: SessionSnapshot{Root: "/vault", IndexRevision: 7, Search: SearchSnapshot{Token: 9, Query: "needle", Literal: true}},
 	})
 
 	result := readOnlyResult(t, session)
-	if result.Kind != QueryCompleted || result.Token != 9 || result.Query != "needle" || !result.Literal {
+	if result.Kind != QueryCompleted || result.Snapshot.Search.Token != 9 || result.Snapshot.Search.Query != "needle" || !result.Snapshot.Search.Literal {
 		t.Fatalf("newest identity was replaced: %+v", result)
 	}
 	if !errors.Is(result.Err, newestErr) {

@@ -154,9 +154,6 @@ type QueryRequest struct {
 
 type Result struct {
 	Kind     ResultKind
-	Token    uint64
-	Query    string
-	Literal  bool
 	Changed  []string
 	Full     bool
 	Err      error

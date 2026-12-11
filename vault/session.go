@@ -222,14 +222,14 @@ func (s *VaultSession) Query(request QueryRequest) (uint64, error) {
 		s.snapshot.Search.Busy = false
 		s.queryCancel = nil
 		s.mu.Unlock()
-		s.publish(Result{Kind: QueryCompleted, Token: token, Query: query, Literal: literal})
+		s.publish(Result{Kind: QueryCompleted})
 		return token, nil
 	}
 	if searchIndex == nil || index == nil {
 		s.snapshot.Search.Busy = false
 		s.snapshot.Search.Error = ErrSessionNotReady.Error()
 		s.mu.Unlock()
-		s.publish(Result{Kind: QueryCompleted, Token: token, Query: query, Literal: literal, Err: ErrSessionNotReady})
+		s.publish(Result{Kind: QueryCompleted, Err: ErrSessionNotReady})
 		return token, ErrSessionNotReady
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -256,7 +256,7 @@ func (s *VaultSession) Query(request QueryRequest) (uint64, error) {
 			cancel()
 		}
 	}
-	s.publish(Result{Kind: QueryStarted, Token: token, Query: query, Literal: literal, Snapshot: s.Snapshot()})
+	s.publish(Result{Kind: QueryStarted, Snapshot: s.Snapshot()})
 	return token, nil
 }
 
@@ -1004,7 +1004,7 @@ func (s *VaultSession) queryWorker() {
 				}
 				snapshot := cloneSnapshot(s.snapshot)
 				s.mu.Unlock()
-				s.publish(Result{Kind: QueryCompleted, Token: request.token, Query: request.query, Literal: request.literal, Err: err, Elapsed: elapsed, Snapshot: snapshot})
+				s.publish(Result{Kind: QueryCompleted, Err: err, Snapshot: snapshot})
 				continue
 			}
 			s.mu.Unlock()

@@ -218,7 +218,7 @@ func (h *Controller) Complete(result ResultSnapshot) Outcome {
 		return Outcome{Kind: OutcomeIgnored}
 	}
 	queryResult := domainsearch.QueryResult{
-		Completed: result.Completed, Token: result.Token, Query: result.Query, Literal: result.Literal,
+		Completed: result.Completed, Token: result.Search.Token, Query: result.Search.Query, Literal: result.Search.Literal,
 	}
 	state := domainsearch.SearchState{
 		Token: result.Search.Token, Query: result.Search.Query, Literal: result.Search.Literal,
@@ -242,7 +242,7 @@ func ResultSnapshotFromVault(result applicationvault.Result) ResultSnapshot {
 	state := result.Snapshot.Search
 	return ResultSnapshot{
 		Completed: result.Kind == applicationvault.QueryCompleted,
-		Token:     result.Token, Query: result.Query, Literal: result.Literal,
+		Token:     state.Token, Query: state.Query, Literal: state.Literal,
 		Search: SearchSnapshot{Token: state.Token, Query: state.Query, Literal: state.Literal, Hits: state.Hits, Busy: state.Busy, Cost: state.Cost},
 	}
 }
