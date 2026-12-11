@@ -148,3 +148,16 @@ type commandSpec struct {
 - shell 原生菜单未从 `commandSpecs` 生成；`dispatchTextVimIntent` 仍有按 `intent.Name` 的 switch（已缩到 12 个语义组）。
 - 整表/整行混合删除仍有换行边界手算。
 - P8 全量测试未跑（按 owner 的测试强度约定，只跑 build/vet/定向/e2e）。
+
+### 验收快照（2026-12-12）
+
+- `go build ./...`、`go vet ./internal/editor/...` 绿；`sh scripts/e2e.sh` 11/11。
+- 定向回归 `Test(Table|Vim|Selection|Command|Copy|Place|Fold|Sync|History|Block|Input|Navigation|Drag|Paste|Cut|Undo|Redo|Heading|List|Quote|Task)`：7 条已知基线失败，新增 0：
+  - `TestTableOverlayControlsRouteActualMixedScroll`
+  - `TestTableOverlayControlsRouteActualVerticalScroll`
+  - `TestHeadingSpacingKeepsDocumentStartAndSeparatesTitleFromSections`
+  - `TestVimVisualTextSelectionPromotesAcrossCellsAndStaysStructural`
+  - `TestTableBoundaryTextDragStaysSeparateFromHandleReorder`
+  - `TestVimVirtualTablePutAfterDeletingOnlyBodyRow`
+  - `TestVimMotionAcrossInlineMathKeepsItsDestination/Linewise_Visual`
+- 另有 `TestScrollCompensationSurvivesReveal` 也是基线（不在上述 pattern 内）。
