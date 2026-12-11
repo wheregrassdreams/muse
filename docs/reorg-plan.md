@@ -407,7 +407,7 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - 说明：Runtime 仍保留扁平字段（`DesktopDeps` 是唯一装配投影）；`files` 端口已随 `vault/files` 公共化，不再由 platform 构造绑定 internal。
 
 ## 长轨（P6 之后，独立渐进，不阻塞重组）
-- **编辑器收敛（决策 19）**：按块推进——选区 → 命令注册表 → 表格 → vim——每收敛一块，UI 删一块对应实现，测试绿了才合；终态 UI 侧只剩视口/块视图/输入翻译/手势/反馈，5 套选区→1、6 条命令→1、12 个 revision 计数器→引擎唯一修订号
+- **编辑器收敛（决策 19，P8 进行中，详见 [editor-convergence.md](editor-convergence.md)）**：按块推进——选区 → 命令注册表 → 表格 → vim——每收敛一块，UI 删一块对应实现，测试绿了才合；终态 UI 侧只剩视口/块视图/输入翻译/手势/反馈，5 套选区→1、6 条命令→1、12 个 revision 计数器→引擎唯一修订号。进度：P8.0 审计完成；P8.1 keymap 后端接口（`d461a252`）；P8.2a 表格/原生命令表（`817966b2`）；P8.2b 对象选区模型（`18f8494a`）
 - **table 块级模型 spike（决策 19 增补）**：`table.Model`（rows/cells/alignments）+ 源码 span 双向映射；交互只改 model，提交只重写该 table 区间。验收：真实 vault 中未编辑 table 往返 0 字节变化；编辑一个 cell 只变该 cell（及必要的结构分隔符）字节；cell 坐标↔源码偏移 property test；按键路径不做全文扫描（1MB 文档仍走 `TestTypingFrameBudget`）；table 现有 7 状态选择测试全绿；记录 model 替代掉的 UI 状态/分支数量。通过后再评估 callout/math/code fence 是否同样需要局部 model。
 - **本地优先（决策 20）**：(c) 实时会话 → (b) 日志兼容（reearth/ygo 双写，git 合并永不丢字）→ (a) CRDT 即状态
 - 竞品观察：Tolaria（BlockNote/ProseMirror + Yjs + git 同步，另有 IronCalc 表格 WASM、tldraw 白板）；ArcMD 自研模型优先编辑器的代价样本

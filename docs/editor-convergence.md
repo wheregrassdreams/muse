@@ -1,0 +1,112 @@
+# 编辑器收敛（P8）：一个概念一个模型
+
+- **状态**：进行中（2026-12-12）
+- **决策**：reorg-plan 决策 19（编辑器长轨）、决策 20（本地优先）
+- **范围**：`internal/editor` 的选区、命令、表格、vim、修订号；不改 Markdown 源码为真、字节偏移光标、Session 事务/撤销。
+
+P7 之后，编辑器最大的结构债不是“功能少”，而是同一概念有多份表示：一个选区有 5 种读法、一条命令有 6 条入口、一张表有 7 个状态 + 4 份镜像、一个内容修订有 3 个编辑器戳。P8 的做法是**先抽公共模型，再删旧实现**；每一步编译、定向测试、e2e 绿才合。
+
+## 1. 现状（2026-12-12 审计）
+
+### 选区
+- 文本选区归 `Session`（`editormodel.Selection{Anchor,Head,Inclusive,Linewise}`），是唯一权威。
+- `(*Editor).selection()` 再做一次规范化（linewise 扩行、inclusive 扩字素、表格包络、block 包络），`SelectionRanges()` 又按 block 行拆一次，`SelectedText()` 再为表格拼寄存器。同一个选区四种读法。
+- 并行的选区状态：`tableSelection`（含 canonical Anchor/Focus **和** legacy first/last/anchor/active/activeRow/right）、`tableDocumentRegion`（离开表格时挂起）、`tableBridge`（结构换成文本焦点）、`tableCellDrag`（指针锚点）、`block`（矩形几何 + ranges 缓存）、`selectedObject`（整块选取的出处）。
+- `Place` 只存文本 envelope + `Mode string`，表格/矩形/对象选区在恢复时退化。
+
+### 命令
+- 入口：桌面快捷键（`ShortcutCommand` 枚举 + 两段 switch）、原生编辑菜单（`command(string)`）、编辑器键 switch、右键菜单（直接方法调用）、vim `helix.Intent`/`textengine.Intent`（两条通道）、表格 `tableui.Action`。
+- 同一个逻辑命令最多 6 条生产路径（插入表格行：边缘加号、Cmd+Enter、菜单、边界按钮、表末回车、vim）。
+- 快捷键在 `shortcut.go` 与每个 `.Shortcut(...)` 各写一遍，菜单标签和绑定已经漂移（`Alt+T` vs `Cmd+Alt+T`）。
+
+### 表格
+- 没有 `table.Model`；行/单元格/对齐只存在于 parser 叶子（`document_projection.go`），宽度每次重算。
+- 选区 7 状态（Text / CellRegion / Rows / Columns / Whole / 挂起 Region / ContentBridge），跨 52 个文件；三连重置 7 处、`tableSelection = nil` 18 处。
+- 结构写回 5 个入口 + 3 个旁路（`addColumnRight` 手拼源码、`deleteMixedCellSelection` 重画整列、`repairOrphanTable` 合成表头）。
+- 4 套行号↔源码行的映射。
+
+### vim
+- Vim 已跑在 `Session.VimKeymap()`；Helix 仍在宿主 `helix.Controller`。P8.1 已把两套后端收进一个 `modalKeymap` 接口，删掉 adapter 里 30 处 `if keymapName == "vim"`。
+- `dispatchTextVimIntent`（197 行/26 case/28 if）、`DispatchVimIntent`（120 行）、`modalKeyEvent`（177 行）仍是分支热点。
+
+### 修订号
+- 引擎 `Session.Revision()` 是唯一内容修订号（commit/undo/redo/reset +1）。
+- 编辑器还有 `parsed`、`parserRevision`、`laid.rev` 三个内容戳，`foldRevision`、`foldCacheRevision`、`visibleIndex*`、`unitRev`、`tableEdgeIndexRev`、`rail*`、`wikiRevision`、`searchRev`、`assetGen`、`frame` 等视图戳。它们多数是合法的视图缓存，问题在于命名和类型混用（都叫 revision），以及 `parsed` 用 `^uint64(0)` 哨兵。
+
+## 2. 目标模型
+
+### 2.1 选区：一个值 + 一个出处
+```go
+type selectionKind uint8 // none, text, blockRect, table, object
+type selectionValue struct {
+    kind  selectionKind
+    text  editormodel.Selection // text kinds
+    table *tableSelection       // table kinds (canonical cell endpoints)
+    block *blockSelection       // rectangle geometry + derived ranges
+    object *objectSelection     // whole-block provenance
+}
+func (e *Editor) currentSelection() selectionValue
+func (v selectionValue) ranges() []Range      // 唯一的 range 拆分
+func (v selectionValue) envelope() (int, int) // IME/滚动/揭示
+func (v selectionValue) text() (int, int)     // 纯文本 envelope
+```
+- `selection()`、`SelectionRanges()`、`SelectedText()`、`Place()` 都从 `currentSelection()` 派生；不再各自判断 `tableSelection/block/bridge`。
+- 表格的 `first/last/anchor/active/activeRow/right` 逐步改为从 `Anchor/Focus/Axis` 派生，只在写 `tablemodel.Selection` 时填一次。
+- `tableDocumentRegion` 与 `tableCellDrag` 合成一个可选的表格目标 + 指针起点；`tableSelectionMode` 由表格快照里的 `Mode` 承担。
+- 对象选取用 `*objectSelection`（nil 即无），不再用 `bool + int` 组合。
+
+### 2.2 命令：一张注册表
+```go
+type commandID string
+type command struct {
+    id commandID
+    // 参数：count/text/axis/first/last/before/alignment/...
+}
+type commandSpec struct {
+    id    commandID
+    label func() string
+    when  func(*Editor) bool // enablement/checked，菜单与执行同源
+    run   func(*Editor, command)
+}
+```
+- 唯一出口 `Editor.Execute(command)`；快捷键、原生菜单、右键菜单、vim intent、表格 toolbar 都只构造 `command`。
+- 菜单项从 spec 生成，标签/快捷键/禁用态只有一份；不再手写 label→cmd 字符串表。
+- 表格 `tableui.Action` 保留为领域动作；`command` 是编辑器层意图，adapter 只做映射。
+- vim 的 motion/操作符仍由引擎解析，`intent → command` 只映射用户可见命令。
+
+### 2.3 表格：Doc / Sel / Cmd，分层落地
+- 保留外部 `markdown/table.Controller` 作为结构规划器（它已返回 `Transaction`/`EditMapping`），不另造第二套。
+- `table.Doc`（行/单元格 span、分隔行、对齐、ragged）每次修订构建一次，替换 4 套行号映射与线性 cell 扫描。
+- `table.Sel`（Kind + Anchor/Focus + Bridge）为唯一选区值；`table.Cmd` 为唯一入口；执行器保证：只改表内 span、一次命令一个 `TextEdit`、应用后重新解析并在失败时原子回滚。
+- 分阶段：Doc（纯读）→ Sel（adapter）→ Cmd（入口归一，删 3 个旁路）→ 删镜像字段。每阶段独立可回滚。
+
+### 2.4 修订号：内容 vs 视图
+- 内容修订只用 `Session.Revision()`；删除 `^uint64(0)` 哨兵，改成 `contentStamp{rev uint64; valid bool}`。
+- 视图缓存统一为 `viewStamp{content uint64; folds uint64; search uint64; assets uint64}`，字段名不再叫 revision。
+- `document.Revision`（SHA-256）是持久化指纹，不与引擎 revision 混用；保存门禁用 `(engineRev, hash)` 对。
+
+### 2.5 CRDT 分层（只定边界，不实现）
+引擎 `Session` 已是所有编辑的唯一事务出口，`Change{BeforeRevision,Revision,Before,After,Edits}` 是天然更新日志。当前缺口：
+1. `Change` 没有 Seq/ID；2. origin 被硬编码为 `muse.user`；3. undo/redo 只发一条合成 diff；4. `SetChangeHook` 单订阅者；5. `ResetSource` 绕过日志。
+短期不改进外部模块；编辑器侧只保证**没有旁路写入**（所有修改经 `Session` 事务），并保留 `Change` 消费点单一。等 `muse-editor` 出带 Seq/Origin 的 tag 后，再把 parser/save/CRDT 拆成三个订阅者，按 (c)→(b′)/(b)→(a) 推进。
+
+## 3. P8 清单
+
+- [x] P8.0 审计：选区/命令/表格/vim/修订号（本文件 §1）
+- [x] P8.1 keymap 后端接口：`modalKeymap` + `engineKeymap`/`hostKeymap`，删 30 处字符串分支（`d461a252`）
+- [x] P8.2a 表格菜单与原生命令表驱动：`tableCommandSpecs` 同时供菜单与执行；`nativeCommands` 映射；删死掉的 Cmd+Enter 分支（`817966b2`）
+- [x] P8.2b 对象选区：`selectedObject *objectSelection` 取代 `bool + int`（`18f8494a`）
+- [ ] P8.2c 编辑器命令注册表：`commandID`/`command`/`commandSpec` + `Execute`；先接格式/段落/表格菜单与快捷键，再接 vim intent
+- [ ] P8.3 选区值：`selectionValue` + `currentSelection()`；四个读法收成一个
+- [ ] P8.4 表格 Doc：一次构建、替换 4 套行号映射
+- [ ] P8.5 表格 Sel/Cmd：入口归一、删旁路
+- [ ] P8.6 vim intent → command；删 `switch intent.Name` 的重复体
+- [ ] P8.7 修订号分型：`contentStamp`/`viewStamp`，删哨兵
+- [ ] P8.8 CRDT 边界文档 + 旁路 guard 测试（不实现 Yjs）
+
+## 4. 验收与测试
+
+- 每步：`go build ./...` + `go vet ./...` + 目标包/`-run` 定向 + `sh scripts/e2e.sh`（11 条）。
+- 全量重测试只在 owner 指定时跑，避免并发打爆机器。
+- 行为保真：现有 900 个编辑器测试是主安全网；表格 7 状态矩阵、vim 40+20+28 条序列、`selection_test.go`、`place_test.go` 不得改断言，只允许改调用形式。
+- 视觉：涉及 paint/几何的步骤用 `tools/shots` 对比，基线必须逐像素一致。
