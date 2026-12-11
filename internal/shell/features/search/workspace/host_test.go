@@ -34,7 +34,7 @@ func (r hostRepository) Save(string, string, document.Revision) (document.Revisi
 func TestHostOwnsFreshnessAndReturnsTypedResults(t *testing.T) {
 	now := time.Now()
 	port := &hostPort{state: domainsearch.SearchState{Cost: 12 * time.Millisecond}}
-	host := NewHost(nil)
+	host := NewController(nil)
 	first := InputSnapshot{Query: "needle", ActivePath: "/vault/a.md", ActiveRevision: "revision-1", ActiveSource: "first source"}
 	delay, err := host.ScheduleQuery(port, first, now)
 	if err != nil || delay == 0 {
@@ -66,7 +66,7 @@ func TestHostOwnsFreshnessAndReturnsTypedResults(t *testing.T) {
 }
 
 func TestHostRendersItsFeatureViewAndDispatchesTypedAction(t *testing.T) {
-	host := NewHost(nil)
+	host := NewController(nil)
 	host.Open()
 	var actions []Action
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -98,7 +98,7 @@ func TestHostRendersItsFeatureViewAndDispatchesTypedAction(t *testing.T) {
 func TestHostStaleNavigationReturnsRequeryThenTypedIntent(t *testing.T) {
 	now := time.Now()
 	port := &hostPort{}
-	host := NewHost(nil)
+	host := NewController(nil)
 	input := InputSnapshot{Query: "needle", ActivePath: "/vault/current.md", ActiveRevision: "active", ActiveSource: "large document source"}
 	hit := domainsearch.Hit{Path: "notes/a.md", Revision: string(document.RevisionOf("old")), Start: 2, End: 7}
 	repo := hostRepository{note: document.NewRecord("/vault/notes/a.md", "new", document.RevisionOf("new"))}

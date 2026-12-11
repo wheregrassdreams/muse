@@ -335,7 +335,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		library:         libraryState{activeCollection: library.IDRecent},
 		previewDocs:     make(map[string]*mdoc.Doc),
 		pendingRestores: make(map[workspace.PaneID]historyRestore),
-		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewHost(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
+		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewController(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
 		storage:         storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:       windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
@@ -3059,7 +3059,7 @@ type storageState struct {
 }
 
 type featureHosts struct {
-	workspaceSearch *searchui.Host
+	workspaceSearch *searchui.Controller
 	fileTree        *explorer.Controller
 	outline         *outlineui.Handle
 	findReplace     *findreplaceui.Controller

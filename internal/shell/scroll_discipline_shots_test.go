@@ -142,7 +142,7 @@ func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 
 func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	t.Helper()
-	host := searchui.NewHost(nil)
+	host := searchui.NewController(nil)
 	host.Open()
 	host.Apply(searchui.Action{Kind: searchui.QueryChanged, Query: "note"})
 	var results []searchui.Result

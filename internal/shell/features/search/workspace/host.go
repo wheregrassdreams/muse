@@ -65,58 +65,58 @@ type Outcome struct {
 	Err    error
 }
 
-// Host owns workspace-search workflow policy for one search surface.
-type Host struct {
+// Controller owns workspace-search workflow policy for one search surface.
+type Controller struct {
 	view     *Handle
 	workflow *domainsearch.Workflow
 }
 
-func NewHost(view *Handle) *Host {
+func NewController(view *Handle) *Controller {
 	if view == nil {
 		view = NewHandle()
 	}
-	return &Host{view: view, workflow: domainsearch.NewWorkflow()}
+	return &Controller{view: view, workflow: domainsearch.NewWorkflow()}
 }
 
-func (h *Host) Open() {
+func (h *Controller) Open() {
 	if h != nil {
 		h.view.Open()
 	}
 }
 
-func (h *Host) ClosePanel() {
+func (h *Controller) ClosePanel() {
 	if h != nil {
 		h.view.Close()
 	}
 }
 
-func (h *Host) IsOpen() bool { return h != nil && h.view.IsOpen() }
+func (h *Controller) IsOpen() bool { return h != nil && h.view.IsOpen() }
 
 // Visible includes the close's 170 ms; see Handle.Visible.
-func (h *Host) Visible() bool { return h != nil && h.view.Visible() }
+func (h *Controller) Visible() bool { return h != nil && h.view.Visible() }
 
-func (h *Host) Query() string {
+func (h *Controller) Query() string {
 	if h == nil {
 		return ""
 	}
 	return h.view.Query()
 }
 
-func (h *Host) Mode() Mode {
+func (h *Controller) Mode() Mode {
 	if h == nil {
 		return FullText
 	}
 	return h.view.Mode()
 }
 
-func (h *Host) Selection() int {
+func (h *Controller) Selection() int {
 	if h == nil {
 		return 0
 	}
 	return h.view.Selection()
 }
 
-func (h *Host) Apply(action Action) {
+func (h *Controller) Apply(action Action) {
 	if h != nil {
 		h.view.Apply(action)
 	}
@@ -124,20 +124,20 @@ func (h *Host) Apply(action Action) {
 
 // InputFocused reports whether the query field holds the keyboard focus; see
 // Handle.InputFocused.
-func (h *Host) InputFocused(c *ui.Context) bool {
+func (h *Controller) InputFocused(c *ui.Context) bool {
 	if h == nil {
 		return false
 	}
 	return h.view.InputFocused(c)
 }
 
-func (h *Host) FocusInput(c *ui.Context) {
+func (h *Controller) FocusInput(c *ui.Context) {
 	if h != nil {
 		h.view.FocusInput(c)
 	}
 }
 
-func (h *Host) VisibleResults() (int, int) {
+func (h *Controller) VisibleResults() (int, int) {
 	if h == nil {
 		return 0, -1
 	}
@@ -146,32 +146,32 @@ func (h *Host) VisibleResults() (int, int) {
 
 // Render delegates toolkit state and drawing to the feature-owned Handle and
 // returns typed actions to the caller for application routing.
-func (h *Host) Render(c *ui.Context, view View, dispatch func(Action)) {
+func (h *Controller) Render(c *ui.Context, view View, dispatch func(Action)) {
 	if h != nil {
 		h.view.Render(c, view, dispatch)
 	}
 }
 
-func (h *Host) ScheduleQuery(port domainsearch.Port, input InputSnapshot, now time.Time) (time.Duration, error) {
+func (h *Controller) ScheduleQuery(port domainsearch.Port, input InputSnapshot, now time.Time) (time.Duration, error) {
 	if h == nil || h.workflow == nil {
 		return 0, domainsearch.ErrWorkflowUnavailable
 	}
 	return h.workflow.ScheduleQuery(port, input.queryInput(), now)
 }
 
-func (h *Host) ForceQuery(now time.Time, wait time.Duration) {
+func (h *Controller) ForceQuery(now time.Time, wait time.Duration) {
 	if h != nil && h.workflow != nil {
 		h.workflow.ForceQuery(now, wait)
 	}
 }
 
-func (h *Host) IndexChanged(now time.Time) {
+func (h *Controller) IndexChanged(now time.Time) {
 	if h != nil && h.workflow != nil {
 		h.workflow.IndexChanged(now)
 	}
 }
 
-func (h *Host) CloseSearch(port domainsearch.Port, input InputSnapshot) error {
+func (h *Controller) CloseSearch(port domainsearch.Port, input InputSnapshot) error {
 	if h == nil || h.workflow == nil {
 		return domainsearch.ErrWorkflowUnavailable
 	}
@@ -179,13 +179,13 @@ func (h *Host) CloseSearch(port domainsearch.Port, input InputSnapshot) error {
 	return h.workflow.Close(port, input.queryInput())
 }
 
-func (h *Host) Reset() {
+func (h *Controller) Reset() {
 	if h != nil && h.workflow != nil {
 		h.workflow.Reset()
 	}
 }
 
-func (h *Host) PendingNavigationInput() (InputSnapshot, bool) {
+func (h *Controller) PendingNavigationInput() (InputSnapshot, bool) {
 	if h == nil || h.workflow == nil {
 		return InputSnapshot{}, false
 	}
@@ -196,7 +196,7 @@ func (h *Host) PendingNavigationInput() (InputSnapshot, bool) {
 	}, ok
 }
 
-func (h *Host) Navigate(port domainsearch.Port, repository document.Repository, input InputSnapshot, hit domainsearch.Hit, currentPath string, currentRevision document.Revision, now time.Time) Outcome {
+func (h *Controller) Navigate(port domainsearch.Port, repository document.Repository, input InputSnapshot, hit domainsearch.Hit, currentPath string, currentRevision document.Revision, now time.Time) Outcome {
 	if h == nil || h.workflow == nil {
 		return Outcome{Err: domainsearch.ErrWorkflowUnavailable}
 	}
@@ -213,7 +213,7 @@ func (h *Host) Navigate(port domainsearch.Port, repository document.Repository, 
 	}
 }
 
-func (h *Host) Complete(result ResultSnapshot) Outcome {
+func (h *Controller) Complete(result ResultSnapshot) Outcome {
 	if h == nil || h.workflow == nil {
 		return Outcome{Kind: OutcomeIgnored}
 	}
