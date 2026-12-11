@@ -1,6 +1,10 @@
 package editor
 
-import "testing"
+import (
+	"testing"
+
+	mygoinputadapter "github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
+)
 
 func TestCommandSpecsAreUniqueAndRunnable(t *testing.T) {
 	seen := map[commandID]bool{}
@@ -40,5 +44,31 @@ func TestNativeCommandTableCoversTheToolkitContract(t *testing.T) {
 	}
 	if len(nativeCommands) != len(want) {
 		t.Fatalf("native command table has %d entries, want %d", len(nativeCommands), len(want))
+	}
+}
+
+func TestEveryToolkitShortcutHasAHandler(t *testing.T) {
+	all := []mygoinputadapter.ShortcutCommand{
+		mygoinputadapter.ShortcutToggleTask, mygoinputadapter.ShortcutInsertCodeBlock,
+		mygoinputadapter.ShortcutInsertTable, mygoinputadapter.ShortcutToggleStrike,
+		mygoinputadapter.ShortcutUndo, mygoinputadapter.ShortcutRedo,
+		mygoinputadapter.ShortcutSelectAll, mygoinputadapter.ShortcutCopy,
+		mygoinputadapter.ShortcutCut, mygoinputadapter.ShortcutPaste,
+		mygoinputadapter.ShortcutToggleBold, mygoinputadapter.ShortcutToggleItalic,
+		mygoinputadapter.ShortcutToggleUnderline, mygoinputadapter.ShortcutToggleCode,
+		mygoinputadapter.ShortcutToggleHighlight, mygoinputadapter.ShortcutInsertLink,
+		mygoinputadapter.ShortcutSelectWord, mygoinputadapter.ShortcutSetHeading,
+		mygoinputadapter.ShortcutShiftHeadingUp, mygoinputadapter.ShortcutShiftHeadingDown,
+		mygoinputadapter.ShortcutToggleQuote, mygoinputadapter.ShortcutToggleOrderedList,
+		mygoinputadapter.ShortcutToggleUnorderedList, mygoinputadapter.ShortcutInsertMathBlock,
+		mygoinputadapter.ShortcutInsertTableRow,
+	}
+	for _, command := range all {
+		if _, ok := shortcutHandlers[command]; !ok {
+			t.Fatalf("shortcut %d has no handler", command)
+		}
+	}
+	if _, ok := shortcutHandlers[mygoinputadapter.ShortcutNone]; ok {
+		t.Fatal("ShortcutNone must not be a command")
 	}
 }

@@ -866,69 +866,133 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 	return false
 }
 
+// shortcutHandlers maps every reusable toolkit shortcut to one editor action.
+// A shortcut absent from the table is not an editor command.
+func runCommand(id commandID) func(*Editor, editorinput.KeyEvent) bool {
+	return func(e *Editor, _ editorinput.KeyEvent) bool {
+		e.Execute(id)
+		return true
+	}
+}
+
+var shortcutHandlers map[mygoinputadapter.ShortcutCommand]func(*Editor, editorinput.KeyEvent) bool
+
+func init() {
+	shortcutHandlers = map[mygoinputadapter.ShortcutCommand]func(*Editor, editorinput.KeyEvent) bool{
+		mygoinputadapter.ShortcutToggleTask: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandTaskList)
+			return true
+		},
+		mygoinputadapter.ShortcutInsertCodeBlock: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandInsertCodeBlock)
+			return true
+		},
+		mygoinputadapter.ShortcutInsertTable: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandInsertTable)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleStrike: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandStrike)
+			return true
+		},
+		mygoinputadapter.ShortcutUndo: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandUndo)
+			return true
+		},
+		mygoinputadapter.ShortcutRedo: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandRedo)
+			return true
+		},
+		mygoinputadapter.ShortcutSelectAll: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandSelectAll)
+			return true
+		},
+		mygoinputadapter.ShortcutCopy: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandCopy)
+			return true
+		},
+		mygoinputadapter.ShortcutCut: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandCut)
+			return true
+		},
+		mygoinputadapter.ShortcutPaste: func(e *Editor, ev editorinput.KeyEvent) bool {
+			e.Paste(ev.Modifiers&editorinput.ModShift != 0)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleBold: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandBold)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleItalic: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandItalic)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleUnderline: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandUnderline)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleCode: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandCode)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleHighlight: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandHighlight)
+			return true
+		},
+		mygoinputadapter.ShortcutInsertLink: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandLink)
+			return true
+		},
+		mygoinputadapter.ShortcutSelectWord: func(e *Editor, _ editorinput.KeyEvent) bool {
+			a, z := e.wordRangeAt(e.Caret())
+			e.Select(a, z)
+			return true
+		},
+		mygoinputadapter.ShortcutSetHeading: func(e *Editor, ev editorinput.KeyEvent) bool {
+			e.execute(command{id: commandHeading, level: int(ev.Key[0] - '0')})
+			return true
+		},
+		mygoinputadapter.ShortcutShiftHeadingUp: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.execute(command{id: commandHeadingUp})
+			return true
+		},
+		mygoinputadapter.ShortcutShiftHeadingDown: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.execute(command{id: commandHeadingDown})
+			return true
+		},
+		mygoinputadapter.ShortcutToggleQuote: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandToggleQuote)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleOrderedList: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandOrderedList)
+			return true
+		},
+		mygoinputadapter.ShortcutToggleUnorderedList: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandUnorderedList)
+			return true
+		},
+		mygoinputadapter.ShortcutInsertMathBlock: func(e *Editor, _ editorinput.KeyEvent) bool {
+			e.Execute(commandInsertMathBlock)
+			return true
+		},
+		mygoinputadapter.ShortcutInsertTableRow: func(e *Editor, _ editorinput.KeyEvent) bool {
+			t, r, c := e.cellPos(e.Caret())
+			if t == nil {
+				return false
+			}
+			_, _ = e.tableUI().Dispatch(tableui.Action{Kind: tableui.InsertRowAfter, LineStart: t.lineStart, First: r, Focus: tablemodel.Cell{Col: c}})
+			return true
+		},
+	}
+}
+
 // shortcut runs the editor's own shortcut of Cmd (Ctrl) with key.
 func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 	cmd := mygoinputadapter.Shortcut(event, isMac)
-	switch cmd {
-	case mygoinputadapter.ShortcutNone:
-		return false
-	case mygoinputadapter.ShortcutToggleTask:
-		e.Execute(commandTaskList)
-	case mygoinputadapter.ShortcutInsertCodeBlock:
-		e.Execute(commandInsertCodeBlock)
-	case mygoinputadapter.ShortcutInsertTable:
-		e.Execute(commandInsertTable)
-	case mygoinputadapter.ShortcutToggleStrike:
-		e.Execute(commandStrike)
-	case mygoinputadapter.ShortcutUndo:
-		e.Undo()
-	case mygoinputadapter.ShortcutRedo:
-		e.Redo()
-	case mygoinputadapter.ShortcutSelectAll:
-		e.SelectAll()
-	case mygoinputadapter.ShortcutCopy:
-		e.Copy()
-	case mygoinputadapter.ShortcutCut:
-		e.Cut()
-	case mygoinputadapter.ShortcutPaste:
-		e.Paste(event.Modifiers&editorinput.ModShift != 0)
-	case mygoinputadapter.ShortcutToggleBold:
-		e.Execute(commandBold)
-	case mygoinputadapter.ShortcutToggleItalic:
-		e.Execute(commandItalic)
-	case mygoinputadapter.ShortcutToggleUnderline:
-		e.Execute(commandUnderline)
-	case mygoinputadapter.ShortcutToggleCode:
-		e.Execute(commandCode)
-	case mygoinputadapter.ShortcutToggleHighlight:
-		e.Execute(commandHighlight)
-	case mygoinputadapter.ShortcutInsertLink:
-		e.Execute(commandLink)
-	case mygoinputadapter.ShortcutSelectWord:
-		a, z := e.wordRangeAt(e.Caret())
-		e.Select(a, z)
-	case mygoinputadapter.ShortcutSetHeading:
-		e.execute(command{id: commandHeading, level: int(event.Key[0] - '0')})
-	case mygoinputadapter.ShortcutShiftHeadingUp:
-		e.execute(command{id: commandHeadingUp})
-	case mygoinputadapter.ShortcutShiftHeadingDown:
-		e.execute(command{id: commandHeadingDown})
-	case mygoinputadapter.ShortcutToggleQuote:
-		e.Execute(commandToggleQuote)
-	case mygoinputadapter.ShortcutToggleOrderedList:
-		e.Execute(commandOrderedList)
-	case mygoinputadapter.ShortcutToggleUnorderedList:
-		e.Execute(commandUnorderedList)
-	case mygoinputadapter.ShortcutInsertMathBlock:
-		e.Execute(commandInsertMathBlock)
-	case mygoinputadapter.ShortcutInsertTableRow:
-		t, r, c := e.cellPos(e.Caret())
-		if t == nil {
-			return false
-		}
-		_, _ = e.tableUI().Dispatch(tableui.Action{Kind: tableui.InsertRowAfter, LineStart: t.lineStart, First: r, Focus: tablemodel.Cell{Col: c}})
-	default:
+	run, ok := shortcutHandlers[cmd]
+	if !ok {
 		return false
 	}
-	return true
+	return run(e, event)
 }
