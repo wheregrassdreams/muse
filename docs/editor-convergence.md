@@ -97,11 +97,11 @@ type commandSpec struct {
 - [x] P8.2a 表格菜单与原生命令表驱动：`tableCommandSpecs` 同时供菜单与执行；`nativeCommands` 映射；删死掉的 Cmd+Enter 分支（`817966b2`）
 - [x] P8.2b 对象选区：`selectedObject *objectSelection` 取代 `bool + int`（`18f8494a`）
 - [ ] P8.2c 编辑器命令注册表：`commandID`/`command`/`commandSpec` + `Execute`；先接格式/段落/表格菜单与快捷键，再接 vim intent
-- [ ] P8.3 选区值：`selectionValue` + `currentSelection()`；四个读法收成一个
-- [ ] P8.4 表格 Doc：一次构建、替换 4 套行号映射
-- [ ] P8.5 表格 Sel/Cmd：入口归一、删旁路
+- [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；表格 7 状态的重复字段（first/last/anchor/active/activeRow）仍待派生
+- [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；完整 `Doc`（缓存 span/ragged）待做
+- [ ] P8.5 表格 Sel/Cmd：入口归一、删 3 个旁路
 - [ ] P8.6 vim intent → command；删 `switch intent.Name` 的重复体
-- [ ] P8.7 修订号分型：`contentStamp`/`viewStamp`，删哨兵
+- [~] P8.7 修订号分型：`parsed` 已改 `contentStamp{revision,valid}`、删 `^uint64(0)` 哨兵（`7e31ee48`）；`viewStamp` 与其余缓存命名待做
 - [ ] P8.8 CRDT 边界文档 + 旁路 guard 测试（不实现 Yjs）
 
 ## 4. 验收与测试
