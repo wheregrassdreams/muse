@@ -2,7 +2,6 @@ package editor
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -62,31 +61,11 @@ func (h editorTableEdgeHost) addColumnRight(lineStart int) (bool, error) {
 	if t == nil {
 		return false, nil
 	}
-	lines := e.tableLines(t)
-	if len(lines) < 2 {
+	edits, ok := tableui.PlanAddColumnRight(documentViewForTable(e, t))
+	if !ok {
 		return false, nil
 	}
-	tx := editormodel.Transaction{Before: e.Session.Selection()}
-	for row, line := range lines {
-		pipes := splitRow(e.Source(), line)
-		if len(pipes) == 0 {
-			continue
-		}
-		text := "   |"
-		if row == 1 {
-			text = " --- |"
-		}
-		at := line[1]
-		if strings.TrimSpace(e.Source()[pipes[len(pipes)-1]+1:at]) != "" {
-			text = " |" + text
-		}
-		tx.Edits = append(tx.Edits, editormodel.TextEdit{
-			Range: editormodel.TextRange{Start: at, End: at}, Text: text,
-		})
-	}
-	if len(tx.Edits) == 0 {
-		return false, nil
-	}
+	tx := editormodel.Transaction{Before: e.Session.Selection(), Edits: edits}
 	tx.After = tx.MapSelection(tx.Before)
 	if err := h.Apply(tx); err != nil {
 		return false, err
