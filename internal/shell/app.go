@@ -3067,5 +3067,5 @@ type featureHosts struct {
 	lastPanelAction commands.ActionID
 	properties      *propertypanel.Controller
 	activeLinks     *applicationvault.ActiveLinkIndex
-	settings        *Host
+	settings        *Controller
 }

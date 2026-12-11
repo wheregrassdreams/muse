@@ -89,7 +89,7 @@ func TestAccentDocumentThemeScreenshots(t *testing.T) {
 
 func TestHostKeepsNavigationLocalAndRoutesTypedPreferenceRequests(t *testing.T) {
 	var received []Action
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Snapshot: func() ViewModel { return ViewModel{} },
 		Dispatch: func(action Action) { received = append(received, action) },
 	})
@@ -110,7 +110,7 @@ func TestHostKeepsNavigationLocalAndRoutesTypedPreferenceRequests(t *testing.T) 
 
 func TestHostRendersSnapshotAndRoutesViewActionsThroughPorts(t *testing.T) {
 	var received []Action
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Snapshot: func() ViewModel {
 			return ViewModel{Appearance: Appearance{Theme: ThemeSystem}}
 		},
