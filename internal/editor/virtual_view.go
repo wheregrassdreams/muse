@@ -1679,11 +1679,11 @@ func (e *Editor) menu(m *ui.Menu) {
 		headings := []string{i18n.ParagraphHeading1(), i18n.ParagraphHeading2(), i18n.ParagraphHeading3(), i18n.ParagraphHeading4(), i18n.ParagraphHeading5(), i18n.ParagraphHeading6()}
 		for i := 1; i <= 6; i++ {
 			if m.Item(headings[i-1]).Shortcut(ui.Cmd, ui.Key0+ui.Key(i)).Checked(lv == i).Chosen() {
-				e.SetHeading(i)
+				e.execute(command{id: commandHeading, level: i})
 			}
 		}
 		if m.Item(i18n.ParagraphBody()).Shortcut(ui.Cmd, ui.Key0).Checked(lv == 0).Chosen() {
-			e.SetHeading(0)
+			e.execute(command{id: commandHeading, level: 0})
 		}
 		for _, group := range paragraphGroups {
 			m.Separator()

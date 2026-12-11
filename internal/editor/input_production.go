@@ -868,8 +868,8 @@ func (e *Editor) key(event editorinput.KeyEvent) bool {
 
 // shortcut runs the editor's own shortcut of Cmd (Ctrl) with key.
 func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
-	command := mygoinputadapter.Shortcut(event, isMac)
-	switch command {
+	cmd := mygoinputadapter.Shortcut(event, isMac)
+	switch cmd {
 	case mygoinputadapter.ShortcutNone:
 		return false
 	case mygoinputadapter.ShortcutToggleTask:
@@ -908,11 +908,11 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 		a, z := e.wordRangeAt(e.Caret())
 		e.Select(a, z)
 	case mygoinputadapter.ShortcutSetHeading:
-		e.SetHeading(int(event.Key[0] - '0'))
+		e.execute(command{id: commandHeading, level: int(event.Key[0] - '0')})
 	case mygoinputadapter.ShortcutShiftHeadingUp:
-		e.ShiftHeading(1)
+		e.execute(command{id: commandHeadingUp})
 	case mygoinputadapter.ShortcutShiftHeadingDown:
-		e.ShiftHeading(-1)
+		e.execute(command{id: commandHeadingDown})
 	case mygoinputadapter.ShortcutToggleQuote:
 		e.Execute(commandToggleQuote)
 	case mygoinputadapter.ShortcutToggleOrderedList:
