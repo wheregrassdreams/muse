@@ -1685,31 +1685,21 @@ func (e *Editor) menu(m *ui.Menu) {
 		if m.Item(i18n.ParagraphBody()).Shortcut(ui.Cmd, ui.Key0).Checked(lv == 0).Chosen() {
 			e.SetHeading(0)
 		}
-		m.Separator()
-		if m.Item(i18n.ParagraphQuote()).Shortcut(ui.Cmd|ui.Shift, ui.KeyQ).Chosen() {
-			e.Execute(commandToggleQuote)
-		}
-		if m.Item(i18n.ParagraphOrderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft).Chosen() {
-			e.Execute(commandOrderedList)
-		}
-		if m.Item(i18n.ParagraphUnorderedList()).Shortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight).Chosen() {
-			e.Execute(commandUnorderedList)
-		}
-		if m.Item(i18n.ParagraphTaskList()).Chosen() {
-			e.Execute(commandTaskList)
-		}
-		m.Separator()
-		if m.Item(i18n.ParagraphCodeBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyK).Chosen() {
-			e.Execute(commandInsertCodeBlock)
-		}
-		if m.Item(i18n.ParagraphMathBlock()).Shortcut(ui.Cmd|ui.Shift, ui.KeyM).Chosen() {
-			e.Execute(commandInsertMathBlock)
-		}
-		if m.Item(i18n.ParagraphTable()).Shortcut(ui.Cmd|ui.Alt, ui.KeyT).Chosen() {
-			e.Execute(commandInsertTable)
-		}
-		if m.Item(i18n.ParagraphRule()).Chosen() {
-			e.Execute(commandInsertRule)
+		for _, group := range paragraphGroups {
+			m.Separator()
+			for _, id := range group {
+				spec, ok := commandSpecFor(id)
+				if !ok || spec.label == nil {
+					continue
+				}
+				item := m.Item(spec.label())
+				if spec.hasShortcut {
+					item = item.Shortcut(spec.mods, spec.key)
+				}
+				if item.Chosen() {
+					e.Execute(spec.id)
+				}
+			}
 		}
 	})
 	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {

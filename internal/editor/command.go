@@ -66,14 +66,14 @@ func init() {
 		{id: commandCode, label: i18n.FormatInlineCode, mods: ui.Cmd, key: ui.KeyE, hasShortcut: true, run: func(e *Editor) { e.ToggleCode() }},
 		{id: commandHighlight, label: i18n.FormatHighlight, mods: ui.Cmd | ui.Shift, key: ui.KeyH, hasShortcut: true, run: func(e *Editor) { e.ToggleHighlight() }},
 		{id: commandLink, label: i18n.FormatLink, mods: ui.Cmd, key: ui.KeyK, hasShortcut: true, run: func(e *Editor) { e.InsertLink() }},
-		{id: commandToggleQuote, run: func(e *Editor) { e.ToggleQuote() }},
-		{id: commandOrderedList, run: func(e *Editor) { e.ToggleList("1.") }},
-		{id: commandUnorderedList, run: func(e *Editor) { e.ToggleList("-") }},
-		{id: commandTaskList, run: func(e *Editor) { e.ToggleList("- [ ]") }},
-		{id: commandInsertCodeBlock, run: func(e *Editor) { e.InsertCodeBlock() }},
-		{id: commandInsertMathBlock, run: func(e *Editor) { e.InsertMathBlock() }},
-		{id: commandInsertTable, run: func(e *Editor) { e.InsertTable(3, 3) }},
-		{id: commandInsertRule, run: func(e *Editor) { e.InsertRule() }},
+		{id: commandToggleQuote, label: i18n.ParagraphQuote, mods: ui.Cmd | ui.Shift, key: ui.KeyQ, hasShortcut: true, run: func(e *Editor) { e.ToggleQuote() }},
+		{id: commandOrderedList, label: i18n.ParagraphOrderedList, mods: ui.Cmd | ui.Shift, key: ui.KeyBracketLeft, hasShortcut: true, run: func(e *Editor) { e.ToggleList("1.") }},
+		{id: commandUnorderedList, label: i18n.ParagraphUnorderedList, mods: ui.Cmd | ui.Shift, key: ui.KeyBracketRight, hasShortcut: true, run: func(e *Editor) { e.ToggleList("-") }},
+		{id: commandTaskList, label: i18n.ParagraphTaskList, run: func(e *Editor) { e.ToggleList("- [ ]") }},
+		{id: commandInsertCodeBlock, label: i18n.ParagraphCodeBlock, mods: ui.Cmd | ui.Shift, key: ui.KeyK, hasShortcut: true, run: func(e *Editor) { e.InsertCodeBlock() }},
+		{id: commandInsertMathBlock, label: i18n.ParagraphMathBlock, mods: ui.Cmd | ui.Shift, key: ui.KeyM, hasShortcut: true, run: func(e *Editor) { e.InsertMathBlock() }},
+		{id: commandInsertTable, label: i18n.ParagraphTable, mods: ui.Cmd | ui.Alt, key: ui.KeyT, hasShortcut: true, run: func(e *Editor) { e.InsertTable(3, 3) }},
+		{id: commandInsertRule, label: i18n.ParagraphRule, run: func(e *Editor) { e.InsertRule() }},
 	}
 }
 
@@ -81,6 +81,13 @@ func init() {
 var formatCommands = []commandID{
 	commandBold, commandItalic, commandUnderline, commandStrike,
 	commandCode, commandHighlight, commandLink,
+}
+
+// paragraphGroups is the paragraph submenu after the heading block, split by
+// the separators the menu shows.
+var paragraphGroups = [][]commandID{
+	{commandToggleQuote, commandOrderedList, commandUnorderedList, commandTaskList},
+	{commandInsertCodeBlock, commandInsertMathBlock, commandInsertTable, commandInsertRule},
 }
 
 func commandSpecFor(id commandID) (commandSpec, bool) {
