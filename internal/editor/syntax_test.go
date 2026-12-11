@@ -1,20 +1,25 @@
 package editor
 
 import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/muse-editor/markdown/source"
+	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
+	"github.com/wheregrassdreams/tarn/i18n"
+	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
+	"github.com/wheregrassdreams/tarn/internal/ui/widgets/blockactions"
+	"github.com/wheregrassdreams/tarn/markdown/render"
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
-
-	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/muse-editor/markdown/source"
-
-	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
 // shownEditor lays src out in an editor without the focus, where no
@@ -343,4 +348,890 @@ func TestEscapedBracketsAreNotMath(t *testing.T) {
 			t.Errorf("%q is not a block of math: %+v", src, e.leaves[0])
 		}
 	}
+}
+
+func TestNumericTagsAreNotReferences(t *testing.T) {
+	// GitHub's reference extension would take `#2024` for an issue link;
+	// it is left out, so a numeric Obsidian tag stays a tag.
+	got := shown(t, "看 #2024 这个\n")
+	if len(got) != 1 || got[0] != "看 #2024 这个" {
+		t.Fatalf("shows %q", got)
+	}
+}
+
+func TestAlertsComeFromTheParser(t *testing.T) {
+	// MyGo 0.8.3 parses `> [!NOTE]` into a quote block with its Alert set,
+	// so a callout's recognition is not ours to write.
+	e := shownEditor(t, "> [!NOTE]\n> 正文\n")
+	found := false
+	for i := 0; i < e.p.Parser().Len(); i++ {
+		if b := e.p.Parser().Block(i); b.Kind == syntax.IncrementalQuote && b.Alert != syntax.IncrementalNoAlert {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the alert did not parse")
+	}
+}
+
+func TestImageEmbedDrawsThePicture(t *testing.T) {
+	// A picture embed becomes an object; a note embed stays a label.
+	if got := shown(t, "![[图.png]]\n"); len(got) != 1 || got[0] != "[obj]" {
+		t.Errorf("an image embed shows %q", got)
+	}
+	if got := shown(t, "![[笔记]]\n"); len(got) != 1 || got[0] != "«a:笔记»" {
+		t.Errorf("a note embed shows %q", got)
+	}
+	// An image embed is a picture block: the caret keeps the picture, as it
+	// does on ![](...), and the block's action opens the source to edit it.
+	h := newHarness(t, "![[图.png]]")
+	// The caret is measured in UTF-8 byte offsets and must land on a rune
+	// boundary inside the embed's source.
+	h.caretAt(6)
+	if h.e.Caret() != 6 {
+		t.Fatalf("caret offset = %d, want a valid in-embed rune boundary", h.e.Caret())
+	}
+	if h.shows("![[图.png]]") {
+		t.Fatalf("the caret opened the picture block's source: %q", h.e.leaves[0].view.disp.text)
+	}
+	if l := h.e.leafAt(6); l == nil || !h.e.pictureBlock(l) {
+		t.Fatal("the image embed is not a picture block")
+	}
+	h.e.toggleSource(h.e.leafAt(6))
+	settlePictureSource(h)
+	if !h.shows("![[图.png]]") {
+		t.Fatalf("the block's action did not show the embed's source: %q", h.e.leaves[0].view.disp.text)
+	}
+}
+
+// TestFullSyntaxFixture opens the all-syntax document the way a reader
+// does and checks that each construct reaches the display: styled runs
+// keep their style, block syntax is hidden away from the caret, and the
+// blocks with native painters (math, Mermaid, HTML, tables) produce neutral
+// render models for their component adapters.
+
+func TestFullSyntaxFixture(t *testing.T) {
+	data, err := os.ReadFile(editorTestdataPath("all-syntax.md"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	src := string(data)
+	e := shownEditor(t, src)
+
+	if e.Source() != src {
+		t.Fatalf("source changed on open: %d bytes, want %d", len(e.Source()), len(src))
+	}
+
+	// Every heading of the fixture is found, including both setext forms.
+	wantHeadings := []Heading{
+		{Level: 1, Text: "Markdown 全语法测试"},
+		{Level: 2, Text: "二级标题"},
+		{Level: 3, Text: "三级标题"},
+		{Level: 4, Text: "四级标题"},
+		{Level: 5, Text: "五级标题"},
+		{Level: 6, Text: "六级标题"},
+		{Level: 1, Text: "Setext 一级标题"},
+		{Level: 2, Text: "Setext 二级标题"},
+	}
+	got := e.Headings()
+	if len(got) < len(wantHeadings) {
+		t.Fatalf("headings = %+v", got)
+	}
+	for i, w := range wantHeadings {
+		if got[i].Level != w.Level || got[i].Text != w.Text {
+			t.Errorf("heading %d = level %d %q, want level %d %q",
+				i, got[i].Level, got[i].Text, w.Level, w.Text)
+		}
+	}
+
+	var text []string
+	kinds := map[leafKind]int{}
+	for _, l := range e.leaves {
+		kinds[l.kind]++
+	}
+	for _, u := range e.units() {
+		if u.isText() && u.view != nil {
+			text = append(text, styledText(e, u.view.disp))
+		}
+	}
+	all := strings.Join(text, "\n")
+
+	for _, want := range []string{
+		"«b:粗体»",
+		"«i:斜体»",
+		"«b,i:粗斜体»",
+		"«s:删除线»",
+		"«mk:高亮»",
+		"«code:行内代码»",
+		"«a:链接[obj]»",
+		"«b:注意：»",
+		"«b:重点»",
+		"«s:删除：»",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("display is missing %s", want)
+		}
+	}
+	for _, raw := range []string{"**粗体**", "==高亮==", "~~删除线~~", "`行内代码`"} {
+		if strings.Contains(all, raw) {
+			t.Errorf("display still shows the markup %q", raw)
+		}
+	}
+	// A closing tag of the HTML section on a line of its own is a block of
+	// its own to CommonMark; it stays hidden, as its opening tag does.
+	for _, l := range e.leaves {
+		if l.kind == kHTML && l.view != nil && strings.Contains(l.view.disp.text, "</details>") {
+			t.Errorf("display still shows the closing tag %q", l.view.disp.text)
+		}
+	}
+
+	// The blocks with their own drawing produce it.
+	if kinds[kTable] == 0 {
+		t.Errorf("no table leaf: %v", kinds)
+	}
+	if kinds[kMath] == 0 {
+		t.Errorf("no math leaf: %v", kinds)
+	}
+	if kinds[kHTML] == 0 {
+		t.Errorf("no HTML leaf: %v", kinds)
+	}
+	var diagram bool
+	for _, l := range e.leaves {
+		v := l.view
+		if v == nil && isMermaid(l) {
+			// Long documents virtualize offscreen blocks. Build this block's
+			// display view directly so the fixture still checks diagram projection.
+			v = e.viewWith(l, e.opts.MaxWidth, false, syntax.IncrementalAlignNone, -1)
+		}
+		if v != nil && v.diagramModel != nil {
+			diagram = true
+		}
+	}
+	if !diagram {
+		t.Error("the Mermaid block did not produce a neutral diagram model")
+	}
+
+	// The footnote is a container, not body text.
+	var footnote bool
+	for _, l := range e.leaves {
+		for _, c := range l.conts {
+			if c.kind == cFootnote {
+				footnote = true
+			}
+		}
+	}
+	if !footnote {
+		t.Error("the footnote definition is not a footnote container")
+	}
+}
+
+func TestInternalParserCJKFlankingMatchesSourceNormalization(t *testing.T) {
+	inputs := []string{
+		"**注意：**这是**重点**内容。",
+		"中文**（括号）**中文",
+		"**English:**中文",
+		"“我说**是**”",
+		"**“名称”**：**值**",
+		"> **引用：**内容\n> ~~删除：~~项\n- **列表（步骤一）：**安装",
+		"中文__下划线__以及~~删除：~~，再来***三重强调***。",
+		"snake_case_word 和 中文_斜体_中文",
+		"emoji 😀**中文**与 𝄀**符号**。",
+		"\u201c**全角：**\u201d\ufe01\n\n>   **引用标题：**\r\n",
+		"\\**转义：**和 \\\\**未转义：**内容\r\n",
+	}
+	inputs = append(inputs, strings.Repeat("**注意：**与 _中文_、~~删除：~~\nplain **English**\r\n> **引用：**\n", 40))
+	edges := []string{"中", "。", "“", "a", ":", "!", " ", "\t", "😀", "_"}
+	delimiters := []string{"*", "**", "***", "_", "__", "___", "~~"}
+	for _, before := range edges {
+		for _, delim := range delimiters {
+			for _, after := range edges {
+				inputs = append(inputs, before+delim+"中文"+delim+after)
+			}
+		}
+	}
+	delimiterPairs := []string{"**", "*", "_", "__", "~~", "***", "\\*", "\\_", "`"}
+	parts := []string{"中", "漢", "。", "，", "（", "）", "“", "”", "a", ":", "!", "?", " ", "\t", "😀"}
+	rng := rand.New(rand.NewPCG(7, 11))
+	for n := 0; n < 500; n++ {
+		var b strings.Builder
+		for i := 0; i < 4; i++ {
+			b.WriteString(delimiterPairs[rng.IntN(len(delimiterPairs))])
+			b.WriteString(parts[rng.IntN(len(parts))])
+		}
+		inputs = append(inputs, b.String())
+	}
+
+	shape := func(src string) []string {
+		d := syntax.NewIncrementalDocument(exts)
+		d.Set(src)
+		out := make([]string, 0, d.Len())
+		for i := 1; i < d.Len(); i++ {
+			b := d.Block(i)
+			out = append(out, fmt.Sprintf("b:%d:%d:%d", b.Kind, b.Start, b.End))
+			for j, in := range d.Inlines(i) {
+				out = append(out, fmt.Sprintf("i:%d:%d:%d:%d:%t", j, in.Kind, in.Start, in.End, in.Display))
+			}
+		}
+		return out
+	}
+
+	for _, src := range inputs {
+		direct, normalized := shape(src), shape(markdown.CJKFriendly(src))
+		if len(direct) != len(normalized) {
+			t.Errorf("shape length differs for %q: direct=%v normalized=%v", src, direct, normalized)
+			continue
+		}
+		for i := range direct {
+			if direct[i] != normalized[i] {
+				t.Errorf("shape differs for %q at %d: direct=%v normalized=%v", src, i, direct, normalized)
+				break
+			}
+		}
+	}
+}
+
+func mathLeaf(h *harness) *leaf {
+	for _, l := range h.e.leaves {
+		if l.kind == kMath {
+			return l
+		}
+	}
+	return nil
+}
+
+// TestMathHasItsSourceRow: math declared CapSourceView and no control ever
+// reached it. The block now carries the family's source mark at its own
+// top-right — 24 DIP, inset 8, on the paper plate — and the row is the one
+// documented gesture that opens the TeX.
+func TestMathHasItsSourceRow(t *testing.T) {
+	h := newHarness(t, "before\n\n$$\nx^2 + 1\n$$\n\nafter\n")
+	l := mathLeaf(h)
+	if l == nil {
+		t.Fatal("the source made no math block")
+	}
+	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
+	h.frame()
+	h.frame()
+	action, ok := h.tt.Find(i18n.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the math source action is missing; labels=%v", h.tt.Texts())
+	}
+	want := ui.Rect{
+		X: h.e.elemRect.X + l.x + l.w - blockactions.DefaultPadding - actionbutton.DefaultSize,
+		Y: h.e.elemRect.Y - h.e.scroll.Y + l.y + blockactions.DefaultPadding,
+		W: actionbutton.DefaultSize, H: actionbutton.DefaultSize,
+	}
+	if !rectNear(action, want) {
+		t.Fatalf("math source action = %+v, want the family anchor %+v", action, want)
+	}
+	info, ok := h.tt.Access(i18n.EditorSourceAction())
+	if !ok || !info.Focusable {
+		t.Fatalf("the math source action is not a named Tab stop: %+v", info)
+	}
+	if info.Description != i18n.EditorSourceAction() {
+		t.Fatalf("math source tooltip = %q", info.Description)
+	}
+
+	caret := h.e.Caret()
+	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.frame()
+	h.frame()
+	if h.e.Caret() != caret {
+		t.Fatalf("the source action moved the caret: %d -> %d", caret, h.e.Caret())
+	}
+	l = mathLeaf(h)
+	if l == nil || l.view == nil || !strings.Contains(l.view.disp.text, "x^2") {
+		t.Fatalf("the source action did not show the TeX: %+v", l)
+	}
+	if !h.e.sourceOpen(l) {
+		t.Fatal("the math block did not enter its source state")
+	}
+	// The same row puts the typeset formula back.
+	action, ok = h.tt.Find(i18n.EditorSourceAction())
+	if !ok {
+		t.Fatalf("the source view has no source action; labels=%v", h.tt.Texts())
+	}
+	h.tt.ClickAt(action.X+action.W/2, action.Y+action.H/2)
+	h.frame()
+	h.frame()
+	l = mathLeaf(h)
+	if l == nil || l.view == nil || l.view.block == nil {
+		t.Fatal("the source action did not bring the typeset formula back")
+	}
+	if h.e.sourceOpen(l) {
+		t.Fatal("the math block still reports its source open")
+	}
+}
+
+// TestMathRowLeavesWithThePointer: the row is the reveal rule's, not a
+// permanent mark: with the caret off the block and the pointer away,
+// nothing of the family floats over the formula.
+func TestMathRowLeavesWithThePointer(t *testing.T) {
+	h := newHarness(t, "before\n\n$$\nx^2 + 1\n$$\n\nafter\n")
+	h.caretAt(0)
+	l := mathLeaf(h)
+	h.tt.Move(l.x+40, l.y+l.h/2-h.e.scroll.Y)
+	h.frame()
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); !ok {
+		t.Fatal("the row is missing while the pointer is on the block")
+	}
+	h.tt.Move(5, float32(h.tt.Image().Bounds().Dy())-5)
+	h.frame()
+	if _, ok := h.tt.Find(i18n.EditorSourceAction()); ok {
+		t.Fatal("the row stayed after the pointer left the block")
+	}
+}
+
+// htmlLeaf returns the editor's HTML block leaf.
+func htmlLeaf(t *testing.T, e *Editor) *leaf {
+	t.Helper()
+	for _, l := range e.leaves {
+		if l.kind == kHTML && l.view != nil {
+			return l
+		}
+	}
+	t.Fatal("no HTML block")
+	return nil
+}
+
+// htmlShown returns how the editor draws its HTML block.
+func htmlShown(t *testing.T, src string) string {
+	t.Helper()
+	e := shownEditor(t, src)
+	return styledText(e, htmlLeaf(t, e).view.disp)
+}
+
+func TestHTMLBlockReadsAsHTML(t *testing.T) {
+	for _, c := range []struct{ src, want string }{
+		// A details block shows its summary in bold, its tags hidden.
+		{"<details>\n<summary>点我</summary>\n正文\n</details>\n", "«b:点我»\n正文"},
+		// A block tag starts a line, and the newlines of the source in it
+		// are spaces, as HTML reads them.
+		{"<div>\nline one\nline two\n</div>\n", "line one line two"},
+		{"<div>\n  <h3>标题</h3>\n  <p>段落</p>\n</div>\n", "«b:标题»\n段落"},
+		// <br> breaks a line, and two in a row keep the empty line.
+		{"<div>a<br>b<br><br>c</div>\n", "a\nb\n\nc"},
+		// The inline tags style their text.
+		{"<div><b>粗</b>和<i>斜</i>和<code>x</code></div>\n", "«b:粗»和«i:斜»和«code:x»"},
+		// <pre> keeps its whitespace and its lines.
+		{"<pre>\nline  1\n  line 2\n</pre>\n", "«code:line  1\n  line 2»"},
+		// Script, style and comments show nothing, over lines too.
+		{"<div><script>bad()</script>visible<!-- hidden --></div>\n", "visible"},
+		{"<div>\nvisible\n<!-- hidden\nstill hidden -->\n</div>\n", "visible"},
+		{"<div><script>\nbad()\n</script>visible</div>\n", "visible"},
+	} {
+		if got := htmlShown(t, c.src); got != c.want {
+			t.Errorf("%q shows %q, want %q", c.src, got, c.want)
+		}
+	}
+}
+
+func TestHTMLBlockStylesText(t *testing.T) {
+	e := shownEditor(t, `<div style="color: #c00; font-weight: bold">红</div>`+"\n")
+	d := htmlLeaf(t, e).view.disp
+	if len(d.pieces) != 1 || d.pieces[0].text != "红" {
+		t.Fatalf("pieces %+v", d.pieces)
+	}
+	if got := d.pieces[0].span; got.Color != ui.RGBA(204, 0, 0, 1) || got.Weight < 600 {
+		t.Fatalf("span %+v", got)
+	}
+	// A quotation's text is muted.
+	e = shownEditor(t, "<blockquote>引用</blockquote>\n")
+	if got := htmlLeaf(t, e).view.disp.pieces[0].span.Color; got == e.lk.text {
+		t.Fatal("a quotation's text is not muted")
+	}
+}
+
+func TestHTMLBlockDrawsItsImage(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.png")
+	img := image.NewRGBA(image.Rect(0, 0, 200, 100))
+	img.Set(0, 0, color.Black)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	e := shownEditor(t, `<div><img src="`+path+`" width="40"></div>`+"\n")
+	if obj := htmlLeaf(t, e).view.block; obj != nil {
+		if obj.w != 40 || obj.h != 20 {
+			t.Fatalf("image is %.0f×%.0f, want 40×20", obj.w, obj.h)
+		}
+		return
+	}
+	d := htmlLeaf(t, e).view.disp
+	if len(d.pieces) != 1 || d.pieces[0].obj == nil || d.pieces[0].obj.w != 40 {
+		t.Fatalf("pieces %+v", d.pieces)
+	}
+}
+
+func TestHTMLBlockShowsItsSourceAtTheCaret(t *testing.T) {
+	h := newHarness(t, "<div>\n文字\n</div>\n\n后文\n")
+	h.caretAt(len(h.e.Source()) - 1) // in 后文
+	if got := htmlLeaf(t, h.e).view.disp.text; got != "文字" {
+		t.Fatalf("away from the caret it shows %q", got)
+	}
+	h.caretAt(6) // in 文字
+	if got := htmlLeaf(t, h.e).view.disp.text; got != "<div>\n文字\n</div>" {
+		t.Fatalf("at the caret it shows %q", got)
+	}
+	h.caretAt(0) // at the tag
+	if got := htmlLeaf(t, h.e).view.disp.text; got != "<div>\n文字\n</div>" {
+		t.Fatalf("at the tag it shows %q", got)
+	}
+}
+
+// closingLeaf returns the editor's HTML leaf that holds a closing tag on
+// its own: a block of its own when a blank line separates the tag from the
+// block it closes, as CommonMark reads it.
+func closingLeaf(t *testing.T, e *Editor) *leaf {
+	t.Helper()
+	for _, l := range e.leaves {
+		if l.kind == kHTML && strings.HasPrefix(strings.TrimSpace(e.Source()[l.start:l.end]), "</") {
+			return l
+		}
+	}
+	t.Fatal("no closing tag block")
+	return nil
+}
+
+func TestHTMLBlockAloneClosingTag(t *testing.T) {
+	const src = "<details>\n文字\n\n</details>\n\n后文\n"
+	e := shownEditor(t, src)
+	l := closingLeaf(t, e)
+	if got := styledText(e, l.view.disp); got != "" {
+		t.Fatalf("away from the caret the closing tag shows %q", got)
+	}
+	// It is not left as a gap in the document.
+	if l.view.layout != nil || l.view.h != 0 || l.h != 0 {
+		t.Fatalf("the closing tag takes %.0f points", l.h)
+	}
+
+	// The caret can still reach it, and then it shows its source.
+	h := newHarness(t, src)
+	l = closingLeaf(t, h.e)
+	h.caretAt(l.start + 1)
+	l = closingLeaf(t, h.e)
+	if got := styledText(h.e, l.view.disp); got != "</details>" {
+		t.Fatalf("at the caret the closing tag shows %q", got)
+	}
+	if l.h == 0 {
+		t.Fatal("at the caret the closing tag takes no room")
+	}
+}
+
+func TestFootnoteBearStyleRender(t *testing.T) {
+	const src = "分隔线上面和下面各一段。\n\n引用脚注[^note]。\n\n纯文本参照：引用脚注。\n\n[^note]: 这是脚注的内容，折行看看。"
+	h := &harness{t: t, e: New(src, Options{FontSize: 24})}
+	theme := ui.LightTheme()
+	theme.Accent = ui.RGBA(142, 74, 210, 255)
+	h.tt = ui.NewTester(func(c *ui.Context) {
+		ui.Themed(c, theme).Fill().Children(func() { h.e.View(c).Fill() })
+	}, 600, 280)
+	h.frame()
+	h.frame()
+	h.e.Select(len(src), len(src))
+	h.frame()
+	var markerWidth float32
+	for _, l := range h.e.leaves {
+		for _, container := range l.conts {
+			if container.kind == cFootnote {
+				markerWidth = h.e.footnoteIndent(container)
+			}
+		}
+	}
+	if markerWidth < 2.2*h.e.lk.size {
+		t.Fatalf("footnote label column is too narrow for its label and gap: %v", markerWidth)
+	}
+	var referenceLine ui.TextLine
+	for _, l := range h.e.leaves {
+		if l.view != nil && strings.Contains(l.view.disp.text, "引用脚注") && l.start < strings.Index(src, "纯文本参照") {
+			referenceLine = l.view.layout.Lines()[0]
+		}
+	}
+	plain := newHarness(t, "引用脚注。")
+	plain.e.SetOptions(Options{FontSize: 24})
+	plain.frame()
+	var plainLine ui.TextLine
+	for _, l := range plain.e.leaves {
+		if l.view != nil && strings.Contains(l.view.disp.text, "引用脚注") {
+			plainLine = l.view.layout.Lines()[0]
+		}
+	}
+	if referenceLine.Rect.H == 0 || referenceLine.Rect.X != plainLine.Rect.X ||
+		referenceLine.Rect.Y != plainLine.Rect.Y || referenceLine.Rect.H != plainLine.Rect.H ||
+		referenceLine.Baseline != plainLine.Baseline ||
+		referenceLine.Ascent != plainLine.Ascent || referenceLine.Descent != plainLine.Descent {
+		t.Fatalf("inline footnote changed the paragraph line geometry: with=%+v plain=%+v", referenceLine, plainLine)
+	}
+	h.shot("footnote-bear-style")
+}
+
+func TestFootnoteReferenceUsesPageJumpNavigation(t *testing.T) {
+	src := "正文 [^1]\n\n" + strings.Repeat("中间段落，用来拉开脚注距离。\n\n", 60) + "[^1]: 脚注定义。\n"
+	h := newHarness(t, src)
+	ref := strings.Index(src, "[^1]")
+	u := h.e.unitAt(ref)
+	if u == nil {
+		t.Fatal("footnote reference has no editor unit")
+	}
+	v := h.e.unitView(u, ref)
+	d0, ok0 := v.disp.srcToDisp(ref - u.lineStart)
+	d1, ok1 := v.disp.srcToDisp(ref + len("[^1]") - u.lineStart)
+	if !ok0 || !ok1 || v.layout == nil {
+		t.Fatalf("footnote display range unavailable: %v/%v, layout=%v", ok0, ok1, v.layout)
+	}
+	rects := v.layout.SelectionRects(ui.TextInputRange{Start: d0, End: d1})
+	if len(rects) == 0 {
+		t.Fatal("footnote reference has no hit box")
+	}
+	box := rects[0]
+	x := u.x + v.tx + box.X + box.W/2
+	y := u.y + v.ty + box.Y + box.H/2 - h.e.scroll.Y
+	h.tt.ClickAt(x, y)
+	definition := strings.LastIndex(src, "[^1]:")
+	if h.e.Caret() != definition {
+		t.Fatalf("footnote click caret=%d, want definition at %d", h.e.Caret(), definition)
+	}
+	if h.e.scroll.Y <= 0 {
+		t.Fatalf("footnote click did not reveal its distant definition: scrollY=%v", h.e.scroll.Y)
+	}
+}
+
+func TestExternalMarkGeometryAtThePageType(t *testing.T) {
+	w, h, descent := ExternalMarkBox(15)
+	if h < 11 || h > 11.5 {
+		t.Fatalf("mark height at 15 DIP = %.2f, want 0.75 em", h)
+	}
+	if gap := w - h; math.Abs(float64(gap-2.7)) > .01 {
+		t.Fatalf("mark gap at 15 DIP = %.2f, want 0.18 em", gap)
+	}
+	if descent <= 1 || descent >= 2 {
+		t.Fatalf("mark descent at 15 DIP = %.2f, want the x-height centre below the baseline", descent)
+	}
+	// The icon carries Lucide's 2.0 stroke in its 24 units; at the mark's
+	// optical size that is a little over a DIP.
+	icon := externalMarkGlyphRect(ui.Rect{X: 0, Y: 0, W: h, H: h})
+	if got := externalMarkStroke * icon.W / externalMarkViewBox; got < 1.05 || got > 1.2 {
+		t.Fatalf("mark stroke at 15 DIP = %.2f, want the Lucide 2.0 stroke near one pixel", got)
+	}
+}
+
+func TestExternalMarkBoxKeepsTheMarkSideAtBlockEnd(t *testing.T) {
+	mark := float32(11.25)
+	descent := float32(1.65)
+	for _, tc := range []struct {
+		name string
+		r    ui.Rect
+		want ui.Rect
+	}{
+		{
+			name: "followed by text",
+			r:    ui.Rect{X: 100, Y: 40, W: mark + 2.7, H: mark + descent},
+			want: ui.Rect{X: 102.7, Y: 41.65, W: mark, H: mark},
+		},
+		{
+			// The object is the gap alone; the mark hangs past it into the
+			// margin at its full size rather than shrinking to the gap.
+			name: "block end",
+			r:    ui.Rect{X: 100, Y: 40, W: 2.7, H: mark + descent},
+			want: ui.Rect{X: 102.7, Y: 41.65, W: mark, H: mark},
+		},
+	} {
+		got, ok := externalMarkBox(tc.r, descent)
+		if !ok {
+			t.Fatalf("%s: no box", tc.name)
+		}
+		if math.Abs(float64(got.X-tc.want.X)) > .01 || math.Abs(float64(got.Y-tc.want.Y)) > .01 ||
+			math.Abs(float64(got.W-tc.want.W)) > .01 || math.Abs(float64(got.H-tc.want.H)) > .01 {
+			t.Fatalf("%s: mark box = %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestExternalMarkGlyphRectHoldsTheInkInItsBox(t *testing.T) {
+	box := ui.Rect{X: 100, Y: 40, W: 11.25, H: 11.25}
+	got := externalMarkGlyphRect(box)
+	// 24 units of viewBox over the 20 the stroke covers: 13.5 DIP, two units
+	// before the ink on each side.
+	if math.Abs(float64(got.W-13.5)) > .01 || math.Abs(float64(got.X-98.875)) > .01 ||
+		math.Abs(float64(got.Y-38.875)) > .01 {
+		t.Fatalf("glyph rect = %+v, want a 13.5 DIP box two units before the ink", got)
+	}
+}
+
+// TestExternalMarkPathHasThreeSubpaths reads the path the painter parses. The
+// glyph is several subpaths — the arrow's corner, the diagonal and the box —
+// so a single polyline is wrong by construction, and the diagonal must start
+// from the relative moveto's resolved point (10,14), not on the box's top edge.
+func TestExternalMarkPathHasThreeSubpaths(t *testing.T) {
+	subpaths := markPathSubpaths(externalMarkPath)
+	if len(subpaths) != 3 {
+		t.Fatalf("subpaths = %d (%v), want the arrow's corner, the diagonal and the box", len(subpaths), subpaths)
+	}
+	want := [][][2]float32{
+		{{15, 3}, {21, 3}, {21, 9}},
+		{{10, 14}, {21, 3}},
+		{{18, 13}, {18, 19}, {16, 21}, {5, 21}, {3, 19}, {3, 8}, {5, 6}, {11, 6}},
+	}
+	for i := range want {
+		if len(subpaths[i]) != len(want[i]) {
+			t.Fatalf("subpath %d = %v, want %v", i, subpaths[i], want[i])
+		}
+		for j := range want[i] {
+			if math.Abs(float64(subpaths[i][j][0]-want[i][j][0])) > .001 ||
+				math.Abs(float64(subpaths[i][j][1]-want[i][j][1])) > .001 {
+				t.Fatalf("subpath %d point %d = %v, want %v", i, j, subpaths[i][j], want[i][j])
+			}
+		}
+	}
+	// The box reaches its own corners: the rounded ones end at these tangent
+	// points, and the open top-right runs from (18,13) to (11,6).
+	box := subpaths[2]
+	has := func(x, y float32) bool {
+		for _, p := range box {
+			if p[0] == x && p[1] == y {
+				return true
+			}
+		}
+		return false
+	}
+	for _, corner := range [][2]float32{{18, 13}, {18, 19}, {16, 21}, {5, 21}, {3, 19}, {3, 8}, {5, 6}, {11, 6}} {
+		if !has(corner[0], corner[1]) {
+			t.Fatalf("box misses the corner point %v in %v", corner, box)
+		}
+	}
+}
+
+// TestExternalMarkRendersItsClosedBoxAndArrow draws a 15 DIP paragraph at 4x
+// and looks at the mark's pixels: every side of the box carries ink, the box
+// stays open at its top-right, the arrow leaves through it, and the middle is
+// a hole. The block-end case is the one that used to collapse to a dot.
+func TestExternalMarkRendersItsClosedBoxAndArrow(t *testing.T) {
+	const scale = 4
+	for _, tc := range []struct {
+		name string
+		src  string
+	}{
+		{"followed by text", "前 外部 [链接](https://example.test) 后文\n"},
+		{"block end", "前 外部 [链接](https://example.test)\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, tc.src)
+			opts := h.e.Options()
+			opts.FontSize = 15
+			h.e.SetOptions(opts)
+			h.tt.SetDark(true)
+			h.tt.SetSize(400, 80)
+			h.tt.SetScale(scale)
+			h.caretAt(0)
+			h.frame()
+			h.frame()
+
+			l := h.e.leaves[0]
+			var obj ui.TextObject
+			descent := float32(0)
+			found := false
+			for _, o := range l.view.layout.Objects() {
+				for _, p := range l.view.disp.pieces {
+					if p.obj != nil && p.obj.linkMark && p.d0 == o.Index {
+						obj, descent, found = o, p.obj.descent, true
+					}
+				}
+			}
+			if !found {
+				t.Fatal("no external mark object in the line")
+			}
+			obj.Rect.X += l.x + l.view.tx
+			obj.Rect.Y += l.y + l.view.ty
+			box, ok := externalMarkBox(obj.Rect, descent)
+			if !ok {
+				t.Fatalf("mark box out of %+v", obj.Rect)
+			}
+			if math.Abs(float64(box.W-11.25)) > .01 {
+				t.Fatalf("mark side = %.2f DIP, want 0.75 em at 15 DIP", box.W)
+			}
+
+			img := h.tt.Image()
+			bg := img.RGBAAt(int(4*scale), int(4*scale))
+			unit := box.W / externalMarkInkSpan
+			glyph := externalMarkGlyphRect(box)
+			// inkAt looks at path coordinates: the icon is snapped to the
+			// device grid, so a stroke centre may land within a pixel or two
+			// of where the geometry puts it.
+			inkAt := func(u, v float32, tolerance int) bool {
+				x := int((glyph.X + u*unit) * scale)
+				y := int((glyph.Y + v*unit) * scale)
+				for dy := -tolerance; dy <= tolerance; dy++ {
+					for dx := -tolerance; dx <= tolerance; dx++ {
+						at := image.Pt(x+dx, y+dy)
+						if !at.In(img.Bounds()) {
+							continue
+						}
+						c := img.RGBAAt(at.X, at.Y)
+						if c.R != bg.R || c.G != bg.G || c.B != bg.B {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			for _, side := range []struct {
+				name string
+				u, v float32
+			}{
+				{"left side of the box", 3, 12},
+				{"bottom of the box", 10, 21},
+				{"right side of the box", 18, 16},
+				{"top of the box", 8, 6},
+				{"arrow's corner", 18, 3},
+				{"arrow's tip", 21, 3},
+				{"arrow's shaft", 15.5, 8.5},
+			} {
+				if !inkAt(side.u, side.v, 3) {
+					t.Errorf("%s at (%v,%v) has no ink", side.name, side.u, side.v)
+				}
+			}
+			if inkAt(8, 11, 1) {
+				t.Error("the box's middle is filled: the box did not close around a hole")
+			}
+			if inkAt(14, 6, 1) {
+				t.Error("the mark's top-right is filled: the box has no opening for the arrow")
+			}
+		})
+	}
+}
+
+func TestExternalMarkHangsOnlyAtBlockEnd(t *testing.T) {
+	for _, tc := range []struct {
+		src       string
+		wantWidth float32
+		name      string
+	}{
+		{"[link](https://example.test)\n\nend", ExternalMarkGap(15), "block end"},
+		{"[link](https://example.test) tail\n\nend", 15*0.18 + 15*0.75, "followed by text"},
+	} {
+		h := newHarness(t, tc.src)
+		h.caretAt(len(tc.src))
+		opts := h.e.Options()
+		opts.FontSize = 15
+		h.e.SetOptions(opts)
+		h.frame()
+		l := h.e.leaves[0]
+		var mark *piece
+		for i := range l.view.disp.pieces {
+			if l.view.disp.pieces[i].obj != nil && l.view.disp.pieces[i].obj.linkMark {
+				mark = &l.view.disp.pieces[i]
+				break
+			}
+		}
+		if mark == nil {
+			t.Fatalf("%s: no external mark", tc.name)
+		}
+		if math.Abs(float64(mark.span.ObjectWidth-tc.wantWidth)) > .01 {
+			t.Fatalf("%s: mark advance = %.2f, want %.2f", tc.name, mark.span.ObjectWidth, tc.wantWidth)
+		}
+	}
+}
+
+// markPathSubpaths reads the subpaths of SVG path data of the commands Lucide
+// uses: M/m, L/l, H/h, V/v, A/a and Z/z. An arc contributes its endpoint, the
+// corner it rounds; the painter draws the arcs themselves with ui's SVG
+// parser.
+func markPathSubpaths(d string) [][][2]float32 {
+	var (
+		subpaths [][][2]float32
+		cur      [][2]float32
+		x, y     float32
+		sx, sy   float32
+	)
+	flush := func() {
+		if len(cur) > 0 {
+			subpaths = append(subpaths, cur)
+			cur = nil
+		}
+	}
+	add := func(px, py float32) {
+		x, y = px, py
+		cur = append(cur, [2]float32{px, py})
+	}
+	i, n := 0, len(d)
+	skip := func() {
+		for i < n && (d[i] == ' ' || d[i] == ',' || d[i] == '\t' || d[i] == '\n') {
+			i++
+		}
+	}
+	num := func() float32 {
+		skip()
+		start := i
+		if i < n && (d[i] == '-' || d[i] == '+') {
+			i++
+		}
+		for i < n && (d[i] >= '0' && d[i] <= '9' || d[i] == '.') {
+			i++
+		}
+		var v float64
+		if _, err := fmt.Sscanf(d[start:i], "%f", &v); err != nil {
+			panic("bad path number at " + d[start:i])
+		}
+		return float32(v)
+	}
+	for {
+		skip()
+		if i >= n {
+			break
+		}
+		cmd := d[i]
+		i++
+		switch cmd {
+		case 'M', 'm':
+			px, py := num(), num()
+			flush()
+			if cmd == 'm' {
+				px, py = px+x, py+y
+			}
+			sx, sy = px, py
+			add(px, py)
+		case 'L', 'l':
+			px, py := num(), num()
+			if cmd == 'l' {
+				px, py = px+x, py+y
+			}
+			add(px, py)
+		case 'H', 'h':
+			px := num()
+			if cmd == 'h' {
+				px += x
+			}
+			add(px, y)
+		case 'V', 'v':
+			py := num()
+			if cmd == 'v' {
+				py += y
+			}
+			add(x, py)
+		case 'A', 'a':
+			num() // rx
+			num() // ry
+			num() // x-axis rotation
+			num() // large-arc flag
+			num() // sweep flag
+			px, py := num(), num()
+			if cmd == 'a' {
+				px, py = px+x, py+y
+			}
+			add(px, py)
+		case 'Z', 'z':
+			add(sx, sy)
+			flush()
+		default:
+			panic("unsupported path command " + string(cmd))
+		}
+	}
+	flush()
+	return subpaths
 }
