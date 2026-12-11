@@ -74,11 +74,11 @@ import (
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
 	vaulticonapp "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	vaultfiles "github.com/wheregrassdreams/tarn/vault/files"
 	vaultlinks "github.com/wheregrassdreams/tarn/vault/links"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // saveDialog is the NativeUI platform seam used by export integration tests.

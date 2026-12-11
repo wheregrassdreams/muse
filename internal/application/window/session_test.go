@@ -3,7 +3,7 @@ package window
 import (
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 func TestNewSessionStartsFocusedWithHistory(t *testing.T) {

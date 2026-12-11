@@ -1,6 +1,6 @@
 package window
 
-import "github.com/wheregrassdreams/tarn/internal/core/workspace"
+import "github.com/wheregrassdreams/tarn/workspace"
 
 // Session is one window's view of the workspace: the tab and pane it focuses,
 // its navigation history, and whether it is the primary window. The fields are

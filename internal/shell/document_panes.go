@@ -2,8 +2,8 @@ package shell
 
 import (
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // paneDocument is one open pane's persistence workflow. The pane's own

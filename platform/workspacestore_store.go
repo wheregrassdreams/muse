@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 type WorkspaceStore struct{ path string }

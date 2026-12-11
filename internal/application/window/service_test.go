@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // fakeWorkspace is an in-memory Workspace port. It deliberately keeps the

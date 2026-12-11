@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 type RecentStore struct{ path string }

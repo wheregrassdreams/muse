@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/platform"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 func TestNativeShellRendersMarkdown(t *testing.T) {

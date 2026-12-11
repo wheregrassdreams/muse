@@ -9,11 +9,11 @@ import (
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/markdown/images"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // paneImage is one workspace pane showing an image document. The image is a

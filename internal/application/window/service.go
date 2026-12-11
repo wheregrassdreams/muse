@@ -1,6 +1,6 @@
 package window
 
-import "github.com/wheregrassdreams/tarn/internal/core/workspace"
+import "github.com/wheregrassdreams/tarn/workspace"
 
 // Workspace is the port the window use cases drive. The durable workspace
 // session (or an adapter over it) implements it; this package never imports

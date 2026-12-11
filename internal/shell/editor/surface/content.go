@@ -15,8 +15,8 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/document/frontmatter"
 	"github.com/wheregrassdreams/tarn/events"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 var (

@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 func TestStoreRoundTripsTabsSplitPanesAndFocus(t *testing.T) {

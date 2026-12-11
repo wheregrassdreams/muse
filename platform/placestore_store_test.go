@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 func TestStoreRoundTripsOneBoundedFilePerVault(t *testing.T) {

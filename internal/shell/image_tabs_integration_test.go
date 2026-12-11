@@ -17,10 +17,10 @@ import (
 
 	"github.com/wheregrassdreams/tarn/i18n"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	hostingui "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // writeImageTabPicture writes a solid magenta PNG: the colour is unlike the

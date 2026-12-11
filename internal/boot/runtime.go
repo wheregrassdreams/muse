@@ -12,7 +12,6 @@ import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/events"
 	"github.com/wheregrassdreams/tarn/internal/agent"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	"github.com/wheregrassdreams/tarn/internal/exporter"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -21,6 +20,7 @@ import (
 	vaulticons "github.com/wheregrassdreams/tarn/vault/iconpreferences"
 	vaultindex "github.com/wheregrassdreams/tarn/vault/index"
 	vaultwatch "github.com/wheregrassdreams/tarn/vault/watch"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // Runtime is the process-scoped set of feature ports selected by the

@@ -3,8 +3,8 @@ package shell
 import (
 	"path/filepath"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
 	vaultfileapp "github.com/wheregrassdreams/tarn/vault/files"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 // relocateTabDocuments carries every open tab through one completed vault

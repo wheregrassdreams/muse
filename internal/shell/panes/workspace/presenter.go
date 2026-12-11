@@ -4,8 +4,8 @@ package workspaceui
 
 import (
 	"github.com/egoist/mygo/ui"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 type ActionKind uint8

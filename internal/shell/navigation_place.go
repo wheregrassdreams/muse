@@ -3,8 +3,8 @@ package shell
 import (
 	"time"
 
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // placeSaveDelay is how long a changed place waits before the cache is

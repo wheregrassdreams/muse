@@ -11,10 +11,10 @@ import (
 
 	editor "github.com/wheregrassdreams/muse-editor/text/session"
 	"github.com/wheregrassdreams/tarn/document"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
 	editorui "github.com/wheregrassdreams/tarn/internal/editor"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/platform"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 type testSurface struct {

@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	"github.com/wheregrassdreams/tarn/platform"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 // placesFixture builds a headless app with the place cache rooted at cacheDir.

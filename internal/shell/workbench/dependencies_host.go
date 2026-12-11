@@ -3,7 +3,7 @@ package shell
 import (
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/events"
-	"github.com/wheregrassdreams/tarn/internal/core/workspace"
+	"github.com/wheregrassdreams/tarn/workspace"
 )
 
 // EventPorts adapts application lifecycle events to the UI owner thread. The

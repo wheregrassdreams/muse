@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	workspaceapp "github.com/wheregrassdreams/tarn/internal/core/workspace"
+	workspaceapp "github.com/wheregrassdreams/tarn/workspace"
 )
 
 func TestStoreRoundTripsRecentEntriesAndChecksExistence(t *testing.T) {
