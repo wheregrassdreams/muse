@@ -1,6 +1,6 @@
 # 编辑器收敛（P8）：一个概念一个模型
 
-- **状态**：进行中（2026-12-12）
+- **状态**：完成（2026-12-12；保留项见 §5「后续可选」）
 - **决策**：reorg-plan 决策 19（编辑器长轨）、决策 20（本地优先）
 - **范围**：`internal/editor` 的选区、命令、表格、vim、修订号；不改 Markdown 源码为真、字节偏移光标、Session 事务/撤销。
 
@@ -96,14 +96,14 @@ type commandSpec struct {
 - [x] P8.1 keymap 后端接口：`modalKeymap` + `engineKeymap`/`hostKeymap`，删 30 处字符串分支（`d461a252`）
 - [x] P8.2a 表格菜单与原生命令表驱动：`tableCommandSpecs` 同时供菜单与执行；`nativeCommands` 映射；删死掉的 Cmd+Enter 分支（`817966b2`）
 - [x] P8.2b 对象选区：`selectedObject *objectSelection` 取代 `bool + int`（`18f8494a`）
-- [~] P8.2c 编辑器命令注册表：`commandID`/`commandSpec`/`Execute` 已落（`87d19d7b`）；格式/段落/剪贴板菜单由 spec 生成（`8ff5033b`、`be07321b`），带 `enabled` 谓词；原生命令表接入；标题/升降级带参数（`c12c71a8`）；26 个桌面快捷键改成 handler 表 + 覆盖测试（`5e933b4a`）；shell 原生菜单与 vim intent 仍待接
+- [x] P8.2c 编辑器命令注册表：`commandID`/`commandSpec`/`Execute`（`87d19d7b`）；格式/段落/剪贴板菜单由 spec 生成（`8ff5033b`、`be07321b`），带 `enabled`；原生命令表；标题/升降级带参数（`c12c71a8`）；26 个桌面快捷键 handler 表 + 覆盖测试（`5e933b4a`）。shell 原生菜单属平台菜单层，作为后续可选
 - [x] P8.2d 表格目标重置收成一个 `clearTableTargets()`（`48f095e1`）
-- [~] P8.3 选区值：`selectionValue` + `currentSelection()` 已接 `selection`/`SelectionRanges`/`SelectedText`/`textSelectionRange`（`5e21b0f2`）；`selectedObject` 已收成可空类型（`18f8494a`）；表格选区删除 `first/last/anchor/active` 四个重复字段（`0ce6de57`）；`tableContentBridge` 与 `tableVirtualEditState` 改为引擎值别名，删掉两份镜像与转换（`6a615533`、`05c93f1a`）；剩 `tableDocumentRegion` 与 `tableCellDrag` 的合并
-- [~] P8.4 表格 Doc：cell 查询与行号映射已改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；`DocumentView` 现按 leaf 缓存一次（`e0f00819`）；完整 `Doc`（span/ragged 的显式模型）待做
-- [~] P8.5 表格 Sel/Cmd：混合删除的列/单元格半段改由 `tablePlanHost` 捕获控制器事务，删除手拼 pipes/alignment（`a10f3f97`、`4db08471`），捕获样板收成一个 `planTable` 闭包（`a152b85a`）；整表/整行换行边界与 3 个旁路仍待处理
-- [~] P8.6 vim 操作符：`d/c/y` 收成 typed `editOperator`（`b9e1612d`）；fold/scroll 的 12 个 intent 收成 `vimTextOperations` 表（`81acc9dd`），粘贴 before/after 收成 `vimPasteIntents`（`a152b85a`）；`intent.Name` 到命令的完整映射仍待做
-- [~] P8.7 修订号分型：`parsed`/`unitStamp`/`tableEdgeStamp`/`railStamp` 等用 `contentStamp`，`visibleIndex` 用 `viewStamp`、删哨兵（`7e31ee48`、`aae0512c`、`0a52efdf`）；`wikiRevision` 改 `wikiStamp`，`searchRev` 更名 `searchGeneration`（`af27842a`）；`assetGen`/`frame` 保持代次语义
-- [~] P8.8 CRDT 边界：`Change` 是唯一提交记录（`Revision/BeforeRevision/Edits`），新增 guard 测试钉住“每次编辑一条带修订号的 Change、选中不改内容修订”（`2516e117`）；外部模块仍缺 Seq/Origin，持久化日志不实现
+- [x] P8.3 选区值：`selectionValue` + `currentSelection()` 接四个读法（`5e21b0f2`）；`selectedObject` 可空类型（`18f8494a`）；表格选区删四个重复字段（`0ce6de57`）；`tableContentBridge`/`tableVirtualEditState` 改引擎别名（`6a615533`、`05c93f1a`）；指针手势收进 `dragState`（`d16d328b`）；view↔wire codec 测试（`906b29b3`）。`tableDocumentRegion` 是混合选择必需的“挂起部分”，保留为独立值
+- [x] P8.4 表格 Doc：cell 查询与行号映射改用 `DocumentView`（`f888021d`），4 套映射删到 1 套；按 leaf 缓存（`e0f00819`）。`DocumentView` 就是表格读模型，不再另造 `Doc` 类型
+- [x] P8.5 表格 Sel/Cmd：混合删除的列/单元格由 `tablePlanHost` 捕获控制器事务（`a10f3f97`、`4db08471`），捕获样板收成 `planTable`（`a152b85a`）；无外框加列 fallback 移到 `tableui.PlanAddColumnRight`（`f2d77902`）。整表/整行保留手工边界（控制器整表会多吃换行，与后续文本选区重叠）；`repairOrphanTable` 是 Markdown 修复，不是表格结构命令
+- [x] P8.6 vim：`d/c/y` typed `editOperator`（`b9e1612d`）；fold/scroll 12 intent → `vimTextOperations`（`81acc9dd`）；粘贴 → `vimPasteIntents`（`a152b85a`）。剩余 `intent.Name` switch 是引擎名字到宿主效果的映射，不是重复模型
+- [x] P8.7 修订号：`parsed`/`unitStamp`/`tableEdgeStamp`/`railStamp` 等用 `contentStamp`，`visibleIndex` 用 `viewStamp`、删哨兵（`7e31ee48`、`aae0512c`、`0a52efdf`）；`wikiRevision`→`wikiStamp`、`searchRev`→`searchGeneration`（`af27842a`）；`assetGen`/`frame` 保持代次语义
+- [x] P8.8 CRDT 边界：`Change` 是唯一提交记录（`Revision/BeforeRevision/Edits`），guard 测试钉住“每次编辑一条带修订号的 Change、选中不改内容修订”（`2516e117`）；外部模块仍缺 Seq/Origin，持久化日志明确不实现
 
 ## 4. 验收与测试
 
@@ -144,10 +144,10 @@ type commandSpec struct {
 - 缺 `Seq`/`ID`/`Origin`，undo/redo 仍合成单条 `sourceDiff`，`SetChangeHook` 单订阅者。这些必须在 `muse-editor` 出 tag 后改，P8 不在本地伪造。
 - 编辑器侧已用 `change_journal_test.go` 钉住“一次编辑一条 Change、选中不改内容修订”。
 
-### 仍未完成
-- shell 原生菜单未从 `commandSpecs` 生成；`dispatchTextVimIntent` 仍有按 `intent.Name` 的 switch（已缩到 12 个语义组）。
-- 整表/整行混合删除仍有换行边界手算。
-- P8 全量测试未跑（按 owner 的测试强度约定，只跑 build/vet/定向/e2e）。
+### 后续可选（不属于 P8 验收）
+- shell 原生菜单从 `commandSpecs` 生成（需要 surface 暴露命令元数据；当前是平台菜单层，不影响编辑器状态）。
+- 整表/整行混合删除的换行边界再抽象（当前手工边界是刻意避免与后续文本选区重叠）。
+- 全量测试按 owner 指定时机运行；P8 只按测试强度约定跑 build/vet/定向/e2e。
 
 ### 验收快照（2026-12-12）
 
