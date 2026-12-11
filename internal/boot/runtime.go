@@ -4,6 +4,7 @@
 package app
 
 import (
+	shell "github.com/wheregrassdreams/tarn/internal/shell"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -67,6 +68,27 @@ type RuntimeOptions struct {
 	WorkspaceStorePath string
 	OpenExternal       func(string) error
 	TrashItem          func(string) error
+}
+
+// DesktopDeps projects the process runtime onto the shell composition ports.
+// cmd no longer hand-copies two dozen fields.
+func (r *Runtime) DesktopDeps() shell.Dependencies {
+	if r == nil {
+		return shell.Dependencies{}
+	}
+	return shell.Dependencies{
+		Configuration: r.Configuration, AssistantSettingsLocation: r.AssistantSettingsLocation,
+		OpenExternal: r.OpenExternal, Workspace: r.Workspace, WorkspaceEvents: r.WorkspaceEvents,
+		Documents: r.Documents, DocumentExportWriter: r.DocumentExportWriter,
+		DocumentMetadata: r.DocumentMetadata, Recovery: r.Recovery, History: r.History,
+		DocumentEvents: r.DocumentEvents, VaultSearchReconciler: r.VaultSearchReconciler,
+		NewAgentWorkspace: r.NewAgentWorkspace, NewVaultIndex: r.NewVaultIndex,
+		NewVaultCatalog: r.NewVaultCatalog, FileOperations: r.FileOperations,
+		RecentItems: r.RecentItems, NavIcons: r.NavIcons, Places: r.Places,
+		ImageCacheStore: r.ImageCacheStore, ImageLocalFiles: r.ImageLocalFiles,
+		ThumbnailCache: r.ThumbnailCache, TemporaryImages: r.TemporaryImages,
+		NewWatcher: r.NewWatcher,
+	}
 }
 
 // NewRuntimeWithOptions constructs the desktop runtime with explicit options.

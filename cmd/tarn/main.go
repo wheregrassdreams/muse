@@ -28,32 +28,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer runtime.Close()
-	if err := shell.Run(shell.Dependencies{
-		Configuration:             runtime.Configuration,
-		AssistantSettingsLocation: runtime.AssistantSettingsLocation,
-		OpenExternal:              runtime.OpenExternal,
-		Workspace:                 runtime.Workspace,
-		WorkspaceEvents:           runtime.WorkspaceEvents,
-		Documents:                 runtime.Documents,
-		DocumentExportWriter:      runtime.DocumentExportWriter,
-		DocumentMetadata:          runtime.DocumentMetadata,
-		Recovery:                  runtime.Recovery,
-		History:                   runtime.History,
-		DocumentEvents:            runtime.DocumentEvents,
-		VaultSearchReconciler:     runtime.VaultSearchReconciler,
-		NewAgentWorkspace:         runtime.NewAgentWorkspace,
-		NewVaultIndex:             runtime.NewVaultIndex,
-		NewVaultCatalog:           runtime.NewVaultCatalog,
-		FileOperations:            runtime.FileOperations,
-		RecentItems:               runtime.RecentItems,
-		NavIcons:                  runtime.NavIcons,
-		Places:                    runtime.Places,
-		ImageCacheStore:           runtime.ImageCacheStore,
-		ImageLocalFiles:           runtime.ImageLocalFiles,
-		ThumbnailCache:            runtime.ThumbnailCache,
-		TemporaryImages:           runtime.TemporaryImages,
-		NewWatcher:                runtime.NewWatcher,
-	}); err != nil {
+	if err := shell.Run(runtime.DesktopDeps()); err != nil {
 		log.Fatal(err)
 	}
 }
