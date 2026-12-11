@@ -340,7 +340,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
 		windowing:       windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
 		documents:       documentPorts{},
-		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewHost()},
+		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
 	}
 	a.applyDependencies(deps, true)
@@ -3017,7 +3017,7 @@ type dialogState struct {
 	migrationHost   *documentdialogs.MigrationHost
 	exportMenu      *dialogsui.ExportController
 	exportHost      *dialogsui.ExportHost
-	commandPalette  *commandpalette.Host
+	commandPalette  *commandpalette.Controller
 	fileDialogs     *filedialogs.Host
 }
 

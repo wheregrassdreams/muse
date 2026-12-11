@@ -7,7 +7,7 @@ import (
 )
 
 func TestHostProjectsCandidatesAndReturnsOnlyTypedRootActions(t *testing.T) {
-	host := NewHost()
+	host := NewController()
 	commands := []Command{
 		{ID: "document.new", Name: "New Document"},
 		{ID: "document.save", Name: "Save"},
@@ -43,7 +43,7 @@ func TestHostProjectsCandidatesAndReturnsOnlyTypedRootActions(t *testing.T) {
 }
 
 func TestHostOpenResetsQueryAndDismissReturnsTypedIntent(t *testing.T) {
-	host := NewHost()
+	host := NewController()
 	host.Open([]Command{{ID: "one", Name: "One"}})
 	host.Apply(Action{Kind: QueryChanged, Query: "missing"})
 	if got := host.ViewModel().Query; got != "missing" {
@@ -64,7 +64,7 @@ func TestHostOpenResetsQueryAndDismissReturnsTypedIntent(t *testing.T) {
 }
 
 func TestHostRenderReturnsTypedExecuteAndDismissActions(t *testing.T) {
-	host := NewHost()
+	host := NewController()
 	host.Open([]Command{
 		{ID: "document.new", Name: "New Document"},
 		{ID: "document.save", Name: "Save"},
