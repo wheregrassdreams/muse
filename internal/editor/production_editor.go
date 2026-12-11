@@ -1461,11 +1461,11 @@ func (e *Editor) setCaret(off int, extend bool) {
 	if b := e.tableBridge; b != nil {
 		inside := false
 		for _, l := range e.leaves {
-			if l.kind == kTable && l.lineStart == b.lineStart && b.row < len(l.tab.rows) && b.col < len(l.tab.rows[b.row]) {
-				cell := l.tab.rows[b.row][b.col]
+			if l.kind == kTable && l.lineStart == b.LineStart && b.Row < len(l.tab.rows) && b.Col < len(l.tab.rows[b.Row]) {
+				cell := l.tab.rows[b.Row][b.Col]
 				lo, hi := cell.start, cell.end
-				if b.axis == tableRows {
-					row := l.tab.rows[b.row]
+				if b.Axis == tableRows {
+					row := l.tab.rows[b.Row]
 					lo, hi = row[0].start, row[len(row)-1].end
 				}
 				inside = off >= lo && off <= hi

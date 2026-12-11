@@ -88,16 +88,16 @@ func (s *tableSelection) activeIndex() int {
 	return s.focusCol
 }
 
-type tableContentBridge struct {
-	lineStart       int
-	axis            tableAxis
-	row             int
-	col             int
-	dir             int
-	resume          string
-	index           int
-	selectionAnchor int
-	origin          tablemodel.SelectionOrigin
+// tableContentBridge is the engine's bridge value: a text focus that stands
+// in for a structural table selection while the caret is inside one cell.
+type tableContentBridge = tablemodel.ContentBridge
+
+func cloneTableBridge(s *tableContentBridge) *tableContentBridge {
+	if s == nil {
+		return nil
+	}
+	v := *s
+	return &v
 }
 
 // tableNavigationState is the editor's immutable table state value. Text
@@ -111,7 +111,7 @@ func (e *Editor) tableNavigationState() tablemodel.Snapshot {
 		},
 		Selection:      tableSelectionSnapshot(e.tableSelection),
 		DocumentRegion: tableSelectionSnapshot(e.tableDocumentRegion),
-		Bridge:         tableBridgeSnapshot(e.tableBridge),
+		Bridge:         cloneTableBridge(e.tableBridge),
 		VirtualEdit:    tableVirtualSnapshot(e.tableVirtualEdit),
 		Visual:         tableVisualSnapshot(e),
 	}
@@ -199,28 +199,6 @@ func tableSelectionFromSnapshot(s *tablemodel.Selection) *tableSelection {
 	}
 }
 
-func tableBridgeSnapshot(s *tableContentBridge) *tablemodel.ContentBridge {
-	if s == nil {
-		return nil
-	}
-	return &tablemodel.ContentBridge{
-		LineStart: s.lineStart, Axis: tablemodel.Axis(s.axis), Row: s.row, Col: s.col,
-		Direction: s.dir, Index: s.index,
-		SelectionAnchor: s.selectionAnchor, Origin: s.origin, Resume: s.resume,
-	}
-}
-
-func tableBridgeFromSnapshot(s *tablemodel.ContentBridge) *tableContentBridge {
-	if s == nil {
-		return nil
-	}
-	return &tableContentBridge{
-		lineStart: s.LineStart, axis: tableAxis(s.Axis), row: s.Row, col: s.Col,
-		dir: s.Direction, index: s.Index,
-		selectionAnchor: s.SelectionAnchor, origin: s.Origin, resume: s.Resume,
-	}
-}
-
 func (e *Editor) restoreTableSnapshot(s tablemodel.Snapshot) {
 	e.restoreTableNavigation(s)
 }
@@ -238,7 +216,7 @@ func (e *Editor) restoreTableNavigation(s tablemodel.Snapshot) {
 		e.tableSelection = tableSelectionFromSnapshot(s.Selection)
 	}
 	if s.Bridge != nil {
-		e.tableBridge = tableBridgeFromSnapshot(s.Bridge)
+		e.tableBridge = cloneTableBridge(s.Bridge)
 	}
 	if s.DocumentRegion != nil {
 		e.tableDocumentRegion = tableSelectionFromSnapshot(s.DocumentRegion)

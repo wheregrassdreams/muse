@@ -7,19 +7,19 @@ import (
 
 func (e *Editor) tableHorizontalTransition(dir int) bool {
 	if b := e.tableBridge; b != nil {
-		if dir == b.dir {
+		if dir == b.Direction {
 			var t *leaf
 			for _, l := range e.leaves {
-				if l.kind == kTable && l.lineStart == b.lineStart {
+				if l.kind == kTable && l.lineStart == b.LineStart {
 					t = l
 					break
 				}
 			}
-			if t != nil && b.row < len(t.tab.rows) && b.col < len(t.tab.rows[b.row]) {
-				cell := t.tab.rows[b.row][b.col]
+			if t != nil && b.Row < len(t.tab.rows) && b.Col < len(t.tab.rows[b.Row]) {
+				cell := t.tab.rows[b.Row][b.Col]
 				atEdge := dir > 0 && e.Caret() == cell.end || dir < 0 && e.Caret() == cell.start
-				if b.axis == tableRows {
-					row := t.tab.rows[b.row]
+				if b.Axis == tableRows {
+					row := t.tab.rows[b.Row]
 					if dir > 0 {
 						atEdge = e.Caret() == row[len(row)-1].end
 					} else {
@@ -27,7 +27,7 @@ func (e *Editor) tableHorizontalTransition(dir int) bool {
 					}
 				}
 				if atEdge {
-					resume, row, axis, index, anchor, origin := b.resume, b.row, b.axis, b.index, b.selectionAnchor, b.origin
+					resume, row, axis, index, anchor, origin := b.Resume, b.Row, b.Axis, b.Index, b.SelectionAnchor, b.Origin
 					e.tableBridge = nil
 					e.modalSetMode(helix.Mode(resume))
 					e.selectTableAxis(t, axis, anchor, index, false)
@@ -90,8 +90,8 @@ func (e *Editor) tableHorizontalTransition(dir int) bool {
 	}
 	e.tableHandleDrag = nil
 	e.tableBridge = &tableContentBridge{
-		lineStart: t.lineStart, axis: axis, row: row, col: col, dir: dir,
-		resume: resume, index: index, selectionAnchor: s.anchorIndex(), origin: s.origin,
+		LineStart: t.lineStart, Axis: axis, Row: row, Col: col, Direction: dir,
+		Resume: resume, Index: index, SelectionAnchor: s.anchorIndex(), Origin: s.origin,
 	}
 	textAnchor := e.Session.Selection().Anchor
 	contentStart, contentEnd := e.tableSelectionContentRange(t, s)

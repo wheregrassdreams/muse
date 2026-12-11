@@ -37,7 +37,7 @@ func (e *Editor) CaptureHistory() editor.HistorySnapshot {
 	table := tablemodel.Snapshot{
 		Selection:      tableSelectionSnapshot(e.tableSelection),
 		DocumentRegion: tableSelectionSnapshot(e.tableDocumentRegion),
-		Bridge:         tableBridgeSnapshot(e.tableBridge),
+		Bridge:         cloneTableBridge(e.tableBridge),
 		VirtualEdit:    tableVirtualSnapshot(e.tableVirtualEdit),
 	}
 	return &productionHistorySnapshot{
@@ -65,7 +65,7 @@ func (e *Editor) RestoreHistory(snapshot editor.HistorySnapshot) {
 		e.tableSelection = tableSelectionFromSnapshot(state.table.Selection)
 	}
 	if state.table.Bridge != nil {
-		e.tableBridge = tableBridgeFromSnapshot(state.table.Bridge)
+		e.tableBridge = cloneTableBridge(state.table.Bridge)
 	}
 	if state.table.DocumentRegion != nil {
 		e.tableDocumentRegion = tableSelectionFromSnapshot(state.table.DocumentRegion)

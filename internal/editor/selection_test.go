@@ -579,7 +579,7 @@ func TestHorizontalMotionFromRowStructureDoesNotPromoteColumn(t *testing.T) {
 	if !h.e.modalText("l") {
 		t.Fatal("first horizontal motion was not handled")
 	}
-	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.axis != tableRows || h.e.tableBridge.row != 2 {
+	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.Axis != tableRows || h.e.tableBridge.Row != 2 {
 		t.Fatalf("row motion entered an invalid bridge: %+v %+v", h.e.tableSelection, h.e.tableBridge)
 	}
 	if !h.e.modalText("l") {
@@ -612,7 +612,7 @@ func TestRowStructureLeftMovesToPreviousRowContentThenPromotes(t *testing.T) {
 	if !h.e.modalText("h") {
 		t.Fatal("left did not leave selected row")
 	}
-	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.axis != tableRows || h.e.tableBridge.row != 1 || !strings.Contains(h.e.SelectedText(), "乙") || !strings.Contains(h.e.SelectedText(), "1") {
+	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.Axis != tableRows || h.e.tableBridge.Row != 1 || !strings.Contains(h.e.SelectedText(), "乙") || !strings.Contains(h.e.SelectedText(), "1") {
 		t.Fatalf("did not enter previous row content: selection=%+v bridge=%+v text=%q", h.e.tableSelection, h.e.tableBridge, h.e.SelectedText())
 	}
 	h.shot("row-structure-content-bridge")
@@ -740,7 +740,7 @@ func TestRowVisualSelectionReversesAcrossContentBridge(t *testing.T) {
 	}
 	assertBridge := func(row int) {
 		t.Helper()
-		if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.axis != tableRows || h.e.tableBridge.row != row {
+		if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.Axis != tableRows || h.e.tableBridge.Row != row {
 			t.Fatalf("want row %d content bridge, got %s", row, tableSelectionState(h.e))
 		}
 		if a, z := h.e.selection(); a == z || h.e.SelectedText() != h.e.Source()[a:z] {
@@ -842,7 +842,7 @@ func TestRowRightBoundaryLeftMotionStaysOnCurrentRow(t *testing.T) {
 	if got := caretRow(); got != 2 {
 		t.Fatalf("h from row 2 right boundary jumped to row %d; want caret to stay/return on row 2: %s", got, tableSelectionState(h.e))
 	}
-	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.axis != tableRows || h.e.tableBridge.row != 2 {
+	if h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.Axis != tableRows || h.e.tableBridge.Row != 2 {
 		t.Fatalf("h did not enter row 2 content from its right boundary: %s", tableSelectionState(h.e))
 	}
 	if a, z := h.e.selection(); a == z || h.e.SelectedText() != h.e.Source()[a:z] {
@@ -880,7 +880,7 @@ func TestBlockVisualColumnSelectionExpandsAndReverses(t *testing.T) {
 		t.Fatalf("rightward block selection did not include adjacent column: %s", tableSelectionState(h.e))
 	}
 	h.shot("table-column-block-visual-expanded-right")
-	if !h.e.modalText("h") || h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.axis != tableColumns {
+	if !h.e.modalText("h") || h.e.tableSelection != nil || h.e.tableBridge == nil || h.e.tableBridge.Axis != tableColumns {
 		t.Fatalf("leftward reversal did not enter column content: %s", tableSelectionState(h.e))
 	}
 	h.shot("table-column-block-visual-content-bridge")
@@ -939,7 +939,7 @@ func snapshotSelection(e *Editor, table *leaf) reversibleSelectionSnapshot {
 		s.origin = e.tableSelection.origin
 	}
 	if e.tableBridge != nil {
-		s.origin = e.tableBridge.origin
+		s.origin = e.tableBridge.Origin
 	}
 	s.textPaintStart, s.textPaintEnd = e.textSelectionRange()
 	lines := e.tableLines(table)
@@ -977,31 +977,31 @@ func snapshotSelection(e *Editor, table *leaf) reversibleSelectionSnapshot {
 	}
 	if b := e.tableBridge; b != nil {
 		s.hasBridge = true
-		s.bridgeLineStart, s.bridgeAxis = b.lineStart, b.axis
-		s.bridgeRow, s.bridgeCol, s.bridgeDir = b.row, b.col, b.dir
-		s.bridgeResume, s.bridgeIndex = b.resume, b.index
-		s.bridgeSelectionAnchor = b.selectionAnchor
+		s.bridgeLineStart, s.bridgeAxis = b.LineStart, b.Axis
+		s.bridgeRow, s.bridgeCol, s.bridgeDir = b.Row, b.Col, b.Direction
+		s.bridgeResume, s.bridgeIndex = b.Resume, b.Index
+		s.bridgeSelectionAnchor = b.SelectionAnchor
 	}
 	return s
 }
 
 func bridgeAtHorizontalEdge(e *Editor, table *leaf) bool {
 	b := e.tableBridge
-	if b == nil || b.row < 0 || b.row >= len(table.tab.rows) {
+	if b == nil || b.Row < 0 || b.Row >= len(table.tab.rows) {
 		return false
 	}
-	if b.axis == tableRows {
-		row := table.tab.rows[b.row]
-		if b.dir > 0 {
+	if b.Axis == tableRows {
+		row := table.tab.rows[b.Row]
+		if b.Direction > 0 {
 			return e.Caret() == row[len(row)-1].end
 		}
 		return e.Caret() == row[0].start
 	}
-	if b.col < 0 || b.col >= len(table.tab.rows[b.row]) {
+	if b.Col < 0 || b.Col >= len(table.tab.rows[b.Row]) {
 		return false
 	}
-	cell := table.tab.rows[b.row][b.col]
-	if b.dir > 0 {
+	cell := table.tab.rows[b.Row][b.Col]
+	if b.Direction > 0 {
 		return e.Caret() == cell.end
 	}
 	return e.Caret() == cell.start
