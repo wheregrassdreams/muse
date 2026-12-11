@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/wheregrassdreams/tarn/internal/config"
+	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/platform"
 )
 

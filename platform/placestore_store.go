@@ -24,7 +24,7 @@ const (
 type file struct {
 	Version int                  `json:"version"`
 	Root    string               `json:"root"`
-	Entries []workspaceapp.Place `json:"entries"`
+	Entries []workspaceapp.Position `json:"entries"`
 }
 
 // PlaceStore owns the places directory under the Muse cache root. One file exists
@@ -53,7 +53,7 @@ func (s *PlaceStore) Path(root string) string {
 	return filepath.Join(s.dir, hex.EncodeToString(sum[:])+".json")
 }
 
-func (s *PlaceStore) Load(root string) ([]workspaceapp.Place, error) {
+func (s *PlaceStore) Load(root string) ([]workspaceapp.Position, error) {
 	if s == nil || root == "" {
 		return nil, errors.New("placestore: vault root is required")
 	}
@@ -77,14 +77,14 @@ func (s *PlaceStore) Load(root string) ([]workspaceapp.Place, error) {
 	return stored.Entries, nil
 }
 
-func (s *PlaceStore) Save(root string, places []workspaceapp.Place) error {
+func (s *PlaceStore) Save(root string, places []workspaceapp.Position) error {
 	if s == nil || root == "" {
 		return errors.New("placestore: vault root is required")
 	}
 	if len(places) > workspaceapp.MaxPlaceEntries {
 		places = places[:workspaceapp.MaxPlaceEntries]
 	}
-	entries := make([]workspaceapp.Place, len(places))
+	entries := make([]workspaceapp.Position, len(places))
 	copy(entries, places)
 	data, err := json.MarshalIndent(file{
 		Version: FormatVersion,

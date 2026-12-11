@@ -23,7 +23,7 @@ func TestStoreRoundTripsOneBoundedFilePerVault(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	places := []workspaceapp.Place{{
+	places := []workspaceapp.Position{{
 		Path: fileA, Caret: 12, Selection: workspaceapp.TextRange{Start: 8, End: 12},
 		Scroll: 44, Horizontal: []workspaceapp.BlockScroll{{Offset: 2, X: 30}},
 		Folds: []workspaceapp.TextRange{{Start: 0, End: 20}}, Mode: "visual",
@@ -31,7 +31,7 @@ func TestStoreRoundTripsOneBoundedFilePerVault(t *testing.T) {
 	if err := store.Save(rootA, places); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(rootB, []workspaceapp.Place{{Path: fileB, Caret: 3}}); err != nil {
+	if err := store.Save(rootB, []workspaceapp.Position{{Path: fileB, Caret: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if store.Path(rootA) == store.Path(rootB) {
@@ -44,7 +44,7 @@ func TestStoreRoundTripsOneBoundedFilePerVault(t *testing.T) {
 	var shape struct {
 		Version int                  `json:"version"`
 		Root    string               `json:"root"`
-		Entries []workspaceapp.Place `json:"entries"`
+		Entries []workspaceapp.Position `json:"entries"`
 	}
 	if err := json.Unmarshal(data, &shape); err != nil {
 		t.Fatal(err)
@@ -98,9 +98,9 @@ func TestStoreSaveCapsEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	places := make([]workspaceapp.Place, 0, workspaceapp.MaxPlaceEntries+10)
+	places := make([]workspaceapp.Position, 0, workspaceapp.MaxPlaceEntries+10)
 	for i := 0; i < workspaceapp.MaxPlaceEntries+10; i++ {
-		places = append(places, workspaceapp.Place{Path: filepath.Join(root, "note.md"), Caret: i})
+		places = append(places, workspaceapp.Position{Path: filepath.Join(root, "note.md"), Caret: i})
 	}
 	if err := store.Save(root, places); err != nil {
 		t.Fatal(err)
