@@ -434,11 +434,11 @@ func NewWithDependencies(deps Dependencies) *App {
 		},
 		Prepare: func(ctx context.Context, request dialogsui.ExportRequest) ([]byte, error) {
 			appFormat := applicationExportFormat(request.Format)
-			return exporter.PrepareExport(ctx, exporter.Request{
+			return (exporter.Service{PDF: dialogsui.MyGoPDFRenderer{}}).PrepareExport(ctx, exporter.Request{
 				Source: request.Source, Path: request.SourcePath,
 				Format: appFormat, Title: request.Title,
 				BaseURL: exporter.FileBaseURL(request.SourcePath), Language: mygoi18n.Locale(),
-			}, dialogsui.MyGoPDFRenderer{})
+			})
 		},
 		Write: func(ctx context.Context, path string, data []byte) error {
 			if a.documents.exportWriter == nil {

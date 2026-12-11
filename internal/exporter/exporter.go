@@ -61,6 +61,17 @@ func (f Format) Extension() (string, bool) {
 	}
 }
 
+// Service binds the platform PDF renderer once; the use cases stay methods so
+// callers do not pass a renderer through every export.
+type Service struct {
+	PDF PDFRenderer
+}
+
+// PrepareExport runs the use case with the service's renderer.
+func (s Service) PrepareExport(ctx context.Context, req Request) ([]byte, error) {
+	return PrepareExport(ctx, req, s.PDF)
+}
+
 // PrepareExport produces the bytes for one export format. Markdown is the
 // source verbatim, HTML renders through the Markdown engine, and PDF extends
 // the HTML path through the renderer port.
