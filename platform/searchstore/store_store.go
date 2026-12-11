@@ -32,16 +32,16 @@ func (s *VaultSearchStore) Open(root string) (*search.Index, error) {
 	}
 	key := sha256.Sum256([]byte(canonical))
 	dir := filepath.Join(s.cacheRoot, "vaultsearch", hex.EncodeToString(key[:]))
-	storage, err := NewVaultSearchStoreAt(dir)
+	storage, err := NewVaultSearchFilesystem(dir)
 	if err != nil {
 		return nil, err
 	}
 	return search.OpenWithStorage(storage)
 }
 
-// NewVaultSearchStoreAt creates a filesystem adapter for a specific persistent index root.
+// NewVaultSearchFilesystem creates a filesystem adapter for a specific persistent index root.
 // It is useful for tools that manage an index outside a vault-scoped VaultSearchStore.
-func NewVaultSearchStoreAt(root string) (*VaultSearchFilesystem, error) {
+func NewVaultSearchFilesystem(root string) (*VaultSearchFilesystem, error) {
 	canonical, err := vaultSearchCanonicalPath(root)
 	if err != nil {
 		return nil, err

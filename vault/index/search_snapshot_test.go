@@ -60,7 +60,7 @@ func TestSearchDocumentsImplementsSearchOwnedCorpusPort(t *testing.T) {
 	if len(docs) != 1 || docs[0].Path != "note.md" || docs[0].Title != "Corpus" || len(docs[0].Metadata.Tags) != 1 || docs[0].Metadata.Tags[0] != "work" || docs[0].ID == "" {
 		t.Fatalf("SearchDocuments() = %#v", docs)
 	}
-	storage, err := platform.NewVaultSearchStoreAt(filepath.Join(t.TempDir(), "search"))
+	storage, err := platform.NewVaultSearchFilesystem(filepath.Join(t.TempDir(), "search"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,7 @@ func acceptanceIndex(t *testing.T, dir string) *search.Index {
 }
 
 func openSearchTestIndex(dir string) (*search.Index, error) {
-	storage, err := platform.NewVaultSearchStoreAt(dir)
+	storage, err := platform.NewVaultSearchFilesystem(dir)
 	if err != nil {
 		return nil, err
 	}

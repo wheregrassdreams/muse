@@ -110,7 +110,7 @@ func main() {
 	}
 
 	ctx := context.Background()
-	searchStorage, err := platform.NewVaultSearchStoreAt(*indexDir)
+	searchStorage, err := platform.NewVaultSearchFilesystem(*indexDir)
 	must(err)
 	var idx *search.Index
 	r.InitialOpen = measure(func() error {

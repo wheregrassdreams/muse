@@ -16,8 +16,8 @@ func NewVaultSearchStore(cacheRoot string) (*VaultSearchStore, error) {
 	return searchstore.NewVaultSearchStore(cacheRoot)
 }
 
-func NewVaultSearchStoreAt(root string) (*VaultSearchFilesystem, error) {
-	return searchstore.NewVaultSearchStoreAt(root)
+func NewVaultSearchFilesystem(root string) (*VaultSearchFilesystem, error) {
+	return searchstore.NewVaultSearchFilesystem(root)
 }
 
 func NewVaultSearchReconciler(store applicationvault.SearchIndexStore, newIndex applicationvault.IndexFactory) *VaultSearchReconciler {
