@@ -1,6 +1,6 @@
 // Package agentworkspace adapts a local vault directory to assistant workspace
 // capabilities while keeping current editor state explicitly injected.
-package platform
+package agentio
 
 import (
 	"errors"

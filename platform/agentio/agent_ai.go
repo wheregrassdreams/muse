@@ -1,7 +1,7 @@
 // Package agent implements the concrete OpenAI-compatible and Brave HTTP
 // adapters used by the application agent contracts. Credentials remain in
 // the Go process and never cross into a renderer.
-package platform
+package agentio
 
 import (
 	"bytes"

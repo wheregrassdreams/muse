@@ -1,4 +1,4 @@
-package platform
+package agentio
 
 import (
 	"encoding/json"
