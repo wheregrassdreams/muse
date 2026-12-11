@@ -7,7 +7,7 @@ import (
 )
 
 func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
-	var session Session
+	var session DragSession
 	tester := ui.NewTester(func(c *ui.Context) {
 		source := ui.Box(c).Size(80, 30).Label("source")
 		source = Carries(source, Item{Kind: Tab, ID: "t1"}, "tabs")
@@ -40,7 +40,7 @@ func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
 }
 
 func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
-	var session Session
+	var session DragSession
 	var first, second ui.Element
 	tester := ui.NewTester(func(c *ui.Context) {
 		first = Carries(ui.Box(c).Size(60, 30).Label("one"), Item{Kind: Note, ID: "one"}, "tree")
@@ -59,7 +59,7 @@ func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
 // blocks — and still needs the session's rule: the drag it follows ends when
 // nothing reports it.
 func TestTrackLiveFollowsADragThatCarriesNoItem(t *testing.T) {
-	var session Session
+	var session DragSession
 	tester := ui.NewTester(func(c *ui.Context) {
 		source := ui.Box(c).Size(40, 20).Label("grip").Drag("block")
 		session.TrackLive(source)
