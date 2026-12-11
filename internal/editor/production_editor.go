@@ -1318,52 +1318,18 @@ func cellAt(l *leaf, off int) (*leaf, int, int) {
 
 // selection returns the selection's start and end.
 func (e *Editor) selection() (int, int) {
-	if e.tableSelection != nil {
-		if a, z, ok := e.tableSelectionSourceRange(e.tableSelectionLeaf(), e.tableSelection); ok {
-			return a, z
-		}
-	}
-	if e.block != nil {
-		rs := e.blockRanges()
-		if len(rs) == 0 {
-			return e.Caret(), e.Caret()
-		}
-		return rs[0].Start, rs[len(rs)-1].End
-	}
-	if e.Session.Selection().Linewise {
-		aa, _ := e.sourceLineRange(e.Session.Selection().Anchor)
-		ca, cz := e.sourceLineRange(e.Caret())
-		if cz < len(e.Source()) {
-			cz++
-		}
-		if aa <= ca {
-			return aa, cz
-		}
-		_, az := e.sourceLineRange(e.Session.Selection().Anchor)
-		if az < len(e.Source()) {
-			az++
-		}
-		return ca, az
-	}
-	if e.Session.Selection().Anchor < e.Caret() {
-		if e.Session.Selection().Inclusive {
-			return e.Session.Selection().Anchor, e.nextGraphemeBoundary(e.Caret())
-		}
-		return e.Session.Selection().Anchor, e.Caret()
-	}
-	if e.Session.Selection().Inclusive {
-		return e.Caret(), e.nextGraphemeBoundary(e.Session.Selection().Anchor)
-	}
-	return e.Caret(), e.Session.Selection().Anchor
+	v := e.currentSelection()
+	return v.envelope.Start, v.envelope.End
 }
 
 // textSelectionRange is the text envelope. textSelectionForUnit excludes the
 // structures embedded in it; a dedicated structure has no active text envelope.
 func (e *Editor) textSelectionRange() (int, int) {
-	if e.tableSelection != nil || e.block != nil {
+	v := e.currentSelection()
+	if v.structure {
 		return 0, 0
 	}
-	return e.selection()
+	return v.envelope.Start, v.envelope.End
 }
 
 // SelectionRange returns the selected range of the source.
@@ -1374,9 +1340,10 @@ func (e *Editor) SelectionRange() Range {
 
 // SelectedText returns the source the selection holds.
 func (e *Editor) SelectedText() string {
-	if e.block != nil {
+	v := e.currentSelection()
+	if v.block != nil {
 		var selected strings.Builder
-		for i, r := range e.SelectionRanges() {
+		for i, r := range v.ranges {
 			if i > 0 {
 				selected.WriteByte('\n')
 			}
@@ -1384,12 +1351,10 @@ func (e *Editor) SelectedText() string {
 		}
 		return selected.String()
 	}
-	if e.tableBridge == nil {
-		if s := e.tableSelection; s != nil {
-			if t := e.tableSelectionLeaf(); t != nil {
-				if r := e.tableRegisterForSelection(t, s); r != nil {
-					return r.Markdown()
-				}
+	if v.table != nil && e.tableBridge == nil {
+		if t := e.tableSelectionLeaf(); t != nil {
+			if r := e.tableRegisterForSelection(t, v.table); r != nil {
+				return r.Markdown()
 			}
 		}
 	}

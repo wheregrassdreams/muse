@@ -5,21 +5,7 @@ import "sort"
 // SelectionRanges returns the active selection as ordered, half-open UTF-8
 // source ranges. A visual block is represented by one range per display row.
 func (e *Editor) SelectionRanges() []Range {
-	if e.tableSelection != nil {
-		a, z := e.selection()
-		if a < z {
-			return []Range{{Start: a, End: z}}
-		}
-		return nil
-	}
-	if e.block != nil {
-		return e.blockRanges()
-	}
-	a, z := e.selection()
-	if a == z {
-		return nil
-	}
-	return []Range{{Start: a, End: z}}
+	return e.currentSelection().ranges
 }
 
 func normalizeRanges(in []Range) []Range {
