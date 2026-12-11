@@ -1618,28 +1618,31 @@ func (e *Editor) menu(m *ui.Menu) {
 		}
 		return
 	}
-	a, z := e.selection()
-	// The block's copy group repeats the narrowed copy words for the block's
-	// scope, so the selection's pair steps aside: one word is one action.
+	// The clipboard group is generated from the same specs the shortcuts and
+	// native edit menu use, so labels, accelerators and enablement cannot drift.
+	for _, id := range editCommands {
+		spec, ok := commandSpecFor(id)
+		if !ok || spec.label == nil {
+			continue
+		}
+		item := m.Item(spec.label())
+		if spec.hasShortcut {
+			item = item.Shortcut(spec.mods, spec.key)
+		}
+		if !e.commandEnabled(id) {
+			item = item.Disabled(true)
+		}
+		if item.Chosen() {
+			e.Execute(id)
+		}
+	}
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
-	if m.Item(i18n.CommonCutAction()).Shortcut(ui.Cmd, ui.KeyX).Disabled(a == z).Chosen() {
-		e.Cut()
-	}
-	if m.Item(i18n.CommonCopyAction()).Shortcut(ui.Cmd, ui.KeyC).Disabled(a == z).Chosen() {
-		e.Copy()
-	}
-	if !blockCopyAs && m.Item(i18n.CommonCopyAsMarkdown()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(i18n.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
 		e.CopyAs(blockcopy.Markdown)
 	}
-	if !blockCopyAs && m.Item(i18n.CommonCopyAsPlainText()).Disabled(a == z).Chosen() {
+	if !blockCopyAs && m.Item(i18n.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
 		e.CopyAs(blockcopy.Plain)
-	}
-	if m.Item(i18n.CommonPasteAction()).Shortcut(ui.Cmd, ui.KeyV).Chosen() {
-		e.Paste(false)
-	}
-	if m.Item(i18n.CommonPastePlainText()).Shortcut(ui.Cmd|ui.Shift, ui.KeyV).Chosen() {
-		e.Paste(true)
 	}
 	m.Separator()
 	// The block at the caret supplies its own items: a link opens, a block

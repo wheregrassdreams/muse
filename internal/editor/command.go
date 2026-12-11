@@ -47,6 +47,7 @@ type commandSpec struct {
 	mods        ui.Modifiers
 	key         ui.Key
 	hasShortcut bool
+	enabled     func(*Editor) bool
 	run         func(*Editor, command)
 }
 
@@ -63,10 +64,10 @@ var commandSpecs []commandSpec
 
 func init() {
 	commandSpecs = []commandSpec{
-		{id: commandCopy, run: func(e *Editor, _ command) { e.Copy() }},
-		{id: commandCut, run: func(e *Editor, _ command) { e.Cut() }},
-		{id: commandPaste, run: func(e *Editor, _ command) { e.Paste(false) }},
-		{id: commandPastePlain, run: func(e *Editor, _ command) { e.Paste(true) }},
+		{id: commandCopy, label: i18n.CommonCopyAction, mods: ui.Cmd, key: ui.KeyC, hasShortcut: true, enabled: hasTextSelection, run: func(e *Editor, _ command) { e.Copy() }},
+		{id: commandCut, label: i18n.CommonCutAction, mods: ui.Cmd, key: ui.KeyX, hasShortcut: true, enabled: hasTextSelection, run: func(e *Editor, _ command) { e.Cut() }},
+		{id: commandPaste, label: i18n.CommonPasteAction, mods: ui.Cmd, key: ui.KeyV, hasShortcut: true, run: func(e *Editor, _ command) { e.Paste(false) }},
+		{id: commandPastePlain, label: i18n.CommonPastePlainText, mods: ui.Cmd | ui.Shift, key: ui.KeyV, hasShortcut: true, run: func(e *Editor, _ command) { e.Paste(true) }},
 		{id: commandSelectAll, run: func(e *Editor, _ command) { e.SelectAll() }},
 		{id: commandUndo, run: func(e *Editor, _ command) { e.Undo() }},
 		{id: commandRedo, run: func(e *Editor, _ command) { e.Redo() }},
@@ -90,6 +91,24 @@ func init() {
 		{id: commandHeadingUp, run: func(e *Editor, _ command) { e.ShiftHeading(1) }},
 		{id: commandHeadingDown, run: func(e *Editor, _ command) { e.ShiftHeading(-1) }},
 	}
+}
+
+func hasTextSelection(e *Editor) bool {
+	a, z := e.selection()
+	return a != z
+}
+
+// editCommands is the clipboard group at the top of the context menu.
+var editCommands = []commandID{commandCut, commandCopy, commandPaste, commandPastePlain}
+
+// commandEnabled answers enablement once for every surface. A command without
+// a predicate is always available.
+func (e *Editor) commandEnabled(id commandID) bool {
+	spec, ok := commandSpecFor(id)
+	if !ok {
+		return false
+	}
+	return spec.enabled == nil || spec.enabled(e)
 }
 
 // formatCommands is the format submenu, in display order.
