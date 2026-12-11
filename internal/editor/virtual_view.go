@@ -1713,26 +1713,18 @@ func (e *Editor) menu(m *ui.Menu) {
 		}
 	})
 	m.Submenu(i18n.EditorFormatMenu(), func(m *ui.Menu) {
-		if m.Item(i18n.FormatBold()).Shortcut(ui.Cmd, ui.KeyB).Chosen() {
-			e.ToggleBold()
-		}
-		if m.Item(i18n.FormatItalic()).Shortcut(ui.Cmd, ui.KeyI).Chosen() {
-			e.ToggleItalic()
-		}
-		if m.Item(i18n.FormatUnderline()).Shortcut(ui.Cmd, ui.KeyU).Chosen() {
-			e.ToggleUnderline()
-		}
-		if m.Item(i18n.FormatStrike()).Shortcut(ui.Cmd|ui.Shift, ui.KeyX).Chosen() {
-			e.ToggleStrike()
-		}
-		if m.Item(i18n.FormatInlineCode()).Shortcut(ui.Cmd, ui.KeyE).Chosen() {
-			e.ToggleCode()
-		}
-		if m.Item(i18n.FormatHighlight()).Shortcut(ui.Cmd|ui.Shift, ui.KeyH).Chosen() {
-			e.ToggleHighlight()
-		}
-		if m.Item(i18n.FormatLink()).Shortcut(ui.Cmd, ui.KeyK).Chosen() {
-			e.InsertLink()
+		for _, id := range formatCommands {
+			spec, ok := commandSpecFor(id)
+			if !ok || spec.label == nil {
+				continue
+			}
+			item := m.Item(spec.label())
+			if spec.hasShortcut {
+				item = item.Shortcut(spec.mods, spec.key)
+			}
+			if item.Chosen() {
+				e.Execute(spec.id)
+			}
 		}
 	})
 	m.Separator()

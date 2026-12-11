@@ -684,28 +684,27 @@ func (e *Editor) footnoteTargetAt(off int) (int, bool) {
 // nativeCommands maps the toolkit's edit-menu identifiers to one editor
 // action each. The map is the complete contract: an identifier not listed here
 // is not an editor command.
-var nativeCommands = map[string]func(*Editor){
-	"copy":               func(e *Editor) { e.Copy() },
-	"cut":                func(e *Editor) { e.Cut() },
-	"paste":              func(e *Editor) { e.Paste(false) },
-	"pasteAndMatchStyle": func(e *Editor) { e.Paste(true) },
-	"selectAll":          func(e *Editor) { e.SelectAll() },
-	"undo":               func(e *Editor) { e.Undo() },
-	"redo":               func(e *Editor) { e.Redo() },
-	"delete":             func(e *Editor) { e.deleteSelection() },
-	"bold":               func(e *Editor) { e.ToggleBold() },
-	"italic":             func(e *Editor) { e.ToggleItalic() },
-	"underline":          func(e *Editor) { e.ToggleUnderline() },
-	"strikethrough":      func(e *Editor) { e.ToggleStrike() },
+var nativeCommands = map[string]commandID{
+	"copy":               commandCopy,
+	"cut":                commandCut,
+	"paste":              commandPaste,
+	"pasteAndMatchStyle": commandPastePlain,
+	"selectAll":          commandSelectAll,
+	"undo":               commandUndo,
+	"redo":               commandRedo,
+	"delete":             commandDelete,
+	"bold":               commandBold,
+	"italic":             commandItalic,
+	"underline":          commandUnderline,
+	"strikethrough":      commandStrike,
 }
 
 func (e *Editor) command(cmd string) bool {
-	run, ok := nativeCommands[cmd]
+	id, ok := nativeCommands[cmd]
 	if !ok {
 		return false
 	}
-	run(e)
-	return true
+	return e.Execute(id)
 }
 
 // SelectAll selects the whole document.
@@ -880,7 +879,7 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 	case mygoinputadapter.ShortcutInsertTable:
 		e.InsertTable(3, 3)
 	case mygoinputadapter.ShortcutToggleStrike:
-		e.ToggleStrike()
+		e.Execute(commandStrike)
 	case mygoinputadapter.ShortcutUndo:
 		e.Undo()
 	case mygoinputadapter.ShortcutRedo:
@@ -894,17 +893,17 @@ func (e *Editor) shortcut(event editorinput.KeyEvent) bool {
 	case mygoinputadapter.ShortcutPaste:
 		e.Paste(event.Modifiers&editorinput.ModShift != 0)
 	case mygoinputadapter.ShortcutToggleBold:
-		e.ToggleBold()
+		e.Execute(commandBold)
 	case mygoinputadapter.ShortcutToggleItalic:
-		e.ToggleItalic()
+		e.Execute(commandItalic)
 	case mygoinputadapter.ShortcutToggleUnderline:
-		e.ToggleUnderline()
+		e.Execute(commandUnderline)
 	case mygoinputadapter.ShortcutToggleCode:
-		e.ToggleCode()
+		e.Execute(commandCode)
 	case mygoinputadapter.ShortcutToggleHighlight:
-		e.ToggleHighlight()
+		e.Execute(commandHighlight)
 	case mygoinputadapter.ShortcutInsertLink:
-		e.InsertLink()
+		e.Execute(commandLink)
 	case mygoinputadapter.ShortcutSelectWord:
 		a, z := e.wordRangeAt(e.Caret())
 		e.Select(a, z)
