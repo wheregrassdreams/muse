@@ -66,7 +66,7 @@ func (i *Index) search(ctx context.Context, query string, limit int, overlays ..
 			Aliases: d.Metadata.Aliases, Tags: d.Metadata.Tags,
 		}); ok {
 			start, end := findFold(d.Source, query)
-			hits = append(hits, Hit{Path: d.Path, Revision: d.Revision, Start: start, End: end, Score: score, Snippet: makeSnippet(d.Source, start, end)})
+			hits = append(hits, Hit{ID: d.ID, Path: d.Path, Revision: d.Revision, Start: start, End: end, Score: score, Snippet: makeSnippet(d.Source, start, end)})
 		}
 	}
 	sort.SliceStable(hits, func(a, b int) bool {
@@ -83,7 +83,7 @@ func (i *Index) search(ctx context.Context, query string, limit int, overlays ..
 
 func hitFromStored(d storedHit, query string) Hit {
 	start, end := findFold(d.Source, query)
-	return Hit{Path: d.Path, Revision: d.Revision, Start: start, End: end, Score: d.Score, Snippet: makeSnippet(d.Source, start, end)}
+	return Hit{ID: d.ID, Path: d.Path, Revision: d.Revision, Start: start, End: end, Score: d.Score, Snippet: makeSnippet(d.Source, start, end)}
 }
 
 // findFold returns byte offsets in the original source while comparing Unicode

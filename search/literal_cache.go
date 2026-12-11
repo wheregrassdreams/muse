@@ -24,6 +24,7 @@ const literalOrderIncrementalChangeLimit = 1024
 // literal query. Source text itself remains in Tantivy and is read only for
 // documents that contribute returned hits.
 type literalDoc struct {
+	ID string
 	Path, Revision string
 	folded         string
 	starts, ends   []int
@@ -38,7 +39,7 @@ func (d literalDoc) bytes(id string) int64 {
 
 func makeLiteralDoc(d Doc) literalDoc {
 	folded, starts, ends := lowercaseOffsets(d.Source)
-	return literalDoc{Path: d.Path, Revision: d.Revision, folded: folded, starts: starts, ends: ends}
+	return literalDoc{ID: d.ID, Path: d.Path, Revision: d.Revision, folded: folded, starts: starts, ends: ends}
 }
 
 func buildLiteralProjection(ctx context.Context, docs []Doc, previous map[string]literalDoc) (map[string]literalDoc, int64, []string, bool, error) {
@@ -460,7 +461,7 @@ func literalCachedLocked(ctx context.Context, s *indexState, query string, limit
 			}
 			source = stored.Source
 		}
-		hits = append(hits, Hit{Path: m.path, Revision: m.revision, Start: m.start, End: m.end, Score: 1, Snippet: makeSnippet(source, m.start, m.end)})
+		hits = append(hits, Hit{ID: DocID(m.id), Path: m.path, Revision: m.revision, Start: m.start, End: m.end, Score: 1, Snippet: makeSnippet(source, m.start, m.end)})
 	}
 	return hits, nil
 }

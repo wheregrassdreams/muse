@@ -167,7 +167,7 @@ func (i *Index) SearchQuery(ctx context.Context, expression string, limit int, o
 			start, end = findFold(candidate.Source, compiled.Text)
 			snippet = makeSnippet(candidate.Source, start, end)
 		}
-		hits = append(hits, Hit{Path: candidate.Path, Revision: candidate.Revision, Start: start, End: end, Score: candidate.Score, Snippet: snippet})
+		hits = append(hits, Hit{ID: candidate.ID, Path: candidate.Path, Revision: candidate.Revision, Start: start, End: end, Score: candidate.Score, Snippet: snippet})
 	}
 	return hits, nil
 }

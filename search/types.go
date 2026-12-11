@@ -4,7 +4,10 @@ package search
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"strings"
 
 	"github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/search/fields"
@@ -13,15 +16,26 @@ import (
 
 // Doc is a disk snapshot or a query-time overlay. ID is stable across
 // path changes; Revision identifies the caller's snapshot version.
+type DocID = string
+
+// DocumentIDForPath is the stable identity for a path. The index stores it so
+// a rename keeps the document and its revision.
+func DocumentIDForPath(path string) DocID {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(path)))
+	return DocID(hex.EncodeToString(sum[:]))
+}
+
 type Doc struct {
-	ID, Path, Title, Source, Revision string
+	ID DocID
+	Path, Title, Source, Revision string
 	Metadata                          types.Metadata
 }
 
 // Hit describes a matched document. Start and End are UTF-8 byte offsets into
 // the original Source; Search hits may have no exact source range.
 type Hit struct {
-	Path, Revision, Snippet string
+	ID DocID
+	Path, Snippet, Revision string
 	Start, End              int
 	Score                   float64
 }

@@ -113,7 +113,7 @@ func (i *Index) literal(ctx context.Context, query string, limit int, overlays .
 				if starts != nil {
 					start, end = starts[a], ends[z-1]
 				}
-				out = append(out, Hit{Path: d.Path, Revision: d.Revision, Start: start, End: end,
+				out = append(out, Hit{ID: d.ID, Path: d.Path, Revision: d.Revision, Start: start, End: end,
 					Score: 1, Snippet: makeSnippet(d.Source, start, end)})
 				from = z
 			}
