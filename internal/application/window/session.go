@@ -2,14 +2,14 @@ package window
 
 import "github.com/wheregrassdreams/tarn/workspace"
 
-// Session is one window's view of the workspace: the tab and pane it focuses,
+// WindowSession is one window's view of the workspace: the tab and pane it focuses,
 // its navigation history, and whether it is the primary window. The fields are
 // deliberately plain: the app adapter copies them into and out of its MyGo
 // window, while this package owns the transitions.
 //
 // Every method tolerates a nil session and a nil History. A window created
 // before history is available still focuses, and recording is simply a no-op.
-type Session struct {
+type WindowSession struct {
 	ID      ID
 	Tab     workspace.TabID
 	Pane    workspace.PaneID
@@ -18,8 +18,8 @@ type Session struct {
 }
 
 // NewSession returns a session focused on pane in tab with an empty history.
-func NewSession(id ID, tab workspace.TabID, pane workspace.PaneID, primary bool) *Session {
-	return &Session{
+func NewWindowSession(id ID, tab workspace.TabID, pane workspace.PaneID, primary bool) *WindowSession {
+	return &WindowSession{
 		ID:      id,
 		Tab:     tab,
 		Pane:    pane,
@@ -30,7 +30,7 @@ func NewSession(id ID, tab workspace.TabID, pane workspace.PaneID, primary bool)
 
 // Attach moves the session's focus to tab and pane. An empty pane is valid:
 // it describes a tab whose last pane was closed.
-func (s *Session) Attach(tab workspace.TabID, pane workspace.PaneID) {
+func (s *WindowSession) Attach(tab workspace.TabID, pane workspace.PaneID) {
 	if s == nil {
 		return
 	}
@@ -40,7 +40,7 @@ func (s *Session) Attach(tab workspace.TabID, pane workspace.PaneID) {
 
 // Record appends path to the navigation history. Consecutive visits to the
 // same path are not a navigation, a property History itself enforces.
-func (s *Session) Record(path string) {
+func (s *WindowSession) Record(path string) {
 	if s == nil {
 		return
 	}
@@ -49,7 +49,7 @@ func (s *Session) Record(path string) {
 
 // CanMove reports whether delta steps of history exist. A delta of zero never
 // moves.
-func (s *Session) CanMove(delta int) bool {
+func (s *WindowSession) CanMove(delta int) bool {
 	if s == nil {
 		return false
 	}
@@ -58,7 +58,7 @@ func (s *Session) CanMove(delta int) bool {
 
 // Plan validates a movement of delta steps and returns the target for Commit.
 // It reports false when no such history entry exists or the history is nil.
-func (s *Session) Plan(delta int) (workspace.NavigationTarget, bool) {
+func (s *WindowSession) Plan(delta int) (workspace.NavigationTarget, bool) {
 	if s == nil {
 		return workspace.NavigationTarget{}, false
 	}
@@ -67,7 +67,7 @@ func (s *Session) Plan(delta int) (workspace.NavigationTarget, bool) {
 
 // Commit applies a previously planned target. It reports false for a stale or
 // nil-history target.
-func (s *Session) Commit(target workspace.NavigationTarget) bool {
+func (s *WindowSession) Commit(target workspace.NavigationTarget) bool {
 	if s == nil {
 		return false
 	}

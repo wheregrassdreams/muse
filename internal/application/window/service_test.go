@@ -183,7 +183,7 @@ func TestPolicyAllows(t *testing.T) {
 func TestServiceFocusAndActivate(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 
 	if err := svc.Focus(sess, "t1", "right"); err != nil {
 		t.Fatalf("Focus() error = %v", err)
@@ -209,7 +209,7 @@ func TestServiceFocusAndActivate(t *testing.T) {
 func TestServiceSplit(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 	newPane := workspace.Pane{ID: "bottom", Document: workspace.Document{Path: "/bottom.md"}}
 
 	if err := svc.Split(sess, "t1", "left", newPane, workspace.Vertical, .4); err != nil {
@@ -245,7 +245,7 @@ func TestServiceSplit(t *testing.T) {
 func TestServiceSplitEnforcesPaneLimit(t *testing.T) {
 	fake := &fakeWorkspace{state: singlePaneState()}
 	svc := New(fake, Policy{MaxPanes: 1})
-	sess := NewSession("win", "t1", "only", true)
+	sess := NewWindowSession("win", "t1", "only", true)
 
 	err := svc.Split(sess, "t1", "only", workspace.Pane{ID: "new", Document: workspace.Document{Path: "/new.md"}}, workspace.Vertical, .5)
 	if !errors.Is(err, ErrPaneLimit) {
@@ -277,7 +277,7 @@ func TestServiceSplitRejectsInvalidRequests(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fake := &fakeWorkspace{state: testState()}
 			svc := New(fake, Policy{})
-			sess := NewSession("win", "t1", "left", true)
+			sess := NewWindowSession("win", "t1", "left", true)
 			target := workspace.PaneID("left")
 			if test.name == "missing target" {
 				target = "missing"
@@ -299,7 +299,7 @@ func TestServiceSplitRejectsInvalidRequests(t *testing.T) {
 func TestServiceClosePaneUpdatesSession(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "right", true)
+	sess := NewWindowSession("win", "t1", "right", true)
 
 	next, err := svc.ClosePane(sess, "t1", "right")
 	if err != nil {
@@ -330,7 +330,7 @@ func TestServiceClosePaneUpdatesSession(t *testing.T) {
 func TestServiceClosePaneLeavesUnfocusedAndOtherTabSessionsAlone(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 
 	next, err := svc.ClosePane(sess, "t1", "right")
 	if err != nil {
@@ -340,7 +340,7 @@ func TestServiceClosePaneLeavesUnfocusedAndOtherTabSessionsAlone(t *testing.T) {
 		t.Fatalf("unfocused close: next:%q session pane:%q, want left/left", next, sess.Pane)
 	}
 
-	other := NewSession("win", "t2", "other", true)
+	other := NewWindowSession("win", "t2", "other", true)
 	next, err = svc.ClosePane(other, "t1", "left")
 	if err != nil {
 		t.Fatalf("ClosePane() other tab error = %v", err)
@@ -353,7 +353,7 @@ func TestServiceClosePaneLeavesUnfocusedAndOtherTabSessionsAlone(t *testing.T) {
 func TestServiceUnknownTab(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 
 	if err := svc.Split(sess, "missing", "left", workspace.Pane{ID: "new"}, workspace.Vertical, .5); !errors.Is(err, ErrUnknownTab) {
 		t.Fatalf("Split() error = %v, want ErrUnknownTab", err)
@@ -375,7 +375,7 @@ func TestServiceUnknownTab(t *testing.T) {
 func TestServiceUnknownPane(t *testing.T) {
 	fake := &fakeWorkspace{state: testState()}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 
 	if err := svc.Focus(sess, "t1", "missing"); !errors.Is(err, workspace.ErrUnknownPane) {
 		t.Fatalf("Focus() error = %v, want workspace.ErrUnknownPane", err)
@@ -390,7 +390,7 @@ func TestServiceUnknownPane(t *testing.T) {
 
 func TestServiceNilInputs(t *testing.T) {
 	var nilService *Service
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 	if err := nilService.Focus(sess, "t1", "left"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("nil Focus() error = %v, want ErrUnavailable", err)
 	}
@@ -435,7 +435,7 @@ func TestServicePassesWorkspaceErrorsThrough(t *testing.T) {
 	backendErr := errors.New("workspace rejected the write")
 	fake := &failingWorkspace{fakeWorkspace: fakeWorkspace{state: testState()}, err: backendErr}
 	svc := New(fake, Policy{})
-	sess := NewSession("win", "t1", "left", true)
+	sess := NewWindowSession("win", "t1", "left", true)
 
 	if err := svc.Focus(sess, "t1", "right"); !errors.Is(err, backendErr) {
 		t.Fatalf("Focus() error = %v, want backend error", err)

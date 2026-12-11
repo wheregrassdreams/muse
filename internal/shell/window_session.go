@@ -21,7 +21,7 @@ import (
 // owns those transitions. This adapter adds the two things only the toolkit
 // knows: the MyGo window and the workbench that composes its frame.
 type windowSession struct {
-	*applicationwindow.Session
+	*applicationwindow.WindowSession
 	win *mygo.Window
 	// workbench is this window's frame composer. It is built once and keeps
 	// its ports on this session, so one window's chrome and canvas are never
@@ -69,7 +69,7 @@ func (a *App) openTabWindow(tabID workspace.TabID, path string) {
 		a.notice(err.Error())
 		return
 	}
-	session := &windowSession{Session: applicationwindow.NewSession(
+	session := &windowSession{WindowSession: applicationwindow.NewWindowSession(
 		applicationwindow.ID(tab.ID), tab.ID, tab.ActivePaneID, false,
 	)}
 	session.Record(panePath(tab, tab.ActivePaneID))

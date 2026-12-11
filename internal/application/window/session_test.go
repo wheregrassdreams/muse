@@ -7,12 +7,12 @@ import (
 )
 
 func TestNewSessionStartsFocusedWithHistory(t *testing.T) {
-	sess := NewSession("win", "t1", "pane", true)
+	sess := NewWindowSession("win", "t1", "pane", true)
 	if sess.ID != "win" || sess.Tab != "t1" || sess.Pane != "pane" || !sess.Primary {
 		t.Fatalf("session = %+v, want win/t1/pane/primary", sess)
 	}
 	if sess.History == nil {
-		t.Fatal("NewSession() left History nil")
+		t.Fatal("NewWindowSession() left History nil")
 	}
 	sess.Record("/note.md")
 	if path, ok := sess.History.Current(); !ok || path != "/note.md" {
@@ -21,7 +21,7 @@ func TestNewSessionStartsFocusedWithHistory(t *testing.T) {
 }
 
 func TestSessionAttach(t *testing.T) {
-	sess := NewSession("win", "t1", "left", false)
+	sess := NewWindowSession("win", "t1", "left", false)
 	sess.Attach("t2", "right")
 	if sess.Tab != "t2" || sess.Pane != "right" {
 		t.Fatalf("Attach() = tab:%q pane:%q, want t2/right", sess.Tab, sess.Pane)
@@ -33,7 +33,7 @@ func TestSessionAttach(t *testing.T) {
 }
 
 func TestSessionHistoryBackAndForward(t *testing.T) {
-	sess := NewSession("win", "t1", "pane", true)
+	sess := NewWindowSession("win", "t1", "pane", true)
 	sess.Record("/a.md")
 	sess.Record("/b.md")
 	sess.Record("/c.md")
@@ -71,7 +71,7 @@ func TestSessionHistoryBackAndForward(t *testing.T) {
 }
 
 func TestSessionRecordTruncatesForwardAndIgnoresRepeats(t *testing.T) {
-	sess := NewSession("win", "t1", "pane", true)
+	sess := NewWindowSession("win", "t1", "pane", true)
 	sess.Record("/a.md")
 	sess.Record("/b.md")
 	sess.Record("/c.md")
@@ -95,7 +95,7 @@ func TestSessionRecordTruncatesForwardAndIgnoresRepeats(t *testing.T) {
 }
 
 func TestSessionStaleCommitFails(t *testing.T) {
-	sess := NewSession("win", "t1", "pane", true)
+	sess := NewWindowSession("win", "t1", "pane", true)
 	sess.Record("/a.md")
 	sess.Record("/b.md")
 	sess.Record("/c.md")
@@ -117,7 +117,7 @@ func TestSessionStaleCommitFails(t *testing.T) {
 }
 
 func TestSessionNilHistoryIsSafe(t *testing.T) {
-	sess := &Session{ID: "win", Tab: "t1", Pane: "pane"}
+	sess := &WindowSession{ID: "win", Tab: "t1", Pane: "pane"}
 	sess.Record("/a.md") // must not panic
 	if sess.CanMove(-1) || sess.CanMove(1) {
 		t.Fatal("CanMove() = true with nil history")
@@ -131,7 +131,7 @@ func TestSessionNilHistoryIsSafe(t *testing.T) {
 }
 
 func TestNilSessionIsSafe(t *testing.T) {
-	var sess *Session
+	var sess *WindowSession
 	sess.Attach("t1", "pane")
 	sess.Record("/a.md")
 	if sess.CanMove(-1) {

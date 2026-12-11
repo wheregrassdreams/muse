@@ -268,7 +268,7 @@ func TestImageTabClosesReordersAndNamesItsWindow(t *testing.T) {
 	imageTab, _ := imageTabPane(t, a, path)
 
 	// A window torn out with the image tab is named for the picture.
-	if got := a.windowTitle(&windowSession{Session: applicationwindow.NewSession("image-window", imageTab.ID, "", false)}); got != "photo" {
+	if got := a.windowTitle(&windowSession{WindowSession: applicationwindow.NewWindowSession("image-window", imageTab.ID, "", false)}); got != "photo" {
 		t.Fatalf("image tab window title = %q, want photo", got)
 	}
 

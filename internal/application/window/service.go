@@ -27,7 +27,7 @@ func New(ws Workspace, policy Policy) *Service {
 }
 
 // Focus moves the session to pane in tab after the workspace accepts it.
-func (s *Service) Focus(sess *Session, tab workspace.TabID, pane workspace.PaneID) error {
+func (s *Service) Focus(sess *WindowSession, tab workspace.TabID, pane workspace.PaneID) error {
 	if s == nil || s.ws == nil || sess == nil {
 		return ErrUnavailable
 	}
@@ -40,7 +40,7 @@ func (s *Service) Focus(sess *Session, tab workspace.TabID, pane workspace.PaneI
 
 // Activate switches to tab and focuses the pane the workspace selects, which
 // is the tab's remembered active pane.
-func (s *Service) Activate(sess *Session, tab workspace.TabID) error {
+func (s *Service) Activate(sess *WindowSession, tab workspace.TabID) error {
 	if s == nil || s.ws == nil || sess == nil {
 		return ErrUnavailable
 	}
@@ -54,7 +54,7 @@ func (s *Service) Activate(sess *Session, tab workspace.TabID) error {
 
 // Split replaces target with a split of target and newPane, subject to the
 // window policy. The new pane receives focus only after the layout is stored.
-func (s *Service) Split(sess *Session, tab workspace.TabID, target workspace.PaneID, newPane workspace.Pane, axis workspace.Axis, ratio float64) error {
+func (s *Service) Split(sess *WindowSession, tab workspace.TabID, target workspace.PaneID, newPane workspace.Pane, axis workspace.Axis, ratio float64) error {
 	if s == nil || s.ws == nil || sess == nil {
 		return ErrUnavailable
 	}
@@ -83,7 +83,7 @@ func (s *Service) Split(sess *Session, tab workspace.TabID, target workspace.Pan
 // ClosePane removes pane from tab and returns the pane the workspace focuses
 // next, which is empty when the tab has no panes left. The session follows
 // only when it was focused on the closed pane or on the tab that emptied.
-func (s *Service) ClosePane(sess *Session, tab workspace.TabID, pane workspace.PaneID) (workspace.PaneID, error) {
+func (s *Service) ClosePane(sess *WindowSession, tab workspace.TabID, pane workspace.PaneID) (workspace.PaneID, error) {
 	if s == nil || s.ws == nil || sess == nil {
 		return "", ErrUnavailable
 	}

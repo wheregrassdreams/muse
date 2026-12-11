@@ -491,7 +491,7 @@ func (a *App) activateTab(tabID workspace.TabID) {
 	// activation stays a durable-session call: attaching a tab to the primary
 	// session would end that follow.
 	if frame := a.frameSession(); frame != nil && a.workspace.windowService != nil {
-		if err := a.workspace.windowService.Activate(frame.Session, tabID); err != nil {
+		if err := a.workspace.windowService.Activate(frame.WindowSession, tabID); err != nil {
 			a.notice(err.Error())
 			return
 		}
@@ -534,12 +534,12 @@ func (a *App) activateTabPane(tabID workspace.TabID, paneID workspace.PaneID) {
 		// The service applies the activation and moves the frame's session;
 		// the pane it selected is read back from the durable session, which
 		// is what the direct call below returns.
-		if err := a.workspace.windowService.Activate(frame.Session, tabID); err != nil {
+		if err := a.workspace.windowService.Activate(frame.WindowSession, tabID); err != nil {
 			a.notice(err.Error())
 			return
 		}
 		if paneID != "" && paneID != activeTabPane(a.workspace.session.Snapshot(), tabID) {
-			if err := a.workspace.windowService.Focus(frame.Session, tabID, paneID); err != nil {
+			if err := a.workspace.windowService.Focus(frame.WindowSession, tabID, paneID); err != nil {
 				a.notice(err.Error())
 				return
 			}

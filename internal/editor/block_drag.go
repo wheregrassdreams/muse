@@ -91,7 +91,7 @@ type blockGripDrag struct{ lineStart int }
 // barSeeded says the bar's fade was started this drag: its first frame comes
 // in from nothing rather than appearing whole, and every drag starts over.
 type blockDragState struct {
-	session   dnd.Session
+	session   dnd.DragSession
 	from      int
 	held      bool
 	dragging  bool

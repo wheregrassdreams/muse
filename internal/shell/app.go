@@ -338,7 +338,7 @@ func NewWithDependencies(deps Dependencies) *App {
 		features:        featureHosts{focusedPanel: commands.PanelIDEditor, fileTree: explorer.NewController(), outline: outlineui.NewHandle(), workspaceSearch: searchui.NewController(nil), activeLinks: &applicationvault.ActiveLinkIndex{}},
 		storage:         storageState{directoryCatalog: vaultfiles.NewDirectoryCatalog()},
 		workspace:       workspaceState{paneDocuments: make(map[workspace.PaneID]*paneDocument)},
-		windowing:       windowState{primary: &windowSession{Session: applicationwindow.NewSession("primary", "", "", true)}},
+		windowing:       windowState{primary: &windowSession{WindowSession: applicationwindow.NewWindowSession("primary", "", "", true)}},
 		documents:       documentPorts{},
 		dialogs:         dialogState{documentDialogs: documentdialogs.NewHandle(), commandPalette: commandpalette.NewController()},
 		surfaces:        surfaceState{imagePanes: make(map[workspace.PaneID]*paneImage)},
