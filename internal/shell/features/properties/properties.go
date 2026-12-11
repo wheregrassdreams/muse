@@ -665,49 +665,49 @@ type Ports struct {
 	Invalidate  func()
 }
 
-// Host owns inspector drafts, source-mode and per-field display preferences.
+// Controller owns inspector drafts, source-mode and per-field display preferences.
 // Frontmatter parsing, inspection and metadata workflows are supplied by its
 // ports as snapshots and typed action outcomes.
-type Host struct {
+type Controller struct {
 	state *state
 	ports Ports
 }
 
-func NewHost(ports Ports) *Host { return &Host{state: &state{}, ports: ports} }
+func NewController(ports Ports) *Controller { return &Controller{state: &state{}, ports: ports} }
 
-func (h *Host) IsOpen() bool { return h != nil && h.state != nil && h.state.IsOpen() }
-func (h *Host) IsSourceMode() bool {
+func (h *Controller) IsOpen() bool { return h != nil && h.state != nil && h.state.IsOpen() }
+func (h *Controller) IsSourceMode() bool {
 	return h != nil && h.state != nil && h.state.IsSourceMode()
 }
-func (h *Host) EditingKey() string {
+func (h *Controller) EditingKey() string {
 	if h == nil || h.state == nil {
 		return ""
 	}
 	return h.state.EditingKey()
 }
-func (h *Host) HasTransientUI() bool {
+func (h *Controller) HasTransientUI() bool {
 	return h != nil && h.state != nil && h.state.HasTransientUI()
 }
-func (h *Host) CancelEdit() {
+func (h *Controller) CancelEdit() {
 	if h != nil && h.state != nil {
 		h.state.CancelEdit()
 		h.invalidate()
 	}
 }
-func (h *Host) ReturnToProperties() {
+func (h *Controller) ReturnToProperties() {
 	if h != nil && h.state != nil {
 		h.state.ReturnToProperties()
 		h.invalidate()
 	}
 }
-func (h *Host) Preference(key string) FieldPreference {
+func (h *Controller) Preference(key string) FieldPreference {
 	if h == nil || h.state == nil {
 		return FieldPreference{}
 	}
 	h.loadPreferences(h.currentPath())
 	return h.state.Preference(key)
 }
-func (h *Host) Preferences() map[string]FieldPreference {
+func (h *Controller) Preferences() map[string]FieldPreference {
 	if h == nil || h.state == nil {
 		return nil
 	}
@@ -715,7 +715,7 @@ func (h *Host) Preferences() map[string]FieldPreference {
 	return h.state.Preferences()
 }
 
-func (h *Host) Enabled() bool {
+func (h *Controller) Enabled() bool {
 	if h == nil {
 		return false
 	}
@@ -723,7 +723,7 @@ func (h *Host) Enabled() bool {
 	return projection.Kind != NoDocument || projection.Markdown
 }
 
-func (h *Host) FrontmatterValid() bool {
+func (h *Controller) FrontmatterValid() bool {
 	return h != nil && h.projection().FrontmatterValid
 }
 
@@ -742,7 +742,7 @@ type PageFacts struct {
 // matches what RenderSummary draws: the editor reserves its height before the
 // row has drawn once, so a row that never arrives would lift the page by its
 // height on the frame after.
-func (h *Host) PageFacts() PageFacts {
+func (h *Controller) PageFacts() PageFacts {
 	if h == nil {
 		return PageFacts{}
 	}
@@ -757,7 +757,7 @@ func (h *Host) PageFacts() PageFacts {
 	}
 }
 
-func (h *Host) Open() {
+func (h *Controller) Open() {
 	if h == nil {
 		return
 	}
@@ -766,14 +766,14 @@ func (h *Host) Open() {
 	h.invalidate()
 }
 
-func (h *Host) Close() {
+func (h *Controller) Close() {
 	if h != nil {
 		h.ensureState().Close()
 		h.invalidate()
 	}
 }
 
-func (h *Host) ViewModel() ViewModel {
+func (h *Controller) ViewModel() ViewModel {
 	if h == nil {
 		return ViewModel{}
 	}
@@ -793,7 +793,7 @@ func (h *Host) ViewModel() ViewModel {
 // the shell's InspectorOpen read; it is not a second condition on drawing, or
 // the slide and its content would be two animations that end at different
 // times.
-func (h *Host) RenderSidebar(ctx *ui.Context) {
+func (h *Controller) RenderSidebar(ctx *ui.Context) {
 	if h == nil {
 		return
 	}
@@ -814,7 +814,7 @@ func (h *Host) RenderSidebar(ctx *ui.Context) {
 	wheelscope.Claim(card, body, model.Scroll.state)
 }
 
-func (h *Host) RenderSummary(ctx *ui.Context) {
+func (h *Controller) RenderSummary(ctx *ui.Context) {
 	if h == nil || !h.Enabled() {
 		return
 	}
@@ -830,7 +830,7 @@ func (h *Host) RenderSummary(ctx *ui.Context) {
 // Dispatch handles local drafts/navigation and sends document workflows to
 // the root as typed actions. Preference changes remain feature-owned UI state
 // and persist through PreferenceStore.
-func (h *Host) Dispatch(action Action) {
+func (h *Controller) Dispatch(action Action) {
 	if h == nil {
 		return
 	}
@@ -895,15 +895,15 @@ func (h *Host) Dispatch(action Action) {
 	h.invalidate()
 }
 
-func (h *Host) SetProperty(key, value string) error {
+func (h *Controller) SetProperty(key, value string) error {
 	return h.route(WorkflowRequest{Kind: SetValue, FieldKey: key, Value: value})
 }
 
-func (h *Host) DeleteProperty(key string) error {
+func (h *Controller) DeleteProperty(key string) error {
 	return h.route(WorkflowRequest{Kind: DeleteValue, FieldKey: key})
 }
 
-func (h *Host) MoveProperty(key string, delta int) {
+func (h *Controller) MoveProperty(key string, delta int) {
 	switch {
 	case delta < 0:
 		h.moveField(key, -1)
@@ -913,11 +913,11 @@ func (h *Host) MoveProperty(key string, delta int) {
 	h.invalidate()
 }
 
-func (h *Host) ApplyYAMLSource(source string) error {
+func (h *Controller) ApplyYAMLSource(source string) error {
 	return h.route(WorkflowRequest{Kind: ReplaceSource, Value: source})
 }
 
-func (h *Host) route(request WorkflowRequest) error {
+func (h *Controller) route(request WorkflowRequest) error {
 	if h == nil || h.ports.Route == nil {
 		return ErrUnavailable
 	}
@@ -947,7 +947,7 @@ func workflowRequest(action Action) WorkflowRequest {
 	}
 }
 
-func (h *Host) projection() Projection {
+func (h *Controller) projection() Projection {
 	if h == nil {
 		return Projection{}
 	}
@@ -962,14 +962,14 @@ func (h *Host) projection() Projection {
 	return h.ports.Project(h.state.Preferences())
 }
 
-func (h *Host) currentPath() string {
+func (h *Controller) currentPath() string {
 	if h == nil || h.ports.CurrentPath == nil {
 		return ""
 	}
 	return h.ports.CurrentPath()
 }
 
-func (h *Host) loadPreferences(path string) {
+func (h *Controller) loadPreferences(path string) {
 	if h == nil || h.state == nil || h.state.PreferencesPath() == path {
 		return
 	}
@@ -985,7 +985,7 @@ func (h *Host) loadPreferences(path string) {
 	h.state.SetPreferences(path, preferences)
 }
 
-func (h *Host) field(key string) (Field, bool) {
+func (h *Controller) field(key string) (Field, bool) {
 	model := h.ViewModel()
 	for _, group := range [][]Field{model.Fields, model.HiddenFields, model.Summary} {
 		for _, field := range group {
@@ -997,7 +997,7 @@ func (h *Host) field(key string) (Field, bool) {
 	return Field{}, false
 }
 
-func (h *Host) moveField(key string, delta int) {
+func (h *Controller) moveField(key string, delta int) {
 	model := h.ViewModel()
 	fields := append(append([]Field(nil), model.Fields...), model.HiddenFields...)
 	if h.state.MoveField(key, delta, fields) {
@@ -1005,7 +1005,7 @@ func (h *Host) moveField(key string, delta int) {
 	}
 }
 
-func (h *Host) savePreferences() {
+func (h *Controller) savePreferences() {
 	if h.ports.Preferences == nil {
 		return
 	}
@@ -1018,14 +1018,14 @@ func (h *Host) savePreferences() {
 	}
 }
 
-func (h *Host) ensureState() *state {
+func (h *Controller) ensureState() *state {
 	if h.state == nil {
 		h.state = &state{}
 	}
 	return h.state
 }
 
-func (h *Host) invalidate() {
+func (h *Controller) invalidate() {
 	if h != nil && h.ports.Invalidate != nil {
 		h.ports.Invalidate()
 	}
@@ -1052,9 +1052,9 @@ type NativePorts struct {
 
 type NativeAdapter struct{ ports NativePorts }
 
-func NewNativeHost(ports NativePorts) *Host {
+func NewNativeHost(ports NativePorts) *Controller {
 	adapter := &NativeAdapter{ports: ports}
-	return NewHost(Ports{
+	return NewController(Ports{
 		CurrentPath: ports.CurrentPath,
 		Project:     adapter.Project,
 		Preferences: adapter,

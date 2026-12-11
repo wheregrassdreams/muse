@@ -3065,7 +3065,7 @@ type featureHosts struct {
 	findReplace     *findreplaceui.Host
 	focusedPanel    commands.PanelID
 	lastPanelAction commands.ActionID
-	properties      *propertypanel.Host
+	properties      *propertypanel.Controller
 	activeLinks     *applicationvault.ActiveLinkIndex
 	settings        *Host
 }

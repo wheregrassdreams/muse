@@ -84,7 +84,7 @@ func TestHostOwnsPresentationPreferencesAndLocalDrafts(t *testing.T) {
 	preferences := &testPreferences{values: map[string]FieldPreference{"status": {Pinned: true}}}
 	var gotWorkflow WorkflowRequest
 	invalidations := 0
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		CurrentPath: func() string { return "/vault/note.md" },
 		Preferences: preferences,
 		Project: func(prefs map[string]FieldPreference) Projection {
@@ -121,7 +121,7 @@ func TestHostOwnsPresentationPreferencesAndLocalDrafts(t *testing.T) {
 
 func TestHostRetainsDraftOnWorkflowErrorAndKeepsSourceModeLocal(t *testing.T) {
 	wantErr := errors.New("invalid frontmatter")
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		CurrentPath: func() string { return "/vault/note.md" },
 		Project: func(map[string]FieldPreference) Projection {
 			return Projection{Model: ViewModel{Fields: []Field{{Key: "status", Value: "draft", Editable: true}}}, YAMLSource: "status: draft", Markdown: true, FrontmatterValid: false}
@@ -146,7 +146,7 @@ func TestHostRetainsDraftOnWorkflowErrorAndKeepsSourceModeLocal(t *testing.T) {
 
 func TestHostRoutesOnlyTypedWorkflowRequests(t *testing.T) {
 	var got WorkflowRequest
-	host := NewHost(Ports{Route: func(request WorkflowRequest) error { got = request; return nil }})
+	host := NewController(Ports{Route: func(request WorkflowRequest) error { got = request; return nil }})
 	host.Dispatch(Action{Kind: OpenBacklink, Backlink: Backlink{Path: "source.md", Offset: 12}})
 	if got.Kind != NavigateBacklink || got.Backlink.Path != "source.md" || got.Backlink.Offset != 12 {
 		t.Fatalf("backlink route = %+v", got)
@@ -545,7 +545,7 @@ func TestMetadataRowHitAreaGrowsPastTheRow(t *testing.T) {
 // TestNoMetadataDrawsNoRow: a note with no type, backlinks or summary has no
 // row, so the page rises to its inset rather than reserving an empty line.
 func TestNoMetadataDrawsNoRow(t *testing.T) {
-	host := NewHost(Ports{
+	host := NewController(Ports{
 		Project: func(map[string]FieldPreference) Projection {
 			return Projection{Markdown: true}
 		},

@@ -18,7 +18,7 @@ func TestEditorHeaderPropertiesAvailability(t *testing.T) {
 		{name: "unsupported document", markdown: false, want: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			panel := propertypanel.NewHost(propertypanel.Ports{
+			panel := propertypanel.NewController(propertypanel.Ports{
 				Project: func(map[string]propertypanel.FieldPreference) propertypanel.Projection {
 					return propertypanel.Projection{Markdown: test.markdown}
 				},
