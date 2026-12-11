@@ -395,6 +395,14 @@ P3c 事实记录（3c-6，2026-12-09，未提交）：
 - [ ] docs/architecture.md 重写对齐新结构
 - [ ] 验收：脚本 0 失败
 
+### P7 API 契约收尾（2026-12-11）
+- [x] `vault.Lookup(path) (Document, LookupStatus)`：`LookupReady/NotReady/Missing`；`Document` 保留兼容包装（`7c37ec51`）。
+- [x] `search.DocID` + `DocumentIDForPath`，`Hit.ID`；`Doc/Hit.Revision` 仍 string（`e1293233`）。
+- [x] `exporter.Request{Source,Path,...}`，`Format.Extension() (string,bool)`（`8c5943cf`）。
+- [x] `fields.Match` 去掉 `metadata.Clone()`（`90baf8f0`）。
+- [ ] `Doc/Hit.Revision` 改 `document.Revision`（需后端/ manifest 转换）。
+- [ ] platform 三条重边外移、RuntimeOptions、typed errors、其余签名收口。
+
 ## 长轨（P6 之后，独立渐进，不阻塞重组）
 - **编辑器收敛（决策 19）**：按块推进——选区 → 命令注册表 → 表格 → vim——每收敛一块，UI 删一块对应实现，测试绿了才合；终态 UI 侧只剩视口/块视图/输入翻译/手势/反馈，5 套选区→1、6 条命令→1、12 个 revision 计数器→引擎唯一修订号
 - **table 块级模型 spike（决策 19 增补）**：`table.Model`（rows/cells/alignments）+ 源码 span 双向映射；交互只改 model，提交只重写该 table 区间。验收：真实 vault 中未编辑 table 往返 0 字节变化；编辑一个 cell 只变该 cell（及必要的结构分隔符）字节；cell 坐标↔源码偏移 property test；按键路径不做全文扫描（1MB 文档仍走 `TestTypingFrameBudget`）；table 现有 7 状态选择测试全绿；记录 model 替代掉的 UI 状态/分支数量。通过后再评估 callout/math/code fence 是否同样需要局部 model。
