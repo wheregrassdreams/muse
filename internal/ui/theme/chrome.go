@@ -3,6 +3,7 @@ package theme
 import (
 	"runtime"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -118,7 +119,7 @@ const (
 // the text's own weight, because the hover field alone left the mark dim: the
 // pointer lit a patch rather than the control. lit is 0..1; callers may pass
 // an animated fraction, and values outside the range clamp.
-func ControlInk(dark bool, lit float32) ui.Color {
+func ControlInk(dark bool, lit float32) style.Color {
 	base := SidebarText(dark)
 	return base.Alpha(0.80).Mix(base, lit)
 }
@@ -162,42 +163,42 @@ const (
 // semantic colors instead of hard-coded hex values so light and dark mode
 // stay in step. The neutral greys deliberately avoid the warm/beige cast the
 // first pass picked up from the prototype's wallpaper.
-func Canvas(dark bool) ui.Color {
+func Canvas(dark bool) style.Color {
 	if dark {
 		// The window's base reads as a dark room, not a black one. Only the base
 		// lifts: the paper above it is already a layer of its own, and brightening
 		// that would wash the page the content sits on.
-		return ui.Hex("#1e1e1e")
+		return style.Hex("#1e1e1e")
 	}
-	return ui.Hex("#e5e5e5")
+	return style.Hex("#e5e5e5")
 }
 
 // Chrome is the separate tab-strip surface used above a flush editor. It is
 // deliberately distinct from Canvas so the strip reads as a bar, not as the
 // window's base background left exposed.
-func Chrome(dark bool) ui.Color {
+func Chrome(dark bool) style.Color {
 	if dark {
-		return ui.Hex("#141414")
+		return style.Hex("#141414")
 	}
-	return ui.Hex("#d9d9d9")
+	return style.Hex("#d9d9d9")
 }
 
-func Paper(dark bool) ui.Color {
+func Paper(dark bool) style.Color {
 	if dark {
-		return ui.Hex("#202020")
+		return style.Hex("#202020")
 	}
-	return ui.Hex("#fbfbfb")
+	return style.Hex("#fbfbfb")
 }
 
 // Slot is the recessed surface a block sits in when it holds something other
 // than running text: a picture's container. Light sinks a step below Paper; in
 // dark the same step would read as a hole, so the surface lifts above it
 // instead and the block still reads as set into the page.
-func Slot(dark bool) ui.Color {
+func Slot(dark bool) style.Color {
 	if dark {
-		return ui.Hex("#262626")
+		return style.Hex("#262626")
 	}
-	return ui.Hex("#f1f1ef")
+	return style.Hex("#f1f1ef")
 }
 
 // The drop-zone overlay's material: what a drag target wears while a drag is
@@ -227,13 +228,13 @@ const (
 // also the LIFT step of the page card's shadow ladder: the depth a page card
 // earns when the pointer raises it (DressPageCard, LiftScale).
 func DressCard(el ui.Element, dark bool) ui.Element {
-	el = el.Background(Paper(dark)).Border(CardBorderWidth, CardBorder(dark))
+	el = el.Style(style.Background(Paper(dark)), style.BorderWidth(CardBorderWidth), style.BorderColor(CardBorder(dark)))
 	if dark {
-		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24)).
-			Shadow(0, 8, 20, -8, ui.RGBA(0, 0, 0, 0.42))
+		return el.Style(style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, 0.24)},
+			style.BoxShadow{Y: 8, Blur: 20, Spread: -8, Color: style.RGBA(0, 0, 0, 0.42)}))
 	}
-	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).
-		Shadow(0, 8, 20, -6, ui.RGBA(0, 0, 0, 0.11))
+	return el.Style(style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, 0.05)},
+		style.BoxShadow{Y: 8, Blur: 20, Spread: -6, Color: style.RGBA(0, 0, 0, 0.11)}))
 }
 
 // DressPageCard is the resting step of the page card's shadow ladder: the
@@ -242,11 +243,11 @@ func DressCard(el ui.Element, dark bool) ui.Element {
 // card wears this at rest and earns DressCard's stack when the pointer lifts
 // it, so the depth it gains on hover is a step up, not one it already had.
 func DressPageCard(el ui.Element, dark bool) ui.Element {
-	el = el.Background(Paper(dark)).Border(CardBorderWidth, CardBorder(dark))
+	el = el.Style(style.Background(Paper(dark)), style.BorderWidth(CardBorderWidth), style.BorderColor(CardBorder(dark)))
 	if dark {
-		return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.24))
+		return el.Style(style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, 0.24)}))
 	}
-	return el.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05))
+	return el.Style(style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, 0.05)}))
 }
 
 // The card pose tokens: what lift and press mean, so a raised card reads the
@@ -275,46 +276,46 @@ const CardBorderWidth float32 = 1
 // CardBorder is the outline of a floating card. It is quieter than PaperBorder:
 // a card sits on a shadow, and a strong hairline draws the box the shadow is
 // there to soften.
-func CardBorder(dark bool) ui.Color {
+func CardBorder(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.05)
+		return style.RGBA(255, 255, 255, 0.05)
 	}
-	return ui.RGBA(0, 0, 0, 0.05)
+	return style.RGBA(0, 0, 0, 0.05)
 }
 
-func PaperBorder(dark bool) ui.Color {
+func PaperBorder(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.09)
+		return style.RGBA(255, 255, 255, 0.09)
 	}
-	return ui.RGBA(0, 0, 0, 0.07)
+	return style.RGBA(0, 0, 0, 0.07)
 }
 
 // SidebarSelected is the tint of a selected surface: a tab's pill, a chip, the
 // tree row being renamed. It is the raw tint; a row that is merely selected
 // fades it (RowSelected), because at full strength the row reads as a block of
 // its own beside the hover wash.
-func SidebarSelected(dark bool) ui.Color {
+func SidebarSelected(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.10)
+		return style.RGBA(255, 255, 255, 0.10)
 	}
-	return ui.RGBA(0, 0, 0, 0.075)
+	return style.RGBA(0, 0, 0, 0.075)
 }
 
 // RowSelected is the fill behind a selected row, in every list: the sidebar's
 // tree, quick open, the command palette, the backlinks and the search results.
 // One token, so "selected" is the same shade wherever a reader meets a list;
 // a list that painted a colour of its own made selection a fourth semantic.
-func RowSelected(dark bool) ui.Color {
+func RowSelected(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.042)
+		return style.RGBA(255, 255, 255, 0.042)
 	}
-	return ui.RGBA(0, 0, 0, 0.032)
+	return style.RGBA(0, 0, 0, 0.032)
 }
 
 // RowHover is the hover wash of a row: the surface's own hover fill, faded so
 // hover stays quieter than RowSelected. A tab or a button takes that fill
 // whole; a row is a tint, not a control.
-func RowHover(hover ui.Color) ui.Color {
+func RowHover(hover style.Color) style.Color {
 	return hover.Alpha(rowHoverFade)
 }
 
@@ -336,67 +337,67 @@ const (
 // let it fall to SidebarIconQuiet because the chosen tab is a sheet of paper; a
 // glass pane marks itself with its edge, so the rest of the strip has to stay
 // readable and the glyph keeps the title company.
-func TabIconQuiet(dark bool) ui.Color {
+func TabIconQuiet(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.60)
+		return style.RGBA(255, 255, 255, 0.60)
 	}
-	return ui.RGBA(0, 0, 0, 0.66)
+	return style.RGBA(0, 0, 0, 0.66)
 }
 
 // SidebarActionIcon is the ink of the sidebar's own actions — search, new
 // note. They are a step above a list row's icon: the row's mark labels an item,
 // an action is something the reader can do, and the two drawing at one weight
 // made the header read as two more rows.
-func SidebarActionIcon(dark bool) ui.Color {
+func SidebarActionIcon(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.60)
+		return style.RGBA(255, 255, 255, 0.60)
 	}
-	return ui.RGBA(0, 0, 0, 0.66)
+	return style.RGBA(0, 0, 0, 0.66)
 }
 
 // SidebarIconActive is the icon of the row the list is on. It steps up from
 // SidebarIcon but stays under the label: an icon that matches the text turns
 // the glyph into a second headline instead of the row's mark.
-func SidebarIconActive(dark bool) ui.Color {
+func SidebarIconActive(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.74)
+		return style.RGBA(255, 255, 255, 0.74)
 	}
-	return ui.RGBA(0, 0, 0, 0.76)
+	return style.RGBA(0, 0, 0, 0.76)
 }
 
-func SidebarIcon(dark bool) ui.Color {
+func SidebarIcon(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.54)
+		return style.RGBA(255, 255, 255, 0.54)
 	}
-	return ui.RGBA(0, 0, 0, 0.62)
+	return style.RGBA(0, 0, 0, 0.62)
 }
 
 // SidebarIconQuiet is the ink of secondary glyphs a reader still needs: a
 // folder's disclosure chevron and count, and the footer's quiet controls.
 // These values are measured to keep 4.5:1 against Canvas in each appearance.
 // Do not chain another Alpha onto them: that is what took the count to 4.4:1.
-func SidebarIconQuiet(dark bool) ui.Color {
+func SidebarIconQuiet(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.52)
+		return style.RGBA(255, 255, 255, 0.52)
 	}
-	return ui.RGBA(0, 0, 0, 0.58)
+	return style.RGBA(0, 0, 0, 0.58)
 }
 
 // SidebarTextQuiet is a row's label when it is not the current one. It is a
 // step below SidebarText and still clears the text floor: a list reads by which
 // row is lit, not by every row shouting the same.
-func SidebarTextQuiet(dark bool) ui.Color {
+func SidebarTextQuiet(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.80)
+		return style.RGBA(255, 255, 255, 0.80)
 	}
-	return ui.RGBA(0, 0, 0, 0.74)
+	return style.RGBA(0, 0, 0, 0.74)
 }
 
-func SidebarText(dark bool) ui.Color {
+func SidebarText(dark bool) style.Color {
 	if dark {
-		return ui.Hex("#ffffff")
+		return style.Hex("#ffffff")
 	}
-	return ui.Hex("#0f0f0f")
+	return style.Hex("#0f0f0f")
 }
 
 // TextMuted is the muted body ink: a path, a count, a hint. It is text, so it
@@ -404,26 +405,26 @@ func SidebarText(dark bool) ui.Color {
 // glyph — icons have their own ladder (SidebarIcon / SidebarIconQuiet), which
 // is why the footer's settings mark moved off it. In dark it stays a rank under
 // the primary icon; #a9a9a9 was brighter than that icon, a second primary.
-func TextMuted(dark bool) ui.Color {
+func TextMuted(dark bool) style.Color {
 	if dark {
-		return ui.Hex("#9c9c9c")
+		return style.Hex("#9c9c9c")
 	}
-	return ui.Hex("#65656f")
+	return style.Hex("#65656f")
 }
 
 // SectionLabel is the ink of a small label. It is text, so it clears 4.5:1 on the
 // band it labels: 42% black was 2.9:1 and unreadable at 10.5 DIP, and 56% is
 // 4.6:1 while staying a rank under the quiet icon ink.
-func SectionLabel(dark bool) ui.Color {
+func SectionLabel(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.50)
+		return style.RGBA(255, 255, 255, 0.50)
 	}
-	return ui.RGBA(0, 0, 0, 0.56)
+	return style.RGBA(0, 0, 0, 0.56)
 }
 
-func Divider(dark bool) ui.Color {
+func Divider(dark bool) style.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.09)
+		return style.RGBA(255, 255, 255, 0.09)
 	}
-	return ui.RGBA(0, 0, 0, 0.09)
+	return style.RGBA(0, 0, 0, 0.09)
 }

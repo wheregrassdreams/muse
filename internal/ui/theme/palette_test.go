@@ -3,6 +3,7 @@ package theme
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -10,7 +11,7 @@ func TestPresetCatalogAndFallback(t *testing.T) {
 	if len(Presets) != 7 {
 		t.Fatalf("got %d presets, want 7", len(Presets))
 	}
-	if Presets[0].ID != "red" || Presets[0].Color != ui.Hex("#dc4b50") {
+	if Presets[0].ID != "red" || Presets[0].Color != style.Hex("#dc4b50") {
 		t.Fatalf("red default = %#v", Presets[0])
 	}
 	wantNames := []string{"红色", "橙色", "黄色", "绿色", "蓝色", "紫色", "粉色"}
@@ -41,8 +42,8 @@ func TestPresetCatalogAndFallback(t *testing.T) {
 }
 
 func TestPaletteContrastAcrossPresetsAndThemes(t *testing.T) {
-	white := ui.Hex("#ffffff")
-	darkSurface := ui.Hex("#202020")
+	white := style.Hex("#ffffff")
+	darkSurface := style.Hex("#202020")
 	for _, preset := range Presets {
 		for _, dark := range []bool{false, true} {
 			p := From(preset.Color, dark)
@@ -89,14 +90,14 @@ func TestPaletteUsesAccentHueAndThemeTuning(t *testing.T) {
 	if light.Selection.A == dark.Selection.A || light.Soft.A == dark.Soft.A {
 		t.Fatal("soft surfaces should use theme-specific alpha")
 	}
-	if got := From(ui.Color{}, false).Accent; got != light.Accent {
+	if got := From(style.Color{}, false).Accent; got != light.Accent {
 		t.Errorf("zero accent fallback = %#v, want red-derived %#v", got, light.Accent)
 	}
 }
 
 func TestLinkRestAndHoverBracketTheReadableBand(t *testing.T) {
-	white := ui.Hex("#ffffff")
-	darkSurface := ui.Hex("#202020")
+	white := style.Hex("#ffffff")
+	darkSurface := style.Hex("#202020")
 	for _, preset := range Presets {
 		for _, dark := range []bool{false, true} {
 			p := From(preset.Color, dark)

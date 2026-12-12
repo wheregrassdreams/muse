@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,7 +21,7 @@ func TestInkFloors(t *testing.T) {
 			// Text: the eyebrow names a group and the quiet ink names a count.
 			for _, ground := range []struct {
 				name string
-				bg   ui.Color
+				bg   style.Color
 			}{{"canvas", canvas}, {"paper", paper}} {
 				if got := contrast(composite(SectionLabel(dark), ground.bg), ground.bg); got < 4.5 {
 					t.Errorf("eyebrow on %s = %.2f:1, want at least 4.5:1", ground.name, got)
@@ -35,7 +36,7 @@ func TestInkFloors(t *testing.T) {
 			marker := MarkdownColors(dark).Marker
 			for _, ground := range []struct {
 				name string
-				bg   ui.Color
+				bg   style.Color
 			}{{"paper", paper}, {"slot", slot}} {
 				if got := contrast(uiColor(marker), ground.bg); got < 3 {
 					t.Errorf("marker on %s = %.2f:1, want at least 3:1", ground.name, got)
@@ -57,14 +58,14 @@ func TestInkFloors(t *testing.T) {
 }
 
 // composite lays an alpha colour over an opaque one, as the surfaces do.
-func composite(fg, bg ui.Color) ui.Color {
+func composite(fg, bg style.Color) style.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return style.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func uiColor(c color.RGBA) ui.Color {
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+func uiColor(c color.RGBA) style.Color {
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
