@@ -68,13 +68,10 @@ func Draw(req Request) ui.Element {
 	if radius <= 0 {
 		radius = Radius(size)
 	}
-	// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	slot := ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center))
 	if req.Bitmap == nil {
 		slot.Children(func() {
 			if req.Fallback != nil {
-				// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .TextColor(req.Tint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(req.Fallback).Style(s.Width(size), s.Height(size), s.TextColor(req.Tint))
 			}
 		})
@@ -83,18 +80,14 @@ func Draw(req Request) ui.Element {
 	// The bitmap is already square and cover-cropped, so the slot only rounds
 	// its corners. ClipInset, not Clip, because the radius is the point: a
 	// square picture in a rounded row would otherwise wear four hard corners.
-	// TODO(mygo 1.0): ClipInset is an attribute now: s.ClipInset(s.Inset{Top, Right, Bottom, Left})
-	slot = slot.ClipInset(0, 0, 0, 0, radius)
+	slot = slot.Style(s.ClipInset(s.Inset{Radius: radius}))
 	slot.Children(func() {
-		// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Image(req.Bitmap).Style(s.Width(size), s.Height(size))
 		if req.Edge != (s.Color{}) {
 			// Half a DIP: at 2x it is one device pixel, enough to say where a
 			// picture ends without eating the 14 DIP slot. It is a child after
 			// the picture, not the slot's own border: the image fills the slot
 			// and would cover a border painted underneath it.
-			// TODO(mygo 1.0): .Radius(radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(req.Edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.BorderWidth(0.5), s.BorderColor(req.Edge)).IgnoreInput(true)
 		}
 	})

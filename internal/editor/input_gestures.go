@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	"github.com/wheregrassdreams/tarn/internal/editor/ime"
+	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	"sort"
 	"strings"
 )
@@ -177,11 +178,10 @@ type blockInput struct {
 	started bool
 }
 
-// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 type blockVisualRow struct {
 	leaf    *leaf
 	view    *leafView
-	line    ui.TextLine
+	line    textlayout.TextLine
 	y       float32
 	emptyAt int
 }

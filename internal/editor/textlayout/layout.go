@@ -7,12 +7,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
-// Layout retains the original native layout for logical grapheme boundaries,
+// Layout retains the native layout for logical grapheme boundaries,
 // and optionally composes native layouts of contiguous slices of that text.
 // Segment indices are global UTF-16 offsets; no synthetic text is inserted.
 type Layout struct {
-	*ui.TextLayout
+	native        *native
 	segments      []segment
 	width, height float32
 	tracking      []trackingGap
@@ -26,25 +25,25 @@ type segment struct {
 
 func (l *Layout) Size() (float32, float32) {
 	if len(l.segments) == 0 {
-		w, h := l.TextLayout.Size()
+		w, h := l.native.Size()
 		return w + l.trackingShift(1<<30), h
 	}
 	return l.width, l.height
 }
 
-// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
-func (l *Layout) Lines() []ui.TextLine {
+// Lines returns the lines of the layout, from the top.
+func (l *Layout) Lines() []TextLine {
 	if len(l.segments) == 0 {
 		if len(l.tracking) == 0 {
-			return l.TextLayout.Lines()
+			return append([]TextLine(nil), l.native.lines...)
 		}
-		lines := append([]ui.TextLine(nil), l.TextLayout.Lines()...)
+		lines := append([]TextLine(nil), l.native.lines...)
 		for i := range lines {
 			lines[i].Rect.W += l.trackingShift(lines[i].End)
 		}
 		return lines
 	}
-	var out []ui.TextLine
+	var out []TextLine
 	for _, s := range l.segments {
 		for _, line := range s.layout.Lines() {
 			line.Start += s.start
@@ -57,19 +56,20 @@ func (l *Layout) Lines() []ui.TextLine {
 	return out
 }
 
-// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
-func (l *Layout) Objects() []ui.TextObject {
+// Objects returns the inline objects of the layout, in the order of the
+// text, where a rich text editor draws its attachments.
+func (l *Layout) Objects() []TextObject {
 	if len(l.segments) == 0 {
 		if len(l.tracking) == 0 {
-			return l.TextLayout.Objects()
+			return append([]TextObject(nil), l.native.objects...)
 		}
-		objects := append([]ui.TextObject(nil), l.TextLayout.Objects()...)
+		objects := append([]TextObject(nil), l.native.objects...)
 		for i := range objects {
 			objects[i].Rect.X += l.trackingShift(objects[i].Index)
 		}
 		return objects
 	}
-	var out []ui.TextObject
+	var out []TextObject
 	for _, s := range l.segments {
 		for _, object := range s.layout.Objects() {
 			object.Index += s.start
@@ -105,15 +105,12 @@ func (l *Layout) segmentAt(p ui.TextCaretPosition) int {
 }
 
 func (l *Layout) Caret(index int) ui.Rect {
-	if len(l.segments) == 0 {
-		return l.CaretAt(ui.TextCaretPosition{Index: index, Affinity: ui.TextDownstream})
-	}
 	return l.CaretAt(ui.TextCaretPosition{Index: index, Affinity: ui.TextDownstream})
 }
 
 func (l *Layout) CaretAt(p ui.TextCaretPosition) ui.Rect {
 	if len(l.segments) == 0 {
-		r := l.TextLayout.CaretAt(p)
+		r := l.native.caretAt(p)
 		r.X += l.trackingShift(p.Index)
 		return r
 	}
@@ -128,7 +125,7 @@ func (l *Layout) CaretAt(p ui.TextCaretPosition) ui.Rect {
 func (l *Layout) PositionAt(point ui.Point) ui.TextCaretPosition {
 	if len(l.segments) == 0 {
 		point.X = l.untrackX(point.X)
-		return l.TextLayout.PositionAt(point)
+		return l.native.positionAt(point)
 	}
 	i := len(l.segments) - 1
 	for j, s := range l.segments {
@@ -154,9 +151,13 @@ func (l *Layout) PositionAt(point ui.Point) ui.TextCaretPosition {
 
 func (l *Layout) IndexAt(point ui.Point) int { return l.PositionAt(point).Index }
 
+func (l *Layout) PreviousBoundary(index int) int { return l.native.previous(index) }
+
+func (l *Layout) NextBoundary(index int) int { return l.native.next(index) }
+
 func (l *Layout) SelectionRects(ranges ...ui.TextInputRange) []ui.Rect {
 	if len(l.segments) == 0 {
-		rects := l.TextLayout.SelectionRects(ranges...)
+		rects := l.native.selectionRects(ranges...)
 		for i := range rects {
 			left, right := l.trackX(rects[i].X), l.trackX(rects[i].X+rects[i].W)
 			rects[i].X, rects[i].W = left, right-left
@@ -184,7 +185,7 @@ func (l *Layout) SelectionRects(ranges ...ui.TextInputRange) []ui.Rect {
 
 func (l *Layout) MoveCaret(p ui.TextCaretPosition, direction int) ui.TextCaretPosition {
 	if len(l.segments) == 0 {
-		return l.TextLayout.MoveCaret(p, direction)
+		return l.native.moveCaret(p, direction)
 	}
 	if direction == 0 {
 		return p
@@ -237,7 +238,7 @@ func (l *Layout) MoveCaret(p ui.TextCaretPosition, direction int) ui.TextCaretPo
 
 func (l *Layout) SelectionRanges(anchor, caret ui.TextCaretPosition) []ui.TextInputRange {
 	if len(l.segments) == 0 {
-		return l.TextLayout.SelectionRanges(anchor, caret)
+		return l.native.selectionRanges(anchor, caret)
 	}
 	lines := l.Lines()
 	if len(lines) == 0 {

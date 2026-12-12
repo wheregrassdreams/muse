@@ -18,7 +18,7 @@ func TestSmartParagraphRetainsSourceAndNativeGeometry(t *testing.T) {
 	} {
 		spans := []ui.Span{{Text: text}}
 		shape := ui.TextShape{Width: 320}
-		font := ui.Font{Size: 16, LineHeight: 1.75}
+		font := Font{Size: 16, LineHeight: 1.75}
 		l := Shape(spans, font, shape, true)
 		if len(l.segments) < 2 {
 			t.Fatalf("smart path not used: %q", text[:25])
@@ -30,8 +30,7 @@ func TestSmartParagraphRetainsSourceAndNativeGeometry(t *testing.T) {
 				t.Fatalf("source gap: %+v after %d", seg, end)
 			}
 			end = seg.end
-			// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-			natural := ui.ShapeRichTextWith(sliceSpans(spans, seg.start, seg.end, nil), font, ui.TextShape{})
+			natural := shapeNative(sliceSpans(spans, seg.start, seg.end, nil), font, ui.TextShape{})
 			w, _ := seg.layout.Size()
 			nw, _ := natural.Size()
 			if w > nw+0.1 {
@@ -59,7 +58,7 @@ func TestSmartParagraphRetainsSourceAndNativeGeometry(t *testing.T) {
 
 func TestTypographyCacheBoundAndInvalidation(t *testing.T) {
 	var cache Cache
-	font, shape := ui.Font{Size: 16}, ui.TextShape{Width: 320}
+	font, shape := Font{Size: 16}, ui.TextShape{Width: 320}
 	spans := []ui.Span{{Text: strings.Repeat("A native paragraph with adjustable spacing. ", 6)}}
 	first := cache.Shape(spans, font, shape)
 	if next := cache.Shape(spans, font, shape); first != next {
@@ -69,7 +68,7 @@ func TestTypographyCacheBoundAndInvalidation(t *testing.T) {
 	if next := cache.Shape(spans, font, shape); first == next {
 		t.Fatal("width did not invalidate")
 	}
-	spans[0].Underline = true
+	spans[0].Style = s.Underline(true)
 	if next := cache.Shape(spans, font, ui.TextShape{Width: 320}); first == next {
 		t.Fatal("style did not invalidate")
 	}
@@ -89,22 +88,22 @@ func TestTypographyCacheBoundAndInvalidation(t *testing.T) {
 func BenchmarkCachedSmartParagraph(b *testing.B) {
 	var cache Cache
 	spans := []ui.Span{{Text: strings.Repeat("中文正文 mixed with links and ordinary prose should remain responsive. ", 12)}}
-	cache.Shape(spans, ui.Font{Size: 16}, ui.TextShape{Width: 640})
+	cache.Shape(spans, Font{Size: 16}, ui.TextShape{Width: 640})
 	b.ResetTimer()
 	for b.Loop() {
-		cache.Shape(spans, ui.Font{Size: 16}, ui.TextShape{Width: 640})
+		cache.Shape(spans, Font{Size: 16}, ui.TextShape{Width: 640})
 	}
 }
 
 func TestSmartTypographyFallbackAndOptOut(t *testing.T) {
 	for _, text := range []string{"one short line", "مرحبا بالعالم " + strings.Repeat("word ", 100), strings.Repeat("long ", 1200)} {
-		l := Shape([]ui.Span{{Text: text}}, ui.Font{Size: 16}, ui.TextShape{Width: 200}, true)
+		l := Shape([]ui.Span{{Text: text}}, Font{Size: 16}, ui.TextShape{Width: 200}, true)
 		if len(l.segments) != 0 {
 			t.Fatal("unsafe paragraph did not use native fallback")
 		}
 	}
 	text := strings.Repeat("Native text remains untouched when the setting is off. ", 10)
-	l := Shape([]ui.Span{{Text: text}}, ui.Font{Size: 16}, ui.TextShape{Width: 300}, false)
+	l := Shape([]ui.Span{{Text: text}}, Font{Size: 16}, ui.TextShape{Width: 300}, false)
 	if len(l.segments) != 0 || len(l.Lines()) < 2 {
 		t.Fatal("off mode did not retain native wrapping")
 	}
@@ -116,14 +115,13 @@ func TestSmartTypographyBoundsBeforeBuildingRunes(t *testing.T) {
 		t.Fatalf("boundedRuneCount = (%d, %v), want (4097, false)", count, ok)
 	}
 
-	font, shape := ui.Font{Size: 16}, ui.TextShape{Width: 320}
-	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	native := ui.ShapeRichTextWith(spans, font, shape)
+	font, shape := Font{Size: 16}, ui.TextShape{Width: 320}
+	nat := shapeNative(spans, font, shape)
 	smart := Shape(spans, font, shape, true)
 	if len(smart.segments) != 0 {
 		t.Fatal("oversized paragraph used smart layout")
 	}
-	if got, want := smart.Lines(), native.Lines(); len(got) != len(want) {
+	if got, want := smart.Lines(), nat.Lines(); len(got) != len(want) {
 		t.Fatalf("native fallback line count = %d, want %d", len(got), len(want))
 	}
 
@@ -136,7 +134,7 @@ func TestSmartTypographyBoundsBeforeBuildingRunes(t *testing.T) {
 
 func TestExplicitNewlineGeometryAndSelection(t *testing.T) {
 	const text = "first line\nsecond line"
-	l := Shape([]ui.Span{{Text: text}}, ui.Font{Size: 16}, ui.TextShape{Width: 300}, true)
+	l := Shape([]ui.Span{{Text: text}}, Font{Size: 16}, ui.TextShape{Width: 300}, true)
 	if len(l.Lines()) != 2 {
 		t.Fatal("source newline not preserved")
 	}
@@ -154,7 +152,7 @@ func TestExplicitNewlineGeometryAndSelection(t *testing.T) {
 
 func TestSmartTypographyObjectsAndStyles(t *testing.T) {
 	spans := []ui.Span{{Text: strings.Repeat("Text and ", 15)}, {Text: "\ufffc", ObjectWidth: 44, ObjectHeight: 23}, {Text: strings.Repeat(" linked words ", 15), Style: s.Of(s.TextColor(s.Hex("#526b82")), s.Underline(true))}}
-	l := Shape(spans, ui.Font{Size: 16}, ui.TextShape{Width: 300}, true)
+	l := Shape(spans, Font{Size: 16}, ui.TextShape{Width: 300}, true)
 	if len(l.segments) < 2 || len(l.Objects()) != 1 {
 		t.Fatal("inline object lost in smart layout")
 	}
@@ -172,7 +170,7 @@ func TestSmartTypographyObjectsAndStyles(t *testing.T) {
 func TestPunctuationAwareCJKSpacingAndSourceGeometry(t *testing.T) {
 	text := strings.Repeat("（圆括号），【方括号】、 「引号」 mixed English, words. ", 8)
 	spans := []ui.Span{{Text: text}}
-	font := ui.Font{Family: "sans-serif", Size: 16}
+	font := Font{Family: "sans-serif", Size: 16}
 	shape := ui.TextShape{Width: 250}
 	l := Shape(spans, font, shape, true)
 	if len(l.segments) < 2 {
@@ -219,8 +217,7 @@ func TestPunctuationAwareCJKSpacingAndSourceGeometry(t *testing.T) {
 	for i, r := range runes {
 		units[i+1] = units[i] + utf16.RuneLen(r)
 	}
-	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	measure := ui.ShapeText(string(runes), font, 0)
+	measure := shapeNative([]ui.Span{{Text: string(runes)}}, font, ui.TextShape{})
 	tokens := paragraphTokens(runes, units, []ui.Span{{Text: string(runes)}}, measure, font.Size)
 	for _, token := range tokens {
 		if token.end > 0 && punctuationAdjacent(runes, token.end-1) && token.trim == token.end && token.stretch > font.Size*0.025+0.01 {
@@ -262,9 +259,8 @@ func TestRaggedLineDropsPositiveGlueAndPunctuationSpacesStayNatural(t *testing.T
 		t.Fatalf("author space beside punctuation became stretch glue: gaps=%v capacity=%v", gaps, capacity)
 	}
 
-	font := ui.Font{Family: "sans-serif", Size: 16}
-	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	measure := ui.ShapeText("（汉）", font, 0)
+	font := Font{Family: "sans-serif", Size: 16}
+	measure := shapeNative([]ui.Span{{Text: "（汉）"}}, font, ui.TextShape{})
 	code := []ui.Span{{Text: "（汉）", Style: s.Font("monospace")}}
 	codeUnits := []int{0, 1, 2, 3}
 	compressed := make(map[int]float32)
@@ -277,17 +273,17 @@ func TestRaggedLineDropsPositiveGlueAndPunctuationSpacesStayNatural(t *testing.T
 func BenchmarkSmartParagraph(b *testing.B) {
 	spans := []ui.Span{{Text: strings.Repeat("中文正文 mixed with links and ordinary prose should remain responsive. ", 12)}}
 	for b.Loop() {
-		Shape(spans, ui.Font{Size: 16}, ui.TextShape{Width: 640}, true)
+		Shape(spans, Font{Size: 16}, ui.TextShape{Width: 640}, true)
 	}
 }
 
 func TestFullwidthPunctuationPairsCompressOnShortAndFinalLines(t *testing.T) {
-	font := ui.Font{Family: "sans-serif", Size: 20}
+	font := Font{Family: "sans-serif", Size: 20}
 	for _, text := range []string{"括号（圆括号）、【方括号】、「引号」，结束", "first line\n括号（圆括号）、【方括号】、「引号」，结束"} {
 		spans := []ui.Span{{Text: text}}
-		native := Shape(spans, font, ui.TextShape{Width: 1000}, false)
+		nat := Shape(spans, font, ui.TextShape{Width: 1000}, false)
 		smart := Shape(spans, font, ui.TextShape{Width: 1000}, true)
-		nw, _ := native.Size()
+		nw, _ := nat.Size()
 		sw, _ := smart.Size()
 		if nw-sw < font.Size*.5 {
 			t.Fatalf("pair spacing still excessive: native=%v smart=%v", nw, sw)
@@ -300,7 +296,7 @@ func TestFullwidthPunctuationPairsCompressOnShortAndFinalLines(t *testing.T) {
 		}
 	}
 	for _, spans := range [][]ui.Span{
-		{{Text: "代码）、【原样", Font: "monospace"}},
+		{{Text: "代码）、【原样", Style: s.Font("monospace")}},
 		{{Text: "English, words. and (brackets)"}},
 	} {
 		a := Shape(spans, font, ui.TextShape{Width: 1000}, false)
@@ -315,7 +311,7 @@ func TestFullwidthPunctuationPairsCompressOnShortAndFinalLines(t *testing.T) {
 
 func TestPunctuationTrackingKeepsAuthoredSpaceAndCaretGeometry(t *testing.T) {
 	const text = "括号（圆括号）、 【方括号】、「引号」，后文"
-	font := ui.Font{Size: 20}
+	font := Font{Size: 20}
 	spans := []ui.Span{{Text: text}}
 	a := Shape(spans, font, ui.TextShape{Width: 1000}, false)
 	b := Shape(spans, font, ui.TextShape{Width: 1000}, true)

@@ -165,15 +165,29 @@ func OpenPage(page ui.Rect, radius float32) {
 		pageRoot = box
 		return
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
+	// The window size is a reader in v1: the box and its inset follow it as
+	// the window resizes, instead of freezing the size this build saw.
+	size := c.Size()
 	var box ui.Element
 	root.Children(func() {
-		// TODO(mygo 1.0): .Width(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): ClipInset is an attribute now: s.ClipInset(s.Inset{Top, Right, Bottom, Left})
 		box = ui.Box().Key(key).
-			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(w), s.Height(h), s.ZIndex(pageBase)).ClipInset(page.Y, w-(page.X+page.W), h-(page.Y+page.H), page.X, radius).
+			Style(
+				s.Position(s.Absolute),
+				s.Left(0), s.Top(0),
+				s.Width(func() float32 { return size.Get().Width }),
+				s.Height(func() float32 { return size.Get().Height }),
+				s.ZIndex(pageBase),
+				s.ClipInset(func() s.Inset {
+					sz := size.Get()
+					return s.Inset{
+						Top:    page.Y,
+						Right:  sz.Width - (page.X + page.W),
+						Bottom: sz.Height - (page.Y + page.H),
+						Left:   page.X,
+						Radius: radius,
+					}
+				}),
+			).
 			PassThrough(true)
 	})
 	if pageBoxes == nil {
@@ -197,12 +211,10 @@ func Build(l Layer, build func()) {
 	if c == nil || build == nil {
 		return
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if root == (ui.Element{}) {
 		ui.Overlay(build)
 		return
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pageRoot != (ui.Element{}) {
 		key := rungKey{page: pageKeyAt, layer: l}
 		if box, ok := pageRungs[key]; ok {
@@ -211,7 +223,6 @@ func Build(l Layer, build func()) {
 		}
 		var box ui.Element
 		pageRoot.Children(func() {
-			// TODO(mygo 1.0): .ZIndex(l.Overlay()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ZIndex(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			box = ui.Themed(c.Theme()).Key(l).
 				Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.Transparent), s.ZIndex(l.Overlay())).PassThrough(true)
 
@@ -232,7 +243,6 @@ func Build(l Layer, build func()) {
 	}
 	var box ui.Element
 	root.Children(func() {
-		// TODO(mygo 1.0): .ZIndex(l.Overlay()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ZIndex(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		box = ui.Themed(c.Theme()).Key(l).
 			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.Transparent), s.ZIndex(l.Overlay())).PassThrough(true)
 

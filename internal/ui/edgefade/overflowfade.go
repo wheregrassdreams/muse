@@ -13,8 +13,6 @@
 package edgefade
 
 import (
-	"time"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -66,7 +64,11 @@ func Cut(offset, max float32, overflows bool) (start, end bool) {
 	return start, end
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// Handle is the element a fade strip was built as. In v1 an element lasts as
+// long as it is mounted, so a host keeps it with Element.Ref rather than the
+// removed ui.Handle.
+type Handle = ui.Element
+
 // Fade is one opaque surface's overflow signal. The zero Reach and KeepOut
 // take the shared defaults; Tint must be the colour actually painted behind
 // the band, so the fade reads as that surface thinning rather than as a grey
@@ -86,7 +88,7 @@ type Fade struct {
 	ClipRadius float32
 	// Top, Bottom, Left and Right, when set, receive the strip each edge
 	// painted, so a host can measure or test what it drew.
-	Top, Bottom, Left, Right *ui.Handle
+	Top, Bottom, Left, Right *Handle
 }
 
 // Treatment is how a cut edge tells the reader that content continues. It is
@@ -200,15 +202,9 @@ func (e ScrollEdge) PaintBand(page ui.Rect) {
 	if width <= 0 || height <= 0 {
 		return
 	}
-	// TODO(mygo 1.0): .Left(page.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(page.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	band := ui.Box().Style(style.Position(style.Absolute), style.Left(page.X), style.Top(page.Y), style.Width(width), style.Height(height)).IgnoreInput(true)
 	if e.Radius > 0 {
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		band = band.Clip().Radius(e.Radius, e.Radius, 0, 0)
+		band = band.Style(style.Overflow(style.Clip), style.Radius(e.Radius, e.Radius, 0, 0))
 	}
 	band.Children(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -220,31 +216,41 @@ func (e ScrollEdge) PaintBand(page ui.Rect) {
 // opaque is the mask's "show all": a mask reads only its alpha.
 var opaque = style.RGB(0, 0, 0)
 
-// maskVertical fades the element's top and bottom edges. KeepOut keeps the
-// scrollbar's own band out of the mask by unioning it back in, since one
+// maskFor returns the layers ScrollEdge.Apply masks el with. KeepOut keeps the
+// scrollbar's own band out of a vertical mask by unioning it back in, since one
 // linear gradient cannot leave a column alone; that path costs a mask image,
 // so only a surface whose bar paints inside the element pays it.
-func maskVertical(el ui.Element, e ScrollEdge, reach float32, vp ui.Rect) ui.Element {
-	fade := ui.LinearGradient{Angle: 180, Stops: edgeStops(e.Edges.Top, e.Edges.Bottom, reach, vp.H)}
-	if e.KeepOut <= 0 || vp.W <= e.KeepOut {
-		// TODO(mygo 1.0): masks are el.Mask(ui.Mask{Image: ui.LinearGradient{…}}) in 1.0
-		return el.MaskLinearGradient(fade)
+func maskFor(e ScrollEdge, vp ui.Rect) []ui.Mask {
+	reach := e.Reach
+	if reach <= 0 {
+		reach = DefaultReach
 	}
-	// TODO(mygo 1.0): Masks is Mask in 1.0: el.Mask(layers…), a Mask's Image a ui.Gradient (ui.LinearGradient{…})
-	return el.Masks(
-		ui.Mask{Image: fade},
-		ui.Mask{Image: keepOutBand(vp.W, e.KeepOut)},
-	)
+	if e.Edges.Top || e.Edges.Bottom {
+		fade := ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: edgeStops(e.Edges.Top, e.Edges.Bottom, reach, vp.H)}}
+		if e.KeepOut <= 0 || vp.W <= e.KeepOut {
+			return []ui.Mask{fade}
+		}
+		// Addition is the union the old two mask layers described: the
+		// gradient shows where either it or the keep-out column shows.
+		return []ui.Mask{fade, {Image: keepOutBand(vp.W, e.KeepOut)}}
+	}
+	if e.Edges.Left || e.Edges.Right {
+		return []ui.Mask{{Image: ui.LinearGradient{Angle: 90, Stops: edgeStops(e.Edges.Left, e.Edges.Right, reach, vp.W)}}}
+	}
+	return nil
+}
+
+// maskVertical fades the element's top and bottom edges.
+func maskVertical(el ui.Element, e ScrollEdge, reach float32, vp ui.Rect) ui.Element {
+	e.Reach = reach
+	return el.Mask(maskFor(e, vp)...)
 }
 
 // maskHorizontal fades the element's left and right edges, for a strip that
 // scrolls sideways.
 func maskHorizontal(el ui.Element, e ScrollEdge, reach float32, vp ui.Rect) ui.Element {
-	// TODO(mygo 1.0): masks are el.Mask(ui.Mask{Image: ui.LinearGradient{…}}) in 1.0
-	return el.MaskLinearGradient(ui.LinearGradient{
-		Angle: 90,
-		Stops: edgeStops(e.Edges.Left, e.Edges.Right, reach, vp.W),
-	})
+	e.Reach = reach
+	return el.Mask(maskFor(e, vp)...)
 }
 
 // keepOutBand is solid over the viewport's right KeepOut DIPs and clear
@@ -348,55 +354,42 @@ const (
 // strip builds one edge's box. A filled strip spans the parent with a keep-out
 // inset on the side the scrollbar runs along; a measured strip is placed in
 // the viewport it fades.
-func strip(a axis, s side, r ui.Rect, fill bool, reach, keep float32) ui.Element {
-	el := ui.Box().Style(style.Position(style.Absolute)).IgnoreInput(true)
+func strip(a axis, side_ side, r ui.Rect, fill bool, reach, keep float32) ui.Element {
+	attrs := []style.Attr{style.Position(style.Absolute)}
 	if fill {
 		if a == axisVertical {
-			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			el = el.Left(0).Right(keep).Height(reach)
-			if s == sideEnd {
-				// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-				return el.Bottom(0)
+			attrs = append(attrs, style.Left(0), style.Right(keep), style.Height(reach))
+			if side_ == sideEnd {
+				attrs = append(attrs, style.Bottom(0))
+			} else {
+				attrs = append(attrs, style.Top(0))
 			}
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			return el.Top(0)
+		} else {
+			attrs = append(attrs, style.Top(0), style.Bottom(0), style.Width(reach))
+			if side_ == sideEnd {
+				attrs = append(attrs, style.Right(0))
+			} else {
+				attrs = append(attrs, style.Left(0))
+			}
 		}
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		el = el.Top(0).Bottom(0).Width(reach)
-		if s == sideEnd {
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			return el.Right(0)
-		}
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		return el.Left(0)
+		return ui.Box().Style(attrs...).IgnoreInput(true)
 	}
 	if a == axisVertical {
 		y := r.Y
-		if s == sideEnd {
+		if side_ == sideEnd {
 			y = r.Y + r.H - reach
 		}
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		return el.Left(r.X).Top(y).Width(max(r.W-keep, 0)).Height(reach)
+		attrs = append(attrs, style.Left(r.X), style.Top(y), style.Width(max(r.W-keep, 0)), style.Height(reach))
+		return ui.Box().Style(attrs...).IgnoreInput(true)
 	}
 	x := r.X
-	if s == sideEnd {
+	if side_ == sideEnd {
 		x = r.X + r.W - reach
 	}
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-	return el.Left(x).Top(r.Y).Width(reach).Height(r.H)
+	attrs = append(attrs, style.Left(x), style.Top(r.Y), style.Width(reach), style.Height(r.H))
+	return ui.Box().Style(attrs...).IgnoreInput(true)
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Attach returns el with the fades for its vertical scroll drawn over its own
 // box, after its rows and the scrollbar. It is the shortest path for a list
 // that already tracks its state; the tint must be the panel's own surface, so
@@ -406,7 +399,8 @@ func Attach(el ui.Element, state *ui.ScrollState, tint style.Color, reach float3
 		return el
 	}
 	return el.DrawOver(func(p *ui.Painter, bounds ui.Rect) {
-		top, bottom := Cut(state.Y, state.MaxY, state.MaxY > 0.5)
+		maxY := state.MaxY()
+		top, bottom := Cut(state.Y(), maxY, maxY > 0.5)
 		Paint(p, bounds, Fade{
 			Edges: Edges{Top: top, Bottom: bottom},
 			Reach: reach,
@@ -415,23 +409,42 @@ func Attach(el ui.Element, state *ui.ScrollState, tint style.Color, reach float3
 	})
 }
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // AttachEdge is Attach for a list that dissolves: the edges come from the
 // scroll state and the band is a mask on the list's own content, so whatever
-// the panel is made of shows through. The viewport is the box the container
-// committed last frame, and a frame is asked for while it is still zero.
+// the panel is made of shows through.
+//
+// v1 has no ScrollState.Bounds and no frame request from a view: the element's
+// own Size reader supplies the viewport once it has been laid out, and an
+// effect reapplies the mask as the size or the scroll offsets change. This
+// replaces the old "ask again in 16 ms while the viewport is zero" loop.
 func AttachEdge(el ui.Element, state *ui.ScrollState, edge ScrollEdge) ui.Element {
 	c := ui.Current()
 	if c == nil || state == nil {
 		return el
 	}
-	edge.Edges.Top, edge.Edges.Bottom = Cut(state.Y, state.MaxY, state.MaxY > 0.5)
-	viewport := state.Bounds()
-	if viewport.H <= 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(16 * time.Millisecond)
-	}
-	return edge.Apply(el, viewport)
+	var target ui.Element
+	el = el.Ref(&target)
+	size := el.Size()
+	ui.Effect(func() {
+		sz := size.Get()
+		if sz.Width <= 0 || sz.Height <= 0 {
+			return
+		}
+		e := edge
+		maxY := state.MaxY()
+		e.Edges.Top, e.Edges.Bottom = Cut(state.Y(), maxY, maxY > 0.5)
+		viewport := ui.Rect{W: sz.Width, H: sz.Height}
+		if e.Treatment == Dissolve {
+			// Mask even with no edges: that clears the layer once the
+			// content no longer overflows.
+			target.Mask(maskFor(e, viewport)...)
+			return
+		}
+		// Blur paints its strip over the element; Shadow is not built, as
+		// before.
+		target = e.Apply(target, viewport)
+	})
+	return el
 }
 
 // Paint draws the fades straight onto a painter pass, for a surface that owns
@@ -472,11 +485,9 @@ func Paint(p *ui.Painter, viewport ui.Rect, f Fade) {
 	}
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-func showEdge(el ui.Element, tint style.Color, edge Edge, bind *ui.Handle, clip ui.Rect, radius float32) {
+func showEdge(el ui.Element, tint style.Color, edge Edge, bind *Handle, clip ui.Rect, radius float32) {
 	if bind != nil {
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		el = el.Bind(bind)
+		el = el.Ref(bind)
 	}
 	el.Draw(func(p *ui.Painter, bounds ui.Rect) {
 		if clip.W > 0 && clip.H > 0 {

@@ -121,7 +121,6 @@ func TestOpenPageClipsEveryRung(t *testing.T) {
 	canvas := color.RGBA{210, 214, 220, 255}
 	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): .Background(s.RGB(canvas.R, canvas.G, canvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
 		Begin()
 		defer End()
@@ -155,7 +154,6 @@ func TestPageChromeIsSiblingAboveThePageEdge(t *testing.T) {
 	canvas := color.RGBA{210, 214, 220, 255}
 	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): .Background(s.RGB(canvas.R, canvas.G, canvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
 		Begin()
 		defer End()

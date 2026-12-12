@@ -38,7 +38,7 @@ func fastLaneCorpus() []string {
 // path would lay out differently: every accepted paragraph is compared line by
 // line and caret by caret with the path it replaced.
 func TestFastLaneMatchesSmartPath(t *testing.T) {
-	fonts := []ui.Font{
+	fonts := []Font{
 		{Family: "sans-serif", Size: 16, LineHeight: 1.7},
 		{Family: "serif", Size: 18, LineHeight: 1.5},
 	}
@@ -114,7 +114,7 @@ func TestFastLaneRejectsSplitSourceLines(t *testing.T) {
 	// A source line wider than the column needs a second native break; the
 	// smart path may balance it differently, so it must stay on the smart path.
 	text := strings.Repeat("one long source line that has to wrap inside itself because it is much wider than the column ", 2)
-	l := Shape([]ui.Span{{Text: text}}, ui.Font{Size: 16}, ui.TextShape{Width: 240}, true)
+	l := Shape([]ui.Span{{Text: text}}, Font{Size: 16}, ui.TextShape{Width: 240}, true)
 	if len(l.segments) == 0 {
 		t.Fatal("a source line that wraps did not use the smart path")
 	}
@@ -122,7 +122,7 @@ func TestFastLaneRejectsSplitSourceLines(t *testing.T) {
 
 func TestFastLaneCJKStaysSmart(t *testing.T) {
 	text := strings.Repeat("中文排版应当保留原始内容，智能选择断行位置，并使中英文 spacing 保持自然。", 3)
-	l := Shape([]ui.Span{{Text: text}}, ui.Font{Size: 16}, ui.TextShape{Width: 320}, true)
+	l := Shape([]ui.Span{{Text: text}}, Font{Size: 16}, ui.TextShape{Width: 320}, true)
 	if len(l.segments) == 0 {
 		t.Fatal("CJK text did not use the smart path")
 	}
@@ -133,7 +133,7 @@ func TestFastLaneCJKStaysSmart(t *testing.T) {
 // replaces. CPU time.
 func BenchmarkLatinParagraph(b *testing.B) {
 	text := "Paragraph 00000: A large Markdown document should keep layout work bounded while scrolling through many independent blocks. The quick brown fox jumps over the lazy dog."
-	font := ui.Font{Family: "sans-serif", Size: 16, LineHeight: 1.7}
+	font := Font{Family: "sans-serif", Size: 16, LineHeight: 1.7}
 	shape := ui.TextShape{Width: 820}
 	spans := []ui.Span{{Text: text}}
 	b.Run("fast", func(b *testing.B) {

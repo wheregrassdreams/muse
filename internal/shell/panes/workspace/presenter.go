@@ -62,18 +62,16 @@ func (p *presenter) renderNode(
 	renderPane func(hosting.HostID, hosting.PaneID),
 	dispatch func(Action),
 ) {
-	c := ui.Current()
 	if pane, ok := node.Leaf(); ok {
 		paneID := pane.ID
-		// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-		paneContext := c.Key(paneUIKey{tab: tabID, pane: paneID})
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		ui.Box(paneContext).Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0)).HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputPointerDown && dispatch != nil {
-				dispatch(Action{Kind: FocusPane, TabID: tabID, PaneID: paneID})
-			}
-			return false
-		}).Children(func() { renderPane(host, hosting.PaneID(paneID)) })
+		ui.Box().Key(paneUIKey{tab: tabID, pane: paneID}).
+			Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0)).
+			OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress && dispatch != nil {
+					dispatch(Action{Kind: FocusPane, TabID: tabID, PaneID: paneID})
+				}
+			}).
+			Children(func() { renderPane(host, hosting.PaneID(paneID)) })
 		return
 	}
 	if !node.IsSplit() {
@@ -81,28 +79,24 @@ func (p *presenter) renderNode(
 	}
 	split := node.Split
 	// The durable workspace model is authoritative. The toolkit mutates this
-	// frame-local value while dragging and the typed action writes it back.
-	percent := float32(split.Ratio * 100)
+	// view's signal while dragging and the typed action writes it back.
+	percent := ui.NewSignal(float32(split.Ratio * 100))
 	firstPath, nextPath := path+"/first", path+"/next"
 	first := func() { p.renderNode(tabID, firstPath, split.First, host, renderPane, dispatch) }
 	next := func() { p.renderNode(tabID, nextPath, split.Next, host, renderPane, dispatch) }
-	splitContext := c.Key(splitUIKey{tab: tabID, path: path})
-	var element ui.Element
+	var element *ui.SplitElement
 	if split.Axis == workspace.Vertical {
-		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep percent in a *ui.Signal and pass it
-		element = ui.SplitVerticalPercent(splitContext, &percent, first, next)
+		element = ui.SplitVerticalPercent(percent, first, next)
 	} else {
-		// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep percent in a *ui.Signal and pass it
-		element = ui.SplitPercent(splitContext, &percent, first, next)
+		element = ui.SplitPercent(percent, first, next)
 	}
-	// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-	element.Grow(1).MinWidth(0).MinHeight(0)
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if element.Changed() && dispatch != nil {
-		dispatch(Action{Kind: SplitRatioChanged, TabID: tabID, SplitPath: path, Ratio: float64(percent) / 100})
-	}
+	element.Key(splitUIKey{tab: tabID, path: path}).
+		Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).
+		OnChange(func() {
+			if dispatch != nil {
+				dispatch(Action{Kind: SplitRatioChanged, TabID: tabID, SplitPath: path, Ratio: float64(percent.Peek()) / 100})
+			}
+		})
 }
 
 type paneUIKey struct {

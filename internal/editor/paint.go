@@ -1234,13 +1234,12 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 				if v.layout != nil {
 					if d, ok := v.disp.srcToDisp(e.Caret() - u.lineStart); ok {
 						if sp, ok := blockCaretGlyph(v.disp, d, blockCaretTextColor(e.lk.caret).Alpha(caretAlpha)); ok {
-							// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-							glyph := ui.ShapeRichText([]ui.Span{sp}, v.font, 0)
+							glyph := textlayout.Shape([]ui.Span{sp}, v.font, ui.TextShape{}, false)
 							lines, glyphLines := v.layout.Lines(), glyph.Lines()
 							if len(lines) > 0 && len(glyphLines) > 0 {
 								ln := lines[lineOf(lines, d, e.upstream)]
 								y := oy + u.y + v.ty + ln.Baseline - glyphLines[0].Baseline
-								e.paintCaretOverlay(p, clip, render.Overlay{Kind: render.LayoutOverlay, Clip: box, ClipRadius: 0, Layout: &textlayout.Layout{TextLayout: glyph}, X: box.X, Y: y, Color: blockCaretTextColor(e.lk.caret).Alpha(caretAlpha)})
+								e.paintCaretOverlay(p, clip, render.Overlay{Kind: render.LayoutOverlay, Clip: box, ClipRadius: 0, Layout: glyph, X: box.X, Y: y, Color: blockCaretTextColor(e.lk.caret).Alpha(caretAlpha)})
 							}
 						}
 					}

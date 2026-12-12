@@ -87,18 +87,18 @@ func (f Frame) Row(spec Spec) ui.Element {
 	// No FillWidth here: a row in a column stretches to its parent already, and
 	// forcing the width would take away a band's ability to bleed past its
 	// padding with a negative margin (the sidebar's brand row does).
-	// TODO(mygo 1.0): .Height(f.Band) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Margin(spec.Top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(spec.Trailing) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(s.Height(f.Band), s.NoShrink(true), s.Margin(spec.Top, 0, 0, 0), s.Padding(0, spec.Trailing, 0, spec.Leading))
+	style := []s.Attr{
+		s.Height(f.Band), s.NoShrink(true),
+		s.Margin(spec.Top, 0, 0, 0),
+		s.Padding(0, spec.Trailing, 0, spec.Leading),
+	}
 	if spec.Center {
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-		row = row.AlignItems(s.Center)
+		style = append(style, s.Align(s.Center))
 	}
 	if spec.Background != (s.Color{}) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row = row.Background(spec.Background)
+		style = append(style, s.Background(spec.Background))
 	}
+	row := ui.Row().Style(style...)
 	if spec.Drag {
 		row = row.DragWindow()
 	}

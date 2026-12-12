@@ -16,8 +16,8 @@ type trackingGap struct {
 	leading            bool
 }
 
-// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
-func trackedLine(base *ui.TextLayout, gaps map[int]float32, spans []ui.Span) *Layout {
+// trackedLine wraps a native line with punctuation tracking gaps.
+func trackedLine(base *native, gaps map[int]float32, spans []ui.Span) *Layout {
 	leading := map[int]bool{}
 	at := 0
 	for _, sp := range spans {
@@ -28,7 +28,7 @@ func trackedLine(base *ui.TextLayout, gaps map[int]float32, spans []ui.Span) *La
 			at += utf16.RuneLen(r)
 		}
 	}
-	l := &Layout{TextLayout: base}
+	l := &Layout{native: base}
 	indices := make([]int, 0, len(gaps))
 	for i, g := range gaps {
 		if g < 0 {
@@ -98,13 +98,13 @@ func (l *Layout) untrackX(x float32) float32 {
 
 func (l *Layout) drawTracked(p *ui.Painter, x, y float32, color s.Color) {
 	if len(l.tracking) == 0 {
-		p.TextLayout(l.TextLayout, x, y, color)
+		l.native.draw(p, x, y, color)
 		return
 	}
-	_, h := l.TextLayout.Size()
+	w, h := l.native.Size()
 	start, shift := float32(-64), float32(0)
 	draw := func(end float32) {
-		p.Clip(ui.Rect{X: x + start, Y: y - 64, W: max(0, end-start), H: h + 128}, 0, func() { p.TextLayout(l.TextLayout, x+shift, y, color) })
+		p.Clip(ui.Rect{X: x + start, Y: y - 64, W: max(0, end-start), H: h + 128}, 0, func() { l.native.draw(p, x+shift, y, color) })
 		start = end
 	}
 	for _, g := range l.tracking {
@@ -117,6 +117,6 @@ func (l *Layout) drawTracked(p *ui.Painter, x, y float32, color s.Color) {
 			start = g.right + shift
 		}
 	}
-	w, _ := l.TextLayout.Size()
+	w, _ = l.native.Size()
 	draw(w + shift + 64)
 }

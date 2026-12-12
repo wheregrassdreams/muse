@@ -3,6 +3,7 @@ package controlrow
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -22,11 +23,7 @@ func renderRow(t *testing.T, m Model) (*ui.Tester, *[]float32, *[2]int) {
 		m.Trailing.Run = func() { counts[1]++ }
 	}
 	tt := ui.NewTester(func() {
-		row := Render(m)
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		row.Absolute().Top(8).Right(12)
+		Render(m).Style(s.Position(s.Absolute), s.Top(8), s.Right(12))
 	}, 400, 200)
 	tt.SetScale(1)
 	tt.Frame()
@@ -82,7 +79,7 @@ func TestZoomIsSpentAtTheLimits(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tt, zooms, _ := renderRow(t, Model{Key: "row", Zoom: tc.zoom, Base: 1})
-			info, ok := tt.Access(tc.spent)
+			info, ok := tt.AccessNamed(tc.spent)
 			if !ok || !info.Disabled {
 				t.Fatalf("%q is not disabled: %+v", tc.spent, info)
 			}

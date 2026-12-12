@@ -10,6 +10,7 @@ import (
 	tableui "github.com/wheregrassdreams/tarn/internal/editor/blocks/table"
 	editornavigation "github.com/wheregrassdreams/tarn/internal/editor/navigation"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
+	"github.com/wheregrassdreams/tarn/internal/editor/textlayout"
 	"image/color"
 	"math"
 	"runtime"
@@ -1089,9 +1090,8 @@ func (e *Editor) caretRectStatic(off int) (ui.Rect, bool) {
 	return r, true
 }
 
-// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // lineOf returns the line of a layout holding display offset d.
-func lineOf(lines []ui.TextLine, d int, upstream bool) int {
+func lineOf(lines []textlayout.TextLine, d int, upstream bool) int {
 	for k, ln := range lines {
 		if d < ln.Start {
 			return max(k-1, 0)
@@ -1103,13 +1103,12 @@ func lineOf(lines []ui.TextLine, d int, upstream bool) int {
 	return len(lines) - 1
 }
 
-// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // layoutLineHasCaretStop reports whether a rendered row has a caret stop
 // backed by source text. Projection-only rows (such as a link icon) have
 // display geometry but no independent source position, so vertical motion
 // must step over them. Atoms count because their source-backed edges are
 // valid stops even when their display text is an object or replacement.
-func layoutLineHasCaretStop(d display, ln ui.TextLine) bool {
+func layoutLineHasCaretStop(d display, ln textlayout.TextLine) bool {
 	for i := range d.pieces {
 		p := &d.pieces[i]
 		if p.kind == pDeco || p.s1 <= p.s0 {

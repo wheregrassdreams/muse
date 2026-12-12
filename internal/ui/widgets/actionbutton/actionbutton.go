@@ -158,9 +158,10 @@ func Size(dip float32) float32 {
 // plus the padding on either side.
 func ChipWidth(text string) float32 {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	w, _ := c.MeasureText(0, chipSpan(text))
-	return w + 2*ChipPaddingX
+	if c == nil {
+		return 2 * ChipPaddingX
+	}
+	return c.ShapeText(text, chipStyle(), 0).Width + 2*ChipPaddingX
 }
 
 // Width is the room one action needs in a row: a mark's square, or a text
@@ -172,10 +173,10 @@ func Width(text string, size float32) float32 {
 	return Size(size)
 }
 
-// chipSpan is the text style every text chip measures and draws with, so the
+// chipStyle is the text style every text chip measures and draws with, so the
 // width a row reserves and the word it paints cannot drift.
-func chipSpan(text string) ui.Span {
-	return ui.Span{Text: text, Style: style.Of(style.FontSize(ChipTextSize), style.FontWeight(style.Weight(ChipTextWeight)))}
+func chipStyle() style.Attr {
+	return style.Of(style.FontSize(ChipTextSize), style.FontWeight(style.Weight(ChipTextWeight)))
 }
 
 // Render draws the button. It keeps no state of its own: colours and hover
@@ -191,10 +192,45 @@ func Render(m Model) ui.Element {
 
 	fill, ink, border := plate(t, m.Plate, m.Selected)
 
-	// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(m.Shape.radius(size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Shadow(shadow(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Style(style.Width(size), style.Height(size), style.Padding(0), style.Justify(style.Center), style.Align(style.Center), style.Radius(m.Shape.radius(size)), style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffset, Blur: ShadowBlur, Spread: 0, Color: shadow(dark)}), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).
+	// v1 resolves hover and press as style states, without a per-frame poll.
+	// The resting values are the plate's; each state carries the fill, border
+	// and ink the old Hovered()/Pressed() branches chose.
+	var hoverFill, pressedFill, hoverBorder, pressedBorder style.Color
+	hoverInk, pressedInk := ink, ink
+	switch {
+	case m.Plate == PlateMedia:
+		pressedFill = style.RGBA(0, 0, 0, MediaPressedFillOpacity)
+		hoverInk = style.RGBA(255, 255, 255, MediaHoverInkOpacity)
+		pressedInk = hoverInk
+	case m.Selected:
+		hoverFill, pressedFill = style.Palette.Accent.Alpha(SelectedHoverOpacity), style.Palette.Accent.Alpha(SelectedPressedOpacity)
+		hoverBorder, pressedBorder = style.Palette.Accent.Alpha(SelectedBorderOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
+	case m.Danger:
+		paper := surface(dark)
+		hoverFill = paper.Mix(t.Danger, DangerHoverTint).Alpha(HoverOpacity)
+		pressedFill = paper.Mix(t.Danger, DangerPressedTint).Alpha(PressedOpacity)
+		hoverBorder, pressedBorder = style.Palette.Danger.Alpha(DangerBorderTint), style.Palette.Danger.Alpha(DangerBorderTint)
+	default:
+		hoverFill = surface(dark).Alpha(HoverOpacity)
+		pressedFill = surface(dark).Alpha(PressedOpacity)
+	}
+	if m.Danger {
+		// Danger owns the ink even when selected: the red must never hide.
+		ink, hoverInk, pressedInk = style.Palette.Danger, style.Palette.Danger, style.Palette.Danger
+	}
+
+	attrs := []style.Attr{
+		style.Width(size), style.Height(size), style.Padding(0),
+		style.Justify(style.Center), style.Align(style.Center),
+		style.Radius(m.Shape.radius(size)),
+		style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffset, Blur: ShadowBlur, Spread: 0, Color: shadow(dark)}),
+		style.Cursor(style.CursorPointer),
+		style.Background(fill), style.BorderWidth(BorderWidth), style.BorderColor(border),
+	}
+	attrs = append(attrs, stateStyle(hoverFill, hoverBorder, false)...)
+	attrs = append(attrs, stateStyle(pressedFill, pressedBorder, true)...)
+
+	b := ui.ButtonBase().Style(attrs...).Focusable().FocusRing(false).Group().
 		Role(ui.RoleButton).
 		AccessSelected(m.Selected).
 		Label(m.Label)
@@ -204,63 +240,20 @@ func Render(m Model) ui.Element {
 	if m.Label != "" {
 		b = b.Tooltip(m.Label)
 	}
-
-	switch {
-	case m.Plate == PlateMedia:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if b.Pressed() {
-			fill = style.RGBA(0, 0, 0, MediaPressedFillOpacity)
-		}
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			ink = style.RGBA(255, 255, 255, MediaHoverInkOpacity)
-		}
-	case m.Selected:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case b.Pressed():
-			fill, border = style.Palette.Accent.Alpha(SelectedPressedOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
-		case b.Hovered():
-			fill, border = style.Palette.Accent.Alpha(SelectedHoverOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
-		}
-	case m.Danger:
-		paper := surface(dark)
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case b.Pressed():
-			fill, border = paper.Mix(t.Danger, DangerPressedTint).Alpha(PressedOpacity), style.Palette.Danger.Alpha(DangerBorderTint)
-		case b.Hovered():
-			fill, border = paper.Mix(t.Danger, DangerHoverTint).Alpha(HoverOpacity), style.Palette.Danger.Alpha(DangerBorderTint)
-		}
-	default:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case b.Pressed():
-			fill = surface(dark).Alpha(PressedOpacity)
-		case b.Hovered():
-			fill = surface(dark).Alpha(HoverOpacity)
-		}
+	if m.OnClick != nil {
+		b = b.OnClick(m.OnClick)
 	}
-	if m.Danger {
-		// Danger owns the ink even when selected: the red must never hide.
-		ink = style.Palette.Danger
-	}
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(fill).Border(BorderWidth, border)
 
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(m.Icon).Style(style.Width(IconSize), style.Height(IconSize), style.TextColor(ink))
+		icon := []style.Attr{style.Width(IconSize), style.Height(IconSize), style.TextColor(ink)}
+		if hoverInk != ink {
+			icon = append(icon, style.GroupHover(style.TextColor(hoverInk)))
+		}
+		if pressedInk != ink {
+			icon = append(icon, style.GroupPressed(style.TextColor(pressedInk)))
+		}
+		ui.Icon(m.Icon).Style(icon...)
 	})
-
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && m.OnClick != nil {
-		m.OnClick()
-	}
 	return b
 }
 
@@ -293,57 +286,72 @@ func RenderChip(m Chip) ui.Element {
 		tooltip = label
 	}
 
-	// TODO(mygo 1.0): .Size(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(height / RadiusDivisor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Shadow(shadow(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key(m.Key).Style(style.Width(width), style.Height(height), style.Padding(0), style.Justify(style.Center), style.Align(style.Center), style.Radius(height/RadiusDivisor), style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffset, Blur: ShadowBlur, Spread: 0, Color: shadow(dark)}), style.Cursor(style.CursorPointer)).Focusable().FocusRing(false).
+	// The chip's hover, press and media ink are states too: the selected and
+	// default cases differ only in what the state attributes carry.
+	var hoverFill, pressedFill, hoverBorder, pressedBorder style.Color
+	hoverInk, pressedInk := ink, ink
+	switch {
+	case m.Plate == PlateMedia:
+		pressedFill = style.RGBA(0, 0, 0, MediaPressedFillOpacity)
+		hoverInk = style.RGBA(255, 255, 255, MediaHoverInkOpacity)
+		pressedInk = hoverInk
+	case m.Selected:
+		hoverFill, pressedFill = style.Palette.Accent.Alpha(SelectedHoverOpacity), style.Palette.Accent.Alpha(SelectedPressedOpacity)
+		hoverBorder, pressedBorder = style.Palette.Accent.Alpha(SelectedBorderOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
+	default:
+		hoverFill = surface(dark).Alpha(HoverOpacity)
+		pressedFill = surface(dark).Alpha(PressedOpacity)
+	}
+
+	attrs := []style.Attr{
+		style.Width(width), style.Height(height), style.Padding(0),
+		style.Justify(style.Center), style.Align(style.Center),
+		style.Radius(height / RadiusDivisor),
+		style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffset, Blur: ShadowBlur, Spread: 0, Color: shadow(dark)}),
+		style.Cursor(style.CursorPointer),
+		style.Background(fill), style.BorderWidth(BorderWidth), style.BorderColor(border),
+	}
+	attrs = append(attrs, stateStyle(hoverFill, hoverBorder, false)...)
+	attrs = append(attrs, stateStyle(pressedFill, pressedBorder, true)...)
+
+	b := ui.ButtonBase().Key(m.Key).Style(attrs...).Focusable().FocusRing(false).Group().
 		Role(ui.RoleButton).
 		AccessSelected(m.Selected).
 		Label(label).Tooltip(tooltip)
-
-	switch {
-	case m.Plate == PlateMedia:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if b.Pressed() {
-			fill = style.RGBA(0, 0, 0, MediaPressedFillOpacity)
-		}
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			ink = style.RGBA(255, 255, 255, MediaHoverInkOpacity)
-		}
-	case m.Selected:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case b.Pressed():
-			fill, border = style.Palette.Accent.Alpha(SelectedPressedOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
-		case b.Hovered():
-			fill, border = style.Palette.Accent.Alpha(SelectedHoverOpacity), style.Palette.Accent.Alpha(SelectedBorderOpacity)
-		}
-	default:
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		switch {
-		case b.Pressed():
-			fill = surface(dark).Alpha(PressedOpacity)
-		case b.Hovered():
-			fill = surface(dark).Alpha(HoverOpacity)
-		}
+	if m.OnClick != nil {
+		b = b.OnClick(m.OnClick)
 	}
-	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(fill).Border(BorderWidth, border)
 
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(m.Text).Style(style.FontSize(ChipTextSize), style.FontWeight(style.Weight(ChipTextWeight)), style.SingleLine(true), style.TextColor(ink))
+		text := []style.Attr{style.FontSize(ChipTextSize), style.FontWeight(style.Weight(ChipTextWeight)), style.SingleLine(true), style.TextColor(ink)}
+		if hoverInk != ink {
+			text = append(text, style.GroupHover(style.TextColor(hoverInk)))
+		}
+		if pressedInk != ink {
+			text = append(text, style.GroupPressed(style.TextColor(pressedInk)))
+		}
+		ui.Text(m.Text).Style(text...)
 	})
-
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && m.OnClick != nil {
-		m.OnClick()
-	}
 	return b
+}
+
+// stateStyle is one state's fill and border, as the old Hovered()/Pressed()
+// assignments chose them. An unset color leaves that property at rest.
+func stateStyle(fill, border style.Color, pressed bool) []style.Attr {
+	attrs := make([]style.Attr, 0, 2)
+	if fill != (style.Color{}) {
+		attrs = append(attrs, style.Background(fill))
+	}
+	if border != (style.Color{}) {
+		attrs = append(attrs, style.BorderColor(border))
+	}
+	if len(attrs) == 0 {
+		return nil
+	}
+	if pressed {
+		return []style.Attr{style.Pressed(attrs...)}
+	}
+	return []style.Attr{style.Hover(attrs...)}
 }
 
 // plate returns a button's resting fill, ink and border for its plate and

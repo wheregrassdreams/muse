@@ -31,7 +31,6 @@ func render(t *testing.T, m Model) (*ui.Tester, *image.RGBA) {
 func renderOn(t *testing.T, appearance *ui.Theme, m Model) (*ui.Tester, *image.RGBA) {
 	t.Helper()
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): .Background(theme.Canvas(appearance.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Themed(appearance).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(appearance.Dark))).Children(func() {
 			Render(m).Style(s.Position(s.Absolute), s.Left(buttonX), s.Top(buttonY))
 		})
@@ -150,7 +149,7 @@ func TestHoverLiftsTheFill(t *testing.T) {
 		t.Fatalf("resting fill = %+v, want 245", got)
 	}
 
-	tt.Move(buttonX+buttonW/2, buttonY+buttonW/2)
+	tt.MoveTo(ui.Point{X: buttonX + buttonW/2, Y: buttonY + buttonW/2})
 	tt.Frame()
 	hover := tt.Image()
 	if got := pixel(hover, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != s.RGB(248, 248, 248) {
@@ -182,7 +181,7 @@ func TestDangerUsesTheDangerInk(t *testing.T) {
 	if got := pixel(img, int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2)); got != s.RGB(245, 245, 245) {
 		t.Fatalf("resting danger fill = %+v, want the plain paper 245", got)
 	}
-	tt.Move(buttonX+buttonW/2, buttonY+buttonW/2)
+	tt.MoveTo(ui.Point{X: buttonX + buttonW/2, Y: buttonY + buttonW/2})
 	tt.Frame()
 	hoverFill := pixel(tt.Image(), int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2))
 	if hoverFill.R <= hoverFill.G || hoverFill.G != hoverFill.B {
@@ -200,7 +199,7 @@ func TestClickRunsOnClickOnce(t *testing.T) {
 		t.Fatalf("a click on the icon ran OnClick %d times, want 1", clicks)
 	}
 	// The hit area is the whole square, not only the icon.
-	tt.ClickAt(buttonX+buttonW-6, buttonY+buttonW/2)
+	tt.ClickAt(ui.Point{X: buttonX + buttonW - 6, Y: buttonY + buttonW/2})
 	if clicks != 2 {
 		t.Fatalf("a click on the button's fill ran OnClick %d times in total, want 2", clicks)
 	}
@@ -282,7 +281,7 @@ func TestTheChipIsTheSameFamilyWithWords(t *testing.T) {
 	if fill != s.RGB(205, 213, 230) {
 		t.Fatalf("selected chip fill = %+v, want the accent's 12%% tint", fill)
 	}
-	info, ok := tt.Access(m.Label)
+	info, ok := tt.AccessNamed(m.Label)
 	if !ok {
 		t.Fatalf("the chip has no accessible name %q; texts=%v", m.Label, tt.Texts())
 	}

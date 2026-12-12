@@ -126,24 +126,23 @@ type ButtonModel struct {
 // spent state at the limits. Its label is the accessible name and the tooltip.
 func Button(m ButtonModel) ui.Element {
 	c := ui.Current()
+	dark := c.Theme().Dark
 	b := ui.ButtonBase().Key(m.Key).Style(s.Width(Size), s.Height(Size), s.NoShrink(true), s.Padding(0), s.Radius(Radius), s.Justify(s.Center), s.Align(s.Center)).
 		Label(m.Label).Tooltip(m.Label)
-	hovered := false
 	if m.Enabled {
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		hovered = b.Hovered()
-		if hovered {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(s.Palette.SurfaceHover)
-		}
-		b.OnClick(m.Run)
+		// v1 resolves the hover look as a state, without a per-frame poll:
+		// the fill here and the icon's group-hover ink below.
+		b = b.Style(s.Hover(s.Background(s.Palette.SurfaceHover))).Group().OnClick(m.Run)
 	} else {
 		b.Disabled(true)
 	}
-	ink := inkFor(c.Theme().Dark, hovered, m.Enabled)
+	ink := inkFor(dark, false, m.Enabled)
+	icon := []s.Attr{s.Width(Glyph), s.Height(Glyph), s.TextColor(ink)}
+	if m.Enabled {
+		icon = append(icon, s.GroupHover(s.TextColor(theme.SidebarIcon(dark))))
+	}
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(m.Icon).Style(s.Width(Glyph), s.Height(Glyph), s.TextColor(ink))
+		ui.Icon(m.Icon).Style(icon...)
 	})
 	return b
 }
@@ -163,7 +162,6 @@ func readout(m Model) {
 		m.OnZoom(1)
 	})
 	slot.Children(func() {
-		// TODO(mygo 1.0): .TextColor(theme.SidebarIconQuiet(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(percent(m.Base, m.Zoom)).Style(s.FontSize(ReadoutSize), s.FontFeatures("tnum"), s.TextColor(theme.SidebarIconQuiet(c.Theme().Dark)), s.SingleLine(true))
 	})
 }

@@ -12,6 +12,7 @@
 package reveal
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,6 +33,9 @@ func Control(control ui.Element, shown bool) ui.Element {
 	if shown {
 		return control
 	}
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	return control.Style(ui.LiveOpacity(0)).IgnoreInput(true)
+	// v1: opacity is a style attribute. A caller whose shown state changes
+	// while the element stays mounted passes a binding rather than this
+	// snapshot (Style(s.Opacity(func() float32 { … }))); Control keeps the
+	// original signature for callers that rebuild the control on each state.
+	return control.Style(s.Opacity(0)).IgnoreInput(true)
 }

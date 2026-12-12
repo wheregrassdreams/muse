@@ -10,19 +10,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var geometryFont = ui.Font{Family: "sans-serif", Size: 16}
+var geometryFont = Font{Family: "sans-serif", Size: 16}
 
 // Assemble independently of Shape so geometry failures do not depend on the
 // planner choosing any particular breakpoints.
 func geometryAssemble(parts ...string) *Layout {
-	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	l := &Layout{TextLayout: ui.ShapeText(strings.Join(parts, ""), geometryFont, 0)}
+	l := &Layout{native: shapeNative([]ui.Span{{Text: strings.Join(parts, "")}}, geometryFont, ui.TextShape{})}
 	at := 0
 	for _, part := range parts {
-		native := ui.ShapeText(part, geometryFont, 0)
+		nat := shapeNative([]ui.Span{{Text: part}}, geometryFont, ui.TextShape{})
 		end := at + len(utf16.Encode([]rune(part)))
-		l.segments = append(l.segments, segment{layout: &Layout{TextLayout: native}, start: at, end: end, y: l.height})
-		w, h := native.Size()
+		l.segments = append(l.segments, segment{layout: &Layout{native: nat}, start: at, end: end, y: l.height})
+		w, h := nat.Size()
 		l.width = max(l.width, w)
 		l.height += h
 		at = end
@@ -39,9 +38,8 @@ func geometryEqual(t *testing.T, got, want any) {
 
 func TestGeometryPlainForwardsNative(t *testing.T) {
 	for _, text := range []string{"", "a😀e\u0301 中\nאבג def", "one two three four five"} {
-		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-		base := ui.ShapeText(text, geometryFont, 65)
-		l := &Layout{TextLayout: base}
+		base := shapeNative([]ui.Span{{Text: text}}, geometryFont, ui.TextShape{Width: 65})
+		l := &Layout{native: base}
 		w, h := l.Size()
 		bw, bh := base.Size()
 		geometryEqual(t, []float32{w, h}, []float32{bw, bh})
@@ -73,18 +71,17 @@ func TestGeometryPlainForwardsNative(t *testing.T) {
 func TestGeometryOffsetsPreserveNativeMetadataAndObjects(t *testing.T) {
 	l := geometryAssemble("😀 prefix ", "אבג\nsecond\ufffc")
 	s := &l.segments[1]
-	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
-	s.layout = &Layout{TextLayout: ui.ShapeRichTextWith([]ui.Span{
+	s.layout = &Layout{native: shapeNative([]ui.Span{
 		{Text: "אבג\nsecond", Style: style.Of(style.FontSize(21), style.BaselineShift(2))},
 		{Text: "\ufffc", ObjectWidth: 23, ObjectHeight: 31, ObjectDescent: 4},
 	}, geometryFont, ui.TextShape{Width: 170, Align: style.Center})}
 	w, h := s.layout.Size()
 	l.width = max(l.width, w)
 	l.height = s.y + h
-	// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
-	var wantLines []ui.TextLine
-	// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
-	var wantObjects []ui.TextObject
+	// TODO(mygo 1.0): TextLine is gone: lay text out with ui.ShapeText and read its Lines
+	var wantLines []TextLine
+	// TODO(mygo 1.0): TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
+	var wantObjects []TextObject
 	for _, s := range l.segments {
 		for _, line := range s.layout.Lines() {
 			line.Start += s.start
@@ -174,8 +171,8 @@ func TestGeometrySelectionUsesSourceUTF16(t *testing.T) {
 	geometryEqual(t, l.SelectionRanges(b, a), full)
 	geometryEqual(t, l.SelectionRanges(a, a), []ui.TextInputRange(nil))
 	for i := 0; i <= 12; i++ {
-		geometryEqual(t, l.PreviousBoundary(i), l.TextLayout.PreviousBoundary(i))
-		geometryEqual(t, l.NextBoundary(i), l.TextLayout.NextBoundary(i))
+		geometryEqual(t, l.PreviousBoundary(i), l.native.PreviousBoundary(i))
+		geometryEqual(t, l.NextBoundary(i), l.native.NextBoundary(i))
 	}
 }
 

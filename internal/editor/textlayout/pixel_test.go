@@ -14,7 +14,7 @@ func renderLayout(t *testing.T, l *Layout, w, h int) *image.RGBA {
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			l.Draw(p, 8, 8, s.RGB(24, 24, 24))
 		})
-	}, w, h)
+	}, float32(w), float32(h))
 	return tt.Image()
 }
 
@@ -51,7 +51,7 @@ func imageDelta(a, b *image.RGBA) (pixels, max int) {
 // path's layout of the same paragraph and compares the pixels. The geometry
 // tests compare caret positions; this one covers what the user sees.
 func TestFastLanePaintsIdentically(t *testing.T) {
-	font := ui.Font{Family: "sans-serif", Size: 16, LineHeight: 1.7}
+	font := Font{Family: "sans-serif", Size: 16, LineHeight: 1.7}
 	cases := []struct {
 		name string
 		text string

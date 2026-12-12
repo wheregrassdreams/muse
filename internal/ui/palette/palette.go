@@ -85,21 +85,28 @@ func Render(s Shell) {
 		ui.Column().Style(style.Width(Width), style.Margin(topMargin, style.AutoMargin, 0, style.AutoMargin), style.Radius(cardRadius), style.Background(style.Palette.
 			Background), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: -6, Color: style.RGBA(0, 0, 0, 0.28)}), style.Padding(10), style.Gap(8)).Children(func() {
-			query := s.Query
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep query in a *ui.Signal and pass it
-			input := ui.TextInput(&query).
+			query := ui.NewSignal(s.Query)
+			input := ui.TextInput(query).
 				Placeholder(s.Placeholder).
 				OnSubmit(func() {
 					if s.OnSubmit != nil {
 						s.OnSubmit()
 					}
-				}).Label(s.Label).AutoFocus()
-
+				})
+			// OnTextKey is a method of the text input, while Label and
+			// AutoFocus return the plain Element: call it before those.
 			if s.OnTextKey != nil {
 				input = input.OnTextKey(s.OnTextKey)
 			}
-			if query != s.Query && s.OnQuery != nil {
-				s.OnQuery(query)
+			input.Label(s.Label).AutoFocus()
+			if s.OnQuery != nil {
+				// The input owns its text now; report edits, not the initial
+				// value the surface handed in.
+				ui.Watch(query.Get, func(v, _ string) {
+					if v != s.Query {
+						s.OnQuery(v)
+					}
+				})
 			}
 			if s.RowCount == 0 {
 				ui.Text(s.EmptyText).Style(style.FontSize(emptySize), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
@@ -111,18 +118,13 @@ func Render(s Shell) {
 			}
 			for index := 0; index < min(s.RowCount, limit); index++ {
 				index := index
-				// TODO(mygo 1.0): .Height(s.RowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Gap(s.RowGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				item := ui.Row().Style(style.Height(s.RowHeight), style.Radius(rowRadius), style.Padding(0, rowPadding), style.Gap(s.RowGap), style.Align(style.Center), style.Cursor(style.CursorPointer))
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				switch {
-				case index == selected:
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					item.Background(theme.RowSelected(t.Dark))
-				case item.Hovered():
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					item.Background(theme.RowHover(style.Palette.SurfaceHover))
+				rowStyle := []style.Attr{style.Height(s.RowHeight), style.Radius(rowRadius), style.Padding(0, rowPadding), style.Gap(s.RowGap), style.Align(style.Center), style.Cursor(style.CursorPointer)}
+				if index == selected {
+					rowStyle = append(rowStyle, style.Background(theme.RowSelected(t.Dark)))
+				} else {
+					rowStyle = append(rowStyle, style.Hover(style.Background(theme.RowHover(style.Palette.SurfaceHover))))
 				}
+				item := ui.Row().Style(rowStyle...)
 				item.Children(func() {
 					if s.Row != nil {
 						s.Row(index, index == selected)

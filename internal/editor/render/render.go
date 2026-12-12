@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
 	coordinates "github.com/wheregrassdreams/muse-editor/text/coordinates"
@@ -280,14 +281,16 @@ func SourceTokenSpan(base ui.Span, kind SourceTokenKind, palette *uieditor.Theme
 	}
 	token := mygoTokenKind(kind)
 	span := base
+	attrs := []mygostyle.Attr{base.Style}
 	if color := palette.TokenColor(token); color.A != 0 {
-		span.Color = color
+		attrs = append(attrs, mygostyle.TextColor(color))
 	}
 	style := palette.Tokens[token]
-	span.Italic = style.Italic
+	attrs = append(attrs, mygostyle.Italic(style.Italic))
 	if style.Bold {
-		span.Weight = 700
+		attrs = append(attrs, mygostyle.FontWeight(700))
 	}
+	span.Style = mygostyle.Of(attrs...)
 	return span
 }
 

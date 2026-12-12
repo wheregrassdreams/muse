@@ -143,10 +143,16 @@ func TestFallbackWhileLoadingThenThePicture(t *testing.T) {
 	s := NewStore(Options{Decode: decoder.decode, Revalidate: -1})
 	src := Source{Path: "/vault/red.png", ModTime: time.Unix(1_700_000_000, 0), Size: 10}
 
+	// v1 views run once: the slot reads a signal so the test can remake it
+	// when the store reports the picture, as a host's OnReady redraw does.
+	redraw := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(255, 255, 255))).Children(func() {
-			Draw(Request{Bitmap: s.Thumbnail(src, SlotSize), Size: SlotSize,
-				Fallback: icons.Note(), Tint: style.RGB(0, 0, 0)}).Style(style.Position(style.Absolute), style.Left(10), style.Top(10))
+			ui.Dynamic(func() {
+				redraw.Get()
+				Draw(Request{Bitmap: s.Thumbnail(src, SlotSize), Size: SlotSize,
+					Fallback: icons.Note(), Tint: style.RGB(0, 0, 0)}).Style(style.Position(style.Absolute), style.Left(10), style.Top(10))
+			})
 		})
 	}, 48, 48)
 	tt.SetScale(1)
@@ -171,6 +177,7 @@ func TestFallbackWhileLoadingThenThePicture(t *testing.T) {
 
 	close(release)
 	waitThumbnail(t, s, src, SlotSize)
+	redraw.Set(1)
 	tt.Frame()
 	img = tt.Image()
 	middle = img.RGBAAt(17, 17)

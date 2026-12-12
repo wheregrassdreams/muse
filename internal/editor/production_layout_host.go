@@ -231,7 +231,7 @@ type leafView struct {
 	// natural is the width of a table cell's text on one line.
 	natural float32
 	// font is the text's, which the caret is as tall as.
-	font ui.Font
+	font textlayout.Font
 	// diagramModel is the neutral Mermaid layout drawn instead of its code;
 	// diagX is how far it is scrolled sideways when wider than the column.
 	diagramModel  *diagrams.Model
@@ -516,8 +516,8 @@ func (e *Editor) newBuilder(l *leaf, at int, withCompose bool, size, width float
 }
 
 // textFont returns the font of a text leaf.
-func (e *Editor) textFont(l *leaf) ui.Font {
-	f := ui.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
+func (e *Editor) textFont(l *leaf) textlayout.Font {
+	f := textlayout.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
 	if l.kind == kHeading && !l.pending {
 		f.Size = e.lk.headingSize(l.level)
 		f.Weight = headingWeight(l.level)
@@ -689,7 +689,7 @@ func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bo
 // view. A negative finishEnd leaves composition timing to the caller. Callers
 // keep their source projection, shaping policy and block padding; this owns
 // only common finalization and size writeback.
-func finishLeafView(b *builder, v *leafView, font ui.Font, shape ui.TextShape, finishEnd, ensureAt int, heightExtra float32, naturalWidth bool, cache *textlayout.Cache) {
+func finishLeafView(b *builder, v *leafView, font textlayout.Font, shape ui.TextShape, finishEnd, ensureAt int, heightExtra float32, naturalWidth bool, cache *textlayout.Cache) {
 	if finishEnd >= 0 {
 		b.finish(finishEnd)
 	}
@@ -777,8 +777,8 @@ func aloneImage(ins []syntax.IncrementalInline, src string) bool {
 }
 
 // codeFont returns the font of code.
-func (e *Editor) codeFont() ui.Font {
-	return ui.Font{Family: e.lk.mono, Size: e.lk.size * 0.875, Weight: e.lk.monoWeight, LineHeight: 1.6}
+func (e *Editor) codeFont() textlayout.Font {
+	return textlayout.Font{Family: e.lk.mono, Size: e.lk.size * 0.875, Weight: e.lk.monoWeight, LineHeight: 1.6}
 }
 
 // isMermaid reports whether l is a fenced block of Mermaid.
@@ -1114,7 +1114,7 @@ func (e *Editor) ruleView(l *leaf, width float32, at int, withCompose bool) *lea
 	if at < 0 && !sourceRangeTargeted(e, l.lineStart, blockEnd(e.Source(), l), false) {
 		return &leafView{h: e.lk.size * 1.2}
 	}
-	f := ui.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
+	f := textlayout.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
 	b := e.newBuilder(l, at, withCompose, f.Size, width)
 	b.spanRun(l.start, l.end, ui.Span{Style: style.TextColor(e.lk.marker)})
 	v := &leafView{reveal: true}
