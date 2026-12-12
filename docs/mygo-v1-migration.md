@@ -55,3 +55,35 @@
 4. 需要 fork 时，用 `tarn/v1.0.0-beta.12` 分支、tag `v1.0.0-beta.12-tarn.1`（不使用 muse 命名）。
 
 当前分支未改依赖，仍保持 `v0.10.0-muse.5`，`go build ./...` 绿。
+
+## 5. 2026-12-13 实际迁移尝试（`feat/mygo-v1`）
+
+官方 v1 自带 `mygo migrate-ui`。执行：
+
+```sh
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 migrate-ui -write internal
+```
+
+- **274 个文件**被自动改写（+6076 / −4555），补丁点也随之重写：颜色、样式链、`ui.Box(c)`→`ui.Box()`、`c.After` 等。
+- 工具留下 **1391 条 `TODO(mygo 1.0)`**，并给出迁移说明。
+- 改写后 `go build ./...` 仍有 18 个包、101 条错误，集中在：
+  - `ui/scroll`：`ScrollState` 字段→函数，`InputScroll`/`DX/DY` 事件消失
+  - `ui/widgets/{actionbutton,controlrow,palette}`：`Hovered()`/`Pressed()`/`Background()` 等改为 `s.Hover`/`s.Dynamic`
+  - `editor/textlayout`：`ui.TextLayout`/`TextLine` 整层移除，需改用 `TextLines`/新的 shaping API
+  - `shell/panes/workspace`：`HandleInput`/`Changed`/`SplitPercent` 签名变化
+  - `editor/inputadapter`、`ui/palette`：文本输入从 `*string` 改为 `*ui.Signal[string]`
+  - `tools/stylelab`：旧 `func(c *ui.Context)` 视图
+- 更关键的是**状态模型**：v1 视图只运行一次，状态必须改为 signal/memo/Dynamic；当前 app 的每个 feature 都是即时模式 View，`motion.Frame`、`Hovered()`、每帧读取的 `Selection` 等都要重写成 retained 响应式。这不是编译器能全部指出的，1391 条 TODO 大多是这一类。
+
+### 阶段结论
+
+- 机械部分官方工具已经完成（274 文件）。
+- 剩余是**逐 feature 的状态/动画重写**，尤其编辑器文本层，不能靠改 API 完成。
+- 分支 `feat/mygo-v1` 保留 WIP 提交 `05e99220`；`reorg/tarn` 主线仍是 `v0.10.0-muse.5`，不受影响。
+
+### 下一步（若继续）
+
+1. 先重写 `editor/textlayout` 到 `TextLines`（最大阻塞）；
+2. 把 feature 状态改成 signal，先做 sidebar/tabs/agent 这类纯 UI；
+3. 编辑器 `View` 的每帧绘制改成 `Draw`/reactive；
+4. 最后接 footer/patch（GradedBlur → `Blur`+`Mask`、DropClip → `HitTest`、DragScale 需自研）。
