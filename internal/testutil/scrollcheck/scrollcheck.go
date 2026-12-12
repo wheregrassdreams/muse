@@ -42,14 +42,14 @@ func Probe(t T, tt *ui.Tester, at ui.Point, strip image.Rectangle, moved func() 
 	}
 
 	// Hover is not a scroll: crossing the surface must paint no bar.
-	tt.Move(at.X, at.Y)
+	tt.MoveTo(at)
 	tt.Frame()
 	hover := grab(tt)
 	if n := diff(rest, hover, strip); n != 0 {
 		t.Errorf("the bar showed on hover: %d pixels changed in %v", n, strip)
 	}
 
-	tt.Scroll(at.X, at.Y, 0, 120)
+	tt.Scroll(at, 0, 120)
 	tt.Frame()
 	during := grab(tt)
 	if moved != nil && !moved() {
@@ -86,12 +86,12 @@ func Quiet(t T, tt *ui.Tester, at ui.Point, strip image.Rectangle, moved func() 
 		t.Errorf("bar strip %v is outside the frame %v", strip, rest.Bounds())
 		return
 	}
-	tt.Move(at.X, at.Y)
+	tt.MoveTo(at)
 	tt.Frame()
 	if n := diff(rest, grab(tt), strip); n != 0 {
 		t.Errorf("a surface that draws no bar painted one on hover: %d pixels in %v", n, strip)
 	}
-	tt.Scroll(at.X, at.Y, 0, 120)
+	tt.Scroll(at, 0, 120)
 	tt.Frame()
 	during := grab(tt)
 	if moved != nil && !moved() {

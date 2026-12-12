@@ -3,6 +3,7 @@ package wheelscope
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,9 +13,26 @@ func surface() (ui.Rect, ui.Rect) {
 	return ui.Rect{X: 100, Y: 100, W: 200, H: 300}, ui.Rect{X: 104, Y: 104, W: 180, H: 200}
 }
 
-func wheel(dy float32) ui.InputEvent {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	return ui.InputEvent{Kind: ui.InputScroll, X: 90, Y: 100, DY: dy}
+func wheel(dy float32) ui.ScrollEvent {
+	return ui.ScrollEvent{X: 90, Y: 100, DY: dy}
+}
+
+// scrollState is a state bound to a container 100 high with 200 of content,
+// so that ScrollTo lands once the next frame applies it.
+func scrollState(t *testing.T) (*ui.ScrollState, *ui.Tester) {
+	t.Helper()
+	s := ui.NewScrollState()
+	tt := ui.NewTester(func() {
+		ui.ScrollView().TrackScroll(s).Style(style.Width(100), style.Height(100)).Children(func() {
+			ui.Box().Style(style.Height(200), style.NoShrink(true))
+		})
+	}, 200, 200)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	if s.MaxY() != 100 {
+		t.Fatalf("MaxY = %v, want 100", s.MaxY())
+	}
+	return s, tt
 }
 
 // TestTakeKeepsTheWheelInTheSurface: over the body and in the surface's
@@ -22,29 +40,27 @@ func wheel(dy float32) ui.InputEvent {
 // end it is taken and nothing moves. The page under it never sees it.
 func TestTakeKeepsTheWheelInTheSurface(t *testing.T) {
 	over, inner := surface()
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{MaxY: 100}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	for _, tc := range []struct {
 		name string
-		ev   ui.InputEvent
+		ev   ui.ScrollEvent
 		took bool
 		want float32
 	}{
 		{"body down", wheel(40), true, 40},
-		{"body up", ui.InputEvent{Kind: ui.InputScroll, X: 90, Y: 10, DY: -40}, true, 0},
+		{"body up", ui.ScrollEvent{X: 90, Y: 10, DY: -40}, true, 0},
 		{"past the end", wheel(400), true, 100},
-		{"past the start", ui.InputEvent{Kind: ui.InputScroll, X: 90, Y: 10, DY: -400}, true, 0},
+		{"past the start", ui.ScrollEvent{X: 90, Y: 10, DY: -400}, true, 0},
 		// The surface's own padding, outside the body's box.
-		{"padding", ui.InputEvent{Kind: ui.InputScroll, X: 2, Y: 2, DY: 40}, true, 40},
+		{"padding", ui.ScrollEvent{X: 2, Y: 2, DY: 40}, true, 40},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			state.Y = 0
+			state, tt := scrollState(t)
 			if took := Take(tc.ev, over, inner, state); took != tc.took {
 				t.Fatalf("Take took %v, want %v", took, tc.took)
 			}
-			if state.Y != tc.want {
-				t.Fatalf("offset %v, want %v", state.Y, tc.want)
+			tt.Frame()
+			if state.Y() != tc.want {
+				t.Fatalf("offset %v, want %v", state.Y(), tc.want)
 			}
 		})
 	}
@@ -57,33 +73,30 @@ func TestTakeWithoutAnOffset(t *testing.T) {
 	if Take(wheel(40), over, inner, nil) {
 		t.Fatal("Take took a wheel over the body with no offset to move")
 	}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if !Take(ui.InputEvent{Kind: ui.InputScroll, X: 2, Y: 2, DY: 40}, over, inner, nil) {
+	if !Take(ui.ScrollEvent{X: 2, Y: 2, DY: 40}, over, inner, nil) {
 		t.Fatal("Take left a wheel on the padding to what lies under it")
 	}
 }
 
-// TestTakeLeavesOtherInput: a key, a horizontal pan and a sideways wheel over
-// the body are not the surface's, so a code fence's own scroll still works.
+// TestTakeLeavesOtherInput: a horizontal pan and a sideways wheel over the
+// body are not the surface's, so a code fence's own scroll still works.
 func TestTakeLeavesOtherInput(t *testing.T) {
 	over, inner := surface()
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	state := &ui.ScrollState{MaxY: 100}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	for _, ev := range []ui.InputEvent{
-		{Kind: ui.InputKeyDown, Key: ui.KeyDown},
-		{Kind: ui.InputScroll, X: 90, Y: 100, DX: 30},
-		{Kind: ui.InputScroll, X: 90, Y: 100, DY: 30, Mods: ui.Shift},
+	state, tt := scrollState(t)
+	for _, ev := range []ui.ScrollEvent{
+		{X: 90, Y: 100, DX: 30},
+		{X: 90, Y: 100, DY: 30, Mods: ui.Shift},
 	} {
 		if Take(ev, over, inner, state) {
 			t.Fatalf("Take took %+v", ev)
 		}
 	}
-	if state.Y != 0 {
-		t.Fatalf("the offset moved to %v", state.Y)
+	tt.Frame()
+	if state.Y() != 0 {
+		t.Fatalf("the offset moved to %v", state.Y())
 	}
 	// Sideways away from the body: the surface keeps it from the page.
-	if !Take(ui.InputEvent{Kind: ui.InputScroll, X: 2, Y: 2, DY: 30, Mods: ui.Shift}, over, inner, state) {
+	if !Take(ui.ScrollEvent{X: 2, Y: 2, DY: 30, Mods: ui.Shift}, over, inner, state) {
 		t.Fatal("Take left a sideways wheel on the padding to the page")
 	}
 }
