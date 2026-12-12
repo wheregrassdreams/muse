@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -11,10 +12,10 @@ import (
 // draws it: the paper, the card's 1 DIP hairline (theme.PaperBorder over the
 // paper), and the window material the card is set into (theme.Canvas).
 var (
-	ringPaper    = ui.Hex("#fbfbfb")
-	ringStroke   = ui.RGBA(0, 0, 0, 0.07)
-	ringMaterial = ui.Hex("#e5e5e5")
-	ringInk      = ui.RGB(32, 32, 32)
+	ringPaper    = s.Hex("#fbfbfb")
+	ringStroke   = s.RGBA(0, 0, 0, 0.07)
+	ringMaterial = s.Hex("#e5e5e5")
+	ringInk      = s.RGB(32, 32, 32)
 )
 
 // absInt is the absolute value of an int, for the per-channel differences.
@@ -40,23 +41,22 @@ func blurRingShot(on, rule bool) *image.RGBA {
 		KeepOut:   BarKeepOut,
 		Radius:    11,
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ringMaterial).Children(func() {
-			card := ui.Box(c).Absolute().Left(cardX).Top(cardY).Width(cardW).Height(cardH).
-				Background(ringPaper).Radius(12).Border(1, ringStroke)
+	tester := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(ringMaterial)).Children(func() {
+			card := ui.Box().Style(s.Position(s.Absolute), s.Left(cardX), s.Top(cardY), s.Width(cardW), s.Height(cardH), s.Background(ringPaper), s.Radius(12), s.BorderWidth(1), s.BorderColor(ringStroke))
 			card.Children(func() {
-				page := ui.Column(c).Fill().Background(ringPaper)
+				page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(ringPaper))
 				page.Children(func() {
 					if rule {
 						// One ink rule inside the box, clear of the ring probes:
 						// it is the content the band must still blur.
-						ui.Box(c).Absolute().Left(40).Top(16).Width(60).Height(5).Background(ringInk)
+						ui.Box().Style(s.Position(s.Absolute), s.Left(40), s.Top(16), s.Width(60), s.Height(5), s.Background(ringInk))
 					}
 				})
 				if on {
 					// The page rect is the card's content box: its 1 DIP
 					// stroke lies just outside it.
-					edge.PaintBand(c, ui.Rect{W: cardW - 2, H: cardH - 2})
+					edge.PaintBand(ui.Rect{W: cardW - 2, H: cardH - 2})
 				}
 			})
 		})

@@ -5,6 +5,7 @@ package workspace
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -70,7 +71,7 @@ type View struct {
 	Results       []Result
 	SearchIcon    *ui.SVG
 	FileIcon      *ui.SVG
-	IconTint      ui.Color
+	IconTint      s.Color
 }
 
 type ActionKind uint8
@@ -93,7 +94,8 @@ type Action struct {
 	Result Result
 }
 
-func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
+func render(state *state, view View, dispatch func(Action)) {
+	c := ui.Current()
 	if state == nil || !state.visible {
 		return
 	}
@@ -114,16 +116,19 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 	items := state.items(view)
 	count := len(items)
 	state.selected = clampSelection(state.selected, count)
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	enterPressed := c.Shortcut(0, ui.KeyEnter)
 	submitted := false
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if count > 0 {
 		step := 0
-		if c.Shortcut(0, ui.KeyUp) {
+		// TODO(mygo 1.0): this handler changes step, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Shortcut(0, ui.KeyUp, func() {
 			step = -1
-		}
-		if c.Shortcut(0, ui.KeyDown) {
+		})
+		ui.Shortcut(0, ui.KeyDown, func() {
 			step = 1
-		}
+		})
 		if step != 0 {
 			next := (state.selected + step + count) % count
 			action := Action{Kind: MoveSelection, Index: next}
@@ -134,24 +139,40 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 
 	visible := state.visible
 	var body ui.Element
-	dialog := ui.DialogBase(c, &visible, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, backdropAlpha(t.Dark)*p))
+	// TODO(mygo 1.0): ui.DialogBase takes a signal in 1.0, not a pointer: keep visible in a *ui.Signal and pass it
+	dialog := ui.DialogBase(&visible, func(backdrop, panel ui.Element) {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		backdrop.Background(s.RGBA(0, 0, 0, backdropAlpha(t.Dark)*p))
+		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Width(surface.paneW).Height(surface.paneH).
 			MaxWidthPercent(94).MaxHeightPercent(90).Padding(0).Gap(0).Radius(surface.paneRadius).
 			Background(paneFill(t.Dark)).Border(1, paneBorder(t.Dark)).
-			Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, shadowClose(t.Dark))).
-			Shadow(0, 8, 20, shadowSpread(t.Dark), ui.RGBA(0, 0, 0, shadowFar(t.Dark))).
-			Clip().Opacity(alpha).Scale(scale, scale).TransformOrigin(0.5, 0.5).Children(func() {
-			renderHeader(c, state, view, count, dispatch, func() {
+			Shadow(0, 1, 2, 0, s.RGBA(0, 0, 0, shadowClose(t.Dark))).
+			Shadow(0, 8, 20, shadowSpread(t.Dark), s.RGBA(0, 0, 0, shadowFar(t.Dark))).
+			Clip().Style(ui.LiveOpacity(alpha)).Scale(scale, scale).TransformOrigin(0.5, 0.5).Children(func() {
+			renderHeader(state, view, count, dispatch, func() {
 				submitted = true
 				dispatchOpenSelection(state, view, items, dispatch)
 			})
-			divider(c, t)
-			renderFilterStrip(c, state, view, t)
-			divider(c, t)
-			body = renderBody(c, state, view, items, dispatch, t)
-			divider(c, t)
-			renderFooter(c, t)
+			divider(t)
+			renderFilterStrip(state, view, t)
+			divider(t)
+			body = renderBody(state, view, items, dispatch, t)
+			divider(t)
+			renderFooter(t)
 		})
 		// The pane owns the wheel, dim included: the list scrolls, and at
 		// its end the wheel stops instead of moving the page behind the
@@ -172,11 +193,12 @@ func render(c *ui.Context, state *state, view View, dispatch func(Action)) {
 	if enterPressed && !submitted {
 		dispatchOpenSelection(state, view, items, dispatch)
 	}
-	motion.Frame(c, state.visible && !reduce && (state.closing || p < 1))
+	motion.Frame(state.visible && !reduce && (state.closing || p < 1))
 }
 
-func divider(c *ui.Context, t *ui.Theme) {
-	ui.Box(c).Height(1).FillWidth().Background(theme.Divider(t.Dark))
+func divider(t *ui.Theme) {
+	// TODO(mygo 1.0): .Background(theme.Divider(t.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(theme.Divider(t.Dark)))
 }
 
 func backdropAlpha(dark bool) float32 {
@@ -207,23 +229,24 @@ func shadowSpread(dark bool) float32 {
 	return -6
 }
 
-func renderHeader(c *ui.Context, state *state, view View, count int, dispatch func(Action), submit func()) {
+func renderHeader(state *state, view View, count int, dispatch func(Action), submit func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).Height(surface.fieldH).Padding(0, 24).Gap(12).AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(s.Height(surface.fieldH), s.Padding(0, 24), s.Gap(12), s.Align(s.Center)).Children(func() {
 		icon := view.SearchIcon
 		if icon == nil {
 			icon = componenticons.Search()
 		}
-		ui.Icon(c, icon).Size(16, 16).TextColor(t.TextMuted)
+		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
 		if strings.TrimSpace(view.VaultName) != "" {
-			renderVaultChip(c, state, view.VaultName, dispatch, t)
+			renderVaultChip(state, view.VaultName, dispatch, t)
 		}
 
 		query := state.query
-		ui.Row(c).Grow(1).MinWidth(0).Children(func() {
-			input := ui.TextInputBase(c, &query).Grow(1).MinWidth(0).
-				Placeholder("").Label(i18n.MenuSearchWorkspace()).AutoFocus().
-				FontSize(15).TextColor(t.Text).
+		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep query in a *ui.Signal and pass it
+			input := ui.TextInputBase(&query).
+				Placeholder("").
 				OnSubmit(submit).
 				OnTextKey(func(k ui.TextKey) bool {
 					if count == 0 {
@@ -255,8 +278,11 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 					state.apply(action)
 					dispatchAction(dispatch, action)
 					return true
-				})
+				}).Style(s.Grow(1), s.MinWidth(0), s.FontSize(15), s.TextColor(s.Palette.
+				Text)).Label(i18n.MenuSearchWorkspace()).AutoFocus()
+
 			input.Ref(&state.inputFocus)
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if state.query == "" && !input.Focused() {
 				// The reference's field has two inks: the word Search and the
 				// quieter "/ to filter" affordance. A text input has one
@@ -271,10 +297,9 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 				// method's composition would be hidden beneath the hint and
 				// the field would read as unfocused. A focused empty field
 				// shows its caret alone, as one being typed into.
-				ui.Row(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).
-					AlignItems(ui.Center).Gap(0).IgnoreInput(true).Children(func() {
-					ui.Text(c, i18n.SearchFieldPlaceholder()).FontSize(15).TextColor(t.Text).SingleLine()
-					ui.Text(c, " · "+i18n.SearchFieldHint()).FontSize(15).TextColor(theme.SectionLabel(t.Dark)).SingleLine()
+				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Align(s.Center), s.Gap(0)).IgnoreInput(true).Children(func() {
+					ui.Text(i18n.SearchFieldPlaceholder()).Style(s.FontSize(15), s.TextColor(s.Palette.Text), s.SingleLine(true))
+					ui.Text(" · "+i18n.SearchFieldHint()).Style(s.FontSize(15), s.TextColor(theme.SectionLabel(t.Dark)), s.SingleLine(true))
 				})
 			}
 		})
@@ -284,28 +309,31 @@ func renderHeader(c *ui.Context, state *state, view View, count int, dispatch fu
 			dispatchAction(dispatch, action)
 		}
 		if state.query != "" {
-			renderClear(c, state, dispatch, t)
+			renderClear(state, dispatch, t)
 		}
 		if view.CanChangeMode {
-			renderModeChips(c, state, dispatch, t)
+			renderModeChips(state, dispatch, t)
 		}
 	})
 }
 
-func renderVaultChip(c *ui.Context, state *state, name string, dispatch func(Action), t *ui.Theme) {
-	chip := ui.Row(c).Height(surface.vaultH).Radius(surface.vaultH/2).Background(t.Surface).
-		Padding(0, 3).Gap(6).AlignItems(ui.Center).Shrink(0)
+func renderVaultChip(state *state, name string, dispatch func(Action), t *ui.Theme) {
+	// TODO(mygo 1.0): .Background(t.Surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	chip := ui.Row().Style(s.Height(surface.vaultH), s.Radius(surface.vaultH/2), s.Background(t.Surface), s.Padding(0, 3), s.Gap(6), s.Align(s.Center), s.NoShrink(true))
 	chip.Children(func() {
-		ui.Box(c).Size(18, 18).Radius(5).Background(theme.Slot(t.Dark)).
-			AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, componenticons.Library()).Size(11, 11).TextColor(t.TextMuted)
+		// TODO(mygo 1.0): .Background(theme.Slot(t.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(18), s.Height(18), s.Radius(5), s.Background(theme.Slot(t.Dark)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(componenticons.Library()).Style(s.Width(11), s.Height(11), s.TextColor(t.TextMuted))
 		})
-		ui.Text(c, name).FontSize(12.5).FontWeight(600).TextColor(t.Text).
-			SingleLine().Ellipsis("…").MaxWidth(150)
-		closeButton := ui.ButtonBase(c).Size(18, 18).Radius(9).Background(t.SurfacePressed).
-			Label(i18n.SearchClose()).Tooltip(i18n.SearchClose()).
-			Justify(ui.Center).AlignItems(ui.Center)
+		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(t.Text), s.SingleLine(true), s.Ellipsis("…"), s.MaxWidth(150))
+		// TODO(mygo 1.0): .Background(t.SurfacePressed) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		closeButton := ui.ButtonBase().Style(s.Width(18), s.Height(18), s.Radius(9), s.Background(t.SurfacePressed), s.Justify(s.Center), s.Align(s.Center)).Label(i18n.SearchClose()).Tooltip(i18n.SearchClose())
+
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if closeButton.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			closeButton.Background(t.SurfaceHover)
 		}
 		closeButton.OnClick(func() {
@@ -315,43 +343,51 @@ func renderVaultChip(c *ui.Context, state *state, name string, dispatch func(Act
 			dispatchAction(dispatch, action)
 		})
 		closeButton.Children(func() {
-			ui.Icon(c, componenticons.Close()).Size(10, 10).TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(componenticons.Close()).Style(s.Width(10), s.Height(10), s.TextColor(t.TextMuted))
 		})
 	})
 }
 
-func renderClear(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme) {
-	clear := ui.ButtonBase(c).Size(20, 20).Radius(10).Label(i18n.SearchClear()).
-		Tooltip(i18n.SearchClear()).Justify(ui.Center).AlignItems(ui.Center).Shrink(0)
+func renderClear(state *state, dispatch func(Action), t *ui.Theme) {
+	clear := ui.ButtonBase().Style(s.Width(20), s.Height(20), s.Radius(10), s.Justify(s.Center), s.Align(s.Center), s.NoShrink(true)).Label(i18n.SearchClear()).
+		Tooltip(i18n.SearchClear())
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if clear.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		clear.Background(t.SurfaceHover)
 	}
 	clear.OnClick(func() {
 		state.setQuery("")
 		dispatchAction(dispatch, Action{Kind: QueryChanged, Query: ""})
-		state.focusInput(c)
+		state.focusInput()
 	})
 	clear.Children(func() {
-		ui.Icon(c, componenticons.Close()).Size(11, 11).TextColor(t.TextMuted)
+		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(componenticons.Close()).Style(s.Width(11), s.Height(11), s.TextColor(t.TextMuted))
 	})
 }
 
-func renderModeChips(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme) {
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-		modeChip(c, state, dispatch, t, FullText, i18n.WorkspaceSearchFullText())
-		modeChip(c, state, dispatch, t, Literal, i18n.WorkspaceSearchLiteral())
+func renderModeChips(state *state, dispatch func(Action), t *ui.Theme) {
+	ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		modeChip(state, dispatch, t, FullText, i18n.WorkspaceSearchFullText())
+		modeChip(state, dispatch, t, Literal, i18n.WorkspaceSearchLiteral())
 	})
 }
 
-func modeChip(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme, mode Mode, label string) {
+func modeChip(state *state, dispatch func(Action), t *ui.Theme, mode Mode, label string) {
 	active := state.mode == mode
-	chip := ui.ButtonBase(c).Height(surface.modeH).Radius(surface.modeRadius).Padding(0, 7).Label(label)
+	chip := ui.ButtonBase().Style(s.Height(surface.modeH), s.Radius(surface.modeRadius), s.Padding(0, 7)).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case active:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Background(theme.RowSelected(t.Dark))
 	case chip.Hovered():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Background(theme.RowHover(t.SurfaceHover))
 	}
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if chip.Clicked() && !active {
 		action := Action{Kind: ModeChanged, Mode: mode}
 		state.apply(action)
@@ -362,24 +398,27 @@ func modeChip(c *ui.Context, state *state, dispatch func(Action), t *ui.Theme, m
 		ink, weight = t.Text, 600
 	}
 	chip.Children(func() {
-		ui.Text(c, label).FontSize(11).FontWeight(weight).TextColor(ink).SingleLine()
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(11), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true))
 	})
 }
 
-func renderFilterStrip(c *ui.Context, state *state, view View, t *ui.Theme) {
-	ui.Row(c).Height(surface.stripH).Padding(0, 24).AlignItems(ui.Center).Gap(18).Children(func() {
-		filterChip(c, state, t, "", i18n.SearchFilterAll())
+func renderFilterStrip(state *state, view View, t *ui.Theme) {
+	ui.Row().Style(s.Height(surface.stripH), s.Padding(0, 24), s.Align(s.Center), s.Gap(18)).Children(func() {
+		filterChip(state, t, "", i18n.SearchFilterAll())
 		for _, scope := range state.scopes(view) {
-			filterChip(c, state, t, scope, scopeLabel(scope))
+			filterChip(state, t, scope, scopeLabel(scope))
 		}
 	})
 }
 
-func filterChip(c *ui.Context, state *state, t *ui.Theme, scope, label string) {
+func filterChip(state *state, t *ui.Theme, scope, label string) {
 	active := state.scope == scope
-	chip := ui.ButtonBase(c).Height(surface.chipH).Radius(surface.chipRadius).Padding(0, 8).
+	chip := ui.ButtonBase().Style(s.Height(surface.chipH), s.Radius(surface.chipRadius), s.Padding(0, 8)).
 		Label(i18n.SearchFilterScopeLabel() + ": " + label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if !active && chip.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		chip.Background(theme.RowHover(t.SurfaceHover))
 	}
 	chip.OnClick(func() { state.setScope(scope) })
@@ -388,27 +427,28 @@ func filterChip(c *ui.Context, state *state, t *ui.Theme, scope, label string) {
 		ink, weight = t.Text, 600
 	}
 	chip.Children(func() {
-		ui.Text(c, label).FontSize(13).FontWeight(weight).TextColor(ink).SingleLine()
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(13), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true))
 	})
 }
 
-func renderBody(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme) ui.Element {
-	body := ui.Column(c).FillWidth().Grow(1).MinHeight(0).Gap(0)
+func renderBody(state *state, view View, items []int, dispatch func(Action), t *ui.Theme) ui.Element {
+	body := ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(0))
 	var list ui.Element
 	body.Children(func() {
 		querying := strings.TrimSpace(state.query) != ""
 		if !querying {
-			renderSectionHeader(c, state, view, len(items), true, t)
+			renderSectionHeader(state, view, len(items), true, t)
 			if len(view.Recent) == 0 {
-				renderNotice(c, t, i18n.WorkspaceRecentEmpty(), i18n.SearchRecentEmptyHint())
+				renderNotice(t, i18n.WorkspaceRecentEmpty(), i18n.SearchRecentEmptyHint())
 				return
 			}
-			list = renderList(c, state, view, items, dispatch, t, true)
+			list = renderList(state, view, items, dispatch, t, true)
 			return
 		}
 		switch view.Availability {
 		case VaultRequired:
-			renderNotice(c, t, "", i18n.WorkspaceSearchHint())
+			renderNotice(t, "", i18n.WorkspaceSearchHint())
 			return
 		case IndexBuilding:
 			title := i18n.VaultIndexBuilding()
@@ -416,13 +456,13 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 			if view.Error != "" {
 				hint = i18n.WorkspaceSearchIndexUnavailable(view.Error)
 			}
-			renderNotice(c, t, title, hint)
+			renderNotice(t, title, hint)
 			return
 		}
-		renderSectionHeader(c, state, view, len(items), false, t)
+		renderSectionHeader(state, view, len(items), false, t)
 		if view.Error != "" {
-			ui.Text(c, i18n.WorkspaceSearchFailed(view.Error)).FontSize(11).TextColor(t.Danger).
-				Wrap().Padding(4, 24)
+			// TODO(mygo 1.0): .TextColor(t.Danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.WorkspaceSearchFailed(view.Error)).Style(s.FontSize(11), s.TextColor(t.Danger), s.Padding(4, 24))
 		}
 		switch {
 		case view.Busy && len(items) == 0:
@@ -430,16 +470,16 @@ func renderBody(c *ui.Context, state *state, view View, items []int, dispatch fu
 			// copy in the middle of the sheet would read as two states.
 			return
 		case len(items) == 0:
-			renderNotice(c, t, i18n.SearchEmptyTitle(), i18n.SearchEmptyHint())
+			renderNotice(t, i18n.SearchEmptyTitle(), i18n.SearchEmptyHint())
 		default:
-			list = renderList(c, state, view, items, dispatch, t, false)
+			list = renderList(state, view, items, dispatch, t, false)
 		}
 	})
 	return list
 }
 
-func renderSectionHeader(c *ui.Context, state *state, view View, count int, recent bool, t *ui.Theme) {
-	ui.Row(c).Height(surface.sectionH).Padding(0, surface.rowInset+surface.rowPad).AlignItems(ui.Center).Children(func() {
+func renderSectionHeader(state *state, view View, count int, recent bool, t *ui.Theme) {
+	ui.Row().Style(s.Height(surface.sectionH), s.Padding(0, surface.rowInset+surface.rowPad), s.Align(s.Center)).Children(func() {
 		left := i18n.SearchSectionResults(count)
 		switch {
 		case recent:
@@ -447,14 +487,14 @@ func renderSectionHeader(c *ui.Context, state *state, view View, count int, rece
 		case view.Busy:
 			left = i18n.VaultSearching()
 		}
-		ui.Text(c, left).FontSize(10.5).FontWeight(650).TextColor(theme.SectionLabel(t.Dark)).
-			SingleLine().Ellipsis("…")
-		ui.Spacer(c)
-		renderSort(c, state, recent, t)
+		// TODO(mygo 1.0): .TextColor(theme.SectionLabel(t.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(left).Style(s.FontSize(10.5), s.FontWeight(650), s.TextColor(theme.SectionLabel(t.Dark)), s.SingleLine(true), s.Ellipsis("…"))
+		ui.Spacer()
+		renderSort(state, recent, t)
 	})
 }
 
-func renderSort(c *ui.Context, state *state, recent bool, t *ui.Theme) {
+func renderSort(state *state, recent bool, t *ui.Theme) {
 	label := i18n.SearchSortRelevance()
 	if recent {
 		label = i18n.SearchSortNatural()
@@ -462,21 +502,25 @@ func renderSort(c *ui.Context, state *state, recent bool, t *ui.Theme) {
 	if state.sort == SortTitle {
 		label = i18n.SearchSortTitle()
 	}
-	sort := ui.ButtonBase(c).Height(24).Radius(6).Padding(0, 8).
+	sort := ui.ButtonBase().Style(s.Height(24), s.Radius(6), s.Padding(0, 8)).
 		Label(i18n.SearchSortTooltip()).Tooltip(i18n.SearchSortTooltip())
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if sort.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		sort.Background(theme.RowHover(t.SurfaceHover))
 	}
 	sort.OnClick(func() { state.toggleSort() })
 	sort.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "→").FontSize(12).TextColor(t.Text).SingleLine()
-			ui.Text(c, label).FontSize(11.5).TextColor(t.Text).SingleLine()
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("→").Style(s.FontSize(12), s.TextColor(t.Text), s.SingleLine(true))
+			// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(label).Style(s.FontSize(11.5), s.TextColor(t.Text), s.SingleLine(true))
 		})
 	})
 }
 
-func renderList(c *ui.Context, state *state, view View, items []int, dispatch func(Action), t *ui.Theme, recent bool) ui.Element {
+func renderList(state *state, view View, items []int, dispatch func(Action), t *ui.Theme, recent bool) ui.Element {
 	listState := &state.results
 	// The list may still hold a row the previous frame showed while the new
 	// source has none (a query typed between frames). Those rows leave
@@ -502,8 +546,8 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 		listState.ScrollIntoView(state.selected)
 		state.revealSelection = false
 	}
-	showScrollbar := scrollVisible(c, state)
-	list := ui.List(c, listState, len(items), func(i int) {
+	showScrollbar := scrollVisible(state)
+	list := ui.List(listState, len(items), func(i int) {
 		if i < 0 || i >= len(items) {
 			return
 		}
@@ -524,7 +568,7 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 			}
 			result = view.Results[original]
 		}
-		renderResultRow(c, result, i == state.selected, func() {
+		renderResultRow(result, i == state.selected, func() {
 			state.selectResult(i, false)
 			if recent {
 				item := view.Recent[original]
@@ -533,38 +577,41 @@ func renderList(c *ui.Context, state *state, view View, items []int, dispatch fu
 				dispatchAction(dispatch, Action{Kind: OpenResult, Index: original, Result: result})
 			}
 		})
-	}).FillWidth().Grow(1).MinHeight(0).Gap(0).Padding(0, surface.rowInset).
+	}).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(0), s.Padding(0, surface.rowInset)).
 		TrackScroll(&state.scroll).Scrollbars(showScrollbar).KeepScrollbars(showScrollbar)
 	return edgefade.Attach(list, &state.scroll, paneFill(t.Dark), edgefade.SmallReach)
 }
 
-func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {
+func renderResultRow(result Result, selected bool, open func()) {
+	c := ui.Current()
 	t := c.Theme()
 	pathLabel := result.PathLabel
 	if pathLabel == "" {
 		pathLabel = result.Path
 	}
-	row := ui.ButtonBase(c).Label(i18n.WorkspaceSearchResultLabel(pathLabel)).
-		FillWidth().Height(surface.rowH).Shrink(0).Radius(surface.rowRadius).
-		Padding(0, surface.rowPad).Cursor(ui.CursorPointer)
+	row := ui.ButtonBase().Label(i18n.WorkspaceSearchResultLabel(pathLabel)).
+		Style(s.Width(s.Fill), s.Height(surface.rowH), s.NoShrink(true), s.Radius(surface.rowRadius), s.Padding(0, surface.rowPad), s.Cursor(s.CursorPointer))
 	// Selection and hover are two paints: the selected row takes the row token
 	// and never the hover wash, so a reader can tell where the next Enter goes.
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case selected:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(theme.RowSelected(t.Dark))
 	case row.Hovered():
-		row.Background(theme.RowHover(t.SurfaceHover))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(theme.RowHover(s.Palette.SurfaceHover))
 	}
 	row.OnClick(open).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(surface.rowGap).Children(func() {
-			slot := ui.Box(c).Size(surface.slotSize, surface.slotSize).Radius(surface.slotRadius).
-				AlignItems(ui.Center).Justify(ui.Center).Shrink(0)
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(surface.rowGap)).Children(func() {
+			slot := ui.Box().Style(s.Width(surface.slotSize), s.Height(surface.slotSize), s.Radius(surface.slotRadius), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
 			// The reference's tile is #222 on #171717, the same value as its
 			// selected-row wash. On an unselected row it is a visible tile; on
 			// the selected row it is the row itself and disappears. Painting
 			// it only when unselected keeps that one-wash reading instead of
 			// stacking the token twice.
 			if !selected {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				slot.Background(theme.RowSelected(t.Dark))
 			}
 			slot.Children(func() {
@@ -576,49 +623,48 @@ func renderResultRow(c *ui.Context, result Result, selected bool, open func()) {
 				// is ready, the type glyph is exactly what the row drew
 				// before; a Markdown or other file row never has a bitmap.
 				if result.Thumbnail != nil {
-					thumbnail.Draw(c, thumbnail.Request{
+					thumbnail.Draw(thumbnail.Request{
 						Bitmap: result.Thumbnail, Size: surface.slotSize,
 						Radius: surface.slotRadius, Edge: theme.PaperBorder(t.Dark),
 					})
 					return
 				}
-				ui.Icon(c, typeGlyph(result.Path)).Size(surface.glyphSize, surface.glyphSize).
-					TextColor(theme.SidebarIconQuiet(t.Dark))
+				ui.Icon(typeGlyph(result.Path)).Style(s.Width(surface.glyphSize), s.Height(surface.glyphSize), s.TextColor(theme.SidebarIconQuiet(t.Dark)))
 			})
-			ui.Column(c).FillWidth().MinWidth(0).AlignItems(ui.Start).Gap(2).Children(func() {
-				ui.Text(c, result.Title).FontSize(14).FontWeight(600).TextColor(t.Text).
-					SingleLine().Ellipsis("…")
-				ui.Text(c, typeCaption(result.Path)).FontSize(11).TextColor(t.TextMuted).
-					SingleLine().Ellipsis("…")
+			ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Start), s.Gap(2)).Children(func() {
+				ui.Text(result.Title).Style(s.FontSize(14), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Text(typeCaption(result.Path)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 			})
 		})
 	})
 }
 
-func renderNotice(c *ui.Context, t *ui.Theme, title, hint string) {
-	ui.Column(c).FillWidth().Grow(1).MinHeight(0).AlignItems(ui.Center).Justify(ui.Center).
-		Gap(6).Padding(0, 24).Children(func() {
-		ui.Icon(c, componenticons.Search()).Size(22, 22).TextColor(theme.SectionLabel(t.Dark))
+func renderNotice(t *ui.Theme, title, hint string) {
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Center), s.Justify(s.Center), s.Gap(6), s.Padding(0, 24)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(theme.SectionLabel(t.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(componenticons.Search()).Style(s.Width(22), s.Height(22), s.TextColor(theme.SectionLabel(t.Dark)))
 		if title != "" {
-			ui.Text(c, title).FontSize(13).FontWeight(600).TextColor(t.TextMuted).
-				TextAlign(ui.Center).SingleLine().Ellipsis("…")
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(t.TextMuted), s.TextAlign(s.Center), s.SingleLine(true), s.Ellipsis("…"))
 		}
 		if hint != "" {
-			ui.Text(c, hint).FontSize(11).TextColor(theme.SectionLabel(t.Dark)).TextAlign(ui.Center).
-				Wrap().MaxWidth(380)
+			// TODO(mygo 1.0): .TextColor(theme.SectionLabel(t.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(hint).Style(s.FontSize(11), s.TextColor(theme.SectionLabel(t.Dark)), s.TextAlign(s.Center), s.MaxWidth(380))
 		}
 	})
 }
 
-func renderFooter(c *ui.Context, t *ui.Theme) {
-	ui.Row(c).Height(surface.footerH).Padding(0, 24).AlignItems(ui.Center).Gap(18).Children(func() {
-		footerKeys(c, t)
+func renderFooter(t *ui.Theme) {
+	ui.Row().Style(s.Height(surface.footerH), s.Padding(0, 24), s.Align(s.Center), s.Gap(18)).Children(func() {
+		footerKeys(t)
 	})
 }
 
-func scrollVisible(c *ui.Context, state *state) bool {
+func scrollVisible(state *state) bool {
+	c := ui.Current()
 	visible := state.indicator.Visible(c.Now(), state.scroll.X, state.scroll.Y)
 	if visible {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(state.indicator.Remaining(c.Now()))
 	}
 	return visible

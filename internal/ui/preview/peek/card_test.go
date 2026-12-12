@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -111,13 +112,13 @@ func TestCardImagePolicyIsOneRule(t *testing.T) {
 	big := markdownui.Parse("# Big\n\n![wide](wide.png)\n")
 	small := markdownui.Parse("# Small\n\n![small](small.png)\n")
 	const cardW = 200.0
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).AlignItems(ui.Start).Children(func() {
-			Render(c, ViewModel{
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Align(s.Start)).Children(func() {
+			Render(ViewModel{
 				Title: "Big", Body: big, Markdown: imageOptions(dir), Width: cardW, Height: 300,
 				MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
 			})
-			Render(c, ViewModel{
+			Render(ViewModel{
 				Title: "Small", Body: small, Markdown: imageOptions(dir), Width: cardW, Height: 300,
 				MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
 			})
@@ -207,8 +208,8 @@ func TestCardDensitySetsTheLinePitch(t *testing.T) {
 				Images: CardImages, Surface: GridSurface, Geometry: &geom,
 				Measure: func(l Layout) { layout = l },
 			}
-			tester := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Width(width).Children(func() { Render(c, model) })
+			tester := ui.NewTester(func() {
+				ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
 			}, int(width)+40, 600)
 			for i := 0; i < 3; i++ {
 				tester.Frame()
@@ -254,8 +255,8 @@ func TestEstimateHeightMatchesTheDrawnCard(t *testing.T) {
 			var layout Layout
 			model.Geometry = &geom
 			model.Measure = func(l Layout) { layout = l }
-			tester := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Width(240).Children(func() { Render(c, model) })
+			tester := ui.NewTester(func() {
+				ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 			}, 320, 700)
 			settle(t, tester)
 			if abs(layout.Card.H-want) > 2 {
@@ -280,6 +281,7 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 	t.Helper()
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	var indicator scrollbar.Indicator
 	model := ViewModel{
@@ -296,9 +298,9 @@ func renderScrollCard(t *testing.T, actions *[]Action, offset *float32) (*ui.Tes
 			}
 		},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		model.Scroll.Offset = *offset
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+		ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 	}, 320, 500)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -375,6 +377,7 @@ func TestScrollEdgeSpansTheViewport(t *testing.T) {
 func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	var indicator scrollbar.Indicator
 	offset := float32(0)
@@ -384,9 +387,9 @@ func TestEdgeFadeLeavesTheScrollbarAlone(t *testing.T) {
 		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		model.Scroll.Offset = offset
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+		ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 	}, 320, 500)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -484,8 +487,8 @@ func TestCardPaddingIsBothLayers(t *testing.T) {
 			if tc.name == "bare" {
 				model.CardPadding, model.ContentPaddingX, model.ContentPaddingY = DefaultCardPadding, DefaultContentPadding, DefaultContentPadding
 			}
-			tester := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Width(240).Children(func() { Render(c, model) })
+			tester := ui.NewTester(func() {
+				ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 			}, 320, 500)
 			for i := 0; i < 3; i++ {
 				tester.Frame()
@@ -518,6 +521,7 @@ func TestToBlockLandsAtTheRequestedAlignment(t *testing.T) {
 			var geom Geometry
 			var layout Layout
 			var actions []Action
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			model := ViewModel{
 				Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
 				MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
@@ -526,8 +530,8 @@ func TestToBlockLandsAtTheRequestedAlignment(t *testing.T) {
 				Geometry: &geom, Measure: func(l Layout) { layout = l },
 				Dispatch: func(a Action) { actions = append(actions, a) },
 			}
-			tester := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Width(240).Children(func() { Render(c, model) })
+			tester := ui.NewTester(func() {
+				ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 			}, 320, 500)
 			for i := 0; i < 4; i++ {
 				tester.Frame()
@@ -599,11 +603,11 @@ func TestSourceMarkPaintsThePassage(t *testing.T) {
 	var layout Layout
 	model := ViewModel{
 		Body: doc, Width: 240, Density: CardDensity, Images: CardImages, Surface: GridSurface,
-		Marks:    []Mark{{Block: 1, Start: 0, End: len([]rune(marked)), Kind: MarkSource, Tone: ui.RGBA(255, 0, 0, 0.25)}},
+		Marks:    []Mark{{Block: 1, Start: 0, End: len([]rune(marked)), Kind: MarkSource, Tone: s.RGBA(255, 0, 0, 0.25)}},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 	}, 320, 400)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -643,6 +647,7 @@ func TestSourceMarkPaintsThePassage(t *testing.T) {
 func TestWheelStaysInsideTheCard(t *testing.T) {
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
@@ -650,12 +655,12 @@ func TestWheelStaysInsideTheCard(t *testing.T) {
 		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: cardScroll},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(pageScroll).Children(func() {
-			ui.Column(c).Gap(0).Children(func() {
-				ui.Box(c).FillWidth().Height(150)
-				ui.Box(c).Width(240).Children(func() { Render(c, model) })
-				ui.Box(c).FillWidth().Height(900)
+	tester := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(pageScroll).Children(func() {
+			ui.Column().Style(s.Gap(0)).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(150))
+				ui.Box().Style(s.Width(240)).Children(func() { Render(model) })
+				ui.Box().Style(s.Width(s.Fill), s.Height(900))
 			})
 		})
 	}, 400, 500)
@@ -722,8 +727,8 @@ func TestExpandAffordanceSitsOnTheCardsPad(t *testing.T) {
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 		OnExpand: func() { expanded++ }, ExpandLabel: "Expand",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(30).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(30)).Children(func() { Render(model) })
 	}, 500, 540)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -928,8 +933,8 @@ func TestRampSetsTheDrawnLinePitch(t *testing.T) {
 		TypeRamp: TypeRamp{Body: body, Title: 20.16, Meta: 10.368, Footer: 10.368},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
 	}, int(width)+40, 600)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -962,8 +967,8 @@ func TestCardHeadingsFollowTheCardsOwnRatio(t *testing.T) {
 	if got := model.HeadingSize(2); abs(got-20.88) > 0.001 {
 		t.Fatalf("card H2 %.2f DIP, want 20.88 (1.45 x 14.4)", got)
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(420).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(420)).Children(func() { Render(model) })
 	}, 480, 500)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1004,8 +1009,9 @@ func TestReadingPaddingFollowsTheCardWidth(t *testing.T) {
 			Density: CardDensity, Images: CardImages, Surface: GridSurface,
 			Geometry: &geom, Measure: func(l Layout) { layout = l },
 		}
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Width(tc.width).Children(func() { Render(c, model) })
+		tester := ui.NewTester(func() {
+			// TODO(mygo 1.0): .Width(tc.width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(s.Width(tc.width)).Children(func() { Render(model) })
 		}, int(tc.width)+80, 700)
 		for i := 0; i < 3; i++ {
 			tester.Frame()
@@ -1048,8 +1054,8 @@ func TestCardDisplayMathStaysInItsBand(t *testing.T) {
 		CardPadding: 3, ContentPaddingX: ContentPaddingFor(418), ContentPaddingY: ContentPaddingFor(418),
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(418).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(418)).Children(func() { Render(model) })
 	}, 480, 400)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1082,8 +1088,8 @@ func TestReadingPaddingSplitsAcrossTheAxes(t *testing.T) {
 		Density:         CardDensity, Images: CardImages,
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
 	}, int(width)+40, 700)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1125,6 +1131,7 @@ func TestReadingPaddingSplitsAcrossTheAxes(t *testing.T) {
 func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	var indicator scrollbar.Indicator
 	model := ViewModel{
@@ -1136,8 +1143,8 @@ func TestReadingPaddingDoesNotMoveTheScrollbar(t *testing.T) {
 		Scroll:          Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry:        &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(300).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(300)).Children(func() { Render(model) })
 	}, 380, 500)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -1185,8 +1192,8 @@ func TestGridCardKeepsItsPixelsAfterThePaddingSplit(t *testing.T) {
 			model.CardPadding = DefaultCardPadding
 			model.ContentPaddingX, model.ContentPaddingY = DefaultContentPadding, DefaultContentPadding
 		}
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Width(300).Children(func() { Render(c, model) })
+		tester := ui.NewTester(func() {
+			ui.Column().Style(s.Width(300)).Children(func() { Render(model) })
 		}, 340, 460)
 		for i := 0; i < 3; i++ {
 			tester.Frame()

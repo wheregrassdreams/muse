@@ -17,6 +17,7 @@ import (
 // that a change which rebuilds every card, or every line of one, fails here
 // rather than in a scroll.
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // gatePage is a page rendered by a tester, its scroll and grid kept between
 // frames.
 type gatePage struct {
@@ -39,7 +40,7 @@ func newGatePage(w, h, notes int, long bool) *gatePage {
 		Title: "All notes", Mode: Grid, Cards: cards,
 		Scroll: &p.scroll, Grid: &p.grid, ScrollEdge: true,
 	}
-	p.tester = ui.NewTester(func(c *ui.Context) { Render(c, p.model, nil) }, w, h)
+	p.tester = ui.NewTester(func() { Render(p.model, nil) }, w, h)
 	return p
 }
 

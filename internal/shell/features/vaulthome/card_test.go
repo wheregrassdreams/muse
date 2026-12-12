@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
@@ -38,9 +39,9 @@ func TestTypedCardStartsWithItsTitle(t *testing.T) {
 
 	shot := func(card Card) *ui.Tester {
 		height := cardHeight(card, width)
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(40).Children(func() {
-				noteCard(c, card, false, width, height, nil, false, true, nil)
+		tester := ui.NewTester(func() {
+			ui.Column().Style(s.Padding(40)).Children(func() {
+				noteCard(card, false, width, height, nil, false, true, nil)
 			})
 		}, int(width)+80, int(height)+80)
 		for i := 0; i < 2; i++ {
@@ -99,9 +100,9 @@ func TestCardHeightMatchesTheDrawnPreview(t *testing.T) {
 		t.Fatalf("typed card reserves %.1f, untyped %.1f", height, got)
 	}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(40).Children(func() {
-			noteCard(c, typed, false, width, height, nil, false, true, nil)
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(40)).Children(func() {
+			noteCard(typed, false, width, height, nil, false, true, nil)
 		})
 	}, int(width)+80, int(height)+200)
 	for i := 0; i < 2; i++ {
@@ -135,8 +136,8 @@ func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 	var got float32
 	model.Geometry = &geom
 	model.Measure = func(l peek.Layout) { got = l.Card.H }
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { peek.Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { peek.Render(model) })
 	}, int(width)+40, 1200)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -148,9 +149,9 @@ func drawnPreviewHeight(t *testing.T, card Card, width float32) float32 {
 // and returns the paper rect it paints.
 func drawnCardHeight(t *testing.T, card Card, width, height float32) float32 {
 	t.Helper()
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(40).Children(func() {
-			noteCard(c, card, false, width, height, nil, false, true, nil)
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(40)).Children(func() {
+			noteCard(card, false, width, height, nil, false, true, nil)
 		})
 	}, int(width)+80, int(height)+200)
 	for i := 0; i < 2; i++ {

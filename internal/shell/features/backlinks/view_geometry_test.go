@@ -40,9 +40,10 @@ func TestRenderedRowIsFortyWithTheIndicatorTileOnShellPaper(t *testing.T) {
 			}
 			var state pickerui.State
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				Render(c, model, &state, func(Action) {})
+				Render(model, &state, func(Action) {})
 			}, 900, 700, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			row, ok := tester.Find(i18n.VaultBacklinkSourceLabel("alpha/one.md"))
@@ -133,8 +134,8 @@ func TestPreviewColumnAppearsAt720AndDropsBelow(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("width=%d", tc.width), func(t *testing.T) {
 			var state pickerui.State
-			tester := ui.NewTester(func(c *ui.Context) {
-				Render(c, model, &state, func(Action) {})
+			tester := ui.NewTester(func() {
+				Render(model, &state, func(Action) {})
 			}, tc.width, 700)
 			tester.Frame()
 			_, hasColumn := tester.Find("Markdown · alpha/source.md")

@@ -3,6 +3,7 @@ package markdown
 import (
 	"bytes"
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
 	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
@@ -124,6 +125,7 @@ func TestWrappedFenceEstimateIsPinned(t *testing.T) {
 // its lines by it, and their mono face draws at 0.875 of it.
 const fenceBody = 14
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // fenceDraw is one drawn fence: the scroll state its host was given, the
 // box its block took, and the frame it painted.
 type fenceDraw struct {
@@ -142,8 +144,10 @@ type fenceDraw struct {
 // test can read where the block landed and what the frame painted.
 func drawFence(t *testing.T, src string, contentWidth float32, height int, noWrap bool) *fenceDraw {
 	t.Helper()
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	d := &fenceDraw{state: &ui.ScrollState{}}
 	doc := Parse(src)
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	handle := &ui.Handle{}
 	opts := Options{
 		BodyFontSize: fenceBody, Padding: 10, ContentWidth: contentWidth,
@@ -155,16 +159,18 @@ func drawFence(t *testing.T, src string, contentWidth float32, height int, noWra
 		BlockHandles: []*ui.Handle{handle},
 	}
 	var lastC *ui.Context
-	d.tester = ui.NewTesterWith(func(c *ui.Context) {
+	d.tester = ui.NewTesterWith(func() {
+		c := ui.Current()
 		lastC = c
-		View(c, doc, opts)
+		View(doc, opts)
 		if d.widest == 0 {
 			for _, b := range doc.RenderDocument().Blocks {
 				if b.Kind != Code {
 					continue
 				}
 				for _, line := range strings.Split(strings.TrimRight(b.Text, "\n"), "\n") {
-					w, _ := c.MeasureText(0, ui.Span{Text: line, Font: "monospace", Size: fenceBody * 0.875})
+					// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+					w, _ := c.MeasureText(0, ui.Span{Text: line, Style: style.Of(style.Font("monospace"), style.FontSize(fenceBody*0.875))})
 					d.widest = max(d.widest, w)
 				}
 			}
@@ -318,6 +324,7 @@ func TestCodeEdgesFollowTheScrollState(t *testing.T) {
 		{"at the end", 120, 120, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			edges := codeEdges(&ui.ScrollState{X: tc.x, MaxX: tc.max})
 			want := edgefade.Edges{Left: tc.left, Right: tc.right}
 			if edges != want {
@@ -335,13 +342,14 @@ func TestCodeEdgesFollowTheScrollState(t *testing.T) {
 // line it does not, while the left edge takes the signal instead.
 func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 	doc := Parse("```\n" + strings.Repeat("M", 400) + "\n```\n")
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	opts := Options{
 		BodyFontSize: 14, Padding: 10, CodeNoWrap: true,
 		CodeScroll: func(int) *ui.ScrollState { return state },
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Children(func() { View(c, doc, opts) })
+	tester := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { View(doc, opts) })
 	}, 320, 140, ui.TesterOptions{Dark: true})
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -396,6 +404,7 @@ func TestUnwrappedCodeFadesTheCutSideAndOnlyIt(t *testing.T) {
 	}
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // codePage is a note's page for the wheel tests: the document on its own
 // vertical scroll, with the fence's horizontal state and the page's offset
 // kept apart so a test can say which of them moved.
@@ -412,19 +421,21 @@ type codePage struct {
 // document, so the fence's block is the first handle.
 func newCodePage(t *testing.T, src string) *codePage {
 	t.Helper()
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	p := &codePage{fence: &ui.ScrollState{}, page: &ui.ScrollState{}}
 	doc := Parse(src)
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	handle := &ui.Handle{}
 	opts := Options{
 		BodyFontSize: 14, Padding: 10, CodeNoWrap: true,
 		CodeScroll:   func(int) *ui.ScrollState { return p.fence },
 		BlockHandles: []*ui.Handle{handle},
 	}
-	p.tester = ui.NewTesterWith(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(p.page).Children(func() {
-			View(c, doc, opts)
+	p.tester = ui.NewTesterWith(func() {
+		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(p.page).Children(func() {
+			View(doc, opts)
 		})
-		if r := handle.Bounds(c); r.W > 0 {
+		if r := handle.Bounds(); r.W > 0 {
 			p.atX, p.atY = r.X+r.W/2, r.Y+r.H/2
 		}
 	}, 320, 240, ui.TesterOptions{Dark: true})
@@ -529,6 +540,7 @@ func TestTrackpadVerticalStaysWithThePage(t *testing.T) {
 func TestShiftWheelStillScrollsTheFence(t *testing.T) {
 	p := newCodePage(t, tallNote())
 	p.requireScrolls(t)
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !scrollFence(ui.InputEvent{Kind: ui.InputScroll, DY: 60, Mods: ui.Shift}, p.fence) {
 		t.Fatal("Shift+wheel was left to the page")
 	}
@@ -620,13 +632,13 @@ func TestCodeHighlighterPreservesCodeAndPalette(t *testing.T) {
 		name string
 		lang string
 		line string
-		want map[string]ui.Color
+		want map[string]style.Color
 	}{
 		{
 			name: "go tokens",
 			lang: "go",
 			line: `func run() { return 17 }`,
-			want: map[string]ui.Color{
+			want: map[string]style.Color{
 				"func": paletteFor(false).keyword,
 				"run":  paletteFor(false).function,
 				"17":   paletteFor(false).number,
@@ -636,18 +648,18 @@ func TestCodeHighlighterPreservesCodeAndPalette(t *testing.T) {
 			name: "html attributes",
 			lang: "html",
 			line: `<a href="x">link</a>`,
-			want: map[string]ui.Color{
+			want: map[string]style.Color{
 				"a":    paletteFor(false).tag,
 				"href": paletteFor(false).attr,
 				`"x"`:  paletteFor(false).str,
-				"</":   ui.Color{},
+				"</":   style.Color{},
 			},
 		},
 		{
 			name: "css properties",
 			lang: "css",
 			line: `.card { color: #fff; }`,
-			want: map[string]ui.Color{
+			want: map[string]style.Color{
 				"color": paletteFor(false).attr,
 				"#fff":  paletteFor(false).number,
 			},
@@ -656,8 +668,8 @@ func TestCodeHighlighterPreservesCodeAndPalette(t *testing.T) {
 			name: "unknown language keeps generic legacy colors",
 			lang: "unknown-language",
 			line: `const x = 17; call("text"); null // note`,
-			want: map[string]ui.Color{
-				"const":   ui.Color{},
+			want: map[string]style.Color{
+				"const":   style.Color{},
 				"17":      paletteFor(false).number,
 				"call":    paletteFor(false).function,
 				`"text"`:  paletteFor(false).str,
@@ -716,13 +728,13 @@ func joinSpanText(spans []ui.Span) string {
 	return joined.String()
 }
 
-func spanColorFor(spans []ui.Span, text string) ui.Color {
+func spanColorFor(spans []ui.Span, text string) style.Color {
 	for _, span := range spans {
 		if span.Text == text {
 			return span.Color
 		}
 	}
-	return ui.Color{}
+	return style.Color{}
 }
 
 func BenchmarkHighlightLongCodeBlock(b *testing.B) {
@@ -778,9 +790,9 @@ func previewFrame(t *testing.T, animate bool) (*ui.Tester, *int) {
 		ImageTargetWidth: 400, AnimateImages: animate,
 	}
 	frames := 0
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		frames++
-		View(c, doc, options)
+		View(doc, options)
 	}, 240, 200)
 	ink := color.RGBA{R: 255, G: 0, B: 255, A: 255}
 	deadline := time.Now().Add(5 * time.Second)
@@ -949,7 +961,7 @@ func TestDisplayAssetDecodesOnlyOneGIFrame(t *testing.T) {
 
 func TestInlineMathLayout(t *testing.T) {
 	d := Parse("质能方程 $E=mc^2$，分式 $\\frac{a}{b}$，以及 $\\sqrt{x+1}$。\n")
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{ContentWidth: 420}) }, 800, 400)
+	tt := ui.NewTester(func() { View(d, Options{ContentWidth: 420}) }, 800, 400)
 	tt.Frame()
 	if !tt.HasText("质能方程") || !tt.HasText("以及") {
 		t.Fatalf("text around math missing: %q", tt.Texts())
@@ -966,9 +978,9 @@ func TestInlineMathPreservesExplicitHardBreaks(t *testing.T) {
 		{"before $x$\\\nafter", 2},
 	} {
 		d := Parse(tc.src)
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			s := rstyle{o: Options{ContentWidth: 800, SoftBreaksAsSpaces: true}.withDefaults()}
-			l := layoutInlineMath(c, d.Blocks[0].Inlines, s, 16, 0, 1.7)
+			l := layoutInlineMath(d.Blocks[0].Inlines, s, 16, 0, 1.7)
 			if len(l.lines) != tc.lines {
 				t.Fatalf("%q lines=%d want %d", tc.src, len(l.lines), tc.lines)
 			}
@@ -987,7 +999,7 @@ func TestNormalizedTeXWrappersRender(t *testing.T) {
 
 func TestViewRendersMermaid(t *testing.T) {
 	d := Parse("```mermaid\ngraph LR\nA[One] --> B[Two]\n```\n")
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{}) }, 800, 400)
+	tt := ui.NewTester(func() { View(d, Options{}) }, 800, 400)
 	tt.Frame()
 	if !tt.HasText("One") && !tt.HasText("Two") {
 		t.Logf("texts = %v", tt.Texts())
@@ -1079,9 +1091,9 @@ func widthOverflow(t *testing.T, doc *Doc, width float32) (float32, bool) {
 	metrics := PreviewMetricsFor(width, 0, 0)
 	const window = 900
 	var img *image.RGBA
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() {
-			View(c, doc, Options{
+	tester := ui.NewTester(func() {
+		ui.Column().Style(style.Width(width)).Children(func() {
+			View(doc, Options{
 				BodyFontSize: metrics.BodySize(), Padding: 0.01,
 				ContentWidth: width, Preview: &metrics, CompactTables: true,
 			})
@@ -1273,9 +1285,10 @@ func TestPreviewTableColumnsStayInside(t *testing.T) {
 	for _, width := range []float32{140, 200, 290, 420} {
 		metrics := PreviewMetricsFor(width, 0, 0)
 		var tester *ui.Tester
-		tester = ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Width(width).Children(func() {
-				View(c, doc, Options{
+		tester = ui.NewTester(func() {
+			// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Width(width)).Children(func() {
+				View(doc, Options{
 					BodyFontSize: metrics.BodySize(), Padding: 0.01,
 					ContentWidth: width, Preview: &metrics, CompactTables: true,
 				})
@@ -1401,7 +1414,7 @@ func TestParsePie(t *testing.T) {
 
 func TestViewRendersPie(t *testing.T) {
 	d := Parse("```mermaid\npie title Pets\n\"Dogs\": 3\n\"Cats\": 1\n```\n")
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{}) }, 800, 400)
+	tt := ui.NewTester(func() { View(d, Options{}) }, 800, 400)
 	tt.Frame()
 }
 
@@ -1433,8 +1446,8 @@ func TestViewDrawsNoBarOfItsOwn(t *testing.T) {
 	source := "# Long note\n\n" + strings.Repeat(
 		"A paragraph long enough to fill a line of the page at this width.\n\n", 80)
 	doc := Parse(source)
-	tt := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, Options{}).Height(400)
+	tt := ui.NewTester(func() {
+		View(doc, Options{}).Style(style.Height(400))
 	}, 600, 420)
 
 	// The list's trailing 12 DIP is where the toolkit's hover bar would sit.
@@ -1443,7 +1456,7 @@ func TestViewDrawsNoBarOfItsOwn(t *testing.T) {
 
 func TestViewRendersSequence(t *testing.T) {
 	d := Parse("```mermaid\nsequenceDiagram\nAlice->>Bob: Hi\n```\n")
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{}) }, 800, 400)
+	tt := ui.NewTester(func() { View(d, Options{}) }, 800, 400)
 	tt.Frame()
 }
 
@@ -1555,8 +1568,8 @@ func TestPreviewImageSkeletonHoldsTheMediaBox(t *testing.T) {
 	gate := make(chan struct{})
 	var frame *image.RGBA
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, skeletonOptions(dir, heldFiles{gate: gate}))
+	tester := ui.NewTester(func() {
+		View(doc, skeletonOptions(dir, heldFiles{gate: gate}))
 	}, 400, 400)
 	tester.Frame()
 	frame = tester.Image()
@@ -1618,8 +1631,8 @@ func TestPreviewImageDrawsOnlySkeletonOrPicture(t *testing.T) {
 	pngFixture(t, filepath.Join(dir, "photo.png"), 1200, 800, magenta)
 	doc := Parse("![photo](photo.png)\n")
 	gate := make(chan struct{})
-	tester := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, skeletonOptions(dir, heldFiles{gate: gate}))
+	tester := ui.NewTester(func() {
+		View(doc, skeletonOptions(dir, heldFiles{gate: gate}))
 	}, 400, 400)
 	tester.Frame()
 	first := tester.Image()
@@ -1655,8 +1668,8 @@ func TestNaturalImageKeepsTheDocumentFallback(t *testing.T) {
 	doc := Parse("![photo](photo.png)\n")
 	gate := make(chan struct{})
 	opts := Options{BaseDir: dir, AssetRoot: dir, LocalFiles: heldFiles{gate: gate}}
-	tester := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, opts)
+	tester := ui.NewTester(func() {
+		View(doc, opts)
 	}, 400, 400)
 	tester.Frame()
 	if !tester.HasText(MissingImageMessage("photo.png")) {
@@ -1672,8 +1685,8 @@ func TestImageRebuildReusesTheDecodedBitmap(t *testing.T) {
 	dir := t.TempDir()
 	pngFixture(t, filepath.Join(dir, "photo.png"), 1200, 800, color.RGBA{R: 20, G: 200, B: 120, A: 255})
 	doc := Parse("![photo](photo.png)\n")
-	tester := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, skeletonOptions(dir, platform.NewLocalImageFiles()))
+	tester := ui.NewTester(func() {
+		View(doc, skeletonOptions(dir, platform.NewLocalImageFiles()))
 	}, 400, 400)
 	deadline := time.Now().Add(3 * time.Second)
 	for {
@@ -1715,9 +1728,9 @@ func TestSoftBreakProjectionPreservesPlainTextAndHardBreaks(t *testing.T) {
 			t.Fatal("plain text source semantics changed")
 		}
 		var got string
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			var b strings.Builder
-			for _, sp := range uiSpans(c, d.Blocks[0].Inlines, rstyle{o: Options{SoftBreaksAsSpaces: true}}) {
+			for _, sp := range uiSpans(d.Blocks[0].Inlines, rstyle{o: Options{SoftBreaksAsSpaces: true}}) {
 				b.WriteString(sp.Text)
 			}
 			got = b.String()
@@ -1741,9 +1754,9 @@ func TestQuotedSoftBreakProjectionKeepsSourceRows(t *testing.T) {
 			}
 			spans := d.Blocks[0].Children[0].Inlines
 			var got string
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
 				got = ""
-				for _, sp := range uiSpans(c, spans, rstyle{o: Options{SoftBreaksAsSpaces: true}, preserveSoftBreaks: true}) {
+				for _, sp := range uiSpans(spans, rstyle{o: Options{SoftBreaksAsSpaces: true}, preserveSoftBreaks: true}) {
 					got += sp.Text
 				}
 			}, 400, 200)
@@ -1763,11 +1776,11 @@ func TestQuotedSoftBreakProjectionKeepsSourceRows(t *testing.T) {
 }
 
 func TestBearTypographyAccentAndNeutralCode(t *testing.T) {
-	accents := []ui.Color{ui.Hex("#c99a18"), ui.Hex("#3979d1")}
+	accents := []style.Color{style.Hex("#c99a18"), style.Hex("#3979d1")}
 	for _, dark := range []bool{false, true} {
-		links := make(map[ui.Color]bool)
-		inks := make(map[ui.Color]bool)
-		backgrounds := make(map[ui.Color]bool)
+		links := make(map[style.Color]bool)
+		inks := make(map[style.Color]bool)
+		backgrounds := make(map[style.Color]bool)
 		for _, accent := range accents {
 			links[InlineLinkColorFor(accent, dark)] = true
 			background, ink := InlineCodeColorsFor(accent, dark)
@@ -1782,17 +1795,17 @@ func TestBearTypographyAccentAndNeutralCode(t *testing.T) {
 			t.Fatalf("dark=%v: code ink=%v, want neutral body color %v", dark, ink, BodyTextColor(dark))
 		}
 	}
-	if got, want := BodyTextColor(false), ui.Hex("#444442"); got != want {
+	if got, want := BodyTextColor(false), style.Hex("#444442"); got != want {
 		t.Fatalf("light body = %v, want %v", got, want)
 	}
-	if got, want := BodyTextColor(true), ui.Hex("#d6d6d2"); got != want {
+	if got, want := BodyTextColor(true), style.Hex("#d6d6d2"); got != want {
 		t.Fatalf("dark body = %v, want %v", got, want)
 	}
 	if HeadingWeight(1) <= HeadingWeight(3) || HeadingSize(1, 16) < 36 {
 		t.Fatal("page H1 must carry a stronger title hierarchy than section headings")
 	}
-	if got := InlineLinkColor(false); got != InlineLinkColorFor(ui.Color{}, false) {
-		t.Fatalf("default link color %v differs from default palette %v", got, InlineLinkColorFor(ui.Color{}, false))
+	if got := InlineLinkColor(false); got != InlineLinkColorFor(style.Color{}, false) {
+		t.Fatalf("default link color %v differs from default palette %v", got, InlineLinkColorFor(style.Color{}, false))
 	}
 }
 
@@ -2011,10 +2024,10 @@ func TestPreviewSoftBreakOption(t *testing.T) {
 	doc := Parse("ordinary\ncontinuation  \nhard break\n\nnext paragraph\n")
 	for _, spaces := range []bool{false, true} {
 		var soft, hard bool
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			s := rstyle{o: Options{SoftBreaksAsSpaces: spaces}.withDefaults()}
 			for _, b := range doc.Blocks {
-				runs := uiSpans(c, b.Inlines, s)
+				runs := uiSpans(b.Inlines, s)
 				for i, span := range b.Inlines {
 					want := span.Text
 					if span.SoftBreak {
@@ -2042,7 +2055,7 @@ func TestPreviewSoftBreakOption(t *testing.T) {
 // proves the native renderer shows every block without a workspaceui.
 func TestViewRendersDocument(t *testing.T) {
 	d := Parse("# Title\n\nHello **world**.\n\n- alpha\n- beta\n\n> quoted line\n\n```go\nfmt.Println(1)\n```\n")
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{}) }, 640, 480)
+	tt := ui.NewTester(func() { View(d, Options{}) }, 640, 480)
 
 	for _, want := range []string{"Title", "world", "alpha", "beta", "quoted line", "fmt.Println(1)"} {
 		if !tt.HasText(want) {
@@ -2052,7 +2065,7 @@ func TestViewRendersDocument(t *testing.T) {
 }
 
 func TestViewHandlesNilDocument(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) { View(c, nil, Options{}) }, 320, 200)
+	tt := ui.NewTester(func() { View(nil, Options{}) }, 320, 200)
 	if len(tt.Texts()) != 0 {
 		t.Errorf("nil document drew %v, want nothing", tt.Texts())
 	}
@@ -2060,8 +2073,8 @@ func TestViewHandlesNilDocument(t *testing.T) {
 
 func TestViewRendersTableTasksAndHTML(t *testing.T) {
 	d := Parse("| name | state |\n| :--- | ---: |\n| mdoc | native |\n\n- [x] shipped\n\n<div><p>HTML <strong>text</strong></p><img alt=\"logo\"></div>\n")
-	tt := ui.NewTester(func(c *ui.Context) {
-		View(c, d, Options{ContentWidth: 600})
+	tt := ui.NewTester(func() {
+		View(d, Options{ContentWidth: 600})
 	}, 700, 500)
 
 	for _, want := range []string{"name", "state", "mdoc", "native", "shipped", "HTML", "text", "logo"} {
@@ -2078,8 +2091,8 @@ func TestRenderImageFallsBackWhenMissing(t *testing.T) {
 	base := t.TempDir()
 	d := Parse("![missing](附件/nope.png)\n")
 	var opened string
-	tt := ui.NewTester(func(c *ui.Context) {
-		View(c, d, Options{BaseDir: base, OnImagePreview: func(src string) { opened = src }})
+	tt := ui.NewTester(func() {
+		View(d, Options{BaseDir: base, OnImagePreview: func(src string) { opened = src }})
 	}, 500, 300)
 	want := MissingImageMessage("附件/nope.png")
 	if !tt.HasText(want) {
@@ -2116,8 +2129,8 @@ func TestRenderBareAttachmentFallsBackToVaultAssetRoot(t *testing.T) {
 	doc := Parse(src)
 	done := make(chan struct{}, 1)
 	localFiles := platform.NewLocalImageFiles()
-	tt := ui.NewTester(func(c *ui.Context) {
-		View(c, doc, Options{
+	tt := ui.NewTester(func() {
+		View(doc, Options{
 			BaseDir:    base,
 			AssetRoot:  root,
 			LocalFiles: localFiles,
@@ -2207,7 +2220,7 @@ func TestViewRendersMath(t *testing.T) {
 
 $$\frac{a}{b} + \alpha$$
 `)
-	tt := ui.NewTester(func(c *ui.Context) { View(c, d, Options{}) }, 700, 400)
+	tt := ui.NewTester(func() { View(d, Options{}) }, 700, 400)
 	for _, want := range []string{"mc²"} {
 		if !tt.HasText(want) {
 			t.Errorf("view does not show %q; texts = %v", want, tt.Texts())

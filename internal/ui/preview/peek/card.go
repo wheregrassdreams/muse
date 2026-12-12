@@ -7,6 +7,7 @@
 package peek
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -147,6 +148,7 @@ type ScrollTarget struct {
 	Align Align
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Scroll is a card's viewport behaviour.
 type Scroll struct {
 	// Enabled lets the wheel scroll the content. Disabled, the card clips (or
@@ -195,7 +197,7 @@ type Mark struct {
 	// Start and End are rune offsets into the block's own text.
 	Start, End int
 	Kind       MarkKind
-	Tone       ui.Color
+	Tone       style.Color
 	Label      string
 }
 
@@ -255,6 +257,8 @@ type Action struct {
 	Blocks   []int
 }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Geometry keeps what a card measured between frames. The host owns it; the
 // card binds into it and reads it, so a card's rects and a block's place are
 // available a frame after they are drawn.

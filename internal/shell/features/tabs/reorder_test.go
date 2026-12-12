@@ -3,14 +3,15 @@ package tabs
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func reorderTester(tabs []Tab, drag *DragState, actions *[]Action) *ui.Tester {
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Drag: drag, Tabs: tabs}
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) {
+	return ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) {
 				if actions != nil {
 					*actions = append(*actions, action)
 				}

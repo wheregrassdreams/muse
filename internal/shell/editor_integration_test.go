@@ -1,6 +1,7 @@
 package shell
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/events"
@@ -228,8 +229,8 @@ func TestEditorHeaderPropertiesAvailability(t *testing.T) {
 			})
 			app := &App{features: featureHosts{properties: panel}}
 			var model noteeditor.HeaderModel
-			tester := ui.NewTester(func(ctx *ui.Context) {
-				model = app.editorHeaderModel(ctx, false)
+			tester := ui.NewTester(func() {
+				model = app.editorHeaderModel(false)
 			}, 800, 600)
 			tester.Frame()
 			if model.Properties != test.want {
@@ -813,12 +814,12 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	if !a.cursor.hidden {
 		t.Fatal("typing did not hide the mouse pointer")
 	}
-	if got := tt.Cursor(); got != ui.CursorNone {
+	if got := tt.Cursor(); got != s.CursorNone {
 		t.Fatalf("native pointer cursor = %v after typing, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	if a.cursor.hidden || tt.Cursor() == ui.CursorNone {
+	if a.cursor.hidden || tt.Cursor() == s.CursorNone {
 		t.Fatal("pointer was not restored after typing stopped")
 	}
 	a.setEditorKeymap("vim")
@@ -828,12 +829,12 @@ func TestHideMouseCursorAfterTypingAndVimInputUntilIdle(t *testing.T) {
 	if !a.cursor.hidden {
 		t.Fatal("Vim key operation did not hide the mouse pointer")
 	}
-	if got := tt.Cursor(); got != ui.CursorNone {
+	if got := tt.Cursor(); got != s.CursorNone {
 		t.Fatalf("native pointer cursor = %v after Vim input, want CursorNone", got)
 	}
 	tt.Advance(2 * time.Second)
 	tt.Frame()
-	if a.cursor.hidden || tt.Cursor() == ui.CursorNone {
+	if a.cursor.hidden || tt.Cursor() == s.CursorNone {
 		t.Fatal("pointer was not restored after Vim input stopped")
 	}
 }

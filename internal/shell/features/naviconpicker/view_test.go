@@ -9,8 +9,8 @@ import (
 
 func TestRestoreDefaultDispatchesTypedAction(t *testing.T) {
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, ViewModel{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 400, 500)
 	tester.Frame()
 	if err := tester.Click(i18n.CommonRestoreDefaultIcon()); err != nil {
@@ -27,8 +27,8 @@ func TestRestoreDefaultDispatchesTypedAction(t *testing.T) {
 func TestQueryChooseAndDismissUseTypedActions(t *testing.T) {
 	var actions []Action
 	model := ViewModel{Path: "/vault/notes/Home.md", Results: []Option{{ID: "bookmark", Label: "Bookmark"}}}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 420, 500)
 	tester.Frame()
 	tester.Type("star")

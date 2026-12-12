@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/platform"
@@ -39,9 +40,9 @@ func TestCapturePreviewMetrics(t *testing.T) {
 			for _, dark := range []bool{false, true} {
 				name := captureName(card.Path, int(width), dark)
 				height := cardHeight(card, width)
-				tester := ui.NewTester(func(c *ui.Context) {
-					ui.Column(c).Padding(40).Children(func() {
-						noteCard(c, card, dark, width, height, nil, false, true, nil)
+				tester := ui.NewTester(func() {
+					ui.Column().Style(s.Padding(40)).Children(func() {
+						noteCard(card, dark, width, height, nil, false, true, nil)
 					})
 				}, int(width)+80, int(height)+80)
 				if dark {
@@ -54,10 +55,11 @@ func TestCapturePreviewMetrics(t *testing.T) {
 	}
 
 	for _, dark := range []bool{false, true} {
+		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		var scroll ui.ScrollState
 		var grid GridState
 		model := ViewModel{Title: "All notes", CountLabel: "5 notes", Mode: Grid, Cards: cards, Scroll: &scroll, Grid: &grid}
-		tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1200, 900)
+		tester := ui.NewTester(func() { Render(model, nil) }, 1200, 900)
 		if dark {
 			tester.SetDark(true)
 		}

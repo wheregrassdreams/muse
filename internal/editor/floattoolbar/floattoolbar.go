@@ -18,6 +18,7 @@
 package floattoolbar
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
@@ -84,16 +85,18 @@ type Model struct {
 // plus the side padding actionbutton already gives a word chip. The rank and
 // padding are borrowed rather than restated, so the toolbar's word and a
 // block action's word cannot drift.
-func ChipWidth(c *ui.Context, text string) float32 {
+func ChipWidth(text string) float32 {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 	w, _ := c.MeasureText(0, chipSpan(text))
 	return w + 2*actionbutton.ChipPaddingX
 }
 
 // ButtonWidth is the room one button takes in the row: a mark's square, or a
 // text chip's measured word. It is the unit BarSize sums.
-func ButtonWidth(c *ui.Context, b Button) float32 {
+func ButtonWidth(b Button) float32 {
 	if b.Text != "" {
-		return ChipWidth(c, b.Text)
+		return ChipWidth(b.Text)
 	}
 	return ChipSize
 }
@@ -101,7 +104,7 @@ func ButtonWidth(c *ui.Context, b Button) float32 {
 // chipSpan is the text style every text chip measures and draws with, so the
 // width the bar reserves and the word it paints cannot drift.
 func chipSpan(text string) ui.Span {
-	return ui.Span{Text: text, Size: actionbutton.ChipTextSize, Weight: actionbutton.ChipTextWeight}
+	return ui.Span{Text: text, Style: s.Of(s.FontSize(actionbutton.ChipTextSize), s.FontWeight(s.Weight(actionbutton.ChipTextWeight)))}
 }
 
 // BarSize is the pill a row of buttons needs: each button's own width and one
@@ -110,13 +113,13 @@ func chipSpan(text string) ui.Span {
 // count alone cannot know it, and asking every caller to measure first would
 // spread that rule across call sites. c may be nil only for a row of marks,
 // which have a fixed square.
-func BarSize(c *ui.Context, buttons []Button) (float32, float32) {
+func BarSize(buttons []Button) (float32, float32) {
 	if len(buttons) == 0 {
 		return 0, 0
 	}
 	w := float32(len(buttons)+1) * ButtonGap
 	for _, b := range buttons {
-		w += ButtonWidth(c, b)
+		w += ButtonWidth(b)
 	}
 	return w, ChipSize + 2*ButtonGap
 }
@@ -139,49 +142,46 @@ func Place(anchor ui.Rect, barW, barH float32, bounds ui.Rect) ui.Rect {
 // Render draws the pill and its buttons. The caller resolves the animated
 // rect and veil through a Clock and schedules the frames while the motion
 // runs; Render only ever draws one frame of it.
-func Render(ctx *ui.Context, m Model) {
+func Render(m Model) {
+	ctx := ui.Current()
 	if m.Veil <= 0.01 || m.Rect.W <= 0 || m.Rect.H <= 0 || len(m.Buttons) == 0 {
 		return
 	}
 	// The lift is the trail panel's: a wide, soft shadow while the bar is
 	// open, and none on the way out — a shadow that faded on its own curve
 	// left a ghost behind the frame for a beat.
-	shade := ui.RGBA(0, 0, 0, 0.12)
+	shade := s.RGBA(0, 0, 0, 0.12)
 	if m.Dark {
-		shade = ui.RGBA(0, 0, 0, 0.4)
+		shade = s.RGBA(0, 0, 0, 0.4)
 	}
 	t := *ctx.Theme()
 	t.Dark = m.Dark
-	zlayers.Build(ctx, zlayers.BlockToolbar, func() {
-		box := ui.Box(ctx.Key(m.Key)).Absolute().
-			Left(m.Rect.X).Top(m.Rect.Y).Width(m.Rect.W).Height(m.Rect.H).
-			Radius(BarRadius).
-			// The bar is dark in both appearances, so it reads the dark
-			// appearance's own surfaces: Slot is the raised non-text surface
-			// the dark theme gives a block, and CardBorder is the hairline a
-			// floating card wears. It borrows them rather than owning a third
-			// dark material; the over-media plate is translucent, which we
-			// ruled out.
-			Background(theme.Slot(true)).
-			Border(1, theme.CardBorder(true)).
-			Opacity(m.Veil).
+	zlayers.Build(zlayers.BlockToolbar, func() {
+		// TODO(mygo 1.0): .Left(m.Rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(m.Rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(m.Rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(m.Rect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Opacity(m.Veil) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		box := ui.Box().Key(m.Key).Style(s.Position(s.Absolute), s.Left(m.Rect.X), s.Top(m.Rect.Y), s.Width(m.Rect.W), s.Height(m.Rect.H), s.Radius(BarRadius), s.Background(theme.Slot(true)), s.BorderWidth(1), s.BorderColor(theme.CardBorder(true)), s.Opacity(m.Veil)).
 			IgnoreInput(!m.Open)
 		if m.Open {
-			box = box.Shadow(0, 8, 24, -2, ui.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*m.Veil))
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+			box = box.Shadow(0, 8, 24, -2, s.RGBA(shade.R, shade.G, shade.B, float32(shade.A)*m.Veil))
 		}
 		// The buttons are flat on the bar: the surface is their ground, and
 		// only the pointer or the selection lifts one into a chip. The frame
 		// stays transparent: a Themed fills with its background by default,
 		// which would paint over the pill.
 		box.Children(func() {
-			ui.Themed(ctx, &t).Fill().Background(ui.Transparent).Children(func() {
+			// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep t in a *ui.Signal and pass it
+			ui.Themed(&t).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Transparent)).Children(func() {
 				// Fill, not an explicit height: the hairline is laid out inside the
 				// box, so the content area is the bar less two DIP. A row
 				// written to the outer height would overflow it by the same
 				// two and clip the bottom, leaving the chip high in the bar.
-				ui.Row(ctx).Fill().Justify(ui.Center).AlignItems(ui.Center).Gap(ButtonGap).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(ButtonGap)).Children(func() {
 					for _, b := range m.Buttons {
-						barButton(ctx, b)
+						barButton(b)
 					}
 				})
 			})

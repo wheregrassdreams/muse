@@ -9,6 +9,9 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // state owns only transient presentation state for the workspace-search
 // surface. The application supplies recent notes and matched results in View.
 type state struct {
@@ -45,7 +48,9 @@ func (s *state) show() {
 	s.sort = SortNatural
 	s.selected = 0
 	s.revealSelection = false
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.results = ui.ListState{}
 	s.indicator = scrollbar.Indicator{}
 }
@@ -116,7 +121,9 @@ func (s *state) setQuery(query string) {
 	s.scope = ""
 	s.selected = 0
 	s.revealSelection = false
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.results = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }
@@ -128,7 +135,9 @@ func (s *state) setScope(scope string) {
 	s.scope = scope
 	s.selected = 0
 	s.revealSelection = false
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.results = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }
@@ -144,14 +153,16 @@ func (s *state) toggleSort() {
 	}
 	s.selected = 0
 	s.revealSelection = false
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.results = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }
 
-func (s *state) focusInput(c *ui.Context) {
+func (s *state) focusInput() {
 	if s != nil {
-		s.inputFocus.Focus(c)
+		s.inputFocus.Focus()
 	}
 }
 
@@ -164,7 +175,9 @@ func (s *state) setMode(mode Mode) {
 	s.mode = mode
 	s.selected = 0
 	s.revealSelection = false
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.results = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }
@@ -363,16 +376,16 @@ func (h *Handle) Apply(action Action) {
 // InputFocused reports whether the query field has the keyboard focus in the
 // frame just committed. The pane opens with it set: the field is the dialog's
 // first stop, and its caret is the first frame's sign that typing will land.
-func (h *Handle) InputFocused(c *ui.Context) bool {
+func (h *Handle) InputFocused() bool {
 	if h == nil {
 		return false
 	}
-	return h.state.inputFocus.Focused(c)
+	return h.state.inputFocus.Focused()
 }
 
-func (h *Handle) FocusInput(c *ui.Context) {
+func (h *Handle) FocusInput() {
 	if h != nil {
-		h.state.focusInput(c)
+		h.state.focusInput()
 	}
 }
 
@@ -385,8 +398,8 @@ func (h *Handle) VisibleResults() (first, last int) {
 	return h.state.visibleResults()
 }
 
-func (h *Handle) Render(c *ui.Context, view View, dispatch func(Action)) {
+func (h *Handle) Render(view View, dispatch func(Action)) {
 	if h != nil {
-		render(c, &h.state, view, dispatch)
+		render(&h.state, view, dispatch)
 	}
 }

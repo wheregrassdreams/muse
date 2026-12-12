@@ -22,7 +22,8 @@ import (
 
 // renderSidebar projects the collection model and the vault's tree onto the
 // redesigned sidebar.
-func (a *App) renderSidebar(c *ui.Context) {
+func (a *App) renderSidebar() {
+	c := ui.Current()
 	if a == nil || c == nil {
 		return
 	}
@@ -108,7 +109,7 @@ func (a *App) renderSidebar(c *ui.Context) {
 		model.Types = append(model.Types, projected)
 	}
 	model.Tree = a.sidebarTreeRows(selectedNote)
-	sidebar.Render(c, model, func(action sidebar.Action) {
+	sidebar.Render(model, func(action sidebar.Action) {
 		switch action.Kind {
 		case sidebar.SelectCollection:
 			a.selectCollection(action.CollectionID)
@@ -562,6 +563,7 @@ func (a *App) selectCollection(id string) {
 	a.library.activeCollection = id
 	a.home.visible = true
 	a.home.search = ""
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	a.home.scroll = ui.ScrollState{}
 	a.home.grid = vaulthome.GridState{}
 	a.invalidate()

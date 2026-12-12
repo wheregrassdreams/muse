@@ -10,8 +10,8 @@ import (
 func TestApprovalDispatchesToolDecision(t *testing.T) {
 	var actions []Action
 	state := NewHandle()
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, state, View{Messages: []Message{{Role: Assistant, Parts: []Part{{
+	tester := ui.NewTester(func() {
+		Render(state, View{Messages: []Message{{Role: Assistant, Parts: []Part{{
 			Kind: ToolPart,
 			Tool: Tool{ID: "call-17", Name: "Edit note", Target: "notes/today.md", Status: ToolNeedsApproval, Summary: "Replace the selected paragraph."},
 		}}}}}, func(action Action) { actions = append(actions, action) })
@@ -29,8 +29,8 @@ func TestComposerDispatchesSendWithDraft(t *testing.T) {
 	var actions []Action
 	state := NewHandle()
 	state.SetDraft("Summarize this note")
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, state, View{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(state, View{}, func(action Action) { actions = append(actions, action) })
 	}, 420, 500)
 	tester.Frame()
 	if err := tester.Click(i18n.CommonSend()); err != nil {
@@ -51,8 +51,8 @@ func TestExpandedPartDispatchesItsLocation(t *testing.T) {
 		{Kind: ThoughtPart, Text: "I checked the note.", Expanded: true},
 	}}}}
 	state := NewHandle()
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, state, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(state, model, func(action Action) { actions = append(actions, action) })
 	}, 420, 500)
 	tester.Frame()
 	if err := tester.Click(i18n.AiThinkProcess()); err != nil {
@@ -66,8 +66,8 @@ func TestExpandedPartDispatchesItsLocation(t *testing.T) {
 func TestSetupPromptDispatchesOpenSettings(t *testing.T) {
 	var actions []Action
 	state := NewHandle()
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, state, View{SetupTitle: "Configure assistant", SetupButton: "Open settings"}, func(action Action) {
+	tester := ui.NewTester(func() {
+		Render(state, View{SetupTitle: "Configure assistant", SetupButton: "Open settings"}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 420, 500)
@@ -83,8 +83,8 @@ func TestSetupPromptDispatchesOpenSettings(t *testing.T) {
 func TestEmptyConversationSuggestionDispatchesText(t *testing.T) {
 	var actions []Action
 	state := NewHandle()
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, state, View{Suggestions: []string{"Summarize this note"}}, func(action Action) {
+	tester := ui.NewTester(func() {
+		Render(state, View{Suggestions: []string{"Summarize this note"}}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 420, 500)

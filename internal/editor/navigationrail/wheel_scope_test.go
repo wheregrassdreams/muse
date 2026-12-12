@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,13 +21,15 @@ func TestWheelOverTheRailPanelScrollsThePage(t *testing.T) {
 	frame := Frame{Visible: true, Revision: 7, Active: 0, Items: items}
 	handle := NewHandle()
 	bounds := ui.Rect{W: w, H: h}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var page ui.ScrollState
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(ui.LightTheme())
-		ui.Scroll(c).Fill().TrackScroll(&page).Children(func() {
-			ui.Box(c).FillWidth().Height(1600).Shrink(0)
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1600), s.NoShrink(true))
 		})
-		handle.Draw(c, bounds, frame, Panel{
+		handle.Draw(bounds, frame, Panel{
 			Titles: func() []string {
 				out := make([]string, len(items))
 				for i := range out {

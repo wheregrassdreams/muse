@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -69,9 +70,9 @@ func TestReleasingATabOutsideTheWindowOpensItElsewhere(t *testing.T) {
 			{ID: "b", Title: "Beta", Path: "Notes/Beta.md"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -102,9 +103,9 @@ func TestAWindowlessTabCannotBeTornOut(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true, Drag: &DragState{},
 		Tabs: []Tab{{ID: "a", Title: "Alpha", Active: true}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()

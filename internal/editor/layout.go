@@ -291,10 +291,11 @@ const blockFadeReach float32 = 16
 // picture slot scrolls across. Tables keep their own fade against the table's
 // viewport, and a leaf's vertical scroll is the document's, which the page
 // header already fades.
-func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
+func (e *Editor) horizontalOverflowFade(page ui.Rect) {
 	if page.W <= 0 || page.H <= 0 {
 		return
 	}
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, l := range e.paintVisibleSpan(e.scroll.Y, e.scroll.Y+e.viewH) {
 		if l.kind == kTable || l.h <= 0 {
 			continue
@@ -342,8 +343,8 @@ func (e *Editor) horizontalOverflowFade(c *ui.Context, page ui.Rect) {
 			// the container draws.
 			fade.Clip, fade.ClipRadius = e.blockContainerClip(l, box)
 		}
-		ui.Overlay(c, func() {
-			edgefade.Show(c, box, fade)
+		ui.Overlay(func() {
+			edgefade.Show(box, fade)
 		})
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -56,7 +57,7 @@ type ViewModel struct {
 	State    state
 	Rows     Rows
 	FileIcon *ui.SVG
-	IconTint ui.Color
+	IconTint style.Color
 }
 
 type state struct {
@@ -108,7 +109,7 @@ var ErrWindowHostUnavailable = errors.New("quick open window host is unavailable
 type ControllerOptions struct {
 	Candidates CandidateSource
 	FileIcon   *ui.SVG
-	IconTint   func(*ui.Theme) ui.Color
+	IconTint   func(*ui.Theme) style.Color
 	Windows    WindowHost
 	Placement  hosting.Placement
 	OnOpen     func(path string)
@@ -197,7 +198,7 @@ func (c *Controller) IsOpen() bool {
 type SurfaceOptions struct {
 	Candidates CandidateSource
 	FileIcon   *ui.SVG
-	IconTint   func(*ui.Theme) ui.Color
+	IconTint   func(*ui.Theme) style.Color
 	OnOpen     func(path string)
 	OnClose    func()
 }
@@ -221,7 +222,8 @@ func NewContent(options SurfaceOptions) *Content {
 
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 
-func (s *Content) Render(c *ui.Context) {
+func (s *Content) Render() {
+	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
@@ -237,11 +239,11 @@ func (s *Content) Render(c *ui.Context) {
 		}
 	}
 	rows := s.rows
-	tint := ui.Color{}
+	tint := style.Color{}
 	if s.options.IconTint != nil {
 		tint = s.options.IconTint(c.Theme())
 	}
-	Render(c, ViewModel{State: s.state, Rows: rows, FileIcon: s.options.FileIcon, IconTint: tint}, func(action Action) {
+	Render(ViewModel{State: s.state, Rows: rows, FileIcon: s.options.FileIcon, IconTint: tint}, func(action Action) {
 		switch action.Kind {
 		case QueryChanged:
 			s.state.Query = action.Query
@@ -370,7 +372,7 @@ func NewNativeHost(ports NativePorts) *Controller {
 	return NewController(ControllerOptions{
 		Candidates: NewVaultCandidates(ports.Vault),
 		FileIcon:   componenticons.File(),
-		IconTint:   func(theme *ui.Theme) ui.Color { return theme.TextMuted },
+		IconTint:   func(theme *ui.Theme) style.Color { return theme.TextMuted },
 		Windows:    ports.Windows,
 		Placement:  hosting.Placement{Host: "main", Layer: hosting.ModalOverlay},
 		OnOpen:     ports.OnOpen,
@@ -381,7 +383,11 @@ func NewNativeHost(ports NativePorts) *Controller {
 // View: rows rendered through the shared palette shell, plus the run-based
 // highlight that washes matched characters.
 
-func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func Render(model ViewModel, dispatch func(Action)) {
+	c := ui.Current()
+	// TODO(mygo 1.0):  (left as it is: the if has an init, an else, or leaves the function)
+	// TODO(mygo 1.0): c.Shortcut(mods, key) is gone: use ui.Shortcut(mods, key, func() { … })
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	if c.Shortcut(0, ui.KeyEscape) {
 		dispatch(Action{Kind: Dismiss})
 		return
@@ -390,8 +396,8 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	if model.Rows != nil {
 		count = model.Rows.Len()
 	}
-	t := c.Theme()
-	palette.Render(c, palette.Shell{
+
+	palette.Render(palette.Shell{
 		Query:       model.State.Query,
 		Placeholder: i18n.QuickOpenPlaceholder(),
 		Label:       i18n.QuickOpenTitle(),
@@ -419,21 +425,22 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			return true
 		},
 		OnRowClick: func(index int) { dispatch(Action{Kind: OpenSelection, Index: index}) },
-		Row: func(c *ui.Context, index int, _ bool) {
+		Row: func(index int, _ bool) {
 			row := model.Rows.At(index)
-			ui.Icon(c, model.FileIcon).Size(13, 13).TextColor(model.IconTint)
-			ui.Column(c).FillWidth().Gap(1).Children(func() {
-				highlight(c, row.Title, row.TitleMatches, t.Text, t.Accent, 12.5)
-				highlight(c, row.PathText, row.PathMatches, t.TextMuted, t.Accent, 10.5)
+			// TODO(mygo 1.0): .TextColor(model.IconTint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(model.FileIcon).Style(style.Width(13), style.Height(13), style.TextColor(model.IconTint))
+			ui.Column().Style(style.Width(style.Fill), style.Gap(1)).Children(func() {
+				highlight(row.Title, row.TitleMatches, style.Palette.Text, style.Palette.Accent, 12.5)
+				highlight(row.PathText, row.PathMatches, style.Palette.TextMuted, style.Palette.Accent, 10.5)
 			})
 		},
 	})
 }
 
-func highlight(c *ui.Context, text string, matches []int, color, accent ui.Color, size float32) ui.Element {
+func highlight(text string, matches []int, color, accent style.Color, size float32) ui.Element {
 	runes := []rune(text)
 	if len(matches) == 0 {
-		return ui.RichText(c, ui.Span{Text: text}).FontSize(size).TextColor(color).SingleLine().Ellipsis("…")
+		return ui.RichText(func() { ui.Text(text) }).Style(style.FontSize(size), style.TextColor(color), style.SingleLine(true), style.Ellipsis("…"))
 	}
 	spans := make([]ui.Span, 0, len(matches)*2+1)
 	start := 0
@@ -448,11 +455,11 @@ func highlight(c *ui.Context, text string, matches []int, color, accent ui.Color
 			end++
 			i++
 		}
-		spans = append(spans, ui.Span{Text: string(runes[first:end]), Color: accent, Background: ui.RGBA(accent.R, accent.G, accent.B, 0.18), Radius: 2})
+		spans = append(spans, ui.Span{Text: string(runes[first:end]), Style: style.Of(style.TextColor(accent), style.Background(style.RGBA(accent.R, accent.G, accent.B, 0.18)), style.Radius(2))})
 		start = end
 	}
 	if start < len(runes) {
 		spans = append(spans, ui.Span{Text: string(runes[start:])})
 	}
-	return ui.RichText(c, spans...).FontSize(size).TextColor(color).SingleLine().Ellipsis("…")
+	return ui.Spans(spans).Style(style.FontSize(size), style.TextColor(color), style.SingleLine(true), style.Ellipsis("…"))
 }

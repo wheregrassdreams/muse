@@ -43,8 +43,8 @@ var (
 
 func (s *testSurface) RunCommand(editormenu.ID, int) bool { return false }
 
-func (s *testSurface) Render(*ui.Context) {}
-func (s *testSurface) Close()             { s.closed = true }
+func (s *testSurface) Render() {}
+func (s *testSurface) Close()  { s.closed = true }
 
 func (s *testSurface) Focus()                  { s.focused = true }
 func (s *testSurface) Focused() bool           { return s.focused }
@@ -182,7 +182,7 @@ func TestHostedVimInsertSurvivesACommittedCharacter(t *testing.T) {
 	defer content.Close()
 	modal := content.ModalCommands()
 	modal.SetKeymap("vim")
-	tester := ui.NewTester(func(c *ui.Context) { content.Render(c) }, 640, 480)
+	tester := ui.NewTester(func() { content.Render() }, 640, 480)
 	tester.Frame()
 	content.FocusCommands().Focus()
 	tester.Frame()

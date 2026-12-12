@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
@@ -29,6 +30,7 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		e.finishInputTransaction()
 		e.invalidate()
 	}()
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputKeyDown:
 		key, ok := mygoinputadapter.KeyEvent(ev)
@@ -271,7 +273,7 @@ func (e *Editor) press(ev ui.InputEvent) bool {
 	}
 	if l, v, ok := e.diagramBodyAt(x, y); ok {
 		e.diagPan = &diagPan{leaf: l, start: x, from: v.diagX}
-		e.cursor = ui.CursorGrabbing
+		e.cursor = style.CursorGrabbing
 		e.invalidate()
 		return true
 	}
@@ -516,12 +518,12 @@ func (e *Editor) hover(x, y float32) {
 		e.invalidate()
 	}
 	if e.foldChevronAt(x, y) != nil {
-		e.cursor = ui.CursorPointer
+		e.cursor = style.CursorPointer
 		e.invalidate()
 		return
 	}
 	if _, ok := e.horizontalBarAt(x, y); ok {
-		e.cursor = ui.CursorDefault
+		e.cursor = style.CursorDefault
 		e.invalidate()
 		return
 	}
@@ -541,11 +543,11 @@ func (e *Editor) hover(x, y float32) {
 		// handle says resize and a missing picture says it will open.
 		switch {
 		case media.GripRect(hit.box, e.lk.size).Contains(x, y):
-			e.cursor = ui.CursorResizeNWSE
+			e.cursor = style.CursorResizeNWSE
 		case hit.obj != nil && hit.obj.bmp == nil && e.opts.OnImagePreview != nil:
-			e.cursor = ui.CursorPointer
+			e.cursor = style.CursorPointer
 		default:
-			e.cursor = ui.CursorText
+			e.cursor = style.CursorText
 		}
 		e.invalidate()
 		return
@@ -558,15 +560,15 @@ func (e *Editor) hover(x, y float32) {
 		e.hoverBlock = block
 		e.invalidate()
 	}
-	cursor := ui.CursorText
+	cursor := style.CursorText
 	if _, _, _, _, ok := e.diagramBarAt(x, y); ok {
-		cursor = ui.CursorDefault
+		cursor = style.CursorDefault
 	} else if _, ok := e.taskBoxAt(x, y); ok {
-		cursor = ui.CursorPointer
+		cursor = style.CursorPointer
 	} else if _, _, ok := e.diagramBodyAt(x, y); ok {
-		cursor = ui.CursorGrab
+		cursor = style.CursorGrab
 	} else if e.linkAt(e.hitTest(x, y)) != "" {
-		cursor = ui.CursorPointer
+		cursor = style.CursorPointer
 	}
 	if cursor != e.cursor {
 		e.cursor = cursor

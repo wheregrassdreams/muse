@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -124,41 +125,42 @@ func clamp01(v float32) float32 {
 // paneFill is the surface the panel is cut from. The reference's panel reads
 // as paper above the window, not as a second window, so it takes theme.Paper
 // with the card's hairline and two shadows (§1 of the visual language).
-func paneFill(dark bool) ui.Color { return theme.Paper(dark) }
+func paneFill(dark bool) s.Color { return theme.Paper(dark) }
 
-func paneBorder(dark bool) ui.Color { return theme.PaperBorder(dark) }
+func paneBorder(dark bool) s.Color { return theme.PaperBorder(dark) }
 
 // keycap draws one key through the shared component, so the picker family's
 // small member can use the same mark without copying these numbers again.
-func keycap(c *ui.Context, label string, fill, ink ui.Color) {
-	keycapui.Draw(c, label, fill, ink)
+func keycap(label string, fill, ink s.Color) {
+	keycapui.Draw(label, fill, ink)
 }
 
 // footerKeys draws the app's real shortcuts, as keycaps followed by their
 // label. The reference's own shortcuts (Tab/→ refine, ⇧⌥ filters, ⌘L copy
 // link) are deliberately absent: this app does not have them.
-func footerKeys(c *ui.Context, t *ui.Theme) {
+func footerKeys(t *ui.Theme) {
 	label := func(text string) {
-		ui.Text(c, text).FontSize(10.5).TextColor(t.TextMuted).SingleLine()
+		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(text).Style(s.FontSize(10.5), s.TextColor(t.TextMuted), s.SingleLine(true))
 	}
 	group := func(keys func(), text string) {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Gap(3).AlignItems(ui.Center).Children(keys)
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(keys)
 			label(text)
 		})
 	}
 	group(func() {
-		keycap(c, "↑", t.Surface, t.TextMuted)
-		keycap(c, "↓", t.Surface, t.TextMuted)
+		keycap("↑", t.Surface, t.TextMuted)
+		keycap("↓", t.Surface, t.TextMuted)
 	}, i18n.SearchKeyNavigate())
 	group(func() {
-		keycap(c, "Ctrl N/P", t.Surface, t.TextMuted)
+		keycap("Ctrl N/P", t.Surface, t.TextMuted)
 	}, i18n.SearchKeySelect())
 	group(func() {
-		keycap(c, "↵", t.Surface, t.TextMuted)
+		keycap("↵", t.Surface, t.TextMuted)
 	}, i18n.SearchKeyOpen())
 	group(func() {
-		keycap(c, "Esc", t.Surface, t.TextMuted)
+		keycap("Esc", t.Surface, t.TextMuted)
 	}, i18n.SearchKeyClose())
 }
 

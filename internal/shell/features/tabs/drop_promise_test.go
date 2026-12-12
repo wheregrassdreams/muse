@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -57,9 +58,9 @@ func gapPlace(t *testing.T, tester *ui.Tester, tabs []Tab, widths []float32, dra
 // all of them: a pill scrolled out of a narrow viewport is still that wide.
 func measureStripWidths(t *testing.T, tabs []Tab) []float32 {
 	t.Helper()
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, ViewModel{Mode: Card, Style: Floating, ShowHome: true, Tabs: tabs}, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(ViewModel{Mode: Card, Style: Floating, ShowHome: true, Tabs: tabs}, func(Action) {})
 		})
 	}, 1600, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -74,6 +75,7 @@ func measureStripWidths(t *testing.T, tabs []Tab) []float32 {
 	return widths
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.ScrollState, step float32) (positions int) {
 	t.Helper()
 	dropGapProbe = "tab-drop-gap"
@@ -82,9 +84,9 @@ func sweepStrip(t *testing.T, width int, tabs []Tab, dragged int, scroll *ui.Scr
 	drag := &DragState{}
 	var actions []Action
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Drag: drag, Tabs: tabs, Scroll: scroll}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, width, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -210,6 +212,7 @@ func TestTheScrolledStripReleasesAtTheGap(t *testing.T) {
 		{ID: "e", Title: "Epsilon"},
 		{ID: "f", Title: "Zeta"},
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{X: 100}
 	const width, dragged = 420, 3
 	n := sweepStrip(t, width, tabs, dragged, scroll, 6)
@@ -234,9 +237,9 @@ func TestAReleaseKeepsTheSwapTheGapShows(t *testing.T) {
 	drag := &DragState{}
 	var actions []Action
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Drag: drag, Tabs: tabs}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 720, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -300,9 +303,9 @@ func TestADropOnTheTabsOwnPlaceChangesNothing(t *testing.T) {
 	drag := &DragState{}
 	var actions []Action
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Drag: drag, Tabs: tabs}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 600, 120, ui.TesterOptions{})
 	tester.Frame()

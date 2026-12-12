@@ -40,6 +40,7 @@ package wheelscope
 
 import "github.com/egoist/mygo/ui"
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Claim makes el a surface that owns the wheel. body is the element that
 // scrolls the surface's content, or the zero ui.Element when it has none;
 // state is the offset that element scrolls.
@@ -59,17 +60,20 @@ import "github.com/egoist/mygo/ui"
 //	card = wheelscope.Claim(card, scroller, model.Scroll.State)
 func Claim(el, body ui.Element, state *ui.ScrollState) ui.Element {
 	over, inner := el.Bounds(), body.Bounds()
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	return el.HandleInput(func(ev ui.InputEvent) bool {
 		return Take(ev, over, inner, state)
 	})
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Take reports whether a surface whose box is over, and whose scrolling
 // body's box is inner, took a wheel event ev that came to it. Both boxes
 // are in window DIPs, as they were when the handler was built. A surface
 // that already handles its input composes this with its own handler rather
 // than replacing it with Claim.
 func Take(ev ui.InputEvent, over, inner ui.Rect, state *ui.ScrollState) bool {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind != ui.InputScroll || ev.DY == 0 {
 		// A horizontal gesture is an inner horizontal container's, as a
 		// code fence's; a surface of its own does not take it.

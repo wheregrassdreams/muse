@@ -28,11 +28,13 @@ func renderDismissPreview(t *testing.T, bmp *ui.Bitmap, loading bool) (*ui.Teste
 	}
 	state.baseZoom = 1
 	var actions []Action
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, state.ViewModel(), func(action Action) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Render(state.ViewModel(), func(action Action) {
 			actions = append(actions, action)
 			if action.Kind != Close {
 				state.Apply(action)
+				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 				c.Invalidate()
 			}
 		})

@@ -3,6 +3,7 @@ package vaulthome
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/linkpreview"
@@ -20,17 +21,17 @@ func TestGridCardAndLinkPreviewShareTheirCard(t *testing.T) {
 	const cardW, cardH = float32(246), float32(400)
 	card := Card{Path: "folder/target.md", Title: "Vault title", Meta: "folder", Doc: doc}
 
-	grid := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(cardW).Children(func() {
-			noteCard(c, card, false, cardW, cardH, nil, false, true, nil)
+	grid := ui.NewTester(func() {
+		ui.Column().Style(s.Width(cardW)).Children(func() {
+			noteCard(card, false, cardW, cardH, nil, false, true, nil)
 		})
 	}, 700, 600)
 	grid.Frame()
 
 	anchor := ui.Rect{X: 20, Y: 20, W: 80, H: 20}
 	viewport := ui.Rect{W: 700, H: 600}
-	popover := ui.NewTester(func(c *ui.Context) {
-		linkpreview.Render(c, linkpreview.ViewModel{
+	popover := ui.NewTester(func() {
+		linkpreview.Render(linkpreview.ViewModel{
 			Kind: linkpreview.Markdown, Title: card.Title, Path: card.Path,
 			Anchor: anchor, Viewport: viewport, Width: cardW, Height: cardH,
 			Document: doc,

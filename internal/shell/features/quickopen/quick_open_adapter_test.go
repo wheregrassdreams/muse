@@ -77,7 +77,7 @@ func TestControllerOpensSelectsAndClosesHostedPalette(t *testing.T) {
 		t.Fatalf("opened state=%v content=%T placement=%+v", controller.IsOpen(), host.content, host.placement)
 	}
 
-	tester := ui.NewTester(func(c *ui.Context) { host.content.Render(c) }, 800, 600)
+	tester := ui.NewTester(func() { host.content.Render() }, 800, 600)
 	tester.Frame()
 	if !tester.HasText("aardvark") {
 		t.Fatalf("empty-query candidate missing: %q", tester.Texts())
@@ -94,7 +94,7 @@ func TestControllerOpensSelectsAndClosesHostedPalette(t *testing.T) {
 	if err := controller.Open(); err != nil {
 		t.Fatal(err)
 	}
-	tester = ui.NewTester(func(c *ui.Context) { host.content.Render(c) }, 800, 600)
+	tester = ui.NewTester(func() { host.content.Render() }, 800, 600)
 	tester.Frame()
 	tester.Type("B")
 	tester.Frame()
@@ -119,7 +119,7 @@ func TestControllerRefreshesCandidateRowsOnRevisionChange(t *testing.T) {
 	if err := controller.Open(); err != nil {
 		t.Fatal(err)
 	}
-	tester := ui.NewTester(func(c *ui.Context) { host.content.Render(c) }, 800, 600)
+	tester := ui.NewTester(func() { host.content.Render() }, 800, 600)
 	tester.Frame()
 	if !tester.HasText("Alpha") {
 		t.Fatalf("initial rows missing: %q", tester.Texts())

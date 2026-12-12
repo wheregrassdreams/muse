@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
@@ -165,8 +166,8 @@ func TestHostRoutesOnlyTypedWorkflowRequests(t *testing.T) {
 // size.
 func TestMetadataLineKeepsTheNotesOrder(t *testing.T) {
 	model := ViewModel{DocumentType: "Project", BacklinkCount: 2}
-	tester := ui.NewTester(func(c *ui.Context) {
-		RenderMetadataLine(c, model, func(Action) {})
+	tester := ui.NewTester(func() {
+		RenderMetadataLine(model, func(Action) {})
 	}, 420, 60)
 	tester.Frame()
 	texts := tester.Texts()
@@ -477,17 +478,19 @@ func TestApplyTogglesPreferencesInsidePanelState(t *testing.T) {
 
 // ---- summary_row_test.go ----
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // summaryRow runs the metadata row inset from the window's own edge, as it
 // sits under the chrome, and returns its box.
 func summaryRow(t *testing.T, model ViewModel, dispatch func(Action)) (*ui.Tester, ui.Handle, *ui.Rect) {
 	t.Helper()
 	var row ui.Handle
 	var rect ui.Rect
-	tester := ui.NewTester(func(c *ui.Context) {
-		rect = row.Bounds(c)
-		ui.Column(c).Fill().Padding(20, 0).Children(func() {
-			ui.Column(c).Bind(&row).Children(func() {
-				renderMetadataHeader(c, &state{}, model, dispatch)
+	tester := ui.NewTester(func() {
+		rect = row.Bounds()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 0)).Children(func() {
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.Column().Bind(&row).Children(func() {
+				renderMetadataHeader(&state{}, model, dispatch)
 			})
 		})
 	}, 760, 120)
@@ -550,12 +553,14 @@ func TestNoMetadataDrawsNoRow(t *testing.T) {
 			return Projection{Markdown: true}
 		},
 	})
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var row ui.Handle
 	var rect ui.Rect
-	tester := ui.NewTester(func(c *ui.Context) {
-		rect = row.Bounds(c)
-		ui.Column(c).Fill().Padding(20, 0).Children(func() {
-			ui.Column(c).Bind(&row).Children(func() { host.RenderSummary(c) })
+	tester := ui.NewTester(func() {
+		rect = row.Bounds()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20, 0)).Children(func() {
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.Column().Bind(&row).Children(func() { host.RenderSummary() })
 		})
 	}, 760, 120)
 	tester.Frame()
@@ -581,7 +586,7 @@ func TestRenderShowsFieldsTagsAndReadOnlySystemValues(t *testing.T) {
 	}
 	state := &state{}
 	state.Apply(Action{Kind: ToggleHiddenSection})
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 460)
+	tester := ui.NewTester(func() { renderPanel(state, model, nil) }, 360, 460)
 	tester.Frame()
 	for _, text := range []string{"Tags", "design", "notes", "Status", "Draft", "/vault/Plan.md", "Index"} {
 		if !tester.HasText(text) {
@@ -594,7 +599,7 @@ func TestEditableValueStartsEditAndSaveEmitsSourceValue(t *testing.T) {
 	var actions []Action
 	state := &state{}
 	model := ViewModel{Fields: []Field{{Key: "status", Label: "Status", Value: "draft", Editable: true, Kind: doctypes.KindText}}}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
+	tester := ui.NewTester(func() { renderPanel(state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
 	if err := tester.Click("Status draft"); err != nil {
 		t.Fatal(err)
@@ -617,7 +622,7 @@ func TestDeleteFieldEmitsTypedAction(t *testing.T) {
 	var actions []Action
 	state := &state{}
 	model := ViewModel{Fields: []Field{{Key: "custom", Label: "Custom", Value: "value", Removable: true}}}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
+	tester := ui.NewTester(func() { renderPanel(state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
 	// The row's controls reveal on hover and keep their space; a pointer has
 	// to be on the row before the delete control is a target (§24c).
@@ -641,7 +646,7 @@ func TestAddFieldEmitsCallerDraftAndKind(t *testing.T) {
 	state.Apply(Action{Kind: OpenAddForm})
 	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Key: "priority", Value: "2", Kind: doctypes.KindNumber}})
 	model := ViewModel{}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
+	tester := ui.NewTester(func() { renderPanel(state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
 	if err := tester.Click(i18n.CommonAdd()); err != nil {
 		t.Fatal(err)
@@ -658,7 +663,7 @@ func TestBooleanAddDraftReportsKeyChanges(t *testing.T) {
 	state.Apply(Action{Kind: OpenAddForm})
 	state.Apply(Action{Kind: AddDraftChanged, AddDraft: AddDraft{Kind: doctypes.KindCheckbox}})
 	model := ViewModel{}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
+	tester := ui.NewTester(func() { renderPanel(state, model, func(a Action) { actions = append(actions, a) }) }, 360, 420)
 	tester.Frame()
 	if err := tester.Click(i18n.PropertyName()); err != nil {
 		t.Fatal(err)
@@ -676,7 +681,7 @@ func TestBooleanAddDraftReportsKeyChanges(t *testing.T) {
 func TestEmptyPropertiesStateUsesCallerMessage(t *testing.T) {
 	model := ViewModel{EmptyMessage: "No metadata yet"}
 	state := &state{}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 320, 180)
+	tester := ui.NewTester(func() { renderPanel(state, model, nil) }, 320, 180)
 	tester.Frame()
 	if !tester.HasText("No metadata yet") {
 		t.Fatalf("empty message missing: %q", tester.Texts())
@@ -684,8 +689,8 @@ func TestEmptyPropertiesStateUsesCallerMessage(t *testing.T) {
 }
 
 func TestEmptyBacklinksCardRemainsVisible(t *testing.T) {
-	tester := ui.NewTester(func(c *ui.Context) {
-		renderBacklinks(c, nil, nil)
+	tester := ui.NewTester(func() {
+		renderBacklinks(nil, nil)
 	}, 360, 120)
 	tester.Frame()
 	for _, text := range []string{i18n.VaultBacklinksTitle(), i18n.PropertyNoValue()} {
@@ -697,8 +702,8 @@ func TestEmptyBacklinksCardRemainsVisible(t *testing.T) {
 
 func TestPropertiesHeaderRoutesOverflowActions(t *testing.T) {
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		renderHeader(c, ViewModel{DocumentType: "note"}, i18n.PropertyTitle(), func(action Action) {
+	tester := ui.NewTester(func() {
+		renderHeader(ViewModel{DocumentType: "note"}, i18n.PropertyTitle(), func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 360, 100)
@@ -731,7 +736,7 @@ func TestReadOnlySystemFieldDoesNotOfferDeleteAction(t *testing.T) {
 	var actions []Action
 	state := &state{}
 	model := ViewModel{SystemFields: []Field{{Key: "path", Label: "Path", Value: "/vault/Plan.md", System: true, Removable: true}}}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
+	tester := ui.NewTester(func() { renderPanel(state, model, func(a Action) { actions = append(actions, a) }) }, 360, 220)
 	tester.Frame()
 	if _, ok := tester.Find(i18n.PropertyDelete()); ok {
 		t.Fatalf("system field rendered a delete action: %q", tester.Texts())
@@ -756,8 +761,8 @@ func TestSummaryBacklinkAndMoreButtonsDispatchNavigationActions(t *testing.T) {
 			{Key: "owner", Label: "Owner", DisplayValue: "Ari", Editable: true},
 		},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		renderMetadataHeader(c, state, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		renderMetadataHeader(state, model, func(action Action) { actions = append(actions, action) })
 	}, 760, 80)
 	tester.Frame()
 	if err := tester.Click(i18n.PropertyViewBacklinks()); err != nil {
@@ -778,8 +783,8 @@ func TestSummaryBacklinkAndMoreButtonsDispatchNavigationActions(t *testing.T) {
 func TestSummaryPropertyDispatchesEditAction(t *testing.T) {
 	var actions []Action
 	state := &state{}
-	tester := ui.NewTester(func(c *ui.Context) {
-		renderMetadataHeader(c, state, ViewModel{Summary: []Field{{Key: "status", DisplayValue: "Draft", Editable: true}}}, func(action Action) {
+	tester := ui.NewTester(func() {
+		renderMetadataHeader(state, ViewModel{Summary: []Field{{Key: "status", DisplayValue: "Draft", Editable: true}}}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 420, 80)
@@ -804,7 +809,7 @@ func TestPropertyRowsAreThirtyTwo(t *testing.T) {
 			{Key: "created_at", Label: "Created", Value: "2026-12-01", DisplayValue: "2026-12-01", Editable: true, Kind: doctypes.KindDate},
 		},
 	}
-	tester := ui.NewTester(func(c *ui.Context) { renderPanel(c, state, model, nil) }, 360, 400)
+	tester := ui.NewTester(func() { renderPanel(state, model, nil) }, 360, 400)
 	tester.Frame()
 	first, ok := tester.Find("Type Note")
 	if !ok {
@@ -884,9 +889,10 @@ func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
 				Editable: true, Kind: doctypes.KindText, CanPin: true, CanHide: true,
 			}}}
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				renderPanel(c, state, model, nil)
+				renderPanel(state, model, nil)
 			}, 360, 300, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			pin, ok := tester.Find(i18n.PropertyPin())
@@ -911,7 +917,7 @@ func TestRowActionsPaintOnlyWhenTheRowIsRevealed(t *testing.T) {
 }
 
 // inkPixels counts the pixels of rect that differ from the expected ground.
-func inkPixels(img *image.RGBA, rect ui.Rect, ground ui.Color, tolerance int) int {
+func inkPixels(img *image.RGBA, rect ui.Rect, ground s.Color, tolerance int) int {
 	count := 0
 	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
 		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
@@ -931,12 +937,12 @@ func inkPixels(img *image.RGBA, rect ui.Rect, ground ui.Color, tolerance int) in
 	return count
 }
 
-func blend(fg, bg ui.Color) ui.Color {
+func blend(fg, bg s.Color) s.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return s.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
 // TestPinnedMarkIsQuietAtRest pins the state mark: a pinned row keeps one pin
@@ -953,9 +959,10 @@ func TestPinnedMarkIsQuietAtRest(t *testing.T) {
 				Editable: true, Kind: doctypes.KindText, CanPin: true, CanHide: true, Pinned: true,
 			}}}
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				renderPanel(c, state, model, func(a Action) { actions = append(actions, a) })
+				renderPanel(state, model, func(a Action) { actions = append(actions, a) })
 			}, 360, 300, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			mark, ok := tester.Find(i18n.PropertyUnpin())
@@ -987,12 +994,12 @@ func TestPinnedMarkIsQuietAtRest(t *testing.T) {
 
 // farthestPixel returns the pixel of rect that differs most from ground, which
 // is the closest the antialiased glyph gets to its declared ink.
-func farthestPixel(img *image.RGBA, rect ui.Rect, ground ui.Color) ui.Color {
+func farthestPixel(img *image.RGBA, rect ui.Rect, ground s.Color) s.Color {
 	best, bestDistance := ground, -1
 	for y := int(rect.Y); y < int(rect.Y+rect.H); y++ {
 		for x := int(rect.X); x < int(rect.X+rect.W); x++ {
 			c := img.RGBAAt(x, y)
-			got := ui.RGB(c.R, c.G, c.B)
+			got := s.RGB(c.R, c.G, c.B)
 			if d := colorDistance(got, ground); d > bestDistance {
 				best, bestDistance = got, d
 			}
@@ -1001,7 +1008,7 @@ func farthestPixel(img *image.RGBA, rect ui.Rect, ground ui.Color) ui.Color {
 	return best
 }
 
-func colorDistance(a, b ui.Color) int {
+func colorDistance(a, b s.Color) int {
 	d := func(x, y uint8) int {
 		v := int(x) - int(y)
 		if v < 0 {

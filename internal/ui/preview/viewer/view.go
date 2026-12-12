@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -14,7 +15,8 @@ import (
 // Render draws the full-window preview and emits typed actions for gestures,
 // commands and selection. It keeps no state: the transform, the press and the
 // selection are read from m and written back by the caller applying actions.
-func Render(c *ui.Context, m Model, dispatch func(Action)) {
+func Render(m Model, dispatch func(Action)) {
+	c := ui.Current()
 	if c == nil || !m.Open {
 		return
 	}
@@ -28,6 +30,7 @@ func Render(c *ui.Context, m Model, dispatch func(Action)) {
 	scrim := m.scrim()
 	layer := m.textLayer()
 
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, winH := c.Size()
 	if winW <= 0 || winH <= 0 {
 		winW, winH = 1200, 800
@@ -40,17 +43,21 @@ func Render(c *ui.Context, m Model, dispatch func(Action)) {
 	pressX, pressY, pressOnContent := m.PressX, m.PressY, m.PressOnContent
 	selecting := m.Selection.Dragging
 
-	ui.Overlay(c, func() {
-		root := ui.Box(c).Key(key).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-			Background(scrim).Focusable().Focus().
+	ui.Overlay(func() {
+		// TODO(mygo 1.0): .Background(scrim) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
+		root := ui.Box().Key(key).Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Background(scrim)).Focusable().Focus().
 			ContextMenu(func(menu *ui.Menu) {
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 				if menu.Item(i18n.CommonCopyAction()).Chosen() {
-					if layer != nil && layer.Copy(c, m.Selection) {
+					if layer != nil && layer.Copy(m.Selection) {
 						return
 					}
 					emit(Action{Kind: Copy, Source: m.Source})
 				}
 			}).HandleInput(func(ev ui.InputEvent) bool {
+			// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 			switch ev.Kind {
 			case ui.InputKeyDown:
 				if ev.Key == ui.KeyEscape {
@@ -164,18 +171,22 @@ func Render(c *ui.Context, m Model, dispatch func(Action)) {
 			}
 		})
 		root.Children(func() {
-			renderCanvas(c, m, key, frame, emit)
-			renderToolbar(c, m, key, winW, emit)
+			renderCanvas(m, key, frame, emit)
+			renderToolbar(m, key, winW, emit)
 		})
 	})
 }
 
 // renderCanvas draws, bottom to top: the opaque plate, the content, the text
 // selection, and the overflow fades. The chrome is drawn after them.
-func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Action)) {
+func renderCanvas(m Model, key string, frame Frame, emit func(Action)) {
+	c := ui.Current()
 	canvasBox := func() ui.Element {
-		return ui.Box(c).Absolute().Left(frame.Canvas.X).Top(frame.Canvas.Y).
-			Width(frame.Canvas.W).Height(frame.Canvas.H).IgnoreInput(true)
+		// TODO(mygo 1.0): .Left(frame.Canvas.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(frame.Canvas.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(frame.Canvas.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(frame.Canvas.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Top(frame.Canvas.Y), s.Width(frame.Canvas.W), s.Height(frame.Canvas.H)).IgnoreInput(true)
 	}
 
 	if m.Content != nil && !m.policy().NoFit && frame.Rect.W > 0 && frame.Rect.H > 0 {
@@ -191,9 +202,12 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 		}
 		clip := canvasBox().Key(key + "-plate-clip").Clip()
 		clip.Children(func() {
-			el := ui.Box(c).Key(key + "-plate").Absolute().
-				Left(rect.X).Top(rect.Y).Width(rect.W).Height(rect.H).
-				Radius(radius).IgnoreInput(true)
+			// TODO(mygo 1.0): .Left(rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(rect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Radius(radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			el := ui.Box().Key(key+"-plate").Style(s.Position(s.Absolute), s.Left(rect.X), s.Top(rect.Y), s.Width(rect.W), s.Height(rect.H), s.Radius(radius)).IgnoreInput(true)
 			theme.DressCard(el, c.Theme().Dark)
 		})
 	}
@@ -204,7 +218,7 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 			drawn.Painter = p
 			drawn.Theme = p.Theme()
 			p.Clip(frame.Canvas, 0, func() {
-				m.Content.Draw(c, drawn)
+				m.Content.Draw(drawn)
 			})
 		})
 	} else {
@@ -213,18 +227,18 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 			status = i18n.ImageLoading()
 		}
 		if status != "" {
-			ui.Text(c, status).Key(key + "-status").Absolute().
-				Left(frame.Canvas.X).Width(frame.Canvas.W).
-				Top(frame.Canvas.Y + frame.Canvas.H/2 - 12).
-				TextColor(ui.RGB(255, 255, 255)).TextAlign(ui.Center)
+			// TODO(mygo 1.0): .Left(frame.Canvas.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(frame.Canvas.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(frame.Canvas.Y + frame.Canvas.H/2 - 12) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(status).Key(key+"-status").Style(s.Position(s.Absolute), s.Left(frame.Canvas.X), s.Width(frame.Canvas.W), s.Top(frame.Canvas.Y+frame.Canvas.H/2-12), s.TextColor(s.RGB(255, 255, 255)), s.TextAlign(s.Center))
 		}
 	}
 
 	if layer := m.textLayer(); layer != nil && !m.Selection.Empty() {
 		canvasBox().Key(key + "-selection").Draw(func(p *ui.Painter, r ui.Rect) {
-			sel := c.Theme().Selection
-			if sel == ui.Transparent {
-				sel = ui.RGBA(0, 0, 0, 0.22)
+			sel := s.Palette.Selection
+			if sel == s.Transparent {
+				sel = s.RGBA(0, 0, 0, 0.22)
 			}
 			p.Clip(frame.Canvas, 0, func() {
 				for _, highlight := range layer.HighlightRects(m.Selection) {
@@ -237,7 +251,7 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 	if m.policy().Fades && m.Content != nil && frame.Rect.W > 0 && frame.Rect.H > 0 {
 		if edges := frame.OverflowEdges(); edges != (edgefade.Edges{}) {
 			canvasBox().Key(key + "-fade").Children(func() {
-				edgefade.Show(c, ui.Rect{}, edgefade.Fade{
+				edgefade.Show(ui.Rect{}, edgefade.Fade{
 					Edges: edges,
 					Reach: 26,
 					Tint:  m.scrim(),
@@ -250,16 +264,15 @@ func renderCanvas(c *ui.Context, m Model, key string, frame Frame, emit func(Act
 // renderToolbar draws the title at the top-left and the command cluster at the
 // top-right, on the viewer's chrome band. width is the window's, so the title
 // can stop short of the controls instead of running under them.
-func renderToolbar(c *ui.Context, m Model, key string, width float32, emit func(Action)) {
+func renderToolbar(m Model, key string, width float32, emit func(Action)) {
+	c := ui.Current()
 	if m.Title != "" {
 		titleWidth := m.TitleWidth(width)
-		ui.Column(c).Key(key + "-title").Absolute().Top(theme.ChromeInset).Left(theme.ChromeInset).
-			Width(titleWidth).Gap(1).Children(func() {
-			ui.Text(c, m.Title).SingleLine().Ellipsis("…").FontSize(13.5).FontWeight(500).
-				TextColor(ui.RGB(255, 255, 255)).Label(m.Title).Tooltip(m.TitleTooltip)
+		// TODO(mygo 1.0): .Width(titleWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Key(key+"-title").Style(s.Position(s.Absolute), s.Top(theme.ChromeInset), s.Left(theme.ChromeInset), s.Width(titleWidth), s.Gap(1)).Children(func() {
+			ui.Text(m.Title).Style(s.SingleLine(true), s.Ellipsis("…"), s.FontSize(13.5), s.FontWeight(500), s.TextColor(s.RGB(255, 255, 255))).Label(m.Title).Tooltip(m.TitleTooltip)
 			if m.Subtitle != "" && titleWidth >= folderRoom {
-				ui.Text(c, m.Subtitle).Key(key + "-folder").SingleLine().Ellipsis("…").
-					FontSize(11).TextColor(theme.SectionLabel(true))
+				ui.Text(m.Subtitle).Key(key+"-folder").Style(s.SingleLine(true), s.Ellipsis("…"), s.FontSize(11), s.TextColor(theme.SectionLabel(true)))
 			}
 		})
 	}
@@ -268,11 +281,12 @@ func renderToolbar(c *ui.Context, m Model, key string, width float32, emit func(
 	// the dark theme even when the window is light.
 	controls := *c.Theme()
 	controls.Dark = true
-	ui.Themed(c, &controls).Background(ui.Transparent).Absolute().
-		Top(controlTop).Right(theme.ChromeInset).Width(m.ControlWidth()).Height(controlrow.Size).
+	// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep controls in a *ui.Signal and pass it
+	// TODO(mygo 1.0): .Width(m.ControlWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Themed(&controls).Style(s.Background(s.Transparent), s.Position(s.Absolute), s.Top(controlTop), s.Right(theme.ChromeInset), s.Width(m.ControlWidth()), s.Height(controlrow.Size)).
 		Children(func() {
 			row := func() {
-				controlrow.Render(c, controlrow.Model{
+				controlrow.Render(controlrow.Model{
 					Key:     key + "-controls",
 					Zoom:    m.Zoom,
 					Base:    m.BaseZoom,
@@ -289,9 +303,9 @@ func renderToolbar(c *ui.Context, m Model, key string, width float32, emit func(
 				row()
 				return
 			}
-			ui.Row(c).Height(controlrow.Size).Gap(controlrow.Gap).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Width(controlrow.Width(true)).Height(controlrow.Size).Children(row)
-				controlrow.Button(c, controlrow.ButtonModel{
+			ui.Row().Style(s.Height(controlrow.Size), s.Gap(controlrow.Gap), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(s.Width(controlrow.Width(true)), s.Height(controlrow.Size)).Children(row)
+				controlrow.Button(controlrow.ButtonModel{
 					Key: m.Secondary.Key, Label: m.Secondary.Label, Icon: m.Secondary.Icon,
 					Enabled: true, Run: m.Secondary.Run,
 				})

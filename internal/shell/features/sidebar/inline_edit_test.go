@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -19,13 +20,13 @@ func TestTypeRenameKeepsTheRowGeometry(t *testing.T) {
 	measure := func(edit bool) (ui.Rect, image.Rectangle, *ui.Tester) {
 		t.Helper()
 		var rowRect ui.Rect
-		tester := ui.NewTesterWith(func(ctx *ui.Context) {
-			ui.Column(ctx).Padding(12).Children(func() {
+		tester := ui.NewTesterWith(func() {
+			ui.Column().Style(s.Padding(12)).Children(func() {
 				if edit {
-					rowRect = typeRenameRow(ctx, Collection{ID: "projects", Label: "Projects", Selected: true},
+					rowRect = typeRenameRow(Collection{ID: "projects", Label: "Projects", Selected: true},
 						&RenameEdit{Kind: RenameKindType, ID: "projects", Draft: draft}, labels, func(Action) {}).Bounds()
 				} else {
-					rowRect = navRow(ctx, folderIcon(Collection{}), "Projects", true, nil, navRowOptions{}, nil).Bounds()
+					rowRect = navRow(folderIcon(Collection{}), "Projects", true, nil, navRowOptions{}, nil).Bounds()
 				}
 			})
 		}, 320, 120, ui.TesterOptions{Dark: true})
@@ -47,9 +48,9 @@ func TestTypeRenameKeepsTheRowGeometry(t *testing.T) {
 		t.Fatalf("label ink moved or changed on edit: rest %v, edit %v", restInk, editInk)
 	}
 	// The caret belongs to the same baseline as the glyphs it sits between.
-	focused := ui.NewTesterWith(func(ctx *ui.Context) {
-		ui.Column(ctx).Padding(12).Children(func() {
-			typeRenameRow(ctx, Collection{ID: "projects", Label: "Projects", Selected: true},
+	focused := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(12)).Children(func() {
+			typeRenameRow(Collection{ID: "projects", Label: "Projects", Selected: true},
 				&RenameEdit{Kind: RenameKindType, ID: "projects", Draft: draft}, labels, func(Action) {})
 		})
 	}, 320, 120, ui.TesterOptions{Dark: true})
@@ -80,14 +81,14 @@ func TestTreeRenameKeepsTheRowGeometry(t *testing.T) {
 			row := tc.row
 			measure := func(edit bool) (ui.Rect, image.Rectangle) {
 				var rowRect ui.Rect
-				tester := ui.NewTesterWith(func(ctx *ui.Context) {
-					ui.Column(ctx).Padding(12).Children(func() {
+				tester := ui.NewTesterWith(func() {
+					ui.Column().Style(s.Padding(12)).Children(func() {
 						if edit {
-							rowRect = treeRenameRow(ctx, row, &RenameEdit{
+							rowRect = treeRenameRow(row, &RenameEdit{
 								Kind: RenameKindTree, ID: row.Path, Draft: row.Title,
 							}, labels, func(Action) {}).Bounds()
 						} else {
-							rowRect = treeRow(ctx, row, 0, nil, nil, func(Action) {}).Bounds()
+							rowRect = treeRow(row, 0, nil, nil, func(Action) {}).Bounds()
 						}
 					})
 				}, 320, 120, ui.TesterOptions{Dark: true})
@@ -119,9 +120,9 @@ func TestTreeRenameFieldTypesAndCommits(t *testing.T) {
 	model := testModel()
 	rename := &RenameEdit{Kind: RenameKindTree, ID: "Projects/Roadmap.md", Draft: "Roadmap"}
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
+	tester := ui.NewTesterWith(func() {
 		model.Rename = rename
-		Render(c, model, func(action Action) {
+		Render(model, func(action Action) {
 			actions = append(actions, action)
 			switch action.Kind {
 			case RenameDraft:
@@ -170,9 +171,9 @@ func TestVaultRenameFieldEditsInPlace(t *testing.T) {
 	model := testModel()
 	rename := &RenameEdit{Kind: RenameKindVault, Draft: "Notes"}
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
+	tester := ui.NewTesterWith(func() {
 		model.Rename = rename
-		Render(c, model, func(action Action) {
+		Render(model, func(action Action) {
 			actions = append(actions, action)
 			switch action.Kind {
 			case RenameDraft:

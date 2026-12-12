@@ -20,6 +20,7 @@ func TestHomeBarOnlyWhileScrolling(t *testing.T) {
 		n := strconv.Itoa(i)
 		cards = append(cards, Card{Path: "note-" + n + ".md", Title: "Note " + n})
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	var indicator scrollbar.Indicator
 	model := ViewModel{
@@ -27,8 +28,8 @@ func TestHomeBarOnlyWhileScrolling(t *testing.T) {
 		Width: 800, Cards: cards, Revision: 1,
 		Scroll: &scroll, ScrollIndicator: &indicator,
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, nil)
+	tt := ui.NewTester(func() {
+		Render(model, nil)
 	}, w, h)
 
 	// The page keeps 24 DIP on the right and insets the bar 8: the thumb is

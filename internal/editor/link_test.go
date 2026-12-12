@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
@@ -409,10 +410,10 @@ func newDropHarnessFrom(t *testing.T, src string, opts Options, item dnd.Item, f
 	t.Helper()
 	h := &dropHarness{t: t}
 	h.e = New(src, editorTestOptions(opts))
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			dnd.Carries(ui.Box(c).Height(24).FillWidth().Label("dragger"), item, from)
-			h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			dnd.Carries(ui.Box().Style(s.Height(24), s.Width(s.Fill)).Label("dragger"), item, from)
+			h.e.View().Style(s.Grow(1))
 		})
 	}, 900, 600)
 	h.tt.Frame()
@@ -929,8 +930,9 @@ func TestWikiLinkResolverDistinguishesValidInvalidAndUnknown(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, linkStyleFixture)
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 			}, 1000, 700)
 			opts := h.e.Options()
 			opts.LinkRevision = 1
@@ -1001,7 +1003,7 @@ func TestLinkHoverHighlightsOnlyCurrentLink(t *testing.T) {
 	h.caretAt(len(src))
 	first := strings.Index(src, "first")
 	second := strings.Index(src, "second")
-	if got := linkStyleAt(t, h.e, first); got.Color == (ui.Color{}) {
+	if got := linkStyleAt(t, h.e, first); got.Color == (s.Color{}) {
 		t.Fatal("first link has no style")
 	}
 	x, y := pointForSource(t, h.e, first+2)
@@ -1089,8 +1091,9 @@ func TestLinkHoverRemainsReadableInDarkTheme(t *testing.T) {
 	const src = "[link](https://example.test)"
 	h := newHarness(t, src)
 	theme := ui.DarkTheme()
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 	}, 1000, 700)
 	h.frame()
 	x, y := pointForSource(t, h.e, strings.Index(src, "link")+1)
@@ -1101,7 +1104,7 @@ func TestLinkHoverRemainsReadableInDarkTheme(t *testing.T) {
 	if sp.Color == markdownui.InlineLinkColorFor(h.e.lk.accent, true) {
 		t.Fatal("dark-theme link hover did not change the current link")
 	}
-	if contrast := contrastOn(sp.Color, ui.Transparent, theme.Background); contrast < 4.5 {
+	if contrast := contrastOn(sp.Color, s.Transparent, theme.Background); contrast < 4.5 {
 		t.Fatalf("dark-theme hovered link contrast %.2f is too low", contrast)
 	}
 }

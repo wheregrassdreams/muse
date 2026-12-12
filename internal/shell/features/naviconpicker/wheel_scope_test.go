@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -18,17 +19,18 @@ func TestWheelOverTheIconPickerStaysInThePicker(t *testing.T) {
 	for i := range options {
 		options[i] = Option{ID: fmt.Sprintf("icon-%02d", i), Label: fmt.Sprintf("Icon %02d", i)}
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	var indicator scrollbar.Indicator
 	var page ui.ScrollState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(&page).Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				ui.Box(c).FillWidth().Height(150)
-				ui.Column(c).Width(336).Children(func() {
-					Render(c, ViewModel{Results: options, Scroll: &scroll, ScrollIndicator: &indicator}, nil)
+	tt := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(150))
+				ui.Column().Style(s.Width(336)).Children(func() {
+					Render(ViewModel{Results: options, Scroll: &scroll, ScrollIndicator: &indicator}, nil)
 				})
-				ui.Box(c).FillWidth().Height(1400)
+				ui.Box().Style(s.Width(s.Fill), s.Height(1400))
 			})
 		})
 	}, 420, 500)

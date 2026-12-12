@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
@@ -232,16 +233,18 @@ func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 // Render draws the preview through the shared full-window viewer. The
 // adapter supplies the table and the actions' state; the shared component
 // supplies the chrome and the interaction rules.
-func (s *Content) Render(c *ui.Context) {
+func (s *Content) Render() {
+	c := ui.Current()
 	if s == nil || s.closed || s.layout == nil {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, winH := c.Size()
 	if winW <= 0 || winH <= 0 {
 		winW, winH = 1200, 800
 	}
-	viewer.Render(c, s.previewModel(), func(action viewer.Action) {
-		s.apply(c, action, winW, winH)
+	viewer.Render(s.previewModel(), func(action viewer.Action) {
+		s.apply(action, winW, winH)
 	})
 }
 
@@ -274,7 +277,7 @@ func (s *Content) Size() (float32, float32) {
 }
 
 // Draw paints the grid and its text into the frame, scaled by zoom.
-func (s *Content) Draw(c *ui.Context, frame viewer.Frame) {
+func (s *Content) Draw(frame viewer.Frame) {
 	if s == nil || s.closed || s.layout == nil {
 		return
 	}
@@ -300,11 +303,13 @@ func (s *Content) Plate(ui.Rect) (viewer.Plate, bool) {
 }
 
 // apply maps the shared viewer's typed actions onto the adapter's state.
-func (s *Content) apply(c *ui.Context, action viewer.Action, winW, winH float32) {
+func (s *Content) apply(action viewer.Action, winW, winH float32) {
+	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
 	if s.selection.Apply(action) {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 		return
 	}
@@ -937,6 +942,7 @@ func (m *measurer) widthStyled(text string, weight int, style inlineStyle) float
 	if w, ok := m.cache[key]; ok {
 		return w
 	}
+	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	w, _ := ui.ShapeRichText([]ui.Span{{Text: text}}, font, 0).Size()
 	m.cache[key] = w
 	return w
@@ -963,7 +969,7 @@ func (m *measurer) paragraphsWidth(paragraphs [][]inlineSpan, weight int) float3
 // line they end, and an over-wide word broken between runes so CJK, an
 // unbroken URL and a long code span still fit. The returned lines are
 // relative to the cell's text origin.
-func layoutCell(paragraphs [][]inlineSpan, m *measurer, weight int, innerWidth, lineHeight float32, align ui.Align) ([]cellLine, float32) {
+func layoutCell(paragraphs [][]inlineSpan, m *measurer, weight int, innerWidth, lineHeight float32, align mygostyle.Alignment) ([]cellLine, float32) {
 	parts := m.wrap(paragraphs, weight, innerWidth)
 	lines := make([]cellLine, len(parts))
 	for i, part := range parts {
@@ -972,9 +978,9 @@ func layoutCell(paragraphs [][]inlineSpan, m *measurer, weight int, innerWidth, 
 		w := min(m.spansWidth(visible, weight), innerWidth)
 		x := float32(0)
 		switch align {
-		case ui.Center:
+		case mygostyle.Center:
 			x = (innerWidth - w) / 2
-		case ui.End:
+		case mygostyle.End:
 			x = innerWidth - w
 		}
 		lines[i] = cellLine{
@@ -1159,17 +1165,17 @@ func visibleSpans(pieces []inlineSpan) []inlineSpan {
 	return out
 }
 
-func alignmentAt(values []tablemodel.Alignment, col int) ui.Align {
+func alignmentAt(values []tablemodel.Alignment, col int) mygostyle.Alignment {
 	if col >= len(values) {
-		return ui.Start
+		return mygostyle.Start
 	}
 	switch values[col] {
 	case tablemodel.AlignmentCenter:
-		return ui.Center
+		return mygostyle.Center
 	case tablemodel.AlignmentRight:
-		return ui.End
+		return mygostyle.End
 	default:
-		return ui.Start
+		return mygostyle.Start
 	}
 }
 
@@ -1233,6 +1239,7 @@ func (l *tableLayout) draw(p *ui.Painter, rect ui.Rect, scale float32, pal *ui.T
 					if len(spans) == 0 {
 						continue
 					}
+					// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 					shaped := ui.ShapeRichText(spans, font, 0)
 					p.TextLayout(shaped,
 						painted.X,
@@ -1241,11 +1248,11 @@ func (l *tableLayout) draw(p *ui.Painter, rect ui.Rect, scale float32, pal *ui.T
 				}
 			})
 		}
-		p.Stroke(rect, rule, tableRadius*scale, border)
+		p.Border(rect, rule, border, tableRadius*scale)
 	})
 }
 
-func tableInk(dark bool) (body, rule ui.Color) {
+func tableInk(dark bool) (body, rule mygostyle.Color) {
 	palette := theme.MarkdownColors(dark)
 	return uiColor(palette.Body), uiColor(palette.TableRule)
 }
@@ -1262,13 +1269,13 @@ func (l *tableLayout) lineSpans(cell tableCell, line cellLine, scale float32, pa
 	codeBackground := uiColor(palette.InlineCodeBackground)
 	codeInk := uiColor(palette.InlineCodeText)
 	radius := max(2*scale, 1)
-	var linkInk ui.Color
+	var linkInk mygostyle.Color
 	linkResolved := false
 
 	spans := make([]ui.Span, 0, len(line.spans))
 	for _, part := range line.spans {
 		style := part.style
-		span := ui.Span{Text: part.text, Color: body, Size: l.font.Size * scale}
+		span := ui.Span{Text: part.text, Style: mygostyle.Of(mygostyle.TextColor(body), mygostyle.FontSize(l.font.Size*scale))}
 		weight := cell.weight
 		if style.bold {
 			weight = max(weight, boldWeight)
@@ -1290,7 +1297,7 @@ func (l *tableLayout) lineSpans(cell tableCell, line cellLine, scale float32, pa
 		}
 		if style.link != "" {
 			if !linkResolved {
-				accent := ui.Color{}
+				accent := mygostyle.Color{}
 				if pal != nil {
 					accent = pal.Accent
 				}
@@ -1305,8 +1312,8 @@ func (l *tableLayout) lineSpans(cell tableCell, line cellLine, scale float32, pa
 	return spans
 }
 
-func uiColor(c color.RGBA) ui.Color {
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+func uiColor(c color.RGBA) mygostyle.Color {
+	return mygostyle.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // ---------------------------------------------------------------------------

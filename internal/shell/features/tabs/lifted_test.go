@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -11,9 +12,11 @@ import (
 // liftedTester draws the strip on the canvas, as card mode does, so the bar's
 // own colour is the canvas and a pill lifted off it can be told apart.
 func liftedTester(model ViewModel, dark bool) *ui.Tester {
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Canvas(c.Theme().Dark)).Children(func() {
-			Render(c, model, func(Action) {})
+	return ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Canvas(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(c.Theme().Dark))).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{Dark: dark})
 }

@@ -27,9 +27,10 @@ import (
 func TestWorkspaceSearchKeepsTheCaretFromTheShortcut(t *testing.T) {
 	a := New()
 	var ctx *ui.Context
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		ctx = c
-		a.View(c)
+		a.View()
 	}, 1200, 800)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyO)

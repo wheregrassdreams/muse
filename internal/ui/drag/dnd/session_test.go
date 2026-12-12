@@ -3,13 +3,14 @@ package dnd
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
 	var session DragSession
-	tester := ui.NewTester(func(c *ui.Context) {
-		source := ui.Box(c).Size(80, 30).Label("source")
+	tester := ui.NewTester(func() {
+		source := ui.Box().Style(s.Width(80), s.Height(30)).Label("source")
 		source = Carries(source, Item{Kind: Tab, ID: "t1"}, "tabs")
 		session.Track(source, Item{Kind: Tab, ID: "t1"})
 		session.Settle()
@@ -42,9 +43,9 @@ func TestSessionEndsItselfOnTheFrameNothingReports(t *testing.T) {
 func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
 	var session DragSession
 	var first, second ui.Element
-	tester := ui.NewTester(func(c *ui.Context) {
-		first = Carries(ui.Box(c).Size(60, 30).Label("one"), Item{Kind: Note, ID: "one"}, "tree")
-		second = Carries(ui.Box(c).Size(60, 30).Label("two"), Item{Kind: Note, ID: "two"}, "tree")
+	tester := ui.NewTester(func() {
+		first = Carries(ui.Box().Style(s.Width(60), s.Height(30)).Label("one"), Item{Kind: Note, ID: "one"}, "tree")
+		second = Carries(ui.Box().Style(s.Width(60), s.Height(30)).Label("two"), Item{Kind: Note, ID: "two"}, "tree")
 		session.Track(first, Item{Kind: Note, ID: "one"})
 		session.Track(second, Item{Kind: Note, ID: "two"})
 		session.Settle()
@@ -60,8 +61,8 @@ func TestSessionCarriesTheLastSourceThatReported(t *testing.T) {
 // nothing reports it.
 func TestTrackLiveFollowsADragThatCarriesNoItem(t *testing.T) {
 	var session DragSession
-	tester := ui.NewTester(func(c *ui.Context) {
-		source := ui.Box(c).Size(40, 20).Label("grip").Drag("block")
+	tester := ui.NewTester(func() {
+		source := ui.Box().Style(s.Width(40), s.Height(20)).Label("grip").Drag("block")
 		session.TrackLive(source)
 		session.Settle()
 	}, 160, 80)

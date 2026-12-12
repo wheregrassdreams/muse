@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -69,10 +70,11 @@ func newPanelHarnessThemed(t *testing.T, headings, active int, width, height flo
 	if dark {
 		base = ui.DarkTheme()
 	}
-	h.tt = ui.NewTesterWith(func(c *ui.Context) {
+	h.tt = ui.NewTesterWith(func() {
+		c := ui.Current()
 		c.SetTheme(base)
-		ui.Column(c).Fill().Background(appearance.Paper(dark)).Children(func() {
-			h.handle.Draw(c, h.bounds, h.frame, Panel{
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(appearance.Paper(dark))).Children(func() {
+			h.handle.Draw(h.bounds, h.frame, Panel{
 				Titles: titles, SidebarOpen: h.sidebarOpen,
 				OpenSidebar: func() { h.opened++ },
 			}, preview, jump)

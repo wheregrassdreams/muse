@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 
@@ -27,6 +28,7 @@ func invariantSnapshot() TableSnapshot {
 
 func measuredWidth(t *testing.T, text string, weight int) float32 {
 	t.Helper()
+	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	w, _ := ui.ShapeRichText([]ui.Span{{Text: text}}, testFont().ui(weight), 0).Size()
 	return w
 }
@@ -106,11 +108,12 @@ func TestEachCellIsDrawnOnce(t *testing.T) {
 		want += len(cell.lines)
 	}
 	for _, zoom := range []float32{1, 2} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			// A frame may paint more than once while it settles; this test
 			// asks what one paint emits, so the record starts with each paint.
+			c := ui.Current()
 			drawn = nil
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lay.draw(p, ui.Rect{X: 20, Y: 20, W: lay.width * zoom, H: lay.height * zoom}, zoom, c.Theme())
 			})
 		}, 1100, 700)
@@ -324,7 +327,7 @@ func TestSelectionCopyMatchesTheSnapshotGrid(t *testing.T) {
 		_, content, _ := renderTable(t, snapshot)
 		content.view.Zoom = zoom
 		// renderTable already painted once; repaint against the new zoom.
-		tt := ui.NewTester(func(c *ui.Context) { content.Render(c) }, tableWindowW, tableWindowH)
+		tt := ui.NewTester(func() { content.Render() }, tableWindowW, tableWindowH)
 		tt.SetDark(false)
 		tt.Frame()
 		layer := content.Selectable()
@@ -349,7 +352,7 @@ func TestPreviewAtTwiceDeviceScaleKeepsGeometryAndSelection(t *testing.T) {
 	content := NewContent(gridSnapshot(), testFont(), nil)
 	controls := &fakeControls{}
 	content.Bind(controls)
-	tt := ui.NewTester(func(c *ui.Context) { content.Render(c) }, tableWindowW, tableWindowH)
+	tt := ui.NewTester(func() { content.Render() }, tableWindowW, tableWindowH)
 	tt.SetDark(false)
 	tt.SetScale(2)
 	tt.Frame()

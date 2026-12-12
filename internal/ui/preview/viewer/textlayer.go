@@ -265,7 +265,8 @@ func (l *TextLayer) grouped() bool {
 
 // Copy puts the selected text on the clipboard, as the viewer's Copy command
 // does, and reports whether there was text to copy.
-func (l *TextLayer) Copy(c *ui.Context, sel Selection) bool {
+func (l *TextLayer) Copy(sel Selection) bool {
+	c := ui.Current()
 	if c == nil || l == nil {
 		return false
 	}

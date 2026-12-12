@@ -146,7 +146,8 @@ func (a *App) replacePaneDocument(commands noteeditor.Commands, path, source str
 // conflict state, so a background pane lands on disk on its own schedule.
 // Focus only decides which pane owns the window-level presentation and which
 // conflict dialog is shown right now.
-func (a *App) documentTick(c *ui.Context) {
+func (a *App) documentTick() {
+	c := ui.Current()
 	if a == nil || c == nil {
 		return
 	}
@@ -166,6 +167,7 @@ func (a *App) documentTick(c *ui.Context) {
 	}
 	a.surfaceFocusedConflict(panes)
 	if working {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(100 * time.Millisecond)
 	}
 }

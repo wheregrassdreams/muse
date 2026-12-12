@@ -1,6 +1,7 @@
 package dnd
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -23,9 +24,9 @@ import (
 // strip's hover wash, the tree's insertion line) keep their jobs alongside
 // it.
 func DropOverlay(p *ui.Painter, r ui.Rect, radius float32, dark bool) {
-	ink := ui.RGB(0, 0, 0)
+	ink := s.RGB(0, 0, 0)
 	if dark {
-		ink = ui.RGB(255, 255, 255)
+		ink = s.RGB(255, 255, 255)
 	}
 	p.Fill(r, ink.Alpha(theme.DropZoneFillAlpha), radius)
 	p.StrokeDashed(r, ink.Alpha(theme.DropZoneLineAlpha), radius, theme.DropZoneLineWidth)

@@ -5,6 +5,7 @@
 package imagepage
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -107,7 +108,7 @@ type Options struct {
 	// Metadata is the shared metadata line component. The note page mounts the
 	// same call through the properties host; nil falls back to the shared line
 	// with only this page's type and backlink count.
-	Metadata      func(*ui.Context)
+	Metadata      func()
 	DocumentType  string
 	BacklinkCount int
 	OnBacklinks   func()
@@ -120,7 +121,7 @@ type Options struct {
 // than as a canvas painted edge to edge.
 const contentAir float32 = 24
 
-func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
+func Render(vm ViewModel, opts Options, dispatch func(Action)) {
 	if vm.Path == "" {
 		return
 	}
@@ -137,10 +138,10 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 	}
 	metadata := func() {
 		if opts.Metadata != nil {
-			opts.Metadata(c)
+			opts.Metadata()
 			return
 		}
-		propertypanel.RenderMetadataLine(c, propertypanel.ViewModel{
+		propertypanel.RenderMetadataLine(propertypanel.ViewModel{
 			DocumentType: opts.DocumentType, BacklinkCount: vm.BacklinkCount,
 		}, func(action propertypanel.Action) {
 			if action.Kind == propertypanel.OpenBacklinks && opts.OnBacklinks != nil {
@@ -148,7 +149,7 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 			}
 		})
 	}
-	pageshell.Render(c, frame, pageshell.Slots{
+	pageshell.Render(frame, pageshell.Slots{
 		Chrome: func() {
 			if opts.Header != nil {
 				opts.Header()
@@ -156,7 +157,7 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 		},
 		Metadata: metadata,
 		Content: func() {
-			renderPicture(c, vm, opts, emit)
+			renderPicture(vm, opts, emit)
 		},
 	})
 }
@@ -164,17 +165,14 @@ func Render(c *ui.Context, vm ViewModel, opts Options, dispatch func(Action)) {
 // renderPicture centres the document's picture on the page column, fitted to
 // the room the column leaves. The picture is the page's content; clicking it
 // opens the overlay where the reader can move it.
-func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action)) {
-	t := c.Theme()
+func renderPicture(vm ViewModel, opts Options, emit func(Action)) {
 	// The picture starts where a note's title starts, on the same column,
 	// rather than floating in the middle of the page: a document's content
 	// begins under its metadata line. Only the horizontal air is the page's;
 	// the vertical fit keeps one grid step at the bottom.
-	area := ui.Row(c).Key("image-document-canvas").Grow(1).FillWidth().MinHeight(0).
-		Padding(0, theme.PageGutter).Justify(ui.Center).AlignItems(ui.Start)
+	area := ui.Row().Key("image-document-canvas").Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(0, theme.PageGutter), style.Justify(style.Center), style.Align(style.Start))
 	area.Children(func() {
-		column := ui.Row(c).Grow(1).MaxWidth(theme.PageColumn).FillHeight().MinHeight(0).
-			Justify(ui.Center).AlignItems(ui.Start)
+		column := ui.Row().Style(style.Grow(1), style.MaxWidth(theme.PageColumn), style.Height(style.Fill), style.MinHeight(0), style.Justify(style.Center), style.Align(style.Start))
 		vw, vh := column.Bounds().W, column.Bounds().H
 		column.Children(func() {
 			if vm.Bitmap == nil {
@@ -185,8 +183,8 @@ func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action))
 				case vm.Loading:
 					message = i18n.ImageLoading()
 				}
-				ui.Text(c, message).Key("image-document-error").
-					TextColor(t.TextMuted).TextAlign(ui.Center)
+				ui.Text(message).Key("image-document-error").
+					Style(style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center))
 				return
 			}
 			bw, bh := ui.ImageSize(vm.Bitmap)
@@ -197,12 +195,12 @@ func renderPicture(c *ui.Context, vm ViewModel, opts Options, emit func(Action))
 				vw, vh = theme.PageColumn, 600
 			}
 			fit := imageInitialScale(bw, bh, vw-2*contentAir, vh-contentAir)
-			ui.Image(c, vm.Bitmap).Key("image-document-image").
-				Size(bw*fit, bh*fit).
-				Label(i18n.ImageOpenPreview()).Tooltip(i18n.ImageOpenPreview()).
-				Cursor(ui.CursorPointer).
+			// TODO(mygo 1.0): .Size(bw * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Image(vm.Bitmap).Key("image-document-image").
+				Style(style.Width(bw*fit), style.Height(bh*fit), style.Cursor(style.CursorPointer)).Label(i18n.ImageOpenPreview()).Tooltip(i18n.ImageOpenPreview()).
 				OnClick(func() { emit(Action{Kind: OpenPreview, Path: vm.Path}) }).
 				ContextMenu(func(m *ui.Menu) {
+					// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 					if m.Item(i18n.CommonCopyAction()).Chosen() && opts.OnCopy != nil {
 						opts.OnCopy()
 					}

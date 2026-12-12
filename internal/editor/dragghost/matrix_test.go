@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/editor/dragghost"
@@ -141,7 +142,7 @@ func TestSnapScalesTheWholeBoxNotACrop(t *testing.T) {
 		return render.Overlay{
 			Kind:   render.FillOverlay,
 			Bounds: ui.Rect{X: x, Y: y, W: 20, H: 20},
-			Color:  ui.RGBA(0, 0, 0, 1),
+			Color:  s.RGBA(0, 0, 0, 1),
 		}
 	}
 	frame := render.Frame{InFront: []render.Overlay{
@@ -171,12 +172,12 @@ func snapImage(t *testing.T, box ui.Rect, rasterW, rasterH float32) *image.RGBA 
 		Behind: []render.Overlay{{
 			Kind:   render.FillOverlay,
 			Bounds: ui.Rect{W: box.W, H: box.H},
-			Color:  ui.RGBA(240, 240, 240, 1),
+			Color:  s.RGBA(240, 240, 240, 1),
 		}},
 		InFront: []render.Overlay{{
 			Kind:   render.FillOverlay,
 			Bounds: ui.Rect{X: box.W - 24, Y: box.H - 24, W: 24, H: 24},
-			Color:  ui.RGBA(0, 0, 0, 1),
+			Color:  s.RGBA(0, 0, 0, 1),
 			// The slot's crop: the far square falls outside it.
 			Clip: ui.Rect{W: box.W * .25, H: box.H},
 		}},
@@ -192,8 +193,8 @@ func drawSnap(t *testing.T, frame render.Frame, box ui.Rect, rasterW, rasterH fl
 	const pad = 4
 	w, h := int(math.Ceil(float64(rasterW))), int(math.Ceil(float64(rasterH)))
 	var cv *ui.Canvas
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Draw(func(p *ui.Painter, _ ui.Rect) {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, _ ui.Rect) {
 			if cv == nil {
 				cv = dragghost.Snap(p, frame, render.Resources{}, box, rasterW, rasterH)
 			}

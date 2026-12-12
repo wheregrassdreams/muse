@@ -2,10 +2,11 @@
 package shell
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-type SurfaceRenderer func(*ui.Context)
+type SurfaceRenderer func()
 
 type ActionPorts struct {
 	SelectSurface   func(Surface)
@@ -22,13 +23,13 @@ type ActionPorts struct {
 type Composition struct {
 	Frame              func() Frame
 	Surfaces           map[Surface]SurfaceRenderer
-	RenderTabs         func(*ui.Context)
-	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color, float32)
-	RenderCanvas       func(*ui.Context, ui.Rect, PageSurface)
-	RenderEditorHeader func(*ui.Context)
-	RenderInspector    func(*ui.Context)
+	RenderTabs         func()
+	DrawEditorJoin     func(ui.Element, float32, s.Color, float32)
+	RenderCanvas       func(ui.Rect, PageSurface)
+	RenderEditorHeader func()
+	RenderInspector    func()
 	InspectorOpen      func() bool
-	RenderOverlays     func(*ui.Context, ui.Rect)
+	RenderOverlays     func(ui.Rect)
 	PanelWidth         func(float32)
 	ObserveInput       func(ui.InputEvent)
 	Actions            ActionPorts
@@ -43,9 +44,9 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 	host := &WorkbenchHost{composition: composition}
 	host.layout = NewLayout(LayoutPorts{
 		Frame: composition.Frame,
-		RenderPanel: func(c *ui.Context, surface Surface) {
+		RenderPanel: func(surface Surface) {
 			if render := composition.Surfaces[surface]; render != nil {
-				render(c)
+				render()
 			}
 		},
 		RenderTabs:         composition.RenderTabs,
@@ -63,9 +64,9 @@ func NewWorkbenchHost(composition Composition) *WorkbenchHost {
 	return host
 }
 
-func (h *WorkbenchHost) Render(c *ui.Context) {
+func (h *WorkbenchHost) Render() {
 	if h != nil && h.layout != nil {
-		h.layout.Render(c)
+		h.layout.Render()
 	}
 }
 

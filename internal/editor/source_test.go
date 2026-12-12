@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -216,7 +217,7 @@ func TestTableSourceActionIsOnThePaperPlate(t *testing.T) {
 	y := int(math.Round(float64(action.Y + action.H/2)))
 	backdrop := rgbaAt(img, x-4, y)
 	got := rgbaAt(img, x+4, y)
-	paper := theme.Paper(true).Mix(ui.RGB(255, 255, 255), actionbutton.DarkPaperLift)
+	paper := theme.Paper(true).Mix(style.RGB(255, 255, 255), actionbutton.DarkPaperLift)
 	want := paper.Alpha(actionbutton.FillOpacity).Over(backdrop)
 	for _, channel := range [][2]uint8{{got.R, want.R}, {got.G, want.G}, {got.B, want.B}} {
 		if diff := int(channel[0]) - int(channel[1]); diff < -2 || diff > 2 {

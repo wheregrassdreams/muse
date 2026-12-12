@@ -13,8 +13,8 @@ func TestRecoveryAndHistoryDialogsEmitTypedRestoreActions(t *testing.T) {
 	handle := NewHandle()
 	handle.OpenRecovery([]document.Draft{{Key: "draft-key"}})
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, handle, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(handle, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
 	if err := tester.Click("draft-key"); err != nil {
@@ -40,8 +40,8 @@ func TestConflictDialogEmitsMergeAction(t *testing.T) {
 	handle := NewHandle()
 	handle.Apply(Action{Kind: OpenConflict})
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, handle, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(handle, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
 	if err := tester.Click(i18n.CommonTryMerge()); err != nil {

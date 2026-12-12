@@ -42,7 +42,7 @@ type ModelProvider interface {
 // feature never stores an App or reaches into editor, vault, or settings state.
 type Ports struct {
 	Icon              func() *ui.SVG
-	RenderMarkdown    func(*ui.Context, string, float32)
+	RenderMarkdown    func(string, float32)
 	OpenSettings      func()
 	OpenImageDocument func(path string)
 	OpenDocument      func(path string)
@@ -85,7 +85,8 @@ func NewController(options ControllerOptions) *Controller {
 	}
 }
 
-func (c *Controller) Render(ctx *ui.Context, settings config.AssistantSettings) {
+func (c *Controller) Render(settings config.AssistantSettings) {
+	ctx := ui.Current()
 	if c == nil || c.session == nil || ctx == nil {
 		return
 	}
@@ -140,8 +141,9 @@ func (c *Controller) Render(ctx *ui.Context, settings config.AssistantSettings) 
 		}
 		model.Messages = append(model.Messages, out)
 	}
-	Render(ctx, c.viewState, model, c.Dispatch)
+	Render(c.viewState, model, c.Dispatch)
 	if snapshot.Busy {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		ctx.After(60 * time.Millisecond)
 	}
 }

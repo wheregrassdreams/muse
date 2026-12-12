@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -92,9 +93,9 @@ func TestBacklinkShots(t *testing.T) {
 func shotBacklinks(t *testing.T, model Model, width, height int, dark, cropped bool) image.Image {
 	t.Helper()
 	var state pickerui.State
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		shotPage(c, dark)
-		Render(c, model, &state, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		shotPage(dark)
+		Render(model, &state, func(Action) {})
 	}, width, height, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
 	tester.SetScale(2)
 	tester.Frame()
@@ -129,9 +130,9 @@ func shotSearch(t *testing.T, width, height int, dark bool) image.Image {
 			{Path: "Projects/Atlas/Sources.md", Title: "Sources", PathLabel: "Projects/Atlas/Sources.md", Snippet: "needle in sources"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		shotPage(c, dark)
-		handle.Render(c, view, nil)
+	tester := ui.NewTesterWith(func() {
+		shotPage(dark)
+		handle.Render(view, nil)
 	}, width, height, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Dark: dark})
 	tester.SetScale(2)
 	tester.Frame()
@@ -182,17 +183,17 @@ func writeShot(t *testing.T, dir, name string, dark bool, img image.Image) {
 
 // shotPage is the same quiet page the search and picker shots use, so the two
 // cards are judged against one backdrop.
-func shotPage(c *ui.Context, dark bool) {
-	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
-		ui.Row(c).Fill().Children(func() {
-			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
-			ui.Column(c).Grow(1).Padding(64, 72).Gap(14).Children(func() {
-				ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
-					TextColor(c.Theme().Text).SingleLine()
-				ui.Text(c, "A calm page under the picker family.").FontSize(14).
-					TextColor(c.Theme().TextMuted).SingleLine()
-				ui.Text(c, "Rows are read at a glance: a mark, a title, and a line of context when the column is gone.").
-					FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(720)
+func shotPage(dark bool) {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(dark))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Width(220), s.Height(s.Fill), s.Background(theme.Chrome(dark)))
+			ui.Column().Style(s.Grow(1), s.Padding(64, 72), s.Gap(14)).Children(func() {
+				ui.Text("Atlas overview").Style(s.FontSize(30), s.FontWeight(700), s.TextColor(s.Palette.
+					Text), s.SingleLine(true))
+				ui.Text("A calm page under the picker family.").Style(s.FontSize(14), s.TextColor(s.Palette.
+					TextMuted), s.SingleLine(true))
+				ui.Text("Rows are read at a glance: a mark, a title, and a line of context when the column is gone.").
+					Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(720))
 			})
 		})
 	})

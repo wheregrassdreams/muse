@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -1522,12 +1523,13 @@ func TestCaptureSelection(t *testing.T) {
 		}
 		e := New(paragraph+"\n\nThe next paragraph stays unselected, so the wash has an edge to read against.\n",
 			editorTestOptions(Options{FontSize: 16, Placeholder: "开始写作…"}))
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			// The shell's applyTheme does this on every frame.
+			c := ui.Current()
 			th := *c.Theme()
 			th.Selection = theme.From(theme.Color("blue"), dark).Selection
 			c.SetTheme(&th)
-			ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View().Style(style.Grow(1)) })
 		}, 1000, 700)
 		if dark {
 			tt.SetDark(true)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -246,6 +247,7 @@ func TestDiagramScrollsSideways(t *testing.T) {
 	// Shift turns a wheel notch sideways, back toward the start. A wheel
 	// event carries the modifiers the platform reports, which a Tester's
 	// Wheel does not, so the event goes to the editor as it would come.
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.scrollDiagram(ui.InputEvent{Kind: ui.InputScroll, X: box.X + 30, Y: box.Y + 30, DY: -60, Mods: ui.Shift})
 	h.frame()
 	if v.diagX >= contentW-box.W {
@@ -312,7 +314,7 @@ func TestDiagramPans(t *testing.T) {
 	x, y := box.X+box.W/2, box.Y+box.H/2
 
 	h.tt.Move(x, y)
-	if h.e.cursor != ui.CursorGrab {
+	if h.e.cursor != s.CursorGrab {
 		t.Fatalf("the pointer over a diagram is %v, want the grab shape", h.e.cursor)
 	}
 	h.tt.Press(x, y)
@@ -573,7 +575,7 @@ func TestAnAnimatedGIFBlockIsAPictureBlock(t *testing.T) {
 	pngCentre := rgbaAt(pngImg, int(pngSlot.X+pngSlot.W/2), int(pngSlot.Y+pngSlot.H/2))
 	pngEdge := rgbaAt(pngImg, int(pngSlot.X)+8, int(pngSlot.Y+pngSlot.H/2))
 
-	if gifCentre != pngCentre || gifCentre != ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B) {
+	if gifCentre != pngCentre || gifCentre != s.RGB(pictureInk.R, pictureInk.G, pictureInk.B) {
 		t.Fatalf("the selected GIF paints its centre %+v, the PNG %+v, the picture %+v", gifCentre, pngCentre, pictureInk)
 	}
 	wantTint := over(png.e.lk.accent.Alpha(imageSlotSelectionFill), theme.Slot(png.e.lk.dark))
@@ -809,6 +811,7 @@ func TestImageHoverDragCancelCommitAndUndo(t *testing.T) {
 	x, y := grip.X+grip.W/2, grip.Y+grip.H/2
 	startWidth := hit.obj.w
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: x, Y: y})
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 40, Y: y + 20})
 	h.frame()
 	if h.e.Source() != src {
@@ -1512,9 +1515,9 @@ func TestInlineMathPreviewStaysVisibleWhenCaretScrollsPastFormulaStart(t *testin
 	src := "A long formula: $" + tex + "$"
 	h := &harness{t: t, e: New(src, Options{FontSize: 16})}
 	var viewport ui.Rect
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		viewport = h.e.scrollHandle.Bounds(c)
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		viewport = h.e.scrollHandle.Bounds()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Grow(1)) })
 	}, 500, 180)
 	h.frame()
 	h.focus()
@@ -1546,13 +1549,13 @@ func TestInlineMathPreviewStaysVisibleWhenCaretScrollsPastFormulaStart(t *testin
 func TestMathPreviewOffsetViewport(t *testing.T) {
 	h := &harness{t: t, e: New("公式 $x^2$ 后文。", Options{FontSize: 16})}
 	var bounds ui.Rect
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		bounds = h.e.scrollHandle.Bounds(c)
-		ui.Column(c).Fill().Children(func() {
-			ui.Box(c).Height(56)
-			ui.Row(c).Grow(1).Children(func() {
-				ui.Box(c).Width(260)
-				h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		bounds = h.e.scrollHandle.Bounds()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Height(56))
+			ui.Row().Style(s.Grow(1)).Children(func() {
+				ui.Box().Style(s.Width(260))
+				h.e.View().Style(s.Grow(1))
 			})
 		})
 	}, 1000, 700)
@@ -1771,12 +1774,14 @@ func TestInlineMathSessionSelectionLeaving(t *testing.T) {
 }
 
 func TestInlineMathSessionFocusLoss(t *testing.T) {
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var other ui.Handle
 	h := &harness{t: t, e: New("before $x^2$ after", Options{FontSize: 16})}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			h.e.View(c).Grow(1)
-			ui.Box(c).Height(40).Focusable().Bind(&other)
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			h.e.View().Style(s.Grow(1))
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.Box().Style(s.Height(40)).Focusable().Bind(&other)
 		})
 	}, 1000, 700)
 	h.frame()

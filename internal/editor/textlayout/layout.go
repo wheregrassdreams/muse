@@ -3,9 +3,11 @@ package textlayout
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 // Layout retains the original native layout for logical grapheme boundaries,
 // and optionally composes native layouts of contiguous slices of that text.
 // Segment indices are global UTF-16 offsets; no synthetic text is inserted.
@@ -30,6 +32,7 @@ func (l *Layout) Size() (float32, float32) {
 	return l.width, l.height
 }
 
+// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 func (l *Layout) Lines() []ui.TextLine {
 	if len(l.segments) == 0 {
 		if len(l.tracking) == 0 {
@@ -54,6 +57,7 @@ func (l *Layout) Lines() []ui.TextLine {
 	return out
 }
 
+// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
 func (l *Layout) Objects() []ui.TextObject {
 	if len(l.segments) == 0 {
 		if len(l.tracking) == 0 {
@@ -316,7 +320,7 @@ func (l *Layout) SelectionRanges(anchor, caret ui.TextCaretPosition) []ui.TextIn
 }
 
 // Draw paints the same native layouts used for geometry queries.
-func (l *Layout) Draw(p *ui.Painter, x, y float32, color ui.Color) {
+func (l *Layout) Draw(p *ui.Painter, x, y float32, color style.Color) {
 	if len(l.segments) == 0 {
 		l.drawTracked(p, x, y, color)
 		return

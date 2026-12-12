@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -144,9 +145,9 @@ func TestPickerShots(t *testing.T) {
 				}
 				popup.SetBounds(bounds)
 				frame = popup.Frame()
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					pickerShotPage(c, dark, pageW, anchorX, anchorY, token)
-					Render(c, frame, nil)
+				tt := ui.NewTesterWith(func() {
+					pickerShotPage(dark, pageW, anchorX, anchorY, token)
+					Render(frame, nil)
 				}, 900, height, ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
 					Dark:        dark,
@@ -190,34 +191,33 @@ func shotAnchor(x, y float32) Anchor {
 
 // pickerShotPage puts the picker over a page with a caret line, so it is
 // judged against a document rather than a flat colour.
-func pickerShotPage(c *ui.Context, dark bool, pageW, anchorX, anchorY float32, token string) {
-	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
-		ui.Row(c).Fill().Children(func() {
-			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
-			page := ui.Box(c).Width(pageW).FillHeight().Background(theme.Paper(dark)).
-				Border(theme.CardBorderWidth, theme.PaperBorder(dark)).Clip()
+func pickerShotPage(dark bool, pageW, anchorX, anchorY float32, token string) {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(dark))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Width(220), s.Height(s.Fill), s.Background(theme.Chrome(dark)))
+			page := ui.Box().Style(s.Width(pageW), s.Height(s.Fill), s.Background(theme.Paper(dark)), s.BorderWidth(theme.CardBorderWidth), s.BorderColor(theme.PaperBorder(dark)), s.Overflow(s.Clip))
 			page.Children(func() {
-				ui.Text(c, token).Absolute().Left(anchorX - 220).Top(anchorY).
-					FontSize(15).TextColor(c.Theme().Text).SingleLine()
-				ui.Column(c).FillWidth().Padding(48, 48).Gap(14).Children(func() {
-					ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
-						TextColor(c.Theme().Text).SingleLine().Ellipsis("…")
-					ui.Text(c, "The page keeps its shape while the link picker arrives.").FontSize(14).
-						TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…")
+				ui.Text(token).Style(s.Position(s.Absolute), s.Left(anchorX-220), s.Top(anchorY), s.FontSize(15), s.TextColor(s.Palette.
+					Text), s.SingleLine(true))
+				ui.Column().Style(s.Width(s.Fill), s.Padding(48, 48), s.Gap(14)).Children(func() {
+					ui.Text("Atlas overview").Style(s.FontSize(30), s.FontWeight(700), s.TextColor(s.Palette.
+						Text), s.SingleLine(true), s.Ellipsis("…"))
+					ui.Text("The page keeps its shape while the link picker arrives.").Style(s.FontSize(14), s.TextColor(s.Palette.
+						TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 					// Room for the trigger line: the scene draws "[[Rendering
 					// Notes]]" at the anchor's y, so the body starts below it
 					// rather than under it.
-					ui.Box(c).Height(96)
+					ui.Box().Style(s.Height(96))
 					for _, line := range []string{
 						"Rows are read at a glance: a mark, a title, and the path only when it tells the reader something new.",
 						"A completion list of six reserves no scrollbar lane; the lane belongs to a list that overflows and is moving.",
 						"Selection is one neutral wash, the same one the search pane uses; the accent stays for focus.",
 					} {
-						ui.Text(c, line).FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(pageW - 96)
+						ui.Text(line).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(pageW-96))
 					}
 				})
 			})
-			ui.Spacer(c)
+			ui.Spacer()
 		})
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,11 +22,12 @@ func TestWheelOverThePickerStaysInThePicker(t *testing.T) {
 	frame = popup.Frame()
 	frame.opened = time.Now().Add(-time.Hour)
 
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var page ui.ScrollState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(&page).Children(func() {
-			ui.Box(c).FillWidth().Height(2000).Shrink(0)
-			Render(c, frame, func(Action) {})
+	tt := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(2000), s.NoShrink(true))
+			Render(frame, func(Action) {})
 		})
 	}, int(viewport.W), int(viewport.H))
 	for i := 0; i < 3; i++ {

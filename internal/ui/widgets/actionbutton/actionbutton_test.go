@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -29,9 +30,10 @@ func render(t *testing.T, m Model) (*ui.Tester, *image.RGBA) {
 
 func renderOn(t *testing.T, appearance *ui.Theme, m Model) (*ui.Tester, *image.RGBA) {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, appearance).Fill().Background(theme.Canvas(appearance.Dark)).Children(func() {
-			Render(c, m).Absolute().Left(buttonX).Top(buttonY)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Canvas(appearance.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(appearance).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(appearance.Dark))).Children(func() {
+			Render(m).Style(s.Position(s.Absolute), s.Left(buttonX), s.Top(buttonY))
 		})
 	}, 120, 120)
 	tt.SetScale(1)
@@ -40,20 +42,20 @@ func renderOn(t *testing.T, appearance *ui.Theme, m Model) (*ui.Tester, *image.R
 
 // renderOnBackground draws one button over a known backdrop, so the plate's
 // composited pixel can be read against the colour it covers.
-func renderOnBackground(t *testing.T, appearance *ui.Theme, backdrop ui.Color, m Model) (*ui.Tester, *image.RGBA) {
+func renderOnBackground(t *testing.T, appearance *ui.Theme, backdrop s.Color, m Model) (*ui.Tester, *image.RGBA) {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, appearance).Fill().Background(backdrop).Children(func() {
-			Render(c, m).Absolute().Left(buttonX).Top(buttonY)
+	tt := ui.NewTester(func() {
+		ui.Themed(appearance).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(backdrop)).Children(func() {
+			Render(m).Style(s.Position(s.Absolute), s.Left(buttonX), s.Top(buttonY))
 		})
 	}, 120, 120)
 	tt.SetScale(1)
 	return tt, tt.Image()
 }
 
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // inkBounds is the box of the icon's inked pixels inside the button, where
@@ -91,7 +93,7 @@ func TestTheRankIsTwentyFourAtSix(t *testing.T) {
 		t.Fatalf("top-left corner = %+v, want the page %+v: the corner is not 6 DIP round", got, page)
 	}
 	// theme.Paper is #fbfbfb: at 72% over the #e5e5e5 page it paints 245.
-	if got := pixel(img, int(buttonX+4), int(buttonY+buttonW/2)); got != ui.RGB(245, 245, 245) {
+	if got := pixel(img, int(buttonX+4), int(buttonY+buttonW/2)); got != s.RGB(245, 245, 245) {
 		t.Fatalf("fill = %+v, want the paper at 72%% (245, 245, 245)", got)
 	}
 }
@@ -144,14 +146,14 @@ func TestTheMarkIsTheRegisteredGlyphAtFourteen(t *testing.T) {
 func TestHoverLiftsTheFill(t *testing.T) {
 	tt, rest := render(t, Model{Key: "hover", Label: "Hover"})
 	page := pixel(rest, 5, 5)
-	if got := pixel(rest, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != ui.RGB(245, 245, 245) {
+	if got := pixel(rest, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != s.RGB(245, 245, 245) {
 		t.Fatalf("resting fill = %+v, want 245", got)
 	}
 
 	tt.Move(buttonX+buttonW/2, buttonY+buttonW/2)
 	tt.Frame()
 	hover := tt.Image()
-	if got := pixel(hover, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != ui.RGB(248, 248, 248) {
+	if got := pixel(hover, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != s.RGB(248, 248, 248) {
 		t.Fatalf("hovered fill = %+v, want the paper lifted to 88%% (248)", got)
 	}
 	if got := pixel(hover, int(buttonX), int(buttonY)); got != page {
@@ -162,7 +164,7 @@ func TestHoverLiftsTheFill(t *testing.T) {
 func TestSelectedTintsWithTheAccent(t *testing.T) {
 	_, img := render(t, Model{Key: "selected", Label: "Selected", Icon: icons.CloseMark(), Selected: true})
 	// The light theme's #2563eb at 12% over the #e5e5e5 page.
-	if got := pixel(img, int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2)); got != ui.RGB(205, 213, 230) {
+	if got := pixel(img, int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2)); got != s.RGB(205, 213, 230) {
 		t.Fatalf("selected fill = %+v, want the accent's 12%% tint (205, 213, 230)", got)
 	}
 	ink := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2))
@@ -177,7 +179,7 @@ func TestDangerUsesTheDangerInk(t *testing.T) {
 	if ink.R < 200 || ink.G > 90 || ink.B > 90 {
 		t.Fatalf("danger ink = %+v, want the theme's danger red", ink)
 	}
-	if got := pixel(img, int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2)); got != ui.RGB(245, 245, 245) {
+	if got := pixel(img, int(buttonX+buttonW/2)-5, int(buttonY+buttonW/2)); got != s.RGB(245, 245, 245) {
 		t.Fatalf("resting danger fill = %+v, want the plain paper 245", got)
 	}
 	tt.Move(buttonX+buttonW/2, buttonY+buttonW/2)
@@ -207,11 +209,11 @@ func TestClickRunsOnClickOnce(t *testing.T) {
 func TestDarkLiftsThePaperOffTheBlock(t *testing.T) {
 	_, img := renderOn(t, ui.DarkTheme(), Model{Key: "dark", Label: "Dark"})
 	page := pixel(img, 5, 5)
-	if page != ui.RGB(30, 30, 30) {
+	if page != s.RGB(30, 30, 30) {
 		t.Fatalf("dark page = %+v, want #1e1e1e", page)
 	}
 	// theme.Paper's #202020 lifted 6% and drawn at 72% over the page.
-	if got := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != ui.RGB(40, 40, 40) {
+	if got := pixel(img, int(buttonX+buttonW/2), int(buttonY+buttonW/2)); got != s.RGB(40, 40, 40) {
 		t.Fatalf("dark fill = %+v, want the raised dark paper (40, 40, 40)", got)
 	}
 	if got := pixel(img, int(buttonX), int(buttonY)); got != page {
@@ -227,11 +229,11 @@ func TestDarkLiftsThePaperOffTheBlock(t *testing.T) {
 func TestTheMediaPlateKeepsTheGlyphAboveTheFloor(t *testing.T) {
 	backdrops := []struct {
 		name string
-		c    ui.Color
+		c    s.Color
 	}{
-		{"white", ui.RGB(255, 255, 255)},
-		{"mid", ui.RGB(128, 128, 128)},
-		{"black", ui.RGB(0, 0, 0)},
+		{"white", s.RGB(255, 255, 255)},
+		{"mid", s.RGB(128, 128, 128)},
+		{"black", s.RGB(0, 0, 0)},
 	}
 	for _, appearance := range []struct {
 		name string
@@ -244,13 +246,13 @@ func TestTheMediaPlateKeepsTheGlyphAboveTheFloor(t *testing.T) {
 				})
 				fill := pixel(img, int(buttonX+4), int(buttonY+buttonW/2))
 				// The plate is black at 62 % over the backdrop.
-				wantFill := ui.RGBA(0, 0, 0, MediaFillOpacity).Over(bd.c)
+				wantFill := s.RGBA(0, 0, 0, MediaFillOpacity).Over(bd.c)
 				for _, channel := range [][2]uint8{{fill.R, wantFill.R}, {fill.G, wantFill.G}, {fill.B, wantFill.B}} {
 					if diff := int(channel[0]) - int(channel[1]); diff < -1 || diff > 1 {
 						t.Fatalf("fill = %+v, want the plate's black 62%% over %+v = %+v", fill, bd.c, wantFill)
 					}
 				}
-				ink := ui.RGBA(255, 255, 255, MediaInkOpacity).Over(fill)
+				ink := s.RGBA(255, 255, 255, MediaInkOpacity).Over(fill)
 				if got := contrast(ink, fill); got < 4.5 {
 					t.Fatalf("glyph on the media plate = %.2f:1 (fill %d, ink %d), want at least 4.5:1",
 						got, fill.R, ink.R)
@@ -263,10 +265,10 @@ func TestTheMediaPlateKeepsTheGlyphAboveTheFloor(t *testing.T) {
 func TestTheChipIsTheSameFamilyWithWords(t *testing.T) {
 	m := Chip{Key: "chip", Text: "mermaid", Label: "mermaid · Source", Selected: true}
 	var width float32
-	tt := ui.NewTester(func(c *ui.Context) {
-		width = ChipWidth(c, m.Text)
-		ui.Themed(c, ui.LightTheme()).Fill().Background(theme.Canvas(false)).Children(func() {
-			RenderChip(c, m).Absolute().Left(buttonX).Top(buttonY)
+	tt := ui.NewTester(func() {
+		width = ChipWidth(m.Text)
+		ui.Themed(ui.LightTheme()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(false))).Children(func() {
+			RenderChip(m).Style(s.Position(s.Absolute), s.Left(buttonX), s.Top(buttonY))
 		})
 	}, 120, 120)
 	tt.SetScale(1)
@@ -277,7 +279,7 @@ func TestTheChipIsTheSameFamilyWithWords(t *testing.T) {
 	// A selected chip says so with the accent fill and border, but keeps
 	// text ink: accent ink on paper is 3.93:1, under the words floor.
 	fill := pixel(img, int(buttonX+4), int(buttonY+buttonW/2))
-	if fill != ui.RGB(205, 213, 230) {
+	if fill != s.RGB(205, 213, 230) {
 		t.Fatalf("selected chip fill = %+v, want the accent's 12%% tint", fill)
 	}
 	info, ok := tt.Access(m.Label)
@@ -296,7 +298,7 @@ func TestTheChipIsTheSameFamilyWithWords(t *testing.T) {
 }
 
 // contrast is the WCAG relative-luminance ratio of two opaque colours.
-func contrast(a, b ui.Color) float64 {
+func contrast(a, b s.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -304,7 +306,7 @@ func contrast(a, b ui.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-func luminance(c ui.Color) float64 {
+func luminance(c s.Color) float64 {
 	channel := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {

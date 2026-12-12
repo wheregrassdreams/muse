@@ -23,6 +23,7 @@ const (
 // the row's box is 274 DIP at every moment — fit, overflow, bar up, bar
 // hidden — and the first frame is no different.
 func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	fit := func(scroll *ui.ScrollState, indicator *scrollbar.Indicator) ViewModel {
 		return ViewModel{
 			Collections: []Collection{
@@ -50,9 +51,9 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 				model = overflowSidebar(scroll, indicator)
 			}
 			builds := 0
-			tt := ui.NewTesterWith(func(c *ui.Context) {
+			tt := ui.NewTesterWith(func() {
 				builds++
-				Render(c, model, nil)
+				Render(model, nil)
 			}, acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			if builds != 1 {
 				t.Fatalf("the first frame took %d builds", builds)
@@ -89,9 +90,10 @@ func TestSidebarRowsKeepTheirWidthInEveryState(t *testing.T) {
 // between 271 and 277, the count ends left of the thumb, and the panel edge
 // is 280. Every row's box still ends at 274.
 func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, model, nil) },
+	tt := ui.NewTesterWith(func() { Render(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Frame()
@@ -168,10 +170,11 @@ func TestSidebarBarIsAThumbInThePanelMargin(t *testing.T) {
 // bar are identical with the bar up and after it fades, so a title that
 // ellipsised at rest ellipsises at the same character.
 func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
 	model.Collections[0].Label = "A collection title long enough to be trimmed at the row's end"
-	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, model, nil) },
+	tt := ui.NewTesterWith(func() { Render(model, nil) },
 		acceptanceW, acceptanceH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Frame()
@@ -192,9 +195,10 @@ func TestSidebarBarDoesNotChangeTheText(t *testing.T) {
 // TestSidebarBarOnlyWhileScrolling pins the indicator's window: no bar on
 // hover, one while the wheel moves the list, none after the window.
 func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, acceptanceW, acceptanceH)
+	tt := ui.NewTester(func() { Render(model, nil) }, acceptanceW, acceptanceH)
 	strip := image.Rect(271, 80, 277, 360)
 	scrollcheck.Probe(t, tt, ui.Point{X: acceptanceW / 2, Y: 200}, strip, func() bool {
 		return scroll.Y > 0
@@ -205,9 +209,10 @@ func TestSidebarBarOnlyWhileScrolling(t *testing.T) {
 // container's box, in the panel margin, and still drags the list.
 func TestSidebarBarTakesAPressInTheMargin(t *testing.T) {
 	const w, h = acceptanceW, acceptanceH
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll, indicator := &ui.ScrollState{}, &scrollbar.Indicator{}
 	model := overflowSidebar(scroll, indicator)
-	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, model, nil) }, w, h,
+	tt := ui.NewTesterWith(func() { Render(model, nil) }, w, h,
 		ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Scroll(w/2, 200, 0, 200)
@@ -305,6 +310,7 @@ func thumbSpanInMargin(t *testing.T, img *image.RGBA) (int, int) {
 	return x0, x1
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowSidebar is a list long enough to scroll: Inbox carries a count and
 // the numbered rows push the list past its viewport.
 func overflowSidebar(scroll *ui.ScrollState, indicator *scrollbar.Indicator) ViewModel {

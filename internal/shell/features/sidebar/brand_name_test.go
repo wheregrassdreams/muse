@@ -3,6 +3,7 @@ package sidebar
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -55,10 +56,12 @@ func TestBrandNameAt(t *testing.T) {
 // two-word label, so the cut reads as a word rather than a stub.
 func TestBrandNameMinReadableFitsAWordAndEllipsis(t *testing.T) {
 	var stem, ellipsis, label float32
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		stem, _ = c.MeasureText(0, ui.Span{Text: "tarn", Size: 12, Weight: 500})
-		ellipsis, _ = c.MeasureText(0, ui.Span{Text: "…", Size: 12, Weight: 500})
-		label, _ = c.MeasureText(0, ui.Span{Text: "muse-lab", Size: 12, Weight: 500})
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		stem, _ = c.MeasureText(0, ui.Span{Text: "tarn", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
+		ellipsis, _ = c.MeasureText(0, ui.Span{Text: "…", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
+		label, _ = c.MeasureText(0, ui.Span{Text: "muse-lab", Style: s.Of(s.FontSize(12), s.FontWeight(500))})
 	}, 10, 10, ui.TesterOptions{})
 	tt.Frame()
 	if got := stem + ellipsis; got > brandNameMinReadable {
@@ -81,9 +84,9 @@ func TestBrandRowKeepsTheActionClusterInsideTheRow(t *testing.T) {
 			model.Width = float32(width)
 			model.VaultName = "muse-lab-brand-fold-20261205"
 			model.Labels = testModel().Labels
-			tt := ui.NewTesterWith(func(c *ui.Context) {
-				ui.Column(c).Fill().Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad()).Children(func() {
-					brandRow(c, model, model.Labels, nil, func(Action) {})
+			tt := ui.NewTesterWith(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad())).Children(func() {
+					brandRow(model, model.Labels, nil, func(Action) {})
 				})
 			}, width, 640, ui.TesterOptions{Dark: true})
 			tt.Frame()
@@ -134,9 +137,9 @@ func TestBrandRowKeepsItsContentInsideItsOwnBand(t *testing.T) {
 			model.ShowAI = ai
 			model.Width = width
 			var rects brandRects
-			tt := ui.NewTesterWith(func(c *ui.Context) {
-				ui.Column(c).Fill().Children(func() {
-					rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
+			tt := ui.NewTesterWith(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					rects = brandRow(model, DefaultLabels(), nil, func(Action) {})
 				})
 			}, int(width), 200, ui.TesterOptions{Dark: true})
 			tt.Frame()

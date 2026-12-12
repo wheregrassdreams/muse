@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
@@ -22,13 +23,14 @@ func TestADragAcrossTheHeadingRailOpensNoSurface(t *testing.T) {
 	previews := 0
 	panel := Panel{Titles: func() []string { return []string{"Roadmap", "Plan", "Detail"} }}
 	theme := ui.LightTheme()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
 			// A tiny source in the corner: a drag in flight with no copy over
 			// the rail's pixels.
-			dnd.Carries(ui.Box(c).Absolute().Left(2).Top(2).Width(8).Height(8),
+			dnd.Carries(ui.Box().Style(s.Position(s.Absolute), s.Left(2), s.Top(2), s.Width(8), s.Height(8)),
 				dnd.Item{Kind: dnd.Note, ID: "a.md", Label: "a"}, "test")
-			handle.Draw(c, bounds, frame, panel, func(int) Preview {
+			handle.Draw(bounds, frame, panel, func(int) Preview {
 				previews++
 				return Preview{Title: "Roadmap", Level: 2}
 			}, nil)

@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"github.com/egoist/mygo/ui"
 	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/config"
 )
@@ -32,11 +31,11 @@ func NewPanel(options PanelOptions) *Panel {
 	return &Panel{controller: controller, settings: options.Settings}
 }
 
-func (h *Panel) Render(ctx *ui.Context) {
+func (h *Panel) Render() {
 	if h == nil || h.controller == nil {
 		return
 	}
-	h.controller.Render(ctx, h.settings)
+	h.controller.Render(h.settings)
 }
 
 func (h *Panel) Dispatch(action Action) {

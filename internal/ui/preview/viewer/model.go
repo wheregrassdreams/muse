@@ -10,10 +10,13 @@
 // without reflowing the content.
 package viewer
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// DefaultBand is the top band the chrome occupies. A press there belongs to
+	// the chrome, never to the backdrop; the image preview has always used it.
+)
 
-// DefaultBand is the top band the chrome occupies. A press there belongs to
-// the chrome, never to the backdrop; the image preview has always used it.
 const DefaultBand float32 = 60
 
 // DefaultSlop is how far a press may travel and still count as the click
@@ -21,7 +24,7 @@ const DefaultBand float32 = 60
 const DefaultSlop float32 = 4
 
 // DefaultScrim is the near-black sheet every full-window preview sits on.
-var DefaultScrim = ui.RGBA(0, 0, 0, 0.88)
+var DefaultScrim = s.RGBA(0, 0, 0, 0.88)
 
 // ActionKind names one user intent emitted by Render. State transitions stay
 // in the caller's model; app-level effects stay in the feature package.
@@ -144,7 +147,7 @@ type Model struct {
 	// Secondary is an optional extra command in the chrome.
 	Secondary *SecondaryAction
 	// Scrim is the backdrop colour. Transparent takes DefaultScrim.
-	Scrim ui.Color
+	Scrim s.Color
 	// CloseLabel names the close mark. Empty takes the image preview's label.
 	CloseLabel string
 	// Viewport, when non-zero, frames content in that window box instead of
@@ -172,8 +175,8 @@ func (m Model) key() string {
 	return m.Key
 }
 
-func (m Model) scrim() ui.Color {
-	if m.Scrim == ui.Transparent {
+func (m Model) scrim() s.Color {
+	if m.Scrim == s.Transparent {
 		return DefaultScrim
 	}
 	return m.Scrim

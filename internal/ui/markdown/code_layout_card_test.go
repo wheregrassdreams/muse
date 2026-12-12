@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
@@ -28,8 +29,8 @@ func TestFenceInACardStacksItsLines(t *testing.T) {
 		Density: peek.CardDensity, Images: peek.CardImages,
 		Surface: peek.GridSurface, Geometry: &geom, CodeNoWrap: true,
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(320).Children(func() { peek.Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(320)).Children(func() { peek.Render(model) })
 	}, 400, 880)
 	for range 4 {
 		tester.Frame()
@@ -38,6 +39,7 @@ func TestFenceInACardStacksItsLines(t *testing.T) {
 	if len(geom.CodeScrolls) != 1 {
 		t.Fatalf("the card kept %d fence scroll states, want one", len(geom.CodeScrolls))
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var fence *ui.ScrollState
 	for _, state := range geom.CodeScrolls {
 		fence = state

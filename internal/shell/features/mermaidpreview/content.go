@@ -61,13 +61,15 @@ func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 // Render draws the preview through the shared full-window viewer. The adapter
 // supplies the vector diagram and its 100 % transform; the viewer package owns
 // the chrome and the interaction rules.
-func (s *Content) Render(c *ui.Context) {
+func (s *Content) Render() {
+	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	windowW, windowH := c.Size()
-	viewer.Render(c, s.previewModel(windowW, windowH), func(action viewer.Action) {
-		s.apply(c, action, windowW, windowH)
+	viewer.Render(s.previewModel(windowW, windowH), func(action viewer.Action) {
+		s.apply(action, windowW, windowH)
 	})
 }
 
@@ -135,7 +137,8 @@ func (d diagramContent) Size() (float32, float32) { return d.width, d.height }
 // Draw paints the diagram into the frame's window rectangle. The diagram is
 // vector work scaled by the rectangle, so zooming stays crisp instead of
 // resampling a snapshot.
-func (d diagramContent) Draw(c *ui.Context, frame viewer.Frame) {
+func (d diagramContent) Draw(frame viewer.Frame) {
+	c := ui.Current()
 	if d.width <= 0 || d.height <= 0 || frame.Painter == nil ||
 		frame.Rect.W <= 0 || frame.Rect.H <= 0 {
 		return
@@ -153,7 +156,8 @@ func (d diagramContent) Plate(ui.Rect) (viewer.Plate, bool) { return viewer.Plat
 
 // apply maps the shared viewer's typed actions back onto the adapter's view
 // state. It is the only place Mermaid state changes.
-func (s *Content) apply(c *ui.Context, action viewer.Action, windowW, windowH float32) {
+func (s *Content) apply(action viewer.Action, windowW, windowH float32) {
+	c := ui.Current()
 	switch action.Kind {
 	case viewer.Close:
 		if s.controls != nil {
@@ -184,6 +188,7 @@ func (s *Content) apply(c *ui.Context, action viewer.Action, windowW, windowH fl
 		// emit this, but ignoring it keeps the adapter exhaustive.
 	}
 	if c != nil {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 }

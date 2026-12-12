@@ -32,5 +32,6 @@ func Control(control ui.Element, shown bool) ui.Element {
 	if shown {
 		return control
 	}
-	return control.Opacity(0).IgnoreInput(true)
+	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+	return control.Style(ui.LiveOpacity(0)).IgnoreInput(true)
 }

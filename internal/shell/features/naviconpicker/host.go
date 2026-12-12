@@ -134,11 +134,11 @@ func (c *Controller) Dispatch(action Action) {
 }
 
 // RenderPopover delegates the native popover lifecycle to the feature view.
-func (c *Controller) RenderPopover(ctx *ui.Context, anchor ui.Element) {
+func (c *Controller) RenderPopover(anchor ui.Element) {
 	if c == nil || c.state == nil || !c.state.IsOpen() {
 		return
 	}
-	renderPopover(ctx, anchor, c.state, c.Dispatch)
+	renderPopover(anchor, c.state, c.Dispatch)
 }
 
 // IconID returns the stored icon for a host path. Invalid/out-of-vault paths

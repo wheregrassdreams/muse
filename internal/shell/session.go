@@ -2,7 +2,7 @@ package shell
 
 import (
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	applicationwindow "github.com/wheregrassdreams/tarn/internal/application/window"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
@@ -32,8 +32,8 @@ type windowSession struct {
 
 // viewFor returns the window's view: the one workbench over the shared app,
 // scoped to the session while that window's frame is built.
-func (a *App) viewFor(session *windowSession) func(*ui.Context) {
-	return func(c *ui.Context) { a.renderWindow(c, session) }
+func (a *App) viewFor(session *windowSession) func() {
+	return func() { a.renderWindow(session) }
 }
 
 // installWindowOpener gives the app the shell's way to open another window.

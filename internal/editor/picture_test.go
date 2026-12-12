@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -348,6 +349,7 @@ func TestLongPictureMarkdownScrollsAcrossItsSlot(t *testing.T) {
 	if !ok {
 		t.Fatal("the freed line has no caret")
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !h.e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: leaf.x + 10, Y: leaf.y + 10, DX: 40}) {
 		t.Fatal("the wheel over the freed line did not scroll it")
 	}
@@ -569,20 +571,20 @@ func TestBothWaysIntoAPictureRestoreTheSameWay(t *testing.T) {
 
 // lineInk is the darkest pixel in a band of the block's first display line,
 // from the caret at off across advance px: the ink of the characters there.
-func lineInk(h *harness, l *leaf, off, advance int) (ui.Color, bool) {
+func lineInk(h *harness, l *leaf, off, advance int) (style.Color, bool) {
 	r, ok := h.e.caretRect(off)
 	if !ok {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	lines := l.view.layout.Lines()
 	if len(lines) == 0 {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	top := h.e.elemRect.Y - h.e.scroll.Y + l.y + l.view.ty + lines[0].Rect.Y
 	bottom := top + lines[0].Rect.H
 	x0 := int(h.e.elemRect.X + r.X)
 	img := h.tt.Image()
-	best, bestSum := ui.Color{}, 1<<30
+	best, bestSum := style.Color{}, 1<<30
 	for y := int(top); y < int(bottom); y++ {
 		for x := x0; x < x0+advance; x++ {
 			c := rgbaAt(img, x, y)
@@ -632,7 +634,7 @@ func TestTheEnteredLineIsStyledLikeMarkdown(t *testing.T) {
 	if !nearColor(marker, h.e.lk.marker, 8) {
 		t.Fatalf("the `![` marker is %+v, want the dimmed marker ink %+v", marker, h.e.lk.marker)
 	}
-	lum := func(c ui.Color) int { return int(c.R) + int(c.G) + int(c.B) }
+	lum := func(c style.Color) int { return int(c.R) + int(c.G) + int(c.B) }
 	if lum(marker) <= lum(alt) || lum(marker) <= lum(url) {
 		t.Fatalf("the marker %+v is not dimmer than the alt %+v and the destination %+v", marker, alt, url)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
@@ -102,7 +103,8 @@ func (a *App) tabPreviewCardEnabled() bool {
 
 // updateTabPreview advances the dwell, the slide and the leave grace from the
 // hover the strip reported this frame.
-func (a *App) updateTabPreview(c *ui.Context) {
+func (a *App) updateTabPreview() {
+	c := ui.Current()
 	if !a.tabPreviewCardEnabled() {
 		// The tooltip is the channel now: no dwell, no timers, and a card
 		// that was open when the setting flipped closes on this frame.
@@ -148,6 +150,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			st.closing = time.Time{}
 		}
 		st.dark = c.Theme().Dark
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		windowW, _ := c.Size()
 		if doctypes.IsImagePath(hover.Path) {
 			// A picture tab's card is the picture, not its bytes read as a
@@ -162,7 +165,7 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			// page itself is painted only when its revision, place or card
 			// changed; the rest of the time the card is one image.
 			st.picture = tabPreviewPicture{}
-			a.refreshTabPreviewSnapshot(c, st, workspace.TabID(hover.TabID), hover.Path)
+			a.refreshTabPreviewSnapshot(st, workspace.TabID(hover.TabID), hover.Path)
 		}
 		st.target = ui.Rect{
 			X: hover.Rect.X,
@@ -177,8 +180,9 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			st.at, st.vel, st.stepped = st.target, ui.Rect{}, now
 		}
 		if st.shown {
-			motion.Frame(c, true)
+			motion.Frame(true)
 		} else {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(tabPreviewDwell - now.Sub(st.opened))
 		}
 	} else if st.tabID != "" {
@@ -193,9 +197,10 @@ func (a *App) updateTabPreview(c *ui.Context) {
 			st.closing = now.Add(tabPreviewLeave)
 		}
 		if now.Before(st.closing) {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(tabPreviewFrame)
 		} else if now.Sub(st.closing) < tabPreviewOut {
-			motion.Frame(c, true) // the fade-out is still drawing
+			motion.Frame(true) // the fade-out is still drawing
 		} else {
 			st.resetKeepMute()
 		}
@@ -302,7 +307,8 @@ func tabPreviewCardX(x, width, windowW float32) float32 {
 }
 
 // renderTabPreview draws the card above the page.
-func (a *App) renderTabPreview(c *ui.Context) {
+func (a *App) renderTabPreview() {
+	c := ui.Current()
 	st := &a.tabs.preview
 	if !a.tabPreviewCardEnabled() || !st.shown || st.tabID == "" || st.at.W <= 0 || st.at.H <= 0 {
 		return
@@ -313,15 +319,16 @@ func (a *App) renderTabPreview(c *ui.Context) {
 	if alpha <= 0 {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	windowW, _ := c.Size()
 	x := tabPreviewCardX(st.at.X, st.at.W, windowW)
 	card := ui.Rect{X: x, Y: st.at.Y, W: st.at.W, H: st.at.H}
 	at := tabPreviewEntranceRect(card, st.tabPreviewScale(now))
 	if st.picture.path != "" {
-		renderTabPreviewPictureCard(c, st.picture, st.dark, alpha, at)
+		renderTabPreviewPictureCard(st.picture, st.dark, alpha, at)
 		return
 	}
-	renderTabPreviewCard(c, st, st.dark, alpha, at, func(p *ui.Painter) {
+	renderTabPreviewCard(st, st.dark, alpha, at, func(p *ui.Painter) {
 		a.captureTabPreview(p, st)
 	})
 }
@@ -348,7 +355,8 @@ type tabPressState struct {
 }
 
 // updateTabPress advances the squeeze from the pill the strip reported.
-func (a *App) updateTabPress(c *ui.Context) {
+func (a *App) updateTabPress() {
+	c := ui.Current()
 	now := c.Now()
 	// Valid is authoritative: the strip reports the hold, and a TabID left
 	// over from an earlier frame must not keep the pill squeezed.
@@ -361,7 +369,7 @@ func (a *App) updateTabPress(c *ui.Context) {
 			a.tabs.hold = tabPressState{id: held, at: now}
 		}
 		a.tabs.press = tabs.Press{ID: held, ScaleX: pressDepth(now.Sub(a.tabs.hold.at))}
-		motion.Frame(c, true)
+		motion.Frame(true)
 		return
 	}
 	if a.tabs.press.ID == "" {
@@ -372,7 +380,7 @@ func (a *App) updateTabPress(c *ui.Context) {
 	}
 	if scale, live := pressRelease(now.Sub(a.tabs.hold.released)); live {
 		a.tabs.press.ScaleX = scale
-		motion.Frame(c, true)
+		motion.Frame(true)
 		return
 	}
 	a.tabs.press, a.tabs.hold = tabs.Press{}, tabPressState{}
@@ -426,15 +434,15 @@ const (
 // tabPreviewMat is the mount's fill: near black in both appearances. Unlike
 // the paper cards, a mat is deliberately dark — it is the frame around a
 // sheet, and the sheet's own paper stays light or dark with the theme.
-var tabPreviewMat = ui.Hex("#0B0B0C")
+var tabPreviewMat = s.Hex("#0B0B0C")
 
 // tabPreviewMatBorder is the hairline where the mount meets what is behind
 // it: white 10% on dark, and a quiet black 12% in the light appearance.
-func tabPreviewMatBorder(dark bool) ui.Color {
+func tabPreviewMatBorder(dark bool) s.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.10)
+		return s.RGBA(255, 255, 255, 0.10)
 	}
-	return ui.RGBA(0, 0, 0, 0.12)
+	return s.RGBA(0, 0, 0, 0.12)
 }
 
 // tabPreviewSnapshotKey is everything a page snapshot depends on. A change in
@@ -558,7 +566,9 @@ func tabPreviewInnerSize(cardW float32) (w, h float32) {
 // its pane is scrolled, and the card's current box and appearance. It requests
 // a capture only when one of those changed; the capture itself happens in the
 // card's paint, never on a hover tick.
-func (a *App) refreshTabPreviewSnapshot(c *ui.Context, st *tabPreviewState, tabID workspace.TabID, path string) {
+func (a *App) refreshTabPreviewSnapshot(st *tabPreviewState, tabID workspace.TabID, path string) {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	windowW, _ := c.Size()
 	innerW, innerH := tabPreviewInnerSize(tabPreviewCardWidth(windowW))
 	snapshot := &st.snapshot
@@ -776,16 +786,19 @@ func tabPreviewSourceRev(source string) string {
 // page's snapshot clipped inside. It swallows the pointer and the wheel without
 // acting on them, so a move or a click over the card cannot reach the page
 // underneath; the snapshot ignores input, so nothing in it activates.
-func renderTabPreviewCard(c *ui.Context, st *tabPreviewState, dark bool, alpha float32, at ui.Rect, capture func(*ui.Painter)) {
-	card := ui.Box(c).Key("tab-preview").Absolute().Left(at.X).Top(at.Y).
-		Width(at.W).Height(at.H).Radius(tabPreviewMatRadius).Opacity(alpha).ZIndex(40).
-		Background(tabPreviewMat).Border(tabPreviewMatHairline, tabPreviewMatBorder(dark)).
-		Shadow(0, 6, 22, 0, ui.RGBA(0, 0, 0, 0.16)).Clip().
+func renderTabPreviewCard(st *tabPreviewState, dark bool, alpha float32, at ui.Rect, capture func(*ui.Painter)) {
+	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(at.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(at.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(at.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(tabPreviewMatBorder(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	card := ui.Box().Key("tab-preview").Style(s.Position(s.Absolute), s.Left(at.X), s.Top(at.Y), s.Width(at.W), s.Height(at.H), s.Radius(tabPreviewMatRadius), s.Opacity(alpha), s.ZIndex(40), s.Background(tabPreviewMat), s.BorderWidth(tabPreviewMatHairline), s.BorderColor(tabPreviewMatBorder(dark)), s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 22, Spread: 0, Color: s.RGBA(0, 0, 0, 0.16)}), s.Overflow(s.Clip)).
 		HandleInput(func(ui.InputEvent) bool { return true })
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	card.Padding(tabPreviewMatInset).Children(func() {
 		innerW, innerH := tabPreviewInnerSize(at.W)
-		inner := ui.Box(c).Fill().Radius(tabPreviewPageRadius).
-			Background(theme.Paper(dark)).Clip()
+		inner := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(tabPreviewPageRadius), s.Background(theme.Paper(dark)), s.Overflow(s.Clip))
 		inner.Children(func() {
 			if innerW <= 0 || innerH <= 0 {
 				return
@@ -793,7 +806,7 @@ func renderTabPreviewCard(c *ui.Context, st *tabPreviewState, dark bool, alpha f
 			// The page's canvas is the card's content: one image on a hit, one
 			// page repaint on a miss. The capture happens here, in paint, and
 			// the bitmap below it shows the frame the capture just drew.
-			ui.Box(c).Key("tab-preview-page").Fill().IgnoreInput(true).
+			ui.Box().Key("tab-preview-page").Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(true).
 				Draw(func(p *ui.Painter, r ui.Rect) {
 					if capture != nil {
 						capture(p)
@@ -930,17 +943,20 @@ const (
 // picture itself, centred and fitted, with its dimensions and format on the
 // band below. It swallows the pointer and the wheel without acting on them,
 // exactly as the page card does.
-func renderTabPreviewPictureCard(c *ui.Context, picture tabPreviewPicture, dark bool, alpha float32, at ui.Rect) {
-	card := ui.Box(c).Key("tab-preview").Absolute().Left(at.X).Top(at.Y).
-		Width(at.W).Height(at.H).Radius(tabPreviewMatRadius).Opacity(alpha).ZIndex(40).
-		Background(tabPreviewMat).Border(tabPreviewMatHairline, tabPreviewMatBorder(dark)).
-		Shadow(0, 6, 22, 0, ui.RGBA(0, 0, 0, 0.16)).Clip().
+func renderTabPreviewPictureCard(picture tabPreviewPicture, dark bool, alpha float32, at ui.Rect) {
+	// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(at.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(at.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(at.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(tabPreviewMatBorder(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	card := ui.Box().Key("tab-preview").Style(s.Position(s.Absolute), s.Left(at.X), s.Top(at.Y), s.Width(at.W), s.Height(at.H), s.Radius(tabPreviewMatRadius), s.Opacity(alpha), s.ZIndex(40), s.Background(tabPreviewMat), s.BorderWidth(tabPreviewMatHairline), s.BorderColor(tabPreviewMatBorder(dark)), s.Shadow(s.BoxShadow{X: 0, Y: 6, Blur: 22, Spread: 0, Color: s.RGBA(0, 0, 0, 0.16)}), s.Overflow(s.Clip)).
 		HandleInput(func(ui.InputEvent) bool { return true })
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	card.Padding(tabPreviewMatInset).Children(func() {
 		innerW := max(at.W-2*(tabPreviewMatHairline+tabPreviewMatInset), 0)
 		innerH := max(at.H-2*(tabPreviewMatHairline+tabPreviewMatInset), 0)
-		inner := ui.Box(c).Fill().Radius(tabPreviewPageRadius).
-			Background(theme.Paper(dark)).Clip()
+		inner := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(tabPreviewPageRadius), s.Background(theme.Paper(dark)), s.Overflow(s.Clip))
 		inner.Children(func() {
 			if innerW <= 0 || innerH <= 0 {
 				return
@@ -953,23 +969,26 @@ func renderTabPreviewPictureCard(c *ui.Context, picture tabPreviewPicture, dark 
 			viewH := max(innerH-band, 0)
 			if bitmap := picture.bitmap(); bitmap != nil {
 				bw, bh := ui.ImageSize(bitmap)
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if bw > 0 && bh > 0 {
 					fit := min((innerW-2*tabPreviewPicturePad)/bw, (viewH-2*tabPreviewPicturePad)/bh)
 					fit = max(fit, 0)
-					ui.Box(c).Key("tab-preview-picture").Absolute().Width(innerW).Height(viewH).
+					// TODO(mygo 1.0): .Width(innerW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Height(viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Key("tab-preview-picture").Style(s.Position(s.Absolute), s.Width(innerW), s.Height(viewH)).
 						Children(func() {
-							ui.Row(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-								ui.Image(c, bitmap).Key("tab-preview-image").Size(bw*fit, bh*fit)
+							ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+								// TODO(mygo 1.0): .Size(bw * fit) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								ui.Image(bitmap).Key("tab-preview-image").Style(s.Width(bw*fit), s.Height(bh*fit))
 							})
 						})
 				}
 			}
 			if caption != "" {
-				ui.Box(c).Key("tab-preview-caption").Absolute().Top(viewH).
-					Width(innerW).Height(band).Padding(0, 8).
-					AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Text(c, caption).FontSize(10.5).FontWeight(500).
-						TextColor(theme.TextMuted(dark)).SingleLine().Ellipsis("…")
+				// TODO(mygo 1.0): .Top(viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Width(innerW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("tab-preview-caption").Style(s.Position(s.Absolute), s.Top(viewH), s.Width(innerW), s.Height(band), s.Padding(0, 8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Text(caption).Style(s.FontSize(10.5), s.FontWeight(500), s.TextColor(theme.TextMuted(dark)), s.SingleLine(true), s.Ellipsis("…"))
 				})
 			}
 		})

@@ -6,6 +6,7 @@ package commandpalette
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/palette"
@@ -124,24 +125,28 @@ func (s state) ViewModel(commands []Command) ViewModel {
 	return ViewModel{Query: s.query, Selected: clamp(s.selected, len(commands)), Commands: commands}
 }
 
-func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func Render(model ViewModel, dispatch func(Action)) {
+	c := ui.Current()
+	// TODO(mygo 1.0):  (left as it is: the if has an init, an else, or leaves the function)
+	// TODO(mygo 1.0): c.Shortcut(mods, key) is gone: use ui.Shortcut(mods, key, func() { … })
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	if c.Shortcut(0, ui.KeyEscape) {
 		dispatchAction(dispatch, Action{Kind: Dismiss})
 		return
 	}
 	selected := clamp(model.Selected, len(model.Commands))
-	if c.Shortcut(0, ui.KeyUp) {
+	ui.Shortcut(0, ui.KeyUp, func() {
 		if selected > 0 {
 			dispatchAction(dispatch, Action{Kind: MoveSelection, Index: selected - 1})
 		}
-	}
-	if c.Shortcut(0, ui.KeyDown) {
+	})
+	ui.Shortcut(0, ui.KeyDown, func() {
 		if selected < len(model.Commands)-1 {
 			dispatchAction(dispatch, Action{Kind: MoveSelection, Index: selected + 1})
 		}
-	}
-	t := c.Theme()
-	palette.Render(c, palette.Shell{
+	})
+
+	palette.Render(palette.Shell{
 		Query:       model.Query,
 		Placeholder: i18n.CommandPalettePlaceholder(),
 		Label:       i18n.CommandPaletteTitle(),
@@ -159,12 +164,12 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		OnRowClick: func(index int) {
 			dispatchAction(dispatch, Action{Kind: Execute, ID: model.Commands[index].ID})
 		},
-		Row: func(c *ui.Context, index int, _ bool) {
+		Row: func(index int, _ bool) {
 			command := model.Commands[index]
-			ui.Text(c, command.Name).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…")
+			ui.Text(command.Name).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…"))
 			if command.Hint != "" {
-				ui.Spacer(c)
-				ui.Text(c, command.Hint).FontSize(10.5).TextColor(t.TextMuted)
+				ui.Spacer()
+				ui.Text(command.Hint).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted))
 			}
 		},
 	})

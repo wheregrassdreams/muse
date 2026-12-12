@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	domain "github.com/wheregrassdreams/tarn/workspace"
@@ -15,7 +16,7 @@ const MainHost hosting.HostID = "main"
 // render and manage content in workspace panes.
 type WindowSlots interface {
 	FocusedPane(hosting.HostID) (hosting.PaneID, bool)
-	RenderPane(*ui.Context, hosting.HostID, hosting.PaneID)
+	RenderPane(hosting.HostID, hosting.PaneID)
 	Close(hosting.Handle) error
 	Focus(hosting.Handle) bool
 }
@@ -61,7 +62,7 @@ func NewController(ports Ports) *Controller {
 
 // Render projects the active tab's split tree and emits typed UI intents. The
 // root routes focus and split-ratio actions to application/workspace.
-func (h *Controller) Render(c *ui.Context, state domain.State, dispatch func(Action)) {
+func (h *Controller) Render(state domain.State, dispatch func(Action)) {
 	if h == nil || h.presenter == nil || h.ports.Windows == nil {
 		return
 	}
@@ -70,13 +71,13 @@ func (h *Controller) Render(c *ui.Context, state domain.State, dispatch func(Act
 		// no durable document path/tab yet. The application restore plan still
 		// gives it the canonical default pane identity; render that slot until a
 		// successful save promotes it into durable workspace state.
-		ui.Box(c).Key("workspace-empty-pane").Fill().MinWidth(0).MinHeight(0).Children(func() {
-			h.ports.Windows.RenderPane(c, h.ports.Host, hosting.PaneID(domain.DefaultPaneID))
+		ui.Box().Key("workspace-empty-pane").Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0)).Children(func() {
+			h.ports.Windows.RenderPane(h.ports.Host, hosting.PaneID(domain.DefaultPaneID))
 		})
 		return
 	}
-	h.presenter.Render(c, state, h.ports.Host, func(ctx *ui.Context, host hosting.HostID, pane hosting.PaneID) {
-		h.ports.Windows.RenderPane(ctx, host, pane)
+	h.presenter.Render(state, h.ports.Host, func(host hosting.HostID, pane hosting.PaneID) {
+		h.ports.Windows.RenderPane(host, pane)
 	}, dispatch)
 }
 
@@ -84,17 +85,17 @@ func (h *Controller) Render(c *ui.Context, state domain.State, dispatch func(Act
 // workspace focus and split gestures, then reports the resulting snapshot to
 // the workbench composition root.
 func (h *Controller) RenderSession(
-	c *ui.Context,
+
 	session *domain.WorkspaceSession,
 	state domain.State,
 	onFocus func(domain.PaneID),
 	onUpdate func(domain.State),
 ) {
 	if session == nil {
-		h.Render(c, state, nil)
+		h.Render(state, nil)
 		return
 	}
-	h.Render(c, state, func(action Action) {
+	h.Render(state, func(action Action) {
 		switch action.Kind {
 		case FocusPane:
 			if err := session.Focus(action.TabID, action.PaneID); err == nil && onFocus != nil {

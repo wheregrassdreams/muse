@@ -6,6 +6,7 @@
 package palette
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -72,26 +73,28 @@ type Shell struct {
 	OnRowClick func(index int)
 	// Row draws one row's content. The shell has already painted its height,
 	// radius, padding, gap, hover and selection.
-	Row func(c *ui.Context, index int, selected bool)
+	Row func(index int, selected bool)
 }
 
 // Render draws the scrim, the card, the input, the rows and the footer.
-func Render(c *ui.Context, s Shell) {
+func Render(s Shell) {
+	c := ui.Current()
 	t := c.Theme()
 	selected := clamp(s.Selected, s.RowCount)
-	ui.Box(c).Fill().Background(ui.RGBA(0, 0, 0, ScrimAlpha)).Children(func() {
-		ui.Column(c).Width(Width).Margin(topMargin, ui.Auto, 0, ui.Auto).Radius(cardRadius).
-			Background(t.Background).Border(1, t.Border).
-			Shadow(0, 12, 32, -6, ui.RGBA(0, 0, 0, 0.28)).
-			Padding(10).Gap(8).Children(func() {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, ScrimAlpha))).Children(func() {
+		ui.Column().Style(style.Width(Width), style.Margin(topMargin, style.AutoMargin, 0, style.AutoMargin), style.Radius(cardRadius), style.Background(style.Palette.
+			Background), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border), style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: -6, Color: style.RGBA(0, 0, 0, 0.28)}), style.Padding(10), style.Gap(8)).Children(func() {
 			query := s.Query
-			input := ui.TextInput(c, &query).
-				Placeholder(s.Placeholder).Label(s.Label).AutoFocus().
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep query in a *ui.Signal and pass it
+			input := ui.TextInput(&query).
+				Placeholder(s.Placeholder).
 				OnSubmit(func() {
 					if s.OnSubmit != nil {
 						s.OnSubmit()
 					}
-				})
+				}).Label(s.Label).AutoFocus()
+
 			if s.OnTextKey != nil {
 				input = input.OnTextKey(s.OnTextKey)
 			}
@@ -99,7 +102,7 @@ func Render(c *ui.Context, s Shell) {
 				s.OnQuery(query)
 			}
 			if s.RowCount == 0 {
-				ui.Text(c, s.EmptyText).FontSize(emptySize).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+				ui.Text(s.EmptyText).Style(style.FontSize(emptySize), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
 				return
 			}
 			limit := s.Limit
@@ -108,25 +111,29 @@ func Render(c *ui.Context, s Shell) {
 			}
 			for index := 0; index < min(s.RowCount, limit); index++ {
 				index := index
-				item := ui.Row(c).Height(s.RowHeight).Radius(rowRadius).Padding(0, rowPadding).
-					Gap(s.RowGap).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+				// TODO(mygo 1.0): .Height(s.RowHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Gap(s.RowGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				item := ui.Row().Style(style.Height(s.RowHeight), style.Radius(rowRadius), style.Padding(0, rowPadding), style.Gap(s.RowGap), style.Align(style.Center), style.Cursor(style.CursorPointer))
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				switch {
 				case index == selected:
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					item.Background(theme.RowSelected(t.Dark))
 				case item.Hovered():
-					item.Background(theme.RowHover(t.SurfaceHover))
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					item.Background(theme.RowHover(style.Palette.SurfaceHover))
 				}
 				item.Children(func() {
 					if s.Row != nil {
-						s.Row(c, index, index == selected)
+						s.Row(index, index == selected)
 					}
 				})
 				if s.OnRowClick != nil {
 					item.OnClick(func() { s.OnRowClick(index) })
 				}
 			}
-			ui.Row(c).Height(footerHeight).Padding(0, 2).Children(func() {
-				ui.Text(c, s.CountText).FontSize(footerSize).TextColor(t.TextMuted)
+			ui.Row().Style(style.Height(footerHeight), style.Padding(0, 2)).Children(func() {
+				ui.Text(s.CountText).Style(style.FontSize(footerSize), style.TextColor(style.Palette.TextMuted))
 			})
 		})
 	})

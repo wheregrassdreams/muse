@@ -7,6 +7,7 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
 )
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // GridState keeps the collection grid between frames: the layout it last
 // computed and where each card last showed, so a scroll recomputes nothing and
 // a reflow slides the cards to their new places instead of jumping there.
@@ -79,6 +80,7 @@ func absDiff(a, b float32) float32 {
 // may lift under the pointer again.
 const gridScrollQuiet = 200 * time.Millisecond
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // Scrolling reports whether the page's scroll moved recently: within the
 // last frame or inside the quiet tail a wheel glide leaves. While it did,
 // the cards keep their rest pose — a card that lifts as it slides under a

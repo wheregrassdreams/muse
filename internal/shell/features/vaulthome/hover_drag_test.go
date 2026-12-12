@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
@@ -12,15 +13,16 @@ import (
 // drag is a move, not a hover: the card under a note being dragged keeps its
 // resting outline, and takes the hover again once the hand lets go.
 func TestANoteOverTheOverviewLightsNoCard(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	model := ViewModel{Title: "All", Mode: List, Scroll: &scroll,
 		Cards: []Card{{Path: "a.md", Title: "Alpha"}, {Path: "b.md", Title: "Beta"}}}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			// A note of the tree, to carry across the page.
-			note := ui.Box(c).Width(80).Height(20).Label("note")
+			note := ui.Box().Style(s.Width(80), s.Height(20)).Label("note")
 			dnd.Carries(note, dnd.Item{Kind: dnd.Note, ID: "notes/a.md"}, "tree")
-			Render(c, model, nil)
+			Render(model, nil)
 		})
 	}, 700, 500)
 	tester.Frame()

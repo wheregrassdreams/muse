@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/input"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -201,9 +202,9 @@ func TestCreateStateOffersTheQueryAndDispatchesCreate(t *testing.T) {
 	frame = popup.Frame()
 	frame.opened = time.Now().Add(-time.Hour)
 	var actions []Action
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Canvas(true))
-		Render(c, frame, func(a Action) { actions = append(actions, a) })
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(true)))
+		Render(frame, func(a Action) { actions = append(actions, a) })
 	}, 900, 700, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	if !tt.HasText(i18n.EditorLinkSuggestionCreate("Rendering Notes")) {
@@ -357,9 +358,9 @@ func TestShortSpaceShrinksThePanelAndTheListScrolls(t *testing.T) {
 	popup.Replace("note", 0, 4, suggestions(rows))
 	popup.SetBounds(b)
 	frame := popup.Frame()
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Canvas(true))
-		Render(c, frame, nil)
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(true)))
+		Render(frame, nil)
 	}, 900, 260, ui.TesterOptions{Dark: true})
 	tt.SetScale(2)
 	for i := 0; i < 4; i++ {
@@ -477,9 +478,10 @@ func TestCappedPanelRendersWholeRows(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		dark := dark
 		t.Run(map[bool]string{true: "dark", false: "light"}[dark], func(t *testing.T) {
-			tt := ui.NewTesterWith(func(c *ui.Context) {
-				ui.Box(c).Fill().Background(theme.Canvas(dark))
-				Render(c, frame, nil)
+			tt := ui.NewTesterWith(func() {
+				// TODO(mygo 1.0): .Background(theme.Canvas(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark)))
+				Render(frame, nil)
 			}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: dark})
 			tt.SetScale(2)
 			for i := 0; i < 4; i++ {
@@ -615,9 +617,9 @@ func showPicker(t *testing.T, dark bool, items []Suggestion, selected int, query
 	// taken at partial opacity.
 	frame.opened = time.Now().Add(-time.Hour)
 	actions := &[]Action{}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Canvas(dark))
-		Render(c, frame, func(a Action) { *actions = append(*actions, a) })
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark)))
+		Render(frame, func(a Action) { *actions = append(*actions, a) })
 	}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: dark})
 	tt.SetScale(2)
 	tt.Frame()
@@ -625,24 +627,24 @@ func showPicker(t *testing.T, dark bool, items []Suggestion, selected int, query
 	return tt, bounds, actions
 }
 
-func dipPixel(img *image.RGBA, x, y float32) ui.Color {
+func dipPixel(img *image.RGBA, x, y float32) style.Color {
 	return pixel(img, int(x*2), int(y*2))
 }
 
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) style.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGB(c.R, c.G, c.B)
+	return style.RGB(c.R, c.G, c.B)
 }
 
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg style.Color) style.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return style.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b style.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance
@@ -661,7 +663,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 		frame := popup.Frame()
 		popup.SetBounds(Bounds(ui.Rect{W: 900, H: 700}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 		frame = popup.Frame()
-		tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, frame, nil) }, 900, 700, ui.TesterOptions{})
+		tt := ui.NewTesterWith(func() { Render(frame, nil) }, 900, 700, ui.TesterOptions{})
 		for i := 0; i < 3; i++ {
 			tt.Frame()
 		}
@@ -677,7 +679,7 @@ func TestScrollLaneBelongsToOverflowOnly(t *testing.T) {
 	frame := popup.Frame()
 	popup.SetBounds(Bounds(ui.Rect{W: 900, H: 260}, Anchor{Token: ui.Rect{X: 100, Y: 100, W: 2, H: 18}}, 0, frame.RowCount()))
 	frame = popup.Frame()
-	tt := ui.NewTesterWith(func(c *ui.Context) { Render(c, frame, nil) }, 900, 260, ui.TesterOptions{})
+	tt := ui.NewTesterWith(func() { Render(frame, nil) }, 900, 260, ui.TesterOptions{})
 	for i := 0; i < 4; i++ {
 		tt.Frame()
 	}
@@ -752,7 +754,7 @@ func TestImageIndicatorPutsTheThumbnailInTheSameTile(t *testing.T) {
 	tileX := bounds.X + picker.border + picker.padding + picker.rowPadX
 	rowMid := bounds.Y + picker.border + picker.padding + picker.rowH/2
 	got := dipPixel(tt.Image(), tileX+picker.indicatorSize/2, rowMid)
-	if !nearColor(got, ui.RGB(220, 40, 30), 8) {
+	if !nearColor(got, style.RGB(220, 40, 30), 8) {
 		t.Fatalf("thumbnail tile centre = %+v, want the picture", got)
 	}
 }
@@ -768,9 +770,9 @@ func livePicker(t *testing.T, items []Suggestion) (*ui.Tester, *Popup) {
 	popup.state.opened = time.Now().Add(-time.Hour)
 	popup.SetBounds(Bounds(viewport, triggerAnchor(100, 100), 0, popup.Frame().RowCount()))
 	apply := func(a Action) { popup.ApplyAction(a) }
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Canvas(true))
-		Render(c, popup.Frame(), apply)
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(true)))
+		Render(popup.Frame(), apply)
 	}, int(viewport.W), int(viewport.H), ui.TesterOptions{Dark: true})
 	tt.SetScale(2)
 	frames(tt)

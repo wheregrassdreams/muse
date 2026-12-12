@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -24,17 +25,17 @@ type fakeContent struct {
 	layer  *TextLayer
 	plate  Plate
 	plated bool
-	fill   ui.Color
+	fill   s.Color
 	draws  int
 	frame  Frame
 }
 
 func (f *fakeContent) Size() (float32, float32) { return f.w, f.h }
 
-func (f *fakeContent) Draw(c *ui.Context, frame Frame) {
+func (f *fakeContent) Draw(frame Frame) {
 	f.draws++
 	f.frame = frame
-	if frame.Painter != nil && f.fill != ui.Transparent {
+	if frame.Painter != nil && f.fill != s.Transparent {
 		frame.Painter.Fill(frame.Rect, f.fill, 0)
 	}
 }
@@ -61,10 +62,10 @@ func renderFakePreview(t *testing.T, model *Model) (*ui.Tester, *[]Action) {
 func renderFakePreviewAt(t *testing.T, model *Model, width, height int) (*ui.Tester, *[]Action) {
 	t.Helper()
 	var actions []Action
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, *model, func(action Action) {
+	tt := ui.NewTester(func() {
+		Render(*model, func(action Action) {
 			actions = append(actions, action)
-			applyFake(t, model, action, c)
+			applyFake(t, model, action)
 		})
 	}, width, height)
 	tt.SetDark(false)
@@ -73,12 +74,14 @@ func renderFakePreviewAt(t *testing.T, model *Model, width, height int) (*ui.Tes
 	return tt, &actions
 }
 
-func applyFake(t *testing.T, m *Model, a Action, c *ui.Context) {
+func applyFake(t *testing.T, m *Model, a Action) {
+	c := ui.Current()
 	t.Helper()
 	if a.Kind == Close {
 		return
 	}
 	if m.Selection.Apply(a) {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 		return
 	}
@@ -124,12 +127,12 @@ func sameKinds(got []Action, want ...ActionKind) bool {
 
 func nearly(a, b float32) bool { return math.Abs(float64(a-b)) <= 0.01 }
 
-func colorAt(img *image.RGBA, x, y int) ui.Color {
+func colorAt(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
-func closeColor(a, b ui.Color) bool {
+func closeColor(a, b s.Color) bool {
 	diff := func(x, y uint8) int {
 		if x > y {
 			return int(x - y)
@@ -147,8 +150,8 @@ func TestBitmapContentMatchesTheImageElement(t *testing.T) {
 		}
 	}
 	bmp := ui.NewBitmap(img)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Image(c, bmp).Size(120, 60).Absolute().Left(40).Top(70)
+	tt := ui.NewTester(func() {
+		ui.Image(bmp).Style(s.Width(120), s.Height(60), s.Position(s.Absolute), s.Left(40), s.Top(70))
 	}, 200, 200)
 	tt.SetScale(1)
 	tt.Frame()
@@ -175,7 +178,7 @@ func TestTableLikeAdapterUsesThePlateAndSelectsCells(t *testing.T) {
 			{Rect: ui.Rect{X: 0, Y: 0, W: 80, H: 20}, Text: "Name"},
 			{Rect: ui.Rect{X: 100, Y: 0, W: 80, H: 20}, Text: "Value"},
 		}},
-		fill: ui.RGBA(245, 245, 240, 1),
+		fill: s.RGBA(245, 245, 240, 1),
 	}
 	m := Model{Open: true, Content: content, Zoom: 1, BaseZoom: 1,
 		Policy: Policy{NoFit: true}}
@@ -228,7 +231,7 @@ func TestFittedRectMatchesTheImagePreview(t *testing.T) {
 func TestPlateGrowsByItsPaddingAndSitsBehindContent(t *testing.T) {
 	content := &fakeContent{
 		w: 200, h: 100, plated: true, plate: Plate{PadX: 15, PadY: 10},
-		fill: ui.RGBA(220, 40, 40, 1),
+		fill: s.RGBA(220, 40, 40, 1),
 	}
 	m := Model{Open: true, Key: "test-preview", Title: "Table", Content: content,
 		Zoom: 1, BaseZoom: 1, Policy: Policy{NoFit: true}}
@@ -251,10 +254,10 @@ func TestPlateGrowsByItsPaddingAndSitsBehindContent(t *testing.T) {
 	if got := colorAt(img, 342, 300); !closeColor(got, paper) {
 		t.Fatalf("padding pixel = %+v, want the plate's paper %+v", got, paper)
 	}
-	if got := colorAt(img, 450, 300); !closeColor(got, ui.RGBA(220, 40, 40, 1)) {
+	if got := colorAt(img, 450, 300); !closeColor(got, s.RGBA(220, 40, 40, 1)) {
 		t.Fatalf("content pixel = %+v, want the content's own fill", got)
 	}
-	if got := colorAt(img, 100, 500); closeColor(got, paper) || closeColor(got, ui.RGBA(220, 40, 40, 1)) {
+	if got := colorAt(img, 100, 500); closeColor(got, paper) || closeColor(got, s.RGBA(220, 40, 40, 1)) {
 		t.Fatalf("backdrop pixel = %+v, want the scrim", got)
 	}
 }
@@ -566,11 +569,11 @@ func TestOverflowEdgesFollowTheFrame(t *testing.T) {
 }
 
 func TestFadesAreOptIn(t *testing.T) {
-	content := &fakeContent{w: 1200, h: 800, fill: ui.RGB(245, 245, 245)}
+	content := &fakeContent{w: 1200, h: 800, fill: s.RGB(245, 245, 245)}
 	base := Model{Open: true, Content: content, Zoom: 1, BaseZoom: 1,
 		Policy: Policy{NoFit: true}}
 	plain, _ := renderFakePreview(t, &base)
-	if got := colorAt(plain.Image(), 5, 5); !closeColor(got, ui.RGB(245, 245, 245)) {
+	if got := colorAt(plain.Image(), 5, 5); !closeColor(got, s.RGB(245, 245, 245)) {
 		t.Fatalf("unfaded overflow pixel = %+v, want the content paint", got)
 	}
 
@@ -578,7 +581,7 @@ func TestFadesAreOptIn(t *testing.T) {
 	faded.Policy.Fades = true
 	withFade, _ := renderFakePreview(t, &faded)
 	got := colorAt(withFade.Image(), 5, 5)
-	if closeColor(got, ui.RGB(245, 245, 245)) {
+	if closeColor(got, s.RGB(245, 245, 245)) {
 		t.Fatalf("faded overflow pixel = %+v, want the scrim tint over the content", got)
 	}
 }

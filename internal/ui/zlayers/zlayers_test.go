@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -79,19 +80,19 @@ func TestOverlayProjection(t *testing.T) {
 // for a menu.
 func zBuildScene(t *testing.T, withEdge, withOverlay bool) color.RGBA {
 	t.Helper()
-	box := func(c *ui.Context, r, g, b uint8) {
-		ui.Box(c).Absolute().Left(10).Top(10).Width(30).Height(30).Background(ui.RGB(r, g, b))
+	box := func(r, g, b uint8) {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(10), s.Top(10), s.Width(30), s.Height(30), s.Background(s.RGB(r, g, b)))
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Begin(c)
+	tt := ui.NewTester(func() {
+		Begin()
 		defer End()
 		if withEdge {
-			Build(c, PageScrollEdge, func() { box(c, 220, 40, 40) })
+			Build(PageScrollEdge, func() { box(220, 40, 40) })
 		}
-		Build(c, BlockDecoration, func() { box(c, 40, 80, 220) })
-		Build(c, BlockToolbar, func() { box(c, 40, 190, 80) })
+		Build(BlockDecoration, func() { box(40, 80, 220) })
+		Build(BlockToolbar, func() { box(40, 190, 80) })
 		if withOverlay {
-			ui.Overlay(c, func() { box(c, 220, 40, 220) })
+			ui.Overlay(func() { box(220, 40, 220) })
 		}
 	}, 60, 60)
 	tt.SetScale(1)
@@ -119,17 +120,18 @@ func TestBuildOrdersTheRungs(t *testing.T) {
 func TestOpenPageClipsEveryRung(t *testing.T) {
 	canvas := color.RGBA{210, 214, 220, 255}
 	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(canvas.R, canvas.G, canvas.B))
-		Begin(c)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(canvas.R, canvas.G, canvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
+		Begin()
 		defer End()
-		OpenPage(c, page, 11)
+		OpenPage(page, 11)
 		defer ClosePage()
-		Build(c, BlockDecoration, func() {
-			ui.Box(c).Absolute().Left(10).Top(10).Width(40).Height(40).Background(ui.RGB(40, 80, 220))
+		Build(BlockDecoration, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(10), s.Top(10), s.Width(40), s.Height(40), s.Background(s.RGB(40, 80, 220)))
 		})
-		Build(c, BlockToolbar, func() {
-			ui.Box(c).Absolute().Left(60).Top(60).Width(40).Height(40).Background(ui.RGB(40, 190, 80))
+		Build(BlockToolbar, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(60), s.Top(60), s.Width(40), s.Height(40), s.Background(s.RGB(40, 190, 80)))
 		})
 	}, 200, 200)
 	tt.SetScale(1)
@@ -152,19 +154,20 @@ func TestOpenPageClipsEveryRung(t *testing.T) {
 func TestPageChromeIsSiblingAboveThePageEdge(t *testing.T) {
 	canvas := color.RGBA{210, 214, 220, 255}
 	page := ui.Rect{X: 40, Y: 40, W: 100, H: 100}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(canvas.R, canvas.G, canvas.B))
-		Begin(c)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(canvas.R, canvas.G, canvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(canvas.R, canvas.G, canvas.B)))
+		Begin()
 		defer End()
-		OpenPage(c, page, 11)
-		Build(c, PageScrollEdge, func() {
-			ui.Box(c).Absolute().Left(50).Top(50).Width(60).Height(60).Background(ui.RGB(220, 40, 40))
+		OpenPage(page, 11)
+		Build(PageScrollEdge, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(50), s.Top(50), s.Width(60), s.Height(60), s.Background(s.RGB(220, 40, 40)))
 		})
 		ClosePage()
-		OpenPage(c, page, 11)
+		OpenPage(page, 11)
 		defer ClosePage()
-		Build(c, PageChrome, func() {
-			ui.Box(c).Absolute().Left(60).Top(60).Width(40).Height(40).Background(ui.RGB(40, 190, 80))
+		Build(PageChrome, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(60), s.Top(60), s.Width(40), s.Height(40), s.Background(s.RGB(40, 190, 80)))
 		})
 	}, 200, 200)
 	tt.SetScale(1)

@@ -3,7 +3,6 @@ package documentdialogs
 import (
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	documentapp "github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
 )
@@ -101,7 +100,7 @@ func (h *MigrationHost) OpenPreview() {
 	h.goAsync(work)
 }
 
-func (h *MigrationHost) Render(c *ui.Context) {
+func (h *MigrationHost) Render() {
 	if h == nil {
 		return
 	}
@@ -110,7 +109,7 @@ func (h *MigrationHost) Render(c *ui.Context) {
 		model.Summary = migrationPreviewSummary(h.plan)
 		model.HasChanges = len(h.plan.Changes) > 0
 	}
-	h.controller.Render(c, model)
+	h.controller.Render(model)
 }
 
 func (h *MigrationHost) HandleAction(action Action) {

@@ -8,6 +8,7 @@
 package keycap
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,10 +21,9 @@ const Radius float32 = 4
 
 // Draw paints label as one key. fill is the control surface token and ink the
 // footer's quiet label colour; the caller owns the surrounding row and gap.
-func Draw(c *ui.Context, label string, fill, ink ui.Color) {
-	ui.Row(c).Height(Height).MinWidth(Height).Radius(Radius).
-		Background(fill).Padding(0, 6).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).
+func Draw(label string, fill, ink s.Color) {
+	ui.Row().Style(s.Height(Height), s.MinWidth(Height), s.Radius(Radius), s.Background(fill), s.Padding(0, 6), s.Justify(s.Center), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
-			ui.Text(c, label).FontSize(10.5).FontWeight(600).TextColor(ink).SingleLine()
+			ui.Text(label).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(ink), s.SingleLine(true))
 		})
 }

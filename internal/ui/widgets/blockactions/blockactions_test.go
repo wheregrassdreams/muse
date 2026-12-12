@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -31,20 +32,20 @@ func render(t *testing.T, m Model) (*ui.Tester, *image.RGBA) {
 
 // renderOn draws the row over a known backdrop, so a frosted row's pixels can
 // be read against the colour it covers.
-func renderOn(t *testing.T, backdrop ui.Color, m Model) (*ui.Tester, *image.RGBA) {
+func renderOn(t *testing.T, backdrop s.Color, m Model) (*ui.Tester, *image.RGBA) {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, ui.LightTheme()).Fill().Background(backdrop).Children(func() {
-			Render(c, m)
+	tt := ui.NewTester(func() {
+		ui.Themed(ui.LightTheme()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(backdrop)).Children(func() {
+			Render(m)
 		})
 	}, 400, 300)
 	tt.SetScale(1)
 	return tt, tt.Image()
 }
 
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 func TestActionsSitInOneRightAlignedRow(t *testing.T) {
@@ -88,9 +89,9 @@ func TestRenderReportsItsClicks(t *testing.T) {
 	var ran []string
 	var reported []bool
 	m := Model{Bounds: block, Actions: testActions(&ran), Visible: true}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, ui.LightTheme()).Fill().Background(theme.Canvas(false)).Children(func() {
-			reported = append(reported, Render(c, m))
+	tt := ui.NewTester(func() {
+		ui.Themed(ui.LightTheme()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(false))).Children(func() {
+			reported = append(reported, Render(m))
 		})
 	}, 400, 300)
 	tt.SetScale(1)
@@ -182,13 +183,13 @@ func TestDarkUsesTheRaisedDarkSurface(t *testing.T) {
 
 func TestPlateIsHandedToEveryButton(t *testing.T) {
 	var ran []string
-	red := ui.RGB(255, 0, 0)
+	red := s.RGB(255, 0, 0)
 	tt, img := renderOn(t, red, Model{
 		Bounds: block, Visible: true, Actions: testActions(&ran), Plate: actionbutton.PlateMedia,
 	})
 	// The over-media plate is black 62 % over the red, so every button's fill
 	// is the same fixed value rather than the page's paper blend.
-	want := ui.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(red)
+	want := s.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(red)
 	for _, action := range testActions(&ran) {
 		rect, ok := tt.Find(action.Label)
 		if !ok {

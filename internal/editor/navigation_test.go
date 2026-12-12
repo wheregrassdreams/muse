@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/navigation"
@@ -376,11 +377,11 @@ func TestBlockCaretAtEndAndEmptyLine(t *testing.T) {
 
 func TestBlockCaretTextColorContrastsWithBackground(t *testing.T) {
 	for _, tt := range []struct {
-		bg   ui.Color
-		want ui.Color
+		bg   mygostyle.Color
+		want mygostyle.Color
 	}{
-		{ui.RGB(24, 32, 48), ui.RGB(255, 255, 255)},
-		{ui.RGB(240, 210, 40), ui.RGB(0, 0, 0)},
+		{mygostyle.RGB(24, 32, 48), mygostyle.RGB(255, 255, 255)},
+		{mygostyle.RGB(240, 210, 40), mygostyle.RGB(0, 0, 0)},
 	} {
 		got := blockCaretTextColor(tt.bg)
 		if got != tt.want {
@@ -393,9 +394,9 @@ func TestBlockCaretTextColorContrastsWithBackground(t *testing.T) {
 }
 
 func TestBlockCaretGlyphOverridesStyledSpanColor(t *testing.T) {
-	style := ui.Span{Font: "monospace", Size: 13, Weight: 700, Color: ui.RGB(220, 30, 70), Background: ui.RGB(230, 210, 20), Underline: true}
+	style := ui.Span{Style: mygostyle.Of(mygostyle.Font("monospace"), mygostyle.FontSize(13), mygostyle.FontWeight(700), mygostyle.TextColor(mygostyle.RGB(220, 30, 70)), mygostyle.Background(mygostyle.RGB(230, 210, 20)), mygostyle.Underline(true))}
 	d := display{pieces: []piece{{d0: 0, d1: 2, text: "中A", span: style}}}
-	fg := ui.RGB(255, 255, 255)
+	fg := mygostyle.RGB(255, 255, 255)
 	got, ok := blockCaretGlyph(d, 0, fg)
 	if !ok {
 		t.Fatal("no glyph at display offset 0")

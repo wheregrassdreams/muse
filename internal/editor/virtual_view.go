@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
@@ -604,7 +605,8 @@ const (
 
 // View builds the editor: a scroll view of the document as one surface
 // the user writes on.
-func (e *Editor) View(c *ui.Context) ui.Element {
+func (e *Editor) View() ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	e.setLook(t)
 	e.frame++
@@ -615,12 +617,13 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// their geometry and are reshaped by the glow key alone.
 		e.leavesLaid = false
 	}
-	motion.Frame(c, e.linkGlowAnimating())
+	motion.Frame(e.linkGlowAnimating())
 	if e.railFlash.armed || (!e.railFlash.at.IsZero() && railFlashAlpha(e.frameClock.Sub(e.railFlash.at)) > 0) {
-		motion.Frame(c, true)
+		motion.Frame(true)
 	}
+	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
 	e.services = c.Services()
-	e.focused = e.handle.Focused(c)
+	e.focused = e.handle.Focused()
 	// A grip reports its drag as the content below is built; a frame none
 	// reported keeps the last one's state one more frame, which is the frame
 	// a release lands in.
@@ -631,6 +634,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		if remaining <= 0 {
 			e.vimController().ClearPending()
 		} else {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(remaining)
 		}
 	}
@@ -638,12 +642,12 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		e.pointerDrag.active, e.frozen = false, false
 	}
 
-	b := e.scrollHandle.Bounds(c)
+	b := e.scrollHandle.Bounds()
 	// Everything this page's blocks contribute is clipped to the page's own
 	// viewport: a handle for a row scrolled past the top, a toolbar at the
 	// page's corner, a cut-edge fade. The box is rounded like the card, so
 	// nothing paints into the tab strip or the page's corner.
-	zlayers.OpenPage(c, b, e.opts.PageRadius)
+	zlayers.OpenPage(b, e.opts.PageRadius)
 	defer zlayers.ClosePage()
 	e.viewport = media.Viewport{X: b.X, Y: b.Y, W: b.W, H: b.H}
 	// A first View pass can run before the scroll handle has bounds: it has no
@@ -668,7 +672,7 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	} else {
 		headerH = max(e.opts.HeaderHeight, 0)
 		if e.headerLaid {
-			if b := e.headerHandle.Bounds(c); b.W > 0 || b.H > 0 {
+			if b := e.headerHandle.Bounds(); b.W > 0 || b.H > 0 {
 				headerH = b.H
 			}
 		}
@@ -698,31 +702,34 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 	}
 	e.pruneViews()
 	e.scrollIntoView()
-	e.advanceVisibleImageAssets(c)
+	e.advanceVisibleImageAssets()
 
 	e.captureScrollAnchor()
 	h := max(e.docH, e.viewH)
 	showBar := e.scrollIndicator.Visible(c.Now(), e.scroll.X, e.scroll.Y)
 	if showBar {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(e.scrollIndicator.Remaining(c.Now()))
 	}
 	var scrollbarAnimating bool
 	e.scrollbarShown, scrollbarAnimating = e.scrollbarThumb.update(c.Now(), e.scroll.Y, e.viewH, h, showBar)
-	motion.Frame(c, scrollbarAnimating)
-	root := ui.Column(c).Fill()
+	motion.Frame(scrollbarAnimating)
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	root.Children(func() {
 		// page is the scrolling viewport: a dropped item lands on the page,
 		// whichever line the pointer happens to be over.
-		page := ui.Scroll(c).Grow(1).MinHeight(0).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		page := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Scrollbars(false).TrackScroll(&e.scroll).Bind(&e.scrollHandle)
 		sc := page
 		if e.opts.Edge != nil && e.scroll.Y > 0.5 {
-			e.opts.Edge(c, b, e.scroll.Y)
+			e.opts.Edge(b, e.scroll.Y)
 		}
 		// text is the document surface, where the pointer's shape belongs.
 		var text ui.Element
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
-			ui.Column(c).FillWidth().Height(h).Shrink(0).Children(func() {
+			// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Width(style.Fill), style.Height(h), style.NoShrink(true)).Children(func() {
 				label := e.opts.Label
 				if label == "" {
 					label = i18n.DocumentLabel()
@@ -740,33 +747,43 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 				}
 				cursor := e.cursor
 				if e.opts.HideMouseCursor {
-					cursor = ui.CursorNone
+					cursor = style.CursorNone
 				}
-				el := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(h).Focusable().FocusRing(false).Bind(&e.handle).
+				// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Cursor(cursor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+				// TODO(mygo 1.0): HandleTextInput is gone: el.TextInputClient(client), or el.TextClient(tc)
+				el := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(h), style.Cursor(cursor)).Focusable().FocusRing(false).Bind(&e.handle).
 					Role(ui.RoleTextField).Label(label).
-					HandleTextInput(e.imeClient).Cursor(cursor).
+					HandleTextInput(e.imeClient).
 					HandleInput(e.scrollInput).Draw(drawEditor).ContextMenu(e.menu)
 				if e.focusQuiet {
 					// A block's control gives the keyboard back without the
 					// reveal ui gives a Focus: the caret did not move, so the
 					// page stays where the person scrolled it (focusWithoutScroll).
 					e.focusQuiet = false
+					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 					el.Focus(ui.FocusOptions{PreventScroll: true})
 				}
 				text = el
+				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 				if px, py, over := el.PointerPosition(); over {
 					// Read the native surface every frame: scrolling under a
 					// stationary mouse changes its document-space cell, too.
 					tablePointer = ui.Point{X: px, Y: py}
 				}
+				// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
 				if files := el.DroppedFiles(); len(files) > 0 {
 					if x, y, ok := el.PointerPosition(); ok {
 						e.setCaret(e.hitTest(x, y), false)
 					}
 					e.dropFiles(files)
 				}
+				// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if _, over := ui.DragOver[dragdrop.VaultItem](el); over {
-					el.Cursor(ui.CursorCopy)
+					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+					el.Cursor(style.CursorCopy)
 					if x, y, inside := el.PointerPosition(); inside {
 						dragInsertOffset = vaultItemInsertionOffset(true, x, y, e.hitTest)
 					}
@@ -774,6 +791,8 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 						e.opts.OnVaultItemDragOver()
 					}
 				}
+				// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if drop, ok := ui.Drop[dragdrop.VaultItem](el); ok {
 					if dragInsertOffset >= 0 {
 						e.setCaret(dragInsertOffset, false)
@@ -782,28 +801,34 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 					}
 					e.dropVaultItem(drop)
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if e.smoothCursorOverlayEnabled() {
 					// Counter the Scroll content transform so this pass stays a
 					// viewport-sized overlay, rather than invalidating the entire
 					// document-height element on each animation frame.
-					ui.Box(c).Absolute().Top(e.scroll.Y).Left(0).Width(e.elemW).Height(e.viewH).PassThrough().Draw(func(p *ui.Painter, bounds ui.Rect) {
+					// TODO(mygo 1.0): .Top(e.scroll.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Height(e.viewH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Position(style.Absolute), style.Top(e.scroll.Y), style.Left(0), style.Width(e.elemW), style.Height(e.viewH)).PassThrough(true).Draw(func(p *ui.Painter, bounds ui.Rect) {
 						e.paintMu.Lock()
 						defer e.paintMu.Unlock()
 						e.paintCaretLayer(p, bounds.X, bounds.Y-e.scroll.Y)
 					})
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if e.opts.Header != nil {
 					// The header scrolls with the page, one page inset under
 					// the chrome. It keeps its own drawn height, so a header
 					// with nothing to show leaves no gap above the title.
-					ui.Box(c).Height(max(e.opts.TopInset, 0) + pageInset).Shrink(0)
+					// TODO(mygo 1.0): .Height(max(e.opts.TopInset, 0) + pageInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Height(max(e.opts.TopInset, 0)+pageInset), style.NoShrink(true))
 					// The row is the page shell's, so the note and the media
 					// page put their metadata on one column and one line. The
 					// editor still owns the measured column and the header
 					// handle: the first frame's passes have no width, and a
 					// margin computed there would put the row beside its text.
-					row := pageshell.MetadataRow(c, e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
-						column.Bind(&e.headerHandle).Children(func() { e.opts.Header(c) })
+					row := pageshell.MetadataRow(e.columnMaxWidth(), e.columnPadX(), func(column ui.Element) {
+						column.Bind(&e.headerHandle).Children(func() { e.opts.Header() })
 					})
 					row.Key("document-header").ZIndex(zlayers.Content.Stack())
 					e.headerLaid = true
@@ -814,10 +839,10 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 				// come last so they ride above the text, and are keyed so
 				// their state does not follow their position.
 				if r, l, ok := e.blockGrip(tablePointer); ok {
-					e.blockGripView(c, l, r)
+					e.blockGripView(l, r)
 				}
-				e.blockDragFrame(c, page)
-				e.blockDragView(c)
+				e.blockDragFrame(page)
+				e.blockDragView()
 
 			})
 		})
@@ -825,8 +850,8 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// in a table cell, or a block of its own after the block under the
 		// pointer. The preview shows where, and how much room it takes,
 		// before the pointer is released.
-		e.linkDropFrame(c, page, text)
-		e.modalCommandLineView(c)
+		e.linkDropFrame(page, text)
+		e.modalCommandLineView()
 		if e.pointerDrag.active {
 			// Momentum can move the document without a pointer-move event. Read
 			// the pointer in the stable viewport, then project it through the
@@ -835,14 +860,14 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 			px, py, _ := sc.PointerPosition()
 			e.pointerX, e.pointerY = px, py+e.scroll.Y
 		}
-		motion.Frame(c, e.autoScroll())
+		motion.Frame(e.autoScroll())
 		// The image and table under the pointer carry the shared block action
 		// row at their top-right. It is built before the table's chrome, so a
 		// menu the table opens still sits above it.
-		e.imageActionsView(c, b)
-		e.tableSourceActionsView(c, b)
-		e.fencedActionsView(c, b)
-		e.mathActionsView(c, b)
+		e.imageActionsView(b)
+		e.tableSourceActionsView(b)
+		e.fencedActionsView(b)
+		e.mathActionsView(b)
 		// The rail floats over the document's right edge, and follows the pointer
 		// there as an overlay does.
 		tableUI := e.tableUI()
@@ -850,33 +875,35 @@ func (e *Editor) View(c *ui.Context) ui.Element {
 		// The paper thins where a block's content is cut sideways (a code
 		// line, a picture slot), and where a wide table is; the table's chrome
 		// and menus paint after, so their controls stay crisp over the fades.
-		e.horizontalOverflowFade(c, b)
-		tableUI.OverflowFade(c, b, tableFrame, e.lk.dark)
+		e.horizontalOverflowFade(b)
+		tableUI.OverflowFade(b, tableFrame, e.lk.dark)
 		// While a block is in the hand the page takes the release, a few DIP
 		// under a table too: the add-row strip and the cell menus are overlays
 		// that would otherwise take the pointer-up before the block's own drop
 		// zone. They come back on the frame after the drag, the selection
 		// toolbar with them.
 		if !e.blockDragLive() {
-			tableUI.EdgesView(c, b, tablePointer, tableFrame, e.lk.dark)
-			tableUI.CellMenus(c, b, tablePointer, tableFrame, e.lk.dark)
-			tableUI.AxisToolbar(c, b, tableFrame, e.lk.dark)
+			tableUI.EdgesView(b, tablePointer, tableFrame, e.lk.dark)
+			tableUI.CellMenus(b, tablePointer, tableFrame, e.lk.dark)
+			tableUI.AxisToolbar(b, tableFrame, e.lk.dark)
 		}
-		tableUI.SelectionHandles(c, b, tablePointer, tableFrame, e.lk.size, e.lk.accent, e.lk.dark)
-		e.wikiSuggestionsView(c, b)
+		tableUI.SelectionHandles(b, tablePointer, tableFrame, e.lk.size, e.lk.accent, e.lk.dark)
+		e.wikiSuggestionsView(b)
 		if _, active := e.searchMatchPulse(c.Now()); active {
-			motion.Frame(c, true)
+			motion.Frame(true)
 		}
 		if _, active := e.vimYankFlashOpacity(c.Now()); active {
-			motion.Frame(c, true)
+			motion.Frame(true)
 		}
 		if e.focused && !e.smoothCursorOverlayEnabled() {
 			// The caret asks for its next opacity change; its rest clock says
 			// whether that is the end of a solid period or a blink edge.
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(feedback.CaretNextRedraw(e.caretRest(c.Now()), e.opts.CursorFade))
 		}
 		if e.elemW <= 0 {
 			// The first frame has no size yet: lay out again at the next.
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(time.Millisecond)
 		}
 	})
@@ -898,7 +925,7 @@ const imageActionRowWidth = 2*actionbutton.DefaultSize + blockactions.Gap + 2*bl
 // The box comes from the last paint, which publishes the image hits, and is
 // converted from the document's coordinates to the window's: an overlay lives
 // in the window, not in the scrolled page.
-func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
+func (e *Editor) imageActionsView(viewport ui.Rect) {
 	hit, ok := e.imageChromeHit()
 	if !ok {
 		hit, ok = e.pictureEnteredChromeHit()
@@ -934,7 +961,7 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 	path, leaf := hit.obj.imagePath, hit.leaf
 	// A click lands on a button, which takes the press's focus; the editor
 	// keeps the keyboard for the action, as a chip inside the text did.
-	blockactions.Render(c, blockactions.Model{
+	blockactions.Render(blockactions.Model{
 		Bounds: bounds,
 		Dark:   e.lk.dark,
 		// The row sits on the picture: the over-media plate keeps its ink
@@ -963,7 +990,7 @@ func (e *Editor) imageActionsView(c *ui.Context, viewport ui.Rect) {
 // the picture. It runs in the build pass, so the button's click is applied by
 // the frame that draws it, and before the table's chrome, so a cell menu still
 // sits above it.
-func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
+func (e *Editor) tableSourceActionsView(viewport ui.Rect) {
 	for _, l := range e.leaves {
 		if !e.gridBlock(l) || !e.showsSourceControl(l) {
 			continue
@@ -1004,10 +1031,10 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 		// A table narrower than its whole row would let the controls spill
 		// over the page beside it: keep the source control, which every table
 		// has, and drop the preview affordance rather than overhang the box.
-		if blockactions.Width(c, actions, 0) > box.W-2*blockactions.DefaultPadding {
+		if blockactions.Width(actions, 0) > box.W-2*blockactions.DefaultPadding {
 			actions = actions[:1]
 		}
-		blockactions.Render(c, blockactions.Model{
+		blockactions.Render(blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
 			// The row sits over the page: the paper plate is the separator.
@@ -1024,7 +1051,7 @@ func (e *Editor) tableSourceActionsView(c *ui.Context, viewport ui.Rect) {
 // icon — and that chip is the source control. A Mermaid fence adds the mode
 // chip (Source / Chart, selected while the source shows) and the fullscreen
 // mark, whose slot stays reserved while the source is open.
-func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
+func (e *Editor) fencedActionsView(viewport ui.Rect) {
 	for _, l := range e.leaves {
 		if l.kind != kCode || !l.fenced || l.view == nil || !l.view.panel || l.view.reveal {
 			continue
@@ -1073,7 +1100,7 @@ func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
 				Run: func() { e.focusWithoutScroll(); e.toggleSource(leaf) },
 			})
 		}
-		blockactions.Render(c, blockactions.Model{
+		blockactions.Render(blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
 			// The block is a panel on the page: the paper plate separates it.
@@ -1089,7 +1116,7 @@ func (e *Editor) fencedActionsView(c *ui.Context, viewport ui.Rect) {
 // the typeset formula. The row shows while the block is hovered, while the
 // caret is in it, or while its source is open, so a keyboard reader who puts
 // the caret in the formula gets the Tab stop too.
-func (e *Editor) mathActionsView(c *ui.Context, viewport ui.Rect) {
+func (e *Editor) mathActionsView(viewport ui.Rect) {
 	for _, l := range e.leaves {
 		if l.kind != kMath || l.view == nil {
 			continue
@@ -1115,7 +1142,7 @@ func (e *Editor) mathActionsView(c *ui.Context, viewport ui.Rect) {
 			continue
 		}
 		leaf := l
-		blockactions.Render(c, blockactions.Model{
+		blockactions.Render(blockactions.Model{
 			Bounds: bounds,
 			Dark:   e.lk.dark,
 			// The formula is drawn on the page: the paper plate separates it.
@@ -1191,7 +1218,8 @@ func (e *Editor) vaultItemInsertionRect(off int) (ui.Rect, bool) {
 
 // advanceVisibleImageAssets advances animated assets on the UI thread and
 // schedules the next repaint. Nested wiki embeds share the same frame clock.
-func (e *Editor) advanceVisibleImageAssets(c *ui.Context) {
+func (e *Editor) advanceVisibleImageAssets() {
+	c := ui.Current()
 	now := c.Now()
 	var nextFrame time.Duration
 	seen := make(map[*images.Asset]struct{})
@@ -1247,6 +1275,7 @@ func (e *Editor) advanceVisibleImageAssets(c *ui.Context) {
 	}
 	visit(e)
 	if nextFrame > 0 {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(nextFrame)
 	}
 }
@@ -1593,21 +1622,22 @@ func textData(s string) transfer.Data { return transfer.TextData(s) }
 func (e *Editor) menu(m *ui.Menu) {
 	e.layoutIfNeeded()
 	if source := e.contextDiagramSource; source != "" {
-		if m.Item(i18n.EditorDiagramPreviewAction()).Chosen() {
+		m.Item(i18n.EditorDiagramPreviewAction()).OnClick(func() {
 			e.previewDiagram(source)
-		}
+		})
 		return
 	}
 	if imagePath := e.contextImagePath; imagePath != "" {
-		if m.Item(i18n.CommonCopyAction()).Chosen() {
+		m.Item(i18n.CommonCopyAction()).OnClick(func() {
 			e.copyImageObject(imagePath)
-		}
-		if m.Item(i18n.CommonCopyAsMarkdown()).Chosen() {
+		})
+		m.Item(i18n.CommonCopyAsMarkdown()).OnClick(func() {
 			e.copyImageObjectAs(imagePath, blockcopy.Markdown)
-		}
-		if m.Item(i18n.CommonCopyAsPlainText()).Chosen() {
+		})
+		m.Item(i18n.CommonCopyAsPlainText()).OnClick(func() {
 			e.copyImageObjectAs(imagePath, blockcopy.Plain)
-		}
+		})
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if m.Item(i18n.ImagePreviewTitle()).Chosen() && e.opts.OnImagePreview != nil {
 			e.opts.OnImagePreview(imagePath)
 		}
@@ -1626,9 +1656,11 @@ func (e *Editor) menu(m *ui.Menu) {
 	}
 	menuBlock := e.leafAt(e.Caret())
 	blockCopyAs := e.blockMenuOffersCopyAs(menuBlock)
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if !blockCopyAs && m.Item(i18n.CommonCopyAsMarkdown()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
 		e.CopyAs(blockcopy.Markdown)
 	}
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if !blockCopyAs && m.Item(i18n.CommonCopyAsPlainText()).Disabled(!e.commandEnabled(commandCopy)).Chosen() {
 		e.CopyAs(blockcopy.Plain)
 	}
@@ -1640,13 +1672,13 @@ func (e *Editor) menu(m *ui.Menu) {
 	if url := e.linkAt(e.Caret()); url != "" {
 		e.blockMenuChoices(m, menuBlock)
 		blockItemsShown = true
-		if m.Item(i18n.CommonCopyLinkAddress()).Chosen() {
+		m.Item(i18n.CommonCopyLinkAddress()).OnClick(func() {
 			if e.opts.WriteClipboard != nil {
 				e.opts.WriteClipboard(textData(url))
 			} else {
 				e.services.WriteClipboard(url)
 			}
-		}
+		})
 		m.Separator()
 	}
 	if !blockItemsShown {
@@ -1659,9 +1691,9 @@ func (e *Editor) menu(m *ui.Menu) {
 					m.Separator()
 					continue
 				}
-				if m.Item(spec.label()).Chosen() {
+				m.Item(spec.label()).OnClick(func() {
 					e.TableCommand(spec.id)
-				}
+				})
 			}
 		})
 	}
@@ -1690,9 +1722,9 @@ func (e *Editor) menu(m *ui.Menu) {
 		}
 	})
 	m.Separator()
-	if m.Item(i18n.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).Chosen() {
+	m.Item(i18n.CommonSelectAllAction()).Shortcut(ui.Cmd, ui.KeyA).OnClick(func() {
 		e.SelectAll()
-	}
+	})
 }
 
 // menuCommand renders one shared menu row and runs it through the single

@@ -6,6 +6,7 @@
 package pageshell
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -83,21 +84,25 @@ type Slots struct {
 // the sheet on the band's floor beside the canvas; a sheet drawn by the page
 // would be a second seam and a second top. The slot is vocabulary, not a
 // second renderer.
-func Render(c *ui.Context, frame Frame, slots Slots) {
-	ui.Column(c).Fill().Background(appearance.Paper(c.Theme().Dark)).Children(func() {
+func Render(frame Frame, slots Slots) {
+	c := ui.Current()
+	// TODO(mygo 1.0): .Background(appearance.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(appearance.Paper(c.Theme().Dark))).Children(func() {
 		if slots.Chrome != nil {
 			slots.Chrome()
 		}
 		if top := frame.ContentTop(); top > 0 {
-			ui.Box(c).Height(top).Shrink(0).Key("page-top")
+			// TODO(mygo 1.0): .Height(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Height(top), s.NoShrink(true)).Key("page-top")
 		}
 		if slots.Content != nil {
 			slots.Content()
 		}
 		if slots.Metadata != nil {
-			ui.Row(c).Key("page-metadata").Absolute().Left(0).Right(0).Top(frame.PageTop()).
-				Height(frame.MetadataHeight).AlignItems(ui.Center).Children(func() {
-				MetadataRow(c, 0, 0, func(column ui.Element) {
+			// TODO(mygo 1.0): .Top(frame.PageTop()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(frame.MetadataHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Key("page-metadata").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(frame.PageTop()), s.Height(frame.MetadataHeight), s.Align(s.Center)).Children(func() {
+				MetadataRow(0, 0, func(column ui.Element) {
 					column.Children(slots.Metadata)
 				})
 			})
@@ -113,16 +118,16 @@ func Render(c *ui.Context, frame Frame, slots Slots) {
 // mount receives the inner column before its children are built, so a caller
 // that measures the row (the editor binds its header handle to it) can attach
 // before the row commits.
-func MetadataRow(c *ui.Context, column, gutter float32, mount func(ui.Element)) ui.Element {
+func MetadataRow(column, gutter float32, mount func(ui.Element)) ui.Element {
 	if column <= 0 {
 		column = appearance.PageColumn
 	}
 	if gutter <= 0 {
 		gutter = appearance.PageGutter
 	}
-	row := ui.Row(c).FillWidth().Shrink(0).Padding(0, gutter).Justify(ui.Center).AlignItems(ui.Center)
+	row := ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, gutter), s.Justify(s.Center), s.Align(s.Center))
 	row.Children(func() {
-		inner := ui.Column(c).Grow(1).MaxWidth(column)
+		inner := ui.Column().Style(s.Grow(1), s.MaxWidth(column))
 		if mount != nil {
 			mount(inner)
 		}

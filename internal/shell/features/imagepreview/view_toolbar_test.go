@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -48,8 +49,8 @@ func renderPreviewAt(t *testing.T, vm ViewModel, width, height int) (*ui.Tester,
 func renderPreviewMode(t *testing.T, vm ViewModel, width, height int, dark bool) (*ui.Tester, *[]Action) {
 	t.Helper()
 	var actions []Action
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, vm, func(action Action) { actions = append(actions, action) })
+	tt := ui.NewTester(func() {
+		Render(vm, func(action Action) { actions = append(actions, action) })
 	}, width, height)
 	tt.SetDark(dark)
 	tt.SetScale(1)
@@ -67,11 +68,13 @@ func renderLivePreview(t *testing.T) (*ui.Tester, *state, *[]Action) {
 	}
 	state.baseZoom = 1
 	var actions []Action
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, state.ViewModel(), func(action Action) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Render(state.ViewModel(), func(action Action) {
 			actions = append(actions, action)
 			if action.Kind != Close {
 				state.Apply(action)
+				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 				c.Invalidate()
 			}
 		})
@@ -283,9 +286,9 @@ func brightest(img *image.RGBA, r ui.Rect) uint8 {
 	return best
 }
 
-func pixelColor(img *image.RGBA, x, y int) ui.Color {
+func pixelColor(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 func TestToolbarControlsAreBorderlessMarks(t *testing.T) {

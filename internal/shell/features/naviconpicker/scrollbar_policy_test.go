@@ -19,11 +19,12 @@ func TestPickerBarOnlyWhileScrolling(t *testing.T) {
 		n := strconv.Itoa(i)
 		options = append(options, Option{ID: "icon-" + n, Label: "Icon " + n})
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	var indicator scrollbar.Indicator
 	model := ViewModel{Results: options, Scroll: &scroll, ScrollIndicator: &indicator}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, nil)
+	tt := ui.NewTester(func() {
+		Render(model, nil)
 	}, 400, 500)
 
 	// The picker's padded column leaves the grid 296 DIP of a 308 DIP

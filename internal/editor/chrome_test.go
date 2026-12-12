@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	paragraphui "github.com/wheregrassdreams/tarn/internal/editor/blocks/paragraph"
@@ -29,7 +30,7 @@ func TestCursorOverTasksAndLinks(t *testing.T) {
 	ty := task.y + h.e.lk.size*0.8
 	h.tt.Move(tx, ty)
 	h.frame()
-	if got := h.tt.Cursor(); got != ui.CursorPointer {
+	if got := h.tt.Cursor(); got != s.CursorPointer {
 		t.Fatalf("cursor over the check box = %v, want pointer", got)
 	}
 
@@ -40,13 +41,13 @@ func TestCursorOverTasksAndLinks(t *testing.T) {
 	}
 	h.tt.Move(lx, ly)
 	h.frame()
-	if got := h.tt.Cursor(); got != ui.CursorPointer {
+	if got := h.tt.Cursor(); got != s.CursorPointer {
 		t.Fatalf("cursor over the link = %v, want pointer", got)
 	}
 
 	h.tt.Move(h.e.colX+700, ly)
 	h.frame()
-	if got := h.tt.Cursor(); got != ui.CursorText {
+	if got := h.tt.Cursor(); got != s.CursorText {
 		t.Fatalf("cursor over the text = %v, want text", got)
 	}
 }
@@ -1258,6 +1259,7 @@ func TestRawTableSourceScrollsAcrossWithTheWheel(t *testing.T) {
 		t.Fatal("the raw source has no caret")
 	}
 
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	scrolled := h.e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: raw.x + 10, Y: raw.y + 10, DX: 40})
 	h.frame()
 	if !scrolled {
@@ -1316,8 +1318,8 @@ func TestAPictureSlotStillWrapsAndDoesNotScroll(t *testing.T) {
 
 func TestFirstPaintUsesResolvedWidthForColumnPadding(t *testing.T) {
 	e := New("# Heading\n", Options{MaxWidth: 820, PadX: 40})
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View().Style(s.Grow(1)) })
 		// Reproduce the initial frame where the scroll handle reports no size
 		// during View, but the draw callback receives the resolved bounds.
 		e.elemW, e.colX, e.colW = 0, 0, 720

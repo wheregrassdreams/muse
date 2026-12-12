@@ -21,8 +21,11 @@ func renderRow(t *testing.T, m Model) (*ui.Tester, *[]float32, *[2]int) {
 	if m.Trailing != nil {
 		m.Trailing.Run = func() { counts[1]++ }
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		row := Render(c, m)
+	tt := ui.NewTester(func() {
+		row := Render(m)
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		row.Absolute().Top(8).Right(12)
 	}, 400, 200)
 	tt.SetScale(1)

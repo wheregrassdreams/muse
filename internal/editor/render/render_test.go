@@ -1,6 +1,7 @@
 package render
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
 	"math"
@@ -216,7 +217,7 @@ func TestDisplayMappingRetainsDecorationAndClampBehavior(t *testing.T) {
 }
 
 func TestProjectHTMLBlockStylesAndMapsSegments(t *testing.T) {
-	segments := ProjectHTMLBlock([]HTMLLine{{Offset: 40, Text: `<div><b>Hi</b> there<br>go</div>`}}, Style{Text: ui.RGB(20, 30, 40)}, 16)
+	segments := ProjectHTMLBlock([]HTMLLine{{Offset: 40, Text: `<div><b>Hi</b> there<br>go</div>`}}, Style{Text: s.RGB(20, 30, 40)}, 16)
 	if len(segments) != 5 {
 		t.Fatalf("got %d segments: %+v", len(segments), segments)
 	}
@@ -259,7 +260,7 @@ func TestProjectHTMLBlockPreservesPreAndHidesCommentsAndScripts(t *testing.T) {
 	if got != "one  two\nthree\nvisible done" {
 		t.Fatalf("projected text = %q", got)
 	}
-	if len(segments) == 0 || segments[0].Style.Font != "mono" {
+	if len(segments) == 0 || s.Resolve(segments[0].Style).Font() != "mono" {
 		t.Errorf("pre style was not resolved: %+v", segments)
 	}
 }
@@ -280,10 +281,10 @@ func TestProjectHTMLBlockReturnsImageRequestsAsValues(t *testing.T) {
 
 func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) {
 	base := Style{
-		Text: ui.RGB(20, 30, 40), Muted: ui.RGB(80, 90, 100), Heading: ui.RGB(120, 20, 30),
-		Marker: ui.RGB(30, 120, 60), Link: ui.RGB(20, 60, 180), LinkHover: ui.RGB(100, 20, 180),
-		InlineCodeText: ui.RGB(10, 10, 10), InlineCodeBackground: ui.RGB(220, 220, 220),
-		MarkBackground: ui.RGB(240, 220, 80), Mono: "mono", Font: "body",
+		Text: s.RGB(20, 30, 40), Muted: s.RGB(80, 90, 100), Heading: s.RGB(120, 20, 30),
+		Marker: s.RGB(30, 120, 60), Link: s.RGB(20, 60, 180), LinkHover: s.RGB(100, 20, 180),
+		InlineCodeText: s.RGB(10, 10, 10), InlineCodeBackground: s.RGB(220, 220, 220),
+		MarkBackground: s.RGB(240, 220, 80), Mono: "mono", Font: "body",
 	}
 
 	heading := ResolveInlineStyle(base, InlineStyle{Heading: true, Bold: true}, 16)
@@ -303,7 +304,7 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 		t.Fatalf("code span = %+v", code)
 	}
 	marker := ResolveInlineStyle(base, InlineStyle{Code: true, Marker: true, Italic: true, Under: true}, 16)
-	if marker.Font != base.Font || marker.Color != base.Marker || marker.Italic || marker.Underline || marker.Background != (ui.Color{}) {
+	if marker.Font != base.Font || marker.Color != base.Marker || marker.Italic || marker.Underline || marker.Background != (s.Color{}) {
 		t.Fatalf("revealed marker span = %+v", marker)
 	}
 	sub := ResolveInlineStyle(base, InlineStyle{Sub: true}, 16)
@@ -313,7 +314,7 @@ func TestResolveInlineStyleAppliesHostPaletteAndSemanticOverrides(t *testing.T) 
 }
 
 func TestResolveInlineStyleCarriesBodyAndMonoWeights(t *testing.T) {
-	base := Style{Text: ui.RGB(20, 30, 40), Font: "body", Mono: "mono", BodyWeight: 500, MonoWeight: 700}
+	base := Style{Text: s.RGB(20, 30, 40), Font: "body", Mono: "mono", BodyWeight: 500, MonoWeight: 700}
 
 	body := ResolveInlineStyle(base, InlineStyle{}, 16)
 	if body.Weight != 500 {
@@ -344,8 +345,8 @@ func TestLinkUnderlineOffsetScalesWithTheType(t *testing.T) {
 
 func TestResolveInlineStyleLinkRestAndHover(t *testing.T) {
 	base := Style{
-		Text: ui.RGB(20, 30, 40), Muted: ui.RGB(80, 90, 100),
-		Link: ui.RGB(20, 60, 180), LinkHover: ui.RGB(100, 20, 180),
+		Text: s.RGB(20, 30, 40), Muted: s.RGB(80, 90, 100),
+		Link: s.RGB(20, 60, 180), LinkHover: s.RGB(100, 20, 180),
 	}
 	internal := ResolveInlineStyle(base, InlineStyle{Link: true}, 15)
 	if internal.Color != base.Link || internal.Underline {
@@ -391,10 +392,10 @@ func TestRendererBuildCarriesBorrowedVisibleSnapshot(t *testing.T) {
 }
 
 func TestProjectSourceTokensClipsAndFillsGaps(t *testing.T) {
-	base := ui.Span{Color: ui.RGB(10, 20, 30)}
+	base := ui.Span{Style: s.TextColor(s.RGB(10, 20, 30))}
 	palette := &uieditor.Theme{}
-	palette.Tokens[uieditor.TokenKeyword] = uieditor.TokenStyle{Color: ui.RGB(200, 10, 20), Bold: true}
-	palette.Tokens[uieditor.TokenString] = uieditor.TokenStyle{Color: ui.RGB(20, 180, 40)}
+	palette.Tokens[uieditor.TokenKeyword] = uieditor.TokenStyle{Color: s.RGB(200, 10, 20), Bold: true}
+	palette.Tokens[uieditor.TokenString] = uieditor.TokenStyle{Color: s.RGB(20, 180, 40)}
 	palette.Tokens[uieditor.TokenNumber] = uieditor.TokenStyle{Italic: true}
 	runs := ProjectSourceTokens(12, []SourceToken{
 		{Start: -2, End: 2, Kind: TokenKeyword},
@@ -403,11 +404,11 @@ func TestProjectSourceTokensClipsAndFillsGaps(t *testing.T) {
 		{Start: 10, End: 30, Kind: TokenNumber},
 	}, base, palette)
 	want := []SourceTokenRun{
-		{Start: 0, End: 2, Style: ui.Span{Color: ui.RGB(200, 10, 20), Weight: 700}},
+		{Start: 0, End: 2, Style: ui.Span{Style: s.Of(s.TextColor(s.RGB(200, 10, 20)), s.FontWeight(700))}},
 		{Start: 2, End: 4, Style: base},
-		{Start: 4, End: 7, Style: ui.Span{Color: ui.RGB(20, 180, 40)}},
+		{Start: 4, End: 7, Style: ui.Span{Style: s.TextColor(s.RGB(20, 180, 40))}},
 		{Start: 7, End: 10, Style: base},
-		{Start: 10, End: 12, Style: ui.Span{Color: base.Color, Italic: true}},
+		{Start: 10, End: 12, Style: ui.Span{Style: s.Of(s.TextColor(base.Color), s.Italic(true))}},
 	}
 	if !reflect.DeepEqual(runs, want) {
 		t.Fatalf("runs = %+v, want %+v", runs, want)

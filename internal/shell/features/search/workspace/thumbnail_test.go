@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -31,9 +32,10 @@ func TestResultRowShowsItsThumbnailWhenItHasOne(t *testing.T) {
 		{Path: "Projects/Atlas/Overview.md", Title: "Overview", PathLabel: "Projects/Atlas/Overview.md"},
 	}}
 	var th ui.Theme
-	tester := ui.NewTesterWith(func(c *ui.Context) {
+	tester := ui.NewTesterWith(func() {
+		c := ui.Current()
 		th = *c.Theme()
-		render(c, &st, view, func(Action) {})
+		render(&st, view, func(Action) {})
 	}, 1200, 900, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tester.Frame()
 	img := tester.Image()
@@ -45,7 +47,8 @@ func TestResultRowShowsItsThumbnailWhenItHasOne(t *testing.T) {
 		t.Fatalf("the image row is missing; texts=%q", tester.Texts())
 	}
 	centre := pixel(img, int(photo.X-surface.rowPad-surface.slotSize/2), int(photo.Y+photo.H/2))
-	if want := (ui.Color{R: 220, G: 30, B: 30, A: 255}); !nearColor(centre, want, 4) {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	if want := (s.Color{R: 220, G: 30, B: 30, A: 255}); !nearColor(centre, want, 4) {
 		t.Fatalf("the image row's slot centre = %+v, want the picture %+v", centre, want)
 	}
 
@@ -60,7 +63,7 @@ func TestResultRowShowsItsThumbnailWhenItHasOne(t *testing.T) {
 	if want := over(theme.RowSelected(dark), theme.Paper(dark)); !nearColor(tile, want, 4) {
 		t.Fatalf("the loading slot's tile = %+v, want %+v", tile, want)
 	}
-	if nearColor(pixel(img, int(loading.X-surface.rowPad-surface.slotSize/2), int(loading.Y+loading.H/2)), ui.RGB(220, 30, 30), 30) {
+	if nearColor(pixel(img, int(loading.X-surface.rowPad-surface.slotSize/2), int(loading.Y+loading.H/2)), s.RGB(220, 30, 30), 30) {
 		t.Fatal("the loading row drew a picture")
 	}
 
@@ -71,7 +74,7 @@ func TestResultRowShowsItsThumbnailWhenItHasOne(t *testing.T) {
 		t.Fatalf("the Markdown row is missing; texts=%q", tester.Texts())
 	}
 	noteCentre := pixel(img, int(note.X-surface.rowPad-surface.slotSize/2), int(note.Y+note.H/2))
-	if nearColor(noteCentre, ui.RGB(220, 30, 30), 30) {
+	if nearColor(noteCentre, s.RGB(220, 30, 30), 30) {
 		t.Fatal("the Markdown row drew a thumbnail")
 	}
 	if nearColor(noteCentre, over(theme.RowSelected(dark), theme.Paper(dark)), 3) {

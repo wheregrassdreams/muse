@@ -5,6 +5,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 	pickerui "github.com/wheregrassdreams/tarn/internal/ui/widgets/picker"
@@ -26,9 +27,10 @@ func TestSelectedBacklinkWearsTheRowToken(t *testing.T) {
 			}
 			var state pickerui.State
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				Render(c, model, &state, func(Action) {})
+				Render(model, &state, func(Action) {})
 			}, 900, 700, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			img := tester.Image()
@@ -71,8 +73,8 @@ func TestHoverMovesTheOneSelection(t *testing.T) {
 	}
 	var state pickerui.State
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, &state, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, &state, func(action Action) { actions = append(actions, action) })
 	}, 900, 700)
 	tester.Frame()
 	other, ok := tester.Find("two.md")
@@ -93,21 +95,21 @@ func TestHoverMovesTheOneSelection(t *testing.T) {
 }
 
 // pixel reads a rendered pixel as a theme colour.
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGB(c.R, c.G, c.B)
+	return s.RGB(c.R, c.G, c.B)
 }
 
 // over composites an alpha colour onto an opaque one, as the row's fill does.
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg s.Color) s.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return s.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b s.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance

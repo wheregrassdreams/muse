@@ -1,18 +1,17 @@
 package imagepage
 
 import (
-	"github.com/egoist/mygo/ui"
 	hosting "github.com/wheregrassdreams/tarn/internal/ui/panes/hosting"
 	"github.com/wheregrassdreams/tarn/markdown/images"
 )
 
 type SurfaceOptions struct {
 	LocalFiles    images.LocalFiles
-	Header        func(*ui.Context)
-	HeaderHeight  func(*ui.Context) float32
+	Header        func()
+	HeaderHeight  func() float32
 	HeaderFloats  func() bool
-	PageTopInset  func(*ui.Context) float32
-	Metadata      func(*ui.Context)
+	PageTopInset  func() float32
+	Metadata      func()
 	DocumentType  func() string
 	BacklinkCount func(path string) int
 	OnBacklinks   func()
@@ -52,7 +51,7 @@ func (s *Content) Relocate(path string) {
 
 func (s *Content) Bind(controls hosting.Controls) { s.controls = controls }
 
-func (s *Content) Render(c *ui.Context) {
+func (s *Content) Render() {
 	if s == nil || s.closed {
 		return
 	}
@@ -66,17 +65,17 @@ func (s *Content) Render(c *ui.Context) {
 	}
 	headerHeight := float32(0)
 	if s.options.HeaderHeight != nil {
-		headerHeight = s.options.HeaderHeight(c)
+		headerHeight = s.options.HeaderHeight()
 	}
 	headerFloats := s.options.HeaderFloats != nil && s.options.HeaderFloats()
 	pageTop := float32(0)
 	if s.options.PageTopInset != nil {
-		pageTop = s.options.PageTopInset(c)
+		pageTop = s.options.PageTopInset()
 	}
-	Render(c, s.state.ViewModel(documentType, count), Options{
+	Render(s.state.ViewModel(documentType, count), Options{
 		Header: func() {
 			if s.options.Header != nil {
-				s.options.Header(c)
+				s.options.Header()
 			}
 		},
 		HeaderHeight: headerHeight,

@@ -2,6 +2,7 @@ package tableui
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
@@ -30,8 +31,8 @@ func TestTheAddRowPlusIsTheRegisteredMark(t *testing.T) {
 	component := New(&testHost{frame: frame})
 	x, y := addRowPlus()
 	pointer := contentPoint(x, y)
-	tt := quietTester(t, func(c *ui.Context) {
-		component.EdgesView(c, previewViewport, pointer, frame, false)
+	tt := quietTester(t, func() {
+		component.EdgesView(previewViewport, pointer, frame, false)
 	})
 	tt.Move(x, y)
 	tt.Frame()
@@ -464,9 +465,10 @@ func TestHoveredBoundaryMarkGrowsIntoItsButton(t *testing.T) {
 	component := New(&testHost{frame: frame})
 	// The pointer rests in row 0, column 1, and on the leading mark:
 	// canvas (190,60) is the cell, window (240,140) is its left crossing.
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			component.SelectionHandles(c, previewViewport, ui.Point{X: 190, Y: 60}, frame, 16, theme.Accent, false)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+			component.SelectionHandles(previewViewport, ui.Point{X: 190, Y: 60}, frame, 16, theme.Accent, false)
 		})
 	}, 1000, 600)
 	tt.SetScale(1)
@@ -494,9 +496,10 @@ func TestHoveredBoundaryMarkGrowsIntoItsButton(t *testing.T) {
 
 	// No hover, no marks: below the header row the top edge is bare.
 	quiet := New(&testHost{frame: frame})
-	tt2 := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			quiet.SelectionHandles(c, previewViewport, ui.Point{X: 190, Y: 160}, frame, 16, theme.Accent, false)
+	tt2 := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+			quiet.SelectionHandles(previewViewport, ui.Point{X: 190, Y: 160}, frame, 16, theme.Accent, false)
 		})
 	}, 1000, 600)
 	tt2.SetScale(1)
@@ -712,9 +715,11 @@ func sampleHandleLeave(t *testing.T, name string, x, y float32, at ui.Point) []i
 	host.key = handlePhaseKey(host.frame.ScopeID, 3, tablemodel.Rows, 0)
 	component := New(host)
 	pointer := previewPoint(140, 160)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			component.SelectionHandles(c, previewViewport, pointer, host.frame, 16, theme.Accent, false)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+			component.SelectionHandles(previewViewport, pointer, host.frame, 16, theme.Accent, false)
 			host.grow = host.clock.Growth(host.key, c.Now())
 		})
 	}, 900, 400)
@@ -846,14 +851,15 @@ func writePNG(t *testing.T, path string, img image.Image) {
 // quietTester draws a table's chrome and an invisible drag source in a corner,
 // so a value can be dragged across the chrome without a copy covering the
 // pixels under test.
-func quietTester(t *testing.T, draw func(*ui.Context)) *ui.Tester {
+func quietTester(t *testing.T, draw func()) *ui.Tester {
 	t.Helper()
 	theme := ui.LightTheme()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			dnd.Carries(ui.Box(c).Absolute().Left(2).Top(2).Width(8).Height(8),
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+			dnd.Carries(ui.Box().Style(s.Position(s.Absolute), s.Left(2), s.Top(2), s.Width(8), s.Height(8)),
 				dnd.Item{Kind: dnd.Note, ID: "a.md", Label: "a"}, "test")
-			draw(c)
+			draw()
 		})
 	}, 1000, 600)
 	tt.SetScale(1)
@@ -881,9 +887,9 @@ func contentPoint(x, y float32) ui.Point {
 }
 
 // quietPixel reads one window pixel.
-func quietPixel(img *image.RGBA, x, y float32) ui.Color {
+func quietPixel(img *image.RGBA, x, y float32) s.Color {
 	c := img.RGBAAt(int(x), int(y))
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // addRowPlus is the plus at the add-row plate's centre: the plate's own fill
@@ -906,8 +912,8 @@ func TestADragPaintsNoAddRowPlate(t *testing.T) {
 	component := New(&testHost{frame: frame})
 	x, y := addRowPlus()
 	pointer := away()
-	tt := quietTester(t, func(c *ui.Context) {
-		component.EdgesView(c, previewViewport, pointer, frame, false)
+	tt := quietTester(t, func() {
+		component.EdgesView(previewViewport, pointer, frame, false)
 	})
 	rest := quietPixel(tt.Image(), x, y)
 
@@ -945,8 +951,8 @@ func TestADragPaintsNoRowHandle(t *testing.T) {
 	cx, cy := rowHandle()
 	line := previewViewport.X + 40 + 0.5
 	pointer := away()
-	tt := quietTester(t, func(c *ui.Context) {
-		component.SelectionHandles(c, previewViewport, pointer, frame, 16, ui.LightTheme().Accent, false)
+	tt := quietTester(t, func() {
+		component.SelectionHandles(previewViewport, pointer, frame, 16, ui.LightTheme().Accent, false)
 	})
 	rest := quietPixel(tt.Image(), line, cy)
 
@@ -1003,8 +1009,8 @@ func TestADragPaintsNoCellKebab(t *testing.T) {
 	component := New(&testHost{frame: frame})
 	x, y := previewViewport.X+40+100-6, previewViewport.Y+40+20
 	pointer := away()
-	tt := quietTester(t, func(c *ui.Context) {
-		component.CellMenus(c, previewViewport, pointer, frame, false)
+	tt := quietTester(t, func() {
+		component.CellMenus(previewViewport, pointer, frame, false)
 	})
 	rest := quietPixel(tt.Image(), x, y)
 
@@ -1040,8 +1046,8 @@ func TestAHandleInHandStillPaints(t *testing.T) {
 		Gap: 3, Position: 100, Moving: true,
 	})
 	component := New(&testHost{frame: frame})
-	tt := quietTester(t, func(c *ui.Context) {
-		component.SelectionHandles(c, previewViewport, contentPoint(300, 200), frame, 16, ui.LightTheme().Accent, false)
+	tt := quietTester(t, func() {
+		component.SelectionHandles(previewViewport, contentPoint(300, 200), frame, 16, ui.LightTheme().Accent, false)
 	})
 	quietPointer(tt, 300, 200)
 	if got := accentCountY(tt.Image(), 300, 250, 270); got != 2 {
@@ -1185,9 +1191,10 @@ func renderPreview(t *testing.T, frame Frame, move func(*ui.Tester)) *image.RGBA
 	t.Helper()
 	theme := ui.LightTheme()
 	component := New(&testHost{frame: frame})
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-			component.SelectionHandles(c, previewViewport, ui.Point{X: 90, Y: 60}, frame, 16, theme.Accent, false)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+			component.SelectionHandles(previewViewport, ui.Point{X: 90, Y: 60}, frame, 16, theme.Accent, false)
 		})
 	}, 1000, 600)
 	tt.SetScale(1)
@@ -1419,7 +1426,7 @@ func isAccent(c color.RGBA) bool {
 }
 
 // sameRGBA compares an image pixel with a theme colour.
-func sameRGBA(pixel color.RGBA, c ui.Color) bool {
+func sameRGBA(pixel color.RGBA, c s.Color) bool {
 	return pixel.R == c.R && pixel.G == c.G && pixel.B == c.B && pixel.A == c.A
 }
 
@@ -1618,9 +1625,9 @@ func TestOverflowFadeMarksTheCutSide(t *testing.T) {
 		host := &testHost{frame: Frame{Tables: []Table{table}}}
 		host.frame.Tables[0].HorizontalOffset = offset
 		component := New(host)
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
-			component.OverflowFade(c, page, host.Frame(), true)
+		tester := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255)))
+			component.OverflowFade(page, host.Frame(), true)
 		}, 400, 300)
 		tester.Frame()
 		return tester
@@ -1648,9 +1655,9 @@ func TestOverflowFadeMarksTheCutSide(t *testing.T) {
 	short.Columns = []float32{0, 80, 180}
 	host := &testHost{frame: Frame{Tables: []Table{short}}}
 	component := New(host)
-	fitted := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
-		component.OverflowFade(c, page, host.Frame(), true)
+	fitted := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255)))
+		component.OverflowFade(page, host.Frame(), true)
 	}, 400, 300)
 	fitted.Frame()
 	img = fitted.Image()

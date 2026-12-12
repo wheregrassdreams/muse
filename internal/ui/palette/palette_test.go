@@ -5,6 +5,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -17,11 +18,12 @@ func TestShellDrawsTheScrimCardRowsAndFooter(t *testing.T) {
 			var th ui.Theme
 			var drawn []int
 			selectedRow := -1
-			tt := ui.NewTesterWith(func(c *ui.Context) {
+			tt := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
 				drawn = drawn[:0]
 				selectedRow = -1
-				Render(c, Shell{
+				Render(Shell{
 					Query:       "",
 					Placeholder: "Search",
 					Label:       "Palette",
@@ -31,13 +33,13 @@ func TestShellDrawsTheScrimCardRowsAndFooter(t *testing.T) {
 					Selected:    1,
 					RowHeight:   30,
 					RowGap:      8,
-					Row: func(c *ui.Context, index int, selected bool) {
+					Row: func(index int, selected bool) {
 						drawn = append(drawn, index)
 						if selected {
 							selectedRow = index
 						}
-						ui.Text(c, fmt.Sprintf("row-%d", index)).FontSize(12.5).
-							TextColor(c.Theme().Text).SingleLine()
+						ui.Textf("row-%d", index).Style(s.FontSize(12.5), s.TextColor(s.Palette.
+							Text), s.SingleLine(true))
 					},
 				})
 			}, 800, 600, ui.TesterOptions{Dark: dark})
@@ -75,9 +77,9 @@ func TestShellDrawsTheScrimCardRowsAndFooter(t *testing.T) {
 			}
 			// The scrim is the same 0.32 black over the page, sampled away
 			// from the card and its shadow.
-			plain := ui.NewTesterWith(func(*ui.Context) {}, 800, 600, ui.TesterOptions{Dark: dark})
+			plain := ui.NewTesterWith(func() {}, 800, 600, ui.TesterOptions{Dark: dark})
 			page := colorAt(plain.Image(), 10, 10)
-			if got, want := colorAt(img, 10, 10), over(ui.RGBA(0, 0, 0, ScrimAlpha), page); !nearColor(got, want, 2) {
+			if got, want := colorAt(img, 10, 10), over(s.RGBA(0, 0, 0, ScrimAlpha), page); !nearColor(got, want, 2) {
 				t.Fatalf("scrim pixel = %+v, want %+v", got, want)
 			}
 		})
@@ -88,8 +90,8 @@ func TestShellDrawsTheScrimCardRowsAndFooter(t *testing.T) {
 // paint it today: no rows, and no count footer.
 func TestEmptyShellShowsOnlyTheEmptyLine(t *testing.T) {
 	drawn := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, Shell{
+	tt := ui.NewTester(func() {
+		Render(Shell{
 			Placeholder: "Search",
 			Label:       "Palette",
 			CountText:   "0 results",
@@ -97,7 +99,7 @@ func TestEmptyShellShowsOnlyTheEmptyLine(t *testing.T) {
 			RowCount:    0,
 			RowHeight:   30,
 			RowGap:      8,
-			Row: func(*ui.Context, int, bool) {
+			Row: func(int, bool) {
 				drawn++
 			},
 		})
@@ -117,9 +119,9 @@ func TestEmptyShellShowsOnlyTheEmptyLine(t *testing.T) {
 // TestLimitCapsTheRowsDrawn keeps the 12-row window.
 func TestLimitCapsTheRowsDrawn(t *testing.T) {
 	drawn := 0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		drawn = 0
-		Render(c, Shell{
+		Render(Shell{
 			Placeholder: "Search",
 			Label:       "Palette",
 			CountText:   "20 results",
@@ -127,9 +129,9 @@ func TestLimitCapsTheRowsDrawn(t *testing.T) {
 			RowCount:    20,
 			RowHeight:   30,
 			RowGap:      8,
-			Row: func(c *ui.Context, index int, _ bool) {
+			Row: func(index int, _ bool) {
 				drawn++
-				ui.Text(c, fmt.Sprintf("row-%d", index))
+				ui.Textf("row-%d", index)
 			},
 		})
 	}, 800, 600)
@@ -149,8 +151,8 @@ func TestInputAndRowsReportTheirEvents(t *testing.T) {
 	submits := 0
 	clicked := -1
 	var textKey ui.TextKey
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, Shell{
+	tt := ui.NewTester(func() {
+		Render(Shell{
 			Placeholder: "Search",
 			Label:       "Palette",
 			CountText:   "2 results",
@@ -166,8 +168,8 @@ func TestInputAndRowsReportTheirEvents(t *testing.T) {
 				return k.Mods == ui.Ctrl && k.Key == ui.KeyN
 			},
 			OnRowClick: func(index int) { clicked = index },
-			Row: func(c *ui.Context, index int, _ bool) {
-				ui.Text(c, fmt.Sprintf("row-%d", index))
+			Row: func(index int, _ bool) {
+				ui.Textf("row-%d", index)
 			},
 		})
 	}, 800, 600)
@@ -198,21 +200,21 @@ func TestInputAndRowsReportTheirEvents(t *testing.T) {
 	}
 }
 
-func colorAt(img *image.RGBA, x, y int) ui.Color {
+func colorAt(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGB(c.R, c.G, c.B)
+	return s.RGB(c.R, c.G, c.B)
 }
 
 // over composites an alpha colour onto an opaque one, as the scrim does.
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg s.Color) s.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return s.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b s.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance

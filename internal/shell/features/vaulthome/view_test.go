@@ -23,8 +23,8 @@ func TestCardClickOpensNote(t *testing.T) {
 		},
 		NewLabel: "新建笔记", OpenLabel: "打开文件",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if !tester.HasText("收件箱") || !tester.HasText("2 篇笔记") {
@@ -54,8 +54,8 @@ func TestModeToggleDispatches(t *testing.T) {
 		Mode:  Grid,
 		Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note"}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if err := tester.Click(listAccessibleLabel); err != nil {
@@ -83,8 +83,8 @@ func TestSearchEditDispatches(t *testing.T) {
 		SearchPlaceholder: "搜索笔记",
 		Cards:             []Card{{Path: "notes/alpha.md", Title: "Alpha note"}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if err := tester.Click("搜索笔记"); err != nil {
@@ -106,8 +106,8 @@ func TestListModeShowsExcerptAndOpens(t *testing.T) {
 		Mode:  List,
 		Cards: []Card{{Path: "notes/row.md", Title: "Row note", Doc: doc}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if !tester.HasText("A compact row excerpt.") {
@@ -130,8 +130,8 @@ func TestEmptyStateOffersBothActions(t *testing.T) {
 		EmptyMessage: "创建一篇笔记，或打开一个文件。",
 		NewLabel:     "新建笔记", OpenLabel: "打开文件",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if !tester.HasText("这里还没有笔记") || !tester.HasText("创建一篇笔记，或打开一个文件。") {
@@ -163,8 +163,8 @@ func TestNarrowHeaderKeepsTitleAndSearch(t *testing.T) {
 		SearchPlaceholder: "搜索笔记",
 		Cards:             []Card{{Path: "notes/alpha.md", Title: "Alpha note"}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 490, 800)
 	tester.Frame()
 	if !tester.HasText("最近打开") || !tester.HasText("搜索笔记") {
@@ -202,8 +202,8 @@ func TestCardMenuOffersOpenAndCopyPath(t *testing.T) {
 		Title: "Inbox", Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note", Doc: doc}},
 		NewLabel: "New note", OpenLabel: "Open file",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if err := tester.RightClick("Alpha note"); err != nil {
@@ -230,8 +230,8 @@ func TestCardMenuMovesNoteIntoFolder(t *testing.T) {
 		MoveFolders: func() []string { return []string{"notes", "Archive"} },
 		NewLabel:    "New note", OpenLabel: "Open file",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if err := tester.RightClick("Alpha note"); err != nil {
@@ -277,8 +277,8 @@ func TestCardMenuTrashIsLastAndDispatchesTrash(t *testing.T) {
 		Title: "Inbox", Cards: []Card{{Path: "notes/alpha.md", Title: "Alpha note", Doc: doc}},
 		NewLabel: "New note", OpenLabel: "Open file",
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if err := tester.RightClick("Alpha note"); err != nil {

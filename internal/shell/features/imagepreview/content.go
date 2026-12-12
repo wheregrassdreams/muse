@@ -40,10 +40,12 @@ func (s *Content) SetLocalFiles(files images.LocalFiles) {
 	}
 }
 
-func (s *Content) Render(c *ui.Context) {
+func (s *Content) Render() {
+	c := ui.Current()
 	if s == nil || s.closed {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, winH := c.Size()
 	if winW <= 0 || winH <= 0 {
 		winW, winH = 1200, 800
@@ -56,13 +58,14 @@ func (s *Content) Render(c *ui.Context) {
 		s.state.Open(s.source, s.label, s.cache, s.localFiles, s.onMain, s.invalidate, width)
 	}
 	if next := s.state.Advance(c.Now()); next > 0 {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(next)
 	}
 	// Past 100 %, ask for the pixels the zoom is actually showing. The loader
 	// settles the widening, so a gesture costs one decode rather than one per
 	// frame.
 	s.state.ensureZoomWidth(winW, winH)
-	Render(c, s.state.ViewModel(), func(action Action) {
+	Render(s.state.ViewModel(), func(action Action) {
 		switch action.Kind {
 		case Close:
 			if s.controls != nil {

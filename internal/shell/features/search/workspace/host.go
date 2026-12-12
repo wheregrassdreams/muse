@@ -3,7 +3,6 @@ package workspace
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	domainsearch "github.com/wheregrassdreams/tarn/search"
 	applicationvault "github.com/wheregrassdreams/tarn/vault"
@@ -124,16 +123,16 @@ func (h *Controller) Apply(action Action) {
 
 // InputFocused reports whether the query field holds the keyboard focus; see
 // Handle.InputFocused.
-func (h *Controller) InputFocused(c *ui.Context) bool {
+func (h *Controller) InputFocused() bool {
 	if h == nil {
 		return false
 	}
-	return h.view.InputFocused(c)
+	return h.view.InputFocused()
 }
 
-func (h *Controller) FocusInput(c *ui.Context) {
+func (h *Controller) FocusInput() {
 	if h != nil {
-		h.view.FocusInput(c)
+		h.view.FocusInput()
 	}
 }
 
@@ -146,9 +145,9 @@ func (h *Controller) VisibleResults() (int, int) {
 
 // Render delegates toolkit state and drawing to the feature-owned Handle and
 // returns typed actions to the caller for application routing.
-func (h *Controller) Render(c *ui.Context, view View, dispatch func(Action)) {
+func (h *Controller) Render(view View, dispatch func(Action)) {
 	if h != nil {
-		h.view.Render(c, view, dispatch)
+		h.view.Render(view, dispatch)
 	}
 }
 

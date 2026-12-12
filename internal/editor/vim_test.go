@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
 	inputadapter "github.com/wheregrassdreams/tarn/internal/editor/inputadapter"
@@ -649,7 +650,7 @@ func TestVimRightNavigationThroughFullSyntaxFixture(t *testing.T) {
 // nearCaretAccent tells the caret's accent stroke from everything else in the
 // window: a selection tint of the same accent is far paler, so the channel
 // slack is small.
-func nearCaretAccent(c, accent ui.Color) bool {
+func nearCaretAccent(c, accent s.Color) bool {
 	const slack = 8
 	diff := func(a, b uint8) int {
 		if a > b {
@@ -662,7 +663,7 @@ func nearCaretAccent(c, accent ui.Color) bool {
 
 // accentInColumn returns the first y in [y0,y1) whose pixel is the caret
 // accent at x.
-func accentInColumn(img *image.RGBA, accent ui.Color, x, y0, y1 int) (int, bool) {
+func accentInColumn(img *image.RGBA, accent s.Color, x, y0, y1 int) (int, bool) {
 	for y := y0; y < y1; y++ {
 		if nearCaretAccent(rgbaAt(img, x, y), accent) {
 			return y, true
@@ -673,7 +674,7 @@ func accentInColumn(img *image.RGBA, accent ui.Color, x, y0, y1 int) (int, bool)
 
 // gutterInk is the pixel at the middle of a marker in the window, and the
 // background just left of it.
-func gutterInk(h *harness, marker ui.Rect) (ink, bg ui.Color) {
+func gutterInk(h *harness, marker ui.Rect) (ink, bg s.Color) {
 	x := int(h.e.elemRect.X + marker.X)
 	y := int(h.e.elemRect.Y + marker.Y + marker.H/2)
 	return rgbaAt(h.tt.Image(), x+1, y), rgbaAt(h.tt.Image(), x-3, y)
@@ -845,7 +846,7 @@ func (e *Editor) modalKey(key ui.Key, modifiers ui.Modifiers) bool {
 func TestProductionViewRoutesVimInputThroughSession(t *testing.T) {
 	e := New("abc", Options{})
 	e.SetKeymap("vim")
-	tester := ui.NewTester(func(c *ui.Context) { e.View(c).Fill() }, 640, 480)
+	tester := ui.NewTester(func() { e.View().Style(s.Width(s.Fill), s.Height(s.Fill)) }, 640, 480)
 	tester.Frame()
 	tester.Frame()
 	e.Focus()
@@ -888,7 +889,7 @@ func TestVimAppendEscapeLeavesCursorOnInsertedCharacter(t *testing.T) {
 func TestVimLeadingSpaceEscapeKeepsFocusAndCaretVisible(t *testing.T) {
 	e := New("alpha\n\nbeta", Options{})
 	e.SetKeymap("vim")
-	tester := ui.NewTester(func(c *ui.Context) { e.View(c).Fill() }, 640, 480)
+	tester := ui.NewTester(func() { e.View().Style(s.Width(s.Fill), s.Height(s.Fill)) }, 640, 480)
 	tester.Frame()
 	tester.Frame()
 	e.Focus()

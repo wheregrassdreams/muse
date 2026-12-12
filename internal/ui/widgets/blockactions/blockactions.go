@@ -6,6 +6,7 @@
 package blockactions
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/actionbutton"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/reveal"
@@ -60,13 +61,13 @@ type Model struct {
 
 // Width is how much room a row of actions needs, so a caller can decide
 // whether the block is wide enough to hold it before drawing.
-func Width(c *ui.Context, actions []Action, size float32) float32 {
+func Width(actions []Action, size float32) float32 {
 	if len(actions) == 0 {
 		return 0
 	}
 	width := float32(0)
 	for _, action := range actions {
-		width += actionbutton.Width(c, action.Text, size)
+		width += actionbutton.Width(action.Text, size)
 	}
 	return width + float32(len(actions)-1)*Gap
 }
@@ -78,7 +79,8 @@ func Width(c *ui.Context, actions []Action, size float32) float32 {
 // the appearance the caller sees the block on: the buttons take it even when
 // the surrounding theme has not caught up, while the caller's accent and
 // danger colours still come from its theme.
-func Render(c *ui.Context, m Model) bool {
+func Render(m Model) bool {
+	c := ui.Current()
 	if !m.Visible || len(m.Actions) == 0 || m.Bounds.W <= 0 || m.Bounds.H <= 0 {
 		return false
 	}
@@ -87,31 +89,36 @@ func Render(c *ui.Context, m Model) bool {
 		padding = DefaultPadding
 	}
 	size := actionbutton.Size(m.Size)
-	rowWidth := Width(c, m.Actions, size)
+	rowWidth := Width(m.Actions, size)
 	left := m.Bounds.X + m.Bounds.W - padding - rowWidth
 	top := m.Bounds.Y + padding
 
 	clicked := false
-	zlayers.Build(c, zlayers.BlockToolbar, func() {
+	zlayers.Build(zlayers.BlockToolbar, func() {
 		// The buttons read their paper, ink and border from the theme. Turn
 		// the caller's theme to the block's appearance for the row, and leave
 		// the frame transparent: a Themed fills with the theme's background by
 		// default, which would paint over the block it decorates.
 		t := *c.Theme()
 		t.Dark = m.Dark
-		frame := ui.Themed(c, &t).Absolute().Left(left).Top(top).
-			Width(rowWidth).Height(size).Background(ui.Transparent)
+		// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep t in a *ui.Signal and pass it
+		// TODO(mygo 1.0): .Left(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(rowWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		frame := ui.Themed(&t).Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(rowWidth), s.Height(size), s.Background(s.Transparent))
 		frame.Children(func() {
 			// Reverse, so the first action listed is the rightmost: a block's
 			// first action is its primary one, nearest the corner.
-			row := ui.Row(c).Width(rowWidth).Height(size).Gap(Gap).
-				AlignItems(ui.Center).Reverse()
+			// TODO(mygo 1.0): .Width(rowWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			row := ui.Row().Style(s.Width(rowWidth), s.Height(size), s.Gap(Gap), s.Align(s.Center), s.Reverse(true))
 			row.Children(func() {
 				for _, action := range m.Actions {
 					action := action
 					shown := !action.Hidden
 					if action.Text != "" {
-						chip := actionbutton.RenderChip(c, actionbutton.Chip{
+						chip := actionbutton.RenderChip(actionbutton.Chip{
 							Key:      action.ID,
 							Text:     action.Text,
 							Label:    action.Label,
@@ -127,7 +134,7 @@ func Render(c *ui.Context, m Model) bool {
 						})
 						reveal.Control(chip, shown)
 					} else {
-						button := actionbutton.Render(c, actionbutton.Model{
+						button := actionbutton.Render(actionbutton.Model{
 							Key:      action.ID,
 							Icon:     action.Icon,
 							Label:    action.Label,

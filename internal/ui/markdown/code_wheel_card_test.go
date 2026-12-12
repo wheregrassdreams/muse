@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
@@ -21,6 +22,7 @@ func TestFenceInAHoverCardLeavesTheWheelToTheCard(t *testing.T) {
 	doc := markdownui.Parse("```\n" + fenceLine + "\n```\n\n" + strings.Repeat("Prose under the fence.\n\n", 40))
 
 	var geom peek.Geometry
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	card := &ui.ScrollState{}
 	model := peek.ViewModel{
 		Body: doc, Width: 240, Height: 200, MaxHeight: 200,
@@ -29,9 +31,9 @@ func TestFenceInAHoverCardLeavesTheWheelToTheCard(t *testing.T) {
 		Scroll: peek.Scroll{Enabled: true, State: card},
 	}
 	var atX, atY float32
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { peek.Render(c, model) })
-		if r := geom.Blocks[0].Bounds(c); r.W > 0 {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(240)).Children(func() { peek.Render(model) })
+		if r := geom.Blocks[0].Bounds(); r.W > 0 {
 			atX, atY = r.X+r.W/2, r.Y+r.H/2
 		}
 	}, 320, 400)

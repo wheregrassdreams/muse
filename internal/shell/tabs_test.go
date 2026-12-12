@@ -2,6 +2,7 @@ package shell
 
 import (
 	"bytes"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -215,8 +216,8 @@ func tabTestPageEditor(src string) *editorui.Editor {
 func tabTestPageCanvas(t *testing.T, e *editorui.Editor, w, h int, scroll float32, dark bool) *ui.Canvas {
 	t.Helper()
 	cv := ui.NewCanvas(w, h)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Paper(dark)).Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(dark))).Draw(func(p *ui.Painter, r ui.Rect) {
 			if !e.DrawPreview(p, p.Theme(), scroll, tabTestPageColumn, cv) {
 				t.Error("DrawPreview drew nothing")
 			}
@@ -295,9 +296,9 @@ func tabTestSamePixels(a, b *image.RGBA, r ui.Rect) bool {
 // and geometry tests sample.
 func tabTestCard(t *testing.T, st *tabPreviewState, dark bool, at ui.Rect) *ui.Tester {
 	t.Helper()
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(theme.Paper(dark)).Children(func() {
-			renderTabPreviewCard(c, st, dark, 1, at, nil)
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(dark))).Children(func() {
+			renderTabPreviewCard(st, dark, 1, at, nil)
 		})
 	}, int(at.X+at.W+60), int(at.Y+at.H+60), ui.TesterOptions{Dark: dark})
 	tt.Frame()
@@ -752,18 +753,23 @@ func TestTabPreviewEntranceScalesAndFades(t *testing.T) {
 func TestTabPreviewIsInert(t *testing.T) {
 	at := ui.Rect{X: 20, Y: 20, W: tabPreviewWidth, H: tabPreviewHeight}
 	st := tabTestSnapshot(t, tabPreviewNote(), 267, 212, 0, false)
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	clicks := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Children(func() {
-			ui.Scroll(c).TrackScroll(&scroll).Fill().Children(func() {
-				ui.Box(c).Height(2000).Background(theme.Paper(false))
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.ScrollView().TrackScroll(&scroll).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				ui.Box().Style(style.Height(2000), style.Background(theme.Paper(false)))
 			})
-			ui.Box(c).Absolute().Left(at.X).Top(at.Y).Width(at.W).Height(at.H).
+			// TODO(mygo 1.0): .Left(at.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(at.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(at.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(at.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Position(style.Absolute), style.Left(at.X), style.Top(at.Y), style.Width(at.W), style.Height(at.H)).
 				OnClick(func() { clicks++ })
-			ui.Box(c).Absolute().Left(450).Top(300).Width(100).Height(40).
+			ui.Box().Style(style.Position(style.Absolute), style.Left(450), style.Top(300), style.Width(100), style.Height(40)).
 				OnClick(func() { clicks++ })
-			renderTabPreviewCard(c, st, false, 1, at, nil)
+			renderTabPreviewCard(st, false, 1, at, nil)
 		})
 	}, 600, 400)
 	tt.Frame()
@@ -815,9 +821,9 @@ func tabByPath(t *testing.T, a *App, name string) workspace.TabID {
 // tabPreviewWindow renders just the strip, as the workbench does, with room
 // under it for the card.
 func tabPreviewWindow(a *App, w, h int) *ui.Tester {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Row().Style(style.Height(44), style.NoShrink(true)).Children(func() { a.renderTabsBar() })
 		})
 	}, w, h)
 	tt.Frame()
@@ -1197,8 +1203,8 @@ func TestTabPreviewSnapshotCache(t *testing.T) {
 	}
 	capture := func(scroll float32, dark bool, scale float32) {
 		st.snapshot.pending = key(scroll, dark)
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		tt := ui.NewTester(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				a.captureTabPreview(p, st)
 			})
 		}, innerW, innerH)
@@ -1220,8 +1226,8 @@ func TestTabPreviewSnapshotCache(t *testing.T) {
 	}
 	// A hit: no pending key, the same display scale. The page is not painted.
 	before := build()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
 	}, innerW, innerH)
 	tt.Frame()
 	if got := build(); got != before {
@@ -1278,9 +1284,9 @@ func TestTabPreviewSnapshotFollowsAFileOnDisk(t *testing.T) {
 
 	capture := func() {
 		t.Helper()
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.refreshTabPreviewSnapshot(c, st, ghost, "alpha-note.md")
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		tt := ui.NewTester(func() {
+			a.refreshTabPreviewSnapshot(st, ghost, "alpha-note.md")
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				a.captureTabPreview(p, st)
 			})
 		}, innerW, innerH)
@@ -1303,9 +1309,9 @@ func TestTabPreviewSnapshotFollowsAFileOnDisk(t *testing.T) {
 	// Another frame, the file unchanged: the stat keeps the page and the
 	// editor — no re-read, no re-layout.
 	st.snapshot.pending = nil
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.refreshTabPreviewSnapshot(c, st, ghost, "alpha-note.md")
-		ui.Box(c).Fill()
+	tt := ui.NewTester(func() {
+		a.refreshTabPreviewSnapshot(st, ghost, "alpha-note.md")
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
 	}, innerW, innerH)
 	tt.Frame()
 	if st.snapshot.detached != loaded {
@@ -1496,8 +1502,8 @@ func TestTabPreviewSnapshotFromTheLivePane(t *testing.T) {
 		column: column, font: "sans-serif",
 	}
 	before := tabPreviewSnapshotBuilds
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, st) })
 	}, 267, 212)
 	tt.Frame()
 	if st.snapshot.canvas == nil {
@@ -1600,7 +1606,7 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 	})
 	// Warm the page so an asynchronous picture decode has landed before the
 	// card is captured.
-	warm := ui.NewTester(func(c *ui.Context) { e.View(c) }, pageW, pageH)
+	warm := ui.NewTester(func() { e.View() }, pageW, pageH)
 	warm.SetDark(dark)
 	for i := 0; i < 20; i++ {
 		warm.Frame()
@@ -1616,13 +1622,14 @@ func writePageAndCard(t *testing.T, path, src string, scroll float32, base strin
 		scroll = e.ScrollY()
 	}
 	cv := ui.NewCanvas(int(innerW)*2, int(innerH)*2)
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Row(c).Fill().Background(theme.Canvas(dark)).Children(func() {
-			ui.Box(c).Width(pageW).Height(pageH).Clip().Background(theme.Paper(dark)).Children(func() {
-				e.View(c)
+	tt := ui.NewTesterWith(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark))).Children(func() {
+			ui.Box().Style(style.Width(pageW), style.Height(pageH), style.Overflow(style.Clip), style.Background(theme.Paper(dark))).Children(func() {
+				e.View()
 			})
-			ui.Box(c).Width(cardAt.W + 2*cardAt.X).Height(pageH).Children(func() {
-				renderTabPreviewCard(c, st, dark, 1, cardAt, func(p *ui.Painter) {
+			// TODO(mygo 1.0): .Width(cardAt.W + 2*cardAt.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(cardAt.W+2*cardAt.X), style.Height(pageH)).Children(func() {
+				renderTabPreviewCard(st, dark, 1, cardAt, func(p *ui.Painter) {
 					if st.snapshot.pending == nil && st.snapshot.canvas == nil {
 						st.snapshot.pending = &tabPreviewSnapshotKey{
 							width: innerW, height: innerH, scroll: scroll,
@@ -1711,8 +1718,8 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 	// One tester for every measurement: its constructor draws a frame of its
 	// own, and that warm-up must not be timed as a capture.
 	draws := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			draws++
 			a.captureTabPreview(p, st)
 		})
@@ -1774,8 +1781,8 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 			tabID: workspace.TabID(string(rune('a' + i))), path: "beta-note.md",
 			rev: "cost", scroll: 0, width: innerW, height: innerH, column: 700,
 		}
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, other) })
+		tt := ui.NewTester(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, other) })
 		}, innerW, innerH)
 		tt.Frame()
 	}
@@ -1790,8 +1797,8 @@ func TestTabPreviewSnapshotCost(t *testing.T) {
 	// the text rasterizes at the size it shows.
 	retina := &tabPreviewState{snapshot: tabPreviewSnapshot{
 		detached: a.newTabPreviewPage("alpha-note.md", src)}}
-	retinaTT := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, retina) })
+	retinaTT := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) { a.captureTabPreview(p, retina) })
 	}, innerW, innerH)
 	retinaTT.SetScale(2)
 	retinaTT.Frame()

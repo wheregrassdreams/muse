@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
 )
@@ -205,7 +206,7 @@ func TestInkLadderIsNonZeroAndQuiet(t *testing.T) {
 	if !(rest.A > 0 && rest.A < hover.A && hover.A < active.A && active.A < activeHover.A) {
 		t.Fatalf("ink ladder is not rest<hover<active<active-hover: %d %d %d %d", rest.A, hover.A, active.A, activeHover.A)
 	}
-	for name, ink := range map[string]ui.Color{"rest": rest, "hover": hover, "active": active, "active-hover": activeHover} {
+	for name, ink := range map[string]s.Color{"rest": rest, "hover": hover, "active": active, "active-hover": activeHover} {
 		t.Logf("ink %-12s rgba=(%d,%d,%d,%d) alpha=%.3f", name, ink.R, ink.G, ink.B, ink.A, float32(ink.A)/255)
 	}
 }

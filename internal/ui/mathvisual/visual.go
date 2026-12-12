@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	texmath "github.com/wheregrassdreams/tarn/markdown/render/math"
@@ -14,7 +15,7 @@ import (
 type fallbackGlyph struct {
 	x, y   float32
 	glyphs []ui.Glyph
-	color  ui.Color
+	color  s.Color
 }
 
 // Visual is a cached toolkit bitmap plus shaped system-font fallback glyphs.
@@ -81,7 +82,8 @@ func ForRaster(raster *texmath.Raster, dark bool, font string) *Visual {
 		if len(shaped) == 0 {
 			continue
 		}
-		ink := ui.Color{R: glyph.Color.R, G: glyph.Color.G, B: glyph.Color.B, A: glyph.Color.A}
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		ink := s.Color{R: glyph.Color.R, G: glyph.Color.G, B: glyph.Color.B, A: glyph.Color.A}
 		if dark {
 			ink.R, ink.G, ink.B = 255-ink.R, 255-ink.G, 255-ink.B
 		}
@@ -132,7 +134,7 @@ func (v *Visual) Draw(p *ui.Painter, dst ui.Rect) {
 	w, h := float32(bw)*scale, float32(bh)*scale
 	x, y := dst.X+(dst.W-w)/2, dst.Y+(dst.H-h)/2
 	extra := scale / float32(texmath.MathScale)
-	p.Transform(ui.Scaling(extra, extra), x, y, func() {
+	p.Transform(ui.Scaling(extra, extra).Around(x, y), func() {
 		natural := float32(texmath.MathScale)
 		p.Image(v.bitmap, ui.Rect{X: x, Y: y, W: float32(bw) * natural, H: float32(bh) * natural}, ui.Contain)
 		v.DrawFallback(p, x, y, natural)

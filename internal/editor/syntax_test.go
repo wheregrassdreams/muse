@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -27,9 +28,9 @@ import (
 func shownEditor(t *testing.T, src string) *Editor {
 	t.Helper()
 	e := New(src, editorTestOptions(Options{FontSize: 16}))
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			e.View(c).Grow(1)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			e.View().Style(s.Grow(1))
 		})
 	}, 1000, 700)
 	tt.Frame()
@@ -73,7 +74,7 @@ func styledText(e *Editor, d display) string {
 		if sp.Strikethrough {
 			tags = append(tags, "s")
 		}
-		if sp.Background == e.lk.markBg && e.lk.markBg != (ui.Color{}) {
+		if sp.Background == e.lk.markBg && e.lk.markBg != (s.Color{}) {
 			tags = append(tags, "mk")
 		}
 		if sp.Font == e.lk.mono {
@@ -275,9 +276,9 @@ func TestHTMLColorsAndImages(t *testing.T) {
 	for _, pc := range p.pieces {
 		switch pc.text {
 		case "红":
-			red = pc.span.Color == ui.RGB(255, 0, 0) && pc.span.Weight >= 600
+			red = pc.span.Color == s.RGB(255, 0, 0) && pc.span.Weight >= 600
 		case "蓝":
-			blue = pc.span.Color == ui.RGB(0, 0, 255)
+			blue = pc.span.Color == s.RGB(0, 0, 255)
 		}
 		if pc.obj != nil && (pc.obj.w != 40 || pc.obj.h != 20) {
 			t.Errorf("inline image is %.0f×%.0f, want 40×20", pc.obj.w, pc.obj.h)
@@ -732,7 +733,7 @@ func TestHTMLBlockStylesText(t *testing.T) {
 	if len(d.pieces) != 1 || d.pieces[0].text != "红" {
 		t.Fatalf("pieces %+v", d.pieces)
 	}
-	if got := d.pieces[0].span; got.Color != ui.RGBA(204, 0, 0, 1) || got.Weight < 600 {
+	if got := d.pieces[0].span; got.Color != s.RGBA(204, 0, 0, 1) || got.Weight < 600 {
 		t.Fatalf("span %+v", got)
 	}
 	// A quotation's text is muted.
@@ -828,9 +829,9 @@ func TestFootnoteBearStyleRender(t *testing.T) {
 	const src = "分隔线上面和下面各一段。\n\n引用脚注[^note]。\n\n纯文本参照：引用脚注。\n\n[^note]: 这是脚注的内容，折行看看。"
 	h := &harness{t: t, e: New(src, Options{FontSize: 24})}
 	theme := ui.LightTheme()
-	theme.Accent = ui.RGBA(142, 74, 210, 255)
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Themed(c, theme).Fill().Children(func() { h.e.View(c).Fill() })
+	theme.Accent = s.RGBA(142, 74, 210, 255)
+	h.tt = ui.NewTester(func() {
+		ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Width(s.Fill), s.Height(s.Fill)) })
 	}, 600, 280)
 	h.frame()
 	h.frame()
@@ -847,6 +848,7 @@ func TestFootnoteBearStyleRender(t *testing.T) {
 	if markerWidth < 2.2*h.e.lk.size {
 		t.Fatalf("footnote label column is too narrow for its label and gap: %v", markerWidth)
 	}
+	// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 	var referenceLine ui.TextLine
 	for _, l := range h.e.leaves {
 		if l.view != nil && strings.Contains(l.view.disp.text, "引用脚注") && l.start < strings.Index(src, "纯文本参照") {
@@ -1033,6 +1035,7 @@ func TestExternalMarkRendersItsClosedBoxAndArrow(t *testing.T) {
 			h.frame()
 
 			l := h.e.leaves[0]
+			// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
 			var obj ui.TextObject
 			descent := float32(0)
 			found := false

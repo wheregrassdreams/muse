@@ -4,14 +4,15 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func renderLayout(t *testing.T, l *Layout, w, h int) *image.RGBA {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
-			l.Draw(p, 8, 8, ui.RGB(24, 24, 24))
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
+			l.Draw(p, 8, 8, s.RGB(24, 24, 24))
 		})
 	}, w, h)
 	return tt.Image()

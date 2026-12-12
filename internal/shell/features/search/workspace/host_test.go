@@ -69,8 +69,8 @@ func TestHostRendersItsFeatureViewAndDispatchesTypedAction(t *testing.T) {
 	host := NewController(nil)
 	host.Open()
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		host.Render(c, View{Recent: []RecentItem{{Path: "recent.md", Title: "Recent note", PathLabel: "recent.md"}}}, func(action Action) {
+	tester := ui.NewTester(func() {
+		host.Render(View{Recent: []RecentItem{{Path: "recent.md", Title: "Recent note", PathLabel: "recent.md"}}}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 800, 600)

@@ -2,6 +2,7 @@ package shell
 
 import (
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	applicationagent "github.com/wheregrassdreams/tarn/agent"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -387,9 +388,9 @@ func TestTheRecentListShowsAnOpenedPicture(t *testing.T) {
 // opens for the active document.
 func tabMoreMenu(t *testing.T, a *App) []string {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Row().Style(style.Height(44), style.NoShrink(true)).Children(func() { a.renderTabsBar() })
 		})
 	}, 900, 140)
 	tt.Frame()
@@ -463,8 +464,8 @@ func TestNoteOnlyCommandsAreAbsentOnAnImageTab(t *testing.T) {
 
 	// The header's own menu follows the same rule.
 	var headerAction noteeditor.HeaderAction
-	header := ui.NewTester(func(c *ui.Context) {
-		noteeditor.RenderHeader(c, noteeditor.HeaderModel{
+	header := ui.NewTester(func() {
+		noteeditor.RenderHeader(noteeditor.HeaderModel{
 			HeaderHeight: 44, ImageDocument: true, HasFile: true,
 			Path: "photo.png", InfoItems: []string{i18n.DocumentPathValue("photo.png")},
 		}, func(action noteeditor.HeaderAction) { headerAction = action })
@@ -629,10 +630,11 @@ func TestImageTabPolishShots(t *testing.T) {
 	// The hover card, over a strip that holds a note and a picture so the
 	// comparison the state needs is in the same frame.
 	strip := func() *ui.Tester {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
-			ui.Column(c).Children(func() {
-				ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
+			ui.Column().Children(func() {
+				ui.Row().Style(style.Height(44), style.NoShrink(true)).Children(func() { a.renderTabsBar() })
 			})
 		}, 900, 420)
 		tt.SetScale(shotScale)

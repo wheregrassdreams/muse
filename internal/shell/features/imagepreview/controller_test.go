@@ -30,8 +30,8 @@ func (previewCache) Delete(string) error         { return nil }
 
 type hostedContentStub struct{}
 
-func (hostedContentStub) Render(*ui.Context) {}
-func (hostedContentStub) Close()             {}
+func (hostedContentStub) Render() {}
+func (hostedContentStub) Close()  {}
 
 func controllerTestOptions(manager *hosting.Manager) ControllerOptions {
 	return ControllerOptions{
@@ -100,8 +100,8 @@ func TestControllerRenderUsesInjectedLabelAndCopyCallback(t *testing.T) {
 	if err := controller.Open(source); err != nil {
 		t.Fatal(err)
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		manager.Render(c, hosting.HostID("main"), hosting.ModalOverlay)
+	tester := ui.NewTester(func() {
+		manager.Render(hosting.HostID("main"), hosting.ModalOverlay)
 	}, 900, 600)
 	tester.Frame()
 	if want := markdownui.MissingImageMessage("test: diagram.png"); !tester.HasText(want) {

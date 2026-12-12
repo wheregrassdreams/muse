@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/go-text/typesetting/segmenter"
 	knuth "github.com/tdewolff/canvas/text"
@@ -24,16 +25,19 @@ var ShapeObserver func(spans []ui.Span, shape ui.TextShape)
 // with the smart path's, which a fast-lane result would hide.
 var disableFastLane bool
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 func shapeNative(spans []ui.Span, font ui.Font, shape ui.TextShape) *ui.TextLayout {
 	if ShapeObserver != nil {
 		ShapeObserver(spans, shape)
 	}
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	return ui.ShapeRichTextWith(spans, font, shape)
 }
 
 // Shape keeps native shaping, with optional Knuth-Plass paragraph breaks and
 // bounded glue adjustment. Unsupported/oversized paragraphs use native wrapping.
 func Shape(spans []ui.Span, font ui.Font, shape ui.TextShape, smart bool) *Layout {
+	// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 	var base *ui.TextLayout
 	native := func() *Layout {
 		if base == nil {
@@ -41,7 +45,7 @@ func Shape(spans []ui.Span, font ui.Font, shape ui.TextShape, smart bool) *Layou
 		}
 		return &Layout{TextLayout: base}
 	}
-	if !smart || shape.Width <= 0 || shape.Align != ui.Start || shape.Direction == ui.RightToLeft {
+	if !smart || shape.Width <= 0 || shape.Align != style.Start || shape.Direction == ui.RightToLeft {
 		return native()
 	}
 	// Reject oversized paragraphs before copying their text or allocating a
@@ -208,6 +212,7 @@ func Shape(spans []ui.Span, font ui.Font, shape ui.TextShape, smart bool) *Layou
 	return out
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 // paragraphBreaks builds the Knuth-Plass items of an unwrapped paragraph and
 // solves them for width. The fast and smart lanes share this decision, so a
 // fast-lane paragraph is accepted only when its breaks are exactly these.
@@ -310,6 +315,7 @@ func nativeKeepsSourceLines(l *Layout, runes []rune, units []int) bool {
 	return true
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 // justifiedFromLayout reconstructs the paragraph's tokens from one justified
 // native layout and accepts it when the smart path would build the same
 // geometry. Justification only widens the spaces, so a word's advance is the
@@ -332,6 +338,7 @@ func justifiedFromLayout(l *ui.TextLayout, runes []rune, units []int, spans []ui
 	return justifiedFrom(l, runes, units, tokens, breaks, ends, width)
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 // justifiedFrom accepts a justified layout when its breaks and glue are the
 // smart path's for the given tokens.
 func justifiedFrom(l *ui.TextLayout, runes []rune, units []int, tokens []paragraphToken, breaks []knuth.Break, ends []int, width float32) (*Layout, bool) {
@@ -421,6 +428,8 @@ func lineRagged(tokens []paragraphToken, start, trim int) float32 {
 	return w
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
+// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // justifiedTokens measures paragraph tokens from an already shaped justified
 // layout. It reports false for anything the layout cannot answer exactly: a
 // token split by a line break, or a space whose natural width no unjustified
@@ -544,6 +553,7 @@ type paragraphToken struct {
 	width, space, stretch, shrink float32
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 func paragraphTokens(runes []rune, units []int, spans []ui.Span, measure *ui.TextLayout, em float32) []paragraphToken {
 	ends := spanUnitEnds(spans)
 	var seg segmenter.Segmenter
@@ -651,6 +661,7 @@ func justifiedGaps(positive map[int]float32, capacity, extra float32) map[int]fl
 	return gaps
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 func addPunctuationCompression(gaps map[int]float32, runes []rune, units []int, spans []ui.Span, start, trim int, measure *ui.TextLayout, em float32) {
 	for i := start; i < trim; i++ {
 		if !plainSpanAt(spans, units[i]) || (i+1 < trim && !plainSpanAt(spans, units[i+1])) {

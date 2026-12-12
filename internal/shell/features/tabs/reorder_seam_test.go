@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -67,13 +68,14 @@ func TestAFullDragReordersEveryTabWithTheStripScrolled(t *testing.T) {
 		{ID: "e", Title: "Epsilon"},
 		{ID: "f", Title: "Zeta"},
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{X: 100}
 	drag := &DragState{}
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Scroll: scroll, Drag: drag, Tabs: tabs}
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) {
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) {
 				actions = append(actions, action)
 			})
 		})

@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 	"math"
@@ -333,6 +334,7 @@ func TestScrollCompensationSurvivesReveal(t *testing.T) {
 // the frame that the event is about to build.
 func TestScrollInputClaimsTheComingFrame(t *testing.T) {
 	e := &Editor{frame: 3}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	e.scrollInput(ui.InputEvent{Kind: ui.InputScroll, DY: 12})
 
 	if got := e.scrollCauseNow(); got != scrollReader {
@@ -364,7 +366,11 @@ func TestScrollCompensationClampsAtTheTop(t *testing.T) {
 func TestEditorScrollbarOnlyAfterScrolling(t *testing.T) {
 	e := New(strings.Repeat("paragraph content\n\n", 100), Options{})
 	var now time.Time
-	tt := ui.NewTester(func(c *ui.Context) { now = c.Now(); ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) }) }, 1000, 700)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		now = c.Now()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View().Style(style.Grow(1)) })
+	}, 1000, 700)
 	tt.Frame()
 	tt.Frame()
 	tt.Move(990, 100)
@@ -764,8 +770,9 @@ func TestHorizontalAcceptanceCodeAndMathShareClippedBlockPolicy(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16, MaxWidth: 420, PadX: 24})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 620, 520)
 			h.frame()
 			h.frame()
@@ -871,6 +878,7 @@ func TestHorizontalScrollCoreKeepsIndependentBlockState(t *testing.T) {
 	}
 	e.scroll.MaxY, e.scroll.Y = 500, 30
 	beforeX := codeLeaf.horizontal.Offset
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: codeLeaf.x + 10, Y: codeLeaf.y + 10, DX: 20})
 	if e.scroll.Y != 30 || codeLeaf.horizontal.Offset == beforeX {
 		t.Fatalf("horizontal-only input changed vertical state or failed horizontally: y=%v x=%v", e.scroll.Y, codeLeaf.horizontal.Offset)
@@ -928,6 +936,7 @@ func TestHorizontalScrollIndicatorTracksActualMovementOnly(t *testing.T) {
 		t.Fatal("hover showed the horizontal bar")
 	}
 
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !e.scrollBlock(ui.InputEvent{Kind: ui.InputScroll, X: l.x + 10, Y: l.y + 10, DX: 40}) {
 		t.Fatal("horizontal wheel was not routed to the overflowing block")
 	}
@@ -973,7 +982,7 @@ func TestHorizontalCodeDocumentRetainsViewportWhileEditing(t *testing.T) {
 	src := strings.Repeat("wide_code_", 80)
 	e := New(src, Options{Code: "go", FontSize: 16, MaxWidth: 420})
 	h := &harness{t: t, e: e}
-	h.tt = ui.NewTester(func(c *ui.Context) { e.View(c).Fill() }, 620, 400)
+	h.tt = ui.NewTester(func() { e.View().Style(style.Width(style.Fill), style.Height(style.Fill)) }, 620, 400)
 	h.frame()
 	h.frame()
 	e.setBlockHorizontal(e.leaves[0], 120)

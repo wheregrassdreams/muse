@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/naviconpicker"
@@ -870,56 +871,62 @@ var (
 
 // zScenePaper is the page under the cluster: plain where the marking is, so a
 // sample is the layer's own colour and not a cell's.
-var zScenePaper = ui.RGB(247, 244, 238)
+var zScenePaper = s.RGB(247, 244, 238)
 
 // zScene draws the four layers in the window's document-chrome layer, in the
 // same order the editor builds them. ladder false is the old order: the page
 // edge is painted on the page itself, so every block overlay lands above it.
-func zScene(c *ui.Context, edge edgefade.ScrollEdge, ladder bool) {
-	zlayers.Begin(c)
+func zScene(edge edgefade.ScrollEdge, ladder bool) {
+	zlayers.Begin()
 	defer zlayers.End()
 	if ladder {
-		zlayers.OpenPage(c, zScenePage, 12)
+		zlayers.OpenPage(zScenePage, 12)
 		defer zlayers.ClosePage()
 	}
-	ui.Box(c).Fill().Background(ui.RGB(210, 214, 220))
-	page := ui.Box(c).Absolute().Left(zScenePage.X).Top(zScenePage.Y).
-		Width(zScenePage.W).Height(zScenePage.H).Radius(12).Clip().
-		Background(zScenePaper)
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(210, 214, 220)))
+	// TODO(mygo 1.0): .Left(zScenePage.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(zScenePage.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(zScenePage.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(zScenePage.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	page := ui.Box().Style(s.Position(s.Absolute), s.Left(zScenePage.X), s.Top(zScenePage.Y), s.Width(zScenePage.W), s.Height(zScenePage.H), s.Radius(12), s.Overflow(s.Clip), s.Background(zScenePaper))
 	page.Children(func() {
 		// A table's own ink below the cluster, so the page reads as a page.
 		for _, y := range []float32{96, 132, 168, 204} {
-			ui.Box(c).Absolute().Left(zScenePage.X).Top(zScenePage.Y + y).
-				Width(zScenePage.W).Height(1).Background(ui.RGB(210, 205, 196))
+			// TODO(mygo 1.0): .Left(zScenePage.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(zScenePage.Y + y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(zScenePage.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Position(s.Absolute), s.Left(zScenePage.X), s.Top(zScenePage.Y+y), s.Width(zScenePage.W), s.Height(1), s.Background(s.RGB(210, 205, 196)))
 		}
 	})
 	if !ladder {
 		page = edge.Apply(page, zScenePage)
 	}
-	zlayers.Build(c, zlayers.BlockDecoration, func() {
-		ui.Box(c).Absolute().Left(zSceneHandle.X).Top(zSceneHandle.Y).
-			Width(zSceneHandle.W).Height(zSceneHandle.H).Radius(10).
-			Background(ui.RGB(54, 118, 232)).
+	zlayers.Build(zlayers.BlockDecoration, func() {
+		// TODO(mygo 1.0): .Left(zSceneHandle.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(zSceneHandle.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(zSceneHandle.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(zSceneHandle.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Position(s.Absolute), s.Left(zSceneHandle.X), s.Top(zSceneHandle.Y), s.Width(zSceneHandle.W), s.Height(zSceneHandle.H), s.Radius(10), s.Background(s.RGB(54, 118, 232))).
 			Draw(func(p *ui.Painter, box ui.Rect) {
-				grip.Grip(p, box, grip.Horizontal, ui.RGB(255, 255, 255))
+				grip.Grip(p, box, grip.Horizontal, s.RGB(255, 255, 255))
 			})
 	})
-	blockactions.Render(c, blockactions.Model{
+	blockactions.Render(blockactions.Model{
 		Bounds: zSceneToolbar,
 		Actions: []blockactions.Action{{
 			ID: "table-source", Label: "Source", Icon: componenticons.Fine("code-xml"), Run: func() {},
 		}},
 		Visible: true,
 	})
-	zlayers.Build(c, zlayers.BlockScrollEdge, func() {
-		edgefade.Show(c, zSceneBlock, edgefade.Fade{
+	zlayers.Build(zlayers.BlockScrollEdge, func() {
+		edgefade.Show(zSceneBlock, edgefade.Fade{
 			Edges: edgefade.Edges{Right: true},
 			Reach: zSceneBlock.W,
-			Tint:  ui.RGBA(192, 66, 48, 0.85),
+			Tint:  s.RGBA(192, 66, 48, 0.85),
 		})
 	})
 	if ladder {
-		zlayers.Build(c, zlayers.PageScrollEdge, func() { edge.PaintBand(c, zScenePage) })
+		zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(zScenePage) })
 	}
 }
 
@@ -929,8 +936,8 @@ func zSceneImage(t *testing.T, a *App, ladder bool) *image.RGBA {
 	if !ok {
 		t.Fatal("the page edge is off")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		zScene(c, edge, ladder)
+	tt := ui.NewTester(func() {
+		zScene(edge, ladder)
 	}, 600, 300)
 	tt.SetScale(2)
 	tt.Frame()
@@ -1021,25 +1028,27 @@ var zClipPage = ui.Rect{X: 40, Y: 120, W: 520, H: 240}
 // a row of its ink are above the page's top edge, plus a block toolbar at the
 // page's top corner. clipped false is the old behaviour: the rungs are
 // siblings of the page with no page clip, so the mark paints into the strip.
-func zClipScene(c *ui.Context, edge edgefade.ScrollEdge, clipped bool) {
-	zlayers.Begin(c)
+func zClipScene(edge edgefade.ScrollEdge, clipped bool) {
+	zlayers.Begin()
 	defer zlayers.End()
 	if clipped {
-		zlayers.OpenPage(c, zClipPage, 12)
+		zlayers.OpenPage(zClipPage, 12)
 		defer zlayers.ClosePage()
 	}
-	ui.Box(c).Fill().Background(ui.RGB(210, 214, 220))
-	page := ui.Box(c).Absolute().Left(zClipPage.X).Top(zClipPage.Y).
-		Width(zClipPage.W).Height(zClipPage.H).Radius(12).Clip().
-		Background(zScenePaper)
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(210, 214, 220)))
+	// TODO(mygo 1.0): .Left(zClipPage.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(zClipPage.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(zClipPage.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(zClipPage.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	page := ui.Box().Style(s.Position(s.Absolute), s.Left(zClipPage.X), s.Top(zClipPage.Y), s.Width(zClipPage.W), s.Height(zClipPage.H), s.Radius(12), s.Overflow(s.Clip), s.Background(zScenePaper))
 	page.Children(func() {
 		// A table taller than the page, its rows crossing the top edge. The
 		// card's own clip stands in for the scroller's clip.
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for y := float32(-60); y < zClipPage.H; y += 32 {
-			ui.Box(c).Absolute().Left(80).Top(y).
-				Width(zClipPage.W - 80).Height(1).Background(ui.RGB(210, 205, 196))
-			ui.Box(c).Absolute().Left(120).Top(y + 8).
-				Width(120).Height(10).Background(ui.RGB(190, 186, 178))
+			// TODO(mygo 1.0): .Width(zClipPage.W - 80) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Position(s.Absolute), s.Left(80), s.Top(y), s.Width(zClipPage.W-80), s.Height(1), s.Background(s.RGB(210, 205, 196)))
+			ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(y+8), s.Width(120), s.Height(10), s.Background(s.RGB(190, 186, 178)))
 		}
 	})
 	if !clipped {
@@ -1047,23 +1056,21 @@ func zClipScene(c *ui.Context, edge edgefade.ScrollEdge, clipped bool) {
 	}
 	// The row handle for the row that has scrolled above the page: its whole
 	// plate is in the strip, and only the page clip can keep it off.
-	zlayers.Build(c, zlayers.BlockDecoration, func() {
-		ui.Box(c).Absolute().Left(220).Top(96).Width(40).Height(20).Radius(10).
-			Background(ui.RGB(54, 118, 232)).
+	zlayers.Build(zlayers.BlockDecoration, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(220), s.Top(96), s.Width(40), s.Height(20), s.Radius(10), s.Background(s.RGB(54, 118, 232))).
 			Draw(func(p *ui.Painter, box ui.Rect) {
-				grip.Grip(p, box, grip.Horizontal, ui.RGB(255, 255, 255))
+				grip.Grip(p, box, grip.Horizontal, s.RGB(255, 255, 255))
 			})
 	})
 	// A handle inside the page, to show the clip does not erase the page.
-	zlayers.Build(c, zlayers.BlockDecoration, func() {
-		ui.Box(c).Absolute().Left(220).Top(160).Width(40).Height(20).Radius(10).
-			Background(ui.RGB(54, 118, 232)).
+	zlayers.Build(zlayers.BlockDecoration, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Left(220), s.Top(160), s.Width(40), s.Height(20), s.Radius(10), s.Background(s.RGB(54, 118, 232))).
 			Draw(func(p *ui.Painter, box ui.Rect) {
-				grip.Grip(p, box, grip.Horizontal, ui.RGB(255, 255, 255))
+				grip.Grip(p, box, grip.Horizontal, s.RGB(255, 255, 255))
 			})
 	})
 	// The block toolbar at the page's top-right, half in the strip.
-	blockactions.Render(c, blockactions.Model{
+	blockactions.Render(blockactions.Model{
 		Bounds: ui.Rect{X: 300, Y: 90, W: 240, H: 34},
 		Actions: []blockactions.Action{{
 			ID: "table-source", Label: "Source", Icon: componenticons.Fine("code-xml"), Run: func() {},
@@ -1071,15 +1078,15 @@ func zClipScene(c *ui.Context, edge edgefade.ScrollEdge, clipped bool) {
 		Visible: true,
 	})
 	// A table's cut edge, from above the page to below it.
-	zlayers.Build(c, zlayers.BlockScrollEdge, func() {
-		edgefade.Show(c, ui.Rect{X: 480, Y: 80, W: 40, H: 300}, edgefade.Fade{
+	zlayers.Build(zlayers.BlockScrollEdge, func() {
+		edgefade.Show(ui.Rect{X: 480, Y: 80, W: 40, H: 300}, edgefade.Fade{
 			Edges: edgefade.Edges{Right: true},
 			Reach: 40,
-			Tint:  ui.RGBA(192, 66, 48, 0.85),
+			Tint:  s.RGBA(192, 66, 48, 0.85),
 		})
 	})
 	if clipped {
-		zlayers.Build(c, zlayers.PageScrollEdge, func() { edge.PaintBand(c, zClipPage) })
+		zlayers.Build(zlayers.PageScrollEdge, func() { edge.PaintBand(zClipPage) })
 	}
 }
 
@@ -1089,8 +1096,8 @@ func zClipImage(t *testing.T, a *App, clipped bool) *image.RGBA {
 	if !ok {
 		t.Fatal("the page edge is off")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		zClipScene(c, edge, clipped)
+	tt := ui.NewTester(func() {
+		zClipScene(edge, clipped)
 	}, 600, 400)
 	tt.SetScale(2)
 	tt.Frame()

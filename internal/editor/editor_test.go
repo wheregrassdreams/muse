@@ -3,6 +3,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
@@ -375,8 +376,8 @@ func TestEnterIsOneLineEverywhere(t *testing.T) {
 type editorPerfWindow struct{ w, h int }
 
 func editorPerfTester(e *Editor, win editorPerfWindow) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+	return ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View().Style(style.Grow(1)) })
 	}, win.w, win.h)
 }
 

@@ -84,8 +84,8 @@ func TestEscapeDismissesThePopup(t *testing.T) {
 	host.Bind(controls)
 	// The surface is content of a modal overlay in the app; the tester shows
 	// that layer explicitly so the overlay's Escape is the surface's.
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Overlay(c, func() { host.Render(c) })
+	tester := ui.NewTester(func() {
+		ui.Overlay(func() { host.Render() })
 	}, 800, 600)
 	tester.Frame()
 	if controls.closes != 0 {

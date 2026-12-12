@@ -70,8 +70,8 @@ func TestHostRenderReturnsTypedExecuteAndDismissActions(t *testing.T) {
 		{ID: "document.save", Name: "Save"},
 	})
 	var outcomes []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		host.Render(c, func(outcome Action) { outcomes = append(outcomes, outcome) })
+	tester := ui.NewTester(func() {
+		host.Render(func(outcome Action) { outcomes = append(outcomes, outcome) })
 	}, 800, 600)
 	tester.Frame()
 	tester.Type("save")

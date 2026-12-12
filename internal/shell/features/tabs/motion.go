@@ -73,7 +73,8 @@ type exit struct {
 }
 
 // window returns the memory of the strip that c draws.
-func (m *Motion) window(c *ui.Context) *windowMotion {
+func (m *Motion) window() *windowMotion {
+	c := ui.Current()
 	if m.windows == nil {
 		m.windows = map[*ui.Context]*windowMotion{}
 	}
@@ -87,8 +88,8 @@ func (m *Motion) window(c *ui.Context) *windowMotion {
 
 // moving reports whether the strip is animating something in the window c
 // draws, so its view asks for the frames that carry it on.
-func (m *Motion) moving(c *ui.Context) bool {
-	w := m.window(c)
+func (m *Motion) moving() bool {
+	w := m.window()
 	return w.revealRunning || len(w.entered) > 0 || len(w.exits) > 0
 }
 
@@ -102,8 +103,9 @@ type acting struct {
 // settle moves the tabs that enter and leave on by this frame. It returns how
 // wide each tab shows now and how visible its content is, and the ghosts of the
 // tabs still shrinking out, in the order they stood.
-func (m *Motion) settle(c *ui.Context, tabs []Tab, widths []float32, dragging bool) ([]acting, []exit) {
-	w := m.window(c)
+func (m *Motion) settle(tabs []Tab, widths []float32, dragging bool) ([]acting, []exit) {
+	c := ui.Current()
+	w := m.window()
 	now := c.Now()
 	shown := make([]acting, len(tabs))
 	for i := range shown {
@@ -112,6 +114,7 @@ func (m *Motion) settle(c *ui.Context, tabs []Tab, widths []float32, dragging bo
 	// A strip nobody can see adopts what it finds: a restored session shows
 	// its six tabs at once, nothing grows in behind a hidden window, and a
 	// desktop asking for less motion gets its tabs without the growth.
+	// TODO(mygo 1.0): c.WindowHidden() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if !w.drawn || c.WindowHidden() || c.Preferences().ReduceMotion {
 		w.adopt(tabs, widths)
 		return shown, nil
@@ -258,12 +261,13 @@ func (w *windowMotion) advanceExits(now time.Time) []exit {
 // reveal scrolls the strip to the tab, or the Home pill, that became active
 // this frame. A tab that already shows whole is left where it is: the strip
 // only moves for one that would otherwise be cut.
-func (m *Motion) reveal(c *ui.Context, model ViewModel, widths []float32, homeRoom float32) {
+func (m *Motion) reveal(model ViewModel, widths []float32, homeRoom float32) {
+	c := ui.Current()
 	scroll := model.Scroll
 	if scroll == nil {
 		return
 	}
-	w := m.window(c)
+	w := m.window()
 	active := activeKey(model, homeRoom)
 	if !w.revealed {
 		// The strip's first frame has no laid-out viewport to judge yet: wait
@@ -271,15 +275,16 @@ func (m *Motion) reveal(c *ui.Context, model ViewModel, widths []float32, homeRo
 		// in view at once. Startup is a restore, not an activation, so the
 		// strip does not scroll into place in front of the user.
 		w.active = active
-		if scroll.Bounds(c).H <= 0 {
+		if scroll.Bounds().H <= 0 {
 			return
 		}
 		w.revealed = true
-		if target, ok := revealTarget(c, model, widths, homeRoom, active); ok {
+		if target, ok := revealTarget(model, widths, homeRoom, active); ok {
 			scroll.X = target
 		}
 		return
 	}
+	// TODO(mygo 1.0): c.WindowHidden() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	hidden := c.WindowHidden()
 	if hidden {
 		// Nobody can see the strip: adopt the activation instead of
@@ -290,7 +295,7 @@ func (m *Motion) reveal(c *ui.Context, model ViewModel, widths []float32, homeRo
 	}
 	if active != w.active {
 		w.active = active
-		if target, ok := revealTarget(c, model, widths, homeRoom, active); ok {
+		if target, ok := revealTarget(model, widths, homeRoom, active); ok {
 			switch {
 			case c.Preferences().ReduceMotion:
 				w.revealRunning = false
@@ -316,7 +321,7 @@ func (m *Motion) reveal(c *ui.Context, model ViewModel, widths []float32, homeRo
 	// offset that shows it now. Only the target moves — the spring keeps the
 	// speed it had, so an activation during a reveal redirects the strip
 	// instead of stopping it at a new leg's start.
-	if target, ok := revealTarget(c, model, widths, homeRoom, active); ok {
+	if target, ok := revealTarget(model, widths, homeRoom, active); ok {
 		w.reveal.Target = target
 	}
 	w.reveal.Advance(c.Now())
@@ -328,11 +333,11 @@ func (m *Motion) reveal(c *ui.Context, model ViewModel, widths []float32, homeRo
 
 // stop ends the reveal spring the window c draws. The user scrolling the strip
 // takes over from it, as a wheel's own glide gives way to the hand.
-func (m *Motion) stop(c *ui.Context) {
+func (m *Motion) stop() {
 	if m == nil {
 		return
 	}
-	w := m.window(c)
+	w := m.window()
 	w.revealRunning = false
 	// The hand takes over: the spring may not push the strip again from the
 	// speed it had when the wheel arrived.
@@ -369,12 +374,12 @@ func contentLead(m ViewModel) float32 {
 // revealTarget is the scroll offset that shows the active tab whole, with a
 // margin at the strip's edge, and whether there is anything to scroll: a strip
 // that does not overflow keeps its place.
-func revealTarget(c *ui.Context, model ViewModel, widths []float32, homeRoom float32, active string) (float32, bool) {
+func revealTarget(model ViewModel, widths []float32, homeRoom float32, active string) (float32, bool) {
 	scroll := model.Scroll
 	if scroll == nil || scroll.MaxX <= 0 || active == "" {
 		return 0, false
 	}
-	room := scroll.Bounds(c)
+	room := scroll.Bounds()
 	if room.W <= 0 {
 		return 0, false
 	}

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/testutil/scrollcheck"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -17,6 +18,7 @@ func TestCardBarOnlyWhileScrolling(t *testing.T) {
 	const w, h = 320, 500
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	var indicator scrollbar.Indicator
 	model := ViewModel{
@@ -25,8 +27,8 @@ func TestCardBarOnlyWhileScrolling(t *testing.T) {
 		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state, Indicator: &indicator},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 	}, w, h)
 	tt.Advance(40 * time.Millisecond)
 	tt.Frame()

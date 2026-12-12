@@ -3,6 +3,7 @@
 package documentdialogs
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/document"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -23,6 +24,7 @@ const (
 	modalMigration
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type state struct {
 	modal       modalKind
 	drafts      []document.Draft
@@ -91,12 +93,15 @@ const (
 // format. File dialogs, conversion and writing remain with the caller.
 func AddExportMenu(menu *ui.Menu, dispatch func(ExportFormat)) {
 	menu.Submenu(i18n.DocumentExport(), func(export *ui.Menu) {
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if export.Item(i18n.DocumentExportMarkdown()).Chosen() && dispatch != nil {
 			dispatch(ExportMarkdown)
 		}
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if export.Item(i18n.DocumentExportHTML()).Chosen() && dispatch != nil {
 			dispatch(ExportHTML)
 		}
+		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 		if export.Item(i18n.DocumentExportPDF()).Chosen() && dispatch != nil {
 			dispatch(ExportPDF)
 		}
@@ -195,7 +200,7 @@ func (h *Handle) Close() {
 	s.historyPath = ""
 }
 
-func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
+func Render(handle *Handle, dispatch func(Action)) {
 	state := handle.ensureState()
 	if state == nil {
 		return
@@ -204,11 +209,11 @@ func Render(c *ui.Context, handle *Handle, dispatch func(Action)) {
 	// exported entry point because the application supplies its model.
 	switch state.modal {
 	case modalConflict:
-		renderConflict(c, state, dispatch)
+		renderConflict(state, dispatch)
 	case modalRecovery:
-		renderRecovery(c, state, dispatch)
+		renderRecovery(state, dispatch)
 	case modalHistory:
-		renderHistory(c, state, dispatch)
+		renderHistory(state, dispatch)
 	}
 }
 
@@ -228,36 +233,38 @@ type MigrationModel struct {
 	Summary                               string
 }
 
-func RenderCoreMigration(c *ui.Context, handle *Handle, model MigrationModel, dispatch func(Action)) {
+func RenderCoreMigration(handle *Handle, model MigrationModel, dispatch func(Action)) {
 	state := handle.ensureState()
 	if state == nil || state.modal != modalMigration {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(560).MaxHeight(640).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, i18n.CoreMigrationPreview()).FontWeight(700)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(style.Width(560), style.MaxHeight(640), style.Padding(20), style.Gap(12), style.Background(style.Palette.Background), style.Radius(12)).Children(func() {
+			ui.Text(i18n.CoreMigrationPreview()).Style(style.FontWeight(700))
 			switch {
 			case model.Loading:
-				ui.Text(c, i18n.CoreMigrationIndexing()).Wrap()
+				ui.Text(i18n.CoreMigrationIndexing())
 			case model.Running:
-				ui.Text(c, i18n.CoreMigrationApplying()).Wrap()
+				ui.Text(i18n.CoreMigrationApplying())
 			case !model.HasPlan:
-				ui.Text(c, i18n.CoreMigrationNoPreview()).Wrap()
+				ui.Text(i18n.CoreMigrationNoPreview())
 			default:
-				ui.Text(c, model.Summary).Wrap()
+				ui.Text(model.Summary)
 			}
-			ui.Row(c).Gap(8).Children(func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
 				if !model.Loading && !model.Running && model.HasPlan && model.HasChanges {
-					if ui.Button(c, i18n.CoreMigrationApply()).Clicked() {
+					ui.Button(i18n.CoreMigrationApply()).OnClick(func() {
 						dispatch(Action{Kind: ApplyCoreMigration})
-					}
+					})
 				} else if !model.Loading && !model.Running && !model.HasChanges {
-					ui.Text(c, i18n.CoreMigrationNoChanges()).TextColor(c.Theme().TextMuted)
+					ui.Text(i18n.CoreMigrationNoChanges()).Style(style.TextColor(style.Palette.TextMuted))
 				}
-				if ui.Button(c, i18n.CommonClose()).Clicked() {
+				ui.Button(i18n.CommonClose()).OnClick(func() {
 					dispatch(Action{Kind: CloseCoreMigration})
-				}
+				})
 			})
 		})
 	})
@@ -266,24 +273,26 @@ func RenderCoreMigration(c *ui.Context, handle *Handle, model MigrationModel, di
 	}
 }
 
-func renderConflict(c *ui.Context, state *state, dispatch func(Action)) {
+func renderConflict(state *state, dispatch func(Action)) {
 	if state.modal != modalConflict {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(440).Padding(20).Gap(12).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, i18n.DocumentExternalChanged()).FontWeight(700)
-			ui.Text(c, i18n.DocumentExternalChangedDetail()).Wrap()
-			if ui.Button(c, i18n.CommonTryMerge()).Clicked() {
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(style.Width(440), style.Padding(20), style.Gap(12), style.Background(style.Palette.Background), style.Radius(12)).Children(func() {
+			ui.Text(i18n.DocumentExternalChanged()).Style(style.FontWeight(700))
+			ui.Text(i18n.DocumentExternalChangedDetail())
+			ui.Button(i18n.CommonTryMerge()).OnClick(func() {
 				dispatch(Action{Kind: TryMerge})
-			}
-			if ui.Button(c, i18n.CommonKeepCopy()).Clicked() {
+			})
+			ui.Button(i18n.CommonKeepCopy()).OnClick(func() {
 				dispatch(Action{Kind: KeepCopy})
-			}
-			if ui.Button(c, i18n.CommonReloadDisk()).Clicked() {
+			})
+			ui.Button(i18n.CommonReloadDisk()).OnClick(func() {
 				dispatch(Action{Kind: ReloadDisk})
-			}
+			})
 		})
 	})
 	if !open {
@@ -291,31 +300,35 @@ func renderConflict(c *ui.Context, state *state, dispatch func(Action)) {
 	}
 }
 
-func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
+func renderRecovery(state *state, dispatch func(Action)) {
 	if state.modal != modalRecovery {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, i18n.DocumentRecoveryTitle()).FontWeight(700)
-			ui.Text(c, i18n.DocumentRecoveryDetail()).Wrap()
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(style.Width(540), style.MaxHeight(600), style.Padding(20), style.Gap(10), style.Background(style.Palette.Background), style.Radius(12)).Children(func() {
+			ui.Text(i18n.DocumentRecoveryTitle()).Style(style.FontWeight(700))
+			ui.Text(i18n.DocumentRecoveryDetail())
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(state.drafts) == 0 {
-				ui.Text(c, i18n.DocumentRecoveryEmpty())
+				ui.Text(i18n.DocumentRecoveryEmpty())
 			}
-			scrollui.MutedScroll(c, &state.recoveryScroll, &state.recoveryIndicator).Height(300).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
+			scrollui.MutedScroll(&state.recoveryScroll, &state.recoveryIndicator).Height(300).FillWidth().Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, draft := range state.drafts {
 						key := draft.Key
-						if ui.Button(c, key).Clicked() {
+						ui.Button(key).OnClick(func() {
 							dispatch(Action{Kind: RestoreDraft, Key: key})
-						}
+						})
 					}
 				})
 			})
-			if ui.Button(c, i18n.CommonClose()).Clicked() {
+			ui.Button(i18n.CommonClose()).OnClick(func() {
 				dispatch(Action{Kind: CloseRecovery})
-			}
+			})
 		})
 	})
 	if !open {
@@ -323,32 +336,36 @@ func renderRecovery(c *ui.Context, state *state, dispatch func(Action)) {
 	}
 }
 
-func renderHistory(c *ui.Context, state *state, dispatch func(Action)) {
+func renderHistory(state *state, dispatch func(Action)) {
 	if state.modal != modalHistory {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(540).MaxHeight(600).Padding(20).Gap(10).Background(c.Theme().Background).Radius(12).Children(func() {
-			ui.Text(c, i18n.DocumentHistoryTitle()).FontWeight(700)
-			ui.Text(c, i18n.DocumentHistoryDetail()).Wrap()
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(style.Width(540), style.MaxHeight(600), style.Padding(20), style.Gap(10), style.Background(style.Palette.Background), style.Radius(12)).Children(func() {
+			ui.Text(i18n.DocumentHistoryTitle()).Style(style.FontWeight(700))
+			ui.Text(i18n.DocumentHistoryDetail())
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(state.history) == 0 {
-				ui.Text(c, i18n.DocumentHistoryEmpty())
+				ui.Text(i18n.DocumentHistoryEmpty())
 			}
-			scrollui.MutedScroll(c, &state.historyScroll, &state.historyIndicator).Height(300).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
+			scrollui.MutedScroll(&state.historyScroll, &state.historyIndicator).Height(300).FillWidth().Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, entry := range state.history {
 						id := entry.ID
 						label := i18n.DocumentHistoryVersionLabel(entry.CreatedAt.Local(), shortRevision(string(entry.Revision)))
-						if ui.Button(c, label).Clicked() {
+						ui.Button(label).OnClick(func() {
 							dispatch(Action{Kind: RestoreHistory, ID: id})
-						}
+						})
 					}
 				})
 			})
-			if ui.Button(c, i18n.CommonClose()).Clicked() {
+			ui.Button(i18n.CommonClose()).OnClick(func() {
 				dispatch(Action{Kind: CloseHistory})
-			}
+			})
 		})
 	})
 	if !open {

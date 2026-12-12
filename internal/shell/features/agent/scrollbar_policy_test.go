@@ -20,8 +20,8 @@ func TestAgentBarOnlyWhileScrolling(t *testing.T) {
 	}
 	handle := NewHandle()
 	view := View{Messages: messages}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Render(c, handle, view, nil)
+	tt := ui.NewTester(func() {
+		Render(handle, view, nil)
 	}, w, h)
 
 	strip := image.Rect(w-12, 20, w-1, h/4)

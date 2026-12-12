@@ -6,6 +6,7 @@ package outline
 import (
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -187,6 +188,7 @@ func (t *tickMotion) advance(style tickStyle, now time.Time, still bool) bool {
 	return !t.length.Landed() || !t.height.Landed() || !t.ink.Landed()
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type state struct {
 	activeRow int
 	scroll    ui.ScrollState
@@ -230,33 +232,34 @@ func (h *Handle) SyncActiveHeading(headings []Heading, caret int) {
 // Render draws the supplied immutable heading projection and owns the local
 // selection and scrolling state. Selecting a heading returns its source offset
 // to the application through the typed action callback.
-func (h *Handle) Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func (h *Handle) Render(model ViewModel, dispatch func(Action)) {
 	if h == nil {
 		return
 	}
-	render(c, &h.state, model, dispatch)
+	render(&h.state, model, dispatch)
 }
 
 // RenderSnapshot synchronizes the outline's active row with the editor caret,
 // then renders the supplied immutable snapshot. The caller routes the typed
 // selection action back to the editor navigation API.
-func (h *Handle) RenderSnapshot(c *ui.Context, snapshot OutlineSnapshot, dispatch func(Action)) {
+func (h *Handle) RenderSnapshot(snapshot OutlineSnapshot, dispatch func(Action)) {
 	if h == nil {
 		return
 	}
 	h.SyncActiveHeading(snapshot.Headings, snapshot.Caret)
-	h.Render(c, ViewModel{Headings: snapshot.Headings}, dispatch)
+	h.Render(ViewModel{Headings: snapshot.Headings}, dispatch)
 }
 
-func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
+func render(s *state, model ViewModel, dispatch func(Action)) {
+	c := ui.Current()
 	if s == nil {
 		fallback := state{activeRow: -1}
 		s = &fallback
 	}
-	t := c.Theme()
+
 	if len(model.Headings) == 0 {
-		ui.Column(c).Fill().Center().Padding(20).Children(func() {
-			ui.Text(c, i18n.DocumentNoHeading()).FontSize(12).TextColor(t.TextMuted)
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Padding(20)).Children(func() {
+			ui.Text(i18n.DocumentNoHeading()).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted))
 		})
 		return
 	}
@@ -267,19 +270,20 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 
 	showScrollbar := s.indicator.Visible(now, s.scroll.X, s.scroll.Y)
 	if showScrollbar {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(s.indicator.Remaining(now))
 	}
 	moving := false
-	list := ui.List(c, nil, len(model.Headings), func(i int) {
+	list := ui.List(nil, len(model.Headings), func(i int) {
 		heading := model.Headings[i]
 		isSelected := i == s.activeRow
 		depth := float32(max(heading.Level-1, 0))
 		// The row is still the click target, not the 14 × 2.5 DIP tick: the
 		// mark is small, but the hand gets the whole readable row, as before.
-		row := ui.Row(c).Height(RowHeight).
-			Padding(0, 8, 0, TickInset+TickLength+TickGap+depth*TickDepthStep).
-			AlignItems(ui.Center).Label(heading.Text).Tooltip(heading.Text).
-			Cursor(ui.CursorPointer)
+		// TODO(mygo 1.0): .Padding(TickInset + TickLength + TickGap + depth*TickDepthStep) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		row := ui.Row().Style(mygostyle.Height(RowHeight), mygostyle.Padding(0, 8, 0, TickInset+TickLength+TickGap+depth*TickDepthStep), mygostyle.Align(mygostyle.Center), mygostyle.Cursor(mygostyle.CursorPointer)).Label(heading.Text).Tooltip(heading.Text)
+
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		hovered := row.Hovered()
 		if s.ticks[i].advance(tickStyleFor(isSelected, hovered), now, still) {
 			moving = true
@@ -287,17 +291,25 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 		row.Draw(func(p *ui.Painter, r ui.Rect) {
 			tick := &s.ticks[i]
 			mark := tickRect(r, heading.Level, tick.length.Value, tick.height.Value)
-			p.Fill(mark, t.Text.Alpha(tick.ink.Value), tick.height.Value/2)
+			p.Fill(mark, mygostyle.Palette.Text.Alpha(tick.ink.Value), tick.height.Value/2)
 		})
 		row.Children(func() {
-			label := ui.Text(c, heading.Text).SingleLine().Ellipsis("…")
+			label := ui.Text(heading.Text).Style(mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
 			switch {
 			case heading.Level == 1:
-				label.FontSize(12.5).FontWeight(600).TextColor(t.Text)
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
+				label.FontSize(12.5).FontWeight(600).TextColor(mygostyle.Palette.Text)
 			case heading.Level == 2:
-				label.FontSize(12).FontWeight(500).TextColor(t.Text)
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
+				label.FontSize(12).FontWeight(500).TextColor(mygostyle.Palette.Text)
 			default:
-				label.FontSize(11.5).TextColor(t.TextMuted)
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .FontSize is an attribute now: put s.FontSize(…) in the element's Style, given a signal or a function of the state
+				label.FontSize(11.5).TextColor(mygostyle.Palette.TextMuted)
 			}
 		})
 		row.OnClick(func() {
@@ -306,12 +318,12 @@ func render(c *ui.Context, s *state, model ViewModel, dispatch func(Action)) {
 				dispatch(Action{Kind: SelectHeading, Offset: heading.Offset})
 			}
 		})
-	}).Grow(1).Padding(0, 8).Gap(0).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
+	}).Style(mygostyle.Grow(1), mygostyle.Padding(0, 8), mygostyle.Gap(0)).TrackScroll(&s.scroll).Scrollbars(showScrollbar)
 	// The outline sits in the sidebar panel, which is the window material when
 	// the shell is translucent: the rows dissolve rather than take a tint.
-	list = edgefade.AttachEdge(c, list, &s.scroll, edgefade.ScrollEdge{
+	list = edgefade.AttachEdge(list, &s.scroll, edgefade.ScrollEdge{
 		Treatment: edgefade.Dissolve,
 		Reach:     edgefade.SmallReach,
 	})
-	motion.Frame(c, moving)
+	motion.Frame(moving)
 }

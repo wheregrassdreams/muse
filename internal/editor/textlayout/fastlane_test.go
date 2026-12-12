@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -65,9 +66,9 @@ func TestFastLaneMatchesSmartPath(t *testing.T) {
 	// Styled runs must keep their glyph geometry too.
 	styled := []ui.Span{
 		{Text: "A paragraph with "},
-		{Text: "bold words", Weight: 700},
+		{Text: "bold words", Style: s.FontWeight(700)},
 		{Text: " and a "},
-		{Text: "link inside it", Underline: true, Color: ui.Hex("#526b82")},
+		{Text: "link inside it", Style: s.Of(s.Underline(true), s.TextColor(s.Hex("#526b82")))},
 		{Text: ", then ordinary prose that wraps around the column so the line break matters."},
 	}
 	for _, width := range []float32{320, 620, 820} {

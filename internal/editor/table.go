@@ -364,6 +364,7 @@ func (h editorTableUIHost) MenuInput(lineStart int, button, viewport ui.Rect, ev
 	if t == nil {
 		return false
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if event.Kind == ui.InputScroll {
 		return e.scrollTableOverlay(t, event)
 	}

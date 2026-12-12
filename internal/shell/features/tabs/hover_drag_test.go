@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -12,11 +13,13 @@ import (
 // dragTester draws a note above the strip, as the tree shows one, so a drag can
 // cross the pills without coming from them.
 func dragTester(model ViewModel, width, height int) *ui.Tester {
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Children(func() {
-			note := ui.Box(c).Width(90).Height(22).Label("note")
+	return ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
+			note := ui.Box().Style(s.Width(90), s.Height(22)).Label("note")
 			dnd.Carries(note, dnd.Item{Kind: dnd.Note, ID: "notes/a.md", Label: "a"}, "tree")
-			Render(c, model, func(Action) {})
+			Render(model, func(Action) {})
 		})
 	}, width, height, ui.TesterOptions{})
 }
@@ -130,7 +133,7 @@ func dragOver(tester *ui.Tester, fromX, fromY, toX, toY float32) {
 }
 
 // rgba is a color as the window paints it.
-func rgba(c ui.Color) color.RGBA {
+func rgba(c s.Color) color.RGBA {
 	return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A}
 }
 

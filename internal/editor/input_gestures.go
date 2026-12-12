@@ -176,6 +176,8 @@ type blockInput struct {
 	points  []int
 	started bool
 }
+
+// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 type blockVisualRow struct {
 	leaf    *leaf
 	view    *leafView

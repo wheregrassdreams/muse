@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
@@ -414,9 +415,9 @@ func TestTypingFrameBudget(t *testing.T) {
 	}
 	src := benchmarkSource(1 << 20)
 	e := New(src, Options{FontSize: 16, TopInset: 44})
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			e.View(c).Grow(1)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			e.View().Style(style.Grow(1))
 		})
 	}, 1000, 700)
 	tt.Frame()
@@ -1119,8 +1120,9 @@ func TestInlineCodeSelectionCoversPillAndPadding(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1000, 700)
 			h.frame()
 			h.focus()
@@ -1192,7 +1194,7 @@ func TestInlineCodeSelectionCoversPillAndPadding(t *testing.T) {
 	}
 }
 
-func sameRGB(got color.RGBA, want ui.Color) bool {
+func sameRGB(got color.RGBA, want style.Color) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
 }
 
@@ -1948,8 +1950,9 @@ func TestDrawPreviewPaintsThePagesOwnFrame(t *testing.T) {
 	e := New(src, Options{FontSize: 16, MaxWidth: 600, PadX: 20})
 	cv := ui.NewCanvas(300, 240)
 	blank := color.RGBA{250, 250, 250, 255}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(blank.R, blank.G, blank.B)).Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(style.RGB(blank.R, blank.G, blank.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(blank.R, blank.G, blank.B))).Draw(func(p *ui.Painter, r ui.Rect) {
 			if !e.DrawPreview(p, p.Theme(), 0, 600, cv) {
 				t.Error("DrawPreview drew nothing")
 			}

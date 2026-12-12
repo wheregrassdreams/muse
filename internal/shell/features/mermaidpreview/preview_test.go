@@ -43,8 +43,8 @@ func renderMermaid(t *testing.T) (*ui.Tester, *Content, *fakeControls) {
 	content := testContent(t)
 	controls := &fakeControls{}
 	content.Bind(controls)
-	tt := ui.NewTester(func(c *ui.Context) {
-		content.Render(c)
+	tt := ui.NewTester(func() {
+		content.Render()
 	}, mermaidWindowW, mermaidWindowH)
 	tt.SetDark(false)
 	tt.SetScale(1)
@@ -242,7 +242,8 @@ func TestMermaidZoomAnchorsFollowTheAction(t *testing.T) {
 	content := testContent(t)
 	frame := content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	anchorX, anchorY := frame.ContentPoint(300, 200)
-	content.apply(nil, viewer.Action{
+	// TODO(mygo 1.0): apply reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	content.apply(viewer.Action{
 		Kind: viewer.ZoomBy, Scale: 2, PointerX: 300, PointerY: 200, AtPointer: true,
 	}, mermaidWindowW, mermaidWindowH)
 	if !nearly(content.view.Zoom, 2) {
@@ -258,7 +259,8 @@ func TestMermaidZoomAnchorsFollowTheAction(t *testing.T) {
 	centreX := frame.Canvas.X + frame.Canvas.W/2
 	centreY := frame.Canvas.Y + frame.Canvas.H/2
 	anchorX, anchorY = frame.ContentPoint(centreX, centreY)
-	content.apply(nil, viewer.Action{Kind: viewer.ZoomBy, Scale: 2}, mermaidWindowW, mermaidWindowH)
+	// TODO(mygo 1.0): apply reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	content.apply(viewer.Action{Kind: viewer.ZoomBy, Scale: 2}, mermaidWindowW, mermaidWindowH)
 	after = content.previewModel(mermaidWindowW, mermaidWindowH).Frame(mermaidWindowW, mermaidWindowH)
 	if x, y := after.ContentPoint(centreX, centreY); !nearly(x, anchorX) || !nearly(y, anchorY) {
 		t.Fatalf("the toolbar zoom moved the centre point from (%v,%v) to (%v,%v)", anchorX, anchorY, x, y)
@@ -439,9 +441,11 @@ func (a *bitmapAdapter) last() viewer.Action {
 func renderBitmap(t *testing.T) (*ui.Tester, *bitmapAdapter) {
 	t.Helper()
 	adapter := newBitmapAdapter()
-	tt := ui.NewTester(func(c *ui.Context) {
-		viewer.Render(c, adapter.vm, func(action viewer.Action) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		viewer.Render(adapter.vm, func(action viewer.Action) {
 			adapter.apply(action)
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 		})
 	}, mermaidWindowW, mermaidWindowH)

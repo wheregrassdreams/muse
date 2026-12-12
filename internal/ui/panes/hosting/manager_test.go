@@ -14,7 +14,7 @@ type testContent struct {
 	controls Controls
 }
 
-func (c *testContent) Render(*ui.Context)     { c.rendered++ }
+func (c *testContent) Render()                { c.rendered++ }
 func (c *testContent) Close()                 { c.closed++ }
 func (c *testContent) Bind(controls Controls) { c.controls = controls }
 func (c *testContent) Focused()               { c.focused++ }
@@ -181,7 +181,7 @@ func TestRenderPaneDisplaysOnlyItsActiveContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tester := ui.NewTester(func(c *ui.Context) { manager.RenderPane(c, "main", "left") }, 400, 300)
+	tester := ui.NewTester(func() { manager.RenderPane("main", "left") }, 400, 300)
 	tester.Frame()
 	if first.rendered != 0 || second.rendered == 0 || otherPane.rendered != 0 {
 		t.Fatalf("initial pane render counts first=%d second=%d other=%d", first.rendered, second.rendered, otherPane.rendered)
@@ -208,8 +208,8 @@ func TestPlacementRenderingAndControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		manager.Render(c, "main", Overlay)
+	tester := ui.NewTester(func() {
+		manager.Render("main", Overlay)
 	}, 400, 300)
 	tester.Frame()
 	if first.rendered == 0 || second.rendered != 0 {
@@ -239,7 +239,7 @@ type reentrantContent struct {
 	onRender func()
 }
 
-func (c *reentrantContent) Render(*ui.Context) {
+func (c *reentrantContent) Render() {
 	c.rendered++
 	if c.onRender != nil {
 		fn := c.onRender
@@ -261,7 +261,7 @@ func TestRenderMayCloseSelfWithoutClosingDuringTraversal(t *testing.T) {
 			t.Fatal("Close ran inside Render")
 		}
 	}
-	tester := ui.NewTester(func(c *ui.Context) { manager.Render(c, "main", Overlay) }, 400, 300)
+	tester := ui.NewTester(func() { manager.Render("main", Overlay) }, 400, 300)
 	tester.Frame()
 	if content.rendered != 1 || content.closed != 1 || manager.Contains(handle) {
 		t.Fatalf("render=%d close=%d contains=%v", content.rendered, content.closed, manager.Contains(handle))
@@ -290,7 +290,7 @@ func TestRenderMayOpenModalWithoutChangingCurrentSnapshot(t *testing.T) {
 			t.Fatalf("open modal during Render: %v", openErr)
 		}
 	}
-	tester := ui.NewTester(func(c *ui.Context) { manager.Render(c, "main", Overlay) }, 400, 300)
+	tester := ui.NewTester(func() { manager.Render("main", Overlay) }, 400, 300)
 	tester.Frame()
 	if first.rendered == 0 || first.rendered != second.rendered {
 		t.Fatalf("current snapshot changed: first=%d second=%d", first.rendered, second.rendered)
@@ -318,11 +318,11 @@ func TestRenderMayChangePlacementWithoutRenderingTwice(t *testing.T) {
 		}
 	}
 	frame := 0
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		if frame == 0 {
-			manager.Render(c, "main", Overlay)
+			manager.Render("main", Overlay)
 		} else {
-			manager.Render(c, "main", PaneContent)
+			manager.Render("main", PaneContent)
 		}
 	}, 400, 300)
 	tester.Frame()

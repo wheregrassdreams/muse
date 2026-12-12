@@ -96,7 +96,7 @@ func (e *Editor) DrawPreview(p *ui.Painter, theme *ui.Theme, scroll float32, wid
 	viewport := ui.Rect{W: pageW, H: pageH}
 	frame, resources := e.buildPageFrame(p, r, scroll, scroll+pageH, viewport, true)
 	canvas.Draw(p, func(cp *ui.Painter) {
-		cp.Transform(ui.Scaling(scale, scale), 0, 0, func() {
+		cp.Transform(ui.Scaling(scale, scale).Around(0, 0), func() {
 			render.Paint(cp, frame, resources)
 		})
 	})

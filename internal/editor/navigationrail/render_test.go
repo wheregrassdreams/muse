@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -68,10 +69,11 @@ func renderRailAppearance(t *testing.T, dir, name string, dark bool) {
 	var pitch float32
 	ys := Positions(nil, len(railHeadings), strip.H, &pitch)
 
-	tt := ui.NewTesterWith(func(c *ui.Context) {
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
 		c.SetTheme(base)
-		ui.Column(c).Fill().Background(page).Children(func() {
-			handle.Draw(c, bounds, frame, Panel{}, nil, nil)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(page)).Children(func() {
+			handle.Draw(bounds, frame, Panel{}, nil, nil)
 		})
 	}, renderWidth, renderHeight, ui.TesterOptions{})
 	tt.SetScale(renderScale)
@@ -161,7 +163,7 @@ func assertRailRhythm(t *testing.T, appearance string, img image.Image, strip ui
 // assertRailInk samples the solid middle of each tooth, clear of the rounded
 // ends, and checks the active tooth is brighter than its neighbours while the
 // inactive field remains a whisper.
-func assertRailInk(t *testing.T, appearance string, page ui.Color, img image.Image, strip ui.Rect, ys []float32, states [3]string) {
+func assertRailInk(t *testing.T, appearance string, page s.Color, img image.Image, strip ui.Rect, ys []float32, states [3]string) {
 	t.Helper()
 	var got [3]float64
 	for i := range states {
@@ -213,7 +215,7 @@ func assertRailWidths(t *testing.T, appearance string, img image.Image, strip ui
 
 // assertNeighboursHold proves the hover is local: every other tooth keeps
 // the same rendered ink and length.
-func assertNeighboursHold(t *testing.T, appearance string, page ui.Color, before, after image.Image, strip ui.Rect, ys []float32, hovered int) {
+func assertNeighboursHold(t *testing.T, appearance string, page s.Color, before, after image.Image, strip ui.Rect, ys []float32, hovered int) {
 	t.Helper()
 	for i := range railHeadings {
 		if i == hovered {
@@ -243,14 +245,15 @@ func sampleY(strip ui.Rect, ys []float32, i int) int {
 	return int((strip.Y + ys[i]) * renderScale)
 }
 
-func pixelAt(img image.Image, x, y int) ui.Color {
+func pixelAt(img image.Image, x, y int) s.Color {
 	r, g, b, _ := img.At(x, y).RGBA()
-	return ui.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return s.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 }
 
-func pageColor(img image.Image) ui.Color { return pixelAt(img, 4, 4) }
+func pageColor(img image.Image) s.Color { return pixelAt(img, 4, 4) }
 
-func differs(c, bg ui.Color) bool {
+func differs(c, bg s.Color) bool {
 	return absInt(int(c.R)-int(bg.R))+absInt(int(c.G)-int(bg.G))+absInt(int(c.B)-int(bg.B)) > 8
 }
 
@@ -316,13 +319,13 @@ func bandCentres(img image.Image, strip ui.Rect) []int {
 	return centres
 }
 
-func luma(c ui.Color) float64 {
+func luma(c s.Color) float64 {
 	return 0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)
 }
 
 // lumaDelta is how far a pixel is from the page in the direction the ink
 // goes: positive for both light and dark appearance.
-func lumaDelta(c, bg ui.Color) float64 {
+func lumaDelta(c, bg s.Color) float64 {
 	d := luma(c) - luma(bg)
 	if luma(bg) > 128 {
 		return -d

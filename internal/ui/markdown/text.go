@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	mygoeditor "github.com/egoist/mygo/ui/editor"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
@@ -76,12 +77,12 @@ func HeadingLineHeight(level int) float32 {
 	return typography.Style(level, 16).LineHeight
 }
 
-func HeadingTextColor(dark bool) ui.Color {
+func HeadingTextColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).Heading)
 }
 
 // BodyTextColor keeps document prose independent of the surrounding UI theme.
-func BodyTextColor(dark bool) ui.Color {
+func BodyTextColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).Body)
 }
 
@@ -92,84 +93,84 @@ func HeadingTopMargin(level int, body float32) float32 {
 }
 
 // InlineCodeColors pair neutral ink with a quiet, neutral background.
-func InlineCodeColors(dark bool) (background, ink ui.Color) {
-	return InlineCodeColorsFor(ui.Color{}, dark)
+func InlineCodeColors(dark bool) (background, ink style.Color) {
+	return InlineCodeColorsFor(style.Color{}, dark)
 }
 
 // InlineCodeColorsFor keeps code visually separate from accent-colored links.
 // accent is retained for callers that resolve all inline colors together.
-func InlineCodeColorsFor(_ ui.Color, dark bool) (background, ink ui.Color) {
+func InlineCodeColorsFor(_ style.Color, dark bool) (background, ink style.Color) {
 	colors := theme.MarkdownColors(dark)
 	return uiColor(colors.InlineCodeBackground), uiColor(colors.InlineCodeText)
 }
 
 // MarkdownMarkerColor mutes revealed Markdown syntax without making it look
 // disabled. Marker glyphs keep the body font and use a semibold weight.
-func MarkdownMarkerColor(dark bool) ui.Color {
+func MarkdownMarkerColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).Marker)
 }
 
 // InlineLinkColor preserves the default red for callers without a context accent.
-func InlineLinkColor(dark bool) ui.Color { return InlineLinkColorFor(ui.Color{}, dark) }
+func InlineLinkColor(dark bool) style.Color { return InlineLinkColorFor(style.Color{}, dark) }
 
-func InlineLinkColorFor(accent ui.Color, dark bool) ui.Color {
+func InlineLinkColorFor(accent style.Color, dark bool) style.Color {
 	return theme.From(accent, dark).Link
 }
 
 // CodePanelColor is the neutral background of fenced code.
-func CodePanelColor(dark bool) ui.Color {
+func CodePanelColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).CodePanel)
 }
 
 // MarkdownRuleColor separates quotes and table cells without framing the page.
-func MarkdownRuleColor(dark bool) ui.Color {
+func MarkdownRuleColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).Rule)
 }
 
 // TableRuleColor gives an idle table a quieter grid than document separators.
-func TableRuleColor(dark bool) ui.Color {
+func TableRuleColor(dark bool) style.Color {
 	return uiColor(theme.MarkdownColors(dark).TableRule)
 }
 
-func TableControlColors(dark bool) (background, ink ui.Color) {
+func TableControlColors(dark bool) (background, ink style.Color) {
 	colors := theme.MarkdownColors(dark)
 	return uiColor(colors.TableControlBackground), uiColor(colors.TableControlInk)
 }
 
-func uiColor(c color.RGBA) ui.Color { return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255) }
+func uiColor(c color.RGBA) style.Color { return style.RGBA(c.R, c.G, c.B, float32(c.A)/255) }
 
 // codePalette keeps static Markdown code blocks in the app's existing palette.
 // Tokenization itself is shared with MyGo's editor language registry.
 type codePalette struct {
-	keyword  ui.Color
-	str      ui.Color
-	comment  ui.Color
-	number   ui.Color
-	function ui.Color
-	tag      ui.Color
-	attr     ui.Color
+	keyword  style.Color
+	str      style.Color
+	comment  style.Color
+	number   style.Color
+	function style.Color
+	tag      style.Color
+	attr     style.Color
 }
 
 func paletteFor(dark bool) codePalette {
 	if dark {
 		return codePalette{
-			keyword:  ui.Hex("#ff7b72"),
-			str:      ui.Hex("#a5d6ff"),
-			comment:  ui.Hex("#8b949e"),
-			number:   ui.Hex("#79c0ff"),
-			function: ui.Hex("#d2a8ff"),
-			tag:      ui.Hex("#7ee787"),
-			attr:     ui.Hex("#d2a8ff"),
+			keyword:  style.Hex("#ff7b72"),
+			str:      style.Hex("#a5d6ff"),
+			comment:  style.Hex("#8b949e"),
+			number:   style.Hex("#79c0ff"),
+			function: style.Hex("#d2a8ff"),
+			tag:      style.Hex("#7ee787"),
+			attr:     style.Hex("#d2a8ff"),
 		}
 	}
 	return codePalette{
-		keyword:  ui.Hex("#d73a49"),
-		str:      ui.Hex("#032f62"),
-		comment:  ui.Hex("#6a737d"),
-		number:   ui.Hex("#005cc5"),
-		function: ui.Hex("#6f42c1"),
-		tag:      ui.Hex("#22863a"),
-		attr:     ui.Hex("#6f42c1"),
+		keyword:  style.Hex("#d73a49"),
+		str:      style.Hex("#032f62"),
+		comment:  style.Hex("#6a737d"),
+		number:   style.Hex("#005cc5"),
+		function: style.Hex("#6f42c1"),
+		tag:      style.Hex("#22863a"),
+		attr:     style.Hex("#6f42c1"),
 	}
 }
 
@@ -228,7 +229,7 @@ func (h *CodeHighlighter) Line(line string) []ui.Span {
 			continue
 		}
 		text := line[start:end]
-		spans = append(spans, ui.Span{Text: text, Color: h.tokenColor(token.Kind, text)})
+		spans = append(spans, ui.Span{Text: text, Style: style.TextColor(h.tokenColor(token.Kind, text))})
 		start = end
 	}
 	if start < len(line) {
@@ -240,7 +241,7 @@ func (h *CodeHighlighter) Line(line string) []ui.Span {
 	return spans
 }
 
-func (h *CodeHighlighter) tokenColor(kind mygoeditor.TokenKind, text string) ui.Color {
+func (h *CodeHighlighter) tokenColor(kind mygoeditor.TokenKind, text string) style.Color {
 	if h.fallback {
 		switch kind {
 		case mygoeditor.TokenFunction, mygoeditor.TokenNumber, mygoeditor.TokenString,
@@ -252,12 +253,12 @@ func (h *CodeHighlighter) tokenColor(kind mygoeditor.TokenKind, text string) ui.
 				return h.palette.keyword
 			}
 		}
-		return ui.Color{}
+		return style.Color{}
 	}
 	return h.colorForKind(kind)
 }
 
-func (h *CodeHighlighter) colorForKind(kind mygoeditor.TokenKind) ui.Color {
+func (h *CodeHighlighter) colorForKind(kind mygoeditor.TokenKind) style.Color {
 	switch kind {
 	case mygoeditor.TokenKeyword, mygoeditor.TokenConstant:
 		return h.palette.keyword
@@ -274,7 +275,7 @@ func (h *CodeHighlighter) colorForKind(kind mygoeditor.TokenKind) ui.Color {
 	case mygoeditor.TokenAttribute, mygoeditor.TokenProperty:
 		return h.palette.attr
 	default:
-		return ui.Color{}
+		return style.Color{}
 	}
 }
 
@@ -328,9 +329,11 @@ func adaptClassModel(model *diagrams.ClassDiagram) *classGraph {
 func (g *classGraph) width() float32  { return g.model.Width() }
 func (g *classGraph) height() float32 { return g.model.Height() }
 
-func renderClass(c *ui.Context, g *classGraph, _ rstyle) {
+func renderClass(g *classGraph, _ rstyle) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(g.height()).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
+	// TODO(mygo 1.0): .Height(g.height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 
 func (g *classGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
@@ -348,8 +351,9 @@ func (g *classGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 	for _, class := range g.classes {
 		box := class.rect
 		p.Fill(box, t.Surface, 6)
-		p.Stroke(box, t.Border, 6, 1)
-		name := ui.Span{Text: class.name, Size: 12.5, Weight: 650, Color: t.Text}
+		p.Border(box, t.Border, 1, 6)
+		name := ui.Span{Text: class.name, Style: style.Of(style.FontSize(12.5), style.FontWeight(650), style.TextColor(t.Text))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		nw, _ := p.MeasureText(box.W-16, name)
 		p.RichText(box.X+(box.W-nw)/2, box.Y+7, box.W-16, name)
 		if len(class.members) == 0 {
@@ -358,7 +362,7 @@ func (g *classGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Line(box.X, box.Y+30, box.X+box.W, box.Y+30, 1, t.Border)
 		y := box.Y + 35
 		for _, member := range class.members {
-			sp := ui.Span{Text: member, Size: 10.5, Color: t.TextMuted}
+			sp := ui.Span{Text: member, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
 			p.RichText(box.X+9, y, box.W-18, sp)
 			y += 17
 		}
@@ -416,13 +420,14 @@ func drawClassRel(p *ui.Painter, t *ui.Theme, rel classRel) {
 		p.Line(x2, y2, x2+5, y2+8, 1.2, t.TextMuted)
 	}
 	if rel.label != "" {
-		sp := ui.Span{Text: rel.label, Size: 10, Color: t.TextMuted}
+		sp := ui.Span{Text: rel.label, Style: style.Of(style.FontSize(10), style.TextColor(t.TextMuted))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, _ := p.MeasureText(0, sp)
 		p.RichText((x1+x2)/2-tw/2, (y1+y2)/2-12, 0, sp)
 	}
 }
 
-func drawDashedLine(p *ui.Painter, x1, y1, x2, y2 float32, c ui.Color) {
+func drawDashedLine(p *ui.Painter, x1, y1, x2, y2 float32, c style.Color) {
 	dx, dy := x2-x1, y2-y1
 	length := float32(1)
 	if dx != 0 || dy != 0 {
@@ -467,9 +472,10 @@ type inlineLine struct {
 // renderInlineMath lays out paragraphs that contain inline TeX with real
 // typeset images, wrapping at the content width. Plain paragraphs keep using
 // ui.RichText.
-func renderInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weight int, lineHeight float32) {
-	layout := layoutInlineMath(c, spans, s, size, weight, lineHeight)
-	ui.Box(c).FillWidth().Height(layout.height).Draw(func(p *ui.Painter, r ui.Rect) {
+func renderInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeight float32) {
+	layout := layoutInlineMath(spans, s, size, weight, lineHeight)
+	// TODO(mygo 1.0): .Height(layout.height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(layout.height)).Draw(func(p *ui.Painter, r ui.Rect) {
 		y := r.Y
 		for _, line := range layout.lines {
 			x := r.X
@@ -481,6 +487,7 @@ func renderInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weigh
 					h := run.h
 					p.Image(run.bmp, ui.Rect{X: x + run.pad, Y: y + (line.h-h)/2, W: run.w - 2*run.pad, H: h}, ui.Contain)
 				} else {
+					// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 					_, th := p.MeasureText(0, run.span)
 					p.RichText(x, y+(line.h-th)/2, 0, run.span)
 				}
@@ -491,7 +498,8 @@ func renderInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weigh
 	})
 }
 
-func layoutInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weight int, lineHeight float32) *inlineLayout {
+func layoutInlineMath(spans []Span, s rstyle, size float32, weight int, lineHeight float32) *inlineLayout {
+	c := ui.Current()
 	maxW := s.inlineWidth()
 	body := size
 	if body <= 0 {
@@ -539,7 +547,7 @@ func layoutInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weigh
 			}
 			sp.Text = TeXToUnicode(sp.Text)
 		}
-		u := uiSpans(c, []Span{sp}, s)[0]
+		u := uiSpans([]Span{sp}, s)[0]
 		if u.Size == 0 {
 			u.Size = body
 		}
@@ -557,6 +565,7 @@ func layoutInlineMath(c *ui.Context, spans []Span, s rstyle, size float32, weigh
 				continue
 			}
 			u.Text = tok
+			// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 			w, _ := c.MeasureText(0, u)
 			add(inlineRun{span: u, w: w, space: tok == " "})
 		}

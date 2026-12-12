@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -619,8 +620,9 @@ func TestTableChromeHoverAndHandlesKeepNativeSelection(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1000, 600)
 			h.frame()
 			h.focus()
@@ -1082,8 +1084,9 @@ func TestTableEdgesControls(t *testing.T) {
 					e = New(src, Options{FontSize: 16})
 					h.e = e
 					theme := ui.DarkTheme()
-					h.tt = ui.NewTester(func(c *ui.Context) {
-						ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { e.View(c).Grow(1) })
+					h.tt = ui.NewTester(func() {
+						// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { e.View().Style(style.Grow(1)) })
 					}, 1000, 700)
 					h.frame()
 					h.focus()
@@ -1250,18 +1253,19 @@ func TestTableEdgeHoverLeaves(t *testing.T) {
 func TestTableEdgeScrollStaysWithEditor(t *testing.T) {
 	src := "| A | B |\n| --- | --- |\n|  |  |\n\n" + strings.Repeat("paragraph\n\n", 80)
 	e := New(src, Options{FontSize: 16})
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var other ui.ScrollState
 	var viewport ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Width(800).Height(600).Children(func() {
-			ui.Column(c).Width(500).FillHeight().Children(func() {
-				e.View(c).Grow(1)
-				viewport = e.scrollHandle.Bounds(c)
+	tt := ui.NewTester(func() {
+		ui.Row().Style(style.Width(800), style.Height(600)).Children(func() {
+			ui.Column().Style(style.Width(500), style.Height(style.Fill)).Children(func() {
+				e.View().Style(style.Grow(1))
+				viewport = e.scrollHandle.Bounds()
 			})
-			ui.Column(c).Width(300).FillHeight().Children(func() {
-				ui.Scroll(c).Fill().TrackScroll(&other).Children(func() {
+			ui.Column().Style(style.Width(300), style.Height(style.Fill)).Children(func() {
+				ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(&other).Children(func() {
 					for range 80 {
-						ui.Text(c, "other panel content").Height(24)
+						ui.Text("other panel content").Style(style.Height(24))
 					}
 				})
 			})
@@ -1392,8 +1396,8 @@ func TestTextVisualHFromBodyLicenseAcrossWrappedTableTracksSelectionState(t *tes
 	src := "Before paragraph.\n\n| Local file | Source page | Creator / source | License |\n| --- | --- | --- | --- |\n| `Attachments/landscape.webp` | [File:Webp (1).webp](https://commons.wikimedia.org/wiki/File:Webp_(1).webp) | Churchill Machine Tool Co. Ltd.; source: picryl.com | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |\n| another file | [File:A](https://example.test) | Public-domain artist | Public domain |\n\nAfter paragraph."
 	h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 	h.e.SetKeymap("vim")
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { h.e.View().Style(style.Grow(1)) })
 	}, 1040, 520)
 	h.frame()
 	h.frame()
@@ -1435,8 +1439,8 @@ func TestTextVisualHAfterPointerClickInWrappedLicenseCellBlankArea(t *testing.T)
 	src := "Before paragraph.\n\n| Local file | Source page | Creator / source | License |\n| --- | --- | --- | --- |\n| `Attachments/landscape.webp` | [File:Webp (1).webp](https://commons.wikimedia.org/wiki/File:Webp_(1).webp) | Churchill Machine Tool Co. Ltd.; source: picryl.com | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |\n| another file | [File:A](https://example.test) | Public-domain artist | Public domain |\n\nAfter paragraph."
 	h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 	h.e.SetKeymap("vim")
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { h.e.View().Style(style.Grow(1)) })
 	}, 1040, 520)
 	h.frame()
 	table := documentTestTable(t, h.e)
@@ -1612,8 +1616,8 @@ func TestPointerPlacedWrappedHeaderVJKeepsHeaderRowSelected(t *testing.T) {
 	src := "| Local file | Source page | Creator / source | License |\n| --- | --- | --- | --- |\n| `Attachments/landscape.webp` | [File:Webp (1).webp](https://commons.wikimedia.org/wiki/File:Webp_(1).webp) | Churchill Machine Tool Co. Ltd.; source: picryl.com | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |\n| another file | [File:A](https://example.test) | Public-domain artist | Public domain |"
 	h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 	h.e.SetKeymap("vim")
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { h.e.View().Style(style.Grow(1)) })
 	}, 1040, 520)
 	h.frame()
 	h.frame()
@@ -1666,8 +1670,9 @@ func TestLowercaseVHorizontalCellSelectionThemes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 			h.e.SetKeymap("vim")
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1040, 520)
 			h.frame()
 			h.e.Focus()
@@ -1927,8 +1932,9 @@ func TestHeaderVimRowSelectionThemeShots(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 			h.e.SetKeymap("vim")
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1040, 520)
 			h.frame()
 			off := strings.Index(src, "Source") + 2
@@ -1982,6 +1988,7 @@ func TestTablePointerReleaseKeepsBoundaryEndpoint(t *testing.T) {
 				if right {
 					x = table.x + table.geom.w + 4
 				}
+				// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 				h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
 				anchor, caret := h.e.Session.Selection().Anchor, h.e.Caret()
 				want := h.e.tableRowBoundary(table, row, right)
@@ -2081,8 +2088,8 @@ func assertCellRegionFocus(t *testing.T, h *harness, row, col int) {
 func TestLowercaseVLongTableHorizontalRowWrapAndBidirectionalFocus(t *testing.T) {
 	h := &harness{t: t, e: New(bidirectionalTableSource, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 	h.e.SetKeymap("vim")
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { h.e.View().Style(style.Grow(1)) })
 	}, 1040, 640)
 	h.frame()
 	h.e.Focus()
@@ -2211,8 +2218,8 @@ func TestLowercaseVHeaderRegionExitThenReverseIntoLaterRowTracksCaret(t *testing
 	src := "Before paragraph.\n\n" + bidirectionalTableSource + "\n\nAfter paragraph."
 	h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 	h.e.SetKeymap("vim")
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { h.e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { h.e.View().Style(style.Grow(1)) })
 	}, 1040, 680)
 	h.frame()
 	h.e.Focus()
@@ -2325,8 +2332,9 @@ func TestMixedSelectionReenteredCellRegionThemeShots(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 18, MaxWidth: 820, PadX: 32})}
 			h.e.SetKeymap("vim")
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 1040, 680)
 			h.frame()
 			h.e.Focus()
@@ -2432,8 +2440,9 @@ func TestTableCellRegionSelectionThemeShots(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16, MaxWidth: 560, PadX: 24})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 720, 400)
 			h.frame()
 			table := documentTestTable(t, h.e)
@@ -2458,8 +2467,9 @@ func TestMixedDocumentCellRegionThemeShots(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16, MaxWidth: 620, PadX: 24})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() { h.e.View().Style(style.Grow(1)) })
 			}, 780, 420)
 			h.frame()
 			table := documentTestTable(t, h.e)
@@ -2509,6 +2519,7 @@ func TestPointerTableDragUpgradesAndLocksCellRegion(t *testing.T) {
 	}
 	x, y := cellPoint(1, 0)
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x + 1, Y: y})
 	if h.e.tableSelection != nil {
 		t.Fatal("same-cell drag unexpectedly became a structural selection")
@@ -2699,6 +2710,7 @@ func TestPointerTableRegionLeavesTableForDocumentSelection(t *testing.T) {
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: startX, Y: startY})
 	other := h.e.leaves[len(h.e.leaves)-1]
 	x, y := other.x+other.w/2, other.y+other.h/2
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
 	if h.e.tableSelection != nil {
 		t.Fatalf("drag leaving table retained structural selection: %+v", h.e.tableSelection)
@@ -2756,6 +2768,7 @@ func TestPointerDragIntoTableSplitsTextAndCellSelection(t *testing.T) {
 	y := before.y + before.h/2
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
 	cell := table.tab.rows[1][0]
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: table.x + (table.geom.colX[0]+table.geom.colX[1])/2, Y: table.y + (table.geom.rowY[1]+table.geom.rowY[2])/2})
 	if a, z := h.e.selection(); a == z || z <= cell.start {
 		t.Fatalf("drag did not retain a document text range through the table: [%d,%d)", a, z)
@@ -2775,6 +2788,7 @@ func TestPointerCellDragLeavingTableKeepsMixedParts(t *testing.T) {
 	y := table.y + (table.geom.rowY[2]+table.geom.rowY[3])/2
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 1, X: x, Y: y})
 	x, y = table.x+(table.geom.colX[0]+table.geom.colX[1])/2, table.y+(table.geom.rowY[1]+table.geom.rowY[2])/2
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	h.e.input(ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: x, Y: y})
 	if s := h.e.tableSelection; s == nil || !s.cellRegion || s.anchorRow != 2 || s.anchorCol != 3 || s.focusRow != 1 || s.focusCol != 0 {
 		t.Fatalf("cross-cell drag did not start cell region: %+v", s)
@@ -3735,9 +3749,10 @@ func TestTableOuterCornersAreRounded(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-					h.e.View(c).Grow(1)
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+					h.e.View().Style(style.Grow(1))
 				})
 			}, 1000, 700)
 			h.frame()
@@ -3783,8 +3798,8 @@ func wideTableHarness(t *testing.T) *harness {
 	src := wideTableSource()
 	e := New(src, Options{FontSize: 16, MaxWidth: 480, PadX: 20})
 	h := &harness{t: t, e: e}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View().Style(style.Grow(1)) })
 	}, 620, 520)
 	h.frame()
 	h.frame()

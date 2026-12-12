@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
@@ -18,8 +19,8 @@ func TestCardGivesEachUnwrappedFenceItsOwnScrollState(t *testing.T) {
 		Body: doc, Width: 240, MaxHeight: 200, Density: CardDensity,
 		Images: CardImages, Surface: GridSurface, Geometry: &geom, CodeNoWrap: true,
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(240).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(240)).Children(func() { Render(model) })
 	}, 320, 500)
 	for i := 0; i < 4; i++ {
 		tester.Frame()

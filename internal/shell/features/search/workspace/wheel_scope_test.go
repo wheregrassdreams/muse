@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -22,12 +23,13 @@ func TestWheelOverTheSearchPaneStaysInThePane(t *testing.T) {
 		}
 	}
 	view := View{Recent: recent}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var page ui.ScrollState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(&page).Children(func() {
-			ui.Box(c).FillWidth().Height(3000).Shrink(0)
+	tt := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&page).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(3000), s.NoShrink(true))
 		})
-		render(c, &state, view, func(Action) {})
+		render(&state, view, func(Action) {})
 	}, 1200, 900)
 	for i := 0; i < 3; i++ {
 		tt.Frame()

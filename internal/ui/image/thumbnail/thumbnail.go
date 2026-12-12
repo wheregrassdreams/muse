@@ -12,6 +12,7 @@
 package thumbnail
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -45,20 +46,20 @@ type Request struct {
 	// row without a thumbnail looks exactly as it did before.
 	Fallback *ui.SVG
 	// Tint is the fallback's ink; the thumbnail paints itself.
-	Tint ui.Color
+	Tint s.Color
 	// Radius overrides the slot's corner in DIP. Zero uses Radius(Size).
 	Radius float32
 	// Edge, when set, is a hairline drawn on the picture's edge. A dark
 	// photograph on a dark row would otherwise have no boundary of its own;
 	// the fallback icon never takes it, because it is drawn exactly as before.
-	Edge ui.Color
+	Edge s.Color
 }
 
 // Draw renders one icon slot. A ready bitmap is clipped to the slot's rounded
 // square; otherwise the caller's fallback icon is drawn in the same box, so
 // the row never shifts when the picture arrives and never shows a placeholder
 // that has to be replaced.
-func Draw(c *ui.Context, req Request) ui.Element {
+func Draw(req Request) ui.Element {
 	size := req.Size
 	if size <= 0 {
 		size = SlotSize
@@ -67,12 +68,14 @@ func Draw(c *ui.Context, req Request) ui.Element {
 	if radius <= 0 {
 		radius = Radius(size)
 	}
-	slot := ui.Box(c).Size(size, size).Shrink(0).
-		Justify(ui.Center).AlignItems(ui.Center)
+	// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	slot := ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center))
 	if req.Bitmap == nil {
 		slot.Children(func() {
 			if req.Fallback != nil {
-				ui.Icon(c, req.Fallback).Size(size, size).TextColor(req.Tint)
+				// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(req.Tint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(req.Fallback).Style(s.Width(size), s.Height(size), s.TextColor(req.Tint))
 			}
 		})
 		return slot
@@ -80,16 +83,19 @@ func Draw(c *ui.Context, req Request) ui.Element {
 	// The bitmap is already square and cover-cropped, so the slot only rounds
 	// its corners. ClipInset, not Clip, because the radius is the point: a
 	// square picture in a rounded row would otherwise wear four hard corners.
+	// TODO(mygo 1.0): ClipInset is an attribute now: s.ClipInset(s.Inset{Top, Right, Bottom, Left})
 	slot = slot.ClipInset(0, 0, 0, 0, radius)
 	slot.Children(func() {
-		ui.Image(c, req.Bitmap).Size(size, size)
-		if req.Edge != (ui.Color{}) {
+		// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Image(req.Bitmap).Style(s.Width(size), s.Height(size))
+		if req.Edge != (s.Color{}) {
 			// Half a DIP: at 2x it is one device pixel, enough to say where a
 			// picture ends without eating the 14 DIP slot. It is a child after
 			// the picture, not the slot's own border: the image fills the slot
 			// and would cover a border painted underneath it.
-			ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-				Radius(radius).Border(0.5, req.Edge).IgnoreInput(true)
+			// TODO(mygo 1.0): .Radius(radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Border(req.Edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radius), s.BorderWidth(0.5), s.BorderColor(req.Edge)).IgnoreInput(true)
 		}
 	})
 	return slot

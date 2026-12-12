@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 	"image/color"
@@ -24,14 +25,15 @@ func clipRowScene(t *testing.T, withLayer bool) (*ui.Tester, ui.Rect, float32) {
 	t.Helper()
 	src := "intro\n\n| head | second |\n| --- | --- |\n" + strings.Repeat("| value | data |\n", 30)
 	e := New(src, Options{FontSize: 16, MaxWidth: 600, PadX: 20, PageRadius: 11})
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(clipCanvas.R, clipCanvas.G, clipCanvas.B)).Children(func() {
-			ui.Column(c).Fill().Padding(80, 40, 20, 40).Children(func() {
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(clipCanvas.R, clipCanvas.G, clipCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(clipCanvas.R, clipCanvas.G, clipCanvas.B))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(80, 40, 20, 40)).Children(func() {
 				if withLayer {
-					zlayers.Begin(c)
+					zlayers.Begin()
 					defer zlayers.End()
 				}
-				e.View(c).Grow(1)
+				e.View().Style(s.Grow(1))
 			})
 		})
 	}, 700, 500)
@@ -145,18 +147,20 @@ type pageRhythm struct {
 func newPageRhythm(t *testing.T, src string, withMetadata bool) *pageRhythm {
 	t.Helper()
 	h := newHarness(t, src)
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var headerRow ui.Handle
 	var row ui.Rect
 	opts := h.e.Options()
 	opts.TopInset = testChromeInset
 	opts.HeaderHeight = testMetadataRowHeight
-	opts.Header = func(c *ui.Context) {
-		row = headerRow.Bounds(c)
-		ui.Column(c).Bind(&headerRow).Children(func() {
+	opts.Header = func() {
+		row = headerRow.Bounds()
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		ui.Column().Bind(&headerRow).Children(func() {
 			if !withMetadata {
 				return
 			}
-			ui.Row(c).Height(testMetadataRowHeight).Shrink(0).FillWidth().Gap(8).AlignItems(ui.Center)
+			ui.Row().Style(s.Height(testMetadataRowHeight), s.NoShrink(true), s.Width(s.Fill), s.Gap(8), s.Align(s.Center))
 		})
 	}
 	h.e.SetOptions(opts)
@@ -322,9 +326,9 @@ func revealHarness(t *testing.T, src string, topInset float32) *harness {
 	t.Helper()
 	h := &harness{t: t}
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, TopInset: topInset}))
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			h.e.View().Style(s.Grow(1))
 		})
 	}, 1000, 700)
 	h.tt.Frame()
@@ -610,9 +614,9 @@ func shapedLeaves(e *Editor) int {
 // knows that most of them are far below the top.
 func TestVirtualLayoutFirstFrame(t *testing.T) {
 	ed := New(proseSource(1200), Options{FontSize: 16})
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			ed.View(c).Grow(1)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ed.View().Style(s.Grow(1))
 		})
 	}, 1000, 700)
 	tt.Frame()
@@ -639,8 +643,8 @@ func TestVirtualLayoutKeepsMediumNoteExact(t *testing.T) {
 	if ed.virtualLayout() {
 		t.Fatal("an 80-paragraph note should be laid out exactly")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { ed.View(c).Grow(1) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { ed.View().Style(s.Grow(1)) })
 	}, 1000, 700)
 	tt.Frame()
 	tt.Frame()

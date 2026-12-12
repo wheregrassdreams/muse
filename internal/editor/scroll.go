@@ -342,6 +342,7 @@ func (e *Editor) scrollInput(ev ui.InputEvent) bool {
 	// A wheel can be left to the scroll container (this hook returns false and
 	// the container moves the view), so a scroll is a reader scroll even when
 	// this event did not move scroll.Y itself.
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind == ui.InputScroll || e.scroll.Y != before {
 		e.claimReaderScroll()
 	}
@@ -709,7 +710,7 @@ func (e *Editor) paintBlockHorizontalBar(p *ui.Painter, l *leaf, ox, oy float32)
 	}
 	s.Shown = true
 	if remaining := s.Indicator.Remaining(p.Now()); remaining > 0 {
-		p.After(remaining)
+		p.RepaintAfter(remaining)
 	}
 	track, thumb := horizontalBarRects(box, w, s.Offset)
 	track.X, track.Y = track.X+ox, track.Y+oy

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/viewer"
@@ -30,6 +31,7 @@ func shapedWidth(t *testing.T, lay *tableLayout, cell tableCell, line cellLine) 
 	// base font from the line's own first span so a headless build without a
 	// shaper (which measures spans at the base font) does not resize code.
 	font := lay.font.spanFont(cell.weight, line.spans[0].style)
+	// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	w, _ := ui.ShapeRichText(spans, font, 0).Size()
 	return w
 }
@@ -105,11 +107,11 @@ func TestInlineStylesReachTheRuns(t *testing.T) {
 				t.Fatal("strike paint span has no strikethrough")
 			}
 		case 3:
-			if u.Font != monoFamily || u.Background == (ui.Color{}) {
+			if u.Font != monoFamily || u.Background == (s.Color{}) {
 				t.Fatalf("code paint span = %+v, want mono + background", u)
 			}
 		case 4:
-			if !u.Underline || u.Color != theme.From(ui.Color{}, false).Link {
+			if !u.Underline || u.Color != theme.From(s.Color{}, false).Link {
 				t.Fatalf("link paint span = %+v, want link ink + underline", u)
 			}
 		}
@@ -394,10 +396,11 @@ func TestStyledCellsPaintThroughTheRenderer(t *testing.T) {
 	}
 	const want = "bold\titalic\tcode\tlink\tgone\t日本語太\talt\thi"
 	for _, dark := range []bool{false, true} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			// A frame may paint while it settles; ask what one paint emits.
+			c := ui.Current()
 			painted = nil
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				lay.draw(p, ui.Rect{X: 20, Y: 20, W: lay.width, H: lay.height}, 1, c.Theme())
 			})
 		}, 1100, 700)

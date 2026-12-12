@@ -100,7 +100,7 @@ type RuntimeOptions struct {
 	// taking Y as their top edge; it wins when both are set.
 	TrafficLightCentreY float64
 	HideWindowButtons   bool
-	View                func(*ui.Context)
+	View                func()
 	InstallMenu         func(*mygo.Window)
 	OnReady             func()
 	// OnStarted runs after the first window is up, for tools that open a
@@ -197,7 +197,7 @@ func (r *Runtime) OpenWindow() *mygo.Window { return r.openWindow() }
 // OnWindowAllClosed still answers the last one. A window the toolkit cannot
 // give (the event loop has stopped) comes back nil, so the caller keeps its
 // single-window state.
-func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onClose func()) *mygo.Window {
+func (r *Runtime) OpenAuxiliaryWindow(view func(), title string, onClose func()) *mygo.Window {
 	return r.openAuxiliaryWindow(view, title, onClose, nil)
 }
 
@@ -205,7 +205,7 @@ func (r *Runtime) OpenAuxiliaryWindow(view func(*ui.Context), title string, onCl
 // header and close control: the system's window buttons would sit over it and
 // duplicate the close. It is fixed to the size the content asks for, so a
 // four-row tool keeps the proportions its card was drawn at.
-func (r *Runtime) OpenToolWindow(view func(*ui.Context), title string, width, height int, onClose func()) *mygo.Window {
+func (r *Runtime) OpenToolWindow(view func(), title string, width, height int, onClose func()) *mygo.Window {
 	return r.openAuxiliaryWindow(view, title, onClose, func(o *mygo.WindowOptions) {
 		o.HideWindowButtons, o.TitleBarHeight = true, 0
 		if width > 0 {
@@ -217,7 +217,7 @@ func (r *Runtime) OpenToolWindow(view func(*ui.Context), title string, width, he
 	})
 }
 
-func (r *Runtime) openAuxiliaryWindow(view func(*ui.Context), title string, onClose func(), configure func(*mygo.WindowOptions)) *mygo.Window {
+func (r *Runtime) openAuxiliaryWindow(view func(), title string, onClose func(), configure func(*mygo.WindowOptions)) *mygo.Window {
 	if r == nil || view == nil {
 		return nil
 	}

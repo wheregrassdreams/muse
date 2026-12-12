@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // floatingFixture builds a page with a card over it, its own scroll state
 // and its measured layout.
 func floatingFixture(t *testing.T, model ViewModel, cardScroll, pageScroll *ui.ScrollState) (*ui.Tester, *Layout) {
@@ -19,12 +21,12 @@ func floatingFixture(t *testing.T, model ViewModel, cardScroll, pageScroll *ui.S
 	model.Geometry = &geom
 	model.Measure = func(l Layout) { layout = l }
 	model.Scroll.Floating = true
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(pageScroll).Children(func() {
-			ui.Column(c).Gap(0).Children(func() {
-				ui.Box(c).FillWidth().Height(150)
-				ui.Box(c).Width(240).Children(func() { Render(c, model) })
-				ui.Box(c).FillWidth().Height(900)
+	tester := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(pageScroll).Children(func() {
+			ui.Column().Style(s.Gap(0)).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(150))
+				ui.Box().Style(s.Width(240)).Children(func() { Render(model) })
+				ui.Box().Style(s.Width(s.Fill), s.Height(900))
 			})
 		})
 	}, 400, 500)
@@ -40,6 +42,7 @@ func floatingFixture(t *testing.T, model ViewModel, cardScroll, pageScroll *ui.S
 // TestFloatingCardOwnsTheWheelAtItsEdge: a card over a page takes the wheel
 // in its padding as well as its viewport. The page keeps its offset.
 func TestFloatingCardOwnsTheWheelAtItsEdge(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 240, Height: 300,
@@ -95,6 +98,7 @@ func TestFloatingCardWithNothingToScrollChangesNothing(t *testing.T) {
 		{"inert", scrollDoc(), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
 			model := ViewModel{
 				Title: "Note", Body: tc.doc, Width: 240, Height: 300,
@@ -126,6 +130,7 @@ func TestFloatingCardShot(t *testing.T) {
 	}
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	cardScroll, pageScroll := &ui.ScrollState{}, &ui.ScrollState{}
 	model := ViewModel{
 		Title: "Long note", Body: scrollDoc(), Width: 260, Height: 320,
@@ -133,19 +138,19 @@ func TestFloatingCardShot(t *testing.T) {
 		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: cardScroll, Floating: true},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(pageScroll).Children(func() {
-			ui.Column(c).FillWidth().Gap(10).Padding(24).Children(func() {
-				ui.Text(c, "The page under the card").FontSize(22).TextColor(ui.Hex("#333333"))
+	tester := ui.NewTester(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(pageScroll).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(10), s.Padding(24)).Children(func() {
+				ui.Text("The page under the card").Style(s.FontSize(22), s.TextColor(s.Hex("#333333")))
 				for i := 0; i < 18; i++ {
-					ui.Text(c, "A line of the page that scrolls behind the card, long enough to wrap once and give the column a body.").
-						FontSize(14).TextColor(ui.Hex("#555555")).Wrap()
+					ui.Text("A line of the page that scrolls behind the card, long enough to wrap once and give the column a body.").
+						Style(s.FontSize(14), s.TextColor(s.Hex("#555555")))
 				}
 			})
 		})
-		ui.Overlay(c, func() {
-			ui.Box(c).Absolute().Left(70).Top(90).Width(260).Children(func() {
-				Render(c, model)
+		ui.Overlay(func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(70), s.Top(90), s.Width(260)).Children(func() {
+				Render(model)
 			})
 		})
 	}, 460, 520)

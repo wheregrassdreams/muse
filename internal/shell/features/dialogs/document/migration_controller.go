@@ -1,7 +1,5 @@
 package documentdialogs
 
-import "github.com/egoist/mygo/ui"
-
 // MigrationActions are the only application capabilities needed by the
 // migration dialog controller. The composition root owns both use cases.
 type MigrationActions struct {
@@ -22,11 +20,11 @@ func NewMigrationController(handle *Handle, actions MigrationActions) *Migration
 
 // Render shows the migration dialog and routes its typed actions to the
 // callbacks supplied by the composition root.
-func (c *MigrationController) Render(ctx *ui.Context, model MigrationModel) {
+func (c *MigrationController) Render(model MigrationModel) {
 	if c == nil || c.handle == nil {
 		return
 	}
-	RenderCoreMigration(ctx, c.handle, model, c.HandleAction)
+	RenderCoreMigration(c.handle, model, c.HandleAction)
 }
 
 // HandleAction is exported so non-UI command sources can use the same action

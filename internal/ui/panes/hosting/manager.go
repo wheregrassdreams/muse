@@ -4,8 +4,6 @@ package hosting
 
 import (
 	"errors"
-
-	"github.com/egoist/mygo/ui"
 )
 
 type HostID string
@@ -30,7 +28,7 @@ type Handle struct{ id uint64 }
 func (h Handle) IsZero() bool { return h.id == 0 }
 
 type Content interface {
-	Render(*ui.Context)
+	Render()
 	Close()
 }
 
@@ -259,21 +257,21 @@ func (m *Manager) FocusedPane(host HostID) (PaneID, bool) {
 	return pane, pane != ""
 }
 
-func (m *Manager) Render(c *ui.Context, host HostID, layer Layer) {
-	m.render(c, host, layer, "", false)
+func (m *Manager) Render(host HostID, layer Layer) {
+	m.render(host, layer, "", false)
 }
 
 // RenderPane renders the active generic content in one pane. Calling Focus
 // on another content handle in that pane activates it, which is the runtime
 // seam a tab presenter can use without teaching the manager about documents.
-func (m *Manager) RenderPane(c *ui.Context, host HostID, pane PaneID) {
+func (m *Manager) RenderPane(host HostID, pane PaneID) {
 	if host == "" || pane == "" {
 		return
 	}
-	m.render(c, host, PaneContent, pane, true)
+	m.render(host, PaneContent, pane, true)
 }
 
-func (m *Manager) render(c *ui.Context, host HostID, layer Layer, pane PaneID, onlyPane bool) {
+func (m *Manager) render(host HostID, layer Layer, pane PaneID, onlyPane bool) {
 	if m == nil {
 		return
 	}
@@ -307,7 +305,7 @@ func (m *Manager) render(c *ui.Context, host HostID, layer Layer, pane PaneID, o
 		if e == nil || e != item.entry || e.closing || e.placement != item.placement {
 			continue
 		}
-		e.content.Render(c)
+		e.content.Render()
 	}
 }
 

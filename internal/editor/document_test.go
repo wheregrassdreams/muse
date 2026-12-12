@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -16,12 +17,19 @@ import (
 
 func TestDocumentHeaderScrollsWithPage(t *testing.T) {
 	e := New(strings.Repeat("body paragraph\n\n", 80), Options{HeaderHeight: 60})
+	// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 	var h ui.Handle
 	var headerY float32
 	opts := e.Options()
-	opts.Header = func(c *ui.Context) { ui.Text(c, "Page title").Bind(&h); headerY = h.Bounds(c).Y }
+	opts.Header = func() {
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		ui.Text("Page title").Bind(&h)
+		headerY = h.Bounds().Y
+	}
 	e.SetOptions(opts)
-	tt := ui.NewTester(func(c *ui.Context) { ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) }) }, 800, 600)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View().Style(s.Grow(1)) })
+	}, 800, 600)
 	tt.Frame()
 	tt.Frame()
 	before := headerY

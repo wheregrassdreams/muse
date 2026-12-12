@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -61,6 +62,7 @@ which is when the overlay bar appears at the card's trailing edge.`)
 		}
 		var geom Geometry
 		var layout Layout
+		// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 		model := ViewModel{
 			Title: "Rendering Notes", Body: body,
 			Width: 418, Height: 458, CardPadding: 3,
@@ -75,13 +77,13 @@ which is when the overlay bar appears at the card's trailing edge.`)
 			Geometry: &geom, Measure: func(l Layout) { layout = l },
 			OnExpand: func() {}, ExpandLabel: "Expand",
 		}
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				ui.Box(c).Width(420).Height(460).Radius(14).
-					Background(theme.Paper(dark)).Border(1, theme.PaperBorder(dark)).
-					Shadow(0, 12, 30, -6, ui.RGBA(0, 0, 0, 0.22)).Clip().
+		tester := ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				// TODO(mygo 1.0): .Background(theme.Paper(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(theme.PaperBorder(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(420), s.Height(460), s.Radius(14), s.Background(theme.Paper(dark)), s.BorderWidth(1), s.BorderColor(theme.PaperBorder(dark)), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 30, Spread: -6, Color: s.RGBA(0, 0, 0, 0.22)}), s.Overflow(s.Clip)).
 					Children(func() {
-						Render(c, model)
+						Render(model)
 					})
 			})
 		}, 480, 520)

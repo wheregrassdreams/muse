@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
@@ -39,8 +40,8 @@ func drawFenceCard(t *testing.T, doc *markdownui.Doc, noWrap bool) (Layout, View
 		Geometry: &geom, CodeNoWrap: noWrap,
 		Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(320).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(320)).Children(func() { Render(model) })
 	}, 400, 900)
 	for range 4 {
 		tester.Frame()
@@ -95,6 +96,7 @@ func TestUnwrappedFenceCardEstimateHoldsALongLine(t *testing.T) {
 
 	// The estimate is a height model only: the block keeps the content
 	// width and the long line stays the fence's own sideways scroll.
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var fence *ui.ScrollState
 	for _, state := range longModel.Geometry.CodeScrolls {
 		fence = state

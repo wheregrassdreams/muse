@@ -15,6 +15,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
@@ -78,26 +79,26 @@ func probeFrame(t *testing.T, w, h float32, home, inspector bool) frameProbe {
 				PanelToggleIcon:  ui.MustParseSVG([]byte(`<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12"/></svg>`)),
 			}
 		},
-		RenderPanel: func(c *ui.Context, _ Surface) {
-			sidebar.Render(c, sidebar.ViewModel{
+		RenderPanel: func(_ Surface) {
+			sidebar.Render(sidebar.ViewModel{
 				Width:       248,
 				Collections: []sidebar.Collection{{ID: "inbox", Label: "Inbox", Count: 12}},
 			}, nil)
 		},
-		RenderTabs: func(c *ui.Context) {
+		RenderTabs: func() {
 			// The strip's nearest surface on the top edge is its first block,
 			// the same 36 DIP the pills use.
-			ui.Box(c).Label("frame-probe-pill").Size(2, 36)
+			ui.Box().Label("frame-probe-pill").Style(s.Width(2), s.Height(36))
 		},
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
-			ui.Box(c).Label("frame-probe-canvas-top").Absolute().Left(0).Top(0).Width(1).Height(1)
-			ui.Box(c).Label("frame-probe-canvas-right").Absolute().Right(0).Top(0).Width(1).Height(1)
-			ui.Box(c).Label("frame-probe-canvas-bottom").Absolute().Bottom(0).Left(0).Width(1).Height(1)
+		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
+			ui.Box().Label("frame-probe-canvas-top").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(1), s.Height(1))
+			ui.Box().Label("frame-probe-canvas-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
+			ui.Box().Label("frame-probe-canvas-bottom").Style(s.Position(s.Absolute), s.Bottom(0), s.Left(0), s.Width(1), s.Height(1))
 		},
 		InspectorOpen: func() bool { return inspector },
-		RenderInspector: func(c *ui.Context) {
+		RenderInspector: func() {
 			if inspector {
-				ui.Box(c).Label("frame-probe-inspector").Width(340).FillHeight()
+				ui.Box().Label("frame-probe-inspector").Style(s.Width(340), s.Height(s.Fill))
 			}
 		},
 	})

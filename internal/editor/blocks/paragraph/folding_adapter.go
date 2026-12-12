@@ -1,8 +1,11 @@
 package paragraphui
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// HeadingLine is a detached text-line rectangle in editor coordinates.
+)
 
-// HeadingLine is a detached text-line rectangle in editor coordinates.
 type HeadingLine struct {
 	Rect  ui.Rect
 	First bool
@@ -83,7 +86,7 @@ func ChevronAt(frame FoldFrame, x, y float32) (FoldAction, bool) {
 
 // PaintChevron paints the hovered heading's affordance if the pointer remains
 // on that heading. origin shifts document geometry into the painter's space.
-func PaintFoldChevron(p *ui.Painter, frame FoldFrame, sourceStart int, pointerX, pointerY, originX, originY float32, stroke ui.Color, strokeWidth float32) bool {
+func PaintFoldChevron(p *ui.Painter, frame FoldFrame, sourceStart int, pointerX, pointerY, originX, originY float32, stroke s.Color, strokeWidth float32) bool {
 	if frame.HoveredStart != sourceStart {
 		return false
 	}

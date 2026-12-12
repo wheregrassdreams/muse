@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/imagebitmap"
@@ -227,7 +228,7 @@ type Frame struct {
 	WindowBlur       bool
 	WindowOpacity    float32
 	Surface          Surface
-	Background       ui.Color
+	Background       style.Color
 	Vibrant          bool
 	HideMouseCursor  bool
 	CursorUntil      time.Time
@@ -292,23 +293,24 @@ type Action struct {
 // root supplies surface renderers and applies resulting geometry actions.
 type LayoutPorts struct {
 	Frame              func() Frame
-	RenderPanel        func(*ui.Context, Surface)
-	RenderTabs         func(*ui.Context)
-	DrawEditorJoin     func(*ui.Context, ui.Element, float32, ui.Color, float32)
-	RenderCanvas       func(*ui.Context, ui.Rect, PageSurface)
-	RenderEditorHeader func(*ui.Context)
-	RenderInspector    func(*ui.Context)
+	RenderPanel        func(Surface)
+	RenderTabs         func()
+	DrawEditorJoin     func(ui.Element, float32, style.Color, float32)
+	RenderCanvas       func(ui.Rect, PageSurface)
+	RenderEditorHeader func()
+	RenderInspector    func()
 	// InspectorOpen reports whether the optional right-hand pane is showing.
 	// The canvas gives up the seam's half only while it is, so the page keeps
 	// its full inset when there is no inspector to sit beside.
 	InspectorOpen   func() bool
 	ToggleInspector func()
-	RenderOverlays  func(*ui.Context, ui.Rect)
+	RenderOverlays  func(ui.Rect)
 	PanelWidth      func(float32)
 	ObserveInput    func(ui.InputEvent)
 	Dispatch        func(Action)
 }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 type Layout struct {
 	// canvas and homeCanvas are the columns the canvas content is built in,
 	// one per canvas kind. Their committed bounds are the content pane of the
@@ -336,13 +338,14 @@ type Layout struct {
 
 func NewLayout(ports LayoutPorts) *Layout { return &Layout{ports: ports} }
 
-func (l *Layout) Render(c *ui.Context) {
+func (l *Layout) Render() {
+	c := ui.Current()
 	if l == nil || c == nil || l.ports.Frame == nil {
 		return
 	}
 	frame := l.ports.Frame()
-	l.applyTheme(c, frame)
-	row := ui.Row(c).Fill()
+	l.applyTheme(frame)
+	row := ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill))
 	// The window's real scale is a property of its painter, so this is the
 	// once-per-frame place that can hand it to the shared decode policy. A
 	// change asks for one more frame: the next build asks for pictures at the
@@ -353,11 +356,13 @@ func (l *Layout) Render(c *ui.Context) {
 			p.AnimationFrame()
 		}
 	})
+	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if frame.Vibrant || frame.WindowBlur || c.Vibrancy() {
-		c.Root().Background(ui.Transparent)
+		c.Root().Style(style.Background(style.Transparent))
 	}
 	switch {
-	case frame.Background != (ui.Color{}):
+	case frame.Background != (style.Color{}):
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(frame.Background)
 	case frame.Vibrant:
 		// The caller explicitly requested a fully transparent shell surface.
@@ -365,21 +370,24 @@ func (l *Layout) Render(c *ui.Context) {
 	// The sidebar shows the window background directly; the editor draws its
 	// own surface above that layer.
 	default:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Background(WindowBackground(c.Theme().Dark))
 	}
 	if l.ports.ObserveInput != nil {
 		row.ObserveInput(l.ports.ObserveInput)
 	}
 	if frame.HideMouseCursor {
-		row.Cursor(ui.CursorNone)
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		row.Cursor(style.CursorNone)
 		if remaining := frame.CursorUntil.Sub(c.Now()); remaining > 0 {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(remaining)
 		}
 	}
 	// The pane is read before the canvas is built: its committed bounds are
 	// the previous frame's, so a fresh window falls back to the frame's own
 	// geometry instead of handing the canvas the window's rect.
-	pane := l.contentPane(c, frame)
+	pane := l.contentPane(frame)
 	// The frame's rim geometry is read once per frame: every band and inset
 	// below takes its distance from this value, so a change to the correction
 	// or the band height moves all of them together.
@@ -394,26 +402,29 @@ func (l *Layout) Render(c *ui.Context) {
 	var sheetWidth, sheetSpan float32
 	inspectorOpen := l.ports.InspectorOpen != nil && l.ports.InspectorOpen()
 	row.Children(func() {
-		panelWidth = l.renderPanel(c, frame)
-		sheetWidth, sheetSpan = l.inspectorSheet(c, frame, band, inspectorOpen)
-		l.renderCanvas(c, frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
+		panelWidth = l.renderPanel(frame)
+		sheetWidth, sheetSpan = l.inspectorSheet(frame, band, inspectorOpen)
+		l.renderCanvas(frame, panelWidth, pane, inspectorProgress(sheetWidth, sheetSpan), band, sheetWidth, sheetSpan)
 	})
-	l.renderPanelToggle(c, frame, panelWidth, band)
-	l.renderInspectorToggleAtTitleBand(c, frame, band)
+	l.renderPanelToggle(frame, panelWidth, band)
+	l.renderInspectorToggleAtTitleBand(frame, band)
 	if l.ports.RenderOverlays != nil {
-		l.ports.RenderOverlays(c, pane)
+		l.ports.RenderOverlays(pane)
 	}
 	// Features can call SetTheme while building their content; MyGo then resets
 	// the root background to that theme's opaque background. Reapply the window
 	// material last so transparent sidebars keep the configured backdrop.
+	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	if frame.WindowBlur {
-		c.Root().Background(WindowBackground(c.Theme().Dark).Alpha(windowOpacity(frame.WindowOpacity)))
+		// TODO(mygo 1.0): .Background(WindowBackground(c.Theme().Dark).Alpha(windowOpacity(frame.WindowOpacity))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		c.Root().Style(style.Background(WindowBackground(c.Theme().Dark).Alpha(windowOpacity(frame.WindowOpacity))))
 	} else if frame.Vibrant || c.Vibrancy() {
-		c.Root().Background(ui.Transparent)
+		c.Root().Style(style.Background(style.Transparent))
 	}
 }
 
-func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
+func (l *Layout) renderPanel(frame Frame) float32 {
+	c := ui.Current()
 	target := float32(0)
 	width := frame.PanelWidth
 	if width <= 0 {
@@ -430,10 +441,12 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 	if !l.panelTransition && frame.PanelOpen && l.panelPrevTarget > 0.5 && l.panelPrevTarget != target {
 		anim.Duration = 0
 	}
-	panel := ui.Column(c).Key("shell-context-panel").Shrink(0).FillHeight().Clip()
+	panel := ui.Column().Key("shell-context-panel").Style(style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip))
 	if l.panelDirect && !l.panelTransition {
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		panel.Jump("width", target)
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	visible := panel.AnimateTo("width", target, anim)
 	if l.panelTransition && panel.Settled("width") {
 		l.panelTransition = false
@@ -447,21 +460,26 @@ func (l *Layout) renderPanel(c *ui.Context, frame Frame) float32 {
 	}
 	panelBackground := appearance.Canvas(c.Theme().Dark)
 	if frame.WindowBlur {
-		panelBackground = ui.Transparent
+		panelBackground = style.Transparent
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 	panel.Width(visible).Background(panelBackground)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if visible > 0.5 {
 		panel.Children(func() {
-			ui.Column(c).Width(width).FillHeight().Opacity(min(visible/width, 1)).Children(func() {
+			// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Opacity(min(visible/width, 1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Width(width), style.Height(style.Fill), style.Opacity(min(visible/width, 1))).Children(func() {
 				if l.ports.RenderPanel != nil {
-					l.ports.RenderPanel(c, frame.Surface)
+					l.ports.RenderPanel(frame.Surface)
 				}
 			})
 			// A flat editor fills the canvas, so the grip would sit on its paper;
 			// the overview is flush too but keeps the card layout's grip at the
 			// sidebar's edge, where it is the only resize affordance.
 			if !frame.Page.Flat || frame.Page.Kind == PageHome {
-				l.resizeHandle(c, frame, width-12)
+				l.resizeHandle(frame, width-12)
 			}
 		})
 	}
@@ -500,7 +518,7 @@ func panelToggleX(panelWidth, full, dock float32) float32 {
 // sheet after the canvas while the canvas's trailing insets have to read the
 // width first: this zero-sized box carries the motion, and the sheet and the
 // canvas only apply it.
-func (l *Layout) inspectorSheet(c *ui.Context, frame Frame, band chrome.Frame, open bool) (float32, float32) {
+func (l *Layout) inspectorSheet(frame Frame, band chrome.Frame, open bool) (float32, float32) {
 	card := frame.InspectorWidth
 	if card <= 0 {
 		// The frame carries the card's width the way it carries the panel's;
@@ -513,7 +531,8 @@ func (l *Layout) inspectorSheet(c *ui.Context, frame Frame, band chrome.Frame, o
 	if open {
 		target = full
 	}
-	carrier := ui.Box(c).Key("shell-inspector-motion").Absolute().Size(0, 0)
+	carrier := ui.Box().Key("shell-inspector-motion").Style(style.Position(style.Absolute), style.Width(0), style.Height(0))
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	return carrier.AnimateTo("width", target, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}), full
 }
 
@@ -529,9 +548,11 @@ func inspectorProgress(sheetWidth, full float32) float32 {
 // panel is open. The bound column carries the real insets (the card's inset and
 // border, the tab band); until it has been laid out once, the frame's own
 // geometry stands in for it — still the pane, never the whole window.
-func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
+func (l *Layout) contentPane(frame Frame) ui.Rect {
+	c := ui.Current()
 	width, height := float32(0), float32(0)
 	if c != nil {
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		if w, h := c.Size(); w > 0 && h > 0 {
 			width, height = w, h
 		}
@@ -540,7 +561,7 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 	if frame.Page.Kind == PageHome {
 		canvas = &l.homeCanvas
 	}
-	pane := canvas.Bounds(c)
+	pane := canvas.Bounds()
 	if pane.W > 0 && pane.H > 0 {
 		return pane
 	}
@@ -562,7 +583,8 @@ func (l *Layout) contentPane(c *ui.Context, frame Frame) ui.Rect {
 // buttons. The title-band inspector toggle and the strip row read this one
 // value, so "the same right inset as the strip's trailing edge" is not two
 // numbers that can drift.
-func tabStripTrailingInset(c *ui.Context) float32 {
+func tabStripTrailingInset() float32 {
+	c := ui.Current()
 	return appearance.StripTrailingInset(c.TitleBar().Right)
 }
 
@@ -586,7 +608,7 @@ type canvasScaffold struct {
 }
 
 // stripSpec is the strip's band whichever constructor places it.
-func (s canvasScaffold) stripSpec(background ui.Color, horizontal float32) chrome.Spec {
+func (s canvasScaffold) stripSpec(background style.Color, horizontal float32) chrome.Spec {
 	return chrome.Spec{
 		Leading: horizontal, Trailing: s.stripRight,
 		Background: background, Drag: true, Center: true,
@@ -595,6 +617,7 @@ func (s canvasScaffold) stripSpec(background ui.Color, horizontal float32) chrom
 
 // fillStrip fills a band with the strip's rows.
 func (s canvasScaffold) fillStrip(row ui.Element) {
+	// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
 	row.FillWidth().Children(func() {
 		if s.l.ports.RenderTabs != nil {
 			s.l.ports.RenderTabs(s.c)
@@ -605,14 +628,14 @@ func (s canvasScaffold) fillStrip(row ui.Element) {
 
 // stripRow draws the strip at an explicit top: 0 when another band or the card
 // above supplied the distance, or the mode's own line.
-func (s canvasScaffold) stripRow(background ui.Color, top, horizontal float32) {
+func (s canvasScaffold) stripRow(background style.Color, top, horizontal float32) {
 	spec := s.stripSpec(background, horizontal)
 	spec.Top = top
 	s.fillStrip(s.band.Row(s.c, spec))
 }
 
 // stripOnRim draws the strip as the first surface on the window's top edge.
-func (s canvasScaffold) stripOnRim(background ui.Color, horizontal float32) {
+func (s canvasScaffold) stripOnRim(background style.Color, horizontal float32) {
 	s.fillStrip(s.band.Rim(s.c, s.stripSpec(background, horizontal)))
 }
 
@@ -627,13 +650,15 @@ func (s canvasScaffold) stripOnRim(background ui.Color, horizontal float32) {
 // while the tabs sit on it, zero once the band is the window's — and the sheet
 // takes the same line, so the pane and the page stand level.
 func (s canvasScaffold) underBand(top float32, buildBody func()) {
-	ui.Row(s.c).Grow(1).FillWidth().MinHeight(0).Padding(top, 0, 0, 0).Children(func() {
+	ui.Row(s.c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Padding(top, 0, 0, 0)).Children(func() {
 		buildBody()
-		s.l.renderInspector(s.c, s.frame, s.band, s.sheetWidth, s.sheetSpan)
+		// TODO(mygo 1.0): renderInspector reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		s.l.renderInspector(s.frame, s.band, s.sheetWidth, s.sheetSpan)
 	})
 }
 
-func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32) {
+func (l *Layout) renderCanvas(frame Frame, panelWidth float32, pane ui.Rect, sheetProgress float32, band chrome.Frame, sheetWidth, sheetSpan float32) {
+	c := ui.Current()
 	if l.ports.RenderCanvas == nil {
 		return
 	}
@@ -661,7 +686,7 @@ func (l *Layout) renderCanvas(c *ui.Context, frame Frame, panelWidth float32, pa
 	// the last pill keeps its 12 DIP off the toggle's field. The sheet no
 	// longer narrows the strip: it sits under the band, so the strip keeps the
 	// window's whole width above it.
-	stripRight := tabStripTrailingInset(c)
+	stripRight := tabStripTrailingInset()
 	if frame.InspectorTogglePlacement == InspectorToggleTitleBand {
 		stripRight += panelToggleSize
 	}
@@ -715,15 +740,17 @@ func (l *Layout) renderHomeCanvas(s canvasScaffold) {
 		// editor's does.
 		onRim = true
 	}
-	home := ui.Column(c).Grow(1).FillHeight().MinWidth(0)
+	home := ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 	home.Children(func() {
 		if onRim {
-			tabsRowOnRim(ui.Color{}, horizontal)
+			tabsRowOnRim(style.Color{}, horizontal)
 		} else {
-			tabsRow(ui.Color{}, top, horizontal)
+			tabsRow(style.Color{}, top, horizontal)
 		}
 		underBand(0, func() {
-			ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).
+			// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+			ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0)).
 				Bind(&l.homeCanvas).Children(func() {
 				l.ports.RenderCanvas(c, pane, frame.Page)
 			})
@@ -747,20 +774,24 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 		// Tabs on the editor paper: the whole canvas is one continuous
 		// sheet. The tab row must live *inside* the paper column, not
 		// above it, or the window background shows as a grey band.
-		outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+		outer := ui.Column(c).Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 		outer.Children(func() {
 			underBand(0, func() {
-				ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Children(func() {
-					ui.Column(c).Fill().Clip().Background(appearance.Paper(theme.Dark)).Children(func() {
+				// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0)).Children(func() {
+					// TODO(mygo 1.0): .Background(appearance.Paper(theme.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Column(c).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark))).Children(func() {
 						band.Row(c, chrome.Spec{Leading: trafficInset + CanvasInset, Trailing: stripRight}).Children(func() {
 							if l.ports.RenderTabs != nil {
 								l.ports.RenderTabs(c)
 								ui.Spacer(c)
 							}
 						})
-						ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+						// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+						ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
 							l.ports.RenderCanvas(c, pane, frame.Page)
-							l.resizeHandle(c, frame, 0)
+							// TODO(mygo 1.0): resizeHandle reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+							l.resizeHandle(frame, 0)
 						})
 					})
 				})
@@ -771,11 +802,13 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 	// Browser-like chrome strip above a flush editor. The active tab is
 	// paper and sits on the strip's bottom edge, so it joins the editor;
 	// history and document actions move into the editor's own header.
-	outer := ui.Column(c).Key("shell-editor-canvas").Grow(1).FillHeight().MinWidth(0)
+	outer := ui.Column(c).Key("shell-editor-canvas").Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0))
 	outer.Children(func() {
 		tabsRow(appearance.Chrome(theme.Dark), 0, trafficInset)
 		underBand(0, func() {
-			paper := ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(0, outerSeam, 0, 0).Clip().Background(appearance.Paper(theme.Dark))
+			// TODO(mygo 1.0): .Padding(outerSeam) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(appearance.Paper(theme.Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			paper := ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, outerSeam, 0, 0), style.Overflow(style.Clip), style.Background(appearance.Paper(theme.Dark)))
 			if l.ports.DrawEditorJoin != nil {
 				l.ports.DrawEditorJoin(c, paper, 0, appearance.Paper(theme.Dark), 0)
 			}
@@ -785,9 +818,10 @@ func (l *Layout) renderFlatCanvas(s canvasScaffold) {
 						l.ports.RenderEditorHeader(c)
 					}
 				})
-				ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+				ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
 					l.ports.RenderCanvas(c, pane, frame.Page)
-					l.resizeHandle(c, frame, 0)
+					// TODO(mygo 1.0): resizeHandle reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+					l.resizeHandle(frame, 0)
 				})
 			})
 		})
@@ -807,7 +841,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 	rightInset, trafficInset := s.rightInset, s.trafficInset
 	tabsRowOnRim, underBand := s.stripOnRim, s.underBand
 	// Card chrome. Tabs can sit inside the card or on the canvas above it.
-	ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(func() {
+	ui.Column(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0)).Children(func() {
 		cardTopInset := CanvasInset
 		if frame.TabsOutside {
 			// The strip takes the canvas inset above the card with it, so the
@@ -820,7 +854,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 			// The band starts at the frame's rim, the same correction the other
 			// three edges of the window carry, so the strip reads as sitting
 			// inside the frame rather than against it.
-			tabsRowOnRim(ui.Color{}, trafficInset+CanvasInset)
+			tabsRowOnRim(style.Color{}, trafficInset+CanvasInset)
 			// The one deliberate zero: the card takes no top inset of its own
 			// here. The band above already ends on the frame's floor, so the
 			// card starts on that same line and the sidebar's identity row and
@@ -835,13 +869,14 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 		// for another reason. The card's outer edge takes the frame's
 		// correction once, through the frame value, on the right and bottom.
 		underBand(cardTopInset, func() {
-			ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(0, rightInset, CanvasInset+band.Bottom, cardSeat).Children(func() {
+			// TODO(mygo 1.0): .Padding(rightInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row(c).Style(style.Grow(1), style.Height(style.Fill), style.MinWidth(0), style.Padding(0, rightInset, CanvasInset+band.Bottom, cardSeat)).Children(func() {
 				// The card itself does not clip: the join paints on its
 				// background, under the content, and a card that clipped would
 				// paint its own outline over that join at the end. The content
 				// keeps the same rounded box through an inner clip, inset by the
 				// outline's width.
-				card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Fill().Radius(appearance.CardRadius), theme.Dark)
+				card := appearance.DressCard(ui.Column(c).Key("shell-editor-card").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(appearance.CardRadius)), theme.Dark)
 				// The join's open stroke and the card's outline are one line, so
 				// both take PaperBorder. Only the top span is skipped; the join
 				// strokes it with the tab's sides.
@@ -850,7 +885,7 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 					l.ports.DrawEditorJoin(c, card, appearance.CardBorderWidth, appearance.Paper(theme.Dark), appearance.CardRadius)
 				}
 				card.Children(func() {
-					content := ui.Column(c).Fill().Clip().Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth))
+					content := ui.Column(c).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Radius(appearance.ConcentricRadius(appearance.CardRadius, appearance.CardBorderWidth)))
 					content.Children(func() {
 						if !frame.TabsOutside {
 							band.Row(c, chrome.Spec{Leading: trafficInset, Trailing: stripRight, Drag: true}).Children(func() {
@@ -860,7 +895,8 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 								}
 							})
 						}
-						ui.Column(c).Grow(1).FillWidth().MinHeight(0).Bind(&l.canvas).Children(func() {
+						// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+						ui.Column(c).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0)).Bind(&l.canvas).Children(func() {
 							l.ports.RenderCanvas(c, pane, frame.Page)
 						})
 					})
@@ -892,27 +928,26 @@ func (l *Layout) renderCardCanvas(s canvasScaffold) {
 // before the slide started — the flash. The same rule keeps the card through
 // a close: the feature is asked for its content until its sheet is gone,
 // exactly as the sidebar is during the fold.
-func (l *Layout) renderInspector(c *ui.Context, frame Frame, band chrome.Frame, sheetWidth, full float32) {
+func (l *Layout) renderInspector(frame Frame, band chrome.Frame, sheetWidth, full float32) {
 	if l.ports.RenderInspector == nil {
 		return
 	}
-	sheet := ui.Column(c).Key("shell-inspector").Shrink(0).FillHeight().Clip().Width(max(sheetWidth, 0))
+	sheet := ui.Column().Key("shell-inspector").Style(style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip), style.Width(max(sheetWidth, 0)))
 	if sheetWidth <= 0.5 {
 		// Narrower than a DIP the sheet is a sliver of seam: the column
 		// stays (its key carries the motion's state) and composes nothing.
 		return
 	}
 	sheet.Children(func() {
-		ui.Column(c).Width(full).FillHeight().
-			Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2).
-			Opacity(min(sheetWidth/full, 1)).
+		// TODO(mygo 1.0): .Padding(CanvasInset + band.Right) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(full), style.Height(style.Fill), style.Padding(0, CanvasInset+band.Right, CanvasInset+band.Left, PaneSeam/2), style.Opacity(min(sheetWidth/full, 1))).
 			Children(func() {
-				l.ports.RenderInspector(c)
+				l.ports.RenderInspector()
 			})
 	})
 }
 
-func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float32, band chrome.Frame) {
+func (l *Layout) renderPanelToggle(frame Frame, panelWidth float32, band chrome.Frame) {
 	icon, label := frame.PanelToggleIcon, frame.PanelToggleLabel
 	if label == "" || icon == nil {
 		return
@@ -932,13 +967,16 @@ func (l *Layout) renderPanelToggle(c *ui.Context, frame Frame, panelWidth float3
 	// tabs' axis rather than the raw title bar's: the 36 DIP block sits 6..42 in
 	// the 2..46 band, its centre still 24.
 	top := band.CentreTop(panelToggleSize)
-	panelToggleButton(c, "shell-panel-toggle", label, tooltip, icon, func() {
+	panelToggleButton("shell-panel-toggle", label, tooltip, icon, func() {
 		if l.ports.Dispatch != nil {
 			l.ports.Dispatch(Action{Kind: TogglePanel, PanelOpen: !frame.PanelOpen, PanelWidth: frame.PanelWidth, Surface: frame.Surface})
 		}
 	}, func(button ui.Element) {
 		// The button is the hit box and the visual box; the icon only paints in
 		// it, so the pointer target is exactly the square the user sees.
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		button.Absolute().Left(x).Top(top)
 	})
 }
@@ -958,13 +996,13 @@ type InspectorToggleOptions struct {
 // page header's right cluster calls it through its chrome slot. The title-band
 // placement is positioned by the shell itself; both go through the same
 // geometry and ink below.
-func RenderInspectorToggle(c *ui.Context, o InspectorToggleOptions) ui.Element {
-	return renderInspectorToggle(c, o, nil)
+func RenderInspectorToggle(o InspectorToggleOptions) ui.Element {
+	return renderInspectorToggle(o, nil)
 }
 
 // renderInspectorToggle is the shared body. place, when set, runs before the
 // children so an absolute placement sees the same button the row would.
-func renderInspectorToggle(c *ui.Context, o InspectorToggleOptions, place func(ui.Element)) ui.Element {
+func renderInspectorToggle(o InspectorToggleOptions, place func(ui.Element)) ui.Element {
 	if o.Label == "" || o.Icon == nil {
 		return ui.Element{}
 	}
@@ -972,7 +1010,7 @@ func renderInspectorToggle(c *ui.Context, o InspectorToggleOptions, place func(u
 	if tooltip == "" {
 		tooltip = o.Label
 	}
-	return panelToggleButton(c, "shell-inspector-toggle", o.Label, tooltip, o.Icon, o.OnClick, place)
+	return panelToggleButton("shell-inspector-toggle", o.Label, tooltip, o.Icon, o.OnClick, place)
 }
 
 // renderInspectorToggleAtTitleBand is placement A: the band's right end, on
@@ -980,7 +1018,7 @@ func renderInspectorToggle(c *ui.Context, o InspectorToggleOptions, place func(u
 // own; the box's trailing edge is the strip row's edge, so the control is the
 // same 36 DIP block at the same 24 DIP axis as the left toggle, only on the
 // other side of the window.
-func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, band chrome.Frame) {
+func (l *Layout) renderInspectorToggleAtTitleBand(frame Frame, band chrome.Frame) {
 	if frame.InspectorTogglePlacement != InspectorToggleTitleBand {
 		return
 	}
@@ -993,8 +1031,8 @@ func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, ba
 	// row's own trailing inset, which is 8 DIP on macOS and the caption
 	// buttons' margin on Windows and Linux.
 	top := band.CentreTop(panelToggleSize)
-	right := tabStripTrailingInset(c)
-	renderInspectorToggle(c, InspectorToggleOptions{
+	right := tabStripTrailingInset()
+	renderInspectorToggle(InspectorToggleOptions{
 		Label: frame.InspectorToggleLabel,
 		Hint:  frame.InspectorToggleHint,
 		Icon:  frame.InspectorToggleIcon,
@@ -1004,6 +1042,9 @@ func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, ba
 			}
 		},
 	}, func(button ui.Element) {
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		button.Absolute().Right(right).Top(top)
 	})
 }
@@ -1012,28 +1053,33 @@ func (l *Layout) renderInspectorToggleAtTitleBand(c *ui.Context, frame Frame, ba
 // visual box, r16, an 18 DIP glyph, and the theme's ControlInk ladder. The
 // left toggle adds its travelling x; the right one is placed by its band or
 // row. Sharing the body is what makes "mirrored" a fact rather than a claim.
-func panelToggleButton(c *ui.Context, key, label, tooltip string, icon *ui.SVG, onClick func(), place func(ui.Element)) ui.Element {
-	button := ui.ButtonBase(c).Key(key).Size(panelToggleSize, panelToggleSize).
-		Padding(0).Radius(panelToggleRadius).Label(label).Tooltip(tooltip)
+func panelToggleButton(key, label, tooltip string, icon *ui.SVG, onClick func(), place func(ui.Element)) ui.Element {
+	c := ui.Current()
+	button := ui.ButtonBase().Key(key).Style(style.Width(panelToggleSize), style.Height(panelToggleSize), style.Padding(0), style.Radius(panelToggleRadius)).Label(label).Tooltip(tooltip)
 	if place != nil {
 		place(button)
 	}
 	hover := float32(0)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if button.Hovered() {
 		hover = 1
-		button.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		button.Background(style.Palette.SurfaceHover)
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	ink := button.AnimateTo("ink", hover, grip.InkMotion)
 	if onClick != nil {
 		button.OnClick(onClick)
 	}
 	button.Children(func() {
-		ui.Icon(c, icon).Size(panelToggleGlyph, panelToggleGlyph).TextColor(appearance.ControlInk(c.Theme().Dark, ink))
+		// TODO(mygo 1.0): .TextColor(appearance.ControlInk(c.Theme().Dark, ink)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(style.Width(panelToggleGlyph), style.Height(panelToggleGlyph), style.TextColor(appearance.ControlInk(c.Theme().Dark, ink)))
 	})
 	return button
 }
 
-func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
+func (l *Layout) applyTheme(frame Frame) {
+	c := ui.Current()
 	systemDark := c.Theme().Dark
 	dark := frame.ThemeMode == 2 || frame.ThemeMode == 0 && systemDark
 	if !l.themeReady || l.themeMode != frame.ThemeMode || l.accentID != frame.AccentID {
@@ -1056,14 +1102,14 @@ func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
 	t := *c.Theme()
 	if dark {
 		t.Dark = true
-		t.Background, t.Surface = ui.Hex("#1f1f1f"), ui.Hex("#252525")
-		t.SurfaceHover, t.SurfacePressed = ui.RGBA(255, 255, 255, 0.07), ui.RGBA(255, 255, 255, 0.12)
-		t.Border, t.Text, t.TextMuted = ui.RGBA(255, 255, 255, 0.07), ui.Hex("#ededed"), appearance.TextMuted(true)
+		t.Background, t.Surface = style.Hex("#1f1f1f"), style.Hex("#252525")
+		t.SurfaceHover, t.SurfacePressed = style.RGBA(255, 255, 255, 0.07), style.RGBA(255, 255, 255, 0.12)
+		t.Border, t.Text, t.TextMuted = style.RGBA(255, 255, 255, 0.07), style.Hex("#ededed"), appearance.TextMuted(true)
 	} else {
 		t.Dark = false
-		t.Background, t.Surface = ui.Hex("#ffffff"), ui.Hex("#f3f3f6")
-		t.SurfaceHover, t.SurfacePressed = ui.RGBA(0, 0, 0, 0.045), ui.RGBA(0, 0, 0, 0.08)
-		t.Border, t.Text, t.TextMuted = ui.RGBA(0, 0, 0, 0.07), ui.Hex("#1d1d1f"), appearance.TextMuted(false)
+		t.Background, t.Surface = style.Hex("#ffffff"), style.Hex("#f3f3f6")
+		t.SurfaceHover, t.SurfacePressed = style.RGBA(0, 0, 0, 0.045), style.RGBA(0, 0, 0, 0.08)
+		t.Border, t.Text, t.TextMuted = style.RGBA(0, 0, 0, 0.07), style.Hex("#1d1d1f"), appearance.TextMuted(false)
 	}
 	p := appearance.From(appearance.Color(frame.AccentID), dark)
 	t.Accent, t.AccentHover, t.AccentPressed = p.Accent, p.Hover, p.Pressed
@@ -1077,7 +1123,7 @@ func (l *Layout) applyTheme(c *ui.Context, frame Frame) {
 
 // WindowBackground returns the tint used over the native window material and
 // for the editor surface that sits above it.
-func WindowBackground(dark bool) ui.Color {
+func WindowBackground(dark bool) style.Color {
 	return appearance.Canvas(dark)
 }
 
@@ -1099,14 +1145,17 @@ func clamp(value, minValue, maxValue float32) float32 {
 	return min(max(value, minValue), maxValue)
 }
 
-func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
-	handle := ui.Box(c).Key("shell-panel-resize").Absolute().Left(left).
-		Top(max(frame.PanelResizeTop, 0)).Bottom(0).Width(12).
-		Cursor(ui.CursorResizeEW).Label("调整面板宽度").Column().AlignItems(ui.Center)
+func (l *Layout) resizeHandle(frame Frame, left float32) {
+	// TODO(mygo 1.0): .Top(max(frame.PanelResizeTop, 0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	handle := ui.Box().Key("shell-panel-resize").Style(style.Position(style.Absolute), style.Left(left), style.Top(max(frame.PanelResizeTop, 0)), style.Bottom(0), style.Width(12), style.Cursor(style.CursorResizeEW), style.Direction(style.Vertical), style.Align(style.Center)).Label("调整面板宽度")
 	// The grip is a hover, and a drag passing the divider is not one: the drag
 	// the handle shows while it is held (held) is its own, not a hover.
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := handle.Hovered()
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	held := handle.Pressed() || handle.Dragging() || l.dragging
+	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	if dx, _, dragged := handle.Dragged(); dragged {
 		held = true
 		if !l.dragging {
@@ -1119,6 +1168,7 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 			}
 		}
 		if l.awaitingFinalEdge {
+			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 			px, _, _ := handle.PointerPosition()
 			if handle.Bounds().X+px >= frame.PanelWidth {
 				l.awaitingFinalEdge = false
@@ -1168,6 +1218,7 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 			l.panelDirect = false
 		}
 	}
+	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if handle.DoubleClicked() && l.ports.Dispatch != nil {
 		width := frame.PanelWidth
 		if width <= 0 {
@@ -1176,12 +1227,12 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 		l.ports.Dispatch(Action{Kind: PanelGeometryChanged, PanelOpen: true, PanelWidth: width, Surface: frame.Surface})
 	}
 	handle.Children(func() {
-		ui.Box(c).Grow(0.9)
+		ui.Box().Style(style.Grow(0.9))
 		gripHeight, gripWidth, opacity := float32(8), float32(2), float32(0)
-		color := c.Theme().TextMuted
+		color := style.Palette.TextMuted
 		if held {
 			gripHeight, gripWidth, opacity = 56, 4, grip.Alpha(grip.Held)
-			color = c.Theme().Text
+			color = style.Palette.Text
 			if !l.dragOpen {
 				// Pulling a folded panel out is louder than holding an open
 				// one, so it keeps its own opacity rather than the ramp's.
@@ -1190,19 +1241,26 @@ func (l *Layout) resizeHandle(c *ui.Context, frame Frame, left float32) {
 		} else if hovered {
 			gripHeight, gripWidth, opacity = 40, 3, grip.Alpha(grip.Hover)
 		}
-		capsule := ui.Box(c).Key("shell-panel-grip").Label("侧栏把手").Radius(2).Background(color.Alpha(opacity))
+		// TODO(mygo 1.0): .Background(color.Alpha(opacity)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		capsule := ui.Box().Key("shell-panel-grip").Label("侧栏把手").Style(style.Radius(2), style.Background(color.Alpha(opacity)))
 		if held || l.gripHeld {
 			motion := ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.16}}
+			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			capsule.Width(capsule.AnimateTo("width", gripWidth, motion)).Height(capsule.AnimateTo("height", gripHeight, motion))
+			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 			if capsule.Settled("width") && capsule.Settled("height") {
 				l.gripHeld = false
 			}
 		} else {
+			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			capsule.Width(capsule.Jump("width", gripWidth)).Height(capsule.Jump("height", gripHeight))
 		}
 		if held {
 			l.gripHeld = true
 		}
-		ui.Box(c).Grow(1.1)
+		ui.Box().Style(style.Grow(1.1))
 	})
 }

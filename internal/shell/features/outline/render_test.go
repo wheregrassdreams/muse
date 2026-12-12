@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -58,10 +59,11 @@ func renderAppearance(t *testing.T, dir, name string, dark bool) {
 	bg := theme.Canvas(dark)
 	handle := NewHandle()
 	handle.SyncActiveHeading(threeHeadings, 20) // the level-2 tick is active
-	tt := ui.NewTesterWith(func(c *ui.Context) {
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
 		c.SetTheme(base)
-		ui.Column(c).Fill().Background(bg).Children(func() {
-			handle.Render(c, ViewModel{Headings: threeHeadings}, nil)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(bg)).Children(func() {
+			handle.Render(ViewModel{Headings: threeHeadings}, nil)
 		})
 	}, renderWidth, renderHeight, ui.TesterOptions{})
 	tt.SetScale(renderScale)
@@ -128,8 +130,8 @@ func tickCentre(i int) (x, y int) {
 
 // lumaDelta is how far a pixel is from the page, in the direction the ink
 // goes: positive for both light and dark appearance.
-func lumaDelta(c, bg ui.Color) float64 {
-	luma := func(v ui.Color) float64 { return 0.2126*float64(v.R) + 0.7152*float64(v.G) + 0.0722*float64(v.B) }
+func lumaDelta(c, bg s.Color) float64 {
+	luma := func(v s.Color) float64 { return 0.2126*float64(v.R) + 0.7152*float64(v.G) + 0.0722*float64(v.B) }
 	d := luma(c) - luma(bg)
 	if luma(bg) > 128 {
 		return -d
@@ -137,7 +139,7 @@ func lumaDelta(c, bg ui.Color) float64 {
 	return d
 }
 
-func assertInkLadder(t *testing.T, appearance, bgName string, bg ui.Color, img image.Image, states [3]string) {
+func assertInkLadder(t *testing.T, appearance, bgName string, bg s.Color, img image.Image, states [3]string) {
 	t.Helper()
 	type reading struct {
 		delta float64
@@ -147,7 +149,8 @@ func assertInkLadder(t *testing.T, appearance, bgName string, bg ui.Color, img i
 	for i := range states {
 		x, y := tickCentre(i)
 		r, g, b, _ := img.At(x, y).RGBA()
-		rgba := ui.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		rgba := s.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 		got[i] = reading{delta: lumaDelta(rgba, bg), label: states[i]}
 		t.Logf("%s/%s tick %d %-12s rgb=(%d,%d,%d) delta=%.1f", appearance, bgName, i+1, states[i], rgba.R, rgba.G, rgba.B, got[i].delta)
 	}
@@ -180,7 +183,7 @@ func assertInkLadder(t *testing.T, appearance, bgName string, bg ui.Color, img i
 
 // assertTitlesPainted fails if the rail has lost its text: it counts ink in
 // the title column, where the tick never reaches, on each heading's line.
-func assertTitlesPainted(t *testing.T, appearance, bgName string, bg ui.Color, img image.Image) {
+func assertTitlesPainted(t *testing.T, appearance, bgName string, bg s.Color, img image.Image) {
 	t.Helper()
 	for i, heading := range threeHeadings {
 		x0 := int((34 + float32(i)*TickDepthStep) * renderScale)
@@ -190,7 +193,8 @@ func assertTitlesPainted(t *testing.T, appearance, bgName string, bg ui.Color, i
 		for y := y0; y < y1; y++ {
 			for x := x0; x < renderWidth*renderScale; x++ {
 				r, g, b, _ := img.At(x, y).RGBA()
-				col := ui.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				col := s.Color{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 255}
 				if lumaDelta(col, bg) > 12 {
 					painted++
 				}

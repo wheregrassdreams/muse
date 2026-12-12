@@ -15,8 +15,15 @@ import (
 // and the same scroll.
 func homeFrame(t *testing.T, w, h int, scrollY float32, band bool, levels int) *image.RGBA {
 	t.Helper()
+	// TODO(mygo 1.0): ui.GradedBlurLevels is not in 1.0: see docs/ui/migration.md
+	// TODO(mygo 1.0): ui.GradedBlurBand is not in 1.0: see docs/ui/migration.md
 	prevLevels, prevBand := ui.GradedBlurLevels(), ui.GradedBlurBand()
-	t.Cleanup(func() { ui.SetGradedBlurLevels(prevLevels); ui.SetGradedBlurBand(prevBand) })
+	t.Cleanup(func() {
+		// TODO(mygo 1.0): ui.SetGradedBlurLevels is not in 1.0: see docs/ui/migration.md
+		ui.SetGradedBlurLevels(prevLevels)
+		// TODO(mygo 1.0): ui.SetGradedBlurBand is not in 1.0: see docs/ui/migration.md
+		ui.SetGradedBlurBand(prevBand)
+	})
 	ui.SetGradedBlurLevels(levels)
 	ui.SetGradedBlurBand(band)
 	p := newPerfPage(w, h, perfCardCount)
@@ -66,6 +73,7 @@ func TestGradedBlurBandKeepsTheHomePixels(t *testing.T) {
 		t.Run(size.name, func(t *testing.T) {
 			for _, scrollY := range []float32{1, 60, 200} {
 				t.Run(fmt.Sprintf("scroll-%g", scrollY), func(t *testing.T) {
+					// TODO(mygo 1.0): ui.GradedBlurLevels is not in 1.0: see docs/ui/migration.md
 					on := homeFrame(t, size.w, size.h, scrollY, true, ui.GradedBlurLevels())
 					off := homeFrame(t, size.w, size.h, scrollY, false, ui.GradedBlurLevels())
 					maxDiff, differing, coarse := homePixelDiff(on, off)

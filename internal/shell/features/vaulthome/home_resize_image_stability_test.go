@@ -77,6 +77,7 @@ func homeResizeInk(img *image.RGBA) int {
 	return n
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // homeResizePage is the overview at a window width: the host hands the page the
 // pane's width, so the grid lays out against the production geometry and a
 // window resize is the reflow a reader drags.
@@ -109,11 +110,13 @@ func newHomeResizePage(t *testing.T, dir string, windowW, windowH int, scale flo
 		Title: "All notes", Mode: Grid, Cards: cards,
 		Scroll: &p.scroll, Grid: &p.grid,
 	}
-	p.tester = ui.NewTester(func(c *ui.Context) {
+	p.tester = ui.NewTester(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		w, _ := c.Size()
 		// The app's own layout: pane less the overview page's margins.
 		p.model.Width = max(w-homeResizePaneInset, 0)
-		Render(c, p.model, nil)
+		Render(p.model, nil)
 	}, windowW, windowH)
 	p.tester.SetScale(scale)
 	return p

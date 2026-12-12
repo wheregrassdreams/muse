@@ -25,6 +25,8 @@ type Action struct {
 	Index int
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state belongs to the panel and is scoped to the active document view.
 type state struct {
 	query          string
@@ -116,7 +118,9 @@ func (s *state) sync(source string, bodyStart int) bool {
 	if s.selected >= len(s.matches) {
 		s.selected = -1
 	}
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.list = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 	return true
@@ -129,7 +133,9 @@ func (s *state) setQuery(query string) {
 	s.query = query
 	s.selected = -1
 	s.valid = false
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	s.list = ui.ListState{}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }

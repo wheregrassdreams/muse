@@ -1,6 +1,7 @@
 package edgefade
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 )
@@ -181,7 +182,7 @@ func paintBlur(p *ui.Painter, cache *FadeCache, r ui.Rect, header, scrollY float
 	blurVeilShader.Draw(p, r, shader.Options{Values: cache.veilValues})
 }
 
-func veilStops(tint ui.Color, cover, strength, solid, band float32) []ui.GradientStop {
+func veilStops(tint s.Color, cover, strength, solid, band float32) []ui.GradientStop {
 	const n = 12
 	stops := make([]ui.GradientStop, 0, n+1)
 	for i := 0; i <= n; i++ {

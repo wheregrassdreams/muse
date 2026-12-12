@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	appearance "github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -168,12 +169,12 @@ func TestTitleBandToggleReservesTheStripTrailingEdge(t *testing.T) {
 	placement := InspectorToggleTitleBand
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return rightToggleFrame(placement) },
-		RenderTabs: func(c *ui.Context) {
-			ui.Box(c).Fill().Height(1).Children(func() {
-				ui.Box(c).Label("tabs-content-right").Absolute().Right(0).Top(0).Width(1).Height(1)
+		RenderTabs: func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
+				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 			})
 		},
-		RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
+		RenderCanvas:  func(ui.Rect, PageSurface) {},
 		InspectorOpen: func() bool { return false },
 	})
 	tester := ui.NewTester(layout.Render, width, 700)
@@ -214,17 +215,17 @@ func TestInspectorSheetTravelsAndCarriesTheReserve(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame:         func() Frame { return rightToggleFrame(InspectorToggleTitleBand) },
 		InspectorOpen: func() bool { return open },
-		RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
-		RenderTabs: func(c *ui.Context) {
-			ui.Box(c).Fill().Height(1).Children(func() {
-				ui.Box(c).Label("tabs-content-right").Absolute().Right(0).Top(0).Width(1).Height(1)
+		RenderCanvas:  func(ui.Rect, PageSurface) {},
+		RenderTabs: func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
+				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 			})
 		},
-		RenderInspector: func(c *ui.Context) {
+		RenderInspector: func() {
 			if !open {
 				return
 			}
-			ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
 	tester := ui.NewTester(layout.Render, width, 700)
@@ -302,17 +303,17 @@ func TestTheSheetStartsOnTheBandFloor(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame:         func() Frame { return frame },
 		InspectorOpen: func() bool { return open },
-		RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
-		RenderTabs: func(c *ui.Context) {
-			ui.Box(c).Fill().Height(1).Children(func() {
-				ui.Box(c).Label("tabs-content-right").Absolute().Right(0).Top(0).Width(1).Height(1)
+		RenderCanvas:  func(ui.Rect, PageSurface) {},
+		RenderTabs: func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1)).Children(func() {
+				ui.Box().Label("tabs-content-right").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 			})
 		},
-		RenderInspector: func(c *ui.Context) {
+		RenderInspector: func() {
 			if !open {
 				return
 			}
-			ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+			ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 		},
 	})
 	tester := ui.NewTester(layout.Render, width, 700)
@@ -359,9 +360,9 @@ func TestTheSheetIsDrawnInEveryCanvasStyle(t *testing.T) {
 					return Frame{PanelOpen: true, PanelWidth: 248, TabsOutside: tc.outside, Page: PageSurface{Flat: tc.flat}}
 				},
 				InspectorOpen: func() bool { return open },
-				RenderCanvas:  func(*ui.Context, ui.Rect, PageSurface) {},
-				RenderInspector: func(c *ui.Context) {
-					ui.Box(c).Label("inspector-card").Width(340).FillHeight()
+				RenderCanvas:  func(ui.Rect, PageSurface) {},
+				RenderInspector: func() {
+					ui.Box().Label("inspector-card").Style(s.Width(340), s.Height(s.Fill))
 				},
 			})
 			tester := ui.NewTester(layout.Render, 1000, 700)

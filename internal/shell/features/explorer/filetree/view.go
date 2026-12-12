@@ -4,6 +4,7 @@
 package filetree
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,7 +33,7 @@ type Entry struct {
 	Previewable    bool
 	DropHint       bool
 	Icon           *ui.SVG
-	IconTint       ui.Color
+	IconTint       s.Color
 }
 
 // Command describes an explorer menu or toolbar action. The host maps its

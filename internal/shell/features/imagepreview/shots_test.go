@@ -57,8 +57,8 @@ func TestLightboxShots(t *testing.T) {
 				Open: true, Source: "Attachments/landscape.webp", Label: "landscape.webp",
 				Bitmap: bmp, Zoom: shot.zoom, BaseZoom: 1,
 			}
-			tt := ui.NewTester(func(c *ui.Context) {
-				Render(c, vm, nil)
+			tt := ui.NewTester(func() {
+				Render(vm, nil)
 			}, 1400, 900)
 			tt.SetScale(2)
 			tt.SetDark(dark)

@@ -14,6 +14,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -50,20 +51,20 @@ func newImageFrame(t *testing.T, vm ViewModel, floats bool) *imageFrame {
 	if vm.Bitmap == nil {
 		vm.Bitmap = testBitmap(400, 300)
 	}
-	f.tester = ui.NewTester(func(c *ui.Context) {
-		Render(c, vm, Options{
+	f.tester = ui.NewTester(func() {
+		Render(vm, Options{
 			Header: func() {
 				// An in-flow header spends its band; a floating one paints over
 				// the page and spends nothing here.
 				if !floats {
-					ui.Box(c).Height(44).Shrink(0)
+					ui.Box().Style(s.Height(44), s.NoShrink(true))
 				}
 			},
 			HeaderHeight: 44,
 			HeaderFloats: floats,
 			PageTopInset: 40,
-			Metadata: func(c *ui.Context) {
-				propertypanel.RenderMetadataLine(c, propertypanel.ViewModel{
+			Metadata: func() {
+				propertypanel.RenderMetadataLine(propertypanel.ViewModel{
 					DocumentType: vm.DocumentType, BacklinkCount: vm.BacklinkCount,
 				}, func(action propertypanel.Action) {
 					if action.Kind == propertypanel.OpenBacklinks {
@@ -95,12 +96,14 @@ func (f *imageFrame) find(text string) ui.Rect {
 // the media page is compared with.
 func noteLineFrame(t *testing.T, model propertypanel.ViewModel) *ui.Tester {
 	t.Helper()
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Children(func() {
-			ui.Box(c).Height(40).Shrink(0)
-			ui.Row(c).FillWidth().Shrink(0).Padding(0, theme.PageGutter).Justify(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).MaxWidth(theme.PageColumn).Children(func() {
-					propertypanel.RenderMetadataLine(c, model, func(propertypanel.Action) {})
+	tester := ui.NewTester(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
+			ui.Box().Style(s.Height(40), s.NoShrink(true))
+			ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, theme.PageGutter), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MaxWidth(theme.PageColumn)).Children(func() {
+					propertypanel.RenderMetadataLine(model, func(propertypanel.Action) {})
 				})
 			})
 		})
@@ -254,7 +257,7 @@ func TestPicturePageIsPaper(t *testing.T) {
 		f.tester.Frame()
 		// A point in the page's top inset, above the metadata line's ink.
 		pixel := f.tester.Image().RGBAAt(8*2, 20*2)
-		got := ui.RGBA(pixel.R, pixel.G, pixel.B, float32(pixel.A)/255)
+		got := s.RGBA(pixel.R, pixel.G, pixel.B, float32(pixel.A)/255)
 		if got != theme.Paper(dark) {
 			t.Fatalf("dark=%v: page ground = %+v, want Paper %+v", dark, got, theme.Paper(dark))
 		}

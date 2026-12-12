@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -17,8 +18,8 @@ func TestRenderRecentClickEmitsOpenRecent(t *testing.T) {
 	state.show()
 	var actions []Action
 	view := View{Recent: []RecentItem{{Path: "notes/recent.md", Title: "Recent note", PathLabel: "notes/recent.md"}}}
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, &state, view, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(&state, view, func(action Action) { actions = append(actions, action) })
 	}, 900, 700)
 	tester.Frame()
 	if !tester.HasText("Recent note") || !tester.HasText(i18n.SearchSectionRecent()) {
@@ -41,8 +42,8 @@ func TestRenderQueryModeAndResultActions(t *testing.T) {
 		Availability: Ready, CanChangeMode: true,
 		Results: []Result{{Path: "notes/target.md", Title: "Target note", PathLabel: "notes/target.md", Snippet: "needle in body", Offset: 42, Revision: "r1"}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, &state, view, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(&state, view, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	if !tester.HasText("Target note") || !tester.HasText("Markdown") {
@@ -70,8 +71,8 @@ func TestRenderQueryInputAndDismissAreTypedActions(t *testing.T) {
 	state.show()
 	var actions []Action
 	view := View{Availability: VaultRequired}
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, &state, view, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(&state, view, func(action Action) { actions = append(actions, action) })
 	}, 1200, 900)
 	tester.Frame()
 	tester.Type("draft")
@@ -97,7 +98,7 @@ func TestRenderAvailabilityAndModePresentation(t *testing.T) {
 	state.show()
 	state.setQuery("query")
 	view := View{Availability: IndexBuilding}
-	tester := ui.NewTester(func(c *ui.Context) { render(c, &state, view, nil) }, 1200, 900)
+	tester := ui.NewTester(func() { render(&state, view, nil) }, 1200, 900)
 	tester.Frame()
 	if !tester.HasText(i18n.VaultIndexBuilding()) {
 		t.Fatalf("index building state missing: %q", tester.Texts())
@@ -132,9 +133,10 @@ func TestSelectedResultIsNotAHover(t *testing.T) {
 				},
 			}
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				render(c, &state, view, func(Action) {})
+				render(&state, view, func(Action) {})
 			}, 1200, 900, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 			tester.Frame()
 			img := tester.Image()
@@ -196,8 +198,8 @@ func TestKeyboardMovesSelection(t *testing.T) {
 		{Path: "notes/b.md", Title: "Bravo", PathLabel: "notes/b.md"},
 		{Path: "notes/c.md", Title: "Charlie", PathLabel: "notes/c.md"},
 	}}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		render(c, &state, view, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		render(&state, view, func(Action) {})
 	}, 1200, 900, ui.TesterOptions{Dark: true, Preferences: ui.Preferences{ReduceMotion: true}})
 	tester.Frame()
 	tester.Key(0, ui.KeyDown)
@@ -266,11 +268,12 @@ func TestSurfaceGeometry(t *testing.T) {
 // rather than trusting the row's number alone.
 func TestKeycapRendering(t *testing.T) {
 	var th ui.Theme
-	tester := ui.NewTesterWith(func(c *ui.Context) {
+	tester := ui.NewTesterWith(func() {
+		c := ui.Current()
 		th = *c.Theme()
-		ui.Box(c).Fill().Background(theme.Paper(true)).Children(func() {
-			ui.Row(c).Padding(20).Children(func() {
-				keycap(c, "Esc", th.Surface, th.TextMuted)
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(true))).Children(func() {
+			ui.Row().Style(s.Padding(20)).Children(func() {
+				keycap("Esc", th.Surface, th.TextMuted)
 			})
 		})
 	}, 240, 120, ui.TesterOptions{Dark: true})
@@ -418,21 +421,21 @@ func TestScopeAndSortProjectTheList(t *testing.T) {
 }
 
 // pixel reads a rendered pixel as a theme colour.
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGB(c.R, c.G, c.B)
+	return s.RGB(c.R, c.G, c.B)
 }
 
 // over composites an alpha colour onto an opaque one, as the row's fill does.
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg s.Color) s.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return s.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b s.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance
@@ -454,9 +457,10 @@ func TestTheFieldTakesTheCaretOnTheFirstFrame(t *testing.T) {
 				Availability: Ready, CanChangeMode: true, VaultName: "Data Vault",
 				Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}},
 			}
-			tt := ui.NewTesterWith(func(c *ui.Context) {
+			tt := ui.NewTesterWith(func() {
+				c := ui.Current()
 				ctx = c
-				render(c, &st, view, func(Action) {})
+				render(&st, view, func(Action) {})
 			}, 1200, 800, ui.TesterOptions{Dark: dark})
 			tt.Frame()
 
@@ -514,9 +518,10 @@ func TestReopeningThePaneKeepsTheField(t *testing.T) {
 	var ctx *ui.Context
 	view := View{Availability: Ready, VaultName: "Data Vault",
 		Recent: []RecentItem{{Path: "Home.md", Title: "Home", PathLabel: "Home.md"}}}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		ctx = c
-		render(c, &st, view, func(Action) {})
+		render(&st, view, func(Action) {})
 	}, 1200, 800)
 	tt.Frame()
 	if !st.inputFocus.Focused(ctx) {

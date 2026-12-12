@@ -1,8 +1,11 @@
 package sidebar
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// RenameKind says which row of the panel is being renamed in place.
+)
 
-// RenameKind says which row of the panel is being renamed in place.
 type RenameKind uint8
 
 const (
@@ -51,7 +54,7 @@ type inlineRename struct {
 	// Weight is the label's weight, so the field is the same face as the
 	// text it replaces.
 	Weight int
-	Ink    ui.Color
+	Ink    s.Color
 	// MaxLength bounds the value, counted in runes as the host counts it.
 	MaxLength int
 	// Height is the ring's height. The text keeps its own line box inside.
@@ -78,7 +81,8 @@ type inlineRename struct {
 // Enter commits, Escape cancels and losing the focus commits. The text and
 // its selection are the input's own, so Cmd+A selects the whole name and the
 // caret behaves exactly as in any other field.
-func inlineRenameField(c *ui.Context, r inlineRename) ui.Element {
+func inlineRenameField(r inlineRename) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	ring := t.FocusRingWidth
 	if ring <= 0 {
@@ -87,21 +91,31 @@ func inlineRenameField(c *ui.Context, r inlineRename) ui.Element {
 	// The text's left edge is Bleed before the ring's edge, so the ring's
 	// own stroke plus the inner padding has to spend exactly that much.
 	pad := max(r.Bleed-ring, 0)
-	region := ui.Row(c).Height(r.Height).MinWidth(0).Margin(0, 0, 0, -r.Bleed).
-		Padding(0, pad).Radius(inlineRenameRadius).AlignItems(ui.Center).
-		Border(ring, t.Focus)
+	// TODO(mygo 1.0): .Height(r.Height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(-r.Bleed) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	region := ui.Row().Style(s.Height(r.Height), s.MinWidth(0), s.Margin(0, 0, 0, -r.Bleed), s.Padding(0, pad), s.Radius(inlineRenameRadius), s.Align(s.Center), s.BorderWidth(ring), s.BorderColor(s.Palette.
+		Focus))
 	if r.Fill {
+		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
 		region.FillWidth()
 	}
 	if r.Width > 0 {
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		region.Width(r.Width)
 	}
 	region.Children(func() {
 		draft := r.Edit.Draft
-		field := ui.TextInputBase(c, &draft).FillWidth().MinWidth(0).
-			Height(max(r.Height-2*ring, r.Size)).
-			FontSize(r.Size).FontWeight(r.Weight).TextColor(r.Ink).
-			MaxLength(r.MaxLength).Label(r.Label).AutoFocus()
+		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
+		// TODO(mygo 1.0): .Height(max(r.Height-2*ring, r.Size)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .FontSize(r.Size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .FontWeight(r.Weight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(r.Ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		field := ui.TextInputBase(&draft).
+			MaxLength(r.MaxLength).Style(s.Width(s.Fill), s.MinWidth(0), s.Height(max(r.Height-2*ring, r.Size)), s.FontSize(r.Size), s.FontWeight(s.Weight(
+
+			r.Weight)), s.TextColor(r.Ink)).
+			Label(r.Label).AutoFocus()
 		// Escape is the field's own key: the caret and the selection are the
 		// input's, so no row-level key handler second-guesses it.
 		// The intents settle the edit in the host; clearing the remembered
@@ -125,6 +139,7 @@ func inlineRenameField(c *ui.Context, r inlineRename) ui.Element {
 		if draft != r.Edit.Draft {
 			r.OnDraft(draft)
 		}
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		switch {
 		case field.Submitted():
 			commit()

@@ -3,6 +3,7 @@ package dnd
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -100,10 +101,10 @@ type rect struct{ x, y float32 }
 func TestCarriesHandsTheItemToTheZone(t *testing.T) {
 	var dropped []Carried
 	var over bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).Padding(20).Children(func() {
-			Carries(ui.Box(c).Size(90, 40).Label("card"), Item{Kind: Note, ID: "notes/home.md", Label: "Home"}, "overview")
-			zone := ui.Box(c).Size(200, 90).Label("strip")
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
+			Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("card"), Item{Kind: Note, ID: "notes/home.md", Label: "Home"}, "overview")
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("strip")
 			over = Takes(zone, Zone{
 				Accepts: []Kind{Note},
 				Drop:    func(carried Carried) { dropped = append(dropped, carried) },
@@ -131,10 +132,10 @@ func TestCarriesHandsTheItemToTheZone(t *testing.T) {
 
 func TestZoneIgnoresKindsItDoesNotTake(t *testing.T) {
 	var dropped int
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).Padding(20).Children(func() {
-			Carries(ui.Box(c).Size(90, 40).Label("tab"), Item{Kind: Tab, ID: "t1"}, "tabs")
-			zone := ui.Box(c).Size(200, 90).Label("folders")
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
+			Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("tab"), Item{Kind: Tab, ID: "t1"}, "tabs")
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("folders")
 			Takes(zone, Zone{Accepts: []Kind{Note, Folder}, Drop: func(Carried) { dropped++ }})
 		})
 	}, 420, 200)
@@ -155,10 +156,10 @@ func TestZoneIgnoresKindsItDoesNotTake(t *testing.T) {
 func TestDroppedPeekingKeepsTheDropForTakes(t *testing.T) {
 	var dropped []Carried
 	var peeked []bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).Padding(20).Children(func() {
-			Carries(ui.Box(c).Size(90, 40).Label("card"), Item{Kind: Note, ID: "notes/home.md"}, "overview")
-			zone := ui.Box(c).Size(200, 90).Label("strip")
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
+			Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("card"), Item{Kind: Note, ID: "notes/home.md"}, "overview")
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("strip")
 			peeked = append(peeked, Dropped(zone))
 			Takes(zone, Zone{
 				Accepts: []Kind{Note},

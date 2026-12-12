@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/application/library"
@@ -26,22 +27,22 @@ import (
 func TestHeaderFadeBandProfile(t *testing.T) {
 	a := New()
 	a.setHeaderFade(true)
-	paper, ink, photo := ui.RGB(251, 251, 251), ui.RGB(32, 32, 32), ui.RGB(128, 128, 128)
+	paper, ink, photo := s.RGB(251, 251, 251), s.RGB(32, 32, 32), s.RGB(128, 128, 128)
 	frame := func(scrollY float32) *ui.Tester {
-		probe := ui.NewTester(func(c *ui.Context) {
+		probe := ui.NewTester(func() {
 			var page ui.Element
-			page = ui.Column(c).Fill().Background(paper)
-			a.editorEdge(c, ui.Rect{W: 200, H: 400}, scrollY)
+			page = ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper))
+			a.editorEdge(ui.Rect{W: 200, H: 400}, scrollY)
 			page.Children(func() {
 				// Text on the far side of the photo, so it cannot bleed into
 				// the photo's edge: the band has to carry both.
-				ui.Column(c).Absolute().Left(150).Top(0).Width(30).Bottom(0).Children(func() {
+				ui.Column().Style(s.Position(s.Absolute), s.Left(150), s.Top(0), s.Width(30), s.Bottom(0)).Children(func() {
 					for y := 0; y < 400; y += 4 {
-						ui.Box(c).Height(2).FillWidth().Background(ink)
-						ui.Box(c).Height(2).FillWidth().Background(paper)
+						ui.Box().Style(s.Height(2), s.Width(s.Fill), s.Background(ink))
+						ui.Box().Style(s.Height(2), s.Width(s.Fill), s.Background(paper))
 					}
 				})
-				ui.Box(c).Absolute().Left(120).Top(0).Right(0).Bottom(0).Background(photo)
+				ui.Box().Style(s.Position(s.Absolute), s.Left(120), s.Top(0), s.Right(0), s.Bottom(0), s.Background(photo))
 			})
 		}, 200, 400)
 		probe.Frame()
@@ -233,20 +234,20 @@ func absf(v float32) float32 {
 // same field with the edge off; the document's own lines move, which makes
 // them a poor instrument for the band's depth.
 func fadeProbe(a *App, dark, masked bool) *image.RGBA {
-	paper, ink := ui.RGB(243, 243, 243), ui.RGB(32, 32, 32)
+	paper, ink := s.RGB(243, 243, 243), s.RGB(32, 32, 32)
 	if dark {
-		paper, ink = ui.RGB(32, 32, 32), ui.RGB(220, 220, 220)
+		paper, ink = s.RGB(32, 32, 32), s.RGB(220, 220, 220)
 	}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		page := ui.Column(c).Fill().Background(paper)
+	tt := ui.NewTesterWith(func() {
+		page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper))
 		if masked {
-			a.editorEdge(c, ui.Rect{W: 200, H: 700}, 1300)
+			a.editorEdge(ui.Rect{W: 200, H: 700}, 1300)
 		}
 		page.Children(func() {
-			ui.Column(c).Fill().Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				for i := 0; i < 20; i++ {
-					ui.Row(c).Height(30).FillWidth().Background(ink)
-					ui.Row(c).Height(4).FillWidth().Background(paper)
+					ui.Row().Style(s.Height(30), s.Width(s.Fill), s.Background(ink))
+					ui.Row().Style(s.Height(4), s.Width(s.Fill), s.Background(paper))
 				}
 			})
 		})
@@ -530,14 +531,15 @@ func TestHeaderFadeToggleReachesOpenNote(t *testing.T) {
 // blurred, with it off the edge is the element itself, frame by frame.
 func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 	a, tt, _ := fadeApp(t, 0)
-	stripe := func(c *ui.Context) {
-		ui.Column(c).Width(280).Height(320).Children(func() {
+	stripe := func() {
+		ui.Column().Style(s.Width(280), s.Height(320)).Children(func() {
 			for i := range 8 {
-				ui.Box(c).Width(280).Height(20).Background(ui.RGB(uint8(30*i), 40, 200))
+				// TODO(mygo 1.0): .Background(s.RGB(uint8(30*i), 40, 200)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Width(280), s.Height(20), s.Background(s.RGB(uint8(30*i), 40, 200)))
 			}
 		})
-		ui.Box(c).Width(300).Height(340).Children(func() {
-			a.editorEdge(c, ui.Rect{W: 280, H: 320}, 200)
+		ui.Box().Style(s.Width(300), s.Height(340)).Children(func() {
+			a.editorEdge(ui.Rect{W: 280, H: 320}, 200)
 		})
 	}
 	probe := ui.NewTester(stripe, 320, 360)
@@ -563,21 +565,21 @@ func TestHeaderFadeEdgeFollowsTheSetting(t *testing.T) {
 func TestTheEditorTopStripBlursThePage(t *testing.T) {
 	a := New()
 	a.setHeaderFade(true)
-	paper, ink := ui.RGB(251, 251, 251), ui.RGB(32, 32, 32)
+	paper, ink := s.RGB(251, 251, 251), s.RGB(32, 32, 32)
 	frame := func(scrollY float32) *image.RGBA {
-		probe := ui.NewTester(func(c *ui.Context) {
-			page := ui.Column(c).Fill().Background(paper)
-			a.editorEdge(c, ui.Rect{W: 200, H: 400}, scrollY)
+		probe := ui.NewTester(func() {
+			page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper))
+			a.editorEdge(ui.Rect{W: 200, H: 400}, scrollY)
 			page.Children(func() {
-				ui.Column(c).Fill().Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 					// A sharp rule inside the band: the blur spreads its ink
 					// into the paper below it, which a mask never does.
-					ui.Box(c).Height(10).FillWidth().Background(paper)
-					ui.Box(c).Height(4).FillWidth().Background(ink)
+					ui.Box().Style(s.Height(10), s.Width(s.Fill), s.Background(paper))
+					ui.Box().Style(s.Height(4), s.Width(s.Fill), s.Background(ink))
 					// One bar in the strip's reach and one in the scrollbar's
 					// keep-out: only the first loses its own pixels.
-					ui.Box(c).Absolute().Right(16).Top(0).Width(8).Height(80).Background(ink)
-					ui.Box(c).Absolute().Right(2).Top(0).Width(8).Height(80).Background(ink)
+					ui.Box().Style(s.Position(s.Absolute), s.Right(16), s.Top(0), s.Width(8), s.Height(80), s.Background(ink))
+					ui.Box().Style(s.Position(s.Absolute), s.Right(2), s.Top(0), s.Width(8), s.Height(80), s.Background(ink))
 				})
 			})
 		}, 200, 400)
@@ -706,23 +708,23 @@ func pageRingShot(t *testing.T, pane ui.Rect, dark, on bool) *image.RGBA {
 		a.setThemeMode(themeLight)
 	}
 	paper, material := appearance.Paper(dark), appearance.Canvas(dark)
-	stroke, rule := appearance.PaperBorder(dark), ui.RGB(32, 32, 32)
+	stroke, rule := appearance.PaperBorder(dark), s.RGB(32, 32, 32)
 	if dark {
 		// The rule has to carry ink against the dark paper, or the probe
 		// measures one level of nothing.
-		rule = ui.RGB(220, 220, 220)
+		rule = s.RGB(220, 220, 220)
 	}
-	probe := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(material).Children(func() {
-			card := ui.Box(c).Absolute().Left(pane.X-appearance.CardBorderWidth).
-				Top(pane.Y-appearance.CardBorderWidth).
-				Width(pane.W+2*appearance.CardBorderWidth).Height(pane.H+2*appearance.CardBorderWidth).
-				Background(paper).Radius(appearance.CardRadius).
-				Border(appearance.CardBorderWidth, stroke)
+	probe := ui.NewTesterWith(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material)).Children(func() {
+			// TODO(mygo 1.0): .Left(pane.X - appearance.CardBorderWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(pane.Y - appearance.CardBorderWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(pane.W + 2*appearance.CardBorderWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(pane.H + 2*appearance.CardBorderWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			card := ui.Box().Style(s.Position(s.Absolute), s.Left(pane.X-appearance.CardBorderWidth), s.Top(pane.Y-appearance.CardBorderWidth), s.Width(pane.W+2*appearance.CardBorderWidth), s.Height(pane.H+2*appearance.CardBorderWidth), s.Background(paper), s.Radius(appearance.CardRadius), s.BorderWidth(appearance.CardBorderWidth), s.BorderColor(stroke))
 			card.Children(func() {
-				page := ui.Column(c).Fill().Background(paper)
+				page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper))
 				page.Children(func() {
-					ui.Box(c).Absolute().Left(40).Top(20).Width(120).Height(6).Background(rule)
+					ui.Box().Style(s.Position(s.Absolute), s.Left(40), s.Top(20), s.Width(120), s.Height(6), s.Background(rule))
 				})
 				if on {
 					// editorEdge wraps PaintBand in the window's z-layer stack,
@@ -733,7 +735,7 @@ func pageRingShot(t *testing.T, pane ui.Rect, dark, on bool) *image.RGBA {
 					if !ok {
 						t.Fatal("the app's editor edge is off")
 					}
-					edge.PaintBand(c, ui.Rect{W: pane.W, H: pane.H})
+					edge.PaintBand(ui.Rect{W: pane.W, H: pane.H})
 				}
 			})
 		})

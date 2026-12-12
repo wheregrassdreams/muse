@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
@@ -983,9 +984,9 @@ func recordWindows(a *App) *[]*windowSession {
 // tabStripWindow renders just the strip, as the workbench does, so a test can
 // find and drag a pill without the tree offering the same title.
 func tabStripWindow(a *App) *ui.Tester {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Row().Style(s.Height(44), s.NoShrink(true)).Children(func() { a.renderTabsBar() })
 		})
 	}, 640, 120)
 	tt.Frame()

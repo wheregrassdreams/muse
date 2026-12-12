@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -632,9 +633,9 @@ func TestLeafDetailsOnlyAllocatedForColdContent(t *testing.T) {
 func TestRenderedTextHasNoStrayGlyph(t *testing.T) {
 	for name, src := range renderCorpus(t) {
 		e := New(src, Options{FontSize: 16})
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Fill().Children(func() {
-				e.View(c).Grow(1)
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				e.View().Style(s.Grow(1))
 			})
 		}, 1000, 700)
 		tt.Frame()
@@ -1013,9 +1014,9 @@ func BenchmarkSyncAfterEdit(b *testing.B) {
 func BenchmarkTypingFrame(b *testing.B) {
 	src := benchmarkSource(1 << 20)
 	e := New(src, Options{FontSize: 16})
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			e.View(c).Grow(1)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			e.View().Style(s.Grow(1))
 		})
 	}, 1000, 700)
 	tt.Frame()

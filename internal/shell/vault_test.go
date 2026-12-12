@@ -1,6 +1,7 @@
 package shell
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -181,11 +182,11 @@ func dragRowToTrash(t *testing.T, tt *ui.Tester, label string) {
 // frame as View does: without that the tree would keep reading the revision
 // from before the move and never show its result.
 func sidebarTester(a *App) *ui.Tester {
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		if a.workspace.vault != nil {
 			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
-		a.renderSidebar(c)
+		a.renderSidebar()
 	}, 320, 640)
 	tt.Frame()
 	return tt
@@ -316,13 +317,13 @@ func TestDroppingATabOnTheTrashTrashesItsNote(t *testing.T) {
 	a.openNoteInTab(source)
 
 	// The strip and the sidebar share one frame, as they do in the window.
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		if a.workspace.vault != nil {
 			a.workspace.vaultSnapshot = a.workspace.vault.Snapshot()
 		}
-		ui.Column(c).Children(func() {
-			ui.Row(c).Height(44).Shrink(0).Children(func() { a.renderTabsBar(c) })
-			a.renderSidebar(c)
+		ui.Column().Children(func() {
+			ui.Row().Style(s.Height(44), s.NoShrink(true)).Children(func() { a.renderTabsBar() })
+			a.renderSidebar()
 		})
 	}, 640, 700)
 	tt.Frame()
@@ -387,7 +388,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 
 	// The note is on the overview before it is trashed, so its absence after
 	// is evidence rather than an empty page.
-	before := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
+	before := ui.NewTester(func() { a.renderCollectionHome(ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	before.Frame()
 	if _, ok := before.Find("note"); !ok {
 		t.Fatalf("the overview had no card for the note before trashing; texts=%v", before.Texts())
@@ -433,7 +434,7 @@ func TestTheTrashStaysOutOfTheTreeAndOverview(t *testing.T) {
 		t.Fatal("the sidebar tree shows .trash")
 	}
 
-	home := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
+	home := ui.NewTester(func() { a.renderCollectionHome(ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	home.Frame()
 	if _, ok := home.Find(".trash"); ok {
 		t.Fatal("the overview shows .trash")
@@ -457,7 +458,7 @@ func TestOverviewMenuTrashMovesTheNote(t *testing.T) {
 	a.refreshLibrary()
 	a.selectCollection(library.IDAll)
 
-	tt := ui.NewTester(func(c *ui.Context) { a.renderCollectionHome(c, ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
+	tt := ui.NewTester(func() { a.renderCollectionHome(ui.Rect{W: 900 - 2*homePageMargin}) }, 900, 700)
 	tt.Frame()
 	if err := tt.RightClick("note"); err != nil {
 		t.Fatalf("right click the card: %v; texts=%v", err, tt.Texts())

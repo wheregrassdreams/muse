@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
@@ -17,9 +18,11 @@ import (
 // newTester renders the bar over the canvas the shell paints behind it, so
 // pixel checks see the real contrast of the transparent bar.
 func newTester(model ViewModel, actions *[]Action, width, height int, dark bool) *ui.Tester {
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Children(func() {
-			Render(c, model, func(action Action) {
+	return ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
+			Render(model, func(action Action) {
 				if actions != nil {
 					*actions = append(*actions, action)
 				}
@@ -272,6 +275,7 @@ func TestManyTabsScrollInsteadOfPushingTheBarOut(t *testing.T) {
 		tabs[i] = Tab{ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Note %02d", i+1), Active: i == 2}
 	}
 	var actions []Action
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	tester := newTester(ViewModel{Mode: Card, Tabs: tabs, Scroll: scroll}, &actions, 520, 64, false)
 	tester.Frame()
@@ -315,11 +319,11 @@ func TestStripTakesANoteAsATab(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true,
 		Tabs: []Tab{{ID: "a", Title: "Home", Active: true}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Gap(10).Padding(10).Children(func() {
-			dnd.Carries(ui.Box(c).Size(90, 30).Label("card"),
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Gap(10), s.Padding(10)).Children(func() {
+			dnd.Carries(ui.Box().Style(s.Width(90), s.Height(30)).Label("card"),
 				dnd.Item{Kind: dnd.Note, ID: "notes/atlas.md", Label: "Atlas"}, "overview")
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 640, 160, ui.TesterOptions{})
 	tester.Frame()
@@ -360,9 +364,9 @@ func TestStripReordersWithALiveGap(t *testing.T) {
 			{ID: "d", Title: "Delta"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -412,9 +416,9 @@ func TestReleasingATabReturnsItToTheStrip(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true, Drag: drag,
 		Tabs: []Tab{{ID: "a", Title: "Alpha", Active: true}, {ID: "b", Title: "Beta"}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 160, ui.TesterOptions{})
 	tester.Frame()
@@ -446,9 +450,9 @@ func TestTabMenuClosesTheOthers(t *testing.T) {
 			{ID: "b", Title: "Beta", Path: "Notes/Beta.md"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -475,9 +479,9 @@ func TestTheOnlyTabCannotCloseOthers(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true,
 		Tabs: []Tab{{ID: "a", Title: "Alpha", Path: "Notes/Alpha.md", Active: true}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -496,9 +500,9 @@ func TestTabMenuRevealsTheNoteInTheTree(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true,
 		Tabs: []Tab{{ID: "a", Title: "Alpha", Path: "Notes/Alpha.md", Active: true}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -527,9 +531,9 @@ func TestAnUntitledTabOffersNoFileActions(t *testing.T) {
 		Mode: Card, Style: Floating, ShowHome: true,
 		Tabs: []Tab{{ID: "a", Title: "Untitled", Active: true}},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -557,9 +561,9 @@ func TestTheStripKeepsItsWidthWhileATabIsLifted(t *testing.T) {
 			{ID: "c", Title: "Gamma"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -604,9 +608,9 @@ func TestDroppingDoesNotMoveThePillsAgain(t *testing.T) {
 		},
 	}
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -669,9 +673,9 @@ func TestClosingATabDoesNotClipTheOnesItPullsLeft(t *testing.T) {
 			{ID: "d", Title: "Delta"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -729,9 +733,9 @@ func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
 			{ID: "e", Title: "Epsilon"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 320, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -757,6 +761,7 @@ func TestTheScrollingStripReordersWithTheSameGap(t *testing.T) {
 	}
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowModel is a strip wider than the box it is given, with the scroll
 // state the host keeps for it. The tabs are named so that their measured
 // widths differ, as real titles do.
@@ -777,12 +782,13 @@ func overflowModel(scroll *ui.ScrollState) ViewModel {
 // strip they give it.
 const overflowWidth float32 = 420
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // overflowTester draws the overflow model in a bar far too narrow for it.
 func overflowTester(scroll *ui.ScrollState) *ui.Tester {
 	model := overflowModel(scroll)
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, int(overflowWidth), 120, ui.TesterOptions{})
 	tester.Frame()
@@ -800,14 +806,15 @@ func stripViewport() (left, right float32) {
 // The whole strip scrolls, and its range is its content's: at the end the last
 // pill and the plus show in full, with the strip's own padding after them.
 func TestTheLastPillArrivesWhole(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	tester := overflowTester(scroll)
 
 	// What the last pill is worth without a clip: the strip laid out in a bar
 	// wide enough to hold it.
-	wide := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, overflowModel(nil), func(Action) {})
+	wide := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(overflowModel(nil), func(Action) {})
 		})
 	}, 1200, 120, ui.TesterOptions{})
 	wide.Frame()
@@ -871,6 +878,7 @@ func TestTheLastPillArrivesWhole(t *testing.T) {
 // the window's edge: narrower than the window. The strip takes the room the
 // bar leaves it, or its end scrolls past the window and can never come in.
 func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model := ViewModel{
 		Mode: Strip, Style: Chrome, ShowHome: true, Scroll: scroll,
@@ -888,12 +896,12 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 		trafficInset = float32(102)
 		edge         = float32(8)
 	)
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			// The strip's row, as the shell insets it.
-			ui.Row(c).Height(barHeight).Shrink(0).FillWidth().Padding(0, edge, 0, trafficInset).Children(func() {
-				Render(c, model, func(Action) {})
-				ui.Spacer(c)
+			ui.Row().Style(s.Height(barHeight), s.NoShrink(true), s.Width(s.Fill), s.Padding(0, edge, 0, trafficInset)).Children(func() {
+				Render(model, func(Action) {})
+				ui.Spacer()
 			})
 		})
 	}, int(window), 120, ui.TesterOptions{})
@@ -946,12 +954,13 @@ func TestTheStripKeepsItsEndInsideAnInsetBar(t *testing.T) {
 // The Home pill is the first item of the content, not a fixed button before
 // it: scrolling to the end takes it out of view and gives the tabs its room.
 func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	var actions []Action
 	model := overflowModel(scroll)
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) { actions = append(actions, action) })
 		})
 	}, 420, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -1006,14 +1015,15 @@ func TestTheHomePillScrollsAwayWithTheTabs(t *testing.T) {
 // The wheel over the strip moves the strip, not the page behind it: the strip
 // is the element that has somewhere horizontal to go.
 func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll, page := &ui.ScrollState{}, &ui.ScrollState{}
 	model := overflowModel(scroll)
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(page).Children(func() {
-			ui.Column(c).Padding(0).Children(func() {
-				Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(page).Children(func() {
+			ui.Column().Style(s.Padding(0)).Children(func() {
+				Render(model, func(Action) {})
 			})
-			ui.Box(c).Height(1200)
+			ui.Box().Style(s.Height(1200))
 		})
 	}, 420, 240, ui.TesterOptions{})
 	tester.Frame()
@@ -1061,6 +1071,7 @@ func TestTheWheelScrollsTheStripAndNotThePage(t *testing.T) {
 // The strip has no arrow buttons: the wheel and the edge shadow are its only
 // affordances, and neither takes the pills' room.
 func TestTheStripHasNoArrows(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	tester := overflowTester(scroll)
 
@@ -1116,15 +1127,16 @@ func TestTheStripHasNoArrows(t *testing.T) {
 	}
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // draggedOverflowTester draws the overflow model already scrolled, with the
 // strip's reorder in flight, so a drag can start from a pill that is only
 // partly in view.
 func draggedOverflowTester(scroll *ui.ScrollState, drag *DragState, actions *[]Action) *ui.Tester {
 	model := overflowModel(scroll)
 	model.Drag = drag
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(action Action) {
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(action Action) {
 				if actions != nil {
 					*actions = append(*actions, action)
 				}
@@ -1139,6 +1151,7 @@ func draggedOverflowTester(scroll *ui.ScrollState, drag *DragState, actions *[]A
 // own content, so the scroll offset is part of the mapping and the drop lands
 // where the gap shows.
 func TestTheScrollingStripStillReorders(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{X: 120}
 	drag := &DragState{}
 	var actions []Action
@@ -1170,6 +1183,7 @@ func TestTheScrollingStripStillReorders(t *testing.T) {
 // the Home button, one gap apart, with the plus at their end, and nothing
 // scrolls.
 func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{X: 80}
 	model := ViewModel{
 		Mode: Card, Style: Floating, ShowHome: true, Scroll: scroll,
@@ -1210,11 +1224,12 @@ func TestAStripThatFitsKeepsItsLayout(t *testing.T) {
 // Closing tabs takes the content back under the viewport: the strip must not
 // stay scrolled past an end that is gone, and the plain layout comes back.
 func TestClosingTabsClampsTheScroll(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model := overflowModel(scroll)
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 420, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -1249,6 +1264,7 @@ func TestClosingTabsClampsTheScroll(t *testing.T) {
 // Widening the bar takes the content under the viewport just as closing tabs
 // does: the strip comes back to its start instead of hiding it.
 func TestWideningTheBarClampsTheScroll(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	tester := overflowTester(scroll)
 
@@ -1449,9 +1465,9 @@ func TestLiftingATabMovesNothingElse(t *testing.T) {
 			{ID: "d", Title: "Delta"},
 		},
 	}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 700, 120, ui.TesterOptions{})
 	tester.Frame()
@@ -1528,8 +1544,8 @@ func TestALongTitleKeepsTheRoomToReadIt(t *testing.T) {
 		{ID: "b", Title: "Home"},
 	}}
 	var widths []float32
-	ui.NewTesterWith(func(c *ui.Context) {
-		widths = allocateTabs(c, model.Tabs)
+	ui.NewTesterWith(func() {
+		widths = allocateTabs(model.Tabs)
 	}, 900, 72, ui.TesterOptions{}).Frame()
 
 	if len(widths) != 2 {
@@ -1576,19 +1592,21 @@ func TestTheStripEdgeAddsNoLight(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			material := ui.RGB(120, 140, 170)
+			material := s.RGB(120, 140, 170)
 			if dark {
-				material = ui.RGB(24, 27, 34)
+				material = s.RGB(24, 27, 34)
 			}
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			scroll := &ui.ScrollState{}
 			model := overflowModel(scroll)
 			// An active Home pill gives the band a surface of its own to thin.
 			model.HomeActive = true
 			var ctx *ui.Context
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				ctx = c
-				ui.Column(c).Fill().Background(material).Padding(0).Children(func() {
-					Render(c, model, func(Action) {})
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material), s.Padding(0)).Children(func() {
+					Render(model, func(Action) {})
 				})
 			}, int(overflowWidth), 120, ui.TesterOptions{Dark: dark})
 			tester.Frame()

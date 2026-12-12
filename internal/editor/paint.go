@@ -1,6 +1,7 @@
 package editor
 
 import (
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	helix "github.com/wheregrassdreams/muse-editor/text/helix"
@@ -202,7 +203,7 @@ func (e *Editor) buildPageFrame(p *ui.Painter, r ui.Rect, top, bottom float32, v
 		if len(e.leaves) > 0 {
 			x, w = e.leaves[0].x, e.leaves[0].w
 		}
-		sp := ui.Span{Text: e.opts.Placeholder, Color: e.lk.muted.Alpha(0.6), Size: e.lk.size}
+		sp := ui.Span{Text: e.opts.Placeholder, Style: mygostyle.Of(mygostyle.TextColor(e.lk.muted.Alpha(0.6)), mygostyle.FontSize(e.lk.size))}
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: ox + x, Y: oy + e.padTop + e.lk.size*e.lk.lh/2 - e.lk.size*.7}, MaxW: w, Text: sp}, true)
 	}
 	if !e.smoothCursorOverlayEnabled() {
@@ -404,10 +405,10 @@ func (e *Editor) paintUnit(p *ui.Painter, u *leaf, ox, oy float32) {
 			highlights, current = e.vimHighlights, e.vimCurrent
 		}
 		for i, h := range highlights {
-			col := ui.RGBA(250, 204, 21, 0.35)
+			col := mygostyle.RGBA(250, 204, 21, 0.35)
 			if i == current {
 				pulse, _ := e.searchMatchPulse(p.Now())
-				col = ui.RGBA(250, 150, 20, 0.55+0.12*pulse)
+				col = mygostyle.RGBA(250, 150, 20, 0.55+0.12*pulse)
 				e.fillRangePulsed(p, u, v, h.Start, h.End, lx, ly, col, pulse)
 				continue
 			}
@@ -647,7 +648,7 @@ func (e *Editor) paintDiagram(p *ui.Painter, u *leaf, v *leafView, ox, oy float3
 	e.renderScratch.addBlock(block)
 	v.diagBarShown = v.diagIndicator.Visible(p.Now(), off, 0)
 	if v.diagBarShown {
-		p.After(v.diagIndicator.Remaining(p.Now()))
+		p.RepaintAfter(v.diagIndicator.Remaining(p.Now()))
 	}
 	if contentW > box.W && v.diagBarShown {
 		track, thumb := diagramBarRects(box, contentW, off)
@@ -684,25 +685,25 @@ func (e *Editor) paintDiagramBar(p *ui.Painter, track, thumb ui.Rect, hot bool) 
 
 // fillRange fills the part of the source range [a, z) that shows in a
 // unit.
-func (e *Editor) fillRange(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col ui.Color) {
+func (e *Editor) fillRange(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col mygostyle.Color) {
 	e.fillRangePulsed(p, u, v, a, z, lx, ly, col, 0)
 }
 
-func (e *Editor) fillRangePulsed(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col ui.Color, pulse float32) {
+func (e *Editor) fillRangePulsed(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col mygostyle.Color, pulse float32) {
 	overlays := e.rangeOverlays(u, v, a, z, lx, ly, col, pulse)
 	for _, overlay := range overlays {
 		e.addRenderOverlay(overlay, false)
 	}
 }
 
-func (e *Editor) fillRangeInFront(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col ui.Color) {
+func (e *Editor) fillRangeInFront(p *ui.Painter, u *leaf, v *leafView, a, z int, lx, ly float32, col mygostyle.Color) {
 	overlays := e.rangeOverlays(u, v, a, z, lx, ly, col, 0)
 	for _, overlay := range overlays {
 		e.addRenderOverlay(overlay, true)
 	}
 }
 
-func (e *Editor) rangeOverlays(u *leaf, v *leafView, a, z int, lx, ly float32, col ui.Color, pulse float32) []render.Overlay {
+func (e *Editor) rangeOverlays(u *leaf, v *leafView, a, z int, lx, ly float32, col mygostyle.Color, pulse float32) []render.Overlay {
 	lo, hi := u.lineStart, u.end
 	// A source-open fenced-code view can draw the closing fence after the
 	// parser's code leaf ends. Those source-backed pieces are still part of
@@ -842,7 +843,7 @@ func (e *Editor) paintImageGrip(hit imageHit) {
 // outer edge, and the elbow is a quarter circle: the outer corner curves at the
 // radius a corner wants, and the inner one stays open, so the mark reads as one
 // bracket and not as two ticks.
-func imageResizeMark(grip ui.Rect, ink ui.Color) render.Overlay {
+func imageResizeMark(grip ui.Rect, ink mygostyle.Color) render.Overlay {
 	const (
 		// arm is how far each arm reaches from the corner. Equal arms are what
 		// make the mark one shape.
@@ -888,7 +889,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		return
 	}
 	if o.footnote {
-		sp := ui.Span{Text: o.alt, Size: e.lk.size * 0.78, Color: e.lk.accent}
+		sp := ui.Span{Text: o.alt, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.78), mygostyle.TextColor(e.lk.accent))}
 		ascent := ui.Font{Family: e.lk.font, Size: sp.Size}.Metrics().Ascent
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X, Y: r.Y - ascent - e.lk.size*.4}, MaxW: r.W, Text: sp}, true)
 		return
@@ -926,9 +927,10 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		if label == "" {
 			label = i18n.EditorImageLoading()
 		}
-		sp := ui.Span{Text: label, Size: e.lk.size * 0.8, Color: e.lk.muted}
+		sp := ui.Span{Text: label, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 		pad := e.lk.size * 0.8
 		textW := max(r.W-2*pad, 0)
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		_, h := p.MeasureText(textW, sp)
 		e.addRenderOverlay(render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: r.X + pad, Y: r.Y + (r.H-h)/2}, Clip: r, ClipRadius: 6, MaxW: textW, Text: sp}, true)
 		return
@@ -946,7 +948,7 @@ func (e *Editor) paintObjectWithPanel(p *ui.Painter, o *object, r ui.Rect, panel
 		}
 		message = missingImageMessage(source)
 	}
-	sp := ui.Span{Text: message, Size: e.lk.size * 0.8, Color: e.lk.muted}
+	sp := ui.Span{Text: message, Style: mygostyle.Of(mygostyle.FontSize(e.lk.size*0.8), mygostyle.TextColor(e.lk.muted))}
 	pad := e.lk.size * 0.8
 	textW := max(r.W-2*pad, 0)
 	_, h := p.MeasureText(textW, sp)
@@ -977,7 +979,7 @@ func (e *Editor) paintMarkers(p *ui.Painter, l *leaf, ox, oy float32) {
 		case cItem:
 			overlays = append(overlays, e.itemMarkerOverlays(p, c, ox+x0, oy+baseline, w)...)
 		case cFootnote:
-			sp := ui.Span{Text: c.label + ":", Size: e.lk.size, Color: e.lk.accent}
+			sp := ui.Span{Text: c.label + ":", Style: mygostyle.Of(mygostyle.FontSize(e.lk.size), mygostyle.TextColor(e.lk.accent))}
 			fm := ui.Font{Family: e.lk.font, Size: sp.Size}.Metrics()
 			overlays = append(overlays, render.Overlay{Kind: render.TextOverlay, Bounds: ui.Rect{X: ox + x0, Y: oy + baseline - fm.Ascent}, MaxW: w, Text: sp})
 		}
@@ -1018,11 +1020,12 @@ func (e *Editor) itemMarkerOverlays(p *ui.Painter, c cont, x, baseline, w float3
 			size = s * 0.8
 		}
 	}
-	sp := ui.Span{Text: text, Size: size, Color: e.lk.muted}
+	sp := ui.Span{Text: text, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.TextColor(e.lk.muted))}
 	if c.ordered {
 		sp.Features = "tnum"
 	}
 	fm := ui.Font{Family: e.lk.font, Size: size}.Metrics()
+	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	tw, _ := p.MeasureText(0, sp)
 	return []render.Overlay{{Kind: render.TextOverlay, Bounds: ui.Rect{X: x + w - tw - s*.45, Y: baseline - fm.Ascent}, Text: sp}}
 }
@@ -1141,7 +1144,7 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 	var nextRedraw time.Duration
 	defer func() {
 		if nextRedraw > 0 {
-			p.After(nextRedraw)
+			p.RepaintAfter(nextRedraw)
 		}
 	}()
 	scheduleRedraw := func(after time.Duration) {
@@ -1231,6 +1234,7 @@ func (e *Editor) paintCaret(p *ui.Painter, ox, oy float32, clip ui.Rect) {
 				if v.layout != nil {
 					if d, ok := v.disp.srcToDisp(e.Caret() - u.lineStart); ok {
 						if sp, ok := blockCaretGlyph(v.disp, d, blockCaretTextColor(e.lk.caret).Alpha(caretAlpha)); ok {
+							// TODO(mygo 1.0): ui.ShapeRichText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 							glyph := ui.ShapeRichText([]ui.Span{sp}, v.font, 0)
 							lines, glyphLines := v.layout.Lines(), glyph.Lines()
 							if len(lines) > 0 && len(glyphLines) > 0 {

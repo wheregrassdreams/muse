@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -17,9 +18,11 @@ const heldScaleX = 0.97
 // pressTester renders the strip over the paper, with a model the test can
 // change between frames so one tab can be held and let go.
 func pressTester(model *ViewModel, actions *[]Action) *ui.Tester {
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Children(func() {
-			Render(c, *model, func(action Action) {
+	return ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(c.Theme().Dark))).Children(func() {
+			Render(*model, func(action Action) {
 				if actions != nil {
 					*actions = append(*actions, action)
 				}
@@ -30,7 +33,7 @@ func pressTester(model *ViewModel, actions *[]Action) *ui.Tester {
 
 // pillFill is the active Inline pill's fill: the sidebar's selected grey on
 // the paper, which the transparent bar shows outside the pill.
-func pillFill(dark bool) ui.Color {
+func pillFill(dark bool) s.Color {
 	return theme.SidebarSelected(dark).Over(theme.Paper(dark))
 }
 

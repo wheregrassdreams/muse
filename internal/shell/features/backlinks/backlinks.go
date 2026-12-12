@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	doctypes "github.com/wheregrassdreams/tarn/document/types"
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -99,7 +100,7 @@ func NewContent(ports Ports) *View { return NewView(ports) }
 
 func (s *View) Bind(controls hosting.Controls) { s.controls = controls }
 
-func (s *View) Render(c *ui.Context) {
+func (s *View) Render() {
 	if s == nil || s.closed {
 		return
 	}
@@ -109,7 +110,7 @@ func (s *View) Render(c *ui.Context) {
 	}
 	model.Context = s.ports.Context
 	model.Selected = clampIndex(s.state.selection, len(model.Incoming))
-	Render(c, model, &s.state.Picker, func(action Action) {
+	Render(model, &s.state.Picker, func(action Action) {
 		switch action.Kind {
 		case Select:
 			s.state.selection = clampIndex(action.Index, len(model.Incoming))
@@ -328,30 +329,32 @@ func typeLabel(target string) string {
 // neutral row token, never the accent: §picker family reserves accent for
 // focus rings, and the old preview's accent band made the match a second
 // selection colour.
-func renderQuote(c *ui.Context, quote Quote) {
+func renderQuote(quote Quote) {
+	c := ui.Current()
 	t := c.Theme()
 	for i, line := range quote.Lines {
 		if strings.TrimSpace(line) == "" {
 			// A blank line in the note is the paragraph break the reader
 			// expects, not a missing row.
-			ui.Box(c).Height(pickerui.QuoteSize * pickerui.QuoteLineHeight * 0.6).Shrink(0)
+			ui.Box().Style(style.Height(pickerui.QuoteSize*pickerui.QuoteLineHeight*0.6), style.NoShrink(true))
 			continue
 		}
 		if i == quote.Focus {
-			if spans := quoteSpans(quote, t.Dark, t.Text); spans != nil {
-				ui.RichText(c, spans...).LineHeight(pickerui.QuoteLineHeight).Wrap()
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if spans := quoteSpans(quote, t.Dark, style.Palette.Text); spans != nil {
+				ui.Spans(spans).Style(style.LineHeight(pickerui.QuoteLineHeight), style.Wrap(true))
 				continue
 			}
 		}
-		ui.Text(c, line).FontSize(pickerui.QuoteSize).
-			LineHeight(pickerui.QuoteLineHeight).TextColor(t.Text).Wrap()
+		ui.Text(line).Style(style.FontSize(pickerui.QuoteSize), style.LineHeight(pickerui.QuoteLineHeight), style.TextColor(style.Palette.
+			Text))
 	}
 }
 
 // quoteSpans is the matched line's runs: what is before the match, the match
 // itself in the neutral row token, and what follows. The wash is
 // theme.RowSelected and never the accent; the shell's test asserts both.
-func quoteSpans(quote Quote, dark bool, ink ui.Color) []ui.Span {
+func quoteSpans(quote Quote, dark bool, ink style.Color) []ui.Span {
 	if quote.Focus < 0 || quote.Focus >= len(quote.Lines) {
 		return nil
 	}
@@ -361,29 +364,28 @@ func quoteSpans(quote Quote, dark bool, ink ui.Color) []ui.Span {
 	}
 	spans := make([]ui.Span, 0, 3)
 	if quote.Start > 0 {
-		spans = append(spans, ui.Span{Text: line[:quote.Start], Size: pickerui.QuoteSize, Color: ink})
+		spans = append(spans, ui.Span{Text: line[:quote.Start], Style: style.Of(style.FontSize(pickerui.QuoteSize), style.TextColor(ink))})
 	}
 	spans = append(spans, ui.Span{
-		Text: line[quote.Start:quote.End], Size: pickerui.QuoteSize, Color: ink,
-		Background: theme.RowSelected(dark), Radius: pickerui.QuoteRadius,
-		PaddingX: pickerui.QuotePadX,
+		Text: line[quote.Start:quote.End], Style: style.Of(style.FontSize(pickerui.QuoteSize), style.TextColor(ink), style.Background(theme.RowSelected(dark)), style.Radius(pickerui.QuoteRadius), style.Padding(0, pickerui.QuotePadX)),
 	})
 	if quote.End < len(line) {
-		spans = append(spans, ui.Span{Text: line[quote.End:], Size: pickerui.QuoteSize, Color: ink})
+		spans = append(spans, ui.Span{Text: line[quote.End:], Style: style.Of(style.FontSize(pickerui.QuoteSize), style.TextColor(ink))})
 	}
 	return spans
 }
 
 // emptyNotice is a group's quiet empty state: the 16 DIP mark and one line of
 // muted text, the rank the rest of the app's empty lists use.
-func emptyNotice(c *ui.Context, glyph *ui.SVG, text string) {
+func emptyNotice(glyph *ui.SVG, text string) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).FillWidth().Shrink(0).Padding(10, 8).Gap(8).
-		AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Padding(10, 8), style.Gap(8), style.Align(style.Center)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if glyph != nil {
-			ui.Icon(c, glyph).Size(16, 16).TextColor(theme.SectionLabel(t.Dark))
+			ui.Icon(glyph).Style(style.Width(16), style.Height(16), style.TextColor(theme.SectionLabel(t.Dark)))
 		}
-		ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted).Wrap()
+		ui.Text(text).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
 	})
 }
 
@@ -399,26 +401,26 @@ const backdropAlpha = 0.32
 // Render draws the note's links on the picker family's large card: an eyebrow
 // header, Links to Here and Links in This Note as two sections, and the
 // selected source's quote in the optional preview column.
-func Render(c *ui.Context, model Model, state *pickerui.State, dispatch func(Action)) {
-	backdrop := ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().Modal().
-		Background(ui.RGBA(0, 0, 0, backdropAlpha))
+func Render(model Model, state *pickerui.State, dispatch func(Action)) {
+	backdrop := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(0, 0, 0, backdropAlpha))).Modal()
+
 	// A press on the scrim dismisses; the card holds its own presses, so a
 	// click on the paper does not. PressedOutside would never fire here: the
 	// scrim covers the window and every press is inside it.
 	backdrop.OnClick(func() { dispatch(Action{Kind: Dismiss}) })
 	backdrop.Children(func() {
-		panel := pickerui.Render(c, frame(c, model, dispatch), state)
+		panel := pickerui.Render(frame(model, dispatch), state)
 		panel.MaxHeightPercent(90)
 	})
-	if backdrop.OverlayShortcut(0, ui.KeyEscape) {
+	backdrop.OverlayShortcut(0, ui.KeyEscape, func() {
 		dispatch(Action{Kind: Dismiss})
-	}
+	})
 }
 
 // frame maps the surface's data onto the shell's four regions. Nothing here
 // decides geometry: the shell takes the card's sizes, drops the preview column
 // in a narrow window, and moves the action into the footer there.
-func frame(c *ui.Context, model Model, dispatch func(Action)) pickerui.Frame {
+func frame(model Model, dispatch func(Action)) pickerui.Frame {
 	open := func(index int) {
 		if index < 0 || index >= len(model.Incoming) {
 			return
@@ -469,8 +471,8 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 		Count:        len(model.Incoming),
 	}
 	if !model.Ready {
-		section.Empty = func(c *ui.Context) {
-			emptyNotice(c, componenticons.Clock(), i18n.VaultIndexBuildingShort())
+		section.Empty = func() {
+			emptyNotice(componenticons.Clock(), i18n.VaultIndexBuildingShort())
 		}
 		return section
 	}
@@ -479,8 +481,8 @@ func incomingSection(model Model, dispatch func(Action)) pickerui.Section {
 		if model.Busy {
 			text = i18n.VaultFindingBacklinks()
 		}
-		section.Empty = func(c *ui.Context) {
-			emptyNotice(c, componenticons.Link(), text)
+		section.Empty = func() {
+			emptyNotice(componenticons.Link(), text)
 		}
 		return section
 	}
@@ -547,7 +549,7 @@ func previewCard(model Model, index int, dispatch func(Action)) pickerui.Preview
 	if model.Context != nil {
 		quote := model.Context(link.Source, link.Start)
 		if len(quote.Lines) > 0 {
-			card.Body = func(c *ui.Context) { renderQuote(c, quote) }
+			card.Body = func() { renderQuote(quote) }
 		}
 	}
 	return card

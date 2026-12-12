@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -78,7 +79,7 @@ func Width(trailing bool) float32 {
 // Top, Right) and owns the theme it is built under: the full-window surfaces
 // build theirs under Dark: true even when the window is light, because their
 // scrim is dark in both appearances.
-func Render(c *ui.Context, m Model) ui.Element {
+func Render(m Model) ui.Element {
 	minZoom, maxZoom := m.MinZoom, m.MaxZoom
 	if minZoom <= 0 {
 		minZoom = viewport.MinZoom
@@ -86,25 +87,25 @@ func Render(c *ui.Context, m Model) ui.Element {
 	if maxZoom <= 0 {
 		maxZoom = viewport.MaxZoom
 	}
-	row := ui.Row(c).Key(m.Key).Height(Size).Gap(Gap).AlignItems(ui.Center)
+	row := ui.Row().Key(m.Key).Style(s.Height(Size), s.Gap(Gap), s.Align(s.Center))
 	row.Children(func() {
-		Button(c, ButtonModel{
+		Button(ButtonModel{
 			Key: m.Key + "-zoom-out", Icon: icons.Minus(), Label: i18n.ImageZoomOut(),
 			Enabled: m.Zoom > minZoom,
 			Run:     func() { m.OnZoom(1 / ZoomStep) },
 		})
-		readout(c, m)
-		Button(c, ButtonModel{
+		readout(m)
+		Button(ButtonModel{
 			Key: m.Key + "-zoom-in", Icon: icons.PlusMark(), Label: i18n.ImageZoomIn(),
 			Enabled: m.Zoom < maxZoom,
 			Run:     func() { m.OnZoom(ZoomStep) },
 		})
-		Button(c, ButtonModel{
+		Button(ButtonModel{
 			Key: m.Key + "-fit", Icon: icons.FitWindow(), Label: i18n.ImageFitWindow(),
 			Enabled: true, Run: m.OnReset,
 		})
 		if t := m.Trailing; t != nil {
-			Button(c, ButtonModel{
+			Button(ButtonModel{
 				Key: t.Key, Icon: t.Icon, Label: t.Label, Enabled: true, Run: t.Run,
 			})
 		}
@@ -123,15 +124,17 @@ type ButtonModel struct {
 
 // Button draws one chrome mark: no resting fill, the quiet ink ladder, and a
 // spent state at the limits. Its label is the accessible name and the tooltip.
-func Button(c *ui.Context, m ButtonModel) ui.Element {
-	b := ui.ButtonBase(c).Key(m.Key).Size(Size, Size).Shrink(0).Padding(0).
-		Radius(Radius).Justify(ui.Center).AlignItems(ui.Center).
+func Button(m ButtonModel) ui.Element {
+	c := ui.Current()
+	b := ui.ButtonBase().Key(m.Key).Style(s.Width(Size), s.Height(Size), s.NoShrink(true), s.Padding(0), s.Radius(Radius), s.Justify(s.Center), s.Align(s.Center)).
 		Label(m.Label).Tooltip(m.Label)
 	hovered := false
 	if m.Enabled {
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		hovered = b.Hovered()
 		if hovered {
-			b.Background(c.Theme().SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(s.Palette.SurfaceHover)
 		}
 		b.OnClick(m.Run)
 	} else {
@@ -139,17 +142,18 @@ func Button(c *ui.Context, m ButtonModel) ui.Element {
 	}
 	ink := inkFor(c.Theme().Dark, hovered, m.Enabled)
 	b.Children(func() {
-		ui.Icon(c, m.Icon).Size(Glyph, Glyph).TextColor(ink)
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(m.Icon).Style(s.Width(Glyph), s.Height(Glyph), s.TextColor(ink))
 	})
 	return b
 }
 
 // readout shows the effective zoom and takes a click back to 100%. Its slot is
 // fixed, so the row keeps its shape as the number changes.
-func readout(c *ui.Context, m Model) {
+func readout(m Model) {
+	c := ui.Current()
 	label := i18n.ImageResetZoom()
-	slot := ui.ButtonBase(c).Key(m.Key + "-zoom").Width(ReadoutWidth).Height(Size).Shrink(0).
-		Padding(0).Radius(Radius).Justify(ui.End).AlignItems(ui.Center).
+	slot := ui.ButtonBase().Key(m.Key+"-zoom").Style(s.Width(ReadoutWidth), s.Height(Size), s.NoShrink(true), s.Padding(0), s.Radius(Radius), s.Justify(s.End), s.Align(s.Center)).
 		Label(label).Tooltip(label)
 	slot.OnClick(func() {
 		if current := m.Base * m.Zoom; current > 0 {
@@ -159,8 +163,8 @@ func readout(c *ui.Context, m Model) {
 		m.OnZoom(1)
 	})
 	slot.Children(func() {
-		ui.Text(c, percent(m.Base, m.Zoom)).FontSize(ReadoutSize).FontFeatures("tnum").
-			TextColor(theme.SidebarIconQuiet(c.Theme().Dark)).SingleLine()
+		// TODO(mygo 1.0): .TextColor(theme.SidebarIconQuiet(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(percent(m.Base, m.Zoom)).Style(s.FontSize(ReadoutSize), s.FontFeatures("tnum"), s.TextColor(theme.SidebarIconQuiet(c.Theme().Dark)), s.SingleLine(true))
 	})
 }
 
@@ -176,7 +180,7 @@ func percent(base, zoom float32) string {
 
 // inkFor is the quiet ladder: quiet at rest, a step brighter under the
 // pointer, and a faded quiet when the action is spent.
-func inkFor(dark, hovered, enabled bool) ui.Color {
+func inkFor(dark, hovered, enabled bool) s.Color {
 	switch {
 	case !enabled:
 		return theme.SidebarIconQuiet(dark).Alpha(DisabledFade)

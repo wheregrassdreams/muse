@@ -3,6 +3,7 @@ package shell
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -13,7 +14,7 @@ func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
 	tester := ui.NewTester(layout.Render, 800, 600)
 	tester.Move(400, 300)
 	tester.Frame()
-	if got := tester.Cursor(); got != ui.CursorNone {
+	if got := tester.Cursor(); got != s.CursorNone {
 		t.Fatalf("hidden cursor = %v, want none", got)
 	}
 }
@@ -21,8 +22,8 @@ func TestLayoutAppliesShellCursorPolicy(t *testing.T) {
 func TestFlatWindowBackdropDoesNotDimEditorContent(t *testing.T) {
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return Frame{Page: PageSurface{Flat: true}, WindowBlur: true, WindowOpacity: 0.7} },
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
-			ui.Text(c, "X").Absolute().Left(100).Top(100).FontSize(42).TextColor(ui.Hex("#ffffff"))
+		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
+			ui.Text("X").Style(s.Position(s.Absolute), s.Left(100), s.Top(100), s.FontSize(42), s.TextColor(s.Hex("#ffffff")))
 		},
 	})
 	tester := ui.NewTester(layout.Render, 420, 300)

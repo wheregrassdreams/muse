@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	componenticons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -30,8 +31,8 @@ func previewModel(sources ...string) Model {
 func TestFirstFrameShowsTheFirstRowsPreview(t *testing.T) {
 	model := previewModel("alpha/one.md", "beta/two.md")
 	var state pickerui.State
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, &state, func(Action) {})
+	tester := ui.NewTester(func() {
+		Render(model, &state, func(Action) {})
 	}, 900, 700)
 	tester.Frame()
 	if !tester.HasText("Markdown · alpha/one.md") {
@@ -50,8 +51,8 @@ func TestArrowMovesThePreviewOnlyAfterTheDebounce(t *testing.T) {
 			model.Selected = action.Index
 		}
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, &state, dispatch)
+	tester := ui.NewTester(func() {
+		Render(model, &state, dispatch)
 	}, 900, 700)
 	tester.Frame()
 	if !tester.HasText("Markdown · alpha/one.md") {
@@ -89,7 +90,7 @@ func TestTheQuoteWashIsTheRowTokenAndNotTheAccent(t *testing.T) {
 		t.Fatalf("matched range = %d..%d, want the readable words", quote.Start, quote.End)
 	}
 	for _, dark := range []bool{false, true} {
-		spans := quoteSpans(quote, dark, ui.RGB(30, 30, 30))
+		spans := quoteSpans(quote, dark, s.RGB(30, 30, 30))
 		if len(spans) != 3 || spans[1].Text != "the atlas" {
 			t.Fatalf("dark=%v spans = %+v", dark, spans)
 		}
@@ -132,8 +133,8 @@ func TestWheelOverThePreviewDoesNotMoveTheList(t *testing.T) {
 				return Quote{Lines: lines, Focus: 0, Start: -1, End: -1}
 			}
 			var state pickerui.State
-			tester := ui.NewTester(func(c *ui.Context) {
-				Render(c, model, &state, func(Action) {})
+			tester := ui.NewTester(func() {
+				Render(model, &state, func(Action) {})
 			}, 900, 700)
 			tester.Frame()
 			if state.List.MaxY <= 0 {
@@ -181,8 +182,8 @@ func TestWheelOverTheListScrollsTheListIsTheMirror(t *testing.T) {
 		return Quote{Lines: lines, Focus: 0, Start: -1, End: -1}
 	}
 	var state pickerui.State
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, &state, func(Action) {})
+	tester := ui.NewTester(func() {
+		Render(model, &state, func(Action) {})
 	}, 900, 700)
 	tester.Frame()
 	if state.List.MaxY <= 0 {
@@ -218,8 +219,8 @@ func TestNarrowRowKeepsTheMatchAndTheAction(t *testing.T) {
 		return Quote{Lines: []string{"The line with source in it."}, Focus: 0, Start: -1, End: -1}
 	}
 	var state pickerui.State
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, &state, func(action Action) {
+	tester := ui.NewTester(func() {
+		Render(model, &state, func(action Action) {
 			if action.Kind == OpenSource {
 				opened = action.Path
 			}

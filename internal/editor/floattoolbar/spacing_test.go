@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -25,11 +26,11 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 	var rect ui.Rect
 	appearance := ui.LightTheme()
 
-	tt := ui.NewTester(func(c *ui.Context) {
-		w, h := BarSize(c, buttons)
+	tt := ui.NewTester(func() {
+		w, h := BarSize(buttons)
 		rect = ui.Rect{X: x, Y: y, W: w, H: h}
-		ui.Themed(c, appearance).Fill().Background(ui.Hex("#fbfbfb")).Children(func() {
-			Render(c, Model{Rect: rect, Veil: 1, Open: true, Buttons: buttons})
+		ui.Themed(appearance).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#fbfbfb"))).Children(func() {
+			Render(Model{Rect: rect, Veil: 1, Open: true, Buttons: buttons})
 		})
 	}, 240, 100)
 	tt.SetScale(1)
@@ -41,7 +42,7 @@ func TestTheBarKeepsOneButtonGap(t *testing.T) {
 	// pixels, so the pair is derived rather than copied from the painter.
 	bar := at(img, x+int(rect.W)/2, y+2)
 	sel := theme.SidebarSelected(true)
-	lifted := ui.RGB(bar.r, bar.g, bar.b).Mix(ui.RGB(255, 255, 255), float32(sel.A)/255)
+	lifted := s.RGB(bar.r, bar.g, bar.b).Mix(s.RGB(255, 255, 255), float32(sel.A)/255)
 	chip := rgb{lifted.R, lifted.G, lifted.B}
 
 	// A chip column holds the fill across most of the chip's height, even

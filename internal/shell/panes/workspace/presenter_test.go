@@ -10,8 +10,8 @@ import (
 
 type presenterTestContent struct{ rendered int }
 
-func (c *presenterTestContent) Render(*ui.Context) { c.rendered++ }
-func (*presenterTestContent) Close()               {}
+func (c *presenterTestContent) Render() { c.rendered++ }
+func (*presenterTestContent) Close()    {}
 
 func TestRenderRecursivelyRendersOnlyActiveTabPanes(t *testing.T) {
 	host := hosting.NewManager(nil)
@@ -56,8 +56,8 @@ func TestRenderRecursivelyRendersOnlyActiveTabPanes(t *testing.T) {
 
 	presenter := newPresenter()
 	var focusedAction Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		presenter.Render(c, state, "main", host.RenderPane, func(action Action) {
+	tester := ui.NewTester(func() {
+		presenter.Render(state, "main", host.RenderPane, func(action Action) {
 			focusedAction = action
 			if action.Kind == FocusPane {
 				host.Focus(handles[hosting.PaneID(action.PaneID)])
@@ -99,8 +99,8 @@ func TestRenderSkipsLayoutNodesWithoutExactlyOneVariant(t *testing.T) {
 				Tabs: []workspace.Tab{{ID: "main", ActivePaneID: "pane", Layout: layout}},
 			}
 			rendered := false
-			tester := ui.NewTester(func(c *ui.Context) {
-				newPresenter().Render(c, state, "main", func(*ui.Context, hosting.HostID, hosting.PaneID) {
+			tester := ui.NewTester(func() {
+				newPresenter().Render(state, "main", func(hosting.HostID, hosting.PaneID) {
 					rendered = true
 				}, nil)
 			}, 400, 300)

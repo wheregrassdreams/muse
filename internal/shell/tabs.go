@@ -27,12 +27,13 @@ import (
 // renderTabsBar projects the durable workspace tabs onto the frame's strip.
 // Card mode keeps the document header inside the card; flat mode moves
 // history, info and the document menu into this strip.
-func (a *App) renderTabsBar(c *ui.Context) { a.renderTabsBarFor(c, a.windowing.viewing) }
+func (a *App) renderTabsBar() { a.renderTabsBarFor(a.windowing.viewing) }
 
 // renderTabsBarFor draws the strip a window shows. The tabs are the shared
 // workspace's, but the active one is the window's own: a torn-out note keeps
 // its pill in the source strip and highlights it in its own window.
-func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
+func (a *App) renderTabsBarFor(session *windowSession) {
+	c := ui.Current()
 	if a == nil || c == nil {
 		return
 	}
@@ -122,7 +123,7 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	// pill that stopped hovering or a press that ended cannot survive as a
 	// stale id after the frame that reported it.
 	a.tabs.hover, a.tabs.pressed = tabs.Hover{}, tabs.Pressed{}
-	tabs.Render(c, model, func(action tabs.Action) {
+	tabs.Render(model, func(action tabs.Action) {
 		switch action.Kind {
 		case tabs.Activate:
 			// The click speaks for the pill: a card describing where it goes
@@ -186,9 +187,9 @@ func (a *App) renderTabsBarFor(c *ui.Context, session *windowSession) {
 	})
 	// The card lives after the strip so it can sit over the page below it, and
 	// follows the hover the strip reported while drawing.
-	a.updateTabPress(c)
-	a.updateTabPreview(c)
-	ui.Overlay(c, func() { a.renderTabPreview(c) })
+	a.updateTabPress()
+	a.updateTabPreview()
+	ui.Overlay(func() { a.renderTabPreview() })
 }
 
 // tabTypeFacts resolves what the strip draws about a tab's document: the
@@ -889,10 +890,10 @@ func (a *App) selectImageDocument(path string) {
 // backlinks, preview and copy actions, so only the placement differs.
 func (a *App) imageSurfaceOptions() imagepageui.SurfaceOptions {
 	return imagepageui.SurfaceOptions{
-		Header:       func(c *ui.Context) { a.renderEditorHeader(c, a.panelState.flat) },
-		HeaderHeight: func(c *ui.Context) float32 { return a.headerH(c) },
+		Header:       func() { a.renderEditorHeader(a.panelState.flat) },
+		HeaderHeight: func() float32 { return a.headerH() },
 		HeaderFloats: func() bool { return a.panelState.flat },
-		PageTopInset: func(c *ui.Context) float32 { return a.pageTopInset(c) },
+		PageTopInset: func() float32 { return a.pageTopInset() },
 		// The line above the page is the note's component. It is projected from
 		// this pane's own path, not from the active document: a background
 		// picture pane must not wear the focused note's type or links.

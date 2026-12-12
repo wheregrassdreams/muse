@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -139,7 +140,7 @@ func (e *Editor) blockCaretRect(r ui.Rect) ui.Rect {
 
 // blockCaretTextColor chooses black or white for a readable glyph on the
 // solid caret background.
-func blockCaretTextColor(bg ui.Color) ui.Color {
+func blockCaretTextColor(bg style.Color) style.Color {
 	linear := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {
@@ -149,15 +150,15 @@ func blockCaretTextColor(bg ui.Color) ui.Color {
 	}
 	l := 0.2126*linear(bg.R) + 0.7152*linear(bg.G) + 0.0722*linear(bg.B)
 	if 1.05/(l+0.05) >= (l+0.05)/0.05 {
-		return ui.RGB(255, 255, 255)
+		return style.RGB(255, 255, 255)
 	}
-	return ui.RGB(0, 0, 0)
+	return style.RGB(0, 0, 0)
 }
 
 // blockCaretGlyph returns the displayed glyph at a UTF-16 display offset,
 // preserving its font and decorations while replacing its foreground and
 // removing backgrounds that would cover the solid caret.
-func blockCaretGlyph(d display, at int, fg ui.Color) (ui.Span, bool) {
+func blockCaretGlyph(d display, at int, fg style.Color) (ui.Span, bool) {
 	for _, pc := range d.pieces {
 		if at < pc.d0 || at >= pc.d1 || pc.text == "" {
 			continue
@@ -175,7 +176,7 @@ func blockCaretGlyph(d display, at int, fg ui.Color) (ui.Span, bool) {
 				sp := pc.span
 				sp.Text = string(r)
 				sp.Color = fg
-				sp.Background = ui.Color{}
+				sp.Background = style.Color{}
 				sp.Radius, sp.PaddingX, sp.PaddingY = 0, 0, 0
 				return sp, true
 			}
@@ -1088,6 +1089,7 @@ func (e *Editor) caretRectStatic(off int) (ui.Rect, bool) {
 	return r, true
 }
 
+// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // lineOf returns the line of a layout holding display offset d.
 func lineOf(lines []ui.TextLine, d int, upstream bool) int {
 	for k, ln := range lines {
@@ -1101,6 +1103,7 @@ func lineOf(lines []ui.TextLine, d int, upstream bool) int {
 	return len(lines) - 1
 }
 
+// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 // layoutLineHasCaretStop reports whether a rendered row has a caret stop
 // backed by source text. Projection-only rows (such as a link icon) have
 // display geometry but no independent source position, so vertical motion

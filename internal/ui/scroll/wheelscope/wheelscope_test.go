@@ -13,6 +13,7 @@ func surface() (ui.Rect, ui.Rect) {
 }
 
 func wheel(dy float32) ui.InputEvent {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	return ui.InputEvent{Kind: ui.InputScroll, X: 90, Y: 100, DY: dy}
 }
 
@@ -21,7 +22,9 @@ func wheel(dy float32) ui.InputEvent {
 // end it is taken and nothing moves. The page under it never sees it.
 func TestTakeKeepsTheWheelInTheSurface(t *testing.T) {
 	over, inner := surface()
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{MaxY: 100}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	for _, tc := range []struct {
 		name string
 		ev   ui.InputEvent
@@ -54,6 +57,7 @@ func TestTakeWithoutAnOffset(t *testing.T) {
 	if Take(wheel(40), over, inner, nil) {
 		t.Fatal("Take took a wheel over the body with no offset to move")
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !Take(ui.InputEvent{Kind: ui.InputScroll, X: 2, Y: 2, DY: 40}, over, inner, nil) {
 		t.Fatal("Take left a wheel on the padding to what lies under it")
 	}
@@ -63,7 +67,9 @@ func TestTakeWithoutAnOffset(t *testing.T) {
 // the body are not the surface's, so a code fence's own scroll still works.
 func TestTakeLeavesOtherInput(t *testing.T) {
 	over, inner := surface()
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{MaxY: 100}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	for _, ev := range []ui.InputEvent{
 		{Kind: ui.InputKeyDown, Key: ui.KeyDown},
 		{Kind: ui.InputScroll, X: 90, Y: 100, DX: 30},

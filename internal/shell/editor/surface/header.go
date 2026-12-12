@@ -3,6 +3,7 @@ package noteeditor
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	icons "github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -59,12 +60,13 @@ type HeaderModel struct {
 	// the page-header placement. It is a chrome slot, not a header feature: the
 	// shell owns the 36 DIP geometry, ink and action, and this row only gives
 	// it the rank of the right cluster. Nil keeps the placement out.
-	InspectorToggle func(*ui.Context)
+	InspectorToggle func()
 }
 
 // RenderHeader is the editor feature's document header. It emits typed user
 // intents; the application router performs navigation, save and export.
-func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction)) {
+func RenderHeader(model HeaderModel, dispatch func(HeaderAction)) {
+	c := ui.Current()
 	if c == nil {
 		return
 	}
@@ -80,45 +82,51 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 	// and the row clears the card's corner. The window's caption reserve is
 	// deliberately not kept: the controls this row owns are the document's,
 	// and the window's buttons are the shell's business.
-	row := ui.Row(c).Height(height).Shrink(0).
-		Padding(0, chromeInset, 0, chromeInset).Gap(2).DragWindow().AlignItems(ui.Center)
+	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := ui.Row().Style(s.Height(height), s.NoShrink(true), s.Padding(0, chromeInset, 0, chromeInset), s.Gap(2), s.Align(s.Center)).DragWindow()
 	if model.Flat {
+		// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		row.Absolute().Top(0).Left(0).Right(0).ZIndex(zlayers.PageChrome.Stack())
 	}
 	row.Children(func() {
 		dark := c.Theme().Dark
 		tint := chromeInk(dark)
-		headerIcon(c, icons.ChevronLeft(), i18n.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
-		headerIcon(c, icons.Chevron(), i18n.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
+		headerIcon(icons.ChevronLeft(), i18n.ToolbarBack(), model.HasPrevious, tint, dispatch, HeaderBack)
+		headerIcon(icons.Chevron(), i18n.ToolbarForward(), model.HasNext, tint, dispatch, HeaderForward)
 		// The location is a tooltip and the tab's job now: the row keeps only
 		// the controls, so the middle stays empty and the two clusters sit at
 		// the ends where the eye already looks for them.
-		ui.Box(c).Grow(1).Shrink(0)
+		ui.Box().Style(s.Grow(1), s.NoShrink(true))
 		// Four controls and the location: the simplest row that still does
 		// everything the document header is for. The mode, the word count and
 		// the dirty mark are the page's own information, not chrome.
-		ui.Box(c).Width(6).Shrink(0)
+		ui.Box().Style(s.Width(6), s.NoShrink(true))
 		// The inspector toggle keeps its 36 DIP mirrored box beside the 28 DIP
 		// rank; the row centres both on the same 22 DIP axis, so it joins the
 		// cluster without being scaled down to it.
 		if model.InspectorToggle != nil {
-			model.InspectorToggle(c)
+			model.InspectorToggle()
 		}
 		if model.Properties {
-			headerIcon(c, icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
+			headerIcon(icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), dispatch, HeaderOpenProperties)
 		} else {
-			info := headerButton(c, icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), nil)
+			info := headerButton(icons.Info(), i18n.DocumentInfo(), true, actionInk(dark), nil)
 			info.Menu(func(menu *ui.Menu) {
 				for _, item := range model.InfoItems {
 					menu.Item(item)
 				}
 				menu.Separator()
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if menu.Item(i18n.FilesInFinder()).Chosen() && model.HasFile {
 					dispatchHeader(dispatch, HeaderRevealFile)
 				}
 			})
 		}
-		more := headerButton(c, icons.More(), i18n.DocumentMore(), true, actionInk(dark), nil)
+		more := headerButton(icons.More(), i18n.DocumentMore(), true, actionInk(dark), nil)
 		more.Menu(func(menu *ui.Menu) {
 			// An image document has no editor to write or export and no saved
 			// versions or drafts. Its menu keeps only the actions that do
@@ -127,34 +135,37 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 			if !model.ImageDocument {
 				if model.CanExport {
 					menu.Submenu(i18n.DocumentExport(), func(export *ui.Menu) {
-						if export.Item(i18n.DocumentExportMarkdown()).Chosen() {
+						export.Item(i18n.DocumentExportMarkdown()).OnClick(func() {
 							dispatchHeader(dispatch, HeaderExportMarkdown)
-						}
-						if export.Item(i18n.DocumentExportHTML()).Chosen() {
+						})
+						export.Item(i18n.DocumentExportHTML()).OnClick(func() {
 							dispatchHeader(dispatch, HeaderExportHTML)
-						}
-						if export.Item(i18n.DocumentExportPDF()).Chosen() {
+						})
+						export.Item(i18n.DocumentExportPDF()).OnClick(func() {
 							dispatchHeader(dispatch, HeaderExportPDF)
-						}
+						})
 					})
 					menu.Separator()
 				}
-				if menu.Item(i18n.DocumentHistoryMenu()).Chosen() {
+				menu.Item(i18n.DocumentHistoryMenu()).OnClick(func() {
 					dispatchHeader(dispatch, HeaderOpenHistory)
-				}
-				if menu.Item(i18n.DocumentRecoveryMenu()).Chosen() {
+				})
+				menu.Item(i18n.DocumentRecoveryMenu()).OnClick(func() {
 					dispatchHeader(dispatch, HeaderOpenRecovery)
-				}
+				})
 			}
-			if menu.Item(i18n.DocumentLinksMenu()).Chosen() {
+			menu.Item(i18n.DocumentLinksMenu()).OnClick(func() {
 				dispatchHeader(dispatch, HeaderOpenBacklinks)
-			}
+			})
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if !model.ImageDocument && menu.Item(i18n.MenuSave()).Chosen() {
 				dispatchHeader(dispatch, HeaderSave)
 			}
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if menu.Item(i18n.DocumentCopyPathMenu()).Chosen() && model.HasFile {
 				dispatchHeader(dispatch, HeaderCopyPath)
 			}
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if menu.Item(i18n.FilesSetWorkspace()).Chosen() && model.HasFile {
 				dispatchHeader(dispatch, HeaderSetWorkspace)
 			}
@@ -163,26 +174,27 @@ func RenderHeader(c *ui.Context, model HeaderModel, dispatch func(HeaderAction))
 
 }
 
-func headerIcon(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, dispatch func(HeaderAction), action HeaderActionKind) {
-	headerButton(c, icon, label, enabled, tint, func() { dispatchHeader(dispatch, action) })
+func headerIcon(icon *ui.SVG, label string, enabled bool, tint s.Color, dispatch func(HeaderAction), action HeaderActionKind) {
+	headerButton(icon, label, enabled, tint, func() { dispatchHeader(dispatch, action) })
 }
 
 // headerButton draws one header control. enabled is the only state the row
 // has, so it is spent on ink: a dead control keeps its shape and loses its
 // brightness, which is the difference the eye reads without a second cue.
-func headerButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, tint ui.Color, fn func()) ui.Element {
-	b := ui.ButtonBase(c).Width(28).Height(28).Radius(7).Padding(0).
-		Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
+func headerButton(icon *ui.SVG, label string, enabled bool, tint s.Color, fn func()) ui.Element {
+	b := ui.ButtonBase().Style(s.Width(28), s.Height(28), s.Radius(7), s.Padding(0), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
 	if !enabled {
 		tint = tint.Alpha(0.28)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() && enabled {
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	if enabled && fn != nil {
 		b.OnClick(fn)
 	}
-	b.Children(func() { ui.Icon(c, icon).Size(16, 16).TextColor(tint) })
+	b.Children(func() { ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(tint)) })
 	return b
 }
 
@@ -195,53 +207,61 @@ func dispatchHeader(dispatch func(HeaderAction), kind HeaderActionKind) {
 // The header sits on the page's graded blur, not on a fill of its own, so its
 // ink has to stay a step under the document's: a control that is legible
 // enough to use and quiet enough not to compete with the note under it.
-func chromeInk(dark bool) ui.Color {
+func chromeInk(dark bool) s.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.58)
+		return s.RGBA(255, 255, 255, 0.58)
 	}
-	return ui.RGBA(0, 0, 0, 0.55)
+	return s.RGBA(0, 0, 0, 0.55)
 }
 
 // actionInk is the right cluster's ink. A circle and three dots carry more
 // pixels than a chevron's stroke, so the same alpha reads heavier there: at
 // 0.46 the two groups look equally quiet, and the row keeps one weight.
-func actionInk(dark bool) ui.Color {
+func actionInk(dark bool) s.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.46)
+		return s.RGBA(255, 255, 255, 0.46)
 	}
-	return ui.RGBA(0, 0, 0, 0.44)
+	return s.RGBA(0, 0, 0, 0.44)
 }
 
 // routeInk and nameInk split a location. The folders are the way there and
 // the file name is the destination, so only the last segment carries the
 // stronger ink; a single dark string reads as a path only because it is one.
-func routeInk(dark bool) ui.Color {
+func routeInk(dark bool) s.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.40)
+		return s.RGBA(255, 255, 255, 0.40)
 	}
-	return ui.RGBA(0, 0, 0, 0.42)
+	return s.RGBA(0, 0, 0, 0.42)
 }
 
-func nameInk(dark bool) ui.Color {
+func nameInk(dark bool) s.Color {
 	if dark {
-		return ui.RGBA(255, 255, 255, 0.76)
+		return s.RGBA(255, 255, 255, 0.76)
 	}
-	return ui.RGBA(0, 0, 0, 0.70)
+	return s.RGBA(0, 0, 0, 0.70)
 }
 
 // pathLabel draws an already measured path as two inks. It keeps the trailing
 // separator in the quiet half so the segments do not run together.
-func pathLabel(c *ui.Context, path string, size float32, dark bool) {
+func pathLabel(path string, size float32, dark bool) {
 	if cut := strings.LastIndex(path, "/"); cut >= 0 {
-		ui.Text(c, path[:cut+1]).FontSize(size).TextColor(routeInk(dark)).SingleLine()
-		ui.Text(c, path[cut+1:]).FontSize(size).TextColor(nameInk(dark)).SingleLine()
+		// TODO(mygo 1.0): .TextColor(routeInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(path[:cut+1]).Style(s.FontSize(size), s.TextColor(routeInk(dark)), s.SingleLine(true))
+		// TODO(mygo 1.0): .TextColor(nameInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(path[cut+1:]).Style(s.FontSize(size), s.TextColor(nameInk(dark)), s.SingleLine(true))
 		return
 	}
-	ui.Text(c, path).FontSize(size).TextColor(nameInk(dark)).SingleLine()
+	// TODO(mygo 1.0): .TextColor(nameInk(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(path).Style(s.FontSize(size), s.TextColor(nameInk(dark)), s.SingleLine(true))
 }
 
-func tailPath(c *ui.Context, path string, size, width float32) string {
-	measure := func(value string) float32 { w, _ := c.MeasureText(0, ui.Span{Text: value, Size: size}); return w }
+func tailPath(path string, size, width float32) string {
+	c := ui.Current()
+	measure := func(value string) float32 {
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		w, _ := c.MeasureText(0, ui.Span{Text: value, Style: s.FontSize(size)})
+		return w
+	}
 	if width <= 0 || measure(path) <= width {
 		return path
 	}

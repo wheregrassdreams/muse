@@ -3,6 +3,7 @@ package markdown
 import (
 	"container/list"
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/tdewolff/canvas"
 	"github.com/tdewolff/canvas/renderers/rasterizer"
@@ -25,16 +26,18 @@ var piePalette = []string{
 	"#e5679b", "#6aa84f", "#5aa9e6", "#d97757",
 }
 
-func renderPie(c *ui.Context, chart *diagrams.PieChart) {
+func renderPie(chart *diagrams.PieChart) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(286).Draw(func(p *ui.Painter, r ui.Rect) { drawPie(p, r, t, chart) })
+	ui.Box().Style(style.Width(style.Fill), style.Height(286)).Draw(func(p *ui.Painter, r ui.Rect) { drawPie(p, r, t, chart) })
 }
 
 func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 	titleH := float32(0)
 	if chart.Title != "" {
 		titleH = 26
-		sp := ui.Span{Text: chart.Title, Size: 13, Color: t.Text}
+		sp := ui.Span{Text: chart.Title, Style: style.Of(style.FontSize(13), style.TextColor(t.Text))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, _ := p.MeasureText(0, sp)
 		p.RichText(r.X+(r.W-tw)/2, r.Y+8, 0, sp)
 	}
@@ -60,7 +63,7 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 			path.LineTo(cx+float32(math.Cos(a))*radius, cy+float32(math.Sin(a))*radius)
 		}
 		path.Close()
-		color := ui.Hex(piePalette[i%len(piePalette)])
+		color := style.Hex(piePalette[i%len(piePalette)])
 		p.FillPath(&path, color)
 		p.StrokePath(&path, 1.2, t.Background)
 		start += sweep
@@ -72,25 +75,27 @@ func drawPie(p *ui.Painter, r ui.Rect, t *ui.Theme, chart *diagrams.PieChart) {
 		if ly+22 > r.Y+r.H-8 {
 			break
 		}
-		color := ui.Hex(piePalette[i%len(piePalette)])
+		color := style.Hex(piePalette[i%len(piePalette)])
 		p.Fill(ui.Rect{X: lx, Y: ly + 4, W: 10, H: 10}, color, 2)
-		sp := ui.Span{Text: s.Label, Size: 11.5, Color: t.Text}
+		sp := ui.Span{Text: s.Label, Style: style.Of(style.FontSize(11.5), style.TextColor(t.Text))}
 		p.RichText(lx+16, ly, 150, sp)
-		pct := ui.Span{Text: fmt.Sprintf("%.0f%%", s.Value/total*100), Size: 11, Color: t.TextMuted}
+		pct := ui.Span{Text: fmt.Sprintf("%.0f%%", s.Value/total*100), Style: style.Of(style.FontSize(11), style.TextColor(t.TextMuted))}
 		p.RichText(lx+180, ly, 60, pct)
 		ly += 24
 	}
 }
 
-func renderGantt(c *ui.Context, chart *diagrams.GanttChart) {
+func renderGantt(chart *diagrams.GanttChart) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(chart.Height()).Draw(func(p *ui.Painter, r ui.Rect) { drawGantt(p, r, t, chart) })
+	// TODO(mygo 1.0): .Height(chart.Height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(chart.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawGantt(p, r, t, chart) })
 }
 
 func drawGantt(p *ui.Painter, r ui.Rect, t *ui.Theme, g *diagrams.GanttChart) {
 	y := r.Y + 12
 	if g.Title != "" {
-		sp := ui.Span{Text: g.Title, Size: 13, Weight: 650, Color: t.Text}
+		sp := ui.Span{Text: g.Title, Style: style.Of(style.FontSize(13), style.FontWeight(650), style.TextColor(t.Text))}
 		p.RichText(r.X+16, y, 0, sp)
 		y += 24
 	}
@@ -110,7 +115,7 @@ func drawGantt(p *ui.Painter, r ui.Rect, t *ui.Theme, g *diagrams.GanttChart) {
 		x := timelineX + timelineW*float32(i)/float32(ticks)
 		p.Line(x, y, x, y+float32(len(g.Rows))*26+4, 1, t.Border)
 		label := g.Start.Add(time.Duration(float64(days) * float64(i) / float64(ticks) * float64(24*time.Hour))).Format("01-02")
-		sp := ui.Span{Text: label, Size: 9.5, Color: t.TextMuted}
+		sp := ui.Span{Text: label, Style: style.Of(style.FontSize(9.5), style.TextColor(t.TextMuted))}
 		p.RichText(x+3, y-16, 0, sp)
 	}
 	y += 8
@@ -118,13 +123,13 @@ func drawGantt(p *ui.Painter, r ui.Rect, t *ui.Theme, g *diagrams.GanttChart) {
 	rowY := y
 	for _, row := range g.Rows {
 		if row.Task == nil {
-			sp := ui.Span{Text: row.Section, Size: 11, Weight: 650, Color: t.Text}
+			sp := ui.Span{Text: row.Section, Style: style.Of(style.FontSize(11), style.FontWeight(650), style.TextColor(t.Text))}
 			p.RichText(r.X+16, rowY+5, labelW-24, sp)
 			rowY += 26
 			continue
 		}
 		task := row.Task
-		sp := ui.Span{Text: task.Name, Size: 10.5, Color: t.Text}
+		sp := ui.Span{Text: task.Name, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
 		p.RichText(r.X+24, rowY+6, labelW-32, sp)
 		offset := float32(task.Start.Sub(g.Start).Hours() / 24)
 		x := timelineX + offset*pxPerDay
@@ -143,13 +148,13 @@ func drawGantt(p *ui.Painter, r ui.Rect, t *ui.Theme, g *diagrams.GanttChart) {
 		if w < 4 {
 			w = 4
 		}
-		color := ui.Hex(piePalette[0])
+		color := style.Hex(piePalette[0])
 		if task.Done {
-			color = ui.Hex("#6aa84f")
+			color = style.Hex("#6aa84f")
 		} else if task.Active {
-			color = ui.Hex("#4f7cff")
+			color = style.Hex("#4f7cff")
 		} else if task.Critical {
-			color = ui.Hex("#e5679b")
+			color = style.Hex("#e5679b")
 		}
 		p.Fill(ui.Rect{X: x, Y: rowY + 7, W: w, H: 12}, color, 3)
 		rowY += 26
@@ -197,15 +202,17 @@ func (d *sketchDiagram) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 		p.Image(bmp, ui.Rect{X: x0, Y: y0, W: w * scale, H: h * scale}, ui.Contain)
 	}
 	for _, tx := range d.result.Labels {
-		c := ui.Color{R: tx.Color.R, G: tx.Color.G, B: tx.Color.B, A: tx.Color.A}
-		if c == (ui.Color{}) {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		c := style.Color{R: tx.Color.R, G: tx.Color.G, B: tx.Color.B, A: tx.Color.A}
+		if c == (style.Color{}) {
 			c = t.Text
 		}
-		sp := ui.Span{Text: tx.Text, Size: tx.Size * scale, Color: c}
+		sp := ui.Span{Text: tx.Text, Style: style.Of(style.FontSize(tx.Size*scale), style.TextColor(c))}
 		if tx.Bold {
 			sp.Weight = 700
 		}
 		labelX := x0 + tx.X*scale
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		textWidth, _ := p.MeasureText(0, sp)
 		switch tx.Anchor {
 		case 1:
@@ -241,9 +248,11 @@ func (d *sketchDiagram) shapeBitmap(w, h int, scale float32) *ui.Bitmap {
 	return bmp
 }
 
-func renderSequence(c *ui.Context, graph *diagrams.SequenceDiagram) {
+func renderSequence(graph *diagrams.SequenceDiagram) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(graph.Height()).Draw(func(p *ui.Painter, r ui.Rect) { drawSequence(p, r, t, graph) })
+	// TODO(mygo 1.0): .Height(graph.Height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(graph.Height())).Draw(func(p *ui.Painter, r ui.Rect) { drawSequence(p, r, t, graph) })
 }
 
 func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.SequenceDiagram) {
@@ -256,8 +265,9 @@ func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.Sequenc
 		byID[part.ID] = pos
 		box := ui.Rect{X: pos.X - pos.Width/2, Y: top, W: pos.Width, H: 30}
 		p.Fill(box, t.Surface, 6)
-		p.Stroke(box, t.Border, 6, 1)
-		sp := ui.Span{Text: part.Label, Size: 12, Color: t.Text}
+		p.Border(box, t.Border, 1, 6)
+		sp := ui.Span{Text: part.Label, Style: style.Of(style.FontSize(12), style.TextColor(t.Text))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, th := p.MeasureText(box.W-12, sp)
 		p.RichText(box.X+(box.W-tw)/2, box.Y+(box.H-th)/2, box.W-12, sp)
 		for y := box.Y + box.H + 6; y < r.Y+r.H-12; y += 7 {
@@ -278,8 +288,8 @@ func drawSequence(p *ui.Painter, r ui.Rect, t *ui.Theme, graph *diagrams.Sequenc
 			}
 			box := ui.Rect{X: x0 - 40, Y: y, W: x1 - x0 + 80, H: 28}
 			p.Fill(box, t.Surface, 5)
-			p.Stroke(box, t.Border, 5, 1)
-			sp := ui.Span{Text: event.Text, Size: 10.5, Color: t.Text}
+			p.Border(box, t.Border, 1, 5)
+			sp := ui.Span{Text: event.Text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
 			tw, th := p.MeasureText(box.W-12, sp)
 			p.RichText(box.X+(box.W-tw)/2, box.Y+(box.H-th)/2, box.W-12, sp)
 			y += 34
@@ -297,7 +307,7 @@ func drawSeqMessage(p *ui.Painter, t *ui.Theme, x1, x2, y float32, text string, 
 		p.Line(x1+24, y, x1+24, y+10, 1.3, color)
 		p.Line(x2+11, y+10, x2, y+10, 1.3, color)
 		arrowRight(p, x2, y+10, color)
-		sp := ui.Span{Text: text, Size: 10.5, Color: t.Text}
+		sp := ui.Span{Text: text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
 		p.RichText(x1+30, y-14, 0, sp)
 		return
 	}
@@ -318,17 +328,18 @@ func drawSeqMessage(p *ui.Painter, t *ui.Theme, x1, x2, y float32, text string, 
 	} else {
 		arrowLeft(p, x2, y, color)
 	}
-	sp := ui.Span{Text: text, Size: 10.5, Color: t.Text}
+	sp := ui.Span{Text: text, Style: style.Of(style.FontSize(10.5), style.TextColor(t.Text))}
+	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	tw, _ := p.MeasureText(0, sp)
 	p.RichText((x1+x2)/2-tw/2, y-15, 0, sp)
 }
 
-func arrowRight(p *ui.Painter, x, y float32, c ui.Color) {
+func arrowRight(p *ui.Painter, x, y float32, c style.Color) {
 	p.Line(x, y, x-7, y-4, 1.3, c)
 	p.Line(x, y, x-7, y+4, 1.3, c)
 }
 
-func arrowLeft(p *ui.Painter, x, y float32, c ui.Color) {
+func arrowLeft(p *ui.Painter, x, y float32, c style.Color) {
 	p.Line(x, y, x+7, y-4, 1.3, c)
 	p.Line(x, y, x+7, y+4, 1.3, c)
 }
@@ -399,7 +410,8 @@ func diagramFromCode(code string) (Diagram, bool) {
 // scales the whole drawing — nodes, labels and line work — so a diagram that
 // is wider than a card keeps its proportions instead of spilling past the
 // card's edge.
-func renderDiagram(c *ui.Context, d Diagram, s rstyle) {
+func renderDiagram(d Diagram, s rstyle) {
+	c := ui.Current()
 	nw, nh := d.Width(), d.Height(d.Width())
 	if nw <= 0 || nh <= 0 {
 		return
@@ -431,9 +443,10 @@ func renderDiagram(c *ui.Context, d Diagram, s rstyle) {
 		return
 	}
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(boxH).Draw(func(p *ui.Painter, r ui.Rect) {
+	// TODO(mygo 1.0): .Height(boxH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(boxH)).Draw(func(p *ui.Painter, r ui.Rect) {
 		x := r.X + max((r.W-nw*final)/2, 0)
-		p.Transform(ui.Scaling(final, final), x, r.Y, func() {
+		p.Transform(ui.Scaling(final, final).Around(x, r.Y), func() {
 			d.Draw(p, ui.Rect{X: x, Y: r.Y, W: nw, H: nh}, t)
 		})
 	})
@@ -532,9 +545,11 @@ func (g *mermaidGraph) horizontal() bool {
 func (g *mermaidGraph) width() float32  { return g.model.Width() }
 func (g *mermaidGraph) height() float32 { return g.model.Height() }
 
-func renderMermaid(c *ui.Context, g *mermaidGraph, _ rstyle) {
+func renderMermaid(g *mermaidGraph, _ rstyle) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).FillWidth().Height(g.height()).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
+	// TODO(mygo 1.0): .Height(g.height()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(style.Fill), style.Height(g.height())).Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r, t) })
 }
 
 func (g *mermaidGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
@@ -552,8 +567,9 @@ func (g *mermaidGraph) draw(p *ui.Painter, r ui.Rect, t *ui.Theme) {
 	for _, node := range g.nodes {
 		rect := node.rect
 		p.Fill(rect, t.Surface, 7)
-		p.Stroke(rect, t.Border, 7, 1)
-		sp := ui.Span{Text: node.label, Size: 12.5, Color: t.Text}
+		p.Border(rect, t.Border, 1, 7)
+		sp := ui.Span{Text: node.label, Style: style.Of(style.FontSize(12.5), style.TextColor(t.Text))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		tw, th := p.MeasureText(rect.W-16, sp)
 		p.RichText(rect.X+(rect.W-tw)/2, rect.Y+(rect.H-th)/2, rect.W-16, sp)
 	}
@@ -578,7 +594,8 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 			p.Line(x2, y2, x2-4, y2+6, 1.4, color)
 			p.Line(x2, y2, x2+4, y2+6, 1.4, color)
 			if e.label != "" {
-				sp := ui.Span{Text: e.label, Size: 10.5, Color: t.TextMuted}
+				sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
+				// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 				tw, _ := p.MeasureText(0, sp)
 				p.RichText((x0+x2)/2-tw/2, mid+4, 0, sp)
 			}
@@ -598,7 +615,7 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 			p.Line(x2, y2, x2+6, y2-4, 1.4, color)
 			p.Line(x2, y2, x2+6, y2+4, 1.4, color)
 			if e.label != "" {
-				sp := ui.Span{Text: e.label, Size: 10.5, Color: t.TextMuted}
+				sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
 				p.RichText(mid+4, (y0+y2)/2, 0, sp)
 			}
 			return
@@ -640,7 +657,7 @@ func (g *mermaidGraph) drawEdge(p *ui.Painter, e mermaidEdge, t *ui.Theme) {
 		p.Line(x2, y2, x2+4, y2+6, 1.4, color)
 	}
 	if e.label != "" {
-		sp := ui.Span{Text: e.label, Size: 10.5, Color: t.TextMuted}
+		sp := ui.Span{Text: e.label, Style: style.Of(style.FontSize(10.5), style.TextColor(t.TextMuted))}
 		tw, th := p.MeasureText(0, sp)
 		lx, ly := (x1+x2)/2-tw/2, (y1+y2)/2-th/2-4
 		if bus > 0 && !g.horizontal() {
@@ -693,7 +710,7 @@ func mathRendered(expr string, size float64, dark bool, display bool, fontFamily
 	return mathvisual.Typeset(expr, size, dark, display, fontFamily)
 }
 
-func drawMathBlock(c *ui.Context, visual *MathVisual, s rstyle) {
+func drawMathBlock(visual *MathVisual, s rstyle) {
 	if visual == nil || visual.Bitmap() == nil {
 		return
 	}
@@ -727,14 +744,17 @@ func drawMathBlock(c *ui.Context, visual *MathVisual, s rstyle) {
 			fh = band
 		}
 	}
-	row := ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center)
+	row := ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center))
 	if band > 0 {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		row = row.Height(band)
 	} else {
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		row = row.Padding(8, 0)
 	}
 	row.Children(func() {
-		ui.Box(c).Size(fw, fh).Draw(func(p *ui.Painter, r ui.Rect) { visual.Draw(p, r) })
+		// TODO(mygo 1.0): .Size(fw) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(fw), style.Height(fh)).Draw(func(p *ui.Painter, r ui.Rect) { visual.Draw(p, r) })
 	})
 }
 

@@ -82,8 +82,8 @@ func TestControllerCopiesTheSnapshotAndEscClosesTheHostedPreview(t *testing.T) {
 		t.Fatalf("preview cell = %q, want the snapshot taken at Open", got)
 	}
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		manager.Render(c, hosting.HostID("main"), hosting.ModalOverlay)
+	tester := ui.NewTester(func() {
+		manager.Render(hosting.HostID("main"), hosting.ModalOverlay)
 	}, tableWindowW, tableWindowH)
 	tester.Frame()
 	if !tester.HasText(i18n.TablePreviewTitle()) {
@@ -122,5 +122,5 @@ func TestControllerIgnoresAnEmptySnapshot(t *testing.T) {
 
 type hostedStub struct{}
 
-func (hostedStub) Render(*ui.Context) {}
-func (hostedStub) Close()             {}
+func (hostedStub) Render() {}
+func (hostedStub) Close()  {}

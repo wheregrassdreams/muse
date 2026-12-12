@@ -1,6 +1,7 @@
 package render
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,10 +25,10 @@ type Frame struct {
 // has no theme or editor pointer so a frame cannot observe later mutations.
 type Style struct {
 	Dark                                                 bool
-	Text, Muted, Accent, Panel, Border                   ui.Color
-	Selection, Caret, QuoteBar                           ui.Color
-	Heading, Marker, Link, LinkHover                     ui.Color
-	InlineCodeText, InlineCodeBackground, MarkBackground ui.Color
+	Text, Muted, Accent, Panel, Border                   s.Color
+	Selection, Caret, QuoteBar                           s.Color
+	Heading, Marker, Link, LinkHover                     s.Color
+	InlineCodeText, InlineCodeBackground, MarkBackground s.Color
 	Font, Mono                                           string
 	// HeadingFont is the face headings use when it is set; empty keeps Font,
 	// which is what the scale used before the font lab offered a choice.
@@ -113,7 +114,7 @@ type Overlay struct {
 	Kind       OverlayKind
 	Bounds     ui.Rect
 	Clip       ui.Rect
-	Color      ui.Color
+	Color      s.Color
 	Radius     float32
 	Width      float32
 	ClipRadius float32
@@ -128,7 +129,7 @@ type Overlay struct {
 // TextLayout exposes only the read-only painter operation needed by this
 // package. The host owns the layout and keeps it alive only through Paint.
 type TextLayout interface {
-	Draw(*ui.Painter, float32, float32, ui.Color)
+	Draw(*ui.Painter, float32, float32, s.Color)
 }
 
 // Run is one styled display-text run from the editor's already-built display
@@ -232,7 +233,7 @@ func PaintOverlay(p *ui.Painter, overlay Overlay) {
 		case FillOverlay:
 			p.Fill(overlay.Bounds, overlay.Color, overlay.Radius)
 		case StrokeOverlay:
-			p.Stroke(overlay.Bounds, overlay.Color, overlay.Radius, overlay.Width)
+			p.Border(overlay.Bounds, overlay.Color, overlay.Width, overlay.Radius)
 		case TextOverlay:
 			p.RichText(overlay.Bounds.X, overlay.Bounds.Y, overlay.MaxW, overlay.Text)
 		case PolylineOverlay:
@@ -289,12 +290,12 @@ func paintBlock(p *ui.Painter, style Style, block Block, resources Resources) {
 		paintDiagram(p, style, block, resources.Diagrams)
 	case EmbedBlock:
 		p.Fill(block.Bounds, style.Panel, 7)
-		p.Stroke(block.Bounds, style.Border.Alpha(.7), 7, 1)
+		p.Border(block.Bounds, style.Border.Alpha(.7), 1, 7)
 		pad := style.FontSize * .55
 		inner := ui.Rect{X: block.Bounds.X + pad, Y: block.Bounds.Y + pad, W: max(block.Bounds.W-2*pad, 1), H: max(block.Bounds.H-2*pad, 1)}
 		p.Clip(inner, 4, func() {
 			if block.Label != "" {
-				p.RichText(inner.X, inner.Y, inner.W, ui.Span{Text: block.Label, Size: style.FontSize * .82, Color: style.Muted})
+				p.RichText(inner.X, inner.Y, inner.W, ui.Span{Text: block.Label, Style: s.Of(s.FontSize(style.FontSize*.82), s.TextColor(style.Muted))})
 				return
 			}
 			for _, child := range block.Children {
@@ -324,13 +325,13 @@ func paintCallout(p *ui.Painter, style Style, block Block) {
 		alpha = .18
 		switch block.Alert {
 		case AlertWarning:
-			accent = ui.RGB(240, 185, 75)
+			accent = s.RGB(240, 185, 75)
 		case AlertCaution:
-			accent = ui.RGB(255, 115, 120)
+			accent = s.RGB(255, 115, 120)
 		case AlertTip:
-			accent = ui.RGB(80, 205, 155)
+			accent = s.RGB(80, 205, 155)
 		case AlertImportant:
-			accent = ui.RGB(185, 145, 255)
+			accent = s.RGB(185, 145, 255)
 		}
 	}
 	p.Fill(block.Bounds, accent.Alpha(alpha), 8)
@@ -339,25 +340,25 @@ func paintCallout(p *ui.Painter, style Style, block Block) {
 	}
 	size := max(style.FontSize, 12)
 	paintCalloutIcon(p, block.Bounds.X+size*1.4, block.Bounds.Y+size*.5, size, accent, block.Alert == AlertWarning || block.Alert == AlertCaution)
-	p.RichText(block.Bounds.X+size*2.8, block.Bounds.Y+size*.45, max(block.Bounds.W-size*4.2, 1), ui.Span{Text: block.Title, Color: accent, Size: size, Weight: 600})
+	p.RichText(block.Bounds.X+size*2.8, block.Bounds.Y+size*.45, max(block.Bounds.W-size*4.2, 1), ui.Span{Text: block.Title, Style: s.Of(s.TextColor(accent), s.FontSize(size), s.FontWeight(600))})
 }
 
-func calloutAccent(alert AlertKind, accent ui.Color) ui.Color {
+func calloutAccent(alert AlertKind, accent s.Color) s.Color {
 	switch alert {
 	case AlertWarning:
-		return ui.RGB(202, 135, 12)
+		return s.RGB(202, 135, 12)
 	case AlertCaution:
-		return ui.RGB(218, 65, 70)
+		return s.RGB(218, 65, 70)
 	case AlertTip:
-		return ui.RGB(36, 155, 113)
+		return s.RGB(36, 155, 113)
 	case AlertImportant:
-		return ui.RGB(139, 93, 211)
+		return s.RGB(139, 93, 211)
 	default:
 		return accent
 	}
 }
 
-func paintCalloutIcon(p *ui.Painter, x, y, size float32, color ui.Color, warning bool) {
+func paintCalloutIcon(p *ui.Painter, x, y, size float32, color s.Color, warning bool) {
 	line := func(a, b, c, d float32) {
 		p.StrokePolyline([][2]float32{{x + a*size, y + b*size}, {x + c*size, y + d*size}}, 1.6, color)
 	}
@@ -400,7 +401,7 @@ func paintImage(p *ui.Painter, style Style, block Block, images ImageResources) 
 		label = "Image unavailable"
 	}
 	p.Clip(block.Bounds, 6, func() {
-		p.RichText(block.Bounds.X+style.FontSize*.8, block.Bounds.Y+style.FontSize*.8, max(block.Bounds.W-style.FontSize*1.6, 1), ui.Span{Text: label, Color: style.Muted, Size: style.FontSize * .8})
+		p.RichText(block.Bounds.X+style.FontSize*.8, block.Bounds.Y+style.FontSize*.8, max(block.Bounds.W-style.FontSize*1.6, 1), ui.Span{Text: label, Style: s.Of(s.TextColor(style.Muted), s.FontSize(style.FontSize*.8))})
 	})
 }
 
@@ -421,7 +422,7 @@ func paintFadingImage(p *ui.Painter, bitmap *ui.Bitmap, box ui.Rect, opacity flo
 	}
 	w, h := float32(bw)*scale, float32(bh)*scale
 	dst := ui.Rect{X: box.X + (box.W-w)/2, Y: box.Y + (box.H-h)/2, W: w, H: h}
-	p.ImageRegion(bitmap, ui.Rect{}, dst, ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, opacity)})
+	p.ImageRegion(bitmap, ui.Rect{}, dst, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, opacity)})
 }
 
 func paintMath(p *ui.Painter, style Style, block Block, resources MathResources) {
@@ -451,7 +452,7 @@ func paintMath(p *ui.Painter, style Style, block Block, resources MathResources)
 		return
 	}
 	extra := scale / natural
-	p.Transform(ui.Scaling(extra, extra), x, y, func() {
+	p.Transform(ui.Scaling(extra, extra).Around(x, y), func() {
 		p.Image(bitmap, ui.Rect{X: x, Y: y, W: float32(bw) * natural, H: float32(bh) * natural}, ui.Contain)
 		visual.DrawFallback(p, x, y, natural)
 	})
@@ -465,6 +466,6 @@ func paintDiagram(p *ui.Painter, style Style, block Block, resources DiagramReso
 		}
 	}
 	p.Fill(block.Bounds, style.Panel, 6)
-	p.Stroke(block.Bounds, style.Border.Alpha(.7), 6, 1)
-	p.RichText(block.Bounds.X+8, block.Bounds.Y+8, max(block.Bounds.W-16, 1), ui.Span{Text: "Diagram unavailable", Color: style.Muted, Size: style.FontSize * .8})
+	p.Border(block.Bounds, style.Border.Alpha(.7), 1, 6)
+	p.RichText(block.Bounds.X+8, block.Bounds.Y+8, max(block.Bounds.W-16, 1), ui.Span{Text: "Diagram unavailable", Style: s.Of(s.TextColor(style.Muted), s.FontSize(style.FontSize*.8))})
 }

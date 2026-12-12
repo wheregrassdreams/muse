@@ -3,6 +3,7 @@ package vaulthome
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 	"github.com/wheregrassdreams/tarn/internal/ui/preview/peek"
@@ -71,8 +72,8 @@ func previewHeight(t *testing.T, card Card, width float32) float32 {
 	var got float32
 	model.Geometry = &geom
 	model.Measure = func(l peek.Layout) { got = l.Card.H }
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { peek.Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { peek.Render(model) })
 	}, int(width)+40, 1600)
 	for i := 0; i < 3; i++ {
 		tester.Frame()

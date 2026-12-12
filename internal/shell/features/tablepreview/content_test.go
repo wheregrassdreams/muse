@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/i18n"
@@ -39,8 +40,8 @@ func renderTable(t *testing.T, snapshot TableSnapshot) (*ui.Tester, *Content, *f
 	content := NewContent(snapshot, testFont(), nil)
 	controls := &fakeControls{}
 	content.Bind(controls)
-	tt := ui.NewTester(func(c *ui.Context) {
-		content.Render(c)
+	tt := ui.NewTester(func() {
+		content.Render()
 	}, tableWindowW, tableWindowH)
 	tt.SetDark(false)
 	tt.SetScale(1)
@@ -48,12 +49,12 @@ func renderTable(t *testing.T, snapshot TableSnapshot) (*ui.Tester, *Content, *f
 	return tt, content, controls
 }
 
-func colorAt(img *image.RGBA, x, y int) ui.Color {
+func colorAt(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
-func closeColor(a, b ui.Color) bool {
+func closeColor(a, b s.Color) bool {
 	diff := func(x, y uint8) int {
 		if x > y {
 			return int(x - y)

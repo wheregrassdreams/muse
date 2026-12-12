@@ -3,6 +3,7 @@ package tabs
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
 )
@@ -30,11 +31,11 @@ func dragCloseZone(tester *ui.Tester, from, to rect) {
 func TestCloseReferenceZoneClosesTheTabNotTheDocument(t *testing.T) {
 	var actions []Action
 	var referentActions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).Padding(20).Children(func() {
-			dnd.Carries(ui.Box(c).Size(90, 40).Label("pill"),
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
+			dnd.Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("pill"),
 				dnd.Item{Kind: dnd.Tab, ID: "t1", Tab: "t1", Label: "Home"}, dnd.FromTabs)
-			zone := ui.Box(c).Size(200, 90).Label("close zone")
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("close zone")
 			dnd.Takes(zone, dnd.CloseReferenceZone(
 				func(c dnd.Carried) Action {
 					return Action{Kind: Close, TabID: c.Tab}
@@ -74,11 +75,11 @@ func TestCloseReferenceZoneClosesTheTabNotTheDocument(t *testing.T) {
 // a tree row, a search hit — is refused outright, not closed.
 func TestCloseReferenceZoneRefusesOtherReferenceForms(t *testing.T) {
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(20).Padding(20).Children(func() {
-			dnd.Carries(ui.Box(c).Size(90, 40).Label("row"),
+	tester := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(20), s.Padding(20)).Children(func() {
+			dnd.Carries(ui.Box().Style(s.Width(90), s.Height(40)).Label("row"),
 				dnd.Item{Kind: dnd.Note, ID: "notes/home.md", Label: "Home"}, dnd.FromTree)
-			zone := ui.Box(c).Size(200, 90).Label("close zone")
+			zone := ui.Box().Style(s.Width(200), s.Height(90)).Label("close zone")
 			dnd.Takes(zone, dnd.CloseReferenceZone(
 				func(dnd.Carried) Action { return Action{Kind: Close, TabID: "t1"} },
 				func(a Action) { actions = append(actions, a) },

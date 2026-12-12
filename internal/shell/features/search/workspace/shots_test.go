@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -155,9 +156,9 @@ func TestSearchShots(t *testing.T) {
 					Results:       scene.results,
 					Recent:        scene.recents,
 				}
-				tt := ui.NewTesterWith(func(c *ui.Context) {
-					shotPage(c, dark)
-					render(c, &st, view, nil)
+				tt := ui.NewTesterWith(func() {
+					shotPage(dark)
+					render(&st, view, nil)
 				}, 1400, 900, ui.TesterOptions{
 					Preferences: ui.Preferences{ReduceMotion: true},
 					Dark:        dark,
@@ -191,21 +192,21 @@ func TestSearchShots(t *testing.T) {
 
 // shotPage gives the dialog something to float over, so the sheet is judged
 // against a page rather than against a flat colour.
-func shotPage(c *ui.Context, dark bool) {
-	ui.Box(c).Fill().Background(theme.Canvas(dark)).Children(func() {
-		ui.Row(c).Fill().Children(func() {
-			ui.Box(c).Width(220).FillHeight().Background(theme.Chrome(dark))
-			ui.Column(c).Grow(1).Padding(48, 64).Gap(14).Children(func() {
-				ui.Text(c, "Atlas overview").FontSize(30).FontWeight(700).
-					TextColor(c.Theme().Text).SingleLine()
-				ui.Text(c, "A calm page under the search surface.").FontSize(14).
-					TextColor(c.Theme().TextMuted).SingleLine()
+func shotPage(dark bool) {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas(dark))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Box().Style(s.Width(220), s.Height(s.Fill), s.Background(theme.Chrome(dark)))
+			ui.Column().Style(s.Grow(1), s.Padding(48, 64), s.Gap(14)).Children(func() {
+				ui.Text("Atlas overview").Style(s.FontSize(30), s.FontWeight(700), s.TextColor(s.Palette.
+					Text), s.SingleLine(true))
+				ui.Text("A calm page under the search surface.").Style(s.FontSize(14), s.TextColor(s.Palette.
+					TextMuted), s.SingleLine(true))
 				for _, line := range []string{
 					strings.Repeat("The page keeps its shape while the search surface arrives. ", 3),
 					strings.Repeat("Rows are read at a glance: a mark, a title, a kind. ", 3),
 					strings.Repeat("Nothing behind the pane is asked to move. ", 3),
 				} {
-					ui.Text(c, line).FontSize(13).TextColor(c.Theme().TextMuted).Wrap().MaxWidth(760)
+					ui.Text(line).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxWidth(760))
 				}
 			})
 		})

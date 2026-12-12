@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/syntax"
@@ -577,17 +578,18 @@ func (e *Editor) blockMenuChoices(m *ui.Menu, l *leaf) {
 	for _, item := range e.menuItemsFor(caps, l) {
 		switch item.ID {
 		case blockcaps.MenuItemOpen:
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(item.Label).Chosen() && e.opts.OnLink != nil {
 				e.opts.OnLink(e.linkAt(e.Caret()))
 			}
 		case blockcaps.MenuItemCopy, blockcaps.MenuItemCopyMarkdown, blockcaps.MenuItemCopyPlainText:
-			if m.Item(item.Label).Chosen() {
+			m.Item(item.Label).OnClick(func() {
 				e.copyBlockFlavour(caps, item.ID)
-			}
+			})
 		case blockcaps.MenuItemToggleExpand:
-			if m.Item(item.Label).Checked(item.Checked).Chosen() {
+			m.Item(item.Label).Checked(item.Checked).OnClick(func() {
 				e.toggleSource(l)
-			}
+			})
 		}
 	}
 }
@@ -863,19 +865,24 @@ func (e *Editor) blockObject(l *leaf) bool {
 // on a plain press, the block's whole source as the selection. The element
 // keeps the keyboard focus, so taking a block by its handle does not end the
 // editing the pointer started elsewhere.
-func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
+func (e *Editor) blockGripView(l *leaf, r ui.Rect) {
+	c := ui.Current()
 	label := i18n.EditorDragBlock()
-	el := ui.Box(c.Key(blockGripKey{lineStart: l.lineStart})).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
-		KeepFocus().Label(label).Tooltip(label).Cursor(ui.CursorGrab).
-		// The dots ride above the page a drag lays over its block.
-		ZIndex(zlayers.BlockDecoration.Stack()).
+	// TODO(mygo 1.0): .Left(r.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(r.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(r.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(r.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .ZIndex(zlayers.BlockDecoration.Stack()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ZIndex(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	el := ui.Box().Key(blockGripKey{lineStart: l.lineStart}).Style(style.Position(style.Absolute), style.Left(r.X), style.Top(r.Y), style.Width(r.W), style.Height(r.H), style.Cursor(style.CursorGrab), style.ZIndex(zlayers.BlockDecoration.Stack())).KeepFocus().Label(label).Tooltip(label).
 		Drag(blockGripDrag{lineStart: l.lineStart}).
 		OnClick(func() { e.selectBlock(l) })
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	_, _, over := el.PointerPosition()
 	dark := c.Theme().Dark
 	// The press and the drag are read from the element every frame it is
 	// built, never from the events that would have to end them: a release the
 	// handle never hears cannot leave either stuck.
+	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	_, _, pressing := el.Dragged()
 	e.blockDrag.held = pressing || e.blockDrag.session.Active()
 	if e.blockDrag.session.TrackLive(el) {
@@ -891,12 +898,15 @@ func (e *Editor) blockGripView(c *ui.Context, l *leaf, r ui.Rect) {
 	} else if over {
 		state = grip.Hover
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	alpha := el.AnimateTo("ink", grip.Alpha(state), grip.InkMotion)
 	el.Draw(func(p *ui.Painter, box ui.Rect) {
 		ink := grip.Ink(p.Theme(), dark).Alpha(alpha)
 		grip.GripScaled(p, box, grip.Vertical, ink, blockGripScale)
 	})
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	el.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		switch ev.Kind {
 		case ui.InputPointerDown:
 			if ev.Button != 0 {
@@ -949,16 +959,21 @@ func (e *Editor) blockDragLive() bool {
 // document takes the block, so a release anywhere over it moves the block, and
 // a release anywhere else moves nothing. The element takes only the grip's
 // value, so it cannot take a link or a file dragged from another surface.
-func (e *Editor) blockDragView(c *ui.Context) {
+func (e *Editor) blockDragView() {
 	if !e.blockDragLive() {
 		return
 	}
 	// Drop is what makes the element ask for the grip's value: the bar follows
 	// the pointer already, and this is only where a release lands.
-	zone := ui.Box(c.Key(blockDragZoneKey)).Absolute().Left(0).Top(0).Width(e.elemW).Height(max(e.docH, e.viewH))
+	// TODO(mygo 1.0): .Width(e.elemW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(max(e.docH, e.viewH)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	zone := ui.Box().Key(blockDragZoneKey).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(e.elemW), style.Height(max(e.docH, e.viewH)))
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if drop, ok := ui.Drop[blockGripDrag](zone); ok {
 		// The release decides: the pointer may have moved since the frame
 		// that drew the bar.
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		if _, y, inside := zone.PointerPosition(); inside {
 			if _, place, ok := e.blockDragTarget(y, drop.lineStart); ok {
 				e.moveBlockTo(drop.lineStart, place)
@@ -975,10 +990,11 @@ func (e *Editor) blockDragView(c *ui.Context) {
 //
 // A frame no grip reported builds none of them, and endBlockDrag clears what
 // they left at the close of that frame.
-func (e *Editor) blockDragFrame(c *ui.Context, page ui.Element) {
+func (e *Editor) blockDragFrame(page ui.Element) {
 	if !e.blockDrag.dragging || e.blockDrag.from < 0 {
 		return
 	}
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	px, py, inside := page.PointerPosition()
 	if inside {
 		// The bar marks the nearest boundary, clamped to the document's ends
@@ -989,10 +1005,10 @@ func (e *Editor) blockDragFrame(c *ui.Context, page ui.Element) {
 			e.blockDrag.bar = bar
 		}
 	}
-	e.blockDragFadeView(c)
-	e.blockDragBarView(c)
+	e.blockDragFadeView()
+	e.blockDragBarView()
 	if inside {
-		e.blockGhostView(c, page, px, py)
+		e.blockGhostView(page, px, py)
 	}
 }
 
@@ -1000,13 +1016,17 @@ func (e *Editor) blockDragFrame(c *ui.Context, page ui.Element) {
 // as a pale copy of itself while the rest of the document stays as it is. The
 // scroll content clips it to the viewport, so a block taller than the window
 // fades only where it shows.
-func (e *Editor) blockDragFadeView(c *ui.Context) {
+func (e *Editor) blockDragFadeView() {
 	box, ok := e.blockDragBox()
 	if !ok {
 		return
 	}
-	ui.Box(c.Key(blockDragFadeKey)).Absolute().Left(box.X).Top(box.Y).Width(box.W).Height(box.H).
-		Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha)).
+	// TODO(mygo 1.0): .Left(box.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(box.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(box.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(box.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key(blockDragFadeKey).Style(style.Position(style.Absolute), style.Left(box.X), style.Top(box.Y), style.Width(box.W), style.Height(box.H), style.Background(theme.Paper(e.lk.dark).Alpha(blockDragFadeAlpha))).
 		IgnoreInput(true)
 }
 
@@ -1024,19 +1044,26 @@ func (e *Editor) blockDragBox() (ui.Rect, bool) {
 // blockDragBarView shows where the block would land: the accent bar across the
 // text column, a real element in the scroll content so it travels with the
 // document, slides between boundaries and glows.
-func (e *Editor) blockDragBarView(c *ui.Context) {
+func (e *Editor) blockDragBarView() {
 	bar := e.blockDrag.bar
 	if bar.W <= 0 || bar.H <= 0 {
 		return
 	}
-	el := ui.Box(c.Key(blockDragBarKey)).Absolute().Left(bar.X).Width(bar.W).Height(bar.H).IgnoreInput(true)
+	// TODO(mygo 1.0): .Left(bar.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(bar.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(bar.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	el := ui.Box().Key(blockDragBarKey).Style(style.Position(style.Absolute), style.Left(bar.X), style.Width(bar.W), style.Height(bar.H)).IgnoreInput(true)
 	if !e.blockDrag.barSeeded {
 		// First frame of the drag: the bar comes in from nothing rather than
 		// appearing whole. Jump seeds the fade; AnimateTo then runs it.
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		el.Jump("fade", 0)
 		e.blockDrag.barSeeded = true
 	}
-	el.Top(el.AnimateTo("top", bar.Y, grip.BarMotion)).Opacity(el.AnimateTo("fade", 1, grip.InkMotion))
+	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
+	el.Top(el.AnimateTo("top", bar.Y, grip.BarMotion)).Style(ui.LiveOpacity(el.AnimateTo("fade", 1, grip.InkMotion)))
 	el.Draw(func(p *ui.Painter, box ui.Rect) {
 		accent := grip.Accent(p.Theme())
 		line := ui.Rect{X: box.X, Y: box.Y + (box.H-grip.BarThickness)/2, W: box.W, H: grip.BarThickness}
@@ -1065,11 +1092,13 @@ func (e *Editor) blockDragBarView(c *ui.Context) {
 // page column and the window's edge, which is where a wide table is read
 // anyway. The kind is asked of dragghost.PolicyFor once, and the framework
 // places the ghost: this function no longer branches on the block type.
-func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) {
+func (e *Editor) blockGhostView(page ui.Element, px, py float32) {
+	c := ui.Current()
 	box, ok := e.blockGhostBox()
 	if !ok {
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	winW, winH := c.Size()
 	window := ui.Rect{W: winW, H: winH}
 	pol := dragghost.PolicyFor(e.blockGhostKind())
@@ -1095,11 +1124,12 @@ func (e *Editor) blockGhostView(c *ui.Context, page ui.Element, px, py float32) 
 		window, pol,
 	)
 	g.rect = rect
-	zlayers.Build(c, zlayers.BlockToolbar, func() {
-		ui.Box(c.Key(blockGhostKey)).Absolute().Left(rect.X).Top(rect.Y).Width(rect.W).Height(rect.H).
-			// The block's own pixels, so no border, no radius and no card: at
-			// this alpha the shape of the block is what says it is lifted.
-			Opacity(blockGhostAlpha).IgnoreInput(true).
+	zlayers.Build(zlayers.BlockToolbar, func() {
+		// TODO(mygo 1.0): .Left(rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(rect.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key(blockGhostKey).Style(style.Position(style.Absolute), style.Left(rect.X), style.Top(rect.Y), style.Width(rect.W), style.Height(rect.H), style.Opacity(blockGhostAlpha)).IgnoreInput(true).
 			Draw(func(p *ui.Painter, box ui.Rect) { e.paintBlockGhost(p, box) })
 	})
 }
@@ -1297,7 +1327,7 @@ func (e *Editor) paintBlockGhost(p *ui.Painter, box ui.Rect) {
 			p.ImageRegion(img,
 				ui.Rect{X: 0, Y: src.H + fade*t0, W: src.W, H: fade * (t1 - t0)},
 				ui.Rect{X: box.X, Y: box.Y + shownH + fade*t0, W: src.W, H: fade * (t1 - t0)},
-				ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, 1-t1)})
+				ui.ImageOptions{Tint: style.RGBA(255, 255, 255, 1-t1)})
 		}
 	}
 }
@@ -1306,7 +1336,7 @@ func (e *Editor) paintBlockGhost(p *ui.Painter, box ui.Rect) {
 // and bounds is where the document's origin sits in the window, so the bar
 // travels with the scroll whoever paints it: a block drag and a dropped link
 // point at a boundary with the same 2 DIP line.
-func (e *Editor) paintBlockBar(p *ui.Painter, box, bounds ui.Rect, color ui.Color) {
+func (e *Editor) paintBlockBar(p *ui.Painter, box, bounds ui.Rect, color style.Color) {
 	grip.Bar(p, ui.Rect{X: bounds.X + box.X, Y: bounds.Y + box.Y, W: box.W, H: box.H}, color)
 }
 

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	editorprojection "github.com/wheregrassdreams/muse-editor/markdown/render"
@@ -966,7 +967,8 @@ func (d inlineDrop) forLeaf(l *leaf) inlineDrop {
 // document element inside it already answers the native file drag, and a
 // toolkit element takes one dragged type at a time. text is the surface the
 // pointer shape belongs to.
-func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
+func (e *Editor) linkDropFrame(page, text ui.Element) {
+	c := ui.Current()
 	if e == nil {
 		return
 	}
@@ -976,6 +978,7 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	before := e.dropInline()
 	defer func() {
 		if e.dropInline() != before {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(16 * time.Millisecond)
 		}
 	}()
@@ -988,6 +991,7 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 			if carried.ID == "" {
 				return true
 			}
+			// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 			x, y, inside := page.PointerPosition()
 			if !inside {
 				return true
@@ -1015,8 +1019,11 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 		// Takes reports only what the zone takes, so a refusal and a pointer
 		// off the page look alike here. Ask the page itself: a drag it could
 		// take, over a place it refuses, is the pointer's to refuse too.
+		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if _, carried := ui.DragOver[dnd.Carried](page); carried {
-			text.Cursor(ui.CursorNotAllowed)
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			text.Cursor(s.CursorNotAllowed)
 		}
 		return
 	}
@@ -1044,13 +1051,14 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 				preview.leaf = e.unitAt(place.offset)
 			}
 		}
-		preview.width = e.linkDropWidth(c, preview.text)
+		preview.width = e.linkDropWidth(preview.text)
 		if preview.width <= 0 && !place.block {
 			// An embed reads as an object, not as a label: its source is the
 			// only hint of the room it takes, and it still marks a gap.
-			preview.width = e.linkDropWidth(c, link)
+			preview.width = e.linkDropWidth(link)
 		}
 		e.linkPreview = preview
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(linkDropDwell)
 		return
 	}
@@ -1058,12 +1066,13 @@ func (e *Editor) linkDropFrame(c *ui.Context, page, text ui.Element) {
 	// stopped, so a dropped frame moves the animation on rather than losing it.
 	rested := now.Sub(e.linkPreview.settled) - linkDropDwell
 	if rested < 0 {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(-rested)
 		return
 	}
 	open := min(1, float32(rested)/float32(linkDropOpenFor))
 	e.linkPreview.open = 1 - (1-open)*(1-open)
-	motion.Frame(c, open < 1)
+	motion.Frame(open < 1)
 }
 
 // linkDropText is what dropping item writes, in the vault's own link shape or
@@ -1116,7 +1125,8 @@ func linkDisplayText(link string) string {
 
 // linkDropWidth is how wide the link's label is in the body's own type, so
 // the opened gap is the room the link takes and not an estimate of it.
-func (e *Editor) linkDropWidth(c *ui.Context, text string) float32 {
+func (e *Editor) linkDropWidth(text string) float32 {
+	c := ui.Current()
 	if text == "" {
 		return 0
 	}
@@ -1128,7 +1138,8 @@ func (e *Editor) linkDropWidth(c *ui.Context, text string) float32 {
 	if font == "" {
 		font = e.lk.font
 	}
-	width, _ := c.MeasureText(0, ui.Span{Text: text, Size: size, Font: font})
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+	width, _ := c.MeasureText(0, ui.Span{Text: text, Style: s.Of(s.FontSize(size), s.Font(font))})
 	return width
 }
 
@@ -1389,7 +1400,7 @@ func (e *Editor) linkGlowAt(r Range) float32 {
 
 // linkInkAt is the resting ink lifted toward the hover ink by the link's
 // current glow. Painting and text use the same mix.
-func (e *Editor) linkInkAt(r Range) ui.Color {
+func (e *Editor) linkInkAt(r Range) s.Color {
 	return e.lk.link.Mix(e.lk.linkHover, e.linkGlowAt(r))
 }
 

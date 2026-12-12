@@ -4,25 +4,26 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 var (
-	paper = ui.RGB(255, 255, 255)
-	ink   = ui.RGB(255, 0, 0)
-	bar   = ui.RGB(0, 0, 200)
+	paper = s.RGB(255, 255, 255)
+	ink   = s.RGB(255, 0, 0)
+	bar   = s.RGB(0, 0, 200)
 	// fadeInk is near-black, so a faded pixel can be compared with the
 	// material on both sides instead of one channel running past it.
-	fadeInk = ui.RGB(20, 20, 20)
+	fadeInk = s.RGB(20, 20, 20)
 )
 
 // rgba is an image color with ui.Color's value, for the pixel comparisons.
-func rgba(c ui.Color) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A} }
+func rgba(c s.Color) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A} }
 
 // near reports whether a is c within tol per channel. A band's edge pixel
 // samples half a pixel inside the gradient, so a few levels of the ink it
 // fades remain: "the material" is within that, and never brighter.
-func near(a color.RGBA, c ui.Color, tol int) bool {
+func near(a color.RGBA, c s.Color, tol int) bool {
 	abs := func(v int) int {
 		if v < 0 {
 			return -v
@@ -75,9 +76,9 @@ func TestCutFollowsTheScrollState(t *testing.T) {
 // surface's own colour into the content.
 func TestShowPaintsOnlyTheEdgesItIsGiven(t *testing.T) {
 	shot := func(edges Edges) func(x, y int) color.RGBA {
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(paper).Children(func() {
-				Show(c, ui.Rect{}, Fade{Edges: edges, Reach: 20, Tint: ink})
+		tester := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper)).Children(func() {
+				Show(ui.Rect{}, Fade{Edges: edges, Reach: 20, Tint: ink})
 			})
 		}, 200, 100)
 		return func(x, y int) color.RGBA { return tester.Image().RGBAAt(x, y) }
@@ -118,11 +119,11 @@ func TestShowPaintsOnlyTheEdgesItIsGiven(t *testing.T) {
 // a vertical fade stops at KeepOut, so the overlay bar's band keeps its colour
 // where it crosses the fade and above it.
 func TestShowLeavesTheScrollbarAlone(t *testing.T) {
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(paper).Children(func() {
+	tester := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper)).Children(func() {
 			// The bar the app paints: 6 DIP wide, 3 DIP inside the edge.
-			ui.Box(c).Absolute().Right(3).Top(0).Width(6).Height(100).Background(bar)
-			Show(c, ui.Rect{}, Fade{
+			ui.Box().Style(s.Position(s.Absolute), s.Right(3), s.Top(0), s.Width(6), s.Height(100), s.Background(bar))
+			Show(ui.Rect{}, Fade{
 				Edges: Edges{Top: true, Bottom: true}, Reach: 20, Tint: ink, KeepOut: 10,
 			})
 		})
@@ -144,13 +145,13 @@ func TestShowLeavesTheScrollbarAlone(t *testing.T) {
 
 // dissolveShot renders a body of ten ink rows over material and applies edge
 // to it, at the 200×100 viewport the probe samples.
-func dissolveShot(material ui.Color, edge ScrollEdge) *ui.Tester {
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(material).Children(func() {
-			body := ui.Box(c).Fill().Children(func() {
-				ui.Column(c).Fill().Children(func() {
+func dissolveShot(material s.Color, edge ScrollEdge) *ui.Tester {
+	tester := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material)).Children(func() {
+			body := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 					for range 10 {
-						ui.Box(c).Height(10).FillWidth().Background(fadeInk)
+						ui.Box().Style(s.Height(10), s.Width(s.Fill), s.Background(fadeInk))
 					}
 				})
 			})
@@ -166,7 +167,7 @@ func dissolveShot(material ui.Color, edge ScrollEdge) *ui.Tester {
 // surface colour, and the ink inside the band must move toward the material
 // rather than toward white.
 func TestDissolveShowsTheMaterialAndAddsNoLight(t *testing.T) {
-	material := ui.RGB(120, 140, 170)
+	material := s.RGB(120, 140, 170)
 	img := dissolveShot(material, ScrollEdge{
 		Edges: Edges{Bottom: true}, Treatment: Dissolve, Reach: 20,
 	}).Image()
@@ -199,17 +200,17 @@ func TestDissolveShowsTheMaterialAndAddsNoLight(t *testing.T) {
 // the masked subtree asks for a keep-out, and the dissolve restores that
 // column at full alpha where the band would otherwise thin the thumb's end.
 func TestDissolveLeavesTheBarBandOpaque(t *testing.T) {
-	material := ui.RGB(120, 140, 170)
+	material := s.RGB(120, 140, 170)
 	shot := func(keep float32) *ui.Tester {
-		tester := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(material).Children(func() {
-				body := ui.Box(c).Fill().Children(func() {
-					ui.Column(c).Fill().Children(func() {
+		tester := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material)).Children(func() {
+				body := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 						for range 10 {
-							ui.Box(c).Height(10).FillWidth().Background(fadeInk)
+							ui.Box().Style(s.Height(10), s.Width(s.Fill), s.Background(fadeInk))
 						}
 					})
-					ui.Box(c).Absolute().Right(3).Top(0).Width(6).FillHeight().Background(bar)
+					ui.Box().Style(s.Position(s.Absolute), s.Right(3), s.Top(0), s.Width(6), s.Height(s.Fill), s.Background(bar))
 				})
 				body = ScrollEdge{
 					Edges: Edges{Bottom: true}, Treatment: Dissolve, Reach: 20, KeepOut: keep,
@@ -235,7 +236,7 @@ func TestDissolveLeavesTheBarBandOpaque(t *testing.T) {
 // TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone: blur paints only a
 // cut top edge, shadow is not built, and content that fits keeps its pixels.
 func TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone(t *testing.T) {
-	material := ui.RGB(120, 140, 170)
+	material := s.RGB(120, 140, 170)
 	inkAt := func(edge ScrollEdge) color.RGBA {
 		return dissolveShot(material, edge).Image().RGBAAt(100, 99)
 	}
@@ -251,9 +252,9 @@ func TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.name == "unmeasured" {
 				// A zero box has nothing to resolve the band against.
-				tester := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Background(fadeInk).Children(func() {
-						body := ui.Box(c).Fill().Background(fadeInk)
+				tester := ui.NewTester(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(fadeInk)).Children(func() {
+						body := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(fadeInk))
 						body = tc.edge.Apply(body, ui.Rect{})
 					})
 				}, 200, 100)
@@ -276,9 +277,9 @@ func TestDissolveLeavesOtherTreatmentsAndSettledEdgesAlone(t *testing.T) {
 // their own pixels.
 func TestBlurPaintsTheTopBandOnly(t *testing.T) {
 	shot := func(edge ScrollEdge) *ui.Tester {
-		tester := ui.NewTester(func(c *ui.Context) {
-			body := ui.Column(c).Fill().Background(paper).Children(func() {
-				ui.Box(c).Height(4).FillWidth().Background(fadeInk)
+		tester := ui.NewTester(func() {
+			body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper)).Children(func() {
+				ui.Box().Style(s.Height(4), s.Width(s.Fill), s.Background(fadeInk))
 			})
 			edge.Apply(body, ui.Rect{W: 200, H: 200})
 		}, 200, 200)
@@ -308,7 +309,7 @@ func TestBlurPaintsTheTopBandOnly(t *testing.T) {
 // TestDissolveMasksTheTopAndBothEdges: the same rule from the other side,
 // where a strip has been scrolled past its start.
 func TestDissolveMasksTheTopAndBothEdges(t *testing.T) {
-	material := ui.RGB(120, 140, 170)
+	material := s.RGB(120, 140, 170)
 	img := dissolveShot(material, ScrollEdge{
 		Edges: Edges{Top: true, Bottom: true}, Treatment: Dissolve, Reach: 10,
 	}).Image()
@@ -323,10 +324,10 @@ func TestDissolveMasksTheTopAndBothEdges(t *testing.T) {
 // TestDissolveMasksTheSides: a strip that scrolls sideways dissolves on the
 // side it continues to, and leaves the other.
 func TestDissolveMasksTheSides(t *testing.T) {
-	material := ui.RGB(120, 140, 170)
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(material).Children(func() {
-			body := ui.Box(c).Fill().Background(fadeInk)
+	material := s.RGB(120, 140, 170)
+	tester := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(material)).Children(func() {
+			body := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(fadeInk))
 			body = ScrollEdge{
 				Edges: Edges{Left: true, Right: true}, Treatment: Dissolve, Reach: 20,
 			}.Apply(body, ui.Rect{W: 200, H: 100})

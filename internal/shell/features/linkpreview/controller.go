@@ -3,7 +3,6 @@ package linkpreview
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/popup"
 )
 
@@ -23,7 +22,7 @@ type Host interface {
 	Hover(target string, anchor popup.Anchor)
 	Clear()
 	IsOpen() bool
-	Render(context *ui.Context)
+	Render()
 }
 
 var _ Host = (*Controller)(nil)
@@ -59,8 +58,8 @@ func (c *Controller) IsOpen() bool {
 	return c != nil && c.handle.Snapshot().Target != ""
 }
 
-func (c *Controller) Render(context *ui.Context) {
+func (c *Controller) Render() {
 	if c != nil {
-		c.handle.RenderActive(context, c.ports)
+		c.handle.RenderActive(c.ports)
 	}
 }

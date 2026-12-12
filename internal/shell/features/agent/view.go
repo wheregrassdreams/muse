@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
@@ -60,6 +61,7 @@ type Message struct {
 	Parts []Part
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns the assistant panel's transient presentation state. The
 // application owns the agent session and supplies its current snapshot via
 // View.
@@ -96,6 +98,7 @@ func (s *state) ResetScroll() {
 	if s == nil {
 		return
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	s.scroll = ui.ScrollState{}
 	s.indicator = scrollbar.Indicator{}
 }
@@ -114,7 +117,7 @@ type View struct {
 	Suggestions    []string
 	Icon           *ui.SVG
 	ContentWidth   float32
-	RenderMarkdown func(c *ui.Context, source string, width float32)
+	RenderMarkdown func(source string, width float32)
 }
 
 type ActionKind uint8
@@ -142,7 +145,8 @@ type Action struct {
 	ToolID       string
 }
 
-func Render(c *ui.Context, handle *Handle, view View, dispatch func(Action)) {
+func Render(handle *Handle, view View, dispatch func(Action)) {
+	c := ui.Current()
 	if handle == nil {
 		handle = NewHandle()
 	}
@@ -157,47 +161,48 @@ func Render(c *ui.Context, handle *Handle, view View, dispatch func(Action)) {
 		dispatch = func(action Action) { state.Apply(action) }
 	}
 	model := view
-	t := c.Theme()
+
 	if model.SetupTitle != "" {
-		ui.Column(c).Fill().Center().Gap(10).Padding(20).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(10), style.Padding(20)).Children(func() {
 			if model.Icon != nil {
-				ui.Icon(c, model.Icon).Size(28, 28).TextColor(t.TextMuted)
+				ui.Icon(model.Icon).Style(style.Width(28), style.Height(28), style.TextColor(style.Palette.TextMuted))
 			}
-			ui.Text(c, model.SetupTitle).FontSize(13).FontWeight(600)
+			ui.Text(model.SetupTitle).Style(style.FontSize(13), style.FontWeight(600))
 			if model.SetupDetail != "" {
-				ui.Text(c, model.SetupDetail).FontSize(11.5).TextColor(t.TextMuted).Wrap().TextAlign(ui.Center)
+				ui.Text(model.SetupDetail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center))
 			}
 			if model.SetupButton != "" {
-				button(c, model.SetupButton, func() { emit(dispatch, Action{Kind: OpenSettings}) })
+				button(model.SetupButton, func() { emit(dispatch, Action{Kind: OpenSettings}) })
 			}
 		})
 		return
 	}
-	ui.Column(c).Fill().Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		showScrollbar := state.indicator.Visible(c.Now(), state.scroll.X, state.scroll.Y)
 		if showScrollbar {
 			// Without this the bar keeps painting after its window: nothing
 			// else asks for the frame that would hide it again.
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(state.indicator.Remaining(c.Now()))
 		}
-		ui.Scroll(c).Grow(1).TrackScroll(&state.scroll).Scrollbars(showScrollbar).Children(func() {
-			conversation(c, model, dispatch)
+		ui.ScrollView().Style(style.Grow(1)).TrackScroll(&state.scroll).Scrollbars(showScrollbar).Children(func() {
+			conversation(model, dispatch)
 		})
 		if model.Busy {
-			ui.Row(c).Gap(7).AlignItems(ui.Center).Padding(8, 12).Children(func() {
-				ui.Spinner(c).TextColor(t.TextMuted)
+			ui.Row().Style(style.Gap(7), style.Align(style.Center), style.Padding(8, 12)).Children(func() {
+				ui.Spinner().Style(style.TextColor(style.Palette.TextMuted))
 				phase := model.Phase
 				if phase == "" {
 					phase = i18n.AiThinkingShort()
 				}
-				ui.Text(c, phase).FontSize(11).TextColor(t.TextMuted).Grow(1)
-				button(c, i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
+				ui.Text(phase).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Grow(1))
+				button(i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
 			})
 		}
 		if model.Error != "" {
-			ui.Text(c, model.Error).Padding(8, 12).FontSize(11).TextColor(t.Danger).Wrap()
+			ui.Text(model.Error).Style(style.Padding(8, 12), style.FontSize(11), style.TextColor(style.Palette.Danger))
 		}
-		composer(c, state, model, dispatch)
+		composer(state, model, dispatch)
 	})
 }
 
@@ -215,63 +220,65 @@ func (s *state) Apply(action Action) {
 	}
 }
 
-func conversation(c *ui.Context, model View, dispatch func(Action)) {
+func conversation(model View, dispatch func(Action)) {
 	if len(model.Messages) == 0 {
-		t := c.Theme()
-		ui.Column(c).FillWidth().Padding(24, 12).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(24, 12), style.Gap(8), style.Align(style.Center)).Children(func() {
 			if model.Icon != nil {
-				ui.Icon(c, model.Icon).Size(25, 25).TextColor(t.TextMuted)
+				ui.Icon(model.Icon).Style(style.Width(25), style.Height(25), style.TextColor(style.Palette.TextMuted))
 			}
-			ui.Text(c, i18n.AiChatWelcomeTitle()).FontSize(13).FontWeight(600)
-			ui.Text(c, i18n.AiChatWelcomeDetail()).FontSize(11.5).TextColor(t.TextMuted).Wrap().TextAlign(ui.Center)
+			ui.Text(i18n.AiChatWelcomeTitle()).Style(style.FontSize(13), style.FontWeight(600))
+			ui.Text(i18n.AiChatWelcomeDetail()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center))
 			if len(model.Suggestions) > 0 {
-				ui.Row(c).Gap(6).Wrap().Justify(ui.Center).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Wrap(true), style.Justify(style.Center)).Children(func() {
 					for _, suggestion := range model.Suggestions {
 						suggestion := suggestion
-						button(c, suggestion, func() { emit(dispatch, Action{Kind: UseSuggestion, Text: suggestion}) })
+						button(suggestion, func() { emit(dispatch, Action{Kind: UseSuggestion, Text: suggestion}) })
 					}
 				})
 			}
 		})
 		return
 	}
-	ui.Column(c).FillWidth().Padding(10, 12, 12, 12).Gap(12).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 12, 12, 12), style.Gap(12)).Children(func() {
 		for mi, message := range model.Messages {
 			message := message
 			switch message.Role {
 			case User:
-				userBubble(c, message.Text)
+				userBubble(message.Text)
 			case Assistant:
-				assistantMessage(c, message, mi, model, dispatch)
+				assistantMessage(message, mi, model, dispatch)
 			}
 		}
 		if !model.Busy {
-			ui.Row(c).Justify(ui.End).Padding(2, 0).Children(func() {
-				button(c, i18n.AiClearConversation(), func() { emit(dispatch, Action{Kind: ClearConversation}) })
+			ui.Row().Style(style.Justify(style.End), style.Padding(2, 0)).Children(func() {
+				button(i18n.AiClearConversation(), func() { emit(dispatch, Action{Kind: ClearConversation}) })
 			})
 		}
 	})
 }
 
-func userBubble(c *ui.Context, text string) {
+func userBubble(text string) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-		bubble := ui.Column(c).MaxWidthPercent(88).Padding(7, 11).Radius(14, 14, 4, 14)
+	ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
+		bubble := ui.Column().Style(style.MaxWidth(style.Percent(88)), style.Padding(7, 11), style.Radius(14, 14, 4, 14))
 		if t.Dark {
-			bubble.Background(t.Accent.Alpha(0.18))
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			bubble.Background(style.Palette.Accent.Alpha(0.18))
 		} else {
-			bubble.Background(t.Accent.Alpha(0.10))
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			bubble.Background(style.Palette.Accent.Alpha(0.10))
 		}
 		bubble.Selectable().Children(func() {
-			ui.Text(c, text).FontSize(12.5).TextColor(t.Text).Wrap().LineHeight(1.55)
+			ui.Text(text).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.LineHeight(1.55))
 		})
 	})
 }
 
-func assistantMessage(c *ui.Context, message Message, messageIndex int, model View, dispatch func(Action)) {
-	ui.Column(c).FillWidth().Gap(8).Children(func() {
+func assistantMessage(message Message, messageIndex int, model View, dispatch func(Action)) {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
 		if len(message.Parts) == 0 {
-			markdown(c, message.Text, model)
+			markdown(message.Text, model)
 			return
 		}
 		for pi, part := range message.Parts {
@@ -279,52 +286,53 @@ func assistantMessage(c *ui.Context, message Message, messageIndex int, model Vi
 			switch part.Kind {
 			case TextPart:
 				if strings.TrimSpace(part.Text) != "" {
-					markdown(c, part.Text, model)
+					markdown(part.Text, model)
 				}
 			case ThoughtPart:
-				thought(c, part, messageIndex, pi, dispatch)
+				thought(part, messageIndex, pi, dispatch)
 			case ToolPart:
-				tool(c, part.Tool, part.Expanded, messageIndex, pi, dispatch)
+				tool(part.Tool, part.Expanded, messageIndex, pi, dispatch)
 			}
 		}
 	})
 }
 
-func markdown(c *ui.Context, text string, model View) {
+func markdown(text string, model View) {
 	width := model.ContentWidth
 	if width <= 0 {
 		width = 360
 	}
 	if model.RenderMarkdown != nil {
-		model.RenderMarkdown(c, text, width)
+		model.RenderMarkdown(text, width)
 		return
 	}
-	ui.Text(c, text).FontSize(12.5).TextColor(c.Theme().Text).Wrap().LineHeight(1.55).Selectable()
+	ui.Text(text).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.LineHeight(1.55)).Selectable()
 }
 
-func thought(c *ui.Context, part Part, messageIndex, partIndex int, dispatch func(Action)) {
-	t := c.Theme()
+func thought(part Part, messageIndex, partIndex int, dispatch func(Action)) {
 	label := i18n.AiThinkProcess()
 	if part.Thinking > 0 {
 		label = i18n.AiThinkingDuration(formatSeconds(part.Thinking))
 	} else if strings.TrimSpace(part.Text) == "" {
 		label = i18n.AiThinkingLong()
 	}
-	ui.Column(c).FillWidth().Gap(4).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
 		if strings.TrimSpace(part.Text) == "" {
-			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, label).FontSize(10.5).TextColor(t.TextMuted)
+			ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+				ui.Text(label).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted))
 			})
 			return
 		}
-		b := ui.ButtonBase(c).Height(22).Padding(4, 5).Radius(5).Label(label)
+		b := ui.ButtonBase().Style(style.Height(22), style.Padding(4, 5), style.Radius(5)).Label(label)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
-			b.Background(t.SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(style.Palette.SurfaceHover)
 		}
 		b.OnClick(func() { emit(dispatch, Action{Kind: TogglePart, MessageIndex: messageIndex, PartIndex: partIndex}) })
-		b.Children(func() { ui.Text(c, label).FontSize(10.5).TextColor(t.TextMuted) })
+		b.Children(func() { ui.Text(label).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted)) })
 		if part.Expanded {
-			ui.Text(c, part.Text).Padding(2, 0, 0, 9).FontSize(10.5).Italic().TextColor(t.TextMuted).Wrap().LineHeight(1.55).Selectable()
+			ui.Text(part.Text).Style(style.Padding(2, 0, 0, 9), style.FontSize(10.5), style.Italic(true), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.55)).Selectable()
 		}
 	})
 }
@@ -333,118 +341,130 @@ func formatSeconds(d time.Duration) string {
 	return fmt.Sprintf("%.1f", d.Seconds())
 }
 
-func tool(c *ui.Context, value Tool, expanded bool, messageIndex, partIndex int, dispatch func(Action)) {
-	t := c.Theme()
+func tool(value Tool, expanded bool, messageIndex, partIndex int, dispatch func(Action)) {
 	if value.Status == ToolNeedsApproval {
-		approval(c, value, dispatch)
+		approval(value, dispatch)
 		return
 	}
 	label := value.Name
 	if label == "" {
 		label = i18n.AiToolCallPrefix("tool")
 	}
-	ui.Column(c).FillWidth().Gap(3).Children(func() {
-		b := ui.ButtonBase(c).Height(26).Padding(4, 8).Radius(7).FillWidth().AlignItems(ui.Center).Label(label)
-		b.Background(t.Background).Border(1, t.Border)
+	ui.Column().Style(style.Width(style.Fill), style.Gap(3)).Children(func() {
+		b := ui.ButtonBase().Style(style.Height(26), style.Padding(4, 8), style.Radius(7), style.Width(style.Fill), style.Align(style.Center)).Label(label)
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(style.Palette.Background).Border(1, style.Palette.Border)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
-			b.Background(t.SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(style.Palette.SurfaceHover)
 		}
 		b.OnClick(func() { emit(dispatch, Action{Kind: TogglePart, MessageIndex: messageIndex, PartIndex: partIndex}) })
 		b.Children(func() {
-			ui.Text(c, label).FontSize(11).TextColor(t.Text).SingleLine()
+			ui.Text(label).Style(style.FontSize(11), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if value.Target != "" {
-				ui.Text(c, value.Target).FontSize(10.5).TextColor(t.TextMuted).Grow(1).SingleLine().Ellipsis("…")
+				ui.Text(value.Target).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"))
 			} else {
-				ui.Spacer(c)
+				ui.Spacer()
 			}
 			switch value.Status {
 			case ToolRunning:
-				ui.Spinner(c).TextColor(t.TextMuted)
+				ui.Spinner().Style(style.TextColor(style.Palette.TextMuted))
 			case ToolFailed:
-				ui.Text(c, "✕").FontSize(10.5).TextColor(t.Danger)
+				ui.Text("✕").Style(style.FontSize(10.5), style.TextColor(style.Palette.Danger))
 			default:
-				ui.Text(c, "✓").FontSize(10.5).TextColor(t.TextMuted)
+				ui.Text("✓").Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted))
 			}
 		})
 		if expanded && value.Details != "" {
-			ui.Text(c, value.Details).Padding(4, 0, 0, 9).FontSize(10).TextColor(t.TextMuted).Wrap().LineHeight(1.45).Selectable()
+			ui.Text(value.Details).Style(style.Padding(4, 0, 0, 9), style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.45)).Selectable()
 		}
 	})
 }
 
-func approval(c *ui.Context, value Tool, dispatch func(Action)) {
+func approval(value Tool, dispatch func(Action)) {
+	c := ui.Current()
 	t := c.Theme()
-	card := ui.Column(c).FillWidth().Radius(10).Padding(9, 10).Gap(7)
+	card := ui.Column().Style(style.Width(style.Fill), style.Radius(10), style.Padding(9, 10), style.Gap(7))
 	if t.Dark {
-		card.Background(t.Accent.Alpha(0.12))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		card.Background(style.Palette.Accent.Alpha(0.12))
 	} else {
-		card.Background(t.Accent.Alpha(0.07))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		card.Background(style.Palette.Accent.Alpha(0.07))
 	}
 	card.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			title := value.Name
 			if title == "" {
 				title = i18n.AiApprovalEditDocument()
 			}
-			ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(t.Text)
-			ui.Spacer(c)
+			ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(style.Palette.Text))
+			ui.Spacer()
 			if value.Target != "" {
-				ui.Text(c, value.Target).FontSize(10).TextColor(t.TextMuted).MaxWidth(120).SingleLine().Ellipsis("…")
+				ui.Text(value.Target).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.MaxWidth(120), style.SingleLine(true), style.Ellipsis("…"))
 			}
 		})
 		if value.Summary != "" {
-			ui.Text(c, value.Summary).FontSize(10).TextColor(t.TextMuted).Wrap().LineHeight(1.5)
+			ui.Text(value.Summary).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.LineHeight(1.5))
 		}
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-			approvalButton(c, i18n.AiApproveChange(), true, func() { emit(dispatch, Action{Kind: ApproveTool, ToolID: value.ID}) })
-			approvalButton(c, i18n.AiAlwaysAllow(), false, func() { emit(dispatch, Action{Kind: AlwaysAllowTool, ToolID: value.ID}) })
-			approvalButton(c, i18n.CommonReject(), false, func() { emit(dispatch, Action{Kind: RejectTool, ToolID: value.ID}) })
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			approvalButton(i18n.AiApproveChange(), true, func() { emit(dispatch, Action{Kind: ApproveTool, ToolID: value.ID}) })
+			approvalButton(i18n.AiAlwaysAllow(), false, func() { emit(dispatch, Action{Kind: AlwaysAllowTool, ToolID: value.ID}) })
+			approvalButton(i18n.CommonReject(), false, func() { emit(dispatch, Action{Kind: RejectTool, ToolID: value.ID}) })
 		})
 	})
 }
 
-func approvalButton(c *ui.Context, label string, primary bool, onClick func()) {
-	t := c.Theme()
-	b := ui.ButtonBase(c).Height(24).Padding(0, 10).Radius(7).Label(label).Description(label)
+func approvalButton(label string, primary bool, onClick func()) {
+	b := ui.ButtonBase().Style(style.Height(24), style.Padding(0, 10), style.Radius(7)).Label(label).Description(label)
 	if primary {
-		b.Background(t.Accent)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(style.Palette.Accent)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
-			b.Background(t.AccentHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(style.Palette.AccentHover)
 		}
 	} else {
-		b.Background(t.Background).Border(1, t.Border)
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(style.Palette.Background).Border(1, style.Palette.Border)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
-			b.Background(t.SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(style.Palette.SurfaceHover)
 		}
 	}
 	b.OnClick(onClick).Children(func() {
-		color := t.Text
+		color := style.Palette.Text
 		if primary {
-			color = t.AccentText
+			color = style.Palette.AccentText
 		}
-		ui.Text(c, label).FontSize(10.5).TextColor(color)
+		ui.Text(label).Style(style.FontSize(10.5), style.TextColor(color))
 	})
 }
 
-func composer(c *ui.Context, state *state, model View, dispatch func(Action)) {
-	t := c.Theme()
-	ui.Column(c).Shrink(0).Padding(2, 10, 10, 10).Gap(5).Children(func() {
-		card := ui.Column(c).FillWidth().Radius(12).Background(t.Surface).Padding(6, 6, 6, 10)
+func composer(state *state, model View, dispatch func(Action)) {
+	ui.Column().Style(style.NoShrink(true), style.Padding(2, 10, 10, 10), style.Gap(5)).Children(func() {
+		card := ui.Column().Style(style.Width(style.Fill), style.Radius(12), style.Background(style.Palette.Surface), style.Padding(6, 6, 6, 10))
 		card.Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
 				draft := state.draft
-				ta := ui.TextAreaBase(c, &draft).Grow(1).Placeholder(i18n.AiPromptPlaceholder()).Lines(1, 7).
-					FontSize(12.5).Padding(4, 2).LineHeight(1.5)
+				// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep draft in a *ui.Signal and pass it
+				ta := ui.TextAreaBase(&draft).Placeholder(i18n.AiPromptPlaceholder()).Lines(1, 7).Style(style.Grow(1), style.FontSize(12.5), style.Padding(4, 2), style.LineHeight(1.5))
 				if draft != state.draft {
 					emit(dispatch, Action{Kind: DraftChanged, Text: draft})
 				}
+				// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 				if ta.Shortcut(ui.Cmd, ui.KeyEnter) && !model.Busy {
 					emit(dispatch, Action{Kind: Send, Text: strings.TrimSpace(draft)})
 				}
 				if model.Busy {
-					button(c, i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
+					button(i18n.CommonStop(), func() { emit(dispatch, Action{Kind: Stop}) })
 				} else {
-					button(c, i18n.CommonSend(), func() {
+					button(i18n.CommonSend(), func() {
 						if strings.TrimSpace(draft) != "" {
 							emit(dispatch, Action{Kind: Send, Text: strings.TrimSpace(draft)})
 						}
@@ -453,20 +473,23 @@ func composer(c *ui.Context, state *state, model View, dispatch func(Action)) {
 			})
 		})
 		if card.FocusWithin() {
-			card.Border(1, t.Accent)
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			card.Border(1, style.Palette.Accent)
 		} else {
-			card.Border(1, t.Border)
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			card.Border(1, style.Palette.Border)
 		}
 	})
 }
 
-func button(c *ui.Context, label string, onClick func()) {
-	t := c.Theme()
-	b := ui.ButtonBase(c).Height(24).Padding(0, 9).Radius(6).Label(label)
+func button(label string, onClick func()) {
+	b := ui.ButtonBase().Style(style.Height(24), style.Padding(0, 9), style.Radius(6)).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
-		b.Background(t.SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(style.Palette.SurfaceHover)
 	}
-	b.OnClick(onClick).Children(func() { ui.Text(c, label).FontSize(10.5).TextColor(t.TextMuted) })
+	b.OnClick(onClick).Children(func() { ui.Text(label).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted)) })
 }
 
 func emit(dispatch func(Action), action Action) {

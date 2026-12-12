@@ -213,7 +213,7 @@ func Snap(p *ui.Painter, frame render.Frame, resources render.Resources, box ui.
 		}
 		// The block is laid out at its own size, so a bitmap capped for
 		// memory is painted through a scale that fits the whole of it.
-		cp.Transform(ui.Scaling(scale, scale), 0, 0, func() {
+		cp.Transform(ui.Scaling(scale, scale).Around(0, 0), func() {
 			render.Paint(cp, frame, resources)
 		})
 	})

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -39,9 +40,9 @@ func TestRenderDropPromiseFrames(t *testing.T) {
 
 	drag := &DragState{}
 	model := ViewModel{Mode: Card, Style: Floating, ShowHome: true, Drag: drag, Tabs: tabs}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, model, func(Action) {})
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(model, func(Action) {})
 		})
 	}, 800, 120, ui.TesterOptions{})
 	tester.SetScale(2)

@@ -188,7 +188,7 @@ type FormattingCommands interface {
 }
 
 type PresentationSettings struct {
-	Header               func(*ui.Context)
+	Header               func()
 	FontSize, LineHeight float32
 	// Font and MonoFont are the families the page and its code are set in: the
 	// font lab changes them without rebuilding the pane, so a comparison costs
@@ -542,11 +542,11 @@ func NewUntitled(
 	return NewContent(paneID, document.NewRecord("", source, document.RevisionOf(source)), 0, dependencies, factory, onAction)
 }
 
-func (c *Content) Render(ctx *ui.Context) {
+func (c *Content) Render() {
 	if c == nil || c.closed || c.surface == nil {
 		return
 	}
-	c.surface.Render(ctx)
+	c.surface.Render()
 }
 
 func (c *Content) Close() {

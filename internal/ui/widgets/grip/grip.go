@@ -7,6 +7,7 @@ package grip
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
@@ -89,7 +90,7 @@ func Alpha(s State) float32 {
 // Grip paints the six dots centred in box: two columns of three for a vertical
 // grip, three columns of two for a horizontal one. No plate is painted,
 // because the caller owns the hover background and its bounds.
-func Grip(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color) {
+func Grip(p *ui.Painter, box ui.Rect, axis Axis, ink style.Color) {
 	GripScaled(p, box, axis, ink, 1)
 }
 
@@ -102,7 +103,7 @@ func Grip(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color) {
 // exactly what it was. A grip scaled past that is lucide's icon, whose dots
 // keep their proportions as they grow; 13×scale DIP of icon box is 10×scale DIP
 // of ink.
-func GripScaled(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color, scale float32) {
+func GripScaled(p *ui.Painter, box ui.Rect, axis Axis, ink style.Color, scale float32) {
 	if scale <= 0 {
 		scale = 1
 	}
@@ -121,7 +122,7 @@ func GripScaled(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color, scale float
 
 // drawn paints the six dots as fills: dot DIPs across, DotStep apart, centred
 // in box.
-func drawn(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color, scale float32) {
+func drawn(p *ui.Painter, box ui.Rect, axis Axis, ink style.Color, scale float32) {
 	dot, step := DotSize*scale, DotStep*scale
 	cols, rows := 2, 3
 	if axis == Horizontal {
@@ -141,7 +142,7 @@ func drawn(p *ui.Painter, box ui.Rect, axis Axis, ink ui.Color, scale float32) {
 // horizontal bar when the box is wider than tall, a vertical one otherwise.
 // The rounded ends match the dots' radius, so the bar belongs to the same
 // family of shapes.
-func Bar(p *ui.Painter, box ui.Rect, color ui.Color) {
+func Bar(p *ui.Painter, box ui.Rect, color style.Color) {
 	if box.W > box.H {
 		p.Fill(ui.Rect{X: box.X, Y: box.Y + (box.H-BarThickness)/2, W: box.W, H: BarThickness}, color, BarThickness/2)
 		return
@@ -153,18 +154,18 @@ func Bar(p *ui.Painter, box ui.Rect, color ui.Color) {
 // both appearances, so a grip keeps one colour wherever it is borrowed. The
 // theme's appearance wins when a painter has one; dark is the fallback for
 // painters outside a Themed subtree.
-func Ink(t *ui.Theme, dark bool) ui.Color {
+func Ink(t *ui.Theme, dark bool) style.Color {
 	if t != nil {
 		dark = t.Dark
 	}
 	c := theme.MarkdownColors(dark).TableControlInk
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // Accent returns the insertion bar's colour. The theme's accent already marks
 // the table's edge and its keyboard actions, so the bar points with the same
 // colour instead of inventing one.
-func Accent(t *ui.Theme) ui.Color {
+func Accent(t *ui.Theme) style.Color {
 	if t == nil {
 		return ui.LightTheme().Accent
 	}

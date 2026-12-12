@@ -45,8 +45,8 @@ func TestControllerRenderUsesInjectedResolutionAndSuppression(t *testing.T) {
 	}})
 	controller.Hover("Notes/Target", popup.Anchor{Note: "Source.md", From: 20, To: 32})
 
-	tester := ui.NewTester(func(context *ui.Context) {
-		controller.Render(context)
+	tester := ui.NewTester(func() {
+		controller.Render()
 	}, 800, 600)
 	tester.Frame()
 	if tester.HasText("Preview body") {
@@ -75,8 +75,8 @@ func TestControllerClosesAfterLeavingScrolledOverlay(t *testing.T) {
 		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 0, Y: 0, W: 60, H: 18}, true },
 	}})
 	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
-	tester := ui.NewTester(func(context *ui.Context) {
-		controller.Render(context)
+	tester := ui.NewTester(func() {
+		controller.Render()
 	}, 240, 160)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)

@@ -3,6 +3,7 @@ package shell
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,11 +32,11 @@ func TestCanvasIsLaidOutAgainstTheContentPane(t *testing.T) {
 					}
 					return Frame{PanelOpen: tc.open, PanelWidth: tc.panel, Page: page}
 				},
-				RenderCanvas: func(c *ui.Context, pane ui.Rect, _ PageSurface) {
+				RenderCanvas: func(pane ui.Rect, _ PageSurface) {
 					canvasRects = append(canvasRects, pane)
-					ui.Box(c).Key("canvas-probe").Label("canvas-probe").Fill()
+					ui.Box().Key("canvas-probe").Label("canvas-probe").Style(s.Width(s.Fill), s.Height(s.Fill))
 				},
-				RenderOverlays: func(_ *ui.Context, pane ui.Rect) {
+				RenderOverlays: func(pane ui.Rect) {
 					overlayRects = append(overlayRects, pane)
 				},
 			})

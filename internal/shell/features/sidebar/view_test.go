@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
@@ -51,8 +52,8 @@ func testModel() ViewModel {
 func render(t *testing.T, model ViewModel, dark bool) (*ui.Tester, *[]Action) {
 	t.Helper()
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTesterWith(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 320, 640, ui.TesterOptions{Dark: dark})
 	tester.Frame()
 	return tester, &actions
@@ -182,11 +183,11 @@ func TestSelectedRowsPaintDifferentBackgroundInLightMode(t *testing.T) {
 		}
 		return rect
 	}
-	sample := func(rect ui.Rect) ui.Color {
+	sample := func(rect ui.Rect) style.Color {
 		// Sample inside the row but beyond the label, where only the row
 		// background paints (the sidebar is 320 wide with 10 padding).
 		pixel := image.RGBAAt(300, int(rect.Y+rect.H/2))
-		return ui.RGBA(pixel.R, pixel.G, pixel.B, float32(pixel.A)/255)
+		return style.RGBA(pixel.R, pixel.G, pixel.B, float32(pixel.A)/255)
 	}
 
 	selectedInbox := collection("Inbox")
@@ -266,9 +267,9 @@ func TestBrandRowFoldsTheNameWhenTheGapRunsOut(t *testing.T) {
 		model.Width = tc.width
 		var rects brandRects
 		var texts []string
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad()).Children(func() {
-				rects = brandRow(c, model, DefaultLabels(), nil, func(Action) {})
+		tt := ui.NewTesterWith(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, sidebarTrailingPad(), 0, sidebarLeadingPad())).Children(func() {
+				rects = brandRow(model, DefaultLabels(), nil, func(Action) {})
 			})
 		}, int(tc.width), 640, ui.TesterOptions{})
 		tt.Frame()
@@ -778,9 +779,9 @@ func TestMoveToOffersTheRootOnlyForANestedNote(t *testing.T) {
 func TestTheBrandNamesTheVault(t *testing.T) {
 	shown := func(model ViewModel) []string {
 		var out []string
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(0, 10).Children(func() {
-				brandRow(c, model, Labels{}, nil, func(Action) {})
+		tt := ui.NewTesterWith(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 10)).Children(func() {
+				brandRow(model, Labels{}, nil, func(Action) {})
 			})
 		}, 340, 60, ui.TesterOptions{})
 		tt.Frame()
@@ -801,9 +802,9 @@ func TestTheBrandNamesTheVault(t *testing.T) {
 func TestTheBrandIsOneGroup(t *testing.T) {
 	model := ViewModel{VaultName: "atlas", Width: 340}
 	var rects brandRects
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
+	tt := ui.NewTesterWith(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 10)).Children(func() {
+			rects = brandRow(model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 60, ui.TesterOptions{})
 	tt.Frame()
@@ -850,9 +851,11 @@ func contains(list []string, want string) bool {
 func TestTheWholeBrandPillLightsUp(t *testing.T) {
 	model := ViewModel{VaultName: "atlas", VaultPath: "/notes/atlas", Width: 340}
 	var rects brandRects
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
-			rects = brandRow(c, model, Labels{}, nil, func(Action) {})
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(c.Theme().Dark)), style.Padding(0, 10)).Children(func() {
+			rects = brandRow(model, Labels{}, nil, func(Action) {})
 		})
 	}, 340, 80, ui.TesterOptions{})
 	tt.Frame()
@@ -952,11 +955,11 @@ func TestTrashTargetIsArmedOnlyWhileADragIsOverIt(t *testing.T) {
 // target needs no tab-specific path.
 func TestTrashTargetTakesTheTabStripsNoteDrag(t *testing.T) {
 	var actions []Action
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			dnd.Carries(ui.Box(c).FillWidth().Height(rowHeight).Label("tab drag"),
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Children(func() {
+			dnd.Carries(ui.Box().Style(style.Width(style.Fill), style.Height(rowHeight)).Label("tab drag"),
 				dnd.Item{Kind: dnd.Note, ID: "Projects/Roadmap.md", Tab: "tab-1", Label: "Roadmap"}, "tabs")
-			Render(c, testModel(), func(action Action) { actions = append(actions, action) })
+			Render(testModel(), func(action Action) { actions = append(actions, action) })
 		})
 	}, 320, 640, ui.TesterOptions{})
 	tester.Frame()
@@ -1017,9 +1020,11 @@ func TestRowMenuTrashIsLastAndDispatchesTheSameAction(t *testing.T) {
 // A section line is faint and stops short of the rows it separates: 9% black
 // at the full width read as a border between two panels.
 func TestSectionDividersAreFaintAndInset(t *testing.T) {
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(c.Theme().Dark)).Padding(0, 10).Children(func() {
-			divider(c)
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		// TODO(mygo 1.0): .Background(theme.Paper(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Paper(c.Theme().Dark)), style.Padding(0, 10)).Children(func() {
+			divider()
 		})
 	}, 280, 40, ui.TesterOptions{})
 	tt.Frame()
@@ -1127,9 +1132,9 @@ func TestTheSelectedRowIsAQuietFill(t *testing.T) {
 // can be read without the sidebar's header and footer around it.
 func treeTester(t *testing.T, rows []TreeRow, width int) *ui.Tester {
 	t.Helper()
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(0, 10).Children(func() {
-			treeRows(c, rows, nil, nil, nil, nil, Labels{}, func(Action) {})
+	tt := ui.NewTesterWith(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 10)).Children(func() {
+			treeRows(rows, nil, nil, nil, nil, Labels{}, func(Action) {})
 		})
 	}, width, 200, ui.TesterOptions{})
 	tt.Frame()
@@ -1229,9 +1234,10 @@ func TestQuietGlyphsStayReadable(t *testing.T) {
 				Path: "Vault notes", Title: "Vault notes",
 				Directory: true, Expanded: true, Count: 3,
 			}}
-			tt := ui.NewTesterWith(func(c *ui.Context) {
-				ui.Column(c).Fill().Background(theme.Canvas(dark)).Children(func() {
-					Render(c, model, func(Action) {})
+			tt := ui.NewTesterWith(func() {
+				// TODO(mygo 1.0): .Background(theme.Canvas(dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Canvas(dark))).Children(func() {
+					Render(model, func(Action) {})
 				})
 			}, 320, 640, ui.TesterOptions{Dark: dark})
 			tt.Frame()
@@ -1415,6 +1421,7 @@ func TestTypeRenameFieldCancelsOnEscape(t *testing.T) {
 func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 	model := testModel()
 	model.ScrollEdge = true
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model.Scroll = &ui.ScrollState{}
 	for i := 0; i < 40; i++ {
 		model.Tree = append(model.Tree, TreeRow{
@@ -1422,12 +1429,13 @@ func TestSidebarEdgesLeaveTheMaterialUntouched(t *testing.T) {
 			Title: fmt.Sprintf("Note %02d", i),
 		})
 	}
-	material := ui.RGB(120, 140, 170)
+	material := style.RGB(120, 140, 170)
 	var ctx *ui.Context
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
+		c := ui.Current()
 		ctx = c
-		ui.Box(c).Fill().Background(material).Children(func() {
-			Render(c, model, nil)
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
+			Render(model, nil)
 		})
 	}, 320, 640)
 	for i := 0; i < 3; i++ {
@@ -1489,15 +1497,16 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			material := ui.RGB(120, 140, 170)
+			material := style.RGB(120, 140, 170)
 			if dark {
-				material = ui.RGB(24, 27, 34)
+				material = style.RGB(24, 27, 34)
 			}
 			model := testModel()
 			model.Collections = nil
 			model.Types = nil
 			model.Tree = nil
 			model.ScrollEdge = true
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			model.Scroll = &ui.ScrollState{}
 			for i := 0; i < 60; i++ {
 				model.Tree = append(model.Tree, TreeRow{
@@ -1506,11 +1515,12 @@ func TestTheSidebarBandDissolvesTheLastRow(t *testing.T) {
 				})
 			}
 			var ctx *ui.Context
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				ctx = c
-				ui.Row(c).Fill().Background(material).Children(func() {
-					ui.Box(c).Width(268).FillHeight().Children(func() {
-						Render(c, model, nil)
+				ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(material)).Children(func() {
+					ui.Box().Style(style.Width(268), style.Height(style.Fill)).Children(func() {
+						Render(model, nil)
 					})
 				})
 			}, 360, 420, ui.TesterOptions{Dark: dark})

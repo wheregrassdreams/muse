@@ -90,6 +90,7 @@ func perfCards(n int) []Card {
 	return cards
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // perfPage is one frame of the stress: the collection home at a size, with
 // its scroll and grid state kept between frames.
 type perfPage struct {
@@ -109,8 +110,8 @@ func newPerfPage(w, h, cards int) *perfPage {
 		Scroll: &p.scroll, Grid: &p.grid,
 		ScrollEdge: true,
 	}
-	p.tester = ui.NewTester(func(c *ui.Context) {
-		Render(c, p.model, nil)
+	p.tester = ui.NewTester(func() {
+		Render(p.model, nil)
 	}, w, h)
 	return p
 }
@@ -279,6 +280,7 @@ func BenchmarkCardPreviewShaping(b *testing.B) {
 		{"title only", nil},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			var scroll ui.ScrollState
 			var grid GridState
 			model := ViewModel{
@@ -286,7 +288,7 @@ func BenchmarkCardPreviewShaping(b *testing.B) {
 				Cards:  []Card{{Path: "notes/one.md", Title: "Note 1", Doc: tc.doc, Meta: "Projects/Atlas"}},
 				Scroll: &scroll, Grid: &grid,
 			}
-			tt := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 400, 500)
+			tt := ui.NewTester(func() { Render(model, nil) }, 400, 500)
 			for i := 0; i < 5; i++ {
 				tt.Advance(16 * time.Millisecond)
 				tt.Frame()

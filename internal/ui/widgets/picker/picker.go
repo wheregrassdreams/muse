@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/edgefade"
@@ -69,7 +70,7 @@ type Section struct {
 	// selection: arrows and the preview never land on them.
 	Static bool
 	// Empty draws the group's empty state when it has no rows.
-	Empty func(c *ui.Context)
+	Empty func()
 }
 
 // Action is a text action: §24c's scene verb, so it is words and no icon.
@@ -85,7 +86,7 @@ type PreviewCard struct {
 	// Body draws the quote: the note's own lines around the match, with the
 	// matched words washed. Only the surface knows how to read its note, so
 	// the shell leaves the block to it.
-	Body func(c *ui.Context)
+	Body func()
 	// Action sits at the bottom of the preview column and applies to this
 	// card, not to the raw selection: while the settle is in flight the
 	// column still shows this row, and so does its action.
@@ -130,6 +131,7 @@ type Frame struct {
 	Action *Action
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // State is the shell's own presentation state across frames: the two scroll
 // positions and the settle between the selection and the preview.
 type State struct {
@@ -153,12 +155,14 @@ type State struct {
 // Render draws the card and returns it, so the caller can place it (centre it
 // in a dialog, pin it in an overlay). A nil state still draws a frame; it just
 // cannot keep scroll or settle across frames.
-func Render(c *ui.Context, frame Frame, state *State) ui.Element {
+func Render(frame Frame, state *State) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	dark := t.Dark
 	if state == nil {
 		state = &State{}
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	windowW, _ := c.Size()
 	layout := Geometry(windowW, frame.Preview != nil)
 	height := frame.Height
@@ -167,12 +171,13 @@ func Render(c *ui.Context, frame Frame, state *State) ui.Element {
 	}
 	count := frame.selectable()
 	selected := clamp(frame.Selected, count)
-	settled := state.settle(c, selected, count)
+	settled := state.settle(selected, count)
 
 	// The keyboard and the pointer are one selection: the arrows ask the
 	// surface for the next index, and the rows ask for theirs when hovered.
 	if count > 0 && frame.OnSelect != nil {
 		next := selected
+		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 		switch {
 		case c.Shortcut(0, ui.KeyUp):
 			next = max(0, selected-1)
@@ -188,11 +193,10 @@ func Render(c *ui.Context, frame Frame, state *State) ui.Element {
 		frame.OnOpen(selected)
 	}
 
-	panel := ui.Column(c).Width(layout.Width).Height(height).
-		Radius(PanelRadius).Background(theme.Paper(dark)).
-		Border(PanelBorder, theme.PaperBorder(dark)).
-		Shadow(0, ShadowOffsetY, ShadowBlur, ShadowSpread, ui.RGBA(0, 0, 0, shadowAlpha(dark))).
-		Clip()
+	// TODO(mygo 1.0): .Width(layout.Width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Shadow(style.RGBA(0, 0, 0, shadowAlpha(dark))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	panel := ui.Column().Style(style.Width(layout.Width), style.Height(height), style.Radius(PanelRadius), style.Background(theme.Paper(dark)), style.BorderWidth(PanelBorder), style.BorderColor(theme.PaperBorder(dark)), style.Shadow(style.BoxShadow{X: 0, Y: ShadowOffsetY, Blur: ShadowBlur, Spread: ShadowSpread, Color: style.RGBA(0, 0, 0, shadowAlpha(dark))}), style.Overflow(style.Clip))
 	if frame.Header != nil && frame.Header.Title != "" {
 		panel.Label(frame.Header.Title)
 	}
@@ -201,14 +205,14 @@ func Render(c *ui.Context, frame Frame, state *State) ui.Element {
 	panel.OnClick(func() {})
 	panel.Children(func() {
 		if frame.Header != nil {
-			renderHeader(c, *frame.Header, dark)
-			divider(c, dark)
+			renderHeader(*frame.Header, dark)
+			divider(dark)
 		}
-		ui.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-			listColumn(c, frame, state, layout, selected, dark)
+		ui.Row().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0)).Children(func() {
+			listColumn(frame, state, layout, selected, dark)
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if layout.Preview {
-				ui.Box(c).Width(Hairline).FillHeight().Shrink(0).
-					Background(theme.PaperBorder(dark))
+				ui.Box().Style(style.Width(Hairline), style.Height(style.Fill), style.NoShrink(true), style.Background(theme.PaperBorder(dark)))
 				var card PreviewCard
 				if frame.Preview != nil && frame.Preview.For != nil {
 					card = frame.Preview.For(settled)
@@ -217,10 +221,10 @@ func Render(c *ui.Context, frame Frame, state *State) ui.Element {
 				if frame.Preview != nil {
 					empty = frame.Preview.Empty
 				}
-				previewColumn(c, card, empty, state, dark)
+				previewColumn(card, empty, state, dark)
 			}
 		})
-		renderFooter(c, frame, layout, dark)
+		renderFooter(frame, layout, dark)
 	})
 	return panel
 }
@@ -248,7 +252,8 @@ func clamp(index, count int) int {
 // selection at once, so opening the popup shows the first row's preview
 // instead of an empty column sliding in; later moves wait Debounce so a held
 // arrow paints one preview rather than one per repeat.
-func (s *State) settle(c *ui.Context, selected, count int) int {
+func (s *State) settle(selected, count int) int {
+	c := ui.Current()
 	if count <= 0 {
 		s.settled, s.pending, s.armed, s.ready = 0, 0, false, true
 		return 0
@@ -273,6 +278,7 @@ func (s *State) settle(c *ui.Context, selected, count int) int {
 			}
 			s.armed = false
 		} else {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(Debounce - elapsed)
 		}
 	}
@@ -280,47 +286,44 @@ func (s *State) settle(c *ui.Context, selected, count int) int {
 	return s.settled
 }
 
-func renderHeader(c *ui.Context, header Header, dark bool) {
-	t := c.Theme()
-	ui.Row(c).FillWidth().Shrink(0).Height(HeaderHeight).
-		Padding(0, HeaderPadding).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, header.Title).FontSize(SectionLabelSize).FontWeight(SectionLabelWeight).
-			TextColor(theme.SectionLabel(dark)).SingleLine().Ellipsis("…").Grow(1)
+func renderHeader(header Header, dark bool) {
+	ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Height(HeaderHeight), style.Padding(0, HeaderPadding), style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(header.Title).Style(style.FontSize(SectionLabelSize), style.FontWeight(style.Weight(SectionLabelWeight)), style.TextColor(theme.SectionLabel(dark)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1))
 		if header.OnClose == nil {
 			return
 		}
-		closeButton := ui.ButtonBase(c).Size(CloseSize, CloseSize).Shrink(0).
-			Radius(CloseRadius).Padding(0).
+		closeButton := ui.ButtonBase().Style(style.Width(CloseSize), style.Height(CloseSize), style.NoShrink(true), style.Radius(CloseRadius), style.Padding(0)).
 			Label(i18n.CommonClose()).Tooltip(i18n.CommonClose())
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if closeButton.Hovered() {
-			closeButton.Background(t.SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			closeButton.Background(style.Palette.SurfaceHover)
 		}
 		closeButton.OnClick(header.OnClose)
 		closeButton.Children(func() {
-			ui.Icon(c, componenticons.Close()).Size(CloseIcon, CloseIcon).
-				TextColor(theme.SidebarIconQuiet(dark))
+			ui.Icon(componenticons.Close()).Style(style.Width(CloseIcon), style.Height(CloseIcon), style.TextColor(theme.SidebarIconQuiet(dark)))
 		})
 	})
 }
 
 // listColumn is the candidates' column: its own scroll, one padding for the
 // first and last row, and the overflow fade that says the list continues.
-func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selected int, dark bool) {
-	ui.Column(c).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Children(func() {
-		list := scroll.MutedScroll(c, &state.List, &state.ListBar).
+func listColumn(frame Frame, state *State, layout Layout, selected int, dark bool) {
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.MinHeight(0)).Children(func() {
+		list := scroll.MutedScroll(&state.List, &state.ListBar).
 			FillWidth().Grow(1).MinHeight(0)
 		list.Children(func() {
-			ui.Column(c).FillWidth().Padding(PanelPadding).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(PanelPadding)).Children(func() {
 				index := 0
 				for si := range frame.Sections {
 					section := frame.Sections[si]
 					if si > 0 {
-						ui.Box(c).Height(SectionGap).Shrink(0)
+						ui.Box().Style(style.Height(SectionGap), style.NoShrink(true))
 					}
-					sectionHeader(c, section, dark)
+					sectionHeader(section, dark)
 					if len(section.Rows) == 0 {
 						if section.Empty != nil {
-							section.Empty(c)
+							section.Empty()
 						}
 						continue
 					}
@@ -333,7 +336,7 @@ func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selecte
 							selectedHere = index == selected
 							index++
 						}
-						drawRow(c, frame, row, selectedHere, global, !layout.Preview, state, dark)
+						drawRow(frame, row, selectedHere, global, !layout.Preview, state, dark)
 					}
 				}
 			})
@@ -342,14 +345,13 @@ func listColumn(c *ui.Context, frame Frame, state *State, layout Layout, selecte
 	})
 }
 
-func sectionHeader(c *ui.Context, section Section, dark bool) {
-	ui.Row(c).FillWidth().Shrink(0).Height(SectionHeight).
-		Padding(0, RowPadX).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, section.SectionLabel).FontSize(SectionLabelSize).FontWeight(SectionLabelWeight).
-			TextColor(theme.SectionLabel(dark)).SingleLine().Ellipsis("…").Grow(1)
+func sectionHeader(section Section, dark bool) {
+	ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Height(SectionHeight), style.Padding(0, RowPadX), style.Align(style.Center)).Children(func() {
+		ui.Text(section.SectionLabel).Style(style.FontSize(SectionLabelSize), style.FontWeight(style.Weight(SectionLabelWeight)), style.TextColor(theme.SectionLabel(dark)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1))
 		if section.Count > 0 {
-			ui.Text(c, strconv.Itoa(section.Count)).FontSize(CaptionSize).
-				FontWeight(CountWeight).TextColor(c.Theme().TextMuted).Shrink(0)
+			ui.Text(strconv.Itoa(section.Count)).Style(style.FontSize(CaptionSize), style.FontWeight(style.Weight(
+				CountWeight)), style.TextColor(style.Palette.
+				TextMuted), style.NoShrink(true))
 		}
 	})
 }
@@ -357,16 +359,14 @@ func sectionHeader(c *ui.Context, section Section, dark bool) {
 // drawRow is one candidate: the 24/r6 tile, the 13/500 title, the 11 muted
 // caption, and the neutral row token for the selection. Hover moves the
 // selection instead of painting a second highlight, as the family says.
-func drawRow(c *ui.Context, frame Frame, row Row, selected bool, index int, narrow bool, state *State, dark bool) {
-	t := c.Theme()
+func drawRow(frame Frame, row Row, selected bool, index int, narrow bool, state *State, dark bool) {
 	label := row.Label
 	if label == "" {
 		label = row.Title
 	}
-	line := ui.ButtonBase(c).FillWidth().Height(RowHeight).Shrink(0).
-		Radius(RowRadius).Padding(0, RowPadX).Gap(IndicatorGap).
-		AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(label)
+	line := ui.ButtonBase().Style(style.Width(style.Fill), style.Height(RowHeight), style.NoShrink(true), style.Radius(RowRadius), style.Padding(0, RowPadX), style.Gap(IndicatorGap), style.Align(style.Center), style.Cursor(style.CursorPointer)).Label(label)
 	if selected {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		line.Background(theme.RowSelected(dark))
 	}
 	line.OnClick(func() {
@@ -375,19 +375,16 @@ func drawRow(c *ui.Context, frame Frame, row Row, selected bool, index int, narr
 		}
 	})
 	line.Children(func() {
-		ui.Box(c).Size(IndicatorSize, IndicatorSize).Radius(IndicatorRadius).
-			Background(theme.Slot(dark)).Shrink(0).
-			AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		ui.Box().Style(style.Width(IndicatorSize), style.Height(IndicatorSize), style.Radius(IndicatorRadius), style.Background(theme.Slot(dark)), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			if row.Thumbnail != nil {
-				thumbnail.Draw(c, thumbnail.Request{
+				thumbnail.Draw(thumbnail.Request{
 					Bitmap: row.Thumbnail, Size: IndicatorSize,
 					Radius: IndicatorRadius, Edge: theme.PaperBorder(dark),
 				})
 				return
 			}
 			if row.Glyph != nil {
-				ui.Icon(c, row.Glyph).Size(IconSize, IconSize).
-					TextColor(theme.SidebarIconQuiet(dark))
+				ui.Icon(row.Glyph).Style(style.Width(IconSize), style.Height(IconSize), style.TextColor(theme.SidebarIconQuiet(dark)))
 			}
 		})
 		caption := row.Caption
@@ -396,28 +393,31 @@ func drawRow(c *ui.Context, frame Frame, row Row, selected bool, index int, narr
 			caption = row.Context()
 			middle = false
 		}
-		ui.Column(c).FillWidth().MinWidth(0).Gap(1).AlignItems(ui.Start).Children(func() {
-			ui.Text(c, row.Title).FontSize(TitleSize).FontWeight(TitleWeight).
-				TextColor(t.Text).SingleLine().Ellipsis("…")
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(1), style.Align(style.Start)).Children(func() {
+			ui.Text(row.Title).Style(style.FontSize(TitleSize), style.FontWeight(style.Weight(TitleWeight)), style.TextColor(style.Palette.
+				Text), style.SingleLine(true), style.Ellipsis("…"))
 			if caption != "" {
-				text := ui.Text(c, caption).FontSize(CaptionSize).
-					TextColor(t.TextMuted).SingleLine().Ellipsis("…")
+				text := ui.Text(caption).Style(style.FontSize(CaptionSize), style.TextColor(style.Palette.
+					TextMuted), style.SingleLine(true), style.Ellipsis("…"))
 				if middle {
 					text.TruncateMiddle()
 				}
 			}
 		})
 		if row.Count > 1 {
-			ui.Text(c, strconv.Itoa(row.Count)).FontSize(CaptionSize).
-				FontWeight(CountWeight).TextColor(t.TextMuted).Shrink(0)
+			ui.Text(strconv.Itoa(row.Count)).Style(style.FontSize(CaptionSize), style.FontWeight(style.Weight(
+				CountWeight)), style.TextColor(style.Palette.
+				TextMuted), style.NoShrink(true))
 		}
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if index >= 0 && line.Hovered() && !selected && frame.OnSelect != nil {
 		// The pointer's row and the keyboard's row are one state (§picker
 		// family): hovering asks the surface for that index.
 		frame.OnSelect(index)
 	}
 	if state.reveal && selected {
+		// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
 		line.ScrollIntoView()
 		state.reveal = false
 	}
@@ -426,49 +426,49 @@ func drawRow(c *ui.Context, frame Frame, row Row, selected bool, index int, narr
 // previewColumn is the optional second column: the settled row's name and
 // path, its quote, and its action at the bottom. The quote scrolls on its own
 // and never offers its wheel to the list beside it (the two are siblings).
-func previewColumn(c *ui.Context, card PreviewCard, empty string, state *State, dark bool) {
+func previewColumn(card PreviewCard, empty string, state *State, dark bool) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).Width(PreviewWidth).FillHeight().MinWidth(0).Children(func() {
+	ui.Column().Style(style.Width(PreviewWidth), style.Height(style.Fill), style.MinWidth(0)).Children(func() {
 		if card.Title == "" {
 			if empty == "" {
 				return
 			}
-			ui.Column(c).FillWidth().Grow(1).MinHeight(0).
-				AlignItems(ui.Center).Justify(ui.Center).Padding(24).Children(func() {
-				ui.Text(c, empty).FontSize(12.5).FontWeight(600).
-					TextColor(t.TextMuted).TextAlign(ui.Center).Wrap()
+			ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Padding(24)).Children(func() {
+				ui.Text(empty).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.
+					TextMuted), style.TextAlign(style.Center))
 			})
 			return
 		}
-		body := scroll.MutedScroll(c, &state.Preview, &state.PreviewBar).
+		body := scroll.MutedScroll(&state.Preview, &state.PreviewBar).
 			FillWidth().Grow(1).MinHeight(0)
 		body.Children(func() {
-			ui.Column(c).FillWidth().Padding(PreviewPadding).Children(func() {
-				ui.Text(c, card.Title).FontSize(PreviewTitleSize).
-					FontWeight(PreviewTitleWeight).TextColor(t.Text).
-					SingleLine().Ellipsis("…")
+			ui.Column().Style(style.Width(style.Fill), style.Padding(PreviewPadding)).Children(func() {
+				ui.Text(card.Title).Style(style.FontSize(PreviewTitleSize), style.FontWeight(style.Weight(
+					PreviewTitleWeight)), style.TextColor(style.Palette.
+					Text), style.SingleLine(true), style.Ellipsis("…"))
 				if card.Caption != "" {
-					ui.Text(c, card.Caption).FontSize(PreviewCaptionSize).
-						TextColor(t.TextMuted).SingleLine().Ellipsis("…").
+					ui.Text(card.Caption).Style(style.FontSize(PreviewCaptionSize), style.TextColor(style.Palette.
+						TextMuted), style.SingleLine(true), style.Ellipsis("…")).
 						TruncateMiddle()
 				}
 				if card.Body != nil {
-					ui.Box(c).Height(PreviewTitleGap).Shrink(0)
-					card.Body(c)
+					ui.Box().Style(style.Height(PreviewTitleGap), style.NoShrink(true))
+					card.Body()
 				}
 			})
 		})
 		if card.Action != nil {
-			divider(c, dark)
-			ui.Row(c).FillWidth().Shrink(0).Height(ActionRowHeight).
-				Padding(0, PreviewPadding).AlignItems(ui.Center).Children(func() {
-				textAction(c, *card.Action, t)
+			divider(dark)
+			ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Height(ActionRowHeight), style.Padding(0, PreviewPadding), style.Align(style.Center)).Children(func() {
+				textAction(*card.Action, t)
 			})
 		}
 	})
 }
 
-func renderFooter(c *ui.Context, frame Frame, layout Layout, dark bool) {
+func renderFooter(frame Frame, layout Layout, dark bool) {
+	c := ui.Current()
 	t := c.Theme()
 	hints := frame.Footer.Move != "" || frame.Footer.Open != "" || frame.Footer.Close != ""
 	action := frame.Action
@@ -478,37 +478,37 @@ func renderFooter(c *ui.Context, frame Frame, layout Layout, dark bool) {
 	if !hints && action == nil {
 		return
 	}
-	divider(c, dark)
-	ui.Row(c).FillWidth().Shrink(0).Height(FooterHeight).
-		Padding(0, FooterPadding).AlignItems(ui.Center).Gap(12).Children(func() {
+	divider(dark)
+	ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Height(FooterHeight), style.Padding(0, FooterPadding), style.Align(style.Center), style.Gap(12)).Children(func() {
 		hint := func(keys func(), verb string) {
 			if verb == "" {
 				return
 			}
-			ui.Row(c).Gap(HintGap).AlignItems(ui.Center).Children(func() {
-				ui.Row(c).Gap(3).AlignItems(ui.Center).Children(keys)
-				ui.Text(c, verb).FontSize(HintSize).TextColor(t.TextMuted).SingleLine()
+			ui.Row().Style(style.Gap(HintGap), style.Align(style.Center)).Children(func() {
+				ui.Row().Style(style.Gap(3), style.Align(style.Center)).Children(keys)
+				ui.Text(verb).Style(style.FontSize(HintSize), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			})
 		}
 		hint(func() {
-			keycapui.Draw(c, "↑", t.Surface, t.TextMuted)
-			keycapui.Draw(c, "↓", t.Surface, t.TextMuted)
+			keycapui.Draw("↑", style.Palette.Surface, style.Palette.TextMuted)
+			keycapui.Draw("↓", style.Palette.Surface, style.Palette.TextMuted)
 		}, frame.Footer.Move)
-		hint(func() { keycapui.Draw(c, "↵", t.Surface, t.TextMuted) }, frame.Footer.Open)
-		hint(func() { keycapui.Draw(c, "Esc", t.Surface, t.TextMuted) }, frame.Footer.Close)
+		hint(func() { keycapui.Draw("↵", style.Palette.Surface, style.Palette.TextMuted) }, frame.Footer.Open)
+		hint(func() { keycapui.Draw("Esc", style.Palette.Surface, style.Palette.TextMuted) }, frame.Footer.Close)
 		if action != nil {
-			ui.Spacer(c)
-			textAction(c, *action, t)
+			ui.Spacer()
+			textAction(*action, t)
 		}
 	})
 }
 
 // textAction is §24c's scene verb: words, no icon, no fill at rest. It is a
 // quiet control, not the accent pill the old preview used.
-func textAction(c *ui.Context, action Action, t *ui.Theme) {
-	button := ui.ButtonBase(c).Height(ActionHeight).Radius(ActionRadius).
-		Padding(0, ActionPadX).Shrink(0).Label(action.Label).Cursor(ui.CursorPointer)
+func textAction(action Action, t *ui.Theme) {
+	button := ui.ButtonBase().Style(style.Height(ActionHeight), style.Radius(ActionRadius), style.Padding(0, ActionPadX), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(action.Label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if button.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		button.Background(theme.RowHover(t.SurfaceHover))
 	}
 	button.OnClick(func() {
@@ -517,13 +517,13 @@ func textAction(c *ui.Context, action Action, t *ui.Theme) {
 		}
 	})
 	button.Children(func() {
-		ui.Text(c, action.Label).FontSize(ActionSize).FontWeight(ActionWeight).
-			TextColor(t.Text).SingleLine()
+		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(action.Label).Style(style.FontSize(ActionSize), style.FontWeight(style.Weight(ActionWeight)), style.TextColor(t.Text), style.SingleLine(true))
 	})
 }
 
-func divider(c *ui.Context, dark bool) {
-	ui.Box(c).Height(Hairline).FillWidth().Shrink(0).Background(theme.Divider(dark))
+func divider(dark bool) {
+	ui.Box().Style(style.Height(Hairline), style.Width(style.Fill), style.NoShrink(true), style.Background(theme.Divider(dark)))
 }
 
 func shadowAlpha(dark bool) float32 {

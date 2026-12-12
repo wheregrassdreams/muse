@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
 	"github.com/wheregrassdreams/muse-editor/markdown/source"
@@ -660,8 +661,8 @@ func TestWikiAcceptShots(t *testing.T) {
 		opts := h.e.Options()
 		opts.HideFrontmatter = true
 		opts.TopInset, opts.HeaderHeight = 16, 30
-		opts.Header = func(c *ui.Context) {
-			ui.Text(c, "Note · 1 backlink").FontSize(11).TextColor(ui.RGBA(255, 255, 255, 0.42))
+		opts.Header = func() {
+			ui.Text("Note · 1 backlink").Style(s.FontSize(11), s.TextColor(s.RGBA(255, 255, 255, 0.42)))
 		}
 		h.e.SetOptions(opts)
 		h.e.opts.WikiLinkSuggestions = func(string) []string { return []string{"Journal/2026-11-12", "Projects/Atlas"} }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document"
@@ -96,6 +97,7 @@ func displayPropertyText(property document.Property) string {
 
 // ---- state: transient inspector and editing state ----
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns transient inspector presentation and editing state. The host
 // supplies document projections and performs metadata operations.
 type state struct {
@@ -793,7 +795,8 @@ func (h *Controller) ViewModel() ViewModel {
 // the shell's InspectorOpen read; it is not a second condition on drawing, or
 // the slide and its content would be two animations that end at different
 // times.
-func (h *Controller) RenderSidebar(ctx *ui.Context) {
+func (h *Controller) RenderSidebar() {
+	ctx := ui.Current()
 	if h == nil {
 		return
 	}
@@ -802,19 +805,19 @@ func (h *Controller) RenderSidebar(ctx *ui.Context) {
 	// window's insets. The card is the feature's own: the same paper, hairline,
 	// radius and two shadows as the editor's sheet (§1), so the inspector reads
 	// as a second sheet rather than a wall against the window's edge.
-	card := appearance.DressCard(ui.Column(ctx).Key("properties-card").
-		Width(SheetWidth).FillHeight().Radius(appearance.CardRadius), t.Dark)
+	card := appearance.DressCard(ui.Column().Key("properties-card").
+		Style(style.Width(SheetWidth), style.Height(style.Fill), style.Radius(appearance.CardRadius)), t.Dark)
 	model := h.ViewModel()
 	var body ui.Element
 	card.Clip().Children(func() {
-		body = renderPanel(ctx, h.state, model, h.Dispatch)
+		body = renderPanel(h.state, model, h.Dispatch)
 	})
 	// The sheet is a surface of its own: its fields scroll, and a wheel it
 	// cannot take stops at its edge rather than moving the page beside it.
 	wheelscope.Claim(card, body, model.Scroll.state)
 }
 
-func (h *Controller) RenderSummary(ctx *ui.Context) {
+func (h *Controller) RenderSummary() {
 	if h == nil || !h.Enabled() {
 		return
 	}
@@ -824,7 +827,7 @@ func (h *Controller) RenderSummary(ctx *ui.Context) {
 	if model.DocumentType == "" && model.BacklinkCount == 0 && len(model.Summary) == 0 {
 		return
 	}
-	renderMetadataHeader(ctx, h.state, model, h.Dispatch)
+	renderMetadataHeader(h.state, model, h.Dispatch)
 }
 
 // Dispatch handles local drafts/navigation and sends document workflows to

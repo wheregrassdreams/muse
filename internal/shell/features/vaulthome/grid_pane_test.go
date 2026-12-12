@@ -3,6 +3,7 @@ package vaulthome
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
@@ -22,11 +23,11 @@ func TestGridWithoutAHostWidthNeverFillsThePane(t *testing.T) {
 	var state GridState
 	var widths []float32
 	const pane = float32(1200 - 264)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Fill().Children(func() {
-			ui.Column(c).Width(264).FillHeight()
-			ui.Column(c).Grow(1).FillHeight().Children(func() {
-				Render(c, ViewModel{Title: "全部笔记", Grid: &state, Cards: cards}, nil)
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(264), s.Height(s.Fill))
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+				Render(ViewModel{Title: "全部笔记", Grid: &state, Cards: cards}, nil)
 				widths = append(widths, state.CardWidth())
 			})
 		})

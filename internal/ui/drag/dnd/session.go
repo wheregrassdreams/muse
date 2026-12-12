@@ -26,6 +26,7 @@ func (s *DragSession) Track(el ui.Element, item Item) bool {
 	if s == nil {
 		return false
 	}
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if !el.Dragging() {
 		return false
 	}
@@ -40,6 +41,7 @@ func (s *DragSession) Track(el ui.Element, item Item) bool {
 // of its own blocks never leaves that surface, so the session only has to
 // know the press is still going.
 func (s *DragSession) TrackLive(el ui.Element) bool {
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if s == nil || !el.Dragging() {
 		return false
 	}

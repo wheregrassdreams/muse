@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/text/layout"
 	"github.com/wheregrassdreams/tarn/internal/editor/navigationrail"
@@ -259,32 +260,40 @@ var railScopeSource = "# One\n\n" + railScopeFiller +
 func railScopeScene(t *testing.T, headerH float32) (*Editor, *ui.Tester, func(x, y float32) color.RGBA) {
 	t.Helper()
 	value := New(railScopeSource, Options{FontSize: 16, MaxWidth: 600, PadX: 20, PageRadius: 11})
-	tt := ui.NewTester(func(c *ui.Context) {
-		zlayers.Begin(c)
+	tt := ui.NewTester(func() {
+		zlayers.Begin()
 		defer zlayers.End()
-		ui.Box(c).Fill().Background(ui.RGB(railScopeCanvas.R, railScopeCanvas.G, railScopeCanvas.B)).Children(func() {
-			ui.Column(c).Fill().Padding(40).Children(func() {
-				value.Render(c)
+		// TODO(mygo 1.0): .Background(s.RGB(railScopeCanvas.R, railScopeCanvas.G, railScopeCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(railScopeCanvas.R, railScopeCanvas.G, railScopeCanvas.B))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40)).Children(func() {
+				value.Render()
 			})
 		})
 		viewport := value.ViewportBounds()
 		page := ui.Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H}
 		// The page card, as the shell paints it under the pane's content.
-		ui.Box(c).Absolute().Left(page.X).Top(page.Y).Width(page.W).Height(page.H).Radius(11).Clip().
-			Background(ui.RGB(railScopePaper.R, railScopePaper.G, railScopePaper.B))
+		// TODO(mygo 1.0): .Left(page.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(page.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(page.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(page.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(s.RGB(railScopePaper.R, railScopePaper.G, railScopePaper.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(11), s.Overflow(s.Clip), s.Background(s.RGB(railScopePaper.R, railScopePaper.G, railScopePaper.B)))
 		if headerH > 0 {
 			// The floating header, built in PageChrome after the rail, in
 			// the same page box Render reopened for the rail.
-			zlayers.OpenPage(c, page, value.opts.PageRadius)
+			zlayers.OpenPage(page, value.opts.PageRadius)
 			defer zlayers.ClosePage()
-			zlayers.Build(c, zlayers.PageChrome, func() {
+			zlayers.Build(zlayers.PageChrome, func() {
 				snap := value.rail.Snapshot()
 				if len(snap.Ys) == 0 {
 					return
 				}
 				y := snap.Rect.Y + snap.Ys[0]
-				ui.Box(c).Absolute().Left(page.X).Top(y - headerH/2).Width(page.W).Height(headerH).
-					Background(ui.RGB(railScopeHeader.R, railScopeHeader.G, railScopeHeader.B))
+				// TODO(mygo 1.0): .Left(page.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(y - headerH/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Width(page.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(s.RGB(railScopeHeader.R, railScopeHeader.G, railScopeHeader.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(y-headerH/2), s.Width(page.W), s.Height(headerH), s.Background(s.RGB(railScopeHeader.R, railScopeHeader.G, railScopeHeader.B)))
 			})
 		}
 	}, 700, 500)

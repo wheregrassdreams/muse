@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // motionModel is a strip that remembers what it animates: the tests hand it a
 // scroll state and a motion of their own, and change the tabs between frames.
 func motionModel(tabs []Tab, scroll *ui.ScrollState) (ViewModel, *Motion) {
@@ -40,9 +42,9 @@ func motionTester(model *ViewModel, width int) *ui.Tester {
 }
 
 func motionTesterWith(model *ViewModel, width int, options ui.TesterOptions) *ui.Tester {
-	return ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Padding(0).Children(func() {
-			Render(c, *model, func(Action) {})
+	return ui.NewTesterWith(func() {
+		ui.Column().Style(s.Padding(0)).Children(func() {
+			Render(*model, func(Action) {})
 		})
 	}, width, 120, options)
 }
@@ -58,6 +60,7 @@ func atRest(tabs []Tab, width int) *ui.Tester {
 // Activated tab off the end: the strip scrolls it in with a margin, through
 // the frames of a tween rather than in one jump.
 func TestOpenedTabScrollsIntoView(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -108,6 +111,7 @@ func TestOpenedTabScrollsIntoView(t *testing.T) {
 // a restore, not an activation, so the strip does not scroll in front of the
 // user.
 func TestARestoredActiveTabIsInViewAtOnce(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 7), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -130,6 +134,7 @@ func TestARestoredActiveTabIsInViewAtOnce(t *testing.T) {
 
 // A tab that already shows whole does not move the strip when it is chosen.
 func TestAnAlreadyVisibleTabDoesNotScroll(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -149,6 +154,7 @@ func TestAnAlreadyVisibleTabDoesNotScroll(t *testing.T) {
 // The wheel wins: it cancels the reveal tween, and the strip stays where the
 // hand left it instead of finishing the activation's scroll.
 func TestTheWheelCancelsTheReveal(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -180,6 +186,7 @@ func TestTheWheelCancelsTheReveal(t *testing.T) {
 // frame, opens over the tween, and the strip's scroll range follows it.
 func TestANewTabGrowsIn(t *testing.T) {
 	const wide = 1400
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(3, 0), scroll)
 	tester := motionTester(&model, wide)
@@ -235,6 +242,7 @@ func pillInk(tester *ui.Tester, pill ui.Rect) int {
 // The width arrives first: halfway through the growth the pill's content is
 // not painted yet, and it fades in over the second half.
 func TestANewTabsLabelFadesInBehindTheWidth(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(2, 0), &ui.ScrollState{})
 	tester := motionTester(&model, 900)
 	tester.Frame()
@@ -267,6 +275,7 @@ func TestANewTabsLabelFadesInBehindTheWidth(t *testing.T) {
 // The scroll range follows a tab growing at the end: nothing to reach on its
 // first frame beyond its gap, and the tab's whole width by the end.
 func TestTheScrollRangeGrowsWithANewTab(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -303,6 +312,7 @@ func TestTheScrollRangeGrowsWithANewTab(t *testing.T) {
 // the gap, once it has grown.
 func TestATabInsertedInTheMiddlePushesTheRestRight(t *testing.T) {
 	const wide = 1400
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(4, 0), &ui.ScrollState{})
 	tester := motionTester(&model, wide)
 	tester.Frame()
@@ -337,6 +347,7 @@ func TestATabInsertedInTheMiddlePushesTheRestRight(t *testing.T) {
 func TestARestoredSessionDoesNotGrowItsTabsIn(t *testing.T) {
 	const wide = 1400
 	tabs := notes(6, 2)
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(tabs, scroll)
 	tester := motionTester(&model, wide)
@@ -375,6 +386,7 @@ func TestARestoredSessionDoesNotGrowItsTabsIn(t *testing.T) {
 // Choosing Home scrolls the strip back to the start after the tabs had taken
 // the pill out of view.
 func TestChoosingHomeRevealsItAgain(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTester(&model, int(overflowWidth))
@@ -405,6 +417,7 @@ func TestChoosingHomeRevealsItAgain(t *testing.T) {
 // left instead of jumping, and the plus follows them.
 func TestAClosedTabShrinksOut(t *testing.T) {
 	const wide = 1400
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(4, 0), &ui.ScrollState{})
 	tester := motionTester(&model, wide)
 	tester.Frame()
@@ -461,7 +474,7 @@ func frameCopy(tester *ui.Tester) *image.RGBA {
 	return out
 }
 
-func asRGBA(c ui.Color) color.RGBA {
+func asRGBA(c s.Color) color.RGBA {
 	return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A}
 }
 
@@ -474,6 +487,7 @@ func sameFrame(a, b *image.RGBA) bool {
 // strip — the closed pill is gone for good, not parked behind the model.
 func TestTheClosedPillLeavesTheStrip(t *testing.T) {
 	const wide = 1400
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(4, 3), &ui.ScrollState{})
 	tester := motionTester(&model, wide)
 	tester.Frame()
@@ -511,9 +525,9 @@ func TestTheClosedPillLeavesTheStrip(t *testing.T) {
 func TestALeavingPillIsNotTheChosenPill(t *testing.T) {
 	motion := &Motion{}
 	model := ViewModel{Mode: Card, Style: Inline, Tabs: notes(3, 2), Motion: motion}
-	tester := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Background(theme.Paper(false)).Children(func() {
-			Render(c, model, nil)
+	tester := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Paper(false))).Children(func() {
+			Render(model, nil)
 		})
 	}, 900, 80, ui.TesterOptions{})
 	tester.Frame()
@@ -554,6 +568,7 @@ func TestALeavingPillIsNotTheChosenPill(t *testing.T) {
 // pills. A second frame paints the same strip.
 func TestTheOpenedPillJoinsTheStrip(t *testing.T) {
 	const wide = 1400
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(3, 0), &ui.ScrollState{})
 	tester := motionTester(&model, wide)
 	tester.Frame()
@@ -581,6 +596,7 @@ func TestTheOpenedPillJoinsTheStrip(t *testing.T) {
 // strip must not keep the ghost of the pill that left beside the pill that grew
 // back into its place.
 func TestAnOpenedTabTakesOverItsOwnGhost(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	model, _ := motionModel(notes(2, 1), &ui.ScrollState{})
 	tester := motionTester(&model, 900)
 	tester.Frame()
@@ -604,6 +620,7 @@ func TestAnOpenedTabTakesOverItsOwnGhost(t *testing.T) {
 // A desktop asking for less motion gets the same strip without the travel: the
 // activated tab shows at once, and a new tab is there at its full width.
 func TestReduceMotionSkipsTheTweenAndTheGrowth(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	tester := motionTesterWith(&model, int(overflowWidth), ui.TesterOptions{
@@ -649,12 +666,14 @@ func TestReduceMotionSkipsTheTweenAndTheGrowth(t *testing.T) {
 // start a second leg here, at rest and from a new curve, which is the visible
 // stutter a hand activating tabs quickly would feel.
 func TestAnActivationMidRevealKeepsTheRevealVelocity(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	model, _ := motionModel(notes(8, 0), scroll)
 	var ctx *ui.Context
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
+		c := ui.Current()
 		ctx = c
-		ui.Column(c).Padding(0).Children(func() { Render(c, model, func(Action) {}) })
+		ui.Column().Style(s.Padding(0)).Children(func() { Render(model, func(Action) {}) })
 	}, int(overflowWidth), 120)
 	tester.Frame()
 
@@ -668,7 +687,8 @@ func TestAnActivationMidRevealKeepsTheRevealVelocity(t *testing.T) {
 	// retarget below is compared on a frame that advances no time.
 	tester.Advance(50 * time.Millisecond)
 	tester.Frame()
-	w := model.Motion.window(ctx)
+	// TODO(mygo 1.0): window reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	w := model.Motion.window()
 	if !w.revealRunning || w.reveal.Velocity <= 0 {
 		t.Fatalf("the reveal is not travelling: running=%v velocity=%.1f", w.revealRunning, w.reveal.Velocity)
 	}

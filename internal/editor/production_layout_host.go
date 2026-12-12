@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/wheregrassdreams/muse-editor/markdown/paragraph"
@@ -20,8 +21,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
 
-func uiMarkdownColor(c color.RGBA) ui.Color {
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+func uiMarkdownColor(c color.RGBA) style.Color {
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 // look is how the document looks, resolved from the window's theme and the
@@ -42,21 +43,21 @@ type look struct {
 	// change re-lays the leaves that were shaped with the old ones.
 	headingW12 int
 	headingW36 int
-	text       ui.Color
-	muted      ui.Color
-	accent     ui.Color
-	heading    ui.Color
-	link       ui.Color
-	linkHover  ui.Color
-	marker     ui.Color
-	codeBg     ui.Color
-	codeText   ui.Color
-	panel      ui.Color
-	border     ui.Color
-	quoteBar   ui.Color
-	selection  ui.Color
-	caret      ui.Color
-	markBg     ui.Color
+	text       style.Color
+	muted      style.Color
+	accent     style.Color
+	heading    style.Color
+	link       style.Color
+	linkHover  style.Color
+	marker     style.Color
+	codeBg     style.Color
+	codeText   style.Color
+	panel      style.Color
+	border     style.Color
+	quoteBar   style.Color
+	selection  style.Color
+	caret      style.Color
+	markBg     style.Color
 	code       *editor.Theme
 }
 
@@ -73,8 +74,8 @@ type lookKey struct {
 	monoWeight    int
 	headingW12    int
 	headingW36    int
-	text          ui.Color
-	accent        ui.Color
+	text          style.Color
+	accent        style.Color
 }
 
 func (lk *look) key() lookKey {
@@ -634,7 +635,7 @@ func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bo
 		}
 		b.inlines(ins, inlineStart, l.end, st)
 		if l.kind == kHeading && e.isFoldedHeading(l) {
-			b.deco(l.end, " …", ui.Span{Color: e.lk.muted, Size: f.Size * 0.9}, nil)
+			b.deco(l.end, " …", ui.Span{Style: style.Of(style.TextColor(e.lk.muted), style.FontSize(f.Size*0.9))}, nil)
 		}
 	}
 	if start, end, ok := e.inlineMathRange(l, at); ok {
@@ -657,19 +658,19 @@ func (e *Editor) textView(l *leaf, width float32, at int, withCompose, header bo
 	shape := ui.TextShape{Width: width}
 	switch align {
 	case syntax.IncrementalAlignCenter:
-		shape.Align = ui.Center
+		shape.Align = style.Center
 	case syntax.IncrementalAlignRight:
-		shape.Align = ui.End
+		shape.Align = style.End
 	}
 	if b.alone {
-		shape.Align = ui.Start
+		shape.Align = style.Start
 		// The display is built from b.pieces; v.disp is only filled in by
 		// finishLeafView below. Reading b.pieces here keeps a standalone
 		// image's centered alignment from being lost before shaping.
 		for i := range b.pieces {
 			if pc := &b.pieces[i]; pc.obj != nil && pc.obj.block {
 				if pc.obj.alignCenter {
-					shape.Align = ui.Center
+					shape.Align = style.Center
 				}
 				break
 			}
@@ -809,7 +810,7 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		b.width = inner
 	}
 	v := &leafView{panel: !l.whole, tx: padX, ty: padY}
-	plain := ui.Span{Color: e.lk.text}
+	plain := ui.Span{Style: style.TextColor(e.lk.text)}
 	// The block's source shows: its control was used on it, or the caret is
 	// on its fence's info string. Then the fence closes the block on screen
 	// as it does in the file — a source that stops at the last line of code
@@ -824,10 +825,10 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		}
 	}
 	if fenceShown {
-		mark := ui.Span{Color: e.lk.marker}
+		mark := ui.Span{Style: style.TextColor(e.lk.marker)}
 		fence := strings.TrimLeft(e.Source()[l.lineStart:l.fenceEndOffset()], " \t>")
 		b.deco(l.infoStartOffset(), fence, mark, nil)
-		b.spanRun(l.infoStartOffset(), l.infoEndOffset(), ui.Span{Color: e.lk.muted})
+		b.spanRun(l.infoStartOffset(), l.infoEndOffset(), ui.Span{Style: style.TextColor(e.lk.muted)})
 		if len(codeLines) > 0 {
 			b.spanAtom(l.infoEndOffset(), codeLines[0].off, "\n", plain)
 		}
@@ -849,17 +850,17 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		}
 		if !wroteCode {
 			if ln.off > codeStart {
-				b.spanAtom(codeStart, ln.off, render.CodeOmittedLabel(ln.off-codeStart), ui.Span{Color: e.lk.muted})
+				b.spanAtom(codeStart, ln.off, render.CodeOmittedLabel(ln.off-codeStart), ui.Span{Style: style.TextColor(e.lk.muted)})
 			}
 		} else if k == previousLine+1 {
 			b.spanAtom(previousEnd, ln.off, "\n", plain)
 		} else if ln.off > previousEnd {
-			b.spanAtom(previousEnd, ln.off, render.CodeOmittedLabel(ln.off-previousEnd), ui.Span{Color: e.lk.muted})
+			b.spanAtom(previousEnd, ln.off, render.CodeOmittedLabel(ln.off-previousEnd), ui.Span{Style: style.TextColor(e.lk.muted)})
 		}
 		wroteCode = true
 		previousEnd, previousLine = lineEnd, k
 		if len(ln.text) > render.CodeLineBudgetBytes {
-			appendCodeLineWindow(b, ln, at, plain, ui.Span{Color: e.lk.muted})
+			appendCodeLineWindow(b, ln, at, plain, ui.Span{Style: style.TextColor(e.lk.muted)})
 			continue
 		}
 		if strings.EqualFold(strings.TrimSpace(l.language()), "mermaid") && (open || caretIn || mermaidModel == nil) {
@@ -892,7 +893,7 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 		b.codeRun(ln.off+at, ln.off+len(ln.text), plain)
 	}
 	if compactCode && wroteCode && previousEnd < codeEnd {
-		b.spanAtom(previousEnd, codeEnd, render.CodeOmittedLabel(codeEnd-previousEnd), ui.Span{Color: e.lk.muted})
+		b.spanAtom(previousEnd, codeEnd, render.CodeOmittedLabel(codeEnd-previousEnd), ui.Span{Style: style.TextColor(e.lk.muted)})
 	}
 	if fenceShown && l.fenced {
 		// The closing fence is part of the source while the block is open.
@@ -907,7 +908,7 @@ func (e *Editor) codeView(l *leaf, width float32, at int, withCompose bool) *lea
 				}
 				if closeEnd > at {
 					b.add(piece{kind: pText, s0: at - b.base, s1: closeEnd - b.base,
-						text: e.Source()[at:closeEnd], span: ui.Span{Color: e.lk.marker}})
+						text: e.Source()[at:closeEnd], span: ui.Span{Style: style.TextColor(e.lk.marker)}})
 				}
 			}
 		}
@@ -1015,7 +1016,7 @@ func (e *Editor) markdownBlockSourceView(l *leaf, width float32) *leafView {
 	f := e.codeFont()
 	b := e.newBuilder(l, -1, false, f.Size, width)
 	end := blockEnd(e.Source(), l)
-	b.spanRun(l.lineStart, end, ui.Span{Color: e.lk.text})
+	b.spanRun(l.lineStart, end, ui.Span{Style: style.TextColor(e.lk.text)})
 	v := &leafView{panel: true, tx: e.lk.size * codePadX, ty: e.lk.size * codePadY, reveal: true}
 	inner := max(width-2*v.tx, 40)
 	finishLeafView(b, v, f, ui.TextShape{Width: inner}, end, -1, 2*v.ty, false, nil)
@@ -1081,7 +1082,7 @@ func (e *Editor) linesView(l *leaf, width float32, at int, withCompose, panel bo
 		inner = max(width-2*v.tx, 40)
 	}
 	b := e.newBuilder(l, at, withCompose, f.Size, inner)
-	sp := ui.Span{Color: e.lk.muted}
+	sp := ui.Span{Style: style.TextColor(e.lk.muted)}
 	if panel {
 		sp.Color = e.lk.text
 	}
@@ -1115,7 +1116,7 @@ func (e *Editor) ruleView(l *leaf, width float32, at int, withCompose bool) *lea
 	}
 	f := ui.Font{Family: e.lk.font, Size: e.lk.size, LineHeight: e.lk.lh}
 	b := e.newBuilder(l, at, withCompose, f.Size, width)
-	b.spanRun(l.start, l.end, ui.Span{Color: e.lk.marker})
+	b.spanRun(l.start, l.end, ui.Span{Style: style.TextColor(e.lk.marker)})
 	v := &leafView{reveal: true}
 	finishLeafView(b, v, f, ui.TextShape{Width: width}, l.end, l.start, 0, false, nil)
 	return v
@@ -1142,8 +1143,8 @@ func (e *Editor) indentOf(conts []cont) float32 {
 }
 
 func (e *Editor) footnoteIndent(c cont) float32 {
-	sp := ui.Span{Text: c.label + ": ", Size: e.lk.size, Color: e.lk.accent}
-	l := ui.ShapeRichTextWith([]ui.Span{sp}, ui.Font{Family: e.lk.font, Size: e.lk.size}, ui.TextShape{})
+	sp := ui.Span{Text: c.label + ": ", Style: style.Of(style.FontSize(e.lk.size), style.TextColor(e.lk.accent))}
+	l := ui.ShapeRichTextWith([]ui.Span{sp}, style.Of(style.Font(e.lk.font), style.FontSize(e.lk.size)), ui.TextShape{})
 	w, _ := l.Size()
 	return layout.ContainerIndent(layout.FootnoteContainer, e.lk.size, w, false)
 }

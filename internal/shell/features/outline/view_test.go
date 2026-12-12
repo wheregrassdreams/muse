@@ -16,8 +16,8 @@ func TestRenderClickEmitsSelectHeadingAction(t *testing.T) {
 	model := ViewModel{
 		Headings: []Heading{{Level: 1, Text: "Overview", Offset: 12}, {Level: 2, Text: "Details", Offset: 48}},
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		handle.Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		handle.Render(model, func(action Action) { actions = append(actions, action) })
 	}, 360, 180)
 	tester.Frame()
 	if err := tester.Click("Details"); err != nil {
@@ -36,7 +36,7 @@ func TestStateOwnsSelectionAndScroll(t *testing.T) {
 	handle := NewHandle()
 	handle.SyncActiveHeading(headings, 50)
 	model := ViewModel{Headings: headings}
-	tester := ui.NewTester(func(c *ui.Context) { handle.Render(c, model, nil) }, 360, 180)
+	tester := ui.NewTester(func() { handle.Render(model, nil) }, 360, 180)
 	tester.Frame()
 	if !tester.HasText("Heading 05") {
 		t.Fatalf("active row missing: %q", tester.Texts())
@@ -55,8 +55,8 @@ func TestRenderSnapshotSynchronizesCaretAndRoutesSelection(t *testing.T) {
 	}
 	handle := NewHandle()
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		handle.RenderSnapshot(c, OutlineSnapshot{Headings: headings, Caret: 48}, func(action Action) {
+	tester := ui.NewTester(func() {
+		handle.RenderSnapshot(OutlineSnapshot{Headings: headings, Caret: 48}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 360, 180)
@@ -74,7 +74,7 @@ func TestRenderSnapshotSynchronizesCaretAndRoutesSelection(t *testing.T) {
 
 func TestRenderEmptyOutline(t *testing.T) {
 	handle := NewHandle()
-	tester := ui.NewTester(func(c *ui.Context) { handle.Render(c, ViewModel{}, nil) }, 320, 160)
+	tester := ui.NewTester(func() { handle.Render(ViewModel{}, nil) }, 320, 160)
 	tester.Frame()
 	if !tester.HasText(i18n.DocumentNoHeading()) {
 		t.Fatalf("empty state missing: %q", tester.Texts())
@@ -87,8 +87,8 @@ func TestTheWholeRowIsTheClickTarget(t *testing.T) {
 	headings := []Heading{{Level: 1, Text: "Overview", Offset: 12}, {Level: 2, Text: "Details", Offset: 48}}
 	handle := NewHandle()
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		handle.Render(c, ViewModel{Headings: headings}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		handle.Render(ViewModel{Headings: headings}, func(action Action) { actions = append(actions, action) })
 	}, 360, 180)
 	tester.Frame()
 	tester.ClickAt(320, 13) // far to the right of the tick, still inside row 0
@@ -108,7 +108,7 @@ func TestHoverGrowsOnlyTheTickUnderThePointer(t *testing.T) {
 	}
 	handle := NewHandle()
 	handle.SyncActiveHeading(headings, 20)
-	tester := ui.NewTester(func(c *ui.Context) { handle.Render(c, ViewModel{Headings: headings}, nil) }, 360, 180)
+	tester := ui.NewTester(func() { handle.Render(ViewModel{Headings: headings}, nil) }, 360, 180)
 	tester.Frame()
 	if got := handle.state.ticks[1].length.Value; got != TickLength+TickActiveLengthDelta {
 		t.Fatalf("the active tick rests at %.2f, want %.2f", got, TickLength+TickActiveLengthDelta)

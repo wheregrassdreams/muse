@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
 	inlineblock "github.com/wheregrassdreams/muse-editor/markdown/inline"
@@ -105,7 +106,7 @@ type istyle struct {
 	weight int
 	// color and bg are the text's and its background's, as HTML sets
 	// them; zero for the look's.
-	color, bg ui.Color
+	color, bg style.Color
 }
 
 // builder makes the pieces of a leaf's display.
@@ -1095,8 +1096,9 @@ func (b *builder) footnoteRef(in *syntax.IncrementalInline, st istyle) {
 		b.marker(in.Start, in.End, st)
 		return
 	}
-	sp := ui.Span{Text: in.Text, Size: b.fontSize * 0.78, Color: b.e.lk.accent}
+	sp := ui.Span{Text: in.Text, Style: style.Of(style.FontSize(b.fontSize*0.78), style.TextColor(b.e.lk.accent))}
 	font := ui.Font{Family: b.e.lk.font, Size: sp.Size}
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	w, _ := ui.ShapeRichTextWith([]ui.Span{sp}, font, ui.TextShape{}).Size()
 	sp.ObjectWidth = w
 	// Reserve horizontal room only. The raised label is painted separately

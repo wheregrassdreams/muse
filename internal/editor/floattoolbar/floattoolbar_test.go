@@ -27,8 +27,8 @@ func TestBarSizeIsTheButtonsAndTheirAir(t *testing.T) {
 func measure(t *testing.T, buttons []Button) (float32, float32) {
 	t.Helper()
 	var w, h float32
-	tt := ui.NewTester(func(c *ui.Context) {
-		w, h = BarSize(c, buttons)
+	tt := ui.NewTester(func() {
+		w, h = BarSize(buttons)
 	}, 10, 10)
 	tt.Frame()
 	return w, h

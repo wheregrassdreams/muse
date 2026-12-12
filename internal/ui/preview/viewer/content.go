@@ -19,7 +19,7 @@ import (
 // content. ok is false for content that paints its own background.
 type Content interface {
 	Size() (w, h float32)
-	Draw(c *ui.Context, frame Frame)
+	Draw(frame Frame)
 	Selectable() *TextLayer
 	Plate(rect ui.Rect) (Plate, bool)
 }
@@ -93,7 +93,7 @@ func (b *BitmapContent) Size() (float32, float32) {
 
 // Draw scales the bitmap into the frame exactly as ui.Image did before the
 // viewer was shared, so the image preview keeps its pixels.
-func (b *BitmapContent) Draw(c *ui.Context, frame Frame) {
+func (b *BitmapContent) Draw(frame Frame) {
 	if b == nil || b.Bitmap == nil || frame.Painter == nil || frame.Rect.W <= 0 || frame.Rect.H <= 0 {
 		return
 	}

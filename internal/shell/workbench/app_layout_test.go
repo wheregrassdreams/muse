@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/widgets/grip"
 )
@@ -13,7 +14,7 @@ import (
 // paintedAlpha recovers how opaque a capsule painted in ink is over the
 // drawer's flat backdrop: the centre pixel is the ink mixed into the canvas by
 // its alpha, and a sample beside the capsule is that canvas untouched.
-func paintedAlpha(img *image.RGBA, capsule ui.Rect, ink ui.Color) float32 {
+func paintedAlpha(img *image.RGBA, capsule ui.Rect, ink s.Color) float32 {
 	x, y := int(math.Round(float64(capsule.X+capsule.W/2))), int(math.Round(float64(capsule.Y+capsule.H/2)))
 	mixed, base := img.RGBAAt(x, y), img.RGBAAt(x-5, y)
 	// The red channel moves furthest between the light canvas and either ink.
@@ -21,11 +22,11 @@ func paintedAlpha(img *image.RGBA, capsule ui.Rect, ink ui.Color) float32 {
 }
 
 func TestDrawerHandleReadsTheSharedGripRamp(t *testing.T) {
-	var muted, text ui.Color
+	var muted, text s.Color
 	layout := NewLayout(LayoutPorts{
 		Frame: func() Frame { return Frame{PanelOpen: true, PanelWidth: 248} },
-		RenderPanel: func(c *ui.Context, _ Surface) {
-			muted, text = c.Theme().TextMuted, c.Theme().Text
+		RenderPanel: func(_ Surface) {
+			muted, text = s.Palette.TextMuted, s.Palette.Text
 		},
 	})
 	tester := ui.NewTester(layout.Render, 1000, 700)

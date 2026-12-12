@@ -54,8 +54,8 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 		Viewport: ui.Rect{W: 700, H: 500}, Anchor: ui.Rect{X: 20, Y: 20, W: 80, H: 20},
 		Document: markdown.Parse("# Preview heading\n\nPreview body."),
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, nil)
+	tester := ui.NewTester(func() {
+		Render(model, nil)
 	}, 700, 500)
 	tester.Frame()
 	if !tester.HasText("Preview heading") || !tester.HasText("Preview body.") {
@@ -87,8 +87,8 @@ func TestMarkdownPreviewRendersTypedDocument(t *testing.T) {
 func TestImagePreviewDispatchesHoverTransitions(t *testing.T) {
 	model := ViewModel{Kind: Image, Path: "/vault/photo.png", Viewport: ui.Rect{W: 600, H: 400}, Anchor: ui.Rect{X: 30, Y: 20, W: 50, H: 20}, Width: 280, Height: 220}
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) {
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) {
 			actions = append(actions, action)
 			if action.Kind == HoverChanged {
 				model.OverlayHovered = action.Hovered
@@ -132,7 +132,7 @@ func TestMarkdownPreviewTableFitsTheHoverCard(t *testing.T) {
 | Table layout | markdown | Column widths | Renderer | Continuously | Wraps long cells | Stable | Daily | Render | Clear | Low | No |
 `),
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 700, 500)
+	tester := ui.NewTester(func() { Render(model, nil) }, 700, 500)
 	tester.Frame()
 	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -302,7 +302,7 @@ func TestMarkdownPreviewCardRectInANormalWindow(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Document:        markdown.Parse("# Target note\n\nBody text.\n"),
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewport.W), int(viewport.H))
+	tester := ui.NewTester(func() { Render(model, nil) }, int(viewport.W), int(viewport.H))
 	tester.Frame()
 	card, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -333,7 +333,7 @@ func TestPreviewStaysOpenAcrossTheGap(t *testing.T) {
 		ContentPane:   func() ui.Rect { return ui.Rect{W: 1280, H: 860} },
 	}})
 	controller.Hover("Target", trigger)
-	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
 	tester.Frame()
@@ -429,6 +429,7 @@ func absInt(v int) int {
 func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 	const viewW, viewH = 1280.0, 860.0
 	var indicator scrollbar.Indicator
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	scroll := &ui.ScrollState{}
 	geometry := &peek.Geometry{}
 	model := ViewModel{
@@ -437,7 +438,7 @@ func TestPopoverReadingPaddingAndScrollbar(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Scroll:          scroll, Indicator: &indicator, Geometry: geometry, Document: popoverNote(),
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, int(viewW), int(viewH))
+	tester := ui.NewTester(func() { Render(model, nil) }, int(viewW), int(viewH))
 	tester.Frame()
 	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -504,7 +505,7 @@ func TestPopoverStaysInsideTheContentPane(t *testing.T) {
 				MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 				Document:        markdown.Parse("Body text.\n"),
 			}
-			tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+			tester := ui.NewTester(func() { Render(model, nil) }, 1280, 860)
 			tester.Frame()
 			box, ok := tester.Find(i18n.LinkPreviewTitle())
 			if !ok {
@@ -531,7 +532,7 @@ func TestPopoverIsCappedToAShortPane(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Document:        markdown.Parse("Body text.\n"),
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+	tester := ui.NewTester(func() { Render(model, nil) }, 1280, 860)
 	tester.Frame()
 	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -556,7 +557,7 @@ func TestPopoverNarrowsToASplitPane(t *testing.T) {
 		MarkdownOptions: markdownui.Options{BodyFontSize: 16},
 		Document:        markdown.Parse("Body text.\n"),
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 1280, 860)
+	tester := ui.NewTester(func() { Render(model, nil) }, 1280, 860)
 	tester.Frame()
 	box, ok := tester.Find(i18n.LinkPreviewTitle())
 	if !ok {
@@ -604,7 +605,7 @@ func TestControllerClampsToTheContentPane(t *testing.T) {
 		ContentPane:   func() ui.Rect { return pane },
 	}})
 	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
-	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
 	tester.Frame()
@@ -630,7 +631,7 @@ func TestPreviewNeedsAContentPane(t *testing.T) {
 		ResolveAnchor: func(popup.Anchor) (ui.Rect, bool) { return ui.Rect{X: 20, Y: 200, W: 80, H: 20}, true },
 	}})
 	controller.Hover("Target", popup.Anchor{Note: "Target.md", From: 0, To: 6})
-	tester := ui.NewTester(func(c *ui.Context) { controller.Render(c) }, 1280, 860)
+	tester := ui.NewTester(func() { controller.Render() }, 1280, 860)
 	tester.Frame()
 	time.Sleep(DwellDelay + 10*time.Millisecond)
 	tester.Frame()

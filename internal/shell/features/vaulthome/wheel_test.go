@@ -21,13 +21,14 @@ func TestWheelOverCardScrolls(t *testing.T) {
 			Doc:   markdownui.Parse(src),
 		})
 	}
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var scroll ui.ScrollState
 	var grid GridState
 	model := ViewModel{
 		Title: "Notes", Mode: Grid, Cards: cards,
 		Scroll: &scroll, Grid: &grid,
 	}
-	tester := ui.NewTester(func(c *ui.Context) { Render(c, model, nil) }, 800, 700)
+	tester := ui.NewTester(func() { Render(model, nil) }, 800, 700)
 	tester.Frame()
 	tester.Wheel(500, 400, 0, 120)
 	for i := 0; i < 10; i++ {

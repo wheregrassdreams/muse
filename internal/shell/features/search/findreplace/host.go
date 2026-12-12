@@ -1,7 +1,6 @@
 package findreplace
 
 import (
-	"github.com/egoist/mygo/ui"
 	editfind "github.com/wheregrassdreams/muse-editor/text/findreplace"
 )
 
@@ -83,12 +82,12 @@ func (h *Controller) Sync() {
 	h.invalidate()
 }
 
-func (h *Controller) Render(c *ui.Context) {
+func (h *Controller) Render() {
 	if h == nil {
 		return
 	}
 	h.Sync()
-	Render(c, h.handle, h.dispatch)
+	Render(h.handle, h.dispatch)
 }
 
 func (h *Controller) dispatch(action Action) {

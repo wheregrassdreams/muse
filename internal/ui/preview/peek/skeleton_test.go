@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
 )
@@ -78,8 +79,8 @@ func TestFirstFrameReservesTheMediaBoxWithASkeleton(t *testing.T) {
 		MaxHeight: 300, Density: CardDensity, Images: CardImages, Surface: GridSurface,
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(300).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(300)).Children(func() { Render(model) })
 	}, 340, 340)
 	tester.Frame()
 	first := tester.Image()
@@ -189,8 +190,8 @@ func TestPreparingDrawsTheTextSkeleton(t *testing.T) {
 	var layout Layout
 	model.Geometry = &geom
 	model.Measure = func(l Layout) { layout = l }
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
 	}, 340, 300)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -249,8 +250,8 @@ func TestLoadingPlaceholderShowsTheSkeleton(t *testing.T) {
 	var layout Layout
 	model.Geometry = &geom
 	model.Measure = func(l Layout) { layout = l }
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(width).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(width)).Children(func() { Render(model) })
 	}, 340, 300)
 	for i := 0; i < 3; i++ {
 		tester.Frame()
@@ -278,6 +279,7 @@ func TestScrollingCardLaysOutItsFirstFrame(t *testing.T) {
 	opts := markdownui.Options{BaseDir: dir, AssetRoot: dir, LocalFiles: files}
 	var geom Geometry
 	var layout Layout
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	state := &ui.ScrollState{}
 	model := ViewModel{
 		Title: "Photo", Body: doc, Markdown: opts, Width: 300, Height: 300, MaxHeight: 300,
@@ -285,8 +287,8 @@ func TestScrollingCardLaysOutItsFirstFrame(t *testing.T) {
 		Scroll:   Scroll{Enabled: true, Scrollbar: true, EdgeFade: 22, State: state},
 		Geometry: &geom, Measure: func(l Layout) { layout = l },
 	}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(300).Children(func() { Render(c, model) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(300)).Children(func() { Render(model) })
 	}, 340, 340)
 	tester.Frame()
 	img := tester.Image()

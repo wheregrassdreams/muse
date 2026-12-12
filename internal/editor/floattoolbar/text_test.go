@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/icons"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -21,11 +22,11 @@ const (
 func renderBar(t *testing.T, buttons []Button) (*ui.Tester, ui.Rect) {
 	t.Helper()
 	var rect ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
-		w, h := BarSize(c, buttons)
+	tt := ui.NewTester(func() {
+		w, h := BarSize(buttons)
 		rect = ui.Rect{X: barX, Y: barY, W: w, H: h}
-		ui.Themed(c, ui.LightTheme()).Fill().Background(ui.Hex("#fbfbfb")).Children(func() {
-			Render(c, Model{Rect: rect, Veil: 1, Open: true, Buttons: buttons})
+		ui.Themed(ui.LightTheme()).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#fbfbfb"))).Children(func() {
+			Render(Model{Rect: rect, Veil: 1, Open: true, Buttons: buttons})
 		})
 	}, 400, 120)
 	tt.SetScale(1)
@@ -42,10 +43,10 @@ func TestABarSizesItselfByItsWords(t *testing.T) {
 		{ID: "mode", Text: "Preview"},
 	}
 	var first, second, bar float32
-	tt := ui.NewTester(func(c *ui.Context) {
-		first = ChipWidth(c, buttons[0].Text)
-		second = ChipWidth(c, buttons[1].Text)
-		bar, _ = BarSize(c, buttons)
+	tt := ui.NewTester(func() {
+		first = ChipWidth(buttons[0].Text)
+		second = ChipWidth(buttons[1].Text)
+		bar, _ = BarSize(buttons)
 	}, 10, 10)
 	tt.Frame()
 
@@ -135,7 +136,7 @@ func TestAnActiveTextChipWearsTheSelectedWash(t *testing.T) {
 	bar := at(img, barX+int(rect.W)/2, barY+2)
 	fill := at(img, int(info.Bounds.X)+4, int(info.Bounds.Y+info.Bounds.H/2))
 	sel := theme.SidebarSelected(true)
-	want := ui.RGB(bar.r, bar.g, bar.b).Mix(ui.RGB(255, 255, 255), float32(sel.A)/255)
+	want := s.RGB(bar.r, bar.g, bar.b).Mix(s.RGB(255, 255, 255), float32(sel.A)/255)
 	if !nearRGB(fill, rgb{want.R, want.G, want.B}) {
 		t.Fatalf("active chip fill = %+v, want SidebarSelected over the bar %+v", fill, want)
 	}
@@ -162,7 +163,7 @@ func TestATextChipHoversAndPressesLikeAMark(t *testing.T) {
 	tt.Frame()
 	hover := at(tt.Image(), x, y)
 	row := theme.RowSelected(true)
-	wantHover := ui.RGB(bar.r, bar.g, bar.b).Mix(ui.RGB(255, 255, 255), float32(row.A)/255)
+	wantHover := s.RGB(bar.r, bar.g, bar.b).Mix(s.RGB(255, 255, 255), float32(row.A)/255)
 	if !nearRGB(hover, rgb{wantHover.R, wantHover.G, wantHover.B}) {
 		t.Fatalf("hovered chip = %+v, want the row wash %+v", hover, wantHover)
 	}
@@ -171,7 +172,7 @@ func TestATextChipHoversAndPressesLikeAMark(t *testing.T) {
 	tt.Frame()
 	press := at(tt.Image(), x, y)
 	sel := theme.SidebarSelected(true)
-	wantPress := ui.RGB(bar.r, bar.g, bar.b).Mix(ui.RGB(255, 255, 255), float32(sel.A)/255)
+	wantPress := s.RGB(bar.r, bar.g, bar.b).Mix(s.RGB(255, 255, 255), float32(sel.A)/255)
 	if !nearRGB(press, rgb{wantPress.R, wantPress.G, wantPress.B}) {
 		t.Fatalf("pressed chip = %+v, want the selected wash %+v", press, wantPress)
 	}
@@ -192,7 +193,7 @@ func TestADangerTextChipKeepsItsWordReadable(t *testing.T) {
 	danger := ui.LightTheme().Danger
 	img := tt.Image()
 	bar := at(img, barX+int(rect.W)/2, barY+2)
-	ground := ui.RGB(bar.r, bar.g, bar.b)
+	ground := s.RGB(bar.r, bar.g, bar.b)
 	words := theme.SidebarText(true)
 
 	x, y := int(info.Bounds.X)+4, int(info.Bounds.Y+info.Bounds.H/2)
@@ -203,7 +204,7 @@ func TestADangerTextChipKeepsItsWordReadable(t *testing.T) {
 		if !nearRGB(fill, rgb{want.R, want.G, want.B}) {
 			t.Fatalf("%s danger wash = %+v, want %+v", name, fill, want)
 		}
-		if got := contrast(words, ui.RGB(fill.r, fill.g, fill.b)); got < 4.5 {
+		if got := contrast(words, s.RGB(fill.r, fill.g, fill.b)); got < 4.5 {
 			t.Fatalf("%s danger words = %.2f:1, want at least 4.5:1", name, got)
 		}
 	}
@@ -221,7 +222,7 @@ func TestADangerTextChipKeepsItsWordReadable(t *testing.T) {
 }
 
 // contrast is the WCAG relative-luminance ratio of two opaque colours.
-func contrast(a, b ui.Color) float64 {
+func contrast(a, b s.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -229,7 +230,7 @@ func contrast(a, b ui.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-func luminance(c ui.Color) float64 {
+func luminance(c s.Color) float64 {
 	channel := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {

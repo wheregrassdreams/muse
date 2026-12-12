@@ -133,8 +133,8 @@ func homeCanvasFixture(t *testing.T) (*App, *ui.Tester, *[]paneFrame) {
 		"Beta.md":  "---\ntitle: Card Beta\n---\n# Card Beta\n\n" + body,
 	})
 	frames := &[]paneFrame{}
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.View(c)
+	tt := ui.NewTester(func() {
+		a.View()
 		if a.home.visible {
 			*frames = append(*frames, paneFrame{
 				paneX: a.panelState.paneRect.X, paneW: a.panelState.paneRect.W,
@@ -321,8 +321,8 @@ func TestGridTakesItsWidthFromTheHost(t *testing.T) {
 			{Path: "c.md", Title: "Gamma"}, {Path: "d.md", Title: "Delta"},
 		},
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		vaulthome.Render(c, model, nil)
+	tt := ui.NewTester(func() {
+		vaulthome.Render(model, nil)
 	}, 900, 700)
 	tt.Frame()
 	want := float32(600-2*16) / 3 // the 600-wide page's three columns

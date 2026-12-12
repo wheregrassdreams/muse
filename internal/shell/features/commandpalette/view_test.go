@@ -5,6 +5,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -16,8 +17,8 @@ func TestQueryNavigationExecutionAndDismissAreTypedActions(t *testing.T) {
 		{ID: "save", Name: "Save Note", Hint: "⌘S"},
 	}}
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, model, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(model, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
 	tester.Type("draft")
@@ -47,8 +48,8 @@ func TestQueryNavigationExecutionAndDismissAreTypedActions(t *testing.T) {
 
 func TestEmptyCommandListShowsNoMatchAndSubmitDismisses(t *testing.T) {
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		Render(c, ViewModel{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		Render(ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
 	if !tester.HasText(i18n.CommandPaletteNoMatch()) {
@@ -88,9 +89,10 @@ func TestSelectedCommandWearsTheRowToken(t *testing.T) {
 				{ID: "save", Name: "Save Note"},
 			}}
 			var th ui.Theme
-			tester := ui.NewTesterWith(func(c *ui.Context) {
+			tester := ui.NewTesterWith(func() {
+				c := ui.Current()
 				th = *c.Theme()
-				Render(c, model, func(Action) {})
+				Render(model, func(Action) {})
 			}, 800, 600, ui.TesterOptions{Dark: dark})
 			tester.Frame()
 			img := tester.Image()
@@ -127,21 +129,21 @@ func TestSelectedCommandWearsTheRowToken(t *testing.T) {
 }
 
 // pixel reads a rendered pixel as a theme colour.
-func pixel(img *image.RGBA, x, y int) ui.Color {
+func pixel(img *image.RGBA, x, y int) s.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGB(c.R, c.G, c.B)
+	return s.RGB(c.R, c.G, c.B)
 }
 
 // over composites an alpha colour onto an opaque one, as the row's fill does.
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg s.Color) s.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return s.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b s.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance

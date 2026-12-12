@@ -8,6 +8,7 @@ import (
 
 // wheelAt is a wheel event over a strip scrolled to state.
 func wheelAt(dx, dy float32, precise bool) ui.InputEvent {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	return ui.InputEvent{Kind: ui.InputScroll, DX: dx, DY: dy, Precise: precise}
 }
 
@@ -16,6 +17,7 @@ func wheelAt(dx, dy float32, precise bool) ui.InputEvent {
 // clamped to the strip's range. Whether an end is taken or passed on is not
 // here — the callers differ, so the target only says where it would land.
 func TestHorizontalWheelTarget(t *testing.T) {
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	tests := []struct {
 		name  string
 		ev    ui.InputEvent

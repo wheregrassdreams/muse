@@ -133,7 +133,8 @@ type Ports struct {
 
 // RenderActive renders one hover preview using application-provided vault,
 // image, viewport, and navigation capabilities.
-func (h handle) RenderActive(c *ui.Context, ports Ports) {
+func (h handle) RenderActive(ports Ports) {
+	c := ui.Current()
 	if c == nil || h.state == nil {
 		return
 	}
@@ -146,6 +147,7 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 		return
 	}
 	if wait > 0 {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(wait)
 	}
 	if !drawn {
@@ -177,7 +179,7 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 			// its clock would repaint the popover for a frame the reader never
 			// asked to see.
 			bitmap := s.StillImage()
-			linkpreviewRenderImage(c, imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
+			linkpreviewRenderImage(imagePath, bitmap, anchor, viewport, s.OverlayHovered, func(hovered bool) {
 				h.setOverlayHovered(hovered)
 			})
 			return
@@ -202,7 +204,7 @@ func (h handle) RenderActive(c *ui.Context, ports Ports) {
 	previewDoc := markdown.Parse(PreviewSource(note.Source, note.Offset))
 	options.BaseDir = filepath.Join(note.Root, filepath.Dir(note.Path))
 	options.AssetRoot = note.Root
-	linkpreviewRenderMarkdown(c, note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.indicator, &s.geometry, func(action Action) {
+	linkpreviewRenderMarkdown(note, title, previewDoc, options, anchor, viewport, s.OverlayHovered, &s.scroll, &s.indicator, &s.geometry, func(action Action) {
 		switch action.Kind {
 		case HoverChanged:
 			h.setOverlayHovered(action.Hovered)
@@ -228,8 +230,8 @@ func (h handle) setOverlayHoveredAt(hovered bool, now time.Time) {
 	h.state.SetOverlayHovered(hovered, now, LeaveDelay)
 }
 
-func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, anchor, viewport ui.Rect, overlayHovered bool, hover func(bool)) {
-	Render(c, ViewModel{
+func linkpreviewRenderImage(imagePath string, bitmap *ui.Bitmap, anchor, viewport ui.Rect, overlayHovered bool, hover func(bool)) {
+	Render(ViewModel{
 		Kind: Image, Title: filepath.Base(imagePath), Path: imagePath,
 		Anchor: anchor, Viewport: viewport, Width: 280, Height: 220, OverlayHovered: overlayHovered,
 		Bitmap: bitmap,
@@ -240,8 +242,9 @@ func linkpreviewRenderImage(c *ui.Context, imagePath string, bitmap *ui.Bitmap, 
 	})
 }
 
-func linkpreviewRenderMarkdown(c *ui.Context, note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *peek.Geometry, dispatch func(Action)) {
-	Render(c, ViewModel{
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+func linkpreviewRenderMarkdown(note NoteTarget, title string, doc *markdown.Doc, options markdownui.Options, anchor, viewport ui.Rect, overlayHovered bool, scroll *ui.ScrollState, indicator *scrollbar.Indicator, geometry *peek.Geometry, dispatch func(Action)) {
+	Render(ViewModel{
 		Kind: Markdown, Title: title, Path: note.Path,
 		Anchor: anchor, Viewport: viewport, Width: popoverWidth, Height: popoverHeight, OverlayHovered: overlayHovered,
 		Document: doc, MarkdownOptions: options, Scroll: scroll, Indicator: indicator, Geometry: geometry,

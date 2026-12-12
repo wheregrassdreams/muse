@@ -1063,7 +1063,8 @@ func (e *Editor) wikiLinkHoverAt(x, y float32, off int) (string, Range) {
 	return target, link
 }
 
-func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
+func (e *Editor) wikiSuggestionsView(viewport ui.Rect) {
+	c := ui.Current()
 	frame := e.wikiPopup.Frame()
 	if frame.Open() {
 		// The rows were built from the token at the revision the popup last
@@ -1096,6 +1097,7 @@ func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	// the page card, so it may spill onto the canvas or the sidebar. The
 	// anchor is still in the editor's content space; lift it by the page's
 	// origin, and Bounds subtracts the scroll.
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	width, height := c.Size()
 	window := ui.Rect{W: width, H: height}
 	lift := func(r ui.Rect) ui.Rect {
@@ -1104,7 +1106,7 @@ func (e *Editor) wikiSuggestionsView(c *ui.Context, viewport ui.Rect) {
 	anchor = inlineui.Anchor{Token: lift(anchor.Token), Line: lift(anchor.Line)}
 	e.wikiPopup.SetBounds(inlineui.Bounds(window, anchor, e.scroll.Y, frame.RowCount()))
 	frame = e.wikiPopup.Frame()
-	inlineui.Render(c, frame, e.applyWikiSuggestionAction)
+	inlineui.Render(frame, e.applyWikiSuggestionAction)
 }
 
 // wikiSuggestionAnchor is the pair of boxes the picker is placed against, in

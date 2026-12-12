@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/muse-editor/markdown/diagrams"
@@ -994,7 +995,7 @@ func TestTheGutterGripMarksTheBlockUnderThePointer(t *testing.T) {
 	if shapes := gripShapes(h.tt.Image(), box); len(shapes) != 6 {
 		t.Fatalf("the handle made %d shapes, want the six dots: %+v", len(shapes), shapes)
 	}
-	if got := h.tt.Cursor(); got != ui.CursorGrab {
+	if got := h.tt.Cursor(); got != style.CursorGrab {
 		t.Fatalf("the pointer over the handle is %v, want the grab cursor", got)
 	}
 
@@ -1087,7 +1088,7 @@ func TestADraggedGripShowsTheInsertionBar(t *testing.T) {
 
 // isColor reports whether a pixel is the colour, allowing the rounding of a
 // rasterised fill.
-func isColor(c color.RGBA, want ui.Color) bool {
+func isColor(c color.RGBA, want style.Color) bool {
 	return absInt(int(c.R)-int(want.R)) <= 2 && absInt(int(c.G)-int(want.G)) <= 2 && absInt(int(c.B)-int(want.B)) <= 2
 }
 
@@ -1310,7 +1311,7 @@ func darkPixels(img *image.RGBA, box ui.Rect, limit float64) int {
 }
 
 // rgba is a theme colour as a pixel.
-func rgba(c ui.Color) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A} }
+func rgba(c style.Color) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: c.A} }
 
 // colorDistance is how far apart two colours are, channel by channel.
 func colorDistance(a, b color.RGBA) int {
@@ -1319,7 +1320,7 @@ func colorDistance(a, b color.RGBA) int {
 
 // barRows lists the window rows where the column at x is the accent itself:
 // the bar's two DIP of ink, as opposed to its glow.
-func barRows(img *image.RGBA, x, y0, y1 int, accent ui.Color) []int {
+func barRows(img *image.RGBA, x, y0, y1 int, accent style.Color) []int {
 	var rows []int
 	for y := max(y0, 0); y <= y1 && y < img.Bounds().Dy(); y++ {
 		if isColor(img.RGBAAt(x, y), accent) {
@@ -1332,7 +1333,7 @@ func barRows(img *image.RGBA, x, y0, y1 int, accent ui.Color) []int {
 // brightestBarRow is the row of the bar's ink, even when it is on the way
 // between two boundaries and covers no whole pixel: the row closest to the
 // accent between y0 and y1.
-func brightestBarRow(img *image.RGBA, x, y0, y1 int, accent ui.Color) (int, bool) {
+func brightestBarRow(img *image.RGBA, x, y0, y1 int, accent style.Color) (int, bool) {
 	best, bestD := 0, 1<<30
 	for y := max(y0, 0); y <= y1; y++ {
 		if d := colorDistance(img.RGBAAt(x, y), rgba(accent)); d < bestD {
@@ -1574,10 +1575,10 @@ func newSizedDropHarnessWith(t *testing.T, src string, opts Options, winW, winH 
 	t.Helper()
 	h := &dropHarness{t: t}
 	h.e = New(src, editorTestOptions(opts))
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			ui.Box(c).Height(24).FillWidth()
-			h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Box().Style(style.Height(24), style.Width(style.Fill))
+			h.e.View().Style(style.Grow(1))
 		})
 	}, winW, winH)
 	h.tt.Frame()
@@ -1784,12 +1785,12 @@ func TestTheGhostOfATableIsTheGrid(t *testing.T) {
 // the pixels is the fade's.
 func TestACutGhostFadesWhereTheWindowEndsIt(t *testing.T) {
 	e := New("", editorTestOptions(Options{FontSize: 16}))
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			ui.Box(c).FillWidth().Height(240).Draw(func(p *ui.Painter, box ui.Rect) {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(240)).Draw(func(p *ui.Painter, box ui.Rect) {
 				if e.blockDrag.ghost.canvas == nil {
 					cv := ui.NewCanvas(200, 200)
-					cv.Draw(p, func(cp *ui.Painter) { cp.Fill(ui.Rect{W: 200, H: 200}, ui.RGBA(0, 0, 0, 1), 0) })
+					cv.Draw(p, func(cp *ui.Painter) { cp.Fill(ui.Rect{W: 200, H: 200}, style.RGBA(0, 0, 0, 1), 0) })
 					e.blockDrag.ghost = blockGhost{canvas: cv, rasterW: 200, rasterH: 200, w: 200, h: 200, cutH: true}
 				}
 				e.paintBlockGhost(p, ui.Rect{X: 20, Y: 20, W: 200, H: 200})

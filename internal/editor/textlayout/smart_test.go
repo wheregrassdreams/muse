@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,6 +30,7 @@ func TestSmartParagraphRetainsSourceAndNativeGeometry(t *testing.T) {
 				t.Fatalf("source gap: %+v after %d", seg, end)
 			}
 			end = seg.end
+			// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 			natural := ui.ShapeRichTextWith(sliceSpans(spans, seg.start, seg.end, nil), font, ui.TextShape{})
 			w, _ := seg.layout.Size()
 			nw, _ := natural.Size()
@@ -115,6 +117,7 @@ func TestSmartTypographyBoundsBeforeBuildingRunes(t *testing.T) {
 	}
 
 	font, shape := ui.Font{Size: 16}, ui.TextShape{Width: 320}
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	native := ui.ShapeRichTextWith(spans, font, shape)
 	smart := Shape(spans, font, shape, true)
 	if len(smart.segments) != 0 {
@@ -150,7 +153,7 @@ func TestExplicitNewlineGeometryAndSelection(t *testing.T) {
 }
 
 func TestSmartTypographyObjectsAndStyles(t *testing.T) {
-	spans := []ui.Span{{Text: strings.Repeat("Text and ", 15)}, {Text: "\ufffc", ObjectWidth: 44, ObjectHeight: 23}, {Text: strings.Repeat(" linked words ", 15), Color: ui.Hex("#526b82"), Underline: true}}
+	spans := []ui.Span{{Text: strings.Repeat("Text and ", 15)}, {Text: "\ufffc", ObjectWidth: 44, ObjectHeight: 23}, {Text: strings.Repeat(" linked words ", 15), Style: s.Of(s.TextColor(s.Hex("#526b82")), s.Underline(true))}}
 	l := Shape(spans, ui.Font{Size: 16}, ui.TextShape{Width: 300}, true)
 	if len(l.segments) < 2 || len(l.Objects()) != 1 {
 		t.Fatal("inline object lost in smart layout")
@@ -216,6 +219,7 @@ func TestPunctuationAwareCJKSpacingAndSourceGeometry(t *testing.T) {
 	for i, r := range runes {
 		units[i+1] = units[i] + utf16.RuneLen(r)
 	}
+	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	measure := ui.ShapeText(string(runes), font, 0)
 	tokens := paragraphTokens(runes, units, []ui.Span{{Text: string(runes)}}, measure, font.Size)
 	for _, token := range tokens {
@@ -259,8 +263,9 @@ func TestRaggedLineDropsPositiveGlueAndPunctuationSpacesStayNatural(t *testing.T
 	}
 
 	font := ui.Font{Family: "sans-serif", Size: 16}
+	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	measure := ui.ShapeText("（汉）", font, 0)
-	code := []ui.Span{{Text: "（汉）", Font: "monospace"}}
+	code := []ui.Span{{Text: "（汉）", Style: s.Font("monospace")}}
 	codeUnits := []int{0, 1, 2, 3}
 	compressed := make(map[int]float32)
 	addPunctuationCompression(compressed, []rune("（汉）"), codeUnits, code, 0, 3, measure, font.Size)

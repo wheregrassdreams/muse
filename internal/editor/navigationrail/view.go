@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/motion"
@@ -78,7 +79,8 @@ func (s *state) ensureTicks(count int, frame Frame, now time.Time) {
 
 // Draw paints the rail and reports heading jumps through the supplied host
 // action. Preview data is requested only for the currently hovered heading.
-func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
+func (s *state) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
+	ctx := ui.Current()
 	if s == nil || ctx == nil {
 		return
 	}
@@ -113,27 +115,34 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 	// under the page's floating header. Drawing it in the window's overlay
 	// (as it did before) put the whole column above every page surface,
 	// including the header and the card's clip its shadow must respect.
-	zlayers.Build(ctx, zlayers.PageRail, func() {
-		rail := ui.Box(ctx).Absolute().Left(strip.X).Top(strip.Y).Width(strip.W).Height(strip.H).
-			Label(i18n.EditorHeadingNavigation()).Cursor(ui.CursorPointer).OnClick(func() {}).
+	zlayers.Build(zlayers.PageRail, func() {
+		// TODO(mygo 1.0): .Left(strip.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(strip.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(strip.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(strip.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		rail := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(strip.X), mygostyle.Top(strip.Y), mygostyle.Width(strip.W), mygostyle.Height(strip.H), mygostyle.Cursor(mygostyle.CursorPointer)).Label(i18n.EditorHeadingNavigation()).OnClick(func() {}).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				drawTicks(p, r, s.Ys, s.Pitch, s.Ticks)
 			})
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		_, pointerY, over := rail.PointerPosition()
 		hover := -1
 		// A drag crossing the rail is not a hover: the card would light a
 		// heading the hand is not pointing at.
 		// The rail's surface is the teeth's band, not the column behind them.
+		// TODO(mygo 1.0): c.HoverSuppressed is not in 1.0's *ui.Context
 		railHover := over && !ctx.HoverSuppressed() && InTrigger(s.Ys, pointerY)
 		if railHover {
 			hover = TriggerIndex(s.Ys, pointerY)
 		}
 		if hover != s.Hover {
 			s.Hover = hover
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			ctx.Invalidate()
 		}
 		// While the panel is open it owns every press in its own box; the rail
 		// forwarding below is for the moment before it appears.
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if !s.Panel.On && s.Hover >= 0 && s.Hover < len(frame.Items) && rail.Clicked() && jump != nil {
 			jump(frame.Revision, frame.Items[s.Hover].Offset)
 		}
@@ -142,15 +151,16 @@ func (s *state) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, 
 		// card is retired (see DrawPreview), so nothing is painted here until
 		// the surface itself is drawn below.
 		if s.Panel.draws(now) {
-			s.drawPanel(ctx, bounds, frame, panel, jump, now)
+			s.drawPanel(bounds, frame, panel, jump, now)
 		}
 	})
 	// Ask for the earliest frame anyone is waiting on: a display frame while
 	// the panel's springs or the ticks move, or the panel's dwell or grace
 	// deadline.
 	wait, moving := s.panelWait(now)
-	motion.Frame(ctx, moving)
+	motion.Frame(moving)
 	if wait > 0 {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		ctx.After(wait)
 	}
 }
@@ -194,9 +204,9 @@ func (h *Handle) Reset() {
 	}
 }
 
-func (h *Handle) Draw(ctx *ui.Context, bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
+func (h *Handle) Draw(bounds ui.Rect, frame Frame, panel Panel, preview func(int) Preview, jump func(uint64, int)) {
 	if h != nil && h.state != nil {
-		h.state.Draw(ctx, bounds, frame, panel, preview, jump)
+		h.state.Draw(bounds, frame, panel, preview, jump)
 	}
 }
 
@@ -218,7 +228,7 @@ func (h *Handle) Snapshot() RailSnapshot {
 // resolved ink it will spring toward.
 type tickStyle struct {
 	Length, Height float32
-	Ink            ui.Color
+	Ink            mygostyle.Color
 }
 
 // tickStyleFor maps the host's three colours through the package's ink tokens.
@@ -246,11 +256,14 @@ func tickStyleFor(active, hovered bool, frame Frame) tickStyle {
 
 // inkFor applies one ink token to one host colour. The host's alpha is kept
 // as the ceiling: tokens are fractions of the ink the host already made.
-func inkFor(value color.RGBA, token float32) ui.Color {
+func inkFor(value color.RGBA, token float32) mygostyle.Color {
 	return toUI(value).Alpha(token)
 }
 
-func toUI(value color.RGBA) ui.Color { return ui.Color{R: value.R, G: value.G, B: value.B, A: value.A} }
+func toUI(value color.RGBA) mygostyle.Color {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return mygostyle.Color{R: value.R, G: value.G, B: value.B, A: value.A}
+}
 
 // tickRect places one tooth. It is right-aligned and centred on its row, so a
 // longer hovered or shorter active mark always grows toward the page, never
@@ -333,7 +346,7 @@ type inkMotion struct {
 	r, g, b, a motion.Spring
 }
 
-func newInkMotion(c ui.Color, now time.Time) inkMotion {
+func newInkMotion(c mygostyle.Color, now time.Time) inkMotion {
 	return inkMotion{
 		r: motion.Spring{Value: float32(c.R), Target: float32(c.R), At: now},
 		g: motion.Spring{Value: float32(c.G), Target: float32(c.G), At: now},
@@ -342,14 +355,14 @@ func newInkMotion(c ui.Color, now time.Time) inkMotion {
 	}
 }
 
-func (m *inkMotion) snap(c ui.Color, now time.Time) {
+func (m *inkMotion) snap(c mygostyle.Color, now time.Time) {
 	m.r.Value, m.r.Velocity, m.r.At, m.r.Target = float32(c.R), 0, now, float32(c.R)
 	m.g.Value, m.g.Velocity, m.g.At, m.g.Target = float32(c.G), 0, now, float32(c.G)
 	m.b.Value, m.b.Velocity, m.b.At, m.b.Target = float32(c.B), 0, now, float32(c.B)
 	m.a.Value, m.a.Velocity, m.a.At, m.a.Target = float32(c.A), 0, now, float32(c.A)
 }
 
-func (m *inkMotion) advance(c ui.Color, now time.Time) {
+func (m *inkMotion) advance(c mygostyle.Color, now time.Time) {
 	m.r.Target, m.g.Target, m.b.Target, m.a.Target = float32(c.R), float32(c.G), float32(c.B), float32(c.A)
 	m.r.Advance(now)
 	m.g.Advance(now)
@@ -361,8 +374,9 @@ func (m *inkMotion) landed() bool {
 	return m.r.Landed() && m.g.Landed() && m.b.Landed() && m.a.Landed()
 }
 
-func (m *inkMotion) color() ui.Color {
-	return ui.Color{
+func (m *inkMotion) color() mygostyle.Color {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return mygostyle.Color{
 		R: channel(m.r.Value),
 		G: channel(m.g.Value),
 		B: channel(m.b.Value),
@@ -485,7 +499,8 @@ func PreviewCardRect(bounds, strip ui.Rect, center float32) ui.Rect {
 //
 // Its right edge sat on the rail column's right edge (the panel's anchor too),
 // so this is the one place to read what the card used to be.
-func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
+func DrawPreview(bounds, strip ui.Rect, center float32, index int, preview func(int) Preview, opacity float32) {
+	ctx := ui.Current()
 	if preview == nil {
 		return
 	}
@@ -495,27 +510,27 @@ func DrawPreview(ctx *ui.Context, bounds, strip ui.Rect, center float32, index i
 	}
 	theme := ctx.Theme()
 	cardRect := PreviewCardRect(bounds, strip, center)
-	shade := ui.RGBA(0, 0, 0, 0.12)
+	shade := mygostyle.RGBA(0, 0, 0, 0.12)
 	if theme.Dark {
-		shade = ui.RGBA(0, 0, 0, 0.4)
+		shade = mygostyle.RGBA(0, 0, 0, 0.4)
 	}
 	// The card is the page's own surface lifted a step, not a panel: the same
 	// hairline-and-lift the rest of the app uses, so it reads as belonging to
 	// the rail rather than as a dialog that happens to be near it.
-	card := ui.Box(ctx).Absolute().Left(cardRect.X).Top(cardRect.Y).Width(cardRect.W).Radius(CardRadius).
-		Opacity(opacity).
-		Padding(10, 14).Background(appearance.Paper(theme.Dark)).
-		Border(1, appearance.PaperBorder(theme.Dark)).
-		Shadow(0, 8, 24, -2, shade).
+	// TODO(mygo 1.0): .Left(cardRect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(cardRect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Width(cardRect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	card := ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(cardRect.X), mygostyle.Top(cardRect.Y), mygostyle.Width(cardRect.W), mygostyle.Radius(CardRadius), mygostyle.Opacity(opacity), mygostyle.Padding(10, 14), mygostyle.Background(appearance.Paper(theme.Dark)), mygostyle.BorderWidth(1), mygostyle.BorderColor(appearance.PaperBorder(theme.Dark)), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: -2, Color: shade})).
 		// The card covers the teeth, but the pointer must still reach them:
 		// it is a read-out of the rail, not a surface that takes the hand.
 		HitTest(func(x, y float32, r ui.Rect) bool { return false })
 	card.Children(func() {
-		ui.Column(ctx).GapY(2).Children(func() {
-			ui.Text(ctx, i18n.EditorHeadingLevelLabel(item.Level, item.Title)).FontSize(CardTitleSize).FontWeight(600).
-				TextColor(theme.Text).SingleLine().Ellipsis("…")
+		ui.Column().Style(mygostyle.GapY(2)).Children(func() {
+			ui.Text(i18n.EditorHeadingLevelLabel(item.Level, item.Title)).Style(mygostyle.FontSize(CardTitleSize), mygostyle.FontWeight(600), mygostyle.TextColor(mygostyle.Palette.
+				Text), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if item.Excerpt != "" {
-				ui.Text(ctx, item.Excerpt).FontSize(CardExcerptSize).TextColor(theme.TextMuted).MaxLines(2)
+				ui.Text(item.Excerpt).Style(mygostyle.FontSize(CardExcerptSize), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.MaxLines(2))
 			}
 		})
 	})

@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/config"
 	"github.com/wheregrassdreams/tarn/document"
@@ -29,7 +30,7 @@ func TestAccentSettingsPersistAndFollowTheme(t *testing.T) {
 	}
 	a.openSettings()
 	var theme ui.Theme
-	tt := ui.NewTester(func(c *ui.Context) { a.View(c); theme = *c.Theme() }, 1200, 800)
+	tt := ui.NewTester(func() { c := ui.Current(); a.View(); theme = *c.Theme() }, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("重点色") {
 		t.Fatal("missing accent palette")
@@ -121,7 +122,7 @@ func TestHostRendersSnapshotAndRoutesViewActionsThroughPorts(t *testing.T) {
 		Dispatch: func(action Action) { received = append(received, action) },
 	})
 	host.OpenAt(AppearancePage)
-	tester := ui.NewTester(func(c *ui.Context) { host.RenderDialog(c) }, 820, 620)
+	tester := ui.NewTester(func() { host.RenderDialog() }, 820, 620)
 	tester.Frame()
 	if !tester.HasText(i18n.SettingsAppearance()) {
 		t.Fatal("host did not render the feature-owned settings dialog")
@@ -417,8 +418,8 @@ func TestSettingsBarOnlyWhileScrolling(t *testing.T) {
 	const w, h = 900, 520
 	controller := newController()
 	controller.OpenAt(EditorPage)
-	tt := ui.NewTester(func(c *ui.Context) {
-		render(c, controller, ViewModel{}, nil)
+	tt := ui.NewTester(func() {
+		render(controller, ViewModel{}, nil)
 	}, w, h)
 
 	// The page's reading column keeps 16 DIP on the right; the bar's 12 DIP
@@ -467,8 +468,8 @@ func TestZeroControllerCanOpenAndApplyActions(t *testing.T) {
 func TestThemeChoiceEmitsTypedTheme(t *testing.T) {
 	var actions []Action
 	state := newController()
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
 	if err := tester.Click(i18n.ThemeDark()); err != nil {
@@ -482,8 +483,8 @@ func TestThemeChoiceEmitsTypedTheme(t *testing.T) {
 func TestWindowBackdropControlsEmitTypedActions(t *testing.T) {
 	var actions []Action
 	state := newController()
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, state, ViewModel{Appearance: Appearance{WindowBlur: true, WindowOpacity: 0.7}}, func(action Action) {
+	tester := ui.NewTester(func() {
+		render(state, ViewModel{Appearance: Appearance{WindowBlur: true, WindowOpacity: 0.7}}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 820, 620)
@@ -502,8 +503,8 @@ func TestWindowBackdropControlsEmitTypedActions(t *testing.T) {
 func TestPageNavigationEmitsTypedPage(t *testing.T) {
 	var actions []Action
 	state := newController()
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
 	if err := tester.Click(i18n.SettingsEditor()); err != nil {
@@ -518,8 +519,8 @@ func TestAssistantSaveAndCapabilityActions(t *testing.T) {
 	var actions []Action
 	state := newController()
 	state.SetPage(AssistantPage)
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, state, ViewModel{}, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		render(state, ViewModel{}, func(action Action) { actions = append(actions, action) })
 	}, 820, 620)
 	tester.Frame()
 	if err := tester.Click(i18n.AiSaveModelSettings()); err != nil {
@@ -533,8 +534,8 @@ func TestAssistantSaveAndCapabilityActions(t *testing.T) {
 func TestLayoutTogglesEmitTypedActions(t *testing.T) {
 	var actions []Action
 	state := newController()
-	tester := ui.NewTester(func(c *ui.Context) {
-		render(c, state, ViewModel{Appearance: Appearance{TabsInside: true}}, func(action Action) {
+	tester := ui.NewTester(func() {
+		render(state, ViewModel{Appearance: Appearance{TabsInside: true}}, func(action Action) {
 			actions = append(actions, action)
 		})
 	}, 820, 760)
@@ -560,12 +561,13 @@ func TestWheelOverTheSettingsDialogStaysInTheDialog(t *testing.T) {
 	const w, h = 900, 520
 	controller := newController()
 	controller.OpenAt(EditorPage)
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	var page ui.ScrollState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Scroll(c).Fill().TrackScroll(&page).Children(func() {
-			ui.Box(c).FillWidth().Height(2400).Shrink(0)
+	tt := ui.NewTester(func() {
+		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(&page).Children(func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(2400), style.NoShrink(true))
 		})
-		controller.renderDialog(c, ViewModel{}, nil)
+		controller.renderDialog(ViewModel{}, nil)
 	}, w, h)
 	for i := 0; i < 3; i++ {
 		tt.Frame()

@@ -28,13 +28,14 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/chrome"
 )
 
 // inspectorPaper is the bench card's own colour, far from the window's, so a
 // frame that painted no card is countable rather than a matter of opinion.
-var inspectorPaper = ui.RGB(212, 74, 196)
+var inspectorPaper = s.RGB(212, 74, 196)
 
 // benchFrame is one sampled frame of the sheet's motion.
 type benchFrame struct {
@@ -73,17 +74,17 @@ func newInspectorMotionBench(t *testing.T, open *bool, width, height int, tabsOu
 		Frame: func() Frame {
 			return Frame{
 				PanelOpen: true, PanelWidth: 248, TabsOutside: tabsOutside,
-				Background: ui.RGB(0, 0, 0), InspectorWidth: 340,
+				Background: s.RGB(0, 0, 0), InspectorWidth: 340,
 			}
 		},
 		InspectorOpen: func() bool { return *b.open },
-		RenderCanvas: func(c *ui.Context, _ ui.Rect, _ PageSurface) {
+		RenderCanvas: func(_ ui.Rect, _ PageSurface) {
 			// The editor card's own trailing edge, as the canvas sees it.
-			ui.Box(c).Label("bench-canvas-edge").Absolute().Right(0).Top(0).Width(1).Height(1)
+			ui.Box().Label("bench-canvas-edge").Style(s.Position(s.Absolute), s.Right(0), s.Top(0), s.Width(1), s.Height(1))
 		},
-		RenderInspector: func(c *ui.Context) {
-			ui.Box(c).Key("bench-inspector-card").Label("bench-inspector-card").
-				Width(340).FillHeight().Background(inspectorPaper)
+		RenderInspector: func() {
+			ui.Box().Key("bench-inspector-card").Label("bench-inspector-card").
+				Style(s.Width(340), s.Height(s.Fill), s.Background(inspectorPaper))
 		},
 	})
 	b.tester = ui.NewTester(b.layout.Render, width, height)

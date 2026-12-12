@@ -1,6 +1,7 @@
 package render
 
 import (
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"html"
 	"strconv"
@@ -21,7 +22,7 @@ func clamp01(v float32) float32 { return max(0, min(v, 1)) }
 // concrete MyGo text span used by a visible frame. Theme resolution remains
 // with the host; style precedence and typography rules live here.
 func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
-	span := ui.Span{Color: base.Text}
+	span := ui.Span{Style: mygostyle.TextColor(base.Text)}
 	// A heading's weight comes from the heading scale; body text follows the
 	// lab's document weight, with emphasis never falling below its bold step.
 	if !st.Heading && base.BodyWeight > 0 {
@@ -88,7 +89,7 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 		span.Font = base.Mono
 		span.Size = size * .875
 		if st.CodeJoined {
-			span.Background = ui.Color{}
+			span.Background = mygostyle.Color{}
 		} else {
 			span.Background = base.InlineCodeBackground
 			span.Radius = max(3, size/5)
@@ -128,7 +129,7 @@ func ResolveInlineStyle(base Style, st InlineStyle, size float32) ui.Span {
 	if st.Marker {
 		if !st.CodeJoined {
 			span.Font = base.Font
-			span.Background = ui.Color{}
+			span.Background = mygostyle.Color{}
 			span.Radius = 0
 			span.PaddingX, span.PaddingY = 0, 0
 		}
@@ -147,7 +148,7 @@ type InlineStyle struct {
 	// LinkGlow is how far a link has risen from its resting ink to its hover
 	// ink, 0 to 1. It is the editor's 150 ms transition, not a hover flag.
 	LinkGlow          float32
-	Color, Background ui.Color
+	Color, Background mygostyle.Color
 }
 
 // ImageSize is the DIP size and zoom requested by an HTML image tag.
@@ -273,32 +274,32 @@ func HTMLTagStyle(name, tag string, style InlineStyle) InlineStyle {
 }
 
 // CSSColor parses supported CSS hexadecimal, RGB and named color values.
-func CSSColor(value string) (ui.Color, bool) {
+func CSSColor(value string) (mygostyle.Color, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
-		return ui.Color{}, false
+		return mygostyle.Color{}, false
 	}
 	if h, ok := strings.CutPrefix(value, "#"); ok {
 		switch len(h) {
 		case 3, 4, 6, 8:
 		default:
-			return ui.Color{}, false
+			return mygostyle.Color{}, false
 		}
 		for _, c := range h {
 			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-				return ui.Color{}, false
+				return mygostyle.Color{}, false
 			}
 		}
-		return ui.Hex(h), true
+		return mygostyle.Hex(h), true
 	}
 	if strings.HasPrefix(value, "rgb") {
 		open, end := strings.IndexByte(value, '('), strings.LastIndexByte(value, ')')
 		if open < 0 || end < open {
-			return ui.Color{}, false
+			return mygostyle.Color{}, false
 		}
 		parts := strings.FieldsFunc(value[open+1:end], func(r rune) bool { return r == ',' || r == ' ' || r == '/' })
 		if len(parts) < 3 {
-			return ui.Color{}, false
+			return mygostyle.Color{}, false
 		}
 		var channels [4]float64
 		channels[3] = 1
@@ -306,7 +307,7 @@ func CSSColor(value string) (ui.Color, bool) {
 			part := parts[i]
 			f, err := strconv.ParseFloat(strings.TrimSuffix(part, "%"), 64)
 			if err != nil {
-				return ui.Color{}, false
+				return mygostyle.Color{}, false
 			}
 			switch {
 			case strings.HasSuffix(part, "%") && i < 3:
@@ -317,12 +318,12 @@ func CSSColor(value string) (ui.Color, bool) {
 			channels[i] = f
 		}
 		channel := func(f float64) uint8 { return uint8(min(max(f, 0), 255)) }
-		return ui.RGBA(channel(channels[0]), channel(channels[1]), channel(channels[2]), float32(min(max(channels[3], 0), 1))), true
+		return mygostyle.RGBA(channel(channels[0]), channel(channels[1]), channel(channels[2]), float32(min(max(channels[3], 0), 1))), true
 	}
 	if hex, ok := namedColors[value]; ok {
-		return ui.Hex(hex), true
+		return mygostyle.Hex(hex), true
 	}
-	return ui.Color{}, false
+	return mygostyle.Color{}, false
 }
 
 // HTMLImageTag reads an <img> source, alt text, and requested sizing.

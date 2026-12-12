@@ -7,6 +7,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
 )
@@ -14,8 +15,8 @@ import (
 // render draws one token on white at scale 1, as a page shows it.
 func render(t *testing.T, width, height int, draw func(p *ui.Painter)) *image.RGBA {
 	t.Helper()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(255, 255, 255)).Draw(func(p *ui.Painter, _ ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255))).Draw(func(p *ui.Painter, _ ui.Rect) {
 			draw(p)
 		})
 	}, width, height)
@@ -160,7 +161,7 @@ func TestBarIsTwoDIPThickAlongTheLongAxis(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			img := render(t, 80, 80, func(p *ui.Painter) {
-				Bar(p, tc.box, ui.RGB(37, 99, 235))
+				Bar(p, tc.box, s.RGB(37, 99, 235))
 			})
 			cs := clusters(img)
 			if len(cs) != 1 {
@@ -191,7 +192,7 @@ func TestBarIsTwoDIPThickAlongTheLongAxis(t *testing.T) {
 func TestInkMatchesTheTableControlInk(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		want := theme.MarkdownColors(dark).TableControlInk
-		wantColor := ui.RGBA(want.R, want.G, want.B, float32(want.A)/255)
+		wantColor := s.RGBA(want.R, want.G, want.B, float32(want.A)/255)
 		if got := Ink(nil, dark); got != wantColor {
 			t.Fatalf("Ink(nil, %v) = %+v, want %+v", dark, got, wantColor)
 		}

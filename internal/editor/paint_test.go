@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"sync"
 	"testing"
@@ -30,8 +31,8 @@ func TestAppEditWaitsForPaint(t *testing.T) {
 	resumePaint := make(chan struct{})
 	var enteredOnce sync.Once
 	forceWidthChange := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View().Style(s.Grow(1)) })
 		// Let the draw callback observe a changed width after View has laid
 		// out the old document, giving the test a deterministic paint pause.
 		if forceWidthChange {

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	uieditor "github.com/egoist/mygo/ui/editor"
@@ -146,7 +147,7 @@ type Options struct {
 	// Header is an optional document header that scrolls with the body.
 	// HeaderHeight is its height until it has drawn once: after that the
 	// page uses the height the header actually takes, which may be zero.
-	Header       func(*ui.Context)
+	Header       func()
 	HeaderHeight float32
 	// PageRadius is the page card's corner radius: the editor clips every
 	// block-owned layer to the page viewport, rounded by it, so no handle or
@@ -158,7 +159,7 @@ type Options struct {
 	// last frame measured it and the page's scrolling, and paints in the
 	// window's overlay layer at the page-edge rung of zlayers, so it stays
 	// above every block's chrome.
-	Edge func(c *ui.Context, page ui.Rect, scrollY float32)
+	Edge func(page ui.Rect, scrollY float32)
 	// BaseDir resolves the relative paths of images.
 	BaseDir   string
 	AssetRoot string
@@ -307,6 +308,9 @@ type dragState struct {
 // The selection's range stays in Session; this value only records provenance.
 type objectSelection struct{ lineStart int }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
 type Editor struct {
 	// Session is the single owner of source, revision, selection and undo state.
 	// Presentation caches below derive from its source revision.
@@ -576,7 +580,7 @@ type Editor struct {
 	// (see block_drag.go).
 	blockDrag blockDragState
 	// cursor is the pointer's shape where it rests.
-	cursor ui.Cursor
+	cursor style.CursorShape
 
 	// phantomStays keeps the phantom an edit made through its commit.
 	phantomStays bool
@@ -755,7 +759,7 @@ func NewFromSession(session *editormodel.Session, opts Options) *Editor {
 	if session == nil {
 		session = editormodel.NewSession("")
 	}
-	e := &Editor{Session: session, opts: opts, uiScopeID: nextEditorScopeID.Add(1), views: map[viewKey]*leafView{}, current: -1, cursor: ui.CursorText, keymapName: "default",
+	e := &Editor{Session: session, opts: opts, uiScopeID: nextEditorScopeID.Add(1), views: map[viewKey]*leafView{}, current: -1, cursor: style.CursorText, keymapName: "default",
 		hoverBlock: -1, foldHover: -1, rail: navigationrail.NewHandle()}
 	e.paintMu.owner = e
 	e.imeClient = ime.NewClient(e, e)
@@ -1809,11 +1813,11 @@ type diagramPainterCacheEntry struct {
 
 // Render makes the production editor a generic pane content surface. The
 // Editor remains the sole owner of its virtualized render and input state.
-func (e *Editor) Render(ctx *ui.Context) {
+func (e *Editor) Render() {
 	if e == nil || e.closed {
 		return
 	}
-	e.View(ctx)
+	e.View()
 	viewport := e.ViewportBounds()
 	bounds := ui.Rect{X: viewport.X, Y: viewport.Y, W: viewport.W, H: viewport.H}
 	frame := e.HeadingRailSnapshot(navigationrail.ViewportSize{Width: bounds.W, Height: bounds.H})
@@ -1831,13 +1835,13 @@ func (e *Editor) Render(ctx *ui.Context) {
 	// the card. The rail draws nothing outside the window layer's frame (a
 	// component's own test), where OpenPage finds no root and Build falls
 	// back to the single ui.Overlay it replaced.
-	zlayers.OpenPage(ctx, bounds, e.opts.PageRadius)
-	e.rail.Draw(ctx, bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
+	zlayers.OpenPage(bounds, e.opts.PageRadius)
+	e.rail.Draw(bounds, frame, panel, e.HeadingRailPreview, func(revision uint64, offset int) {
 		e.JumpToHeading(revision, offset)
 	})
 	zlayers.ClosePage()
 	if frame, ok := e.InlineMathPreview(); ok {
-		media.DrawInlineMathPreview(ctx, frame)
+		media.DrawInlineMathPreview(frame)
 	}
 }
 

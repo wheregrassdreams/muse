@@ -2,6 +2,7 @@ package shell
 
 import (
 	"errors"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	agentui "github.com/wheregrassdreams/tarn/internal/shell/features/agent"
@@ -174,8 +175,9 @@ func TestShots(t *testing.T) {
 	})
 
 	var shotTheme ui.Theme
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		a.View(c)
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		a.View()
 		shotTheme = *c.Theme()
 	}, shotWidth, shotHeight, ui.TesterOptions{
 		Preferences: ui.Preferences{ReduceMotion: true},
@@ -625,6 +627,7 @@ func TestScrollDisciplineShots(t *testing.T) {
 
 func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	t.Helper()
+	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 	fit := sidebar.ViewModel{
 		AppName: "Muse", VaultName: "Atlas", Width: 280,
 		Labels: sidebar.DefaultLabels(),
@@ -644,10 +647,10 @@ func shotSidebarDiscipline(t *testing.T, dir, appearanceName string, dark bool) 
 
 	mount := func(model sidebar.ViewModel) *ui.Tester {
 		t.Helper()
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Box(c).Fill().Children(func() {
-				ui.Column(c).Width(280).FillHeight().Children(func() {
-					sidebar.Render(c, model, nil)
+		tt := ui.NewTesterWith(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(280), s.Height(s.Fill)).Children(func() {
+					sidebar.Render(model, nil)
 				})
 			})
 		}, 560, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
@@ -704,10 +707,10 @@ func shotAgentDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	}
 	handle := agentui.NewHandle()
 	view := agentui.View{Messages: messages}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Children(func() {
-			ui.Column(c).Width(400).FillHeight().Children(func() {
-				agentui.Render(c, handle, view, nil)
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(400), s.Height(s.Fill)).Children(func() {
+				agentui.Render(handle, view, nil)
 			})
 		})
 	}, 440, 620, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
@@ -735,8 +738,8 @@ func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 		})
 	}
 	view := searchui.View{Availability: searchui.Ready, Results: results}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		host.Render(c, view, nil)
+	tt := ui.NewTesterWith(func() {
+		host.Render(view, nil)
 	}, 1000, 760, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(2)
 	tt.Advance(40 * time.Millisecond)
@@ -748,6 +751,7 @@ func shotSearchDiscipline(t *testing.T, dir, appearanceName string, dark bool) {
 	writeScrollShot(t, filepath.Join(dir, "search-"+appearanceName+"-mid-scroll.png"), tt.Image())
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // disciplineSidebarModel is a vault-shaped sidebar: two collections with
 // counts, three types, and a tree long enough to scroll.
 func disciplineSidebarModel(scroll *ui.ScrollState, indicator *scrollbar.Indicator) sidebar.ViewModel {

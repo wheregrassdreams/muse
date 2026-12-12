@@ -12,8 +12,8 @@ import (
 // test can tell whether the workspace host projected a pane surface.
 type testContent struct{ rendered int }
 
-func (c *testContent) Render(*ui.Context) { c.rendered++ }
-func (*testContent) Close()               {}
+func (c *testContent) Render() { c.rendered++ }
+func (*testContent) Close()    {}
 
 func TestHostRestoreOpensActiveTabPanesAndRestoresFocus(t *testing.T) {
 	manager := hosting.NewManager(nil)
@@ -147,8 +147,8 @@ func TestHostRenderForwardsFocusActionsAndPaneContent(t *testing.T) {
 		Layout: domain.Leaf(domain.Pane{ID: "editor", Document: domain.Document{Path: "/note.md"}}),
 	}}}
 	var actions []Action
-	tester := ui.NewTester(func(c *ui.Context) {
-		host.Render(c, state, func(action Action) { actions = append(actions, action) })
+	tester := ui.NewTester(func() {
+		host.Render(state, func(action Action) { actions = append(actions, action) })
 	}, 800, 600)
 	tester.Frame()
 	if content.rendered == 0 {
@@ -169,8 +169,8 @@ func TestHostRenderShowsDefaultPaneBeforeWorkspaceHasDurableTab(t *testing.T) {
 	}
 	host := NewController(Ports{Windows: manager})
 	host.RegisterPane(domain.DefaultPaneID, handle)
-	tester := ui.NewTester(func(c *ui.Context) {
-		host.Render(c, domain.State{Version: 1}, nil)
+	tester := ui.NewTester(func() {
+		host.Render(domain.State{Version: 1}, nil)
 	}, 800, 600)
 	tester.Frame()
 	if content.rendered == 0 {

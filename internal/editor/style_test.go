@@ -1,6 +1,7 @@
 package editor
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	markdownui "github.com/wheregrassdreams/tarn/internal/ui/markdown"
@@ -71,14 +72,14 @@ func TestMarkdownLinkCodeAndMarkColorsFollowAccent(t *testing.T) {
 		t.Fatalf("page title should be heavier than small headings: %d/%d", headingWeight(1), headingWeight(6))
 	}
 	for _, dark := range []bool{false, true} {
-		var links, inks, codeBGs, marks = map[ui.Color]bool{}, map[ui.Color]bool{}, map[ui.Color]bool{}, map[ui.Color]bool{}
-		for _, accent := range []ui.Color{ui.Hex("#c99a18"), ui.Hex("#3979d1")} {
+		var links, inks, codeBGs, marks = map[s.Color]bool{}, map[s.Color]bool{}, map[s.Color]bool{}, map[s.Color]bool{}
+		for _, accent := range []s.Color{s.Hex("#c99a18"), s.Hex("#3979d1")} {
 			palette := appearance.From(accent, dark)
 			codeBG, codeInk := markdownui.InlineCodeColorsFor(accent, dark)
 			lk := look{
 				dark: dark, accent: accent, text: markdownui.BodyTextColor(dark),
 				link: palette.Link, linkHover: palette.LinkHover,
-				muted: ui.Hex("#777777"), codeBg: codeBG, codeText: codeInk,
+				muted: s.Hex("#777777"), codeBg: codeBG, codeText: codeInk,
 				markBg: palette.Soft.Alpha(2.1), mono: "monospace",
 			}
 			if regular := lk.span(istyle{}, 16); regular.Weight != 0 || regular.Color != markdownui.BodyTextColor(dark) {
@@ -163,8 +164,9 @@ func TestMarkdownStyleFixture(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(markdownStyleFixture, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() { h.e.View(c).Grow(1) })
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() { h.e.View().Style(s.Grow(1)) })
 			}, 840, 1200)
 			h.frame()
 			h.caretAt(len(markdownStyleFixture))
@@ -181,7 +183,7 @@ func TestMarkdownStyleFixture(t *testing.T) {
 			}
 			// Contrast is checked against readability, not exact palette values.
 			quote := h.e.lk.span(istyle{muted: true}, 16).Color
-			if contrastOn(quote, ui.Transparent, theme.Background) < 4.5 {
+			if contrastOn(quote, s.Transparent, theme.Background) < 4.5 {
 				t.Fatal("quote body has insufficient contrast")
 			}
 			if contrastOn(h.e.lk.codeText, h.e.lk.codeBg, theme.Background) < 4.5 {
@@ -196,9 +198,10 @@ func TestMarkdownStyleFixture(t *testing.T) {
 			h.shot("markdown-editor-source-" + name)
 
 			doc := markdown.Parse(markdownStyleFixture)
-			h.tt = ui.NewTester(func(c *ui.Context) {
-				ui.Themed(c, theme).Fill().Background(theme.Background).Children(func() {
-					markdownui.View(c, doc, markdownui.Options{BodyFontSize: 16})
+			h.tt = ui.NewTester(func() {
+				// TODO(mygo 1.0): .Background(theme.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+					markdownui.View(doc, markdownui.Options{BodyFontSize: 16})
 				})
 			}, 840, 1200)
 			h.frame()
@@ -214,11 +217,11 @@ func TestMarkdownStyleFixture(t *testing.T) {
 
 // contrastOn composites translucent document styles before computing WCAG
 // relative luminance; it works with either a light or a dark page.
-func contrastOn(ink, panel, page ui.Color) float64 {
-	composite := func(top, bottom ui.Color) ui.Color {
-		return bottom.Mix(ui.RGB(top.R, top.G, top.B), float32(top.A)/255)
+func contrastOn(ink, panel, page s.Color) float64 {
+	composite := func(top, bottom s.Color) s.Color {
+		return bottom.Mix(s.RGB(top.R, top.G, top.B), float32(top.A)/255)
 	}
-	luminance := func(c ui.Color) float64 {
+	luminance := func(c s.Color) float64 {
 		linear := func(v uint8) float64 {
 			x := float64(v) / 255
 			if x <= 0.04045 {
@@ -333,7 +336,9 @@ func TestCalloutThemeShots(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			h := &harness{t: t, e: New(src, Options{FontSize: 16})}
-			h.tt = ui.NewTester(func(c *ui.Context) { ui.Themed(c, theme).Fill().Children(func() { h.e.View(c).Grow(1) }) }, 1000, 900)
+			h.tt = ui.NewTester(func() {
+				ui.Themed(theme).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { h.e.View().Style(s.Grow(1)) })
+			}, 1000, 900)
 			h.frame()
 			h.caretAt(len(src) - 2)
 			h.frame()

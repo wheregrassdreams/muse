@@ -672,6 +672,7 @@ func (a *App) initializeWorkspace(repository workspace.Repository) {
 			// A workspace switch drops the previous document, so the new vault
 			// opens on its collection landing instead of a blank editor.
 			a.home.visible = true
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
 			a.panelState.panel, a.panelState.panelOpen = shellui.SurfaceFiles, true
 		},
@@ -902,7 +903,7 @@ func (a *App) editorOptionsFor(path, source string) editorui.Options {
 	// not only the notes opened after it.
 	options.Edge = a.editorEdge
 	if markdown && a.features.properties != nil {
-		options.Header = func(c *ui.Context) { a.features.properties.RenderSummary(c) }
+		options.Header = func() { a.features.properties.RenderSummary() }
 		// The editor reserves the metadata row's height before the row has
 		// drawn once, so it is only claimed when there is a row to claim it:
 		// an empty row that gives its height back lifts the page a frame late.
@@ -1387,12 +1388,13 @@ const editorTopTrim float32 = 4
 // configureEditorTopInset reserves the strip the document header floats over.
 // The header is an overlay in both layouts, so the note starts below the
 // window's title bar instead of scrolling under it.
-func (a *App) configureEditorTopInset(c *ui.Context) {
+func (a *App) configureEditorTopInset() {
+	c := ui.Current()
 	commands := a.noteEditor()
 	if commands == nil || commands.PresentationCommands() == nil || c == nil {
 		return
 	}
-	inset := a.pageTopInset(c)
+	inset := a.pageTopInset()
 	settings := commands.PresentationCommands().Settings()
 	if settings.TopInset == inset {
 		return
@@ -1406,7 +1408,8 @@ func (a *App) configureEditorTopInset(c *ui.Context) {
 // first line can sit a step under a header that floats over a transparent bar.
 // The note editor and the image page both read it here, so their first lines
 // stand on one line.
-func (a *App) pageTopInset(c *ui.Context) float32 {
+func (a *App) pageTopInset() float32 {
+	c := ui.Current()
 	inset := float32(editorHeaderH)
 	if c != nil {
 		if height := c.TitleBar().Height; height > inset {
@@ -1513,7 +1516,10 @@ func (a *App) attachWindow(w *mygo.Window) {
 
 // windowInvalidate asks a live window for a frame; a test replaces it to see
 // that a state change schedules one.
-var windowInvalidate = func(w *mygo.Window) { w.Invalidate() }
+var windowInvalidate = func(w *mygo.Window) {
+	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
+	w.Invalidate()
+}
 
 // invalidate schedules a redraw of every live window. Before the shell creates
 // a window there is no presentation tree to invalidate.
@@ -1849,9 +1855,9 @@ func coreMigrationToken(session *applicationvault.VaultSession) string {
 }
 
 // renderCoreMetadataMigration is called by the shell's overlay composition.
-func (a *App) renderCoreMetadataMigration(c *ui.Context) {
+func (a *App) renderCoreMetadataMigration() {
 	if a != nil && a.dialogs.migrationHost != nil {
-		a.dialogs.migrationHost.Render(c)
+		a.dialogs.migrationHost.Render()
 	}
 }
 
@@ -1873,9 +1879,9 @@ func newAssistantHost(app *App) *agentui.Panel {
 		Session: session, Settings: settings,
 		Ports: agentui.Ports{
 			Icon: func() *ui.SVG { return componenticons.AI() },
-			RenderMarkdown: func(c *ui.Context, source string, width float32) {
+			RenderMarkdown: func(source string, width float32) {
 				doc := mdoc.Parse(source)
-				markdownui.BlocksView(c, doc.Blocks, assistantMarkdownOptions(app, width))
+				markdownui.BlocksView(doc.Blocks, assistantMarkdownOptions(app, width))
 			},
 			OpenSettings:      func() { app.features.settings.OpenAt(AssistantPage) },
 			OpenImageDocument: func(path string) { app.openImageDocument(path, true) },
@@ -2009,6 +2015,7 @@ func (a *App) handleAgentWorkspaceMutation(mutation applicationagent.WorkspaceMu
 	}
 	a.onMain(func() {
 		if a.storage.directoryCatalog != nil {
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.storage.directoryCatalog.Invalidate()
 		}
 		if a.features.fileTree != nil {
@@ -2214,6 +2221,7 @@ func (a *App) routeExplorerAction(action explorer.Action) {
 		},
 		Invalidate: func() {
 			if a.storage.directoryCatalog != nil {
+				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 				a.storage.directoryCatalog.Invalidate()
 			}
 			if a.features.fileTree != nil {
@@ -2256,6 +2264,7 @@ func (a *App) importExplorerFiles(paths []string, destination string) {
 		return
 	}
 	if a.storage.directoryCatalog != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.storage.directoryCatalog.Invalidate()
 	}
 	if a.features.fileTree != nil {
@@ -2329,6 +2338,7 @@ func (a *App) applyTreeMoves(moves []vaultfiles.FileMove) {
 		}
 	}
 	if a.storage.directoryCatalog != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		a.storage.directoryCatalog.Invalidate()
 	}
 	if a.features.fileTree != nil {
@@ -2355,7 +2365,8 @@ func (a *App) queueLinkIndexSnapshot() {
 	a.features.activeLinks.ScheduleDocument(a.documentPath(), a.diskSource(), time.Now())
 }
 
-func (a *App) linkIndexTick(c *ui.Context) {
+func (a *App) linkIndexTick() {
+	c := ui.Current()
 	if a == nil || a.features.activeLinks == nil || a.workspace.vault == nil {
 		return
 	}
@@ -2369,6 +2380,7 @@ func (a *App) linkIndexTick(c *ui.Context) {
 	ticket, remaining, ready := a.features.activeLinks.Take(time.Now())
 	if remaining > 0 {
 		if c != nil {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(remaining)
 		}
 		return
@@ -2522,7 +2534,7 @@ func (a *App) vaultFileUseCases() *vaultfiles.FileUseCases {
 
 // outlineView adapts the editor's heading projection to the Outline feature
 // and routes its typed selection action back through editor navigation.
-func (a *App) outlineView(c *ui.Context) {
+func (a *App) outlineView() {
 	if a == nil || a.noteEditor() == nil {
 		return
 	}
@@ -2532,7 +2544,7 @@ func (a *App) outlineView(c *ui.Context) {
 	for _, heading := range parsed {
 		headings = append(headings, outlineui.Heading{Level: heading.Level, Text: heading.Text, Offset: heading.Offset})
 	}
-	a.features.outline.RenderSnapshot(c, outlineui.OutlineSnapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
+	a.features.outline.RenderSnapshot(outlineui.OutlineSnapshot{Headings: headings, Caret: navigation.Caret()}, func(action outlineui.Action) {
 		if action.Kind != outlineui.SelectHeading {
 			return
 		}
@@ -3031,7 +3043,7 @@ type windowState struct {
 	viewing        *windowSession
 	focused        *windowSession
 	openWindow     func(*windowSession) *mygo.Window
-	openToolWindow func(func(*ui.Context), string, int, int, func()) *mygo.Window
+	openToolWindow func(func(), string, int, int, func()) *mygo.Window
 	windows        *hostingui.Manager
 }
 

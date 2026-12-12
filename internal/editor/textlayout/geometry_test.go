@@ -6,6 +6,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -14,6 +15,7 @@ var geometryFont = ui.Font{Family: "sans-serif", Size: 16}
 // Assemble independently of Shape so geometry failures do not depend on the
 // planner choosing any particular breakpoints.
 func geometryAssemble(parts ...string) *Layout {
+	// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	l := &Layout{TextLayout: ui.ShapeText(strings.Join(parts, ""), geometryFont, 0)}
 	at := 0
 	for _, part := range parts {
@@ -37,6 +39,7 @@ func geometryEqual(t *testing.T, got, want any) {
 
 func TestGeometryPlainForwardsNative(t *testing.T) {
 	for _, text := range []string{"", "a😀e\u0301 中\nאבג def", "one two three four five"} {
+		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 		base := ui.ShapeText(text, geometryFont, 65)
 		l := &Layout{TextLayout: base}
 		w, h := l.Size()
@@ -70,14 +73,17 @@ func TestGeometryPlainForwardsNative(t *testing.T) {
 func TestGeometryOffsetsPreserveNativeMetadataAndObjects(t *testing.T) {
 	l := geometryAssemble("😀 prefix ", "אבג\nsecond\ufffc")
 	s := &l.segments[1]
+	// TODO(mygo 1.0): ui.ShapeRichTextWith takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 	s.layout = &Layout{TextLayout: ui.ShapeRichTextWith([]ui.Span{
-		{Text: "אבג\nsecond", Size: 21, BaselineShift: 2},
+		{Text: "אבג\nsecond", Style: style.Of(style.FontSize(21), style.BaselineShift(2))},
 		{Text: "\ufffc", ObjectWidth: 23, ObjectHeight: 31, ObjectDescent: 4},
-	}, geometryFont, ui.TextShape{Width: 170, Align: ui.Center})}
+	}, geometryFont, ui.TextShape{Width: 170, Align: style.Center})}
 	w, h := s.layout.Size()
 	l.width = max(l.width, w)
 	l.height = s.y + h
+	// TODO(mygo 1.0): ui.TextLine is gone: lay text out with ui.ShapeText and read its Lines
 	var wantLines []ui.TextLine
+	// TODO(mygo 1.0): ui.TextObject is gone: the glyphs of a layout marked Object are the boxes of its inline objects; in a RichText, an element stands among the words in place of an object
 	var wantObjects []ui.TextObject
 	for _, s := range l.segments {
 		for _, line := range s.layout.Lines() {

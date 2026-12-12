@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/ui/drag/dnd"
@@ -85,6 +86,7 @@ type MenuItem struct {
 	Enabled bool
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // ViewModel is what the shell passes each frame. It holds presentation state
 // only; hooks and document storage stay outside this package.
 type ViewModel struct {
@@ -113,7 +115,7 @@ type ViewModel struct {
 	Motion *Motion
 	// Surface is the colour behind the strip, which the overflow edges fade
 	// into. Unset falls back to the theme background.
-	Surface ui.Color
+	Surface s.Color
 	// Join is the chosen tab of the frame, which the view fills while drawing
 	// the strip and the editor's own background paints from before its
 	// children. Unset leaves the joined style without a tongue.
@@ -309,7 +311,8 @@ const homeLabel = "Home"
 
 // Render draws the tab bar. The bar is transparent and exactly 44 high; the
 // shell paints the canvas or strip behind it.
-func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
+func Render(model ViewModel, dispatch func(Action)) {
+	c := ui.Current()
 	if c == nil {
 		return
 	}
@@ -320,7 +323,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 
 	// The widths the strip settles at, and the ones it shows this frame: a tab
 	// just added grows from nothing, and one just closed shrinks out.
-	widths := allocateTabs(c, model.Tabs)
+	widths := allocateTabs(model.Tabs)
 	shown := make([]acting, len(widths))
 	for i, w := range widths {
 		shown[i] = acting{width: w, ink: 1}
@@ -328,7 +331,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	var leaving []exit
 	if model.Motion != nil {
 		dragging := model.Drag != nil && model.Drag.Drag.Active()
-		shown, leaving = model.Motion.settle(c, model.Tabs, widths, dragging)
+		shown, leaving = model.Motion.settle(model.Tabs, widths, dragging)
 	}
 	items := layoutPills(model.Tabs, widths, shown, leaving)
 	// A ghost still needs the strip's row, but the last tab closing leaves
@@ -382,7 +385,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// the end, a tab chosen from a shortcut, the Home pill it had scrolled
 	// away from. A tab that already shows whole keeps the strip still.
 	if model.Motion != nil {
-		model.Motion.reveal(c, model, widths, homeRoom)
+		model.Motion.reveal(model, widths, homeRoom)
 	}
 
 	// Reordering: the dragged pill leaves the flow, so the strip shows by
@@ -408,8 +411,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	// edge. The zero is kept as a line rather than dropped because the gutter
 	// is tuned between these two places — moving the air back out is changing
 	// this number, not re-adding a line.
-	bar := ui.Row(c).Height(barHeight).FillWidth().Shrink(0).
-		Padding(0, 0, 0, 0).Gap(barGap).AlignItems(ui.Center)
+	bar := ui.Row().Style(s.Height(barHeight), s.Width(s.Fill), s.NoShrink(true), s.Padding(0, 0, 0, 0), s.Gap(barGap), s.Align(s.Center))
 	// Empty parts of the tab strip (above/below tabs and after the plus) drag
 	// the window. The tab and button children keep their own hit targets.
 	bar.DragWindow()
@@ -445,6 +447,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// place is a flick released before the strip drew a gap: it has no
 		// promise to keep, so the release point decides.
 		releasing := dnd.Dropped(bar)
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		if px, _, over := bar.PointerPosition(); over && (!releasing || !model.Drag.HasLast) {
 			// The strip scrolls: the pointer is in the viewport, and the pills
 			// are in the content it shows. Nothing to scroll adds nothing.
@@ -497,7 +500,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 		// go. The pills already show it — the gap stood where they landed — so
 		// animating from the old order would move them a second time.
 		model.Tabs = moveTabTo(model.Tabs, movedID, movedTo)
-		widths = allocateTabs(c, model.Tabs)
+		widths = allocateTabs(model.Tabs)
 		dragged, dragFlow, dragGapX, insertAt = -1, nil, -1, -1
 	}
 	if model.Drag != nil {
@@ -527,10 +530,10 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	bar.Children(func() {
 		if model.Mode == Flat && model.ShowHistory {
-			navs := ui.Row(c).Shrink(0).Gap(barGap).AlignItems(ui.Center).Padding(0, 0, 0, barPadding)
+			navs := ui.Row().Style(s.NoShrink(true), s.Gap(barGap), s.Align(s.Center), s.Padding(0, 0, 0, barPadding))
 			navs.Children(func() {
-				navButton(c, icons.ChevronLeft(), i18n.ToolbarBack(), model.CanBack, dispatch, Back)
-				navButton(c, icons.Chevron(), i18n.ToolbarForward(), model.CanForward, dispatch, Forward)
+				navButton(icons.ChevronLeft(), i18n.ToolbarBack(), model.CanBack, dispatch, Back)
+				navButton(icons.Chevron(), i18n.ToolbarForward(), model.CanForward, dispatch, Forward)
 			})
 		}
 		if showTabs {
@@ -544,34 +547,38 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// lights. That is what left the end of the strip out of reach. The
 			// Home pill is the first item, so scrolling away from the start
 			// takes it away with the tabs.
-			viewport := ui.Box(c).Grow(1).MinWidth(0).Height(tabHeight).Shrink(0)
+			viewport := ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(tabHeight), s.NoShrink(true))
+			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 			viewport.HandleInput(func(ev ui.InputEvent) bool {
-				return scrollStrip(ev, model.Scroll, model.Motion, c)
+				return scrollStrip(ev, model.Scroll, model.Motion)
 			})
 			viewport.Children(func() {
-				scroll := ui.ScrollHorizontal(c).FillWidth().Height(tabHeight).Scrollbars(false)
+				scroll := ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill), s.Height(tabHeight)).Scrollbars(false)
 				if model.Scroll != nil {
 					scroll = scroll.TrackScroll(model.Scroll)
 				}
 				scroll.Children(func() {
-					content := ui.Row(c).Height(tabHeight).Shrink(0).Gap(barGap).AlignItems(ui.Center)
+					content := ui.Row().Style(s.Height(tabHeight), s.NoShrink(true), s.Gap(barGap), s.Align(s.Center))
 					content.Children(func() {
 						if homeRoom > 0 {
-							homeButton(c, model.HomeActive, model.Style, dark, dispatch).Margin(0, 0, 0, lead)
+							homeButton(model.HomeActive, model.Style, dark, dispatch).Style(s.Margin(0, 0, 0, lead))
 						}
-						pills := ui.Row(c).Height(tabHeight).Shrink(0).Gap(tabGap).AlignItems(ui.Center)
+						pills := ui.Row().Style(s.Height(tabHeight), s.NoShrink(true), s.Gap(tabGap), s.Align(s.Center))
 						pills.Children(func() {
-							extra = stripPills(c, model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, viewport, dispatch)
+							extra = stripPills(model, widths, shown, leaving, stripWidth, dragged, dragFlow, dragGapX, gapWidth, dark, viewport, dispatch)
 						})
+						// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 						pills.Width(stripWidth + extra)
 						if homeRoom == 0 {
+							// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
 							pills.Margin(0, 0, 0, lead)
 						}
-						plusButton(c, dispatch).Margin(0, tail, 0, 0)
+						plusButton(dispatch).Style(s.Margin(0, tail, 0, 0))
 					})
 					// Exactly as wide as what it holds, the plus and the
 					// padding after it included: the scroll can go neither
 					// past the content nor short of its end.
+					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					content.Width(contentWidth + extra)
 				})
 				// The side the strip can still go to dissolves: the pills give
@@ -580,10 +587,11 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 				// The container's own width is what the bar left it, measured
 				// last frame.
 				if model.Scroll != nil {
-					room := model.Scroll.Bounds(c)
+					room := model.Scroll.Bounds()
 					if room.H <= 0 {
 						// The container has not committed a frame yet; ask
 						// for the one that measures it.
+						// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 						c.After(16 * time.Millisecond)
 					} else {
 						overflow := contentWidth+extra-model.Scroll.X > room.W+0.5
@@ -600,19 +608,19 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 			// No tabs: the Home pill is the bar's own first child, and the
 			// plus follows it in the bar rather than in a strip.
 			if homeRoom > 0 {
-				homeButton(c, model.HomeActive, model.Style, dark, dispatch).Margin(0, 0, 0, lead)
-				plusButton(c, dispatch).Margin(0, tail, 0, 0)
+				homeButton(model.HomeActive, model.Style, dark, dispatch).Style(s.Margin(0, 0, 0, lead))
+				plusButton(dispatch).Style(s.Margin(0, tail, 0, 0))
 			} else {
-				plusButton(c, dispatch).Margin(0, tail, 0, lead)
+				plusButton(dispatch).Style(s.Margin(0, tail, 0, lead))
 			}
 		}
 		if model.Mode == Flat {
-			ui.Box(c).Width(minTrailing).Shrink(0)
+			ui.Box().Style(s.Width(minTrailing), s.NoShrink(true))
 			if model.ShowInfo {
-				iconButton(c, icons.Info(), i18n.DocumentInfo(), dispatch, Info)
+				iconButton(icons.Info(), i18n.DocumentInfo(), dispatch, Info)
 			}
 			if model.ShowMore {
-				moreButton(c, model.MoreItems, dispatch)
+				moreButton(model.MoreItems, dispatch)
 			}
 		}
 	})
@@ -623,7 +631,7 @@ func Render(c *ui.Context, model ViewModel, dispatch func(Action)) {
 	}
 	// A tween, a tab growing in and a tab shrinking out all need the frames
 	// that carry them on.
-	motion.Frame(c, model.Motion != nil && model.Motion.moving(c))
+	motion.Frame(model.Motion != nil && model.Motion.moving())
 }
 
 // flowLayout gives each pill its place while a drag is in flight. The strip
@@ -730,7 +738,7 @@ type Join struct {
 	// Surface and Border are the bar's and the page outline's colour for
 	// the frame. The page's own surface is handed to Paint by the editor,
 	// so the join cannot drift from what the card actually paints.
-	Surface, Border ui.Color
+	Surface, Border s.Color
 	Valid           bool
 }
 
@@ -741,7 +749,7 @@ type Join struct {
 // part of the join is clipped to it so a first tab cannot overhang the card's
 // rounded page. The callback runs after the surface's background and outline
 // and before its children.
-func (j *Join) Paint(surface ui.Element, pageInset float32, page ui.Color, radius float32) {
+func (j *Join) Paint(surface ui.Element, pageInset float32, page s.Color, radius float32) {
 	if j == nil || !j.Valid {
 		return
 	}
@@ -754,7 +762,7 @@ func (j *Join) Paint(surface ui.Element, pageInset float32, page ui.Color, radiu
 // draw paints the tongue: the page's surface from the pill's bottom edge to
 // the page's first pixel, where the paper flares out and the bar fills the
 // two coves beside it.
-func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor ui.Color, radius float32) {
+func (j *Join) draw(p *ui.Painter, surface ui.Rect, pageInset float32, pageColor s.Color, radius float32) {
 	pill := j.Pill.Bounds()
 	clip := j.Clip.Bounds()
 	room := j.Room.Bounds()
@@ -907,7 +915,8 @@ func addRoundedRect(q *ui.Path, r ui.Rect, radius float32) {
 //
 // It returns how far past the strip's own width a pill still shows, so the
 // strip can hold the room until the motion ends.
-func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, viewport ui.Element, dispatch func(Action)) (extra float32) {
+func stripPills(model ViewModel, widths []float32, shown []acting, leaving []exit, stripWidth float32, dragged int, flow map[int]float32, gapX, gapWidth float32, dark bool, viewport ui.Element, dispatch func(Action)) (extra float32) {
+	c := ui.Current()
 	now := c.Now()
 	natural := float32(0)
 	others := len(model.Tabs) > 1
@@ -915,6 +924,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 	// style draws its bridge from those two boxes as they are laid out in
 	// this frame, not from last frame's.
 	var joined *joinedTarget
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, item := range layoutPills(model.Tabs, widths, shown, leaving) {
 		tab := item.tab
 		if item.index >= 0 && item.index == dragged {
@@ -927,9 +937,8 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			if model.Drag != nil && gapX >= 0 {
 				model.Drag.Reflow.Settle(tab.ID, gapX)
 			}
-			ui.Box(c).Absolute().Top(0).Left(0).Width(0).Height(tabHeight).Clip().
-				Opacity(0).IgnoreInput(true).Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, 1, true, nil, dispatch)
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(0), s.Height(tabHeight), s.Overflow(s.Clip), s.Opacity(0)).IgnoreInput(true).Children(func() {
+				tabView(model, tab, item.full, others, dark, model.Drag, 1, true, nil, dispatch)
 			})
 			continue
 		}
@@ -951,28 +960,31 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 			// neither the pointer nor a tooltip on its way out. Its content
 			// leaves before its width does — the entrance reversed — and it is
 			// never the chosen pill, so it cannot read as a tab still open.
-			ghost := ui.Box(c).Width(item.shown).Height(tabHeight).Shrink(0).Clip().
+			// TODO(mygo 1.0): .Width(item.shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ghost := ui.Box().Style(s.Width(item.shown), s.Height(tabHeight), s.NoShrink(true), s.Overflow(s.Clip)).
 				IgnoreInput(true)
 			ghost.Children(func() {
-				tabView(c, model, tab, item.full, false, dark, nil, 1, false, nil, dispatch)
+				tabView(model, tab, item.full, false, dark, nil, 1, false, nil, dispatch)
 			})
 		case item.shown < item.full:
 			// Growing in: the box opens while the pill inside keeps its full
 			// width, clipped, so the label is uncovered rather than re-wrapped
 			// narrower and narrower.
-			grow := ui.Box(c).Translate(dx, 0).Width(item.shown).Height(tabHeight).Shrink(0).Clip()
+			// TODO(mygo 1.0): .Width(item.shown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			grow := ui.Box().Translate(dx, 0).Style(s.Width(item.shown), s.Height(tabHeight), s.NoShrink(true), s.Overflow(s.Clip))
 			candidate := &joinedTarget{clip: grow}
 			grow.Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
+				tabView(model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
 			if candidate.valid {
 				joined = candidate
 			}
 		default:
-			box := ui.Box(c).Translate(dx, 0).Shrink(0)
+			box := ui.Box().Translate(dx, 0).Style(s.NoShrink(true))
 			candidate := &joinedTarget{clip: box}
 			box.Children(func() {
-				tabView(c, model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
+				tabView(model, tab, item.full, others, dark, model.Drag, item.ink, false, candidate, dispatch)
 			})
 			if candidate.valid {
 				joined = candidate
@@ -983,9 +995,8 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 	// The gap is painted, not laid out: it marks where the pill would land
 	// without moving the strip's own width.
 	if dragged >= 0 && gapX >= 0 {
-		gap := ui.Box(c).Absolute().Left(gapX).Top(0).
-			Width(gapWidth).Height(tabHeight).Shrink(0).Radius(tabRadius).
-			Background(theme.SidebarSelected(dark).Alpha(0.55))
+		// TODO(mygo 1.0): .Background(theme.SidebarSelected(dark).Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		gap := ui.Box().Style(s.Position(s.Absolute), s.Left(gapX), s.Top(0), s.Width(gapWidth), s.Height(tabHeight), s.NoShrink(true), s.Radius(tabRadius), s.Background(theme.SidebarSelected(dark).Alpha(0.55)))
 		if dropGapProbe != "" {
 			gap.Label(dropGapProbe)
 		}
@@ -1006,7 +1017,7 @@ func stripPills(c *ui.Context, model ViewModel, widths []float32, shown []acting
 		}
 		j.Valid = true
 	}
-	motion.Frame(c, model.Drag != nil && model.Drag.Reflow.Moving())
+	motion.Frame(model.Drag != nil && model.Drag.Reflow.Moving())
 	return extra
 }
 
@@ -1036,7 +1047,7 @@ func moveTabTo(tabs []Tab, id string, index int) []Tab {
 
 // allocateTabs gives every tab its natural width. The strip scrolls when the
 // sum exceeds the viewport instead of shrinking or clipping titles away.
-func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
+func allocateTabs(tabs []Tab) []float32 {
 	widths := make([]float32, len(tabs))
 	// One read for the strip: the treatment does not change between tabs in a
 	// frame, and the formula below must use the same one for every pill.
@@ -1044,19 +1055,20 @@ func allocateTabs(c *ui.Context, tabs []Tab) []float32 {
 		// The unsaved marker shares the close slot, so a dirty pill is exactly
 		// as wide as a clean one. The resident close takes its slot in the
 		// pill's flow.
-		w := measureText(c, tab.Title) + tabPadX + tabPadEndFor() + tabIcon + 2*tabInnerGap + tabClose
+		w := measureText(tab.Title) + tabPadX + tabPadEndFor() + tabIcon + 2*tabInnerGap + tabClose
 		widths[i] = min(max(w, tabMinWidthFor()), tabMaxWidth)
 	}
 	return widths
 }
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // scrollStrip turns the wheel over the strip into horizontal scrolling. The
 // strip has no vertical room to give, and a mouse wheel has only DY, so a
 // plain notch moves the strip the way it can move. While the strip can still
 // go somewhere it takes the event, which keeps the document behind it still.
 // The rule the strip shares with a code fence is scroll.HorizontalWheelTarget;
 // the strip differs only at its end, where it keeps the notch.
-func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui.Context) bool {
+func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion) bool {
 	// With nowhere to go the wheel stays the page's: a strip that fits must
 	// not swallow the gesture that scrolls the note behind it.
 	x, ok := scrollui.HorizontalWheelTarget(ev, scroll)
@@ -1066,7 +1078,7 @@ func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui
 	// The hand takes over from the reveal tween: the strip goes where the
 	// wheel sent it, not where the last activation wanted it.
 	if motion != nil {
-		motion.stop(c)
+		motion.stop()
 	}
 	// The strip keeps the notch at its end, where the fence passes it on:
 	// it sits over the page, and the note behind it must not drift.
@@ -1076,11 +1088,13 @@ func scrollStrip(ev ui.InputEvent, scroll *ui.ScrollState, motion *Motion, c *ui
 
 // measureText sizes a title the way tabView paints it, so the strip allocates
 // exactly the width the label needs.
-func measureText(c *ui.Context, text string) float32 {
+func measureText(text string) float32 {
+	c := ui.Current()
 	if text == "" {
 		return 0
 	}
-	w, _ := c.MeasureText(0, ui.Span{Text: text, Size: 13, Weight: 400})
+	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+	w, _ := c.MeasureText(0, ui.Span{Text: text, Style: s.Of(s.FontSize(13), s.FontWeight(400))})
 	return w
 }
 
@@ -1100,7 +1114,7 @@ func pillTooltip(tab Tab) string {
 // paper alone is within a couple of levels of the canvas, so the surface takes
 // the selected tint to read as raised; in the light one paper already stands
 // clear of it.
-func liftedPaper(dark bool) ui.Color {
+func liftedPaper(dark bool) s.Color {
 	if dark {
 		return theme.SidebarSelected(true).Over(theme.Paper(true))
 	}
@@ -1121,7 +1135,8 @@ func tabLeadingIcon(tab Tab) *ui.SVG {
 // lifted marks the pill the hand is carrying out of the strip: it keeps a
 // surface of its own whatever its active state, since a flat inactive pill is
 // deliberately transparent and would leave bare ink flying over the bar.
-func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, target *joinedTarget, dispatch func(Action)) {
+func tabView(model ViewModel, tab Tab, width float32, others bool, dark bool, drag *DragState, ink float32, lifted bool, target *joinedTarget, dispatch func(Action)) {
+	c := ui.Current()
 	height := float32(tabHeight)
 	radius := []float32{tabRadius}
 	switch model.Style {
@@ -1129,7 +1144,8 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		height = 34
 		radius = []float32{tabRadius, tabRadius, 0, 0}
 	}
-	b := ui.ButtonBase(c).Key("tab-pill-" + tab.ID).Width(width).Height(height).Shrink(0).Padding(0).
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	b := ui.ButtonBase().Key("tab-pill-"+tab.ID).Style(s.Width(width), s.Height(height), s.NoShrink(true), s.Padding(0)).
 		Radius(radius...).Label(tab.Title)
 	// A drag carries the pill's picture already: a tooltip under the pointer
 	// would name what the hand is holding. The host's hover card is the same
@@ -1147,7 +1163,9 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// A pill let go past the window's edge asks for a window of its own. The
 	// release point is in window coordinates even outside it; the strip keeps
 	// the tab, so the note may be open in both windows.
+	// TODO(mygo 1.0): DragMissed() is gone: use .OnDragMissed(func(at ui.Point) { … })
 	if at, missed := b.DragMissed(); missed {
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		windowWidth, windowHeight := c.Size()
 		if decision := DecideRelease(tab, at, ui.Rect{W: windowWidth, H: windowHeight}); decision.Kind == ReleaseOpenElsewhere {
 			emit(dispatch, Action{Kind: OpenInNewWindow, TabID: decision.TabID, Path: decision.Path})
@@ -1156,6 +1174,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	// What a drag passes over is not hovered (ui.Hovered): a pill that lit as
 	// the pointer crossed it would read as a place to drop the tab into, where
 	// the strip really shows the gap it would land at.
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hovered := b.Hovered()
 	// The joined paint belongs to the styles that sit on the bar: on the
 	// paper itself (Inline) the quiet grey pill is the chosen one in every
@@ -1174,6 +1193,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		// squeezes with the fill while the pill is held.
 		target.pill, target.inset, target.valid = b, pressedInset, true
 	}
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if model.Pressed != nil && b.Pressed() {
 		model.Pressed.TabID, model.Pressed.Valid = tab.ID, true
 	}
@@ -1181,7 +1201,7 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 		model.Hover.TabID, model.Hover.Title, model.Hover.Path = tab.ID, tab.Title, tab.Path
 		model.Hover.Rect, model.Hover.Valid = b.Bounds(), true
 	}
-	var bg ui.Color
+	var bg s.Color
 	switch {
 	case lifted:
 		// The pill in the hand is an object, not a state: it takes the
@@ -1205,35 +1225,34 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 	case model.Style == Chrome:
 		bg = theme.SidebarSelected(dark).Over(theme.Chrome(dark))
 	case hovered:
-		bg = c.Theme().SurfaceHover
+		bg = s.Palette.SurfaceHover
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Activate, TabID: tab.ID}) })
 	b.ContextMenu(func(m *ui.Menu) {
-		if m.Item(i18n.CommonClose()).Chosen() {
+		m.Item(i18n.CommonClose()).OnClick(func() {
 			emit(dispatch, Action{Kind: Close, TabID: tab.ID})
-		}
-		if m.Item(i18n.TabsCloseOthers()).Disabled(!others).Chosen() {
+		})
+		m.Item(i18n.TabsCloseOthers()).Disabled(!others).OnClick(func() {
 			emit(dispatch, Action{Kind: CloseOthers, TabID: tab.ID})
-		}
-		if m.Item(i18n.CommonRevealInSidebar()).Disabled(tab.Path == "").Chosen() {
+		})
+		m.Item(i18n.CommonRevealInSidebar()).Disabled(tab.Path == "").OnClick(func() {
 			emit(dispatch, Action{Kind: Reveal, TabID: tab.ID, Path: tab.Path})
-		}
-		if m.Item(i18n.CommonCopyLink()).Disabled(tab.Path == "").Chosen() {
+		})
+		m.Item(i18n.CommonCopyLink()).Disabled(tab.Path == "").OnClick(func() {
 			emit(dispatch, Action{Kind: CopyLink, TabID: tab.ID, Path: tab.Path, Label: tab.Title})
-		}
-		if m.Item(i18n.DocumentCopyPathMenu()).Disabled(tab.Path == "").Chosen() {
+		})
+		m.Item(i18n.DocumentCopyPathMenu()).Disabled(tab.Path == "").OnClick(func() {
 			emit(dispatch, Action{Kind: CopyPath, TabID: tab.ID, Path: tab.Path})
-		}
+		})
 	})
 	b.Children(func() {
-		fill := bg != (ui.Color{})
+		fill := bg != (s.Color{})
 		if fill {
 			// The fill is a layer of the pill's own, never a child in its
 			// row: an in-flow box would take a slot and push the icon and
 			// the close slot. Absolute keeps it out of the layout, so a
 			// press can narrow the paint alone.
-			layer := ui.Box(c).Key("tab-pill-bg-" + tab.ID).Absolute().
-				Left(pressedInset).Right(pressedInset).Top(0)
+			layer := ui.Box().Key("tab-pill-bg-"+tab.ID).Style(s.Position(s.Absolute), s.Left(pressedInset), s.Right(pressedInset), s.Top(0))
 			if joined {
 				// The page's surface, run down to the card's top edge with square
 				// bottom corners: the tab and the page are one piece, and a
@@ -1244,10 +1263,19 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 				// Only the top border is the pill's. It is drawn from the same
 				// layer as the fill, so its continuous corner is the fill's
 				// corner; the join's two side strokes begin where it ends.
+				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+				// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 				layer = layer.Bottom(-4).Radius(joinedTopRadius, joinedTopRadius, 0, 0).Background(bg).
 					BorderWidth(1, 0, 0, 0).BorderColor(theme.PaperBorder(dark)).
-					Shadow(0, 2, 10, -2, ui.RGBA(0, 0, 0, 0.28))
+					Shadow(0, 2, 10, -2, s.RGBA(0, 0, 0, 0.28))
 			} else {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 				layer = layer.Bottom(0).Radius(radius...).Background(bg)
 			}
 			if lifted {
@@ -1257,15 +1285,18 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			}
 			layer.IgnoreInput(true)
 		}
-		content := ui.Row(c).Fill().Padding(0, tabPadEndFor(), 0, tabPadX).Gap(tabInnerGap).AlignItems(ui.Center)
+		// TODO(mygo 1.0): .Padding(tabPadEndFor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		content := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, tabPadEndFor(), 0, tabPadX), s.Gap(tabInnerGap), s.Align(s.Center))
 		if fill {
 			// Absolute children paint and take the pointer above the flow,
 			// so the fill would cover the content and win the close slot's
 			// hits: the row takes the order back over the fill.
+			// TODO(mygo 1.0): .ZIndex is an attribute now: put s.ZIndex(…) in the element's Style, given a signal or a function of the state
 			content.ZIndex(1)
 		}
 		if ink < 1 {
-			content.Opacity(max(ink, 0))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			content.Style(ui.LiveOpacity(max(ink, 0)))
 		}
 		content.Children(func() {
 			// The note glyph is a marker, not a second title: it sits a step
@@ -1275,20 +1306,22 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 			if tab.Active {
 				iconTint = theme.SidebarIcon(dark)
 			}
-			thumbnail.Draw(c, thumbnail.Request{
+			thumbnail.Draw(thumbnail.Request{
 				Bitmap: tab.Thumbnail, Size: tabIcon, Tint: iconTint,
 				Fallback: tabLeadingIcon(tab), Edge: theme.PaperBorder(dark),
 			})
-			title := ui.Text(c, tab.Title).FontSize(13).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			title := ui.Text(tab.Title).Style(s.FontSize(13), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0))
 			// Selection is the pill, not a heavier glyph: the title keeps one
 			// weight throughout and only its colour follows the state.
 			switch {
 			case tab.Active, hovered:
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				title.TextColor(theme.SidebarText(dark))
 			default:
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				title.TextColor(theme.SidebarIcon(dark))
 			}
-			closeButton(c, tab, dark, tab.Active || hovered, hovered, dispatch)
+			closeButton(tab, dark, tab.Active || hovered, hovered, dispatch)
 		})
 	})
 }
@@ -1297,14 +1330,17 @@ func tabView(c *ui.Context, model ViewModel, tab Tab, width float32, others bool
 // in the same 12-DIP box and swaps in the × while the pill is hovered, so the
 // marker never moves the title or changes the pill's width. The slot keeps the
 // close label either way: it always closes the tab.
-func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
-	b := ui.ButtonBase(c).Size(tabClose, tabClose).Shrink(0).Padding(0).Radius(tabClose / 2).
+func closeButton(tab Tab, dark bool, visible, hovered bool, dispatch func(Action)) {
+	b := ui.ButtonBase().Style(s.Width(tabClose), s.Height(tabClose), s.NoShrink(true), s.Padding(0), s.Radius(tabClose/2)).
 		Label(closeLabel(tab.Title)).Tooltip(i18n.CommonClose())
 	if !visible {
-		b.Opacity(0).IgnoreInput(true)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		b.Style(ui.LiveOpacity(0)).IgnoreInput(true)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Close, TabID: tab.ID}) })
 	// The × belongs to the hover and to clean tabs; a dirty tab rests on its
@@ -1316,14 +1352,15 @@ func closeButton(c *ui.Context, tab Tab, dark bool, visible, hovered bool, dispa
 		// purpose, so the target does not advertise itself. It lifts one step
 		// on its own hover, which is the moment it is about to be hit.
 		tint := theme.SidebarIconQuiet(dark)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
 			tint = theme.SidebarIcon(dark)
 		}
 		if showClose {
-			ui.Icon(c, icons.CloseMark()).Size(11, 11).TextColor(tint)
+			ui.Icon(icons.CloseMark()).Style(s.Width(11), s.Height(11), s.TextColor(tint))
 			return
 		}
-		ui.Box(c).Size(tabDot, tabDot).Radius(tabDot / 2).Background(tint)
+		ui.Box().Style(s.Width(tabDot), s.Height(tabDot), s.Radius(tabDot/2), s.Background(tint))
 	})
 }
 
@@ -1339,80 +1376,102 @@ func closeLabel(title string) string {
 // with the same height, corner and fill rules as a tab: the fill means "this
 // is where you are", and a tab can never be active at the same time, so only
 // one of them is ever filled.
-func homeButton(c *ui.Context, active bool, style Style, dark bool, dispatch func(Action)) ui.Element {
-	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
+func homeButton(active bool, style Style, dark bool, dispatch func(Action)) ui.Element {
+	b := ui.ButtonBase().Style(s.Width(tabHeight), s.Height(tabHeight), s.NoShrink(true), s.Padding(0), s.Radius(tabRadius)).
 		Label(homeLabel).Tooltip(homeLabel)
 	tint := theme.SidebarIcon(dark)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case active && style == Inline:
 		// On the paper the pill is the quiet grey one, as a tab's is there.
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(theme.SidebarSelected(dark).Over(theme.Paper(dark)))
 		tint = theme.SidebarText(dark)
 	case active:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(theme.Paper(dark))
 		tint = theme.SidebarText(dark)
 	case b.Hovered():
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: Home}) })
-	b.Children(func() { ui.Icon(c, icons.Home()).Size(14, 14).TextColor(tint) })
+	b.Children(func() { ui.Icon(icons.Home()).Style(s.Width(14), s.Height(14), s.TextColor(tint)) })
 	return b
 }
 
-func navButton(c *ui.Context, icon *ui.SVG, label string, enabled bool, dispatch func(Action), kind ActionKind) {
+func navButton(icon *ui.SVG, label string, enabled bool, dispatch func(Action), kind ActionKind) {
+	c := ui.Current()
 	tint := theme.SidebarIcon(c.Theme().Dark)
 	if !enabled {
 		tint = tint.Alpha(0.35)
 	}
-	b := ui.ButtonBase(c).Size(navSize, navSize).Shrink(0).Padding(0).Radius(7).
+	b := ui.ButtonBase().Style(s.Width(navSize), s.Height(navSize), s.NoShrink(true), s.Padding(0), s.Radius(7)).
 		Label(label).Tooltip(label)
 	if enabled {
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
-			b.Background(c.Theme().SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			b.Background(s.Palette.SurfaceHover)
 		}
 		b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	}
-	b.Children(func() { ui.Icon(c, icon).Size(14, 14).TextColor(tint) })
+	b.Children(func() {
+		// TODO(mygo 1.0): .TextColor(tint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(tint))
+	})
 }
 
-func plusButton(c *ui.Context, dispatch func(Action)) ui.Element {
+func plusButton(dispatch func(Action)) ui.Element {
+	c := ui.Current()
 	label := i18n.DocumentNew()
 	// The new-tab control is the same block as a tab: same height, same radius,
 	// so the strip's last item is a pill-shaped target rather than a small
 	// square sitting in a row of them.
-	b := ui.ButtonBase(c).Size(tabHeight, tabHeight).Shrink(0).Padding(0).Radius(tabRadius).
+	b := ui.ButtonBase().Style(s.Width(tabHeight), s.Height(tabHeight), s.NoShrink(true), s.Padding(0), s.Radius(tabRadius)).
 		Label(label).Tooltip(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: New}) })
 	b.Children(func() {
-		ui.Icon(c, icons.PlusMark()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		// TODO(mygo 1.0): .TextColor(theme.SidebarIcon(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icons.PlusMark()).Style(s.Width(14), s.Height(14), s.TextColor(theme.SidebarIcon(c.Theme().Dark)))
 	})
 	return b
 }
 
-func iconButton(c *ui.Context, icon *ui.SVG, label string, dispatch func(Action), kind ActionKind) {
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
+func iconButton(icon *ui.SVG, label string, dispatch func(Action), kind ActionKind) {
+	c := ui.Current()
+	b := ui.ButtonBase().Style(s.Width(controlSize), s.Height(controlSize), s.NoShrink(true), s.Padding(0), s.Radius(7)).
 		Label(label).Tooltip(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	b.OnClick(func() { emit(dispatch, Action{Kind: kind}) })
 	b.Children(func() {
-		ui.Icon(c, icon).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		// TODO(mygo 1.0): .TextColor(theme.SidebarIcon(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(theme.SidebarIcon(c.Theme().Dark)))
 	})
 }
 
-func moreButton(c *ui.Context, items []MenuItem, dispatch func(Action)) {
+func moreButton(items []MenuItem, dispatch func(Action)) {
+	c := ui.Current()
 	label := i18n.DocumentMore()
-	b := ui.ButtonBase(c).Size(controlSize, controlSize).Shrink(0).Padding(0).Radius(7).
+	b := ui.ButtonBase().Style(s.Width(controlSize), s.Height(controlSize), s.NoShrink(true), s.Padding(0), s.Radius(7)).
 		Label(label).Tooltip(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
-		b.Background(c.Theme().SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		b.Background(s.Palette.SurfaceHover)
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.More()).Size(14, 14).TextColor(theme.SidebarIcon(c.Theme().Dark))
+		// TODO(mygo 1.0): .TextColor(theme.SidebarIcon(c.Theme().Dark)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icons.More()).Style(s.Width(14), s.Height(14), s.TextColor(theme.SidebarIcon(c.Theme().Dark)))
 	})
 	b.Menu(func(menu *ui.Menu) {
 		for _, item := range items {

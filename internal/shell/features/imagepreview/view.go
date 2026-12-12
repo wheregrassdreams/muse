@@ -246,7 +246,7 @@ func (s *state) Apply(action Action) {
 // Render draws the image preview through the shared full-window viewer. The
 // image adapter owns the title, the loading and missing status, and the copy
 // fallback; the shared component owns the overlay, gestures and chrome.
-func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
+func Render(vm ViewModel, dispatch func(Action)) {
 	model := viewer.Model{
 		Open: vm.Open, Key: "image-preview",
 		Title: titleName(vm), Subtitle: parentFolder(vm.Source), TitleTooltip: vm.Source,
@@ -269,7 +269,7 @@ func Render(c *ui.Context, vm ViewModel, dispatch func(Action)) {
 			model.Status = markdownui.MissingImageMessage(vm.Label)
 		}
 	}
-	viewer.Render(c, model, func(action viewer.Action) {
+	viewer.Render(model, func(action viewer.Action) {
 		if dispatch == nil {
 			return
 		}

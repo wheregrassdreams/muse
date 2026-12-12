@@ -13,9 +13,9 @@ import (
 
 func TestFrameDoesNotAskWhileStill(t *testing.T) {
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		builds++
-		Frame(c, false)
+		Frame(false)
 	}, 100, 100)
 	if builds != 1 {
 		t.Fatalf("a still view built %d frames, want 1", builds)
@@ -31,9 +31,9 @@ func TestFrameDoesNotAskWhileStill(t *testing.T) {
 
 func TestFrameAsksEveryFrameWhileMoving(t *testing.T) {
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		builds++
-		Frame(c, true)
+		Frame(true)
 	}, 100, 100)
 	// The settle loop caps at 20 frames, so a view that asks every frame
 	// reaches the cap rather than stopping after its first.
@@ -58,9 +58,9 @@ func TestFrameAsksEveryFrameWhileMoving(t *testing.T) {
 func TestFrameStopsAskingWhenTheMotionDoes(t *testing.T) {
 	moving := true
 	builds := 0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		builds++
-		Frame(c, moving)
+		Frame(moving)
 	}, 100, 100)
 	if !tt.FramePending() {
 		t.Fatal("a moving view did not ask for a frame")
@@ -78,6 +78,8 @@ func TestFrameStopsAskingWhenTheMotionDoes(t *testing.T) {
 }
 
 func TestFrameNilContext(t *testing.T) {
-	Frame(nil, true)
-	Frame(nil, false)
+	// TODO(mygo 1.0): Frame reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	Frame(true)
+	// TODO(mygo 1.0): Frame reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	Frame(false)
 }

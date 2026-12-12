@@ -17,6 +17,7 @@ import (
 	"time"
 	"unsafe"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	"github.com/wheregrassdreams/muse-editor/text/navigation"
@@ -24,8 +25,8 @@ import (
 )
 
 func stressTester(e *Editor) *ui.Tester {
-	t := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c).Grow(1) })
+	t := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View().Style(s.Grow(1)) })
 	}, 1200, 800)
 	return t
 }

@@ -9,6 +9,7 @@
 package chrome
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wheregrassdreams/tarn/internal/ui/theme"
@@ -59,7 +60,7 @@ type Spec struct {
 	Leading, Trailing float32
 	// Background paints the band's own surface; the zero colour leaves the
 	// window's base showing through.
-	Background ui.Color
+	Background s.Color
 	// Drag makes the band the window's drag surface.
 	Drag bool
 	// Center puts the band's content on the band's vertical axis. The tab
@@ -70,9 +71,9 @@ type Spec struct {
 // Rim builds the band that is the first surface on the window's top edge: it
 // applies the top correction itself, so a call site says the band stands on the
 // rim instead of repeating the number. A band that follows another passes Row.
-func (f Frame) Rim(c *ui.Context, spec Spec) ui.Element {
+func (f Frame) Rim(spec Spec) ui.Element {
 	spec.Top = f.Top
-	return f.Row(c, spec)
+	return f.Row(spec)
 }
 
 // Floor is the line the first band ends on: the top correction plus the band's
@@ -82,17 +83,20 @@ func (f Frame) Floor() float32 { return f.Top + f.Band }
 
 // Row builds one chrome band. Its height is the frame's band, its top offset is
 // the frame's rim or the caller's placement, and its horizontal air is its own.
-func (f Frame) Row(c *ui.Context, spec Spec) ui.Element {
+func (f Frame) Row(spec Spec) ui.Element {
 	// No FillWidth here: a row in a column stretches to its parent already, and
 	// forcing the width would take away a band's ability to bleed past its
 	// padding with a negative margin (the sidebar's brand row does).
-	row := ui.Row(c).Height(f.Band).Shrink(0).
-		Margin(spec.Top, 0, 0, 0).
-		Padding(0, spec.Trailing, 0, spec.Leading)
+	// TODO(mygo 1.0): .Height(f.Band) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(spec.Top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(spec.Trailing) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := ui.Row().Style(s.Height(f.Band), s.NoShrink(true), s.Margin(spec.Top, 0, 0, 0), s.Padding(0, spec.Trailing, 0, spec.Leading))
 	if spec.Center {
-		row = row.AlignItems(ui.Center)
+		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
+		row = row.AlignItems(s.Center)
 	}
-	if spec.Background != (ui.Color{}) {
+	if spec.Background != (s.Color{}) {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row = row.Background(spec.Background)
 	}
 	if spec.Drag {

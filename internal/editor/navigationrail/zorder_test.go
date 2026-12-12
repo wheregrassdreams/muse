@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/internal/ui/zlayers"
 )
@@ -71,27 +72,37 @@ func zorderScene(t *testing.T, bounds, page ui.Rect, header *ui.Rect, pageScope 
 	t.Helper()
 	frame := zorderFrame()
 	handle := NewHandle()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B))
-		ui.Box(c).Absolute().Left(page.X).Top(page.Y).Width(page.W).Height(page.H).Radius(12).Clip().
-			Background(ui.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B))
-		zlayers.Begin(c)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B)))
+		// TODO(mygo 1.0): .Left(page.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(page.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(page.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(page.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(12), s.Overflow(s.Clip), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
+		zlayers.Begin()
 		defer zlayers.End()
 		if pageScope {
-			zlayers.OpenPage(c, page, 12)
-			handle.Draw(c, bounds, frame, Panel{}, nil, nil)
+			zlayers.OpenPage(page, 12)
+			handle.Draw(bounds, frame, Panel{}, nil, nil)
 			zlayers.ClosePage()
 		} else {
-			handle.Draw(c, bounds, frame, Panel{}, nil, nil)
+			handle.Draw(bounds, frame, Panel{}, nil, nil)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if header != nil {
 			// The header gets its own page box, opened after the content's,
 			// exactly as renderEditorHeaderOverlay builds it.
-			zlayers.OpenPage(c, page, 12)
+			zlayers.OpenPage(page, 12)
 			defer zlayers.ClosePage()
-			zlayers.Build(c, zlayers.PageChrome, func() {
-				ui.Box(c).Absolute().Left(header.X).Top(header.Y).Width(header.W).Height(header.H).
-					Background(ui.RGB(zorderHeader.R, zorderHeader.G, zorderHeader.B))
+			zlayers.Build(zlayers.PageChrome, func() {
+				// TODO(mygo 1.0): .Left(header.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(header.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Width(header.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Height(header.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(s.RGB(zorderHeader.R, zorderHeader.G, zorderHeader.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(s.Position(s.Absolute), s.Left(header.X), s.Top(header.Y), s.Width(header.W), s.Height(header.H), s.Background(s.RGB(zorderHeader.R, zorderHeader.G, zorderHeader.B)))
 			})
 		}
 	}, zorderW, zorderH)
@@ -158,21 +169,30 @@ func TestTheRailIsAbovePageContentAndClippedToThePage(t *testing.T) {
 	frame := zorderFrame()
 	frame.Items = items
 	handle := NewHandle()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B))
-		ui.Box(c).Absolute().Left(page.X).Top(page.Y).Width(page.W).Height(page.H).Radius(12).Clip().
-			Background(ui.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B))
-		zlayers.Begin(c)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(zorderCanvas.R, zorderCanvas.G, zorderCanvas.B)))
+		// TODO(mygo 1.0): .Left(page.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(page.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Width(page.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(page.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Position(s.Absolute), s.Left(page.X), s.Top(page.Y), s.Width(page.W), s.Height(page.H), s.Radius(12), s.Overflow(s.Clip), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
+		zlayers.Begin()
 		defer zlayers.End()
-		zlayers.OpenPage(c, page, 12)
+		zlayers.OpenPage(page, 12)
 		defer zlayers.ClosePage()
 		// The page's content: a band the teeth cross. It is built at the
 		// content rung, inside the page's box, as the editor builds it.
-		zlayers.Build(c, zlayers.Content, func() {
-			ui.Box(c).Absolute().Left(band.X).Top(band.Y).Width(band.W).Height(band.H).
-				Background(ui.RGB(zorderBand.R, zorderBand.G, zorderBand.B))
+		zlayers.Build(zlayers.Content, func() {
+			// TODO(mygo 1.0): .Left(band.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Top(band.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Width(band.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(band.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(s.RGB(zorderBand.R, zorderBand.G, zorderBand.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Position(s.Absolute), s.Left(band.X), s.Top(band.Y), s.Width(band.W), s.Height(band.H), s.Background(s.RGB(zorderBand.R, zorderBand.G, zorderBand.B)))
 		})
-		handle.Draw(c, bounds, frame, Panel{}, nil, nil)
+		handle.Draw(bounds, frame, Panel{}, nil, nil)
 	}, zorderW, zorderH)
 	tt.SetScale(zorderScale)
 	tt.Frame()
@@ -203,13 +223,14 @@ func TestTheRailStillTakesThePointerInThePageRung(t *testing.T) {
 	handle := NewHandle()
 	var jumped []int
 	preview := func(int) Preview { return Preview{Title: "Heading", Level: 1} }
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B))
-		zlayers.Begin(c)
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(zorderPaper.R, zorderPaper.G, zorderPaper.B)))
+		zlayers.Begin()
 		defer zlayers.End()
-		zlayers.OpenPage(c, page, 12)
+		zlayers.OpenPage(page, 12)
 		defer zlayers.ClosePage()
-		handle.Draw(c, bounds, frame, Panel{Titles: func() []string { return []string{"Heading 0", "Heading 1", "Heading 2"} }}, preview,
+		handle.Draw(bounds, frame, Panel{Titles: func() []string { return []string{"Heading 0", "Heading 1", "Heading 2"} }}, preview,
 			func(_ uint64, offset int) { jumped = append(jumped, offset) })
 	}, zorderW, zorderH)
 	tt.Frame()

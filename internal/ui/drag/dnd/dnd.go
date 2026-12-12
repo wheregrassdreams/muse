@@ -171,9 +171,11 @@ func Takes(el ui.Element, z Zone) (over bool) {
 	if z.Drop == nil {
 		return false
 	}
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 	if c, ok := ui.Drop[Carried](el); ok && z.Takes(c) {
 		z.Drop(c)
 	}
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	if c, ok := ui.DragOver[Carried](el); ok && z.Takes(c) {
 		return true
 	}
@@ -190,6 +192,7 @@ func Takes(el ui.Element, z Zone) (over bool) {
 // after the release, which is the same frame the strip would otherwise
 // recompute the place in.
 func Dropped(el ui.Element) bool {
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 	_, ok := ui.Drop[Carried](el)
 	return ok
 }
@@ -199,5 +202,6 @@ func Dropped(el ui.Element) bool {
 // before it decides to announce itself. Reading it draws nothing; it is the
 // same value Takes would hand to Drop.
 func Over(el ui.Element) (Carried, bool) {
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	return ui.DragOver[Carried](el)
 }

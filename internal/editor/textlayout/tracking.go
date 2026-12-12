@@ -1,6 +1,7 @@
 package textlayout
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"sort"
 	"unicode/utf16"
@@ -15,6 +16,7 @@ type trackingGap struct {
 	leading            bool
 }
 
+// TODO(mygo 1.0): ui.TextLayout is gone: lay text out with ui.ShapeText(s, style, width) (p.ShapeText in a Draw) and paint it with p.Text(l, x, y, color)
 func trackedLine(base *ui.TextLayout, gaps map[int]float32, spans []ui.Span) *Layout {
 	leading := map[int]bool{}
 	at := 0
@@ -94,7 +96,7 @@ func (l *Layout) untrackX(x float32) float32 {
 	return x - shift
 }
 
-func (l *Layout) drawTracked(p *ui.Painter, x, y float32, color ui.Color) {
+func (l *Layout) drawTracked(p *ui.Painter, x, y float32, color s.Color) {
 	if len(l.tracking) == 0 {
 		p.TextLayout(l.TextLayout, x, y, color)
 		return

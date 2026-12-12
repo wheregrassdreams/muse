@@ -11,6 +11,8 @@ import (
 	"github.com/wheregrassdreams/tarn/internal/ui/scrollbar"
 )
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // state owns transient file-tree presentation state. The catalog and all
 // filesystem operations remain with the host application.
 type state struct {
@@ -153,6 +155,7 @@ func (d DragOperationDisplay) Label() string {
 
 func newState() *state {
 	selected := -1
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	return &state{expanded: make(map[string]bool), selected: make(map[string]struct{}), list: ui.ListState{Selected: &selected}}
 }
 
@@ -683,7 +686,8 @@ func (s *state) TrackDrag(el ui.Element, item dnd.Item) (tracked, first bool) {
 // preview and where it pointed. It is the one cleanup point, so every way a
 // drag can end — a release over a row, over the editor, outside the window, on
 // a surface that took it, or a press that never moved — leaves the same state.
-func (s *state) endDragFrame(c *ui.Context, tracked bool) {
+func (s *state) endDragFrame(tracked bool) {
+	c := ui.Current()
 	if s == nil {
 		return
 	}
@@ -696,6 +700,7 @@ func (s *state) endDragFrame(c *ui.Context, tracked bool) {
 		if item, ok := s.drag.Carried(); ok {
 			preview.ItemID = item.ID
 		}
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		if x, y, over := c.Root().PointerPosition(); over {
 			preview.Pointer = ui.Point{X: x, Y: y}
 		}

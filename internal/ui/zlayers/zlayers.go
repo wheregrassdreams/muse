@@ -36,9 +36,12 @@
 // clipped by the page card and hides under the header's band.
 package zlayers
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Layer is one rung of the document's ladder.
+)
 
-// Layer is one rung of the document's ladder.
 type Layer int
 
 const (
@@ -120,15 +123,16 @@ var (
 // Begin opens the window's document-chrome layer. The window calls it once,
 // before its content builds, so the layer is the first overlay child: menus
 // opened later paint above every rung of the ladder.
-func Begin(c *ui.Context) {
+func Begin() {
+	c := ui.Current()
 	root, rungs = ui.Element{}, nil
 	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
 	pageBoxes, pageRungs = nil, nil
 	if c == nil {
 		return
 	}
-	ui.Overlay(c, func() {
-		root = ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).PassThrough()
+	ui.Overlay(func() {
+		root = ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0)).PassThrough(true)
 	})
 }
 
@@ -149,7 +153,8 @@ func End() {
 // The box is full-window and clips by inset, so children keep using window
 // coordinates. A page with no rect (the first frame, before layout) opens
 // nothing: Build falls back to the window layer for that frame.
-func OpenPage(c *ui.Context, page ui.Rect, radius float32) {
+func OpenPage(page ui.Rect, radius float32) {
+	c := ui.Current()
 	pageRoot, pageKeyAt = ui.Element{}, pageKey{}
 	if c == nil || root == (ui.Element{}) || page.W <= 0 || page.H <= 0 {
 		return
@@ -160,13 +165,16 @@ func OpenPage(c *ui.Context, page ui.Rect, radius float32) {
 		pageRoot = box
 		return
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
 	var box ui.Element
 	root.Children(func() {
-		box = ui.Box(c).Key(key).
-			Absolute().Left(0).Top(0).Width(w).Height(h).
-			ClipInset(page.Y, w-(page.X+page.W), h-(page.Y+page.H), page.X, radius).
-			PassThrough().ZIndex(pageBase)
+		// TODO(mygo 1.0): .Width(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): ClipInset is an attribute now: s.ClipInset(s.Inset{Top, Right, Bottom, Left})
+		box = ui.Box().Key(key).
+			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(w), s.Height(h), s.ZIndex(pageBase)).ClipInset(page.Y, w-(page.X+page.W), h-(page.Y+page.H), page.X, radius).
+			PassThrough(true)
 	})
 	if pageBoxes == nil {
 		pageBoxes = map[pageKey]ui.Element{}
@@ -184,14 +192,17 @@ func ClosePage() { pageRoot, pageKeyAt = ui.Element{}, pageKey{} }
 // layer, which is where the ui package's overlay root does order by z-index.
 // Outside a window (a component's own test) it falls back to one ui.Overlay,
 // exactly the call it replaces.
-func Build(c *ui.Context, l Layer, build func()) {
+func Build(l Layer, build func()) {
+	c := ui.Current()
 	if c == nil || build == nil {
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if root == (ui.Element{}) {
-		ui.Overlay(c, build)
+		ui.Overlay(build)
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pageRoot != (ui.Element{}) {
 		key := rungKey{page: pageKeyAt, layer: l}
 		if box, ok := pageRungs[key]; ok {
@@ -200,10 +211,10 @@ func Build(c *ui.Context, l Layer, build func()) {
 		}
 		var box ui.Element
 		pageRoot.Children(func() {
-			box = ui.Themed(c, c.Theme()).Key(l).
-				Absolute().Left(0).Top(0).Right(0).Bottom(0).
-				Background(ui.Transparent).PassThrough().
-				ZIndex(l.Overlay())
+			// TODO(mygo 1.0): .ZIndex(l.Overlay()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ZIndex(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			box = ui.Themed(c.Theme()).Key(l).
+				Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.Transparent), s.ZIndex(l.Overlay())).PassThrough(true)
+
 		})
 		if pageRungs == nil {
 			pageRungs = map[rungKey]ui.Element{}
@@ -221,10 +232,10 @@ func Build(c *ui.Context, l Layer, build func()) {
 	}
 	var box ui.Element
 	root.Children(func() {
-		box = ui.Themed(c, c.Theme()).Key(l).
-			Absolute().Left(0).Top(0).Right(0).Bottom(0).
-			Background(ui.Transparent).PassThrough().
-			ZIndex(l.Overlay())
+		// TODO(mygo 1.0): .ZIndex(l.Overlay()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.ZIndex(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		box = ui.Themed(c.Theme()).Key(l).
+			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.Transparent), s.ZIndex(l.Overlay())).PassThrough(true)
+
 	})
 	rungs[l] = box
 	box.Children(build)

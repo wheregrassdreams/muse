@@ -1,7 +1,5 @@
 package commandpalette
 
-import "github.com/egoist/mygo/ui"
-
 // Controller owns the command palette's transient interaction state and the command
 // candidates supplied by the composition root. It projects candidates for the
 // view and returns typed intent; it never owns command availability or effects.
@@ -67,11 +65,11 @@ func (h *Controller) Apply(action Action) Action {
 // Render renders the current projection and dispatches typed root intents when
 // the user selects a command or dismisses the palette. The callback carries no
 // app-specific behavior and may only route the resulting action.
-func (h *Controller) Render(c *ui.Context, dispatch func(Action)) {
+func (h *Controller) Render(dispatch func(Action)) {
 	if h == nil || !h.IsOpen() {
 		return
 	}
-	Render(c, h.ViewModel(), func(action Action) {
+	Render(h.ViewModel(), func(action Action) {
 		if routed := h.Apply(action); routed.Kind != 0 {
 			if dispatch != nil {
 				dispatch(routed)

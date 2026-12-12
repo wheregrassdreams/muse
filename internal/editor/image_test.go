@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"fmt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wheregrassdreams/tarn/i18n"
 	media "github.com/wheregrassdreams/tarn/internal/editor/blocks/media"
@@ -88,9 +89,9 @@ func pictureWindowBox(h *harness, hit imageHit) ui.Rect {
 	}
 }
 
-func rgbaAt(img *image.RGBA, x, y int) ui.Color {
+func rgbaAt(img *image.RGBA, x, y int) style.Color {
 	c := img.RGBAAt(x, y)
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }
 
 func TestImageActionsSitInOneRightAlignedRow(t *testing.T) {
@@ -144,7 +145,7 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 	// The row sits on the picture, so its plate is the over-media plate: the
 	// fixed black 62 % fill and white 92 % ink, not the paper blend a row on
 	// the page would paint.
-	want := ui.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(ui.RGB(picture.R, picture.G, picture.B))
+	want := style.RGBA(0, 0, 0, actionbutton.MediaFillOpacity).Over(style.RGB(picture.R, picture.G, picture.B))
 	for _, tc := range []struct {
 		name string
 		rect ui.Rect
@@ -172,7 +173,7 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 		{"source", icons.SourceMark(), source},
 	} {
 		extreme, inked, coverage := markInk(img, tc.rect, tc.icon, want)
-		wantInk := ui.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(want)
+		wantInk := style.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(want)
 		if abs8(extreme.R, wantInk.R) > 12 || abs8(extreme.G, wantInk.G) > 12 || abs8(extreme.B, wantInk.B) > 12 {
 			t.Fatalf("%s: fullest glyph pixel = %+v, want the media ink %+v", tc.name, extreme, wantInk)
 		}
@@ -187,7 +188,7 @@ func TestImageActionButtonsPaintTheSharedToken(t *testing.T) {
 // furthest pixel is the full-coverage stroke, so comparing it with the token's
 // ink proves the colour; the coverage count proves a glyph of the asset's size
 // was drawn.
-func markInk(img *image.RGBA, rect ui.Rect, asset *ui.SVG, fill ui.Color) (extreme ui.Color, inked, coverage int) {
+func markInk(img *image.RGBA, rect ui.Rect, asset *ui.SVG, fill style.Color) (extreme style.Color, inked, coverage int) {
 	const glyph = actionbutton.IconSize
 	icon := asset.Image(int(glyph), int(glyph), color.Black)
 	for y := 0; y < int(glyph); y++ {
@@ -242,7 +243,7 @@ func TestImageActionPlateClearsTheInkFloorOverAWhitePicture(t *testing.T) {
 			if fill.R < 94 || fill.R > 100 || fill.G != fill.R || fill.B != fill.R {
 				t.Fatalf("plate fill over white = %+v, want the fixed black 62%% (97)", fill)
 			}
-			ink := ui.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(fill)
+			ink := style.RGBA(255, 255, 255, actionbutton.MediaInkOpacity).Over(fill)
 			ratio := contrastPair(ink, fill)
 			if ratio < 4.5 {
 				t.Fatalf("glyph contrast = %.2f:1 (fill %d, ink %d), want at least 4.5:1", ratio, fill.R, ink.R)
@@ -256,7 +257,7 @@ func TestImageActionPlateClearsTheInkFloorOverAWhitePicture(t *testing.T) {
 }
 
 // contrastPair is the WCAG relative-luminance ratio of two opaque colours.
-func contrastPair(a, b ui.Color) float64 {
+func contrastPair(a, b style.Color) float64 {
 	la, lb := relLuminance(a), relLuminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -264,7 +265,7 @@ func contrastPair(a, b ui.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-func relLuminance(c ui.Color) float64 {
+func relLuminance(c style.Color) float64 {
 	channel := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {
@@ -290,7 +291,7 @@ func TestImageHasNoAlignActionAndNoClickTurnsItLeft(t *testing.T) {
 	// The row is exactly two actions: the slot a third would take, one gap and
 	// one button left of the source, is still the picture.
 	third := rgbaAt(h.tt.Image(), int(source.X-actionbutton.DefaultSize-blockactions.Gap+12), int(source.Y)+12)
-	if third != ui.RGB(picture.R, picture.G, picture.B) {
+	if third != style.RGB(picture.R, picture.G, picture.B) {
 		t.Fatalf("a third action is drawn left of the source action: %+v, want the picture", third)
 	}
 
@@ -686,7 +687,7 @@ func TestAPendingPictureShowsASkeletonInItsBox(t *testing.T) {
 		t.Fatalf("the landed picture has no box: %.1fx%.1f", after.w, after.h)
 	}
 	// The picture itself, not the skeleton, is on screen now.
-	if _, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); !ok {
+	if _, ok := inkBounds(h.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); !ok {
 		t.Fatal("the loaded picture is not painted")
 	}
 }
@@ -778,7 +779,7 @@ func waitPicture(t *testing.T, h *harness) imageHit {
 }
 
 // pictureColor reads the pixel at a fraction of a picture's box.
-func pictureColor(h *harness, hit imageHit, fx, fy float32) ui.Color {
+func pictureColor(h *harness, hit imageHit, fx, fy float32) style.Color {
 	img := h.tt.Image()
 	x := int(h.e.elemRect.X + hit.box.X + fx*hit.box.W)
 	y := int(h.e.elemRect.Y + hit.box.Y + fy*hit.box.H)
@@ -805,7 +806,7 @@ func TestPendingReplacementKeepsTheLastPicture(t *testing.T) {
 	if path == "" {
 		t.Fatal("the picture has no resolved path")
 	}
-	if got := pictureColor(h, hit, .5, .5); !nearColor(got, ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
+	if got := pictureColor(h, hit, .5, .5); !nearColor(got, style.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
 		t.Fatalf("the loaded picture paints %v, want its ink %v", got, pictureInk)
 	}
 
@@ -838,10 +839,10 @@ func TestPendingReplacementKeepsTheLastPicture(t *testing.T) {
 		t.Fatalf("the replacement bitmap arrived before the pending frame: bmp=%v", hit.obj.bmp)
 	}
 	got := pictureColor(h, hit, .5, .5)
-	if !nearColor(got, ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
+	if !nearColor(got, style.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
 		t.Fatalf("a pending replacement painted %v at the box centre; want the last picture's ink %v, not the skeleton", got, pictureInk)
 	}
-	if nearColor(got, ui.RGB(233, 233, 233), 4) {
+	if nearColor(got, style.RGB(233, 233, 233), 4) {
 		t.Fatal("the pending replacement painted the skeleton grey")
 	}
 
@@ -864,7 +865,7 @@ func TestPendingReplacementKeepsTheLastPicture(t *testing.T) {
 	if w, _ := hit.obj.bmp.Size(); w == 0 || w >= 1600 {
 		t.Fatalf("the replacement bitmap is %d wide; want the 1x page's 832-pixel decode", w)
 	}
-	if got := pictureColor(h, hit, .5, .5); !nearColor(got, ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
+	if got := pictureColor(h, hit, .5, .5); !nearColor(got, style.RGB(pictureInk.R, pictureInk.G, pictureInk.B), 2) {
 		t.Fatalf("after the replacement painted %v, want its ink %v", got, pictureInk)
 	}
 }
@@ -886,7 +887,7 @@ func TestPictureReplacementFadesOverTheOldPixels(t *testing.T) {
 
 	hit := waitPicture(t, h)
 	old := hit.obj.bmp
-	if got := pictureColor(h, hit, .5, .5); !nearColor(got, ui.RGB(oldInk.R, oldInk.G, oldInk.B), 2) {
+	if got := pictureColor(h, hit, .5, .5); !nearColor(got, style.RGB(oldInk.R, oldInk.G, oldInk.B), 2) {
 		t.Fatalf("the first picture paints %v, want its ink %v", got, oldInk)
 	}
 
@@ -917,7 +918,7 @@ func TestPictureReplacementFadesOverTheOldPixels(t *testing.T) {
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	if got := pictureColor(h, hit, .5, .5); !nearColor(got, ui.RGB(oldInk.R, oldInk.G, oldInk.B), 2) {
+	if got := pictureColor(h, hit, .5, .5); !nearColor(got, style.RGB(oldInk.R, oldInk.G, oldInk.B), 2) {
 		t.Fatalf("the first frame of the fade paints %v, want the old ink %v", got, oldInk)
 	}
 
@@ -940,7 +941,7 @@ func TestPictureReplacementFadesOverTheOldPixels(t *testing.T) {
 		t.Fatal("the picture is no longer painted after the fade")
 	}
 	hit = h.e.imageHits[0]
-	if got := pictureColor(h, hit, .5, .5); !nearColor(got, ui.RGB(newInk.R, newInk.G, newInk.B), 2) {
+	if got := pictureColor(h, hit, .5, .5); !nearColor(got, style.RGB(newInk.R, newInk.G, newInk.B), 2) {
 		t.Fatalf("after the fade the box paints %v, want the new ink %v", got, newInk)
 	}
 }
@@ -1039,7 +1040,7 @@ var pictureInk = color.RGBA{R: 90, G: 120, B: 150, A: 255}
 // inkBounds is the bounding box of the window pixels matching colour c. The
 // picture and the slot are flat fills, so their ink box is the box they were
 // painted in.
-func inkBounds(img *image.RGBA, c ui.Color) (ui.Rect, bool) {
+func inkBounds(img *image.RGBA, c style.Color) (ui.Rect, bool) {
 	minX, minY, maxX, maxY := 1<<30, 1<<30, -1, -1
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
@@ -1059,7 +1060,7 @@ func inkBounds(img *image.RGBA, c ui.Color) (ui.Rect, bool) {
 
 func pictureInkBounds(t *testing.T, h *harness) ui.Rect {
 	t.Helper()
-	box, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
+	box, ok := inkBounds(h.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
 	if !ok {
 		t.Fatal("the picture is not painted at all")
 	}
@@ -1096,9 +1097,9 @@ func scrolledPictureHarness(t *testing.T, fillers, w, height int) (h *harness, i
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, Placeholder: "开始写作…"}))
 	// 48 px of window padding each side: the editor's origin is where the
 	// gutter and the page padding put it, as in the live window.
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Fill().Padding(24, 48).Children(func() {
-			h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(24, 48)).Children(func() {
+			h.e.View().Style(style.Grow(1))
 		})
 	}, 1000, 700)
 	h.tt.Frame()
@@ -1229,7 +1230,7 @@ func TestTheEnteredShortPictureShowsItsMarkdown(t *testing.T) {
 		t.Fatalf("the entered short picture changed its slot: %+v -> %+v", slot, after)
 	}
 	// Whatever is left of the picture is below the line, not on it.
-	if ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < slot.Y+lineHeight-1 {
+	if ink, ok := inkBounds(h.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < slot.Y+lineHeight-1 {
 		t.Fatalf("the entered picture is painted over its Markdown line: %+v (line ends %.1f)", ink, slot.Y+lineHeight)
 	}
 }
@@ -1271,13 +1272,13 @@ func TestEnteringAndLeavingAPictureAlwaysKeepsSomethingToSee(t *testing.T) {
 		if first := strings.SplitN(leaf.view.disp.text, "\n", 2)[0]; !strings.HasPrefix(first, "![](") {
 			t.Fatalf("entry %d shows %q, want the Markdown line", i, leaf.view.disp.text)
 		}
-		if ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < leaf.y+lineHeight-1 {
+		if ink, ok := inkBounds(h.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok && ink.Y < leaf.y+lineHeight-1 {
 			t.Fatalf("entry %d painted the picture over its line: %+v", i, ink)
 		}
 		sendVim(h, "k")
 		h.tt.Advance(400 * time.Millisecond)
 		h.frame()
-		ink, ok := inkBounds(h.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
+		ink, ok := inkBounds(h.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
 		if !ok {
 			t.Fatalf("entry %d left the picture unreadable after leaving", i)
 		}
@@ -1303,7 +1304,7 @@ func TestEnteringAndLeavingAPictureAlwaysKeepsSomethingToSee(t *testing.T) {
 	if !ok {
 		t.Fatal("the resized picture block has no slot")
 	}
-	if ink, ok := inkBounds(h2.tt.Image(), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok {
+	if ink, ok := inkBounds(h2.tt.Image(), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B)); ok {
 		screenSlot := h2.e.painterBox(slot)
 		if ink.X < screenSlot.X-1 || ink.X+ink.W > screenSlot.X+screenSlot.W+1 ||
 			ink.Y < screenSlot.Y-1 || ink.Y+ink.H > screenSlot.Y+screenSlot.H+1 {
@@ -1450,7 +1451,7 @@ func TestAnImageBlockNeverShowsItsSourceForACaret(t *testing.T) {
 			hit := h.e.imageHits[0]
 			box := h.e.painterBox(hit.box)
 			ink := rgbaAt(h.tt.Image(), int(box.X+box.W/2), int(box.Y+box.H/2))
-			if ink != ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B) {
+			if ink != style.RGB(pictureInk.R, pictureInk.G, pictureInk.B) {
 				t.Fatalf("the picture is tinted at its middle: %+v (painted %+v)", ink, box)
 			}
 		})
@@ -1481,14 +1482,14 @@ func TestTheSelectedSlotOutlineIsTheSlotRect(t *testing.T) {
 	// narrower than the column).
 	tinted := over(h.e.lk.accent.Alpha(imageSlotSelectionFill), theme.Slot(false))
 	overSlot := over(h.e.lk.accent.Alpha(imageSlotSelectionBorder), tinted)
-	overPicture := over(h.e.lk.accent.Alpha(imageSlotSelectionBorder), ui.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
+	overPicture := over(h.e.lk.accent.Alpha(imageSlotSelectionBorder), style.RGB(pictureInk.R, pictureInk.G, pictureInk.B))
 	page := rgbaAt(img, int(h.e.elemRect.X)+4, int(s.Y+s.H/2))
 
 	edges := []struct {
 		name   string
 		x0, y0 int // the edge's middle
 		dx, dy int // the outside direction
-		ink    ui.Color
+		ink    style.Color
 	}{
 		{"left", int(s.X), int(s.Y + s.H/2), -1, 0, overSlot},
 		{"right", int(s.X+s.W) - 1, int(s.Y + s.H/2), 1, 0, overSlot},
@@ -1665,12 +1666,12 @@ func screenBox(h *harness, r ui.Rect) ui.Rect {
 	}
 }
 
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg style.Color) style.Color {
 	a := float32(fg.A) / 255
 	channel := func(f, b uint8) uint8 {
 		return uint8(float32(f)*a + float32(b)*(1-a) + .5)
 	}
-	return ui.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
+	return style.RGB(channel(fg.R, bg.R), channel(fg.G, bg.G), channel(fg.B, bg.B))
 }
 
 func TestPictureSlotTakesTheColumnAndCentresThePicture(t *testing.T) {
@@ -1709,7 +1710,7 @@ func TestPictureSlotTakesTheColumnAndCentresThePicture(t *testing.T) {
 	if pictureScreen.X <= slotScreen.X+6 {
 		t.Fatalf("picture is painted flush at the slot edge: picture %+v slot %+v", pictureScreen, slotScreen)
 	}
-	if ink := rgbaAt(h.tt.Image(), int(pictureScreen.X)+2, int(pictureScreen.Y+pictureScreen.H/2)); ink != ui.RGB(90, 120, 150) {
+	if ink := rgbaAt(h.tt.Image(), int(pictureScreen.X)+2, int(pictureScreen.Y+pictureScreen.H/2)); ink != style.RGB(90, 120, 150) {
 		t.Fatalf("picture ink = %+v at its centred box %+v", ink, pictureScreen)
 	}
 }
@@ -1888,7 +1889,7 @@ func TestSelectedPictureWearsTheSlotOutline(t *testing.T) {
 	}
 }
 
-func nearColor(a, b ui.Color, tolerance int) bool {
+func nearColor(a, b style.Color, tolerance int) bool {
 	near := func(x, y uint8) bool {
 		d := int(x) - int(y)
 		return d >= -tolerance && d <= tolerance
@@ -2079,9 +2080,9 @@ func shiftedPictureHarness(t *testing.T) (*harness, int) {
 	src := "before\n\n![](" + name + ")\n\nafter"
 	h := &harness{t: t}
 	h.e = New(src, editorTestOptions(Options{FontSize: 16, Placeholder: "开始写作…"}))
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Fill().Padding(32, 48).Children(func() {
-			h.e.View(c).Grow(1)
+	h.tt = ui.NewTester(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(32, 48)).Children(func() {
+			h.e.View().Style(style.Grow(1))
 		})
 	}, 1000, 700)
 	h.tt.Frame()
