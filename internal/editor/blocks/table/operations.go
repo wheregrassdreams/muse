@@ -1,8 +1,10 @@
 package tableui
 
 import (
+	syntax "github.com/wheregrassdreams/muse-editor/markdown/syntax"
 	tablemodel "github.com/wheregrassdreams/muse-editor/markdown/table"
 	editormodel "github.com/wheregrassdreams/muse-editor/text/session"
+	"strings"
 )
 
 // DispatchDocumentAction applies table actions whose behavior is defined by
@@ -227,4 +229,50 @@ func clampRange(first, last, size int) (int, int) {
 		first, last = last, first
 	}
 	return first, last
+}
+
+// ClipboardHTML serializes a detached rectangular table selection as HTML.
+// The Markdown parser remains the authority for cell escaping and markup;
+// this adapter only restores whether the first selected row was the source
+// header or a body row.
+func ClipboardHTML(register tablemodel.Register) string {
+	if !register.Region() || len(register.Rows()) == 0 {
+		return ""
+	}
+	html := syntax.ParseIncrementalSource(register.Markdown()).HTML()
+	if !register.SourceHeader() {
+		html = strings.ReplaceAll(html, "<th>", "<td>")
+		html = strings.ReplaceAll(html, "</th>", "</td>")
+		html = strings.ReplaceAll(html, "<thead>", "<tbody>")
+		html = strings.ReplaceAll(html, "</thead>", "</tbody>")
+	}
+	return html
+}
+
+// PlanAddColumnRight appends one blank trailing cell to every source line of
+// a table. It is the host fallback for tables the engine planner cannot
+// rebuild (no outer pipes or ragged rows): the planner only needs the parser's
+// line and pipe projection, never a second table model.
+func PlanAddColumnRight(view tablemodel.DocumentView) ([]editormodel.TextEdit, bool) {
+	if len(view.Lines) < 2 {
+		return nil, false
+	}
+	edits := make([]editormodel.TextEdit, 0, len(view.Lines))
+	for row, line := range view.Lines {
+		if len(line.Pipes) == 0 {
+			return nil, false
+		}
+		at := line.Range.End
+		text := "   |"
+		if row == 1 {
+			text = " --- |"
+		}
+		if strings.TrimSpace(view.Source[line.Pipes[len(line.Pipes)-1]+1:at]) != "" {
+			text = " |" + text
+		}
+		edits = append(edits, editormodel.TextEdit{
+			Range: editormodel.TextRange{Start: at, End: at}, Text: text,
+		})
+	}
+	return edits, true
 }
