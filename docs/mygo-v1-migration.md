@@ -79,7 +79,8 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 migrate-ui -write internal
 
 - 机械部分官方工具已经完成（274 文件）。
 - 剩余是**逐 feature 的状态/动画重写**，尤其编辑器文本层，不能靠改 API 完成。
-- 分支 `feat/mygo-v1` 保留 WIP 提交 `05e99220`；`reorg/tarn` 主线仍是 `v0.10.0-muse.5`，不受影响。
+- 分支 `feat/mygo-v1` 保留 WIP 提交（`05e99220`、`18e3f4f4`）；`reorg/tarn` 主线仍是 `v0.10.0-muse.5`，不受影响。
+- 2026-12-13 第二轮：已把 `editor/textlayout`（closure 包装 v1 的 `*text.Layout`）、`editor/render`（Span→Style）、`ui/scroll`、`ui/widgets/{actionbutton,controlrow,reveal}`、`palette`、`zlayers`、`edgefade`、`thumbnail`、`motion`、`shell/panes/workspace`、`chrome`、`inputadapter` 迁到 v1 并可单独 build。全量仍余 18 包 / 123 条错误（dnd、navigationrail、floattoolbar、inline、blockactions、picker、ui/markdown、preview/viewer、agent、commandpalette、properties、outline、naviconpicker、search/workspace、quickopen、dialogs/document、workbench、stylelab）。
 
 ### 下一步（若继续）
 
