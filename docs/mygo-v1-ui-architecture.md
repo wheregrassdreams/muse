@@ -57,7 +57,7 @@ type Model struct {
 
     PageKind     *ui.Signal[PageKind]  // Editor | Home；Image 不是 kind
     PageFlat     *ui.Signal[bool]
-    TabsOutside  *ui.Signal[bool]
+    TabsInside   *ui.Signal[bool] // false: tabs in the title band; true: tabs on the page card
     InspectorOpen *ui.Signal[bool]
 }
 ```
@@ -561,3 +561,141 @@ Tabs = {tabsX, tabsY, max(tabsRight-tabsX, 0), TabHeight}
 - 点击 traffic lights 右侧空白：不误触 tab；
 - resize：Tabs.W 连续变化，tab 数不变；
 - 截图：macOS open/closed、Windows open/closed、全屏、tabs inside/outside。
+
+
+## 11. Title bar 最终命名与平台分区（覆盖第 10 节的 Brand/Caption 命名）
+
+### 11.1 `TabsInside`，默认 false
+
+```go
+TabsInside *ui.Signal[bool] // default false
+```
+
+语义：
+
+| 值 | tab strip 位置 |
+| --- | --- |
+| `false`（默认） | title band 内，page 上方 |
+| `true` | page card 的 header 行内 |
+
+旧字段 `TabsOutside` 删除，不再保留同义字段，避免两处布尔值打架。
+
+### 11.2 通用 slot，不再叫 brand / caption
+
+title band 从外到内是：
+
+```go
+type TitleZones struct {
+    Band ui.Rect
+    // 平台窗口控件：不可绘制、不可命中
+    LeadingNative  ui.Rect // macOS traffic lights；Windows 为空
+    TrailingNative ui.Rect // Windows/Linux caption buttons；macOS 为空
+    // 应用自己的槽位：内容由页面决定
+    LeadingAccessory  ui.Rect // 品牌、左侧 sidebar toggle、菜单等
+    TrailingAccessory ui.Rect // inspector toggle、右侧 sidebar toggle 等
+    Tabs ui.Rect
+    Drag []ui.Rect
+}
+```
+
+`LeadingAccessory` / `TrailingAccessory` 是**通用槽位**，不再假设一定是 brand 或 caption：
+
+- 左侧：可以放 brand，也可以放 sidebar toggle，或两者组合；
+- 右侧：可以放 inspector toggle，也可以放 sidebar toggle；
+- 槽位只给 rect 和宽度，内容由 App 注入；
+- 平台窗口控件永远单独占 `LeadingNative/TrailingNative`，不混入 accessory。
+
+### 11.3 正确的平台布局
+
+macOS（traffic lights 在左，无右侧 caption）：
+
+```
+[ traffic lights ][ leading accessory ][ tabs ................ ][ trailing accessory ]
+                   ^ sidebar brand / toggle
+```
+
+Windows/Linux（caption buttons 在右，左侧可放 brand）：
+
+```
+[ leading accessory ][ tabs ................ ][ trailing accessory ][ caption buttons ]
+  ^ brand or sidebar toggle
+```
+
+- **Windows 的 controls 不在左边**；`LeadingNative` 为空，`TrailingNative` 是 caption buttons。
+- macOS 的 `TrailingNative` 为空，`TrailingAccessory` 直接到窗口右缘。
+- 两侧都可以放一个 sidebar toggle：左侧控制左侧 panel，右侧控制 inspector/右侧 panel。
+- Windows 左侧允许放 brand；macOS 左侧 brand 必须在 traffic lights 之后。
+
+### 11.4 槽位宽度
+
+```go
+type TitleInput struct {
+    Bar ui.TitleBar
+    WindowW float32
+    PanelReveal float32
+    PanelOpen bool
+    TabsInside bool
+    TabHeight float32
+    LeadingAccessoryWidth float32
+    TrailingAccessoryWidth float32
+    TabGap, CanvasInset float32
+}
+```
+
+宽度规则：
+
+```go
+leadingNative  = max(bar.Left, bar.ControlsLeft)
+trailingNative = max(bar.Right, bar.ControlsRight)
+
+LeadingAccessory.X = leadingNative
+LeadingAccessory.W = max(LeadingAccessoryWidth, 0)
+
+Tabs.X = leadingNative + LeadingAccessory.W + TabGap
+Tabs.Right = WindowW - trailingNative - TrailingAccessory.W
+```
+
+panel open 时：
+
+- 若左侧 accessory 是 sidebar 的 brand，它位于 sidebar 内：
+  `LeadingAccessory.X = leadingNative`
+  `LeadingAccessory.W = max(PanelReveal - leadingNative, 0)`
+  `Tabs.X = max(PanelReveal, leadingNative+LeadingAccessoryWidth) + TabGap`
+- 若左侧 accessory 是 sidebar toggle，toggle 仍放在 sidebar 外/边缘，宽度固定。
+- `Tabs.X` 不能小于 `leadingNative + LeadingAccessory.W`，也不能大于 `Tabs.Right`。
+
+panel closed 时：
+
+- `LeadingAccessory` 在窗口左侧，`X=leadingNative`；
+- Windows 可放 brand，macOS 只能放 toggle；
+- `Tabs.X = leadingNative + LeadingAccessory.W + TabGap`。
+
+### 11.5 垂直与窄窗口
+
+- **垂直居中**：`Tabs.Y = round((BandHeight - TabHeight)/2)`；不随 panel/page 变化。
+- **横向滚动**：`Tabs.W` 变窄时不隐藏/压缩控件；tab strip 内部 `ScrollView` 横向滚。
+- 最小 tab strip 宽度：`MinTabStrip = tabHeight + tabGap + plusWidth`；低于它仍保留滚动，不把 tab 挤成 0 宽。
+- 控件优先：`LeadingNative/TrailingNative/Accessories` 永远先占位，剩余空间给 `Tabs`；`Tabs.W = max(Tabs.Right-Tabs.X, MinTabStrip)` 时允许越过 trailing accessory 吗？不允许；窗口窄到不够时，accessory 收起优先级由 App 定义（先隐藏 brand 文本，再隐藏 toggle 文本，但按钮本身保留）。
+
+### 11.6 Drag 区
+
+`Drag = Band - Controls - Accessories - Tabs - 标题栏按钮`。
+
+- tab pill / + 不拖窗口；
+- 空 tab strip 可拖窗口；
+- accessory 内按钮不拖窗口；
+- 平台控件区绝不拖窗口、绝不绘制。
+
+### 11.7 测试
+
+| 场景 | 断言 |
+| --- | --- |
+| 默认 `TabsInside=false` | Tabs 在 Band 内，page 从 Band 下开始 |
+| `TabsInside=true` | Tabs 在 page header，Band 内无 Tabs |
+| macOS 左 lights | `LeadingAccessory.X >= ControlsLeft`，Tabs 不压 lights |
+| Windows 右 caption | `Tabs.Right <= WindowW - ControlsRight`，caption 不与 tabs/accessory 相交 |
+| Windows 左侧 brand | brand 在 leading accessory，tabs 从 brand 右缘开始 |
+| 两侧 toggle | leading/trailing accessory 各一个，互不相交 |
+| 垂直居中 | `Tabs.Y == (BandHeight-TabHeight)/2` |
+| 窄窗口 | Tabs.W 不小于最小宽度；tab 横向滚动；caption 仍完整 |
+| panel open 0/50/100% | brand/tabs 连续移动，不跳 |
