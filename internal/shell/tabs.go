@@ -67,9 +67,8 @@ func (a *App) renderTabsBarFor(session *windowSession) {
 		CanBack:    history != nil && history.CanMove(-1),
 		CanForward: history != nil && history.CanMove(1),
 		ShowInfo:   flat && a.panelState.tabsInside, ShowMore: flat && a.panelState.tabsInside,
-		Scroll:  a.tabs.scroll,
-		Drag:    &a.tabs.drag,
-		Refresh: a.refreshTabs,
+		Scroll: a.tabs.scroll,
+		Drag:   &a.tabs.drag,
 		// The strip's own motion memory rides with the reorder state, which
 		// this window already hands it every frame.
 		Motion:  &a.tabs.drag.Motion,

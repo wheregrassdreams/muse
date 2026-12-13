@@ -96,8 +96,7 @@ func (a *App) newWorkbench(session *windowSession) *shellui.WorkbenchHost {
 				a.renderTabsBarFor(session)
 				return
 			}
-			ui.Dynamic(func() {
-				a.tabsRev.Get()
+			ui.DynamicOn(func() uint64 { return a.tabsRev.Get() }, func(uint64) {
 				a.renderTabsBarFor(session)
 			})
 		},

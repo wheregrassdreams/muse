@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wheregrassdreams/tarn/i18n"
 	"github.com/wheregrassdreams/tarn/internal/shell"
 )
 
@@ -27,11 +28,15 @@ func TestE2ETabDragReorders(t *testing.T) {
 		app.ClickTreeRow(t, tt, name)
 		tt.Frame()
 	}
-	r, ok := tt.Find("TabAlpha")
+	if err := tt.Click(i18n.SidebarLabel()); err != nil {
+		t.Fatalf("close sidebar: %v", err)
+	}
+	tt.Frame()
+	r, ok := tt.Find("alpha")
 	if !ok {
 		t.Fatal("alpha tab not found")
 	}
-	target, ok := tt.Find("TabGamma")
+	target, ok := tt.Find("gamma")
 	if !ok {
 		t.Fatal("gamma tab not found")
 	}
