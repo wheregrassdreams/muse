@@ -423,3 +423,241 @@ func maxFloat(a, b float32) float32 {
 	}
 	return b
 }
+
+// nestedTree is a row whose second child is a column: a, and (b above c).
+func nestedTree() *Tree {
+	return &Tree{Root: splitNode(Row, .5,
+		leaf("a"),
+		splitNode(Column, .5, leaf("b"), leaf("c")),
+	)}
+}
+
+func TestDividersTileTheSameSpaceAsLayout(t *testing.T) {
+	tree := nestedTree()
+	rect := ui.Rect{X: 10, Y: 20, W: 410, H: 310}
+	const gap float32 = 10
+
+	panes := tree.Layout(rect, gap)
+	dividers := tree.Dividers(rect, gap)
+
+	wantPanes := map[workspace.PaneID]ui.Rect{
+		"a": {X: 10, Y: 20, W: 200, H: 310},
+		"b": {X: 220, Y: 20, W: 200, H: 150},
+		"c": {X: 220, Y: 180, W: 200, H: 150},
+	}
+	for id, want := range wantPanes {
+		if !rectClose(panes[id], want) {
+			t.Fatalf("Layout() pane %q = %+v, want %+v", id, panes[id], want)
+		}
+	}
+
+	wantDividers := []Divider{
+		{Path: "root", Rect: ui.Rect{X: 210, Y: 20, W: 10, H: 310}, Axis: Row, Total: 400},
+		{Path: "root/S", Rect: ui.Rect{X: 220, Y: 170, W: 200, H: 10}, Axis: Column, Total: 300},
+	}
+	if len(dividers) != len(wantDividers) {
+		t.Fatalf("Dividers() = %+v, want %d", dividers, len(wantDividers))
+	}
+	for i, want := range wantDividers {
+		got := dividers[i]
+		if got.Path != want.Path || !rectClose(got.Rect, want.Rect) ||
+			got.Axis != want.Axis || !closeEnough(got.Total, want.Total) {
+			t.Fatalf("Dividers()[%d] = %+v, want %+v", i, got, want)
+		}
+		if got.Node == nil || !got.Node.IsSplit() {
+			t.Fatalf("Dividers()[%d].Node = %+v, want the split node", i, got.Node)
+		}
+	}
+
+	// Pane rects never overlap each other.
+	ids := tree.Leaves()
+	for i := range ids {
+		for j := i + 1; j < len(ids); j++ {
+			if overlap(panes[ids[i]], panes[ids[j]]) {
+				t.Fatalf("panes %q and %q overlap: %+v %+v",
+					ids[i], ids[j], panes[ids[i]], panes[ids[j]])
+			}
+		}
+	}
+
+	// A pane never paints into a divider's gap strip.
+	for id, r := range panes {
+		for _, d := range dividers {
+			if overlap(r, d.Rect) {
+				t.Fatalf("pane %q %+v overlaps divider %q %+v", id, r, d.Path, d.Rect)
+			}
+		}
+	}
+
+	// The gap between siblings is exactly the divider rect.
+	if panes["a"].X+panes["a"].W != dividers[0].Rect.X {
+		t.Fatalf("first pane ends at %v, divider starts at %v",
+			panes["a"].X+panes["a"].W, dividers[0].Rect.X)
+	}
+	if dividers[0].Rect.X+dividers[0].Rect.W != panes["b"].X {
+		t.Fatalf("divider ends at %v, second subtree starts at %v",
+			dividers[0].Rect.X+dividers[0].Rect.W, panes["b"].X)
+	}
+	if gap := panes["b"].X - (panes["a"].X + panes["a"].W); !closeEnough(gap, 10) {
+		t.Fatalf("horizontal gap = %v, want 10", gap)
+	}
+	if gap := panes["c"].Y - (panes["b"].Y + panes["b"].H); !closeEnough(gap, 10) {
+		t.Fatalf("vertical gap = %v, want 10", gap)
+	}
+
+	// Panes plus gap strips tile the parent exactly.
+	var covered float32
+	for _, r := range panes {
+		covered += r.W * r.H
+	}
+	for _, d := range dividers {
+		covered += d.Rect.W * d.Rect.H
+	}
+	if !closeEnough(covered, rect.W*rect.H) {
+		t.Fatalf("panes+dividers cover %v, want %v", covered, rect.W*rect.H)
+	}
+}
+
+func TestDividerPathsStayStableAcrossFrames(t *testing.T) {
+	tree := nestedTree()
+	first := tree.Dividers(ui.Rect{X: 10, Y: 20, W: 410, H: 310}, 10)
+	second := tree.Dividers(ui.Rect{X: 100, Y: 200, W: 410, H: 310}, 10)
+
+	if len(first) != 2 || len(second) != 2 {
+		t.Fatalf("Dividers() counts = %d/%d, want 2/2", len(first), len(second))
+	}
+	for i := range first {
+		if first[i].Path != second[i].Path {
+			t.Fatalf("path[%d] changed between frames: %q -> %q",
+				i, first[i].Path, second[i].Path)
+		}
+		if first[i].Node != second[i].Node {
+			t.Fatalf("node[%d] changed between frames: %p -> %p",
+				i, first[i].Node, second[i].Node)
+		}
+	}
+	if dy := second[0].Rect.Y - first[0].Rect.Y; !closeEnough(dy, 180) {
+		t.Fatalf("divider did not follow the frame: dy = %v, want 180", dy)
+	}
+
+	root := first[0]
+	tree.Resize(root.Node, 40, root.Total)
+	after := tree.Dividers(ui.Rect{X: 10, Y: 20, W: 410, H: 310}, 10)
+	if len(after) != 2 || after[0].Path != "root" || after[1].Path != "root/S" {
+		t.Fatalf("paths changed after Resize: %+v", after)
+	}
+	if after[0].Node != root.Node {
+		t.Fatal("root divider node changed after Resize")
+	}
+	if !closeEnough(after[0].Total, 400) {
+		t.Fatalf("total after Resize = %v, want 400", after[0].Total)
+	}
+	if !closeEnough(after[0].Rect.X, 250) {
+		t.Fatalf("divider X after Resize = %v, want 250", after[0].Rect.X)
+	}
+	if got := tree.Layout(ui.Rect{X: 10, Y: 20, W: 410, H: 310}, 10)["a"].W; !closeEnough(got, 240) {
+		t.Fatalf("first pane after Resize = %v, want 240", got)
+	}
+
+	// Splitting a leaf adds one branch path and leaves the others alone.
+	if !tree.Split("c", Column, .5, "d") {
+		t.Fatal("Split(c) = false, want true")
+	}
+	afterSplit := tree.Dividers(ui.Rect{W: 410, H: 310}, 10)
+	var paths []string
+	for _, d := range afterSplit {
+		paths = append(paths, d.Path)
+	}
+	wantPaths := []string{"root", "root/S", "root/S/S"}
+	if !reflect.DeepEqual(paths, wantPaths) {
+		t.Fatalf("paths after Split(c) = %v, want %v", paths, wantPaths)
+	}
+}
+
+func TestDividerTotalIsTheResizeTotal(t *testing.T) {
+	row := &Tree{Root: splitNode(Row, .5, leaf("a"), leaf("b"))}
+	rowRect := ui.Rect{W: 410, H: 100}
+	rowDividers := row.Dividers(rowRect, 10)
+	if len(rowDividers) != 1 || !closeEnough(rowDividers[0].Total, 400) {
+		t.Fatalf("row Dividers() = %+v, want one with total 400", rowDividers)
+	}
+	before := row.Layout(rowRect, 10)
+	row.Resize(rowDividers[0].Node, 40, rowDividers[0].Total)
+	after := row.Layout(rowRect, 10)
+	if delta := after["a"].W - before["a"].W; !closeEnough(delta, 40) {
+		t.Fatalf("first pane moved by %v, want the 40 delta", delta)
+	}
+	if got := row.Dividers(rowRect, 10)[0]; !closeEnough(got.Total, 400) {
+		t.Fatalf("total after Resize = %v, want 400", got.Total)
+	}
+
+	column := &Tree{Root: splitNode(Column, .5, leaf("top"), leaf("bottom"))}
+	columnRect := ui.Rect{W: 100, H: 210}
+	columnDividers := column.Dividers(columnRect, 10)
+	if len(columnDividers) != 1 || !closeEnough(columnDividers[0].Total, 200) {
+		t.Fatalf("column Dividers() = %+v, want one with total 200", columnDividers)
+	}
+	column.Resize(columnDividers[0].Node, 20, columnDividers[0].Total)
+	got := column.Layout(columnRect, 10)
+	if !closeEnough(got["top"].H, 120) {
+		t.Fatalf("top pane height = %v, want 120", got["top"].H)
+	}
+	if columnDividers[0].Axis != Column {
+		t.Fatalf("column divider axis = %v, want Column", columnDividers[0].Axis)
+	}
+}
+
+func TestDividersFollowMinimumSizeClamp(t *testing.T) {
+	node := splitNode(Row, .5, leaf("a"), leaf("b"))
+	node.MinFirst, node.MinSecond = 120, 120
+	tree := &Tree{Root: node}
+	rect := ui.Rect{W: 400, H: 100}
+	const gap float32 = 10
+
+	dividers := tree.Dividers(rect, gap)
+	if len(dividers) != 1 {
+		t.Fatalf("Dividers() = %+v, want one", dividers)
+	}
+	if !closeEnough(dividers[0].Total, 390) {
+		t.Fatalf("total = %v, want 390 (400 minus the 10 gap)", dividers[0].Total)
+	}
+
+	tree.Resize(dividers[0].Node, 100, dividers[0].Total)
+	panes := tree.Layout(rect, gap)
+	if !closeEnough(panes["a"].W, 270) || !closeEnough(panes["b"].W, 120) {
+		t.Fatalf("pane widths = %v/%v, want 270/120 (min clamp)", panes["a"].W, panes["b"].W)
+	}
+	if got := tree.Dividers(rect, gap)[0]; !rectClose(got.Rect, ui.Rect{X: 270, W: 10, H: 100}) {
+		t.Fatalf("divider rect = %+v, want x=270 w=10", got.Rect)
+	}
+
+	// Tiny space: a zero gap still reports a boundary at the pane edge.
+	tiny := splitNode(Column, .5, leaf("x"), leaf("y"))
+	tiny.MinFirst, tiny.MinSecond = 120, 120
+	tinyTree := &Tree{Root: tiny}
+	tinyGap := tinyTree.Dividers(ui.Rect{W: 100, H: 200}, 0)
+	if len(tinyGap) != 1 || !closeEnough(tinyGap[0].Rect.H, 0) {
+		t.Fatalf("zero-gap Dividers() = %+v, want one zero-height divider", tinyGap)
+	}
+	if !closeEnough(tinyGap[0].Total, 200) {
+		t.Fatalf("zero-gap total = %v, want 200", tinyGap[0].Total)
+	}
+}
+
+func TestDividersOnEmptyAndLeafTrees(t *testing.T) {
+	var empty Tree
+	if got := empty.Dividers(ui.Rect{W: 10, H: 10}, 4); got != nil {
+		t.Fatalf("empty Dividers() = %+v, want nil", got)
+	}
+	leafOnly := &Tree{Root: leaf("a")}
+	if got := leafOnly.Dividers(ui.Rect{W: 10, H: 10}, 4); got != nil {
+		t.Fatalf("leaf Dividers() = %+v, want nil", got)
+	}
+	// Dividers must not mutate the tree.
+	node := splitNode(Row, .4, leaf("a"), leaf("b"))
+	tree := &Tree{Root: node}
+	tree.Dividers(ui.Rect{W: 100, H: 100}, 8)
+	if node.Ratio != .4 {
+		t.Fatalf("Dividers() mutated ratio to %v, want .4", node.Ratio)
+	}
+}

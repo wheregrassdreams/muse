@@ -73,6 +73,25 @@ type Tree struct {
 	Root *Node
 }
 
+// Divider is one split boundary: the gap strip between First and Second.
+//
+// Rect is the gap in the same coordinates as Layout's pane rects, so a divider
+// can never drift from the panes around it. It is zero-sized when gap is zero
+// or the available span collapsed. Axis is the layout axis actually used (Row
+// or Column), and Total is the content length along that axis excluding the
+// gap, which is exactly the total Resize expects.
+//
+// Path is root-relative and stable while the tree shape is unchanged: "root"
+// for the root split, "root/F" and "root/S" for its children's splits, and so
+// on, so a host can track a divider across frames.
+type Divider struct {
+	Path  string
+	Node  *Node
+	Rect  ui.Rect
+	Axis  Direction
+	Total float32
+}
+
 // Layout returns one rect per leaf pane. It never mutates the tree.
 //
 // Children are separated by gap (clamped to the available span) and never
@@ -85,7 +104,20 @@ func (t *Tree) Layout(rect ui.Rect, gap float32) map[workspace.PaneID]ui.Rect {
 	if t == nil {
 		return out
 	}
-	layoutNode(t.Root, cleanRect(rect), cleanGap(gap), out)
+	walk(t.Root, "root", cleanRect(rect), cleanGap(gap), out, nil)
+	return out
+}
+
+// Dividers returns every split boundary in tree order: First before Second,
+// depth first. It walks the tree with the same sizes, gap clamp and ratio
+// clamp as Layout, so each Divider.Rect matches the space Layout leaves
+// between the panes. A nil tree has no dividers.
+func (t *Tree) Dividers(rect ui.Rect, gap float32) []Divider {
+	if t == nil {
+		return nil
+	}
+	var out []Divider
+	walk(t.Root, "root", cleanRect(rect), cleanGap(gap), nil, &out)
 	return out
 }
 
@@ -208,13 +240,17 @@ func (t *Tree) Navigate(from workspace.PaneID, direction Direction) (workspace.P
 	}
 }
 
-func layoutNode(node *Node, rect ui.Rect, gap float32, out map[workspace.PaneID]ui.Rect) {
+// walk is the one tree walk behind Layout and Dividers: panes receives leaf
+// rects, dividers receives the gap rects, and either sink may be nil. Passing
+// both from one place keeps a divider's rect, gap and clamp identical to the
+// pane rects around it.
+func walk(node *Node, path string, rect ui.Rect, gap float32, panes map[workspace.PaneID]ui.Rect, dividers *[]Divider) {
 	if node == nil {
 		return
 	}
 	if !node.IsSplit() {
-		if node.Pane != "" {
-			out[node.Pane] = rect
+		if panes != nil && node.Pane != "" {
+			panes[node.Pane] = rect
 		}
 		return
 	}
@@ -245,8 +281,19 @@ func layoutNode(node *Node, rect ui.Rect, gap float32, out map[workspace.PaneID]
 		secondRect.H = secondSize
 	}
 
-	layoutNode(node.First, cleanRect(firstRect), gap, out)
-	layoutNode(node.Second, cleanRect(secondRect), gap, out)
+	if dividers != nil {
+		divider := Divider{Path: path, Node: node, Axis: Row, Total: content}
+		if horizontal {
+			divider.Rect = ui.Rect{X: rect.X + firstSize, Y: rect.Y, W: gap, H: rect.H}
+		} else {
+			divider.Axis = Column
+			divider.Rect = ui.Rect{X: rect.X, Y: rect.Y + firstSize, W: rect.W, H: gap}
+		}
+		*dividers = append(*dividers, divider)
+	}
+
+	walk(node.First, path+"/F", cleanRect(firstRect), gap, panes, dividers)
+	walk(node.Second, path+"/S", cleanRect(secondRect), gap, panes, dividers)
 }
 
 func splitSizes(content, ratio, minFirst, minSecond float32) (float32, float32) {

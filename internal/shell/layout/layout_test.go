@@ -92,6 +92,54 @@ func checkInvariants(t *testing.T, in Input, out Output) {
 	near(t, "MainArea.Y", out.MainArea.Y, band)
 	near(t, "MainArea.W", out.MainArea.W, max(windowW-leadingSidebar-trailingSidebar, 0))
 	near(t, "MainArea.H", out.MainArea.H, max(windowH-band, 0))
+	if out.PaneArea != out.MainArea {
+		t.Errorf("PaneArea = %+v, want MainArea %+v", out.PaneArea, out.MainArea)
+	}
+
+	// The sidebar columns and their divider strips must agree with the
+	// animated widths, the window and the body height.
+	hit := in.DividerHit
+	if hit <= 0 {
+		hit = DefaultDividerHit
+	}
+	columns := []struct {
+		name string
+		col  ui.Rect
+		div  ui.Rect
+		edge float32
+	}{
+		{"LeadingSidebar", out.LeadingSidebar, out.LeadingDivider,
+			out.LeadingSidebar.X + out.LeadingSidebar.W},
+		{"TrailingSidebar", out.TrailingSidebar, out.TrailingDivider,
+			out.TrailingSidebar.X},
+	}
+	for _, c := range columns {
+		if c.col.W < 0 || c.col.H < 0 || c.div.W < 0 || c.div.H < 0 {
+			t.Errorf("%s/divider has negative size: %+v %+v", c.name, c.col, c.div)
+		}
+		if c.col.W == 0 {
+			if c.div != (ui.Rect{}) {
+				t.Errorf("%s divider = %+v with a closed column", c.name, c.div)
+			}
+			continue
+		}
+		near(t, c.name+".Y", c.col.Y, band)
+		near(t, c.name+".H", c.col.H, out.MainArea.H)
+		if c.col.X < 0 || c.col.X+c.col.W > windowW+0.001 {
+			t.Errorf("%s %+v escapes the window %v", c.name, c.col, windowW)
+		}
+		if c.div.W < hit-0.001 {
+			t.Errorf("%s divider width = %v, want at least %v", c.name, c.div.W, hit)
+		}
+		if c.div.X < 0 {
+			t.Errorf("%s divider starts at %v, want non-negative", c.name, c.div.X)
+		}
+		near(t, c.name+" divider Y", c.div.Y, band)
+		near(t, c.name+" divider H", c.div.H, out.MainArea.H)
+		if c.div.X > 0 {
+			near(t, c.name+" divider centre", c.div.X+c.div.W/2, c.edge)
+		}
+	}
 
 	near(t, "LeadingSystem.X", out.LeadingSystem.X, 0)
 	near(t, "LeadingSystem.W", out.LeadingSystem.W, systemLeading)
@@ -367,6 +415,240 @@ func TestComputePanelReveal(t *testing.T) {
 
 type edgeState struct {
 	content, tabs, toggle, appW float32
+}
+
+// TestComputeSidebarColumnsAndDividers covers the SidebarHost/PaneHost rects:
+// open, closed and animating leading sidebars, a trailing sidebar, divider
+// hit widths, and degenerate windows.
+func TestComputeSidebarColumnsAndDividers(t *testing.T) {
+	type want struct {
+		leading, leadingDivider   ui.Rect
+		trailing, trailingDivider ui.Rect
+		pane                      ui.Rect
+	}
+	tests := []struct {
+		name string
+		in   Input
+		want want
+	}{
+		{
+			name: "leading open",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 280
+				in.LeadingSidebarWidth = 280
+				return in
+			}(),
+			want: want{
+				leading:        ui.Rect{X: 0, Y: 40, W: 280, H: 760},
+				leadingDivider: ui.Rect{X: 274, Y: 40, W: 12, H: 760},
+				pane:           ui.Rect{X: 280, Y: 40, W: 920, H: 760},
+			},
+		},
+		{
+			name: "leading closed has no divider",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				return in
+			}(),
+			want: want{pane: ui.Rect{X: 0, Y: 40, W: 1200, H: 760}},
+		},
+		{
+			name: "leading animating half open",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 140
+				in.LeadingSidebarWidth = 140
+				return in
+			}(),
+			want: want{
+				leading:        ui.Rect{X: 0, Y: 40, W: 140, H: 760},
+				leadingDivider: ui.Rect{X: 134, Y: 40, W: 12, H: 760},
+				pane:           ui.Rect{X: 140, Y: 40, W: 1060, H: 760},
+			},
+		},
+		{
+			name: "trailing open",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.TrailingSidebarWidth = 320
+				return in
+			}(),
+			want: want{
+				trailing:        ui.Rect{X: 880, Y: 40, W: 320, H: 760},
+				trailingDivider: ui.Rect{X: 874, Y: 40, W: 12, H: 760},
+				pane:            ui.Rect{X: 0, Y: 40, W: 880, H: 760},
+			},
+		},
+		{
+			name: "both sidebars open",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 280
+				in.LeadingSidebarWidth = 280
+				in.TrailingSidebarWidth = 320
+				return in
+			}(),
+			want: want{
+				leading:         ui.Rect{X: 0, Y: 40, W: 280, H: 760},
+				leadingDivider:  ui.Rect{X: 274, Y: 40, W: 12, H: 760},
+				trailing:        ui.Rect{X: 880, Y: 40, W: 320, H: 760},
+				trailingDivider: ui.Rect{X: 874, Y: 40, W: 12, H: 760},
+				pane:            ui.Rect{X: 280, Y: 40, W: 600, H: 760},
+			},
+		},
+		{
+			name: "divider hit width follows input",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 280
+				in.LeadingSidebarWidth = 280
+				in.DividerHit = 20
+				return in
+			}(),
+			want: want{
+				leading:        ui.Rect{X: 0, Y: 40, W: 280, H: 760},
+				leadingDivider: ui.Rect{X: 270, Y: 40, W: 20, H: 760},
+				pane:           ui.Rect{X: 280, Y: 40, W: 920, H: 760},
+			},
+		},
+		{
+			name: "negative divider hit uses default",
+			in: func() Input {
+				in := baseInput()
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 280
+				in.LeadingSidebarWidth = 280
+				in.DividerHit = -20
+				return in
+			}(),
+			want: want{
+				leading:        ui.Rect{X: 0, Y: 40, W: 280, H: 760},
+				leadingDivider: ui.Rect{X: 274, Y: 40, W: 12, H: 760},
+				pane:           ui.Rect{X: 280, Y: 40, W: 920, H: 760},
+			},
+		},
+		{
+			name: "narrow window",
+			in: func() Input {
+				in := baseInput()
+				in.WindowW = 200
+				in.WindowH = 300
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 100
+				in.LeadingSidebarWidth = 100
+				in.TrailingSidebarWidth = 60
+				return in
+			}(),
+			want: want{
+				leading:         ui.Rect{X: 0, Y: 40, W: 100, H: 260},
+				leadingDivider:  ui.Rect{X: 94, Y: 40, W: 12, H: 260},
+				trailing:        ui.Rect{X: 140, Y: 40, W: 60, H: 260},
+				trailingDivider: ui.Rect{X: 134, Y: 40, W: 12, H: 260},
+				pane:            ui.Rect{X: 100, Y: 40, W: 40, H: 260},
+			},
+		},
+		{
+			name: "zero window",
+			in: func() Input {
+				in := baseInput()
+				in.WindowW = 0
+				in.WindowH = 0
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 100
+				in.LeadingSidebarWidth = 100
+				in.TrailingSidebarWidth = 60
+				return in
+			}(),
+			want: want{pane: ui.Rect{X: 100, Y: 40, W: 0, H: 0}},
+		},
+		{
+			name: "negative sizes are clamped",
+			in: func() Input {
+				in := baseInput()
+				in.WindowW = -100
+				in.WindowH = -100
+				in.Bar = macBar
+				in.LeadingSidebarWidth = -10
+				in.TrailingSidebarWidth = -20
+				return in
+			}(),
+			want: want{pane: ui.Rect{X: 0, Y: 40, W: 0, H: 0}},
+		},
+		{
+			name: "band leaves no body",
+			in: func() Input {
+				in := baseInput()
+				in.WindowW = 800
+				in.WindowH = 40
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 100
+				in.LeadingSidebarWidth = 100
+				in.TrailingSidebarWidth = 50
+				return in
+			}(),
+			want: want{pane: ui.Rect{X: 100, Y: 40, W: 650, H: 0}},
+		},
+		{
+			name: "sidebars wider than window are clipped",
+			in: func() Input {
+				in := baseInput()
+				in.WindowW = 200
+				in.WindowH = 300
+				in.Bar = macBar
+				in.PanelOpen = true
+				in.PanelReveal = 280
+				in.LeadingSidebarWidth = 280
+				in.TrailingSidebarWidth = 260
+				return in
+			}(),
+			want: want{
+				leading:         ui.Rect{X: 0, Y: 40, W: 200, H: 260},
+				leadingDivider:  ui.Rect{X: 194, Y: 40, W: 12, H: 260},
+				trailing:        ui.Rect{X: 0, Y: 40, W: 200, H: 260},
+				trailingDivider: ui.Rect{X: 0, Y: 40, W: 12, H: 260},
+				pane:            ui.Rect{X: 280, Y: 40, W: 0, H: 260},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := Compute(tt.in)
+			checkInvariants(t, tt.in, out)
+
+			rects := []struct {
+				name string
+				got  ui.Rect
+				want ui.Rect
+			}{
+				{"LeadingSidebar", out.LeadingSidebar, tt.want.leading},
+				{"LeadingDivider", out.LeadingDivider, tt.want.leadingDivider},
+				{"TrailingSidebar", out.TrailingSidebar, tt.want.trailing},
+				{"TrailingDivider", out.TrailingDivider, tt.want.trailingDivider},
+				{"PaneArea", out.PaneArea, tt.want.pane},
+			}
+			for _, r := range rects {
+				if !rectEqual(r.got, r.want) {
+					t.Errorf("%s = %+v, want %+v", r.name, r.got, r.want)
+				}
+			}
+		})
+	}
 }
 
 func TestComputeTabsInside(t *testing.T) {

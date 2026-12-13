@@ -10,7 +10,15 @@
 // a reveal does not have to rebuild anything per frame.
 package layout
 
-import "github.com/egoist/mygo/ui"
+import (
+	"math"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// DefaultDividerHit is the divider hit width used when Input.DividerHit is
+// zero or negative.
+const DefaultDividerHit float32 = 12
 
 // Input is one window state. Widths that animate (PanelReveal,
 // LeadingSidebarWidth, TrailingSidebarWidth) are the values for this frame,
@@ -47,6 +55,10 @@ type Input struct {
 	// ToggleInset is the leading pixel of the panel toggle's box after the
 	// panel edge (or the native controls when the panel is closed).
 	ToggleInset float32
+
+	// DividerHit is the hit width of a sidebar divider strip. Zero or a
+	// negative value means DefaultDividerHit.
+	DividerHit float32
 }
 
 // Output is the geometry of one frame. Zero rects mean "not shown".
@@ -56,6 +68,23 @@ type Output struct {
 	WindowW    float32
 	BandHeight float32
 	MainArea   ui.Rect
+
+	// PaneArea is where PaneHost lays out its split tree. It is MainArea under
+	// the name of its consumer, so a host never has to remember the mapping.
+	PaneArea ui.Rect
+
+	// LeadingSidebar/TrailingSidebar are the body-height columns owned by the
+	// animated sidebar widths. Each is zero when that sidebar is closed (or
+	// the body has no height), and its width is clipped to the window. When
+	// both sidebars together are wider than the window they may overlap:
+	// there is no room for both, and PaneArea is already zero.
+	LeadingSidebar, TrailingSidebar ui.Rect
+
+	// LeadingDivider/TrailingDivider are hit strips centred on each sidebar's
+	// inner edge. A strip is DividerHit wide (12 unless DividerHit says
+	// otherwise), spans the body height, and is zero when its sidebar is
+	// closed. X is never negative; the width is never reduced.
+	LeadingDivider, TrailingDivider ui.Rect
 
 	// LeadingSystem/TrailingSystem are the native window-control clear zones:
 	// nothing may paint or hit-test in them.
@@ -115,6 +144,29 @@ func Compute(in Input) Output {
 		LeadingSystem:  bandRect(0, systemLeading, band),
 		TrailingSystem: bandRect(windowW-systemTrailing, systemTrailing, band),
 		ContentLeading: systemLeading,
+	}
+	out.PaneArea = out.MainArea
+
+	// The sidebars own body-height columns, not band strips: the band still
+	// spans the window. Their widths are the animated widths, clipped to the
+	// window so a rect never starts at a negative coordinate.
+	bodyH := max(windowH-band, 0)
+	leadingColW := min(leadingSidebar, windowW)
+	trailingColW := min(trailingSidebar, windowW)
+	out.LeadingSidebar = bodyColumn(0, leadingColW, band, bodyH)
+	out.TrailingSidebar = bodyColumn(windowW-trailingColW, trailingColW, band, bodyH)
+	dividerHit := dividerHitWidth(in.DividerHit)
+	if out.LeadingSidebar.W > 0 {
+		out.LeadingDivider = dividerStrip(
+			out.LeadingSidebar.X+out.LeadingSidebar.W,
+			dividerHit, band, bodyH,
+		)
+	}
+	if out.TrailingSidebar.W > 0 {
+		out.TrailingDivider = dividerStrip(
+			out.TrailingSidebar.X,
+			dividerHit, band, bodyH,
+		)
 	}
 
 	if in.PanelOpen {
@@ -248,6 +300,34 @@ func bandRect(x, w, band float32) ui.Rect {
 		return ui.Rect{}
 	}
 	return ui.Rect{X: max(x, 0), Y: 0, W: w, H: band}
+}
+
+// bodyColumn returns a body-height column, empty when it has no width or the
+// body has no height.
+func bodyColumn(x, w, band, bodyH float32) ui.Rect {
+	if w <= 0 || bodyH <= 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{X: max(x, 0), Y: band, W: w, H: bodyH}
+}
+
+// dividerHitWidth resolves the configured hit width, treating zero, negative
+// and non-finite values as the default.
+func dividerHitWidth(v float32) float32 {
+	if v > 0 && v <= math.MaxFloat32 {
+		return v
+	}
+	return DefaultDividerHit
+}
+
+// dividerStrip returns a body-height hit strip centred on edge. The width is
+// always hit; X is clamped at zero so the strip never starts outside the
+// window, which only shifts its centre when the sidebar covers the edge.
+func dividerStrip(edge, hit, band, bodyH float32) ui.Rect {
+	if edge < 0 || hit <= 0 || bodyH <= 0 {
+		return ui.Rect{}
+	}
+	return ui.Rect{X: max(edge-hit/2, 0), Y: band, W: hit, H: bodyH}
 }
 
 func clamp(v, lo, hi float32) float32 {
