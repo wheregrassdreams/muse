@@ -2511,3 +2511,120 @@ type Workbench struct {
 - **冲突的是 workbench 里的 `Layout` 实现**，它现在兼任几何引擎；
 - 解决方式不是再建一套 framework，而是把 workbench 的几何、动画、overlay、split 逐步搬走；
 - 最终 workbench 是薄接线层，framework 是唯一的布局/层级/焦点来源。
+
+## 27. session/state 同步应该放在哪
+
+### 27.1 不属于 framework，也不属于组件
+
+三层职责：
+
+| 层 | 拥有 |
+| --- | --- |
+| `workspace.Session`（domain） | tabs、panes、documents、active tab 的唯一真相 |
+| App / `TabsController`（projection） | 把 session snapshot 投影成 UI signal；接收 action 后调用 session 并刷新投影 |
+| framework / components | 只读投影、发 action；不知道 session 存在 |
+
+所以：
+
+- framework 不 import `workspace`；
+- tabs 组件不读 `a.workspace.state`；
+- 没有任何组件负责“同步 session 和 state”。
+
+### 27.2 当前的问题
+
+现在有两份状态：
+
+```go
+a.workspace.session  // 真相
+a.workspace.state    // 另一份可写副本
+```
+
+不同路径分别更新其中一份：
+
+- `openInFocusedPane` 更新 `a.workspace.state = plan.State`；
+- `createTabForPath` 更新 session 后 snapshot；
+- `closeTab` 又从 session snapshot 读；
+- 组件从 `a.workspace.state` 渲染。
+
+于是 close 时：
+
+- UI 显示两份合并后的 tabs；
+- session 里可能只有一份；
+- `CloseTab` 的 fallback/restore 基于 session；
+- 结果 `TabCount` 变 0。
+
+这不是 tabs 组件的问题，是 **没有唯一 projection**。
+
+### 27.3 正确结构
+
+```go
+type TabsProjection struct {
+    Tabs   *ui.Signal[[]workspace.Tab]
+    Active *ui.Signal[workspace.TabID]
+}
+
+type TabsController struct {
+    session *workspace.WorkspaceSession
+    view    TabsProjection
+}
+
+func (c *TabsController) Refresh() {
+    state := c.session.Snapshot()
+    c.view.Tabs.Set(state.Tabs)
+    c.view.Active.Set(state.ActiveTab)
+}
+
+func (c *TabsController) Close(id workspace.TabID) error {
+    _, err := c.session.CloseTab(id)
+    c.Refresh()
+    return err
+}
+
+func (c *TabsController) Open(path string) error { ...; c.Refresh(); return nil }
+func (c *TabsController) Move(id, index) error { ...; c.Refresh(); return nil }
+```
+
+- `workspace.state` 删除，或只作为 `Snapshot()` 的缓存；
+- 所有 mutation 都经过 controller；
+- controller 在每次 mutation 后 `Refresh` 一次；
+- workbench 只拿 `c.view.Tabs.Get()` / reader；
+- tabs.Render 只接收 `TabsModel`，不接收 App/session。
+
+### 27.4 组件契约
+
+```go
+type TabsModel struct {
+    Tabs   ui.Reader[[]Tab]
+    Active ui.Reader[TabID]
+    Dispatch contract.Dispatch
+}
+```
+
+- 组件不知道 `workspace.Session`；
+- 组件不知道 `a.workspace.state`；
+- 组件只发 `Activate/Close/Move` action；
+- controller 处理后刷新 projection。
+
+### 27.5 为什么不能每个组件自己同步
+
+- 每个组件都订阅 session 会导致 N 份缓存、N 个刷新时机；
+- close/open/move 的顺序无法统一；
+- 测试要 mock 多份状态；
+- framework 会被迫知道 workspace 类型，违反分层。
+
+同步是 **一次性的 projection 职责**，不是组件职责。
+
+### 27.6 修复顺序
+
+1. 引入 `TabsController` + `TabsProjection`；
+2. `openInFocusedPane` / `createTabForPath` / `closeTab` / `MoveTab` 全部走 controller；
+3. 删除 `a.workspace.state` 的独立写入，改为 projection 缓存；
+4. tabs.Render 只读 projection；
+5. e2e close/drag 才能稳定。
+
+### 27.7 结论
+
+- session/state 同步**没有**进 framework，也不应该进；
+- 它属于 App 的 projection/controller 层；
+- 组件只读投影、发 action；
+- 当前 close 的 0 是两份可写状态导致的，不是 tabs 视觉问题。
