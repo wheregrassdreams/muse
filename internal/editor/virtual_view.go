@@ -233,7 +233,7 @@ func (e *Editor) layoutIfNeeded() {
 	e.laidKey = k
 	e.leavesLaid = true
 	if e.colW <= 0 {
-		e.colW = 720
+		e.colW = min(e.columnMaxWidth(), 720)
 	}
 	e.layoutDoc(e.colX, e.colW, virtual)
 }

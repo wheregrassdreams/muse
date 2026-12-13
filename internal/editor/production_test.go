@@ -265,6 +265,7 @@ type harness struct {
 	e    *Editor
 	tt   *ui.Tester
 	clip transfer.Data
+	rev  *ui.Signal[uint64]
 }
 
 func newHarness(t *testing.T, src string) *harness {
@@ -278,9 +279,13 @@ func newHarness(t *testing.T, src string) *harness {
 		},
 		WriteClipboard: func(d transfer.Data) { h.clip = d },
 	}))
+	h.rev = ui.NewSignal(uint64(0))
 	h.tt = ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-			h.e.View().Style(style.Grow(1))
+		ui.Dynamic(func() {
+			h.rev.Get()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				h.e.View().Style(style.Grow(1))
+			})
 		})
 	}, 1000, 700)
 	h.tt.Frame()
@@ -297,7 +302,10 @@ func (h *harness) focus() {
 }
 
 // frame runs a frame.
-func (h *harness) frame() { h.tt.Frame() }
+func (h *harness) frame() {
+	h.rev.Update(func(v uint64) uint64 { return v + 1 })
+	h.tt.Frame()
+}
 
 // caretAt puts the caret at off, as a click would.
 func (h *harness) caretAt(off int) {

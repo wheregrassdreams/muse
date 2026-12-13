@@ -812,6 +812,12 @@ func (e *Editor) SetOptions(opts Options) {
 	}
 	blockWalkChanged := opts.VimBlockWalk != e.opts.VimBlockWalk
 	e.opts = opts
+	if e.elemW > 0 {
+		e.setElementWidth(e.elemW)
+	} else {
+		e.colW = min(e.columnMaxWidth(), 720)
+	}
+	e.leavesLaid = false
 	if blockWalkChanged {
 		e.clearVimImageRow()
 		e.syncVimBlockVisit()
