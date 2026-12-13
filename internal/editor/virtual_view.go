@@ -728,7 +728,7 @@ func (e *Editor) View() ui.Element {
 		tablePointer := ui.Point{X: -1, Y: -1}
 		sc.Children(func() {
 			// TODO(mygo 1.0): .Height(h) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.Height(h), style.NoShrink(true)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(func() float32 { return max(e.docH, e.viewH) }), style.NoShrink(true)).Children(func() {
 				label := e.opts.Label
 				if label == "" {
 					label = i18n.DocumentLabel()
