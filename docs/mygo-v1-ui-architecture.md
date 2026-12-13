@@ -2176,3 +2176,172 @@ framework 只做：
 - 应采用 **thin kernel + vertical slice + strangler**：先冻结最小契约，用一个 host 和真实组件验证，再推广。
 
 这比“先写完五个 host 再填组件”风险低，也更容易在中途调整命名和 contract。
+
+## 24. framework 如何封装细节
+
+framework 不是“工具函数集合”，而是**若干 host 状态机**。组件只声明意图，host 负责不变量。
+
+### 24.1 总原则
+
+| 细节 | 拥有者 | 组件能做 | 组件不能做 |
+| --- | --- | --- | --- |
+| z-index | `LayerHost` | 声明 `Layer` | 写 `.ZIndex()` |
+| 主题/状态样式 | `StyleHost` | 声明 `Surface/Control/State` | 写原始颜色、radius、hover |
+| 焦点 | `FocusHost` | 声明 `Focusable/Role/Label/Order` | 自己 `Focus()`、自己 trap |
+| 分屏 | `SplitHost` | 接收 rect | 自己算 ratio/divider |
+| overlay dismiss | `OverlayHost` | 声明 `DismissPolicy` | 自己挂 backdrop/点外关闭 |
+| signal 生命周期 | `ScopeHost` | 读 reader、发 action | 在 View/Draw 里写 signal |
+| 动画 | `MotionHost` | 声明过渡意图 | 自己写 duration/z |
+
+### 24.2 z-index：只有 LayerHost 能写
+
+```go
+type Layer uint8
+
+const (
+    LayerContent Layer = iota
+    LayerBlockChrome
+    LayerPageChrome
+    LayerPopover
+    LayerFloatingPanel
+    LayerModal
+    LayerToast
+    LayerDrag
+)
+```
+
+- `LayerHost` 为每层建一个 root，按注册顺序 append；
+- 组件只声明 `Layer`，不拿 z-index；
+- 同一层内用文档顺序，不用数字；
+- overlay 永远渲染到对应 layer root，不留在原 DOM 位置；
+- CI 禁止 feature 出现 `.ZIndex(` / `zlayers.`。
+
+### 24.3 全局样式：StyleHost + tokens
+
+```go
+type Surface uint8
+const (
+    SurfaceCanvas Surface = iota
+    SurfaceSidebar
+    SurfaceCard
+    SurfacePopover
+    SurfaceModal
+)
+
+type ControlState uint8
+const (
+    StateRest ControlState = iota
+    StateHover
+    StatePressed
+    StateFocus
+    StateDisabled
+)
+```
+
+- 组件只声明 `SurfaceCard` / `Control`；
+- `StyleHost` 统一给背景、边框、radius、shadow、hover/pressed/focus/disabled；
+- 原始颜色只在 `ui/theme`；
+- 组件不写 `Background/Rounded/BorderColor`；
+- 全局 density/scale 由 StyleHost 应用。
+
+### 24.4 焦点：FocusHost + scope
+
+```go
+type FocusScope struct {
+    Trap     bool
+    Initial  FocusID
+    Restore  FocusID
+    OnEscape func()
+}
+```
+
+- 每个 overlay/dialog 打开时 push scope，关闭 pop + restore；
+- 组件声明 `Focusable`、`FocusOrder`、`Role`、`Label`；
+- Tab/Shift-Tab、方向键、Home/End、typeahead 由 FocusHost/roving helper 处理；
+- 组件不能自己 `Focus()`（除非显式 `FocusRequest` action）；
+- focus ring 由 StyleHost 统一；
+- Escape 由 FocusHost 交给最上层 scope。
+
+### 24.5 分屏：SplitHost
+
+```go
+type SplitTree struct {
+    Root SplitNode
+}
+type SplitNode struct {
+    Pane   *PaneNode
+    Row    []SplitNode
+    Column []SplitNode
+    Ratio  float32
+}
+```
+
+SplitHost 拥有：
+
+- tree、ratio、min size；
+- divider 元素、hit slop、cursor；
+- pointer capture、drag preview；
+- `Resize(divider, delta)`、`Collapse(pane)`、`Equalize()`；
+- 键盘 resize（divider 聚焦 + arrows）；
+- pane 导航（Ctrl+Tab / Alt+Arrow）；
+- 持久化/恢复时 clamp。
+
+组件只接收最终 `PaneFrame`；不能自己算 ratio。
+
+### 24.6 overlay dismiss：OverlayHost
+
+```go
+type DismissPolicy struct {
+    Outside    bool
+    Escape     bool
+    AnchorLost bool
+}
+```
+
+- OverlayHost 统一挂 backdrop/透明 hit layer；
+- 点外只关闭**最上层非模态**；
+- Modal backdrop 阻止下层点击；
+- Escape 只关最上层；
+- anchor 元素消失自动关闭；
+- 关闭后焦点返回 anchor；
+- 组件只声明 policy，不自己监听 outside click。
+
+### 24.7 signal：ScopeHost
+
+- 每个组件实例有 `Scope`，signal/effect 在 scope 内创建，卸载时 dispose；
+- 组件读 `ui.Reader`，写通过 action；
+- 禁止在 View/Draw 构建中写 signal；
+- 派生状态用 `ui.NewMemo`，不复制第二份 signal；
+- framework 提供 `Scope.Signal`、`Scope.Effect`、`Scope.Watch`；
+- 测试用 Tester 的 `OwnedWrites/Untracked` 检查违规。
+
+### 24.8 动画：MotionHost
+
+- 组件声明 `Transition` 意图；
+- MotionHost 统一 duration/ease/reduced-motion；
+- 组件不写毫秒数；
+- 动画只影响 paint/transform，不影响 layout rect。
+
+### 24.9 怎么保证不漏
+
+1. **host 是唯一 import 低层 API 的地方**：z-index、backdrop、pointer capture、focus trap。
+2. **组件 props 只有 Rect/Reader/Action**，没有 `*App`、`*WorkspaceLayout`。
+3. **CI 规则**：
+   - feature 禁止 `.ZIndex(`、`zlayers.`、`Backdrop(`、`FocusTrap(`；
+   - feature 禁止 `ui.Current()` 读全局窗口；
+   - feature 禁止 raw color/radius/duration。
+4. **契约测试**：fake component 记录 host 给的 rect、focus、dismiss 回调。
+5. **几何测试**：layer 顺序、split ratio、overlay placement、focus restore。
+6. **e2e**：真实点击空白、Escape、resize、split、overlay 嵌套。
+
+### 24.10 结论
+
+framework 封装细节的方式不是“提供 helper”，而是：
+
+- 每个细节有一个 host 状态机；
+- 组件只声明意图；
+- host 独占低层 API；
+- CI 阻止组件越权；
+- 契约/几何/e2e 三层测试。
+
+这样 z-index、样式、焦点、分屏、dismiss、signal 生命周期都由 framework 保证，组件不会各写一套。
