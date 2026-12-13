@@ -9,6 +9,7 @@ import (
 	noteeditor "github.com/wheregrassdreams/tarn/internal/shell/editor/surface"
 	imagepageui "github.com/wheregrassdreams/tarn/internal/shell/features/imagepage"
 	searchui "github.com/wheregrassdreams/tarn/internal/shell/features/search/workspace"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	tabs "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
 	workspaceui "github.com/wheregrassdreams/tarn/internal/shell/panes/workspace"
 	"github.com/wheregrassdreams/tarn/internal/ui/image/thumbnail"
@@ -1083,4 +1084,75 @@ func (a *App) pruneEmptyTabs() {
 	if changed {
 		a.workspace.state = a.workspace.session.Snapshot()
 	}
+}
+
+// renderCleanTabs is the clean-room strip, behind TARN_CLEAN_TABS until its
+// screenshots match the legacy renderer.
+func (a *App) renderCleanTabs() {
+	if a == nil {
+		return
+	}
+	if a.tabs.clean == nil {
+		a.tabs.clean = tabstrip.NewState()
+	}
+	state := a.workspace.state
+	if a.tabsView != nil {
+		state = a.tabsView.Snapshot()
+	}
+	active := state.ActiveTab
+	model := tabstrip.Model{
+		Mode:  tabstrip.Card,
+		Style: tabstrip.Floating,
+		State: a.tabs.clean,
+		Dispatch: func(action tabstrip.Action) {
+			switch action.Kind {
+			case tabstrip.Activate:
+				a.activateTab(workspace.TabID(action.TabID))
+			case tabstrip.Close:
+				a.closeTab(workspace.TabID(action.TabID))
+			case tabstrip.CloseOthers:
+				a.closeOtherTabs(workspace.TabID(action.TabID))
+			case tabstrip.MoveTab:
+				if a.workspace.session == nil {
+					return
+				}
+				if err := a.workspace.session.MoveTab(workspace.TabID(action.TabID), action.Index); err != nil {
+					return
+				}
+				a.workspace.state = a.workspace.session.Snapshot()
+				a.persistWorkspace(a.workspace.state)
+				a.refreshTabs()
+			case tabstrip.New:
+				if a.root != "" {
+					a.newFileIn(a.activeDirectory())
+				} else {
+					a.newDoc()
+				}
+			case tabstrip.Back:
+				a.navigateDocumentHistory(-1)
+			case tabstrip.Forward:
+				a.navigateDocumentHistory(1)
+			case tabstrip.CopyPath:
+				a.copyVaultPath(action.Path)
+			case tabstrip.CopyLink:
+				a.copyVaultLink(action.Path, action.Label)
+			case tabstrip.Reveal:
+				a.revealInSidebar(action.Path)
+			}
+		},
+	}
+	for _, tab := range state.Tabs {
+		path, absolute := "", ""
+		if panes := tab.Panes(); len(panes) > 0 {
+			absolute = panes[0].Document.Path
+			if relative, ok := a.vaultRelativePath(absolute); ok {
+				path = relative
+			}
+		}
+		model.Tabs = append(model.Tabs, tabstrip.Tab{
+			ID: string(tab.ID), Title: a.tabTitle(tab), Path: path,
+			Active: tab.ID == active,
+		})
+	}
+	tabstrip.Render(model)
 }

@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	library "github.com/wheregrassdreams/tarn/internal/application/library"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/sidebar"
+	"github.com/wheregrassdreams/tarn/internal/shell/features/tabstrip"
 	tabsui "github.com/wheregrassdreams/tarn/internal/shell/features/tabstriplegacy"
 	"github.com/wheregrassdreams/tarn/internal/shell/features/vaulthome"
 	shellui "github.com/wheregrassdreams/tarn/internal/shell/workbench"
@@ -80,7 +81,8 @@ type tabsState struct {
 	scroll *ui.ScrollState
 	// drag is the strip's reorder in flight: the tab out of the flow and
 	// the gap where it would land.
-	drag tabsui.DragState
+	drag  tabsui.DragState
+	clean *tabstrip.State
 	// press is the pill's squeeze while it is held, pressed what the
 	// strip reported this frame, and hover the pill the pointer rests on;
 	// preview owns the card's dwell, slide and leave grace.

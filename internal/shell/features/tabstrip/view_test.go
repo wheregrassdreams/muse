@@ -42,7 +42,6 @@ func TestClose(t *testing.T) {
 }
 
 func TestMove(t *testing.T) {
-	t.Skip("drag parity is the next slice")
 
 	var got []Action
 	tt := ui.NewTester(func() { Render(testModel(&got)) }, 900, 80)
